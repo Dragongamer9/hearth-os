@@ -15,6 +15,11 @@ __hearth_win() {
     [A-Za-z]:|[A-Za-z]:[\\/]*) ;;
     *) printf '%s' "$p"; return 0 ;;
   esac
+  # Hearth from scratch (no Python): hearth-win, in Rust, knows C:\, the drive letters and %APPDATA% itself.
+  if command -v hearth-win >/dev/null 2>&1; then
+    hearth-win real "$p" || true
+    return 0
+  fi
   local L=${p:0:1}; L=${L^^}
   if [ "$L" = C ]; then
     python3 "$__hearth_letters" c-path "$p" 2>/dev/null | python3 -c 'import json,sys

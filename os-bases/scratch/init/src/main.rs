@@ -183,6 +183,38 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         unsafe { libc::sync() };
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
+    // The terminal speaks C:\: Hearth's Windows commands in the shell (brush), with hearth-win for the paths.
+    if std::path::Path::new("/bin/hearth-win").exists() {
+        let script = r#". /usr/share/hearth/shell/windows-commands.bash
+cd 'C:\Users\hearth\Documents' && pwd
+md 'C:\Users\hearth\Documents\From the terminal'
+cd 'c:\users\HEARTH\documents\From the terminal' && echo made > note.txt
+type 'C:\Users\hearth\Documents\From the terminal\note.txt'
+hearth-win show /home/hearth/.config
+hearth-win expand '%APPDATA%\Hearth'
+hearth-win real '%USERPROFILE%\Pictures'
+dir 'C:\Users\hearth' | wc -l"#;
+        say("$ (the terminal speaks C:\\) cd C:\\Users\\hearth\\Documents; md; type; hearth-win show / expand / real; dir");
+        match Command::new("/bin/sh").args(["-c", script]).env("PS1", "C:\\> ").env("HOME", "/home/hearth").env("USER", "hearth").output() {
+            Ok(out) => {
+                let text = String::from_utf8_lossy(&out.stdout).to_string();
+                for l in text.lines() {
+                    say(&format!("  {l}"));
+                }
+                for l in String::from_utf8_lossy(&out.stderr).lines().take(6) {
+                    say(&format!("  ! {l}"));
+                }
+                let want = ["/Users/hearth/Documents", "made", "C:\\Users\\hearth\\AppData\\Roaming", "C:\\Users\\hearth\\AppData\\Roaming\\Hearth", "/Users/hearth/Pictures"];
+                let good = want.iter().all(|w| text.lines().any(|l| l.trim() == *w));
+                say(if good { "TERMINAL-C: the terminal speaks C:\\" } else { "the terminal's C:\\ answers weren't right" });
+                ok &= good;
+            }
+            Err(e) => {
+                say(&format!("couldn't run the shell: {e}"));
+                ok = false;
+            }
+        }
+    }
     // Drive letters: a disk plugged in is opened as D: (or the letter it had before).
     if read("/proc/cmdline").contains("hearth.test.drive=1") {
         let mut list = String::new();

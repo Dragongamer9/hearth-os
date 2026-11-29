@@ -170,6 +170,14 @@ done
 cp "$out/brush/bin/brush" "$root/bin/brush"
 ln -sf brush "$root/bin/sh"
 ln -sf brush "$root/bin/bash"
+# The terminal speaks C:\ (dir, copy, del, cd C:\..., D:): Hearth's Windows commands, with hearth-win (Rust) for the
+# paths. Every interactive shell reads them (/etc/bash.bashrc; each person's .bashrc points there).
+if [ -x "$rel/hearth-win" ]; then
+  cp "$rel/hearth-win" "$root/bin/"
+  mkdir -p "$root/usr/share/hearth/shell"
+  cp "$here/../../os/system_files/usr/share/hearth/shell/windows-commands.bash" "$root/usr/share/hearth/shell/"
+  printf '%s\n' '# Hearth from scratch: every interactive shell' '[ -r /usr/share/hearth/shell/windows-commands.bash ] && . /usr/share/hearth/shell/windows-commands.bash' > "$root/etc/bash.bashrc"
+fi
 # Users: root and the person (hearth).
 printf 'root:x:0:0:root:/root:/bin/sh\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/sh\n' > "$root/etc/passwd"
 printf 'root:x:0:\nwheel:x:10:hearth\nhearth:x:1000:\n' > "$root/etc/group"

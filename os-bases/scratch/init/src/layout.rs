@@ -50,6 +50,10 @@ pub fn person_folders(person: &Path) -> Vec<String> {
             }
         }
     }
+    // Interactive shells read Hearth's own settings (the terminal speaks C:\), unless you have your own .bashrc.
+    if std::fs::symlink_metadata(person.join(".bashrc")).is_err() {
+        let _ = std::fs::write(person.join(".bashrc"), "# Hearth's own (the terminal speaks C:\\): yours can go below\n[ -r /etc/bash.bashrc ] && . /etc/bash.bashrc\n");
+    }
     // AppData is hidden, as on Windows (shown with hidden files on).
     if !person.join(".hidden").exists() {
         let _ = std::fs::write(person.join(".hidden"), "AppData\n");
