@@ -633,8 +633,12 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
         Message::Editor(m) => return crate::editor::update(s, m),
         Message::WallReady(h) => {
             s.wall_img = Some(h);
-            // the blending's working memory back to the system at once
-            unsafe { libc::malloc_trim(0) };
+            // the blending's working memory back to the system at once (glibc's malloc_trim; musl, as Hearth from
+            // scratch uses, gives freed memory back by itself)
+            #[cfg(target_env = "gnu")]
+            unsafe {
+                libc::malloc_trim(0)
+            };
         }
         Message::Nothing => {}
         _ => {}
