@@ -27,7 +27,7 @@ def fixture():
              'Music/song.mp3': 'id3', 'Videos/clip.mkv': 'mkv', 'Downloads/setup.exe': 'MZ', 'Downloads/game.AppImage': 'x',
              'Downloads/archive.tar.gz': 'gz', 'Downloads/noext': 'x', 'Projects/run.sh': '#!/bin/sh\n',
              'Documents/Letters/to mum (2).txt': 'x'}
-    for f, t in files.items():
+    for f, t in sorted(files.items()):
         with open(os.path.join(HOME, f), 'w') as fh:
             fh.write(t)
         os.utime(os.path.join(HOME, f), (1700000000, 1700000000))
@@ -66,9 +66,20 @@ STEPS = [
 ]
 
 
+def settle():
+    """Every folder and file the same time, so both programs see the same folders."""
+    for root, dirs, files in os.walk(HOME, topdown=False):
+        for n in dirs + files:
+            p = os.path.join(root, n)
+            if not os.path.islink(p):
+                os.utime(p, (1700000000, 1700000000))
+    os.utime(HOME, (1700000000, 1700000000))
+
+
 def run(prog, steps):
     env = {'HOME': HOME, 'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'XDG_RUNTIME_DIR': BASE + '/run', 'LANG': 'C.UTF-8'}
     fixture()
+    settle()
     out = []
     for s in steps:
         cmd = ([sys.executable, prog] if prog.endswith('hearth-files') and open(prog, 'rb').read(2) == b'#!' else [prog]) + s
@@ -78,13 +89,18 @@ def run(prog, steps):
             v = json.loads(last)
         except ValueError:
             v = last
-        out.append((r.returncode, clean(v)))
+        v = clean(v)
+        if s[0] == 'cdrive' and isinstance(v, dict) and not os.path.isdir('/usr/share/nimbus'):
+            v.pop('hearth', None)          # not installed here: each falls back to its own source folder
+        out.append((r.returncode, v))
     return out
 
 
 def clean(v):
     if isinstance(v, dict):
-        return {k: clean(x) for k, x in v.items() if k not in VOLATILE}
+        # outside the test's folders (listing /), and folders the commands just changed: times aren't the program's
+        outside = isinstance(v.get('path'), str) and not v['path'].startswith(BASE)
+        return {k: clean(x) for k, x in v.items() if k not in VOLATILE and not (k == 'mtime' and (outside or v.get('dir')))}
     if isinstance(v, list):
         return [clean(x) for x in v]
     return v

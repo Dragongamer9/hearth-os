@@ -140,8 +140,13 @@ fn check_writable(path: &str, allow_root: bool) -> Result<String, Fail> {
     let p = norm(path);
     let roots = write_roots();
     if !roots.iter().any(|r| under(&p, r)) {
-        if under(&p, "/usr") || under(&p, "/var/lib") {
-            return fail("Windows and ProgramData are Hearth's own: look only");
+        // hearth_drive_letters.view_refusal
+        let a = abspath(path);
+        if under(&a, "/usr") {
+            return fail("Windows (C:\\Windows) is Hearth itself: look only. Each update replaces it all at once.");
+        }
+        if under(&a, "/var/lib") {
+            return fail("ProgramData (C:\\ProgramData) is look only: what apps keep there is changed by the apps themselves.");
         }
         return fail("Hearth Files only changes things in your home folder, on USB drives and SD cards, and in /tmp");
     }
