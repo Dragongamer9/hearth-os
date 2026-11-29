@@ -270,6 +270,7 @@ fn firehold() -> bool {
         .env("XDG_CURRENT_DESKTOP", "Hearth")
         // No graphics card that iced's wgpu can use here: Mantel draws with tiny-skia (on the CPU).
         .env("ICED_BACKEND", "tiny-skia")
+        .env("RUST_LOG", "info")
         .env("XDG_RUNTIME_DIR", runtime)
         .env("LIBSEAT_BACKEND", "seatd")
         // The virtual graphics card here has no 3D: Mesa draws in software onto it.

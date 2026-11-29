@@ -112,6 +112,7 @@ jobs:
           [ -f firehold.ppm ] && pnmtopng firehold.ppm > hearth-scratch-firehold.png && echo "::notice title=Screen::Firehold with the first window was captured (hearth-scratch-firehold.png)"
           echo "::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), $(cat out/brush-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)"
           grep '\[hearth-' boot.log | tr -d '\r' | head -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
+          grep -E 'mantel:|FIREHOLD-SHOWN|firehold_comp::(shell|wm)' boot.log | tr -d '\r' | cut -c1-300 | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Firehold and Mantel::/'; echo
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else
