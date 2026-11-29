@@ -21,6 +21,8 @@ for t in gcc g++; do
   printf '#!/bin/sh\nexec "%s/bin/x86_64-linux-musl-%s" --sysroot="%s" "$@"\n' "$tc" "$t" "$sys" > "$out/bin/hearth-$t"
   chmod +x "$out/bin/hearth-$t"
 done
+# Where the compiler looks for headers, for the log.
+echo "::group::the compiler's header folders"; "$out/bin/hearth-gcc" -v -E -x c /dev/null -o /dev/null 2>&1 | sed -n '/search starts here/,/End of search/p'; echo "::endgroup::"
 src="$out/src"
 mkdir -p "$src"
 jobs="$(nproc)"
@@ -77,8 +79,9 @@ while read -r name version url sha build args; do
     file="$src/$(basename "$url")"; [ -f "$file" ] || curl -fsSL -o "$file" "$url"
     curl -fsSL "$(dirname "$url")/sha256sums.asc" | grep " $(basename "$url")\$" | (cd "$src" && sha256sum -c -)
     rm -rf "$src/linux-$version"; tar xf "$file" -C "$src"
-    # Into the toolchain's own header folder (it looks in <sysroot>/include).
-    make -s -C "$src/linux-$version" headers_install INSTALL_HDR_PATH="$sys" ARCH=x86_64
+    # Into <sysroot>/usr/include, where the compiler looks with --sysroot (musl's own headers it finds in the toolchain).
+    make -s -C "$src/linux-$version" headers_install INSTALL_HDR_PATH="$sys/usr" ARCH=x86_64
+    test -f "$sys/usr/include/linux/input.h"
     rm -rf "$src/linux-$version"
   else
     dir="$(fetch "$url" "$sha")" || exit 1
