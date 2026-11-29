@@ -49,10 +49,10 @@ jobs:
           path: |
             out/uutils
             out/brush
-          key: scratch-tools-2-unix
+          key: scratch-tools-3-musl
 
       - name: Build
-        run: os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { grep -iE "error|fail" build.log | tail -15 | sed 's/^/::error::/'; exit 1; }
+        run: os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { awk '/^error/{n=10} n>0{print; n--}' build.log | head -c 30000 | awk 'BEGIN{RS="\n\n"} {gsub(/\n/,"%0A"); print "::error::" $0}' | head -20; exit 1; }
 
       - name: Boot it
         run: |

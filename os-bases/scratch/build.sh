@@ -42,8 +42,8 @@ echo "::group::uutils coreutils (Rust)"
 if [ ! -x "$out/uutils/bin/coreutils" ]; then
   ver=()
   [ -n "$UUTILS" ] && ver=(--version "$UUTILS")
-  # Every command a Unix system has (df, id, whoami and the rest), not only the cross-platform ones.
-  cargo install coreutils "${ver[@]}" --locked --features unix --root "$out/uutils" --target x86_64-unknown-linux-musl
+  # Every command a Unix system has (df, id, whoami and the rest), in uutils' set for static (musl) builds.
+  cargo install coreutils "${ver[@]}" --locked --features feat_os_unix_musl --root "$out/uutils" --target x86_64-unknown-linux-musl
 fi
 "$out/uutils/bin/coreutils" --version | head -1 | tee "$out/uutils-version"
 echo "::endgroup::"
