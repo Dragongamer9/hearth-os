@@ -230,9 +230,10 @@ PLASMA_APPS = {
 }
 
 
-# Hearth's pure-Rust apps (hosts/hearth-ui; the Fedora edition on KDE Plasma), by Wayland app id. Each button has ONE
-# owner there, so a press never does two things (the owner on the Ally, Nov 19: LB / RB switched Settings' tabs and
-# windows at once):
+# Hearth's pure-Rust apps (hosts/hearth-ui), by Wayland app id, on Mantel (labwc) and on KDE Plasma alike. Each button
+# has ONE owner there, so a press never does two things (the owner on the Ally, Nov 19: LB / RB switched Settings' tabs
+# and windows at once; Nov 29, on Mantel: in an app with its handheld (controller) layout, LB / RB switched to another
+# open app instead of the app's pages):
 # - PLASMA_PAD_READERS: the app reads the controller itself (Settings' pad.rs: A, B, X, Y, LB, RB, the D-pad and ☰ are
 #   its own), so the helper sends nothing for those buttons there; the sticks (pointer, scroll), RT / LT (clicks),
 #   L3 / R3, View (and View + a button) and Guide stay the helper's.
@@ -712,6 +713,15 @@ class Pad:
             return self.plasma_button(name, down, now)
         if self.gnome:
             return self.gnome_button(name, down, now)
+        # Hearth's Rust apps on Mantel too: the buttons an app reads itself are its own (LB / RB its pages, never
+        # another window), and a tabbed one's LB / RB are its tabs. Not while one of Mantel's menus has the keys over it.
+        own = plasma_rust_owner(self.front, name) if (not self.keys_ctx or self.keys_why.startswith('window: ')) else None
+        if own == 'app' and down:
+            return            # the app reads this button itself (a release still ends what the helper began)
+        if own == 'tabs':
+            if down:
+                self.tap('KEY_LEFTCTRL', 'KEY_PAGEDOWN' if name == 'rb' else 'KEY_PAGEUP')
+            return
         if self.keys_ctx:
             return self.keys_button(name, down, now)
         return self.desk_button(name, down, now)
