@@ -12,6 +12,11 @@ publish = false
 name = "hearth-files"
 path = "src/main.rs"
 
+# Windows paths and real ones, both ways (the terminal's C:\, %APPDATA%).
+[[bin]]
+name = "hearth-win"
+path = "src/bin/hearth-win.rs"
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 libc = "0.2"
