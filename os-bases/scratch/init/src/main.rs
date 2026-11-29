@@ -314,8 +314,17 @@ fn firehold() -> bool {
     for l in lines.iter().skip(lines.len().saturating_sub(if shown { 20 } else { 40 })) {
         say(&format!("  {l}"));
     }
-    // Mantel's own lines (everything that isn't Firehold's or Smithay's).
+    // Mantel's own lines (everything that isn't Firehold's or Smithay's), and the wallpaper it made.
     if mantel {
+        match std::fs::read_dir("/root/.cache/hearth") {
+            Ok(rd) => {
+                for e in rd.flatten() {
+                    let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+                    say(&format!("  mantel: made {} ({len} bytes)", e.file_name().to_string_lossy()));
+                }
+            }
+            Err(e) => say(&format!("  mantel: no wallpaper made (/root/.cache/hearth: {e})")),
+        }
         for l in lines.iter().filter(|l| !l.contains("firehold_comp") && !l.contains("smithay")).take(25) {
             say(&format!("  mantel: {l}"));
         }
