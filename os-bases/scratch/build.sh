@@ -89,7 +89,9 @@ echo "::endgroup::"
 echo "::group::Firehold, Hearth's compositor (Rust, Smithay), and hearth-hello, the first window"
 if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   # On the screens (DRM/KMS, libinput, libseat). XWayland is built in (its code is Rust) but not started yet.
-  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,egl,xwayland
+  # Without "egl" (smithay/use_system_lib): Firehold speaks Wayland in Rust only, apps hand it pictures through
+  # linux-dmabuf, and nothing of ours links the C libwayland (only Mesa does, for apps that use OpenGL or Vulkan).
+  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,xwayland
   cbuild "$here/hello/Cargo.toml"
   # Mantel in Rust, the desktop (iced: drawn with wgpu where there's a graphics card, tiny-skia where there isn't).
   cbuild "$here/../../hosts/mantel-rs/Cargo.toml"
@@ -129,6 +131,12 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
     cp -a "$here/../../hosts/linux/desktop/shell/images" "$here/../../hosts/linux/desktop/shell/icons" "$root/usr/share/nimbus/desktop/shell/"
   fi
   "$out/toolchain/bin/x86_64-linux-musl-strip" "$root/bin/firehold-comp"
+  # The C libraries each one needs, for the log (Firehold and Mantel shouldn't need libwayland).
+  for b in firehold-comp hearth-mantel hearth-hello; do
+    [ -f "$root/bin/$b" ] || [ -f "$rel/$b" ] || continue
+    f="$root/bin/$b"; [ -f "$f" ] || f="$rel/$b"
+    echo "::notice title=$b links::$(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
+  done
   cp "$sys/usr/bin/seatd" "$root/bin/"
   [ -d "$sys/usr/lib/dri" ] && cp -a "$sys/usr/lib/dri" "$root/usr/lib/"
   [ -d "$sys/usr/lib/gbm" ] && cp -a "$sys/usr/lib/gbm" "$root/usr/lib/"
