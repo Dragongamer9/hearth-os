@@ -99,7 +99,7 @@ fn checks(manager: &mut services::Manager) -> bool {
     let mem = read("/proc/meminfo").lines().next().unwrap_or("").to_string();
     say(&format!("memory: {mem}"));
     // The basic commands are uutils (Rust): one program, many names.
-    for (prog, args) in [("/bin/ls", vec!["/"]), ("/bin/uname", vec!["-a"]), ("/bin/echo", vec!["the basic commands are Rust (uutils)"]), ("/bin/df", vec!["-h", "/"])] {
+    for (prog, args) in [("/bin/ls", vec!["/"]), ("/bin/uname", vec!["-a"]), ("/bin/echo", vec!["the basic commands are Rust (uutils)"]), ("/bin/df", vec!["-h", "/tmp"])] {
         say(&format!("$ {} {}", prog, args.join(" ")));
         ok &= run(prog, &args);
     }
