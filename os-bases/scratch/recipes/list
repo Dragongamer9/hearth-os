@@ -1,0 +1,12 @@
+# The C groundwork, built from each project's own source, in this order (cbase.sh). One a line:
+#   name version url sha256 build
+# sha256 "kernelorg" = checked against kernel.org's published list; "first" = not checked yet: the first build prints it, then it's written here (and checked from then on).
+musl             1.2.5   https://musl.libc.org/releases/musl-1.2.5.tar.gz                                                       first  musl
+kernel-headers   6.18.44 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.44.tar.xz                                       kernelorg kernel
+libudev-zero     1.0.3   https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.3.tar.gz                                first  make
+mtdev            1.1.7   https://bitmath.org/code/mtdev/mtdev-1.1.7.tar.bz2                                                     first  autotools
+libevdev         1.13.3  https://www.freedesktop.org/software/libevdev/libevdev-1.13.3.tar.xz                                   first  meson -Dtests=disabled -Ddocumentation=disabled
+libinput         1.27.0  https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.27.0/libinput-1.27.0.tar.gz               first  meson -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Ddocumentation=false -Dinstall-tests=false -Dudev-dir=/usr/lib/udev
+pixman           0.44.2  https://www.cairographics.org/releases/pixman-0.44.2.tar.gz                                            first  meson -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
+xkeyboard-config 2.43    https://www.x.org/releases/individual/data/xkeyboard-config/xkeyboard-config-2.43.tar.xz               first  meson
+libxkbcommon     1.7.0   https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz                                               first  meson -Denable-x11=false -Denable-wayland=false -Denable-docs=false -Denable-tools=false -Denable-xkbregistry=false -Dxkb-config-root=/usr/share/X11/xkb

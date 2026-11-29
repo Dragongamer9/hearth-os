@@ -166,6 +166,11 @@ fn checks(manager: &mut services::Manager) -> bool {
     } else {
         say("no graphics card here (/dev/dri/card0): no picture");
     }
+    // The C groundwork: libinput finds the keyboard and mouse, xkbcommon types a letter.
+    if std::path::Path::new("/bin/hearth-inputcheck").exists() {
+        say("$ hearth-inputcheck");
+        ok &= run("/bin/hearth-inputcheck", &[]);
+    }
     // The logs.
     std::thread::sleep(std::time::Duration::from_millis(1500));
     let beats = read("/run/log/heartbeat.log");

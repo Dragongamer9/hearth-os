@@ -68,6 +68,17 @@ echo "::group::hearth-splash, the start-up screen (Rust, KMS)"
 cargo build --release --manifest-path "$here/splash/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 echo "::endgroup::"
 
+echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
+sys="$out/sysroot"
+if [ -f "$sys/usr/lib/libinput.a" ]; then
+  RUSTFLAGS="-L native=$sys/usr/lib -C link-arg=-Wl,--start-group -C link-arg=-linput -C link-arg=-levdev -C link-arg=-lmtdev -C link-arg=-ludev -C link-arg=-lxkbcommon -C link-arg=-Wl,--end-group" \
+  PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_ALL_STATIC=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
+  cargo build --release --manifest-path "$here/inputcheck/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target-c"
+else
+  echo "no C groundwork (cbase.sh): hearth-inputcheck isn't built"
+fi
+echo "::endgroup::"
+
 echo "::group::Start-up image"
 root="$out/root"
 rm -rf "$root"
@@ -75,6 +86,14 @@ mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services,
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-update" "$root/bin/hearth-update"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-splash" "$root/bin/hearth-splash"
+# The C groundwork's data and its checker: keyboard layouts, libinput's device notes.
+if [ -x "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" ]; then
+  cp "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" "$root/bin/"
+  mkdir -p "$root/usr/share/X11"
+  xkb="$sys/usr/share/X11/xkb"; [ -d "$xkb" ] || xkb="$sys/usr/share/xkeyboard-config-2"
+  cp -aL "$xkb" "$root/usr/share/X11/xkb"
+  [ -d "$sys/usr/share/libinput" ] && cp -a "$sys/usr/share/libinput" "$root/usr/share/"
+fi
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
 for cmd in $("$out/uutils/bin/coreutils" --list); do

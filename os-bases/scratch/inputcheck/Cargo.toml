@@ -1,0 +1,16 @@
+[package]
+name = "hearth-inputcheck"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Checks the C groundwork in the from-scratch base: libinput finds the devices, xkbcommon types a letter"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+input = "0.9"
+xkbcommon = "0.8"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+strip = true
