@@ -6,7 +6,7 @@ name: Hearth from scratch
 on:
   push:
     branches: [test/from-scratch]
-    paths: ["os-bases/scratch/**", ".github/workflows/scratch-base.yml"]
+    paths: ["os-bases/scratch/**", ".github/workflows/scratch-base.yml", "hosts/firehold-comp/**", "hosts/mantel-rs/**", "hosts/hearth-ui/**", "hosts/hearth-layout/**"]
   workflow_dispatch:
 
 permissions:
