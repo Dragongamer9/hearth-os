@@ -2,18 +2,18 @@
 
 The owner, Nov 29, 2026: "Let's do it, obviously would be on a test branch until it's been perfected."
 
-A Hearth base built from source by us instead of on Debian, as Rust as it can be (the owner, Nov 29: "Let's just go
-with that one, Pure Rust"): the Asterinas kernel (written in Rust, runs Linux programs), our own startup program
-and Rust tools wherever good ones exist, the whole base shipped as one system image (swapped in whole by an
+A Hearth base built from source by us instead of on Debian, on the Linux kernel (the owner, Nov 29: "let's go back
+to the Linux kernel, put the rust kernel on the road map as a might do later deal"): our own build of Linux, our own
+startup program and Rust tools wherever good ones exist, the whole base shipped as one system image (swapped in whole by an
 update, the one before kept so a bad one never stops a device starting), and apps on top through the Hearth Store
 (Flatpak and AppImage). It lives only on the `test/from-scratch` branch and is never merged or released until the
 owner says it's ready. Hearth OS stays on Debian until then.
 
 ## Steps
 
-1. **Boots in a virtual machine on GitHub** (now): Asterinas 0.19.0 built in its own build container, `hearth-init`
-   (Rust, the first program that runs), uutils (the basic commands in Rust), in a small startup image; QEMU boots it
-   on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
+1. **Boots in a virtual machine on GitHub** (now): the Linux kernel built from kernel.org's source (checked against
+   its published checksum), `hearth-init` (Rust, the first program that runs), uutils (the basic commands in Rust),
+   in a small startup image; QEMU boots it on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
 2. **No C at all in Hearth's own programs**: today they use musl (C) underneath, like every Rust program on Linux;
    Eyra (Rust in place of the C library) takes it out.
 3. A shell, users and sign-in (sudo-rs), networking, logs, a service manager in Rust.
@@ -24,7 +24,8 @@ owner says it's ready. Hearth OS stays on Debian until then.
 
 ## What's Rust
 
-The kernel (Asterinas), everything Hearth writes, and the Rust versions of standard parts where they're good:
-uutils coreutils, sudo-rs. What can't be Rust yet: graphics drivers (Mesa), sound, and Steam (Valve's). Asterinas
-doesn't drive real graphics cards yet, so games and the desktop on real hardware wait for it (or for us to help
-it there); everything else is built and tested in virtual machines until then.
+Everything Hearth writes, and the Rust versions of standard parts where they're good: uutils coreutils, sudo-rs.
+The kernel (Linux), the graphics drivers, sound and Steam stay what they are (C and C++, or Valve's).
+
+**Might do later:** a Rust kernel underneath (Asterinas, which runs Linux programs, or Hearth's own made from it).
+Tried on this branch on Nov 29, then put on the roadmap's Later list; it waits on real graphics card drivers.
