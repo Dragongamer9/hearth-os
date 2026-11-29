@@ -47,16 +47,24 @@ while read -r name version url sha build args; do
     cd "$dir"
     case "$build" in
       musl)
-        ./configure --prefix="$sys/usr" --syslibdir="$sys/lib" --enable-wrapper=gcc >/dev/null
-        make -s -j"$jobs" && make -s install ;;
+        # Where it lives on Hearth (/lib, /usr/lib), put into the sysroot; and our own musl-gcc: it builds against
+        # the sysroot, and what it makes looks for musl at /lib/ld-musl-x86_64.so.1, where Hearth has it.
+        ./configure --prefix=/usr --syslibdir=/lib >/dev/null
+        make -s -j"$jobs" && make -s install DESTDIR="$sys"
+        sh tools/musl-gcc.specs.sh "$sys/usr/include" "$sys/usr/lib" /lib/ld-musl-x86_64.so.1 > "$sys/usr/lib/musl-gcc.specs"
+        mkdir -p "$sys/usr/bin"
+        printf '#!/bin/sh\nexec "${REALGCC:-gcc}" "$@" -specs "%s"\n' "$sys/usr/lib/musl-gcc.specs" > "$sys/usr/bin/musl-gcc"
+        chmod +x "$sys/usr/bin/musl-gcc"
+        # Rust's programs that use C libraries unwind with LLVM's libunwind (the copy Rust ships for musl).
+        cp "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-musl/lib/self-contained/libunwind.a" "$sys/usr/lib/" ;;
       make)
         make -s -j"$jobs" CC="$CC" PREFIX=/usr && make -s install DESTDIR="$sys" PREFIX=/usr ;;
       autotools)
-        ./configure --prefix=/usr --enable-static --disable-shared CC="$CC" >/dev/null
+        ./configure --prefix=/usr --enable-static --enable-shared CC="$CC" >/dev/null
         make -s -j"$jobs" && make -s install DESTDIR="$sys" ;;
       meson)
         # shellcheck disable=SC2086
-        if ! CC="$CC" meson setup build --prefix=/usr --libdir=lib --default-library=static --buildtype=release $args > meson-setup.log 2>&1; then
+        if ! CC="$CC" meson setup build --prefix=/usr --libdir=lib --default-library=both --buildtype=release $args > meson-setup.log 2>&1; then
           echo "error: $name's meson setup failed:"; tail -25 meson-setup.log; tail -25 build/meson-logs/meson-log.txt 2>/dev/null; exit 1
         fi
         if ! ninja -C build > ninja.log 2>&1; then

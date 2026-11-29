@@ -71,8 +71,11 @@ echo "::endgroup::"
 echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
 sys="$out/sysroot"
 if [ -f "$sys/usr/lib/libinput.a" ]; then
-  RUSTFLAGS="-L native=$sys/usr/lib -C link-arg=-Wl,--start-group -C link-arg=-linput -C link-arg=-levdev -C link-arg=-lmtdev -C link-arg=-ludev -C link-arg=-lxkbcommon -C link-arg=-Wl,--end-group" \
-  PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_ALL_STATIC=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
+  # Linked to our musl and the C libraries' shared copies (as the graphics programs are: Mesa loads its drivers
+  # while running, which a single static file can't).
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$sys/usr/bin/musl-gcc" \
+  RUSTFLAGS="-C target-feature=-crt-static -C link-self-contained=no -L native=$sys/usr/lib" \
+  PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
   cargo build --release --manifest-path "$here/inputcheck/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target-c"
 else
   echo "::warning title=hearth-inputcheck::not built: there's no $sys/usr/lib/libinput.a ($(ls "$sys/usr/lib" 2>/dev/null | tr '\n' ' '))"
@@ -93,6 +96,10 @@ if [ -x "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" ]; t
   xkb="$sys/usr/share/X11/xkb"; [ -d "$xkb" ] || xkb="$sys/usr/share/xkeyboard-config-2"
   cp -aL "$xkb" "$root/usr/share/X11/xkb"
   [ -d "$sys/usr/share/libinput" ] && cp -a "$sys/usr/share/libinput" "$root/usr/share/"
+  # Our musl (/lib/ld-musl-x86_64.so.1 and /usr/lib/libc.so) and the C libraries' shared copies.
+  mkdir -p "$root/lib" "$root/usr/lib"
+  cp -a "$sys"/lib/* "$root/lib/"
+  cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
 fi
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
