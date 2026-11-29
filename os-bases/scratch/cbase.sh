@@ -88,6 +88,9 @@ while read -r name version url sha build args; do
     dir="$(fetch "$url" "$sha")" || exit 1
     dir="$(echo "$dir" | tail -1)"
     cd "$dir"
+    # A recipe's fixes for building on musl, when it has any.
+    # shellcheck disable=SC1090
+    [ -f "$here/recipes/patches/$name.sh" ] && . "$here/recipes/patches/$name.sh"
     case "$build" in
       make)
         make -s -j"$jobs" CC="$out/bin/hearth-gcc" AR="$T-ar" PREFIX=/usr && make -s install DESTDIR="$sys" PREFIX=/usr ;;
