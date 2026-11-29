@@ -183,6 +183,26 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         unsafe { libc::sync() };
         say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
+    // Drive letters: a disk plugged in is opened as D: (or the letter it had before).
+    if read("/proc/cmdline").contains("hearth.test.drive=1") {
+        let mut list = String::new();
+        for _ in 0..50 {
+            list = read("/run/hearth/drives.json");
+            if list.contains("\"letter\"") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        let hello = read("/run/media/D/hello.txt");
+        say(&format!("DRIVE-D: {} (D:\\hello.txt says {hello:?})", if list.contains("\"D:\"") { "the stick is D:" } else { "no D:" }));
+        for l in list.lines().filter(|l| l.contains("letter")) {
+            say(&format!("  {}", l.trim()));
+        }
+        for l in read("/run/log/drives.log").lines() {
+            say(&format!("  {l}"));
+        }
+        ok &= hello == "Hello from a USB stick";
+    }
     // The screen: the start-up picture, drawn by hearth-splash straight onto the graphics card.
     if std::path::Path::new("/dev/dri/card0").exists() {
         let kernel = read("/proc/sys/kernel/osrelease");
@@ -459,7 +479,6 @@ fn main() {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
-    manager.start_all();
     check_slot();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
@@ -470,6 +489,8 @@ fn main() {
         layout::Kept::Disk(dev) => format!("your files are on the data partition ({dev})"),
         layout::Kept::Memory => "no data partition (a start-up image): your files are kept in memory until restart".into(),
     });
+    // The services start once your files and ProgramData are in place (hearth-drives keeps its letters there).
+    manager.start_all();
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
     // hearth.test=1 in /proc/cmdline.
     let cmdline = read("/proc/cmdline");

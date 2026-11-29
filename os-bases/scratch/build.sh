@@ -106,6 +106,7 @@ rm -rf "$root"
 mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services,boot/efi,var/hearth}
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-update" "$root/bin/hearth-update"
+cp "$out/target/x86_64-unknown-linux-musl/release/hearth-drives" "$root/bin/hearth-drives"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-splash" "$root/bin/hearth-splash"
 # The C groundwork's data and its checker: keyboard layouts, libinput's device notes.
 if [ -x "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" ]; then

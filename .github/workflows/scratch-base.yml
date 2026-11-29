@@ -27,7 +27,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools >/dev/null
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
@@ -169,6 +169,21 @@ jobs:
           grep -q 'HEARTH-UPDATE-APPLIED' update.log.txt || { echo "::error::hearth-update didn't finish"; exit 1; }
           grep -q 'the update in slot b started fine' update.log.txt || { echo "::error::slot b wasn't kept"; exit 1; }
           echo "::notice title=Updated::hearth-update wrote slot b from inside a running Hearth, it started, and it's the main one"
+
+      - name: "From a disk: a USB stick is D:, and still D: the next time"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out drive.img 'good=a' empty 'hearth.test.drive=1'
+          # A stick formatted FAT32 (as they come), with a file on it.
+          truncate -s 40M stick.img && mkfs.vfat -F 32 -n "USB STICK" stick.img >/dev/null
+          printf 'Hello from a USB stick' > hello.txt && mcopy -i stick.img hello.txt ::hello.txt
+          for n in 1 2; do
+            $s/run-disk.sh drive.img drive$n.log stick.img || { tail -30 drive$n.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=Drive start $n::/"; echo; exit 1; }
+          done
+          grep -hE 'DRIVE-D|hearth-drives|"letter"' drive1.log.txt drive2.log.txt | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Drive letters::/'; echo
+          grep -q 'DRIVE-D: the stick is D:' drive1.log.txt || { echo "::error::the stick wasn't D:"; exit 1; }
+          grep -q 'the letter it had before' drive2.log.txt || { echo "::error::the stick didn't keep its letter"; exit 1; }
+          echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
 
       - uses: actions/upload-artifact@v4
         if: always()

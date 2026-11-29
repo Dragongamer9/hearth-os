@@ -98,6 +98,11 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     for d in ["/data/apps", "/data/games"] {
         own(Path::new(d), 1000, 1000);
     }
+    // ProgramData (Linux's /var/lib) on the data partition too: what apps share between people, kept across updates.
+    let _ = std::fs::create_dir_all("/data/programdata/hearth");
+    if !mount("/data/programdata", "/var/lib", "", libc::MS_BIND) {
+        said.push("couldn't put ProgramData at /var/lib".into());
+    }
     // Users in Linux's own place too (/home), for programs that look there.
     if !mount("/data/home", "/home", "", libc::MS_BIND) {
         said.push("couldn't put Users at /home".into());
