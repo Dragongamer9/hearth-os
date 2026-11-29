@@ -64,16 +64,26 @@ jobs:
           if [ $code -ne 0 ]; then awk 'BEGIN{ORS="%0A"} {print}' toolchain.out | sed 's/^/::error title=Toolchain::/'; echo; exit 1; fi
           echo "::notice title=Toolchain::$(tail -1 toolchain.out)"
 
+      # The C groundwork is kept after every run, even a failed one: each library built has its own stamp (its recipe
+      # line), so the next run builds only what's new or changed.
       - name: Kept from earlier builds (the C groundwork)
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: out/sysroot
-          key: scratch-cbase-${{ hashFiles('os-bases/scratch/recipes/list', 'os-bases/scratch/cbase.sh', 'os-bases/scratch/toolchain.sh') }}
+          key: scratch-cbase-${{ hashFiles('os-bases/scratch/toolchain.sh') }}-${{ github.run_id }}
+          restore-keys: scratch-cbase-${{ hashFiles('os-bases/scratch/toolchain.sh') }}-
 
       - name: The C groundwork, from source (libinput, xkbcommon, pixman, wayland, libdrm, seatd, Mesa)
         run: |
           os-bases/scratch/cbase.sh out 2>&1 | tee cbase.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -B2 -A14 -iE '(^|[^a-z])error' cbase.log || tail -40 cbase.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
           grep '^::notice' cbase.log | sed 's/^::notice title=[^:]*:://' | head -12 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Downloads not checked yet::/'; echo
+
+      - name: Keep the C groundwork for next time
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: out/sysroot
+          key: scratch-cbase-${{ hashFiles('os-bases/scratch/toolchain.sh') }}-${{ github.run_id }}
 
       - name: Build
         run: |

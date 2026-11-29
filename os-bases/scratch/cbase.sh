@@ -72,7 +72,8 @@ fetch() { # url sha256 -> unpacked folder
 
 while read -r name version url sha build args; do
   case "$name" in ''|'#'*) continue ;; esac
-  stamp="$sys/.built-$name-$version"
+  # Kept from an earlier run only when its recipe line (and this script) are the same.
+  stamp="$sys/.built-$name-$version-$(printf '%s\n' "$name $version $url $sha $build $args" | cat - "$0" | sha1sum | cut -c1-10)"
   [ -f "$stamp" ] && { echo "$name $version: kept from before"; continue; }
   echo "::group::$name $version"
   if [ "$build" = kernel ]; then
@@ -105,7 +106,7 @@ while read -r name version url sha build args; do
           echo "error: $name's meson setup failed:"; tail -25 meson-setup.log; tail -25 build/meson-logs/meson-log.txt 2>/dev/null; exit 1
         fi
         if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1; then
-          echo "error: $name didn't build:"; grep -B2 -A8 -E 'error|Error' ninja.log | head -60; exit 1
+          echo "error: $name didn't build:"; grep -E -A8 'error:|FAILED:' ninja.log | grep -vE '^/.*hearth-g(cc|\+\+) ' | head -60; exit 1
         fi
         DESTDIR="$sys" ninja -C build install >/dev/null ;;
     esac
