@@ -19,7 +19,9 @@ fn fail<T>(s: impl Into<String>) -> Result<T, Fail> {
 
 pub const USAGE: &str = "usage: hearth-files list PATH [--hidden] | places | this-pc | letter-set KEY LETTER | cdrive | mkdir PATH | \
 rename PATH NEWNAME | trash PATH... | restore PATH... | untrash PATH... | empty-trash | delete PATH... | new-file PATH | \
-recent | bookmarks | bookmark-add PATH [LABEL] | bookmark-remove PATH | prefs | prefs-set JSON  (Rust, stage 1: PARITY.md)";
+recent | bookmarks | bookmark-add PATH [LABEL] | bookmark-remove PATH | prefs | prefs-set JSON | \
+copy|move SRC... DEST [--decide JSON] [--default rename|replace|skip] | conflicts SRC... DEST | link SRC... DEST | \
+watch [--once] PATH  (Rust: PARITY.md)";
 
 // ---------------------------------------------------------------------- where things are
 pub fn home() -> String {
@@ -1248,6 +1250,22 @@ fn prefs_set(text: &str) -> R {
     r.map(|_| json!({"ok": true})).map_err(|e| Fail::Say(friendly(&e, None)))
 }
 
+// what transfer.rs uses
+pub fn basename_of(p: &str) -> String { basename(p) }
+pub fn dirname_of(p: &str) -> String { dirname(p) }
+pub fn join_of(a: &str, b: &str) -> String { join(a, b) }
+pub fn norm_of(p: &str) -> String { norm(p) }
+pub fn abspath_of(p: &str) -> String { abspath(p) }
+pub fn realpath_of(p: &str) -> String { realpath(p) }
+pub fn under_of(p: &str, r: &str) -> bool { under(p, r) }
+pub fn unique_of(p: &str) -> String { unique(p) }
+pub fn entry_of(p: &str) -> Option<Value> { entry(p, &basename(p)) }
+pub fn remove_of(p: &str) -> std::io::Result<()> { remove(p) }
+pub fn friendly_of(e: &std::io::Error, p: Option<&str>) -> String { friendly(e, p) }
+pub fn check_writable_of(p: &str, root: bool) -> Result<String, Fail> { check_writable(p, root) }
+pub fn media_bases_of() -> Vec<String> { media_bases() }
+pub fn free_of(p: &str) -> Option<u64> { free_space(p).0.as_u64() }
+
 pub fn run(args: &[String]) -> R {
     let c = args.first().map(String::as_str).unwrap_or("");
     let rest = &args[args.len().min(1)..];
@@ -1286,6 +1304,12 @@ pub fn run(args: &[String]) -> R {
             write_bookmarks(&read_bookmarks().into_iter().filter(|b| b.0 != p).collect::<Vec<_>>())?;
             Ok(json!({"ok": true}))
         }
+        ("copy", n) if n >= 2 => crate::transfer::command(rest, false),
+        ("move", n) if n >= 2 => crate::transfer::command(rest, true),
+        ("conflicts", n) if n >= 2 => crate::transfer::conflicts(&rest[..n - 1], &rest[n - 1]),
+        ("link", n) if n >= 2 => crate::transfer::links(&rest[..n - 1], &rest[n - 1]),
+        ("watch", 1) => crate::transfer::watch(&rest[0], false),
+        ("watch", 2) if rest[0] == "--once" => crate::transfer::watch(&rest[1], true),
         ("prefs", _) => Ok(settings_file::read_json(&prefs_file())),
         ("prefs-set", 1) => prefs_set(&rest[0]),
         _ => Err(Fail::Usage),

@@ -4,6 +4,7 @@
 //! in your home folder, on USB drives and SD cards (/run/media/$USER, /media/$USER) and in /tmp.
 
 mod files;
+mod transfer;
 
 #[path = "../../hearth-core/src/settings_file.rs"]
 #[allow(dead_code)]

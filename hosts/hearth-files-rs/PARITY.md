@@ -22,8 +22,8 @@ owner says). `tests/parity.py` runs both on the same folders and compares every 
 - [x] prefs, prefs-set (merged under the lock, .bak kept: settings_file.rs)
 
 ## Stage 2: copying and the details
-- [ ] copy, move (with --decide / --default, progress lines, stopping cleanly), conflicts, link
-- [ ] watch (inotify: a folder's changes as they happen)
+- [x] copy, move (with --decide / --default, progress lines, stopping cleanly), conflicts, link
+- [x] watch (inotify: a folder's changes as they happen) — not yet: network folders (polled), watch --mounts
 - [ ] info, props, count, checksum, chmod, peek
 - [ ] search
 - [ ] installed-apps, app-sizes
