@@ -110,7 +110,9 @@ def clean(v):
     if isinstance(v, dict):
         # outside the test's folders (listing /), and folders the commands just changed: times aren't the program's
         outside = isinstance(v.get('path'), str) and not v['path'].startswith(BASE)
-        return {k: clean(x) for k, x in v.items() if k not in VOLATILE and not (k == 'mtime' and (outside or v.get('dir')))}
+        # and files the commands made while running (anything newer than the test folders' own time)
+        made_now = isinstance(v.get('mtime'), int) and v['mtime'] > 1700000000
+        return {k: clean(x) for k, x in v.items() if k not in VOLATILE and not (k == 'mtime' and (outside or made_now or v.get('dir')))}
     if isinstance(v, list):
         return [clean(x) for x in v]
     return v
