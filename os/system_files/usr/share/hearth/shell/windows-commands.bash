@@ -5,7 +5,10 @@
 [ -n "${PS1:-}" ] || return 0 2>/dev/null
 [ "${HEARTH_WINDOWS_COMMANDS:-1}" = 0 ] && return 0 2>/dev/null
 # Settings › System › Drives & folders › Terminal speaks C:\ (files.json "terminalWindows": false turns it off).
-grep -qs '"terminalWindows": *false' "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/files.json" && return 0 2>/dev/null
+# (Read with the shell alone: Hearth from scratch has no grep.)
+__hearth_prefs=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/files.json" 2>/dev/null)
+case "$__hearth_prefs" in *'"terminalWindows": false'*|*'"terminalWindows":false'*) unset __hearth_prefs; return 0 2>/dev/null ;; esac
+unset __hearth_prefs
 
 __hearth_letters=/usr/share/nimbus/desktop/shell/hearth_drive_letters.py
 # A Windows path (C:\Users\me, d:/Games, C:) as the real one; anything else as it is.

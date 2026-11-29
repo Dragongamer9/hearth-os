@@ -99,7 +99,10 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   cbuild "$here/../../hosts/mantel-rs/Cargo.toml"
   # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
   cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
-  cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app || echo "::warning title=Hearth Files::the Files window didn't build"
+  cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app 2>&1 | tee "$out/files-app.log"
+  if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+    { grep -B2 -A14 -E '^error' "$out/files-app.log" || tail -30 "$out/files-app.log"; } | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::warning title=Hearth Files didn'"'"'t build::/'; echo
+  fi
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
