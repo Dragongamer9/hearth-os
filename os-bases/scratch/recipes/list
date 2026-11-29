@@ -1,12 +1,12 @@
 # The C groundwork, built from each project's own source, in this order (cbase.sh). One a line:
 #   name version url sha256 build
 # sha256 "kernelorg" = checked against kernel.org's published list; "first" = not checked yet: the first build prints it, then it's written here (and checked from then on).
-musl             1.2.5   https://musl.libc.org/releases/musl-1.2.5.tar.gz                                                       first  musl
+musl             1.2.5   https://musl.libc.org/releases/musl-1.2.5.tar.gz                                                       a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4  musl
 kernel-headers   6.18.44 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.44.tar.xz                                       kernelorg kernel
-libudev-zero     1.0.3   https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.3.tar.gz                                first  make
-mtdev            1.1.7   https://bitmath.org/code/mtdev/mtdev-1.1.7.tar.bz2                                                     first  autotools
-libevdev         1.13.3  https://www.freedesktop.org/software/libevdev/libevdev-1.13.3.tar.xz                                   first  meson -Dtests=disabled -Ddocumentation=disabled
-libinput         1.27.0  https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.27.0/libinput-1.27.0.tar.gz               first  meson -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Ddocumentation=false -Dinstall-tests=false -Dudev-dir=/usr/lib/udev
-pixman           0.44.2  https://www.cairographics.org/releases/pixman-0.44.2.tar.gz                                            first  meson -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
-xkeyboard-config 2.43    https://www.x.org/releases/individual/data/xkeyboard-config/xkeyboard-config-2.43.tar.xz               first  meson
-libxkbcommon     1.7.0   https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz                                               first  meson -Denable-x11=false -Denable-wayland=false -Denable-docs=false -Denable-tools=false -Denable-xkbregistry=false -Dxkb-config-root=/usr/share/X11/xkb
+libudev-zero     1.0.3   https://github.com/illiliti/libudev-zero/archive/refs/tags/1.0.3.tar.gz                                0bd89b657d62d019598e6c7ed726ff8fed80e8ba092a83b484d66afb80b77da5  make
+mtdev            1.1.7   https://bitmath.org/code/mtdev/mtdev-1.1.7.tar.bz2                                                     a107adad2101fecac54ac7f9f0e0a0dd155d954193da55c2340c97f2ff1d814e  autotools
+libevdev         1.13.3  https://www.freedesktop.org/software/libevdev/libevdev-1.13.3.tar.xz                                   abf1aace86208eebdd5d3550ffded4c8d73bb405b796d51c389c9d0604cbcfbf  meson -Dtests=disabled -Ddocumentation=disabled
+libinput         1.27.0  https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.27.0/libinput-1.27.0.tar.gz               b11b900bf88ef68fe688c107226bb453ef26faf461ae2dcf9690b00009d660a6  meson -Dlibwacom=false -Ddebug-gui=false -Dtests=false -Ddocumentation=false -Dinstall-tests=false -Dudev-dir=/usr/lib/udev
+pixman           0.44.2  https://www.cairographics.org/releases/pixman-0.44.2.tar.gz                                            6349061ce1a338ab6952b92194d1b0377472244208d47ff25bef86fc71973466  meson -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
+xkeyboard-config 2.43    https://www.x.org/releases/individual/data/xkeyboard-config/xkeyboard-config-2.43.tar.xz               c810f362c82a834ee89da81e34cd1452c99789339f46f6037f4b9e227dd06c01  meson
+libxkbcommon     1.7.0   https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz                                               65782f0a10a4b455af9c6baab7040e2f537520caa2ec2092805cdfd36863b247  meson -Denable-x11=false -Denable-wayland=false -Denable-docs=false -Denable-tools=false -Denable-xkbregistry=false -Dxkb-config-root=/usr/share/X11/xkb

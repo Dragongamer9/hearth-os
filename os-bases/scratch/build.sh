@@ -75,7 +75,7 @@ if [ -f "$sys/usr/lib/libinput.a" ]; then
   PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_ALL_STATIC=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
   cargo build --release --manifest-path "$here/inputcheck/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target-c"
 else
-  echo "no C groundwork (cbase.sh): hearth-inputcheck isn't built"
+  echo "::warning title=hearth-inputcheck::not built: there's no $sys/usr/lib/libinput.a ($(ls "$sys/usr/lib" 2>/dev/null | tr '\n' ' '))"
 fi
 echo "::endgroup::"
 

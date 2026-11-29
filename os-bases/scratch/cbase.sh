@@ -57,7 +57,15 @@ while read -r name version url sha build args; do
       meson)
         # shellcheck disable=SC2086
         CC="$CC" meson setup build --prefix=/usr --libdir=lib --default-library=static --buildtype=release $args >/dev/null
-        ninja -C build >/dev/null && DESTDIR="$sys" ninja -C build install >/dev/null ;;
+        ninja -C build >/dev/null && DESTDIR="$sys" ninja -C build install >/dev/null
+        # libinput only builds itself as a shared library: its static one is made from the same compiled parts,
+        # for Hearth's static programs.
+        if [ "$name" = libinput ] && [ ! -f "$sys/usr/lib/libinput.a" ]; then
+          rm -rf parts && mkdir parts
+          k=0; for a in $(find build -name 'lib*.a'); do k=$((k+1)); mkdir "parts/$k"; (cd "parts/$k" && ar x "../../$a"); done
+          ar rcs "$sys/usr/lib/libinput.a" $(find build -path '*libinput.so.p/*.o') $(find parts -name '*.o')
+          echo "made libinput.a ($(ar t "$sys/usr/lib/libinput.a" | wc -l) parts)"
+        fi ;;
     esac
     cd "$here"
   fi
