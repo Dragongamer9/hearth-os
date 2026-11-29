@@ -153,6 +153,27 @@ class FocusModeTest(Base):
         self.assertGreater(out.moved[0], 0)
         self.assertIn("'foot' in front: desktop controls on", self.padlog())
 
+    def test_rust_apps_own_lb_rb_on_mantel(self):
+        # Nov 29: in Settings' (or the Store's, Notes') controller layout, LB / RB are its pages, never Alt+Tab.
+        for app in ('hearth-settings', 'hearth-store', 'hearth-notes'):
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            for b in ('lb', 'rb', 'a', 'b', 'up'):
+                press(pad, b)
+            self.assertEqual(out.log, [], '%s reads these buttons itself: nothing typed, no Alt+Tab' % app)
+        # A tabbed one (Task Manager): LB / RB are its tabs.
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'hearth-tasks'})
+        press(pad, 'rb')
+        self.assertIn(('KEY_LEFTCTRL', True), out.log)
+        self.assertIn(('KEY_PAGEDOWN', True), out.log)
+        self.assertNotIn(('KEY_LEFTALT', True), out.log)
+        # Any other window: LB / RB still switch windows.
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'foot'})
+        press(pad, 'rb')
+        self.assertIn(('KEY_LEFTALT', True), out.log)
+
     def test_switch_releases_what_was_held(self):
         pad, out = self.make()
         pad.command({'cmd': 'focus', 'app': 'foot'})
