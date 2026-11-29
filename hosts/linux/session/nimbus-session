@@ -1576,6 +1576,20 @@ SHIM
     # (--xwayland-count 2, as gamescope-session-steam does); without it Steam's games never start.
     export STEAM_MULTIPLE_XWAYLANDS=1 STEAM_GAMESCOPE_VRR_SUPPORTED=1 STEAM_ENABLE_VOLUME_HANDLER=1 SRT_URLOPEN_PREFER_STEAM=1 \
       STEAM_DISABLE_MANGOAPP_ATOM_WORKAROUND=1 ENABLE_GAMESCOPE_WSI=1 SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0 HEARTH_STEAM_MODE=1
+    # Games starting (the owner, Nov 29: "Steam games having a hard time launching"): what gamescope-session-plus does
+    # for every game and Hearth didn't. Games and Proton (esync, big games' many files) run out of open files at
+    # Debian's 1024 ("Too many open files", a game that closes or hangs as it starts): the limit goes up to 524288, as
+    # SteamOS's, or as far as this session may (never fatal: Steam starts the same way if it can't). Mesa's Vulkan on
+    # Xwayland waits for each frame's buffers to go idle before handing them to gamescope, which can hang a game's
+    # first frames: vk_xwayland_wait_ready=false, as SteamOS. vkd3d-proton's swap chain latency (older vkd3d set it
+    # too low: a game stuck or stuttering at its first frames). Each is only a default: one you set yourself stays.
+    ulimit -n 524288 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || :
+    export vk_xwayland_wait_ready="${vk_xwayland_wait_ready:-false}" VKD3D_SWAPCHAIN_LATENCY_FRAMES="${VKD3D_SWAPCHAIN_LATENCY_FRAMES:-3}"
+    # The rest of what SteamOS tells Steam (its Settings' tearing, scaling and drive options, its keyboard in Qt
+    # and GTK apps, Steam leaving the sound output to WirePlumber).
+    export STEAM_ALLOW_DRIVE_UNMOUNT=1 STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1 STEAM_GAMESCOPE_HAS_TEARING_SUPPORT=1 \
+      STEAM_GAMESCOPE_TEARING_SUPPORTED=1 STEAM_GAMESCOPE_DYNAMIC_FPSLIMITER=1 STEAM_GAMESCOPE_NIS_SUPPORTED=1 \
+      STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1 STEAM_USE_DYNAMIC_VRS=1 QT_IM_MODULE="${QT_IM_MODULE:-steam}" GTK_IM_MODULE="${GTK_IM_MODULE:-Steam}"
     if [ -n "$sextra" ]; then export STEAM_USE_MANGOAPP=1 STEAM_MANGOAPP_PRESETS_SUPPORTED=1 MANGOHUD_CONFIGFILE="$RUN/hearth-steam-mangohud.conf"; : >"$MANGOHUD_CONFIGFILE"; fi
     if [ -n "$shost" ]; then
       python3 "$STEAM_SEATS" host -- gamescope -e -f --xwayland-count 2 $NIMBUS_GAMESCOPE_ARGS -- "$@" -gamepadui -steamos3 -steampal $sgarg
