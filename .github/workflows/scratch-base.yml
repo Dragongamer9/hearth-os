@@ -20,14 +20,14 @@ concurrency:
 jobs:
   boot:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 >/dev/null
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
@@ -52,11 +52,23 @@ jobs:
             out/brush
           key: scratch-tools-3-musl
 
+      - name: Kept from earlier builds (Hearth's toolchain)
+        uses: actions/cache@v4
+        with:
+          path: out/toolchain
+          key: scratch-toolchain-${{ hashFiles('os-bases/scratch/toolchain.sh') }}
+
+      - name: Hearth's toolchain, from source (GCC, binutils, musl)
+        run: |
+          os-bases/scratch/toolchain.sh out 2>&1 | tail -80 > toolchain.out; code=${PIPESTATUS[0]}
+          if [ $code -ne 0 ]; then awk 'BEGIN{ORS="%0A"} {print}' toolchain.out | sed 's/^/::error title=Toolchain::/'; echo; exit 1; fi
+          echo "::notice title=Toolchain::$(tail -1 toolchain.out)"
+
       - name: Kept from earlier builds (the C groundwork)
         uses: actions/cache@v4
         with:
           path: out/sysroot
-          key: scratch-cbase-${{ hashFiles('os-bases/scratch/recipes/list', 'os-bases/scratch/cbase.sh') }}
+          key: scratch-cbase-${{ hashFiles('os-bases/scratch/recipes/list', 'os-bases/scratch/cbase.sh', 'os-bases/scratch/toolchain.sh') }}
 
       - name: The C groundwork, from source (musl, libinput, xkbcommon, pixman)
         run: |

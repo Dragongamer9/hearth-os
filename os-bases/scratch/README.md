@@ -25,10 +25,15 @@ owner says it's ready. Hearth OS stays on Debian until then.
    that works like bash) as /bin/sh, users (root and hearth), the network set up by the kernel (ip=dhcp), and
    hearth-init's service manager (`/etc/hearth/services/*.service`: run =, restart =; started again when they
    stop, waiting longer each time). Next: sudo-rs with sign-in (PAM), logs.
-5. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
-6. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
-7. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
-8. A spare device (the owner's pick), then side by side with the Debian edition.
+5. **Hearth's own toolchain and the C groundwork** (now): GCC (C, C++) and binutils for musl, built from source
+   (`toolchain.sh`, musl-cross-make pinned; about 45 minutes once, then kept), then the C libraries the desktop needs
+   (`recipes/list`, `cbase.sh`: kernel headers, libudev-zero, mtdev, libevdev, libinput, pixman, xkeyboard-config,
+   xkbcommon), each download checked against its recorded sha256. Programs that use C libraries are linked to them
+   dynamically (Mesa loads drivers while running); the start-up tools stay single static files.
+6. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
+7. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
+8. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
+9. A spare device (the owner's pick), then side by side with the Debian edition.
 
 ## What's Rust
 
