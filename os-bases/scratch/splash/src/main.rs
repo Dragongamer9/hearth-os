@@ -5,7 +5,7 @@
 
 use std::os::unix::io::{AsFd, BorrowedFd};
 
-use drm::buffer::DrmFourcc;
+use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{connector, Device as ControlDevice};
 use drm::Device;
 
