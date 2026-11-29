@@ -16,7 +16,10 @@ owner says it's ready. Hearth OS stays on Debian until then.
    in a small startup image; QEMU boots it on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
 2. **No C at all in Hearth's own programs**: today they use musl (C) underneath, like every Rust program on Linux;
    Eyra (Rust in place of the C library) takes it out.
-3. A shell, users and sign-in (sudo-rs), networking, logs, a service manager in Rust.
+3. A shell, users and sign-in (sudo-rs), networking, logs, a service manager in Rust. Started: brush (a Rust shell
+   that works like bash) as /bin/sh, users (root and hearth), the network set up by the kernel (ip=dhcp), and
+   hearth-init's service manager (`/etc/hearth/services/*.service`: run =, restart =; started again when they
+   stop, waiting longer each time). Next: sudo-rs with sign-in (PAM), logs.
 4. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
 5. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
 6. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.

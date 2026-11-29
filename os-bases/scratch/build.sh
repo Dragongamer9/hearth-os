@@ -6,12 +6,14 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$(realpath -m "${1:-$here/out}")"
 mkdir -p "$out"
-KERNEL="${KERNEL:-6.18.44}"
+KERNEL="$(awk '$1=="version"{print $2}' "$here/kernel.config")"
 UUTILS="${UUTILS:-}"   # empty: the newest on crates.io (written down in the build notes)
+BRUSH="${BRUSH:-}"
 jobs="$(nproc)"
 
 echo "::group::Kernel $KERNEL"
-if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-version" 2>/dev/null)" != "$KERNEL" ]; then
+want="$(sha256sum "$here/kernel.config" | cut -c1-16)"
+if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" != "$want" ]; then
   major="${KERNEL%%.*}"
   cd "$out"
   curl -fsSLO "https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL}.tar.xz"
@@ -22,12 +24,12 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-version" 2>/dev/null)" != "$
   cd "linux-${KERNEL}"
   make -s x86_64_defconfig
   make -s kvm_guest.config
-  scripts/config --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable BLK_DEV_INITRD --enable RD_GZIP \
-                 --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE --enable TMPFS
+  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2}' "$here/kernel.config" | xargs scripts/config
   make -s olddefconfig
   make -s -j"$jobs" bzImage
   cp arch/x86/boot/bzImage "$out/bzImage"
   echo "$KERNEL" > "$out/kernel-version"
+  echo "$want" > "$out/kernel-built-from"
   cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
 fi
 echo "::endgroup::"
@@ -45,10 +47,19 @@ fi
 "$out/uutils/bin/coreutils" --version | head -1 | tee "$out/uutils-version"
 echo "::endgroup::"
 
+echo "::group::brush, the shell (Rust)"
+if [ ! -x "$out/brush/bin/brush" ]; then
+  ver=()
+  [ -n "$BRUSH" ] && ver=(--version "$BRUSH")
+  cargo install brush-shell "${ver[@]}" --locked --root "$out/brush" --target x86_64-unknown-linux-musl
+fi
+"$out/brush/bin/brush" --version | head -1 | tee "$out/brush-version"
+echo "::endgroup::"
+
 echo "::group::Start-up image"
 root="$out/root"
 rm -rf "$root"
-mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,etc}
+mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services}
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
@@ -56,6 +67,16 @@ for cmd in $("$out/uutils/bin/coreutils" --list); do
   [ "$cmd" = "[" ] && continue
   ln -sf coreutils "$root/bin/$cmd"
 done
+cp "$out/brush/bin/brush" "$root/bin/brush"
+ln -sf brush "$root/bin/sh"
+ln -sf brush "$root/bin/bash"
+# Users: root and the person (hearth).
+printf 'root:x:0:0:root:/root:/bin/sh\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/sh\n' > "$root/etc/passwd"
+printf 'root:x:0:\nwheel:x:10:hearth\nhearth:x:1000:\n' > "$root/etc/group"
+# The network: the kernel asks for an address (ip=dhcp); QEMU's names server.
+printf 'nameserver 10.0.2.3\n' > "$root/etc/resolv.conf"
+printf '127.0.0.1 localhost\n127.0.1.1 hearth\n' > "$root/etc/hosts"
+cp "$here"/services/*.service "$root/etc/hearth/services/"
 printf 'NAME="Hearth"\nID=hearth\nPRETTY_NAME="Hearth (from scratch, test)"\n' > "$root/etc/os-release"
 (cd "$root" && find . | cpio -o -H newc --quiet | gzip -9) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"

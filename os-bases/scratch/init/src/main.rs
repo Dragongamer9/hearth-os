@@ -6,6 +6,8 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
+mod services;
+
 use std::ffi::CString;
 use std::io::{BufRead, Write};
 use std::process::Command;
@@ -48,15 +50,33 @@ fn run(program: &str, args: &[&str]) -> bool {
     }
 }
 
-/// Collects finished programs so they don't pile up (PID 1's job).
+/// Collects finished programs that aren't ours to watch, so they don't pile up (PID 1's job). Our own services are
+/// collected by the service manager.
 fn reap() {
+    // Only programs whose parent was lost (they became PID 1's) and have finished: waitid with WNOWAIT first, so a
+    // service the manager is watching is left for it.
     loop {
-        let mut status = 0;
-        let pid = unsafe { libc::waitpid(-1, &mut status, libc::WNOHANG) };
-        if pid <= 0 {
+        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+        let r = unsafe { libc::waitid(libc::P_ALL, 0, &mut info, libc::WEXITED | libc::WNOHANG | libc::WNOWAIT) };
+        let pid = unsafe { info.si_pid() };
+        if r != 0 || pid == 0 {
             break;
         }
+        if WATCHED.with(|w| w.borrow().contains(&(pid as u32))) {
+            break;
+        }
+        let mut status = 0;
+        unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG) };
     }
+}
+
+thread_local! {
+    /// Process numbers the service manager (or the console shell) is watching.
+    static WATCHED: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn watch(pids: impl Iterator<Item = u32>) {
+    WATCHED.with(|w| *w.borrow_mut() = pids.collect());
 }
 
 fn power_off() -> ! {
@@ -71,7 +91,7 @@ fn power_off() -> ! {
     }
 }
 
-fn checks() -> bool {
+fn checks(manager: &mut services::Manager) -> bool {
     let mut ok = true;
     say("start-up checks:");
     say(&format!("kernel {}", read("/proc/sys/kernel/osrelease")));
@@ -85,7 +105,109 @@ fn checks() -> bool {
     }
     // Writing and reading a file in memory.
     ok &= std::fs::write("/tmp/hello", "hearth").is_ok() && read("/tmp/hello") == "hearth";
+    // The shell (brush, Rust): sums, loops, pipes.
+    say("$ sh -c 'echo $((6 * 7)); for i in 1 2 3; do echo -n $i; done; echo; echo hearth | tr a-z A-Z'");
+    match Command::new("/bin/sh").args(["-c", "echo $((6 * 7)); for i in 1 2 3; do echo -n $i; done; echo; echo hearth | tr a-z A-Z"]).output() {
+        Ok(out) => {
+            let text = String::from_utf8_lossy(&out.stdout).to_string();
+            for l in text.lines() {
+                say(&format!("  {l}"));
+            }
+            let good = text.lines().collect::<Vec<_>>() == ["42", "123", "HEARTH"];
+            if !good {
+                say(&format!("  the shell said something else: {:?} {}", text, String::from_utf8_lossy(&out.stderr)));
+            }
+            ok &= good;
+        }
+        Err(e) => {
+            say(&format!("couldn't run the shell: {e}"));
+            ok = false;
+        }
+    }
+    // Users.
+    say("$ id; whoami");
+    ok &= run("/bin/id", &[]);
+    ok &= run("/bin/whoami", &[]);
+    // The service manager: the heartbeat service writes the time every second; stopped, it's started again.
+    for _ in 0..30 {
+        manager.tick();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let beat = read("/run/heartbeat");
+    say(&format!("heartbeat service wrote: {beat}"));
+    ok &= !beat.is_empty();
+    if let Some(pid) = manager.pid("heartbeat") {
+        unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+        for _ in 0..30 {
+            manager.tick();
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let again = manager.pid("heartbeat");
+        say(&format!("stopped the heartbeat (process {pid}); it's running again as {again:?}"));
+        ok &= again.is_some_and(|p| p != pid);
+    } else {
+        say("the heartbeat service isn't running");
+        ok = false;
+    }
+    for l in manager.log.drain(..) {
+        say(&format!("services: {l}"));
+    }
+    // The network: the kernel set it up (ip=dhcp); fetch a page from the internet.
+    say("network:");
+    for l in read("/proc/net/route").lines().take(3) {
+        say(&format!("  {l}"));
+    }
+    match fetch("example.com", 80) {
+        Ok(first) => say(&format!("  http://example.com answered: {first}")),
+        Err(e) => {
+            // The build machines may not let the virtual machine out; say so, but don't fail the boot for it.
+            say(&format!("  couldn't reach the internet: {e}"));
+        }
+    }
     ok
+}
+
+/// The first line of a web page's answer (plain HTTP, std only).
+fn fetch(host: &str, port: u16) -> Result<String, String> {
+    use std::io::Read;
+    use std::net::ToSocketAddrs;
+    let addr = (host, port).to_socket_addrs().map_err(|e| format!("can't look up {host}: {e}"))?.next().ok_or("no address")?;
+    let mut s = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
+    s.set_read_timeout(Some(std::time::Duration::from_secs(5))).map_err(|e| e.to_string())?;
+    s.write_all(format!("HEAD / HTTP/1.0\r\nHost: {host}\r\n\r\n").as_bytes()).map_err(|e| e.to_string())?;
+    let mut buf = [0u8; 256];
+    let n = s.read(&mut buf).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string())
+}
+
+/// The console: the shell (brush), started again whenever it's closed. Services keep running alongside.
+fn console(manager: &mut services::Manager) -> ! {
+    say("starting the shell on the console (exit closes it; a new one starts)");
+    loop {
+        let mut shell = match Command::new("/bin/sh").arg("-l").spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                say(&format!("couldn't start the shell ({e}); the simple prompt instead"));
+                prompt();
+            }
+        };
+        loop {
+            manager.tick();
+            for l in manager.log.drain(..) {
+                say(&format!("services: {l}"));
+            }
+            watch(manager_pids(manager).chain(std::iter::once(shell.id())));
+            reap();
+            if let Ok(Some(_)) = shell.try_wait() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+}
+
+fn manager_pids(m: &services::Manager) -> impl Iterator<Item = u32> + '_ {
+    m.names().filter_map(|n| m.pid(n))
 }
 
 fn prompt() -> ! {
@@ -132,6 +254,12 @@ fn main() {
     std::env::set_var("PATH", "/bin");
     std::env::set_var("HOME", "/root");
     say("Hearth (from scratch) is up");
+    let (list, problems) = services::load(std::path::Path::new("/etc/hearth/services"));
+    for p in problems {
+        say(&format!("services: {p}"));
+    }
+    let mut manager = services::Manager::new(list);
+    manager.start_all();
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
     // hearth.test=1 in /proc/cmdline.
     let cmdline = read("/proc/cmdline");
@@ -139,12 +267,12 @@ fn main() {
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
     if test {
-        if checks() {
+        if checks(&mut manager) {
             say("HEARTH-BOOT-OK");
         } else {
             say("HEARTH-BOOT-FAILED");
         }
         power_off();
     }
-    prompt();
+    console(&mut manager);
 }
