@@ -17,6 +17,9 @@ serde_json = { version = "1", features = ["preserve_order"] }
 libc = "0.2"
 # The same file-name-to-type table idea as Python's mimetypes (with hearth-files' own EXTRA_TYPES first).
 mime_guess = "2"
+# What settings_file.rs (hearth-core's safe settings writer) uses.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+sha1_smol = "1"
 
 [profile.release]
 opt-level = "s"
