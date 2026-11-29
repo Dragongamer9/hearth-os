@@ -99,10 +99,12 @@ while read -r name version url sha build args; do
         make -s -j"$jobs" && make -s install DESTDIR="$sys" ;;
       meson)
         # shellcheck disable=SC2086
-        if ! meson setup build --cross-file "$cross" --prefix=/usr --libdir=lib --default-library=both --buildtype=release $args > meson-setup.log 2>&1; then
+        # Meson looks up Hearth's libraries from the cross file and the build machine's own tools (wayland-scanner)
+        # from the machine, so the folder settings above are left out for it.
+        if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR meson setup build --cross-file "$cross" --prefix=/usr --libdir=lib --default-library=both --buildtype=release $args > meson-setup.log 2>&1; then
           echo "error: $name's meson setup failed:"; tail -25 meson-setup.log; tail -25 build/meson-logs/meson-log.txt 2>/dev/null; exit 1
         fi
-        if ! ninja -C build > ninja.log 2>&1; then
+        if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1; then
           echo "error: $name didn't build:"; grep -B2 -A8 -E 'error|Error' ninja.log | head -60; exit 1
         fi
         DESTDIR="$sys" ninja -C build install >/dev/null ;;

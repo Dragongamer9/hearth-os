@@ -89,20 +89,19 @@ jobs:
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
             -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1" > boot.log 2>&1 &
           qemu=$!
-          # When the start-up picture is up, take a screenshot.
+          # A screenshot when the start-up picture is up, and another when Firehold shows the first window.
+          shot() { python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump $1.ppm\n'); time.sleep(2); s.close()"; }
           for _ in $(seq 300); do
-            if grep -q SPLASH-SHOWN boot.log; then
-              sleep 2
-              python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump splash.ppm\n'); time.sleep(2); s.close()"
-              break
-            fi
+            if [ ! -f splash.ppm ] && grep -q SPLASH-SHOWN boot.log; then sleep 2; shot splash; fi
+            if [ ! -f firehold.ppm ] && grep -q FIREHOLD-SHOWN boot.log; then sleep 1; shot firehold; fi
             kill -0 $qemu 2>/dev/null || break
             sleep 1
           done
           wait $qemu || true
           [ -f splash.ppm ] && pnmtopng splash.ppm > hearth-scratch-splash.png && echo "::notice title=Screen::the start-up picture was captured (hearth-scratch-splash.png)"
+          [ -f firehold.ppm ] && pnmtopng firehold.ppm > hearth-scratch-firehold.png && echo "::notice title=Screen::Firehold with the first window was captured (hearth-scratch-firehold.png)"
           echo "::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), $(cat out/brush-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)"
-          grep '\[hearth-' boot.log | tr -d '\r' | head -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
+          grep '\[hearth-' boot.log | tr -d '\r' | head -110 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else

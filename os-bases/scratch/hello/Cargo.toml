@@ -1,0 +1,16 @@
+[package]
+name = "hearth-hello"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "The first window in Hearth from scratch: a Wayland app (Rust) shown by Firehold"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+smithay-client-toolkit = { version = "0.19", default-features = false }
+wayland-client = "0.31"
+fontdue = "0.9"
+
+[profile.release]
+opt-level = "s"
+strip = true

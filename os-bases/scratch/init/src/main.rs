@@ -171,6 +171,10 @@ fn checks(manager: &mut services::Manager) -> bool {
         say("$ hearth-inputcheck");
         ok &= run("/bin/hearth-inputcheck", &[]);
     }
+    // The desktop's groundwork: Firehold (Hearth's compositor, Rust) on the graphics card, showing the first window.
+    if std::path::Path::new("/bin/firehold-comp").exists() && std::path::Path::new("/dev/dri/card0").exists() {
+        ok &= firehold();
+    }
     // The logs.
     std::thread::sleep(std::time::Duration::from_millis(1500));
     let beats = read("/run/log/heartbeat.log");
@@ -241,6 +245,72 @@ fn checks(manager: &mut services::Manager) -> bool {
 }
 
 /// The first line of a web page's answer (plain HTTP, std only).
+/// seatd hands out the screen and input devices; Firehold takes them and starts hearth-hello in a window. Says
+/// FIREHOLD-SHOWN once the window has drawn (the build machine takes its picture then), and stops both afterwards.
+fn firehold() -> bool {
+    use std::process::Stdio;
+    let runtime = "/run/hearth-session";
+    let _ = std::fs::create_dir_all(runtime);
+    let _ = std::fs::set_permissions(runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    say("$ seatd; firehold-comp --tty-udev --no-xwayland -- hearth-hello");
+    let seatd = Command::new("/bin/seatd").stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let log = match std::fs::File::create("/run/log/firehold.log") {
+        Ok(f) => f,
+        Err(e) => {
+            say(&format!("couldn't write Firehold's log: {e}"));
+            return false;
+        }
+    };
+    let comp = Command::new("/bin/firehold-comp")
+        .args(["--tty-udev", "--no-xwayland", "--", "/bin/hearth-hello"])
+        .env("XDG_RUNTIME_DIR", runtime)
+        .env("LIBSEAT_BACKEND", "seatd")
+        // The virtual graphics card here has no 3D: Mesa draws in software onto it.
+        .env("MESA_LOADER_DRIVER_OVERRIDE", "kms_swrast")
+        .env("FIREHOLD_LOG", "info")
+        .env("NO_COLOR", "1")
+        .stdout(log.try_clone().map(Stdio::from).unwrap_or(Stdio::null()))
+        .stderr(Stdio::from(log))
+        .spawn();
+    let mut comp = match comp {
+        Ok(c) => c,
+        Err(e) => {
+            say(&format!("couldn't start Firehold: {e}"));
+            return false;
+        }
+    };
+    let mut shown = false;
+    for _ in 0..300 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        if read("/run/log/firehold.log").contains("HELLO-SHOWN") {
+            shown = true;
+            break;
+        }
+        if let Ok(Some(_)) = comp.try_wait() {
+            break;
+        }
+    }
+    if shown {
+        say("FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window");
+        std::thread::sleep(std::time::Duration::from_secs(6));
+    } else {
+        say("Firehold didn't show the window; its log:");
+    }
+    let text = read("/run/log/firehold.log");
+    let lines: Vec<&str> = text.lines().collect();
+    for l in lines.iter().skip(lines.len().saturating_sub(if shown { 8 } else { 40 })) {
+        say(&format!("  {l}"));
+    }
+    let _ = comp.kill();
+    let _ = comp.wait();
+    if let Ok(mut s) = seatd {
+        let _ = s.kill();
+        let _ = s.wait();
+    }
+    shown
+}
+
 fn fetch(host: &str, port: u16) -> Result<String, String> {
     use std::io::Read;
     use std::net::ToSocketAddrs;

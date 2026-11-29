@@ -68,17 +68,31 @@ echo "::group::hearth-splash, the start-up screen (Rust, KMS)"
 cargo build --release --manifest-path "$here/splash/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
 echo "::endgroup::"
 
-echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
 sys="$out/sysroot"
-if [ -f "$sys/usr/lib/libinput.so" ]; then
-  # Linked to our musl and the C libraries' shared copies (as the graphics programs are: Mesa loads its drivers
-  # while running, which a single static file can't).
+# Rust programs on the C groundwork: linked to our musl and the C libraries' shared copies (as the graphics programs
+# are: Mesa loads its drivers while running, which a single static file can't).
+cbuild() { # Cargo.toml, more cargo arguments
+  local manifest="$1"; shift
   CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$out/bin/hearth-gcc" \
   RUSTFLAGS="-C target-feature=-crt-static -C link-self-contained=no -L native=$sys/usr/lib -L native=$sys/lib" \
   PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
-  cargo build --release --manifest-path "$here/inputcheck/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target-c"
+  cargo build --release --manifest-path "$manifest" --target x86_64-unknown-linux-musl --target-dir "$out/target-c" "$@"
+}
+echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
+if [ -f "$sys/usr/lib/libinput.so" ]; then
+  cbuild "$here/inputcheck/Cargo.toml"
 else
   echo "::warning title=hearth-inputcheck::not built: there's no $sys/usr/lib/libinput.so ($(ls "$sys/usr/lib" 2>/dev/null | tr '\n' ' '))"
+fi
+echo "::endgroup::"
+
+echo "::group::Firehold, Hearth's compositor (Rust, Smithay), and hearth-hello, the first window"
+if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
+  # On the screens only (DRM/KMS, libinput, libseat); no XWayland yet.
+  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,egl
+  cbuild "$here/hello/Cargo.toml"
+else
+  echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
 echo "::endgroup::"
 
@@ -101,6 +115,19 @@ if [ -x "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" ]; t
   cp -a "$sys"/lib/*.so* "$root/lib/"
   ln -sf libc.so "$root/lib/ld-musl-x86_64.so.1"
   cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
+fi
+# Firehold, the first window, Mesa's drivers, seatd and a font for the titles.
+rel="$out/target-c/x86_64-unknown-linux-musl/release"
+if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
+  cp "$rel/firehold-comp" "$rel/hearth-hello" "$root/bin/"
+  "$out/toolchain/bin/x86_64-linux-musl-strip" "$root/bin/firehold-comp"
+  cp "$sys/usr/bin/seatd" "$root/bin/"
+  [ -d "$sys/usr/lib/dri" ] && cp -a "$sys/usr/lib/dri" "$root/usr/lib/"
+  [ -d "$sys/usr/lib/gbm" ] && cp -a "$sys/usr/lib/gbm" "$root/usr/lib/"
+  [ -d "$sys/usr/share/drirc.d" ] && mkdir -p "$root/usr/share" && cp -a "$sys/usr/share/drirc.d" "$root/usr/share/"
+  font=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+  [ -f "$font" ] && mkdir -p "$root/usr/share/fonts/truetype/dejavu" && cp "$font" "$root/usr/share/fonts/truetype/dejavu/"
+  du -sh "$root/usr/lib" "$root/bin/firehold-comp"
 fi
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
