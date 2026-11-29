@@ -84,8 +84,8 @@ impl App {
             for x in 0..w {
                 let t = y as f32 / h as f32;
                 let mut c = [(28.0 + 30.0 * t) as u8, (22.0 + 10.0 * t) as u8, (20.0 + 6.0 * t) as u8];
-                let (fx, fy) = ((x as f32 - w as f32 / 2.0) / 60.0, (y as f32 - h as f32 * 0.36) / 90.0);
-                // the flame: a teardrop, wider at the bottom
+                let (fx, fy) = ((x as f32 - w as f32 / 2.0) / 60.0, -(y as f32 - h as f32 * 0.36) / 90.0);
+                // the flame: a teardrop, round at the bottom and pointed at the top
                 let r = (1.0 - fy.clamp(-1.0, 1.0)) * 0.5 * (1.0 - fy.clamp(-1.0, 1.0).abs()).sqrt().max(0.0) * 1.6;
                 if fy.abs() <= 1.0 && fx.abs() <= r {
                     let inner = fx.abs() / r.max(1e-3);

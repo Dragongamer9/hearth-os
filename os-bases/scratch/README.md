@@ -16,7 +16,7 @@ owner says it's ready. Hearth OS stays on Debian until then.
    in a small startup image; QEMU boots it on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
 2. **No C at all in Hearth's own programs**: today they use musl (C) underneath, like every Rust program on Linux;
    Eyra (Rust in place of the C library) takes it out.
-3. **Starting from a disk, with updates that can't stop it starting** (now): `hearth-boot` (our UEFI boot loader,
+3. **Starting from a disk, with updates that can't stop it starting** (done, Nov 29): `hearth-boot` (our UEFI boot loader,
    Rust) and two system slots, a and b (squashfs, read-only), on a GPT disk with the EFI partition and a data
    partition (`disk.sh`). An update goes into the other slot and gets one try; hearth-init makes it the main one
    once it has started, and if it doesn't start, the next start goes back to the old slot by itself (tested on
@@ -25,12 +25,16 @@ owner says it's ready. Hearth OS stays on Debian until then.
    that works like bash) as /bin/sh, users (root and hearth), the network set up by the kernel (ip=dhcp), and
    hearth-init's service manager (`/etc/hearth/services/*.service`: run =, restart =; started again when they
    stop, waiting longer each time). Next: sudo-rs with sign-in (PAM), logs.
-5. **Hearth's own toolchain and the C groundwork** (now): GCC (C, C++) and binutils for musl, built from source
+5. **Hearth's own toolchain and the C groundwork** (done, Nov 29): GCC (C, C++) and binutils for musl, built from source
    (`toolchain.sh`, musl-cross-make pinned; about 45 minutes once, then kept), then the C libraries the desktop needs
    (`recipes/list`, `cbase.sh`: kernel headers, libudev-zero, mtdev, libevdev, libinput, pixman, xkeyboard-config,
-   xkbcommon), each download checked against its recorded sha256. Programs that use C libraries are linked to them
+   xkbcommon, zlib, expat, libffi, libdrm, Wayland, wayland-protocols, seatd, Mesa), each download checked against
+   its recorded sha256; fixes for musl in `recipes/patches/`. Programs that use C libraries are linked to them
    dynamically (Mesa loads drivers while running); the start-up tools stay single static files.
-6. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
+6. **Graphics** (now): Firehold (`hosts/firehold-comp`, Rust on Smithay) runs on the graphics card through seatd and
+   shows `hearth-hello` (`hello/`, the first window, a Rust Wayland app): tested on GitHub with a screenshot
+   (hearth-scratch-firehold.png, Nov 29), drawn by Mesa in software. Next: Mantel in Rust on Firehold, then Vulkan
+   (AMD, Intel, Nvidia's NVK) for real graphics cards.
 7. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
 8. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 9. A spare device (the owner's pick), then side by side with the Debian edition.
