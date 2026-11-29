@@ -36,7 +36,7 @@ serde_json = { workspace = true }
 futures = { workspace = true }
 libc = { workspace = true }
 # app.rs: the one line saying which graphics card iced's wgpu picked (its log).
-log = "0.4"
+log = { version = "0.4", features = ["std"] }
 # settings_file.rs (shared with hearth-core, included by path) needs these two.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 sha1_smol = "1"
