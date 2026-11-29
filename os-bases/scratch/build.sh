@@ -88,8 +88,8 @@ echo "::endgroup::"
 
 echo "::group::Firehold, Hearth's compositor (Rust, Smithay), and hearth-hello, the first window"
 if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
-  # On the screens only (DRM/KMS, libinput, libseat); no XWayland yet.
-  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,egl
+  # On the screens (DRM/KMS, libinput, libseat). XWayland is built in (its code is Rust) but not started yet.
+  cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,egl,xwayland
   cbuild "$here/hello/Cargo.toml"
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
