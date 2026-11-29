@@ -300,7 +300,8 @@ fn firehold() -> bool {
     if shown {
         if mantel {
             // Mantel draws its wallpaper, bar and dock as the window comes up.
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            // On the CPU, the wallpaper is blended once at the screen's size; give it time.
+            std::thread::sleep(std::time::Duration::from_secs(12));
         }
         say(if mantel { "FIREHOLD-SHOWN: Firehold is on the screen with Mantel and hearth-hello's window" } else { "FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window" });
         std::thread::sleep(std::time::Duration::from_secs(6));
@@ -311,6 +312,12 @@ fn firehold() -> bool {
     let lines: Vec<&str> = text.lines().collect();
     for l in lines.iter().skip(lines.len().saturating_sub(if shown { 20 } else { 40 })) {
         say(&format!("  {l}"));
+    }
+    // Mantel's own lines (everything that isn't Firehold's or Smithay's).
+    if mantel {
+        for l in lines.iter().filter(|l| !l.contains("firehold_comp") && !l.contains("smithay")).take(25) {
+            say(&format!("  mantel: {l}"));
+        }
     }
     let _ = comp.kill();
     let _ = comp.wait();
