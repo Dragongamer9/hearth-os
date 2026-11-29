@@ -1,0 +1,16 @@
+[package]
+name = "hearth-splash"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Hearth's start-up screen, drawn straight to the graphics card (KMS), all Rust"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+drm = "0.15"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

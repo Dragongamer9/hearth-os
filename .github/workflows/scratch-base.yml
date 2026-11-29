@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: the screen's pictures go to the draft release hearth-scratch-pictures
+  contents: write
 
 concurrency:
   group: scratch-base
@@ -26,7 +27,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm >/dev/null
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
@@ -58,19 +59,42 @@ jobs:
       - name: Boot it
         run: |
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
-          timeout 300 qemu-system-x86_64 "${accel[@]}" -m 1024 -smp 2 -nographic -no-reboot \
+          # The screen is a virtual graphics card; the console is the serial line; QEMU's monitor takes the picture.
+          timeout 300 qemu-system-x86_64 "${accel[@]}" -m 1024 -smp 2 -display none -vga none -device virtio-gpu-pci \
+            -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
             -nic user,model=virtio-net-pci \
             -kernel out/bzImage -initrd out/initramfs.cpio.gz \
-            -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1" | tee boot.log || true
+            -append "console=ttyS0 panic=-1 ip=dhcp hearth.test=1" > boot.log 2>&1 &
+          qemu=$!
+          # When the start-up picture is up, take a screenshot.
+          for _ in $(seq 300); do
+            if grep -q SPLASH-SHOWN boot.log; then
+              sleep 2
+              python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump splash.ppm\n'); time.sleep(2); s.close()"
+              break
+            fi
+            kill -0 $qemu 2>/dev/null || break
+            sleep 1
+          done
+          wait $qemu || true
+          [ -f splash.ppm ] && pnmtopng splash.ppm > hearth-scratch-splash.png && echo "::notice title=Screen::the start-up picture was captured (hearth-scratch-splash.png)"
           echo "::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), $(cat out/brush-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)"
-          # Everything hearth-init said, as notes on the run (logs can't be downloaded here).
-          grep '\[hearth-init\]' boot.log | tr -d '\r' | head -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
+          grep '\[hearth-' boot.log | tr -d '\r' | head -70 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
           if grep -q HEARTH-BOOT-OK boot.log; then
             echo "::notice title=Booted::Hearth from scratch started and passed its checks"
           else
             tail -40 boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Did not boot::/'; echo
             exit 1
           fi
+
+      - name: The pictures, on the draft release hearth-scratch-pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls hearth-scratch-*.png 2>/dev/null || exit 0
+          gh release view hearth-scratch-pictures >/dev/null 2>&1 || gh release create hearth-scratch-pictures --draft --title "Hearth from scratch: pictures" --notes "Screens from the test/from-scratch branch's checks (never a release)."
+          gh release upload hearth-scratch-pictures hearth-scratch-*.png --clobber
 
       - name: "From a disk: a broken update falls back by itself"
         run: |

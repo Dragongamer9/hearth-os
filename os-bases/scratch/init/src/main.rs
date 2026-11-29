@@ -154,6 +154,18 @@ fn checks(manager: &mut services::Manager) -> bool {
         say(&format!("$ {} {}", prog, args.join(" ")));
         ok &= run(prog, &args);
     }
+    // The screen: the start-up picture, drawn by hearth-splash straight onto the graphics card.
+    if std::path::Path::new("/dev/dri/card0").exists() {
+        let kernel = read("/proc/sys/kernel/osrelease");
+        say("$ hearth-splash (the screen)");
+        match Command::new("/bin/hearth-splash").args(["8", "FROM SCRATCH - BUILT FROM SOURCE", &format!("LINUX {kernel} - HEARTH-INIT - RUST")]).status() {
+            Ok(s) if s.success() => say("the start-up picture was on the screen"),
+            Ok(s) => say(&format!("hearth-splash stopped: {s}")),
+            Err(e) => say(&format!("couldn't run hearth-splash: {e}")),
+        }
+    } else {
+        say("no graphics card here (/dev/dri/card0): no picture");
+    }
     // The logs.
     std::thread::sleep(std::time::Duration::from_millis(1500));
     let beats = read("/run/log/heartbeat.log");

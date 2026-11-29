@@ -64,12 +64,17 @@ cp "$out/target/x86_64-unknown-uefi/release/hearth-boot.efi" "$out/boot/BOOTX64.
 ls -la "$out/boot/BOOTX64.EFI"
 echo "::endgroup::"
 
+echo "::group::hearth-splash, the start-up screen (Rust, KMS)"
+cargo build --release --manifest-path "$here/splash/Cargo.toml" --target x86_64-unknown-linux-musl --target-dir "$out/target"
+echo "::endgroup::"
+
 echo "::group::Start-up image"
 root="$out/root"
 rm -rf "$root"
 mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services,boot/efi,var/hearth}
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-update" "$root/bin/hearth-update"
+cp "$out/target/x86_64-unknown-linux-musl/release/hearth-splash" "$root/bin/hearth-splash"
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
 for cmd in $("$out/uutils/bin/coreutils" --list); do
