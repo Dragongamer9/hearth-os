@@ -32,3 +32,4 @@ hosts/hearth-layout/target/
 
 # Hearth from scratch: Rust programs in src/bin
 !os-bases/scratch/*/src/bin/
+!hosts/hearth-files-rs/src/bin/

@@ -9,7 +9,6 @@
 //!
 //! Each drive is opened at /run/media/<you>/<letter>; the drives there now are listed in /run/hearth/drives.json.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// A filesystem found on a partition or disk.
