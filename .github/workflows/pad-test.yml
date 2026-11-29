@@ -1,0 +1,24 @@
+# The desktop's controller helper (hearth-pad): its tests on every change, without building a whole image (they also
+# run in base-peppermint.yml). Free GitHub machines only.
+name: Controller helper tests
+
+on:
+  push:
+    paths: ['hosts/linux/desktop/shell/hearth-pad', 'hosts/linux/desktop/shell/controller-apps.json',
+            'hosts/linux/test/test_hearth_pad*.py', '.github/workflows/pad-test.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          sudo apt-get install -y -qq python3-evdev >/dev/null 2>&1 || true
+          python3 -m unittest discover -s hosts/linux/test -p 'test_hearth_pad*.py' -v 2>&1 | tee /tmp/t.log; test ${PIPESTATUS[0]} -eq 0 || { grep -E -A12 '^(FAIL|ERROR):' /tmp/t.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Controller helper::/'; echo; exit 1; }
+          echo "::notice title=Controller helper::$(tail -3 /tmp/t.log | tr '\n' ' ')"
