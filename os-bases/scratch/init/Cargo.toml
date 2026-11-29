@@ -1,0 +1,16 @@
+[package]
+name = "hearth-init"
+version = "0.0.0"  # the owner picks version numbers; this one isn't shipped
+description = "Hearth's first program (PID 1) for the from-scratch base"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

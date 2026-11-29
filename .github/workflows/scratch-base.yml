@@ -1,0 +1,73 @@
+# Hearth from scratch, step 1 (the test/from-scratch branch only; never merged or released until the owner says).
+# Builds the kernel from kernel.org's source, hearth-init and uutils (Rust), and boots it in QEMU here, checking it
+# reaches HEARTH-BOOT-OK. Free GitHub machines only.
+name: Hearth from scratch
+
+on:
+  push:
+    branches: [test/from-scratch]
+    paths: ["os-bases/scratch/**", ".github/workflows/scratch-base.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-base
+  cancel-in-progress: true
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 >/dev/null
+          rustup target add x86_64-unknown-linux-musl
+          # QEMU uses the machine's virtualisation when it's there.
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          fi
+
+      - name: Kept from earlier builds (the kernel and uutils)
+        uses: actions/cache@v4
+        with:
+          path: |
+            out/bzImage
+            out/kernel-version
+            out/uutils
+          key: scratch-${{ hashFiles('os-bases/scratch/build.sh') }}
+
+      - name: Build
+        run: os-bases/scratch/build.sh out 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { grep -iE "error|fail" build.log | tail -15 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Boot it
+        run: |
+          accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
+          timeout 300 qemu-system-x86_64 "${accel[@]}" -m 1024 -smp 2 -nographic -no-reboot \
+            -kernel out/bzImage -initrd out/initramfs.cpio.gz \
+            -append "console=ttyS0 panic=-1 hearth.test=1" | tee boot.log || true
+          echo "::notice title=Built::kernel $(cat out/kernel-version), $(cat out/uutils-version), start-up image $(du -h out/initramfs.cpio.gz | cut -f1)"
+          # Everything hearth-init said, as notes on the run (logs can't be downloaded here).
+          grep '\[hearth-init\]' boot.log | tr -d '\r' | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-init::/'; echo
+          if grep -q HEARTH-BOOT-OK boot.log; then
+            echo "::notice title=Booted::Hearth from scratch started and passed its checks"
+          else
+            tail -40 boot.log | tr -d '\r' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Did not boot::/'; echo
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hearth-scratch
+          path: |
+            out/bzImage
+            out/initramfs.cpio.gz
+            boot.log
+          if-no-files-found: ignore
