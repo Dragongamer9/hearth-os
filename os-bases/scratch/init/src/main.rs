@@ -6,8 +6,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-mod services;
-mod slots;
+use hearth_init::{services, slots};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -110,6 +109,25 @@ thread_local! {
 
 fn watch(pids: impl Iterator<Item = u32>) {
     WATCHED.with(|w| *w.borrow_mut() = pids.collect());
+}
+
+fn restart() -> ! {
+    say("restarting");
+    unsafe {
+        libc::sync();
+        libc::reboot(libc::RB_AUTOBOOT);
+    }
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3600));
+    }
+}
+
+/// The build machines' update test: the new system on a second disk (hearth.test.update=/dev/vdb).
+fn test_update(dev: &str) -> bool {
+    mount(dev, "/run/update", "ext4", libc::MS_RDONLY);
+    say(&format!("$ hearth-update apply (from {dev})"));
+    let ok = run("/bin/hearth-update", &["apply", "/run/update/system.sqfs", "/run/update/linux.efi"]);
+    ok && run("/bin/hearth-update", &["status"])
 }
 
 fn power_off() -> ! {
@@ -307,6 +325,15 @@ fn main() {
         || std::env::args().any(|a| a == "--test")
         || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
     if test {
+        let update = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string);
+        if let Some(dev) = update {
+            if checks(&mut manager) && test_update(&dev) {
+                say("HEARTH-UPDATE-APPLIED");
+                restart();
+            }
+            say("HEARTH-BOOT-FAILED");
+            power_off();
+        }
         if checks(&mut manager) {
             say("HEARTH-BOOT-OK");
         } else {

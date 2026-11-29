@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Makes a Hearth disk: GPT with the EFI partition (hearth-boot, each slot's kernel and command line, the slot
 # state), system slots a and b (squashfs, read-only) and the data partition (ext4).
-#   disk.sh OUT_DIR DISK STATE B
+#   disk.sh OUT_DIR DISK STATE B [MORE_FOR_A]
 # STATE: the slot state to start with ("good=a" or "good=a\ntrying=b\ntries=1").
-# B: what slot b holds: good (the same system), broken (its kernel can't find its system: a failed update), or empty.
+# B: what slot b holds: good (the same system), broken (its kernel can't find its system: a failed update), space
+# (nothing yet, ready for hearth-update), or empty (no slot b at all).
+# MORE_FOR_A: added to slot a's kernel command line (the update test's hearth.test.update=/dev/vdb).
 set -euo pipefail
-out="$(realpath "$1")"; disk="$2"; state="$3"; b="$4"
+out="$(realpath "$1")"; disk="$2"; state="$3"; b="$4"; more_a="${5:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 A_UUID=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000a1
@@ -29,11 +31,12 @@ mformat -i "$work/esp.img" -F -v HEARTHESP ::
 mmd -i "$work/esp.img" ::/EFI ::/EFI/BOOT ::/hearth ::/hearth/a ::/hearth/b
 mcopy -i "$work/esp.img" "$out/boot/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$work/esp.img" "$out/bzImage" ::/hearth/a/linux.efi
-cmd "$A_UUID" > "$work/cmdline-a"
+echo "$(cmd "$A_UUID") $more_a" > "$work/cmdline-a"
 mcopy -i "$work/esp.img" "$work/cmdline-a" ::/hearth/a/cmdline
 case "$b" in
   good)   mcopy -i "$work/esp.img" "$out/bzImage" ::/hearth/b/linux.efi; cmd "$B_UUID" > "$work/cmdline-b" ;;
   broken) mcopy -i "$work/esp.img" "$out/bzImage" ::/hearth/b/linux.efi; cmd "$NOWHERE" > "$work/cmdline-b" ;;
+  space)  cmd "$B_UUID" > "$work/cmdline-b" ;;
   empty)  : ;;
 esac
 [ -f "$work/cmdline-b" ] && mcopy -i "$work/esp.img" "$work/cmdline-b" ::/hearth/b/cmdline
