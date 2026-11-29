@@ -677,6 +677,12 @@ fn subscription(s: &Shell) -> Subscription<Message> {
         // it). Every wake-up redraws the shell, so there's nothing in between: it stays asleep while you work.
         Subscription::run(sys::minutes).map(|_| Message::Tick),
         iced::window::resize_events().map(|(id, size)| Message::Resized(id, size)),
+        // The size a surface opened with: a compositor that gives the wallpaper the whole screen at once (Firehold)
+        // sends no later resize, and the wallpaper is drawn for that size.
+        iced::event::listen_with(|e, _, id| match e {
+            iced::Event::Window(iced::window::Event::Opened { size, .. }) => Some(Message::Resized(id, size)),
+            _ => None,
+        }),
     ];
     if s.menu_open() || s.overview_open() || s.screen.on || s.id_of(Surf::Editor).is_some() {
         v.push(keyboard::listen().map(Message::Key));
