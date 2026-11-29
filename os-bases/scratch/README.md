@@ -36,6 +36,9 @@ owner says it's ready. Hearth OS stays on Debian until then.
    Windows (Hearth itself, read-only), as Hearth Files' C: view names them; USB sticks and other disks are D:, E:...
    in Files. Linux's own folders stay where programs expect them, hidden (`/.hidden`). Users, Program Files and Games
    are on the data partition, kept across starts and updates (tested on GitHub). `init/src/layout.rs`.
+   **Drive letters**: every drive plugged in gets D: to Y: (Z: is how Windows apps see the whole system) and keeps it,
+   by the Debian edition's rules and in its file (`~/.config/hearth/drive-letters.json`, hearth_drive_letters.py's);
+   `hearth-drives` (init/src/drives.rs) opens each at /run/media/<letter> (tested: a USB stick is D: twice).
 6. **Graphics** (now): Firehold (`hosts/firehold-comp`, Rust on Smithay) runs on the graphics card through seatd and
    shows `hearth-hello` (`hello/`, the first window, a Rust Wayland app): tested on GitHub with a screenshot
    (hearth-scratch-firehold.png, Nov 29), drawn by Mesa in software. Next: Mantel in Rust on Firehold, then Vulkan

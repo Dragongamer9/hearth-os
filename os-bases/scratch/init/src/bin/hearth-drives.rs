@@ -1,8 +1,9 @@
-//! hearth-drives: gives every disk you plug in a drive letter (D:, E:...) and opens it at /run/media/<letter>
-//! (drives.rs). A service of hearth-init's; looks every second (a disk plugged in or taken out shows up at once).
+//! hearth-drives: gives every drive you plug in its letter (D: to Y:, the same one every time) and opens it at
+//! /run/media/<letter> (drives.rs: the Debian edition's rules and file). A service of hearth-init's; looks every
+//! second, so a drive plugged in or taken out shows up at once.
 //!
 //!   hearth-drives          keeps watching
-//!   hearth-drives once     looks once, says what it opened, and ends (tests)
+//!   hearth-drives once     looks once and ends (tests)
 
 use std::path::Path;
 
@@ -13,23 +14,23 @@ fn main() {
     let cmdline = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     // The test's update disk is read by hearth-update itself.
     let skip: Vec<String> = cmdline.split_whitespace().filter_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string).collect();
-    let store = Path::new("/var/lib/hearth");
+    // The person's letters (one person per PC for now: hearth), in AppData\Roaming\hearth.
+    let file = Letters::file(Path::new("/home/hearth"));
     let media = Path::new("/run/media");
-    let mut letters = Letters::load(store);
-    if letters.broken {
-        println!("[hearth-drives] ProgramData\\Hearth\\drives.json couldn't be read: letters are given for now but not saved over it");
+    let (mut letters, said) = Letters::load(&file);
+    if let Some(s) = said {
+        println!("[hearth-drives] {s}");
     }
     let mut here: Vec<Drive> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     loop {
         let found = drives::candidates(&skip);
-        // gone: closed
         here.retain(|d| {
             if found.contains(&d.dev) {
                 true
             } else {
                 drives::detach(d);
-                println!("[hearth-drives] {}: was taken out", d.letter);
+                println!("[hearth-drives] {} ({}:) was taken out", if d.label.is_empty() { "a drive" } else { &d.label }, d.letter);
                 false
             }
         });
@@ -40,18 +41,22 @@ fn main() {
                 continue;
             }
             let Some(f) = drives::read_start(dev).as_deref().and_then(drives::probe) else { continue };
-            let in_use: Vec<char> = here.iter().map(|d| d.letter).collect();
-            let Some((letter, new)) = letters.letter_for(&f.id, &in_use) else {
-                println!("[hearth-drives] {dev}: every letter from D to Z is in use");
+            let cat = drives::kind_of(dev);
+            let name = if f.label.is_empty() { match cat { "sd" => "SD card", "usb" => "USB drive", "optical" => "CD/DVD", _ => "Drive" }.to_string() } else { f.label.clone() };
+            let key = format!("uuid:{}", f.id);
+            let had = letters.letter_of(&key);
+            let (letter, _) = letters.assign(&key, &name, "", cat);
+            let Some(letter) = letter else {
+                println!("[hearth-drives] {name}: every letter from D: to Y: is taken (change one in Files)");
                 failed.push(dev.clone());
                 continue;
             };
             match drives::attach(dev, &f, letter, media) {
                 Ok(d) => {
-                    let name = if d.label.is_empty() { format!("{} drive", d.kind) } else { d.label.clone() };
-                    println!("[hearth-drives] {name} ({letter}:) opened{}{}", if d.read_only { ", read-only" } else { "" }, if new { "" } else { ", the letter it had before" });
+                    let place = d.path.display().to_string();
+                    changed |= letters.assign(&key, &name, &place, cat).1 || had.is_none();
+                    println!("[hearth-drives] {name} ({letter}:) opened{}{}", if d.read_only { ", read-only" } else { "" }, if had.is_some() { ", the letter it had before" } else { "" });
                     here.push(d);
-                    changed |= new;
                 }
                 Err(e) => {
                     println!("[hearth-drives] {e}");
@@ -60,8 +65,18 @@ fn main() {
             }
         }
         if changed {
-            if let Err(e) = letters.save(store) {
-                println!("[hearth-drives] the letters aren't kept: {e}");
+            match letters.save(&file) {
+                Ok(()) => {
+                    // the person's own file
+                    for p in [file.parent().unwrap_or(Path::new("/")).to_path_buf(), file.clone(), std::path::PathBuf::from(format!("{}.bak", file.display()))] {
+                        if let Ok(c) = std::ffi::CString::new(p.to_string_lossy().as_bytes()) {
+                            unsafe {
+                                libc::chown(c.as_ptr(), 1000, 1000);
+                            }
+                        }
+                    }
+                }
+                Err(e) => println!("[hearth-drives] the letters aren't kept this time: {e}"),
             }
         }
         let _ = std::fs::create_dir_all("/run/hearth");

@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 libc = "0.2"
+# drive-letters.json, the same file the Debian edition writes (drives.rs)
+serde_json = "1"
 
 [profile.release]
 opt-level = "s"
