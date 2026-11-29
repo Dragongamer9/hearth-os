@@ -1,0 +1,37 @@
+# hearth-files in Rust (hosts/hearth-files-rs): built, then checked against the Python hearth-files on the same
+# folders, command by command (tests/parity.py). Free GitHub machines only.
+name: hearth-files in Rust
+
+on:
+  push:
+    branches: [test/from-scratch, bughunt]
+    paths: ["hosts/hearth-files-rs/**", "hosts/linux/desktop/shell/hearth-files", "hosts/linux/desktop/shell/hearth_*.py",
+            "hosts/hearth-core/src/settings_file.rs", ".github/workflows/hearth-files-rs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hearth-files-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            hosts/hearth-files-rs/target
+          key: hearth-files-rs-${{ hashFiles('hosts/hearth-files-rs/Cargo.toml') }}
+      - name: Build
+        working-directory: hosts/hearth-files-rs
+        run: |
+          cargo build --release 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || { grep -A12 -E '^error' build.log | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Build::/'; echo; exit 1; }
+          cargo clippy --release -- -D warnings 2>&1 | tee clippy.log; test ${PIPESTATUS[0]} -eq 0 || { grep -A8 -E '^(error|warning)' clippy.log | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Clippy::/'; echo; exit 1; }
+      - name: The same answers as the Python one
+        run: python3 hosts/hearth-files-rs/tests/parity.py "$PWD/hosts/linux/desktop/shell/hearth-files" "$PWD/hosts/hearth-files-rs/target/release/hearth-files"

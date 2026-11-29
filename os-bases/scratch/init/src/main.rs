@@ -193,7 +193,7 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
-        let hello = read("/run/media/D/hello.txt");
+        let hello = read("/run/media/hearth/D/hello.txt");
         say(&format!("DRIVE-D: {} (D:\\hello.txt says {hello:?})", if list.contains("\"letter\": \"D\"") { "the stick is D:" } else { "no D:" }));
         say(&format!("  remembered in AppData\\Roaming\\hearth\\drive-letters.json: {}", read("/home/hearth/.config/hearth/drive-letters.json").replace('\n', " ")));
         for l in list.lines().filter(|l| l.contains("letter")) {

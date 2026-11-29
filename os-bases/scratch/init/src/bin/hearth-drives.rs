@@ -16,7 +16,8 @@ fn main() {
     let skip: Vec<String> = cmdline.split_whitespace().filter_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string).collect();
     // The person's letters (one person per PC for now: hearth), in AppData\Roaming\hearth.
     let file = Letters::file(Path::new("/home/hearth"));
-    let media = Path::new("/run/media");
+    // Where Hearth Files looks for drives (its media folder: /run/media/<you>, as on the Debian edition).
+    let media = Path::new("/run/media/hearth");
     let (mut letters, said) = Letters::load(&file);
     if let Some(s) = said {
         println!("[hearth-drives] {s}");

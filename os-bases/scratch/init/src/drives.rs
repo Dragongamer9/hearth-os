@@ -7,7 +7,7 @@
 //! whole and safely (.bak beside it) and only when a drive is new or its place changed; a file that can't be read is
 //! put back from its .bak, or kept aside as .broken-<time> (never written over).
 //!
-//! Each drive is opened at /run/media/<letter>; the drives there now are listed in /run/hearth/drives.json.
+//! Each drive is opened at /run/media/<you>/<letter>; the drives there now are listed in /run/hearth/drives.json.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
