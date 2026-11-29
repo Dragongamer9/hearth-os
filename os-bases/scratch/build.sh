@@ -168,7 +168,9 @@ cp "$here"/services/*.service "$root/etc/hearth/services/"
 # Linux's own are hidden.
 mkdir -p "$root/data" "$root/usr"
 ln -sfn home "$root/Users"; ln -sfn data/apps "$root/Program Files"; ln -sfn data/games "$root/Games"; ln -sfn usr "$root/Windows"
-printf '%s\n' bin boot data dev etc home init lib lib64 lost+found media mnt opt proc root run sbin srv sys tmp usr var > "$root/.hidden"
+# ProgramData: what apps share between people (Linux's /var/lib), hidden as on Windows.
+mkdir -p "$root/var/lib"; ln -sfn var/lib "$root/ProgramData"
+printf '%s\n' ProgramData bin boot data dev etc home init lib lib64 lost+found media mnt opt proc root run sbin srv sys tmp usr var > "$root/.hidden"
 printf 'NAME="Hearth"\nID=hearth\nPRETTY_NAME="Hearth (from scratch, test)"\n' > "$root/etc/os-release"
 (cd "$root" && find . | cpio -o -H newc --quiet | gzip -9) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"

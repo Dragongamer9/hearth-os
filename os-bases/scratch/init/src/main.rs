@@ -168,6 +168,13 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
     let docs = std::path::Path::new("/Users/hearth/Documents");
     say(&format!("  in Users\\hearth: {}", layout::shown(std::path::Path::new("/Users/hearth")).join(", ")));
     ok &= docs.is_dir();
+    // AppData: where Linux apps keep their settings is AppData\Roaming.
+    let roaming = std::fs::canonicalize("/Users/hearth/.config").map(|p| p.display().to_string()).unwrap_or_default();
+    say(&format!("  Users\\hearth\\AppData\\Roaming is where apps keep settings ({roaming})"));
+    ok &= roaming.ends_with("/hearth/AppData/Roaming");
+    let pd = std::fs::canonicalize("/ProgramData").map(|p| p.display().to_string()).unwrap_or_default();
+    say(&format!("  ProgramData (hidden) -> {pd}"));
+    ok &= pd == "/var/lib";
     // Kept across starts (and updates): a count in your Documents, on the data partition.
     if let layout::Kept::Disk(_) = kept {
         let f = docs.join(".hearth-starts");
