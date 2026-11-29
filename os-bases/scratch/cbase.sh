@@ -56,8 +56,13 @@ while read -r name version url sha build args; do
         make -s -j"$jobs" && make -s install DESTDIR="$sys" ;;
       meson)
         # shellcheck disable=SC2086
-        CC="$CC" meson setup build --prefix=/usr --libdir=lib --default-library=static --buildtype=release $args >/dev/null
-        ninja -C build >/dev/null && DESTDIR="$sys" ninja -C build install >/dev/null
+        if ! CC="$CC" meson setup build --prefix=/usr --libdir=lib --default-library=static --buildtype=release $args > meson-setup.log 2>&1; then
+          echo "error: $name's meson setup failed:"; tail -25 meson-setup.log; tail -25 build/meson-logs/meson-log.txt 2>/dev/null; exit 1
+        fi
+        if ! ninja -C build > ninja.log 2>&1; then
+          echo "error: $name didn't build:"; grep -B2 -A8 -E 'error|Error' ninja.log | head -60; exit 1
+        fi
+        DESTDIR="$sys" ninja -C build install >/dev/null
         # libinput only builds itself as a shared library: its static one is made from the same compiled parts,
         # for Hearth's static programs.
         if [ "$name" = libinput ] && [ ! -f "$sys/usr/lib/libinput.a" ]; then
