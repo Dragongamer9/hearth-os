@@ -7,15 +7,48 @@
 //! must never exit, or the kernel stops.
 
 mod services;
+mod slots;
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
 use std::process::Command;
 
 fn say(text: &str) {
-    // The console (the kernel gives PID 1 the console as stdout).
+    // The console (the kernel gives PID 1 the console as stdout), and the log.
     println!("[hearth-init] {text}");
     let _ = std::io::stdout().flush();
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/run/log/hearth-init.log") {
+        let _ = writeln!(f, "{text}");
+    }
+}
+
+/// After starting: mounts the EFI partition, keeps an update that started, reports one that didn't.
+fn check_slot() {
+    let cmdline = read("/proc/cmdline");
+    let Some(slot) = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.slot=")).map(str::to_string) else {
+        say("started without a slot (from a start-up image): nothing to keep");
+        return;
+    };
+    let Some(dev) = slots::partition_named("HEARTH-ESP") else {
+        say("can't find the EFI partition (HEARTH-ESP)");
+        return;
+    };
+    mount(&dev, "/boot/efi", "vfat", 0);
+    let dir = std::path::Path::new("/boot/efi/hearth");
+    let Some(mut state) = slots::read(dir) else {
+        say("the slot state on the EFI partition can't be read; leaving it alone");
+        return;
+    };
+    let (changed, said) = slots::started(&mut state, &slot);
+    for l in said {
+        say(&l);
+    }
+    if changed {
+        match slots::write(dir, &state) {
+            Ok(()) => say(&format!("slot state now: {}", state.text().replace('\n', " ").trim())),
+            Err(e) => say(&format!("couldn't keep the update: {e} (it'll be tried again)")),
+        }
+    }
 }
 
 fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) {
@@ -103,6 +136,11 @@ fn checks(manager: &mut services::Manager) -> bool {
         say(&format!("$ {} {}", prog, args.join(" ")));
         ok &= run(prog, &args);
     }
+    // The logs.
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let beats = read("/run/log/heartbeat.log");
+    say(&format!("the heartbeat's log has {} lines; hearth-init's has {}", beats.lines().count(), read("/run/log/hearth-init.log").lines().count()));
+    ok &= !beats.is_empty();
     // Writing and reading a file in memory.
     ok &= std::fs::write("/tmp/hello", "hearth").is_ok() && read("/tmp/hello") == "hearth";
     // The shell (brush, Rust): sums, loops, pipes.
@@ -247,6 +285,7 @@ fn main() {
     mount("devtmpfs", "/dev", "devtmpfs", 0);
     mount("tmpfs", "/run", "tmpfs", 0);
     mount("tmpfs", "/tmp", "tmpfs", 0);
+    let _ = std::fs::create_dir_all("/run/log");
     let name = CString::new("hearth").unwrap();
     unsafe {
         libc::sethostname(name.as_ptr(), 6);
@@ -260,6 +299,7 @@ fn main() {
     }
     let mut manager = services::Manager::new(list);
     manager.start_all();
+    check_slot();
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
     // hearth.test=1 in /proc/cmdline.
     let cmdline = read("/proc/cmdline");

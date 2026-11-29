@@ -11,19 +11,24 @@ owner says it's ready. Hearth OS stays on Debian until then.
 
 ## Steps
 
-1. **Boots in a virtual machine on GitHub** (now): the Linux kernel built from kernel.org's source (checked against
+1. **Boots in a virtual machine on GitHub** (done, Nov 29): the Linux kernel built from kernel.org's source (checked against
    its published checksum), `hearth-init` (Rust, the first program that runs), uutils (the basic commands in Rust),
    in a small startup image; QEMU boots it on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
 2. **No C at all in Hearth's own programs**: today they use musl (C) underneath, like every Rust program on Linux;
    Eyra (Rust in place of the C library) takes it out.
-3. A shell, users and sign-in (sudo-rs), networking, logs, a service manager in Rust. Started: brush (a Rust shell
+3. **Starting from a disk, with updates that can't stop it starting** (now): `hearth-boot` (our UEFI boot loader,
+   Rust) and two system slots, a and b (squashfs, read-only), on a GPT disk with the EFI partition and a data
+   partition (`disk.sh`). An update goes into the other slot and gets one try; hearth-init makes it the main one
+   once it has started, and if it doesn't start, the next start goes back to the old slot by itself (tested on
+   GitHub: a broken update falls back, a good one is kept).
+4. A shell, users and sign-in (sudo-rs), networking, logs, a service manager in Rust. Started: brush (a Rust shell
    that works like bash) as /bin/sh, users (root and hearth), the network set up by the kernel (ip=dhcp), and
    hearth-init's service manager (`/etc/hearth/services/*.service`: run =, restart =; started again when they
    stop, waiting longer each time). Next: sudo-rs with sign-in (PAM), logs.
-4. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
-5. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
-6. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
-7. A spare device (the owner's pick), then side by side with the Debian edition.
+5. Graphics: Mesa (Vulkan for AMD, Intel and Nvidia's NVK), Wayland, Mantel in Rust on top.
+6. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
+7. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
+8. A spare device (the owner's pick), then side by side with the Debian edition.
 
 ## What's Rust
 

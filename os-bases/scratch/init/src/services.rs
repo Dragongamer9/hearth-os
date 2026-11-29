@@ -105,7 +105,16 @@ impl Manager {
     fn start(&mut self, i: usize) {
         let s = self.services[i].clone();
         let r = self.running.entry(s.name.clone()).or_insert(Running { child: None, started: Instant::now(), wait: Duration::from_millis(250), next_start: None });
-        match Command::new(&s.run[0]).args(&s.run[1..]).spawn() {
+        // What it says goes to its log, /run/log/<name>.log.
+        let log = std::fs::OpenOptions::new().create(true).append(true).open(format!("/run/log/{}.log", s.name)).ok();
+        let mut cmd = Command::new(&s.run[0]);
+        cmd.args(&s.run[1..]);
+        if let Some(f) = log {
+            if let Ok(f2) = f.try_clone() {
+                cmd.stdout(f).stderr(f2);
+            }
+        }
+        match cmd.spawn() {
             Ok(c) => {
                 self.log.push(format!("started {} (process {})", s.name, c.id()));
                 r.child = Some(c);

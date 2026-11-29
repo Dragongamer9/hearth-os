@@ -1,3 +1,4 @@
-# Writes the time every second: shows the service manager starting things and starting them again.
-run = /bin/sh -c "while true; do date > /run/heartbeat; sleep 1; done"
+# Writes the time every second (and says so in its log): shows the service manager starting things and starting
+# them again.
+run = /bin/sh -c "while true; do date > /run/heartbeat; echo beat; sleep 1; done"
 restart = always

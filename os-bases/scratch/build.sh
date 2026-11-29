@@ -57,10 +57,17 @@ fi
 "$out/brush/bin/brush" --version | head -1 | tee "$out/brush-version"
 echo "::endgroup::"
 
+echo "::group::hearth-boot, the boot loader (Rust, UEFI)"
+cargo build --release --manifest-path "$here/boot/Cargo.toml" --target x86_64-unknown-uefi --target-dir "$out/target"
+mkdir -p "$out/boot"
+cp "$out/target/x86_64-unknown-uefi/release/hearth-boot.efi" "$out/boot/BOOTX64.EFI"
+ls -la "$out/boot/BOOTX64.EFI"
+echo "::endgroup::"
+
 echo "::group::Start-up image"
 root="$out/root"
 rm -rf "$root"
-mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services}
+mkdir -p "$root"/{bin,dev,proc,sys,run,tmp,root,home/hearth,etc/hearth/services,boot/efi,var/hearth}
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-init" "$root/init"
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.

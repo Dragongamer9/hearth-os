@@ -26,8 +26,8 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 >/dev/null
-          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk >/dev/null
+          rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -71,6 +71,31 @@ jobs:
             exit 1
           fi
 
+      - name: "From a disk: a broken update falls back by itself"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out fallback.img 'good=a\ntrying=b\ntries=1' broken
+          ok=0; $s/run-disk.sh fallback.img fallback.log || ok=1
+          grep -E '\[hearth-(boot|init)\]|Kernel panic|VFS: Unable' fallback.log.txt | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Broken update::/'; echo
+          grep -q 'trying the update in slot b' fallback.log.txt || { echo "::error::hearth-boot didn't try slot b"; exit 1; }
+          grep -q "the update in slot b didn't start: back to slot a" fallback.log.txt || { echo "::error::hearth-boot didn't fall back"; exit 1; }
+          grep -q 'UPDATE-FELL-BACK' fallback.log.txt || { echo "::error::hearth-init didn't say it fell back"; exit 1; }
+          [ $ok -eq 0 ] || { tail -30 fallback.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Did not finish::/'; echo; exit 1; }
+          echo "::notice title=Fell back::a broken update in slot b didn't start, and Hearth went back to slot a by itself"
+
+      - name: "From a disk: a good update is kept"
+        run: |
+          s=os-bases/scratch
+          $s/disk.sh out keep.img 'good=a\ntrying=b\ntries=1' good
+          $s/run-disk.sh keep.img keep1.log || { tail -30 keep1.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=First start::/'; echo; exit 1; }
+          grep -q "the update in slot b started fine" keep1.log.txt || { echo "::error::hearth-init didn't keep slot b"; exit 1; }
+          # Started again: b is the main one now, no trying.
+          $s/run-disk.sh keep.img keep2.log || { tail -30 keep2.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Second start::/'; echo; exit 1; }
+          grep -E '\[hearth-(boot|init)\]' keep1.log.txt keep2.log.txt | grep -iE 'slot|update' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Good update::/'; echo
+          grep -q 'running slot b (the main one)' keep2.log.txt || { echo "::error::the second start wasn't slot b"; exit 1; }
+          ! grep -q 'trying the update' keep2.log.txt || { echo "::error::it tried the update again"; exit 1; }
+          echo "::notice title=Kept::a good update in slot b started, became the main one, and started again from b"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,5 +103,9 @@ jobs:
           path: |
             out/bzImage
             out/initramfs.cpio.gz
+            out/boot/BOOTX64.EFI
             boot.log
+            fallback.log.txt
+            keep1.log.txt
+            keep2.log.txt
           if-no-files-found: ignore
