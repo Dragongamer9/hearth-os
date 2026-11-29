@@ -352,8 +352,8 @@ fn firehold() -> bool {
     let mantel = std::path::Path::new("/bin/hearth-mantel").exists();
     let files = std::path::Path::new("/bin/hearth-files-app").exists();
     let autostart = match (mantel, files) {
-        // Files in front, on This PC: Hearth (C:) and the drives
-        (true, true) => "/bin/hearth-mantel session & sleep 3; /bin/hearth-hello & sleep 2; exec /bin/hearth-files-app --page thispc",
+        // Files comes when Win+E is pressed (the build machine presses it: DESKTOP-READY)
+        (true, true) => "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello",
         (true, false) => "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello",
         _ => "exec /bin/hearth-hello",
     };
@@ -383,6 +383,9 @@ fn firehold() -> bool {
         // The virtual graphics card here has no 3D: Mesa draws in software onto it.
         .env("MESA_LOADER_DRIVER_OVERRIDE", "kms_swrast")
         .env("FIREHOLD_LOG", "info")
+        // the Windows keys (Win+E, Alt+F4, Win+arrows...)
+        .env("FIREHOLD_RC", "/usr/share/hearth/desktop/rc.xml")
+        .env("PATH", "/bin")
         .env("NO_COLOR", "1")
         .stdout(log.try_clone().map(Stdio::from).unwrap_or(Stdio::null()))
         .stderr(Stdio::from(log))
@@ -407,9 +410,13 @@ fn firehold() -> bool {
     }
     if shown {
         if mantel {
-            // Mantel draws its wallpaper, bar and dock as the window comes up.
-            // On the CPU, the wallpaper is blended once at the screen's size; give it time.
-            std::thread::sleep(std::time::Duration::from_secs(if files { 20 } else { 12 }));
+            // Mantel draws its wallpaper, bar and dock as the window comes up (on the CPU: give it time).
+            std::thread::sleep(std::time::Duration::from_secs(10));
+        }
+        if files {
+            // The build machine presses Win+E now: Files should open on This PC.
+            say("DESKTOP-READY: press Win+E");
+            std::thread::sleep(std::time::Duration::from_secs(25));
         }
         say(if mantel { "FIREHOLD-SHOWN: Firehold is on the screen with Mantel and hearth-hello's window" } else { "FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window" });
         std::thread::sleep(std::time::Duration::from_secs(6));

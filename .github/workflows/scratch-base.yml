@@ -103,6 +103,10 @@ jobs:
           shot() { python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'screendump $1.ppm\n'); time.sleep(2); s.close()"; }
           for _ in $(seq 300); do
             if [ ! -f splash.ppm ] && grep -q SPLASH-SHOWN boot.log; then sleep 2; shot splash; fi
+            # Win+E, the way a Windows user opens File Explorer (QEMU's monitor presses the keys)
+            if [ ! -f pressed ] && grep -q DESKTOP-READY boot.log; then
+              python3 -c "import socket,time; s=socket.socket(socket.AF_UNIX); s.connect('qmon.sock'); time.sleep(0.5); s.recv(4096); s.sendall(b'sendkey meta_l-e\n'); time.sleep(1); s.close()"; touch pressed
+            fi
             if [ ! -f firehold.ppm ] && grep -q FIREHOLD-SHOWN boot.log; then sleep 1; shot firehold; fi
             kill -0 $qemu 2>/dev/null || break
             sleep 1

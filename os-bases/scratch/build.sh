@@ -139,6 +139,8 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
     mkdir -p "$root/usr/share/nimbus/desktop/shell"
     cp -a "$here/../../hosts/linux/desktop/shell/images" "$here/../../hosts/linux/desktop/shell/icons" "$root/usr/share/nimbus/desktop/shell/"
   fi
+  # Firehold's keys: the Windows ones (desktop/rc.xml).
+  mkdir -p "$root/usr/share/hearth/desktop" && cp "$here/desktop/rc.xml" "$root/usr/share/hearth/desktop/rc.xml"
   # Hearth Files: the window, and hearth-files (Rust) where it looks for it (the shell folder, as on Debian).
   if [ -x "$rel/hearth-files-app" ]; then
     cp "$rel/hearth-files-app" "$root/bin/"
