@@ -70,9 +70,19 @@ pub fn argv(args: &[String]) -> Vec<String> {
     if let Some(r) = admin_route(args) {
         return r;
     }
-    let mut v = vec!["python3".to_string(), helper()];
+    let h = helper();
+    // hearth-files in Rust (hosts/hearth-files-rs: Hearth from scratch, which has no Python) is a program of its own;
+    // the Python one is started with python3, as always.
+    let mut v = if is_program(&h) { vec![h] } else { vec!["python3".to_string(), h] };
     v.extend(args.iter().cloned());
     v
+}
+
+/// A compiled program (an ELF file), not a script.
+fn is_program(path: &str) -> bool {
+    use std::io::Read;
+    let mut b = [0u8; 4];
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut b)).is_ok() && &b == b"\x7fELF"
 }
 
 pub fn a(v: &[&str]) -> Vec<String> {
