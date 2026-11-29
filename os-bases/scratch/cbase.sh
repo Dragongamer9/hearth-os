@@ -73,7 +73,7 @@ fetch() { # url sha256 -> unpacked folder
 while read -r name version url sha build args; do
   case "$name" in ''|'#'*) continue ;; esac
   # Kept from an earlier run only when its recipe line (and this script) are the same.
-  stamp="$sys/.built-$name-$version-$(printf '%s\n' "$name $version $url $sha $build $args" | cat - "$0" | sha1sum | cut -c1-10)"
+  stamp="$sys/.built-$name-$version-$(printf '%s\n' "$name $version $url $sha $build $args" | cat - "$here/cbase.sh" | sha1sum | cut -c1-10)"
   [ -f "$stamp" ] && { echo "$name $version: kept from before"; continue; }
   echo "::group::$name $version"
   if [ "$build" = kernel ]; then
