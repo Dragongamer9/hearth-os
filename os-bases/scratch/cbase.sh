@@ -90,6 +90,9 @@ while read -r name version url sha build args; do
     case "$build" in
       make)
         make -s -j"$jobs" CC="$out/bin/hearth-gcc" AR="$T-ar" PREFIX=/usr && make -s install DESTDIR="$sys" PREFIX=/usr ;;
+      configure) # zlib's own configure script (not autotools)
+        CC="$out/bin/hearth-gcc" AR="$T-ar" RANLIB="$T-ranlib" CHOST=$T ./configure --prefix=/usr >/dev/null
+        make -s -j"$jobs" && make -s install DESTDIR="$sys" ;;
       autotools)
         # shellcheck disable=SC2086
         CC="$out/bin/hearth-gcc" CXX="$out/bin/hearth-g++" ./configure --host=$T --prefix=/usr --enable-static --enable-shared $args >/dev/null

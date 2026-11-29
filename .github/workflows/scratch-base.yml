@@ -27,7 +27,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml >/dev/null
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
@@ -70,7 +70,7 @@ jobs:
           path: out/sysroot
           key: scratch-cbase-${{ hashFiles('os-bases/scratch/recipes/list', 'os-bases/scratch/cbase.sh', 'os-bases/scratch/toolchain.sh') }}
 
-      - name: The C groundwork, from source (musl, libinput, xkbcommon, pixman)
+      - name: The C groundwork, from source (libinput, xkbcommon, pixman, wayland, libdrm, seatd, Mesa)
         run: |
           os-bases/scratch/cbase.sh out 2>&1 | tee cbase.log; test ${PIPESTATUS[0]} -eq 0 || { { grep -B2 -A14 -iE '(^|[^a-z])error' cbase.log || tail -40 cbase.log; } | head -120 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=C groundwork::/'; echo; exit 1; }
           grep '^::notice' cbase.log | sed 's/^::notice title=[^:]*:://' | head -12 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Downloads not checked yet::/'; echo
