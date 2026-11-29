@@ -1,0 +1,117 @@
+//! Hearth's folders, simpler than Linux's (the owner, Nov 29: "more simple"): what you see at the top is
+//!
+//!   Home     your files (each person's folder: Documents, Pictures, Music, Videos, Downloads, Desktop)
+//!   Apps     what you got from the Hearth Store
+//!   Games    your games (Steam's library goes here)
+//!   Drives   USB sticks, SD cards and other disks, when they're plugged in
+//!   System   Hearth itself, read-only
+//!
+//! Linux's own folders (/usr, /etc, /var...) stay where programs expect them, but are hidden (`/.hidden`, which
+//! file managers follow). Home, Apps and Games live on the data partition (HEARTH-DATA), which updates never touch;
+//! the system slots stay read-only.
+
+use std::path::Path;
+
+/// The folders at the top, and where each one really is.
+pub const TOP: [(&str, &str); 5] = [("Home", "/home"), ("Apps", "/data/apps"), ("Games", "/data/games"), ("Drives", "/run/media"), ("System", "/usr")];
+
+/// Everything else at the top, hidden from file managers.
+pub const HIDDEN: [&str; 18] = ["bin", "boot", "data", "dev", "etc", "home", "init", "lib", "lib64", "media", "mnt", "opt", "proc", "root", "run", "sys", "tmp", "usr"];
+
+/// The folders made in each person's Home.
+pub const PERSON: [&str; 6] = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"];
+
+/// What `/.hidden` says (also `var` and `srv`, and the top folders' own Linux names).
+pub fn hidden_list() -> String {
+    let mut v: Vec<&str> = HIDDEN.to_vec();
+    v.extend(["srv", "var", "sbin", "lost+found"]);
+    v.sort();
+    v.join("\n") + "\n"
+}
+
+/// Where your files are kept, as found: on the data partition, or in memory when there isn't one.
+#[derive(Debug, PartialEq)]
+pub enum Kept {
+    Disk(String),
+    Memory,
+}
+
+/// Mounts the data partition at /data (in memory when there's none, and says so), makes Home, Apps and Games, and
+/// puts Home in its place (/home). `mount` mounts (source, target, kind, flags) and says whether it worked.
+pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulong) -> bool) -> (Kept, Vec<String>) {
+    let mut said = Vec::new();
+    let _ = std::fs::create_dir_all("/data");
+    let kept = match data {
+        Some(dev) if mount(&dev, "/data", "ext4", libc::MS_NOATIME) => Kept::Disk(dev),
+        Some(dev) => {
+            said.push(format!("couldn't open the data partition {dev}: your files are kept in memory until restart"));
+            mount("tmpfs", "/data", "tmpfs", 0);
+            Kept::Memory
+        }
+        None => {
+            mount("tmpfs", "/data", "tmpfs", 0);
+            Kept::Memory
+        }
+    };
+    for d in ["/data/home", "/data/apps", "/data/games", "/run/media"] {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let person = Path::new("/data/home/hearth");
+    for d in PERSON {
+        let _ = std::fs::create_dir_all(person.join(d));
+    }
+    own(person, 1000, 1000);
+    for d in ["/data/apps", "/data/games"] {
+        own(Path::new(d), 1000, 1000);
+    }
+    // Home in Linux's own place too (/home), for programs that look there.
+    if !mount("/data/home", "/home", "", libc::MS_BIND) {
+        said.push("couldn't put Home at /home".into());
+    }
+    (kept, said)
+}
+
+fn own(p: &Path, uid: u32, gid: u32) {
+    let Ok(c) = std::ffi::CString::new(p.to_string_lossy().as_bytes()) else { return };
+    unsafe {
+        libc::chown(c.as_ptr(), uid, gid);
+    }
+    if let Ok(rd) = std::fs::read_dir(p) {
+        for e in rd.flatten() {
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                own(&e.path(), uid, gid);
+            }
+        }
+    }
+}
+
+/// What a file manager shows at the top: the folders in `/` that aren't hidden, sorted.
+pub fn shown(root: &Path) -> Vec<String> {
+    let hidden: Vec<String> = std::fs::read_to_string(root.join(".hidden")).unwrap_or_default().lines().map(str::to_string).collect();
+    let mut v: Vec<String> = std::fs::read_dir(root)
+        .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.starts_with('.') && !hidden.contains(n)).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_top_shows_only_hearths_folders() {
+        let d = std::env::temp_dir().join(format!("hearth-layout-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for n in HIDDEN.iter().chain(["var", "sbin"].iter()) {
+            std::fs::create_dir_all(d.join(n)).unwrap();
+        }
+        for (n, _) in TOP {
+            std::fs::create_dir_all(d.join(n)).unwrap();
+        }
+        std::fs::write(d.join(".hidden"), hidden_list()).unwrap();
+        assert_eq!(shown(&d), vec!["Apps", "Drives", "Games", "Home", "System"]);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

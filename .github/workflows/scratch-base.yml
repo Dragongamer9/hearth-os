@@ -151,8 +151,10 @@ jobs:
           $s/run-disk.sh keep.img keep2.log || { tail -30 keep2.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Second start::/'; echo; exit 1; }
           grep -E '\[hearth-(boot|init)\]' keep1.log.txt keep2.log.txt | grep -iE 'slot|update' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=Good update::/'; echo
           grep -q 'running slot b (the main one)' keep2.log.txt || { echo "::error::the second start wasn't slot b"; exit 1; }
+          # Your files stay: the count in Documents (on the data partition) went up across both starts.
+          grep -q 'FILES-KEPT: your files have seen 2 start' keep2.log.txt || { grep -E 'FILES-KEPT|data partition|top of the disk' keep1.log.txt keep2.log.txt | head -8 | sed 's/^/::error title=Files not kept::/'; exit 1; }
           ! grep -q 'trying the update' keep2.log.txt || { echo "::error::it tried the update again"; exit 1; }
-          echo "::notice title=Kept::a good update in slot b started, became the main one, and started again from b"
+          echo "::notice title=Kept::a good update in slot b started, became the main one, and started again from b; your files were kept across both starts"
 
       - name: "From a disk: hearth-update puts a new system in the other slot, and it's kept"
         run: |

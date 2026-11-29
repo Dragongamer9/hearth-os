@@ -6,7 +6,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{services, slots};
+use hearth_init::{layout, services, slots};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -50,7 +50,7 @@ fn check_slot() {
     }
 }
 
-fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) {
+fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) -> bool {
     let _ = std::fs::create_dir_all(target);
     let (s, t, k) = (CString::new(source).unwrap(), CString::new(target).unwrap(), CString::new(kind).unwrap());
     let r = unsafe { libc::mount(s.as_ptr(), t.as_ptr(), k.as_ptr(), flags, std::ptr::null()) };
@@ -58,8 +58,10 @@ fn mount(source: &str, target: &str, kind: &str, flags: libc::c_ulong) {
         let e = std::io::Error::last_os_error();
         if e.raw_os_error() != Some(libc::EBUSY) {
             say(&format!("couldn't mount {kind} on {target}: {e}"));
+            return false;
         }
     }
+    true
 }
 
 fn read(path: &str) -> String {
@@ -142,7 +144,7 @@ fn power_off() -> ! {
     }
 }
 
-fn checks(manager: &mut services::Manager) -> bool {
+fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
     let mut ok = true;
     say("start-up checks:");
     say(&format!("kernel {}", read("/proc/sys/kernel/osrelease")));
@@ -153,6 +155,26 @@ fn checks(manager: &mut services::Manager) -> bool {
     for (prog, args) in [("/bin/ls", vec!["/"]), ("/bin/uname", vec!["-a"]), ("/bin/echo", vec!["the basic commands are Rust (uutils)"]), ("/bin/df", vec!["-h", "/tmp"])] {
         say(&format!("$ {} {}", prog, args.join(" ")));
         ok &= run(prog, &args);
+    }
+    // Hearth's folders: only Home, Apps, Games, Drives and System show at the top, each where it should lead.
+    let top = layout::shown(std::path::Path::new("/"));
+    say(&format!("the top of the disk shows: {}", top.join(", ")));
+    ok &= top == layout::TOP.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>();
+    for (name, real) in layout::TOP {
+        let to = std::fs::canonicalize(format!("/{name}")).map(|p| p.display().to_string()).unwrap_or_else(|e| format!("nowhere ({e})"));
+        say(&format!("  {name} -> {to}"));
+        ok &= to == real;
+    }
+    let docs = std::path::Path::new("/Home/hearth/Documents");
+    say(&format!("  in your Home: {}", layout::shown(std::path::Path::new("/Home/hearth")).join(", ")));
+    ok &= docs.is_dir();
+    // Kept across starts (and updates): a count in your Documents, on the data partition.
+    if let layout::Kept::Disk(_) = kept {
+        let f = docs.join(".hearth-starts");
+        let n = read(&f.to_string_lossy()).parse::<u32>().unwrap_or(0) + 1;
+        ok &= std::fs::write(&f, n.to_string()).is_ok();
+        unsafe { libc::sync() };
+        say(&format!("FILES-KEPT: your files have seen {n} start(s) on this disk"));
     }
     // The screen: the start-up picture, drawn by hearth-splash straight onto the graphics card.
     if std::path::Path::new("/dev/dri/card0").exists() {
@@ -432,6 +454,15 @@ fn main() {
     let mut manager = services::Manager::new(list);
     manager.start_all();
     check_slot();
+    // Your files: Home, Apps and Games on the data partition (layout.rs).
+    let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
+    for l in said {
+        say(&l);
+    }
+    say(&match &kept {
+        layout::Kept::Disk(dev) => format!("your files are on the data partition ({dev})"),
+        layout::Kept::Memory => "no data partition (a start-up image): your files are kept in memory until restart".into(),
+    });
     // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
     // hearth.test=1 in /proc/cmdline.
     let cmdline = read("/proc/cmdline");
@@ -441,14 +472,14 @@ fn main() {
     if test {
         let update = cmdline.split_whitespace().find_map(|w| w.strip_prefix("hearth.test.update=")).map(str::to_string);
         if let Some(dev) = update {
-            if checks(&mut manager) && test_update(&dev) {
+            if checks(&mut manager, &kept) && test_update(&dev) {
                 say("HEARTH-UPDATE-APPLIED");
                 restart();
             }
             say("HEARTH-BOOT-FAILED");
             power_off();
         }
-        if checks(&mut manager) {
+        if checks(&mut manager, &kept) {
             say("HEARTH-BOOT-OK");
         } else {
             say("HEARTH-BOOT-FAILED");
