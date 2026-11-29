@@ -91,6 +91,8 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   # On the screens (DRM/KMS, libinput, libseat). XWayland is built in (its code is Rust) but not started yet.
   cbuild "$here/../../hosts/firehold-comp/Cargo.toml" --no-default-features --features udev,egl,xwayland
   cbuild "$here/hello/Cargo.toml"
+  # Mantel in Rust, the desktop (iced: drawn with wgpu where there's a graphics card, tiny-skia where there isn't).
+  cbuild "$here/../../hosts/mantel-rs/Cargo.toml"
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
@@ -120,6 +122,12 @@ fi
 rel="$out/target-c/x86_64-unknown-linux-musl/release"
 if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   cp "$rel/firehold-comp" "$rel/hearth-hello" "$root/bin/"
+  # Mantel and its pictures, icons and wallpapers (the QML Mantel's folder, which it shares).
+  if [ -x "$rel/hearth-mantel" ]; then
+    cp "$rel/hearth-mantel" "$root/bin/"
+    mkdir -p "$root/usr/share/nimbus/desktop/shell"
+    cp -a "$here/../../hosts/linux/desktop/shell/images" "$here/../../hosts/linux/desktop/shell/icons" "$root/usr/share/nimbus/desktop/shell/"
+  fi
   "$out/toolchain/bin/x86_64-linux-musl-strip" "$root/bin/firehold-comp"
   cp "$sys/usr/bin/seatd" "$root/bin/"
   [ -d "$sys/usr/lib/dri" ] && cp -a "$sys/usr/lib/dri" "$root/usr/lib/"

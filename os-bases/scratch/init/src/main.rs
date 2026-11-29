@@ -252,7 +252,8 @@ fn firehold() -> bool {
     let runtime = "/run/hearth-session";
     let _ = std::fs::create_dir_all(runtime);
     let _ = std::fs::set_permissions(runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700));
-    say("$ seatd; firehold-comp --tty-udev --no-xwayland -- hearth-hello");
+    let mantel = std::path::Path::new("/bin/hearth-mantel").exists();
+    say(if mantel { "$ seatd; firehold-comp --tty-udev --no-xwayland -- (hearth-mantel session, then hearth-hello)" } else { "$ seatd; firehold-comp --tty-udev --no-xwayland -- hearth-hello" });
     let seatd = Command::new("/bin/seatd").stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     std::thread::sleep(std::time::Duration::from_millis(500));
     let log = match std::fs::File::create("/run/log/firehold.log") {
@@ -263,7 +264,12 @@ fn firehold() -> bool {
         }
     };
     let comp = Command::new("/bin/firehold-comp")
-        .args(["--tty-udev", "--no-xwayland", "--", "/bin/hearth-hello"])
+        .args(["--tty-udev", "--no-xwayland", "--"])
+        .args(if mantel { vec!["/bin/sh", "-c", "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello"] } else { vec!["/bin/hearth-hello"] })
+        .env("HOME", "/root")
+        .env("XDG_CURRENT_DESKTOP", "Hearth")
+        // No graphics card that iced's wgpu can use here: Mantel draws with tiny-skia (on the CPU).
+        .env("ICED_BACKEND", "tiny-skia")
         .env("XDG_RUNTIME_DIR", runtime)
         .env("LIBSEAT_BACKEND", "seatd")
         // The virtual graphics card here has no 3D: Mesa draws in software onto it.
@@ -292,14 +298,18 @@ fn firehold() -> bool {
         }
     }
     if shown {
-        say("FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window");
+        if mantel {
+            // Mantel draws its wallpaper, bar and dock as the window comes up.
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        say(if mantel { "FIREHOLD-SHOWN: Firehold is on the screen with Mantel and hearth-hello's window" } else { "FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window" });
         std::thread::sleep(std::time::Duration::from_secs(6));
     } else {
         say("Firehold didn't show the window; its log:");
     }
     let text = read("/run/log/firehold.log");
     let lines: Vec<&str> = text.lines().collect();
-    for l in lines.iter().skip(lines.len().saturating_sub(if shown { 8 } else { 40 })) {
+    for l in lines.iter().skip(lines.len().saturating_sub(if shown { 20 } else { 40 })) {
         say(&format!("  {l}"));
     }
     let _ = comp.kill();
