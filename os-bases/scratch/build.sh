@@ -124,6 +124,9 @@ fi
 rel="$out/target-c/x86_64-unknown-linux-musl/release"
 if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   cp "$rel/firehold-comp" "$rel/hearth-hello" "$root/bin/"
+  # Hearth's mark for hearth-hello, made from its one source (os/branding/hearth-logo.svg).
+  mkdir -p "$root/usr/share/hearth"
+  rsvg-convert -w 200 -h 200 "$here/../../os/branding/hearth-logo.svg" -o "$root/usr/share/hearth/hearth-logo.png"
   # Mantel and its pictures, icons and wallpapers (the QML Mantel's folder, which it shares).
   if [ -x "$rel/hearth-mantel" ]; then
     cp "$rel/hearth-mantel" "$root/bin/"

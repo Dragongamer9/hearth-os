@@ -10,6 +10,8 @@ publish = false
 smithay-client-toolkit = { version = "0.19", default-features = false }
 wayland-client = "0.31"
 fontdue = "0.9"
+# Hearth's mark, read from the PNG the build makes from os/branding/hearth-logo.svg.
+png = "0.17"
 
 [profile.release]
 opt-level = "s"
