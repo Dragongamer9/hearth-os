@@ -66,9 +66,8 @@ while read -r name version url sha build args; do
         # libinput only builds itself as a shared library: its static one is made from the same compiled parts,
         # for Hearth's static programs.
         if [ "$name" = libinput ] && [ ! -f "$sys/usr/lib/libinput.a" ]; then
-          rm -rf parts && mkdir parts
-          k=0; for a in $(find build -name 'lib*.a'); do k=$((k+1)); mkdir "parts/$k"; (cd "parts/$k" && ar x "../../$a"); done
-          ar rcs "$sys/usr/lib/libinput.a" $(find build -path '*libinput.so.p/*.o') $(find parts -name '*.o')
+          # (meson's own static libraries are thin: they only point at their compiled parts, so those are taken.)
+          ar rcs "$sys/usr/lib/libinput.a" $(find build -path '*libinput.so.p/*.o') $(find build -path '*.a.p/*.o')
           echo "made libinput.a ($(ar t "$sys/usr/lib/libinput.a" | wc -l) parts)"
         fi ;;
     esac
