@@ -1,4 +1,5 @@
-//! hearth-init: the first program the kernel starts (PID 1) in the from-scratch Hearth base.
+//! hearth-init: the first program the kernel starts (PID 1) in the from-scratch Hearth base, on Asterinas (a kernel
+//! written in Rust that runs Linux programs).
 //!
 //! It mounts the system folders, names the computer, says it's up, then either runs the start-up checks and turns
 //! the machine off (`hearth.test=1` on the kernel's command line, for the build machines) or gives a simple prompt.
@@ -131,8 +132,13 @@ fn main() {
     std::env::set_var("PATH", "/bin");
     std::env::set_var("HOME", "/root");
     say("Hearth (from scratch) is up");
+    // Test mode: HEARTH_TEST=1 on the kernel's command line (the kernel hands it over as a setting), --test, or
+    // hearth.test=1 in /proc/cmdline.
     let cmdline = read("/proc/cmdline");
-    if cmdline.split_whitespace().any(|w| w == "hearth.test=1") {
+    let test = std::env::var("HEARTH_TEST").is_ok_and(|v| v == "1")
+        || std::env::args().any(|a| a == "--test")
+        || cmdline.split_whitespace().any(|w| w == "hearth.test=1");
+    if test {
         if checks() {
             say("HEARTH-BOOT-OK");
         } else {
