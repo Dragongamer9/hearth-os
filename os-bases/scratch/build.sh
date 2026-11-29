@@ -76,6 +76,8 @@ cbuild() { # Cargo.toml, more cargo arguments
   CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$out/bin/hearth-gcc" \
   RUSTFLAGS="-C target-feature=-crt-static -C link-self-contained=no -L native=$sys/usr/lib -L native=$sys/lib" \
   PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
+  CC_x86_64_unknown_linux_musl="$out/bin/hearth-gcc" CXX_x86_64_unknown_linux_musl="$out/bin/hearth-g++" \
+  AR_x86_64_unknown_linux_musl="$out/toolchain/bin/x86_64-linux-musl-ar" \
   cargo build --release --manifest-path "$manifest" --target x86_64-unknown-linux-musl --target-dir "$out/target-c" "$@"
 }
 echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
@@ -95,6 +97,9 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   cbuild "$here/hello/Cargo.toml"
   # Mantel in Rust, the desktop (iced: drawn with wgpu where there's a graphics card, tiny-skia where there isn't).
   cbuild "$here/../../hosts/mantel-rs/Cargo.toml"
+  # Hearth Files (iced) and its file work in Rust (hearth-files-rs: the Python one's twin; there's no Python here).
+  cbuild "$here/../../hosts/hearth-files-rs/Cargo.toml"
+  cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app || echo "::warning title=Hearth Files::the Files window didn't build"
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
@@ -134,9 +139,16 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
     mkdir -p "$root/usr/share/nimbus/desktop/shell"
     cp -a "$here/../../hosts/linux/desktop/shell/images" "$here/../../hosts/linux/desktop/shell/icons" "$root/usr/share/nimbus/desktop/shell/"
   fi
+  # Hearth Files: the window, and hearth-files (Rust) where it looks for it (the shell folder, as on Debian).
+  if [ -x "$rel/hearth-files-app" ]; then
+    cp "$rel/hearth-files-app" "$root/bin/"
+    mkdir -p "$root/usr/share/nimbus/desktop/shell" "$root/usr/share/nimbus/desktop/theme"
+    cp "$rel/hearth-files" "$root/usr/share/nimbus/desktop/shell/hearth-files"
+    cp "$here/../../hosts/linux/desktop/theme/palettes.json" "$root/usr/share/nimbus/desktop/theme/"
+  fi
   "$out/toolchain/bin/x86_64-linux-musl-strip" "$root/bin/firehold-comp"
   # The C libraries each one needs, for the log (Firehold and Mantel shouldn't need libwayland).
-  for b in firehold-comp hearth-mantel hearth-hello; do
+  for b in firehold-comp hearth-mantel hearth-hello hearth-files-app hearth-files; do
     [ -f "$root/bin/$b" ] || [ -f "$rel/$b" ] || continue
     f="$root/bin/$b"; [ -f "$f" ] || f="$rel/$b"
     echo "::notice title=$b links::$(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"

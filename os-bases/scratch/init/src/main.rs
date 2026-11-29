@@ -299,12 +299,34 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
 /// FIREHOLD-SHOWN once the window has drawn (the build machine takes its picture then), and stops both afterwards.
 fn firehold() -> bool {
     use std::process::Stdio;
-    let runtime = "/run/hearth-session";
+    use std::os::unix::process::CommandExt;
+    // The desktop runs as you (hearth, 1000), as after signing in: seatd hands it the screen and input devices.
+    let runtime = "/run/user/1000";
     let _ = std::fs::create_dir_all(runtime);
     let _ = std::fs::set_permissions(runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    if let Ok(c) = CString::new(runtime) {
+        unsafe {
+            libc::chown(c.as_ptr(), 1000, 1000);
+        }
+    }
+    // Mesa opens the graphics card's render node itself (udev would let everyone; there's no udev here yet).
+    if let Ok(rd) = std::fs::read_dir("/dev/dri") {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().starts_with("renderD") {
+                let _ = std::fs::set_permissions(e.path(), std::os::unix::fs::PermissionsExt::from_mode(0o666));
+            }
+        }
+    }
     let mantel = std::path::Path::new("/bin/hearth-mantel").exists();
-    say(if mantel { "$ seatd; firehold-comp --tty-udev --no-xwayland -- (hearth-mantel session, then hearth-hello)" } else { "$ seatd; firehold-comp --tty-udev --no-xwayland -- hearth-hello" });
-    let seatd = Command::new("/bin/seatd").stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    let files = std::path::Path::new("/bin/hearth-files-app").exists();
+    let autostart = match (mantel, files) {
+        // Files in front, on This PC: Hearth (C:) and the drives
+        (true, true) => "/bin/hearth-mantel session & sleep 3; /bin/hearth-hello & sleep 2; exec /bin/hearth-files-app --page thispc",
+        (true, false) => "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello",
+        _ => "exec /bin/hearth-hello",
+    };
+    say(&format!("$ seatd; firehold-comp --tty-udev --no-xwayland -- sh -c '{autostart}' (as hearth)"));
+    let seatd = Command::new("/bin/seatd").args(["-u", "hearth", "-g", "hearth"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     std::thread::sleep(std::time::Duration::from_millis(500));
     let log = match std::fs::File::create("/run/log/firehold.log") {
         Ok(f) => f,
@@ -315,8 +337,11 @@ fn firehold() -> bool {
     };
     let comp = Command::new("/bin/firehold-comp")
         .args(["--tty-udev", "--no-xwayland", "--"])
-        .args(if mantel { vec!["/bin/sh", "-c", "/bin/hearth-mantel session & sleep 3; exec /bin/hearth-hello"] } else { vec!["/bin/hearth-hello"] })
-        .env("HOME", "/root")
+        .args(["/bin/sh", "-c", autostart])
+        .uid(1000)
+        .gid(1000)
+        .env("HOME", "/home/hearth")
+        .env("USER", "hearth")
         .env("XDG_CURRENT_DESKTOP", "Hearth")
         // No graphics card that iced's wgpu can use here: Mantel draws with tiny-skia (on the CPU).
         .env("ICED_BACKEND", "tiny-skia")
@@ -352,7 +377,7 @@ fn firehold() -> bool {
         if mantel {
             // Mantel draws its wallpaper, bar and dock as the window comes up.
             // On the CPU, the wallpaper is blended once at the screen's size; give it time.
-            std::thread::sleep(std::time::Duration::from_secs(12));
+            std::thread::sleep(std::time::Duration::from_secs(if files { 20 } else { 12 }));
         }
         say(if mantel { "FIREHOLD-SHOWN: Firehold is on the screen with Mantel and hearth-hello's window" } else { "FIREHOLD-SHOWN: Firehold is on the screen with hearth-hello's window" });
         std::thread::sleep(std::time::Duration::from_secs(6));
@@ -366,7 +391,7 @@ fn firehold() -> bool {
     }
     // Mantel's own lines (everything that isn't Firehold's or Smithay's), and the wallpaper it made.
     if mantel {
-        match std::fs::read_dir("/root/.cache/hearth") {
+        match std::fs::read_dir("/home/hearth/.cache/hearth") {
             Ok(rd) => {
                 for e in rd.flatten() {
                     let len = e.metadata().map(|m| m.len()).unwrap_or(0);
