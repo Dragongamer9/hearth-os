@@ -1,24 +1,25 @@
-//! Hearth's folders, simpler than Linux's (the owner, Nov 29: "more simple"): what you see at the top is
+//! Hearth's folders, the Windows C: way (the owner, Nov 29: "Have it look and feel like windows C:", Windows names
+//! picked). What you see at the top of the disk, Hearth (C:), is
 //!
-//!   Home     your files (each person's folder: Documents, Pictures, Music, Videos, Downloads, Desktop)
-//!   Apps     what you got from the Hearth Store
-//!   Games    your games (Steam's library goes here)
-//!   Drives   USB sticks, SD cards and other disks, when they're plugged in
-//!   System   Hearth itself, read-only
+//!   Users\<you>     your files (Desktop, Documents, Downloads, Music, Pictures, Videos)
+//!   Program Files   what you got from the Hearth Store
+//!   Games           your games (Steam's library goes here)
+//!   Windows         Hearth itself, read-only
 //!
-//! Linux's own folders (/usr, /etc, /var...) stay where programs expect them, but are hidden (`/.hidden`, which
-//! file managers follow). Home, Apps and Games live on the data partition (HEARTH-DATA), which updates never touch;
-//! the system slots stay read-only.
+//! the same names Hearth Files' C: view uses (hosts/hearth-ui/apps/files/src/drive.rs); USB sticks and other disks
+//! are D:, E: and on in Files. Linux's own folders (/usr, /etc, /var...) stay where programs expect them, but are
+//! hidden (`/.hidden`, which file managers follow). Users, Program Files and Games live on the data partition
+//! (HEARTH-DATA), which updates never touch; the system slots stay read-only.
 
 use std::path::Path;
 
 /// The folders at the top, and where each one really is.
-pub const TOP: [(&str, &str); 5] = [("Home", "/home"), ("Apps", "/data/apps"), ("Games", "/data/games"), ("Drives", "/run/media"), ("System", "/usr")];
+pub const TOP: [(&str, &str); 4] = [("Games", "/data/games"), ("Program Files", "/data/apps"), ("Users", "/home"), ("Windows", "/usr")];
 
 /// Everything else at the top, hidden from file managers.
 pub const HIDDEN: [&str; 18] = ["bin", "boot", "data", "dev", "etc", "home", "init", "lib", "lib64", "media", "mnt", "opt", "proc", "root", "run", "sys", "tmp", "usr"];
 
-/// The folders made in each person's Home.
+/// The folders made in each person's folder in Users.
 pub const PERSON: [&str; 6] = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"];
 
 /// What `/.hidden` says (also `var` and `srv`, and the top folders' own Linux names).
@@ -36,8 +37,8 @@ pub enum Kept {
     Memory,
 }
 
-/// Mounts the data partition at /data (in memory when there's none, and says so), makes Home, Apps and Games, and
-/// puts Home in its place (/home). `mount` mounts (source, target, kind, flags) and says whether it worked.
+/// Mounts the data partition at /data (in memory when there's none, and says so), makes Users, Program Files and
+/// Games, and puts Users in Linux's place too (/home). `mount` mounts (source, target, kind, flags) and says whether it worked.
 pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulong) -> bool) -> (Kept, Vec<String>) {
     let mut said = Vec::new();
     let _ = std::fs::create_dir_all("/data");
@@ -64,9 +65,9 @@ pub fn setup(data: Option<String>, mount: &dyn Fn(&str, &str, &str, libc::c_ulon
     for d in ["/data/apps", "/data/games"] {
         own(Path::new(d), 1000, 1000);
     }
-    // Home in Linux's own place too (/home), for programs that look there.
+    // Users in Linux's own place too (/home), for programs that look there.
     if !mount("/data/home", "/home", "", libc::MS_BIND) {
-        said.push("couldn't put Home at /home".into());
+        said.push("couldn't put Users at /home".into());
     }
     (kept, said)
 }
@@ -111,7 +112,7 @@ mod tests {
             std::fs::create_dir_all(d.join(n)).unwrap();
         }
         std::fs::write(d.join(".hidden"), hidden_list()).unwrap();
-        assert_eq!(shown(&d), vec!["Apps", "Drives", "Games", "Home", "System"]);
+        assert_eq!(shown(&d), vec!["Games", "Program Files", "Users", "Windows"]);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

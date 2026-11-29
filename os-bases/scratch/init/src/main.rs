@@ -156,7 +156,7 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("$ {} {}", prog, args.join(" ")));
         ok &= run(prog, &args);
     }
-    // Hearth's folders: only Home, Apps, Games, Drives and System show at the top, each where it should lead.
+    // Hearth (C:): only Users, Program Files, Games and Windows show at the top, each where it should lead.
     let top = layout::shown(std::path::Path::new("/"));
     say(&format!("the top of the disk shows: {}", top.join(", ")));
     ok &= top == layout::TOP.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>();
@@ -165,8 +165,8 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
         say(&format!("  {name} -> {to}"));
         ok &= to == real;
     }
-    let docs = std::path::Path::new("/Home/hearth/Documents");
-    say(&format!("  in your Home: {}", layout::shown(std::path::Path::new("/Home/hearth")).join(", ")));
+    let docs = std::path::Path::new("/Users/hearth/Documents");
+    say(&format!("  in Users\\hearth: {}", layout::shown(std::path::Path::new("/Users/hearth")).join(", ")));
     ok &= docs.is_dir();
     // Kept across starts (and updates): a count in your Documents, on the data partition.
     if let layout::Kept::Disk(_) = kept {
@@ -454,7 +454,7 @@ fn main() {
     let mut manager = services::Manager::new(list);
     manager.start_all();
     check_slot();
-    // Your files: Home, Apps and Games on the data partition (layout.rs).
+    // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));
     for l in said {
         say(&l);

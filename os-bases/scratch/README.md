@@ -31,6 +31,11 @@ owner says it's ready. Hearth OS stays on Debian until then.
    xkbcommon, zlib, expat, libffi, libdrm, Wayland, wayland-protocols, seatd, Mesa), each download checked against
    its recorded sha256; fixes for musl in `recipes/patches/`. Programs that use C libraries are linked to them
    dynamically (Mesa loads drivers while running); the start-up tools stay single static files.
+   **Your files, the Windows C: way** (the owner, Nov 29: Windows names): the top of the disk is Users\<you>
+   (Desktop, Documents, Downloads, Music, Pictures, Videos), Program Files (Store apps), Games (Steam's library) and
+   Windows (Hearth itself, read-only), as Hearth Files' C: view names them; USB sticks and other disks are D:, E:...
+   in Files. Linux's own folders stay where programs expect them, hidden (`/.hidden`). Users, Program Files and Games
+   are on the data partition, kept across starts and updates (tested on GitHub). `init/src/layout.rs`.
 6. **Graphics** (now): Firehold (`hosts/firehold-comp`, Rust on Smithay) runs on the graphics card through seatd and
    shows `hearth-hello` (`hello/`, the first window, a Rust Wayland app): tested on GitHub with a screenshot
    (hearth-scratch-firehold.png, Nov 29), drawn by Mesa in software. Next: Mantel in Rust on Firehold, then Vulkan

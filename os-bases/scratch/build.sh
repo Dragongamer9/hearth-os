@@ -164,10 +164,10 @@ printf 'root:x:0:\nwheel:x:10:hearth\nhearth:x:1000:\n' > "$root/etc/group"
 printf 'nameserver 10.0.2.3\n' > "$root/etc/resolv.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 hearth\n' > "$root/etc/hosts"
 cp "$here"/services/*.service "$root/etc/hearth/services/"
-# Hearth's folders at the top (init/src/layout.rs): Home, Apps, Games, Drives, System; Linux's own hidden.
+# Hearth (C:)'s folders at the top, the Windows way (init/src/layout.rs): Users, Program Files, Games, Windows;
+# Linux's own are hidden.
 mkdir -p "$root/data" "$root/usr"
-ln -sfn home "$root/Home"; ln -sfn data/apps "$root/Apps"; ln -sfn data/games "$root/Games"
-ln -sfn run/media "$root/Drives"; ln -sfn usr "$root/System"
+ln -sfn home "$root/Users"; ln -sfn data/apps "$root/Program Files"; ln -sfn data/games "$root/Games"; ln -sfn usr "$root/Windows"
 printf '%s\n' bin boot data dev etc home init lib lib64 lost+found media mnt opt proc root run sbin srv sys tmp usr var > "$root/.hidden"
 printf 'NAME="Hearth"\nID=hearth\nPRETTY_NAME="Hearth (from scratch, test)"\n' > "$root/etc/os-release"
 (cd "$root" && find . | cpio -o -H newc --quiet | gzip -9) > "$out/initramfs.cpio.gz"
