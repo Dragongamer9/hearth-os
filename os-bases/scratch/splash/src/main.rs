@@ -119,7 +119,7 @@ fn inside_flame(x: f32, y: f32) -> f32 {
     // x, y around the flame's middle, height about 1. A circle at the bottom drawn up to a point.
     let yy = y + 0.25;
     let r = if yy > 0.0 { 0.38 * (1.0 - (yy / 0.95)).max(0.0).powf(0.8) } else { 0.38 * (1.0 - (yy / 0.38).powi(2)).max(0.0).sqrt() };
-    if x.abs() <= r { 1.0 - x.abs() / r.max(1e-3) } else { 0.0 }
+    if r > 1e-3 && x.abs() <= r { 1.0 - x.abs() / r } else { 0.0 }
 }
 
 fn draw(p: &mut Picture, lines: &[String]) {
