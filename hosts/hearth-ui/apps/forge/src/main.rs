@@ -282,7 +282,8 @@ impl App {
                 t.push(Task::perform(forge::bg(move || forge::made_file(&b, &id2, &f2)), move |r| Msg::Image(key.clone(), r.flatten())));
             }
         }
-        if files.iter().any(|x| x == "preview.json") && self.mesh.as_ref().map(|m| m.0 != id).unwrap_or(true) && self.asked.insert(format!("{id}/preview")) {
+        // only the model on screen loads its preview: the viewport keeps one, and the last to arrive would win
+        if files.iter().any(|x| x == "preview.json") && self.view_id() == id && self.mesh.as_ref().map(|m| m.0 != id).unwrap_or(true) && self.asked.insert(format!("{id}/preview")) {
             let (b, id2) = (self.base.clone(), id.to_string());
             t.push(Task::perform(
                 forge::bg(move || forge::made_file(&b, &id2, "preview.json").and_then(|x| serde_json::from_slice::<Value>(&x).ok()).and_then(|j| Mesh::from_preview(&j))),
@@ -293,6 +294,13 @@ impl App {
             ));
         }
         Task::batch(t)
+    }
+    /// The model the viewport shows: the rigged one on Rig and Animate, otherwise the one open (or the newest).
+    pub fn view_id(&self) -> String {
+        if matches!(self.page, "rig" | "animate" | "rigged") && !self.rg.id.is_empty() {
+            return self.rg.id.clone();
+        }
+        self.shown().and_then(|x| x.get("id")).and_then(Value::as_str).unwrap_or("").to_string()
     }
     pub fn img(&self, id: &str, f: &str) -> Option<&iced::widget::image::Handle> {
         self.imgs.get(&format!("{id}/{f}"))
@@ -389,6 +397,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Preview(id, m) => {
+            if id != a.view_id() {
+                // another model is on screen by now: it can be asked for again when it's opened
+                a.asked.remove(&format!("{id}/preview"));
+                return Task::none();
+            }
             if let Some(m) = m {
                 a.mesh = Some((id, m));
                 a.cache.clear();

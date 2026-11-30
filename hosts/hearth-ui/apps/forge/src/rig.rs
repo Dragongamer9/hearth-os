@@ -1527,7 +1527,10 @@ fn rigged_page<'a>(a: &'a App) -> E<'a> {
             (Some(m), Some(cache)) => {
                 let j = joints(rj, m);
                 let o = Overlay { joints: j.rest.clone(), parent: j.parent.clone(), root: j.kind.iter().map(|k| k == "root").collect(), foot: j.foot.clone(), show_mesh: true, show_bones: true, ..Default::default() };
-                canvas_w(view3d::Viewport { rig: Some(o), on_rig: None, mesh: Some(m), cam: Cam { yaw: 1.25, pitch: 0.12, zoom: 0.95, pan: (0.0, 0.0) }, look: Look::Real, light: 2, floor: false, cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into()
+                // a model is one unit tall here, so a long flat one (an eel) is zoomed out to fit the card
+                let span = (0..3).step_by(2).map(|i| m.v.iter().map(|p| p[i]).fold(f32::MIN, f32::max) - m.v.iter().map(|p| p[i]).fold(f32::MAX, f32::min)).fold(1.0f32, f32::max);
+                let zoom = (3.4 / span).min(0.95);
+                canvas_w(view3d::Viewport { rig: Some(o), on_rig: None, mesh: Some(m), cam: Cam { yaw: 1.25, pitch: 0.12, zoom, pan: (0.0, 0.0) }, look: Look::Real, light: 2, floor: false, cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into()
             }
             _ => container(Space::new()).width(Length::Fill).height(Length::Fill).into(),
         };
