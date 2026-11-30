@@ -195,6 +195,7 @@ run_qemu() {
 cmd_setup() {
   local iso="${1:-}"
   [ -f "$iso" ] || die "give the Windows 11 ISO: hearth-windows-test setup ~/Downloads/Win11_English_x64.iso (from microsoft.com/software-download/windows11)"
+  mkdir -p "$D"; [ -n "$(render_server)" ] || get_virgl
   cmd_check >/dev/null || die "this PC isn't ready (run: hearth-windows-test check)"
   [ -e "$D/windows.qcow2" ] && die "$D/windows.qcow2 is already there (start it, or delete the folder to set up again)"
   mkdir -p "$D/extra"
