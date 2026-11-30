@@ -11,6 +11,8 @@ pub const HELPER: &str = include_str!("../helper/hearth-forge.py");
 pub const MODELS_JSON: &str = include_str!("../helper/models.json");
 /// How it makes with each model, through the model's own code (loaded by hearth-forge.py inside the model's runtime).
 pub const RUNNERS_PY: &str = include_str!("../helper/forge_runners.py");
+/// Moves for any body (Animate it): gaits for any number of legs, slither, flap, reach (pure Python, no runner needed).
+pub const GAIT_PY: &str = include_str!("../helper/forge_gait.py");
 pub const PORT: u16 = 8191;
 
 #[derive(Debug, Clone, Default)]
@@ -101,7 +103,7 @@ pub fn forge_dir() -> PathBuf {
 pub fn helper() -> PathBuf {
     let d = data();
     let _ = std::fs::create_dir_all(&d);
-    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY)] {
+    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY)] {
         let p = d.join(name);
         if std::fs::read_to_string(&p).ok().as_deref() != Some(text) {
             let tmp = d.join(format!(".{name}.tmp"));
