@@ -464,6 +464,62 @@ def runner_ready(rid, cat=None):
     return 'pip' not in ready or list(ready.get('pip') or []) == list(r.get('pip') or [])
 
 
+def prebuilt_wanted(r, ready):
+    """Parts this PC couldn't build (no CUDA toolkit) that Hearth has prebuilt (Actions › Hearth Forge parts), not tried
+    yet with these files."""
+    pre = {x['part']: x for x in r.get('prebuilt') or []}
+    missing = [m for m in ready.get('missing') or [] if m in pre]
+    return bool(missing) and sorted(ready.get('prebuiltTried') or []) != sorted(pre[m]['sha256'] for m in missing)
+
+
+def ensure_prebuilt(rid, cat, step):
+    """Before a make: an installed runner missing parts this PC couldn't build gets Hearth's prebuilt ones (once per
+    set of files; nothing else in it is touched), so Hunyuan3D 2 paints textures again with no CUDA toolkit here."""
+    r = cat['runners'].get(rid) or {}
+    path = os.path.join(runner_dir(rid), 'ready.json')
+    ready = read_json(path, {})
+    if not ready or not prebuilt_wanted(r, ready):
+        return
+    missing = list(ready.get('missing') or [])
+    got = install_prebuilt(rid, r, runner_python(rid), missing, step)
+    ready['missing'] = [m for m in missing if m not in got]
+    ready['built'] = list(ready.get('built') or []) + got
+    ready['prebuiltTried'] = sorted(x['sha256'] for x in r.get('prebuilt') or [])
+    write_json(path, ready)
+
+
+def install_prebuilt(rid, r, py, missing, step):
+    """Each missing part's prebuilt wheel (built for this runner's Python and PyTorch, for the RTX 30s to 50s), downloaded
+    from Hearth's own forge-parts release, checked against the SHA-256 in models.json, then installed. Returns the parts
+    it installed."""
+    import hashlib
+    got = []
+    folder = os.path.join(runner_dir(rid), 'prebuilt')
+    os.makedirs(folder, exist_ok=True)
+    for x in r.get('prebuilt') or []:
+        if x['part'] not in missing:
+            continue
+        url = x['url']
+        if not url.startswith('https://github.com/Dragongamer9/hearth-os/releases/download/'):
+            continue
+        path = os.path.join(folder, url.rsplit('/', 1)[-1])
+        step('getting %s, prebuilt' % x['part'].rsplit('/', 1)[-1])
+        try:
+            if not (os.path.isfile(path) and hashlib.sha256(open(path, 'rb').read()).hexdigest() == x['sha256']):
+                with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Hearth-Forge'}), timeout=600) as resp, open(path + '.part', 'wb') as f:
+                    shutil.copyfileobj(resp, f)
+                if hashlib.sha256(open(path + '.part', 'rb').read()).hexdigest() != x['sha256']:
+                    os.unlink(path + '.part')
+                    continue
+                os.replace(path + '.part', path)
+            code, out = cmd([py, '-m', 'pip', '--disable-pip-version-check', '--no-input', 'install', '--no-deps', '--force-reinstall', path], 900)
+            if code == 0:
+                got.append(x['part'])
+        except (OSError, urllib.error.URLError):
+            continue
+    return got
+
+
 def req_name(line):
     m = NAME_OF.match(line)
     return m.group(1).lower().replace('_', '-').split('[')[0] if m else ''
@@ -666,6 +722,10 @@ def install_runner(rid, cat, step):
             if not r.get('optionalBuild'):
                 raise
             missing.append(part)
+    if missing and r.get('prebuilt'):
+        for part in install_prebuilt(rid, r, py, missing, step):
+            missing.remove(part)
+            built.append(part)
     if r.get('editable'):
         spec = r['editable']
         extra = []
@@ -691,7 +751,8 @@ def install_runner(rid, cat, step):
     # rembg's own cut-out model (it checks its MD5 itself), now rather than at the first make, where a model uses it
     env2 = dict(os.environ, U2NET_HOME=os.path.join(MODELS, 'u2net'))
     cmd([py, '-c', 'import rembg; rembg.new_session()'], 900, env=env2)
-    write_json(os.path.join(d, 'ready.json'), {'commit': r['commit'], 'pip': list(r.get('pip') or []), 'built': built, 'missing': missing, 'dropped': dropped[:80], 'python': r.get('python', 'system'),
+    tried = sorted(x['sha256'] for x in r.get('prebuilt') or [])
+    write_json(os.path.join(d, 'ready.json'), {'commit': r['commit'], 'pip': list(r.get('pip') or []), 'built': built, 'missing': missing, 'prebuiltTried': tried, 'dropped': dropped[:80], 'python': r.get('python', 'system'),
                                                 'nvcc': ccv, 'arch': env.get('TORCH_CUDA_ARCH_LIST', ''), 'torch': str(info.get('torch', ''))[:40],
                                                 'cuda': info.get('cuda') is True, 'at': int(time.time())})
 
@@ -876,6 +937,11 @@ def run_one(d):
             raise Fail('Get %s first (Models)' % m['name'])
         if not ready_to_make(m, cat):
             raise Fail('%s\'s own code isn\'t installed yet: press Get again (Models)' % m['name'])
+        for rid in {m['runner'], 'hunyuan3d2'}:  # the painter is Hunyuan3D 2's, whichever model makes the shape
+            try:
+                ensure_prebuilt(rid, cat, lambda st: write_json(os.path.join(d, 'progress.json'), {'stage': st, 'progress': 1}))
+            except (Fail, OSError, KeyError):
+                pass
         vram = vram_gb()
         if m.get('vramMin') and vram < float(m['vramMin']):
             raise Fail(too_big(m, vram))
