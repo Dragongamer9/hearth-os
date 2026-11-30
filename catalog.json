@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 70,
+  "serial": 71,
   "apps": [
     {
       "id": "command-center",
@@ -297,16 +297,14 @@
       "open": "hearth-task-manager",
       "part": {
         "id": "hearth-task-manager",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-task-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.2/hearth-task-manager-1.18.2.tar.gz",
-        "sha256": "89de7edc937902d29e96e5a5671674df2b9b2a6fba81acd7588c0fb6da7e0db8",
-        "size": 7638995,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.3/hearth-task-manager-1.18.3.tar.gz",
+        "sha256": "22e17c1b132ea47a7b9f772386443d97698d903daf69b1b5cf50d715991b325d",
+        "size": 7648612,
         "notes": [
-          "Drag and drop: move, size and customize any part of the app, right on it (Customize: look, what it shows, what it does)",
-          "Your own blocks: buttons that run anything, counts, words",
-          "Nothing is kept until Keep this; Cancel and Esc change nothing"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       }
     },
