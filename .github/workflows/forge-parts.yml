@@ -21,6 +21,11 @@ on:
         description: "Upload the parts a finished run built (its run id) instead of building them again"
         required: false
         default: ''
+      part:
+        description: "Which parts: Hunyuan3D 2's painter, or PyTorch3D for Puppeteer (Rig it, moves from words)"
+        type: choice
+        options: [hunyuan3d2, pytorch3d]
+        default: hunyuan3d2
 
 permissions:
   contents: write
@@ -28,7 +33,7 @@ permissions:
 
 jobs:
   hunyuan3d2:
-    if: ${{ !inputs.from_run }}
+    if: ${{ !inputs.from_run && (inputs.part || 'hunyuan3d2') == 'hunyuan3d2' }}
     runs-on: ubuntu-latest
     container: nvidia/cuda:12.8.1-devel-ubuntu22.04
     env:
@@ -111,7 +116,7 @@ jobs:
   # wheels this run built, or a finished run's (from_run), so a failed upload never means building them again.
   upload:
     needs: hunyuan3d2
-    if: ${{ always() && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && inputs.upload }}
+    if: ${{ always() && (inputs.part || 'hunyuan3d2') == 'hunyuan3d2' && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && inputs.upload }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -135,3 +140,86 @@ jobs:
             gh release create "$tag" dist/*.whl dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --prerelease \
               --title "Hearth Forge parts" --notes "Parts Hearth Forge downloads for its models when this PC can't build them (no CUDA toolkit). Not a Hearth OS release."
           fi
+
+  # PyTorch3D for Puppeteer (Hearth Forge's Rig it and moves from words: its skeleton, skin and video fit render with
+  # it). Facebook ships no wheel for PyTorch 2.7 and CUDA 12.8, and a PC without the CUDA toolkit can't build it, so it's
+  # built here once, at the commit Forge pins, for Puppeteer's runner (Python 3.10, PyTorch 2.7.1, CUDA 12.8), for the
+  # RTX 30s, 40s and 50s (plus PTX). Its own file name and SHA256SUMS-pytorch3d, so Hunyuan3D 2's files are untouched.
+  pytorch3d:
+    if: ${{ !inputs.from_run && inputs.part == 'pytorch3d' }}
+    runs-on: ubuntu-latest
+    container: nvidia/cuda:12.8.1-devel-ubuntu22.04
+    timeout-minutes: 300
+    env:
+      COMMIT: 75ebeeaea0908c5527e7b1e305fbc7681382db47
+      TORCH_CUDA_ARCH_LIST: "8.6;8.9;12.0+PTX"
+      FORCE_CUDA: "1"
+      MAX_JOBS: "4"
+    steps:
+      - name: Tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -yq --no-install-recommends python3.10 python3.10-venv python3.10-dev git ca-certificates curl build-essential
+      - name: Python with PyTorch 2.7.1 (CUDA 12.8), as Puppeteer's runner has
+        run: |
+          python3.10 -m venv /venv
+          /venv/bin/pip install -q --upgrade pip wheel setuptools
+          /venv/bin/pip install -q --index-url https://download.pytorch.org/whl/cu128 torch==2.7.1 torchvision==0.22.1
+          /venv/bin/pip install -q ninja numpy iopath fvcore
+      - name: Build PyTorch3D at the pinned commit
+        run: |
+          export PATH=/venv/bin:$PATH CUDA_HOME=/usr/local/cuda
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/facebookresearch/pytorch3d.git "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+          test "$(git -C src rev-parse HEAD)" = "$COMMIT"
+          mkdir -p dist
+          pip wheel --no-build-isolation --no-deps -w dist ./src 2>&1 | tail -20
+          cd dist && ls -la && sha256sum *.whl | tee SHA256SUMS-pytorch3d
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) $(stat -c %s "$w") bytes"; done
+      - name: Check it loads (all but NVIDIA's driver, which this runner hasn't)
+        run: |
+          export PATH=/venv/bin:$PATH
+          pip install -q --no-deps dist/*.whl
+          python - <<'PY'
+          import glob, os, subprocess, sys
+          try:
+              import pytorch3d, pytorch3d._C
+              print('::notice title=pytorch3d::loads', pytorch3d.__version__)
+              sys.exit(0)
+          except Exception as e:
+              msg = '%s: %s' % (type(e).__name__, e)
+          import torch
+          so = glob.glob(os.path.join(os.path.dirname(torch.__file__), '..', 'pytorch3d', '_C*.so'))
+          env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(os.path.dirname(torch.__file__), 'lib'))
+          missing = [l.split()[0] for f in so for l in subprocess.run(['ldd', f], capture_output=True, text=True, env=env).stdout.splitlines() if 'not found' in l]
+          if so and not [m for m in missing if m != 'libcuda.so.1']:
+              print('::notice title=pytorch3d::only NVIDIA\'s driver is missing on this runner (expected): %s' % msg[:300])
+              sys.exit(0)
+          print('::error title=pytorch3d::%s · missing %s' % (msg[:500], missing))
+          sys.exit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forge-parts-pytorch3d
+          path: dist/
+
+  upload-pytorch3d:
+    needs: pytorch3d
+    if: ${{ always() && inputs.part == 'pytorch3d' && (needs.pytorch3d.result == 'success' || (inputs.from_run && needs.pytorch3d.result == 'skipped')) && inputs.upload }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: forge-parts-pytorch3d
+          path: dist
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && sha256sum -c SHA256SUMS-pytorch3d
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
+          gh release upload forge-parts *.whl SHA256SUMS-pytorch3d --clobber --repo "$GITHUB_REPOSITORY"
