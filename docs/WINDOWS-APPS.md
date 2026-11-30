@@ -1,92 +1,55 @@
-# Windows apps
+# Hearth Windows Apps
 
-Hearth OS 1.7 runs Windows programs (.exe and .msi) with Proton, offline: the newest GE-Proton we could check is built
-into the image, so nothing has to be downloaded first.
+A Hearth Store app (people Get it; never built in, red flag 15) that runs Windows programs as their own windows on
+the desktop. Approved mockup: docs/mockups/windows-apps, checklist docs/mockups/checklists/windows-apps.md.
 
-## For you
+The owner, Nov 30, 2026: WinBoat's apps "run very sluggish"; apps on the regular desktop "without needing to use a
+browser or screen share"; the graphics card shared, not handed off ("windows and linux both use it"); "Needs to work on
+Nvidia, AMD and Intel Intigrated and Graphics cards"; "We are gonna test them, and we will improve them if we have
+probems".
 
-- **Open a Windows program** from Hearth Files (double-click, or right-click › **Open with Hearth (Windows app)**), or
-  from the app launcher's Open with. Each program gets its own space (a Wine prefix) in **Games › Windows apps ›
-  <name>**, so one app can't break another.
-- **Installers** (Setup.exe, *.msi, and any installer made with Inno Setup, NSIS, InstallShield or WiX, whatever its
-  name) run first. When they finish (and everything they started has closed), Hearth finds the program they installed
-  and that becomes the app, with a menu entry and the program's own icon: the program the installer's Start menu
-  shortcut starts, with that shortcut's arguments and folder (a launcher like Unigine Heaven's needs both), or else the
-  biggest program it installed. A .bat runs through Windows' command prompt, as a double-click does on Windows.
-- **A program you open directly** (a portable .exe) stays where it is and gets a menu entry. Opening it again starts the
-  same app.
-- **Settings › Apps › Windows apps** lists them. For each one:
-  - **Open**.
-  - **Proton**: Automatic (the Proton detector picks), or one of the Protons it would try. One marked ↓ is downloaded
-    first, after you say yes (about 500 MB, with a progress bar).
-  - **DXVK** (DirectX 9 to 11 through Vulkan) and **VKD3D** (DirectX 12 through Vulkan): on unless a program draws
-    wrongly with them.
-  - **Windows version**: Automatic, 11, 10, 7 or XP.
-  - **In Steam**: Hearth Sync adds it to Steam's library at its next sync, so it's in Steam Game Mode too.
-  - **Remove**: deletes the app's space (everything installed in it), its menu entry and icon. The .exe you opened is
-    never deleted.
-  - **Show log**: the last start's result and its log (below).
-  - **Detailed Proton log for the next start**: Proton writes everything it does (PROTON_LOG=1) for that one start,
-    then it's off again. Send logs includes it.
-- **When a program closes right away** (an error within 15 seconds), Hearth tells you and the app's card offers
-  **Try with <the next Proton>**. The one that works is remembered.
-- **Logs**: every start and install is logged in **Games › Windows apps › <name> › logs**: `last.log` (the command,
-  which Proton, how long it ran, the exit code, and everything Proton and the program printed) and `last.1.log` …
-  `last.4.log` for the starts before. Each start also leaves one line in Hearth's log ("windows apps: Unigine Heaven
-  started with GE-Proton11-3, closed after 3.2 s with code 1"), and **Send logs** has a **Windows apps** section:
-  each app, its last result and the end of its log, the Protons on the device and Vulkan.
+## How it runs a program
 
-## The Proton detector
+1. **Wine and Proton first.** No VM, no streaming: the program runs on the PC and its card at full speed. Most
+   programs stop here.
+2. **The hidden Windows** for what Wine can't run: real Windows 11 in QEMU/KVM, started only when one of its apps is
+   opened and put to sleep after. Its apps open as their own windows on the desktop through RDP RemoteApp (FreeRDP 3,
+   AVC444 encoded and decoded by the card, on 127.0.0.1 only).
 
-When you haven't picked a Proton, Hearth tries, in this order:
+## Sharing the graphics card (virtio-gpu Venus)
 
-1. The Proton the program (or Hearth Games game) last worked with on this device.
-2. What Hearth's bundled table says for it (`/usr/share/hearth/proton-rules.json`, shipped with the image; nothing is
-   looked up online). The table can also set the Windows version a program needs (Battle.net: Windows 10).
-3. The GE-Proton built into Hearth OS (works offline).
-4. Valve's newest Proton, if Steam has one installed.
-5. Older GE-Protons: ones downloaded before, then ones Hearth can download (only after you say yes; each is checked
-   against the SHA-512 in the table).
+WinBoat is sluggish because its Windows has no graphics card: the processor draws everything. A card can't be handed
+to Windows (passthrough) without taking it from the desktop, and most Hearth PCs have one (the RTX 5070 PC's
+i7-14700F has no built-in graphics; the handhelds have one chip). So the card is shared:
 
-A Proton that closed right away for that program moves to the end of its list. Hearth Games uses the same table and
-memory (`hosts/hearth-core/src/proton_pick.rs`, docs/HEARTH-GAMES.md); a Proton you pick yourself always wins.
+- QEMU's `virtio-vga-gl` with `blob=true,hostmem=4G,venus=true` and `-display egl-headless,rendernode=…`, the guest's
+  memory shared (`memory-backend-memfd,share=on`).
+- virglrenderer's render server runs the guest's Vulkan on the host's own Vulkan driver: Nvidia's (RTX 20 and newer),
+  RADV (AMD cards and built-in Radeon), ANV (Intel Arc, Iris Xe, UHD). It needs VK_EXT_external_memory_dma_buf,
+  VK_EXT_image_drm_format_modifier and VK_KHR_external_memory_fd.
+- Inside Windows, a WDDM driver and Mesa's Venus Vulkan driver; DirectX 9 to 12 become Vulkan through DXVK and
+  vkd3d-proton (as Proton does), OpenGL through Zink.
 
-## The built-in GE-Proton
+Guest drivers doing this today (Nov 2026; all early, test-signed so test signing is on inside the hidden Windows only):
+vgpu3d (fastchain/vgpu3d; tested on an RTX 4090 with Nvidia's driver, unpatched QEMU 9.2+ and virglrenderer 1.0+ with
+Venus), vmlab-win3d (VMLabDev, MIT; AMD, Intel and an RTX 5090 with a patched QEMU and virglrenderer), Conduit
+(sr-tream), and viogpu-wddm (virtio-win PR 943) toward the official virtio-win drivers. The first test uses vgpu3d;
+the others are tried where it has problems.
 
-- The image build downloads one pinned version (`GE_PROTON` and `GE_PROTON_SHA256` in `os-bases/peppermint/build.sh`)
-  and stops if the download or checksum fails, so an image never quietly lacks it.
-- It's unpacked to `/usr/share/hearth/proton/<version>` and linked into `/usr/share/steam/compatibilitytools.d`, Steam's
-  system folder for compatibility tools, so Steam lists it too. Your Steam settings aren't changed.
-- About 1.4 GB unpacked (about 530 MB to download as part of an update).
-- Older GE-Protons Hearth downloads go to `~/.local/share/hearth/proton`, not into Steam's folders.
-- **Updating it:** change `GE_PROTON` and `GE_PROTON_SHA256` in build.sh and `builtin` in the table together
-  (`test_hearth_winapps.py` checks they match).
+## The test (before the app)
 
-## For developers
+`hosts/linux/windows-apps/hearth-windows-test` on the owner's PC: `check`, `setup WIN11.iso`, `start`,
+`app 'C:\…\app.exe'`, `stop`, `report`. Everything stays in ~/Hearth/Windows-test; nothing touches booting, the
+desktop's graphics or Hearth's settings. `.github/workflows/windows-apps-parts.yml` checks what Debian trixie's QEMU
+and virglrenderer have and builds virglrenderer with Venus and its render server as a part when they haven't.
 
-- `hosts/linux/desktop/shell/hearth-winapps`: the helper (open, run, list, set, steam, remove, fetch). `/usr/bin/
-  hearth-winapps` runs it; `hearth-winapps.desktop` makes it the handler for Windows programs.
-- `hosts/linux/desktop/shell/hearth_proton.py`: the detector. Remembered results: `~/.local/share/nimbus/
-  proton-worked.json` (keys `winapp:<id>` and `<store>:<id>`).
-- Each app: `~/Games/Windows apps/<name>/` with `prefix/` (Proton's `pfx` points back at it, as umu-launcher does),
-  `hearth-app.json` (its settings, written with hearth_settings_io: atomic, .bak, merge-on-write) and `state.json`
-  (the last start).
-- Proton starts with `proton waitforexitandrun` directly (no Steam Runtime download, so it works offline), with the
-  environment umu-launcher gives it outside Steam: `UMU_ID=0` and an empty `STEAM_COMPAT_CLIENT_INSTALL_PATH`. With
-  UMU_ID, GE-Proton starts the program itself (its `umu.exe`) instead of through its `steam.exe`, which is for Steam
-  games and wants the Steam client (lsteamclient). No Steam folder is used. (1.7.0 went through steam.exe.)
-- Proton: offline and without Steam. Everything else in Hearth that starts a Windows program (Hearth Games' stores,
-  games you added yourself, Steam-engine direct starts, Recomps, Battle.net, Hearth Mods) uses `hearth-proton-run`,
-  umu-run's command line with the same built-in GE-Proton and no umu-launcher, Steam Runtime or download. Proton's own
-  Python (protonfixes) runs with its network off in both. docs/OFFLINE-PROTON.md has every path and the network-off test.
-- Output: Proton's stdout and stderr go to the app's `logs/last.log` (and the terminal, when run from one); the start
-  ends when everything it left running has closed (a launcher that starts the real program and exits). PROTON_LOG is
-  off unless asked for (`hearth-winapps detailed ID on`: a `logs/detailed-next` file, used up by the next start;
-  Proton writes `logs/steam-hearth-winapp-<id>.log`). `hearth-winapps report` is Send logs' section (logs.rs).
-- Installers: recognised by name or by what's inside (`installer_kind`). After one, `installed_program` reads the
-  `.lnk` shortcuts it left (Start menu, desktop) and takes the first that isn't an uninstaller, read-me or web page;
-  the app keeps its `exe`, `args` and `cwd`. An app from 1.7.0 that was its own installer is repaired at its next
-  start (`repair`). `tools/winapps-e2e` and `winapps.yml` run real Windows programs through the image's GE-Proton.
-- Add to Steam: `~/.local/share/nimbus/winapps/steam-shortcuts.json`, read by Hearth Sync (`winapps_entries`).
-- `SetWinApps.qml`: the Settings page. Tests: `hosts/linux/test/test_hearth_winapps.py`, `proton_pick` unit tests,
-  Hearth Sync's `test_windows_apps_add_to_steam_entries`.
+What the test must show on each kind of card before the app is built: `vulkaninfo --summary` in Windows names
+"Virtio-GPU Venus" and the real card; a 3D program (Fusion 360) smooth as its own window on the desktop; the desktop
+itself unaffected while it runs; Windows asleep gives its memory back.
+
+## How it ships
+
+A new Store app in quick-update.yml (main and test), its parts fetched by SHA-256 into its own folder. QEMU, FreeRDP
+and the render server come from Debian's packages through hearth-admin with the admin password once (red flag 14),
+or from its own part when Debian's lack Venus. Nothing in it can stop the PC from starting or Game Mode from coming up.
+Its version follows the owner's MAJOR.SMALL.N scheme (1.18.1 for its first) with his go-ahead.

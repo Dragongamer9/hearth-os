@@ -1,0 +1,100 @@
+name: Hearth Windows Apps parts
+
+# The hidden Windows draws on the PC's own graphics card through virtio-gpu Venus (docs/WINDOWS-APPS.md): QEMU's
+# virtio-vga-gl with venus=true, and virglrenderer's render server running the guest's Vulkan on the host's own
+# driver (Nvidia's, RADV, ANV). This checks what Debian trixie (Hearth OS's base) already has, and builds virglrenderer
+# with Venus and its render server for when it hasn't, as a part Hearth Windows Apps fetches (checked by SHA-256) into
+# its own folder. Nothing here goes into the Hearth OS image (red flag 15).
+
+on:
+  push:
+    branches: [feature/windows-apps]
+    paths: [.github/workflows/windows-apps-parts.yml]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the parts to the windows-apps-parts release (otherwise only the workflow's artifacts)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  check-debian:
+    name: What Debian trixie has
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: QEMU and virglrenderer from Debian
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -yq --no-install-recommends qemu-system-x86 qemu-system-modules-opengl libvirglrenderer1 ovmf binutils >/dev/null
+          q=$(dpkg-query -W -f '${Version}' qemu-system-x86); v=$(dpkg-query -W -f '${Version}' libvirglrenderer1)
+          opts=$(qemu-system-x86_64 -device virtio-vga-gl,help 2>&1 | grep -oE 'blob|hostmem|venus' | sort -u | tr '\n' ' ')
+          lib=$(dpkg -L libvirglrenderer1 | grep -m1 'libvirglrenderer.so.1')
+          venus=$(strings "$lib" | grep -c -i 'venus' || true)
+          server=$(dpkg -L libvirglrenderer1 | grep -m1 -E 'virgl_render_server$' || echo none)
+          ovmf=$(ls /usr/share/OVMF/ | tr '\n' ' ')
+          echo "::notice title=Debian QEMU::$q · virtio-vga-gl options: ${opts:-none}"
+          echo "::notice title=Debian virglrenderer::$v · venus strings: $venus · render server: $server"
+          echo "::notice title=Debian OVMF::$ovmf"
+
+  virglrenderer:
+    name: virglrenderer with Venus
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      TAG: "1.2.0"
+    steps:
+      - name: Tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -yq --no-install-recommends git ca-certificates meson ninja-build pkg-config gcc g++ python3 python3-yaml \
+            libepoxy-dev libdrm-dev libgbm-dev libvulkan-dev libx11-dev zstd file >/dev/null
+      - name: virglrenderer at its release tag
+        run: |
+          git clone -q --depth 1 --branch "$TAG" https://gitlab.freedesktop.org/virgl/virglrenderer.git src
+          echo "::notice title=virglrenderer $TAG::commit $(git -C src rev-parse HEAD)"
+      - name: Build with Venus and the render server
+        run: |
+          cd src
+          meson setup build --prefix=/opt/hearth-windows --libdir=lib -Dvenus=true -Drender-server=true -Drender-server-worker=process -Dbuildtype=release
+          ninja -C build
+          DESTDIR=$PWD/../stage ninja -C build install
+          cd ..
+          find stage -type f | sed 's|^stage||'
+          test -x stage/opt/hearth-windows/libexec/virgl_render_server || { echo "::error title=render server::not built"; exit 1; }
+      - name: Pack
+        run: |
+          mkdir -p dist
+          tar -C stage/opt/hearth-windows --zstd -cf "dist/virglrenderer-venus-$TAG-x86_64-debian13.tar.zst" .
+          cd dist && sha256sum *.tar.zst | tee SHA256SUMS
+          for f in *.tar.zst; do echo "::notice title=$f::$(sha256sum "$f" | cut -d' ' -f1) $(stat -c %s "$f") bytes"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-apps-parts
+          path: dist/
+
+  upload:
+    needs: [virglrenderer]
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-apps-parts
+          path: dist
+      - name: Upload to the windows-apps-parts release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          if gh release view windows-apps-parts --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload windows-apps-parts *.tar.zst SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create windows-apps-parts *.tar.zst SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --prerelease \
+              --title "Hearth Windows Apps parts" --notes "Parts Hearth Windows Apps downloads for the hidden Windows' shared graphics. Not a Hearth OS release."
+          fi

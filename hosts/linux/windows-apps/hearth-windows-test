@@ -1,0 +1,239 @@
+#!/bin/bash
+# Hearth Windows Apps: the shared-graphics test (docs/WINDOWS-APPS.md). Run it as yourself on the PC to test:
+#
+#   hearth-windows-test check            what this PC has: KVM, the card and its Vulkan, QEMU's Venus, the render server
+#   hearth-windows-test setup WIN11.iso  makes the test Windows in ~/Hearth/Windows-test (about 64 GB at most) and
+#                                        installs it by itself with vgpu3d's shared-graphics driver; takes ~20-30 min
+#   hearth-windows-test start            starts it (graphics shared with the desktop; nothing handed off)
+#   hearth-windows-test app 'C:\path\app.exe'   opens one Windows program as its own window on the desktop (RemoteApp)
+#   hearth-windows-test stop             shuts it down
+#   hearth-windows-test report           what happened, for Send logs
+#
+# It only ever writes in ~/Hearth/Windows-test. It never touches booting, the boot menu, the desktop's own graphics
+# settings or any Hearth setting, and nothing starts by itself (red flags 2 and 9). Delete the folder to undo it all.
+# The Windows driver is vgpu3d (fastchain/vgpu3d, pinned by SHA-256 below); it is test-signed, so test signing is on
+# inside the test Windows only, never on this PC.
+set -u
+D="${HEARTH_WINTEST:-$HOME/Hearth/Windows-test}"
+LOG="$D/test.log"
+VGPU_VER=1.0.26313.18562
+VGPU_EXE="vgpu3d-setup-$VGPU_VER.exe"
+VGPU_URL="https://github.com/fastchain/vgpu3d/releases/download/v$VGPU_VER/$VGPU_EXE"
+VGPU_SHA=23f9b53d9b2c3bc4b5c6862b5b790a2c09f9e7d0f2063cddc71032476532ef94
+MEM="${HEARTH_WINTEST_MEM:-6G}"
+CORES="${HEARTH_WINTEST_CORES:-8}"
+HOSTMEM="${HEARTH_WINTEST_GPUMEM:-4G}"
+RDP_PORT=33890
+PASS_FILE="$D/.password"
+
+say() { printf '%s\n' "$*"; mkdir -p "$D" && printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
+die() { say "STOPPED: $*"; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+render_node() {
+  # the card the desktop draws on (the first render node whose card has a connected screen), else the first one
+  local n best=""
+  for n in /dev/dri/renderD*; do
+    [ -e "$n" ] || continue
+    [ -z "$best" ] && best=$n
+    local card; card=$(ls "/sys/class/drm/$(basename "$n")/device/drm" 2>/dev/null | grep -m1 '^card')
+    if [ -n "$card" ] && grep -qs '^connected' /sys/class/drm/"$card"-*/status; then best=$n; break; fi
+  done
+  printf '%s' "$best"
+}
+
+qemu_bin() {
+  for q in qemu-system-x86_64 /usr/bin/qemu-system-x86_64; do have "$q" && { printf '%s' "$q"; return; }; done
+}
+
+render_server() {
+  # Debian's own if it has one, else the part from windows-apps-parts unpacked into $D/virgl
+  for f in /usr/libexec/virgl_render_server /usr/lib/*/virgl_render_server "$D/virgl/libexec/virgl_render_server"; do
+    [ -x "$f" ] && { printf '%s' "$f"; return; }
+  done
+}
+
+ovmf() {
+  for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd; do
+    [ -f "$f" ] && { printf '%s' "$f"; return; }
+  done
+}
+
+cmd_check() {
+  local ok=1 q rs rn vk
+  say "== Hearth Windows Apps · shared graphics check · $(hostname) · $(date '+%F %T')"
+  if [ -w /dev/kvm ]; then say "KVM: yes"; else say "KVM: NO (turn on virtualization, VT-x or SVM, in the BIOS; or add yourself to the kvm group)"; ok=0; fi
+  rn=$(render_node); say "Graphics card's render node: ${rn:-NONE}"; [ -n "$rn" ] || ok=0
+  if have lspci; then lspci -nn | grep -E 'VGA|3D|Display' | sed 's/^/  card: /' | tee -a "$LOG"; fi
+  if have vulkaninfo; then
+    vk=$(vulkaninfo 2>/dev/null)
+    say "Vulkan: $(printf '%s' "$vk" | grep -m1 -E 'deviceName' | sed 's/.*= //') · $(printf '%s' "$vk" | grep -m1 -E 'driverInfo' | sed 's/.*= //')"
+    for e in VK_EXT_external_memory_dma_buf VK_EXT_image_drm_format_modifier VK_KHR_external_memory_fd VK_EXT_queue_family_foreign; do
+      if printf '%s' "$vk" | grep -q "$e"; then say "  $e: yes"; else say "  $e: NO"; ok=0; fi
+    done
+  else
+    say "Vulkan: vulkaninfo isn't installed (sudo apt install vulkan-tools)"; ok=0
+  fi
+  q=$(qemu_bin)
+  if [ -n "$q" ]; then
+    say "QEMU: $($q --version | head -1)"
+    local o; o=$($q -device virtio-vga-gl,help 2>&1 | grep -oE 'blob|hostmem|venus' | sort -u | tr '\n' ' ')
+    say "  virtio-vga-gl: ${o:-none}"; case "$o" in *venus*) ;; *) ok=0 ;; esac
+  else
+    say "QEMU: not installed (sudo apt install qemu-system-x86 qemu-system-modules-opengl qemu-utils ovmf)"; ok=0
+  fi
+  rs=$(render_server); say "Render server: ${rs:-NONE (Debian's virglrenderer has none: unpack the windows-apps-parts part into $D/virgl)}"; [ -n "$rs" ] || ok=0
+  say "OVMF: $(ovmf)"; [ -n "$(ovmf)" ] || ok=0
+  have xfreerdp3 && say "FreeRDP: $(xfreerdp3 --version 2>/dev/null | head -1)" || { say "FreeRDP: not installed (sudo apt install freerdp3-x11 or freerdp3-wayland)"; ok=0; }
+  say "Memory: $(free -g | awk '/Mem:/{print $2" GB, "$7" GB free"}') · test Windows would take $MEM"
+  [ $ok = 1 ] && say "RESULT: ready" || say "RESULT: not ready (see the NO lines)"
+  [ $ok = 1 ]
+}
+
+unattend() {
+  # autounattend.xml: Windows 11 without the TPM/Secure Boot checks, a local account, RDP and RemoteApp on,
+  # hibernation off (vgpu3d needs full shutdowns), then vgpu3d's installer silently (it turns test signing on inside
+  # this Windows, reboots and finishes at the next logon).
+  local pw; pw=$(cat "$PASS_FILE")
+  cat <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+ <settings pass="windowsPE">
+  <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+   <RunSynchronous>
+    <RunSynchronousCommand wcm:action="add"><Order>1</Order><Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f</Path></RunSynchronousCommand>
+    <RunSynchronousCommand wcm:action="add"><Order>2</Order><Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f</Path></RunSynchronousCommand>
+    <RunSynchronousCommand wcm:action="add"><Order>3</Order><Path>reg add HKLM\\SYSTEM\\Setup\\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f</Path></RunSynchronousCommand>
+   </RunSynchronous>
+   <DiskConfiguration>
+    <Disk wcm:action="add"><DiskID>0</DiskID><WillWipeDisk>true</WillWipeDisk>
+     <CreatePartitions>
+      <CreatePartition wcm:action="add"><Order>1</Order><Type>EFI</Type><Size>300</Size></CreatePartition>
+      <CreatePartition wcm:action="add"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>
+      <CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
+     </CreatePartitions>
+     <ModifyPartitions>
+      <ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>
+      <ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>
+     </ModifyPartitions>
+    </Disk>
+   </DiskConfiguration>
+   <ImageInstall><OSImage><InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo>
+    <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/NAME</Key><Value>Windows 11 Pro</Value></MetaData></InstallFrom></OSImage></ImageInstall>
+   <UserData><AcceptEula>true</AcceptEula><ProductKey><Key></Key><WillShowUI>OnError</WillShowUI></ProductKey></UserData>
+  </component>
+  <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+   <SetupUILanguage><UILanguage>en-US</UILanguage></SetupUILanguage><InputLocale>en-US</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale>
+  </component>
+ </settings>
+ <settings pass="specialize">
+  <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+   <RunSynchronous>
+    <RunSynchronousCommand wcm:action="add"><Order>1</Order><Path>reg add HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE /v BypassNRO /t REG_DWORD /d 1 /f</Path></RunSynchronousCommand>
+   </RunSynchronous>
+  </component>
+  <component name="Microsoft-Windows-TerminalServices-LocalSessionManager" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"><fDenyTSConnections>false</fDenyTSConnections></component>
+  <component name="Networking-MPSSVC-Svc" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+   <FirewallGroups><FirewallGroup wcm:action="add" wcm:keyValue="RDP"><Active>true</Active><Group>@FirewallAPI.dll,-28752</Group><Profile>all</Profile></FirewallGroup></FirewallGroups>
+  </component>
+ </settings>
+ <settings pass="oobeSystem">
+  <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+   <OOBE><HideEULAPage>true</HideEULAPage><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
+   <UserAccounts><LocalAccounts><LocalAccount wcm:action="add"><Name>hearth</Name><Group>Administrators</Group><Password><Value>$pw</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
+   <AutoLogon><Enabled>true</Enabled><Username>hearth</Username><Password><Value>$pw</Value><PlainText>true</PlainText></Password><LogonCount>9999</LogonCount></AutoLogon>
+   <FirstLogonCommands>
+    <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>powercfg /hibernate off</CommandLine></SynchronousCommand>
+    <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Terminal Server\\TSAppAllowList" /v fDisabledAllowList /t REG_DWORD /d 1 /f</CommandLine></SynchronousCommand>
+    <SynchronousCommand wcm:action="add"><Order>3</Order><CommandLine>reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f</CommandLine></SynchronousCommand>
+    <SynchronousCommand wcm:action="add"><Order>4</Order><CommandLine>cmd /c for %d in (D E F G H) do if exist %d:\\$VGPU_EXE start /wait %d:\\$VGPU_EXE /S</CommandLine></SynchronousCommand>
+   </FirstLogonCommands>
+  </component>
+ </settings>
+</unattend>
+EOF
+}
+
+qemu_args() {
+  local rn; rn=$(render_node)
+  printf '%s\n' -name hearth-windows-test -enable-kvm -machine q35,memory-backend=mem -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time \
+    -smp "$CORES" -m "$MEM" -object "memory-backend-memfd,id=mem,size=$MEM,share=on" \
+    -drive "if=pflash,format=raw,readonly=on,file=$(ovmf)" -drive "if=pflash,format=raw,file=$D/vars.fd" \
+    -device virtio-vga-gl,blob=true,hostmem="$HOSTMEM",venus=true -display "egl-headless,rendernode=$rn" -vnc 127.0.0.1:59 \
+    -drive "file=$D/windows.qcow2,if=none,id=disk,format=qcow2,cache=none,aio=threads,discard=unmap" -device ahci,id=ahci -device ide-hd,drive=disk,bus=ahci.0 \
+    -netdev "user,id=net,hostfwd=tcp:127.0.0.1:$RDP_PORT-:3389" -device e1000e,netdev=net \
+    -device qemu-xhci -device usb-tablet -rtc base=localtime -monitor "unix:$D/monitor,server,nowait" -pidfile "$D/qemu.pid"
+}
+
+run_qemu() {
+  local rs; rs=$(render_server)
+  [ -n "$rs" ] || die "no render server (run: hearth-windows-test check)"
+  local lib=""; [ -d "$D/virgl/lib" ] && lib="$D/virgl/lib"
+  mapfile -t A < <(qemu_args)
+  say "QEMU: $(qemu_bin) ${A[*]} $*"
+  RENDER_SERVER_EXEC_PATH="$rs" LD_LIBRARY_PATH="${lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    "$(qemu_bin)" "${A[@]}" "$@" >>"$LOG" 2>&1 &
+  sleep 6
+  if ! kill -0 "$!" 2>/dev/null; then die "QEMU stopped at once: $(tail -5 "$LOG" | tr '\n' '|')"; fi
+  grep -q 'failed to initialize venus' "$LOG" && die "Venus didn't start: $(grep -m1 venus "$LOG")"
+  say "Running (pid $!). Watch it: a VNC viewer on 127.0.0.1:5959"
+}
+
+cmd_setup() {
+  local iso="${1:-}"
+  [ -f "$iso" ] || die "give the Windows 11 ISO: hearth-windows-test setup ~/Downloads/Win11_English_x64.iso (from microsoft.com/software-download/windows11)"
+  cmd_check >/dev/null || die "this PC isn't ready (run: hearth-windows-test check)"
+  [ -e "$D/windows.qcow2" ] && die "$D/windows.qcow2 is already there (start it, or delete the folder to set up again)"
+  mkdir -p "$D/extra"
+  have curl || die "curl isn't installed"
+  say "Getting vgpu3d $VGPU_VER"
+  curl -fsSL -o "$D/extra/$VGPU_EXE" "$VGPU_URL" || die "couldn't download $VGPU_URL"
+  echo "$VGPU_SHA  $D/extra/$VGPU_EXE" | sha256sum -c --quiet - || { rm -f "$D/extra/$VGPU_EXE"; die "vgpu3d's installer didn't match its SHA-256"; }
+  [ -f "$PASS_FILE" ] || { (umask 077; head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$PASS_FILE"); }
+  unattend > "$D/extra/autounattend.xml"
+  have genisoimage || have xorriso || die "genisoimage or xorriso is needed (sudo apt install genisoimage)"
+  if have genisoimage; then genisoimage -quiet -J -r -V HEARTH -o "$D/extra.iso" "$D/extra"; else xorriso -as mkisofs -quiet -J -r -V HEARTH -o "$D/extra.iso" "$D/extra"; fi
+  qemu-img create -q -f qcow2 "$D/windows.qcow2" 64G
+  cp "$(ovmf | sed 's/CODE/VARS/')" "$D/vars.fd" 2>/dev/null || die "OVMF's VARS file wasn't found next to $(ovmf)"
+  say "Installing Windows by itself (20-30 min). It restarts a few times; that's normal."
+  run_qemu -drive "file=$iso,media=cdrom,readonly=on" -drive "file=$D/extra.iso,media=cdrom,readonly=on" -boot order=d,menu=off
+  say "When it's at the desktop and vgpu3d has finished (it restarts once more), run: hearth-windows-test report"
+}
+
+cmd_start() {
+  [ -e "$D/windows.qcow2" ] || die "nothing set up yet (hearth-windows-test setup WIN11.iso)"
+  [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null && { say "Already running."; return; }
+  run_qemu
+}
+
+cmd_app() {
+  local exe="${1:-}"; [ -n "$exe" ] || die "which program? hearth-windows-test app 'C:\\Program Files\\App\\app.exe'"
+  have xfreerdp3 || die "FreeRDP 3 isn't installed"
+  say "Opening $exe as its own window"
+  xfreerdp3 /v:127.0.0.1:$RDP_PORT /u:hearth /p:"$(cat "$PASS_FILE")" /cert:ignore /app:program:"$exe" \
+    /gfx:AVC444 /rfx /network:lan /dynamic-resolution /sound /clipboard +auto-reconnect >>"$LOG" 2>&1 &
+}
+
+cmd_stop() {
+  [ -S "$D/monitor" ] && printf 'system_powerdown\n' | (have socat && socat - "UNIX-CONNECT:$D/monitor" || python3 -c "import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect(sys.argv[1]);s.send(b'system_powerdown\n')" "$D/monitor") >/dev/null 2>&1
+  say "Asked Windows to shut down."
+}
+
+cmd_report() {
+  cmd_check
+  say "== the test Windows"
+  [ -e "$D/windows.qcow2" ] && say "disk: $(du -h "$D/windows.qcow2" | cut -f1)"
+  [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null && say "running: yes" || say "running: no"
+  grep -i -E 'venus|virgl|vulkan|error|fail' "$LOG" | tail -20
+  say "In the test Windows, open a command prompt and run: vulkaninfo --summary  (it should name 'Virtio-GPU Venus' and your card)"
+}
+
+case "${1:-check}" in
+  check) cmd_check ;;
+  setup) shift; cmd_setup "$@" ;;
+  start) cmd_start ;;
+  app) shift; cmd_app "$@" ;;
+  stop) cmd_stop ;;
+  report) cmd_report ;;
+  *) sed -n '2,16p' "$0" ;;
+esac

@@ -15,6 +15,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     hearth-mods Store part), and Fallout 34 converted under Proton into its own Fallout 4 profile, its installer hosted
     on the `mods-fallout34` release with Cobalt's permission (each new version: on that release, conv.rs's pin moved)
     (needs testing on a device)
+- [ ] Hearth Windows Apps (the owner, Nov 30: WinBoat's apps "run very sluggish", apps on the desktop "without needing
+  to use a browser or screen share", the graphics card shared with Windows not handed off, "Needs to work on Nvidia,
+  AMD and Intel Intigrated and Graphics cards", "hell yeah lets do it"; checklist docs/mockups/checklists/windows-apps.md,
+  boards docs/mockups/windows-apps; docs/WINDOWS-APPS.md): Wine and Proton first, a hidden Windows only for what they
+  can't run, its apps as their own windows on the desktop, drawing on the same card through virtio-gpu Venus. A new
+  Store app (not built in). First: the shared-graphics test on the owner's RTX 5070 PC (hearth-windows-test, vgpu3d).
+  Branch `feature/windows-apps`.
 - [ ] Steam games started from Hearth Game Mode (the owner, Nov 29: "sometime steam would open the game sorta normal and
   some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
   asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes
