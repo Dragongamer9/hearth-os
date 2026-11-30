@@ -1370,7 +1370,7 @@ fn describe_page(a: &App) -> E<'_, Msg> {
         let home = all.iter().filter(|m| s(&m["source"]).eq_ignore_ascii_case("Home server")).count();
         let nexus = all.iter().filter(|m| s(&m["source"]).eq_ignore_ascii_case("Nexus Mods")).count();
         let fps_w = if fps < 0 { format!("−{} fps", -fps) } else { format!("+{fps} fps") };
-        sc = sc.push(k::fill()).push(row![k::mu1::<Msg>(&p, format!("All in: {fps_w} · {} · {nexus} from Nexus Mods, {home} already on the home server", k::size_words(size as u64)), 11.0), k::fill(), k::click(t("Every file it changes ›", 11.0, p.muted), None)]);
+        sc = sc.push(k::fill()).push(row![k::mu1::<Msg>(&p, format!("All in: {fps_w} · {} · {nexus} from Nexus Mods, {home} already on the home server", k::size_words(size as u64)), 11.0), k::fill(), k::click(t("Every file it changes ›", 11.0, p.accent), Some(Msg::SetFiles))]);
     }
     let set_card = k::card(&p, scrollable(sc).height(Length::Fill));
     let devname = dev.trim_start_matches("the ").to_string();
@@ -1841,4 +1841,30 @@ pub fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 #[allow(dead_code)]
 fn unused() -> i64 {
     now()
+}
+
+/// Describe it › Every file it changes: what the proposed set would do to what the game sees now.
+pub fn set_files_view(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let v = &a.set_files;
+    let mut c = Column::new().spacing(6.0).push(k::h2::<Msg>(&p, "Every file it changes")).push(k::mu(&p, "From each mod's Nexus page, before anything is installed · lower in the list wins", 11.0));
+    for m in v["mods"].as_array().cloned().unwrap_or_default() {
+        let words = if m["found"] != true {
+            "not found on Nexus Mods by that name".to_string()
+        } else if m["noList"] == true {
+            "its page doesn't list its files".to_string()
+        } else {
+            let over: Vec<String> = m["over"].as_object().map(|o| o.iter().map(|(k2, n)| format!("{k2} ({n})")).collect()).unwrap_or_default();
+            format!("{} files · {} new · {} of the game's own replaced{}", m["files"].as_u64().unwrap_or(0), m["new"].as_u64().unwrap_or(0), m["game"].as_u64().unwrap_or(0), if over.is_empty() { String::new() } else { format!(" · wins over {}", over.join(", ")) })
+        };
+        c = c.push(row![container(tb(s(&m["name"]), 12.5, p.text)).width(Length::FillPortion(2)), container(k::mu1::<Msg>(&p, words, 11.5)).width(Length::FillPortion(5))].spacing(8.0));
+    }
+    let mut list = Column::new().spacing(2.0);
+    for f in v["files"].as_array().cloned().unwrap_or_default().iter().take(600) {
+        let ch = s(&f["change"]);
+        let col = if ch == "new" { k::GREEN } else if ch.starts_with("replaces") { k::YELLOW } else { p.muted };
+        list = list.push(row![container(t(s(&f["path"]), 11.0, p.text).wrapping(Wrapping::None)).width(Length::FillPortion(5)).clip(true), container(t(s(&f["mod"]), 11.0, p.muted).wrapping(Wrapping::None)).width(Length::FillPortion(2)).clip(true), container(t(ch, 11.0, col).wrapping(Wrapping::None)).width(Length::FillPortion(2)).clip(true)].spacing(8.0));
+    }
+    c = c.push(k::cap::<Msg>(&p, "Files")).push(scrollable(list).height(Length::Fixed(380.0)));
+    container(c).padding(18.0).width(Length::Fixed(980.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
 }

@@ -168,6 +168,86 @@ pub fn newest_main(domain: &str, mod_id: u64) -> Result<u64, String> {
 
 // ------------------------------------------------------------------ what an install would change (board 2)
 
+/// Where a file goes in the game's Data folder, from its path in a mod's archive: a Data/ folder and wrapping
+/// folders (one name all files share that isn't a game folder) come off.
+pub fn data_paths(paths: &[String]) -> Vec<String> {
+    const GAME_DIRS: [&str; 18] = ["meshes", "textures", "scripts", "skse", "f4se", "interface", "sound", "music", "seq", "shaders", "strings", "materials", "lodsettings", "grass", "video", "nvse", "fose", "root"];
+    let mut v: Vec<String> = paths.iter().map(|p| p.replace('\\', "/").trim_start_matches('/').to_string()).filter(|p| !p.is_empty()).collect();
+    for _ in 0..4 {
+        let first: Vec<&str> = v.iter().map(|p| p.split('/').next().unwrap_or("")).collect();
+        let Some(f) = first.first().map(|f| f.to_string()) else { break };
+        let all_same = v.iter().all(|p| p.contains('/')) && first.iter().all(|x| x.eq_ignore_ascii_case(&f));
+        let lf = f.to_lowercase();
+        if lf == "data" || (all_same && !GAME_DIRS.contains(&lf.as_str())) {
+            v = v.iter().map(|p| p.split_once('/').map(|x| x.1.to_string()).unwrap_or_default()).filter(|p| !p.is_empty()).collect();
+        } else {
+            break;
+        }
+    }
+    v.retain(|p| { let l = p.to_lowercase(); !(l.starts_with("fomod/") || l.ends_with(".txt") || l.ends_with(".md") || l.ends_with(".pdf") || l == "meta.ini") });
+    v
+}
+
+fn preview_paths(tree: &Value, out: &mut Vec<String>) {
+    for c in tree["children"].as_array().cloned().unwrap_or_default() {
+        if c["type"] == "directory" {
+            preview_paths(&c, out);
+        } else if let Some(p) = c["path"].as_str() {
+            out.push(p.to_string());
+        }
+    }
+}
+
+/// "Every file it changes": each proposed mod found on Nexus Mods by its name, its main file's list of files (Nexus's
+/// content preview, so nothing is downloaded), and what each would do to what the game sees now: a new file, one of
+/// the game's own replaced, or one of a mod you have beaten (lower in the list wins).
+pub fn set_files(domain: &str, names: &[String], owners: &BTreeMap<String, String>) -> Result<Value, String> {
+    let acct = hearth_gaming::nexus::account().ok_or("Sign in to Nexus Mods (Accounts) first: the files come from each mod's page.")?;
+    if domain.is_empty() {
+        return Err("This game isn't on Nexus Mods, so its files can't be looked at before Install.".into());
+    }
+    let mut set_own: BTreeMap<String, String> = BTreeMap::new();
+    let mut mods = Vec::new();
+    let mut files = Vec::new();
+    for name in names {
+        let hit = hearth_gaming::nexus::search(&acct.key, domain, name).ok().and_then(|v| {
+            let l = v.as_array().cloned().unwrap_or_default();
+            l.iter().find(|m| m["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false)).cloned().or_else(|| l.first().cloned())
+        });
+        let Some(hit) = hit else {
+            mods.push(json!({"name": name, "found": false}));
+            continue;
+        };
+        let id = hit["modId"].as_u64().unwrap_or(0);
+        let main = hearth_gaming::nexus::files(&acct.key, domain, id).ok().and_then(|f| f["files"].as_array().and_then(|a| a.iter().filter(|x| x["category_name"] == "MAIN").max_by_key(|x| x["uploaded_timestamp"].as_u64().unwrap_or(0)).cloned()));
+        let Some(link) = main.as_ref().and_then(|m| m["content_preview_link"].as_str()).map(str::to_string) else {
+            mods.push(json!({"name": name, "page": hit["name"], "found": true, "files": 0, "noList": true}));
+            continue;
+        };
+        let out = std::process::Command::new("curl").args(["-fsSL", "--max-time", "30"]).arg(&link).output().map_err(|e| e.to_string())?;
+        let tree: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
+        let mut raw = Vec::new();
+        preview_paths(&tree, &mut raw);
+        let paths = data_paths(&raw);
+        let (mut new, mut game, mut over): (usize, usize, BTreeMap<String, usize>) = (0, 0, BTreeMap::new());
+        for p in &paths {
+            let key = p.to_lowercase();
+            let was = set_own.get(&key).cloned().or_else(|| owners.get(&key).cloned());
+            let change = match &was {
+                None => { new += 1; "new".to_string() }
+                Some(w) if w.is_empty() => { game += 1; "replaces the game's own".to_string() }
+                Some(w) => { *over.entry(w.clone()).or_insert(0) += 1; format!("wins over {w}") }
+            };
+            if files.len() < 3000 {
+                files.push(json!({"path": p, "mod": name, "change": change}));
+            }
+            set_own.insert(key, name.clone());
+        }
+        mods.push(json!({"name": name, "page": hit["name"], "found": true, "files": paths.len(), "new": new, "game": game, "over": over}));
+    }
+    Ok(json!({"mods": mods, "files": files}))
+}
+
 /// Every file the game sees now (lower-case path → the mod it comes from, or "" for the game's own), with each mod's
 /// place in the list.
 pub fn owners(inst: &Value, mods: &[Value], mods_dir: &Path) -> (BTreeMap<String, String>, BTreeMap<String, i64>) {
@@ -682,5 +762,17 @@ mod tests {
         p.extend([0u8; 16]);
         p.extend(h);
         assert_eq!(super::masters_of(&p), vec!["Skyrim.esm", "Lux.esp"]);
+    }
+}
+
+#[cfg(test)]
+mod set_files_tests {
+    #[test]
+    fn archive_paths_become_data_paths() {
+        let p = |v: &[&str]| super::data_paths(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(p(&["SkyUI_5_2/Data/SkyUI_SE.esp", "SkyUI_5_2/Data/interface/skyui.swf", "SkyUI_5_2/readme.txt"]), vec!["SkyUI_SE.esp", "interface/skyui.swf"]);
+        assert_eq!(p(&["meshes/a.nif", "textures/b.dds"]), vec!["meshes/a.nif", "textures/b.dds"]);
+        assert_eq!(p(&["Wrapper/meshes/a.nif", "Wrapper/Mod.esp"]), vec!["meshes/a.nif", "Mod.esp"]);
+        assert_eq!(p(&["fomod/ModuleConfig.xml", "Mod.esp"]), vec!["Mod.esp"]);
     }
 }

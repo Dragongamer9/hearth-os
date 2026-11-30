@@ -174,6 +174,9 @@ pub enum Msg {
     AskText(String),
     Ask,
     Asked(Result<Value, String>),
+    /// Describe it › Every file it changes
+    SetFiles,
+    SetFilesGot(Result<Value, String>),
     Suggest(String),
     Speak,
     InstallSet,
@@ -293,6 +296,7 @@ pub struct App {
     // board 6
     pub ask: String,
     pub talk: Value,
+    pub set_files: Value,
     pub asking: bool,
     // accounts
     pub key_for: &'static str,
@@ -369,6 +373,7 @@ impl App {
             note: String::new(),
             ask: String::new(),
             talk: back::read_own("describe.json"),
+            set_files: Value::Null,
             asking: false,
             key_for: "",
             key_text: String::new(),
@@ -954,6 +959,24 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 return Task::perform(back::call("wj_defaults", json!({"title": title, "game": game})), Msg::Said);
             }
         }
+        Msg::SetFiles => {
+            let names: Vec<String> = a.talk["set"]["groups"].as_array().cloned().unwrap_or_default().iter().flat_map(|g| g["mods"].as_array().cloned().unwrap_or_default()).filter_map(|m| m["name"].as_str().map(str::to_string)).collect();
+            if names.is_empty() {
+                return Task::none();
+            }
+            let domain = hearth_gaming::nexus::STEAM_DOMAINS.iter().find(|d| Some(d.0) == a.game().and_then(|g| g.lib["steamApp"].as_u64())).map(|d| d.1.to_string()).unwrap_or_default();
+            let (inst, mods, dir) = (a.inst().clone(), a.mods(), a.mods_dir());
+            a.said = "Looking at each mod's files on its Nexus page (nothing is downloaded)…".into();
+            return Task::perform(back::work(move || { let (own, _) = more::owners(&inst, &mods, &dir); more::set_files(&domain, &names, &own) }), Msg::SetFilesGot);
+        }
+        Msg::SetFilesGot(r) => match r {
+            Ok(v) => {
+                a.set_files = v;
+                a.said.clear();
+                a.pop = Some("setfiles");
+            }
+            Err(e) => a.said = e,
+        },
         Msg::CheckNow => {
             a.said = "Checking every mod's page…".into();
             let mods = a.mods();
@@ -1672,6 +1695,9 @@ fn view(a: &App) -> Element<'_, Msg> {
         Some("order") => {
             let opts = pages::ORDERS.iter().enumerate().map(|(i, o)| (o.to_string(), a.find_order == i as u8, Msg::FindOrder(i as u8))).collect();
             body = ui::dialog(body, k::chooser(&p, "Order", opts, Msg::FindPop("order")), Some(Msg::FindPop("order")));
+        }
+        Some("setfiles") => {
+            body = ui::dialog(body, pages::set_files_view(a), Some(Msg::FindPop("setfiles")));
         }
         Some("send") => {
             let g = a.game().map(|g| g.title.clone()).unwrap_or_default();
