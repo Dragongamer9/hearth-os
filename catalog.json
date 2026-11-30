@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 68,
+  "serial": 69,
   "apps": [
     {
       "id": "command-center",
@@ -486,16 +486,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.2/hearth-store-app-1.18.2.tar.gz",
-        "sha256": "520ae80544723e21750ead467d55d0f67a7db880b4c064fba7182686f5b5345c",
-        "size": 7758290,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.3/hearth-store-app-1.18.3.tar.gz",
+        "sha256": "fd4425bfd07bd14ce92e799a5483911f29823d02b3c8be94d48b44d63b0117d4",
+        "size": 7770275,
         "notes": [
-          "Drag and drop: move, size and customize any part of the app, right on it (Customize: look, what it shows, what it does)",
-          "Your own blocks: buttons that run anything, counts, words",
-          "Apps that aren't on your PC show Get: get, open, update and uninstall them like any app"
+          "No more Gamescope WSI Layer Error when the Store opens in Desktop Mode"
         ]
       },
       "open": "hearth-store-app"
