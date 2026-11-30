@@ -304,7 +304,8 @@ mod tests {
         assert!(c.models.iter().any(|m| m.default && m.id == "hunyuan3d-2"));
         assert_eq!(c.models.iter().filter(|m| m.best > 0).count(), 4, "Get the best 4 for my PC");
         let v: Value = serde_json::from_str(MODELS_JSON).unwrap();
-        for m in v["models"].as_array().unwrap() {
+        // Rig it's riggers (group "rig") are tested in hosts/linux/test/test_forge_rig.py: Wan 2.2 runs in ComfyUI
+        for m in v["models"].as_array().unwrap().iter().filter(|m| m["group"] != "rig") {
             let r = m.get("runner").and_then(Value::as_str).expect("every model makes: each has its runner");
             assert!(v["runners"].get(r).is_some(), "{r}");
             assert_eq!(v["runners"][r]["commit"].as_str().unwrap().len(), 40);
