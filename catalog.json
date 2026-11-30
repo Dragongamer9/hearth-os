@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 85,
+  "serial": 86,
   "apps": [
     {
       "id": "command-center",
@@ -1238,16 +1238,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-proton-manager",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-proton-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.1/hearth-proton-manager-1.18.1.tar.gz",
-        "sha256": "3953f24d9364d6531b1a1733d2ccf7ab6d45f63ce4d419f17f657bb31b22b02d",
-        "size": 7352533,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-proton-manager-1.18.2/hearth-proton-manager-1.18.2.tar.gz",
+        "sha256": "5d641b9443f87c23fbe033c86814c7880a9a7f3336d5338cb5719c9116e896c1",
+        "size": 7362582,
         "notes": [
-          "New: every Proton and Wine in one place, get new ones, pick one per game",
-          "Built on ProtonUp-Qt (GPL-3)",
-          "Made of blocks: Edit layout and Customize everything"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       },
       "group": "apps",
