@@ -48,6 +48,19 @@ What the test must show on each kind of card before the app is built: `vulkaninf
 "Virtio-GPU Venus" and the real card; a 3D program (Fusion 360) smooth as its own window on the desktop; the desktop
 itself unaffected while it runs; Windows asleep gives its memory back.
 
+### Learned on the first test (laptop, Nov 30, 2026)
+
+- `check` crashed before its render-server line on any PC without a render server (Debian's case): an apostrophe
+  inside `${rs:-…}` breaks bash. Fixed; keep apostrophes out of `${var:-…}` words in the script.
+- The script works on both editions now: `check` prints the edition, and every NO line gives that edition's install
+  command. On Fedora (Anatase) that's a toolbox (`qemu-kvm`, `qemu-device-display-virtio-vga-gl`,
+  `qemu-ui-egl-headless`, `edk2-ovmf`, `freerdp`, `vulkan-tools`, `xorriso`), so nothing about the system or booting
+  changes; OVMF is looked for in `/usr/share/edk2/ovmf` as well. FreeRDP 3 is `xfreerdp3` on Debian but `xfreerdp` /
+  `sdl-freerdp` on Fedora; the script takes whichever reports version 3.
+- KVM's NO line now says whether virtualization is off in the BIOS (no /dev/kvm) or only the kvm group is missing.
+- A session with no shell on the PC can't run the test (a terminal can't be typed into by computer use): the owner
+  runs each command and the results are read from ~/Hearth/Windows-test/test.log.
+
 ## How it ships
 
 A new Store app in quick-update.yml (main and test), its parts fetched by SHA-256 into its own folder. QEMU, FreeRDP

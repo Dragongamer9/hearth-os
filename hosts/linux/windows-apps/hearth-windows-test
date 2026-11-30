@@ -34,6 +34,40 @@ say() { printf '%s\n' "$*"; mkdir -p "$D" && printf '%s %s\n' "$(date '+%F %T')"
 die() { say "STOPPED: $*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+edition() {
+  # debian (Peppermint) or fedora (Anatase), from /etc/os-release
+  local id like; id=$(. /etc/os-release 2>/dev/null; echo "${ID:-}"); like=$(. /etc/os-release 2>/dev/null; echo "${ID_LIKE:-}")
+  case " $id $like " in *" fedora "*) echo fedora ;; *" debian "*) echo debian ;; *) echo "${id:-unknown}" ;; esac
+}
+
+need() {
+  # what to install for $1, in this edition's package names. On Fedora (Anatase, an image-based system) the packages
+  # go in a toolbox so nothing about the system or booting changes (red flag 2); /dev/kvm and the card work there too.
+  local deb fed
+  case "$1" in
+    qemu)    deb="qemu-system-x86 qemu-system-modules-opengl qemu-utils"; fed="qemu-kvm qemu-device-display-virtio-vga-gl qemu-device-display-virtio-gpu-gl qemu-ui-egl-headless qemu-ui-opengl qemu-img" ;;
+    vulkan)  deb="vulkan-tools"; fed="vulkan-tools" ;;
+    ovmf)    deb="ovmf"; fed="edk2-ovmf" ;;
+    freerdp) deb="freerdp3-wayland (or freerdp3-x11)"; fed="freerdp" ;;
+    iso)     deb="genisoimage"; fed="xorriso" ;;
+    fetch)   deb="curl zstd"; fed="curl zstd" ;;
+  esac
+  if [ "$(edition)" = fedora ]; then
+    printf 'in a toolbox: toolbox create hearth-wintest; toolbox run -c hearth-wintest sudo dnf install -y %s' "$fed"
+  else
+    printf 'sudo apt install %s' "$deb"
+  fi
+}
+
+freerdp_bin() {
+  # FreeRDP 3: Debian names it xfreerdp3/wlfreerdp3, Fedora xfreerdp/sdl-freerdp
+  local f
+  for f in xfreerdp3 sdl-freerdp3 xfreerdp sdl-freerdp; do
+    have "$f" || continue
+    "$f" --version 2>/dev/null | grep -q 'version 3\.' && { printf '%s' "$f"; return; }
+  done
+}
+
 render_node() {
   # the card the desktop draws on (the first render node whose card has a connected screen), else the first one
   local n best=""
@@ -58,14 +92,15 @@ render_server() {
 }
 
 ovmf() {
-  for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd; do
+  # Debian: /usr/share/OVMF; Fedora: /usr/share/edk2/ovmf (raw .fd, not the secboot or qcow2 ones)
+  for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE_4M.fd; do
     [ -f "$f" ] && { printf '%s' "$f"; return; }
   done
 }
 
 get_virgl() {
   [ -x "$D/virgl/libexec/virgl_render_server" ] && return 0
-  have curl && have zstd || die "curl and zstd are needed (sudo apt install curl zstd)"
+  have curl && have zstd || die "curl and zstd are needed ($(need fetch))"
   say "Getting virglrenderer 1.2.0 with Venus and its render server"
   mkdir -p "$D/virgl" && curl -fsSL -o "$D/virgl.tar.zst" "$VIRGL_URL" || die "couldn't download $VIRGL_URL"
   echo "$VIRGL_SHA  $D/virgl.tar.zst" | sha256sum -c --quiet - || { rm -f "$D/virgl.tar.zst"; die "the virglrenderer part didn't match its SHA-256"; }
@@ -75,7 +110,8 @@ get_virgl() {
 cmd_check() {
   local ok=1 q rs rn vk
   say "== Hearth Windows Apps · shared graphics check · $(hostname) · $(date '+%F %T')"
-  if [ -w /dev/kvm ]; then say "KVM: yes"; else say "KVM: NO (turn on virtualization, VT-x or SVM, in the BIOS; or add yourself to the kvm group)"; ok=0; fi
+  say "Edition: $(edition) ($(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-?}"))"
+  if [ -w /dev/kvm ]; then say "KVM: yes"; else if [ -e /dev/kvm ]; then say "KVM: NO, /dev/kvm is there but you can't use it (add yourself to the kvm group: sudo usermod -aG kvm $USER, then sign out and in)"; else say "KVM: NO (turn on virtualization, Intel VT-x or AMD SVM, in the BIOS/UEFI setup)"; fi; ok=0; fi
   rn=$(render_node); say "Graphics card's render node: ${rn:-NONE}"; [ -n "$rn" ] || ok=0
   if have lspci; then lspci -nn | grep -E 'VGA|3D|Display' | sed 's/^/  card: /' | tee -a "$LOG"; fi
   if have vulkaninfo; then
@@ -85,19 +121,21 @@ cmd_check() {
       if printf '%s' "$vk" | grep -q "$e"; then say "  $e: yes"; else say "  $e: NO"; ok=0; fi
     done
   else
-    say "Vulkan: vulkaninfo isn't installed (sudo apt install vulkan-tools)"; ok=0
+    say "Vulkan: vulkaninfo isn't installed ($(need vulkan))"; ok=0
   fi
   q=$(qemu_bin)
   if [ -n "$q" ]; then
     say "QEMU: $($q --version | head -1)"
     local o; o=$($q -device virtio-vga-gl,help 2>&1 | grep -oE 'blob|hostmem|venus' | sort -u | tr '\n' ' ')
-    say "  virtio-vga-gl: ${o:-none}"; case "$o" in *venus*) ;; *) ok=0 ;; esac
+    say "  virtio-vga-gl: ${o:-none}"; case "$o" in *venus*) ;; *) say "  QEMU's Venus: NO ($(need qemu))"; ok=0 ;; esac
   else
-    say "QEMU: not installed (sudo apt install qemu-system-x86 qemu-system-modules-opengl qemu-utils ovmf)"; ok=0
+    say "QEMU: NO, not installed ($(need qemu))"; ok=0
   fi
-  rs=$(render_server); say "Render server: ${rs:-NONE (Debian's virglrenderer has none: unpack the windows-apps-parts part into $D/virgl)}"; [ -n "$rs" ] || ok=0
-  say "OVMF: $(ovmf)"; [ -n "$(ovmf)" ] || ok=0
-  have xfreerdp3 && say "FreeRDP: $(xfreerdp3 --version 2>/dev/null | head -1)" || { say "FreeRDP: not installed (sudo apt install freerdp3-x11 or freerdp3-wayland)"; ok=0; }
+  rs=$(render_server)
+  if [ -n "$rs" ]; then say "Render server: $rs"; else say "Render server: NO (the system virglrenderer has none: hearth-windows-test parts gets it)"; ok=0; fi
+  if [ -n "$(ovmf)" ]; then say "OVMF: $(ovmf)"; else say "OVMF: NO ($(need ovmf))"; ok=0; fi
+  local fr; fr=$(freerdp_bin)
+  if [ -n "$fr" ]; then say "FreeRDP: $($fr --version 2>/dev/null | head -1)"; else say "FreeRDP: NO, FreeRDP 3 not installed ($(need freerdp))"; ok=0; fi
   say "Memory: $(free -g | awk '/Mem:/{print $2" GB, "$7" GB free"}') · test Windows would take $MEM"
   [ $ok = 1 ] && say "RESULT: ready" || say "RESULT: not ready (see the NO lines; hearth-windows-test parts gets the render server)"
   [ $ok = 1 ]
@@ -205,7 +243,7 @@ cmd_setup() {
   echo "$VGPU_SHA  $D/extra/$VGPU_EXE" | sha256sum -c --quiet - || { rm -f "$D/extra/$VGPU_EXE"; die "vgpu3d's installer didn't match its SHA-256"; }
   [ -f "$PASS_FILE" ] || { (umask 077; head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$PASS_FILE"); }
   unattend > "$D/extra/autounattend.xml"
-  have genisoimage || have xorriso || die "genisoimage or xorriso is needed (sudo apt install genisoimage)"
+  have genisoimage || have xorriso || die "genisoimage or xorriso is needed ($(need iso))"
   if have genisoimage; then genisoimage -quiet -J -r -V HEARTH -o "$D/extra.iso" "$D/extra"; else xorriso -as mkisofs -quiet -J -r -V HEARTH -o "$D/extra.iso" "$D/extra"; fi
   qemu-img create -q -f qcow2 "$D/windows.qcow2" 64G
   cp "$(ovmf | sed 's/CODE/VARS/')" "$D/vars.fd" 2>/dev/null || die "OVMF's VARS file wasn't found next to $(ovmf)"
@@ -222,9 +260,9 @@ cmd_start() {
 
 cmd_app() {
   local exe="${1:-}"; [ -n "$exe" ] || die "which program? hearth-windows-test app 'C:\\Program Files\\App\\app.exe'"
-  have xfreerdp3 || die "FreeRDP 3 isn't installed"
+  local fr; fr=$(freerdp_bin); [ -n "$fr" ] || die "FreeRDP 3 isn't installed ($(need freerdp))"
   say "Opening $exe as its own window"
-  xfreerdp3 /v:127.0.0.1:$RDP_PORT /u:hearth /p:"$(cat "$PASS_FILE")" /cert:ignore /app:program:"$exe" \
+  "$fr" /v:127.0.0.1:$RDP_PORT /u:hearth /p:"$(cat "$PASS_FILE")" /cert:ignore /app:program:"$exe" \
     /gfx:AVC444 /rfx /network:lan /dynamic-resolution /sound /clipboard +auto-reconnect >>"$LOG" 2>&1 &
 }
 
