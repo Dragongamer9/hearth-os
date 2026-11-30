@@ -1488,7 +1488,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
             }
             let card = column![
                 top,
-                container(column![row![tb(format!("{} mods", g.mods), 16.0, p.text), k::fill(), devs].align_y(iced::Center), row![k::dot(health.0, 7.0), t(health.1, 11.0, p.muted)].spacing(6.0).align_y(iced::Center), k::mu(&p, g.how(), 11.0), row![k::chip(&p, "▶ Play modded", Ch::Acc, Sz::Md, Some(Msg::PickGame(g.key.clone()))), k::chip(&p, "Mods", Ch::Plain, Sz::Md, Some(Msg::PickGame(g.key.clone())))].spacing(6.0)].spacing(5.0)).padding(12.0)
+                container(column![row![tb(format!("{} mods", g.mods), 16.0, p.text), k::fill(), devs].align_y(iced::Center), row![k::dot(health.0, 7.0), t(health.1, 11.0, p.muted)].spacing(6.0).align_y(iced::Center), fw_line(a, g), row![k::chip(&p, "▶ Play modded", Ch::Acc, Sz::Md, Some(Msg::PickGame(g.key.clone()))), k::chip(&p, "Mods", Ch::Plain, Sz::Md, Some(Msg::PickGame(g.key.clone())))].spacing(6.0)].spacing(5.0)).padding(12.0)
             ];
             let on = g.key == a.pick;
             r = r.push(container(card).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))));
@@ -1867,4 +1867,23 @@ pub fn set_files_view(a: &App) -> E<'_, Msg> {
     }
     c = c.push(k::cap::<Msg>(&p, "Files")).push(scrollable(list).height(Length::Fixed(380.0)));
     container(c).padding(18.0).width(Length::Fixed(980.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
+}
+
+/// How a game's mods go in, with its own loader's state (frameworks.rs) and Get … when it isn't in yet.
+fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
+    let p = a.p;
+    let f = &a.fw[g.key.as_str()];
+    if f.is_null() {
+        return k::mu(&p, g.how(), 11.0);
+    }
+    let words = format!("{} · {}", g.how(), s(&f["words"]));
+    if f["in"] == true {
+        return row![k::dot(k::GREEN, 6.0), k::mu1::<Msg>(&p, words, 11.0)].spacing(6.0).align_y(iced::Center).into();
+    }
+    let label = match f["fw"].as_str().unwrap_or("") {
+        "fabric" => "Set up Fabric".to_string(),
+        "beacon" => "Get Edain".to_string(),
+        _ => format!("Get {}", s(&f["name"])),
+    };
+    row![container(k::mu1::<Msg>(&p, words, 11.0)).width(Length::Fill), k::chip(&p, label, Ch::Plain, Sz::Sm, Some(Msg::GetFw(g.key.clone())))].spacing(6.0).align_y(iced::Center).into()
 }

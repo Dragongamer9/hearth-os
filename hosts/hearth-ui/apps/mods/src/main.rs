@@ -14,6 +14,7 @@
 
 mod back;
 mod conv;
+mod frameworks;
 mod logic;
 mod more;
 mod pad;
@@ -88,6 +89,10 @@ pub enum Msg {
     Pad(pad::Button),
     Tick,
     World(Result<(Vec<Game>, Value), String>),
+    /// Each game's own mod loader (frameworks.rs): what's in, and putting one in
+    Fw(Value),
+    GetFw(String),
+    FwDone(Result<String, String>, Value),
     Detail(Box<Detail>),
     Go(Page),
     PickGame(String),
@@ -297,6 +302,7 @@ pub struct App {
     pub ask: String,
     pub talk: Value,
     pub set_files: Value,
+    pub fw: Value,
     pub asking: bool,
     // accounts
     pub key_for: &'static str,
@@ -374,6 +380,7 @@ impl App {
             ask: String::new(),
             talk: back::read_own("describe.json"),
             set_files: Value::Null,
+            fw: Value::Null,
             asking: false,
             key_for: "",
             key_text: String::new(),
@@ -525,7 +532,29 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
                 Err(e) => a.said = e,
             }
-            return a.reload_detail();
+            let gs = a.games.clone();
+            return Task::batch([a.reload_detail(), Task::perform(back::work(move || frameworks::work_status(&gs)), Msg::Fw)]);
+        }
+        Msg::Fw(v) => a.fw = v,
+        Msg::GetFw(key) => {
+            let Some(g) = a.games.iter().find(|g| g.key == key).cloned() else { return Task::none() };
+            let Some(fw) = frameworks::for_game(&g.title, g.lib["steamApp"].as_u64(), g.beacon) else { return Task::none() };
+            let dir = g.lib["install"].as_str().map(std::path::PathBuf::from);
+            let prefix = g.lib["prefix"].as_str().map(std::path::PathBuf::from);
+            let steam = g.lib["steamApp"].as_u64();
+            a.said = format!("Putting {} in for {}…", fw.name(), g.title);
+            let gs = a.games.clone();
+            return Task::perform(
+                back::work(move || {
+                    let r = frameworks::install(fw, &g.title, dir, prefix, steam);
+                    (r, frameworks::work_status(&gs))
+                }),
+                |(r, st)| Msg::FwDone(r, st),
+            );
+        }
+        Msg::FwDone(r, st) => {
+            a.fw = st;
+            a.said = r.unwrap_or_else(|e| e);
         }
         Msg::Detail(d) => {
             if d.key == a.pick || a.game().map(|g| g.key == d.key).unwrap_or(false) {
