@@ -3560,6 +3560,12 @@ var ENTRIES = [
 "i": "info"
 },
 {
+"t": "Play on it from here",
+"p": "link",
+"d": "Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself",
+"i": "play"
+},
+{
 "t": "Remote desktop",
 "p": "link",
 "i": "play"
@@ -3592,6 +3598,12 @@ var ENTRIES = [
 "p": "link",
 "d": "Favorites, collections, play time, per-game settings, profile, appearance, controller layouts. Never sign-ins.",
 "i": "update"
+},
+{
+"t": "Pair my Tailscale devices by themselves",
+"p": "link",
+"d": "Devices signed in to Tailscale with your account become your devices here, with no code (Hearth asks Tailscale who each one belongs to). A family member's or a friend's device stays as it is; one you removed stays removed",
+"i": "wifi"
 },
 {
 "t": "Accept games from my devices without asking",
