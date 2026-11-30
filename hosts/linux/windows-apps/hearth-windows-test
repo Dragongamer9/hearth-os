@@ -2,6 +2,7 @@
 # Hearth Windows Apps: the shared-graphics test (docs/HEARTH-WINDOWS-APPS.md). Run it as yourself on the PC to test:
 #
 #   hearth-windows-test check            what this PC has: KVM, the card and its Vulkan, QEMU's Venus, the render server
+#   hearth-windows-test parts            gets the render server Debian lacks (virglrenderer 1.2.0, checked by SHA-256)
 #   hearth-windows-test setup WIN11.iso  makes the test Windows in ~/Hearth/Windows-test (about 64 GB at most) and
 #                                        installs it by itself with vgpu3d's shared-graphics driver; takes ~20-30 min
 #   hearth-windows-test start            starts it (graphics shared with the desktop; nothing handed off)
@@ -24,6 +25,9 @@ MEM="${HEARTH_WINTEST_MEM:-6G}"
 CORES="${HEARTH_WINTEST_CORES:-8}"
 HOSTMEM="${HEARTH_WINTEST_GPUMEM:-4G}"
 RDP_PORT=33890
+# Debian 13's virglrenderer (1.1.0) has Venus but no render server: this part (windows-apps-parts.yml) has both
+VIRGL_URL="https://github.com/Dragongamer9/hearth-os/releases/download/windows-apps-parts/virglrenderer-venus-1.2.0-x86_64-debian13.tar.zst"
+VIRGL_SHA=362e50aaddbe8a0c6b904c0a07c77cadbc8b86b72d43e622455d082e974e6936
 PASS_FILE="$D/.password"
 
 say() { printf '%s\n' "$*"; mkdir -p "$D" && printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
@@ -59,6 +63,15 @@ ovmf() {
   done
 }
 
+get_virgl() {
+  [ -x "$D/virgl/libexec/virgl_render_server" ] && return 0
+  have curl && have zstd || die "curl and zstd are needed (sudo apt install curl zstd)"
+  say "Getting virglrenderer 1.2.0 with Venus and its render server"
+  mkdir -p "$D/virgl" && curl -fsSL -o "$D/virgl.tar.zst" "$VIRGL_URL" || die "couldn't download $VIRGL_URL"
+  echo "$VIRGL_SHA  $D/virgl.tar.zst" | sha256sum -c --quiet - || { rm -f "$D/virgl.tar.zst"; die "the virglrenderer part didn't match its SHA-256"; }
+  tar --zstd -xf "$D/virgl.tar.zst" -C "$D/virgl" && rm -f "$D/virgl.tar.zst"
+}
+
 cmd_check() {
   local ok=1 q rs rn vk
   say "== Hearth Windows Apps · shared graphics check · $(hostname) · $(date '+%F %T')"
@@ -86,7 +99,7 @@ cmd_check() {
   say "OVMF: $(ovmf)"; [ -n "$(ovmf)" ] || ok=0
   have xfreerdp3 && say "FreeRDP: $(xfreerdp3 --version 2>/dev/null | head -1)" || { say "FreeRDP: not installed (sudo apt install freerdp3-x11 or freerdp3-wayland)"; ok=0; }
   say "Memory: $(free -g | awk '/Mem:/{print $2" GB, "$7" GB free"}') · test Windows would take $MEM"
-  [ $ok = 1 ] && say "RESULT: ready" || say "RESULT: not ready (see the NO lines)"
+  [ $ok = 1 ] && say "RESULT: ready" || say "RESULT: not ready (see the NO lines; hearth-windows-test parts gets the render server)"
   [ $ok = 1 ]
 }
 
@@ -230,6 +243,7 @@ cmd_report() {
 
 case "${1:-check}" in
   check) cmd_check ;;
+  parts) mkdir -p "$D"; get_virgl && say "Render server: $(render_server)" ;;
   setup) shift; cmd_setup "$@" ;;
   start) cmd_start ;;
   app) shift; cmd_app "$@" ;;
