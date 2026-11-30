@@ -15,6 +15,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     hearth-mods Store part), and Fallout 34 converted under Proton into its own Fallout 4 profile, its installer hosted
     on the `mods-fallout34` release with Cobalt's permission (each new version: on that release, conv.rs's pin moved)
     (needs testing on a device)
+- [x] Your Tailscale devices connect with no code or PIN (the owner, Nov 30: "All PC connected together with tailscale
+  all be able to remote connect to automaticly without requiring a pin"; picked: same Tailscale account only; Hearth
+  Link pairing, Remote play, Remote desktop): Hearth Link pairs devices Tailscale says are on your own account by
+  themselves (tailnet.rs; removed and family/friend devices stay as they are; a switch in Settings › Hearth Link),
+  Play on it from here pairs Moonlight with no PIN, and the VNC remote desktop asks your own devices for no password.
+  Ships as Store updates of Hearth Link, Mantel, Mantel in Rust's Settings and the Hearth app; docs/HEARTH-LINK.md
+  "Your Tailscale devices". Branch `feature/tailscale-trust` (needs testing on a device)
 - [ ] Steam games started from Hearth Game Mode (the owner, Nov 29: "sometime steam would open the game sorta normal and
   some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
   asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes

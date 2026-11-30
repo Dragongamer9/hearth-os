@@ -30,6 +30,29 @@ your things still never go onto it). If both picked it, each helps on the other.
 
 See "Your devices, family members' devices and friends' devices" below for what each can do.
 
+## Your Tailscale devices: no code at all
+
+Devices signed in to **Tailscale with your own account** are paired by themselves, as your devices (the owner, Nov
+30, 2026: "All PC connected together with tailscale all be able to remote connect to automaticly without requiring a
+pin"). Every minute (not while a game runs) Hearth Link asks Tailscale which of your account's devices are online,
+and asks each one it isn't paired with yet, over Tailscale (TCP 47742, only on this device's Tailscale addresses),
+for its Hearth Link id. Each side asks Tailscale who the other is (`tailscale whois`, which Tailscale's WireGuard
+keys prove); only the same account counts. Then both add the other as one of your devices and say so on screen
+("Paired with Living room PC"); your other devices hear of it as after pairing with a code.
+
+- Only your own account: a device someone shared with you, a tagged server (no user) or anything off Tailscale pairs
+  with a code as before.
+- Never by itself: a device you removed stays removed (pair it with a code to have it back), and a device paired as a
+  family member's or a friend's stays that, even if it's signed in with your Tailscale account.
+- **Pair my Tailscale devices by themselves** (Settings › Hearth Link, in Game Mode, Mantel and Mantel in Rust;
+  `tailscale` in config.json, on unless you turn it off) stops it on this device; what's paired stays.
+- Then **Play on it from here** (one of your devices, online) is Remote play with no PIN: Hearth makes a PIN, gives it
+  to Moonlight here and sends it to that PC's remote desktop over Hearth Link (never shown or logged), then Moonlight
+  streams its desktop. That PC needs Settings › Remote play › Use this PC from anywhere on.
+- Remote desktop with a VNC app asks your own devices for no password (docs/REMOTE-DESKTOP.md).
+
+The code: `hosts/hearth-link/src/tailnet.rs` (and `peer.play` in family.rs).
+
 ## On the same network: pick it, type 6 digits
 
 1. **Device A:** Settings › Hearth Link › **Pair a device**. A shows a 6-digit code (for 5 minutes) and says in its

@@ -77,6 +77,7 @@ LOOPBACK = [ipaddress.ip_network('127.0.0.0/8'), ipaddress.ip_network('::1/128')
 # RFB
 SEC_VENCRYPT = 19
 VENC_TLSPLAIN, VENC_X509PLAIN = 259, 262
+VENC_TLSNONE, VENC_X509NONE = 257, 260
 ENC_RAW, ENC_ZRLE, ENC_DESKTOPSIZE = 0, 16, -223
 TILE = 64
 MAX_FPS = 20
@@ -1064,6 +1065,38 @@ def notify(title, body):
             pass
 
 
+def link_trusts_tailscale():
+    """Hearth Link's "Pair my Tailscale devices by themselves" (~/.local/share/nimbus/link/config.json `tailscale`, on
+    unless turned off; a file that can't be read counts as off)."""
+    base = os.environ.get('HEARTH_LINK_HOME') or os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'nimbus', 'link')
+    try:
+        with open(os.path.join(base, 'config.json'), encoding='utf-8') as f:
+            return json.load(f).get('tailscale', True) is not False
+    except FileNotFoundError:
+        return True
+    except Exception:
+        return False
+
+
+def same_account(ip):
+    """True when Tailscale says IP is a device signed in with this PC's own Tailscale account (not tagged, not shared
+    in): your own devices connect with no password (the owner, Nov 30, 2026). WireGuard proves the address."""
+    if not shutil.which('tailscale') or not link_trusts_tailscale():
+        return False
+    code, so, _e = run(['tailscale', 'status', '--json', '--peers=false'], 4)
+    code2, so2, _e2 = run(['tailscale', 'whois', '--json', ip], 4) if code == 0 else (1, '', '')
+    if code2 != 0:
+        return False
+    try:
+        me, who = json.loads(so).get('Self') or {}, json.loads(so2)
+        mine, theirs = me.get('UserID'), (who.get('UserProfile') or {}).get('ID')
+        if me.get('Tags') or (who.get('Node') or {}).get('Tags'):
+            return False
+        return bool(mine) and mine == theirs
+    except Exception:
+        return False
+
+
 def peer_name(ip):
     if not shutil.which('tailscale'):
         return ''
@@ -1152,6 +1185,9 @@ class Client:
         subs = [VENC_X509PLAIN] if self.srv.ctx_x509 else []
         if self.via == 'tailscale':
             subs.append(VENC_TLSPLAIN)       # anonymous TLS only inside Tailscale's own tunnel (its WireGuard keys)
+            if same_account(self.ip):
+                # one of your own devices (same Tailscale account): TLS with no password, so the viewer doesn't ask
+                subs = ([VENC_X509NONE] if self.srv.ctx_x509 else []) + [VENC_TLSNONE]
         if not subs:
             raise ConnectionError('no certificate')
         s.sendall(p8(len(subs)) + b''.join(p32(x) for x in subs))
@@ -1160,8 +1196,12 @@ class Client:
             s.sendall(b'\x00')
             raise ConnectionError('subtype')
         s.sendall(b'\x01')
-        ctx = self.srv.ctx_x509 if pick == VENC_X509PLAIN else self.srv.ctx_anon
+        ctx = self.srv.ctx_x509 if pick in (VENC_X509PLAIN, VENC_X509NONE) else self.srv.ctx_anon
         self.sock = s = ctx.wrap_socket(s, server_side=True)
+        if pick in (VENC_TLSNONE, VENC_X509NONE):
+            self.srv.signed_in(self.key)
+            s.sendall(p32(0))
+            return self._serve(s)
         ulen, plen = struct.unpack('!II', recv_exact(s, 8))
         if ulen > 1024 or plen > 1024:
             raise ConnectionError('too long')
@@ -1178,6 +1218,9 @@ class Client:
         self.srv.succeeded(self.key)
         self.srv.signed_in(self.key)
         s.sendall(p32(0))
+        return self._serve(s)
+
+    def _serve(self, s):
         recv_exact(s, 1)                     # ClientInit's shared flag: everyone shares
         cap = self.srv.ensure_capture()
         frame, serial = cap.wait(-1, 5)

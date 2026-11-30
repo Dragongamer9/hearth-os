@@ -71,6 +71,7 @@ pub mod shortcode;
 pub mod state;
 pub mod status;
 pub mod storage;
+pub mod tailnet;
 pub mod tv;
 pub mod bench;
 pub mod cache;

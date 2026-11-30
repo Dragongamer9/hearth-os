@@ -449,6 +449,11 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
             if fam && side != "helper" {
                 rs.add(r("info", "What they share with you").inset(true).sub(their_line(pe)).el(&p));
             }
+            if kind == "mine" && b(pe, "online") {
+                // One of your own devices: Remote play with no PIN (Hearth Link pairs Moonlight by itself, peer.play).
+                rs.add(r("play", "Play on it from here").inset(true).sub("Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself")
+                    .on(act_v(H::Link, vec!["play".into(), id.clone()]).ok("Connecting…").msg()).el(&p));
+            }
             if kind == "mine" || (fam && side != "helper") {
                 // Its remote desktop: how to reach it in Moonlight (it says, over Hearth Link), then Moonlight's PIN.
                 let rem = st.get("remote");
@@ -502,6 +507,9 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
         rs.add(h(&p, "Settings"));
         let sync = b(set_, "sync");
         rs.add(r("update", "Keep Hearth data in sync").sub("Favorites, collections, play time, per-game settings, profile, appearance, controller layouts. Never sign-ins.").switch(&p, sync, Some(act(H::Link, &["set", "sync", if sync { "off" } else { "on" }]).msg())).el(&p));
+        let ts = set_.get("tailscale").and_then(Value::as_bool).unwrap_or(true);
+        rs.add(r("wifi", "Pair my Tailscale devices by themselves").sub("Devices signed in to Tailscale with your account become your devices here, with no code (Hearth asks Tailscale who each one belongs to). A family member's or a friend's device stays as it is; one you removed stays removed")
+            .switch(&p, ts, Some(act(H::Link, &["set", "tailscale", if ts { "off" } else { "on" }]).msg())).el(&p));
         let aa = b(set_, "alwaysAccept");
         rs.add(r("store", "Accept games from my devices without asking").switch(&p, aa, Some(act(H::Link, &["set", "alwaysAccept", if aa { "off" } else { "on" }]).msg())).el(&p));
     }

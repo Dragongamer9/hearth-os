@@ -5920,6 +5920,7 @@ function pageLink(){
   const st=s.settings||{};
   h += shead('Settings')
     + `<button class="row" data-f data-k="lk-sync" data-act="lkSet" data-key="sync"><div class="rt"><b>Keep Hearth data in sync</b><small>Favorites, hidden games, collections, play time, per-game settings, profile, appearance, controller layouts, Beacon's games. Never sign-ins. Waits while you play.</small></div><div class="sw ${st.sync?'on':''}"></div></button>`
+    + `<button class="row" data-f data-k="lk-ts" data-act="lkTs"><div class="rt"><b>Pair my Tailscale devices by themselves</b><small>Devices signed in to Tailscale with your account become your devices here, with no code. A family member's or a friend's device stays as it is; one you removed stays removed</small></div><div class="sw ${st.tailscale!==false?'on':''}"></div></button>`
     + `<button class="row" data-f data-k="lk-acc" data-act="lkSet" data-key="alwaysAccept"><div class="rt"><b>Accept games from my devices without asking</b><small>A game one of your devices sends starts copying here straight away</small></div><div class="sw ${st.alwaysAccept?'on':''}"></div></button>`
     + lkRow('relay','lkRelay','globe','Relay', st.relay==='off'?'Off: same network only':st.relay==='custom'?'Your own: '+esc(st.relayUrl):'n0\'s public relays (when two devices can\'t connect directly over the internet; the data stays encrypted)');
   h += note('Everything between your devices is encrypted end to end, and only paired devices can connect. On the same network copies go straight between them; over the internet they connect directly when the networks allow it, otherwise through a relay.');
@@ -5973,6 +5974,7 @@ function lkAct(a, d){
     case 'lkTicket': return openSheet({title:'This device\'s long link', sub:(s.me&&s.me.ticket)||'', items:[]});
     case 'lkName': return (async()=>{ const n=await openPrompt({title:'Name for this device', value:(s.settings&&s.settings.customName)||''}); if(n==null) return; lkCall('link.settings.set',{name:n}); })();
     case 'lkSet': { const st=s.settings||{}; return lkCall('link.settings.set',{[d.key]:!st[d.key]}); }
+    case 'lkTs': { const st=s.settings||{}; return lkCall('link.settings.set',{tailscale: st.tailscale===false}); }
     case 'lkRelay': return openSheet({title:'Relay', sub:'Only used when two devices can\'t connect directly over the internet. The data stays encrypted end to end.', items:[
       {label:'n0\'s public relays (recommended)', icon:'globe', run:()=>lkCall('link.settings.set',{relay:'default'},15000,'Hearth Link restarts with the new relay')},
       {label:'My own relay…', icon:'globe', run:async()=>{ const u=await openPrompt({title:'Your relay\'s address (https://…)', value:(s.settings&&s.settings.relayUrl)||'', osk:true}); if(u==null) return; lkCall('link.settings.set',{relay:'custom', relayUrl:u.trim()},15000,'Hearth Link restarts with your relay'); }},

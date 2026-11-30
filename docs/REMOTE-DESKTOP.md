@@ -13,6 +13,8 @@ low latency. Off until you turn it on; also linked from Home server › Gaming a
    or the Fire TV store for phones, tablets and TVs.
 3. **Sign in to Tailscale** on that device (tailscale.com/download) with the same account as the PC.
 4. **Add the PC in Moonlight:** Add PC (the + button) and type the name or the address from the card.
+(From another Hearth PC of yours there's no PIN at all: Settings › Hearth Link › that device › **Play on it from
+here**; see docs/HEARTH-LINK.md "Your Tailscale devices".)
 5. **Enter the PIN:** Moonlight shows 4 numbers. On the PC, Settings › Remote play › **Type Moonlight's PIN**, type them
    and a name (like "Work laptop"). You only do this once per device. (Pair at home before you need it from work.)
 6. **Pick Desktop.** That's the whole screen. Moonlight's menu: Ctrl+Alt+Shift+Q quits, Ctrl+Alt+Shift+Z frees the
@@ -93,6 +95,11 @@ and any VNC app can use it. Remote play above stays for games.
    Pick VeNCrypt / TLS if it asks. If it asks whether to trust this PC, check the fingerprint Settings shows.
 3. The first time, this PC asks **at the PC** to allow sharing the screen (the desktop's own question). On KDE's KWin
    that answer is remembered; on the classic labwc desktop it may ask each time someone connects.
+
+**Your own devices need no password:** a device signed in to Tailscale with this PC's own account (Tailscale says
+so, `tailscale whois`) gets VeNCrypt with no password (X509None or TLSNone), so the VNC app doesn't ask. Hearth Link's
+**Pair my Tailscale devices by themselves** switch turns that off too. Everyone else still needs the password. The
+desktop's own "allow sharing the screen" question at the PC is the desktop's, not Hearth's: KWin remembers the answer.
 
 **Who can connect:** Tailscale addresses only, or your home network too when you choose it; never the internet (other
 addresses are dropped before anything is sent). Every connection is a notification and a dot under the bar with

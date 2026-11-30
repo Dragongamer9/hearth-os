@@ -455,6 +455,58 @@ impl Node {
                     Err(_) => Err(format!("{} didn't answer", p.name)),
                 }
             }
+            "peer.play" => {
+                // One of your own devices (tailnet.rs: your Tailscale devices are paired by themselves): Remote play
+                // with no PIN. Hearth makes one, gives it to Moonlight here and sends it to that PC's remote desktop
+                // over Hearth Link; it's never shown or logged. Then Moonlight streams its desktop.
+                if !p.mine() { return Err("Remote play with no PIN is for your own devices".into()); }
+                let v = match tokio::time::timeout(Duration::from_secs(20), self.request(&id, &json!({"op": "family.remote"}))).await {
+                    Ok(Ok(v)) => { if let Some(e) = v["error"].as_str() { return Err(remote_error(e)); } v }
+                    Ok(Err(e)) => return Err(remote_error(&e)),
+                    Err(_) => return Err(format!("{} didn't answer", p.name)),
+                };
+                if v["on"] != true { return Err(format!("Turn on Settings › Remote play › Use this PC from anywhere on {} first", p.name)); }
+                let host = v["host"].as_str().unwrap_or("").to_string();
+                if host.is_empty() || !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)) { return Err(format!("{} didn't say its address for Moonlight", p.name)); }
+                let ml = crate::moonlight::moonlight_cmd().ok_or("Moonlight isn't installed on this device")?;
+                let mut b = [0u8; 2];
+                getrandom::getrandom(&mut b).map_err(|e| e.to_string())?;
+                let pin = format!("{:04}", u16::from_le_bytes(b) % 10000);
+                let mut pair = std::process::Command::new(&ml[0]);
+                pair.args(&ml[1..]).args(["pair", host.as_str(), "--pin", pin.as_str()]).stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+                let mut child = pair.spawn().map_err(|e| format!("Moonlight couldn't start: {e}"))?;
+                // Sunshine takes the PIN once Moonlight's request is waiting there
+                let mut sent = Err(String::new());
+                for _ in 0..4 {
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    if let Ok(Some(st)) = child.try_wait() { if st.success() { sent = Ok(()); } break; }
+                    let req = json!({"op": "family.remote.pin", "pin": pin, "name": self.name()});
+                    match tokio::time::timeout(Duration::from_secs(25), self.request(&id, &req)).await {
+                        Ok(Ok(r)) if r["error"].is_null() => { sent = Ok(()); break; }
+                        Ok(Ok(r)) => sent = Err(remote_error(r["error"].as_str().unwrap_or(""))),
+                        Ok(Err(e)) => sent = Err(remote_error(&e)),
+                        Err(_) => sent = Err(format!("{} didn't answer", p.name)),
+                    }
+                }
+                let t = std::time::Instant::now();
+                let paired = loop {
+                    match child.try_wait() {
+                        Ok(Some(st)) => break st.success(),
+                        Ok(None) if t.elapsed() > Duration::from_secs(60) => { let _ = child.kill(); let _ = child.wait(); break false; }
+                        Ok(None) => tokio::time::sleep(Duration::from_millis(200)).await,
+                        Err(_) => break false,
+                    }
+                };
+                if !paired {
+                    return Err(match sent { Err(e) if !e.is_empty() => e, _ => format!("Moonlight couldn't pair with {}", p.name) });
+                }
+                eprintln!("hearth-link: remote play: {} paired with Moonlight by itself", p.name);
+                let mut stream = std::process::Command::new(&ml[0]);
+                stream.args(&ml[1..]).args(["stream", host.as_str(), "Desktop"]).stdin(std::process::Stdio::null());
+                stream.spawn().map_err(|e| format!("Moonlight couldn't start: {e}"))?;
+                Ok(json!({"ok": true, "host": host}))
+            }
             _ => Err(format!("Unknown command: {cmd}")),
         }
     }

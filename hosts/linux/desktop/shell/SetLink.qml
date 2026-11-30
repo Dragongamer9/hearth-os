@@ -288,6 +288,13 @@ SetPage {
         icon: "info"; chevron: false; interactive: false
         title: "What they share with you"; sub: page.selDev ? page.theirLine(page.selDev) : ""
     }
+    // One of your own devices: Remote play with no PIN (Hearth pairs Moonlight by itself: tailnet.rs, peer.play).
+    SetRow {
+        visible: !!page.selDev && page.selDev.relation === "mine" && page.selDev.online
+        icon: "play"; title: "Play on it from here"
+        sub: "Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself"
+        onActivated: page.run(["play", page.sel], "Connecting to " + page.selDev.name + "…")
+    }
     SetRow {
         visible: !!page.selDev && (page.selDev.relation === "mine" || (page.selDev.relation === "family" && page.selDev.familySide !== "helper"))
         icon: "play"; title: "Remote desktop"
@@ -350,6 +357,13 @@ SetPage {
         sub: "Favorites, collections, play time, per-game settings, profile, appearance, controller layouts. Never sign-ins."
         checked: !!page.st && !!page.st.settings && page.st.settings.sync
         onToggled: v => page.run(["set", "sync", v ? "on" : "off"])
+    }
+    SetSwitch {
+        visible: !!page.st && !!page.st.settings
+        icon: "wifi"; title: "Pair my Tailscale devices by themselves"
+        sub: "Devices signed in to Tailscale with your account become your devices here, with no code (Hearth asks Tailscale who each one belongs to). A family member's or a friend's device stays as it is; one you removed stays removed"
+        checked: !!page.st && !!page.st.settings && page.st.settings.tailscale !== false
+        onToggled: v => page.run(["set", "tailscale", v ? "on" : "off"])
     }
     SetSwitch {
         visible: !!page.st && !!page.st.settings

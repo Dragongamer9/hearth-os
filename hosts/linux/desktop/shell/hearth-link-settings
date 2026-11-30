@@ -20,9 +20,13 @@ through `hearth-link call` (its socket, only this user's).
   hearth-link-settings wake ID                wake that device (a family member's device, or Hearth Storage)
   hearth-link-settings remote ID              that device's remote desktop: on or not, its name for Moonlight
   hearth-link-settings remote-pin ID [NAME]   Moonlight's 4 numbers (on stdin) sent to that device's remote desktop
+  hearth-link-settings play ID                Remote play to one of your own devices with no PIN: Moonlight is paired
+                                              by itself (a PIN Hearth makes, never shown) and streams its desktop
   hearth-link-settings unpair ID
   hearth-link-settings set KEY VALUE          KEY: name, sync, alwaysAccept, relay, relayUrl, clipboard (on|off:
-                                              the clipboard's text with your own devices, off by default)
+                                              the clipboard's text with your own devices, off by default),
+                                              tailscale (on|off: pair your devices on the same Tailscale account
+                                              by themselves, on by default)
   hearth-link-settings sync
   hearth-link-settings pause|resume|cancel ID   a copy
   hearth-link-settings storage-set KEY on|off Hearth Storage (KEY: server, away, smb, archive, backups, media,
@@ -43,7 +47,7 @@ import sys
 
 BIN = os.environ.get('HEARTH_LINK_BIN', '/usr/bin/hearth-link')
 ID_RE = re.compile(r'^[0-9a-f]{16,64}(@\S{1,300})?$')
-KEYS = {'name': str, 'sync': bool, 'alwaysAccept': bool, 'relay': str, 'relayUrl': str, 'clipboard': bool}
+KEYS = {'name': str, 'sync': bool, 'alwaysAccept': bool, 'relay': str, 'relayUrl': str, 'clipboard': bool, 'tailscale': bool}
 STORAGE_KEYS = ('server', 'away', 'smb', 'archive', 'backups', 'media', 'backupSaves', 'backupShots', 'savesFollow')
 SHARE_RE = re.compile(r'^[0-9a-f]{4,32}$')
 SWITCHES = ('status', 'library', 'saves', 'storage', 'backup')
@@ -94,7 +98,7 @@ def request(argv, stdin=''):
         if rest[2] not in ('on', 'off'):
             raise Fail('on or off')
         return 'peer.set', {'id': device(rest[0]), 'shares': {rest[1]: rest[2] == 'on'}}
-    if cmd in ('wake', 'remote') and len(rest) == 1:
+    if cmd in ('wake', 'remote', 'play') and len(rest) == 1:
         return 'peer.' + cmd, {'id': device(rest[0])}
     if cmd == 'remote-pin' and len(rest) in (1, 2):
         pin = re.sub(r'\s', '', stdin or '')

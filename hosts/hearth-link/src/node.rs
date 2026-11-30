@@ -182,6 +182,7 @@ impl Node {
         self.storage_start();
         self.status_start();
         self.family_start();
+        self.tailnet_start();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
         // Hearth's polkit rule lets it run without a prompt). Over the internet nothing needs opening: hole
         // punching starts from both sides.
@@ -319,7 +320,7 @@ impl Node {
         }
     }
 
-    fn add_peer(&self, id: &str, name: &str, relay: Option<String>, rel: crate::state::Rel, side: &str) {
+    pub(crate) fn add_peer(&self, id: &str, name: &str, relay: Option<String>, rel: crate::state::Rel, side: &str) {
         let mut ps = crate::lock(&self.peers);
         ps.add_paired_as(id, name, rel, side);
         if let (Some(r), Some(p)) = (relay, ps.get_mut(id)) { if !p.signed_in.is_object() { p.signed_in = json!({}); } p.signed_in["relay"] = json!(r); }
@@ -1177,7 +1178,7 @@ impl Node {
                 Ok(Value::Object(out))
             }
             "ticket" => Ok(json!({"ticket": self.ticket()})),
-            "peer.wake" | "peer.remote" | "peer.remote.pin" => self.family_command(cmd, a).await,
+            "peer.wake" | "peer.remote" | "peer.remote.pin" | "peer.play" => self.family_command(cmd, a).await,
             c if c.starts_with("moonlight.") => self.moon_command(c, a).await,
             c if c.starts_with("storage.") => self.storage_command(c, a).await,
             c if c.starts_with("bench.") => self.bench_command(c, a).await,
