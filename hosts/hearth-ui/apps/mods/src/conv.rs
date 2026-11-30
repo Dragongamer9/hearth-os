@@ -1240,7 +1240,7 @@ fn step_row<'a>(p: &Pal, n: usize, words: E<'a, Msg>, state: u8) -> E<'a, Msg> {
         _ => (p.panel2, p.text, n.to_string()),
     };
     let dot = container(t(label, 11.0, fg)).width(Length::Fixed(20.0)).height(Length::Fixed(20.0)).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(bg, 10.0, Some((Pal::mix(p.line, fg, 0.3), 1.0))));
-    row![dot, container(words).width(Length::Fill)].spacing(10.0).align_y(iced::Start).into()
+    row![dot, container(words).width(Length::Fill)].spacing(10.0).align_y(iced::alignment::Vertical::Top).into()
 }
 
 fn mins(ms: u64) -> String {
@@ -1444,7 +1444,7 @@ pub fn page(a: &App) -> E<'_, Msg> {
         k::tag::<Msg>(&p, w.found_words(), if found_ok { Tag::Ok } else { Tag::Warn })
     ]
     .spacing(14.0)
-    .align_y(iced::End);
+    .align_y(iced::alignment::Vertical::Bottom);
     if !w.checked {
         return container(column![head, k::mu(&p, "Looking for Fallout 3, New Vegas and Fallout 4…", 13.0)].spacing(14.0)).padding(k::pad(18.0, 20.0, 18.0, 20.0)).into();
     }
