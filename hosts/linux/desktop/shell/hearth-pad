@@ -247,7 +247,9 @@ PLASMA_PAD_READERS = {
     # Hearth Notes (feature/hearth-notes): its controller layout (apps/notes/src/pad.rs), with the triggers too.
     'hearth-notes': ('a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'up', 'down', 'left', 'right', 'menu'),
 }
-PLASMA_TAB_APPS = ('hearth-g15-app', 'hearth-tasks', 'hearth-files', 'hearth-file-chooser', 'hearth-capture')
+# (Nov 29, the owner: "All apps that use the LB/RB need the fix": Resource Monitor's and Retro's tabs too.)
+PLASMA_TAB_APPS = ('hearth-g15-app', 'hearth-tasks', 'hearth-files', 'hearth-file-chooser', 'hearth-capture', 'hearth-resmon',
+                   'hearth-retro')
 
 
 def plasma_rust_owner(cls, name):

@@ -161,13 +161,19 @@ class FocusModeTest(Base):
             for b in ('lb', 'rb', 'a', 'b', 'up'):
                 press(pad, b)
             self.assertEqual(out.log, [], '%s reads these buttons itself: nothing typed, no Alt+Tab' % app)
-        # A tabbed one (Task Manager): LB / RB are its tabs.
-        pad, out = self.make()
-        pad.command({'cmd': 'focus', 'app': 'hearth-tasks'})
-        press(pad, 'rb')
-        self.assertIn(('KEY_LEFTCTRL', True), out.log)
-        self.assertIn(('KEY_PAGEDOWN', True), out.log)
-        self.assertNotIn(('KEY_LEFTALT', True), out.log)
+        # The tabbed ones (Task Manager, Files, Resource Monitor, Retro...): LB / RB are their tabs.
+        for app in ('hearth-g15-app', 'hearth-tasks', 'hearth-files', 'hearth-file-chooser', 'hearth-capture', 'hearth-resmon', 'hearth-retro'):
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            press(pad, 'rb')
+            self.assertIn(('KEY_LEFTCTRL', True), out.log, app)
+            self.assertIn(('KEY_PAGEDOWN', True), out.log, app)
+            self.assertNotIn(('KEY_LEFTALT', True), out.log, app)
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            press(pad, 'lb')
+            self.assertIn(('KEY_PAGEUP', True), out.log, app)
+            self.assertNotIn(('KEY_LEFTALT', True), out.log, app)
         # Any other window: LB / RB still switch windows.
         pad, out = self.make()
         pad.command({'cmd': 'focus', 'app': 'foot'})
