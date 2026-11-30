@@ -112,7 +112,8 @@ class OwnersTest(Base):
         data = json.loads((SHELL / 'controller-apps.json').read_text())
         ids = [hp.app_key(a['id']) for a in data['apps']]
         self.assertEqual(len(ids), len(set(ids)), 'an app id is listed twice')
-        for must in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-photos', 'hearth-player'):
+        for must in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-photos', 'hearth-player',
+                     'hearth-gamestore', 'beacon-app'):   # Hearth Games and Beacon read the controller (Nov 29)
             self.assertIn(must, ids)
         for a in data['apps']:
             self.assertTrue(a.get('name'), a)
