@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 75,
+  "serial": 76,
   "apps": [
     {
       "id": "command-center",
@@ -1655,6 +1655,26 @@
           "Weather until you pick your place in Settings › Display"
         ]
       },
+      "test": true
+    },
+    {
+      "id": "test-decky-hearth-sync",
+      "name": "Hearth Sync (Decky) (test)",
+      "kind": "builtin",
+      "part": {
+        "id": "decky-hearth-sync",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "decky-hearth-sync",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-decky-hearth-sync-1.18.1/decky-hearth-sync-1.18.1.tar.gz",
+        "sha256": "f8894da5212a62e0d2e03e73b189caa1ecc02c1e264bbc0173554e7eaf95a52e",
+        "size": 53075,
+        "notes": [
+          "Mods in Quick Access: what's downloading, updates and crashes, and buttons to open each page"
+        ],
+        "system": true
+      },
+      "group": "gamemode",
       "test": true
     }
   ],
