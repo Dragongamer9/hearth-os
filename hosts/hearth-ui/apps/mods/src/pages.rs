@@ -177,48 +177,60 @@ pub fn health(a: &App) -> (Vec<(Color, String, String, &'static str)>, usize, us
     (v, fix, look)
 }
 
-fn hero(a: &App) -> E<'static, Msg> {
+fn hero(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let Some(g) = a.game().cloned() else { return k::mu(&p, "No games yet.", 13.0) };
     let (_, fix, _) = health(a);
-    let mut tags = Row::new().spacing(8.0);
+    let mut pills: Vec<E<'_, Msg>> = Vec::new();
     if a.detail.organizer {
-        tags = tags.push(k::tag(&p, "Hearth Mod Organizer · works like Mod Organizer 2", Tag::Dk));
+        pills.push(crate::look::pill(&p, "Hearth Mod Organizer · works like Mod Organizer 2".into(), false));
     }
     if fix > 0 {
-        tags = tags.push(k::tag(&p, format!("{fix} thing{} to fix", if fix == 1 { "" } else { "s" }), Tag::Warn));
+        pills.push(crate::look::pill(&p, format!("{fix} thing{} to fix", if fix == 1 { "" } else { "s" }), true));
     }
     let mods = a.mods();
     let total = mods.iter().filter(|m| m["kind"] == "mod").count();
     let on = mods.iter().filter(|m| m["kind"] == "mod" && m["enabled"] == true).count();
     let pl = a.plugins().len();
     let ext = a.detail.s["executables"].as_array().and_then(|e| e.iter().find(|x| x["extender"] == true)).map(|x| if a.detail.ext.0.is_empty() { s(&x["title"]) } else { format!("{} {}", s(&x["title"]), a.detail.ext.0) }).unwrap_or_default();
-    let since = a.detail.s["deployed"]["since"].as_i64().or(a.detail.s["deployedAt"].as_i64()).map(|t| format!(" · mods went in {}", hearth_ui::time::when(if t > 10_000_000_000 { t / 1000 } else { t }))).unwrap_or_default();
-    let mut line = format!("{total} mods · {on} on");
+    let since = a.detail.s["deployed"]["since"].as_i64().or(a.detail.s["deployedAt"].as_i64()).map(|t| format!("mods went in {}", hearth_ui::time::when(if t > 10_000_000_000 { t / 1000 } else { t }))).unwrap_or_default();
+    let proton = a.detail.s["proton"].as_str().map(str::to_string).or_else(|| g.lib["proton"].as_str().map(str::to_string)).unwrap_or_default();
+    let mut readout: Vec<E<'_, Msg>> = vec![row![tb(total.to_string(), 13.0, p.text), t("mods ·", 13.0, p.muted), tb(on.to_string(), 13.0, p.text), t("on", 13.0, p.muted)].spacing(4.0).into()];
     if pl > 0 {
-        line.push_str(&format!(" · {pl} plugins"));
+        readout.push(t(format!("{pl} plugins"), 13.0, p.muted).into());
     }
     if !ext.is_empty() {
-        line.push_str(&format!(" · {ext}"));
+        readout.push(t(ext, 13.0, p.muted).into());
     }
-    line.push_str(&since);
-    let words = column![tags, gap(6.0), tb(g.title.clone(), 30.0, p.text).wrapping(Wrapping::None), t(line, 12.0, p.muted).wrapping(Wrapping::None)].spacing(2.0);
-    let profile = k::field(&p, format!("Profile  {} ▾", a.profile()), 200.0, Some(Msg::Go(Page::Game)));
+    if !proton.is_empty() {
+        readout.push(t(proton, 13.0, p.muted).into());
+    }
     let profiles: Vec<Value> = a.detail.s["profiles"].as_array().cloned().unwrap_or_default();
     let next = profiles.iter().map(|x| s(&x["name"])).find(|x| *x != a.profile());
-    let profile = crate::nav::click(profile, next.map(Msg::Profile));
-    let btns = row![profile, crate::nav::chip(&p, "▶ Play modded", Ch::Acc, Sz::Lg, Some(Msg::Play)), crate::nav::chip(&p, "Add to Steam", Ch::Plain, Sz::Lg, Some(Msg::AddSteam)), crate::nav::chip(&p, "+ Add mods", Ch::Plain, Sz::Lg, Some(Msg::Go(Page::Downloads))), crate::nav::chip(&p, "⋯", Ch::Plain, Sz::Lg, Some(Msg::More))].spacing(8.0).align_y(iced::Center);
-    let mut starts = Row::new().spacing(0.0).align_y(iced::Center).push(t("Starts", 11.0, p.muted)).push(k::gap(8.0, 1.0));
-    let exes: Vec<(String, bool, Msg)> = a.detail.s["executables"].as_array().cloned().unwrap_or_default().iter().take(6).map(|x| (s(&x["title"]), s(&x["title"]) == a.starts, Msg::Starts(s(&x["title"])))).collect();
-    if !exes.is_empty() {
-        starts = starts.push(k::seg(&p, exes));
+    readout.push(row![t("Profile", 13.0, p.muted), crate::nav::click(tb(format!("{} ▾", a.profile()), 13.0, p.text), next.map(Msg::Profile))].spacing(5.0).into());
+    if !since.is_empty() {
+        readout.push(t(since, 13.0, p.muted).into());
     }
-    let right = column![btns, starts].spacing(10.0).align_x(iced::Right);
-    let front = container(row![words, k::fill(), right].align_y(iced::Center)).padding(k::pad(14.0, 22.0, 14.0, 22.0)).width(Length::Fill);
-    let (x, _) = colours(&g.title);
-    let gr = iced::gradient::Linear::new(iced::Degrees(100.0)).add_stop(0.0, Pal::mix(p.bg, x, 0.45)).add_stop(0.7, Pal::mix(p.bg, x, 0.15)).add_stop(1.0, p.bg);
-    let back = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(gr))), ..container::Style::default() });
-    container(stack![back, front]).width(Length::Fill).height(Length::Fixed(128.0)).into()
+    let btns: E<'_, Msg> = row![
+        crate::look::big(&p, "▶ Play modded", true, Msg::Play),
+        crate::look::big(&p, "+ Add mods", false, Msg::Go(Page::Downloads)),
+        crate::look::big(&p, "Browse Nexus", false, Msg::Go(Page::Find)),
+        crate::look::big(&p, "Add to Steam", false, Msg::AddSteam),
+        crate::look::big(&p, "⋯", false, Msg::More)
+    ]
+    .spacing(8.0)
+    .align_y(iced::Center)
+    .into();
+    let mut starts = Row::new().spacing(6.0).align_y(iced::Center);
+    let exes: Vec<Value> = a.detail.s["executables"].as_array().cloned().unwrap_or_default();
+    if !exes.is_empty() {
+        starts = starts.push(t("Starts", 12.0, p.muted));
+        for x in exes.iter().take(6) {
+            let nm = s(&x["title"]);
+            starts = starts.push(crate::nav::chip(&p, nm.clone(), if nm == a.starts { Ch::Acc } else { Ch::Ghost }, Sz::Sm, Some(Msg::Starts(nm))));
+        }
+    }
+    crate::look::hero(a, pills, readout, btns, starts.into())
 }
 
 /// The mods shown under the filter: (row or separator, folded away?).
@@ -264,15 +276,16 @@ pub fn shown_mods(a: &App) -> Vec<Value> {
 
 fn ladder(a: &App, big: bool) -> E<'static, Msg> {
     let p = a.p;
-    let fs = if big { 18.0 } else { 13.0 };
-    let rh = if big { 50.0 } else { 26.0 };
+    let fs = if big { 18.0 } else { 14.0 };
+    // Hearth Mods' rows: a handle, the place in a ring, the switch, the name over its version, where it's from
+    let rh = if big { 50.0 } else { 44.0 };
     let mods = a.mods();
     let all: Vec<&Value> = mods.iter().filter(|m| m["kind"] == "mod").collect();
     let picked = mods.iter().find(|m| m["id"].as_str() == Some(a.picked.as_str())).cloned().unwrap_or(Value::Null);
     let beats: Vec<String> = picked["conflicts"]["winsOver"].as_array().cloned().unwrap_or_default().iter().map(s).collect();
     let beaten: Vec<String> = picked["conflicts"]["losesTo"].as_array().cloned().unwrap_or_default().iter().map(s).collect();
     let ups = a.updates["updates"].as_array().cloned().unwrap_or_default();
-    let mut list = Column::new().spacing(if big { 6.0 } else { 0.0 });
+    let mut list = Column::new().spacing(if big { 6.0 } else { 5.0 });
     let shown = shown_mods(a);
     // the separators' counts
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
@@ -291,7 +304,7 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
         if m["kind"] == "separator" {
             let folded = a.folded.contains(&name);
             let c = counts.get(&name).copied().unwrap_or(0);
-            let sep = row![t(format!("{} {}", if folded { "▸" } else { "▾" }, name.to_uppercase()), if big { 13.0 } else { 10.5 }, p.accent).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() }), t(if big { String::new() } else { format!("· {c} mods") }, 10.0, p.muted)].spacing(6.0);
+            let sep = row![t(format!("{} {}", if folded { "▸" } else { "▾" }, name), if big { 13.0 } else { 13.0 }, p.text).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() }), t(c.to_string(), 11.0, p.muted), container(ui::hline(p.line)).width(Length::Fill).padding(k::pad(0.0, 0.0, 0.0, 6.0))].spacing(8.0).align_y(iced::Center);
             list = list.push(crate::nav::click(container(sep).padding(k::pad(if big { 14.0 } else { 7.0 }, 4.0, 3.0, 8.0)), Some(Msg::Fold(name))));
             continue;
         }
@@ -323,16 +336,21 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
             let right = if let Some(u) = up { format!("{} → {} ready", s(&u["from"]), s(&u["to"])) } else if lifted { format!("{ver} · picked up") } else { ver.clone() };
             row![handle, k::switch(&p, on, Some(Msg::Toggle(id.clone(), !on))), container(t(prio.to_string(), 14.0, p.muted)).width(Length::Fixed(44.0)).align_x(iced::Right), t(name.clone(), fs, namec).wrapping(Wrapping::None), k::fill(), t(right, 14.0, if up.is_some() { k::BLUE } else { p.muted })].spacing(14.0).align_y(iced::Center).into()
         } else {
+            let ring = container(t(prio.to_string(), 11.0, p.muted)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((p.line, 1.2))));
+            let flag: E<'static, Msg> = if mark.is_empty() {
+                k::gap(1.0, 1.0)
+            } else {
+                container(t(mark, 10.5, mc).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(Pal::mix(p.panel, mc, 0.16), 6.0, None)).into()
+            };
             row![
                 handle,
+                ring,
                 k::switch(&p, on, Some(Msg::Toggle(id.clone(), !on))),
-                container(t(prio.to_string(), 11.0, p.muted)).width(Length::Fixed(34.0)).align_x(iced::Right),
-                container(t(ui::fit(&name, 34), fs, namec).wrapping(Wrapping::None)).width(Length::FillPortion(6)),
-                container(t(ui::fit(&ver, 8), 11.0, p.muted)).width(Length::FillPortion(1)),
-                container(src_tag(&p, mod_source(&m))).width(Length::FillPortion(2)),
-                container(t(mark, 10.5, mc).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() })).width(Length::FillPortion(2)),
+                column![t(ui::fit(&name, 44), fs, namec).wrapping(Wrapping::None), t(ver.clone(), 11.0, p.muted).wrapping(Wrapping::None)].spacing(1.0).width(Length::Fill),
+                src_tag(&p, mod_source(&m)),
+                flag,
             ]
-            .spacing(8.0)
+            .spacing(10.0)
             .align_y(iced::Center)
             .into()
         };
@@ -342,12 +360,10 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
             Pal::mix(p.panel, k::GREEN, 0.07)
         } else if beaten.contains(&name) {
             Pal::mix(p.panel, k::RED, 0.08)
-        } else if big {
-            p.panel
         } else {
-            Color::TRANSPARENT
+            p.panel
         };
-        let line = if lifted || (big && is_pick) { Some((p.accent, 2.0)) } else { None };
+        let line = if lifted || is_pick { Some((p.accent, if big { 2.0 } else { 1.5 })) } else { None };
         let cell = container(r).padding(k::pad(0.0, 8.0, 0.0, 6.0)).height(Length::Fixed(rh)).center_y(Length::Fixed(rh)).width(Length::Fill).style(ui::boxed(bg, p.r(if big { 10.0 } else { 4.0 }), line));
         let cell = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone()));
         list = list.push(cell);
@@ -1487,7 +1503,17 @@ fn every_page(a: &App) -> E<'_, Msg> {
     let modded: Vec<&&back::Game> = games.iter().filter(|g| g.mods > 0 || g.inst.is_some() || g.beacon).collect();
     let total: usize = modded.iter().map(|g| g.mods).sum();
     let insts = a.instances["instances"].as_array().map(|x| x.len()).unwrap_or(0);
-    let head = row![column![k::h1::<Msg>(&p, "Every game, one place"), k::mu(&p, format!("{} games · {} mods · {insts} organizer instances · each game modded the way its players do it", modded.len(), commas(total as u64)), 12.0)].spacing(4.0), k::fill(), crate::nav::chip(&p, "Check every game", Ch::Plain, Sz::Lg, Some(Msg::CheckAll)), crate::nav::chip(&p, "+ Add a game", Ch::Acc, Sz::Lg, Some(Msg::Go(Page::Organizer)))].spacing(10.0).align_y(iced::Center);
+    let head = crate::look::top(&p, "Every game, one place", format!("{} games · {} mods · {insts} organizer instances · each game modded the way its players do it", modded.len(), commas(total as u64)), vec![crate::nav::chip(&p, "Check every game", Ch::Plain, Sz::Lg, Some(Msg::CheckAll)), crate::nav::chip(&p, "+ Add a game", Ch::Acc, Sz::Lg, Some(Msg::Go(Page::Organizer)))]);
+    // Hearth Mods' library: the games as wide art cards in groups
+    let shelf_mod: Vec<&back::Game> = games.iter().copied().filter(|g| (g.mods > 0 || g.inst.is_some()) && !g.beacon).collect();
+    let shelf_ready: Vec<&back::Game> = games.iter().copied().filter(|g| g.mods == 0 && g.inst.is_none() && !g.beacon).collect();
+    let shelf_beacon: Vec<&back::Game> = games.iter().copied().filter(|g| g.beacon).collect();
+    let mut shelves = Column::new().spacing(18.0);
+    for (title, list) in [("Modded", shelf_mod), ("Ready for mods", shelf_ready), ("In Beacon", shelf_beacon)] {
+        if !list.is_empty() {
+            shelves = shelves.push(crate::look::shelf(a, title, list));
+        }
+    }
     let ups = a.updates["updates"].as_array().cloned().unwrap_or_default();
     let mut grid = Column::new().spacing(12.0);
     for chunk in modded.chunks(4).take(3) {
@@ -1559,13 +1585,18 @@ fn every_page(a: &App) -> E<'_, Msg> {
         ]
         .spacing(8.0),
     );
-    let items: Vec<(&'static str, E<'_, Msg>)> = vec![("head", head.into()), ("cards", scrollable(grid).height(Length::Fill).into()), ("found", found), ("devices", dev), ("server", server), ("accounts", accounts)];
+    let _ = (grid, found);
+    if games.is_empty() {
+        shelves = shelves.push(k::mu(&p, if a.loading { "Looking for your games…" } else { "No moddable games yet: + Add a game." }, 13.0));
+    }
+    let tail = row![k::mu1::<Msg>(&p, "Scans Steam, Heroic, Lutris, Hearth's library and Beacon each start ·", 11.0), crate::nav::click(t(" Not a game? Hide it", 11.0, p.accent), games.iter().find(|g| g.mods == 0).map(|g| Msg::HideGame(g.key.clone())))];
+    let items: Vec<(&'static str, E<'_, Msg>)> = vec![("head", head), ("cards", column![shelves, tail].spacing(10.0).into()), ("devices", dev), ("server", server), ("accounts", accounts)];
     hearth_ui::arrange::parts(
         &a.describe,
         &p,
         "every",
         items,
-        |ps| container(column![ps.take("head"), container(ps.take("cards")).height(Length::FillPortion(5)), row![container(ps.take("found")).width(Length::FillPortion(4)), container(ps.take("devices")).width(Length::FillPortion(5)), column![ps.take("server"), container(ps.take("accounts")).height(Length::Fill)].spacing(12.0).width(Length::FillPortion(3))].spacing(14.0).height(Length::FillPortion(3))].spacing(14.0)).padding(k::pad(14.0, 16.0, 8.0, 16.0)).into(),
+        |ps| column![ps.take("head"), scrollable(container(column![ps.take("cards"), row![container(ps.take("devices")).width(Length::FillPortion(5)), container(ps.take("server")).width(Length::FillPortion(3)), container(ps.take("accounts")).width(Length::FillPortion(3))].spacing(14.0)].spacing(22.0)).padding(k::pad(0.0, 24.0, 16.0, 24.0))).height(Length::Fill)].into(),
         Msg::Describe,
     )
 }
@@ -1613,7 +1644,8 @@ fn organizer_page(a: &App) -> E<'_, Msg> {
 fn accounts_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let has = |id: &str| a.keys.iter().find(|x| x.0 == id).map(|x| x.1).unwrap_or(false);
-    let mut c = Column::new().spacing(12.0).push(k::h1::<Msg>(&p, "Accounts"));
+    let mut c = Column::new().spacing(14.0);
+    let mut first: Vec<E<'_, Msg>> = Vec::new();
     let rows: [(&'static str, &str, &str); 4] = [
         ("nexus", "Nexus Mods", "Your own personal API key (Nexus › Settings › API keys), kept readable by you only, as Hearth Mods always did."),
         ("modio", "mod.io", "mod.io's public API: your API key from mod.io › My account › API access, kept in the keyring."),
@@ -1621,18 +1653,26 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         ("thunderstore", "Thunderstore", "No account needed."),
     ];
     for (id, name, words) in rows {
-        let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, id), tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, if has(id) { "Ready" } else { "Not yet" }, if has(id) { Tag::Ok } else { Tag::Warn })].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
+        let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, id), tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, if has(id) || id == "thunderstore" { "Ready" } else { "Not yet" }, if has(id) || id == "thunderstore" { Tag::Ok } else { Tag::Warn })].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
         if id != "thunderstore" {
-            if a.key_for == id {
+            if id == "nexus" {
+                // Nexus Mods gives each person their key on its own page: Sign in with Nexus opens it in your browser
+                r = r.push(row![crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))), crate::nav::chip(&p, "Sign in with Nexus", Ch::Plain, Sz::Md, Some(Msg::Open("https://next.nexusmods.com/settings/api-keys".into())))].spacing(8.0));
+                if a.key_for == id {
+                    r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                }
+            } else if a.key_for == id {
                 r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
             } else {
                 r = r.push(crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
             }
         }
-        c = c.push(k::card_fit(&p, r));
+        first.push(crate::look::card(&p, r));
     }
-    c = c.push(k::h2::<Msg>(&p, "For modlists (Wabbajack)"));
-    for (id, name, words) in [("loverslab", "LoversLab", "Some modlists take files from LoversLab: sign in there in your browser (its own page); the sign-in is kept for you only."), ("mega", "MEGA", "Some modlists take files from MEGA: your MEGA email and password, used once to sign in; only MEGA's answer is kept, readable by you only."), ("google", "Google", "Some modlists take files from Google Drive: sign in with Google in your browser; only its answer is kept.")] {
+    c = c.push(pairs(first));
+    c = c.push(row![tb("For modlists (Wabbajack)", 15.0, p.text), t("3", 13.0, p.muted)].spacing(8.0));
+    let mut second: Vec<E<'_, Msg>> = Vec::new();
+    for (id, name, words) in [("loverslab", "LoversLab", "Some modlists take files from LoversLab: sign in there in your browser (its own page); the sign-in is kept for you only."), ("google", "Google", "Some modlists take files from Google Drive: sign in with Google in your browser; only its answer is kept."), ("mega", "MEGA", "Some modlists take files from MEGA: sign in with your MEGA email and password (used once; only MEGA's answer is kept), or use MEGA anonymously with no account.")] {
         let st = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == id)).cloned().unwrap_or(Value::Null);
         let signed = st["signedIn"] == true;
         // MEGA without an account: its engine gets MEGA's anonymous login (public links, MEGA's own daily limit)
@@ -1655,9 +1695,22 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         } else {
             r = r.push(crate::nav::chip(&p, format!("Sign in to {name}"), Ch::Plain, Sz::Md, Some(Msg::SignIn(pid))));
         }
-        c = c.push(k::card_fit(&p, r));
+        second.push(crate::look::card(&p, r));
     }
-    container(scrollable(c).height(Length::Fill)).padding(20.0).max_width(900.0).into()
+    // LoversLab and Google side by side, MEGA under them
+    c = c.push(pairs(second));
+    column![crate::look::top(&p, "Accounts", "Where your mods come from. Each sign-in is kept for you only (the system's password store); nothing is ever sent anywhere else.".into(), vec![]), scrollable(container(c).padding(k::pad(0.0, 24.0, 16.0, 24.0))).height(Length::Fill)].into()
+}
+
+/// Cards two to a row (Accounts).
+fn pairs(cards: Vec<E<'_, Msg>>) -> E<'_, Msg> {
+    let mut c = Column::new().spacing(14.0);
+    let mut it = cards.into_iter();
+    while let Some(x) = it.next() {
+        let y: E<'_, Msg> = it.next().unwrap_or_else(|| Space::new().width(Length::Fill).into());
+        c = c.push(row![container(x).width(Length::FillPortion(1)), container(y).width(Length::FillPortion(1))].spacing(14.0));
+    }
+    c.into()
 }
 
 fn settings_page(a: &App) -> E<'_, Msg> {

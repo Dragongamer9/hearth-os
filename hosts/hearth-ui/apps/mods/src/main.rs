@@ -18,6 +18,7 @@ mod frameworks;
 mod nav;
 mod sets;
 mod logic;
+mod look;
 mod more;
 mod pad;
 mod pages;
@@ -1721,6 +1722,13 @@ fn run_open(url: &str) {
 
 // ------------------------------------------------------------------ the side
 
+/// Search (the rail's ⌕): mods, games and files, as the side had it.
+fn search_pop(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let side = side(a);
+    ui::dialog_box(&p, 420.0, column![k::h2::<Msg>(&p, "Search"), k::gap(1.0, 8.0), container(side).height(Length::Fixed(520.0))])
+}
+
 fn side(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let search: E<'_, Msg> = nav::field(k::input(&p, "⌕ Search mods, games, files", &a.search, Msg::Search), "mods-search", "Search");
@@ -1810,7 +1818,7 @@ pub fn page_title(a: &App) -> String {
 
 fn credit(a: &App) -> &'static str {
     match a.page {
-        Page::Game => "Hearth Mod Organizer, made to work like Mod Organizer 2 (GPL-3) · LOOT's masterlist (GPL-3) · fuse-overlayfs",
+        Page::Game => "Hearth Mod Organizer (GPL-3) · LOOT (GPL-3) · fuse-overlayfs",
         Page::Downloads => "FOMOD installers read by Hearth Mod Organizer (written anew in Rust, after Mod Organizer 2's installer, GPL-3)",
         Page::Find => "searches Nexus Mods, Thunderstore, CurseForge and mod.io through their own APIs, with your accounts",
         Page::Conversions => "Tale of Two Wastelands · Fallout 34 (Fallout 3 and New Vegas in Fallout 4)",
@@ -1829,13 +1837,14 @@ fn view(a: &App) -> Element<'_, Msg> {
     if a.tv {
         return pages::tv(a);
     }
-    let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || side(a))), ("page", pages::page(a))];
+    let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || look::rail(a))), ("page", pages::page(a))];
     for (id, which) in [("pane:ladder", "ladder"), ("pane:health", "health"), ("pane:updates", "updates")] {
         if a.describe.wants_pane(which) {
             items.push((id, pages::studio_pane(a, which)));
         }
     }
     let mut body = hearth_ui::arrange::parts(&a.describe, &p, "window", items, move |ps| row![ps.take("side"), ui::vline(p.line), ps.take("page")].into(), Msg::Describe);
+    body = column![container(body).height(Length::Fill), ui::hline(p.line), look::hints(a, credit(a))].into();
     if a.pop == Some("more") {
         let opts = vec![
             ("Deploy now (lay the mods over the game)".to_string(), false, Msg::Starts(String::new())),
@@ -1856,6 +1865,9 @@ fn view(a: &App) -> Element<'_, Msg> {
         Some("order") => {
             let opts = pages::ORDERS.iter().enumerate().map(|(i, o)| (o.to_string(), a.find_order == i as u8, Msg::FindOrder(i as u8))).collect();
             body = ui::dialog(body, crate::nav::chooser(&p, "Order", opts, Msg::FindPop("order")), Some(Msg::FindPop("order")));
+        }
+        Some("search") => {
+            body = ui::dialog(body, search_pop(a), Some(Msg::FindPop("search")));
         }
         Some("setfiles") => {
             body = ui::dialog(body, pages::set_files_view(a), Some(Msg::FindPop("setfiles")));
@@ -1884,7 +1896,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         msgs: TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::WClose },
         open: Msg::Describe(hearth_ui::describe::DMsg::Open),
     };
-    k::window(&p, &a.describe, bar, body, ("Mod Manager", credit(a)), Msg::Resize, Msg::Describe)
+    k::window(&p, &a.describe, bar, body, ("", ""), Msg::Resize, Msg::Describe)
 }
 
 // ------------------------------------------------------------------ blocks
@@ -1904,7 +1916,7 @@ pub const BLOCKS: &[PageDef] = &[
     PageDef { id: "updates", title: "Updates and going back", blocks: &[bl("banner", "Nothing updates by itself", 0, 0, 12, 1), bls("updates", "Updates", 0, 1, 4, 11), bl("snapshots", "Snapshots", 4, 1, 4, 11), bl("saves", "Saves that need a mod", 8, 1, 4, 5), bl("how", "How updates work", 8, 6, 4, 6)] },
     PageDef { id: "crashes", title: "Crashes", blocks: &[bl("head", "What crashed", 0, 0, 12, 2), bl("fix", "Fix it in one tap", 0, 2, 3, 4), bl("which", "Which mod probably did it", 0, 6, 3, 6), bls("log", "The crash log", 3, 2, 6, 10), bl("lately", "Crashes lately", 9, 2, 3, 3), bl("send", "Send logs", 9, 5, 3, 3), bl("when", "When a game crashes", 9, 8, 3, 4)] },
     PageDef { id: "describe", title: "Describe it", blocks: &[bls("say", "Say what you want", 0, 0, 4, 12), bl("set", "The proposed set", 4, 0, 4, 12), bl("ally", "On the ROG Ally", 8, 0, 4, 3), bl("looks", "How it looks", 8, 3, 4, 3), bl("go", "Install the set", 8, 6, 4, 6)] },
-    PageDef { id: "every", title: "Every game", blocks: &[bl("head", "Every game, one place", 0, 0, 12, 1), bls("cards", "Your games", 0, 1, 12, 6), bl("found", "Found by themselves", 0, 7, 4, 5), bl("devices", "On your other devices", 4, 7, 4, 5), bl("server", "Kept on your home server", 8, 7, 4, 2), bl("accounts", "Accounts", 8, 9, 4, 3)] },
+    PageDef { id: "every", title: "Every game", blocks: &[bl("head", "Every game, one place", 0, 0, 12, 1), bls("cards", "Your games", 0, 1, 12, 6), bl("devices", "On your other devices", 0, 7, 8, 5), bl("server", "Kept on your home server", 8, 7, 4, 2), bl("accounts", "Accounts", 8, 9, 4, 3)] },
 ];
 
 use hearth_ui::studio::{tile, Kit};
