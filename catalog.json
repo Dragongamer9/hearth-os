@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 83,
+  "serial": 84,
   "apps": [
     {
       "id": "command-center",
@@ -1398,17 +1398,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-forge-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-forge-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.2/hearth-forge-app-1.18.2.tar.gz",
-        "sha256": "ee0805e4f72c02ee413982f6bc25e31674b22745879661b4fec5369dae21aef6",
-        "size": 7578802,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-forge-app-1.18.3/hearth-forge-app-1.18.3.tar.gz",
+        "sha256": "88db0b539fcf0950f4890ffc4cf34434edabfb1f5c1053b908b3c934ef3b83e8",
+        "size": 7820777,
         "notes": [
-          "Big models fit on a 12 GB card: Forge shares the work with the PC when the card is short on memory",
-          "Out of memory is told in plain words, and Forge frees the card between steps",
-          "Fixed the Python parts not installing (pip)",
-          "Hunyuan3D 2 gets the parts it needs"
+          "Rig it and Animate it: a skeleton and moves for anything you make (2 legs to 10, no legs, wings). Painting textures without the CUDA toolkit. No more Gamescope WSI Layer Error in Desktop Mode."
         ]
       },
       "group": "apps",
