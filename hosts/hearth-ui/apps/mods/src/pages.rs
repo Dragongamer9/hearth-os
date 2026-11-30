@@ -1946,7 +1946,7 @@ pub fn set_files_view(a: &App) -> E<'_, Msg> {
 }
 
 /// How a game's mods go in, with its own loader's state (frameworks.rs) and Get … when it isn't in yet.
-fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
+pub fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
     let p = a.p;
     let f = &a.fw[g.key.as_str()];
     if f.is_null() {

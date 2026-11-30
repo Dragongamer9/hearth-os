@@ -219,7 +219,7 @@ pub fn hero<'a>(a: &'a App, pills: Vec<E<'a, Msg>>, readout: Vec<E<'a, Msg>>, bu
     }
     let words = column![back, pr, tb(g.title.clone(), 34.0, p.text).wrapping(Wrapping::None), ro, k::gap(1.0, 6.0), buttons, k::gap(1.0, 4.0), starts].spacing(4.0);
     let cover = container(tile(&p, g, "cover", Length::Fixed(132.0), 198.0, p.r(10.0), 40.0)).style(ui::boxed(Color::TRANSPARENT, p.r(10.0), Some((Pal::a(Color::BLACK, 0.3), 1.0))));
-    let front = container(row![cover, words].spacing(18.0).align_y(iced::End)).padding(k::pad(14.0, 24.0, 14.0, 24.0)).width(Length::Fill);
+    let front = container(row![cover, words].spacing(18.0).align_y(iced::alignment::Vertical::Bottom)).padding(k::pad(14.0, 24.0, 14.0, 24.0)).width(Length::Fill);
     let shade = iced::gradient::Linear::new(iced::Degrees(90.0)).add_stop(0.0, Pal::a(p.bg, 0.92)).add_stop(0.55, Pal::a(p.bg, 0.6)).add_stop(1.0, Pal::a(p.bg, 0.15));
     let veil = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(shade))), ..container::Style::default() });
     let bg = tile(&p, g, "hero", Length::Fill, 228.0, 0.0, 0.1);
