@@ -468,8 +468,10 @@ def prebuilt_wanted(r, ready):
     """Parts this PC couldn't build (no CUDA toolkit) that Hearth has prebuilt (Actions › Hearth Forge parts), not tried
     yet with these files."""
     pre = {x['part']: x for x in r.get('prebuilt') or []}
-    missing = [m for m in ready.get('missing') or [] if m in pre]
-    return bool(missing) and sorted(ready.get('prebuiltTried') or []) != sorted(pre[m]['sha256'] for m in missing)
+    tried = set(ready.get('prebuiltTried') or [])
+    # Only a missing part whose prebuilt file hasn't been tried: one that installed and one that didn't never makes
+    # every make try again.
+    return any(pre[m]['sha256'] not in tried for m in ready.get('missing') or [] if m in pre)
 
 
 def ensure_prebuilt(rid, cat, step):
@@ -484,7 +486,7 @@ def ensure_prebuilt(rid, cat, step):
     got = install_prebuilt(rid, r, runner_python(rid), missing, step)
     ready['missing'] = [m for m in missing if m not in got]
     ready['built'] = list(ready.get('built') or []) + got
-    ready['prebuiltTried'] = sorted(x['sha256'] for x in r.get('prebuilt') or [])
+    ready['prebuiltTried'] = sorted(set(ready.get('prebuiltTried') or []) | {x['sha256'] for x in r.get('prebuilt') or [] if x['part'] in missing})
     write_json(path, ready)
 
 
@@ -513,11 +515,35 @@ def install_prebuilt(rid, r, py, missing, step):
                     continue
                 os.replace(path + '.part', path)
             code, out = cmd([py, '-m', 'pip', '--disable-pip-version-check', '--no-input', 'install', '--no-deps', '--force-reinstall', path], 900)
+            if code == 0 and x.get('into'):
+                # A part Hunyuan3D 2 loads from its own folder ("from .mesh_processor import ..."): the built module is
+                # put there too, next to the maker's slower Python copy, which Python then passes over.
+                code = 0 if place_from_wheel(path, os.path.join(runner_src(rid, r), *[p for p in x['into'].split('/') if p and p != '..'])) else 1
             if code == 0:
                 got.append(x['part'])
         except (OSError, urllib.error.URLError):
             continue
     return got
+
+
+def place_from_wheel(wheel, folder):
+    """The compiled modules at a wheel's top level (name*.so, nothing in sub-folders, no odd names), copied into folder.
+    True when at least one was put there."""
+    import zipfile
+    if not os.path.isdir(folder):
+        return False
+    n = 0
+    with zipfile.ZipFile(wheel) as z:
+        for name in z.namelist():
+            if '/' in name or not name.endswith('.so') or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}', name.split('.', 1)[0]):
+                continue
+            tmp = os.path.join(folder, '.' + name + '.part')
+            with z.open(name) as src, open(tmp, 'wb') as f:
+                shutil.copyfileobj(src, f)
+            os.chmod(tmp, 0o755)
+            os.replace(tmp, os.path.join(folder, name))
+            n += 1
+    return n > 0
 
 
 def req_name(line):
@@ -1352,7 +1378,21 @@ def paint_mesh(mesh, img, tsize, vram, sub='hunyuan3d-paint-v2-0'):
         paint.render = MeshRender(default_resolution=paint.config.render_size, texture_size=tsize)
     if vram < 20:
         paint.enable_model_cpu_offload()
-    return paint(mesh, image=img)
+    try:
+        return paint(mesh, image=img)
+    except Exception as e:  # noqa: BLE001 - only the card running out of memory is tried again
+        import torch
+        if not isinstance(e, torch.cuda.OutOfMemoryError):
+            raise
+        # A 12 GB card (the owner's RTX 5070) short of room with the whole models taking turns: one layer at a time
+        # instead (diffusers' sequential offload: slower, a fraction of the card's memory), once.
+        print('hearth-forge: out of the card\'s memory painting; once more a layer at a time', flush=True)
+        import gc
+        gc.collect()
+        torch.cuda.empty_cache()
+        for k in ('delight_model', 'multiview_model'):
+            paint.models[k].pipeline.enable_sequential_cpu_offload()
+        return paint(mesh, image=img)
 
 
 def paint_run(d):

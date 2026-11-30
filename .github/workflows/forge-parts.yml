@@ -66,8 +66,33 @@ jobs:
         run: |
           export PATH=/venv/bin:$PATH
           pip install -q --no-deps dist/*.whl
-          python -c "import torch, custom_rasterizer, custom_rasterizer_kernel; print('custom_rasterizer ok')"
-          python -c "import mesh_processor; print('mesh_processor ok')" || python -c "import differentiable_renderer; print('differentiable_renderer ok')"
+          # mesh_processor (differentiable_renderer's C++ part; Forge puts it in Hunyuan3D 2's own folder) loads anywhere.
+          python -c "import mesh_processor; print('mesh_processor ok:', mesh_processor.__file__)"
+          # custom_rasterizer's CUDA kernel can only load where NVIDIA's driver is (libcuda.so.1); this runner has no
+          # graphics card, so a missing libcuda is expected here and every other library it needs must be found.
+          python - <<'PY'
+          import glob, os, subprocess, sys, traceback
+          try:
+              import torch, custom_rasterizer, custom_rasterizer_kernel
+              print('custom_rasterizer ok')
+              sys.exit(0)
+          except Exception as e:
+              msg = '%s: %s' % (type(e).__name__, e)
+              print(traceback.format_exc())
+          so = glob.glob(os.path.join(os.path.dirname(torch.__file__), '..', 'custom_rasterizer_kernel*.so'))
+          lib = os.path.join(os.path.dirname(torch.__file__), 'lib')
+          env = dict(os.environ, LD_LIBRARY_PATH=lib + ':' + os.environ.get('LD_LIBRARY_PATH', ''))
+          missing = []
+          for f in so:
+              out = subprocess.run(['ldd', f], capture_output=True, text=True, env=env).stdout
+              missing += [l.split()[0] for l in out.splitlines() if 'not found' in l]
+          print('::notice title=custom_rasterizer::kernel %s; libraries not found here: %s' % (so, missing or 'none'))
+          if 'libcuda.so.1' in msg and not [m for m in missing if m != 'libcuda.so.1']:
+              print('::notice title=custom_rasterizer::only NVIDIA\'s driver is missing on this runner (expected): %s' % msg[:300])
+              sys.exit(0)
+          print('::error title=custom_rasterizer::%s' % msg[:600])
+          sys.exit(1)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: forge-parts-hunyuan3d2
