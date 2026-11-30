@@ -240,6 +240,8 @@ fn data_folders_in_archives() {
     let (d, notes) = data_root(&r, &k);
     assert_eq!(d, r.join("skse64_2_02/Data"));
     assert!(notes[0].contains("skse64_loader.exe") && !notes[0].contains("readme"), "{notes:?}");
+    let beside: Vec<String> = data_beside(&d, &k).iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+    assert!(beside.contains(&"skse64_loader.exe".to_string()) && beside.contains(&"skse64.dll".to_string()) && !beside.contains(&"readme.txt".to_string()), "{beside:?}");
     let r2 = t.path().join("b");
     put(&r2.join("Wrapper/Inner/meshes/m.nif"), b"x");
     assert_eq!(data_root(&r2, &k).0, r2.join("Wrapper/Inner"));

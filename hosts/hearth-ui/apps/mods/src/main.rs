@@ -1274,7 +1274,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.said = "Test start: the game starts with the mods; in 60 seconds you're told whether it held.".into();
             let roots = back::crash_roots(a.inst());
             let since = now();
-            return Task::batch([update(a, Msg::Play), Task::perform(back::work(move || more::test_start_result(&id, since, &roots)), Msg::Tested)]);
+            let game_dir = a.inst()["gameDir"].as_str().map(std::path::PathBuf::from);
+            a.said = "Test start: the game starts with the mods, Continue loads your newest save, the menu opens and closes, and it plays 60 seconds. Leave the controller alone till it says.".into();
+            return Task::batch([update(a, Msg::Play), Task::perform(back::work(move || more::test_start_result(&id, since, &roots, game_dir)), Msg::Tested)]);
         }
         Msg::Tested(r) => {
             a.testing = false;

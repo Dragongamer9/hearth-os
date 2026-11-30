@@ -10,6 +10,10 @@
 //! - links (fallback, when fuse-overlayfs isn't there or won't mount): mods.rs's link deploy puts the winners in the
 //!   Data folder, setting aside every game file it replaces; un-deploying puts them all back and moves anything the
 //!   game wrote there into overwrite, leaving the folder as it was.
+//! - the Root builder (MO2's "Root Builder"): what a mod keeps in a Root/ folder, and a script extender's loader and
+//!   DLLs at a mod's top, go next to the game's exe, not into Data: linked into the game's own folder while it runs
+//!   (setting aside any game file they replace) and taken out again afterwards, so Update SKSE's newer loader is the
+//!   one that starts.
 //! Profile files (plugins.txt, the profile's own inis and saves) are swapped into the game's Proton folder while it
 //! runs and put back afterwards. What's deployed is written down first (instance/.hearth/active.json), so a crash
 //! is undone at the next run or at sign-in (hearth-mods --remount).
@@ -175,6 +179,44 @@ pub fn build_layer(view: &View, skip: Option<usize>, layer: &Path) -> Result<usi
     Ok(n)
 }
 
+// ------------------------------------------------------------------ the Root builder
+
+/// Where a mod's file goes when it belongs next to the game's exe rather than in Data: its path under Root/, or a
+/// script extender's loader or DLL kept at the mod's top (skse64_loader.exe, skse64_1_6_1170.dll, f4se_loader.exe…).
+pub fn root_rel(rel: &str) -> Option<String> {
+    let rel = rel.replace('\\', "/");
+    let l = rel.to_ascii_lowercase();
+    if l.starts_with("root/") {
+        let r = &rel[5..];
+        return (!r.is_empty()).then(|| r.to_string());
+    }
+    (!rel.contains('/') && is_extender_file(&l)).then(|| rel.clone())
+}
+
+fn is_extender_file(l: &str) -> bool {
+    const SE: [&str; 7] = ["skse64_", "sksevr_", "skse_", "f4se_", "f4sevr_", "nvse_", "fose_"];
+    let se = SE.iter().any(|p| l.starts_with(p)) || l.starts_with("obse_");
+    se && (l.ends_with("_loader.exe") || l.ends_with(".dll"))
+}
+
+/// Takes the Root builder's files out of a Data view (when the game has a Data folder of its own), as what to put
+/// in the game's own folder: full path → the winning mod's file.
+pub fn split_root(view: &mut View, sources: &[Source], game_dir: &Path, skip: Option<usize>) -> BTreeMap<String, Want> {
+    let keys: Vec<String> = view.files.iter().filter(|(_, e)| root_rel(&e.rel).is_some()).map(|(k, _)| k.clone()).collect();
+    let mut want = BTreeMap::new();
+    for k in keys {
+        let Some(e) = view.files.remove(&k) else { continue };
+        if Some(e.winner) == skip { continue; }
+        let Some(rel) = root_rel(&e.rel) else { continue };
+        let Some(clean) = util::clean_rel(&rel) else { continue };
+        let name = sources.get(e.winner).map(|s| s.name.clone()).unwrap_or_default();
+        // the game's own spelling of a file it has (Windows ignores case; Linux doesn't)
+        let dest = ci_resolve(game_dir, &rel).unwrap_or_else(|| game_dir.join(clean));
+        want.insert(dest.to_string_lossy().to_string(), Want { by: format!("root:{name}"), label: name, src: e.src, root: game_dir.to_path_buf() });
+    }
+    want
+}
+
 // ------------------------------------------------------------------ deploying
 
 /// What's deployed, written before anything is changed.
@@ -197,6 +239,8 @@ pub struct Active {
     /// The start of the computer it was deployed in (/proc/sys/kernel/random/boot_id): after a restart the process
     /// number in `pid` may belong to another hearth-mods, so a deploy from before is never taken as still running.
     pub boot: String,
+    /// The Root builder: what's next to the game's exe for the run (its own ledger: set aside and put back the same way).
+    pub root: Ledger,
 }
 
 /// A file (or the saves folder) of the profile put in the game's place for the run.
@@ -277,7 +321,12 @@ pub fn deploy(inst: &Instance, pid: u32, overlay_ok: bool) -> Result<Active, Str
     if let Some(g) = inst.game_dir.as_deref() { if overlay::mounted(Some(g)) { return Err("Hearth Mods' overlay is on this game's folder: switch that game's mods to Links or turn them off first.".into()); } }
     let sources = inst.sources()?;
     let ow = sources.len().saturating_sub(1);
-    let view = resolve(Some(&target), &sources);
+    let mut view = resolve(Some(&target), &sources);
+    // The Root builder: only for games whose mods go in a Data folder (the rest put everything next to the exe already).
+    let root_want = match inst.game_dir.as_ref().filter(|g| **g != target) {
+        Some(g) => split_root(&mut view, &sources, g, Some(ow)),
+        None => BTreeMap::new(),
+    };
     let hd = inst.hearth_dir();
     std::fs::create_dir_all(&hd).map_err(|e| e.to_string())?;
     let mut a = Active { target: target.clone(), pid, since: util::now_ms(), profile: inst.profile.clone(), boot: boot_id(), ..Default::default() };
@@ -310,9 +359,32 @@ pub fn deploy(inst: &Instance, pid: u32, overlay_ok: bool) -> Result<Active, Str
         a.notes.extend(rep.problems);
         write_active(inst, &a)?;
     }
+    if !root_want.is_empty() {
+        let mut ledger = Ledger::default();
+        let rep = {
+            let snap = a.clone();
+            mods::sync_files(&hd.join("deploy-root"), &mut ledger, &root_want, true, &mut |l: &Ledger| { let mut x = snap.clone(); x.root = l.clone(); let _ = write_active(inst, &x); })
+        };
+        a.root = ledger;
+        a.notes.extend(rep.problems);
+        write_active(inst, &a)?;
+    }
     swap_profile_files(inst, &mut a);
     write_active(inst, &a)?;
     Ok(a)
+}
+
+/// Takes the Root builder's files out of the game's own folder and puts back any game file they replaced.
+fn undeploy_root(inst: &Instance, a: &mut Active) -> Result<(), String> {
+    if a.root.deployed.is_empty() && a.root.originals.is_empty() { return Ok(()); }
+    let mut ledger = std::mem::take(&mut a.root);
+    let rep = mods::sync_files(&inst.hearth_dir().join("deploy-root"), &mut ledger, &BTreeMap::new(), true, &mut |_: &Ledger| {});
+    a.root = ledger;
+    if !a.root.deployed.is_empty() || !a.root.originals.is_empty() {
+        let _ = write_active(inst, a);
+        return Err(format!("Couldn't take every file next to the game's exe back out: {}", rep.problems.join("; ")));
+    }
+    Ok(())
 }
 
 /// Takes the view away and puts everything back. `patient`: the game may still be closing (keep trying to take the
@@ -321,6 +393,7 @@ pub fn undeploy(inst: &Instance, patient: bool) -> Result<Value, String> {
     let Some(mut a) = read_active(inst) else { return Ok(json!({"undeployed": false})) };
     let hd = inst.hearth_dir();
     let mut notes = Vec::new();
+    undeploy_root(inst, &mut a)?;
     match a.mode.as_str() {
         "overlay" => {
             let tries = if patient { 120 } else { 3 };
@@ -639,5 +712,47 @@ mod tests {
         assert_eq!(std::fs::read_to_string(layer.join("Meshes/b.nif")).unwrap(), "C");
         assert!(!layer.join("textures").exists() && !layer.join("TEXTURES").exists());
         assert_eq!(build_layer(&v, Some(2), &layer).unwrap(), 2, "a skipped source (overwrite) stays out");
+    }
+}
+
+#[cfg(test)]
+mod root_builder_tests {
+    use super::*;
+
+    #[test]
+    fn root_files_and_extender_files_go_next_to_the_exe() {
+        assert_eq!(root_rel("Root/skse64_loader.exe").as_deref(), Some("skse64_loader.exe"));
+        assert_eq!(root_rel("root/enbseries/enbseries.ini").as_deref(), Some("enbseries/enbseries.ini"));
+        assert_eq!(root_rel("skse64_loader.exe").as_deref(), Some("skse64_loader.exe"));
+        assert_eq!(root_rel("skse64_1_6_1170.dll").as_deref(), Some("skse64_1_6_1170.dll"));
+        assert_eq!(root_rel("f4se_loader.exe").as_deref(), Some("f4se_loader.exe"));
+        assert_eq!(root_rel("SKSE/Plugins/po3_Tweaks.dll"), None);
+        assert_eq!(root_rel("textures/sky.dds"), None);
+        assert_eq!(root_rel("d3d11.dll"), None);
+        assert_eq!(root_rel("Root/"), None);
+    }
+
+    #[test]
+    fn split_root_takes_them_out_of_the_data_view() {
+        let t = std::env::temp_dir().join(format!("hearth-root-{}", std::process::id()));
+        let game = t.join("game");
+        let m = t.join("mods/SKSE");
+        std::fs::create_dir_all(game.join("Data")).unwrap();
+        std::fs::create_dir_all(m.join("Scripts")).unwrap();
+        std::fs::create_dir_all(m.join("Root")).unwrap();
+        std::fs::write(game.join("SkyrimSE.exe"), b"x").unwrap();
+        std::fs::write(game.join("skse64_loader.exe"), b"old").unwrap();
+        std::fs::write(m.join("Scripts/skse.pex"), b"x").unwrap();
+        std::fs::write(m.join("Root/skse64_loader.exe"), b"new").unwrap();
+        std::fs::write(m.join("skse64_1_6_1170.dll"), b"x").unwrap();
+        let sources = vec![Source { name: "SKSE".into(), dir: m.clone() }];
+        let mut view = resolve(Some(&game.join("Data")), &sources);
+        let want = split_root(&mut view, &sources, &game, None);
+        assert!(view.files.contains_key("scripts/skse.pex"));
+        assert_eq!(view.files.len(), 1, "only Data's files stay in the view");
+        assert_eq!(want.len(), 2);
+        assert!(want.contains_key(&game.join("skse64_loader.exe").to_string_lossy().to_string()));
+        assert!(want.contains_key(&game.join("skse64_1_6_1170.dll").to_string_lossy().to_string()));
+        let _ = std::fs::remove_dir_all(&t);
     }
 }

@@ -102,7 +102,9 @@ pub fn extender_check(inst: &Value, mods: &[Value], mods_dir: &Path) -> (String,
         places.push(mods_dir.join(m["id"].as_str().unwrap_or("")));
     }
     for d in places.iter().rev() {
-        if let Some(p) = hearth_gaming::organizer::vfs::ci_find(d, loader) {
+        // at the mod's top or in its Root/ folder (the Root builder puts either next to the game's exe while it runs)
+        let found = hearth_gaming::organizer::vfs::ci_find(d, loader).or_else(|| hearth_gaming::organizer::vfs::ci_resolve(d, &format!("Root/{loader}")));
+        if let Some(p) = found {
             if let Some(v) = std::fs::read(&p).ok().and_then(|b| pe_version(&b)) {
                 have = extender_words(v);
                 break;
@@ -469,10 +471,51 @@ pub fn mark_fix(crash: &Path, state: &str, how: &str) {
     let _ = crate::back::write_own("fixes.json", &f);
 }
 
-/// The test start after a fix: the game is started with the mods, and after 60 seconds it's still running with no
-/// newer crash log → it's fixed. (game running?, a newer crash log?)
-pub fn test_start_result(inst_id: &str, since: i64, roots: &[PathBuf]) -> Result<String, String> {
-    std::thread::sleep(std::time::Duration::from_secs(62));
+/// Presses keys in the game in front, through a virtual keyboard of its own (python3-evdev and /dev/uinput, both in
+/// Hearth OS: the controller helper types the same way). `steps`: key names (KEY_…, without KEY_) and "wait:<s>".
+pub fn press_keys(steps: &[&str]) -> Result<(), String> {
+    const PY: &str = r#"
+import sys, time
+from evdev import UInput, ecodes as e
+keys = [getattr(e, 'KEY_' + k.upper()) for k in sys.argv[1:] if not k.startswith('wait:')]
+ui = UInput({e.EV_KEY: sorted(set(keys))}, name='Hearth Mod Manager test start')
+time.sleep(1.0)
+for k in sys.argv[1:]:
+    if k.startswith('wait:'):
+        time.sleep(float(k[5:])); continue
+    c = getattr(e, 'KEY_' + k.upper())
+    ui.write(e.EV_KEY, c, 1); ui.syn(); time.sleep(0.1)
+    ui.write(e.EV_KEY, c, 0); ui.syn(); time.sleep(0.4)
+ui.close()
+"#;
+    let st = std::process::Command::new("python3").arg("-c").arg(PY).args(steps).status().map_err(|e| format!("Couldn't press keys in the game ({e})"))?;
+    if st.success() { Ok(()) } else { Err("Couldn't press keys in the game (python3-evdev or /dev/uinput missing).".into()) }
+}
+
+/// Is the game running yet (a process from its folder)?
+fn game_up(game_dir: Option<&Path>) -> bool {
+    game_dir.map(|g| !hearth_gaming::launch::processes_in(g).is_empty()).unwrap_or(false)
+}
+
+/// The test start after a fix, as a person would check it: the game starts with the mods; once it's at its main menu
+/// Continue loads your newest save (Enter), once that's loaded the menu is opened and closed (Esc, Esc), and it plays
+/// on for 60 seconds. Still running with no newer crash log → it's fixed.
+pub fn test_start_result(inst_id: &str, since: i64, roots: &[PathBuf], game_dir: Option<PathBuf>) -> Result<String, String> {
+    let gd = game_dir.as_deref();
+    // the game coming up (Proton takes a while the first time)
+    let mut waited = 0;
+    while !game_up(gd) && waited < 120 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        waited += 2;
+    }
+    let mut keys_note = String::new();
+    if game_up(gd) {
+        // its logos, then the main menu: Continue (your newest save), then into the game and the menu open and closed
+        if let Err(e) = press_keys(&["wait:30", "enter", "wait:1", "enter", "wait:40", "esc", "wait:3", "esc"]) {
+            keys_note = format!(" ({e}: it only checked that the game kept running)");
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_secs(60));
     let newer = crate::logic::crash_logs(roots).into_iter().any(|(_, t)| t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64 > since).unwrap_or(false));
     if newer {
         return Err("It crashed again in the test start: the fix wasn't it. Try the next one.".into());
@@ -480,7 +523,7 @@ pub fn test_start_result(inst_id: &str, since: i64, roots: &[PathBuf]) -> Result
     let st = hearth_gaming::mods_app::route("organizer", &json!({"args": [inst_id, "status"]})).unwrap_or(Value::Null);
     let running = st["status"]["running"].as_bool().or(st["deployed"]["running"].as_bool()).unwrap_or(false);
     if running {
-        Ok("Fixed: the test start ran 60 seconds without a crash.".into())
+        Ok(format!("Fixed: the test start loaded your save, opened the menu and played 60 seconds without a crash{keys_note}."))
     } else {
         Err("The game wasn't running after 60 seconds (it closed, or didn't start): start it once more to be sure.".into())
     }

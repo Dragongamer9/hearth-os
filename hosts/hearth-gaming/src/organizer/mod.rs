@@ -571,6 +571,7 @@ impl Instance {
         // A plain archive: its Data folder.
         let (data, mut more) = data_root(&root, &self.kind);
         notes.append(&mut more);
+        let beside = data_beside(&data, &self.kind);
         let mod_name = mo2::clean_name(&want_name.unwrap_or_else(|| stem.clone()));
         let (dest, was) = self.dest_for(&mod_name, mode)?;
         let mut files = Vec::new();
@@ -581,6 +582,11 @@ impl Instance {
             crate::mods::copy_tree(&data, &dest).map_err(|e| format!("Couldn't merge the mod's files in ({e})"))?;
         } else if std::fs::rename(&data, &dest).is_err() {
             crate::mods::copy_tree(&data, &dest).map_err(|e| format!("Couldn't keep the mod's files ({e})"))?;
+        }
+        // The Root builder: what was beside its Data folder goes next to the game's exe while it runs.
+        for b in &beside {
+            let to = vfs::ci_join(&dest, "Root").join(b.file_name().unwrap_or_default());
+            if b.is_dir() { let _ = crate::mods::copy_tree(b, &to); } else { let _ = std::fs::create_dir_all(to.parent().unwrap_or(&dest)); let _ = crate::mods::copy_file(b, &to); }
         }
         self.finish_install_as(&token, &dest, &src_name, enable, n, notes, &mod_name, mode, was)
     }
@@ -709,7 +715,8 @@ fn looks_like_data(dir: &Path) -> bool {
 
 /// Where a plain archive's Data folder is: a "Data" folder in it, or the folder that looks like one (with
 /// meshes/, textures/, plugins...), through wrapping folders. Files beside a Data folder are for the game's own
-/// folder (a script extender's loader...): the organizer doesn't change the game folder, so they're named in a note.
+/// folder (a script extender's loader...): they go in the mod's Root/ folder (data_beside), which the Root builder
+/// lays next to the game's exe while it runs.
 pub fn data_root(root: &Path, kind: &Kind) -> (PathBuf, Vec<String>) {
     if kind.data.is_empty() {
         // Other games: through single wrapping folders only.
@@ -724,7 +731,7 @@ pub fn data_root(root: &Path, kind: &Kind) -> (PathBuf, Vec<String>) {
             let (dirs, files) = entries(&cur);
             let beside: Vec<String> = dirs.iter().filter(|x| **x != d && name_of(x) != "fomod").chain(files.iter().filter(|x| !DOC_EXTS.contains(&ext_of(x).as_str())))
                 .map(|x| x.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).collect();
-            let notes = if beside.is_empty() { Vec::new() } else { vec![format!("These are for the game's own folder, which Hearth's organizer doesn't change; put them there yourself if the mod needs them: {}", beside.join(", "))] };
+            let notes = if beside.is_empty() { Vec::new() } else { vec![format!("These go next to the game's exe while it plays (kept in the mod's Root folder): {}", beside.join(", "))] };
             return (d, notes);
         }
         let (dirs, files) = entries(&cur);
@@ -733,6 +740,14 @@ pub fn data_root(root: &Path, kind: &Kind) -> (PathBuf, Vec<String>) {
         break;
     }
     (cur, vec!["It doesn't look like a Data folder (no meshes, textures or plugins at its top); it's installed as it is.".into()])
+}
+
+/// What sits beside an archive's Data folder (a script extender's loader and DLL...), for the mod's Root/ folder.
+pub fn data_beside(data: &Path, kind: &Kind) -> Vec<PathBuf> {
+    if kind.data.is_empty() || !name_of(data).eq_ignore_ascii_case(kind.data) { return Vec::new(); }
+    let Some(parent) = data.parent() else { return Vec::new() };
+    let (dirs, files) = entries(parent);
+    dirs.into_iter().filter(|x| x != data && name_of(x) != "fomod").chain(files.into_iter().filter(|x| !DOC_EXTS.contains(&ext_of(x).as_str()))).collect()
 }
 
 /// A BAIN package: numbered sub-packages ("00 Core", "01 Option") at its top, each a Data folder of its own.
