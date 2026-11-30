@@ -107,6 +107,7 @@ static MARK: OnceLock<String> = OnceLock::new();
 /// How this app draws: "gpu" (wgpu, falling back to tiny-skia by itself) or "cpu" (tiny-skia). Decided once.
 pub fn renderer(app_id: &str) -> &'static str {
     PICKED.get_or_init(|| {
+        leave_gamescope_layer();
         let (pick, why) = pick_renderer(app_id);
         if pick == "cpu" {
             std::env::set_var("ICED_BACKEND", "tiny-skia");
@@ -117,6 +118,21 @@ pub fn renderer(app_id: &str) -> &'static str {
         }
         pick
     })
+}
+
+/// Gamescope's Vulkan layer only works inside gamescope. Outside it (Desktop Mode, Server mode) a Hearth app drawing
+/// with the graphics card was stopped by "Gamescope WSI Layer Error: CreateSwapchainKHR: Creating swapchain for
+/// non-Gamescope swapchain" (the owner's Legion, Nov 29: Hearth Store and other apps, after Game Mode had set
+/// ENABLE_GAMESCOPE_WSI for its games). So outside gamescope, before anything Vulkan starts, the layer is switched off
+/// for this app only (the loader's own DISABLE_GAMESCOPE_WSI). Inside gamescope nothing changes.
+fn leave_gamescope_layer() {
+    // HEARTH_WM is Desktop Mode's (labwc's autostart exports it): a GAMESCOPE_WAYLAND_DISPLAY beside it is a leftover.
+    let desktop = std::env::var("HEARTH_WM").map(|w| !w.is_empty()).unwrap_or(false);
+    let in_gamescope = std::env::var("XDG_CURRENT_DESKTOP").map(|d| d.to_lowercase().contains("gamescope")).unwrap_or(false)
+        || (std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some() && !desktop);
+    if !in_gamescope {
+        std::env::set_var("DISABLE_GAMESCOPE_WSI", "1");
+    }
 }
 
 /// Whether wgpu really started (its "Selected" adapter line was seen).

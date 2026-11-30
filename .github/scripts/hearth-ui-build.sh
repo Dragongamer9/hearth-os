@@ -26,6 +26,12 @@ mkdir -p /tmp/w/hosts/linux/desktop/shell && cp /src/hosts/linux/desktop/shell/k
 cp /src/hosts/linux/desktop/shell/input-layouts.json /tmp/w/hosts/linux/desktop/shell/
 # hearth-layout carries Mantel's ready-made desktops (screen.rs READY: one copy for both Mantels).
 cp -a /src/hosts/linux/desktop/shell/screens /tmp/w/hosts/linux/desktop/shell/
+# Passwords, Cloud and Home carry the servers' helper and its user services (oss-kit server.rs), so they update with
+# the apps from the Store.
+cp /src/hosts/linux/desktop/shell/hearth-oss-server /tmp/w/hosts/linux/desktop/shell/
+mkdir -p /tmp/w/os/system_files/usr/lib/systemd/user
+cp /src/os/system_files/usr/lib/systemd/user/hearth-vaultwarden.* /src/os/system_files/usr/lib/systemd/user/hearth-nextcloud.* \
+  /src/os/system_files/usr/lib/systemd/user/hearth-home-assistant.* /tmp/w/os/system_files/usr/lib/systemd/user/
 cd /tmp/w/hosts/hearth-ui
 if ! cargo build --release --workspace > /tmp/w/build.log 2>&1; then
   # The first errors as annotations (the build's log can't be read from here).
@@ -40,7 +46,7 @@ if ! cargo build --release --manifest-path /tmp/w/hosts/hearth-layout/Cargo.toml
 fi
 mkdir -p /tmp/w/out
 cp /tmp/w/hosts/hearth-layout/target/release/hearth-layout /tmp/w/out/ || { echo "::error title=hearth-layout build::hearth-layout didn't build"; exit 1; }
-for b in hearth-task-manager hearth-system-restore hearth-reliability-history hearth-settings-app hearth-files-app hearth-file-chooser hearth-capture-app hearth-pad-host hearth-g15 hearth-g15-app hearth-store-app hearth-server-app hearth-resmon-app hearth-family-app hearth-notes-app hearth-game-fixer hearth-proton-manager hearth-overlay hearth-bottles hearth-3d hearth-ideas-app hearth-retro-app hearth-retro-to-steam-app hearth-studio-app hearth-beat-maker-app hearth-lights-app hearth-remap-app hearth-mouse-app hearth-shield-app hearth-listen-app hearth-imagine-app hearth-passwords-app hearth-cloud-app hearth-home-app hearth-mods; do
+for b in hearth-task-manager hearth-system-restore hearth-reliability-history hearth-settings-app hearth-files-app hearth-file-chooser hearth-capture-app hearth-pad-host hearth-g15 hearth-g15-app hearth-store-app hearth-server-app hearth-resmon-app hearth-family-app hearth-notes-app hearth-game-fixer hearth-proton-manager hearth-overlay hearth-bottles hearth-3d hearth-ideas-app hearth-retro-app hearth-retro-to-steam-app hearth-studio-app hearth-beat-maker-app hearth-lights-app hearth-remap-app hearth-mouse-app hearth-shield-app hearth-listen-app hearth-imagine-app hearth-passwords-app hearth-cloud-app hearth-home-app hearth-forge-app hearth-mods; do
   test -x "target/release/$b" || { echo "::error title=Hearth's pure-Rust apps build::$b didn't build"; exit 1; }
   cp "target/release/$b" /tmp/w/out/
 done

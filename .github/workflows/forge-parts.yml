@@ -1,0 +1,137 @@
+# Hearth Forge's prebuilt parts. Hunyuan3D 2 paints a model's textures with two parts of its own that have to be
+# compiled for the graphics card (custom_rasterizer, CUDA; differentiable_renderer, C++). On a PC without NVIDIA's CUDA
+# toolkit Forge couldn't build them, so it made shapes with no textures. This builds them once, here, for the runner
+# Forge installs (Python 3.10, PyTorch 2.7.1 for CUDA 12.8, Hunyuan3D 2 at the pinned commit), for the RTX 30s, 40s
+# and 50s (plus PTX), and keeps them as downloads on the forge-parts release; Forge fetches them (checked against the
+# SHA-256 in models.json) when it can't build them itself. Run by hand (Actions › Hearth Forge parts). A push only builds
+# and checks them: uploading (upload ticked) replaces files models.json pins by SHA-256, so it changes models.json too.
+name: Hearth Forge parts
+
+on:
+  push:
+    branches: [feature/forge-paint]
+    paths: [.github/workflows/forge-parts.yml]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the wheels to the forge-parts release (otherwise only the workflow's artifacts)"
+        type: boolean
+        default: false
+      from_run:
+        description: "Upload the parts a finished run built (its run id) instead of building them again"
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: read      # a finished run's parts (from_run)
+
+jobs:
+  hunyuan3d2:
+    if: ${{ !inputs.from_run }}
+    runs-on: ubuntu-latest
+    container: nvidia/cuda:12.8.1-devel-ubuntu22.04
+    env:
+      COMMIT: f8db63096c8282cb27354314d896feba5ba6ff8a
+      TORCH_CUDA_ARCH_LIST: "8.6;8.9;12.0+PTX"
+      FORCE_CUDA: "1"
+      MAX_JOBS: "4"
+    steps:
+      - name: Free space
+        run: |
+          df -h / || true
+      - name: Tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          apt-get install -yq --no-install-recommends python3.10 python3.10-venv python3.10-dev git ca-certificates curl
+      - name: Python with PyTorch 2.7.1 (CUDA 12.8), as Forge's runner has
+        run: |
+          python3.10 -m venv /venv
+          /venv/bin/pip install -q --upgrade pip wheel setuptools
+          /venv/bin/pip install -q --index-url https://download.pytorch.org/whl/cu128 torch==2.7.1 torchvision==0.22.1
+          /venv/bin/pip install -q ninja pybind11 numpy
+          /venv/bin/python -c "import torch; print(torch.__version__, torch.version.cuda)"
+      - name: Hunyuan3D 2 at the pinned commit
+        run: |
+          git init -q src
+          git -C src fetch -q --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+          test "$(git -C src rev-parse HEAD)" = "$COMMIT"
+      - name: Build the two parts
+        run: |
+          export PATH=/venv/bin:$PATH CUDA_HOME=/usr/local/cuda
+          mkdir -p dist
+          cd src
+          pip wheel --no-build-isolation --no-deps -w ../dist ./hy3dgen/texgen/custom_rasterizer
+          pip wheel --no-build-isolation --no-deps -w ../dist ./hy3dgen/texgen/differentiable_renderer
+          cd ../dist
+          ls -la
+          sha256sum *.whl | tee SHA256SUMS
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) $(stat -c %s "$w") bytes"; done
+      - name: Check they load
+        run: |
+          export PATH=/venv/bin:$PATH
+          pip install -q --no-deps dist/*.whl
+          # Only what was compiled here is checked: the kernel (custom_rasterizer_kernel) and mesh_processor. The
+          # parts' own Python imports what Forge's runner already has (the maker's requirements: scipy, pygltflib…).
+          # mesh_processor (differentiable_renderer's C++ part; Forge puts it in Hunyuan3D 2's own folder) loads anywhere.
+          python -c "import mesh_processor; print('mesh_processor ok:', mesh_processor.__file__)"
+          # custom_rasterizer's CUDA kernel can only load where NVIDIA's driver is (libcuda.so.1); this runner has no
+          # graphics card, so a missing libcuda is expected here and every other library it needs must be found.
+          python - <<'PY'
+          import glob, os, subprocess, sys, traceback
+          try:
+              import torch, custom_rasterizer_kernel
+              print('custom_rasterizer ok')
+              sys.exit(0)
+          except Exception as e:
+              msg = '%s: %s' % (type(e).__name__, e)
+              print(traceback.format_exc())
+          so = glob.glob(os.path.join(os.path.dirname(torch.__file__), '..', 'custom_rasterizer_kernel*.so'))
+          lib = os.path.join(os.path.dirname(torch.__file__), 'lib')
+          env = dict(os.environ, LD_LIBRARY_PATH=lib + ':' + os.environ.get('LD_LIBRARY_PATH', ''))
+          missing = []
+          for f in so:
+              out = subprocess.run(['ldd', f], capture_output=True, text=True, env=env).stdout
+              missing += [l.split()[0] for l in out.splitlines() if 'not found' in l]
+          print('::notice title=custom_rasterizer::kernel %s; libraries not found here: %s' % (so, missing or 'none'))
+          if 'libcuda.so.1' in msg and not [m for m in missing if m != 'libcuda.so.1']:
+              print('::notice title=custom_rasterizer::only NVIDIA\'s driver is missing on this runner (expected): %s' % msg[:300])
+              sys.exit(0)
+          print('::error title=custom_rasterizer::%s' % msg[:600])
+          sys.exit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forge-parts-hunyuan3d2
+          path: dist/
+
+  # The release, from GitHub's own runner (gh and the repository are there; the CUDA container has neither): the
+  # wheels this run built, or a finished run's (from_run), so a failed upload never means building them again.
+  upload:
+    needs: hunyuan3d2
+    if: ${{ always() && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && inputs.upload }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: forge-parts-hunyuan3d2
+          path: dist
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check the files against their SHA256SUMS
+        run: |
+          cd dist && ls -la && sha256sum -c SHA256SUMS
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
+      - name: Upload to the forge-parts release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=forge-parts
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.whl dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" dist/*.whl dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --prerelease \
+              --title "Hearth Forge parts" --notes "Parts Hearth Forge downloads for its models when this PC can't build them (no CUDA toolkit). Not a Hearth OS release."
+          fi

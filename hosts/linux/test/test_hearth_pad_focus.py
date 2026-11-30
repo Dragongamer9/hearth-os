@@ -112,7 +112,8 @@ class OwnersTest(Base):
         data = json.loads((SHELL / 'controller-apps.json').read_text())
         ids = [hp.app_key(a['id']) for a in data['apps']]
         self.assertEqual(len(ids), len(set(ids)), 'an app id is listed twice')
-        for must in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-photos', 'hearth-player'):
+        for must in ('hearth-mods', 'hearth-saves', 'hearth-controller-lab', 'hearth-photos', 'hearth-player',
+                     'hearth-gamestore', 'beacon-app'):   # Hearth Games and Beacon read the controller (Nov 29)
             self.assertIn(must, ids)
         for a in data['apps']:
             self.assertTrue(a.get('name'), a)
@@ -152,6 +153,33 @@ class FocusModeTest(Base):
         pad.tick(1.0, 0.05)
         self.assertGreater(out.moved[0], 0)
         self.assertIn("'foot' in front: desktop controls on", self.padlog())
+
+    def test_rust_apps_own_lb_rb_on_mantel(self):
+        # Nov 29: in Settings' (or the Store's, Notes') controller layout, LB / RB are its pages, never Alt+Tab.
+        for app in ('hearth-settings', 'hearth-store', 'hearth-notes'):
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            for b in ('lb', 'rb', 'a', 'b', 'up'):
+                press(pad, b)
+            self.assertEqual(out.log, [], '%s reads these buttons itself: nothing typed, no Alt+Tab' % app)
+        # The tabbed ones (Task Manager, Files, Resource Monitor, Retro...): LB / RB are their tabs.
+        for app in ('hearth-g15-app', 'hearth-tasks', 'hearth-files', 'hearth-file-chooser', 'hearth-capture', 'hearth-resmon', 'hearth-retro'):
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            press(pad, 'rb')
+            self.assertIn(('KEY_LEFTCTRL', True), out.log, app)
+            self.assertIn(('KEY_PAGEDOWN', True), out.log, app)
+            self.assertNotIn(('KEY_LEFTALT', True), out.log, app)
+            pad, out = self.make()
+            pad.command({'cmd': 'focus', 'app': app})
+            press(pad, 'lb')
+            self.assertIn(('KEY_PAGEUP', True), out.log, app)
+            self.assertNotIn(('KEY_LEFTALT', True), out.log, app)
+        # Any other window: LB / RB still switch windows.
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'foot'})
+        press(pad, 'rb')
+        self.assertIn(('KEY_LEFTALT', True), out.log)
 
     def test_switch_releases_what_was_held(self):
         pad, out = self.make()
