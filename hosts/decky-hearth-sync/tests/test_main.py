@@ -518,5 +518,37 @@ class GameMode(unittest.TestCase):
         self.assertEqual(seen, [[prog, 'hearth'], [prog, 'game']])
 
 
+
+class QuickAccessMods(unittest.TestCase):
+    """Quick Access › Mods: the Mod Manager's own answer, and its pages opened in its controller view."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='hearth-sync-mods-')
+        os.makedirs(os.path.join(self.tmp, 'home'))
+        self.m = load(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_reads_the_mod_managers_answer(self):
+        ans = {'downloads': [], 'fetch': [{'list': 'Lorerim', 'files': 3}], 'updates': 2, 'firstUpdate': 'SkyUI 5.2.1', 'crash': None}
+        seen = []
+        def fake(args, **kw):
+            seen.append(args)
+            return types.SimpleNamespace(stdout='a line first\n' + json.dumps(ans) + '\n', returncode=0)
+        self.assertEqual(self.m.mods_status(run=fake, prog='/x/hearth-mods'), ans)
+        self.assertEqual(seen, [['/x/hearth-mods', '--quick-access']])
+
+    def test_no_mod_manager_no_section(self):
+        self.assertIsNone(self.m.mods_status(run=lambda *a, **k: types.SimpleNamespace(stdout='', returncode=1), prog='/x/hearth-mods'))
+
+    def test_opens_only_its_own_pages(self):
+        opened = []
+        pop = lambda args, **kw: opened.append(args)
+        self.assertTrue(self.m.mods_open('crashes', popen=pop, prog='/x/hearth-mods'))
+        self.assertFalse(self.m.mods_open('rm -rf', popen=pop, prog='/x/hearth-mods'))
+        self.assertEqual(opened, [['/x/hearth-mods', '--page', 'crashes', '--fullscreen']])
+
+
 if __name__ == '__main__':
     unittest.main()

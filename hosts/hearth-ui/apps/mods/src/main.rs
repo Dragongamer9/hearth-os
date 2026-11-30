@@ -1894,6 +1894,10 @@ fn main() -> iced::Result {
     // Everything the old hearth-mods did without a window (the nxm handler, Play modded, the Steam shortcuts' commands,
     // Game Mode's worker): the same code, the same answers.
     // Whole-game conversions' long part, and Fallout 34's Play (conv.rs): no window.
+    if args.iter().any(|x| x == "--quick-access") {
+        println!("{}", more::quick_access());
+        return Ok(());
+    }
     if let Some(code) = conv::run_cli(&args).or_else(|| conv::play_cli(&args)) {
         std::process::exit(code);
     }

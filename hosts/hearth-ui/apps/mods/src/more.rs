@@ -689,6 +689,38 @@ pub fn nightly(on: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// `hearth-mods --quick-access`: what Steam's Quick Access › Mods shows (the Hearth Sync Decky plugin asks): downloads
+/// with their progress, modlist files to fetch by hand, updates waiting and the newest crash with whether a fix is ready.
+pub fn quick_access() -> Value {
+    let dl = hearth_gaming::downloads::list();
+    let downloads: Vec<Value> = dl.as_array().cloned().unwrap_or_default().into_iter().filter(|i| i["state"] != "done").take(4)
+        .map(|i| json!({"name": i["name"], "done": i["done"], "size": i["size"], "state": i["state"]})).collect();
+    let fetch: Vec<Value> = hearth_gaming::wabbajack::jobs().as_array().cloned().unwrap_or_default().into_iter().filter(|j| j["state"] == "manual")
+        .map(|j| json!({"list": j["title"], "files": j["manual"].as_array().map(|m| m.len()).unwrap_or(0)})).collect();
+    let ups = crate::back::read_own("updates.json")["updates"].as_array().cloned().unwrap_or_default();
+    let fx = fixes();
+    // the newest crash log of any game with an organizer instance, and whether a fix was found for it
+    let mut crash = Value::Null;
+    if let Ok((games, _)) = crate::back::load_world() {
+        let mut newest: Option<(std::time::SystemTime, PathBuf, String)> = None;
+        for g in games.iter().filter(|g| g.inst.is_some()) {
+            for (f, t) in crate::logic::crash_logs(&crate::back::crash_roots(g.inst.as_ref().unwrap_or(&Value::Null))) {
+                if newest.as_ref().map(|n| t > n.0).unwrap_or(true) {
+                    newest = Some((t, f, g.title.clone()));
+                }
+            }
+        }
+        if let Some((t, f, game)) = newest {
+            let st = fx[f.to_string_lossy().as_ref()]["state"].as_str().unwrap_or("").to_string();
+            let age = std::time::SystemTime::now().duration_since(t).map(|d| d.as_secs()).unwrap_or(0);
+            if age < 7 * 86400 && st != "fixed" {
+                crash = json!({"game": game, "fixReady": st == "ready" || st.is_empty(), "ago": age});
+            }
+        }
+    }
+    json!({"downloads": downloads, "fetch": fetch, "updates": ups.len(), "firstUpdate": ups.first().map(|u| format!("{} {}", u["mod"].as_str().unwrap_or(""), u["to"].as_str().unwrap_or(""))), "crash": crash})
+}
+
 /// `hearth-mods --check-updates`: every game's Nexus mods checked against their pages, kept in the Mod Manager's notes;
 /// tells you when something's new (when "Tell me on the Ally and the TV" is on).
 pub fn check_all() -> i32 {
