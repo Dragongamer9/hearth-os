@@ -173,7 +173,15 @@ pub fn nexus_mod(domain: &str, mod_id: u64) -> Result<Value, String> {
 pub fn wj_defaults(title: &str, gname: &str) -> Value {
     let info = wabbajack::game_info(gname);
     let list = if GAMES.lock().unwrap_or_else(|e| e.into_inner()).is_empty() { load_games() } else { GAMES.lock().unwrap_or_else(|e| e.into_inner()).clone() };
-    let found = info.and_then(|i| list.iter().find(|g| g.steam_app == Some(i.1) || (i.1 == 22380 && g.steam_app == Some(22490))).cloned());
+    // The library already knows where the game is: its Steam copy first, else a GOG, Epic or other copy by its name.
+    let alnum = |s: &str| s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+    let installed = |g: &&games::GameEntry| g.install.as_ref().map(|d| d.is_dir()).unwrap_or(false);
+    let found = info
+        .and_then(|i| list.iter().filter(installed).find(|g| g.steam_app == Some(i.1) || (i.1 == 22380 && g.steam_app == Some(22490))).cloned())
+        .or_else(|| {
+            let want = info.map(|i| alnum(i.3)).unwrap_or_else(|| alnum(gname));
+            (!want.is_empty()).then(|| list.iter().filter(installed).find(|g| alnum(&g.title) == want || alnum(&g.title).starts_with(&want)).cloned()).flatten()
+        });
     let base = util::home().join("Modlists");
     let dir = base.join(util::safe_name(title));
     json!({"gameDir": found.as_ref().and_then(|g| g.install.clone()), "gameTitle": found.as_ref().map(|g| g.title.clone()), "known": info.is_some(),

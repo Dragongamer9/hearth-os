@@ -1101,7 +1101,22 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some(l) = list.get(i) {
                 let title = l["title"].as_str().unwrap_or("").to_string();
                 let game = l["game"].as_str().unwrap_or("").to_string();
-                return Task::perform(back::call("wj_defaults", json!({"title": title, "game": game})), Msg::Said);
+                let list_id = l["id"].as_str().or(l["file"].as_str()).unwrap_or("").to_string();
+                a.said = format!("Starting {title}…");
+                a.page = Page::Modlists;
+                // The game's folder comes from the library (never asked): the list goes into ~/Modlists/<its name>.
+                return Task::perform(
+                    back::work(move || -> Result<Value, String> {
+                        let d = hearth_gaming::mods_app::wj_defaults(&title, &game);
+                        let Some(gd) = d["gameDir"].as_str().map(str::to_string) else {
+                            let name = hearth_gaming::wabbajack::game_info(&game).map(|i| i.3).unwrap_or(game.as_str());
+                            return Err(format!("{name} isn't installed on this PC yet: install it (Hearth Games or Steam), then press Install the list again."));
+                        };
+                        hearth_gaming::mods_app::route("wj_start", &json!({"title": title, "list": list_id, "game": game, "gameDir": gd, "installDir": d["installDir"], "downloadsDir": d["downloadsDir"]}))?;
+                        Ok(json!({"notes": [format!("Installing {title} into {} on your {} from the library ({gd}).", d["installDir"].as_str().unwrap_or(""), d["gameTitle"].as_str().unwrap_or("game"))]}))
+                    }),
+                    Msg::Said,
+                );
             }
         }
         Msg::SetFiles => {
