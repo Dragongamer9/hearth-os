@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 74,
+  "serial": 75,
   "apps": [
     {
       "id": "command-center",
@@ -1157,7 +1157,23 @@
       "kind": "builtin",
       "short": "Mods",
       "tagline": "install mods for your games, on and off, in order",
-      "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "part": {
+        "id": "hearth-mods",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-mods",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.1/hearth-mods-1.18.1.tar.gz",
+        "sha256": "aefd84180de3430d07832c1052d68113c3e8dc1fa55008b472a8233b688a1d08",
+        "size": 12680835,
+        "notes": [
+          "The new Mod Manager in Hearth Mods' look: every section in the rail with your games' covers, wide game-art cards, the ladder's rows and controller hints along the bottom",
+          "Fully works with a controller: LB/RB through every page, the D-pad to every button and field",
+          "Whole-game conversions: Tale of Two Wastelands and Fallout 34",
+          "Install a modlist uses the game's folder from your library, never asking where it is",
+          "MEGA can be used anonymously (Accounts)"
+        ]
+      }
     },
     {
       "id": "gamestore",
