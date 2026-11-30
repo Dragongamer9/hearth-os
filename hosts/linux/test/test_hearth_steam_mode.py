@@ -131,6 +131,21 @@ class SteamModeSession(unittest.TestCase):
         self.assertTrue(os.path.exists(ran), 'Steam Game Mode starts when Steam has run before')
         self.assertNotIn("isn't set up", self.read('hearth-steam-mode-failed') or '')
 
+    def test_the_desktop_doesnt_get_game_modes_gamescope_layer(self):
+        # The owner's Legion, Nov 29: "Gamescope WSI Layer Error" in Hearth Store and other apps on the desktop after
+        # a start in Hearth Game Mode (run_game exports ENABLE_GAMESCOPE_WSI in the session's own shell).
+        text = open(SESSION).read()
+        m = re.search(r'^leave_game_env\(\) \{\n(.*?)^\}', text, re.S | re.M)
+        self.assertTrue(m)
+        for fn in ('run_desktop', 'run_server'):
+            body = re.search(r'^%s\(\) \{\n(.*?)^\}' % fn, text, re.S | re.M).group(1)
+            self.assertIn('leave_game_env', body.split('\n', 3)[0] + body.split('\n', 3)[1], fn + ' clears it first')
+        out = subprocess.run(['sh', '-c', 'leave_game_env() {\n%s}\nexport ENABLE_GAMESCOPE_WSI=1 MANGOHUD_CONFIGFILE=x GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 KEEP=1\n'
+                              'leave_game_env\nenv' % m.group(1)], capture_output=True, text=True).stdout
+        for v in ('ENABLE_GAMESCOPE_WSI', 'MANGOHUD_CONFIGFILE', 'GAMESCOPE_WAYLAND_DISPLAY'):
+            self.assertNotIn(v + '=', out)
+        self.assertIn('KEEP=1', out)
+
     def test_games_get_what_steamos_gives_them(self):
         # The owner, Nov 29: "Steam games having a hard time launching". gamescope-session-plus raises the open-files
         # limit and sets Mesa's Xwayland and vkd3d's defaults for every game; Steam (and its games) must get them here.

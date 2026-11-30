@@ -435,8 +435,17 @@ retired_desktop() {
 # gone, so there's nothing else to do here. Kept as a no-op for the call below.)
 steam_notice_other() { return 0; }
 
+# What Hearth Game Mode (run_game, in this shell) sets for its games stays set after it ends, and Desktop Mode and
+# Server mode would hand it to every app they open. Gamescope's Vulkan layer outside gamescope then stops apps with
+# "Gamescope WSI Layer Error: CreateSwapchainKHR: Creating swapchain for non-Gamescope swapchain" (the owner's Legion,
+# Nov 29: Epic's sign-in window after a start in Hearth Game Mode). There's no gamescope on the desktop, so the layer,
+# and the performance overlay's file, go before either starts.
+leave_game_env() {
+  unset ENABLE_GAMESCOPE_WSI MANGOHUD_CONFIGFILE GAMESCOPE_WAYLAND_DISPLAY
+}
 run_desktop() {
   log "desktop mode"
+  leave_game_env
   end_stopped_games || true
   # 1.14 (faster switching): Steam's program files read into memory half a minute in, once per sign-in, so the
   # switch to Game Mode starts Steam from memory (hearth-steam-warm: lowest priority, only with 3 GB free).
@@ -1799,6 +1808,7 @@ server_start_mode() {
   echo server
 }
 run_server() {
+  leave_game_env
   log "server mode"
   rm -f "$RUN/hearth-server-mode-failed" "$RUN/hearth-server-dash-failed" "$RUN/hearth-server-dash-up"
   why="$(server_cant_reason)"
@@ -2063,6 +2073,15 @@ SG_WAIT="${SG_WAIT:-600}"
 SG_GRACE="${SG_GRACE:-6}"
 SG_POLL="${SG_POLL:-2}"
 SG_PROC="${HEARTH_PROC:-/proc}"
+# The owner, Nov 29: "sometimes steam would open the game sorta normal and some times steam would start in big picture
+# mode, sometimes steam would open and the game would not". Steam gets the game once, on its command line as it starts;
+# a Steam still signing in or updating then can drop it, and you're left on Steam's own screen. So when the game
+# hasn't started SG_RETRY seconds after Steam is up, Steam (the one already running in Steam Game Mode: never a new
+# one) is asked again, at each of those times, while no game of yours runs. And a game that closes within SG_SHORT
+# seconds of starting (it crashed, or its launcher closed) comes back to Hearth Game Mode saying so, not silently.
+SG_RETRY="${SG_RETRY:-20 60}"
+SG_SHORT="${SG_SHORT:-30}"
+SG_STEAM="${HEARTH_STEAM_CMD:-steam}"
 STEAM_GAME_APPID=""
 # "Play Steam games in Steam Game Mode": on unless session.conf's HEARTH_STEAM_GAMES_IN_STEAM says exactly off
 # (hearth-game-mode's steam_games_from has the same rule).
@@ -2110,24 +2129,49 @@ steam_game_running() {
   done
   return 1
 }
+# Steam's window side is up (steamwebhelper of yours runs): only then can it be asked again without starting a new one.
+steam_game_steam_up() {
+  me=$(id -u)
+  for d in "$SG_PROC"/[0-9]*; do
+    [ -d "$d" ] && [ "$(stat -c %u "$d" 2>/dev/null)" = "$me" ] || continue
+    [ "$(head -c 32 "$d/comm" 2>/dev/null)" = steamwebhelper ] && return 0
+  done
+  return 1
+}
 # Watches the one game while Steam Game Mode runs (its running mark), and asks for Hearth Game Mode once it has ended
 # (gone for SG_GRACE seconds, so a launcher handing over to the game doesn't count). Never waits on anything else.
 SG_WATCH_PID=""
 steam_game_watch() {
   (
-    seen=""; gone=0; waited=0
+    seen=""; gone=0; waited=0; up=""; ran=0; asked=""
     while [ -f "$RUN/hearth-steam-mode.pid" ]; do
-      if steam_game_running "$1"; then seen=1; gone=0
+      if steam_game_running "$1"; then seen=1; gone=0; ran=$((ran + SG_POLL))
       elif [ -n "$seen" ]; then
         gone=$((gone + SG_POLL))
         if [ "$gone" -ge "$SG_GRACE" ]; then
           if steam_game_running ""; then log "steam game: $1 ended, another game is running; staying in Steam Game Mode"; exit 0; fi
-          log "steam game: $1 ended; back to Hearth Game Mode"
+          if [ "$ran" -lt "$SG_SHORT" ]; then
+            log "steam game: $1 closed about ${ran}s after it started; back to Hearth Game Mode"
+            printf '%s\n' "The game closed about ${ran} seconds after it started (it may have crashed). Send logs has Steam's side of it" >"$SG_NOTE" 2>/dev/null
+          else
+            log "steam game: $1 ended; back to Hearth Game Mode"
+          fi
           "${HEARTH_NIMBUS_MODE:-nimbus-mode}" hearth >/dev/null 2>&1
           exit 0
         fi
       else
         waited=$((waited + SG_POLL))
+        if [ -z "$up" ] && steam_game_steam_up; then up=$waited; fi
+        if [ -n "$up" ] && ! steam_game_running ""; then
+          for t in $SG_RETRY; do
+            case " $asked " in *" $t "*) continue ;; esac
+            [ $((waited - up)) -ge "$t" ] || continue
+            asked="$asked $t"
+            log "steam game: $1 hasn't started ${t}s after Steam came up; asking Steam again"
+            "$SG_STEAM" "steam://rungameid/$1" >/dev/null 2>&1 </dev/null &
+            break
+          done
+        fi
         if [ "$waited" -ge "$SG_WAIT" ]; then log "steam game: $1 didn't start within ${SG_WAIT}s; staying in Steam Game Mode (Hearth Sync has Back to Hearth Game Mode)"; exit 0; fi
       fi
       sleep "$SG_POLL"
