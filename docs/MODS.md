@@ -99,6 +99,30 @@ The page uses the shared on-screen keyboard (`ui/osk`, copied to `hosts/hearth-g
 standard Linux file chooser (tauri-plugin-dialog through the portal: Hearth Files in Hearth OS) for mod files,
 folders and `.wabbajack` files. Hearth's own folder browser (`KIT.pickPath`) is only the fallback.
 
+## Whole-game conversions (conv.rs)
+
+One Fallout played inside another (board docs/mockups/mods-conversions, checklist mods-conversions.md):
+
+- **Tale of Two Wastelands**: needs Fallout 3 (GOTY) and New Vegas with all DLC, each started once, and TTW's file
+  from mod.pub (a free account: "Get it" opens it in Hearth Browser and the download is caught there, or Choose the
+  file). Hearth's TTW installer (`ttw-installer`, SulfurNitride's ttw_linux_installer, GPL-3.0-only, built from its
+  pinned commit by .github/scripts/ttw-installer-build.sh and shipped next to hearth-mods in its Store part) builds it
+  natively into a New Vegas instance of its own, "Tale of Two Wastelands" (organizer::create_separate), with local saves.
+- **Fallout 34** (Cobalt): needs Fallout 3 GOTY, New Vegas and Fallout 4 (Next-Gen 1.10.984) with all DLC, each in its
+  own folder, the 15 required mods (looked for in the game folder and in the game's mods that are on), ~120 GB free.
+  Its installer is hosted with Cobalt's permission on hearth-os's `mods-fallout34` prerelease and pinned in conv.rs
+  (F34_VERSION, F34_URL, F34_SHA256). It runs as `Fallout34Setup.exe --silent --fo4 … --fo3 … --fnv … --out …` under
+  Proton in Fallout 4's prefix, with the three games' mods laid over them, into a mod "Fallout 34" in Fallout 4's
+  instance, switched on only in a profile "Fallout 34" (local saves). Play (`hearth-mods --conversion-play f34`)
+  selects that profile, plays, and puts yours back.
+- **A new Fallout 34 from Cobalt** (he posts them on his Discord; keeping ours current is our job): the owner sends the
+  zip, it's added to the `mods-fallout34` release (the owner makes releases), F34_VERSION / F34_URL / F34_SHA256 /
+  F34_SIZE move, and the Mod Manager ships a Store update. Anyone converted sees it in Updates & going back; Update runs
+  the installer's `--update` (only what changed).
+- The long part runs as `hearth-mods --conversion ttw|f34` under systemd-inhibit (the PC doesn't sleep), outliving the
+  window; where it is: ~/.local/share/nimbus/mods/manager/conversions/<id>.json and <id>.log. Pause / Go on stop and
+  continue its process group; Stop and undo takes its own output folder away and the mods off the games.
+
 ## Nexus Mods
 
 - Sign in with a personal API key (Accounts › Open my API key page › Paste my key). A Hearth app slug for

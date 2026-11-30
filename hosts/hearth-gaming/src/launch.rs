@@ -65,6 +65,9 @@ fn own_umu() -> Result<String, String> {
 #[cfg(not(target_os = "linux"))]
 fn own_umu() -> Result<String, String> { Err("Windows programs can't be started from here.".into()) }
 
+/// Steam's folder and its libraries (for a Windows program run in a game's prefix: the Mod Manager's conversions).
+pub fn steam_folders() -> (Option<PathBuf>, Vec<PathBuf>) { steam_dirs() }
+
 /// Steam's folder and its libraries.
 #[cfg(target_os = "linux")]
 fn steam_dirs() -> (Option<PathBuf>, Vec<PathBuf>) {

@@ -9,6 +9,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 ## Planned next
 
 - [ ] The new Mod Manager (the owner, Nov 26: "We need to update our Mod manager as well to make it way better", on the boards: "thoes look good"): our Mod Manager (today's Hearth Mods, still `hearth-mods` in the Hearth Store) remade in pure Rust and made of blocks, built completely as the 8 approved boards show (mockups docs/mockups/mod-manager, checklist docs/mockups/checklists/mod-manager.md; as a Hearth Store update of hearth-mods)
+  - [x] Whole-game conversions (the owner, Nov 30: "add a section for the Fallout 34 mod ... and can we add tale of 2
+    wastelands as well"; board approved "Looks good"; checklist docs/mockups/checklists/mods-conversions.md, complete):
+    Tale of Two Wastelands into a New Vegas instance of its own with Hearth's Linux TTW installer (built with the
+    hearth-mods Store part), and Fallout 34 converted under Proton into its own Fallout 4 profile, its installer hosted
+    on the `mods-fallout34` release with Cobalt's permission (each new version: on that release, conv.rs's pin moved)
+    (needs testing on a device)
 - [ ] Steam games started from Hearth Game Mode (the owner, Nov 29: "sometime steam would open the game sorta normal and
   some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
   asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes

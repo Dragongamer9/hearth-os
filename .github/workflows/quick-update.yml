@@ -194,6 +194,12 @@ jobs:
             docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/hearth-ui-build.sh 2>&1 | tail -40
             tar -C /tmp/part -xf /tmp/out/hearth-ui.tar "./$APP"
             test -x "/tmp/part/$APP"
+            # The Mod Manager's Whole-game conversions: Hearth's TTW installer goes next to it (conv.rs ttw_installer
+            # looks beside its own program, so the Store's copy finds it).
+            if [ "$APP" = hearth-mods ]; then
+              docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/ttw-installer-build.sh 2>&1 | tail -20
+              tar -C /tmp/part -xf /tmp/out/ttw-installer.tar && test -x /tmp/part/ttw-installer
+            fi
             echo "INNER=$APP" >> "$GITHUB_ENV"
             # Its menu entry and icon come with it (share/applications, share/icons): a Store app isn't in the image,
             # so the Hearth Store puts these in your home folder when you Get it (parts.rs store_menu).

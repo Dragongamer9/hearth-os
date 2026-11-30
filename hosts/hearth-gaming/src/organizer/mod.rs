@@ -752,6 +752,19 @@ pub fn bain_packages(root: &Path) -> Option<Vec<String>> {
 /// A new instance for a game in Hearth's library (or the one it already has).
 pub fn create(ctx: &Ctx, game: &GameEntry, kind: Option<&str>, title: Option<&str>) -> Result<Rec, String> {
     if let Some(r) = ctx.recs().into_iter().find(|r| r.library_id == game.id) { return Ok(r); }
+    create_inner(ctx, game, kind, title, true)
+}
+
+/// A second instance of a library game with mods and saves of its own (the Mod Manager's whole-game conversions:
+/// Tale of Two Wastelands is a New Vegas of its own). It isn't tied to the library game, so the game's own instance,
+/// Play modded and Game Mode's mods for it stay as they are; it gets its own library entry. The same title again gives
+/// the instance made before.
+pub fn create_separate(ctx: &Ctx, game: &GameEntry, kind: Option<&str>, title: &str) -> Result<Rec, String> {
+    if let Some(r) = ctx.recs().into_iter().find(|r| r.library_id.is_empty() && r.title == title && r.game_dir == game.install) { return Ok(r); }
+    create_inner(ctx, game, kind, Some(title), false)
+}
+
+fn create_inner(ctx: &Ctx, game: &GameEntry, kind: Option<&str>, title: Option<&str>, linked: bool) -> Result<Rec, String> {
     let install = game.install.clone().filter(|p| p.is_dir()).ok_or("Install the game first.")?;
     let k = kind.map(Kind::by_id).or_else(|| game.steam_app.and_then(Kind::by_steam)).or_else(|| Kind::by_folder(&install)).unwrap_or(kinds::GENERIC);
     let title = title.map(str::to_string).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| game.title.clone());
@@ -767,7 +780,7 @@ pub fn create(ctx: &Ctx, game: &GameEntry, kind: Option<&str>, title: Option<&st
     ini.set_raw("Settings", "hearth_instance", "true");
     ini.write(&dir.join("ModOrganizer.ini"))?;
     let prefix = game.prefix.clone().or_else(|| match (&game.library_root, game.steam_app) { (Some(l), Some(a)) => Some(l.join("steamapps/compatdata").join(a.to_string()).join("pfx")), _ => None });
-    let rec = Rec { id, title, dir, kind: k.id.into(), game_dir: Some(install), library_id: game.id.clone(), prefix, steam_app: game.steam_app.or(if k.steam > 0 { Some(k.steam) } else { None }),
+    let rec = Rec { id, title, dir, kind: k.id.into(), game_dir: Some(install), library_id: if linked { game.id.clone() } else { String::new() }, prefix, steam_app: game.steam_app.or(if k.steam > 0 { Some(k.steam) } else { None }),
                     launcher: "hearth".into(), added: util::now_ms(), ..Default::default() };
     ctx.put_rec(&rec)?;
     let _ = library_entry(ctx, &rec);

@@ -362,4 +362,30 @@ w(os.path.join(own, "describe.json"), json.dumps({"talk": [
         {"name": "Grass and trees", "mods": [{"name": "Grass for handhelds", "source": "Nexus Mods", "fps": -2, "size": "610 MB"}, {"name": "Grass shorter view distance", "source": "Nexus Mods", "fps": 1, "size": "1 MB"}, {"name": "Trees, 2K", "source": "Nexus Mods", "fps": -1, "size": "2.2 GB"}]},
         {"name": "Keeping it smooth", "mods": [{"name": "SSE Engine Fixes (you have it)", "source": "Home server", "fps": 1, "size": "—"}, {"name": "Display tweaks · 60 fps cap", "source": "Nexus Mods", "fps": 0, "size": "2 MB"}, {"name": "2 patches for your Survival mods", "source": "Nexus Mods", "fps": 0, "size": "6 MB"}]}],
         "why": ["Textures first, so Majestic Mountains' rocks win over the 2K pack's (your choice from Sunday)", "Lux after Cathedral Weathers: Lux's own page asks for it", "Grass view distance last in its group: it only changes a setting", "Plugins: Sort's rules place all 6 new ones · 0 missing masters"]}}))
+
+# ---- Whole-game conversions (conv.rs, board docs/mockups/mods-conversions): Fallout 3 GOTY, New Vegas and Fallout 4
+# with all their DLC, each started once, Fallout 34's required mods in place, TTW's file caught in Downloads, and
+# Fallout 34 part way through converting (its own process: pid 1 stands in for it here).
+for app, name in [(22370, "Fallout 3 goty"), (22380, "Fallout New Vegas")]:
+    w(os.path.join(steam, "steamapps/appmanifest_%d.acf" % app), '"AppState"\n{\n\t"appid"\t\t"%d"\n\t"name"\t\t"%s"\n\t"installdir"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"SizeOnDisk"\t\t"1000"\n}\n' % (app, name.replace(" goty", ": Game of the Year Edition"), name))
+fo3 = os.path.join(steam, "steamapps/common/Fallout 3 goty")
+fnv = os.path.join(steam, "steamapps/common/Fallout New Vegas")
+fo4 = os.path.join(steam, "steamapps/common/Fallout 4")
+w(os.path.join(fo3, "Fallout3.exe"), fixed_info((1, 7, 0, 4)), "wb")
+w(os.path.join(fnv, "FalloutNV.exe"), fixed_info((1, 4, 0, 525)), "wb")
+w(os.path.join(fo4, "Fallout4.exe"), fixed_info((1, 10, 984, 0)), "wb")
+for g_, files in [(fo3, ["Fallout3.esm", "Anchorage.esm", "ThePitt.esm", "BrokenSteel.esm", "PointLookout.esm", "Zeta.esm", "Interior Lighting.esp", "DCInteriors_ArmoredCompanions.esp", "StreetLights.esm"]),
+                  (fnv, ["FalloutNV.esm", "DeadMoney.esm", "HonestHearts.esm", "OldWorldBlues.esm", "LonesomeRoad.esm", "GunRunnersArsenal.esm", "CaravanPack.esm", "ClassicPack.esm", "MercenaryPack.esm", "TribalPack.esm", "Interior Lighting Overhaul - Core.esm", "NVMIM.esp"]),
+                  (fo4, ["Fallout4.esm", "DLCRobot.esm", "DLCworkshop01.esm", "DLCCoast.esm", "DLCworkshop02.esm", "DLCworkshop03.esm", "DLCNukaWorld.esm", "Backpacks of the Commonwealth.esp"])]:
+    for f_ in files:
+        w(os.path.join(g_, "Data", f_), esp(0x1 if f_.endswith(".esm") else 0, [], "Bethesda"), "wb")
+for f_ in ["f4se_loader.exe", "dxgi.dll", "ReShade.ini", "Data/Scripts/F4SE.pex", "Data/F4SE/Plugins/version-1-10-984-0.bin", "Data/F4SE/Plugins/Buffout4.dll", "Data/F4SE/Plugins/XDI.dll",
+           "Data/F4SE/Plugins/HighFPSPhysicsFix.dll", "Data/F4SE/Plugins/PRKF.dll", "Data/F4SE/Plugins/mcm.dll", "Data/MCM/Config/FallUI/config.json"]:
+    w(os.path.join(fo4, f_), "x")
+for app, folder in [(22370, "Fallout3"), (22380, "FalloutNV"), (377160, "Fallout4")]:
+    w(os.path.join(steam, "steamapps/compatdata/%d/pfx/drive_c/users/steamuser/Documents/My Games/%s/Fallout.ini" % (app, folder)), "[General]\n")
+w(os.path.join(home, "Downloads/TTW_3.4.0.mpi"), "MPI")
+import time
+T0 = int((time.time() - 5430) * 1000)   # 58% after about 1.5 h: about 1 h 05 min left
+w(os.path.join(own, "conversions/f34.json"), json.dumps({"state": "running", "step": 3, "pct": 58.0, "phase": "Converting the Mojave's worldspace", "started": T0, "pid": 1, "pgid": 1, "version": "0.9.148"}))
 print(home)

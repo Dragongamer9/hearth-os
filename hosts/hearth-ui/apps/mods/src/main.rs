@@ -13,6 +13,7 @@
 //! the same. `--game ID` opens a game, `--page NAME` a page, `--fullscreen` / `--tv` the controller view.
 
 mod back;
+mod conv;
 mod logic;
 mod more;
 mod pad;
@@ -34,6 +35,7 @@ use serde_json::{json, Value};
 pub enum Page {
     Every,
     Find,
+    Conversions,
     Downloads,
     Updates,
     Crashes,
@@ -48,6 +50,7 @@ pub enum Page {
 pub const SECTIONS: &[(Page, &str)] = &[
     (Page::Every, "Every game"),
     (Page::Find, "Find mods"),
+    (Page::Conversions, "Whole-game conversions"),
     (Page::Downloads, "Downloads"),
     (Page::Updates, "Updates & going back"),
     (Page::Crashes, "Crashes"),
@@ -62,6 +65,7 @@ fn page_named(s: &str) -> Option<Page> {
     Some(match s {
         "every" | "games" => Page::Every,
         "find" => Page::Find,
+        "conversions" | "conversion" | "ttw" | "fallout34" => Page::Conversions,
         "downloads" | "install" | "add" => Page::Downloads,
         "updates" => Page::Updates,
         "crashes" | "crash" => Page::Crashes,
@@ -78,6 +82,8 @@ fn page_named(s: &str) -> Option<Page> {
 #[derive(Debug, Clone)]
 pub enum Msg {
     Describe(hearth_ui::describe::DMsg),
+    /// Whole-game conversions (conv.rs)
+    Conv(conv::Act),
     Theme,
     Pad(pad::Button),
     Tick,
@@ -303,6 +309,7 @@ pub struct App {
     pub testing: bool,
     pub moved_up: bool,
     pub server: (u64, usize),
+    pub conv: conv::World,
 }
 
 pub fn now() -> i64 {
@@ -377,6 +384,7 @@ impl App {
             testing: false,
             moved_up: true,
             server: (0, 0),
+            conv: conv::World::default(),
         };
         let mut t = vec![Task::perform(back::work(back::load_world), Msg::World), Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads), Task::perform(sources::have_keys(), Msg::Keys), Task::perform(back::work(sync::others), Msg::Devices), Task::perform(back::work(sync::take_inbox), Msg::Inbox), Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts)];
         if a.settings["checkUpdates"].as_str() == Some("open") || a.settings["checkUpdates"].as_str().unwrap_or("night") == "night" && a.updates["checked"].as_i64().map(|c| now() - c > 20 * 3600).unwrap_or(false) {
@@ -385,6 +393,11 @@ impl App {
         if a.page == Page::Every {
             t.push(Task::perform(back::work(sync::server_files), Msg::Server));
         }
+        if a.page == Page::Conversions {
+            t.push(conv::refresh_task());
+        }
+        // the side's count of conversions running, and Updates & going back's newer Fallout 34
+        t.push(conv::refresh_task());
         (a, Task::batch(t))
     }
 
@@ -470,9 +483,13 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             return a.describe.update(dm).map(Msg::Describe);
         }
+        Msg::Conv(act) => return conv::update(a, act),
         Msg::Theme => a.p = hearth_ui::theme::load(),
         Msg::Pad(b) => return pages::pad(a, b),
         Msg::Tick => {
+            if a.page == Page::Conversions {
+                return conv::refresh_task();
+            }
             if a.page == Page::Modlists {
                 return update(a, Msg::WjTick);
             }
@@ -545,6 +562,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Page::Downloads => return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads),
                 Page::Every => return Task::batch([Task::perform(back::work(sync::server_files), Msg::Server), Task::perform(back::work(sync::others), Msg::Devices)]),
                 Page::Describe => return pictures(a),
+                Page::Conversions => return Task::batch([conv::refresh_task(), Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists)]),
                 _ => {}
             }
         }
@@ -1527,6 +1545,7 @@ fn side(a: &App) -> E<'_, Msg> {
             Page::Updates => a.updates["updates"].as_array().map(|u| u.len()).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default(),
             Page::Crashes => Some(a.detail.crashes.len()).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default(),
             Page::Organizer => a.instances["instances"].as_array().map(|i| i.len()).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default(),
+            Page::Conversions => Some(a.conv.running()).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default(),
             _ => String::new(),
         }
     };
@@ -1591,6 +1610,7 @@ pub fn page_title(a: &App) -> String {
     match a.page {
         Page::Every => "· Every game".into(),
         Page::Find => "· Find mods".into(),
+        Page::Conversions => "· Whole-game conversions".into(),
         Page::Downloads => format!("· {g} · Add mods"),
         Page::Updates => format!("· Updates and going back · {g}"),
         Page::Crashes => format!("· Crashes · {g}"),
@@ -1608,6 +1628,7 @@ fn credit(a: &App) -> &'static str {
         Page::Game => "Hearth Mod Organizer, made to work like Mod Organizer 2 (GPL-3) · LOOT's masterlist (GPL-3) · fuse-overlayfs",
         Page::Downloads => "FOMOD installers read by Hearth Mod Organizer (written anew in Rust, after Mod Organizer 2's installer, GPL-3)",
         Page::Find => "searches Nexus Mods, Thunderstore, CurseForge and mod.io through their own APIs, with your accounts",
+        Page::Conversions => "Tale of Two Wastelands · Fallout 34 (Fallout 3 and New Vegas in Fallout 4)",
         Page::Updates => "changelogs from each mod's own page · snapshots kept beside the instance's Mod Organizer 2 files",
         Page::Crashes => "reads crash logs from Crash Logger SSE / F4SE (community mods) and Proton's own log",
         Page::Describe => "Describe it uses Hearth AI (Colibri, Ollama as the fallback) on your own PC · fps from community reports and your own test starts",
@@ -1742,7 +1763,7 @@ fn studio_values(a: &App) {
 
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad)];
-    if a.page == Page::Downloads || a.page == Page::Modlists || a.tv {
+    if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
@@ -1752,6 +1773,10 @@ fn main() -> iced::Result {
     let args: Vec<String> = std::env::args().collect();
     // Everything the old hearth-mods did without a window (the nxm handler, Play modded, the Steam shortcuts' commands,
     // Game Mode's worker): the same code, the same answers.
+    // Whole-game conversions' long part, and Fallout 34's Play (conv.rs): no window.
+    if let Some(code) = conv::run_cli(&args).or_else(|| conv::play_cli(&args)) {
+        std::process::exit(code);
+    }
     if args.iter().any(|x| x == "--check-updates") {
         std::process::exit(more::check_all());
     }
@@ -1761,7 +1786,7 @@ fn main() -> iced::Result {
     if let Some(code) = hearth_gaming::mods_app::cli(&args) {
         std::process::exit(code);
     }
-    if app::handle_cli("hearth-mods", "Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n  and every command of Hearth Mods (--nxm, --play-modded, --organizer, --serve, …)") {
+    if app::handle_cli("hearth-mods", "Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n  and every command of Hearth Mods (--nxm, --play-modded, --organizer, --serve, …)") {
         return Ok(());
     }
     // This window is the worker (the queue, the installs, nxm links) unless one is already running (Game Mode's).

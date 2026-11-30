@@ -129,6 +129,7 @@ pub fn page(a: &App) -> E<'_, Msg> {
         Page::Crashes => crash_page(a),
         Page::Describe => describe_page(a),
         Page::Every => every_page(a),
+        Page::Conversions => crate::conv::page(a),
         Page::Modlists => modlists_page(a),
         Page::Organizer => organizer_page(a),
         Page::Accounts => accounts_page(a),
@@ -983,7 +984,12 @@ fn updates_card(a: &App) -> E<'static, Msg> {
             c = c.push(k::cap(&p, "What changed (its author's changelog)")).push(container(log).padding(10.0).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))));
         }
     }
-    if shown.is_empty() {
+    // A newer Fallout 34 than the one converted (Whole-game conversions; nothing updates by itself)
+    for u in crate::conv::updates().into_iter().filter(|_| a.upd_tab != 2) {
+        let r = row![column![tb(s(&u["name"]), 13.0, p.text), row![t(format!("{} → ", s(&u["from"])), 11.0, p.muted), t(s(&u["to"]), 11.0, k::GREEN), k::mu1::<Msg>(&p, " · only what changed is converted again", 11.0)]].width(Length::Fill), k::tag::<Msg>(&p, "Whole-game conversion", Tag::Bl), k::chip(&p, "Update", Ch::Acc, Sz::Sm, Some(Msg::Conv(crate::conv::Act::Start("f34"))))].spacing(8.0).align_y(iced::Center);
+        c = c.push(container(r).padding(7.0).width(Length::Fill));
+    }
+    if shown.is_empty() && crate::conv::updates().is_empty() {
         c = c.push(k::mu(&p, if a.upd_tab == 2 { "Nothing pinned." } else { "Nothing new on the mods' pages. Check now asks again." }, 12.0));
     }
     for gone in a.updates["gone"].as_array().cloned().unwrap_or_default().iter().take(1) {
