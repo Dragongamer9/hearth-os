@@ -1635,7 +1635,10 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
     for (id, name, words) in [("loverslab", "LoversLab", "Some modlists take files from LoversLab: sign in there in your browser (its own page); the sign-in is kept for you only."), ("mega", "MEGA", "Some modlists take files from MEGA: your MEGA email and password, used once to sign in; only MEGA's answer is kept, readable by you only."), ("google", "Google", "Some modlists take files from Google Drive: sign in with Google in your browser; only its answer is kept.")] {
         let st = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == id)).cloned().unwrap_or(Value::Null);
         let signed = st["signedIn"] == true;
-        let mut r = Column::new().spacing(6.0).push(row![tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, if signed { "Signed in" } else { "Not yet" }, if signed { Tag::Ok } else { Tag::Warn })].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
+        // MEGA without an account: its engine gets MEGA's anonymous login (public links, MEGA's own daily limit)
+        let anon = id == "mega" && !signed && a.setting("megaAnonymous", false);
+        let (tag_t, tag_k) = if signed { ("Signed in", Tag::Ok) } else if anon { ("Anonymous", Tag::Ok) } else { ("Not yet", Tag::Warn) };
+        let mut r = Column::new().spacing(6.0).push(row![tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, tag_t, tag_k)].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
         if let Some(e) = st["error"].as_str().or(st["pending"].as_str()).filter(|e| !e.is_empty() && *e != "done") {
             r = r.push(k::mu(&p, e.to_string(), 11.0));
         }
@@ -1644,6 +1647,11 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
             r = r.push(crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut(pid))));
         } else if id == "mega" {
             r = r.push(row![container(crate::nav::field(k::input(&p, "MEGA email", &a.mega.0, Msg::MegaEmail), "mods-mega-email", "MEGA email")).width(Length::Fill), container(crate::nav::field(hearth_oss::w::secret_input(&p, "MEGA password", &a.mega.1, Msg::MegaPass, Msg::MegaGo), "mods-mega-pass", "MEGA password")).width(Length::Fill), crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::MegaGo))].spacing(8.0));
+            r = r.push(row![
+                k::mu(&p, if anon { "Using MEGA anonymously: no account, public links only, with MEGA's own daily download limit." } else { "Or use MEGA anonymously: no account needed (public links, MEGA's own daily limit)." }, 11.0),
+                k::fill(),
+                crate::nav::chip(&p, if anon { "Stop using it anonymously" } else { "Use MEGA anonymously" }, if anon { Ch::Plain } else { Ch::Acc }, Sz::Md, Some(Msg::Setting("megaAnonymous", !anon)))
+            ].spacing(8.0).align_y(iced::Center));
         } else {
             r = r.push(crate::nav::chip(&p, format!("Sign in to {name}"), Ch::Plain, Sz::Md, Some(Msg::SignIn(pid))));
         }
