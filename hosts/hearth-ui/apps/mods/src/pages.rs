@@ -407,7 +407,11 @@ fn mods_card(a: &App) -> E<'static, Msg> {
             scrollable(c).height(Length::Fill).into()
         }
         3 => k::para(p.muted, format!("{ow} files the game wrote while it ran (its own folder stays as it was). Move them into a mod of their own from the old page's Overwrite, or leave them here."), 12.0),
-        _ => column![cols, ladder(a, false)].spacing(4.0).into(),
+        _ => {
+            // Hearth Mods' rows say what each column is themselves: the line about lower wins goes on top
+            let _ = cols;
+            column![k::mu1::<Msg>(&p, "Lower in the list wins when two mods have the same file. Drag a handle, or press A on a mod, to move it.", 11.0), ladder(a, false)].spacing(6.0).into()
+        }
     };
     let foot = row![k::mu1::<Msg>(&p, "Drag by ⋮⋮ · controller: A picks up, ↑↓ moves, A drops", 11.0), k::fill(), k::tag(&p, "+ beats the picked mod", Tag::Ok), k::tag(&p, "− beats it", Tag::Bad)].spacing(6.0).align_y(iced::Center);
     k::card(&p, column![head, gap(10.0), filters, gap(8.0), container(body).height(Length::Fill), gap(6.0), foot])
@@ -1564,7 +1568,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
         dev = dev.push(k::mu(&p, if crate::sync::root().is_some() { "None of your other devices has opened the Mod Manager yet: they show here once they have." } else { "Your devices meet in your home server's Mods folder: set up Hearth's home server (Settings › Home server)." }, 11.0));
     }
     dev = dev.push(gap(6.0)).push(row![t("Send a game's mods to a device", 12.0, p.text), k::fill(), crate::nav::chip(&p, "Choose…", Ch::Plain, Sz::Sm, (!a.devices.is_empty()).then_some(Msg::FindPop("send")))].align_y(iced::Center)).push(k::mu(&p, "Saves made with mods go along with the profile · settings stay each device's own", 11.0));
-    let dev = k::card(&p, dev);
+    let dev = k::card_fit(&p, dev);
     let srv = sources::home_server();
     let kept = a.server.0;
     let tile = |l: &str, v: String, sub: &str, c: Color| -> E<'static, Msg> { container(column![k::cap::<Msg>(&p, l.to_string()), tb(v, 22.0, c), k::mu(&p, sub.to_string(), 11.0)].spacing(2.0)).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into() };
@@ -1590,13 +1594,13 @@ fn every_page(a: &App) -> E<'_, Msg> {
         shelves = shelves.push(k::mu(&p, if a.loading { "Looking for your games…" } else { "No moddable games yet: + Add a game." }, 13.0));
     }
     let tail = row![k::mu1::<Msg>(&p, "Scans Steam, Heroic, Lutris, Hearth's library and Beacon each start ·", 11.0), crate::nav::click(t(" Not a game? Hide it", 11.0, p.accent), games.iter().find(|g| g.mods == 0).map(|g| Msg::HideGame(g.key.clone())))];
-    let items: Vec<(&'static str, E<'_, Msg>)> = vec![("head", head), ("cards", column![shelves, tail].spacing(10.0).into()), ("devices", dev), ("server", server), ("accounts", accounts)];
+    let items: Vec<(&'static str, E<'_, Msg>)> = vec![("head", head), ("cards", column![shelves, tail, row![container(dev).width(Length::FillPortion(5)), container(server).width(Length::FillPortion(3)), container(accounts).width(Length::FillPortion(3))].spacing(14.0)].spacing(14.0).into())];
     hearth_ui::arrange::parts(
         &a.describe,
         &p,
         "every",
         items,
-        |ps| column![ps.take("head"), scrollable(container(column![ps.take("cards"), row![container(ps.take("devices")).width(Length::FillPortion(5)), container(ps.take("server")).width(Length::FillPortion(3)), container(ps.take("accounts")).width(Length::FillPortion(3))].spacing(14.0)].spacing(22.0)).padding(k::pad(0.0, 24.0, 16.0, 24.0))).height(Length::Fill)].into(),
+        |ps| column![ps.take("head"), scrollable(container(ps.take("cards")).padding(k::pad(0.0, 24.0, 16.0, 24.0))).height(Length::Fill)].into(),
         Msg::Describe,
     )
 }
