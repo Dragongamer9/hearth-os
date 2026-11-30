@@ -8,6 +8,17 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Steam games started from Hearth Game Mode (the owner, Nov 29: "sometime steam would open the game sorta normal and
+  some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
+  asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes
+  back saying it may have crashed (Fallout 4, Nov 10 logs: ran 11 s); plus SteamOS's open-files limit and game
+  defaults in Steam Game Mode. Branch `feature/steam-launch`; ships with the next Hearth OS release (nimbus-session
+  isn't a Store part yet) unless the owner picks a Store part for it.
+- [ ] "Gamescope WSI Layer Error: CreateSwapchainKHR" in Hearth Store and other apps on the desktop (the owner's Legion,
+  Nov 29): Hearth Game Mode's layer no longer follows into Desktop Mode and Server mode (session), and Hearth's apps
+  switch it off for themselves outside gamescope (hearth-ui: ships with each app's next Store update). Branch
+  `feature/steam-launch` (needs testing on a device).
+
 - [x] The handheld's microSD card is mounted by itself and given to Steam, as SteamOS does (the owner's Legion Go S, Nov 28: its SteamOS card wasn't picked up; "add that to the next update"): docs/GAME-CARD.md, hearth-game-card, started by the card only, never part of the PC's start. With the next Hearth OS update, with the Legion Go S controller fix (modprobe.d) and Handheld Daemon in the Store (needs testing on a device)
 - [x] Settings in the Windows 11 look again, for the controller (the owner, Nov 28: "it was more controller friendly"; approved mockups docs/mockups/settings-windows-11, checklist docs/mockups/checklists/settings-windows-11.md): your picture and Find a setting at the top of the side list, a section's pages as one column of big rows with icons, Home as this PC, Wi-Fi / Updates / Bluetooth and Recommended settings, the controller hints along the bottom; Display's "Put my screen settings back when the TV reconnects", which Mantel does when a screen comes back (the owner's TV, Nov 27). Ships as Settings and Mantel Store updates (needs testing on a device)
 - [x] Legion Go S controls work fully, touchpad included (the owner's new Go S, Nov 28, log MK7T-YJPX-7T: the Xbox driver xpad started before the normal HID driver and took the controller's touchpad and settings parts, so the touchpad was dead and Handheld Daemon restarted the controller every 3 s). `usr/lib/modprobe.d/hearth-legion-go-s.conf` loads usbhid before xpad, as on SteamOS; proven on his Go S with the same line in /etc (HHD: "Emulated controller launched"). Ships with the next Hearth OS update (a file in the image; batched). Handheld Daemon itself is up to date (4.1.12, the newest); making it a Store system part needs it on the image's system-parts list, also with the next update (the owner, Nov 28: "add that to the store")
