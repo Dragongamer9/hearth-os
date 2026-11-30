@@ -1,0 +1,27 @@
+# Hearth Forge's helper tests (hosts/linux/test/test_hearth_forge.py) on every change to Forge, on GitHub's free runners.
+name: Hearth Forge tests
+
+on:
+  push:
+    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, .github/workflows/forge-test.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          python3 -m py_compile hosts/hearth-ui/apps/forge/helper/hearth-forge.py
+          if python3 -m unittest -v hosts/linux/test/test_hearth_forge.py > /tmp/forge.log 2>&1; then
+            echo "::notice title=Hearth Forge::$(tail -3 /tmp/forge.log | tr '\n' ' ')"
+          else
+            grep -E '^(FAIL|ERROR):|Error:' /tmp/forge.log | head -20 | while IFS= read -r l; do echo "::error title=Hearth Forge::$l"; done
+            tail -40 /tmp/forge.log
+            exit 1
+          fi
