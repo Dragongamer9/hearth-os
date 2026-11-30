@@ -66,6 +66,8 @@ jobs:
         run: |
           export PATH=/venv/bin:$PATH
           pip install -q --no-deps dist/*.whl
+          # what custom_rasterizer's own Python imports, as Forge's runner has it (models.json's pip list)
+          pip install -q pygltflib trimesh
           # mesh_processor (differentiable_renderer's C++ part; Forge puts it in Hunyuan3D 2's own folder) loads anywhere.
           python -c "import mesh_processor; print('mesh_processor ok:', mesh_processor.__file__)"
           # custom_rasterizer's CUDA kernel can only load where NVIDIA's driver is (libcuda.so.1); this runner has no

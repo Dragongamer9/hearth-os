@@ -1075,6 +1075,100 @@ class OwnersFixes(unittest.TestCase):
             self.assertIn('Also using it: python3 main.py', m.out_of_memory_words('torch.OutOfMemoryError: CUDA out of memory.'))
             self.assertIsNone(m.out_of_memory_words('some other error'))
 
+class PrebuiltParts(unittest.TestCase):
+    """The owner, Nov 29: Forge paints textures again on PCs without NVIDIA's CUDA toolkit (Hunyuan3D 2's
+    custom_rasterizer and differentiable_renderer, prebuilt by Actions › Hearth Forge parts)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='hearth-forge-pre-')
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.h = helper(self.tmp)
+
+    def test_pinned_to_hearths_own_release(self):
+        r = MODELS['runners']['hunyuan3d2']
+        pre = r.get('prebuilt') or []
+        self.assertEqual(sorted(x['part'] for x in pre), sorted(r['build']), 'every part the runner builds has a prebuilt one')
+        for x in pre:
+            self.assertTrue(x['url'].startswith('https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/'), x['url'])
+            self.assertTrue(x['url'].endswith('.whl'), x['url'])
+            self.assertRegex(x['sha256'], r'^[0-9a-f]{64}$')
+        dr = [x for x in pre if x['part'].endswith('differentiable_renderer')][0]
+        self.assertEqual(dr.get('into'), 'hy3dgen/texgen/differentiable_renderer', 'loaded from its own folder (from .mesh_processor import ...)')
+
+    def runner(self, missing, tried=()):
+        r = {'prebuilt': [{'part': 'a/one', 'url': 'https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/one.whl', 'sha256': '1' * 64},
+                          {'part': 'a/two', 'url': 'https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/two.whl', 'sha256': '2' * 64}]}
+        return r, {'missing': list(missing), 'prebuiltTried': list(tried)}
+
+    def test_only_missing_parts_are_wanted(self):
+        r, ready = self.runner([])
+        self.assertFalse(self.h.prebuilt_wanted(r, ready), 'nothing missing: nothing done')
+        r, ready = self.runner(['a/other'])
+        self.assertFalse(self.h.prebuilt_wanted(r, ready), 'a missing part with no prebuilt one')
+        r, ready = self.runner(['a/two'])
+        self.assertTrue(self.h.prebuilt_wanted(r, ready))
+
+    def test_a_file_is_tried_once(self):
+        r, ready = self.runner(['a/two'], tried=['2' * 64])
+        self.assertFalse(self.h.prebuilt_wanted(r, ready), 'tried with these files: not again at every make')
+        r, ready = self.runner(['a/two'], tried=['1' * 64])
+        self.assertTrue(self.h.prebuilt_wanted(r, ready), 'the other part installed; this one not tried yet')
+
+    def test_ensure_acts_only_on_missing_parts(self):
+        rid = 'hunyuan3d2'
+        d = self.h.runner_dir(rid)
+        os.makedirs(d)
+        r, ready = self.runner(['a/two'])
+        self.h.write_json(os.path.join(d, 'ready.json'), dict(ready, commit='c', built=['a/one']))
+        asked = []
+        self.h.install_prebuilt = lambda rid_, r_, py, missing, step: asked.append(list(missing)) or ['a/two']
+        self.h.ensure_prebuilt(rid, {'runners': {rid: r}}, lambda s: None)
+        self.assertEqual(asked, [['a/two']])
+        after = self.h.read_json(os.path.join(d, 'ready.json'), {})
+        self.assertEqual(after['missing'], [])
+        self.assertEqual(sorted(after['built']), ['a/one', 'a/two'])
+        self.assertEqual(after['prebuiltTried'], ['2' * 64])
+        self.h.ensure_prebuilt(rid, {'runners': {rid: r}}, lambda s: None)
+        self.assertEqual(len(asked), 1, 'nothing missing any more: not asked again')
+
+    def test_nothing_from_anywhere_else_or_with_another_sha(self):
+        rid = 'hunyuan3d2'
+        os.makedirs(self.h.runner_dir(rid))
+        r = {'prebuilt': [{'part': 'a/one', 'url': 'https://example.com/one.whl', 'sha256': '1' * 64}]}
+        self.assertEqual(self.h.install_prebuilt(rid, r, '/nope', ['a/one'], lambda s: None), [])
+        # a download that doesn't match its SHA-256 is thrown away, never installed
+        import io
+        import urllib.request
+        real = urllib.request.urlopen
+        urllib.request.urlopen = lambda *a, **k: io.BytesIO(b'not the wheel')
+        try:
+            r = {'prebuilt': [{'part': 'a/one', 'url': 'https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/one.whl', 'sha256': '1' * 64}]}
+            ran = []
+            self.h.cmd = lambda *a, **k: ran.append(a) or (0, '')
+            self.assertEqual(self.h.install_prebuilt(rid, r, '/nope', ['a/one'], lambda s: None), [])
+            self.assertEqual(ran, [])
+            self.assertFalse(os.listdir(os.path.join(self.h.runner_dir(rid), 'prebuilt')))
+        finally:
+            urllib.request.urlopen = real
+
+    def test_a_part_loaded_from_its_folder_goes_there(self):
+        import zipfile
+        whl = os.path.join(self.tmp, 'mesh_processor-0.0.0-cp310-cp310-linux_x86_64.whl')
+        with zipfile.ZipFile(whl, 'w') as z:
+            z.writestr('mesh_processor.cpython-310-x86_64-linux-gnu.so', b'ELF')
+            z.writestr('mesh_processor-0.0.0.dist-info/METADATA', 'x')
+            z.writestr('../evil.so', b'no')
+        folder = os.path.join(self.tmp, 'pkg')
+        os.makedirs(folder)
+        self.assertTrue(self.h.place_from_wheel(whl, folder))
+        self.assertEqual(sorted(os.listdir(folder)), ['mesh_processor.cpython-310-x86_64-linux-gnu.so'])
+        self.assertFalse(self.h.place_from_wheel(whl, os.path.join(self.tmp, 'gone')), 'no folder: nothing written')
+
+    def test_paint_tries_once_more_a_layer_at_a_time(self):
+        src = HELPER.read_text()
+        self.assertIn("enable_sequential_cpu_offload()", src)
+        self.assertIn("torch.cuda.OutOfMemoryError", src.split('def paint_mesh', 1)[1].split('def paint_run', 1)[0])
+
 
 if __name__ == '__main__':
     unittest.main()
