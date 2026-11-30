@@ -375,7 +375,7 @@ fn mods_card(a: &App) -> E<'static, Msg> {
     ]
     .align_y(iced::Center);
     let filters = row![
-        container(k::input(&p, &format!("⌕ Filter {total} mods"), &a.filter_text, Msg::FilterText)).width(Length::Fill),
+        container(crate::nav::field(k::input(&p, &format!("⌕ Filter {total} mods"), &a.filter_text, Msg::FilterText), "mods-filter", "Filter")).width(Length::Fill),
         k::seg(&p, vec![("All".into(), a.filter == 0, Msg::Filter(0)), ("On".into(), a.filter == 1, Msg::Filter(1)), ("Off".into(), a.filter == 2, Msg::Filter(2)), (format!("Conflicts {conflicts}"), a.filter == 3, Msg::Filter(3)), (format!("Updates {ups}"), a.filter == 4, Msg::Filter(4))])
     ]
     .spacing(8.0)
@@ -599,7 +599,7 @@ fn install_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let g = a.game().map(|g| g.short()).unwrap_or_default();
     let drop = container(column![tb("Drop an archive or a folder", 15.0, p.text), k::mu(&p, ".7z · .zip · .rar · .fomod · a mod's folder", 11.0)].spacing(4.0).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.05), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.5), 1.0))));
-    let add = k::card_fit(&p, column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo)).width(Length::Fill)].spacing(8.0)].spacing(10.0));
+    let add = k::card_fit(&p, column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(crate::nav::field(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo), "mods-addr", "Paste a mod's address")).width(Length::Fill)].spacing(8.0)].spacing(10.0));
     // From links: the download queue (nxm links from "Mod Manager Download")
     let mut links = Column::new().spacing(8.0).push(heading(&p, "From links", k::tag(&p, "nxm links on", Tag::Ok))).push(k::para(p.muted, "\"Mod Manager Download\" on a Nexus Mods page comes straight here, with the mod's page remembered for updates.", 11.0));
     for i in a.downloads["items"].as_array().cloned().unwrap_or_default().into_iter().take(5) {
@@ -798,7 +798,7 @@ pub fn fits_ally(h: &sources::Hit) -> bool {
 fn find_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let total: usize = a.counts.iter().filter_map(|c| c.1.as_ref().ok()).sum();
-    let search = row![container(row![k::input(&p, "⌕ Search every source", &a.find_q, Msg::FindQ).on_submit(Msg::FindGo), k::mu1::<Msg>(&p, format!("one search across every source · for all {} of your games", a.games.len()), 11.0)].spacing(10.0).align_y(iced::Center)).width(Length::Fill), k::field(&p, format!("{} ▾", if a.find_game.is_empty() { "All your games".to_string() } else { ui::fit(&a.find_game, 18) }), 170.0, Some(Msg::FindPop("games"))), k::field(&p, format!("{} ▾", ORDERS[a.find_order as usize % 4]), 170.0, Some(Msg::FindPop("order")))].spacing(10.0).align_y(iced::Center);
+    let search = row![container(row![crate::nav::field(k::input(&p, "⌕ Search every source", &a.find_q, Msg::FindQ).on_submit(Msg::FindGo), "mods-find", "Search every source"), k::mu1::<Msg>(&p, format!("one search across every source · for all {} of your games", a.games.len()), 11.0)].spacing(10.0).align_y(iced::Center)).width(Length::Fill), k::field(&p, format!("{} ▾", if a.find_game.is_empty() { "All your games".to_string() } else { ui::fit(&a.find_game, 18) }), 170.0, Some(Msg::FindPop("games"))), k::field(&p, format!("{} ▾", ORDERS[a.find_order as usize % 4]), 170.0, Some(Msg::FindPop("order")))].spacing(10.0).align_y(iced::Center);
     let mut tabs = vec![(format!("All sources · {}", commas(total as u64)), a.find_src == 0, Msg::FindSrc(0))];
     for (i, (id, label)) in sources::SOURCES.iter().enumerate() {
         let c = a.counts.iter().find(|c| c.0 == *id).map(|c| match &c.1 {
@@ -1239,7 +1239,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
         lately = lately.push(row![k::dot(p.muted, 7.0), column![tb(format!("{} · {}", hearth_ui::time::when(x["at"].as_i64().unwrap_or(0)), if s(&x["what"]).is_empty() { s(&x["module"]) } else { s(&x["what"]) }), 12.0, p.text), k::mu(&p, format!("{} · the {dn}", crate::sync::short(&s(&x["game"]))), 10.0)].width(Length::Fill), k::tag::<Msg>(&p, if x["fixed"] == true { "Fixed" } else { "Seen" }, if x["fixed"] == true { Tag::Ok } else { Tag::Dk })].spacing(8.0).align_y(iced::Center));
     }
     let lately = k::card_fit(&p, lately);
-    let send = k::card_fit(&p, column![k::h2::<Msg>(&p, "Send logs"), k::para(p.muted, "Sends this crash log, Proton's log, the mod list and load order, so it can be looked at. Nothing else from the PC.", 11.0), k::input(&p, "Note: what you were doing", &a.note, Msg::Note), crate::nav::chip(&p, "Send logs", Ch::Acc, Sz::Lg, Some(Msg::SendLogs))].spacing(8.0));
+    let send = k::card_fit(&p, column![k::h2::<Msg>(&p, "Send logs"), k::para(p.muted, "Sends this crash log, Proton's log, the mod list and load order, so it can be looked at. Nothing else from the PC.", 11.0), crate::nav::field(k::input(&p, "Note: what you were doing", &a.note, Msg::Note), "mods-note", "Note"), crate::nav::chip(&p, "Send logs", Ch::Acc, Sz::Lg, Some(Msg::SendLogs))].spacing(8.0));
     let sw = |label: &str, key: &'static str, d: bool| -> E<'static, Msg> {
         let on = a.setting(key, d);
         row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center).into()
@@ -1351,7 +1351,7 @@ fn describe_page(a: &App) -> E<'_, Msg> {
             k::mu(&p, "\"Why does Skyrim stutter in Riften?\"", 11.0),
             k::mu(&p, "\"Make Fallout 4 run on the Ally\"", 11.0),
             k::mu(&p, "\"Give my Valheim the mods my server uses\"", 11.0),
-            row![container(k::input(&p, "Tell it more…", &a.ask, Msg::AskText).on_submit(Msg::Ask)).width(Length::Fill), crate::nav::chip(&p, "Speak", Ch::Plain, Sz::Md, Some(Msg::Speak)), crate::nav::chip(&p, "Send", Ch::Acc, Sz::Md, Some(Msg::Ask))].spacing(6.0).align_y(iced::Center),
+            row![container(crate::nav::field(k::input(&p, "Tell it more…", &a.ask, Msg::AskText).on_submit(Msg::Ask), "mods-ask", "Tell it more")).width(Length::Fill), crate::nav::chip(&p, "Speak", Ch::Plain, Sz::Md, Some(Msg::Speak)), crate::nav::chip(&p, "Send", Ch::Acc, Sz::Md, Some(Msg::Ask))].spacing(6.0).align_y(iced::Center),
             k::mu(&p, "Hearth AI on the Nvidia PC · reads mod pages, your setup and the Ally's numbers · nothing leaves home", 11.0)
         ]
         .spacing(8.0),
@@ -1624,7 +1624,7 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, id), tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, if has(id) { "Ready" } else { "Not yet" }, if has(id) { Tag::Ok } else { Tag::Warn })].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
         if id != "thunderstore" {
             if a.key_for == id {
-                r = r.push(row![container(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey)).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
             } else {
                 r = r.push(crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
             }
@@ -1643,7 +1643,7 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         if signed {
             r = r.push(crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut(pid))));
         } else if id == "mega" {
-            r = r.push(row![container(k::input(&p, "MEGA email", &a.mega.0, Msg::MegaEmail)).width(Length::Fill), container(hearth_oss::w::secret_input(&p, "MEGA password", &a.mega.1, Msg::MegaPass, Msg::MegaGo)).width(Length::Fill), crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::MegaGo))].spacing(8.0));
+            r = r.push(row![container(crate::nav::field(k::input(&p, "MEGA email", &a.mega.0, Msg::MegaEmail), "mods-mega-email", "MEGA email")).width(Length::Fill), container(crate::nav::field(hearth_oss::w::secret_input(&p, "MEGA password", &a.mega.1, Msg::MegaPass, Msg::MegaGo), "mods-mega-pass", "MEGA password")).width(Length::Fill), crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::MegaGo))].spacing(8.0));
         } else {
             r = r.push(crate::nav::chip(&p, format!("Sign in to {name}"), Ch::Plain, Sz::Md, Some(Msg::SignIn(pid))));
         }

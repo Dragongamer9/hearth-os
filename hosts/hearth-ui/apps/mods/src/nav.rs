@@ -82,6 +82,12 @@ pub fn click<'a>(el: impl Into<E<'a, Msg>>, on: Option<Msg>) -> E<'a, Msg> {
     }
 }
 
+/// A text field: A puts the typing there (the on-screen keyboard comes up with it, as in every Hearth app).
+pub fn field<'a>(input: iced::widget::TextInput<'a, Msg>, id: &'static str, label: &str) -> E<'a, Msg> {
+    let e: E<'a, Msg> = input.id(id).into();
+    place(label.to_string(), &Msg::FocusField(id), e)
+}
+
 /// A list to pick from (k::chooser's look), each choice a place.
 pub fn chooser<'a>(p: &Pal, title: impl Into<String>, opts: Vec<(String, bool, Msg)>, close: Msg) -> E<'a, Msg> {
     use iced::widget::{row, Column};

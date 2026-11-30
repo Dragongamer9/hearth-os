@@ -98,6 +98,8 @@ pub enum Msg {
     WSetInstall(usize),
     SetNext,
     SetsIn(Option<String>),
+    /// The controller's A on a text field (nav.rs)
+    FocusField(&'static str),
     GetFw(String),
     FwDone(Result<String, String>, Value),
     Detail(Box<Detail>),
@@ -598,6 +600,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Fw(v) => a.fw = v,
         Msg::WSets(v) => a.wsets = v,
+        Msg::FocusField(id) => return iced::widget::operation::focus(id),
         Msg::SetsIn(w) => {
             a.sets_pending = sets::pending();
             if let Some(w) = w {
@@ -1705,7 +1708,7 @@ fn run_open(url: &str) {
 
 fn side(a: &App) -> E<'_, Msg> {
     let p = a.p;
-    let search: E<'_, Msg> = k::input(&p, "⌕ Search mods, games, files", &a.search, Msg::Search).into();
+    let search: E<'_, Msg> = nav::field(k::input(&p, "⌕ Search mods, games, files", &a.search, Msg::Search), "mods-search", "Search");
     let counts = |pg: Page| -> String {
         match pg {
             Page::Downloads => a.downloads["items"].as_array().map(|i| i.iter().filter(|x| x["state"] != "done").count() + a.waiting.len()).filter(|n| *n > 0).map(|n| n.to_string()).unwrap_or_default(),
