@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 77,
+  "serial": 78,
   "apps": [
     {
       "id": "command-center",
@@ -124,16 +124,14 @@
       "partId": "hearth-g15-app",
       "part": {
         "id": "hearth-g15-app",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "hearth-g15-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.2/hearth-g15-app-1.18.2.tar.gz",
-        "sha256": "66b7f5b24886aeaa33acd5df16f468abba0a02426da79cb6286c33d1fa8b8f27",
-        "size": 7804812,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-g15-app-1.18.3/hearth-g15-app-1.18.3.tar.gz",
+        "sha256": "7144392af10e4b04852ed536f6a396dff560aaa5a36e251ecc062ae10ca1e876",
+        "size": 7803020,
         "notes": [
-          "Drag and drop: move, size and customize any part of the app, right on it (Customize: look, what it shows, what it does)",
-          "Your own blocks: buttons that run anything, counts, words",
-          "Nothing is kept until Keep this; Cancel and Esc change nothing"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       }
     },
