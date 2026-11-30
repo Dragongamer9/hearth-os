@@ -52,6 +52,59 @@ mkdir -p "$(dirname "$LOG")"
 [ -f "$LOG" ] && [ "$(wc -c <"$LOG")" -gt 2000000 ] && mv -f "$LOG" "$LOG.old"
 log() { echo "$(date '+%F %T') $*" >>"$LOG"; }
 
+# >>> session part
+# This file from the Hearth Store (the owner, Nov 29: "Add a store part, Trying to have Everything update thru the store,
+# and trying not to push major updates"): the "Session" part (hearth-session) is a newer copy of this file in your home
+# folder, used instead of this one (the built-in session, /usr/bin/nimbus-session). It's used only when hearth-part says
+# it may be (installed by the Store with its SHA-256 checked against the owner's signed list, made for this Hearth OS,
+# not failed), it reads as a shell script, and you aren't in Safe start. Red flag 2 (this file starts every mode): the
+# copy is on trial until one of its modes is up (switch_watch: "<mode> mode: running"); a sign-in where it never got
+# that far makes the next sign-in use this built-in session, and that version is never used again (hearth-part failed,
+# twice: "didn't start twice ... until the next update"). Never as root, never for an extra multi-seat player. Anything
+# wrong or missing here: this built-in session, as before.
+HEARTH_PART_TOOL="${HEARTH_PART_TOOL:-/usr/libexec/hearth/hearth-part}"
+SP_TRIAL="${XDG_STATE_HOME:-$HOME/.local/state}/hearth/session-trial"
+session_part_bad() {
+  timeout 5 "$HEARTH_PART_TOOL" failed hearth-session >/dev/null 2>&1
+  timeout 5 "$HEARTH_PART_TOOL" failed hearth-session >/dev/null 2>&1
+  return 0
+}
+session_part() {
+  [ -z "${HEARTH_SESSION_FROM_STORE:-}" ] || return 0
+  [ -z "${HEARTH_SEAT:-}" ] && [ "${HEARTH_SESSION_UID:-$(id -u)}" != 0 ] && [ -x "$HEARTH_PART_TOOL" ] || return 0
+  if [ -e "${HEARTH_SAFE_GRAPHICS:-/run/hearth/safe-graphics}" ] || [ -e "${HEARTH_SESSION_BUILTIN_FLAG:-/run/hearth/builtin-session}" ]; then
+    log "session: Safe start; the built-in session"
+    return 0
+  fi
+  if [ -f "$SP_TRIAL" ]; then
+    log "session: the Store's copy ($(head -c 200 "$SP_TRIAL" 2>/dev/null)) never got a mode up last time; the built-in session until the Store has another"
+    rm -f "$SP_TRIAL"
+    session_part_bad
+    return 0
+  fi
+  sp="$(timeout 5 "$HEARTH_PART_TOOL" path hearth-session "$0" 2>/dev/null)"
+  [ -n "$sp" ] && [ "$sp" != "$0" ] && [ -f "$sp" ] || return 0
+  if ! sh -n "$sp" 2>/dev/null || ! head -n 1 "$sp" | grep -q '^#!/bin/sh'; then
+    log "session: the Store's copy ($sp) doesn't read as a session; the built-in session"
+    session_part_bad
+    return 0
+  fi
+  mkdir -p "$(dirname "$SP_TRIAL")" 2>/dev/null && printf '%s\n' "$sp" >"$SP_TRIAL" 2>/dev/null || return 0
+  log "session: the Store's copy ($sp), on trial until a mode is up"
+  export HEARTH_SESSION_FROM_STORE=1 HEARTH_SESSION_BUILTIN="$0"
+  exec sh "$sp" "$@"
+}
+# A mode is up: the Store's copy works (its trial ends, its failures are forgotten).
+session_part_ok() {
+  [ -n "${HEARTH_SESSION_FROM_STORE:-}" ] && [ -f "$SP_TRIAL" ] || return 0
+  rm -f "$SP_TRIAL"
+  log "session: the Store's copy is working"
+  timeout 5 "$HEARTH_PART_TOOL" ok hearth-session >/dev/null 2>&1
+  return 0
+}
+# <<< session part
+session_part "$@"
+
 # The session's message bus (D-Bus): Plasma and Steam both quit at once without one ("Could not start D-Bus"). The
 # login normally gives the session one; on the Fedora edition's first start after switching from Debian it once didn't
 # (the owner's ROG Ally, Nov 18: Plasma and Steam took turns failing every 3 s on a black screen). So: find it, else
@@ -1229,7 +1282,7 @@ fi
 # after 90 s, and is stopped when the mode ends, so it can never hold a mode up.
 switch_watch() {
   case "$1" in
-    desktop) want=quickshell ;;
+    desktop) want='quickshell|hearth-mantel' ;;   # Mantel, or Mantel in Rust
     game|setup) want="$(basename "${NIMBUS_APP:-nimbus}" | cut -c1-15)" ;;
     steam) want=steamwebhelper ;;
     server) want=labwc ;;
@@ -1239,7 +1292,7 @@ switch_watch() {
     t0=$(date +%s); i=0; up=0; asked=0
     while [ $i -lt 7200 ]; do
       if [ "$up" = 0 ] && pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then
-        up=1; log "$1 mode: running after $(( $(date +%s) - t0 ))s"
+        up=1; log "$1 mode: running after $(( $(date +%s) - t0 ))s"; session_part_ok
       fi
       if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
       [ "$up" = 1 ] && [ "$asked" = 1 ] && exit 0

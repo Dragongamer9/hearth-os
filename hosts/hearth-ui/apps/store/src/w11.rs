@@ -783,7 +783,10 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     words = words.push(ts("Description", f(18.0), tn.text)).push(t(if e.about.is_empty() { e.card.clone() } else { e.about.clone() }, f(14.0), Pal::mix(tn.text, tn.muted, 0.15)));
     let info_kv = |k: &str, v: String| -> E<'a, Msg> { column![t(k.to_string(), f(13.0), tn.muted), t(v, f(14.0), tn.text)].spacing(z(2.0)).width(Length::FillPortion(1)).into() };
     let date = rel.as_ref().map(|r| view::released(&r.date)).unwrap_or_default();
-    let needs = format!("{} · no password", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) });
+    let mut needs = format!("{} · no password", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) });
+    if e.part.as_ref().map(|p| p.id == "hearth-session").unwrap_or(false) {
+        needs.push_str(" · used from your next sign-in");
+    }
     let (installs, updates, source) = match &st {
         State::BuiltIn => ("Part of Hearth OS".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         _ => (view::installs_as(e).to_string(), if e.self_updates { "By itself".to_string() } else { "From the Store, when you say so".to_string() }, if e.kind == Kind::Store { "The signed list from hearthos.fun".to_string() } else if e.pin.is_some() { "Hearth OS's list".to_string() } else { "GitHub release".to_string() }),

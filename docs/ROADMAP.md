@@ -12,8 +12,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
   asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes
   back saying it may have crashed (Fallout 4, Nov 10 logs: ran 11 s); plus SteamOS's open-files limit and game
-  defaults in Steam Game Mode. Branch `feature/steam-launch`; ships with the next Hearth OS release (nimbus-session
-  isn't a Store part yet) unless the owner picks a Store part for it.
+  defaults in Steam Game Mode. Branch `feature/steam-launch`.
+- [ ] The session as a Store part (the owner, Nov 29: "Add a store part, Trying to have Everything update thru the
+  store"): `hearth-session` in quick-update.yml (main and test); the built-in /usr/bin/nimbus-session hands over to the
+  Store's copy only when hearth-part allows it, on trial until a mode is up, and takes over again for good from a copy
+  that never got a mode up (test_session_part.py). The hand-over itself is in the built-in file, so it reaches devices
+  once with the next Hearth OS release; from then on every session change is a Store update (used from the next
+  sign-in, which the Store says before and after).
 - [ ] "Gamescope WSI Layer Error: CreateSwapchainKHR" in Hearth Store and other apps on the desktop (the owner's Legion,
   Nov 29): Hearth Game Mode's layer no longer follows into Desktop Mode and Server mode (session), and Hearth's apps
   switch it off for themselves outside gamescope (hearth-ui: ships with each app's next Store update). Branch
