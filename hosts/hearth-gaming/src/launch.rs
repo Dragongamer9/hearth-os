@@ -65,6 +65,9 @@ fn own_umu() -> Result<String, String> {
 #[cfg(not(target_os = "linux"))]
 fn own_umu() -> Result<String, String> { Err("Windows programs can't be started from here.".into()) }
 
+/// Steam's folder and its libraries (for a Windows program run in a game's prefix: the Mod Manager's conversions).
+pub fn steam_folders() -> (Option<PathBuf>, Vec<PathBuf>) { steam_dirs() }
+
 /// Steam's folder and its libraries.
 #[cfg(target_os = "linux")]
 fn steam_dirs() -> (Option<PathBuf>, Vec<PathBuf>) {
@@ -327,6 +330,40 @@ pub fn simple_plan(g: &GameEntry) -> (&'static str, Option<PathBuf>) {
     ("hearth", None)
 }
 
+/// How a game's own mod loader starts it (the Mod Manager's frameworks): SMAPI (Stardew Valley), BepInEx (Valheim),
+/// REDmod (Cyberpunk 2077). (what, the program, its arguments, extra environment, run first (REDmod's deploy))
+pub struct LoaderPlan { pub what: &'static str, pub exe: PathBuf, pub args: Vec<String>, pub env: Vec<(String, String)>, pub first: Option<(PathBuf, Vec<String>)>, pub windows: bool }
+
+pub fn loader_plan(g: &GameEntry) -> Option<LoaderPlan> {
+    let dir = g.install.as_deref()?;
+    let f = |n: &str| crate::organizer::vfs::ci_resolve(dir, n).filter(|p| p.is_file());
+    let app = g.steam_app.map(|a| a.to_string()).unwrap_or_default();
+    let steam_env = vec![("SteamAppId".to_string(), app.clone()), ("SteamGameId".to_string(), app)];
+    match g.steam_app {
+        // Stardew Valley: SMAPI next to the game (Linux build: StardewModdingAPI; Windows build: StardewModdingAPI.exe)
+        Some(413150) => f("StardewModdingAPI").map(|e| LoaderPlan { what: "SMAPI", exe: e, args: vec![], env: steam_env.clone(), first: None, windows: false })
+            .or_else(|| f("StardewModdingAPI.exe").map(|e| LoaderPlan { what: "SMAPI", exe: e, args: vec![], env: vec![], first: None, windows: true })),
+        // Valheim: BepInEx's own start script (Linux build), or winhttp.dll's doorstop under Proton (Windows build)
+        Some(892970) => match f("start_game_bepinex.sh") {
+            Some(sh) if f("BepInEx/core/BepInEx.dll").or_else(|| f("BepInEx/core/BepInEx.Preloader.dll")).is_some() => {
+                let game = f("valheim.x86_64").map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "./valheim.x86_64".into());
+                Some(LoaderPlan { what: "BepInEx", exe: PathBuf::from("/bin/sh"), args: vec![sh.to_string_lossy().to_string(), game], env: steam_env, first: None, windows: false })
+            }
+            _ => match (f("winhttp.dll"), f("valheim.exe")) {
+                (Some(_), Some(exe)) => Some(LoaderPlan { what: "BepInEx", exe, args: vec![], env: vec![("WINEDLLOVERRIDES".into(), "winhttp=n,b".into())], first: None, windows: true }),
+                _ => None,
+            },
+        },
+        // Cyberpunk 2077: REDmod's deploy (its mods/ folder into the game), then the game with -modded
+        Some(1091500) => {
+            let redmod = f("tools/redmod/bin/redMod.exe")?;
+            let exe = f("bin/x64/Cyberpunk2077.exe")?;
+            Some(LoaderPlan { what: "REDmod", exe, args: vec!["-modded".into()], env: vec![], first: Some((redmod, vec!["deploy".into(), format!("-root={}", crate::organizer::mo2::linux_to_win(dir))])), windows: true })
+        }
+        _ => None,
+    }
+}
+
 /// Plays a game with its mods and returns when it has closed (`hearth-mods --play-modded`).
 pub fn play_modded(g: &GameEntry) -> Result<Value, String> {
     log(&format!("play modded: {} ({}) asked", g.title, g.id));
@@ -341,6 +378,31 @@ pub fn play_modded(g: &GameEntry) -> Result<Value, String> {
         return r;
     }
     let install = g.install.clone().ok_or("The game's folder isn't known.")?;
+    if let Some(lp) = loader_plan(g) {
+        log(&format!("play modded: {} starts through {}", g.title, lp.what));
+        let mut env = lp.env.clone();
+        let (cmd, mut args) = if lp.windows {
+            let prefix = g.prefix.clone().ok_or_else(|| "The game's Proton folder isn't there yet: start the game once without mods, then Play modded again.".to_string())?;
+            let (steam, libs) = steam_dirs();
+            let runner = proton_runner()?;
+            let mut e2 = umu_env(&prefix, g.steam_app, steam.as_deref(), &libs);
+            e2.extend(env.drain(..));
+            env = e2;
+            (runner, vec![lp.exe.to_string_lossy().to_string()])
+        } else {
+            (lp.exe.to_string_lossy().to_string(), Vec::new())
+        };
+        if let Some((first, fargs)) = &lp.first {
+            let mut a1 = if lp.windows { vec![first.to_string_lossy().to_string()] } else { Vec::new() };
+            a1.extend(fargs.iter().cloned());
+            let c1 = if lp.windows { cmd.clone() } else { first.to_string_lossy().to_string() };
+            let code = run_logged(&format!("{} for {}", lp.what, g.title), &c1, &a1, &env, &install, None)?;
+            if code.unwrap_or(1) != 0 { return Err(format!("{}'s deploy didn't finish (exit code {}): its log is in Hearth's logs.", lp.what, code.map(|c| c.to_string()).unwrap_or_default())); }
+        }
+        args.extend(lp.args.iter().cloned());
+        let code = run_logged(&format!("play modded {}", g.title), &cmd, &args, &env, &install, Some(&install))?;
+        return Ok(json!({"ok": true, "how": lp.what, "exit": code}));
+    }
     match simple_plan(g) {
         ("extender", Some(loader)) => {
             let prefix = g.prefix.clone().ok_or_else(|| { let m = "The game's Proton folder isn't there yet: start the game once without mods, then Play modded again.".to_string(); log(&format!("play modded: {m}")); m })?;

@@ -1,0 +1,25 @@
+# Checks Hearth's TTW installer still builds (the Mod Manager's Whole-game conversions: .github/scripts/
+# ttw-installer-build.sh, the same build quick-update.yml makes for the hearth-mods Store part) when its script changes.
+name: TTW installer (Mod Manager)
+
+on:
+  push:
+    paths: [.github/scripts/ttw-installer-build.sh, .github/workflows/ttw-installer.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            os-bases/peppermint/Containerfile
+      - name: Build it in the image's base
+        run: |
+          base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
+          docker pull -q "$base"
+          mkdir -p /tmp/out
+          docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/ttw-installer-build.sh
+          tar -tvf /tmp/out/ttw-installer.tar

@@ -46,6 +46,10 @@ const pauseFor = (a) => ({ backups: { available: true, count: 2, lightMode: stat
   needsOption: state() === "resources-light-off" && a !== "light-on" });
 const handlers = {
   resources_sample: () => (String(state()).startsWith("resources") ? brief : null),
+  // Quick Access › Mods (mods.tsx): the Mod Manager's answer, only in the "mods" picture
+  mods_status: () => (String(state()) === "mods" ? { downloads: [{ name: "Community Shaders · Main file 1.2", done: 412 * 1048576, size: 640 * 1048576, state: "downloading" }],
+    fetch: [{ list: "Lorerim", files: 3 }], updates: 2, firstUpdate: "SkyUI 5.2.1", crash: { game: "Skyrim Special Edition", fixReady: true, ago: 1800 } } : null),
+  mods_open: () => true,
   resources_pause: (a) => (String(state()).startsWith("resources") ? pauseFor(a) : null),
   get_games: (force) => (force && state() === "syncing" ? new Promise(() => {}) : { ok: true, error: null, games, signature: "s" }),
   get_status: () => statusFor(), set_status: (s) => s, get_settings: () => settingsFor(), set_settings: (s) => s,

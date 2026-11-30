@@ -12,3 +12,7 @@ export const ToggleField = (p) => h("div", { className: "qam-field" },
 export const ButtonItem = (p) => h("div", { className: "qam-field" },
   h("button", { className: "DialogButton qam-btn", onClick: p.onClick, disabled: !!p.disabled }, p.children),
   p.description ? h("div", { className: "qam-desc" }, p.description) : null);
+export const ProgressBarWithInfo = (p) => h("div", { className: "qam-field" },
+  h("div", { className: "qam-line" }, h("span", { className: "qam-label" }, p.label), h("span", { className: "qam-desc" }, p.sOperationText || "")),
+  h("div", { style: { height: 6, background: "#2a3440", borderRadius: 3, margin: "6px 0" } }, h("div", { style: { width: `${p.nProgress || 0}%`, height: 6, background: "#1a9fff", borderRadius: 3 } })),
+  p.description ? h("div", { className: "qam-desc" }, p.description) : null);

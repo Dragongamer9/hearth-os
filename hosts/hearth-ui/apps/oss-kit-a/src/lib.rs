@@ -358,6 +358,8 @@ pub fn window<'a, M: Clone + 'a>(
     let mid = mouse_area(container(mid).width(Length::FillPortion(40)).center_y(Length::Fixed(40.0))).on_press(bar.msgs.drag.clone()).on_double_click(bar.msgs.maximize.clone()).on_right_press(bar.open.clone());
     let top = hearth_ui::describe::title_bar_with(p, d, mark(bar.letters, bar.from, bar.to, 18.0), bar.title, Some(mid.into()), bar.msgs, Pal::mix(p.bg, Color::BLACK, 0.2), bar.open);
     let foot = container(row![fill(), t(format!("{} · ", credit.0), 10.0, p.muted), tb(credit.1.to_string(), 10.0, p.muted)].align_y(iced::Center)).padding(pad(3.0, 14.0, 4.0, 14.0)).width(Length::Fill);
+    // an app that draws its own bottom line (the Mod Manager's controller hints) gives no credit
+    let foot: E<'a, M> = if credit.0.is_empty() && credit.1.is_empty() { Space::new().height(Length::Fixed(0.0)).into() } else { foot.into() };
     let all = container(column![top, ui::hline(p.line), container(body).width(Length::Fill).height(Length::Fill), foot]).width(Length::Fill).height(Length::Fill).style(bx(p.bg, p.window_corner, Some((p.line, 1.0))));
     let framed = ui::edges(all.into(), resize);
     hearth_ui::describe::with_bar(framed, p, d, map)

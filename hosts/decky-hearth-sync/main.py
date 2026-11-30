@@ -1104,6 +1104,60 @@ def arm_import(popen=subprocess.Popen):
 # Mode. Hearth OS's own helper keeps the choice (desktop/shell/hearth-game-mode: one line of session.conf, written only
 # when you pick one, atomic, .bak); the plugin only asks it, passes on one of the two names, and asks the session to
 # switch (nimbus-mode). Nothing of Steam's is changed.
+# ---------------------------------------------------------------- Quick Access › Mods (the Mod Manager)
+
+PART_TOOL = '/usr/libexec/hearth/hearth-part'
+MOD_MANAGER_BUILTIN = '/usr/bin/hearth-mods'
+
+
+def mod_manager():
+    """The Mod Manager to ask: the Hearth Store's copy when it's the one in use (hearth-part path), else the built-in."""
+    try:
+        if os.path.isfile(PART_TOOL):
+            r = subprocess.run(['python3', PART_TOOL, 'path', 'hearth-mods', MOD_MANAGER_BUILTIN], capture_output=True, text=True, timeout=10, env=clean_env(), stdin=subprocess.DEVNULL)
+            p = (r.stdout or '').strip().splitlines()
+            if p and os.path.isfile(p[-1]):
+                return p[-1]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return MOD_MANAGER_BUILTIN if os.path.isfile(MOD_MANAGER_BUILTIN) else None
+
+
+def mods_status(run=subprocess.run, prog=None):
+    """Quick Access › Mods: downloads with progress, modlist files to fetch, updates, the newest crash (None: no Mod
+    Manager on this device)."""
+    prog = prog or mod_manager()
+    if not prog:
+        return None
+    try:
+        r = run([prog, '--quick-access'], capture_output=True, text=True, timeout=20, env=clean_env(), stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in reversed((r.stdout or '').strip().splitlines()):
+        if line.startswith('{'):
+            try:
+                v = json.loads(line)
+                return v if isinstance(v, dict) else None
+            except ValueError:
+                return None
+    return None
+
+
+MOD_PAGES = ('downloads', 'modlists', 'updates', 'crashes', 'every')
+
+
+def mods_open(page, popen=subprocess.Popen, prog=None):
+    """Opens the Mod Manager at one of its pages (its window comes up over Game Mode, sized for the screen)."""
+    prog = prog or mod_manager()
+    if not prog or page not in MOD_PAGES:
+        return False
+    try:
+        popen([prog, '--page', page, '--fullscreen'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=clean_env(), start_new_session=True)
+        return True
+    except OSError:
+        return False
+
+
 GAME_MODE_HELPERS = ('/usr/share/nimbus/desktop/shell/hearth-game-mode', '/usr/local/share/nimbus/desktop/shell/hearth-game-mode')
 
 
@@ -1243,6 +1297,13 @@ class Plugin:
     async def resources_sample(self):
         """Quick Access › Resources, once (the panel asks every second while it's open)."""
         return resources_sample()
+
+    async def mods_status(self):
+        """Quick Access › Mods, once (the panel asks every few seconds while it's open)."""
+        return mods_status()
+
+    async def mods_open(self, page):
+        return mods_open(str(page))
 
     async def resources_pause(self, action):
         """status | on | off | light-on: Hearth's existing pauses only (light-on only when the person pressed it)."""
