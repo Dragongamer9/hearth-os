@@ -19,6 +19,9 @@ BUILT_IN_PROGRAMS = {
     "hearth-task-manager", "hearth-system-restore", "hearth-reliability-history", "hearth-settings-app", "hearth-files-app",
     "hearth-file-chooser", "hearth-capture-app", "hearth-pad-host", "hearth-store-app", "hearth-server-app", "hearth-resmon-app",
     "hearth-notes-app", "hearth-ideas-app", "hearth-layout", "hearth-g15", "hearth-g15-app", "hearth-family-app",
+    # Hearth Mods was in the 1.18 image (hosts/hearth-gaming's window, build.sh's gaming apps); the new Mod Manager
+    # (apps/mods) is the same program, hearth-mods, and replaces it through its Store part.
+    "hearth-mods",
 }
 # The built-in entries in v1.18.0's own Store list (os/system_files/usr/share/hearth/store/catalog.json).
 BUILT_IN_IDS = {
