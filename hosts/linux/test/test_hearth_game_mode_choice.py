@@ -507,12 +507,18 @@ class SteamGameWatch(unittest.TestCase):
             f.write(b'/home/u/.steam/steam/ubuntu12_32/reaper\0SteamLaunch\0AppId=%d\0--\0/games/x/game.exe\0' % appid)
         return d
 
-    def watch(self, appid, wait='60'):
+    def watch(self, appid, wait='60', **extra):
         script = os.path.join(self.tmp, 's.sh')
         with open(script, 'w') as f:
             f.write('RUN=%s\nlog() { echo "$*" >>%s/log; }\n%s\nsteam_game_watch %s\nwait\n' % (self.run, self.tmp, block('steam game'), appid))
+        self.steam_calls = os.path.join(self.tmp, 'steam-calls')
+        steam = os.path.join(self.tmp, 'steam')
+        with open(steam, 'w') as f:
+            f.write('#!/bin/sh\necho "$*" >>%s\n' % self.steam_calls)
+        os.chmod(steam, 0o755)
         env = {'PATH': '/usr/bin:/bin', 'HOME': self.tmp, 'HEARTH_PROC': self.proc, 'HEARTH_NIMBUS_MODE': self.mode,
-               'SG_POLL': '1', 'SG_GRACE': '2', 'SG_WAIT': wait}
+               'SG_POLL': '1', 'SG_GRACE': '2', 'SG_WAIT': wait, 'HEARTH_STEAM_CMD': steam, 'SG_SHORT': '0'}
+        env.update(extra)
         return subprocess.Popen(['sh', script], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def called(self):
@@ -545,6 +551,61 @@ class SteamGameWatch(unittest.TestCase):
         p = self.watch(570, wait='2')
         p.wait(timeout=20)
         self.assertEqual(self.called(), [])
+
+    def steam_up(self, pid=50):
+        d = os.path.join(self.proc, str(pid))
+        os.makedirs(d)
+        with open(os.path.join(d, 'comm'), 'w') as f:
+            f.write('steamwebhelper\n')
+        with open(os.path.join(d, 'cmdline'), 'wb') as f:
+            f.write(b'./steamwebhelper\0')
+
+    def asked(self):
+        if not os.path.exists(self.steam_calls):
+            return []
+        return open(self.steam_calls).read().split()
+
+    def test_steam_is_asked_again_when_the_game_doesnt_start(self):
+        # The owner, Nov 29: "some times steam would start in big picture mode ... the game would not".
+        self.steam_up()
+        p = self.watch(570, wait='6', SG_RETRY='1 3')
+        p.wait(timeout=30)
+        time.sleep(0.3)
+        self.assertEqual(self.asked(), ['steam://rungameid/570'] * 2)
+        self.assertEqual(self.called(), [], 'still left to you after that')
+
+    def test_never_asked_before_steam_is_up(self):
+        p = self.watch(570, wait='4', SG_RETRY='1 2')
+        p.wait(timeout=30)
+        time.sleep(0.3)
+        self.assertEqual(self.asked(), [], 'asking a Steam that isn\'t running would start a new one outside Game Mode')
+
+    def test_not_asked_while_a_game_runs(self):
+        self.steam_up()
+        self.game(200, 999)
+        p = self.watch(570, wait='4', SG_RETRY='1 2')
+        p.wait(timeout=30)
+        time.sleep(0.3)
+        self.assertEqual(self.asked(), [])
+
+    def test_a_game_that_closes_at_once_says_so(self):
+        d = self.game(100, 570)
+        p = self.watch(570, SG_SHORT='30')
+        time.sleep(2.5)
+        shutil.rmtree(d)
+        p.wait(timeout=20)
+        self.assertEqual(self.called(), ['hearth'])
+        with open(os.path.join(self.run, 'hearth-steam-game-failed')) as f:
+            self.assertIn('closed about', f.read())
+
+    def test_a_game_played_for_a_while_comes_back_quietly(self):
+        d = self.game(100, 570)
+        p = self.watch(570, SG_SHORT='2')
+        time.sleep(3.5)
+        shutil.rmtree(d)
+        p.wait(timeout=20)
+        self.assertEqual(self.called(), ['hearth'])
+        self.assertFalse(os.path.exists(os.path.join(self.run, 'hearth-steam-game-failed')))
 
     def test_steam_game_mode_ending_stops_the_watch(self):
         self.game(100, 570)

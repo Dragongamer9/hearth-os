@@ -13,6 +13,7 @@ bumped to 1.18.0". Approved mockups: docs/mockups/checklists/store-everything.md
 | Hearth's own Game Mode (hearth-rs and ui/), Hearth Sync, the Decky plugins | system update only | **user parts** (they run as you): like the apps |
 | Hearth Link, Hearth's gaming pieces, looks and sounds | system update only | **user parts** |
 | Helpers that run as root (home server, storage, AI engines, sharing… /usr/libexec/nimbus) and Hearth's services and timers | system update only | **system parts** (below) |
+| The session (nimbus-session: the modes and the switches; Nov 29) | system update only | **user part** `hearth-session`, on trial until a mode is up; Safe start always uses the built-in one |
 | Boot menu, Safe start, Recovery, the login screen | system update only | **stays with system updates** (red flag 2: the one before always stays startable) |
 | Fedora underneath | Hearth OS image updates | **Fedora updates, by date** (Library › Hearth OS), applied at the next restart; nothing by itself |
 

@@ -131,6 +131,49 @@ class SteamModeSession(unittest.TestCase):
         self.assertTrue(os.path.exists(ran), 'Steam Game Mode starts when Steam has run before')
         self.assertNotIn("isn't set up", self.read('hearth-steam-mode-failed') or '')
 
+    def test_the_desktop_doesnt_get_game_modes_gamescope_layer(self):
+        # The owner's Legion, Nov 29: "Gamescope WSI Layer Error" in Hearth Store and other apps on the desktop after
+        # a start in Hearth Game Mode (run_game exports ENABLE_GAMESCOPE_WSI in the session's own shell).
+        text = open(SESSION).read()
+        m = re.search(r'^leave_game_env\(\) \{\n(.*?)^\}', text, re.S | re.M)
+        self.assertTrue(m)
+        for fn in ('run_desktop', 'run_server'):
+            body = re.search(r'^%s\(\) \{\n(.*?)^\}' % fn, text, re.S | re.M).group(1)
+            self.assertIn('leave_game_env', body.split('\n', 3)[0] + body.split('\n', 3)[1], fn + ' clears it first')
+        out = subprocess.run(['sh', '-c', 'leave_game_env() {\n%s}\nexport ENABLE_GAMESCOPE_WSI=1 MANGOHUD_CONFIGFILE=x GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 KEEP=1\n'
+                              'leave_game_env\nenv' % m.group(1)], capture_output=True, text=True).stdout
+        for v in ('ENABLE_GAMESCOPE_WSI', 'MANGOHUD_CONFIGFILE', 'GAMESCOPE_WAYLAND_DISPLAY'):
+            self.assertNotIn(v + '=', out)
+        self.assertIn('KEEP=1', out)
+
+    def test_games_get_what_steamos_gives_them(self):
+        # The owner, Nov 29: "Steam games having a hard time launching". gamescope-session-plus raises the open-files
+        # limit and sets Mesa's Xwayland and vkd3d's defaults for every game; Steam (and its games) must get them here.
+        seen = os.path.join(self.tmp, 'seen')
+        self.fake('gamescope', 'echo "nofile=$(ulimit -n) wait=$vk_xwayland_wait_ready vkd3d=$VKD3D_SWAPCHAIN_LATENCY_FRAMES '
+                  'unmount=$STEAM_ALLOW_DRIVE_UNMOUNT audio=$STEAM_DISABLE_AUDIO_DEVICE_SWITCHING qt=$QT_IM_MODULE" >%s' % seen)
+        self.fake('steam', 'exit 0')
+        d = os.path.join(self.tmp, 'home', '.local', 'share', 'Steam')
+        os.makedirs(d)
+        open(os.path.join(d, 'steam.sh'), 'w').close()
+        self.run_mode()
+        got = open(seen).read()
+        hard = subprocess.run(['sh', '-c', 'ulimit -Hn'], capture_output=True, text=True).stdout.strip()
+        want = '524288' if hard == 'unlimited' or int(hard) >= 524288 else hard
+        self.assertIn('nofile=%s ' % want, got, 'as many open files as SteamOS allows, or as many as this session may')
+        for part in ('wait=false', 'vkd3d=3', 'unmount=1', 'audio=1', 'qt=steam'):
+            self.assertIn(part, got)
+
+    def test_a_choice_you_made_yourself_stays(self):
+        seen = os.path.join(self.tmp, 'seen')
+        self.fake('gamescope', 'echo "wait=$vk_xwayland_wait_ready vkd3d=$VKD3D_SWAPCHAIN_LATENCY_FRAMES" >%s' % seen)
+        self.fake('steam', 'exit 0')
+        d = os.path.join(self.tmp, 'home', '.local', 'share', 'Steam')
+        os.makedirs(d)
+        open(os.path.join(d, 'steam.sh'), 'w').close()
+        self.run_mode({'vk_xwayland_wait_ready': 'true', 'VKD3D_SWAPCHAIN_LATENCY_FRAMES': '2'})
+        self.assertIn('wait=true vkd3d=2', open(seen).read())
+
     def test_safe_graphics_falls_back_to_desktop_mode(self):
         ran = os.path.join(self.tmp, 'ran')
         self.fake('gamescope', 'echo yes >%s' % ran)
