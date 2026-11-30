@@ -3,7 +3,8 @@
 # toolkit Forge couldn't build them, so it made shapes with no textures. This builds them once, here, for the runner
 # Forge installs (Python 3.10, PyTorch 2.7.1 for CUDA 12.8, Hunyuan3D 2 at the pinned commit), for the RTX 30s, 40s
 # and 50s (plus PTX), and keeps them as downloads on the forge-parts release; Forge fetches them (checked against the
-# SHA-256 in models.json) when it can't build them itself. Run by hand (Actions › Hearth Forge parts).
+# SHA-256 in models.json) when it can't build them itself. Run by hand (Actions › Hearth Forge parts). A push only builds
+# and checks them: uploading (upload ticked) replaces files models.json pins by SHA-256, so it changes models.json too.
 name: Hearth Forge parts
 
 on:
@@ -110,7 +111,7 @@ jobs:
   # wheels this run built, or a finished run's (from_run), so a failed upload never means building them again.
   upload:
     needs: hunyuan3d2
-    if: ${{ always() && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && (inputs.upload || github.event_name == 'push') }}
+    if: ${{ always() && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && inputs.upload }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

@@ -13,7 +13,11 @@
    "name": "Hunyuan3D 2 (hy3dgen)", "git": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git", "commit": "f8db63096c8282cb27354314d896feba5ba6ff8a", "python": "3.10",
    "pip": ["diffusers", "einops", "opencv-python-headless", "numpy", "transformers>=4.48.0,<4.50", "omegaconf", "trimesh", "pymeshlab", "pygltflib", "xatlas", "accelerate", "rembg", "onnxruntime", "ninja", "pybind11", "fast-simplification", "huggingface_hub"],
    "build": ["hy3dgen/texgen/custom_rasterizer", "hy3dgen/texgen/differentiable_renderer"], "optionalBuild": true,
-   "licence": "Tencent Hunyuan community licence"
+   "prebuilt": [
+        {"part": "hy3dgen/texgen/custom_rasterizer", "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/custom_rasterizer-0.1-cp310-cp310-linux_x86_64.whl", "sha256": "7a12405acda9ae5cf119fdc562e26573dfeb088e3533820c549f857f14a24385"},
+        {"part": "hy3dgen/texgen/differentiable_renderer", "url": "https://github.com/Dragongamer9/hearth-os/releases/download/forge-parts/mesh_processor-0.0.0-cp310-cp310-linux_x86_64.whl", "sha256": "359c5f5a31823a09555cbcb022d6dc3bd2c6d64776a0e18f722711c12cca3c1e", "into": "hy3dgen/texgen/differentiable_renderer"}
+      ],
+      "licence": "Tencent Hunyuan community licence"
   },
   "triposr": {
    "name": "TripoSR (tsr)", "git": "https://github.com/VAST-AI-Research/TripoSR.git", "commit": "107cefdc244c39106fa830359024f6a2f1c78871", "python": "3.10",
