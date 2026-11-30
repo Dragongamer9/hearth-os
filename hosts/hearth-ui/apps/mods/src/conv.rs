@@ -1226,7 +1226,7 @@ fn need_row<'a>(p: &Pal, n: &Need) -> E<'a, Msg> {
     let mark = if n.ok { t("✓", 13.0, k::GREEN) } else { t("!", 13.0, k::YELLOW) };
     let words = self::words(p, &[(n.text.as_str(), 0), (n.sub.as_str(), 1)], 12.5);
     let right: E<'a, Msg> = match &n.get {
-        Some(g) => k::chip(p, if matches!(g, Act::GetMpi) { "Get it" } else { "Get" }, Ch::Acc, Sz::Sm, Some(Msg::Conv(g.clone()))),
+        Some(g) => crate::nav::chip(p, if matches!(g, Act::GetMpi) { "Get it" } else { "Get" }, Ch::Acc, Sz::Sm, Some(Msg::Conv(g.clone()))),
         None => t(n.right.clone(), 11.5, p.muted).wrapping(Wrapping::None).into(),
     };
     column![row![container(mark).width(Length::Fixed(16.0)), container(words).width(Length::Fill), right].spacing(10.0).align_y(iced::Center), ui::hline(Pal::mix(p.line, p.panel, 0.4))].spacing(6.0).into()
@@ -1284,7 +1284,7 @@ fn ttw_card(a: &App) -> E<'_, Msg> {
         needs_c = needs_c.push(need_row(&p, n));
     }
     if w.mpi.is_none() && state != "done" {
-        needs_c = needs_c.push(row![k::mu1::<Msg>(&p, "Already downloaded it?", 11.0), k::click(t(" Choose the file", 11.0, p.accent), Some(Msg::Conv(Act::PickMpi)))]);
+        needs_c = needs_c.push(row![k::mu1::<Msg>(&p, "Already downloaded it?", 11.0), crate::nav::click(t(" Choose the file", 11.0, p.accent), Some(Msg::Conv(Act::PickMpi)))]);
     }
     let cur = st["step"].as_u64().unwrap_or(0) as usize;
     let running = matches!(state, "running" | "paused");
@@ -1300,10 +1300,10 @@ fn ttw_card(a: &App) -> E<'_, Msg> {
     how = how.push(step_row(&p, 2, s2.into(), sst(2)));
     how = how.push(step_row(&p, 3, words(&p, &[("A new New Vegas setup ", 0), ("\"Tale of Two Wastelands\"", 2), (" with its own mods and saves; your plain New Vegas stays as it is", 0)], 12.5), sst(3)));
     let actions: E<'_, Msg> = match state {
-        "running" => row![k::chip(&p, "Pause", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Pause("ttw")))), k::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("ttw"))))].spacing(8.0).into(),
-        "paused" => row![k::chip(&p, "Go on", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Resume("ttw")))), k::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("ttw"))))].spacing(8.0).into(),
-        "done" => row![k::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("ttw")))), k::chip(&p, "+ Viva New Vegas on top", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Vnv)))].spacing(8.0).into(),
-        _ => row![k::chip(&p, "Install Tale of Two Wastelands", Ch::Acc, Sz::Lg, ready.then_some(Msg::Conv(Act::Start("ttw")))), k::chip(&p, "+ Viva New Vegas on top", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Vnv)))].spacing(8.0).into(),
+        "running" => row![crate::nav::chip(&p, "Pause", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Pause("ttw")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("ttw"))))].spacing(8.0).into(),
+        "paused" => row![crate::nav::chip(&p, "Go on", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Resume("ttw")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("ttw"))))].spacing(8.0).into(),
+        "done" => row![crate::nav::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("ttw")))), crate::nav::chip(&p, "+ Viva New Vegas on top", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Vnv)))].spacing(8.0).into(),
+        _ => row![crate::nav::chip(&p, "Install Tale of Two Wastelands", Ch::Acc, Sz::Lg, ready.then_some(Msg::Conv(Act::Start("ttw")))), crate::nav::chip(&p, "+ Viva New Vegas on top", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Vnv)))].spacing(8.0).into(),
     };
     let mut body = Column::new()
         .spacing(12.0)
@@ -1332,7 +1332,7 @@ fn f34_card(a: &App) -> E<'_, Msg> {
     for (name, got, url) in &w.reqs {
         let c = if *got { k::GREEN } else { p.muted };
         let chip = container(t(name.to_string(), 11.0, if *got { Pal::mix(p.text, k::GREEN, 0.6) } else { p.text })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(p.panel2, 6.0, Some((Pal::mix(p.line, c, if *got { 0.5 } else { 0.0 }), 1.0))));
-        chips = chips.push(k::click(chip, (!*got).then(|| Msg::Conv(Act::Open(url.to_string())))));
+        chips = chips.push(crate::nav::click(chip, (!*got).then(|| Msg::Conv(Act::Open(url.to_string())))));
     }
     let cur = st["step"].as_u64().unwrap_or(0) as usize;
     let running = matches!(state, "running" | "paused");
@@ -1352,15 +1352,15 @@ fn f34_card(a: &App) -> E<'_, Msg> {
     }
     conv = conv.push(step_row(&p, 3, s3.into(), sst(3)));
     conv = conv.push(step_row(&p, 4, words(&p, &[("Bug-fix patch and Community Patches ", 0), ("(Nexus 111001)", 1)], 12.5), sst(4)));
-    conv = conv.push(step_row(&p, 5, column![words(&p, &[("In-game: Pip-Boy colour Green (FallUI), map opacity in MCM", 0), (" · ", 1)], 12.5), k::click(t("Hearth shows how", 12.5, p.accent), Some(Msg::Conv(Act::HowIn)))].into(), sst(5)));
+    conv = conv.push(step_row(&p, 5, column![words(&p, &[("In-game: Pip-Boy colour Green (FallUI), map opacity in MCM", 0), (" · ", 1)], 12.5), crate::nav::click(t("Hearth shows how", 12.5, p.accent), Some(Msg::Conv(Act::HowIn)))].into(), sst(5)));
     let online = settings()["online"].as_bool().unwrap_or(false);
-    let online_link = k::click(t(if online { "✓ Fallout 34 Online (co-op)" } else { "+ Fallout 34 Online (co-op)" }, 12.0, p.accent), Some(Msg::Conv(Act::Online(!online))));
+    let online_link = crate::nav::click(t(if online { "✓ Fallout 34 Online (co-op)" } else { "+ Fallout 34 Online (co-op)" }, 12.0, p.accent), Some(Msg::Conv(Act::Online(!online))));
     let newer = state == "done" && st["version"].as_str().map(|v| v != F34_VERSION).unwrap_or(false);
     let actions: E<'_, Msg> = match state {
-        "running" => row![k::chip(&p, "Pause", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Pause("f34")))), k::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
-        "paused" => row![k::chip(&p, "Go on", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Resume("f34")))), k::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
-        "done" => row![k::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("f34")))), k::chip(&p, if newer { format!("Update to {F34_VERSION}") } else { "Convert again".into() }, Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
-        _ => row![k::chip(&p, "Install Fallout 34", Ch::Acc, Sz::Lg, ready.then_some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
+        "running" => row![crate::nav::chip(&p, "Pause", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Pause("f34")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
+        "paused" => row![crate::nav::chip(&p, "Go on", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Resume("f34")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
+        "done" => row![crate::nav::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("f34")))), crate::nav::chip(&p, if newer { format!("Update to {F34_VERSION}") } else { "Convert again".into() }, Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
+        _ => row![crate::nav::chip(&p, "Install Fallout 34", Ch::Acc, Sz::Lg, ready.then_some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
     };
     let mut body = Column::new()
         .spacing(12.0)
@@ -1398,8 +1398,8 @@ fn yours(a: &App) -> E<'_, Msg> {
         };
         let right: E<'_, Msg> = match state {
             "running" | "paused" => k::tag(&p, format!("{pct}%"), Tag::Bl),
-            "done" => row![k::chip(&p, "▶ Play", Ch::Acc, Sz::Sm, Some(Msg::Conv(Act::Play(if id == "ttw" { "ttw" } else { "f34" })))), k::chip(&p, "Add to Steam", Ch::Plain, Sz::Sm, Some(Msg::Conv(Act::AddSteam(if id == "ttw" { "ttw" } else { "f34" }))))].spacing(6.0).into(),
-            _ => k::chip(&p, "Install", Ch::Plain, Sz::Sm, a.conv.ready(id).then_some(Msg::Conv(Act::Start(if id == "ttw" { "ttw" } else { "f34" })))),
+            "done" => row![crate::nav::chip(&p, "▶ Play", Ch::Acc, Sz::Sm, Some(Msg::Conv(Act::Play(if id == "ttw" { "ttw" } else { "f34" })))), crate::nav::chip(&p, "Add to Steam", Ch::Plain, Sz::Sm, Some(Msg::Conv(Act::AddSteam(if id == "ttw" { "ttw" } else { "f34" }))))].spacing(6.0).into(),
+            _ => crate::nav::chip(&p, "Install", Ch::Plain, Sz::Sm, a.conv.ready(id).then_some(Msg::Conv(Act::Start(if id == "ttw" { "ttw" } else { "f34" })))),
         };
         let gr = iced::gradient::Linear::new(iced::Degrees(135.0)).add_stop(0.0, k::rgb(from)).add_stop(1.0, k::rgb(to));
         let th = container(Space::new()).width(Length::Fixed(30.0)).height(Length::Fixed(30.0)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(gr))), border: iced::Border { radius: 6.0.into(), ..iced::Border::default() }, ..container::Style::default() });
@@ -1429,7 +1429,7 @@ fn when_done(a: &App) -> E<'_, Msg> {
 fn note<'a>(p: &Pal, bold: &str, words: String, c: Color, send: Option<Msg>) -> E<'a, Msg> {
     let mut r = Column::new().spacing(4.0).push(self::words(p, &[(bold, 2), (words.as_str(), 0)], 12.0));
     if let Some(m) = send {
-        r = r.push(k::click(t("Send it to a device", 12.0, p.accent), Some(m)));
+        r = r.push(crate::nav::click(t("Send it to a device", 12.0, p.accent), Some(m)));
     }
     container(r).padding(10.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, c, 0.14), p.r(10.0), Some((Pal::mix(p.line, c, 0.55), 1.0)))).into()
 }

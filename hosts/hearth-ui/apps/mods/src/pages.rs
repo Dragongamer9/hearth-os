@@ -206,8 +206,8 @@ fn hero(a: &App) -> E<'static, Msg> {
     let profile = k::field(&p, format!("Profile  {} ▾", a.profile()), 200.0, Some(Msg::Go(Page::Game)));
     let profiles: Vec<Value> = a.detail.s["profiles"].as_array().cloned().unwrap_or_default();
     let next = profiles.iter().map(|x| s(&x["name"])).find(|x| *x != a.profile());
-    let profile = k::click(profile, next.map(Msg::Profile));
-    let btns = row![profile, k::chip(&p, "▶ Play modded", Ch::Acc, Sz::Lg, Some(Msg::Play)), k::chip(&p, "Add to Steam", Ch::Plain, Sz::Lg, Some(Msg::AddSteam)), k::chip(&p, "+ Add mods", Ch::Plain, Sz::Lg, Some(Msg::Go(Page::Downloads))), k::chip(&p, "⋯", Ch::Plain, Sz::Lg, Some(Msg::More))].spacing(8.0).align_y(iced::Center);
+    let profile = crate::nav::click(profile, next.map(Msg::Profile));
+    let btns = row![profile, crate::nav::chip(&p, "▶ Play modded", Ch::Acc, Sz::Lg, Some(Msg::Play)), crate::nav::chip(&p, "Add to Steam", Ch::Plain, Sz::Lg, Some(Msg::AddSteam)), crate::nav::chip(&p, "+ Add mods", Ch::Plain, Sz::Lg, Some(Msg::Go(Page::Downloads))), crate::nav::chip(&p, "⋯", Ch::Plain, Sz::Lg, Some(Msg::More))].spacing(8.0).align_y(iced::Center);
     let mut starts = Row::new().spacing(0.0).align_y(iced::Center).push(t("Starts", 11.0, p.muted)).push(k::gap(8.0, 1.0));
     let exes: Vec<(String, bool, Msg)> = a.detail.s["executables"].as_array().cloned().unwrap_or_default().iter().take(6).map(|x| (s(&x["title"]), s(&x["title"]) == a.starts, Msg::Starts(s(&x["title"])))).collect();
     if !exes.is_empty() {
@@ -292,7 +292,7 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
             let folded = a.folded.contains(&name);
             let c = counts.get(&name).copied().unwrap_or(0);
             let sep = row![t(format!("{} {}", if folded { "▸" } else { "▾" }, name.to_uppercase()), if big { 13.0 } else { 10.5 }, p.accent).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() }), t(if big { String::new() } else { format!("· {c} mods") }, 10.0, p.muted)].spacing(6.0);
-            list = list.push(k::click(container(sep).padding(k::pad(if big { 14.0 } else { 7.0 }, 4.0, 3.0, 8.0)), Some(Msg::Fold(name))));
+            list = list.push(crate::nav::click(container(sep).padding(k::pad(if big { 14.0 } else { 7.0 }, 4.0, 3.0, 8.0)), Some(Msg::Fold(name))));
             continue;
         }
         let id = s(&m["id"]);
@@ -406,9 +406,9 @@ fn health_card(a: &App) -> E<'static, Msg> {
     }
     for (col, title, words, act) in v.into_iter().take(4) {
         let btn: E<'static, Msg> = match act {
-            "fix" => k::chip(&p, "Fix it", Ch::Acc, Sz::Sm, Some(Msg::FixMasters)),
-            "show" => k::click(t("Show them", 11.0, p.accent), Some(Msg::ShowLosers)),
-            "skse" => k::chip(&p, "Update SKSE", Ch::Plain, Sz::Sm, Some(Msg::UpdateExt)),
+            "fix" => crate::nav::chip(&p, "Fix it", Ch::Acc, Sz::Sm, Some(Msg::FixMasters)),
+            "show" => crate::nav::click(t("Show them", 11.0, p.accent), Some(Msg::ShowLosers)),
+            "skse" => crate::nav::chip(&p, "Update SKSE", Ch::Plain, Sz::Sm, Some(Msg::UpdateExt)),
             _ => none(),
         };
         let inner = column![row![k::dot(col, 8.0), tb(title, 12.0, p.text), k::fill(), btn].spacing(8.0).align_y(iced::Center), k::para(p.muted, words, 11.0)].spacing(4.0);
@@ -442,7 +442,7 @@ fn plugins_list(a: &App, long: bool) -> E<'static, Msg> {
         let mtext = if !missing.is_empty() { format!("{} off", missing.join(", ")) } else if masters.is_empty() { "—".into() } else if masters.len() > 2 { format!("{} masters", masters.len()) } else { masters.join(", ") };
         let r = row![
             container(t(idx, 10.5, p.muted).font(MONO)).width(Length::Fixed(52.0)),
-            container(k::click(t(ui::fit(&name, 24), 12.0, if active { p.text } else { p.muted }).wrapping(Wrapping::None), Some(Msg::PluginToggle(name.clone(), !active)))).width(Length::FillPortion(5)),
+            container(crate::nav::click(t(ui::fit(&name, 24), 12.0, if active { p.text } else { p.muted }).wrapping(Wrapping::None), Some(Msg::PluginToggle(name.clone(), !active)))).width(Length::FillPortion(5)),
             container(k::tag::<Msg>(&p, kind, if kind == "off" { Tag::Dk } else if kind == "ESL" { Tag::Ok } else { Tag::Dk })).width(Length::FillPortion(2)),
             container(t(ui::fit(&mtext, 22), 11.0, if missing.is_empty() { p.muted } else { k::RED }).wrapping(Wrapping::None)).width(Length::FillPortion(3)),
         ]
@@ -461,7 +461,7 @@ fn plugins_list(a: &App, long: bool) -> E<'static, Msg> {
 
 fn plugins_card(a: &App) -> E<'static, Msg> {
     let p = a.p;
-    k::card(&p, column![heading(&p, "Plugins · load order", k::chip(&p, "Sort", Ch::Acc, Sz::Sm, Some(Msg::Sort))), gap(8.0), plugins_list(a, false)])
+    k::card(&p, column![heading(&p, "Plugins · load order", crate::nav::chip(&p, "Sort", Ch::Acc, Sz::Sm, Some(Msg::Sort))), gap(8.0), plugins_list(a, false)])
 }
 
 fn sort_card(a: &App) -> E<'static, Msg> {
@@ -476,7 +476,7 @@ fn sort_card(a: &App) -> E<'static, Msg> {
             }
             let kept = order.len().saturating_sub(moves.len());
             c = c.push(kvl(&p, format!("= {kept} others kept where you put them"), "your order wins", p.muted));
-            c = c.push(row![k::chip(&p, format!("Apply {} move{}", moves.len(), if moves.len() == 1 { "" } else { "s" }), Ch::Acc, Sz::Md, (!moves.is_empty()).then_some(Msg::ApplySort)), k::chip(&p, "Not now", Ch::Plain, Sz::Md, Some(Msg::NotNow)), k::fill(), k::mu1::<Msg>(&p, "a snapshot is made first", 11.0)].spacing(8.0).align_y(iced::Center));
+            c = c.push(row![crate::nav::chip(&p, format!("Apply {} move{}", moves.len(), if moves.len() == 1 { "" } else { "s" }), Ch::Acc, Sz::Md, (!moves.is_empty()).then_some(Msg::ApplySort)), crate::nav::chip(&p, "Not now", Ch::Plain, Sz::Md, Some(Msg::NotNow)), k::fill(), k::mu1::<Msg>(&p, "a snapshot is made first", 11.0)].spacing(8.0).align_y(iced::Center));
         }
     }
     k::card_fit(&p, c)
@@ -519,20 +519,20 @@ fn lens_card(a: &App) -> E<'static, Msg> {
                 _ => (p.muted, "alone".into()),
             };
             let path = s(&f["path"]);
-            c = c.push(row![k::click(t(ui::fit(&path, 44), 11.0, col).font(MONO).wrapping(Wrapping::None), Some(Msg::HideFile(path.clone()))), k::fill(), t(what, 11.0, p.muted).wrapping(Wrapping::None)].spacing(8.0));
+            c = c.push(row![crate::nav::click(t(ui::fit(&path, 44), 11.0, col).font(MONO).wrapping(Wrapping::None), Some(Msg::HideFile(path.clone()))), k::fill(), t(what, 11.0, p.muted).wrapping(Wrapping::None)].spacing(8.0));
         }
-        c = c.push(k::click(t(format!("All {} files ›", commas(files.len() as u64)), 11.0, p.accent), Some(Msg::Filter(3))));
+        c = c.push(crate::nav::click(t(format!("All {} files ›", commas(files.len() as u64)), 11.0, p.accent), Some(Msg::Filter(3))));
     }
     c = c.push(gap(4.0)).push(k::cap(&p, "Change who wins"));
     let first_loss = pairs.iter().find(|x| !x.0 .0).map(|x| x.0 .1.clone());
     let mut btns = Row::new().spacing(6.0);
     if let Some(o) = first_loss.clone() {
-        btns = btns.push(k::chip(&p, format!("Move below {}", ui::fit(&o, 20)), Ch::Plain, Sz::Md, Some(Msg::MoveBelow(o))));
+        btns = btns.push(crate::nav::chip(&p, format!("Move below {}", ui::fit(&o, 20)), Ch::Plain, Sz::Md, Some(Msg::MoveBelow(o))));
     }
     let first_file = files.iter().find(|f| f["status"] == "wins").map(|f| s(&f["path"]));
-    btns = btns.push(k::chip(&p, "Hide one file in this mod", Ch::Plain, Sz::Md, first_file.map(Msg::HideFile)));
+    btns = btns.push(crate::nav::chip(&p, "Hide one file in this mod", Ch::Plain, Sz::Md, first_file.map(Msg::HideFile)));
     let can_patch = a.detail.organizer && a.inst()["plugins"] == true;
-    c = c.push(btns).push(k::chip(&p, "Make a patch with the winners", Ch::Plain, Sz::Md, can_patch.then_some(Msg::MakePatch))).push(k::mu(&p, "Hiding renames nothing in the game · undo any time", 11.0));
+    c = c.push(btns).push(crate::nav::chip(&p, "Make a patch with the winners", Ch::Plain, Sz::Md, can_patch.then_some(Msg::MakePatch))).push(k::mu(&p, "Hiding renames nothing in the game · undo any time", 11.0));
     if name.is_empty() {
         return k::card(&p, column![k::h2::<Msg>(&p, "Conflict lens"), k::mu(&p, "Pick a mod in the list: what it wins and loses, file by file.", 12.0)].spacing(8.0));
     }
@@ -541,11 +541,11 @@ fn lens_card(a: &App) -> E<'static, Msg> {
 
 fn profiles_card(a: &App) -> E<'static, Msg> {
     let p = a.p;
-    let mut c = Column::new().spacing(5.0).push(heading(&p, "Profiles", k::click(t("+ New from this one", 11.0, p.accent), Some(Msg::ProfileNew))));
+    let mut c = Column::new().spacing(5.0).push(heading(&p, "Profiles", crate::nav::click(t("+ New from this one", 11.0, p.accent), Some(Msg::ProfileNew))));
     for x in a.detail.s["profiles"].as_array().cloned().unwrap_or_default() {
         let on = x["active"] == true;
         let words = format!("{} · {}", if x["localSaves"] == true { "own saves" } else { "shared saves" }, if x["localInis"] == true { "own INIs" } else { "shared INIs" });
-        c = c.push(k::click(row![k::dot(if on { k::GREEN } else { p.muted }, 7.0), t(s(&x["name"]), 12.0, if on { p.text } else { p.muted }), k::fill(), k::mu1::<Msg>(&p, words, 11.0)].spacing(8.0).align_y(iced::Center), Some(Msg::Profile(s(&x["name"])))));
+        c = c.push(crate::nav::click(row![k::dot(if on { k::GREEN } else { p.muted }, 7.0), t(s(&x["name"]), 12.0, if on { p.text } else { p.muted }), k::fill(), k::mu1::<Msg>(&p, words, 11.0)].spacing(8.0).align_y(iced::Center), Some(Msg::Profile(s(&x["name"])))));
     }
     k::card_fit(&p, c)
 }
@@ -599,7 +599,7 @@ fn install_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let g = a.game().map(|g| g.short()).unwrap_or_default();
     let drop = container(column![tb("Drop an archive or a folder", 15.0, p.text), k::mu(&p, ".7z · .zip · .rar · .fomod · a mod's folder", 11.0)].spacing(4.0).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.05), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.5), 1.0))));
-    let add = k::card_fit(&p, column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![k::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo)).width(Length::Fill)].spacing(8.0)].spacing(10.0));
+    let add = k::card_fit(&p, column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo)).width(Length::Fill)].spacing(8.0)].spacing(10.0));
     // From links: the download queue (nxm links from "Mod Manager Download")
     let mut links = Column::new().spacing(8.0).push(heading(&p, "From links", k::tag(&p, "nxm links on", Tag::Ok))).push(k::para(p.muted, "\"Mod Manager Download\" on a Nexus Mods page comes straight here, with the mod's page remembered for updates.", 11.0));
     for i in a.downloads["items"].as_array().cloned().unwrap_or_default().into_iter().take(5) {
@@ -615,10 +615,10 @@ fn install_page(a: &App) -> E<'_, Msg> {
         links = links.push(row![src_tag(&p, if s(&i["domain"]).is_empty() { "yours" } else { "nexus" }), t(ui::fit(&s(&i["name"]), 26), 12.0, p.text), k::fill(), right].spacing(8.0).align_y(iced::Center));
     }
     let links = k::card_fit(&p, links);
-    let mut wait = Column::new().spacing(6.0).push(heading(&p, "Waiting to go in", k::click(t(format!("Install all {}", a.waiting.len()), 11.0, p.accent), (!a.waiting.is_empty()).then_some(Msg::InstallAll))));
+    let mut wait = Column::new().spacing(6.0).push(heading(&p, "Waiting to go in", crate::nav::click(t(format!("Install all {}", a.waiting.len()), 11.0, p.accent), (!a.waiting.is_empty()).then_some(Msg::InstallAll))));
     for w in a.waiting.iter().take(6) {
         let name = std::path::Path::new(w).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
-        wait = wait.push(row![column![t(name, 12.0, p.text), k::mu(&p, "an archive · what's inside is read when it goes in", 10.0)], k::fill(), k::chip(&p, "Install", Ch::Plain, Sz::Sm, Some(Msg::Install(w.clone())))].align_y(iced::Center));
+        wait = wait.push(row![column![t(name, 12.0, p.text), k::mu(&p, "an archive · what's inside is read when it goes in", 10.0)], k::fill(), crate::nav::chip(&p, "Install", Ch::Plain, Sz::Sm, Some(Msg::Install(w.clone())))].align_y(iced::Center));
     }
     if a.waiting.is_empty() {
         wait = wait.push(k::mu(&p, "Nothing waiting. Finished downloads wait here.", 11.0));
@@ -660,7 +660,7 @@ fn installer(a: &App) -> E<'static, Msg> {
         }
         let (mk, bg) = if i < si { ("✓".to_string(), k::GREEN) } else { ((i + 1).to_string(), if i == si { p.accent } else { p.muted }) };
         let r = row![container(tb(mk, 10.0, if i == si { p.ink } else { bg })).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(if i == si { p.accent } else { Color::TRANSPARENT }, 10.0, Some((bg, 1.0)))), t(s(&st["name"]), 12.0, p.text)].spacing(8.0).align_y(iced::Center);
-        sl = sl.push(k::click(container(r).padding(6.0).width(Length::Fill).style(ui::boxed(if i == si { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(7.0), None)), Some(Msg::FomodStep(i))));
+        sl = sl.push(crate::nav::click(container(r).padding(6.0).width(Length::Fill).style(ui::boxed(if i == si { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(7.0), None)), Some(Msg::FomodStep(i))));
     }
     sl = sl.push(gap(10.0)).push(k::cap(&p, "From last time")).push(k::para(p.muted, "Choices you make now are kept with the mod.", 11.0)).push(gap(6.0)).push(k::cap(&p, "Also reads")).push(k::para(p.muted, "FOMOD steps and pictures · BAIN packages · plain archives", 11.0));
     let st = steps.get(si).cloned().unwrap_or(Value::Null);
@@ -693,7 +693,7 @@ fn installer(a: &App) -> E<'static, Msg> {
                 }
                 col = col.push(row![tb(if on { "◉" } else { "○" }, 14.0, if on { p.accent } else { p.muted }), tb(s(&pl["name"]), 15.0, p.text)].spacing(6.0)).push(k::para(p.muted, ui::fit(&s(&pl["description"]), 90), 11.0));
                 let usable = tp != "NotUsable";
-                r = r.push(k::click(container(col).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), usable.then_some(Msg::FomodPick(si, gi, pi))));
+                r = r.push(crate::nav::click(container(col).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), usable.then_some(Msg::FomodPick(si, gi, pi))));
             }
             body = body.push(r);
         } else {
@@ -704,7 +704,7 @@ fn installer(a: &App) -> E<'static, Msg> {
                 let state: E<'static, Msg> = if !usable { k::tag(&p, "Not usable", Tag::Dk) } else if tp == "Recommended" || tp == "Required" { k::tag(&p, "Found", Tag::Ok) } else { none() };
                 let words = if usable { ui::fit(&s(&pl["description"]), 70) } else { format!("greyed: {}", ui::fit(&s(&pl["description"]), 60)) };
                 let r = row![k::check::<Msg>(&p, on, "", Msg::FomodPick(si, gi, pi)), column![t(s(&pl["name"]), 13.0, if usable { p.text } else { p.muted }), k::mu(&p, words, 11.0)].width(Length::Fill), state].spacing(8.0).align_y(iced::Center);
-                body = body.push(k::click(r, usable.then_some(Msg::FomodPick(si, gi, pi))));
+                body = body.push(crate::nav::click(r, usable.then_some(Msg::FomodPick(si, gi, pi))));
             }
         }
     }
@@ -714,9 +714,9 @@ fn installer(a: &App) -> E<'static, Msg> {
     }
     body = body.push(box_note(&p, "Picture from the installer", "every choice shows the author's own picture and words, big enough for the TV", k::BLUE));
     let last = si + 1 >= steps.len();
-    let nav = row![k::chip(&p, "‹ Back", Ch::Plain, Sz::Lg, (si > 0).then_some(Msg::FomodBack)), k::mu1::<Msg>(&p, "B back · A choose · RB next step", 11.0), k::fill(), k::chip(&p, "Cancel", Ch::Plain, Sz::Lg, Some(Msg::FomodCancel)), k::chip(&p, if last { "Install" } else { "Next ›" }, Ch::Acc, Sz::Lg, Some(Msg::FomodNext))].spacing(10.0).align_y(iced::Center);
+    let nav = row![crate::nav::chip(&p, "‹ Back", Ch::Plain, Sz::Lg, (si > 0).then_some(Msg::FomodBack)), k::mu1::<Msg>(&p, "B back · A choose · RB next step", 11.0), k::fill(), crate::nav::chip(&p, "Cancel", Ch::Plain, Sz::Lg, Some(Msg::FomodCancel)), crate::nav::chip(&p, if last { "Install" } else { "Next ›" }, Ch::Acc, Sz::Lg, Some(Msg::FomodNext))].spacing(10.0).align_y(iced::Center);
     let info = &f["info"];
-    let head = container(column![row![k::tag::<Msg>(&p, "Installer (FOMOD) · done in Hearth", Tag::Dk), src_tag(&p, "nexus")].spacing(6.0), row![tb(format!("{} {}", s(&a.fomod["name"]), s(&info["version"])), 26.0, p.text), k::fill(), k::chip(&p, "Mod page", Ch::Plain, Sz::Md, (!s(&info["website"]).is_empty()).then(|| Msg::Open(s(&info["website"])))), k::chip(&p, "Read me", Ch::Plain, Sz::Md, Some(Msg::ReadMe))].align_y(iced::Center).spacing(8.0), k::mu(&p, format!("by {} · {}", if s(&info["author"]).is_empty() { "its author".into() } else { s(&info["author"]) }, ui::fit(&s(&info["description"]), 70)), 11.0)].spacing(6.0))
+    let head = container(column![row![k::tag::<Msg>(&p, "Installer (FOMOD) · done in Hearth", Tag::Dk), src_tag(&p, "nexus")].spacing(6.0), row![tb(format!("{} {}", s(&a.fomod["name"]), s(&info["version"])), 26.0, p.text), k::fill(), crate::nav::chip(&p, "Mod page", Ch::Plain, Sz::Md, (!s(&info["website"]).is_empty()).then(|| Msg::Open(s(&info["website"])))), crate::nav::chip(&p, "Read me", Ch::Plain, Sz::Md, Some(Msg::ReadMe))].align_y(iced::Center).spacing(8.0), k::mu(&p, format!("by {} · {}", if s(&info["author"]).is_empty() { "its author".into() } else { s(&info["author"]) }, ui::fit(&s(&info["description"]), 70)), 11.0)].spacing(6.0))
         .padding(16.0)
         .width(Length::Fill)
         .style(ui::boxed(Pal::mix(p.panel, k::rgb("#c8803a"), 0.18), p.r(10.0), None));
@@ -761,7 +761,7 @@ fn where_card(a: &App) -> E<'static, Msg> {
 
 fn already_card(a: &App) -> E<'static, Msg> {
     let p = a.p;
-    let opt = |i: u8, title: &str, words: &str| -> E<'static, Msg> { k::click(row![tb(if a.if_in == i { "◉" } else { "○" }, 14.0, if a.if_in == i { p.accent } else { p.muted }), column![t(title.to_string(), 13.0, p.text), k::mu(&p, words.to_string(), 11.0)]].spacing(8.0), Some(Msg::IfIn(i))) };
+    let opt = |i: u8, title: &str, words: &str| -> E<'static, Msg> { crate::nav::click(row![tb(if a.if_in == i { "◉" } else { "○" }, 14.0, if a.if_in == i { p.accent } else { p.muted }), column![t(title.to_string(), 13.0, p.text), k::mu(&p, words.to_string(), 11.0)]].spacing(8.0), Some(Msg::IfIn(i))) };
     k::card(&p, column![k::h2::<Msg>(&p, "If the mod is already in"), opt(0, "Install as a new version", "the old one stays, off, until you remove it"), opt(1, "Replace it", "a snapshot is made first · the old one is kept as a version"), opt(2, "Merge the files in", "its new files go into the old one's folder; its place stays"), gap(6.0), k::cap(&p, "Safe either way"), k::para(p.muted, "A snapshot of the whole setup is made before it goes in. Removing it later takes every file back out; Updates & going back can return to tonight's setup in one step.", 11.0)].spacing(8.0))
 }
 
@@ -808,9 +808,9 @@ fn find_page(a: &App) -> E<'_, Msg> {
         tabs.push((format!("{} {}", label, c.unwrap_or_default()), a.find_src == (i as u8 + 1), Msg::FindSrc(i as u8 + 1)));
     }
     let flags = row![
-        k::chip(&p, "Works with my mods", if a.find_flags[0] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(0))),
-        k::chip(&p, "Hide adult mods", if a.find_flags[1] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(1))),
-        k::chip(&p, "Fits the Ally", if a.find_flags[2] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(2)))
+        crate::nav::chip(&p, "Works with my mods", if a.find_flags[0] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(0))),
+        crate::nav::chip(&p, "Hide adult mods", if a.find_flags[1] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(1))),
+        crate::nav::chip(&p, "Fits the Ally", if a.find_flags[2] { Ch::Acc } else { Ch::Plain }, Sz::Md, Some(Msg::FindFlag(2)))
     ]
     .spacing(6.0);
     let head = column![search, row![k::tabs(&p, tabs), k::fill(), flags].align_y(iced::Center)].spacing(10.0);
@@ -824,7 +824,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
             let stat = if h.endorsed > 0 { format!("{} endorsed · {} downloads", commas(h.endorsed), commas(h.downloads)) } else { format!("{} downloads", commas(h.downloads)) };
             let cc = if h.check.starts_with('!') { k::YELLOW } else { k::GREEN };
             let inner = row![banner(&h.game, 110.0, 80.0, 7.0), column![row![src_tag(&p, h.source), t(h.game.clone(), 11.0, p.muted)].spacing(6.0).align_y(iced::Center), tb(ui::fit(&h.name, 40), 14.0, p.text), k::mu(&p, stat, 11.0), t(format!("{} {}", if cc == k::GREEN { "✓" } else { "" }, ui::fit(&h.check, 60)), 11.0, cc)].spacing(3.0)].spacing(12.0).align_y(iced::Center);
-            r = r.push(k::click(container(inner).padding(10.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), Some(Msg::FindPick(i))));
+            r = r.push(crate::nav::click(container(inner).padding(10.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), Some(Msg::FindPick(i))));
         }
         if pair.1.len() == 1 {
             r = r.push(Space::new().width(Length::FillPortion(1)));
@@ -850,13 +850,13 @@ fn find_page(a: &App) -> E<'_, Msg> {
             tb(ui::fit(&s(&c["title"]), 26), 15.0, p.text),
             k::mu(&p, [s(&c["game"]), s(&c["size"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
             k::mu(&p, s(&c["have"]), 11.0),
-            k::chip(&p, s(&c["install"]), Ch::Acc, Sz::Md, Some(Msg::WSetInstall(i)))
+            crate::nav::chip(&p, s(&c["install"]), Ch::Acc, Sz::Md, Some(Msg::WSetInstall(i)))
         ]
         .spacing(5.0);
         sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
     }
     if a.sets_pending {
-        sets = sets.push(column![k::mu(&p, "A set is going in", 11.0), k::chip(&p, "Next file ›", Ch::Plain, Sz::Md, Some(Msg::SetNext))].spacing(4.0));
+        sets = sets.push(column![k::mu(&p, "A set is going in", 11.0), crate::nav::chip(&p, "Next file ›", Ch::Plain, Sz::Md, Some(Msg::SetNext))].spacing(4.0));
     }
     for (i, l) in lists.iter().take(if a.wsets.is_empty() { 4 } else { 0 }).enumerate() {
         let title = s(&l["title"]);
@@ -864,12 +864,12 @@ fn find_page(a: &App) -> E<'_, Msg> {
             stack![banner(&s(&l["game"]), 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, "Wabbajack list", Tag::Dk)).padding(8.0)],
             tb(ui::fit(&title, 26), 15.0, p.text),
             k::mu(&p, format!("{} · {}", s(&l["game"]), s(&l["size"])), 11.0),
-            k::chip(&p, "Install the list", Ch::Acc, Sz::Md, Some(Msg::SetInstall(i)))
+            crate::nav::chip(&p, "Install the list", Ch::Acc, Sz::Md, Some(Msg::SetInstall(i)))
         ]
         .spacing(5.0);
         sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
     }
-    let sets = k::card(&p, column![row![tb("Whole sets, installed in one go", 15.0, p.text), k::mu1::<Msg>(&p, "collections, modlists and modpacks · each goes into a new profile, your others stay as they are", 11.0), k::fill(), k::click(t("All sets ›", 11.0, p.accent), Some(Msg::Go(Page::Modlists)))].spacing(10.0).align_y(iced::Center), gap(8.0), sets]);
+    let sets = k::card(&p, column![row![tb("Whole sets, installed in one go", 15.0, p.text), k::mu1::<Msg>(&p, "collections, modlists and modpacks · each goes into a new profile, your others stay as they are", 11.0), k::fill(), crate::nav::click(t("All sets ›", 11.0, p.accent), Some(Msg::Go(Page::Modlists)))].spacing(10.0).align_y(iced::Center), gap(8.0), sets]);
     let items: Vec<(&'static str, E<'_, Msg>)> = vec![("search", head.into()), ("results", scrollable(grid).height(Length::Fill).into()), ("sets", sets), ("picked", picked_card(a, &hits))];
     hearth_ui::arrange::parts(
         &a.describe,
@@ -922,14 +922,14 @@ fn picked_card(a: &App, hits: &[sources::Hit]) -> E<'static, Msg> {
     let also = crate::sync::with_game(&a.devices, &h.game);
     if !also.is_empty() {
         let names = also.iter().filter_map(|d| d["name"].as_str()).map(|n| format!("the {}", n.trim_start_matches("the "))).collect::<Vec<_>>().join(", ");
-        c = c.push(row![k::mu1::<Msg>(&p, format!("Also on: {names} ({} there too) ·", crate::sync::short(&h.game)), 11.0), k::click(t(" Add there as well", 11.0, p.accent), Some(Msg::AlsoAdd))].align_y(iced::Center));
+        c = c.push(row![k::mu1::<Msg>(&p, format!("Also on: {names} ({} there too) ·", crate::sync::short(&h.game)), 11.0), crate::nav::click(t(" Add there as well", 11.0, p.accent), Some(Msg::AlsoAdd))].align_y(iced::Center));
     }
     if !h.files.is_empty() {
         c = c.push(k::cap(&p, "Which file")).push(k::seg(&p, h.files.iter().enumerate().take(4).map(|(i, f)| (ui::fit(&f.0, 22), i == a.find_file, Msg::FindFile(i))).collect()));
     }
     let more_mods = h.needs.iter().filter(|nd| { let l = nd.to_lowercase(); !mine.iter().any(|m| m.contains(&l) || (l.contains(m.as_str()) && m.len() > 4)) }).count();
     let install_words = if more_mods == 0 { "Install".to_string() } else { format!("Install · {more_mods} more mod{} with it", if more_mods == 1 { "" } else { "s" }) };
-    c = c.push(k::fill()).push(row![k::chip(&p, install_words, Ch::Acc, Sz::Lg, Some(Msg::FindInstall)), k::chip(&p, "Endorse", Ch::Plain, Sz::Lg, (h.source == "nexus").then_some(Msg::Endorse)), k::chip(&p, "Page", Ch::Plain, Sz::Lg, Some(Msg::Open(h.page.clone())))].spacing(8.0));
+    c = c.push(k::fill()).push(row![crate::nav::chip(&p, install_words, Ch::Acc, Sz::Lg, Some(Msg::FindInstall)), crate::nav::chip(&p, "Endorse", Ch::Plain, Sz::Lg, (h.source == "nexus").then_some(Msg::Endorse)), crate::nav::chip(&p, "Page", Ch::Plain, Sz::Lg, Some(Msg::Open(h.page.clone())))].spacing(8.0));
     c = c.push(k::mu(&p, "Free account: one click on \"Mod Manager Download\" · Premium: straight in", 11.0));
     k::card(&p, scrollable(c).height(Length::Fill))
 }
@@ -947,7 +947,7 @@ pub fn snap_name(s: &logic::Snap) -> String {
 fn updates_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let checked = a.updates["checked"].as_i64().map(|t| format!("checked {}", hearth_ui::time::when(t))).unwrap_or_else(|| "not checked yet".into());
-    let banner_ = container(row![k::dot(k::GREEN, 8.0), tb("Nothing updates by itself.", 13.0, p.text), t("Hearth checks every mod's page each night and tells you; you pick what goes in, and a snapshot is made first.", 12.0, p.muted), k::fill(), k::mu1::<Msg>(&p, checked, 11.0), k::chip(&p, "Check now", Ch::Plain, Sz::Md, Some(Msg::CheckNow))].spacing(10.0).align_y(iced::Center))
+    let banner_ = container(row![k::dot(k::GREEN, 8.0), tb("Nothing updates by itself.", 13.0, p.text), t("Hearth checks every mod's page each night and tells you; you pick what goes in, and a snapshot is made first.", 12.0, p.muted), k::fill(), k::mu1::<Msg>(&p, checked, 11.0), crate::nav::chip(&p, "Check now", Ch::Plain, Sz::Md, Some(Msg::CheckNow))].spacing(10.0).align_y(iced::Center))
         .padding(12.0)
         .width(Length::Fill)
         .style(ui::boxed(Pal::mix(p.panel, k::GREEN, 0.08), p.r(10.0), Some((Pal::mix(p.line, k::GREEN, 0.4), 1.0))));
@@ -974,7 +974,7 @@ fn updates_card(a: &App) -> E<'static, Msg> {
         _ => all.clone(),
     };
     let picked = all.iter().filter(|u| u["picked"] == true).count();
-    let mut c = Column::new().spacing(6.0).push(row![k::h2::<Msg>(&p, format!("Updates · {}", all.len())), k::gap(8.0, 1.0), k::tabs(&p, vec![(format!("This game {}", this.len()), a.upd_tab == 0, Msg::UpdTab(0)), (format!("All games {}", all.len()), a.upd_tab == 1, Msg::UpdTab(1)), (format!("Pinned {}", pinned.len()), a.upd_tab == 2, Msg::UpdTab(2))]), k::fill(), k::chip(&p, format!("Update {picked} picked"), Ch::Acc, Sz::Sm, (picked > 0).then_some(Msg::UpdateApply))].spacing(6.0).align_y(iced::Center));
+    let mut c = Column::new().spacing(6.0).push(row![k::h2::<Msg>(&p, format!("Updates · {}", all.len())), k::gap(8.0, 1.0), k::tabs(&p, vec![(format!("This game {}", this.len()), a.upd_tab == 0, Msg::UpdTab(0)), (format!("All games {}", all.len()), a.upd_tab == 1, Msg::UpdTab(1)), (format!("Pinned {}", pinned.len()), a.upd_tab == 2, Msg::UpdTab(2))]), k::fill(), crate::nav::chip(&p, format!("Update {picked} picked"), Ch::Acc, Sz::Sm, (picked > 0).then_some(Msg::UpdateApply))].spacing(6.0).align_y(iced::Center));
     let pick = if a.upd_pick.is_empty() { shown.first().map(|u| s(&u["id"])).unwrap_or_default() } else { a.upd_pick.clone() };
     for u in &shown {
         let id = s(&u["id"]);
@@ -987,7 +987,7 @@ fn updates_card(a: &App) -> E<'static, Msg> {
         let size = u["size"].as_u64().map(|b| format!(" · {}", k::size_words(b))).unwrap_or_default();
         let r = row![k::check::<Msg>(&p, u["picked"] == true, "", Msg::UpdTick(id.clone())), column![row![tb(s(&u["mod"]), 13.0, p.text), k::mu1::<Msg>(&p, other, 11.0)], row![t(format!("{} → ", s(&u["from"])), 11.0, p.muted), t(s(&u["to"]), 11.0, k::GREEN), k::mu1::<Msg>(&p, format!("{size} · {}", s(&u["date"]).chars().take(10).collect::<String>()), 11.0)]].width(Length::Fill), src_tag(&p, &s(&u["source"])), tag].spacing(8.0).align_y(iced::Center);
         let on = id == pick;
-        c = c.push(k::click(container(r).padding(7.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), None)), Some(Msg::UpdPick(id.clone()))));
+        c = c.push(crate::nav::click(container(r).padding(7.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), None)), Some(Msg::UpdPick(id.clone()))));
         if on {
             let mut log = Column::new().spacing(3.0);
             for l in u["changelog"].as_array().cloned().unwrap_or_default().iter().take(5) {
@@ -1001,14 +1001,14 @@ fn updates_card(a: &App) -> E<'static, Msg> {
     }
     // A newer Fallout 34 than the one converted (Whole-game conversions; nothing updates by itself)
     for u in crate::conv::updates().into_iter().filter(|_| a.upd_tab != 2) {
-        let r = row![column![tb(s(&u["name"]), 13.0, p.text), row![t(format!("{} → ", s(&u["from"])), 11.0, p.muted), t(s(&u["to"]), 11.0, k::GREEN), k::mu1::<Msg>(&p, " · only what changed is converted again", 11.0)]].width(Length::Fill), k::tag::<Msg>(&p, "Whole-game conversion", Tag::Bl), k::chip(&p, "Update", Ch::Acc, Sz::Sm, Some(Msg::Conv(crate::conv::Act::Start("f34"))))].spacing(8.0).align_y(iced::Center);
+        let r = row![column![tb(s(&u["name"]), 13.0, p.text), row![t(format!("{} → ", s(&u["from"])), 11.0, p.muted), t(s(&u["to"]), 11.0, k::GREEN), k::mu1::<Msg>(&p, " · only what changed is converted again", 11.0)]].width(Length::Fill), k::tag::<Msg>(&p, "Whole-game conversion", Tag::Bl), crate::nav::chip(&p, "Update", Ch::Acc, Sz::Sm, Some(Msg::Conv(crate::conv::Act::Start("f34"))))].spacing(8.0).align_y(iced::Center);
         c = c.push(container(r).padding(7.0).width(Length::Fill));
     }
     if shown.is_empty() && crate::conv::updates().is_empty() {
         c = c.push(k::mu(&p, if a.upd_tab == 2 { "Nothing pinned." } else { "Nothing new on the mods' pages. Check now asks again." }, 12.0));
     }
     for gone in a.updates["gone"].as_array().cloned().unwrap_or_default().iter().take(1) {
-        c = c.push(k::cap(&p, "Gone from its site")).push(box_note(&p, format!("{} was taken down", s(&gone["mod"])), "Your copy stays on the home server, so this setup and its snapshots still work.", k::BLUE)).push(k::click(t("Find one like it ›", 11.0, p.accent), Some(Msg::FindLike(s(&gone["mod"])))));
+        c = c.push(k::cap(&p, "Gone from its site")).push(box_note(&p, format!("{} was taken down", s(&gone["mod"])), "Your copy stays on the home server, so this setup and its snapshots still work.", k::BLUE)).push(crate::nav::click(t("Find one like it ›", 11.0, p.accent), Some(Msg::FindLike(s(&gone["mod"])))));
     }
     let devs = crate::sync::with_game(&a.devices, &game);
     if !devs.is_empty() {
@@ -1021,14 +1021,14 @@ fn updates_card(a: &App) -> E<'static, Msg> {
         }
     }
     if !pinned.is_empty() {
-        c = c.push(row![k::mu1::<Msg>(&p, format!("Pinned and never offered: {}", pinned.join(", ")), 11.0), k::click(t(" · Change", 11.0, p.accent), Some(Msg::UpdTab(2)))]);
+        c = c.push(row![k::mu1::<Msg>(&p, format!("Pinned and never offered: {}", pinned.join(", ")), 11.0), crate::nav::click(t(" · Change", 11.0, p.accent), Some(Msg::UpdTab(2)))]);
     }
     k::card(&p, scrollable(c).height(Length::Fill))
 }
 
 fn snaps_card(a: &App) -> E<'static, Msg> {
     let p = a.p;
-    let mut c = Column::new().spacing(4.0).push(row![k::h2::<Msg>(&p, "Snapshots"), k::mu1::<Msg>(&p, "the whole setup, before every change", 11.0), k::fill(), k::click(t("+ Take one now", 11.0, p.accent), Some(Msg::TakeSnap))].spacing(8.0).align_y(iced::Center));
+    let mut c = Column::new().spacing(4.0).push(row![k::h2::<Msg>(&p, "Snapshots"), k::mu1::<Msg>(&p, "the whole setup, before every change", 11.0), k::fill(), crate::nav::click(t("+ Take one now", 11.0, p.accent), Some(Msg::TakeSnap))].spacing(8.0).align_y(iced::Center));
     let snaps = &a.detail.snaps;
     for (i, sn) in snaps.iter().enumerate().take(8) {
         let on = i == a.snap_pick;
@@ -1037,7 +1037,7 @@ fn snaps_card(a: &App) -> E<'static, Msg> {
         let title = if sn.name.is_empty() { when } else { format!("{when} · {}", sn.name) };
         let words = format!("{} · {} mods · {}", sn.why, sn.mods, sn.profile);
         let r = row![dot, column![tb(title, 13.0, p.text), k::mu(&p, words, 11.0)].spacing(1.0)].spacing(12.0).align_y(iced::Center);
-        c = c.push(k::click(container(r).padding(8.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), on.then_some((Pal::mix(p.line, p.accent, 0.5), 1.0)))), Some(Msg::SnapPick(i))));
+        c = c.push(crate::nav::click(container(r).padding(8.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), on.then_some((Pal::mix(p.line, p.accent, 0.5), 1.0)))), Some(Msg::SnapPick(i))));
     }
     if snaps.is_empty() {
         c = c.push(k::mu(&p, if a.detail.organizer { "No snapshots yet: one is made before every change, or + Take one now." } else { "Snapshots are kept for games with a Hearth Mod Organizer instance." }, 12.0));
@@ -1056,7 +1056,7 @@ fn snaps_card(a: &App) -> E<'static, Msg> {
     }
     c = c.push(k::fill());
     if let Some(name) = go {
-        c = c.push(container(k::chip(&p, format!("↶ Go back to {name}"), Ch::Acc, Sz::Lg, Some(Msg::GoBack))).center_x(Length::Fill)).push(container(k::mu(&p, "Tonight's setup becomes a snapshot too, so you can come forward again", 11.0)).center_x(Length::Fill));
+        c = c.push(container(crate::nav::chip(&p, format!("↶ Go back to {name}"), Ch::Acc, Sz::Lg, Some(Msg::GoBack))).center_x(Length::Fill)).push(container(k::mu(&p, "Tonight's setup becomes a snapshot too, so you can come forward again", 11.0)).center_x(Length::Fill));
     }
     k::card(&p, scrollable(c).height(Length::Fill))
 }
@@ -1150,14 +1150,14 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     }
     let head = container(column![
         row![k::tag::<Msg>(&p, format!("Crashed {}", hearth_ui::time::when(at as i64)), Tag::Bad), k::tag::<Msg>(&p, into_play, Tag::Dk), k::tag::<Msg>(&p, "Crash log read", Tag::Dk)].spacing(6.0),
-        row![column![tb(title, 28.0, p.text), k::para(p.muted, words, 13.0)].spacing(6.0).width(Length::Fill), k::chip(&p, if fix.is_some() { "Update and play" } else { "Test start without it" }, Ch::Acc, Sz::Lg, Some(Msg::FixStep(if fix.is_some() { 1 } else { 2 }))), k::chip(&p, "Send logs", Ch::Plain, Sz::Lg, Some(Msg::SendLogs))].spacing(10.0).align_y(iced::Center)
+        row![column![tb(title, 28.0, p.text), k::para(p.muted, words, 13.0)].spacing(6.0).width(Length::Fill), crate::nav::chip(&p, if fix.is_some() { "Update and play" } else { "Test start without it" }, Ch::Acc, Sz::Lg, Some(Msg::FixStep(if fix.is_some() { 1 } else { 2 }))), crate::nav::chip(&p, "Send logs", Ch::Plain, Sz::Lg, Some(Msg::SendLogs))].spacing(10.0).align_y(iced::Center)
     ]
     .spacing(8.0))
     .padding(16.0)
     .width(Length::Fill)
     .style(ui::boxed(Pal::mix(p.panel, k::RED, 0.12), p.r(12.0), Some((Pal::mix(p.line, k::RED, 0.4), 1.0))));
     let step = |i: u8, title: String, words: &str, btn: &str| -> E<'static, Msg> {
-        let r = row![container(tb(i.to_string(), 11.0, if i == 1 { p.ink } else { p.text })).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(if i == 1 { p.accent } else { p.panel2 }, 12.0, None)), column![tb(title, 13.0, p.text), k::mu(&p, words.to_string(), 11.0)].width(Length::Fill), k::chip(&p, btn.to_string(), if i == 1 { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::FixStep(i)))].spacing(10.0).align_y(iced::Center);
+        let r = row![container(tb(i.to_string(), 11.0, if i == 1 { p.ink } else { p.text })).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(if i == 1 { p.accent } else { p.panel2 }, 12.0, None)), column![tb(title, 13.0, p.text), k::mu(&p, words.to_string(), 11.0)].width(Length::Fill), crate::nav::chip(&p, btn.to_string(), if i == 1 { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::FixStep(i)))].spacing(10.0).align_y(iced::Center);
         container(r).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(9.0), Some((if i == 1 { p.accent } else { p.line }, 1.0)))).into()
     };
     let last_good = a.detail.snaps.iter().find(|x| !x.crashed && x.at < at as i64).map(snap_name).unwrap_or_else(|| "the last setup".into());
@@ -1215,7 +1215,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let logc = k::card(
         &p,
         column![
-            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), k::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
+            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
             row![container(what).width(Length::FillPortion(1)), container(not_cause).width(Length::FillPortion(1))].spacing(8.0),
             container(scrollable(lines).height(Length::Fill).direction(scrollable::Direction::Both { vertical: scrollable::Scrollbar::default(), horizontal: scrollable::Scrollbar::default() })).padding(10.0).height(Length::Fill).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))),
             k::mu(&p, match a.crash_tab { 1 => format!("Proton's own log · {pname}"), 2 => "What ran in that start: the program, the profile, the script extender's plugins".to_string(), _ => format!("Read from the log {} writes · lines that matter are marked · {}", if c.logger.is_empty() { "the crash logger" } else { "Crash Logger" }, file.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()) }, 11.0)
@@ -1233,13 +1233,13 @@ fn crash_page(a: &App) -> E<'_, Msg> {
         let fixed = fx[f.to_string_lossy().as_ref()]["state"] == "fixed";
         let ready = !fixed && ups.iter().any(|u| cc.suspects.iter().any(|x| logic::mod_with_file(&mods_dir, x).map(|mm| mm.eq_ignore_ascii_case(&s(&u["mod"]))).unwrap_or(false)));
         let (tg, kind) = if fixed { ("Fixed", Tag::Ok) } else if ready { ("Fix ready", Tag::Warn) } else { ("Seen", Tag::Dk) };
-        lately = lately.push(k::click(row![k::dot(if i == 0 && !fixed { k::RED } else { p.muted }, 7.0), column![tb(format!("{} · {}", hearth_ui::time::when(*t2 as i64), m), 12.0, p.text), k::mu(&p, format!("{} · the {here}", a.game().map(|g| g.short()).unwrap_or_default()), 10.0)].width(Length::Fill), k::tag::<Msg>(&p, tg, kind)].spacing(8.0).align_y(iced::Center), Some(Msg::CrashPick(i))));
+        lately = lately.push(crate::nav::click(row![k::dot(if i == 0 && !fixed { k::RED } else { p.muted }, 7.0), column![tb(format!("{} · {}", hearth_ui::time::when(*t2 as i64), m), 12.0, p.text), k::mu(&p, format!("{} · the {here}", a.game().map(|g| g.short()).unwrap_or_default()), 10.0)].width(Length::Fill), k::tag::<Msg>(&p, tg, kind)].spacing(8.0).align_y(iced::Center), Some(Msg::CrashPick(i))));
     }
     for (dn, x) in theirs.iter().take(2) {
         lately = lately.push(row![k::dot(p.muted, 7.0), column![tb(format!("{} · {}", hearth_ui::time::when(x["at"].as_i64().unwrap_or(0)), if s(&x["what"]).is_empty() { s(&x["module"]) } else { s(&x["what"]) }), 12.0, p.text), k::mu(&p, format!("{} · the {dn}", crate::sync::short(&s(&x["game"]))), 10.0)].width(Length::Fill), k::tag::<Msg>(&p, if x["fixed"] == true { "Fixed" } else { "Seen" }, if x["fixed"] == true { Tag::Ok } else { Tag::Dk })].spacing(8.0).align_y(iced::Center));
     }
     let lately = k::card_fit(&p, lately);
-    let send = k::card_fit(&p, column![k::h2::<Msg>(&p, "Send logs"), k::para(p.muted, "Sends this crash log, Proton's log, the mod list and load order, so it can be looked at. Nothing else from the PC.", 11.0), k::input(&p, "Note: what you were doing", &a.note, Msg::Note), k::chip(&p, "Send logs", Ch::Acc, Sz::Lg, Some(Msg::SendLogs))].spacing(8.0));
+    let send = k::card_fit(&p, column![k::h2::<Msg>(&p, "Send logs"), k::para(p.muted, "Sends this crash log, Proton's log, the mod list and load order, so it can be looked at. Nothing else from the PC.", 11.0), k::input(&p, "Note: what you were doing", &a.note, Msg::Note), crate::nav::chip(&p, "Send logs", Ch::Acc, Sz::Lg, Some(Msg::SendLogs))].spacing(8.0));
     let sw = |label: &str, key: &'static str, d: bool| -> E<'static, Msg> {
         let on = a.setting(key, d);
         row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center).into()
@@ -1247,10 +1247,10 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let kind = a.inst()["game"].as_str().unwrap_or("").to_string();
     let get_logger: E<'static, Msg> = match more::crash_logger_page(&kind) {
         Some((_, _, name)) if a.detail.crash_logger => k::mu(&p, format!("{name} is in"), 11.0),
-        Some((_, _, name)) if a.setting("getCrashLogger", true) => row![k::mu1::<Msg>(&p, format!("{name} isn't in yet ·"), 11.0), k::click(t(" Get it", 11.0, p.accent), Some(Msg::GetCrashLogger))].into(),
+        Some((_, _, name)) if a.setting("getCrashLogger", true) => row![k::mu1::<Msg>(&p, format!("{name} isn't in yet ·"), 11.0), crate::nav::click(t(" Get it", 11.0, p.accent), Some(Msg::GetCrashLogger))].into(),
         _ => none(),
     };
-    let when = k::card(&p, column![k::h2::<Msg>(&p, "When a game crashes"), sw("Read the crash log and tell me", "readCrash", true), sw("Show it in Game Mode too", "crashGameMode", true), sw("Get Crash Logger for games that need it", "getCrashLogger", true), get_logger, sw("Fix things by itself", "autoFix", false), k::mu(&p, "Off: every fix waits for you", 11.0), k::cap(&p, "After a fix"), k::para(p.muted, "A test start: the game starts with the mods for 60 seconds; still running and no new crash log → you're told it's fixed.", 11.0), k::chip(&p, if a.testing { "Testing… 60 seconds" } else { "Test start now" }, Ch::Plain, Sz::Md, (!a.testing).then_some(Msg::TestStart))].spacing(8.0));
+    let when = k::card(&p, column![k::h2::<Msg>(&p, "When a game crashes"), sw("Read the crash log and tell me", "readCrash", true), sw("Show it in Game Mode too", "crashGameMode", true), sw("Get Crash Logger for games that need it", "getCrashLogger", true), get_logger, sw("Fix things by itself", "autoFix", false), k::mu(&p, "Off: every fix waits for you", 11.0), k::cap(&p, "After a fix"), k::para(p.muted, "A test start: the game starts with the mods for 60 seconds; still running and no new crash log → you're told it's fixed.", 11.0), crate::nav::chip(&p, if a.testing { "Testing… 60 seconds" } else { "Test start now" }, Ch::Plain, Sz::Md, (!a.testing).then_some(Msg::TestStart))].spacing(8.0));
     let items: Vec<(&'static str, E<'_, Msg>)> = vec![("head", head.into()), ("fix", fixc), ("which", which), ("log", logc), ("lately", lately), ("send", send), ("when", when)];
     hearth_ui::arrange::parts(
         &a.describe,
@@ -1340,18 +1340,18 @@ fn describe_page(a: &App) -> E<'_, Msg> {
     if a.asking {
         talk = talk.push(k::mu(&p, "Hearth AI is thinking (on the Nvidia PC)…", 12.0));
     }
-    let chips = row![k::chip(&p, "Lighter, 70 fps", Ch::Plain, Sz::Md, Some(Msg::Suggest("Lighter, 70 fps".into()))), k::chip(&p, "No grass mods", Ch::Plain, Sz::Md, Some(Msg::Suggest("No grass mods".into()))), k::chip(&p, "Only free sources", Ch::Plain, Sz::Md, Some(Msg::Suggest("Only free sources".into())))].spacing(6.0);
+    let chips = row![crate::nav::chip(&p, "Lighter, 70 fps", Ch::Plain, Sz::Md, Some(Msg::Suggest("Lighter, 70 fps".into()))), crate::nav::chip(&p, "No grass mods", Ch::Plain, Sz::Md, Some(Msg::Suggest("No grass mods".into()))), crate::nav::chip(&p, "Only free sources", Ch::Plain, Sz::Md, Some(Msg::Suggest("Only free sources".into())))].spacing(6.0);
     let say = k::card(
         &p,
         column![
             scrollable(talk).height(Length::Fill),
             chips,
-            k::chip(&p, "Explain the order", Ch::Plain, Sz::Md, Some(Msg::Suggest("Explain the order".into()))),
+            crate::nav::chip(&p, "Explain the order", Ch::Plain, Sz::Md, Some(Msg::Suggest("Explain the order".into()))),
             k::cap(&p, "You can also ask"),
             k::mu(&p, "\"Why does Skyrim stutter in Riften?\"", 11.0),
             k::mu(&p, "\"Make Fallout 4 run on the Ally\"", 11.0),
             k::mu(&p, "\"Give my Valheim the mods my server uses\"", 11.0),
-            row![container(k::input(&p, "Tell it more…", &a.ask, Msg::AskText).on_submit(Msg::Ask)).width(Length::Fill), k::chip(&p, "Speak", Ch::Plain, Sz::Md, Some(Msg::Speak)), k::chip(&p, "Send", Ch::Acc, Sz::Md, Some(Msg::Ask))].spacing(6.0).align_y(iced::Center),
+            row![container(k::input(&p, "Tell it more…", &a.ask, Msg::AskText).on_submit(Msg::Ask)).width(Length::Fill), crate::nav::chip(&p, "Speak", Ch::Plain, Sz::Md, Some(Msg::Speak)), crate::nav::chip(&p, "Send", Ch::Acc, Sz::Md, Some(Msg::Ask))].spacing(6.0).align_y(iced::Center),
             k::mu(&p, "Hearth AI on the Nvidia PC · reads mod pages, your setup and the Ally's numbers · nothing leaves home", 11.0)
         ]
         .spacing(8.0),
@@ -1385,7 +1385,7 @@ fn describe_page(a: &App) -> E<'_, Msg> {
         let home = all.iter().filter(|m| s(&m["source"]).eq_ignore_ascii_case("Home server")).count();
         let nexus = all.iter().filter(|m| s(&m["source"]).eq_ignore_ascii_case("Nexus Mods")).count();
         let fps_w = if fps < 0 { format!("−{} fps", -fps) } else { format!("+{fps} fps") };
-        sc = sc.push(k::fill()).push(row![k::mu1::<Msg>(&p, format!("All in: {fps_w} · {} · {nexus} from Nexus Mods, {home} already on the home server", k::size_words(size as u64)), 11.0), k::fill(), k::click(t("Every file it changes ›", 11.0, p.accent), Some(Msg::SetFiles))]);
+        sc = sc.push(k::fill()).push(row![k::mu1::<Msg>(&p, format!("All in: {fps_w} · {} · {nexus} from Nexus Mods, {home} already on the home server", k::size_words(size as u64)), 11.0), k::fill(), crate::nav::click(t("Every file it changes ›", 11.0, p.accent), Some(Msg::SetFiles))]);
     }
     let set_card = k::card(&p, scrollable(sc).height(Length::Fill));
     let devname = dev.trim_start_matches("the ").to_string();
@@ -1409,7 +1409,7 @@ fn describe_page(a: &App) -> E<'_, Msg> {
     if let Some(free) = rec["free"].as_u64() {
         ally = ally.push(kvl(&p, format!("Space on the {devname}"), format!("{} free", k::size_words(free)), p.muted));
     }
-    ally = ally.push(k::chip(&p, format!("Measure it on the {devname} first"), Ch::Plain, Sz::Md, Some(Msg::Measure)));
+    ally = ally.push(crate::nav::chip(&p, format!("Measure it on the {devname} first"), Ch::Plain, Sz::Md, Some(Msg::Measure)));
     let ally = k::card_fit(&p, ally);
     let pic = |f: &std::path::Path, fallback: &str| -> E<'static, Msg> {
         if f.is_file() {
@@ -1427,8 +1427,8 @@ fn describe_page(a: &App) -> E<'_, Msg> {
             box_note(&p, "Where Hearth AI runs", "On the Nvidia PC (Colibri). From the Ally it asks the PC over Hearth Link; with the PC off, Describe it waits.", p.muted),
             box_note(&p, "Nothing installed until you say.", format!("It goes into a new profile{}. A snapshot comes first.", if profile.is_empty() { String::new() } else { format!(", \"{profile}\"") }), k::GREEN),
             k::fill(),
-            k::chip(&p, format!("Install the {count} mods"), Ch::Acc, Sz::Lg, (count > 0).then_some(Msg::InstallSet)),
-            row![k::chip(&p, "Change something", Ch::Plain, Sz::Lg, Some(Msg::Suggest("Change something: ".into()))), k::chip(&p, "Save for later", Ch::Plain, Sz::Lg, Some(Msg::SaveLater))].spacing(8.0)
+            crate::nav::chip(&p, format!("Install the {count} mods"), Ch::Acc, Sz::Lg, (count > 0).then_some(Msg::InstallSet)),
+            row![crate::nav::chip(&p, "Change something", Ch::Plain, Sz::Lg, Some(Msg::Suggest("Change something: ".into()))), crate::nav::chip(&p, "Save for later", Ch::Plain, Sz::Lg, Some(Msg::SaveLater))].spacing(8.0)
         ]
         .spacing(10.0),
     );
@@ -1487,7 +1487,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
     let modded: Vec<&&back::Game> = games.iter().filter(|g| g.mods > 0 || g.inst.is_some() || g.beacon).collect();
     let total: usize = modded.iter().map(|g| g.mods).sum();
     let insts = a.instances["instances"].as_array().map(|x| x.len()).unwrap_or(0);
-    let head = row![column![k::h1::<Msg>(&p, "Every game, one place"), k::mu(&p, format!("{} games · {} mods · {insts} organizer instances · each game modded the way its players do it", modded.len(), commas(total as u64)), 12.0)].spacing(4.0), k::fill(), k::chip(&p, "Check every game", Ch::Plain, Sz::Lg, Some(Msg::CheckAll)), k::chip(&p, "+ Add a game", Ch::Acc, Sz::Lg, Some(Msg::Go(Page::Organizer)))].spacing(10.0).align_y(iced::Center);
+    let head = row![column![k::h1::<Msg>(&p, "Every game, one place"), k::mu(&p, format!("{} games · {} mods · {insts} organizer instances · each game modded the way its players do it", modded.len(), commas(total as u64)), 12.0)].spacing(4.0), k::fill(), crate::nav::chip(&p, "Check every game", Ch::Plain, Sz::Lg, Some(Msg::CheckAll)), crate::nav::chip(&p, "+ Add a game", Ch::Acc, Sz::Lg, Some(Msg::Go(Page::Organizer)))].spacing(10.0).align_y(iced::Center);
     let ups = a.updates["updates"].as_array().cloned().unwrap_or_default();
     let mut grid = Column::new().spacing(12.0);
     for chunk in modded.chunks(4).take(3) {
@@ -1503,7 +1503,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
             }
             let card = column![
                 top,
-                container(column![row![tb(format!("{} mods", g.mods), 16.0, p.text), k::fill(), devs].align_y(iced::Center), row![k::dot(health.0, 7.0), t(health.1, 11.0, p.muted)].spacing(6.0).align_y(iced::Center), fw_line(a, g), row![k::chip(&p, "▶ Play modded", Ch::Acc, Sz::Md, Some(Msg::PickGame(g.key.clone()))), k::chip(&p, "Mods", Ch::Plain, Sz::Md, Some(Msg::PickGame(g.key.clone())))].spacing(6.0)].spacing(5.0)).padding(12.0)
+                container(column![row![tb(format!("{} mods", g.mods), 16.0, p.text), k::fill(), devs].align_y(iced::Center), row![k::dot(health.0, 7.0), t(health.1, 11.0, p.muted)].spacing(6.0).align_y(iced::Center), fw_line(a, g), row![crate::nav::chip(&p, "▶ Play modded", Ch::Acc, Sz::Md, Some(Msg::PickGame(g.key.clone()))), crate::nav::chip(&p, "Mods", Ch::Plain, Sz::Md, Some(Msg::PickGame(g.key.clone())))].spacing(6.0)].spacing(5.0)).padding(12.0)
             ];
             let on = g.key == a.pick;
             r = r.push(container(card).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))));
@@ -1520,9 +1520,9 @@ fn every_page(a: &App) -> E<'_, Msg> {
     for g in games.iter().filter(|g| g.mods == 0 && g.inst.is_none() && !g.beacon).take(4) {
         let lib = &g.lib;
         let kind = hearth_gaming::organizer::kinds::KINDS.iter().find(|k2| Some(k2.steam) == lib["steamApp"].as_u64()).map(|k2| format!("works like {}'s", k2.names[0])).unwrap_or_else(|| "mods into its folder".into());
-        found = found.push(row![thumb(&g.title, 30.0), column![tb(g.title.clone(), 12.0, p.text), k::mu(&p, format!("{} · {kind}", s(&lib["source"])), 10.0)].width(Length::Fill), k::chip(&p, "Set up mods", Ch::Plain, Sz::Sm, Some(Msg::SetUp(g.key.clone())))].spacing(8.0).align_y(iced::Center));
+        found = found.push(row![thumb(&g.title, 30.0), column![tb(g.title.clone(), 12.0, p.text), k::mu(&p, format!("{} · {kind}", s(&lib["source"])), 10.0)].width(Length::Fill), crate::nav::chip(&p, "Set up mods", Ch::Plain, Sz::Sm, Some(Msg::SetUp(g.key.clone())))].spacing(8.0).align_y(iced::Center));
     }
-    found = found.push(row![k::mu1::<Msg>(&p, "Scans Steam, Heroic, Lutris, Hearth's library and Beacon each start ·", 11.0), k::click(t(" Not a game? Hide it", 11.0, p.accent), games.iter().find(|g| g.mods == 0).map(|g| Msg::HideGame(g.key.clone())))]);
+    found = found.push(row![k::mu1::<Msg>(&p, "Scans Steam, Heroic, Lutris, Hearth's library and Beacon each start ·", 11.0), crate::nav::click(t(" Not a game? Hide it", 11.0, p.accent), games.iter().find(|g| g.mods == 0).map(|g| Msg::HideGame(g.key.clone())))]);
     found = found.push(container(row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 18.0), tb("Updates in the Hearth Store", 12.0, p.text), k::mu1::<Msg>(&p, "· Mod Manager is its own Store app · up to date", 11.0)].spacing(8.0).align_y(iced::Center)).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))));
     let found = k::card(&p, found);
     let mut dev = Column::new().spacing(4.0).push(heading(&p, "On your other devices", k::mu1(&p, "same mods, each download once", 11.0)));
@@ -1537,7 +1537,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
     if a.devices.is_empty() {
         dev = dev.push(k::mu(&p, if crate::sync::root().is_some() { "None of your other devices has opened the Mod Manager yet: they show here once they have." } else { "Your devices meet in your home server's Mods folder: set up Hearth's home server (Settings › Home server)." }, 11.0));
     }
-    dev = dev.push(gap(6.0)).push(row![t("Send a game's mods to a device", 12.0, p.text), k::fill(), k::chip(&p, "Choose…", Ch::Plain, Sz::Sm, (!a.devices.is_empty()).then_some(Msg::FindPop("send")))].align_y(iced::Center)).push(k::mu(&p, "Saves made with mods go along with the profile · settings stay each device's own", 11.0));
+    dev = dev.push(gap(6.0)).push(row![t("Send a game's mods to a device", 12.0, p.text), k::fill(), crate::nav::chip(&p, "Choose…", Ch::Plain, Sz::Sm, (!a.devices.is_empty()).then_some(Msg::FindPop("send")))].align_y(iced::Center)).push(k::mu(&p, "Saves made with mods go along with the profile · settings stay each device's own", 11.0));
     let dev = k::card(&p, dev);
     let srv = sources::home_server();
     let kept = a.server.0;
@@ -1550,7 +1550,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
     let accounts = k::card_fit(
         &p,
         column![
-            heading(&p, "Accounts", k::click(t("Manage", 11.0, p.accent), Some(Msg::Go(Page::Accounts)))),
+            heading(&p, "Accounts", crate::nav::click(t("Manage", 11.0, p.accent), Some(Msg::Go(Page::Accounts)))),
             acct("nexus", nexus_name, has("nexus")),
             acct("modio", if has("modio") { "key kept in the keyring".into() } else { "no key yet".into() }, has("modio")),
             acct("curseforge", if has("curseforge") { "a key from the keyring".into() } else { "Hearth's own app key (applying)".into() }, has("curseforge")),
@@ -1588,7 +1588,7 @@ fn modlists_page(a: &App) -> E<'_, Msg> {
     }
     let lists = a.modlists["gallery"]["lists"].as_array().or(a.modlists["gallery"].as_array()).cloned().unwrap_or_default();
     for (i, l) in lists.iter().enumerate().take(40) {
-        c = c.push(row![thumb(&s(&l["game"]), 28.0), column![tb(s(&l["title"]), 13.0, p.text), k::mu(&p, format!("{} · {}", s(&l["game"]), s(&l["author"])), 11.0)].width(Length::Fill), k::chip(&p, "Install the list", Ch::Plain, Sz::Sm, Some(Msg::SetInstall(i)))].spacing(10.0).align_y(iced::Center));
+        c = c.push(row![thumb(&s(&l["game"]), 28.0), column![tb(s(&l["title"]), 13.0, p.text), k::mu(&p, format!("{} · {}", s(&l["game"]), s(&l["author"])), 11.0)].width(Length::Fill), crate::nav::chip(&p, "Install the list", Ch::Plain, Sz::Sm, Some(Msg::SetInstall(i)))].spacing(10.0).align_y(iced::Center));
     }
     if lists.is_empty() {
         c = c.push(k::mu(&p, "The gallery comes from the Wabbajack engine (Settings › Get the Wabbajack engine).", 12.0));
@@ -1601,11 +1601,11 @@ fn organizer_page(a: &App) -> E<'_, Msg> {
     let mut c = Column::new().spacing(8.0).push(k::h1::<Msg>(&p, "Organizer instances")).push(k::mu(&p, "Hearth Mod Organizer: works like Mod Organizer 2 and reads and writes its files, so an instance opens in both.", 12.0));
     for i in a.instances["instances"].as_array().cloned().unwrap_or_default() {
         let key = if s(&i["libraryId"]).is_empty() { format!("instance:{}", s(&i["id"])) } else { s(&i["libraryId"]) };
-        c = c.push(row![thumb(&s(&i["title"]), 28.0), column![tb(s(&i["title"]), 13.0, p.text), k::mu(&p, format!("{} mods · {} on · {}", n(&i["mods"]), n(&i["modsOn"]), s(&i["dir"])), 11.0)].width(Length::Fill), k::chip(&p, "Open", Ch::Plain, Sz::Sm, Some(Msg::PickGame(key)))].spacing(10.0).align_y(iced::Center));
+        c = c.push(row![thumb(&s(&i["title"]), 28.0), column![tb(s(&i["title"]), 13.0, p.text), k::mu(&p, format!("{} mods · {} on · {}", n(&i["mods"]), n(&i["modsOn"]), s(&i["dir"])), 11.0)].width(Length::Fill), crate::nav::chip(&p, "Open", Ch::Plain, Sz::Sm, Some(Msg::PickGame(key)))].spacing(10.0).align_y(iced::Center));
     }
     c = c.push(gap(10.0)).push(k::cap(&p, "Make one for a game"));
     for g in a.games.iter().filter(|g| g.inst.is_none() && !g.beacon).take(12) {
-        c = c.push(row![t(g.title.clone(), 12.0, p.text), k::fill(), k::chip(&p, "Set up mods", Ch::Plain, Sz::Sm, Some(Msg::SetUp(g.key.clone())))].align_y(iced::Center));
+        c = c.push(row![t(g.title.clone(), 12.0, p.text), k::fill(), crate::nav::chip(&p, "Set up mods", Ch::Plain, Sz::Sm, Some(Msg::SetUp(g.key.clone())))].align_y(iced::Center));
     }
     container(scrollable(c)).padding(20.0).into()
 }
@@ -1624,9 +1624,9 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, id), tb(name.to_string(), 14.0, p.text), k::fill(), k::tag::<Msg>(&p, if has(id) { "Ready" } else { "Not yet" }, if has(id) { Tag::Ok } else { Tag::Warn })].spacing(8.0).align_y(iced::Center)).push(k::para(p.muted, words.to_string(), 12.0));
         if id != "thunderstore" {
             if a.key_for == id {
-                r = r.push(row![container(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey)).width(Length::Fill), k::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                r = r.push(row![container(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey)).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
             } else {
-                r = r.push(k::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
+                r = r.push(crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
             }
         }
         c = c.push(k::card_fit(&p, r));
@@ -1641,11 +1641,11 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         }
         let pid: &'static str = match id { "loverslab" => "loverslab", "mega" => "mega", _ => "google" };
         if signed {
-            r = r.push(k::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut(pid))));
+            r = r.push(crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut(pid))));
         } else if id == "mega" {
-            r = r.push(row![container(k::input(&p, "MEGA email", &a.mega.0, Msg::MegaEmail)).width(Length::Fill), container(hearth_oss::w::secret_input(&p, "MEGA password", &a.mega.1, Msg::MegaPass, Msg::MegaGo)).width(Length::Fill), k::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::MegaGo))].spacing(8.0));
+            r = r.push(row![container(k::input(&p, "MEGA email", &a.mega.0, Msg::MegaEmail)).width(Length::Fill), container(hearth_oss::w::secret_input(&p, "MEGA password", &a.mega.1, Msg::MegaPass, Msg::MegaGo)).width(Length::Fill), crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::MegaGo))].spacing(8.0));
         } else {
-            r = r.push(k::chip(&p, format!("Sign in to {name}"), Ch::Plain, Sz::Md, Some(Msg::SignIn(pid))));
+            r = r.push(crate::nav::chip(&p, format!("Sign in to {name}"), Ch::Plain, Sz::Md, Some(Msg::SignIn(pid))));
         }
         c = c.push(k::card_fit(&p, r));
     }
@@ -1684,7 +1684,7 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
     let pill = |s2: &str| -> E<'static, Msg> { container(tb(s2.to_string(), 12.0, p.bg)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(p.text, 6.0, None)).into() };
     let mut tabrow = Row::new().spacing(18.0).align_y(iced::Center).push(pill("LB"));
     for (l, on, m) in tabs {
-        tabrow = tabrow.push(k::click(container(t(l, 18.0, if on { p.ink } else { p.muted })).padding(k::pad(8.0, 16.0, 8.0, 16.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
+        tabrow = tabrow.push(crate::nav::click(container(t(l, 18.0, if on { p.ink } else { p.muted })).padding(k::pad(8.0, 16.0, 8.0, 16.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
     }
     tabrow = tabrow.push(pill("RB"));
     let head = row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 34.0), column![tb(g.title.clone(), 30.0, p.text), t(format!("Mods · {} · {} mods · on the TV", a.profile(), g.mods), 14.0, p.muted)], k::fill(), tabrow].spacing(14.0).align_y(iced::Center);
@@ -1700,7 +1700,7 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
         hc = hc.push(row![k::dot(*c, 10.0), t(title.clone(), 16.0, p.text)].spacing(10.0).align_y(iced::Center));
     }
     hc = hc.push(row![pill("Y"), t("Fix both", 14.0, p.text)].spacing(8.0).align_y(iced::Center));
-    let play = container(column![k::cap::<Msg>(&p, "Ready to play"), tb("Play modded", 26.0, p.text), k::para(p.muted, "Starts with the script extender · the mods are a layer over the game while it runs", 13.0), k::click(container(tb("▶  Play modded", 18.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(52.0)).style(ui::boxed(p.accent, 12.0, None)), Some(Msg::Play))].spacing(8.0)).padding(18.0).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.08), 14.0, Some((p.accent, 1.5))));
+    let play = container(column![k::cap::<Msg>(&p, "Ready to play"), tb("Play modded", 26.0, p.text), k::para(p.muted, "Starts with the script extender · the mods are a layer over the game while it runs", 13.0), crate::nav::click(container(tb("▶  Play modded", 18.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(52.0)).style(ui::boxed(p.accent, 12.0, None)), Some(Msg::Play))].spacing(8.0)).padding(18.0).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.08), 14.0, Some((p.accent, 1.5))));
     let picked = a.mods().iter().find(|m| m["id"].as_str() == Some(a.picked.as_str())).cloned().unwrap_or(Value::Null);
     let moving = container(column![
         k::cap::<Msg>(&p, format!("Moving {}", s(&picked["name"]))),
@@ -1710,7 +1710,7 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
         t(format!("loses to {}", picked["conflicts"]["losesTo"].as_array().map(|x| x.iter().take(2).map(s).collect::<Vec<_>>().join(", ")).unwrap_or_default()), 14.0, k::RED),
         k::fill(),
         k::mu(&p, "↑ ↓ to move · A to drop · B puts it back · the conflict lens follows as it moves", 12.0),
-        row![k::mu1::<Msg>(&p, "Made of blocks · hold Y to", 12.0), k::click(t(" Edit layout", 12.0, p.accent), Some(Msg::Describe(hearth_ui::arrange::edit_layout())))]
+        row![k::mu1::<Msg>(&p, "Made of blocks · hold Y to", 12.0), crate::nav::click(t(" Edit layout", 12.0, p.accent), Some(Msg::Describe(hearth_ui::arrange::edit_layout())))]
     ]
     .spacing(8.0))
     .padding(18.0)
@@ -1900,5 +1900,5 @@ fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
         "beacon" => "Get Edain".to_string(),
         _ => format!("Get {}", s(&f["name"])),
     };
-    row![container(k::mu1::<Msg>(&p, words, 11.0)).width(Length::Fill), k::chip(&p, label, Ch::Plain, Sz::Sm, Some(Msg::GetFw(g.key.clone())))].spacing(6.0).align_y(iced::Center).into()
+    row![container(k::mu1::<Msg>(&p, words, 11.0)).width(Length::Fill), crate::nav::chip(&p, label, Ch::Plain, Sz::Sm, Some(Msg::GetFw(g.key.clone())))].spacing(6.0).align_y(iced::Center).into()
 }

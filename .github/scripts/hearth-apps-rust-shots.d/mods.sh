@@ -50,6 +50,7 @@ mm mods-08-every-game "$MM" --page every
 mm mods-10-accounts "$MM" --page accounts
 mm mods-11-modlists "$MM" --page modlists
 SHOT_WAIT=6 mm mods-12-conversions "$MM" --page conversions
+HEARTH_SHOT_NAV=3 SHOT_WAIT=6 mm mods-13-controller "$MM" --page conversions
 SHOT_WAIT=4.5 mm mods-09-editing env HEARTH_ARRANGE_OPEN=mods:game HEARTH_STUDIO_STAGE=mods:none "$MM" --game steam:489830
 
 # This PC's own note was written to the home server for the other devices (sync.rs)

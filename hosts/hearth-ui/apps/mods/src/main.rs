@@ -15,6 +15,7 @@
 mod back;
 mod conv;
 mod frameworks;
+mod nav;
 mod sets;
 mod logic;
 mod more;
@@ -311,6 +312,11 @@ pub struct App {
     pub fw: Value,
     pub wsets: Vec<Value>,
     pub sets_pending: bool,
+    /// The controller's focus (nav.rs): shown once a controller is used.
+    pub nav_on: bool,
+    pub focus: usize,
+    /// On a game's page: Left / Right went to its buttons (A presses the focused one), Up / Down back to the list.
+    pub nav_buttons: bool,
     pub asking: bool,
     // accounts
     pub key_for: &'static str,
@@ -391,6 +397,10 @@ impl App {
             fw: Value::Null,
             wsets: Vec::new(),
             sets_pending: sets::pending(),
+            // CI's pictures of the controller's focus (HEARTH_SHOT_NAV=<place>)
+            nav_on: std::env::var("HEARTH_SHOT_NAV").is_ok(),
+            focus: std::env::var("HEARTH_SHOT_NAV").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            nav_buttons: false,
             asking: false,
             key_for: "",
             key_text: String::new(),
@@ -507,7 +517,44 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Conv(act) => return conv::update(a, act),
         Msg::Theme => a.p = hearth_ui::theme::load(),
-        Msg::Pad(b) => return pages::pad(a, b),
+        Msg::Pad(b) => {
+            use pad::Button as B;
+            a.nav_on = true;
+            let (places, dialog) = nav::places();
+            let (lo, hi) = nav::range(places.len(), dialog);
+            if a.focus < lo || a.focus >= hi.max(lo + 1) {
+                a.focus = lo;
+            }
+            if a.page == Page::Game {
+                if matches!(b, B::Left | B::Right) {
+                    a.nav_buttons = true;
+                } else if matches!(b, B::Up | B::Down) {
+                    a.nav_buttons = false;
+                }
+            }
+            let list_keys = a.page == Page::Game && a.pop.is_none() && (matches!(b, B::Up | B::Down | B::X) || (b == B::A && !a.nav_buttons));
+            match b {
+                _ if list_keys => return pages::pad(a, b),
+                B::Lb | B::Rb => {
+                    let order: Vec<Page> = SECTIONS.iter().map(|x| x.0).collect();
+                    let at = order.iter().position(|x| *x == a.page).unwrap_or(0);
+                    let next = if b == B::Rb { (at + 1) % order.len() } else { (at + order.len() - 1) % order.len() };
+                    a.focus = 0;
+                    return update(a, Msg::Go(order[next]));
+                }
+                B::Up | B::Left | B::Down | B::Right => {
+                    let d = if matches!(b, B::Up | B::Left) { -1 } else { 1 };
+                    a.focus = lo + nav::step(a.focus - lo, d, hi - lo);
+                }
+                B::A => {
+                    if let Some((_, m)) = places.get(a.focus).cloned() {
+                        return update(a, m);
+                    }
+                }
+                B::B if a.pop.is_some() => a.pop = None,
+                _ => return pages::pad(a, b),
+            }
+        }
         Msg::Tick => {
             if a.sets_pending {
                 // a set's downloads go into its profile as they finish
@@ -651,6 +698,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Go(p) => {
+            if a.page != p {
+                a.focus = 0;
+            }
             a.page = p;
             a.pop = None;
             match p {
@@ -1708,7 +1758,7 @@ fn side(a: &App) -> E<'_, Msg> {
         }
     }
     let store = column![row![k::dot(p.accent, 7.0), t("Updates in the Hearth Store", 12.0, p.text)].spacing(6.0).align_y(iced::Center), k::mu(&p, "our Mod Manager is its own Store app", 11.0)].spacing(2.0);
-    let edit = row![k::mu1::<Msg>(&p, "Made of blocks ·", 11.0), k::click(t("Edit layout", 11.0, p.accent), Some(Msg::Describe(hearth_ui::arrange::edit_layout())))].spacing(4.0).align_y(iced::Center);
+    let edit = row![k::mu1::<Msg>(&p, "Made of blocks ·", 11.0), crate::nav::click(t("Edit layout", 11.0, p.accent), Some(Msg::Describe(hearth_ui::arrange::edit_layout())))].spacing(4.0).align_y(iced::Center);
     let body = hearth_ui::arrange::parts(
         &a.describe,
         &p,
@@ -1756,6 +1806,7 @@ fn credit(a: &App) -> &'static str {
 
 fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
+    nav::begin(a.nav_on && (a.page != Page::Game || a.nav_buttons || a.pop.is_some()), a.focus, &p);
     studio_values(a);
     if a.tv {
         return pages::tv(a);
@@ -1774,7 +1825,7 @@ fn view(a: &App) -> Element<'_, Msg> {
             ("Look for games again".to_string(), false, Msg::Reload),
             ("Open in Mod Organizer 2 (under Proton)".to_string(), false, Msg::Open(String::new())),
         ];
-        body = ui::dialog(body, k::chooser(&p, a.game().map(|g| g.title.clone()).unwrap_or_default(), opts, Msg::More), Some(Msg::More));
+        body = ui::dialog(body, crate::nav::chooser(&p, a.game().map(|g| g.title.clone()).unwrap_or_default(), opts, Msg::More), Some(Msg::More));
     }
     match a.pop {
         Some("games") => {
@@ -1782,11 +1833,11 @@ fn view(a: &App) -> Element<'_, Msg> {
             for g in a.games.iter().filter(|g| g.mods > 0 || g.inst.is_some()) {
                 opts.push((g.title.clone(), a.find_game == g.title, Msg::FindGame(g.title.clone())));
             }
-            body = ui::dialog(body, k::chooser(&p, "Search for", opts, Msg::FindPop("games")), Some(Msg::FindPop("games")));
+            body = ui::dialog(body, crate::nav::chooser(&p, "Search for", opts, Msg::FindPop("games")), Some(Msg::FindPop("games")));
         }
         Some("order") => {
             let opts = pages::ORDERS.iter().enumerate().map(|(i, o)| (o.to_string(), a.find_order == i as u8, Msg::FindOrder(i as u8))).collect();
-            body = ui::dialog(body, k::chooser(&p, "Order", opts, Msg::FindPop("order")), Some(Msg::FindPop("order")));
+            body = ui::dialog(body, crate::nav::chooser(&p, "Order", opts, Msg::FindPop("order")), Some(Msg::FindPop("order")));
         }
         Some("setfiles") => {
             body = ui::dialog(body, pages::set_files_view(a), Some(Msg::FindPop("setfiles")));
@@ -1794,7 +1845,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         Some("send") => {
             let g = a.game().map(|g| g.title.clone()).unwrap_or_default();
             let opts = a.devices.iter().filter_map(|d| d["name"].as_str()).map(|n| (format!("{n}: {g}'s {} profile", a.profile()), false, Msg::SendGame(n.to_string()))).collect();
-            body = ui::dialog(body, k::chooser(&p, format!("Send {g}'s mods to"), opts, Msg::FindPop("send")), Some(Msg::FindPop("send")));
+            body = ui::dialog(body, crate::nav::chooser(&p, format!("Send {g}'s mods to"), opts, Msg::FindPop("send")), Some(Msg::FindPop("send")));
         }
         _ => {}
     }
