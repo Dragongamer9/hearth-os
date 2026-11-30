@@ -843,7 +843,22 @@ fn find_page(a: &App) -> E<'_, Msg> {
     // whole sets: Wabbajack's gallery (Nexus Collections, Thunderstore packs and CurseForge modpacks show with their source when found)
     let lists = a.sets["lists"].as_array().or(a.sets.as_array()).cloned().unwrap_or_default();
     let mut sets = Row::new().spacing(10.0);
-    for (i, l) in lists.iter().take(4).enumerate() {
+    // the four kinds (sets.rs): Nexus Collection, Wabbajack list, Thunderstore pack, CurseForge modpack
+    for (i, c) in a.wsets.iter().enumerate() {
+        let card = column![
+            stack![banner(&s(&c["game"]), 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, s(&c["label"]), Tag::Dk)).padding(8.0)],
+            tb(ui::fit(&s(&c["title"]), 26), 15.0, p.text),
+            k::mu(&p, [s(&c["game"]), s(&c["size"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
+            k::mu(&p, s(&c["have"]), 11.0),
+            k::chip(&p, s(&c["install"]), Ch::Acc, Sz::Md, Some(Msg::WSetInstall(i)))
+        ]
+        .spacing(5.0);
+        sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+    }
+    if a.sets_pending {
+        sets = sets.push(column![k::mu(&p, "A set is going in", 11.0), k::chip(&p, "Next file ›", Ch::Plain, Sz::Md, Some(Msg::SetNext))].spacing(4.0));
+    }
+    for (i, l) in lists.iter().take(if a.wsets.is_empty() { 4 } else { 0 }).enumerate() {
         let title = s(&l["title"]);
         let card = column![
             stack![banner(&s(&l["game"]), 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, "Wabbajack list", Tag::Dk)).padding(8.0)],

@@ -150,7 +150,7 @@ pub fn details(h: Hit, key: String, own: std::collections::BTreeMap<String, Stri
     (needs, files, clash)
 }
 
-fn get(url: &str, headers: &[(&str, &str)]) -> Result<Value, String> {
+pub(crate) fn get(url: &str, headers: &[(&str, &str)]) -> Result<Value, String> {
     let (code, _, body) = nexus::curl_get(url, headers, 25)?;
     if code == 401 || code == 403 {
         return Err("needs a key".into());
@@ -161,12 +161,12 @@ fn get(url: &str, headers: &[(&str, &str)]) -> Result<Value, String> {
     serde_json::from_str(&body).map_err(|e| e.to_string())
 }
 
-fn enc(s: &str) -> String {
+pub(crate) fn enc(s: &str) -> String {
     nexus::urlencode(s)
 }
 
 /// Thunderstore's community for a game ("Valheim" → valheim).
-fn community(title: &str) -> String {
+pub(crate) fn community(title: &str) -> String {
     title.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect::<String>().split('-').filter(|s| !s.is_empty()).collect::<Vec<_>>().join("-")
 }
 

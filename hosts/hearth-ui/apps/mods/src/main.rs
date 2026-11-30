@@ -15,6 +15,7 @@
 mod back;
 mod conv;
 mod frameworks;
+mod sets;
 mod logic;
 mod more;
 mod pad;
@@ -91,6 +92,11 @@ pub enum Msg {
     World(Result<(Vec<Game>, Value), String>),
     /// Each game's own mod loader (frameworks.rs): what's in, and putting one in
     Fw(Value),
+    /// Whole sets (sets.rs): the four cards, installing one, the next file by hand, sets' downloads going in
+    WSets(Vec<Value>),
+    WSetInstall(usize),
+    SetNext,
+    SetsIn(Option<String>),
     GetFw(String),
     FwDone(Result<String, String>, Value),
     Detail(Box<Detail>),
@@ -303,6 +309,8 @@ pub struct App {
     pub talk: Value,
     pub set_files: Value,
     pub fw: Value,
+    pub wsets: Vec<Value>,
+    pub sets_pending: bool,
     pub asking: bool,
     // accounts
     pub key_for: &'static str,
@@ -381,6 +389,8 @@ impl App {
             talk: back::read_own("describe.json"),
             set_files: Value::Null,
             fw: Value::Null,
+            wsets: Vec::new(),
+            sets_pending: sets::pending(),
             asking: false,
             key_for: "",
             key_text: String::new(),
@@ -499,6 +509,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Theme => a.p = hearth_ui::theme::load(),
         Msg::Pad(b) => return pages::pad(a, b),
         Msg::Tick => {
+            if a.sets_pending {
+                // a set's downloads go into its profile as they finish
+                return Task::perform(back::work(sets::install_finished), Msg::SetsIn);
+            }
             if a.page == Page::Conversions {
                 return conv::refresh_task();
             }
@@ -536,6 +550,52 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return Task::batch([a.reload_detail(), Task::perform(back::work(move || frameworks::work_status(&gs)), Msg::Fw)]);
         }
         Msg::Fw(v) => a.fw = v,
+        Msg::WSets(v) => a.wsets = v,
+        Msg::SetsIn(w) => {
+            a.sets_pending = sets::pending();
+            if let Some(w) = w {
+                a.said = w;
+                return a.reload_detail();
+            }
+        }
+        Msg::SetNext => match sets::next_by_hand() {
+            Some(u) => {
+                let _ = hearth_gaming::guided::open_in_browser(&u);
+                a.said = "Its page is open: press Mod Manager Download, then Next file › for the one after.".into();
+            }
+            None => a.said = "No more files to press for.".into(),
+        },
+        Msg::WSetInstall(i) => {
+            let Some(c) = a.wsets.get(i).cloned() else { return Task::none() };
+            let kind = c["kind"].as_str().unwrap_or("").to_string();
+            match kind.as_str() {
+                "wabbajack" => return update(a, Msg::SetInstall(c["index"].as_u64().unwrap_or(0) as usize)),
+                "curseforge" if c["needsKey"] == true => return update(a, Msg::Go(Page::Accounts)),
+                _ => {}
+            }
+            let key = c["gameKey"].as_str().unwrap_or("").to_string();
+            let g = a.games.iter().find(|g| g.key == key).cloned();
+            a.said = format!("Installing {}…", c["title"].as_str().unwrap_or("the set"));
+            return Task::perform(
+                async move {
+                    let cf = hearth_oss::secret::lookup("hearth-mods", "curseforge").await;
+                    back::work(move || match kind.as_str() {
+                        "nexus" => {
+                            let inst = g.as_ref().and_then(|g| g.inst_id()).ok_or("That game has no organizer instance yet.".to_string())?;
+                            sets::install_nexus(&inst, &key, c["domain"].as_str().unwrap_or(""), c["slug"].as_str().unwrap_or(""))
+                        }
+                        "thunderstore" => {
+                            let dir = g.as_ref().and_then(|g| g.lib["install"].as_str().map(std::path::PathBuf::from)).ok_or("The game's folder isn't known.".to_string())?;
+                            sets::install_thunderstore(&dir, c["ns"].as_str().unwrap_or(""), c["name"].as_str().unwrap_or(""))
+                        }
+                        "curseforge" => sets::install_curseforge(&cf, c["id"].as_u64().unwrap_or(0), c["fileId"].as_u64().unwrap_or(0)),
+                        _ => Err("Nothing to install.".into()),
+                    })
+                    .await
+                },
+                |r| Msg::FwDone(r, Value::Null),
+            );
+        }
         Msg::GetFw(key) => {
             let Some(g) = a.games.iter().find(|g| g.key == key).cloned() else { return Task::none() };
             let Some(fw) = frameworks::for_game(&g.title, g.lib["steamApp"].as_u64(), g.beacon) else { return Task::none() };
@@ -553,7 +613,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             );
         }
         Msg::FwDone(r, st) => {
-            a.fw = st;
+            if !st.is_null() {
+                a.fw = st;
+            }
+            a.sets_pending = sets::pending();
             a.said = r.unwrap_or_else(|e| e);
         }
         Msg::Detail(d) => {
@@ -591,7 +654,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.page = p;
             a.pop = None;
             match p {
-                Page::Find if a.sets.is_null() => return Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Sets),
+                Page::Find => return Task::batch([if a.sets.is_null() { Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Sets) } else { Task::none() }, wsets_task(a)]),
                 Page::Modlists => return Task::batch([Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists), Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets)]),
                 Page::Downloads => return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads),
                 Page::Every => return Task::batch([Task::perform(back::work(sync::server_files), Msg::Server), Task::perform(back::work(sync::others), Msg::Devices)]),
@@ -1820,7 +1883,7 @@ fn studio_values(a: &App) {
 
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad)];
-    if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.tv {
+    if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
@@ -1852,4 +1915,26 @@ fn main() -> iced::Result {
     hearth_gaming::mods_app::become_worker();
     let w = app::window("hearth-mods", (1600.0, 960.0), (1024.0, 640.0));
     iced::application(App::new, update, view).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+/// The whole sets' cards for your games (sets.rs), off the window's thread.
+fn wsets_task(a: &App) -> Task<Msg> {
+    let games: Vec<(String, String, Option<u64>, String, bool)> = a
+        .games
+        .iter()
+        .map(|g| {
+            let steam = g.lib["steamApp"].as_u64();
+            let domain = hearth_gaming::nexus::STEAM_DOMAINS.iter().find(|d| Some(d.0) == steam).map(|d| d.1.to_string()).unwrap_or_default();
+            (g.key.clone(), g.title.clone(), steam, domain, g.inst.is_some())
+        })
+        .collect();
+    let wj = a.sets.clone();
+    let mine = vec![(a.pick.clone(), a.mods().iter().filter_map(|m| m["nexusId"].as_u64()).collect::<Vec<u64>>())];
+    Task::perform(
+        async move {
+            let cf = hearth_oss::secret::lookup("hearth-mods", "curseforge").await;
+            back::work(move || sets::look(games, wj, mine, cf)).await
+        },
+        Msg::WSets,
+    )
 }
