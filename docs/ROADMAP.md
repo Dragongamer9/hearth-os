@@ -22,6 +22,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   Play on it from here pairs Moonlight with no PIN, and the VNC remote desktop asks your own devices for no password.
   Ships as Store updates of Hearth Link, Mantel, Mantel in Rust's Settings and the Hearth app; docs/HEARTH-LINK.md
   "Your Tailscale devices". Branch `feature/tailscale-trust` (needs testing on a device)
+- [ ] Remote desktop's VNC server in Rust (the owner, Nov 30: "Yeah", to moving the Python helpers that can be Rust):
+  hearth-vnc (VeNCrypt, the portal's screen, ZRLE tiles, the virtual keyboard and mouse) rewritten in Rust for a
+  faster screen, same settings file (remote-vnc.json) and the same rules (Tailscale or home only, lockout, your own
+  Tailscale devices with no password). Ships as a Store part with the Python one kept as its fallback (red flag 2).
+- [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
+  devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
+  Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.
 - [ ] Steam games started from Hearth Game Mode (the owner, Nov 29: "sometime steam would open the game sorta normal and
   some times steam would start in big picture mode, sometimes steam would open and the game would not"): Steam is
   asked again when the game hasn't started (20 s and 60 s after Steam is up), and a game that closes within 30 s comes
