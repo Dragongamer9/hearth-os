@@ -19,7 +19,9 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 APP = ROOT / 'hosts/hearth-ui/apps/forge'
 HELPER = APP / 'helper/hearth-forge.py'
-MODELS = json.loads((APP / 'helper/models.json').read_text())
+MODELS_ALL = json.loads((APP / 'helper/models.json').read_text())
+# the board's 22 models; Rig it's riggers (group "rig": UniRig, Puppeteer, Wan 2.2) are tested in test_forge_rig.py
+MODELS = dict(MODELS_ALL, models=[m for m in MODELS_ALL['models'] if m.get('group') != 'rig'])
 
 # the board's rows (02-models.html), in its order
 BOARD = ['Hunyuan3D 2.0', 'Hunyuan3D 2.0 mini', 'Hunyuan3D 2.0 Turbo', 'Hunyuan3D 2.1', 'TRELLIS.2', 'TRELLIS', 'Stable Fast 3D', 'SPAR3D', 'Pixal3D',

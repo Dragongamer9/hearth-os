@@ -13,6 +13,10 @@ pub const MODELS_JSON: &str = include_str!("../helper/models.json");
 pub const RUNNERS_PY: &str = include_str!("../helper/forge_runners.py");
 /// Moves for any body (Animate it): gaits for any number of legs, slither, flap, reach (pure Python, no runner needed).
 pub const GAIT_PY: &str = include_str!("../helper/forge_gait.py");
+/// Rig it and Animate it on the model (forge_rig.py: the rigger's skin onto the model, choices, edits, moves) and the
+/// motion capture two-legged bodies move with (forge_mocap.json: CMU's, free for any use).
+pub const RIG_PY: &str = include_str!("../helper/forge_rig.py");
+pub const MOCAP_JSON: &str = include_str!("../helper/forge_mocap.json");
 pub const PORT: u16 = 8191;
 
 #[derive(Debug, Clone, Default)]
@@ -58,7 +62,10 @@ pub fn catalog() -> Catalog {
         .get("models")
         .and_then(Value::as_array)
         .map(|a| {
+            // Rig it's riggers (group "rig": UniRig, Puppeteer, Wan 2.2) aren't on the Models board: Rig it and
+            // Animate it get them
             a.iter()
+                .filter(|m| m.get("group").and_then(Value::as_str) != Some("rig"))
                 .map(|m| Model {
                     id: s(m, "id"),
                     name: s(m, "name"),
@@ -103,7 +110,7 @@ pub fn forge_dir() -> PathBuf {
 pub fn helper() -> PathBuf {
     let d = data();
     let _ = std::fs::create_dir_all(&d);
-    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY)] {
+    for (name, text) in [("hearth-forge.py", HELPER), ("models.json", MODELS_JSON), ("forge_runners.py", RUNNERS_PY), ("forge_gait.py", GAIT_PY), ("forge_rig.py", RIG_PY), ("forge_mocap.json", MOCAP_JSON)] {
         let p = d.join(name);
         if std::fs::read_to_string(&p).ok().as_deref() != Some(text) {
             let tmp = d.join(format!(".{name}.tmp"));

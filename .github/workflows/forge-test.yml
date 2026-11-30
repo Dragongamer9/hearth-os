@@ -3,7 +3,7 @@ name: Hearth Forge tests
 
 on:
   push:
-    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, .github/workflows/forge-test.yml]
+    paths: [hosts/hearth-ui/apps/forge/**, hosts/linux/test/test_hearth_forge.py, hosts/linux/test/test_forge_gait.py, hosts/linux/test/test_forge_rig.py, hosts/linux/test/forge_creatures.py, .github/workflows/forge-test.yml]
   workflow_dispatch:
 
 permissions:
@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tests
         run: |
-          python3 -m py_compile hosts/hearth-ui/apps/forge/helper/hearth-forge.py hosts/hearth-ui/apps/forge/helper/forge_gait.py
-          if python3 -m unittest -v hosts/linux/test/test_hearth_forge.py hosts/linux/test/test_forge_gait.py > /tmp/forge.log 2>&1; then
+          python3 -m py_compile hosts/hearth-ui/apps/forge/helper/hearth-forge.py hosts/hearth-ui/apps/forge/helper/forge_gait.py hosts/hearth-ui/apps/forge/helper/forge_rig.py
+          if python3 -m unittest -v hosts/linux/test/test_hearth_forge.py hosts/linux/test/test_forge_gait.py hosts/linux/test/test_forge_rig.py > /tmp/forge.log 2>&1; then
             echo "::notice title=Hearth Forge::$(tail -3 /tmp/forge.log | tr '\n' ' ')"
           else
             grep -E '^(FAIL|ERROR):|Error:' /tmp/forge.log | head -20 | while IFS= read -r l; do echo "::error title=Hearth Forge::$l"; done

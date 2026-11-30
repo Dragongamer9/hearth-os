@@ -273,7 +273,7 @@ class Skeleton:
         return out
 
 
-def body(sk):
+def body(sk, hints=None):
     """What the body is: the spine, the legs (limbs whose ends rest on the floor), arms, wings, tail, head; which way
     it faces; left and right."""
     pts = [sk.wp[j] for j in sk.joints]
@@ -425,7 +425,80 @@ def body(sk):
         for i, l in enumerate(ls):
             l['index'] = i
     out['legs'].sort(key=lambda l: (l['side'], l['index']))
-    return out
+    return apply_hints(sk, out, hints)
+
+
+def _index_legs(bd):
+    for side in ('left', 'right'):
+        ls = sorted([l for l in bd['legs'] if l['side'] == side], key=lambda l: l['along'])
+        for i, l in enumerate(ls):
+            l['index'] = i
+    bd['legs'].sort(key=lambda l: (l['side'], l['index']))
+
+
+def apply_hints(sk, bd, hints):
+    """What the person said it has (Rig it › "Not right? Tell it": "it has 12 legs and a tail"), over what was found:
+    the limbs whose ends are lowest are its legs until the count matches, the highest-reaching side ones its wings,
+    the rest arms; a tail or head said to be there is the spine's back or front end (or none, said not to be)."""
+    if not hints:
+        return bd
+    want_limbs = sum(int(hints.get(k) or 0) for k in ('legs', 'arms', 'wings'))
+    found = len(bd['legs']) + len(bd['arms']) + len(bd['wings'])
+    if want_limbs > found and len(sk.children[bd['root']]) >= want_limbs:
+        # a body that is all limbs from one middle (a tendril, a starfish): every chain from the root is a limb
+        c = sk.wp[bd['root']]
+        fwd, left = bd['forward'], bd['left']
+        limbs = []
+        for ch0 in sk.children[bd['root']]:
+            ch = [ch0]
+            while len(sk.children[ch[-1]]) == 1:
+                ch.append(sk.children[ch[-1]][0])
+            lat = dot(sub(sk.wp[ch[-1]], c), left)
+            limbs.append({'chain': ch, 'side': 'left' if lat >= 0 else 'right', 'along': dot(sub(sk.wp[ch[0]], c), fwd), 'name': sk.name[ch[-1]]})
+        bd['legs'], bd['arms'], bd['wings'] = [], limbs, []
+        bd['spine'] = [bd['root']]
+        bd['head'] = bd['tail'] = None
+    limbs = bd['legs'] + bd['arms'] + bd['wings']
+    def low(l):
+        return sk.wp[l['chain'][-1]][1]
+    if hints.get('legs') is not None:
+        n = max(0, min(int(hints['legs']), len(limbs)))
+        order = sorted(limbs, key=low)
+        bd['legs'] = order[:n]
+        rest = order[n:]
+        nw = hints.get('wings')
+        if nw is None:
+            nw = len([l for l in bd['wings'] if l in rest])
+        rest_w = sorted(rest, key=lambda l: -low(l))
+        bd['wings'] = rest_w[:max(0, min(int(nw), len(rest_w)))]
+        bd['arms'] = [l for l in rest if l not in bd['wings']]
+    elif hints.get('wings') is not None:
+        others = bd['arms'] + bd['wings']
+        order = sorted(others, key=lambda l: -low(l))
+        n = max(0, min(int(hints['wings']), len(order)))
+        bd['wings'], bd['arms'] = order[:n], order[n:]
+    if hints.get('arms') is not None and hints.get('legs') is None and len(bd['arms']) < int(hints['arms']):
+        # more arms than found: the highest legs are arms (a thing that walks on some and grabs with the others)
+        need = int(hints['arms']) - len(bd['arms'])
+        order = sorted(bd['legs'], key=lambda l: -low(l))[:need]
+        bd['arms'] += order
+        bd['legs'] = [l for l in bd['legs'] if l not in order]
+    _index_legs(bd)
+    sp = bd['spine']
+    if len(sp) >= 2:
+        fwd = bd['forward']
+        front = sp[-1] if dot(sub(sk.wp[sp[-1]], sk.wp[sp[0]]), fwd) >= 0 else sp[0]
+        back = sp[0] if front == sp[-1] else sp[-1]
+        if hints.get('tail') is True and bd['tail'] is None:
+            bd['tail'] = back
+        elif hints.get('tail') is False:
+            bd['tail'] = None
+        if hints.get('head') is True and bd['head'] is None:
+            bd['head'] = front
+        elif hints.get('head') is False:
+            bd['head'] = None
+    bd['hinted'] = dict(hints)
+    return bd
 
 
 def describe(sk, bd):
@@ -606,8 +679,32 @@ def reach(pose, chain, target, pole):
         pose.turn_subtree(chain[i], q)
 
 
+# moves the gait engine makes itself (any other name is made from words or a video, or from motion capture for
+# two-legged bodies: forge_rig.py)
+GAIT_MOVES = ('idle', 'walk', 'run', 'turn left', 'turn right', 'slither', 'fly', 'scuttle', 'crawl', 'hop', 'glide',
+              'lunge', 'strike', 'coil', 'rear up', 'reach', 'pull itself', 'trot', 'turn')
+FLOORS = ('flat', 'stairs', 'slope', 'rough')
+
+
+def floor_shape(kind, travel_loop, stride, height):
+    """The floor under the feet as a height along the way it walks (in the floor's own frame), made to repeat over
+    one loop's travel so the move loops: stairs (steps a stride apart), a slope (taken out again as its trend, so the
+    body climbs at the speed the move says), rough ground. Returns (h(g), rise per unit of travel)."""
+    if kind == 'stairs' and travel_loop > 1e-6:
+        k = max(1, int(round(travel_loop / max(stride * 0.9, 1e-6))))
+        step = travel_loop / k
+        up = 0.16 * height
+        return (lambda g: math.floor(g / step) * up), up / step
+    if kind == 'slope':
+        return (lambda g: 0.18 * g), 0.18
+    if kind == 'rough' and travel_loop > 1e-6:
+        w = 2 * math.pi / travel_loop
+        return (lambda g: 0.035 * height * (math.sin(3 * w * g) + 0.6 * math.sin(5 * w * g + 1.3))), 0.0
+    return (lambda g: 0.0), 0.0
+
+
 def make_move(sk, bd, move, opts):
-    """A move as frames: (times, {joint: [local turns]}, [root moves])."""
+    """A move as frames: (times, {joint: [local turns]}, [root moves], info)."""
     fps = int(opts.get('fps', 30))
     gait = opts.get('gait', 'auto')
     if gait == 'auto':
@@ -619,22 +716,49 @@ def make_move(sk, bd, move, opts):
     feel = opts.get('feel', 'calm')
     sway = {'steady': 0.0, 'sways': 1.0, 'bobs': 0.6}.get(opts.get('body', 'sways'), 1.0)
     bob = {'steady': 0.0, 'sways': 0.35, 'bobs': 1.0}.get(opts.get('body', 'sways'), 0.35)
-    m = move.lower()
-    run = m == 'run'
+    stick = str(opts.get('stick', 'on')).lower() not in ('off', 'false', '0', 'no')
+    m = move.lower().strip()
+    m = {'trot': 'walk', 'turn': 'turn left', 'strike': 'lunge', 'pull itself': 'reach'}.get(m, m)
+    if m not in GAIT_MOVES:
+        raise Fail('%s is made from words or a video (Make a move from words)' % move)
+    run = m in ('run', 'scuttle')
     turn = 1 if m == 'turn left' else -1 if m == 'turn right' else 0
     idle = m == 'idle'
+    still = m in ('idle', 'glide', 'lunge', 'coil', 'rear up', 'reach')  # the feet stay where they are
+    loop = m not in ('lunge', 'rear up')
+    if m == 'scuttle':
+        stride *= 0.7
+        lift *= 0.6
+    elif m == 'crawl':
+        lift *= 0.5
+    elif m == 'hop':
+        lift *= 1.8
     if run:
         stride *= 1.5
         lift *= 1.4
-    cycle = {'idle': 3.0, 'run': 0.7, 'turn left': 1.2, 'turn right': 1.2}.get(m, 1.2)
+    cycle = {'idle': 3.0, 'run': 0.7, 'scuttle': 0.5, 'turn left': 1.2, 'turn right': 1.2, 'crawl': 1.8, 'hop': 0.8, 'glide': 2.0,
+             'lunge': 1.4, 'coil': 3.0, 'rear up': 2.2, 'reach': 2.0}.get(m, 1.2)
+    # "Speed" asked (m/s): the step's length kept, its time changed to match (walk-type moves only)
+    want = opts.get('speed')
+    ph, duty = phases(bd, gait) if bd['legs'] else ({}, 0.6)
+    if run:
+        duty = max(0.35, duty - 0.22)
+    if m == 'hop':
+        ph = {id(l): 0.0 for l in bd['legs']}
+        duty = 0.45
+    try:
+        want = float(want) if want not in (None, '', 'auto') else None
+    except ValueError:
+        want = None
     if feel == 'creepy':
         cycle *= 1.1
     elif feel == 'hurt':
         cycle *= 1.35
+    if want and want > 0 and not still and not turn and m != 'slither':
+        # the speed asked is the walk's (a run, a scuttle as much faster as they are)
+        scale = {'run': 2.2, 'scuttle': 2.4}.get(m, 1.0)
+        cycle = max(0.25, stride / (want * scale * duty)) if bd['legs'] else cycle
     frames = max(2, int(round(cycle * fps)))
-    ph, duty = phases(bd, gait) if bd['legs'] else ({}, 0.6)
-    if run:
-        duty = max(0.35, duty - 0.22)
     if opts.get('legs'):
         try:
             given = [float(x) for x in str(opts['legs']).split(',')]
@@ -643,59 +767,106 @@ def make_move(sk, bd, move, opts):
         except ValueError:
             pass
     rest_feet = {id(l): sk.wp[l['chain'][-1]] for l in bd['legs']}
+    walking = bool(bd['legs']) and not still and not turn
+    travel_loop = stride / duty if walking else 0.0
+    hfun, slope = floor_shape(opts.get('floor', 'flat') if walking else 'flat', travel_loop, stride, height)
     times, tracks, roots = [], {j: [] for j in sk.joints}, []
+    feet_down = []
     import random
     rnd = random.Random(7)
     twitch = {id(l): rnd.random() for l in bd['legs']}
+    hurt_leg = id(bd['legs'][0]) if (feel == 'hurt' and bd['legs']) else None
     for f in range(frames + 1):
-        t = (f % frames) / frames
+        t = (f % frames) / frames if loop else f / frames
         pose = Pose(sk)
+        travel = travel_loop * t
+        # the floor under each foot: where its foot is on the floor's own frame
+        def ground(l, u):
+            g0 = dot(rest_feet[id(l)], fwd)
+            if u < duty:
+                return g0 + stride * (0.5 - u / duty) + travel
+            return None
         # the body: bob and sway (twice a step for two legs, once for more), a slow breath when idle
-        if idle:
+        if idle or m in ('glide', 'coil', 'reach'):
             breathe = math.sin(2 * math.pi * t)
             pose.root_move = mul(UP, 0.012 * height * breathe)
         else:
             beats = 2 if len(bd['legs']) <= 2 else 1
             pose.root_move = mul(UP, -bob * 0.03 * height * abs(math.sin(math.pi * beats * t)))
-            if sway and bd['spine']:
+            if m == 'hop':
+                pose.root_move = mul(UP, 0.10 * height * max(0.0, math.sin(2 * math.pi * (t - duty) / (1 - duty) * 0.5)) if t > duty else 0.0)
+            if m == 'crawl':
+                pose.root_move = add(pose.root_move, mul(UP, -0.18 * height))
+            if sway and bd['spine'] and m not in ('lunge', 'rear up'):
                 q = qaxis(fwd, sway * 0.05 * math.sin(2 * math.pi * t))
                 pose.turn_subtree(bd['root'], q)
+        if walking and bd['legs'] and opts.get('floor', 'flat') != 'flat':
+            hs = []
+            for l in bd['legs']:
+                u = (t - ph.get(id(l), 0.0)) % 1.0
+                g = ground(l, u)
+                if g is not None:
+                    hs.append(hfun(g) - slope * travel)
+            if hs:
+                pose.root_move = add(pose.root_move, mul(UP, sum(hs) / len(hs)))
         if turn:
             pose.turn_subtree(bd['root'], qaxis(UP, turn * 0.18 * math.sin(math.pi * t)))
+        if m == 'rear up':
+            a = math.sin(math.pi * t) * 0.55
+            pose.turn_subtree(bd['root'], qaxis(left, -a))
+            pose.root_move = add(pose.root_move, mul(UP, 0.25 * height * math.sin(math.pi * t)))
+        if m == 'lunge':
+            k = math.sin(math.pi * min(1.0, t * 1.6)) if t < 0.62 else math.sin(math.pi * 0.62 * 1.6) * (1 - (t - 0.62) / 0.38)
+            pose.root_move = add(pose.root_move, mul(fwd, 0.12 * size * k))
+            for i, j in enumerate(bd['spine'][len(bd['spine']) // 2:]):
+                pose.turn_subtree(j, qaxis(left, -0.12 * k))
+        if m == 'coil':
+            n = len(bd['spine'])
+            k = 0.5 - 0.5 * math.cos(2 * math.pi * t)
+            for i, j in enumerate(bd['spine'][1:], 1):
+                pose.turn_subtree(j, qaxis(UP, 0.5 * k * 6.0 / max(n, 6)))
         # no legs: a wave down the spine (slither); a head that looks about when idle
-        if not bd['legs'] and bd['spine'] and not bd['wings']:
+        if not bd['legs'] and bd['spine'] and not bd['wings'] and m not in ('coil', 'lunge'):
             n = len(bd['spine'])
             amp = (0.04 if idle else 0.22) * (1.0 if feel != 'hurt' else 0.6)
             for i, j in enumerate(bd['spine'][1:], 1):
                 a = amp * math.sin(2 * math.pi * (t - i / max(n, 1) * 1.5)) + turn * 0.04
                 pose.turn_subtree(j, qaxis(UP, a))
-        # wings: flap (a slow fold when idle)
+        # wings: flap (a slow fold when idle, held out to glide)
         for w in bd['wings']:
             sign = 1.0 if w['side'] == 'left' else -1.0
-            a = (0.08 if idle else 0.6) * math.sin(2 * math.pi * t) * sign
+            if m == 'glide':
+                a = (0.05 * math.sin(2 * math.pi * t) + 0.1) * sign
+            else:
+                a = (0.08 if idle else 0.6) * math.sin(2 * math.pi * t) * sign
             pose.turn_subtree(w['chain'][0], qaxis(fwd, a))
-        # arms: swing against the legs; with no legs, reach and pull
+        # arms: swing against the legs; with no legs (or asked to), reach and pull
         for k, ar in enumerate(bd['arms']):
             sign = 1.0 if ar['side'] == 'left' else -1.0
             if idle:
                 a = 0.03 * math.sin(2 * math.pi * (t + k * 0.13))
-            elif bd['legs']:
+            elif bd['legs'] and m != 'reach':
                 a = (0.45 if run else 0.3) * math.sin(2 * math.pi * t) * sign
             else:
                 a = 0.5 * math.sin(2 * math.pi * (t + k / max(1, len(bd['arms']))))
             pose.turn_subtree(ar['chain'][0], qaxis(left, a))
         # legs: planted in stance, swung forward with a lift; feet found by reaching for them
         pos = pose.positions()
+        down = []
         for l in bd['legs']:
             ch = l['chain']
             foot0 = rest_feet[id(l)]
-            hip = pos[ch[0]]
-            if idle:
+            is_down = True
+            if still:
                 u = (t + twitch[id(l)]) % 1.0
                 tw = 0.0
                 if feel == 'creepy' and u < 0.08:
                     tw = math.sin(u / 0.08 * math.pi) * lift * 0.6
+                    is_down = False
                 target = add(foot0, mul(UP, tw))
+                if m == 'rear up' and dot(sub(sk.wp[ch[0]], sk.wp[bd['root']]), fwd) > 0:
+                    target = None  # the front legs come up with the body and claw the air
+                    is_down = False
             else:
                 u = (t - ph.get(id(l), 0.0)) % 1.0
                 if turn:
@@ -703,13 +874,34 @@ def make_move(sk, bd, move, opts):
                     dirv = mul(tang, turn)
                 else:
                     dirv = fwd
+                sl = stride * (0.55 if id(l) == hurt_leg else 1.0)
                 if u < duty:
                     s = u / duty
-                    target = add(foot0, mul(dirv, stride * (0.5 - s)))
+                    target = add(foot0, mul(dirv, sl * (0.5 - s)))
+                    g = ground(l, u)
+                    if g is not None:
+                        target = add(target, mul(UP, hfun(g) - slope * travel))
                 else:
+                    is_down = False
                     s = (u - duty) / (1 - duty)
-                    target = add(add(foot0, mul(dirv, stride * (-0.5 + s))), mul(UP, lift * math.sin(math.pi * s)))
-            target = (target[0], max(target[1], bd['floor']), target[2])
+                    target = add(add(foot0, mul(dirv, sl * (-0.5 + s))), mul(UP, lift * math.sin(math.pi * s)))
+                    if walking and opts.get('floor', 'flat') != 'flat':
+                        g0 = dot(foot0, fwd)
+                        # from where it lifted off to where it lands, over the floor in between
+                        t_off = (t - (u - duty)) % 1.0
+                        g_off = g0 - stride * 0.5 + travel_loop * t_off
+                        g_on = g0 + stride * 0.5 + travel_loop * (t_off + (1 - duty))
+                        h_off = hfun(g_off) - slope * travel_loop * t_off
+                        h_on = hfun(g_on) - slope * travel_loop * (t_off + (1 - duty))
+                        hmax = max(h_off, h_on)
+                        target = add(target, mul(UP, (h_off + (h_on - h_off) * s) * (1 - math.sin(math.pi * s)) + hmax * math.sin(math.pi * s)))
+            down.append(1 if is_down else 0)
+            if target is None:
+                continue
+            if not stick:
+                target = add(target, pose.root_move)
+            if opts.get('floor', 'flat') == 'flat' or not walking:
+                target = (target[0], max(target[1], bd['floor']), target[2])
             # the knee's side: where it was at rest, past the line hip … foot
             mid = sk.wp[ch[len(ch) // 2]] if len(ch) > 2 else add(mul(add(sk.wp[ch[0]], sk.wp[ch[-1]]), 0.5), mul(UP, 0.1 * height))
             pole = add(mid, mul(UP, 0.2 * height))
@@ -720,44 +912,60 @@ def make_move(sk, bd, move, opts):
         for j in sk.joints:
             tracks[j].append(loc[j])
         roots.append(pose.root_move)
-    speed = 0.0 if (idle or turn) else stride / (cycle * duty)
-    return times, tracks, roots, {'gait': gait if bd['legs'] else default_gait(bd), 'speed': round(speed, 4), 'loop': True,
-                                  'seconds': round(cycle, 3), 'frames': frames}
+        feet_down.append(down)
+    speed = 0.0 if (still or turn) else stride / (cycle * duty)
+    info = {'gait': gait if bd['legs'] else default_gait(bd), 'speed': round(speed, 4), 'loop': loop,
+            'seconds': round(cycle, 3), 'frames': frames, 'kind': 'gait', 'move': m, 'duty': round(duty, 3),
+            'phases': [round(ph.get(id(l), 0.0), 4) for l in bd['legs']], 'floor': opts.get('floor', 'flat') if walking else 'flat',
+            'climb': round(slope * speed, 4) if walking else 0.0, 'feet': feet_down}
+    return times, tracks, roots, info
+
+
+def write_move(js, bn, sk, name, times, tracks, roots, info):
+    """One move as a glTF animation: a turn track for every joint and the root's movement (a move of the same name
+    replaced)."""
+    js['animations'] = [a for a in (js.get('animations') or []) if a.get('name') != name]
+    tin = add_floats(js, bn, times, 'SCALAR', minmax=True)
+    samplers, channels = [], []
+    for j in sk.joints:
+        out = add_floats(js, bn, tracks[j], 'VEC4')
+        samplers.append({'input': tin, 'output': out, 'interpolation': 'LINEAR'})
+        channels.append({'sampler': len(samplers) - 1, 'target': {'node': j, 'path': 'rotation'}})
+    for r in sk.roots:
+        base = sk.lt[r]
+        vals = [add(base, rm) if sk.above.get(r) is None else add(base, qrot(qinv(quat_from_mat(sk.above[r])), rm)) for rm in roots]
+        out = add_floats(js, bn, vals, 'VEC3')
+        samplers.append({'input': tin, 'output': out, 'interpolation': 'LINEAR'})
+        channels.append({'sampler': len(samplers) - 1, 'target': {'node': r, 'path': 'translation'}})
+    js['animations'].append({'name': name, 'samplers': samplers, 'channels': channels, 'extras': {'hearthForge': info}})
 
 
 def add_moves(js, bn, sk, bd, moves, opts):
     """Each move written as a glTF animation (one turn track per joint, the root's movement), named as asked; a move
     of the same name is replaced. Returns what was made."""
-    anims = [a for a in (js.get('animations') or []) if a.get('name') not in moves]
     made = []
     for mv in moves:
         times, tracks, roots, info = make_move(sk, bd, mv, opts)
-        tin = add_floats(js, bn, times, 'SCALAR', minmax=True)
-        samplers, channels = [], []
-        for j in sk.joints:
-            out = add_floats(js, bn, tracks[j], 'VEC4')
-            samplers.append({'input': tin, 'output': out, 'interpolation': 'LINEAR'})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': j, 'path': 'rotation'}})
-        for r in sk.roots:
-            base = sk.lt[r]
-            vals = [add(base, rm) if sk.above.get(r) is None else add(base, qrot(qinv(quat_from_mat(sk.above[r])), rm)) for rm in roots]
-            out = add_floats(js, bn, vals, 'VEC3')
-            samplers.append({'input': tin, 'output': out, 'interpolation': 'LINEAR'})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': r, 'path': 'translation'}})
-        anims.append({'name': mv, 'samplers': samplers, 'channels': channels, 'extras': {'hearthForge': info}})
-        made.append(dict(info, name=mv))
-    js['animations'] = anims
+        write_move(js, bn, sk, mv, times, tracks, roots, info)
+        made.append(dict({k: v for k, v in info.items() if k != 'feet'}, name=mv))
     return made
 
 
 MOVE_NAMES = {'idle': 'Idle', 'walk': 'Walk', 'run': 'Run', 'turn-left': 'Turn left', 'turn-right': 'Turn right',
-              'slither': 'Slither', 'fly': 'Fly'}
+              'slither': 'Slither', 'fly': 'Fly', 'scuttle': 'Scuttle', 'crawl': 'Crawl', 'hop': 'Hop', 'glide': 'Glide',
+              'lunge': 'Lunge', 'strike': 'Strike', 'coil': 'Coil', 'rear-up': 'Rear up', 'reach': 'Reach', 'pull-itself': 'Pull itself'}
 
 
 def animate(src, dst, moves=None, **opts):
     js, bn = glb_read(src)
     sk = Skeleton(js)
-    bd = body(sk)
+    hints = opts.pop('hints', None)
+    if isinstance(hints, str):
+        try:
+            hints = json.loads(hints)
+        except ValueError:
+            hints = None
+    bd = body(sk, hints)
     names = [MOVE_NAMES.get(m.strip().lower(), m.strip()) for m in (moves or [])] or default_moves(bd)
     # walking moves for a body with no legs are its slither
     if not bd['legs']:

@@ -302,6 +302,8 @@ def installed(m, lk=None):
     e = lk.get(m['id']) or {}
     if not e.get('done') or not m.get('files'):
         return False
+    if not all(os.path.isfile(os.path.join(MODELS, 'direct', u['name'])) for u in m.get('urls') or []):
+        return False
     return all(os.path.isdir(snap_dir(s['repo'], s['commit'])) for s in e.get('sources', []))
 
 
@@ -376,6 +378,22 @@ def get_model(mid, cat=None):
             with open(os.path.join(refs, 'main'), 'w') as fh:
                 fh.write(commit)
     fetch(plan)
+    # files that aren't on Hugging Face (Puppeteer's optical-flow weights, from their maker's own release): each checked
+    # against the SHA-256 its maker puts in its name (torch hub's way), or the full one when Hearth has it
+    for u in m.get('urls') or []:
+        dest = os.path.join(MODELS, 'direct', u['name'])
+        if not re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/\S+', u.get('url', '')) or '/' in u['name']:
+            raise Fail('Hearth only gets files from a maker\'s own GitHub release')
+        if not os.path.isfile(dest):
+            set_job(mid, step='downloading %s' % u['name'])
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with urllib.request.urlopen(urllib.request.Request(u['url'], headers={'User-Agent': 'Hearth-Forge'}), timeout=600) as r, open(dest + '.part', 'wb') as f:
+                shutil.copyfileobj(r, f)
+            h = hashlib.sha256(open(dest + '.part', 'rb').read()).hexdigest()
+            if not (h == u.get('sha256') or (u.get('sha256Prefix') and h.startswith(u['sha256Prefix']))):
+                os.unlink(dest + '.part')
+                raise Fail('%s isn\'t the file its maker made (its SHA-256 doesn\'t match): not kept' % u['name'])
+            os.replace(dest + '.part', dest)
     extra = []
     # the other Hugging Face repos the model's own config files name (TRELLIS.2's DINOv3 and BiRefNet, …): got too,
     # each checked the same way; one Hugging Face doesn't have is skipped, one that asks for a licence stops the Get
@@ -719,6 +737,21 @@ def install_runner(rid, cat, step):
         pip(['--no-deps', '-r', req] if r.get('noDeps') else ['-r', req], 3 * 3600, 'installing what %s needs (its own list)' % r['name'])
     if r.get('pip'):
         pip(list(r['pip']), 3600, 'installing what %s needs' % r['name'])
+    # parts Hearth built for it (Actions › Hearth Forge parts: PyTorch3D for Puppeteer), each checked by its SHA-256
+    for wh in r.get('wheels') or []:
+        if not re.fullmatch(r'[0-9a-f]{64}', wh.get('sha256', '')) or not wh['url'].startswith('https://github.com/Dragongamer9/hearth-os/releases/download/'):
+            raise Fail('%s for %s isn\'t ready in Hearth yet (Hearth Forge parts): try again after the next Hearth Forge update' % (wh['name'], r['name']))
+        path = os.path.join(d, 'prebuilt', wh['url'].rsplit('/', 1)[-1])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        step('getting %s, prebuilt' % wh['name'])
+        if not (os.path.isfile(path) and hashlib.sha256(open(path, 'rb').read()).hexdigest() == wh['sha256']):
+            with urllib.request.urlopen(urllib.request.Request(wh['url'], headers={'User-Agent': 'Hearth-Forge'}), timeout=900) as resp, open(path + '.part', 'wb') as f:
+                shutil.copyfileobj(resp, f)
+            if hashlib.sha256(open(path + '.part', 'rb').read()).hexdigest() != wh['sha256']:
+                os.unlink(path + '.part')
+                raise Fail('%s isn\'t the file Hearth built (its SHA-256 doesn\'t match): not installed' % wh['name'])
+            os.replace(path + '.part', path)
+        pip(['--no-deps', path], 1800, 'installing %s' % wh['name'])
     deferred = [x for x in late if not x.startswith(('./', '../'))]
     names = {req_name(x) for x in deferred if not x.startswith(('git+', 'http'))}
     for item in deferred + [x for x in r.get('late') or [] if x.startswith(('git+', 'http')) or req_name(x) not in names]:
@@ -855,14 +888,23 @@ def worker():
             WAKE.clear()
             continue
         name = q[0]
-        d = os.path.join(FORGE, name)
+        d, kind = job_dir(name)
         if not os.path.isdir(d):
             state_set(lambda s: s.__setitem__('queue', [x for x in s.get('queue', []) if x != name]))
             continue
         while game_running():
-            write_json(os.path.join(d, 'progress.json'), {'stage': 'waiting while you play', 'progress': 0})
+            job_progress(d, kind, 'waiting while you play', 0)
             time.sleep(20)
-        run_one(d)
+        try:
+            os.unlink(os.path.join(d, 'stop'))
+        except OSError:
+            pass
+        if kind == 'rig':
+            run_rig(d)
+        elif kind.startswith('move-'):
+            run_move(d, kind)
+        else:
+            run_one(d)
         state_set(lambda s: s.__setitem__('queue', [x for x in s.get('queue', []) if x != name]))
 
 
@@ -2040,7 +2082,8 @@ def status():
     q = queue()
     running = None
     if q:
-        pr = read_json(os.path.join(FORGE, q[0], 'progress.json'), {})
+        d0, k0 = job_dir(q[0])
+        pr = read_json(os.path.join(d0, 'progress.json' if k0 == 'make' else 'progress-%s.json' % k0), {})
         # waiting while you play is waiting, not being made
         if pr and pr.get('stage') != 'waiting while you play':
             running = {'id': q[0], 'stage': pr.get('stage', 'starting'), 'progress': pr.get('progress', 0), 'timing': pr.get('timing', {})}
@@ -2051,7 +2094,11 @@ def status():
         models[m['id']] = {'installed': installed(m, lk), 'bytes': (lk.get(m['id']) or {}).get('bytes', 0),
                            'runner': bool(m.get('runner')) and all(runner_ready(x, cat) for x in [m['runner']] + list(m.get('alsoRunners') or [])),
                            'getting': getting.get(m['id'])}
-    return {'protocol': 1, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': read_json(os.path.join(FORGE, x, 'ask.json'), {}).get('title', x)} for x in q],
+    def qtitle(x):
+        d1, k1 = job_dir(x)
+        t = read_json(os.path.join(d1, 'ask.json'), {}).get('title', x)
+        return t if k1 == 'make' else '%s · %s' % (t, 'rigging' if k1 == 'rig' else 'a move')
+    return {'protocol': 1, 'gpu': _gpu_cache['v'], 'queue': [{'id': x, 'title': qtitle(x)} for x in q],
             'running': running, 'models': models, 'playing': game_running(), 'kept': {'used': folder_bytes(MODELS), 'free': free_gb(MODELS) * 1e9, 'dir': MODELS}}
 
 
@@ -2069,6 +2116,575 @@ def start_get(mid):
         except Exception as e:  # noqa: BLE001
             set_job(mid, busy=False, error=str(e)[:300])
     threading.Thread(target=go, daemon=True, name='get-' + mid).start()
+
+
+# ------------------------------------------------------------------ Rig it and Animate it (forge_rig.py)
+#
+# A made model's rig is a job of its own in the same queue ("<name>@rig"; a move from words or a video is
+# "<name>@move-<slug>"), one at a time, waiting while you play. The rigger runs in its own program in its own runtime
+# (UniRig's, Puppeteer's); what it made is put onto the model here (forge_rig.finish), and its walk-type moves made
+# straight after (forge_rig.animate), so Animate it is ready when Rig it is done.
+
+RIGGERS = ('unirig', 'puppeteer')
+
+
+def rig_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('forge_rig', os.path.join(HERE, 'forge_rig.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def job_dir(name):
+    """A queue entry's model folder and what it is: (dir, 'make' | 'rig' | 'move-<slug>')."""
+    base, _, kind = name.partition('@')
+    return os.path.join(FORGE, base), kind or 'make'
+
+
+def job_progress(d, kind, stage, pct, **kw):
+    write_json(os.path.join(d, 'progress.json' if kind == 'make' else 'progress-%s.json' % kind), dict({'stage': stage, 'progress': pct}, **kw))
+
+
+def queue_add(entry):
+    state_set(lambda s: s.setdefault('queue', []).append(entry) if entry not in s.get('queue', []) else None)
+    WAKE.set()
+
+
+def rigger_ready(rid, cat, lk=None):
+    m = model_of(rid, cat)
+    return installed(m, lk) and runner_ready(m['runner'], cat)
+
+
+def run_rig(d):
+    """Rig it: the rigger (or both, the better kept) on model.glb, then the skin put onto the model, then its moves."""
+    R = rig_mod()
+    ask = read_json(os.path.join(d, 'rig-ask.json'), {})
+    t0 = time.time()
+    prog = lambda s, p: job_progress(d, 'rig', s, p)
+    try:
+        cat = catalog()
+        want = ask.get('rigger', 'unirig')
+        riggers = list(RIGGERS) if want == 'both' else [want]
+        for rid in riggers:
+            if rid not in RIGGERS:
+                raise Fail('Hearth Forge rigs with UniRig or Puppeteer')
+            m = model_of(rid, cat)
+            if not installed(m):
+                raise Fail('Get %s first (Rig it › Rig with)' % m['name'])
+            if not runner_ready(m['runner'], cat):
+                raise Fail('%s\'s own code isn\'t installed yet: press Get again' % m['name'])
+        if not os.path.isfile(os.path.join(d, 'model.glb')):
+            raise Fail('Its model isn\'t made yet')
+        hints = R.hints_from_words(ask.get('says', ''))
+        tried, best = [], None
+        js, bn = R.G.glb_read(os.path.join(d, 'model.glb'))
+        verts, tris, _ = R.model_points(js, bn)
+        for k, rid in enumerate(riggers):
+            m = model_of(rid, cat)
+            base = 5 + 80 * k // len(riggers)
+            prog('finding its skeleton (%s)' % m['name'], base)
+            comfy_free()
+            for f in ('rig-unirig.glb', 'rig-puppeteer.txt'):
+                if f.startswith('rig-' + rid):
+                    try:
+                        os.unlink(os.path.join(d, f))
+                    except OSError:
+                        pass
+            code = spawn(d, m['runner'], ['rig', d, '--with', rid], cat, log='rig-log.txt')
+            if rid == 'unirig' and code == 0 and os.path.isfile(os.path.join(d, 'rig-unirig.glb')):
+                rig, _, _ = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
+            elif rid == 'puppeteer' and code == 0 and os.path.isfile(os.path.join(d, 'rig-puppeteer.txt')):
+                rig, _, _ = R.rig_from_txt(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-puppeteer.txt'))
+            else:
+                with open(os.path.join(d, 'rig-log.txt'), errors='replace') as f:
+                    oom = out_of_memory_words(f.read()[-4000:])
+                if len(riggers) > 1:
+                    tried.append({'rigger': m['name'], 'score': 0, 'why': (oom or log_tail(d, 'rig-log.txt'))[:200]})
+                    continue
+                raise Fail(oom or ('%s stopped: %s' % (m['name'], log_tail(d, 'rig-log.txt'))))
+            sc = R.score(rig, verts, hints)
+            tried.append({'rigger': m['name'], 'score': sc})
+            if best is None or sc > best[1]:
+                best = (rig, sc, m['name'])
+        if best is None:
+            raise Fail('Neither rigger made a skeleton: ' + '; '.join('%s: %s' % (x['rigger'], x.get('why', '')) for x in tried))
+        prog('putting the skin on the model', 88)
+        out = R.finish(d, best[0], verts, tris, opts=ask, rigger=best[2], secs=int(time.time() - t0), tried=tried)
+        prog('making its moves', 94)
+        try:
+            R.animate(d)
+        except Exception as e:  # noqa: BLE001 - the rig is kept; Animate it says why
+            write_json(os.path.join(d, 'moves-error.json'), {'error': str(e)[:300]})
+        write_json(os.path.join(d, 'rig-done.json'), {'ok': True, 'at': int(time.time()), 'secs': int(time.time() - t0), 'rigger': out['rigger']})
+    except Exception as e:  # noqa: BLE001 - every reason is told to the person
+        write_json(os.path.join(d, 'rig-done.json'), {'ok': False, 'at': int(time.time()), 'error': str(e)[:400]})
+    for f in ('progress-rig.json',):
+        try:
+            os.unlink(os.path.join(d, f))
+        except OSError:
+            pass
+
+
+def comfy_dir():
+    """Hearth Imagine's ComfyUI folder on this PC, from ComfyUI itself (/system_stats: the program it runs)."""
+    try:
+        with urllib.request.urlopen(COMFY + '/system_stats', timeout=10) as r:
+            argv = (json.load(r).get('system') or {}).get('argv') or []
+    except Exception:  # noqa: BLE001
+        return ''
+    for a in argv:
+        if a.endswith('main.py') and os.path.isfile(a):
+            return os.path.dirname(os.path.realpath(a))
+    return ''
+
+
+WAN_FILES = {'diffusion_models': 'split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors',
+             'text_encoders': 'split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+             'vae': 'split_files/vae/wan2.2_vae.safetensors'}
+
+
+def wan_video(first, words, out, seed=1, frames=49):
+    """Wan 2.2 (5B, Apache 2.0) films the model doing it, in Hearth Imagine's ComfyUI (its own graph for Wan 2.2's
+    image to video): Get put Wan 2.2's files in Hearth's folder, and they're linked into ComfyUI's model folders."""
+    snap = snapshot('Comfy-Org/Wan_2.2_ComfyUI_Repackaged')
+    root = comfy_dir()
+    if not root:
+        raise Fail('Moves from words need Hearth Imagine\'s ComfyUI on this PC (turn it on in Hearth Imagine)')
+    for folder, f in WAN_FILES.items():
+        dest = os.path.join(root, 'models', folder, os.path.basename(f))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if not os.path.exists(dest):
+            os.symlink(os.path.join(snap, *f.split('/')), dest)
+
+    def call(method, path, body=None):
+        req = urllib.request.Request(COMFY + path, data=json.dumps(body).encode() if body is not None else None, method=method, headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    with open(first, 'rb') as f:
+        img = f.read()
+    b = '----hearthforge%d' % int(time.time())
+    body = ('--%s\r\nContent-Disposition: form-data; name="image"; filename="forge-move.png"\r\nContent-Type: image/png\r\n\r\n' % b).encode() + img + ('\r\n--%s--\r\n' % b).encode()
+    req = urllib.request.Request(COMFY + '/upload/image', data=body, method='POST', headers={'Content-Type': 'multipart/form-data; boundary=' + b})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        up = json.load(r)['name']
+    words = '%s. The same creature as in the picture, its whole body in view, the camera still, plain background, smooth natural motion' % words.strip().rstrip('.')
+    g = {'1': {'class_type': 'UNETLoader', 'inputs': {'unet_name': os.path.basename(WAN_FILES['diffusion_models']), 'weight_dtype': 'default'}},
+         '2': {'class_type': 'ModelSamplingSD3', 'inputs': {'model': ['1', 0], 'shift': 8.0}},
+         '3': {'class_type': 'CLIPLoader', 'inputs': {'clip_name': os.path.basename(WAN_FILES['text_encoders']), 'type': 'wan', 'device': 'default'}},
+         '4': {'class_type': 'VAELoader', 'inputs': {'vae_name': os.path.basename(WAN_FILES['vae'])}},
+         '5': {'class_type': 'CLIPTextEncode', 'inputs': {'text': words, 'clip': ['3', 0]}},
+         '6': {'class_type': 'CLIPTextEncode', 'inputs': {'text': 'camera moving, cut, blurry, extra limbs, text, people', 'clip': ['3', 0]}},
+         '7': {'class_type': 'LoadImage', 'inputs': {'image': up}},
+         '8': {'class_type': 'Wan22ImageToVideoLatent', 'inputs': {'vae': ['4', 0], 'width': 1280, 'height': 704, 'length': int(frames), 'batch_size': 1, 'start_image': ['7', 0]}},
+         '9': {'class_type': 'KSampler', 'inputs': {'model': ['2', 0], 'positive': ['5', 0], 'negative': ['6', 0], 'latent_image': ['8', 0], 'seed': int(seed), 'steps': 20, 'cfg': 5.0,
+                                                    'sampler_name': 'uni_pc', 'scheduler': 'simple', 'denoise': 1.0}},
+         '10': {'class_type': 'VAEDecode', 'inputs': {'samples': ['9', 0], 'vae': ['4', 0]}},
+         '11': {'class_type': 'CreateVideo', 'inputs': {'images': ['10', 0], 'fps': 24.0}},
+         '12': {'class_type': 'SaveVideo', 'inputs': {'video': ['11', 0], 'filename_prefix': 'Forge/move', 'format': 'mp4', 'codec': 'h264'}}}
+    try:
+        pid = call('POST', '/prompt', {'prompt': g, 'client_id': 'hearth-forge'})['prompt_id']
+    except urllib.error.HTTPError as e:
+        raise Fail('ComfyUI couldn\'t run Wan 2.2 (it needs a ComfyUI from August 2025 or newer): %s' % e.read()[:200].decode('utf-8', 'replace'))
+    for _ in range(1800):
+        time.sleep(2)
+        h = call('GET', '/history/' + pid).get(pid)
+        if h and (h.get('status') or {}).get('status_str') == 'error':
+            raise Fail('Wan 2.2 stopped in ComfyUI')
+        if h and h.get('outputs'):
+            for o in h['outputs'].values():
+                for v in (o.get('images') or []) + (o.get('videos') or []) + (o.get('gifs') or []):
+                    if str(v.get('filename', '')).endswith('.mp4'):
+                        q = urllib.parse.urlencode({'filename': v['filename'], 'subfolder': v.get('subfolder', ''), 'type': v.get('type', 'output')})
+                        with urllib.request.urlopen(COMFY + '/view?' + q, timeout=120) as r, open(out + '.part', 'wb') as f:
+                            shutil.copyfileobj(r, f)
+                        os.replace(out + '.part', out)
+                        return out
+            raise Fail('ComfyUI made no film')
+    raise Fail('Wan 2.2 took too long')
+
+
+def move_set(d, name, **kw):
+    """One move's state in moves-ask.json (making N%, waiting, failed) and in moves.json, for the app."""
+    p = os.path.join(d, 'moves-ask.json')
+    with _state_lock:
+        ask = read_json(p, {})
+        for m in ask.get('moves') or []:
+            if m['name'] == name:
+                m.update(kw)
+        write_json(p, ask)
+        mj = os.path.join(d, 'moves.json')
+        mv = read_json(mj, {})
+        for m in mv.get('moves') or []:
+            if m['name'] == name and m.get('state') != 'made':
+                m.update(kw)
+        if mv:
+            write_json(mj, mv)
+
+
+def run_move(d, kind):
+    """A move from words (Wan 2.2 films the model doing it from its own picture, then Puppeteer fits the rig to the
+    film) or from a video you gave (Puppeteer fits it)."""
+    R = rig_mod()
+    s = kind.split('-', 1)[1]
+    ask = read_json(os.path.join(d, 'moves-ask.json'), {})
+    mv = next((m for m in ask.get('moves') or [] if R.slug(m['name']) == s), None)
+    if not mv:
+        return
+    name = mv['name']
+    try:
+        cat = catalog()
+        pm = model_of('puppeteer', cat)
+        if not rigger_ready('puppeteer', cat):
+            raise Fail('Moves from words and videos are fitted by Puppeteer: Get it first (Rig it › Rig with › Puppeteer)')
+        if not os.path.isfile(os.path.join(d, 'rigged.glb')):
+            raise Fail('Rig it first')
+        film = os.path.join(d, 'move-%s.mp4' % s)
+        if mv.get('kind') == 'words':
+            if not installed(model_of('wan-2-2', cat)):
+                raise Fail('Moves from words are filmed by Wan 2.2: Get it first (Animate it › Make a move from words)')
+            move_set(d, name, state='making', pct=5)
+            job_progress(d, kind, 'its first picture', 5)
+            if spawn(d, pm['runner'], ['move-prep', d, s], cat, log='move-log.txt') != 0 or not os.path.isfile(os.path.join(d, 'move-%s-first.png' % s)):
+                raise Fail('Its first picture couldn\'t be made: ' + log_tail(d, 'move-log.txt'))
+            move_set(d, name, pct=15)
+            job_progress(d, kind, 'filming it (Wan 2.2)', 15)
+            comfy_free()
+            wan_video(os.path.join(d, 'move-%s-first.png' % s), mv.get('words') or name, film, seed=int(time.time()) % 99999)
+            comfy_free()
+        elif not os.path.isfile(film):
+            raise Fail('The video isn\'t there anymore')
+        move_set(d, name, state='making', pct=60)
+        job_progress(d, kind, 'fitting the rig to the film (Puppeteer)', 60)
+        if spawn(d, pm['runner'], ['move-fit', d, s], cat, log='move-log.txt') != 0 or not os.path.isfile(os.path.join(d, 'move-%s.json' % s)):
+            raise Fail('Puppeteer couldn\'t fit it: ' + log_tail(d, 'move-log.txt'))
+        move_set(d, name, state='made', pct=100, why='')
+        R.animate(d)
+    except Exception as e:  # noqa: BLE001
+        move_set(d, name, state='failed', why=str(e)[:300])
+    try:
+        os.unlink(os.path.join(d, 'progress-%s.json' % kind))
+    except OSError:
+        pass
+
+
+_anim_lock = threading.Lock()
+
+
+def animate_bg(d, opts):
+    """Animate it's choices changed (gait, speed, stride, lift, body, feel, floor, the feet's timing, moves added or
+    taken off): the walk-type moves made again (pure Python, seconds), in the background."""
+    def go():
+        with _anim_lock:
+            write_json(os.path.join(d, 'moves-busy.json'), {'at': int(time.time())})
+            try:
+                rig_mod().animate(d, opts)
+                try:
+                    os.unlink(os.path.join(d, 'moves-error.json'))
+                except OSError:
+                    pass
+            except Exception as e:  # noqa: BLE001
+                write_json(os.path.join(d, 'moves-error.json'), {'error': str(e)[:300]})
+            try:
+                os.unlink(os.path.join(d, 'moves-busy.json'))
+            except OSError:
+                pass
+    threading.Thread(target=go, daemon=True, name='animate').start()
+
+
+def rig_inside(d, rid):
+    """Inside the rigger's own Python: its own command lines, as its README shows, on model.glb."""
+    R = rig_mod()
+    cat = catalog()
+    m = model_of(rid, cat)
+    ctx = Ctx(d, m, cat, read_json(os.path.join(d, 'ask.json'), {}))
+    ctx.stage = lambda st, pct: job_progress(d, 'rig', st, pct)
+    src = ctx.src
+    model = os.path.join(d, 'model.glb')
+    seed = str(int(read_json(os.path.join(d, 'rig-ask.json'), {}).get('seed') or 12345))
+    if rid == 'unirig':
+        w = os.path.join(ctx.work, 'unirig')
+        os.makedirs(w, exist_ok=True)
+        ctx.stage('finding its skeleton (UniRig)', 10)
+        ctx.cli(['bash', 'launch/inference/generate_skeleton.sh', '--input', model, '--output', os.path.join(w, 'skeleton.fbx'), '--seed', seed])
+        ctx.stage('weighting its skin (UniRig)', 45)
+        ctx.cli(['bash', 'launch/inference/generate_skin.sh', '--input', os.path.join(w, 'skeleton.fbx'), '--output', os.path.join(w, 'skin.fbx')])
+        ctx.stage('putting it together (UniRig)', 80)
+        ctx.cli(['bash', 'launch/inference/merge.sh', '--source', os.path.join(w, 'skin.fbx'), '--target', model, '--output', os.path.join(d, 'rig-unirig.glb')])
+        return
+    # Puppeteer: its skeleton (skeleton/demo.py) and skin (skinning/main.py), on the model written as an .obj
+    w = os.path.join(ctx.work, 'puppeteer')
+    ex = os.path.join(w, 'examples')
+    res = os.path.join(w, 'results')
+    shutil.rmtree(w, ignore_errors=True)
+    os.makedirs(ex)
+    R.export_obj(model, os.path.join(ex, 'model.obj'))
+    puppeteer_links(ctx)
+    ctx.stage('finding its skeleton (Puppeteer)', 10)
+    ctx.cli([ctx.py, 'demo.py', '--input_dir', ex, '--pretrained_weights', 'skeleton_ckpts/puppeteer_skeleton_w_diverse_pose.pth', '--output_dir', res,
+             '--save_name', 'skel_results', '--input_pc_num', '8192', '--apply_marching_cubes', '--joint_token', '--seq_shuffle', '--seed', seed], cwd=os.path.join(src, 'skeleton'))
+    os.makedirs(os.path.join(res, 'skeletons'), exist_ok=True)
+    pred = os.path.join(res, 'skel_results', 'model_pred.txt')
+    if not os.path.isfile(pred):
+        raise Fail('Puppeteer made no skeleton')
+    shutil.copyfile(pred, os.path.join(res, 'skeletons', 'model.txt'))
+    ctx.stage('weighting its skin (Puppeteer)', 50)
+    ctx.cli([os.path.join(ctx.bin, 'torchrun'), '--nproc_per_node=1', '--master_port=10009', 'main.py', '--num_workers', '1', '--batch_size', '1', '--generate', '--save_skin_npy',
+             '--pretrained_weights', 'skinning_ckpts/puppeteer_skin_w_diverse_pose_depth1.pth', '--input_skel_folder', os.path.join(res, 'skeletons'), '--mesh_folder', ex,
+             '--post_filter', '--depth', '1', '--save_folder', os.path.join(res, 'skin_results')], cwd=os.path.join(src, 'skinning'))
+    skin = os.path.join(res, 'skin_results', 'generate', 'model_skin.txt')
+    if not os.path.isfile(skin):
+        raise Fail('Puppeteer made no skin')
+    shutil.copyfile(skin, os.path.join(d, 'rig-puppeteer.txt'))
+
+
+PUPPETEER_LINKS = {
+    # (Hugging Face repo, file in it) → where Puppeteer's own code looks for it (its download.py files' local_dir)
+    'skeleton/skeleton_ckpts/puppeteer_skeleton_w_diverse_pose.pth': ('Seed3D/Puppeteer', 'skeleton_ckpts/puppeteer_skeleton_w_diverse_pose.pth'),
+    'skinning/skinning_ckpts/puppeteer_skin_w_diverse_pose_depth1.pth': ('Seed3D/Puppeteer', 'skinning_ckpts/puppeteer_skin_w_diverse_pose_depth1.pth'),
+    'skeleton/third_partys/Michelangelo/checkpoints/aligned_shape_latents/shapevae-256.ckpt': ('Maikou/Michelangelo', 'checkpoints/aligned_shape_latents/shapevae-256.ckpt'),
+    'skinning/third_partys/PartField/ckpt/model_objaverse.ckpt': ('mikaelaangel/partfield-ckpt', 'model_objaverse.ckpt'),
+    'animation/third_partys/co_tracker/ckpt/scaled_offline.pth': ('facebook/cotracker3', 'scaled_offline.pth'),
+    'animation/third_partys/Video_Depth_Anything/ckpt/video_depth_anything_vitl.pth': ('depth-anything/Video-Depth-Anything-Large', 'video_depth_anything_vitl.pth'),
+}
+
+
+def puppeteer_links(ctx):
+    """Links to Hearth's checked files where Puppeteer's code looks (its download.py places them in its own folders),
+    CLIP ViT-L/14 where Michelangelo's config names it, Michelangelo where the skinning step imports it from, and the
+    optical-flow weights where ptlflow's torch hub looks."""
+    src = ctx.src
+    mapping = {}
+    for dest, (repo, f) in PUPPETEER_LINKS.items():
+        try:
+            mapping[dest] = os.path.join(snapshot(repo), *f.split('/'))
+        except Fail:
+            continue
+    try:
+        clip = snapshot('openai/clip-vit-large-patch14')
+        for part in ('skeleton', 'skinning'):
+            mapping['%s/checkpoints/clip/clip-vit-large-patch14' % part] = clip
+    except Fail:
+        pass
+    mic = os.path.join(src, 'skeleton', 'third_partys', 'Michelangelo')
+    if os.path.isdir(mic) and not os.path.exists(os.path.join(src, 'skinning', 'third_partys', 'Michelangelo')):
+        mapping['skinning/third_partys/Michelangelo'] = mic
+    ctx.links(mapping, src)
+    hub = os.path.join(runner_dir('puppeteer'), 'torch', 'hub', 'checkpoints')
+    os.makedirs(hub, exist_ok=True)
+    for u in model_of('puppeteer', ctx.cat).get('urls') or []:
+        got = os.path.join(MODELS, 'direct', u['name'])
+        dest = os.path.join(hub, u['name'])
+        if os.path.isfile(got) and not os.path.exists(dest):
+            os.symlink(got, dest)
+
+
+def move_inside(d, step, s):
+    """Inside Puppeteer's Python: a move's first picture (move-prep), or Puppeteer's fit of the rig to its film
+    (move-fit), then the fit kept as move-<slug>.json."""
+    R = rig_mod()
+    cat = catalog()
+    m = model_of('puppeteer', cat)
+    ctx = Ctx(d, m, cat, read_json(os.path.join(d, 'ask.json'), {}))
+    ctx.stage = lambda st, pct: job_progress(d, 'move-' + s, st, pct)
+    src = os.path.join(ctx.src, 'animation')
+    puppeteer_links(ctx)
+    w = os.path.join(ctx.work, 'move-' + s)
+    seq = os.path.join(w, 'inputs', 'seq')
+    objs = os.path.join(seq, 'objs')
+    os.makedirs(objs, exist_ok=True)
+    n = R.export_obj(os.path.join(d, 'model.glb'), os.path.join(objs, 'mesh.obj'))
+    rig = R.read_rigged(os.path.join(d, 'rigged.glb'))
+    if len(rig.vj) != n:
+        raise Fail('the rig doesn\'t fit the model (rig it again)')
+    R.rig_txt_write(os.path.join(objs, 'rig.txt'), rig, verts=True)
+    if step == 'move-prep':
+        ctx.cli([ctx.py, 'utils/render_first_frame.py', '--input_path', os.path.join(w, 'inputs'), '--seq_name', 'seq', '-s', '704'], cwd=src)
+        first = os.path.join(seq, 'first_frames', 'render_front.png')
+        if not os.path.isfile(first):
+            raise Fail('Puppeteer drew no first picture')
+        # Wan 2.2 films at 1280 x 704: the picture centred on a plain ground that wide
+        from PIL import Image
+        im = Image.open(first).convert('RGB')
+        canvas = Image.new('RGB', (1280, 704), im.getpixel((0, 0)))
+        im = im.resize((704, 704))
+        canvas.paste(im, ((1280 - 704) // 2, 0))
+        canvas.save(os.path.join(d, 'move-%s-first.png' % s))
+        return
+    film = os.path.join(d, 'move-%s.mp4' % s)
+    imgs = os.path.join(seq, 'imgs')
+    shutil.rmtree(imgs, ignore_errors=True)
+    os.makedirs(imgs)
+    shutil.copyfile(film, os.path.join(seq, 'input.mp4'))
+    ctx.cli(['ffmpeg', '-loglevel', 'error', '-y', '-i', os.path.join(seq, 'input.mp4'), '-vf', 'fps=10', os.path.join(imgs, 'frame_%04d.png')])
+    ctx.stage('the film\'s motion (optical flow)', 65)
+    ctx.cli([ctx.py, 'utils/save_flow.py', '--input_path', os.path.join(w, 'inputs'), '--seq_name', 'seq'], cwd=src)
+    ctx.stage('fitting the rig to the film (Puppeteer)', 75)
+    ctx.cli([ctx.py, 'optimization.py', '--save_path', os.path.join(w, 'results'), '--iter', '200', '--input_path', os.path.join(w, 'inputs'), '--img_size', '512',
+             '--seq_name', 'seq', '--save_name', 'fit', '--main_renderer', 'front', '--additional_renderers', ''], cwd=src)
+    raw = os.path.join(w, 'results', 'seq', 'fit', 'raw')
+    ask = read_json(os.path.join(d, 'moves-ask.json'), {})
+    mv = next((x for x in ask.get('moves') or [] if R.slug(x['name']) == s), {'name': s, 'kind': 'video'})
+    R.puppeteer_motion(raw, os.path.join(objs, 'rig.txt'), os.path.join(objs, 'mesh.obj'), os.path.join(d, 'move-%s.json' % s), mv['name'], mv.get('kind', 'video'))
+
+
+BLENDER_RIG_SCRIPT = r'''
+import bpy, sys, json
+a = json.loads(sys.argv[sys.argv.index("--") + 1])
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=a["src"])
+if a["format"] == "blend":
+    bpy.ops.wm.save_as_mainfile(filepath=a["out"])
+else:
+    axes = {"o3de": ("-Y", "Z"), "unity": ("-Z", "Y"), "godot": ("-Z", "Y")}.get(a.get("engine"), ("-Z", "Y"))
+    bpy.ops.export_scene.fbx(filepath=a["out"], use_selection=False, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=True,
+                             bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, axis_forward=axes[0], axis_up=axes[1], path_mode="COPY", embed_textures=True)
+'''
+
+
+def import_model(title, ext, data):
+    """Or drop a .glb .fbx .obj from anywhere: a model of its own in ~/Hearth/Forge (Blender makes a .glb of an .fbx or
+    .obj), its preview made, ready to rig."""
+    if ext not in ('glb', 'fbx', 'obj') or not data:
+        raise Fail('Rig it takes a .glb, .fbx or .obj')
+    base = slug(title)
+    name, k = base, 2
+    while os.path.exists(os.path.join(FORGE, name)):
+        name = '%s-%d' % (base, k)
+        k += 1
+    d = os.path.join(FORGE, name)
+    os.makedirs(d)
+    src = os.path.join(d, 'brought-in.' + ext)
+    with open(src, 'wb') as f:
+        f.write(data)
+    if ext == 'glb':
+        shutil.copyfile(src, os.path.join(d, 'model.glb'))
+    else:
+        b = blender()
+        if not b:
+            shutil.rmtree(d, ignore_errors=True)
+            raise Fail('Bringing in an .%s needs Blender: Hearth 3D gets it for you' % ext)
+        script = 'import bpy, sys\nbpy.ops.wm.read_factory_settings(use_empty=True)\n' + \
+            ('bpy.ops.import_scene.fbx(filepath=sys.argv[-2])\n' if ext == 'fbx' else 'bpy.ops.wm.obj_import(filepath=sys.argv[-2])\n') + \
+            'bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB")\n'
+        with tempfile.NamedTemporaryFile('w', suffix='.py', delete=False) as f:
+            f.write(script)
+            sp = f.name
+        try:
+            code, log = cmd(b + ['-b', '--factory-startup', '--python', sp, '--', src, os.path.join(d, 'model.glb')], 900)
+        finally:
+            os.unlink(sp)
+        if code != 0 or not os.path.isfile(os.path.join(d, 'model.glb')):
+            shutil.rmtree(d, ignore_errors=True)
+            raise Fail('Blender couldn\'t read it')
+    write_json(os.path.join(d, 'ask.json'), {'title': title[:80], 'mode': 'import', 'model': 'imported', 'at': int(time.time())})
+    make_preview(d)
+    write_json(os.path.join(d, 'done.json'), {'ok': True, 'at': int(time.time()), 'secs': 0, 'model': 'brought in'})
+    return name
+
+
+def export_rigged(d, fmt, out, src='animated.glb', engine='any'):
+    """The rigged model with its moves as .glb (as it is), .fbx (Blender: the armature, the skin, every move baked and
+    named; axes for the engine) or .blend."""
+    p = os.path.join(d, src if src in ('rigged.glb', 'animated.glb') else 'animated.glb')
+    if not os.path.isfile(p):
+        p = os.path.join(d, 'rigged.glb')
+    if not os.path.isfile(p):
+        raise Fail('Rig it first')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    if fmt == 'glb':
+        shutil.copyfile(p, out)
+        return out
+    b = blender()
+    if not b:
+        raise Fail('Saving a rigged model as .%s needs Blender: Hearth 3D gets it for you' % fmt)
+    with tempfile.NamedTemporaryFile('w', suffix='.py', delete=False) as f:
+        f.write(BLENDER_RIG_SCRIPT)
+        script = f.name
+    try:
+        code, log = cmd(b + ['-b', '--factory-startup', '--python', script, '--', json.dumps({'src': p, 'format': fmt, 'out': out, 'engine': engine})], 1800)
+    finally:
+        os.unlink(script)
+    if code != 0 or not os.path.isfile(out):
+        raise Fail('Blender couldn\'t save it: ' + (log.strip().splitlines() or ['no reason'])[-1][:300])
+    return out
+
+
+def rig_post(handler, d, parts, v):
+    """POST /made/<id>/rig, /rig-edit, /animate, /move, /rig-stop."""
+    R = rig_mod()
+    name = os.path.basename(d)
+    if parts[2] == 'rig':
+        ask = {k: v[k] for k in ('rigger', 'bones', 'skin', 'mirror', 'engine', 'names', 'says', 'seed') if k in v}
+        old = read_json(os.path.join(d, 'rig-ask.json'), {})
+        write_json(os.path.join(d, 'rig-ask.json'), dict(old, **ask))
+        # only the choices after the rigger changed, and the rigger's own result is here: put on again now (seconds)
+        if os.path.isfile(os.path.join(d, 'rig-raw.json')) and old.get('rigger', 'unirig') == ask.get('rigger', old.get('rigger', 'unirig')) and not v.get('again'):
+            out = R.finish(d)
+            animate_bg(d, None)
+            return {'ok': True, 'rig': out, 'now': True}
+        queue_add(name + '@rig')
+        # Something new? Tell Forge how it moves: after the rig, the move the words say (Wan 2.2 and Puppeteer)
+        if v.get('moveWords'):
+            words = str(v['moveWords']).strip()[:400]
+            mname = ' '.join(re.split(r'[,.;]', words)[0].split()[:5]) or 'A move'
+            mname = mname[:1].upper() + mname[1:]
+            p = os.path.join(d, 'moves-ask.json')
+            ma = read_json(p, {})
+            ma['moves'] = [x for x in ma.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': 'words', 'words': words, 'state': 'waiting', 'pct': 0}]
+            write_json(p, ma)
+            queue_add('%s@move-%s' % (name, R.slug(mname)))
+        return {'ok': True, 'queued': True}
+    if parts[2] == 'rig-edit':
+        out = R.edit(d, v)
+        animate_bg(d, None)
+        return {'ok': True, 'rig': out}
+    if parts[2] == 'animate':
+        opts = v.get('opts') or {}
+        p = os.path.join(d, 'moves-ask.json')
+        ask = read_json(p, {})
+        if v.get('add'):
+            mv = dict(v['add'])
+            mv['name'] = str(mv.get('name') or '').strip()[:60]
+            if not mv['name']:
+                raise Fail('a move needs a name')
+            ask.setdefault('moves', [])
+            ask['moves'] = [x for x in ask['moves'] if x['name'] != mv['name']] + [mv]
+            write_json(p, ask)
+        if v.get('remove'):
+            ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != v['remove']]
+            write_json(p, ask)
+        animate_bg(d, opts)
+        return {'ok': True}
+    if parts[2] == 'move':
+        kind = v.get('from', 'words')
+        mname = str(v.get('name') or v.get('words') or 'A move').strip()
+        mname = mname[:1].upper() + mname[1:60]
+        s = R.slug(mname)
+        if kind == 'video':
+            b = base64.b64decode(v.get('video') or '')
+            if not b:
+                raise Fail('no video')
+            with open(os.path.join(d, 'move-%s.mp4' % s), 'wb') as f:
+                f.write(b)
+        p = os.path.join(d, 'moves-ask.json')
+        ask = read_json(p, {})
+        ask['moves'] = [x for x in ask.get('moves') or [] if x['name'] != mname] + [{'name': mname, 'kind': kind, 'words': v.get('words', ''), 'state': 'waiting', 'pct': 0}]
+        write_json(p, ask)
+        try:
+            R.animate(d)
+        except Fail:
+            pass
+        queue_add('%s@move-%s' % (name, s))
+        return {'ok': True, 'name': mname}
+    if parts[2] == 'rig-stop':
+        q = queue()
+        mine = [x for x in q if x.startswith(name + '@')]
+        if mine and q and q[0] in mine:
+            open(os.path.join(d, 'stop'), 'w').close()
+        state_set(lambda st: st.__setitem__('queue', [x for x in st.get('queue', []) if x not in mine[1:] and (x not in mine or x == q[0])]))
+        return {'ok': True}
+    raise Fail('no such thing')
 
 
 MAX_BODY = 64 << 20
@@ -2141,11 +2757,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 else:
                     remove_model(parts[1])
                 return self.send(200, {'ok': True})
+            if parts == ['import']:
+                v = json.loads(self.body() or b'{}')
+                return self.send(200, {'id': import_model(v.get('title') or 'A model', v.get('ext') or 'glb', base64.b64decode(v.get('data') or ''))})
             if parts == ['make']:
                 v = json.loads(self.body() or b'{}')
                 photos = [base64.b64decode(p) for p in v.pop('photos', []) if isinstance(p, str)]
                 model_of(v.get('model', ''))
                 return self.send(200, {'id': add_job(v, photos)})
+            if len(parts) == 3 and parts[0] == 'made' and parts[2] in ('rig', 'rig-edit', 'animate', 'move', 'rig-stop'):
+                d = self.made_dir(parts[1])
+                return self.send(200, rig_post(self, d, parts, json.loads(self.body() or b'{}')))
             if len(parts) == 3 and parts[0] == 'made' and parts[2] == 'stop':
                 d = self.made_dir(parts[1])
                 if parts[1] in queue()[1:]:
@@ -2278,6 +2900,14 @@ def main(argv):
         elif c == 'run':
             opts = dict(zip(argv[2::2], argv[3::2]))
             job_run(argv[1], as_model=opts.get('--as'), out=opts.get('--out', 'model.glb'), textures=opts.get('--textures'))
+        elif c == 'rig':
+            opts = dict(zip(argv[2::2], argv[3::2]))
+            rig_inside(argv[1], opts.get('--with', 'unirig'))
+        elif c in ('move-prep', 'move-fit'):
+            move_inside(argv[1], c, argv[2])
+        elif c == 'export-rigged':
+            opts = dict(zip(argv[4::2], argv[5::2]))
+            print(json.dumps({'ok': True, 'file': export_rigged(argv[1], argv[2], argv[3], src=opts.get('--from', 'animated.glb'), engine=opts.get('--engine', 'any'))}))
         elif c == 'paint':
             paint_run(argv[1])
         elif c == 'preview':

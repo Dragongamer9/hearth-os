@@ -196,6 +196,64 @@ OLDER = ['Backrooms door', 'Almond water bottle', 'Knight sword', 'Rusty bucket'
          'Lantern hook', 'Rope coil', 'Anvil', 'Tool chest', 'Workbench']
 
 
+RIGGED = [  # board 03-any-body, in its order: (kind, what you told it, its moves (board 3's chips; the open one's board 2))
+    ('agent', '', ['Idle', 'Walk', 'Run', 'Crouch', 'Aim', 'Die'], (0x6a, 0x6a, 0x70)),
+    ('mech', '', ['Idle', 'Walk', 'Run', 'Turn', 'Fire'], (0x5a, 0x6a, 0x7a)),
+    ('beetle', '', ['Idle', 'Scuttle', 'Run', 'Flip over'], (0x6a, 0x5a, 0x2a)),
+    ('spider', '', ['Idle', 'Walk', 'Lunge', 'Climb', 'Drop'], (0x5a, 0x34, 0x2a)),
+    ('crawler', '', ['Walk', 'Run', 'Idle', 'Turn left', 'Turn right', 'Crawl up a wall', 'Rear up and screech'], (0x6b, 0x4a, 0x3a)),
+    ('eel', '', ['Idle', 'Slither', 'Strike', 'Coil'], (0x3a, 0x5a, 0x3a)),
+    ('crow', '', ['Idle', 'Hop', 'Take off', 'Fly', 'Land'], (0x2a, 0x2a, 0x30)),
+    ('tendril', 'six arms, no legs', ['Idle', 'Reach', 'Grab', 'Pull itself'], (0x3a, 0x5a, 0x3a)),
+]
+
+
+def rigged(forge, now):
+    """The eight rigged bodies of board 3 (forge_creatures.py's), each rigged by forge_rig.py's own code from what a
+    rigger hands back (its own copy of the model, moved, scaled, its points in another order), its moves made by the
+    gait engine and motion capture; the Backrooms crawler (board 1 and 2) with its moves from words and a video."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, '..', '..', '..', 'hosts', 'linux', 'test'))
+    sys.path.insert(0, os.path.dirname(HELPER))
+    import forge_creatures as C
+    import forge_rig as R
+    for k, (kind, says, moves, col) in enumerate(RIGGED):
+        mid = C.TITLES[kind].lower().replace(' ', '-')
+        d = os.path.join(forge, mid)
+        os.makedirs(d, exist_ok=True)
+        sk = C.skeleton(kind)
+        pts, tris, own = C.mesh(sk)
+        with open(os.path.join(d, 'model.glb'), 'wb') as f:
+            f.write(C.model_glb(pts, tris, colour=tuple(c / 255.0 for c in col)))
+        with open(os.path.join(d, 'rig-unirig.glb'), 'wb') as f:
+            f.write(C.rigger_glb(sk, pts, tris, own))
+        # older than the Make board's six (its Made lately stays as the board shows); forge.sh makes the crawler new
+        at = now - 2 * 86400 - 60 * k
+        wj(os.path.join(d, 'ask.json'), {'title': C.TITLES[kind], 'mode': 'words', 'words': C.TITLES[kind], 'model': 'hunyuan3d-2', 'at': at})
+        wj(os.path.join(d, 'done.json'), {'ok': True, 'at': at, 'secs': 160, 'model': 'Hunyuan3D 2.0'})
+        r = subprocess.run([sys.executable, HELPER, 'preview', d], capture_output=True, text=True)
+        if r.returncode != 0:
+            print('::error title=forge fixture::%s preview: %s' % (kind, (r.stdout + r.stderr)[-300:].replace('\n', '|')))
+        rig, v, tr = R.rig_from_rigger(os.path.join(d, 'model.glb'), os.path.join(d, 'rig-unirig.glb'))
+        ask = {'rigger': 'unirig', 'bones': 'usual', 'skin': 'natural', 'mirror': 'mirror', 'engine': 'o3de', 'names': 'plain', 'says': says}
+        wj(os.path.join(d, 'rig-ask.json'), ask)
+        out = R.finish(d, rig, v, tr, opts=ask, rigger='UniRig', secs=38)
+        mv = []
+        for nm in moves:
+            if nm == 'Crawl up a wall':
+                mv.append({'name': nm, 'kind': 'words', 'words': 'Crawls up a wall, legs reaching for the ceiling', 'state': 'making', 'pct': 62})
+            elif nm == 'Rear up and screech':
+                mv.append({'name': nm, 'kind': 'video', 'state': 'waiting', 'pct': 0})
+            else:
+                mv.append({'name': nm, 'kind': 'auto'})
+        opts = {'gait': 'wave', 'speed': 0.9, 'stride': 'usual', 'lift': 'usual', 'body': 'sways', 'feel': 'creepy', 'floor': 'stairs'} if kind == 'crawler' else {}
+        wj(os.path.join(d, 'moves-ask.json'), {'moves': mv, 'opts': opts})
+        m = R.animate(d)
+        print('::notice title=forge fixture::%s: %s · %s · %s · moves %s' % (kind, out['says'], out['detail'], out['bonesWords'], ', '.join('%s %s' % (x['name'], x['state']) for x in m['moves'])))
+        os.unlink(os.path.join(d, 'rig-unirig.glb'))
+        wj(os.path.join(d, 'rig-done.json'), {'ok': True, 'at': now, 'secs': 38, 'rigger': 'UniRig'})
+
+
 def make(root):
     forge = os.path.join(root, 'Forge')
     shutil.rmtree(root, ignore_errors=True)
@@ -243,6 +301,7 @@ def make(root):
             names.append(fn)
         wj(os.path.join(dd, 'ask.json'), dict(ask, photos=names, at=now - 30))
     wj(os.path.join(root, 'state', 'hearth', 'forge.json'), {'queue': ["knights-helmet-dented", 'backrooms-chair']})
+    rigged(forge, now)
     # the four installed models: their lock, their folders, the space they take (a sparse file: nothing written)
     hub = os.path.join(forge, 'models', 'hub')
     lock = {}
@@ -251,6 +310,13 @@ def make(root):
         os.makedirs(os.path.join(hub, 'models--' + repo.replace('/', '--'), 'snapshots', commit), exist_ok=True)
         lock[mid] = {'done': True, 'at': now - 86400, 'bytes': 7e9, 'sources': [{'repo': repo, 'commit': commit, 'files': 3}]}
     lock['hunyuan3d-2-mini']['sources'].append({'repo': 'tencent/Hunyuan3D-2', 'commit': 'a' * 40, 'files': 2})
+    # Rig it's riggers got too (UniRig, Puppeteer, Wan 2.2), so Rig it and Make this move are ready, as the boards show
+    for k, (mid, repo) in enumerate((('unirig', 'VAST-AI/UniRig'), ('puppeteer', 'Seed3D/Puppeteer'), ('wan-2-2', 'Comfy-Org/Wan_2.2_ComfyUI_Repackaged'))):
+        commit = ('%x' % (k + 3)) * 40
+        os.makedirs(os.path.join(hub, 'models--' + repo.replace('/', '--'), 'snapshots', commit), exist_ok=True)
+        lock[mid] = {'done': True, 'at': now - 86400, 'bytes': 4e9, 'sources': [{'repo': repo, 'commit': commit, 'files': 2}]}
+    os.makedirs(os.path.join(forge, 'models', 'direct'), exist_ok=True)
+    open(os.path.join(forge, 'models', 'direct', 'dpflow-sintel-b44b072c.ckpt'), 'w').close()
     wj(os.path.join(forge, 'models', 'forge-lock.json'), lock)
     with open(os.path.join(hub, 'weights.sparse'), 'wb') as f:
         f.truncate(31 * 10 ** 9)

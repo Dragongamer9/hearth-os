@@ -33,6 +33,14 @@ SHOT_WAIT=4 run forge-3-made hearth-forge 0 env $FENV "$FA" --page made
 SHOT_WAIT=4 run forge-4-waiting hearth-forge 0 env $FENV "$FA" --page waiting
 SHOT_WAIT=4 run forge-5-settings hearth-forge 0 env $FENV "$FA" --page settings
 SHOT_WAIT=5 run forge-6-edit-window hearth-forge 0 env $FENV HEARTH_ARRANGE_OPEN=forge:window HEARTH_ARRANGE_PICK=view "$FA"
+# Rig it, Animate it, Your rigged models (boards forge-rig-animate/01-rig, 02-animate, 03-any-body): the Backrooms
+# crawler made 2 minutes ago, as board 1's picker says
+python3 -c 'import json,os,sys,time
+for f in ("ask.json","done.json"):
+    p=os.path.join(sys.argv[1],f); j=json.load(open(p)); j["at"]=int(time.time())-120; json.dump(j,open(p,"w"))' "$FFX/Forge/backrooms-crawler"
+SHOT_WAIT=6 run forge-8-rig hearth-forge 0 env $FENV "$FA" --page rig --open backrooms-crawler
+SHOT_WAIT=6 run forge-9-animate hearth-forge 0 env $FENV "$FA" --page animate --open backrooms-crawler
+SHOT_WAIT=7 run forge-10-rigged hearth-forge 0 env $FENV "$FA" --page rigged --open backrooms-crawler
 kill $fs $fg 2>/dev/null; wait $fs $fg 2>/dev/null
 # the Nvidia PC not reachable: what to do about it
 SHOT_WAIT=4 run forge-7-no-service hearth-forge 0 env $FENV "$FA"

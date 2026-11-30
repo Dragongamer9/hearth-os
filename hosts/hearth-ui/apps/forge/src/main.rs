@@ -9,10 +9,11 @@
 //! made is kept in ~/Hearth/Forge with its photo, words and settings. Your choices: ~/.config/nimbus/forge.json (only
 //! what you change, through settings_file). Keys (Tripo3D, Hugging Face): the system's password store, never a file.
 //!
-//!   --page make|models|made|waiting|settings      which page opens          $HEARTH_FORGE_DIR: the models made
+//!   --page make|models|made|waiting|settings|rig|animate|rigged      which page opens          $HEARTH_FORGE_DIR: the models made
 
 mod forge;
 mod models;
+mod rig;
 mod view3d;
 
 use forge::{Catalog, Model};
@@ -31,6 +32,7 @@ use view3d::{Cam, Look, Mesh};
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    Rig(rig::RMsg),
     Describe(hearth_ui::describe::DMsg),
     Theme,
     Tick,
@@ -126,6 +128,7 @@ pub struct App {
     pub search: String,
     pub turning: bool,
     pub exported: Option<std::path::PathBuf>,
+    pub rg: rig::RigState,
 }
 
 fn read(p: &std::path::Path) -> Value {
@@ -147,6 +150,9 @@ impl App {
             Some("made") => "made",
             Some("waiting") => "waiting",
             Some("settings") => "settings",
+            Some("rig") => "rig",
+            Some("animate") => "animate",
+            Some("rigged") => "rigged",
             _ => "make",
         };
         let mut a = App {
@@ -161,7 +167,7 @@ impl App {
             local: Value::Null,
             made: Vec::new(),
             page,
-            open: draft.get("open").and_then(Value::as_str).unwrap_or("").to_string(),
+            open: app::arg("--open").unwrap_or_else(|| draft.get("open").and_then(Value::as_str).unwrap_or("").to_string()),
             mesh: None,
             cam: Cam::default(),
             cache: Cache::new(),
@@ -180,10 +186,12 @@ impl App {
             search: String::new(),
             turning: false,
             exported: None,
+            rg: rig::RigState { speed: 1.0, follow: true, ..Default::default() },
         };
         a.made = forge::local_made();
         let _ = forge::helper();
-        let t = Task::batch([ping(&a.base), local_status(), a.balance()]);
+        let rigt = if matches!(a.page, "rig" | "animate" | "rigged") { Task::batch([rig::load(&mut a), rig::load_cards(&mut a)]) } else { Task::none() };
+        let t = Task::batch([ping(&a.base), local_status(), a.balance(), rigt]);
         (a, t)
     }
 
@@ -263,7 +271,7 @@ impl App {
                "textures": self.pref("textures", "pbr"), "textureSize": self.pref("texsize", "2k"), "realSize": self.pref("realSize", "30 cm tall"), "seed": seed,
                "photoName": self.photos.first().map(|p| p.0.clone()).unwrap_or_default()})
     }
-    fn fetch_for(&mut self, id: &str) -> Task<Msg> {
+    pub fn fetch_for(&mut self, id: &str) -> Task<Msg> {
         let Some(it) = self.item(id).cloned() else { return Task::none() };
         let files: Vec<String> = it.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
         let mut t = Vec::new();
@@ -331,6 +339,7 @@ fn photo_from(path: String) -> Task<Msg> {
 
 fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
+        Msg::Rig(rm) => return rig::update(a, rm),
         Msg::Describe(dm) => {
             if let Some(m) = hearth_ui::studio::act(&dm).and_then(|id| block_action(a, id)) {
                 return update(a, m);
@@ -368,6 +377,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some(id) = a.shown().and_then(|x| x.get("id")).and_then(Value::as_str).map(str::to_string) {
                 t.push(a.fetch_for(&id));
             }
+            if matches!(a.page, "rig" | "animate" | "rigged") {
+                t.push(rig::load(a));
+                t.push(rig::load_cards(a));
+            }
             return Task::batch(t);
         }
         Msg::Image(k, b) => {
@@ -384,6 +397,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Page(p) => {
             a.page = p;
             a.menu = None;
+            if matches!(p, "rig" | "animate" | "rigged") {
+                a.cache.clear();
+                return Task::batch([rig::load(a), rig::load_cards(a)]);
+            }
         }
         Msg::Mode(md) => a.set("mode", json!(md)),
         Msg::PickPhoto => return Task::perform(hearth_oss_kit_a::pick_file("A photo of it", &["*.png", "*.jpg", "*.jpeg", "*.webp"]), Msg::Picked),
@@ -394,6 +411,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Dropped(p) => {
             let low = p.to_string_lossy().to_lowercase();
+            if [".glb", ".fbx", ".obj"].iter().any(|x| low.ends_with(x)) {
+                return rig::update(a, rig::RMsg::Drop(p));
+            }
             if [".png", ".jpg", ".jpeg", ".webp"].iter().any(|x| low.ends_with(x)) {
                 return photo_from(p.to_string_lossy().to_string());
             }
@@ -484,9 +504,13 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Open(id) => {
             a.open = id.clone();
-            a.page = "make";
+            a.menu = None;
+            a.page = match a.page { "rig" | "rigged" => "rig", "animate" => "animate", _ => "make" };
             a.save_draft();
             a.cache.clear();
+            if a.page != "make" {
+                return Task::batch([a.fetch_for(&id), rig::load(a)]);
+            }
             return a.fetch_for(&id);
         }
         Msg::Stop(id) => {
@@ -1018,7 +1042,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         };
         layers.push(container(im).padding(40.0).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color::from_rgb8(0x14, 0x11, 0x10), 0.0, None)).into());
     } else {
-        layers.push(canvas(view3d::Viewport { mesh, cam: a.cam, look, light: li, floor, cache: &a.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into());
+        layers.push(canvas(view3d::Viewport { rig: None, on_rig: None, mesh, cam: a.cam, look, light: li, floor, cache: &a.cache, on_cam: Msg::Cam }).width(Length::Fill).height(Length::Fill).into());
     }
     if a.prefs.b("compare", true) {
         if let Some(h) = a.thumb(&id) {
@@ -1256,7 +1280,10 @@ fn credit_line<'a>(p: &Pal, bold: &str, after: &str) -> Element<'a, Msg> {
 fn view(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     studio_values(a);
-    let base: Element<'_, Msg> = if a.page == "make" {
+    let base: Element<'_, Msg> = if matches!(a.page, "rig" | "animate" | "rigged") {
+        let (bold, after) = rig::credit(a.page);
+        column![rig::page(a), credit_line(&p, bold, after)].into()
+    } else if a.page == "make" {
         let mut items: Vec<(&'static str, Element<'_, Msg>)> = vec![
             ("make", hearth_ui::studio::made(&a.describe, "window", "make", || make_side(a))),
             ("view", hearth_ui::studio::made(&a.describe, "window", "view", || container(view_middle(a)).padding(Padding { top: 16.0, right: 18.0, bottom: 16.0, left: 18.0 }).width(Length::Fill).height(Length::Fill).into())),
@@ -1280,6 +1307,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         )
     };
     let sub = match a.page {
+        "rig" | "animate" | "rigged" => rig::sub(a.page),
         "make" => "· real 3D models from a photo or a few words",
         "models" => "· models",
         "made" => "· made",
@@ -1292,7 +1320,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         Some(false) => w::tag(&p, "Nvidia PC not reachable", Tg::Warn),
         None => w::tag(&p, "Looking for the Nvidia PC…", Tg::Dk),
     };
-    let middle: Element<'_, Msg> = container(row![t(sub, 14.0, p.muted), Space::new().width(Length::Fill), gpu_tag].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into();
+    let middle: Element<'_, Msg> = container(row![t(sub, 14.0, p.muted), Space::new().width(Length::Fill), rig::tabs(a), ui::gap(12.0, 1.0), gpu_tag].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into();
     let bar = hearth_ui::describe::title_bar_with(&p, &a.describe, w::mark("HF", "or", 22.0), "Hearth Forge", Some(middle), TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.3), Msg::Describe(hearth_ui::describe::DMsg::Open));
     let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
     ui::edges(all.into(), Msg::Resize)
@@ -1378,6 +1406,10 @@ fn subscription(a: &App) -> Subscription<Msg> {
     if a.turning {
         s.push(iced::time::every(std::time::Duration::from_millis(40)).map(|_| Msg::Spin));
     }
+    // a move playing, the bend test: 15 frames a second, only then
+    if rig::ticking(a) {
+        s.push(iced::time::every(std::time::Duration::from_millis(66)).map(|_| Msg::Rig(rig::RMsg::Frame)));
+    }
     Subscription::batch(s)
 }
 
@@ -1386,7 +1418,7 @@ fn shown(a: &App) -> Element<'_, Msg> {
 }
 
 fn main() -> iced::Result {
-    if app::handle_cli("hearth-forge-app", "Hearth Forge: real 3D models from a photo or a few words, on your Nvidia PC.\n  --page make|models|made|waiting|settings") {
+    if app::handle_cli("hearth-forge-app", "Hearth Forge: real 3D models from a photo or a few words, on your Nvidia PC.\n  --page make|models|made|waiting|settings|rig|animate|rigged") {
         return Ok(());
     }
     let w = app::window("hearth-forge", (1840.0, 970.0), (1200.0, 680.0));
