@@ -821,7 +821,11 @@ impl App {
 /// The line under an update done in this window (store-everything/store-3).
 pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
     let pid = e.part.as_ref().map(|p| p.id.as_str()).unwrap_or("");
-    if pid == "mantel" || pid == "mantel-rust" {
+    if pid == "hearth-session" {
+        // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
+        // signs you out by itself.
+        "Installed · used from your next sign-in (sign out or restart when it suits you)".into()
+    } else if pid == "mantel" || pid == "mantel-rust" {
         match secs {
             Some(s) => format!("Installed · your desktop came back in {s} s with the new one"),
             None => "Installed · your desktop starts again with the new one".into(),
@@ -930,8 +934,14 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if a.offline() || !a.part_busy.insert(id.clone()) {
                 return Task::none();
             }
-            a.say(format!("Updating {} to {}…", e.name, pt.version), false);
-            let done = if pt.id == "mantel" {
+            if pt.id == "hearth-session" {
+                a.say(format!("Updating {} to {}… It's used from your next sign-in; nothing signs you out.", e.name, pt.version), false);
+            } else {
+                a.say(format!("Updating {} to {}…", e.name, pt.version), false);
+            }
+            let done = if pt.id == "hearth-session" {
+                format!("{} is on {}: it's used from your next sign-in (sign out or restart when it suits you).", e.name, pt.version)
+            } else if pt.id == "mantel" {
                 format!("{} is on {}: your desktop restarts with it in a moment.", e.name, pt.version)
             } else if pt.id == "hearth-store-app" {
                 format!("The Hearth Store is on {}: close it and open it again to use it.", pt.version)
