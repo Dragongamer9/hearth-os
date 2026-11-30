@@ -1307,7 +1307,7 @@ fn view(a: &App) -> Element<'_, Msg> {
         )
     };
     let sub = match a.page {
-        "rig" | "animate" | "rigged" => rig::sub(a.page),
+        "rig" | "animate" | "rigged" => rig::subtitle(a.page),
         "make" => "· real 3D models from a photo or a few words",
         "models" => "· models",
         "made" => "· made",

@@ -1200,7 +1200,7 @@ fn anim_side<'a>(a: &'a App) -> E<'a> {
     let has_right = all.iter().any(|m| s(m, "name") == "Turn right" && s(m, "state") == "made");
     let legs_any = n(&b, "legs") > 0;
     let creepy = a.rg.moves.pointer("/opts/feel").and_then(Value::as_str) == Some("creepy");
-    for m in all {
+    for m in all.iter().copied() {
         let st = s(m, "state");
         let nm0 = s(m, "name");
         if nm0 == "Turn right" && st == "made" && all.iter().any(|x| s(x, "name") == "Turn left" && s(x, "state") == "made") {
@@ -1595,7 +1595,7 @@ pub fn page<'a>(a: &'a App) -> E<'a> {
     }
 }
 
-pub fn sub(page: &str) -> &'static str {
+pub fn subtitle(page: &str) -> &'static str {
     match page {
         "rig" => "· Rig it: a skeleton for anything you made",
         "animate" => "· Animate it: walk, run, idle and more, for any body",
