@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hearth Windows Apps: the shared-graphics test (docs/WINDOWS-APPS.md). Run it as yourself on the PC to test:
+# Hearth Windows Apps: the shared-graphics test (docs/HEARTH-WINDOWS-APPS.md). Run it as yourself on the PC to test:
 #
 #   hearth-windows-test check            what this PC has: KVM, the card and its Vulkan, QEMU's Venus, the render server
 #   hearth-windows-test setup WIN11.iso  makes the test Windows in ~/Hearth/Windows-test (about 64 GB at most) and

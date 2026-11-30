@@ -8,7 +8,7 @@ that it would be amazing"), apps on the regular desktop "without needing to use 
 graphics card shared, not handed off ("windows and linux both use it"), "Needs to work on Nvidia, AMD and Intel
 Intigrated and Graphics cards"; then "hell yeah lets do it". A new Hearth Store app people Get (never built in,
 red flag 15), main and test channels from the Store (red flag 13). The boards' top bar and wallpaper are the desktop's.
-First: prove the shared graphics on the owner's RTX 5070 PC (virtio-gpu Venus; docs/WINDOWS-APPS.md).
+First: prove the shared graphics on the owner's RTX 5070 PC (virtio-gpu Venus; docs/HEARTH-WINDOWS-APPS.md).
 
 ## Board 1 (01-apps): Your apps
 

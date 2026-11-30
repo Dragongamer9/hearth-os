@@ -1,6 +1,6 @@
 name: Hearth Windows Apps parts
 
-# The hidden Windows draws on the PC's own graphics card through virtio-gpu Venus (docs/WINDOWS-APPS.md): QEMU's
+# The hidden Windows draws on the PC's own graphics card through virtio-gpu Venus (docs/HEARTH-WINDOWS-APPS.md): QEMU's
 # virtio-vga-gl with venus=true, and virglrenderer's render server running the guest's Vulkan on the host's own
 # driver (Nvidia's, RADV, ANV). This checks what Debian trixie (Hearth OS's base) already has, and builds virglrenderer
 # with Venus and its render server for when it hasn't, as a part Hearth Windows Apps fetches (checked by SHA-256) into
