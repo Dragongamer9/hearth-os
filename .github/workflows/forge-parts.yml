@@ -16,12 +16,18 @@ on:
         description: "Upload the wheels to the forge-parts release (otherwise only the workflow's artifacts)"
         type: boolean
         default: false
+      from_run:
+        description: "Upload the parts a finished run built (its run id) instead of building them again"
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  actions: read      # a finished run's parts (from_run)
 
 jobs:
   hunyuan3d2:
+    if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     container: nvidia/cuda:12.8.1-devel-ubuntu22.04
     env:
@@ -99,13 +105,28 @@ jobs:
         with:
           name: forge-parts-hunyuan3d2
           path: dist/
+
+  # The release, from GitHub's own runner (gh and the repository are there; the CUDA container has neither): the
+  # wheels this run built, or a finished run's (from_run), so a failed upload never means building them again.
+  upload:
+    needs: hunyuan3d2
+    if: ${{ always() && (needs.hunyuan3d2.result == 'success' || (inputs.from_run && needs.hunyuan3d2.result == 'skipped')) && (inputs.upload || github.event_name == 'push') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: forge-parts-hunyuan3d2
+          path: dist
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check the files against their SHA256SUMS
+        run: |
+          cd dist && ls -la && sha256sum -c SHA256SUMS
+          for w in *.whl; do echo "::notice title=$w::$(sha256sum "$w" | cut -d' ' -f1) https://github.com/$GITHUB_REPOSITORY/releases/download/forge-parts/$w"; done
       - name: Upload to the forge-parts release
-        if: ${{ inputs.upload || github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apt-get install -yq --no-install-recommends gh || (curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/gh.gpg && echo "deb [signed-by=/usr/share/keyrings/gh.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/gh.list && apt-get update -q && apt-get install -yq gh)
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tag=forge-parts
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.whl dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
