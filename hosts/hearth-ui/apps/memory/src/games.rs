@@ -156,7 +156,7 @@ pub fn set(exe: &str, name: &str, on: bool) -> Result<(), String> {
         let _ = std::fs::remove_file(&path);
         return Ok(());
     }
-    hearth_ui::settings_file::write_text(&path, &new).map_err(|e| e.to_string())
+    hearth_ui::settings_file::write_text(&path, &new).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// The installed games, with what each sees now (bios: the slice games mistake for the VRAM; limit: what graphics
