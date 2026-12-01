@@ -1052,7 +1052,8 @@ fn hash_file(p: &Path, limit: Option<u64>) -> Option<[u8; 32]> {
     let mut buf = vec![0u8; 1 << 20];
     let mut left = limit.unwrap_or(u64::MAX);
     while left > 0 {
-        let n = f.read(&mut buf[..(left.min(buf.len() as u64)) as usize]).ok()?;
+        let take = left.min(buf.len() as u64) as usize;
+        let n = f.read(&mut buf[..take]).ok()?;
         if n == 0 {
             break;
         }
