@@ -884,6 +884,21 @@ impl Bridge {
                 std::process::Command::new("kill").args(["-TERM", &pid.to_string()]).status().map_err(|e| format!("Couldn't close it: {e}"))?;
                 Ok(json!({"ok": true}))
             }
+            // A Hearth Store app opened from Game Mode (only these, with their own words): Quick settings › Storage opens
+            // Hearth Cleanup's controller view on its list (docs/mockups/checklists/hearth-cleanup.md "Also in").
+            "storeApp.open" => {
+                let (prog, args): (&str, &[&str]) = match a["id"].as_str().unwrap_or("") {
+                    "cleanup" => ("hearth-cleanup-app", &["--controller", "--page", "clean"]),
+                    _ => return Err("Hearth doesn't know that app.".into()),
+                };
+                let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+                let store = home.join(".local/bin").join(prog);
+                if !store.exists() {
+                    return Ok(json!({"ok": false, "missing": true, "text": "Get Hearth Cleanup from the Hearth Store first."}));
+                }
+                std::process::Command::new(&store).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map_err(|e| format!("Couldn't open it: {e}"))?;
+                Ok(json!({"ok": true}))
+            }
             // Game Mode's controller mouse (padmouse.rs): Quick Access › Controller mouse, or View + Menu.
             "pad.status" => Ok(json!({"connected": 0, "mouseMode": "off", "mouseOn": crate::padmouse::is_on()})),
             "pad.toggleMouse" => Ok(json!({"mouseOn": crate::padmouse::toggle()?})),

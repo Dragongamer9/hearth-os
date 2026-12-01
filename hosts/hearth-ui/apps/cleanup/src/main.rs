@@ -580,6 +580,16 @@ fn notify(title: &str, body: &str) {
     let _ = std::process::Command::new("notify-send").args(["-a", "Hearth Cleanup", "-i", "hearth-cleanup", title, body]).status();
 }
 
+/// The low space notice, with its button (Clean up N GB): pressed, Hearth Cleanup opens on its list.
+fn notify_clean(title: &str, body: &str, button: &str) {
+    let o = std::process::Command::new("notify-send").args(["-a", "Hearth Cleanup", "-i", "hearth-cleanup", "-t", "600000", "-w", "-A", &format!("clean={button}"), title, body]).output();
+    let pressed = o.map(|o| String::from_utf8_lossy(&o.stdout).trim() == "clean").unwrap_or(false);
+    if pressed {
+        let me = std::env::current_exe().unwrap_or_else(|_| "hearth-cleanup-app".into());
+        let _ = std::process::Command::new(me).args(["--page", "clean"]).spawn();
+    }
+}
+
 /// --auto: the daily look. Notices: a week before the drive is full, and at 95%. Cleaning by itself (only when on, never
 /// while a game runs): caches that rebuild themselves and what's been in the Trash longer than its days.
 fn auto() -> i32 {
@@ -592,11 +602,13 @@ fn auto() -> i32 {
     let mut noticed: Value = std::fs::read_to_string(&notes_f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}));
     let today = scan::now() / 86_400;
     let safe: u64 = s.items.iter().filter(|i| i.ticked).map(|i| i.size).sum();
+    // the notice waits for its button, so it comes last
+    let mut pending: Option<(String, String, String)> = None;
     if this.pct() >= 95 && noticed["full95"].as_u64() != Some(today) {
-        notify(&format!("{} is {}% full", this.name, this.pct()), &format!("Hearth Cleanup can free {} safely. Open it to clean up.", hearth_oss_kit_a::size_words(safe)));
+        pending = Some((format!("{} is {}% full", this.name, this.pct()), format!("Hearth Cleanup can free {} safely.", hearth_oss_kit_a::size_words(safe)), format!("Clean up {}", hearth_oss_kit_a::size_words(safe))));
         noticed["full95"] = json!(today);
     } else if s.days_left > 0 && s.days_left <= 7 && noticed["week"].as_u64().map(|d| d + 7 <= today).unwrap_or(true) {
-        notify(&format!("{} fills up in about {} day{}", this.name, s.days_left, if s.days_left == 1 { "" } else { "s" }), &format!("Clean up {} with Hearth Cleanup.", hearth_oss_kit_a::size_words(safe)));
+        pending = Some((format!("{} fills up in about {} day{}", this.name, s.days_left, if s.days_left == 1 { "" } else { "s" }), "Hearth Cleanup can make room.".to_string(), format!("Clean up {}", hearth_oss_kit_a::size_words(safe))));
         noticed["week"] = json!(today);
     }
     let on = set["auto"].as_bool().unwrap_or(false);
@@ -619,6 +631,9 @@ fn auto() -> i32 {
         }
     }
     let _ = hearth_ui::settings_file::write_text(&notes_f, &noticed.to_string());
+    if let Some((t, b, k)) = pending {
+        notify_clean(&t, &b, &k);
+    }
     0
 }
 

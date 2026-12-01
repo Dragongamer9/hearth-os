@@ -9486,7 +9486,7 @@ function renderQam(){
     ${qRadio('air','plane','Airplane mode', '')}
     ${tgCtl('sounds','note','Interface sounds')}
     <div class="two"><button class="btn" data-f data-k="q-gw" data-act="goset" data-tab="wifi">${I.wifi}Wi-Fi</button><button class="btn" data-f data-k="q-gb" data-act="goset" data-tab="bluetooth">${I.bt}Bluetooth</button></div>
-    <button class="btn" data-f data-k="q-kbd" data-act="search">${I.kbd}Keyboard</button>${discordQam(false)}`; }
+    <button class="btn" data-f data-k="q-kbd" data-act="search">${I.kbd}Keyboard</button>${LINUX?`<button class="btn" data-f data-k="q-clean" data-act="cleanupOpen">${I.trash}Storage · Clean up</button>`:''}${discordQam(false)}`; }
   if(t==='friends') body = mfQam();
   if(t==='perf') body = `<h3>Performance</h3>${perfBody()}`;
   if(t==='res') body = `<h3>Resources</h3>${resBody()}`;
@@ -10380,6 +10380,8 @@ function act(el){
     case 'loginWake': return call('login.setLockOnWake',{on:!(LOGIN.s&&LOGIN.s.lockOnWake)}).then(r=>{ LOGIN.s=r; refreshUI(); toast(r.lockOnWake?'Asks for your password after sleep':'Wakes without asking for a password'); }).catch(e=>toast(e.message));
     case 'menu': return toggleLayer('menu');
     case 'qam': closeAll(); if(d.tab) S.qtab=d.tab; return openLayer('qam');
+    // Quick settings › Storage: Hearth Cleanup's controller view on its list (a Hearth Store app)
+    case 'cleanupOpen': return call('storeApp.open',{id:'cleanup'}).then(r=>{ if(r&&r.missing) toast(r.text); else closeAll(); }).catch(e=>toast(e.message));
     case 'search': setSearchPrefetch(); if(!d.keep) closeAll(); query=''; SKB.forceOsk=false; SKB.oskHidden=false; SKB.caret=0; $('#search').classList.toggle('over-dock', S.layers.includes('menu')); return openLayer('search', oskWanted()?'sk-kb':'sk-field');
     case 'power': closeAll(); return openLayer('power');
     case 'back': return back();

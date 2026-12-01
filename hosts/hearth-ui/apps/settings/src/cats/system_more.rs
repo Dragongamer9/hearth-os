@@ -459,6 +459,15 @@ fn storage(a: &App) -> El<'_> {
     }
     c = c.push(link_row(&p, G::Store, "Move games and add up sizes", "Moves a game to another drive, or adds up every game's size again. Opens in Hearth Game Mode (Desktop Mode closes first).", Msg::App(sv(&["nimbus-mode", "hearth-page", "diskspace"]))));
     c = c.push(head(&p, "Clean up"));
+    // Hearth Cleanup (a Hearth Store app; docs/mockups/checklists/hearth-cleanup.md "Also in"): the rest of the PC
+    let cleanup = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local/bin/hearth-cleanup-app").exists()).unwrap_or(false);
+    c = c.push(link_row(
+        &p,
+        G::Search,
+        if cleanup { "Open Hearth Cleanup" } else { "Hearth Cleanup, in the Hearth Store" },
+        "Everything else on this PC: caches, the Trash, what removed apps left, big and old files, copies of the same file.",
+        Msg::App(if cleanup { sv(&["hearth-cleanup-app", "--page", "clean"]) } else { sv(&["hearth-store-app", "--app", "cleanup"]) }),
+    ));
     let clean = va(st.j("clean"), "value.items");
     let have = st.has("clean");
     c = c.push(act_row(&p, G::Search, if have { "Look again" } else { "Find things to clean up" }, "Shader caches, Proton prefixes of games that are gone, and leftover downloads. Nothing is deleted until you say so.", if have { "Look again" } else { "Find" }, Some(Msg::Exec(Ex::new(core("diskspace.cleanList", json!({}))).store("clean").fail("Couldn't look for things to clean up").secs(120)))));
