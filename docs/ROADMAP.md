@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] The Hearth menu ring (the owner, Dec 1: "Improve the ring, update it. Make it have submenus as well. Also needs to
+  follow the global theme or theme the user sets", "completely replace the windows/ super button app menu"; approved;
+  checklist docs/mockups/checklists/hearth-menu-ring.md): Super or Guide opens one ring with rings of its own for Windows
+  (every open window: switch, close, minimise, full screen, snap, show desktop), Apps (pinned apps, All apps A to Z,
+  typing searches apps, files and Settings), Quick Access (Sound and Brightness turned on the ring, Wi-Fi, Bluetooth, Do
+  not disturb, Performance, Controller mouse, Controls), Screenshot and Power, in the person's theme. The app menu stays
+  a choice for Super (superMenu). A Mantel update in the Hearth Store (needs testing on a device)
 - [ ] Hearth Cleanup, a Store app that frees space on the whole PC (the owner, Dec 1: "Need to make another app for
   hearth that helps clean up and free up space on the PC"; boards approved "thoes mockups look good do it"; checklist
   docs/mockups/checklists/hearth-cleanup.md): what fills each drive, a list first (caches that rebuild, the Trash,

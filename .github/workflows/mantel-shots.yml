@@ -1,0 +1,83 @@
+# Pictures of a part of Mantel without the whole Desktop Mode test (about 2 hours): labwc headless with Mantel, the
+# commands given (quickshell IPC), a picture after each, put on the branch ci/mantel-shots-<branch> (CI's files can't
+# be downloaded from the sessions that build Hearth). What each showed comes back as a STATE notice.
+name: Mantel pictures
+
+on:
+  # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
+  # needs the workflow on main first).
+  push:
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard']
+    paths: ['.github/mantel-shots.txt']
+  workflow_dispatch:
+    inputs:
+      shots:
+        description: 'name=ipc args;… (like "ring-main=ring show main 0;ring-windows=ring show windows 1")'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 30
+    steps:
+      - name: Install labwc and Quickshell
+        run: |
+          dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
+            google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme breeze-icon-theme dbus-daemon wl-clipboard wtype foot >/dev/null
+          dnf -y install rsms-inter-fonts >/dev/null || true
+          dnf -y copr enable errornointernet/quickshell >/dev/null
+          dnf -y install quickshell >/dev/null
+      - uses: actions/checkout@v4
+      - name: Start Mantel and take the pictures
+        shell: bash
+        env:
+          SHOTS: ${{ inputs.shots }}
+        run: |
+          [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
+          mkdir -p shots
+          export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
+          mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
+          export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
+          export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
+          chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
+          dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          labwc -C hosts/linux/desktop/labwc >shots/labwc.log 2>&1 &
+          for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+          export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+          wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
+          sleep 20
+          # a couple of windows to switch between
+          foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 &
+          sleep 5
+          ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
+          IFS=';' read -ra list <<< "$SHOTS"
+          for s in "${list[@]}"; do
+            case "$s" in ''|'#'*) continue ;; esac
+            name="${s%%=*}"; cmd="${s#*=}"
+            # shellcheck disable=SC2086
+            ipc $cmd > "shots/$name.cmd.txt"; sleep 2
+            grim "shots/$name.png" || echo "no picture for $name"
+            ipc ring state > "shots/$name.txt" 2>&1 || true
+            echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"
+            ipc ring close; sleep 1
+          done
+          cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
+          grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done || true
+          # The shell didn't load: that's a failure (a QML error there would leave a desktop without its shell)
+          if grep -q "Failed to load configuration" shots/shell.log 2>/dev/null; then echo "::error title=SHELL::$(grep -A2 'Failed to load configuration' shots/shell.log | head -3 | tr '\n' ' ' | cut -c1-400)"; touch shots/FAILED; fi
+          grep -iE "error|warn" shots/labwc.log | grep -i -E "qml|RadialMenu|Pad.qml|shell.qml" | head -20 | while read -r l; do echo "::warning title=QML::$l"; done || true
+      - name: Fail if the shell didn't load
+        run: test ! -e shots/FAILED
+      - name: Publish the pictures to a branch
+        if: always()
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$PWD"
+          to="ci/mantel-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
+          cd shots && git init -q -b "$to" && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Mantel pictures ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "$to"

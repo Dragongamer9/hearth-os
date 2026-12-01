@@ -409,7 +409,7 @@ ShellRoot {
         onLockRequested: lockScreen.lock()
         onPowerRequested: powerMenu.open()
     }
-    RadialMenu { id: radial; mouseOn: pad.mouseOn }
+    RadialMenu { id: radial; mouseOn: pad.mouseOn; quick: quick; launcher: launcher; power: powerMenu; onPageRequested: p => settings.open(p) }
     Keyboard { id: keyboard }
     // A Mantel from the Hearth Store runs from its own folder, but Hearth OS's shortcuts (Super, Super+V, …) and apps
     // call `quickshell ipc -p $NIMBUS_SHARE/desktop/shell`, which Quickshell finds by that folder's name
@@ -755,7 +755,9 @@ ShellRoot {
     }
     IpcHandler {
         target: "launcher"
-        function toggle(): void { launcher.toggle(); }
+        // Super (and Super+Space): the Hearth menu ring, which takes the Start menu's place (Dec 1, 2026), unless
+        // Settings › Personalisation › Super key says the app menu
+        function toggle(): void { if (Settings.superMenu === "menu") launcher.toggle(); else if (radial.open) radial.close(); else { launcher.shown = false; radial.show(true); } }
         function open(): void { launcher.shown = true; }
         function close(): void { launcher.shown = false; }
         // The launcher open at a section: apps or games.
