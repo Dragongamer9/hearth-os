@@ -1,9 +1,5 @@
-ring-01-main=ring at main 0
-ring-02-windows=ring at windows 0
-ring-03-apps=ring search fi
-ring-03b-all=ring at all 0
-ring-04-quick=ring at quick 0
-ring-perf=ring at perf 1
-ring-shot=ring at shot 2
-ring-power=ring at power 1
-# run 5
+hh-ring-main=ring at main 0
+hh-ring-windows=ring at windows 0
+hh-ring-quick=ring at quick 0
+hh-ring-apps=ring at apps 0
+# handheld

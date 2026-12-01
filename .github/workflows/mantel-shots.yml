@@ -58,6 +58,8 @@ jobs:
           for s in "${list[@]}"; do
             case "$s" in ''|'#'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
+            # hh-…: as on a 1920x1080 handheld (the ROG Ally, Legion Go S) at the 150% Hearth gives it
+            case "$name" in hh-*) wlr-randr --output HEADLESS-1 --scale 1.5 ;; *) wlr-randr --output HEADLESS-1 --scale 1 ;; esac; sleep 1
             # shellcheck disable=SC2086
             ipc $cmd > "shots/$name.cmd.txt"; sleep 2
             grim "shots/$name.png" || echo "no picture for $name"
