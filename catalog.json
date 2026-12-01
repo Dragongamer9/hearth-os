@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 97,
+  "serial": 98,
   "apps": [
     {
       "id": "command-center",
@@ -262,15 +262,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.5/hearth-settings-app-1.18.5.tar.gz",
-        "sha256": "14fd8c4ccd188be934ff8670d500f5622e95d20f5bccd2db8f5d7d511b169e04",
-        "size": 12091689,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.6/hearth-settings-app-1.18.6.tar.gz",
+        "sha256": "a89a5f5046fa5d779627973ef69407bb7cfc370b6733be62b789503251f9a17e",
+        "size": 11991935,
         "notes": [
-          "The controller look is back (Settings › Accessibility)",
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Your Tailscale devices pair by themselves, no code or PIN; Play on it from here"
         ]
       }
     },
