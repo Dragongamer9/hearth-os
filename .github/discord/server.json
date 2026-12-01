@@ -1,6 +1,6 @@
 {
   "about": "The Hearth Organization Discord server, built by .github/scripts/discord-setup.py (discord.yml). Only adds what's missing; never deletes or renames anything. apply false: it only says what it would do.",
-  "apply": false,
+  "apply": true,
   "roles": [
     {"name": "Owner", "color": "#ff8a3d", "hoist": true},
     {"name": "Tester", "color": "#3fd1c6", "hoist": true},
