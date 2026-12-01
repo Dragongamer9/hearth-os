@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth Cleanup
+GenericName=Free up space
+Comment=See what fills your drives and free space safely: caches, the Trash, what removed games left, big and old files, copies
+Exec=/usr/bin/hearth-cleanup-app
+TryExec=/usr/bin/hearth-cleanup-app
+Icon=hearth-cleanup
+Categories=System;Utility;Filesystem;
+Keywords=clean;cleanup;space;disk;storage;free;trash;cache;duplicate;big;files;
+StartupWMClass=hearth-cleanup

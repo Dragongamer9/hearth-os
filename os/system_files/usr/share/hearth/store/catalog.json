@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 6,
+  "serial": 7,
   "apps": [
     {
       "id": "command-center",
@@ -995,6 +995,24 @@
       "licence": "each model's own",
       "tagline": "Real 3D models from a photo or a few words",
       "about": "Make real 3D models from a photo or a few words on your own Nvidia PC with 22 open models (Hunyuan3D, TRELLIS, TripoSR and more), or online with Tripo3D and your own key. Ready them for a game or for printing and send them to Hearth 3D, Godot, O3DE or Hearth CAD. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "cleanup",
+      "name": "Hearth Cleanup",
+      "short": "Cleanup",
+      "card": "See what fills your drives and free space safely",
+      "icon": "CL",
+      "from": "#6ad1b5",
+      "to": "#2a8f7a",
+      "partId": "hearth-cleanup-app",
+      "open": "hearth-cleanup-app",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "See what fills your drives and free space safely",
+      "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "system": {

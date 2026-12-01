@@ -1,0 +1,26 @@
+# Hearth Cleanup (pure Rust, hearth-ui; docs/mockups/checklists/hearth-cleanup.md, the approved boards
+# docs/mockups/hearth-cleanup): a Hearth Store app that frees space on the whole PC, with a controller view.
+# No version line: the owner picks every version number.
+[package]
+name = "hearth-cleanup"
+edition = "2021"
+description = "Hearth Cleanup: see what fills your drives and free space safely"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "hearth-cleanup-app"
+path = "src/main.rs"
+
+[dependencies]
+hearth-ui = { path = "../.." }
+hearth-oss-kit-a = { path = "../oss-kit-a" }
+iced = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures = { workspace = true }
+libc = { workspace = true }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
