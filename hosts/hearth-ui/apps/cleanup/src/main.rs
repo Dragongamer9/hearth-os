@@ -642,6 +642,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         iced::keyboard::listen().map(Msg::Key),
         Subscription::run(pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
         iced::event::listen_with(|e, _, _| match e {
             iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
             _ => None,

@@ -129,6 +129,26 @@ pub fn pad_battery(root: &Path) -> Option<Value> {
     best.map(|(pct, charging)| json!({"pct": pct, "charging": charging}))
 }
 
+/// Shared memory (a handheld or built-in AMD graphics, which has no memory maker of its own): how much the graphics
+/// may use (the BIOS's slice plus Linux's limit, which Hearth Memory can raise) and how much it uses now, in GB.
+/// Quick Access › Performance shows it (Hearth Memory's board 02, "In Game Mode").
+pub fn shared_graphics(root: &Path) -> Option<Value> {
+    let mut cards: Vec<_> = std::fs::read_dir(root).ok()?.flatten().map(|e| e.path()).filter(|p| { let n = p.file_name().unwrap().to_string_lossy().to_string(); n.starts_with("card") && n.len() > 4 && n[4..].chars().all(|c| c.is_ascii_digit()) }).collect();
+    cards.sort();
+    let num = |p: std::path::PathBuf| std::fs::read_to_string(p).ok().and_then(|s| s.trim().parse::<f64>().ok());
+    for c in cards {
+        let dev = c.join("device");
+        let (Some(vt), Some(gt)) = (num(dev.join("mem_info_vram_total")), num(dev.join("mem_info_gtt_total"))) else { continue };
+        if dev.join("mem_info_vram_vendor").exists() && vt > 2.0 * 1073741824.0 {
+            continue; // a card with its own memory
+        }
+        let used = num(dev.join("mem_info_vram_used")).unwrap_or(0.0) + num(dev.join("mem_info_gtt_used")).unwrap_or(0.0);
+        let gb = |b: f64| (b / 1073741824.0 * 10.0).round() / 10.0;
+        return Some(json!({"limit": gb(vt + gt).round(), "used": gb(used)}));
+    }
+    None
+}
+
 pub fn sample() -> Value {
     let stat = std::fs::read_to_string("/proc/stat").unwrap_or_default();
     let mem = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
@@ -137,11 +157,29 @@ pub fn sample() -> Value {
     let hw = Path::new("/sys/class/hwmon");
     json!({"cpu": cpu_percent(&stat), "ramUsed": used, "ramTotal": total, "gpu": g, "vramUsed": v,
            "cpuTemp": hwmon_temp(hw, &["k10temp", "zenpower", "coretemp", "cpu_thermal"]), "gpuTemp": hwmon_temp(hw, &["amdgpu", "xe"]),
-           "powerW": battery_watts(Path::new("/sys/class/power_supply")), "padBattery": pad_battery(Path::new("/sys/class/power_supply"))})
+           "powerW": battery_watts(Path::new("/sys/class/power_supply")), "padBattery": pad_battery(Path::new("/sys/class/power_supply")),
+           "sharedGraphics": shared_graphics(Path::new("/sys/class/drm"))})
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shared_graphics_on_a_handheld() {
+        let d = tempfile::tempdir().unwrap();
+        let dev = d.path().join("card1/device");
+        std::fs::create_dir_all(&dev).unwrap();
+        for (f, v) in [("mem_info_vram_total", 1073741824u64), ("mem_info_gtt_total", 8589934592), ("mem_info_vram_used", 536870912), ("mem_info_gtt_used", 2147483648)] {
+            std::fs::write(dev.join(f), v.to_string()).unwrap();
+        }
+        let v = super::shared_graphics(d.path()).unwrap();
+        assert_eq!(v["limit"], 9.0);
+        assert_eq!(v["used"], 2.5);
+        // a card with its own memory isn't shared
+        std::fs::write(dev.join("mem_info_vram_vendor"), "samsung").unwrap();
+        std::fs::write(dev.join("mem_info_vram_total"), "12884901888").unwrap();
+        assert!(super::shared_graphics(d.path()).is_none());
+    }
+
     #[test]
     fn reads_nvidia_smi() { assert_eq!(super::parse_nvidia_smi("37, 2048\n"), (Some(37), Some(2.0))); assert_eq!(super::parse_nvidia_smi(""), (None, None)); }
     fn slow_smi() -> super::Gpu { std::thread::sleep(std::time::Duration::from_millis(400)); (Some(50), Some(1.0)) }

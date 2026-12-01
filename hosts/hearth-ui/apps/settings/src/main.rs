@@ -804,6 +804,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
         iced::keyboard::listen().map(Msg::Key),
         // The controller, read in its own sleeping thread (pad.rs): a message only when a button is pressed.
         Subscription::run(pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
         iced::event::listen_with(window_focus),
     ];
     s.extend(cat_subs(a));

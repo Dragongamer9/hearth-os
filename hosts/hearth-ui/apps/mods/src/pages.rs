@@ -422,8 +422,9 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
         };
         let line = if lifted || is_pick { Some((p.accent, if big { 2.0 } else { 1.5 })) } else { None };
         let cell = container(r).padding(k::pad(0.0, 8.0, 0.0, 6.0)).height(Length::Fixed(rh)).center_y(Length::Fixed(rh)).width(Length::Fill).style(ui::boxed(bg, p.r(if big { 10.0 } else { 4.0 }), line));
-        let cell = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone()));
-        list = list.push(cell);
+        let cell: E<'_, Msg> = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone())).into();
+        // the list scrolls to the mod the controller is on (hearth_ui::follow)
+        list = list.push(if (is_pick || lifted) && a.nav_on { hearth_ui::follow::focused(cell) } else { cell });
     }
     if all.is_empty() {
         list = list.push(k::mu(&p, if a.detail.organizer { "No mods in this profile yet: + Add mods, or Find mods." } else { "No mods for this game yet: + Add mods, or Find mods. (Every game › Set up mods gives it a Hearth Mod Organizer instance: separators, plugins, profiles.)" }, 12.0));
@@ -1750,14 +1751,14 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         if id != "thunderstore" {
             if id == "nexus" {
                 // Nexus Mods gives each person their key on its own page: Sign in with Nexus opens it in your browser
-                r = r.push(row![crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))), crate::nav::chip(&p, "Sign in with Nexus", Ch::Plain, Sz::Md, Some(Msg::Open("https://next.nexusmods.com/settings/api-keys".into())))].spacing(8.0));
+                r = r.push(row![crate::nav::chip(&p, "Paste the key", Ch::Acc, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))), crate::nav::chip(&p, "Sign in with Nexus", Ch::Plain, Sz::Md, Some(Msg::Open("https://next.nexusmods.com/settings/api-keys".into())))].spacing(8.0));
                 if a.key_for == id {
-                    r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                    r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Paste", Ch::Plain, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
                 }
             } else if a.key_for == id {
-                r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Paste", Ch::Plain, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
             } else {
-                r = r.push(crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
+                r = r.push(row![crate::nav::chip(&p, "Paste the key", Ch::Acc, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id)))].spacing(8.0));
             }
         }
         first.push(crate::look::card(&p, r));

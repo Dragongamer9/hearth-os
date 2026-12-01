@@ -90,6 +90,8 @@ pub enum Msg {
     Conv(conv::Act),
     Theme,
     Pad(pad::Button),
+    /// The mouse, touch or a key was used: back from the controller view it switched to by itself
+    Pointer,
     Tick,
     World(Result<(Vec<Game>, Value), String>),
     /// Each game's own mod loader (frameworks.rs): what's in, and putting one in
@@ -204,6 +206,9 @@ pub enum Msg {
     KeyText(String),
     KeyFor(&'static str),
     SaveKey,
+    /// Paste the key for that account (the clipboard by iced, then wl-paste) and keep it
+    PasteKey(&'static str),
+    Pasted(&'static str, Option<String>, bool),
     Keys(Vec<(&'static str, bool)>),
     Modlists(Result<Value, String>),
     // your other devices and the home server
@@ -260,6 +265,8 @@ pub struct App {
     pub describe: hearth_ui::describe::Describe,
     pub p: Pal,
     pub tv: bool,
+    /// Opened full screen (Game Mode, --fullscreen / --tv): the controller view stays; otherwise it switches by itself
+    pub tv_fixed: bool,
     pub page: Page,
     pub games: Vec<Game>,
     pub instances: Value,
@@ -351,6 +358,7 @@ impl App {
             describe: hearth_ui::describe::Describe::new("mods", "Mod Manager").with_pages(BLOCKS).with_kit(&KIT),
             p: hearth_ui::theme::load(),
             tv,
+            tv_fixed: tv,
             page,
             games: Vec::new(),
             instances: Value::Null,
@@ -531,6 +539,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Pad(b) => {
             use pad::Button as B;
             a.nav_on = true;
+            // A controller used on the desktop: the controller view (board 7), as Hearth's other apps do; the mouse,
+            // touch or a key brings the desktop layout back (Msg::Pointer)
+            pad::ctrl_used();
+            if !a.tv && !a.tv_fixed {
+                a.tv = true;
+                pad::PAD_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
+                a.said = "A controller was found: the controller view · the mouse, touch or a key switches back".into();
+            }
             let (places, dialog) = nav::places();
             let (lo, hi) = nav::range(places.len(), dialog);
             if a.focus < lo || a.focus >= hi.max(lo + 1) {
@@ -545,6 +561,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             let list_keys = a.page == Page::Game && a.pop.is_none() && (matches!(b, B::Up | B::Down | B::X) || (b == B::A && !a.nav_buttons));
             match b {
+                // the page scrolls with the controller (hearth_ui::follow)
                 _ if list_keys => return pages::pad(a, b),
                 B::Lb | B::Rb => {
                     let order: Vec<Page> = SECTIONS.iter().map(|x| x.0).collect();
@@ -556,6 +573,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 B::Up | B::Left | B::Down | B::Right => {
                     let d = if matches!(b, B::Up | B::Left) { -1 } else { 1 };
                     a.focus = lo + nav::step(a.focus - lo, d, hi - lo);
+                    return hearth_ui::follow::follow();
                 }
                 B::A => {
                     if let Some((_, m)) = places.get(a.focus).cloned() {
@@ -564,6 +582,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
                 B::B if a.pop.is_some() => a.pop = None,
                 _ => return pages::pad(a, b),
+            }
+        }
+        Msg::Pointer => {
+            if a.tv && !a.tv_fixed && pad::desk_in_use() {
+                a.tv = false;
+                pad::PAD_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
             }
         }
         Msg::Tick => {
@@ -609,7 +633,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Fw(v) => a.fw = v,
         Msg::WSets(v) => a.wsets = v,
-        Msg::FocusField(id) => return iced::widget::operation::focus(id),
+        Msg::FocusField(id) => {
+            hearth_ui::run::open_keyboard();
+            return iced::widget::operation::focus(id);
+        }
         Msg::SetsIn(w) => {
             a.sets_pending = sets::pending();
             if let Some(w) = w {
@@ -756,9 +783,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Pick(id) => {
             a.picked = id.clone();
+            // with a controller, the list scrolls to the mod picked (hearth_ui::follow)
+            let follow = if a.nav_on { hearth_ui::follow::follow() } else { Task::none() };
             if let Some(i) = a.inst_id() {
-                return Task::perform(back::organizer(vec![i, "conflicts".into(), id]), Msg::Lens);
+                return Task::batch([Task::perform(back::organizer(vec![i, "conflicts".into(), id]), Msg::Lens), follow]);
             }
+            return follow;
         }
         Msg::Lens(r) => a.lens = r.unwrap_or(Value::Null),
         Msg::LensTab(i) => a.lens_tab = i,
@@ -1313,6 +1343,30 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::KeyFor(s) => {
             a.key_for = s;
             a.key_text.clear();
+            // the field gets the typing at once, and the on-screen keyboard opens for it
+            hearth_ui::run::open_keyboard();
+            return iced::widget::operation::focus("mods-key");
+        }
+        Msg::PasteKey(s) => return iced::clipboard::read().map(move |c| Msg::Pasted(s, c, false)),
+        Msg::Pasted(s, c, tried) => {
+            let key: String = c.unwrap_or_default().split_whitespace().collect();
+            if key.is_empty() {
+                if !tried {
+                    return Task::perform(hearth_ui::run::paste_text(), move |c| Msg::Pasted(s, c, true));
+                }
+                a.said = "The clipboard is empty: copy the key on its page first, then press Paste the key.".into();
+                return Task::none();
+            }
+            if key.len() < 20 {
+                a.key_for = s;
+                a.key_text = key;
+                a.said = "That doesn't look like a whole key; it's in the box to check. Keep it saves it.".into();
+                return iced::widget::operation::focus("mods-key");
+            }
+            a.key_for = s;
+            a.key_text = key;
+            a.said = "Key pasted; checking it…".into();
+            return Task::done(Msg::SaveKey);
         }
         Msg::SaveKey => {
             let (src, key) = (a.key_for, a.key_text.trim().to_string());
@@ -2014,7 +2068,14 @@ fn studio_values(a: &App) {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad)];
+    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad), hearth_ui::focus::watch()];
+    // only while the controller view is up by itself: the mouse, touch or a key brings the desktop layout back
+    if a.tv && !a.tv_fixed {
+        s.push(iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) | iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { .. }) => Some(Msg::Pointer),
+            _ => None,
+        }));
+    }
     if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }

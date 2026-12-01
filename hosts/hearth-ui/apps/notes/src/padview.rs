@@ -109,13 +109,15 @@ pub fn view(a: &App) -> E<'_, Msg> {
                 let (ti, sub) = title_of(a, *i);
                 let on = k == a.pad_note;
                 let card = container(column![tb(ti, f(24.0), if k == 3 && !on { tn.muted } else { tn.text }), t1(sub, f(16.0), tn.muted)].spacing(z(4.0))).padding(pad(z(18.0), z(26.0), z(18.0), z(26.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, tn.text, 0.05) } else { Pal::a(tn.card, if k == 3 { 0.5 } else { 0.85 }) }, 12.0, None));
-                list = list.push(look::ring(&p, on, 12.0, click(card, Some(Msg::PadNote(k)))));
+                let item = look::ring(&p, on, 12.0, click(card, Some(Msg::PadNote(k))));
+                // the list scrolls to the note the controller is on (hearth_ui::follow)
+                list = list.push(if on { hearth_ui::follow::focused(item) } else { item });
             }
             let reader: E<Msg> = match rec.get(a.pad_note).or(rec.first()) {
                 Some(i) => reader(a, *i),
                 None => t("No notes yet", f(20.0), tn.muted).into(),
             };
-            row![container(list).width(Length::FillPortion(9)), container(reader).padding(pad(z(26.0), z(36.0), z(26.0), z(36.0))).width(Length::FillPortion(15)).height(Length::Fill).style(bx(Pal::a(tn.card, 0.7), 14.0, None))].spacing(z(30.0)).height(Length::Fill).into()
+            row![container(iced::widget::scrollable(list).height(Length::Fill)).width(Length::FillPortion(9)), container(reader).padding(pad(z(26.0), z(36.0), z(26.0), z(36.0))).width(Length::FillPortion(15)).height(Length::Fill).style(bx(Pal::a(tn.card, 0.7), 14.0, None))].spacing(z(30.0)).height(Length::Fill).into()
         }
     };
     let mut page = column![container(top).padding(pad(z(26.0), z(76.0), z(14.0), z(76.0))), container(body).padding(pad(0.0, z(76.0), z(18.0), z(76.0))).height(Length::Fill)];
@@ -189,7 +191,7 @@ fn hints(a: &App) -> E<'_, Msg> {
     if a.osk.open {
         look::hints(&p, vec![hint(&p, "A", "Type"), hint(&p, "B", "Delete"), hint(&p, "X", "Space"), hint(&p, "Y", "Shift"), hint(&p, "RT", "Add to log")], vec![hint(&p, "LS", "Move"), hint2(&p, "LB", "RB", "Pages"), hint(&p, "≡", "Close keyboard")])
     } else {
-        look::hints(&p, vec![hint(&p, "A", "Open"), hint(&p, "B", "Back"), hint(&p, "X", "Sync now"), hint(&p, "Y", "Search")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "≡", "Keyboard")])
+        look::hints(&p, vec![hint(&p, "A", "Open"), hint(&p, "B", "Back"), hint(&p, "X", "Sync now"), hint(&p, "Y", "Search")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "≡", "Keyboard"), hint(&p, "⧉", "Close")])
     }
 }
 
@@ -279,6 +281,8 @@ pub fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
         P::Lb => a.pad_page = pages[(at + 3) % 4],
         P::Rb => a.pad_page = pages[(at + 1) % 4],
         P::Menu => a.osk.open = !a.osk.open,
+        // ⧉ closes Notes from its controller view (the owner, Dec 1: "need a button that closes them"); it saves first
+        P::View => return crate::update(a, Msg::Close),
         P::Lt => a.osk.kind = (a.osk.kind + 1) % PAD_KINDS.len(),
         P::Rt => return add_quick(a),
         _ if a.osk.open => match b {
@@ -297,8 +301,14 @@ pub fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
             P::Y => a.osk.shift = !a.osk.shift,
             _ => {}
         },
-        P::Up => a.pad_note = a.pad_note.saturating_sub(1),
-        P::Down => a.pad_note = (a.pad_note + 1).min(recent(a).len().saturating_sub(1)),
+        P::Up => {
+            a.pad_note = a.pad_note.saturating_sub(1);
+            return hearth_ui::follow::follow();
+        }
+        P::Down => {
+            a.pad_note = (a.pad_note + 1).min(recent(a).len().saturating_sub(1));
+            return hearth_ui::follow::follow();
+        }
         P::A => {
             let rec = recent(a);
             if let Some(i) = rec.get(a.pad_note) {

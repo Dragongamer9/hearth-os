@@ -2186,7 +2186,7 @@ fn events(ev: iced::Event, _status: iced::event::Status, _id: iced::window::Id) 
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut subs = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::event::listen_with(events), Subscription::run(pad::presses).map(Msg::Pad)];
+    let mut subs = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::event::listen_with(events), Subscription::run(pad::presses).map(Msg::Pad), hearth_ui::focus::watch()];
     if a.animating() {
         // 30 frames a second on the graphics card, 15 with the CPU (the light fallback).
         let ms = if a.cpu { 66 } else { 33 };

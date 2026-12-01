@@ -60,6 +60,17 @@ pub fn detached(cmd: &[&str]) {
     }
 }
 
+/// Opens the on-screen keyboard: Mantel's (Desktop Mode), else Steam's when the app runs in Game Mode's gamescope.
+pub fn open_keyboard() {
+    detached(&["sh", "-c", "command -v hearth-mantel-ipc >/dev/null 2>&1 && hearth-mantel-ipc call keyboard open && exit 0; quickshell ipc -p /usr/share/nimbus/desktop/shell call keyboard open 2>/dev/null && exit 0; [ -n \"$GAMESCOPE_WAYLAND_DISPLAY\" ] && exec steam steam://open/keyboard"]);
+}
+
+/// What's on the clipboard as text, by wl-paste (for when iced's own read comes back empty).
+pub fn paste_text() -> impl Future<Output = Option<String>> + Send + 'static {
+    let o = spawn(args(&["sh", "-c", "wl-paste --no-newline --type text 2>/dev/null || wl-paste --no-newline 2>/dev/null || xclip -o -selection clipboard 2>/dev/null"]));
+    async move { let o = o.await; if o.ok && !o.out.trim().is_empty() { Some(o.out) } else { None } }
+}
+
 pub fn args(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }

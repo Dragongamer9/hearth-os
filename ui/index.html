@@ -9140,6 +9140,8 @@ function perfBody(){
   let h = '<div class="pstats">' + row('bolt','CPU', p.cpu+'%', p.cpu);
   h += p.gpu!=null ? row('display','GPU', p.gpu+'%', p.gpu, p.vramUsed!=null?`${p.vramUsed} GB video memory`:'') : row('display','GPU','—',null,'Not available on this PC');
   h += row('sliders','Memory', `${p.ramUsed} / ${p.ramTotal} GB`, p.ramTotal?p.ramUsed/p.ramTotal*100:null);
+  // Shared memory (a handheld, built-in graphics): the graphics' limit, which Hearth Memory can raise, and its use now
+  const sg=p.sharedGraphics; if(sg && sg.limit) h += row('display','Graphics may use', `up to ${sg.limit} GB`, sg.used/sg.limit*100, `${sg.used} GB in use now · Hearth Memory sets the limit`);
   const b=p.battery; if(b && b.present!==false && b.pct!=null) h += row('bolt','Battery', b.pct+'%'+(b.charging?' ⚡':''), b.pct);
   h += '</div>';
   // Handheld Daemon systems: its own power settings, in place of Hearth's power mode and limit (one set of controls,

@@ -22,6 +22,9 @@ fn tg(id: impl Into<String>, row: u16, enter: Option<Msg>) -> Target {
     Target { id: id.into(), row, enter }
 }
 
+/// The controller view's page, which scrolls with the controller (hearth_ui::follow).
+pub const PAD_PAGE: &str = "store-pad-page";
+
 fn lit(a: &App, id: &str) -> bool {
     a.focus == id && a.dlg.is_none() && !a.menu
 }
@@ -553,11 +556,11 @@ fn bottom(a: &App) -> E<'_, Msg> {
         (vec![hint(&p, "A", "Toggle"), hint(&p, "B", "Cancel")], vec![hint(&p, "X", "Uninstall")])
     } else {
         match &a.page {
-            Page::Home if a.offline() => (vec![hint(&p, "A", "Try again"), hint(&p, "B", "Back")], vec![pages()]),
-            Page::Home | Page::Yours | Page::BuiltIn | Page::Apps | Page::Tests => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back"), hint(&p, "Y", "Search"), hint(&p, "X", "Update all")], vec![pages()]),
-            Page::System => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back")], vec![pages()]),
-            Page::Updates => (vec![hint(&p, "A", "Update"), hint(&p, "B", "Back"), hint(&p, "X", "Update all"), hint(&p, "Y", "What's new")], vec![pages()]),
-            Page::Settings => (vec![hint(&p, "A", "Toggle"), hint(&p, "B", "Back")], vec![pages()]),
+            Page::Home if a.offline() => (vec![hint(&p, "A", "Try again"), hint(&p, "B", "Back")], vec![pages(), hint(&p, "⧉", "Close")]),
+            Page::Home | Page::Yours | Page::BuiltIn | Page::Apps | Page::Tests => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back"), hint(&p, "Y", "Search"), hint(&p, "X", "Update all")], vec![pages(), hint(&p, "⧉", "Close")]),
+            Page::System => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back")], vec![pages(), hint(&p, "⧉", "Close")]),
+            Page::Updates => (vec![hint(&p, "A", "Update"), hint(&p, "B", "Back"), hint(&p, "X", "Update all"), hint(&p, "Y", "What's new")], vec![pages(), hint(&p, "⧉", "Close")]),
+            Page::Settings => (vec![hint(&p, "A", "Toggle"), hint(&p, "B", "Back")], vec![pages(), hint(&p, "⧉", "Close")]),
             Page::App(_) => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back"), hint(&p, "≡", "More")], vec![hint2(&p, "LB", "RB", "Previous / next app")]),
             Page::Work => (vec![hint(&p, "B", "Back (it carries on)")], vec![hint(&p, "≡", "Show details")]),
             Page::Repair(_) => (vec![hint(&p, "A", "Repair now"), hint(&p, "B", "Back")], vec![hint(&p, "Y", "Show every file")]),
@@ -1556,9 +1559,9 @@ fn pad_frame(a: &App) -> E<'_, Msg> {
             overlays(a, b)
         }
     };
-    let body = container(scrollable(container(body).padding(look::pad(z(16.0), z(70.0), z(30.0), z(70.0))).width(Length::Fill)).height(Length::Fill)).height(Length::Fill);
+    let body = container(scrollable(container(body).padding(look::pad(z(16.0), z(70.0), z(30.0), z(70.0))).width(Length::Fill)).id(iced::widget::Id::new(PAD_PAGE)).height(Length::Fill)).height(Length::Fill);
     let hints: E<Msg> = match &a.page {
-        Page::Home => look::hints(&p, vec![hint(&p, "A", "Update"), hint(&p, "Y", "What's new"), hint(&p, "≡", "More (repair, uninstall)"), hint(&p, "X", "Update all"), hint(&p, "B", "Back")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "⧉", "Search")]),
+        Page::Home => look::hints(&p, vec![hint(&p, "A", "Update"), hint(&p, "Y", "What's new"), hint(&p, "≡", "More (repair, uninstall)"), hint(&p, "X", "Update all"), hint(&p, "B", "Back")], vec![hint2(&p, "LB", "RB", "Pages"), hint(&p, "⧉", "Close")]),
         _ => bottom(a),
     };
     container(column![top, body, hints]).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()

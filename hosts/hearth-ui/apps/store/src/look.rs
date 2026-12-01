@@ -96,10 +96,12 @@ pub fn click<'a, M: Clone + 'a>(e: impl Into<E<'a, M>>, m: Option<M>) -> E<'a, M
 /// The controller's (and the keyboard's) focus: a 3 px orange ring just outside, as the mockups' `.focus`. A margin is
 /// always kept, so nothing moves when the focus does.
 pub fn ring<'a, M: 'a>(on: bool, r: f32, inner: impl Into<E<'a, M>>) -> E<'a, M> {
-    container(inner)
+    let e: E<'a, M> = container(inner)
         .padding(3.0)
         .style(move |_: &Theme| container::Style { border: Border { color: if on { ORANGE } else { Color::TRANSPARENT }, width: 2.0, radius: (r + 3.0).into() }, ..container::Style::default() })
-        .into()
+        .into();
+    // the controller view's page scrolls to the item the controller is on (hearth_ui::follow)
+    if on { hearth_ui::follow::focused(e) } else { e }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -147,6 +149,11 @@ pub enum B {
 
 /// A button as the mockups draw them (`.btn`, `.btn.p`, `.btn.d`; `big` is `.btn.big`), with the focus ring.
 pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool, focused: bool, on: Option<M>) -> E<'a, M> {
+    let e = btn_raw(p, label, k, big, focused, on);
+    if focused { hearth_ui::follow::focused(e) } else { e }
+}
+
+fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool, focused: bool, on: Option<M>) -> E<'a, M> {
     let tn = tone(p);
     let enabled = on.is_some();
     let (bg, line, fg) = match k {
@@ -219,6 +226,11 @@ pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, focused: bool) -> E<
 
 /// A row (`.row`): its icon, title and line, and what's on its right.
 pub fn srow<'a, M: Clone + 'a>(p: &Pal, icon: E<'a, M>, title: impl Into<String>, sub: impl Into<String>, end: E<'a, M>, focused: bool, m: Option<M>) -> E<'a, M> {
+    let e = srow_raw(p, icon, title, sub, end, focused, m);
+    if focused { hearth_ui::follow::focused(e) } else { e }
+}
+
+fn srow_raw<'a, M: Clone + 'a>(p: &Pal, icon: E<'a, M>, title: impl Into<String>, sub: impl Into<String>, end: E<'a, M>, focused: bool, m: Option<M>) -> E<'a, M> {
     let tn = tone(p);
     let sub: String = sub.into();
     let mut txt = Column::new().spacing(z(4.0)).push(t(title.into(), f(19.0), tn.text));

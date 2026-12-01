@@ -434,7 +434,10 @@ var HearthOSK = (function () {
       if (E.mode === 'url') r.push(K('txt', '.com', '.com', 1.3), K('ch', ':'));
       else if (E.mode === 'email') r.push(K('txt', '.com', '.com', 1.3), K('ch', '-'));
       else if (E.mode !== 'password' && E.mode !== 'number') r.push(K('emoji', '', LABELS.emoji, 1.1));
-      r.push(K('space', ' ', layout().name, many ? 4.4 : 5.4), K('left', '', LABELS.left), K('right', '', LABELS.right), K('hide', '', LABELS.hide, 1.3));
+      // Paste on the first page too (a key or password copied elsewhere goes straight in); not where the page pastes itself
+      var paste = host !== 'web';
+      if (paste) r.push(K('paste', '', LABELS.paste, 1.3));
+      r.push(K('space', ' ', layout().name, (many ? 4.4 : 5.4) - (paste ? 1.3 : 0)), K('left', '', LABELS.left), K('right', '', LABELS.right), K('hide', '', LABELS.hide, 1.3));
       return r;
     }
     function symRows() {
