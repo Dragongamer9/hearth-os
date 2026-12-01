@@ -58,12 +58,42 @@ pub fn colours(title: &str) -> (Color, Color) {
     }
 }
 
-/// Where a Wabbajack list's own picture is kept (fetched by main.rs modlist_pictures).
-pub fn modlist_pic_file(l: &Value) -> std::path::PathBuf {
+/// Where a Wabbajack list's own picture is kept (fetched by main.rs modlist_pictures), without its ending: the file is
+/// <this>.png / .jpg / .webp / .gif, named by what the picture really is (iced reads a picture by its file's ending, and
+/// tiny-skia stops the whole app on one it can't read).
+pub fn modlist_pic_base(l: &Value) -> std::path::PathBuf {
     let id = s(&l["id"]);
     let id = if id.is_empty() { s(&l["title"]) } else { id };
     let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
-    back::own_dir().join("modlist-pictures").join(format!("{safe}.img"))
+    back::own_dir().join("modlist-pictures").join(safe)
+}
+
+pub const PIC_KINDS: [&str; 4] = ["png", "jpg", "webp", "gif"];
+
+/// The ending a picture's first bytes say it is (None: not a picture iced can draw).
+pub fn pic_kind(head: &[u8]) -> Option<&'static str> {
+    if head.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some("png")
+    } else if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("jpg")
+    } else if head.starts_with(b"GIF8") {
+        Some("gif")
+    } else if head.starts_with(b"RIFF") && head.get(8..12) == Some(&b"WEBP"[..]) {
+        Some("webp")
+    } else {
+        None
+    }
+}
+
+/// The list's picture on disk, when there is one and it really is the picture its ending says.
+pub fn modlist_pic_file(l: &Value) -> Option<std::path::PathBuf> {
+    let base = modlist_pic_base(l);
+    PIC_KINDS.iter().map(|k| base.with_extension(k)).find(|f| {
+        use std::io::Read;
+        let mut head = [0u8; 12];
+        let ok = std::fs::File::open(f).and_then(|mut x| x.read_exact(&mut head)).is_ok();
+        ok && pic_kind(&head).map(|k| f.extension().map(|e| e == k).unwrap_or(false)).unwrap_or(false)
+    })
 }
 
 /// The picture's address: the small one when the gallery has it, else the large one.
@@ -74,8 +104,7 @@ pub fn modlist_pic_url(l: &Value) -> String {
 /// A Wabbajack list's own picture, or its game's colours until the picture is here (and for lists marked NSFW,
 /// which Wabbajack's own gallery hides too).
 pub fn modlist_pic<'a>(l: &Value, w: f32, h: f32, r: f32) -> E<'a, Msg> {
-    let f = modlist_pic_file(l);
-    if l["nsfw"] != true && std::fs::metadata(&f).map(|m| m.len() > 0).unwrap_or(false) {
+    if let (false, Some(f)) = (l["nsfw"] == true, modlist_pic_file(l)) {
         let wl = if w <= 0.0 { Length::Fill } else { Length::Fixed(w) };
         let img = iced::widget::image(iced::widget::image::Handle::from_path(f)).width(Length::Fill).height(Length::Fixed(h)).content_fit(iced::ContentFit::Cover);
         return container(img).width(wl).height(Length::Fixed(h)).clip(true).style(move |_: &Theme| container::Style { border: iced::Border { radius: r.into(), ..iced::Border::default() }, ..container::Style::default() }).into();

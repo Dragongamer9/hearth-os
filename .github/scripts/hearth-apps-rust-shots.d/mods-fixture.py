@@ -407,5 +407,5 @@ for gid, title, g, gname, author, desc, gb, top, bottom, official, nsfw in galle
                   "nsfw": nsfw, "official": official, "down": title == "Lorerim", "version": "4.2.1", "tags": [], "image": "https://example.invalid/%s.webp" % gid,
                   "thumb": "https://example.invalid/%s_small.webp" % gid, "download": gb * 1024 ** 3, "install": gb * 2 * 1024 ** 3, "archives": 900, "updated": "2026-11-20"})
     safe = "".join(c.lower() if c.isalnum() and c.isascii() else "-" for c in gid)
-    png(os.path.join(own, "modlist-pictures", safe + ".img"), top, bottom, 320, 180)
+    png(os.path.join(own, "modlist-pictures", safe + ".png"), top, bottom, 320, 180)
 w(os.path.join(data, "mods/wabbajack/gallery.json"), json.dumps(glist))

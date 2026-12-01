@@ -1511,8 +1511,9 @@ fn modlist_pictures(gallery: &Value) -> Task<Msg> {
         .iter()
         .take(60)
         .filter(|l| l["nsfw"] != true)
-        .map(|l| (pages::modlist_pic_url(l), pages::modlist_pic_file(l)))
-        .filter(|(u, f)| !u.is_empty() && !f.is_file())
+        .filter(|l| pages::modlist_pic_file(l).is_none())
+        .map(|l| (pages::modlist_pic_url(l), pages::modlist_pic_base(l)))
+        .filter(|(u, _)| !u.is_empty())
         .collect();
     if want.is_empty() {
         return Task::none();
@@ -1527,9 +1528,8 @@ fn modlist_pictures(gallery: &Value) -> Task<Msg> {
                 let ok = std::process::Command::new("curl").args(["-fsSL", "--proto", "=https", "-m", "20", "--max-filesize", "8000000", "-o"]).arg(&part).arg(&url).status().map(|s| s.success()).unwrap_or(false);
                 // a picture (PNG, JPEG, WebP or GIF), never an error page
                 let head = std::fs::read(&part).ok().map(|b| b.into_iter().take(12).collect::<Vec<u8>>()).unwrap_or_default();
-                let picture = head.starts_with(&[0x89, b'P', b'N', b'G']) || head.starts_with(&[0xFF, 0xD8, 0xFF]) || head.starts_with(b"GIF8") || (head.starts_with(b"RIFF") && head.get(8..12) == Some(&b"WEBP"[..]));
-                if ok && picture {
-                    let _ = std::fs::rename(&part, &to);
+                if let (true, Some(kind)) = (ok, pages::pic_kind(&head)) {
+                    let _ = std::fs::rename(&part, to.with_extension(kind));
                 } else {
                     let _ = std::fs::remove_file(&part);
                 }
