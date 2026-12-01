@@ -431,6 +431,14 @@ impl App {
         if a.page == Page::Conversions {
             t.push(conv::refresh_task());
         }
+        // opened on Modlists or Find (--page): their gallery, as going there does
+        if a.page == Page::Modlists {
+            t.push(Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists));
+            t.push(Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets));
+        }
+        if a.page == Page::Find {
+            t.push(Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Sets));
+        }
         // the side's count of conversions running, and Updates & going back's newer Fallout 34
         t.push(conv::refresh_task());
         (a, Task::batch(t))
