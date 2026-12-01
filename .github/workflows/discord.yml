@@ -1,0 +1,23 @@
+# The Hearth Organization Discord server: a push to the `discord` branch that changes .github/discord or this setup
+# builds what's missing (.github/scripts/discord-setup.py). With "apply": false it only says what it would do. The
+# bot's token is the DISCORD_BOT_TOKEN secret, read only by that step.
+name: Discord server
+on:
+  push:
+    branches: [discord]
+    paths: [".github/discord/**", ".github/scripts/discord-setup.py", ".github/workflows/discord.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: discord
+  cancel-in-progress: false
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the server
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python3 .github/scripts/discord-setup.py
