@@ -104,12 +104,15 @@ pub fn modlist_pic_url(l: &Value) -> String {
 /// A Wabbajack list's own picture, or its game's colours until the picture is here (and for lists marked NSFW,
 /// which Wabbajack's own gallery hides too).
 pub fn modlist_pic<'a>(l: &Value, w: f32, h: f32, r: f32) -> E<'a, Msg> {
+    // the whole picture, never cropped: iced's software renderer doesn't clip pictures, so a cropped one spilled over
+    // the page. h <= 0: as tall as the picture is for the card's width (Wabbajack's own gallery shows it whole).
     if let (false, Some(f)) = (l["nsfw"] == true, modlist_pic_file(l)) {
         let wl = if w <= 0.0 { Length::Fill } else { Length::Fixed(w) };
-        let img = iced::widget::image(iced::widget::image::Handle::from_path(f)).width(Length::Fill).height(Length::Fixed(h)).content_fit(iced::ContentFit::Cover);
-        return container(img).width(wl).height(Length::Fixed(h)).clip(true).style(move |_: &Theme| container::Style { border: iced::Border { radius: r.into(), ..iced::Border::default() }, ..container::Style::default() }).into();
+        let hl = if h <= 0.0 { Length::Shrink } else { Length::Fixed(h) };
+        let img = iced::widget::image(iced::widget::image::Handle::from_path(f)).width(Length::Fill).height(hl).content_fit(iced::ContentFit::Contain);
+        return container(img).width(wl).height(hl).center_x(wl).style(move |_: &Theme| container::Style { background: Some(iced::Background::Color(Color::from_rgb8(0x10, 0x0d, 0x0b))), border: iced::Border { radius: r.into(), ..iced::Border::default() }, ..container::Style::default() }).into();
     }
-    banner(&s(&l["game"]), w, h, r)
+    banner(&s(&l["game"]), w, if h <= 0.0 { 150.0 } else { h }, r)
 }
 
 pub fn thumb<'a>(title: &str, s: f32) -> E<'a, Msg> {
@@ -1692,7 +1695,7 @@ fn modlists_page(a: &App) -> E<'_, Msg> {
         if l["down"] == true { tags = tags.push(k::tag::<Msg>(&p, "Down for now", Tag::Warn)); }
         let game = if s(&l["gameName"]).is_empty() { s(&l["game"]) } else { s(&l["gameName"]) };
         let card = column![
-            stack![modlist_pic(l, 0.0, 150.0, 8.0), container(tags).padding(8.0)],
+            stack![modlist_pic(l, 0.0, 0.0, 8.0), container(tags).padding(8.0)],
             tb(ui::fit(&s(&l["title"]), 34), 15.0, p.text),
             k::mu(&p, [game, s(&l["author"]), s(&l["version"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
             k::mu(&p, ui::fit(&s(&l["description"]), 110), 11.0),
