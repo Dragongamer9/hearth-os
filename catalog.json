@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 101,
+  "serial": 102,
   "apps": [
     {
       "id": "command-center",
@@ -262,14 +262,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.6/hearth-settings-app-1.18.6.tar.gz",
-        "sha256": "a89a5f5046fa5d779627973ef69407bb7cfc370b6733be62b789503251f9a17e",
-        "size": 11991935,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.7/hearth-settings-app-1.18.7.tar.gz",
+        "sha256": "68d253d83b103f367c421305238d4f3e52f5c074abc92c00a382db72ba9ddd20",
+        "size": 11985812,
         "notes": [
-          "Your Tailscale devices pair by themselves, no code or PIN; Play on it from here"
+          "System has a Hearth Cleanup link to free up space"
         ]
       }
     },
