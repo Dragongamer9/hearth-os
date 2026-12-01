@@ -296,11 +296,11 @@ PanelWindow {
     // For checks and pictures (mantel-shots.yml): the ring opened at one of its rings, the place given pointed at.
     IpcHandler {
         target: "ring"
-        function show(which: string, at: int): void {
+        function at(which: string, place: string): void {
             root.show(false);
             const path = { main: [], windows: ["windows"], apps: ["apps"], all: ["apps", "all"], quick: ["quick"], perf: ["quick", "perf"], shot: ["shot"], power: ["power"] }[which] || [];
             for (const r of path) root.go(r);
-            root.sel = Math.min(at, root.items.length - 1);
+            root.sel = Math.min(parseInt(place) || 0, root.items.length - 1);
         }
         function search(text: string): void { root.show(true); root.trail = [{ ring: "main", sel: 1 }]; root.ring = "apps"; root.query = text; root.sel = 0; }
         function close(): void { root.close(); }
@@ -379,7 +379,7 @@ PanelWindow {
             onAtChanged: requestPaint(); onNChanged: requestPaint(); onCChanged: requestPaint()
             onPaint: {
                 const g = getContext("2d"); g.reset();
-                if (at < 0) return;
+                if (at < 0 || width < 10) return;
                 const cx = width / 2, half = Math.PI / n, a = at / n * 2 * Math.PI - Math.PI / 2;
                 g.beginPath(); g.moveTo(cx, cx); g.arc(cx, cx, cx - 2, a - half, a + half); g.closePath();
                 g.fillStyle = Qt.rgba(c.r, c.g, c.b, 0.14); g.fill();
@@ -443,7 +443,7 @@ PanelWindow {
                     property real v: slot.modelData.value || 0
                     property color c: slot.lit ? Theme.flame : Theme.accent
                     onVChanged: requestPaint(); onCChanged: requestPaint()
-                    onPaint: { const g = getContext("2d"); g.reset(); const cx = width / 2; g.beginPath(); g.arc(cx, cx, cx - 2, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * v / 100); g.lineWidth = 4; g.lineCap = "round"; g.strokeStyle = c; g.stroke(); }
+                    onPaint: { const g = getContext("2d"); g.reset(); if (width < 10) return; const cx = width / 2; g.beginPath(); g.arc(cx, cx, cx - 2, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * v / 100); g.lineWidth = 4; g.lineCap = "round"; g.strokeStyle = c; g.stroke(); }
                 }
                 // › opens a ring of its own; a count (open windows); pinned
                 Text { visible: !!slot.modelData.more; text: "›"; anchors.right: parent.right; anchors.top: parent.top; anchors.rightMargin: -2; color: slot.lit ? Theme.accentInk : Theme.accent; font.pixelSize: parent.width * 0.26; font.weight: Font.Bold }
