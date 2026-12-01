@@ -3,7 +3,7 @@
 
 Only adds what's missing (found by name): roles, categories, channels in them, and the first messages (posted once,
 when the bot hasn't posted that message there yet). It never deletes, renames or edits anything already there, so
-running it again is safe. With "apply": false in server.json it only says what it would do.
+running it again is safe. With "apply": false in server.json it only says what it would do (a trial).
 
 The bot's token comes from the DISCORD_BOT_TOKEN secret, read only here, from the environment; it's never printed.
 """
