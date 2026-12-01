@@ -386,7 +386,8 @@ fn shared_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
         .spacing(12.0),
     );
     let (lo, hi) = (limit_lo(a), a.limit_max());
-    let limit = panel(
+    // no built-in AMD graphics found (it reports its limit; others don't): nothing to set, said plainly
+    let limit = if s.limit == 0 { panel(&p, column![tb("Graphics may use up to", 16.0, p.text), k::para(p.muted, "This device's graphics don't say how much of the shared memory they may use (Hearth Memory reads it from built-in AMD graphics), so there's nothing to set here. Everything else on this page still works.", 12.5)].spacing(8.0)) } else { panel(
         &p,
         column![
             row![tb("Graphics may use up to", 16.0, p.text), k::fill(), tb(format!("{} GB", a.limit_gb()), 26.0, p.accent)].align_y(iced::Center),
@@ -395,7 +396,7 @@ fn shared_page<'a>(a: &'a App, l: &Look) -> E<'a, Msg> {
             k::para(p.muted, "Hearth always keeps at least 4 GB for the processor, and less is given to graphics on devices with 8 GB or less. When the game closes, graphics gives the memory back by itself.", 12.0),
         ]
         .spacing(10.0),
-    );
+    ) };
     let restart: E<'static, Msg> = if a.restart_due() && !a.later { restart_card(a, l) } else { Space::new().height(Length::Fixed(0.0)).into() };
     hearth_ui::arrange::parts(
         &a.describe,

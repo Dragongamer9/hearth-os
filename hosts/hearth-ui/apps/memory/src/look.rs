@@ -582,7 +582,10 @@ pub fn look() -> Look {
         speeds.push(Speed { what: "Through the card's slot".into(), how: slot.map(approx).unwrap_or_else(|| "—".into()) });
     } else {
         l.kind = Kind::Shared;
-        let i = igpu.unwrap_or_default();
+        let mut i = igpu.unwrap_or_default();
+        if i.name.is_empty() {
+            i.name = "built-in graphics".into();
+        }
         let graphics = i.vram_used + i.gtt_used;
         l.ram = Ram { total, apps: total.saturating_sub(free + cache), cache, lent: 0, free };
         l.shared = Some(Shared {
