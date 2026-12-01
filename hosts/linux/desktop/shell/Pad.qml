@@ -131,8 +131,7 @@ Scope {
     onFullscreenAppChanged: send({ cmd: "pause", on: fullscreenApp })
 
     function openMenu() {
-        radial.sel = -1;
-        radial.open = true;
+        radial.show(false);
         send({ cmd: "radial", open: true });
     }
     // The on-screen keyboard (Keyboard.qml) works without hearth-pad too: touch, the mouse, and typing through wtype.
@@ -218,7 +217,7 @@ Scope {
         target: pad.keyboard
         function onCloseRequested() { pad.closeKeyboard(); }
     }
-    Component.onCompleted: keyboard.pad = pad
+    Component.onCompleted: { keyboard.pad = pad; radial.pad = pad; }
 
     // For checks (desktop-test.yml): what's in front and who has the controller; hearth-pad again with a simulated
     // controller (HEARTH_PAD_SIM: presses from <dir>/in, what it would send in <dir>/out.log).

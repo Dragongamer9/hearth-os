@@ -236,6 +236,38 @@ class Radial(unittest.TestCase):
         press(pad, 'guide')
         self.assertEqual(out.sent[-1], {'t': 'radial', 'open': False, 'pick': -1})
 
+    def test_ring_with_levels(self):
+        """The Hearth menu ring (Dec 2026): the ring says how many places it has; A, B, X, Y, LB/RB go to it and it
+        decides; the left stick points and the right stick turns Sound and Brightness."""
+        pad, out = make()
+        press(pad, 'guide')
+        pad.command({'cmd': 'radial', 'open': True, 'levels': True, 'count': 16, 'sel': -1})
+        self.assertEqual(pad.mode, 'radial')
+        pad.axes(1, 0, 0, 0)          # left stick right: place 4 of 16
+        pad.tick(0.1, 0.01)
+        self.assertEqual(pad.sel, 4)
+        press(pad, 'a', 0.2)          # a short press: chosen, the ring stays open (it goes into a ring of its own)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'choose': 4, 'hold': False})
+        self.assertEqual(pad.mode, 'radial')
+        press(pad, 'a', 0.5, hold=0.8)  # held: hold
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'choose': 4, 'hold': True})
+        press(pad, 'b', 1.5)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'back': True})
+        press(pad, 'x', 1.6)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'button': 'x', 'sel': 4})
+        press(pad, 'down', 1.7)       # the D-pad: a quarter of the way round
+        self.assertEqual(pad.sel, 8)
+        pad.command({'cmd': 'radial', 'values': True})
+        press(pad, 'right', 1.8)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'turn': 1})
+        pad.axes(0, 0, -1, 0)         # the right stick turns, it doesn't point
+        pad.tick(2.0, 0.01)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'turn': -1})
+        self.assertEqual(pad.sel, 8)
+        pad.command({'cmd': 'radial', 'open': False})
+        self.assertEqual(pad.mode, 'desk')
+        self.assertEqual(out.log, [])  # nothing leaked to the desktop
+
     def test_a_without_selection_does_nothing(self):
         pad, out = make()
         press(pad, 'guide')

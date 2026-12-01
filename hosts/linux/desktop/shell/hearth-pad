@@ -626,6 +626,9 @@ class Pad:
     def open_radial(self):
         self.set_mode('radial')
         self.sel = -1
+        self.radial_n = RADIAL_ITEMS
+        self.radial_a = 0.0
+        self.radial_turn = 0.0
         self.out.send({'t': 'radial', 'open': True, 'sel': -1})
 
     def close_radial(self, pick=-1):
@@ -825,16 +828,35 @@ class Pad:
             self.precise = not self.precise
 
     def radial_button(self, name, down, now):
+        n = max(1, int(getattr(self, 'radial_n', RADIAL_ITEMS)))
+        deep = getattr(self, 'radial_deep', False)
+        # The ring with rings of its own (RadialMenu.qml, Dec 2026): it decides what A, B, X, Y and LB/RB do, and
+        # closes itself (cmd radial open:false). A held for 0.6 s is "hold" (Quick Access: its page in Settings).
+        if deep and name == 'a':
+            if down:
+                self.radial_a = now
+            elif self.sel >= 0 and getattr(self, 'radial_a', 0.0):
+                held = now - self.radial_a >= 0.6
+                self.radial_a = 0.0
+                self.out.send({'t': 'radial', 'open': True, 'choose': self.sel, 'hold': held})
+            return
         if not down:
             return
         if name == 'a' and self.sel >= 0:
             self.close_radial(self.sel)
         elif name == 'b':
-            self.close_radial()
+            if deep:
+                self.out.send({'t': 'radial', 'open': True, 'back': True})
+            else:
+                self.close_radial()
+        elif deep and name in ('x', 'y', 'lb', 'rb'):
+            self.out.send({'t': 'radial', 'open': True, 'button': name, 'sel': self.sel})
+        elif deep and name in ('left', 'right') and getattr(self, 'radial_values', False):
+            self.out.send({'t': 'radial', 'open': True, 'turn': 1 if name == 'right' else -1})
         elif name in ('up', 'right', 'down', 'left'):
-            self.radial_set({'up': 0, 'right': 2, 'down': 4, 'left': 6}[name] * RADIAL_ITEMS // 8)
+            self.radial_set({'up': 0, 'right': 1, 'down': 2, 'left': 3}[name] * n // 4 % n)
         elif name in ('lb', 'rb'):
-            self.radial_set(((self.sel if self.sel >= 0 else 0) + (1 if name == 'rb' else -1)) % RADIAL_ITEMS)
+            self.radial_set(((self.sel if self.sel >= 0 else 0) + (1 if name == 'rb' else -1)) % n)
 
     def osk_button(self, name, down, now):
         if name == 'rt' and not self.osk_split:   # click a field without closing the keyboard
@@ -970,12 +992,19 @@ class Pad:
         if self.fh_keys() and self.mode == 'desk':
             return self.fh_stick_tick(now)
         if self.mode == 'radial':
-            # Point either stick at an item.
-            for x, y in ((rx, ry), (lx, ly)):
+            n = max(1, int(getattr(self, 'radial_n', RADIAL_ITEMS)))
+            deep = getattr(self, 'radial_deep', False)
+            # Point either stick at an item; the ring with levels: the left stick points and the right stick turns
+            # Sound and Brightness (left / right, repeating while held).
+            sticks = ((lx, ly),) if deep else ((rx, ry), (lx, ly))
+            for x, y in sticks:
                 if math.hypot(x, y) > 0.55:
                     ang = math.atan2(x, -y) % (2 * math.pi)     # 0 = up, clockwise
-                    self.radial_set(int(round(ang / (2 * math.pi / RADIAL_ITEMS))) % RADIAL_ITEMS)
+                    self.radial_set(int(round(ang / (2 * math.pi / n))) % n)
                     break
+            if deep and abs(rx) > 0.6 and now >= getattr(self, 'radial_turn', 0.0):
+                self.radial_turn = now + 0.15
+                self.out.send({'t': 'radial', 'open': True, 'turn': 1 if rx > 0 else -1})
             return
 
         if self.mode == 'osk':
@@ -1063,7 +1092,22 @@ class Pad:
             except (TypeError, ValueError):
                 pass
         elif c == 'radial':
-            self.open_radial() if m.get('open') else (self.close_radial() if self.mode == 'radial' else None)
+            if m.get('open') and self.mode != 'radial':
+                self.open_radial()
+            elif 'open' in m and not m.get('open'):
+                self.close_radial() if self.mode == 'radial' else None
+            # The ring says how many places it has now, whether it has rings of its own, and what's pointed at.
+            if 'count' in m:
+                try:
+                    self.radial_n = max(1, min(24, int(m['count'])))
+                except (TypeError, ValueError):
+                    pass
+            if 'levels' in m:
+                self.radial_deep = bool(m['levels'])
+            if 'values' in m:
+                self.radial_values = bool(m['values'])
+            if 'sel' in m and isinstance(m.get('sel'), int):
+                self.sel = m['sel']
         elif c == 'plasma' and self.plasma:
             self.plasma_do(str(m.get('do', '')))
         elif c == 'window' and self.plasma:
