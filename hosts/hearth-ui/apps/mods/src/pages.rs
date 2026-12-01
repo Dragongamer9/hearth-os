@@ -1827,7 +1827,7 @@ fn settings_page(a: &App) -> E<'_, Msg> {
 
 /// The controller view (board 7), sized for the screen it's on (the owner, Dec 1: the layout broke on the Legion Go S):
 /// a TV or monitor gets board 7 as drawn, side column and all; a smaller screen drops the side column; a handheld
-/// (under 1250 wide) gets the board's own handheld picture: the list, then Play modded and Health in a narrow column,
+/// (under 1400 wide: a 1920x1080 handheld at Hearth's 150% is 1280x720) gets the board's own handheld picture: the list, then Play modded and Health in a narrow column,
 /// with the conflict lens only while a mod is carried.
 pub fn tv(a: &App) -> iced::Element<'_, Msg> {
     iced::widget::responsive(move |sz| tv_at(a, sz.width)).into()
@@ -1836,7 +1836,7 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
 fn tv_at(a: &App, w: f32) -> iced::Element<'_, Msg> {
     let p = a.p;
     let wide = w >= 1700.0;
-    let compact = w < 1250.0;
+    let compact = w < 1400.0;
     let mid_w = if wide { 460.0 } else if compact { 300.0 } else { 400.0 };
     let g = a.game().cloned().unwrap_or_default();
     let tabs: Vec<(String, bool, Msg)> = vec![

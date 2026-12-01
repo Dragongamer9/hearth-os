@@ -46,14 +46,15 @@ mm mods-05b-crash-proton "$MM" --game steam:489830 --page crashes --crash-tab 1
 mm mods-05c-crash-what-ran "$MM" --game steam:489830 --page crashes --crash-tab 2
 mm mods-06-describe "$MM" --game steam:489830 --page describe
 mm mods-07-game-mode "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen --lift
-# The controller view on smaller screens (Dec 1: it broke on the Legion Go S): a 1280x800 handheld, carrying a mod
-# and not, and a 1600x900 screen (no side column); then back to the boards' size.
-swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null 2>&1; sleep 1
+# The controller view on a handheld (Dec 1: it broke on the Legion Go S and the ROG Ally): their 1920x1080 at the 150%
+# Hearth gives small sharp screens (labwc/autostart), so 1280x720 for the app; carrying a mod and not. Then a 1600x900
+# screen (no side column), then back to the boards' size.
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
 mm mods-07b-handheld "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen
 mm mods-07c-handheld-carrying "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen --lift
-swaymsg output HEADLESS-1 resolution 1600x900 >/dev/null 2>&1; sleep 1
+swaymsg output HEADLESS-1 resolution 1600x900 scale 1 >/dev/null 2>&1; sleep 1
 mm mods-07d-1600 "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen
-swaymsg output HEADLESS-1 resolution 1920x1080 >/dev/null 2>&1; sleep 1
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 mm mods-08-every-game "$MM" --page every
 mm mods-10-accounts "$MM" --page accounts
 mm mods-11-modlists "$MM" --page modlists
