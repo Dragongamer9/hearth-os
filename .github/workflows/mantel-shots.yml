@@ -56,6 +56,7 @@ jobs:
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"
           for s in "${list[@]}"; do
+            case "$s" in ''|'#'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
             # shellcheck disable=SC2086
             ipc $cmd; sleep 2
@@ -66,7 +67,11 @@ jobs:
           done
           cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
           grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done
+          # The shell didn't load: that's a failure (a QML error there would leave a desktop without its shell)
+          if grep -q "Failed to load configuration" shots/shell.log 2>/dev/null; then echo "::error title=SHELL::$(grep -A2 'Failed to load configuration' shots/shell.log | head -3 | tr '\n' ' ' | cut -c1-400)"; touch shots/FAILED; fi
           grep -iE "error|warn" shots/labwc.log | grep -i -E "qml|RadialMenu|Pad.qml|shell.qml" | head -20 | while read -r l; do echo "::warning title=QML::$l"; done
+      - name: Fail if the shell didn't load
+        run: test ! -e shots/FAILED
       - name: Publish the pictures to a branch
         if: always()
         shell: bash

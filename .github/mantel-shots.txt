@@ -6,4 +6,4 @@ ring-04-quick=ring show quick 0
 ring-perf=ring show perf 1
 ring-shot=ring show shot 2
 ring-power=ring show power 1
-# 1796165325
+# run 3
