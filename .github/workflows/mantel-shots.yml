@@ -61,9 +61,11 @@ jobs:
             ipc $cmd; sleep 2
             grim "shots/$name.png" || echo "no picture for $name"
             ipc ring state > "shots/$name.txt" 2>&1 || true
-            echo "::notice title=STATE $name::$(head -c 900 "shots/$name.txt")"
+            echo "::notice title=STATE $name::$(grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" | head -c 700)"
             ipc ring close; sleep 1
           done
+          cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
+          grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done
           grep -iE "error|warn" shots/labwc.log | grep -i -E "qml|RadialMenu|Pad.qml|shell.qml" | head -20 | while read -r l; do echo "::warning title=QML::$l"; done
       - name: Publish the pictures to a branch
         if: always()
