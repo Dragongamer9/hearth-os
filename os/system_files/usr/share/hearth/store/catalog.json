@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 7,
+  "serial": 8,
   "apps": [
     {
       "id": "command-center",
@@ -1013,6 +1013,24 @@
       "licence": "GPL-3.0",
       "tagline": "See what fills your drives and free space safely",
       "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "memory",
+      "name": "Hearth Memory",
+      "short": "Memory",
+      "card": "The RAM and the graphics memory, lending each other",
+      "icon": "HM",
+      "from": "#9b8cff",
+      "to": "#5b4bd6",
+      "partId": "hearth-memory-app",
+      "open": "hearth-memory-app",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "The RAM and the graphics memory, lending each other what they aren't using",
+      "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "system": {

@@ -1354,7 +1354,7 @@ fi
 # built in or installed by default"). Every app made since is a Store app: not in the image, you Get it from the Hearth
 # Store (its Store copy in your home folder, with its menu entry). hosts/linux/test/test_store_only_apps.py fails when an
 # app is added here, or listed as built in, without being on its list of built-in apps.
-STORE_ONLY_APPS="hearth-retro-app hearth-retro-to-steam-app hearth-studio-app hearth-beat-maker-app hearth-game-fixer hearth-proton-manager hearth-overlay hearth-bottles hearth-3d hearth-lights-app hearth-remap-app hearth-mouse-app hearth-shield-app hearth-listen-app hearth-imagine-app hearth-passwords-app hearth-cloud-app hearth-home-app hearth-forge-app hearth-cleanup-app"
+STORE_ONLY_APPS="hearth-retro-app hearth-retro-to-steam-app hearth-studio-app hearth-beat-maker-app hearth-game-fixer hearth-proton-manager hearth-overlay hearth-bottles hearth-3d hearth-lights-app hearth-remap-app hearth-mouse-app hearth-shield-app hearth-listen-app hearth-imagine-app hearth-passwords-app hearth-cloud-app hearth-home-app hearth-forge-app hearth-cleanup-app hearth-memory-app"
 for b in hearth-task-manager hearth-system-restore hearth-reliability-history hearth-settings-app hearth-files-app hearth-file-chooser hearth-capture-app hearth-pad-host hearth-store-app hearth-server-app hearth-resmon-app hearth-notes-app hearth-ideas-app hearth-layout; do
   [ -x "/ctx/nimbus-app/hearth-ui/$b" ] || { echo "warning: $b wasn't built, so this image goes without it"; continue; }
   # (Mantel's own command of the same name, if there is one, stays: the Rust one is used only where nothing else is.)

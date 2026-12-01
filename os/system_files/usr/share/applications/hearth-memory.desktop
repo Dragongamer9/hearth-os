@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth Memory
+GenericName=Memory and graphics memory
+Comment=The RAM and the graphics memory as one pool, lending each other what they aren't using; how much a handheld's graphics may use
+Exec=/usr/bin/hearth-memory-app
+TryExec=/usr/bin/hearth-memory-app
+Icon=hearth-memory
+Categories=System;Utility;Monitor;
+Keywords=memory;ram;vram;gpu;graphics;shared;unified;swap;handheld;
+StartupWMClass=hearth-memory
