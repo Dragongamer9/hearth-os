@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 87,
+  "serial": 88,
   "apps": [
     {
       "id": "command-center",
@@ -1484,16 +1484,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-bottles",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-bottles",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.1/hearth-bottles-1.18.1.tar.gz",
-        "sha256": "d5dec5a4c21eedb23b702720ecdd894bc1dc2c7f6ab62919990bb218c2e7d703",
-        "size": 7378109,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-bottles-1.18.2/hearth-bottles-1.18.2.tar.gz",
+        "sha256": "e0a4d74ca60f5e4018520b23773cbaa6d55e036786bb6add417c9a6e1e36f84b",
+        "size": 7383747,
         "notes": [
-          "New: run Windows apps, each in a bottle of its own, with snapshots to go back to",
-          "Extras like .NET and Visual C++, the community's installers; built on Bottles (GPL-3)",
-          "Made of blocks: Edit layout and Customize everything"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       },
       "group": "apps",
