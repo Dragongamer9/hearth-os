@@ -4,11 +4,16 @@
 name: Mantel pictures
 
 on:
+  # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
+  # needs the workflow on main first).
+  push:
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard']
+    paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
       shots:
         description: 'name=ipc args;… (like "ring-main=ring show main 0;ring-windows=ring show windows 1")'
-        required: true
+        required: false
 
 permissions:
   contents: write
@@ -32,6 +37,7 @@ jobs:
         env:
           SHOTS: ${{ inputs.shots }}
         run: |
+          [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
