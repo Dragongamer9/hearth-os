@@ -389,3 +389,23 @@ import time
 T0 = int((time.time() - 5430) * 1000)   # 58% after about 1.5 h: about 1 h 05 min left
 w(os.path.join(own, "conversions/f34.json"), json.dumps({"state": "running", "step": 3, "pct": 58.0, "phase": "Converting the Mojave's worldspace", "started": T0, "pid": 1, "pgid": 1, "version": "0.9.148"}))
 print(home)
+
+# Modlists & collections (mods-11-modlists): the Wabbajack gallery as the engine's list keeps it (gallery.json, fresh, so
+# no engine is asked) and each list's own picture where pages.rs modlist_pic_file keeps it (one NSFW list shows its
+# game's colours instead, as Wabbajack's own gallery hides it).
+gallery = [
+    ("wj/Tuxborn", "Tuxborn", "SkyrimSpecialEdition", "Skyrim Special Edition", "Tux", "A lean, Steam Deck-friendly Skyrim that keeps the vanilla feel", 33, (60, 90, 140), (12, 16, 30), True, False),
+    ("wj/Nordic Souls", "Nordic Souls", "SkyrimSpecialEdition", "Skyrim Special Edition", "Kyle", "Gameplay overhaul with souls-like combat and new lands", 210, (160, 120, 60), (40, 24, 10), True, False),
+    ("wj/Lorerim", "Lorerim", "SkyrimSpecialEdition", "Skyrim Special Edition", "Ischarion", "A hardcore role-playing Skyrim with thousands of mods", 290, (120, 40, 30), (20, 8, 6), False, False),
+    ("wj/Magnum Opus", "Magnum Opus", "Fallout4", "Fallout 4", "Gate", "The Commonwealth rebuilt, looks and gameplay", 180, (80, 140, 90), (10, 24, 14), True, False),
+    ("wj/Begin Again", "Begin Again", "FalloutNewVegas", "Fallout New Vegas", "Pope", "Tale of Two Wastelands with fixes and new looks", 55, (200, 150, 70), (50, 30, 10), False, False),
+    ("wj/Hidden", "A list for grown-ups", "SkyrimSpecialEdition", "Skyrim Special Edition", "Someone", "Marked NSFW in the gallery", 120, (90, 60, 120), (20, 10, 30), False, True),
+]
+glist = []
+for gid, title, g, gname, author, desc, gb, top, bottom, official, nsfw in gallery:
+    glist.append({"title": title, "author": author, "description": desc, "id": gid, "machineUrl": title.lower().replace(" ", "_"), "game": g, "gameName": gname,
+                  "nsfw": nsfw, "official": official, "down": title == "Lorerim", "version": "4.2.1", "tags": [], "image": "https://example.invalid/%s.webp" % gid,
+                  "thumb": "https://example.invalid/%s_small.webp" % gid, "download": gb * 1024 ** 3, "install": gb * 2 * 1024 ** 3, "archives": 900, "updated": "2026-11-20"})
+    safe = "".join(c.lower() if c.isalnum() and c.isascii() else "-" for c in gid)
+    png(os.path.join(own, "modlist-pictures", safe + ".png"), top, bottom, 320, 180)
+w(os.path.join(data, "mods/wabbajack/gallery.json"), json.dumps(glist))
