@@ -375,6 +375,10 @@ fn reader(tx: UnboundedSender<Button>) {
             }
             last = Some((b, now, fd));
             recheck = true;
+            // only the app in front acts on the controller (hearth_ui::focus)
+            if !hearth_ui::focus::in_front() {
+                continue;
+            }
             if tx.unbounded_send(b).is_err() {
                 return;
             }

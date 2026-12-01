@@ -12,6 +12,7 @@
 pub mod app;
 pub mod arrange;
 pub mod blocks;
+pub mod focus;
 pub mod follow;
 pub mod describe;
 pub mod run;

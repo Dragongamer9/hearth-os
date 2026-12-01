@@ -1896,6 +1896,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         iced::keyboard::listen().map(Msg::Key),
         Subscription::run(pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
     ])
 }
 

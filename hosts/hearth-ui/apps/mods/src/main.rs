@@ -2038,7 +2038,7 @@ fn studio_values(a: &App) {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad)];
+    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad), hearth_ui::focus::watch()];
     // only while the controller view is up by itself: the mouse, touch or a key brings the desktop layout back
     if a.tv && !a.tv_fixed {
         s.push(iced::event::listen_with(|e, _, _| match e {
