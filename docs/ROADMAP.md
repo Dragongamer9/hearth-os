@@ -8,6 +8,19 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth Cleanup, a Store app that frees space on the whole PC (the owner, Dec 1: "Need to make another app for
+  hearth that helps clean up and free up space on the PC"; boards approved "thoes mockups look good do it"; checklist
+  docs/mockups/checklists/hearth-cleanup.md): what fills each drive, a list first (caches that rebuild, the Trash,
+  what removed apps and games left with their saves kept, bigger things you decide on), big and old files, copies of
+  the same file, cleaning by itself when space runs low, and a controller view it switches to by itself. Your things
+  go to the Trash first; never the Hearth OS you can go back to, saves or settings. A Store app people Get.
+- [ ] Hearth Memory, a Store app for unified memory on every device (the owner, Dec 1: the graphics card and the RAM
+  borrowing each other's memory, on any of his devices, and devices helping each other over the network; boards
+  approved; checklist docs/mockups/checklists/hearth-memory.md): on a PC with a graphics card the RAM keeps overflow in
+  the card's free memory and games spill to RAM instead of stuttering; on handhelds and built-in graphics the
+  graphics may use more of the shared memory (a start-up setting: restart asked for, the old one kept in the boot
+  menu) and games are told the real amount; over Hearth Link only caches that can be remade, and heavy work sent to
+  the strong PC; a controller view. Off until turned on. A Store app people Get.
 - [ ] The new Mod Manager (the owner, Nov 26: "We need to update our Mod manager as well to make it way better", on the boards: "thoes look good"): our Mod Manager (today's Hearth Mods, still `hearth-mods` in the Hearth Store) remade in pure Rust and made of blocks, built completely as the 8 approved boards show (mockups docs/mockups/mod-manager, checklist docs/mockups/checklists/mod-manager.md; as a Hearth Store update of hearth-mods)
   - [x] Whole-game conversions (the owner, Nov 30: "add a section for the Fallout 34 mod ... and can we add tale of 2
     wastelands as well"; board approved "Looks good"; checklist docs/mockups/checklists/mods-conversions.md, complete):
