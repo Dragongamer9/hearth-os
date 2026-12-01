@@ -58,6 +58,31 @@ pub fn colours(title: &str) -> (Color, Color) {
     }
 }
 
+/// Where a Wabbajack list's own picture is kept (fetched by main.rs modlist_pictures).
+pub fn modlist_pic_file(l: &Value) -> std::path::PathBuf {
+    let id = s(&l["id"]);
+    let id = if id.is_empty() { s(&l["title"]) } else { id };
+    let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+    back::own_dir().join("modlist-pictures").join(format!("{safe}.img"))
+}
+
+/// The picture's address: the small one when the gallery has it, else the large one.
+pub fn modlist_pic_url(l: &Value) -> String {
+    [&l["thumb"], &l["image"]].iter().filter_map(|v| v.as_str()).find(|u| u.starts_with("https://")).unwrap_or("").to_string()
+}
+
+/// A Wabbajack list's own picture, or its game's colours until the picture is here (and for lists marked NSFW,
+/// which Wabbajack's own gallery hides too).
+pub fn modlist_pic<'a>(l: &Value, w: f32, h: f32, r: f32) -> E<'a, Msg> {
+    let f = modlist_pic_file(l);
+    if l["nsfw"] != true && std::fs::metadata(&f).map(|m| m.len() > 0).unwrap_or(false) {
+        let wl = if w <= 0.0 { Length::Fill } else { Length::Fixed(w) };
+        let img = iced::widget::image(iced::widget::image::Handle::from_path(f)).width(Length::Fill).height(Length::Fixed(h)).content_fit(iced::ContentFit::Cover);
+        return container(img).width(wl).height(Length::Fixed(h)).clip(true).style(move |_: &Theme| container::Style { border: iced::Border { radius: r.into(), ..iced::Border::default() }, ..container::Style::default() }).into();
+    }
+    banner(&s(&l["game"]), w, h, r)
+}
+
 pub fn thumb<'a>(title: &str, s: f32) -> E<'a, Msg> {
     banner(title, s, s, 5.0)
 }
@@ -866,7 +891,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
     // the four kinds (sets.rs): Nexus Collection, Wabbajack list, Thunderstore pack, CurseForge modpack
     for (i, c) in a.wsets.iter().enumerate() {
         let card = column![
-            stack![banner(&s(&c["game"]), 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, s(&c["label"]), Tag::Dk)).padding(8.0)],
+            stack![if c["kind"] == "wabbajack" { modlist_pic(&c, 0.0, 100.0, 8.0) } else { banner(&s(&c["game"]), 0.0, 100.0, 8.0) }, container(k::tag::<Msg>(&p, s(&c["label"]), Tag::Dk)).padding(8.0)],
             tb(ui::fit(&s(&c["title"]), 26), 15.0, p.text),
             k::mu(&p, [s(&c["game"]), s(&c["size"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
             k::mu(&p, s(&c["have"]), 11.0),
@@ -881,7 +906,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
     for (i, l) in lists.iter().take(if a.wsets.is_empty() { 4 } else { 0 }).enumerate() {
         let title = s(&l["title"]);
         let card = column![
-            stack![banner(&s(&l["game"]), 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, "Wabbajack list", Tag::Dk)).padding(8.0)],
+            stack![modlist_pic(l, 0.0, 100.0, 8.0), container(k::tag::<Msg>(&p, "Wabbajack list", Tag::Dk)).padding(8.0)],
             tb(ui::fit(&title, 26), 15.0, p.text),
             k::mu(&p, format!("{} · {}", s(&l["game"]), s(&l["size"])), 11.0),
             crate::nav::chip(&p, "Install the list", Ch::Acc, Sz::Md, Some(Msg::SetInstall(i)))
@@ -1609,7 +1634,9 @@ fn every_page(a: &App) -> E<'_, Msg> {
 
 fn modlists_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
-    let mut c = Column::new().spacing(8.0).push(k::h1::<Msg>(&p, "Modlists & collections")).push(k::mu(&p, "Wabbajack lists through jackify-engine (GPL-3); each installs into a new instance. Nexus Collections and Thunderstore packs install the same way, into a new profile.", 12.0));
+    let mut c = Column::new().spacing(10.0).push(k::h1::<Msg>(&p, "Modlists & collections")).push(k::mu(&p, "Wabbajack lists through jackify-engine (GPL-3); each installs into a new instance. Nexus Collections and Thunderstore packs install the same way, into a new profile.", 12.0));
+    let lists = a.modlists["gallery"]["lists"].as_array().or(a.modlists["gallery"].as_array()).cloned().unwrap_or_default();
+    let by_id = |t: &str| lists.iter().find(|l| s(&l["title"]) == t).cloned().unwrap_or(Value::Null);
     for j in a.modlists["jobs"].as_array().cloned().unwrap_or_default() {
         let (done, all) = (j["step"][0].as_u64().or(j["count"][0].as_u64()).unwrap_or(0), j["step"][1].as_u64().or(j["count"][1].as_u64()).unwrap_or(0));
         let frac = if all > 0 { done as f32 / all as f32 } else { 0.0 };
@@ -1619,12 +1646,42 @@ fn modlists_page(a: &App) -> E<'_, Msg> {
             "failed" => format!("stopped: {}", s(&j["error"])),
             _ => format!("{} · {}", s(&j["phase"]), s(&j["status"])),
         };
-        c = c.push(k::card_fit(&p, column![row![tb(s(&j["title"]), 13.0, p.text), k::fill(), k::mu1::<Msg>(&p, if all > 0 { format!("{}%", (frac * 100.0) as u32) } else { String::new() }, 11.0)], k::bar(&p, frac, 6.0, Length::Fill), k::mu(&p, ui::fit(&words, 120), 11.0)].spacing(6.0)));
+        // the list's own picture beside its progress (the gallery's, when the job's list is in it)
+        let pic_of = by_id(&s(&j["title"]));
+        let pic = if pic_of.is_null() { thumb(&s(&j["game"]), 64.0) } else { modlist_pic(&pic_of, 112.0, 64.0, 8.0) };
+        c = c.push(k::card_fit(&p, row![pic, column![row![tb(s(&j["title"]), 13.0, p.text), k::fill(), k::mu1::<Msg>(&p, if all > 0 { format!("{}%", (frac * 100.0) as u32) } else { String::new() }, 11.0)], k::bar(&p, frac, 6.0, Length::Fill), k::mu(&p, ui::fit(&words, 120), 11.0)].spacing(6.0).width(Length::Fill)].spacing(12.0).align_y(iced::Center)));
     }
-    let lists = a.modlists["gallery"]["lists"].as_array().or(a.modlists["gallery"].as_array()).cloned().unwrap_or_default();
-    for (i, l) in lists.iter().enumerate().take(40) {
-        c = c.push(row![thumb(&s(&l["game"]), 28.0), column![tb(s(&l["title"]), 13.0, p.text), k::mu(&p, format!("{} · {}", s(&l["game"]), s(&l["author"])), 11.0)].width(Length::Fill), crate::nav::chip(&p, "Install the list", Ch::Plain, Sz::Sm, Some(Msg::SetInstall(i)))].spacing(10.0).align_y(iced::Center));
+    // the gallery as cards with each list's own picture, three to a row
+    let mut grid = Column::new().spacing(12.0);
+    let mut line = Row::new().spacing(12.0);
+    let mut in_line = 0;
+    for (i, l) in lists.iter().enumerate().take(60) {
+        let size = l["download"].as_f64().map(|b| format!("{} to download", ui::bytes(b))).unwrap_or_default();
+        let mut tags = Row::new().spacing(6.0);
+        if l["official"] == true { tags = tags.push(k::tag::<Msg>(&p, "Official", Tag::Ok)); }
+        if l["nsfw"] == true { tags = tags.push(k::tag::<Msg>(&p, "NSFW", Tag::Warn)); }
+        if l["down"] == true { tags = tags.push(k::tag::<Msg>(&p, "Down for now", Tag::Warn)); }
+        let game = if s(&l["gameName"]).is_empty() { s(&l["game"]) } else { s(&l["gameName"]) };
+        let card = column![
+            stack![modlist_pic(l, 0.0, 150.0, 8.0), container(tags).padding(8.0)],
+            tb(ui::fit(&s(&l["title"]), 34), 15.0, p.text),
+            k::mu(&p, [game, s(&l["author"]), s(&l["version"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
+            k::mu(&p, ui::fit(&s(&l["description"]), 110), 11.0),
+            row![k::mu1::<Msg>(&p, size, 11.0), k::fill(), crate::nav::chip(&p, "Install the list", Ch::Acc, Sz::Sm, Some(Msg::SetInstall(i)))].align_y(iced::Center)
+        ]
+        .spacing(6.0);
+        line = line.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+        in_line += 1;
+        if in_line == 3 {
+            grid = grid.push(std::mem::replace(&mut line, Row::new().spacing(12.0)));
+            in_line = 0;
+        }
     }
+    if in_line > 0 {
+        for _ in in_line..3 { line = line.push(Space::new().width(Length::FillPortion(1))); }
+        grid = grid.push(line);
+    }
+    c = c.push(grid);
     if lists.is_empty() {
         c = c.push(k::mu(&p, "The gallery comes from the Wabbajack engine (Settings › Get the Wabbajack engine).", 12.0));
     }

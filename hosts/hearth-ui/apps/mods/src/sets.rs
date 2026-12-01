@@ -56,7 +56,8 @@ pub fn look(games: Vec<(String, String, Option<u64>, String, bool)>, wj: Value, 
     }
     // Wabbajack list: the Modlists page's first
     if let Some(l) = wj["lists"].as_array().or(wj.as_array()).and_then(|a| a.first()) {
-        out.push(json!({"kind": "wabbajack", "label": "Wabbajack list", "title": l["title"], "game": l["game"], "size": l["size"], "have": "a new instance of its own", "install": "Install the list", "index": 0}));
+        out.push(json!({"kind": "wabbajack", "label": "Wabbajack list", "title": l["title"], "game": l["game"], "size": l["size"], "have": "a new instance of its own", "install": "Install the list", "index": 0,
+            "id": l["id"], "thumb": l["thumb"], "image": l["image"], "nsfw": l["nsfw"]}));
     }
     // Thunderstore pack: the most downloaded modpack for a Thunderstore game of yours (Valheim…)
     for (key, title, steam, _, _) in games.iter().filter(|g| matches!(g.2, Some(892970)) || g.1.to_lowercase().contains("valheim") || g.1.to_lowercase().contains("lethal company") || g.1.to_lowercase().contains("risk of rain")) {

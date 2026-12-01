@@ -1093,7 +1093,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 if a.page == Page::Modlists {
                     a.modlists["jobs"] = v;
                 } else {
+                    let pics = modlist_pictures(&v);
                     a.sets = v;
+                    return pics;
                 }
             }
         }
@@ -1319,7 +1321,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Keys(v) => a.keys = v,
         Msg::Modlists(r) => {
             if let Ok(v) = r {
-                a.modlists["gallery"] = v;
+                // Install the list (SetInstall) reads the gallery from a.sets: the Modlists page fills it too
+                if a.sets.is_null() {
+                    a.sets = v.clone();
+                }
+                a.modlists["gallery"] = v.clone();
+                return modlist_pictures(&v);
             }
         }
         Msg::Devices(d) => a.devices = d,
@@ -1486,6 +1493,42 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Resize(d) => return win::resize(d),
     }
     Task::none()
+}
+
+/// Each Wabbajack list's own picture, fetched once into the Mod Manager's folder (modlist-pictures/), so the
+/// Modlists page and Find's sets show them; only pictures not here yet, only https, only real pictures kept.
+fn modlist_pictures(gallery: &Value) -> Task<Msg> {
+    let lists = gallery["lists"].as_array().or(gallery.as_array()).cloned().unwrap_or_default();
+    let want: Vec<(String, std::path::PathBuf)> = lists
+        .iter()
+        .take(60)
+        .filter(|l| l["nsfw"] != true)
+        .map(|l| (pages::modlist_pic_url(l), pages::modlist_pic_file(l)))
+        .filter(|(u, f)| !u.is_empty() && !f.is_file())
+        .collect();
+    if want.is_empty() {
+        return Task::none();
+    }
+    Task::perform(
+        back::work(move || {
+            for (url, to) in want {
+                if let Some(d) = to.parent() {
+                    let _ = std::fs::create_dir_all(d);
+                }
+                let part = to.with_extension("part");
+                let ok = std::process::Command::new("curl").args(["-fsSL", "--proto", "=https", "-m", "20", "--max-filesize", "8000000", "-o"]).arg(&part).arg(&url).status().map(|s| s.success()).unwrap_or(false);
+                // a picture (PNG, JPEG, WebP or GIF), never an error page
+                let head = std::fs::read(&part).ok().map(|b| b.into_iter().take(12).collect::<Vec<u8>>()).unwrap_or_default();
+                let picture = head.starts_with(&[0x89, b'P', b'N', b'G']) || head.starts_with(&[0xFF, 0xD8, 0xFF]) || head.starts_with(b"GIF8") || (head.starts_with(b"RIFF") && head.get(8..12) == Some(&b"WEBP"[..]));
+                if ok && picture {
+                    let _ = std::fs::rename(&part, &to);
+                } else {
+                    let _ = std::fs::remove_file(&part);
+                }
+            }
+        }),
+        |_| Msg::Pictures,
+    )
 }
 
 /// Describe it's pictures: the game's own (Now) and the set's first mod's from its Nexus Mods page (With the set).
