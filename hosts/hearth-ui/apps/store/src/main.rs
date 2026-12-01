@@ -1797,9 +1797,10 @@ fn nav(a: &mut App, k: &str) -> Task<Msg> {
         "left" => move_focus(a, (-1, 0)),
         "right" => move_focus(a, (1, 0)),
         "enter" => return press_focused(a),
-        _ => {}
+        _ => return Task::none(),
     }
-    Task::none()
+    // the page scrolls with the controller
+    hearth_ui::follow::follow()
 }
 
 fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
@@ -1884,7 +1885,8 @@ fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
                 Task::none()
             }
         }
-        P::View => Task::none(),
+        // ⧉ closes the Store from its controller view (the owner, Dec 1: "need a button that closes them")
+        P::View => update(a, Msg::Close),
     };
     Task::batch([t, r])
 }

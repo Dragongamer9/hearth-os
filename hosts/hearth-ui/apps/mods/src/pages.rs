@@ -422,8 +422,9 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
         };
         let line = if lifted || is_pick { Some((p.accent, if big { 2.0 } else { 1.5 })) } else { None };
         let cell = container(r).padding(k::pad(0.0, 8.0, 0.0, 6.0)).height(Length::Fixed(rh)).center_y(Length::Fixed(rh)).width(Length::Fill).style(ui::boxed(bg, p.r(if big { 10.0 } else { 4.0 }), line));
-        let cell = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone()));
-        list = list.push(cell);
+        let cell: E<'_, Msg> = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone())).into();
+        // the list scrolls to the mod the controller is on (hearth_ui::follow)
+        list = list.push(if (is_pick || lifted) && a.nav_on { hearth_ui::follow::focused(cell) } else { cell });
     }
     if all.is_empty() {
         list = list.push(k::mu(&p, if a.detail.organizer { "No mods in this profile yet: + Add mods, or Find mods." } else { "No mods for this game yet: + Add mods, or Find mods. (Every game › Set up mods gives it a Hearth Mod Organizer instance: separators, plugins, profiles.)" }, 12.0));

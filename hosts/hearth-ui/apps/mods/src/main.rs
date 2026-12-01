@@ -545,6 +545,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             let list_keys = a.page == Page::Game && a.pop.is_none() && (matches!(b, B::Up | B::Down | B::X) || (b == B::A && !a.nav_buttons));
             match b {
+                // the page scrolls with the controller (hearth_ui::follow)
                 _ if list_keys => return pages::pad(a, b),
                 B::Lb | B::Rb => {
                     let order: Vec<Page> = SECTIONS.iter().map(|x| x.0).collect();
@@ -556,6 +557,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 B::Up | B::Left | B::Down | B::Right => {
                     let d = if matches!(b, B::Up | B::Left) { -1 } else { 1 };
                     a.focus = lo + nav::step(a.focus - lo, d, hi - lo);
+                    return hearth_ui::follow::follow();
                 }
                 B::A => {
                     if let Some((_, m)) = places.get(a.focus).cloned() {
@@ -756,9 +758,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Pick(id) => {
             a.picked = id.clone();
+            // with a controller, the list scrolls to the mod picked (hearth_ui::follow)
+            let follow = if a.nav_on { hearth_ui::follow::follow() } else { Task::none() };
             if let Some(i) = a.inst_id() {
-                return Task::perform(back::organizer(vec![i, "conflicts".into(), id]), Msg::Lens);
+                return Task::batch([Task::perform(back::organizer(vec![i, "conflicts".into(), id]), Msg::Lens), follow]);
             }
+            return follow;
         }
         Msg::Lens(r) => a.lens = r.unwrap_or(Value::Null),
         Msg::LensTab(i) => a.lens_tab = i,

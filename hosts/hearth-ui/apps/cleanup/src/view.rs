@@ -468,13 +468,13 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
     let r = match b {
         P::Up => {
             a.focus = a.focus.saturating_sub(1);
-            Task::none()
+            hearth_ui::follow::follow()
         }
         P::Down => {
             if n > 0 {
                 a.focus = (a.focus + 1).min(n - 1);
             }
-            Task::none()
+            hearth_ui::follow::follow()
         }
         P::Lb | P::Rb => {
             let i = PAGES.iter().position(|x| x.0 == a.page).unwrap_or(0) as i32 + if b == P::Rb { 1 } else { -1 };
@@ -498,6 +498,8 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
             Some(Msg::Set(k, _)) if k != "auto" && k != "notGaming" => step_setting(a, k, if b == P::Right { 1 } else { -1 }),
             _ => Task::none(),
         },
+        // ⧉ closes the app from its controller view (the owner, Dec 1: "need a button that closes them")
+        P::View => crate::update(a, Msg::WClose),
         P::X => match a.page {
             Page::Clean => {
                 let it = a.scan.as_ref().and_then(|s| s.items.get(a.focus).cloned());
@@ -545,8 +547,13 @@ fn step_setting(a: &mut App, k: &'static str, by: i32) -> Task<Msg> {
 fn big_row<'a>(p: &Pal, sel: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if sel { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) };
     let line = if sel { Some((p.accent, 2.5)) } else { None };
-    container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), line)).into()
+    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), line)).into();
+    // the page scrolls to the item the controller is on (hearth_ui::follow)
+    if sel { hearth_ui::follow::focused(r) } else { r }
 }
+
+/// The controller view's page, which scrolls with the controller.
+pub const PAD_PAGE: &str = "cleanup-pad-page";
 
 fn sep<'a>(p: &Pal, s: String) -> E<'a, Msg> {
     container(tb(s.to_uppercase(), 13.0, p.accent)).padding(k::pad(10.0, 4.0, 4.0, 4.0)).into()
@@ -623,7 +630,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
                 container(tile(&p, false, column![lbl(&p, "Never touched"), safe_lines(&p, &["Saves and settings", "The Hearth OS you can go back to", "Your files unless you pick them", "Never while a game runs"])].spacing(12.0))).height(Length::Fill),
             ]
             .spacing(18.0);
-            (scrollable(c).into(), r.into(), vec![("A", "On / off", true), ("B", "Back", false), ("X", "Look inside", false), ("Y", "Clean up", false), ("LB RB", "Pages", false)])
+            (scrollable(c).id(iced::widget::Id::new(PAD_PAGE)).into(), r.into(), vec![("A", "On / off", true), ("B", "Back", false), ("X", "Look inside", false), ("Y", "Clean up", false), ("LB RB", "Pages", false), ("⧉", "Close", false)])
         }
         Page::Overview => {
             let mut c = Column::new().spacing(6.0);
@@ -646,7 +653,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
                 lately = lately.push(row![t(l.name.clone(), 17.0, p.text), k::fill(), tb(format!("+{}", gb(l.grew)), 17.0, p.text)]);
             }
             let r = column![tile(&p, true, column![lbl(&p, "Can go safely"), tb(gb(a.safe_size()), 44.0, p.text), big_button(&p, "See the list")].spacing(8.0)), container(tile(&p, false, lately)).height(Length::Fill)].spacing(18.0);
-            (scrollable(c).into(), r.into(), vec![("A", "Select", true), ("B", "Back", false), ("Y", "Clean up", false), ("LB RB", "Pages", false)])
+            (scrollable(c).id(iced::widget::Id::new(PAD_PAGE)).into(), r.into(), vec![("A", "Select", true), ("B", "Back", false), ("Y", "Clean up", false), ("LB RB", "Pages", false), ("⧉", "Close", false)])
         }
         Page::Big => {
             let mut c = Column::new().spacing(6.0);
@@ -656,7 +663,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
             }
             let pk: u64 = s.big.iter().filter(|b| a.big_picked.contains(&b.path)).map(|b| b.size).sum();
             let r = column![tile(&p, true, column![lbl(&p, "Picked"), tb(gb(pk), 44.0, p.text), t(format!("to the Trash for {} days", a.set_u64("trashDays", 7)), 15.0, p.muted), big_button(&p, "Put picked in the Trash")].spacing(8.0))].spacing(18.0);
-            (scrollable(c).into(), r.into(), vec![("A", "On / off", true), ("B", "Back", false), ("X", "Show", false), ("Y", "To the Trash", false), ("LB RB", "Pages", false)])
+            (scrollable(c).id(iced::widget::Id::new(PAD_PAGE)).into(), r.into(), vec![("A", "On / off", true), ("B", "Back", false), ("X", "Show", false), ("Y", "To the Trash", false), ("LB RB", "Pages", false), ("⧉", "Close", false)])
         }
         Page::Settings => {
             let rows: Vec<(String, String)> = vec![
@@ -671,7 +678,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
                 c = c.push(big_row(&p, a.focus == i, row![t(l, 19.0, p.text), k::fill(), t(if i == 0 || i == 4 { v } else { format!("◀ {v} ▶") }, 17.0, p.accent)].spacing(16.0).align_y(iced::Center)));
             }
             let r = column![tile(&p, false, column![lbl(&p, "By itself"), t("It only cleans what rebuilds itself and the Trash, and tells you what it freed.", 16.0, p.muted)].spacing(10.0))].spacing(18.0);
-            (c.into(), r.into(), vec![("A", "Change", true), ("B", "Back", false), ("◀ ▶", "Change", false), ("LB RB", "Pages", false)])
+            (scrollable(c).id(iced::widget::Id::new(PAD_PAGE)).into(), r.into(), vec![("A", "Change", true), ("B", "Back", false), ("◀ ▶", "Change", false), ("LB RB", "Pages", false), ("⧉", "Close", false)])
         }
     };
     let mut hint_row = Row::new().spacing(22.0).align_y(iced::Center);

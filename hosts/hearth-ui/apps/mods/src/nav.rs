@@ -57,7 +57,9 @@ fn place<'a>(label: String, m: &Msg, e: E<'a, Msg>) -> E<'a, Msg> {
             return e;
         }
         let ring = if i == n.focus { n.accent.unwrap_or(iced::Color::WHITE) } else { iced::Color::TRANSPARENT };
-        container(e).padding(2.0).style(move |_: &iced::Theme| container::Style { border: iced::Border { color: ring, width: 2.0, radius: 9.0.into() }, ..container::Style::default() }).into()
+        let e: E<'a, Msg> = container(e).padding(2.0).style(move |_: &iced::Theme| container::Style { border: iced::Border { color: ring, width: 2.0, radius: 9.0.into() }, ..container::Style::default() }).into();
+        // the page scrolls to the place the controller is on (hearth_ui::follow)
+        if i == n.focus { hearth_ui::follow::focused(e) } else { e }
     })
 }
 

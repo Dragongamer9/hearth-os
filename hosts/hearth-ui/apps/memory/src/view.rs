@@ -626,13 +626,13 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
     let r = match b {
         P::Up => {
             a.focus = a.focus.saturating_sub(1);
-            Task::none()
+            hearth_ui::follow::follow()
         }
         P::Down => {
             if n > 0 {
                 a.focus = (a.focus + 1).min(n - 1);
             }
-            Task::none()
+            hearth_ui::follow::follow()
         }
         P::Lb | P::Rb => {
             let i = PAGES.iter().position(|x| x.0 == a.page).unwrap_or(0) as i32 + if b == P::Rb { 1 } else { -1 };
@@ -649,6 +649,8 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
             Some(Target::Set(k, v)) => crate::update(a, Msg::Set(k, json!(v))),
             _ => Task::none(),
         },
+        // ⧉ closes the app from its controller view (the owner, Dec 1: "need a button that closes them")
+        P::View => crate::update(a, Msg::WClose),
         P::Y => crate::update(a, Msg::Restart),
         P::X => crate::update(a, Msg::Set("on", json!(false))),
         _ => Task::none(),
@@ -659,6 +661,12 @@ pub fn pad_press(a: &mut App, b: crate::pad::Button) -> Task<Msg> {
 fn tile<'a>(p: &Pal, lit: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if lit { Pal::mix(p.panel, p.accent, 0.14) } else { p.panel };
     container(inner).padding(22.0).width(Length::Fill).style(ui::boxed(bg, p.r(18.0), Some((if lit { p.accent } else { p.line }, if lit { 2.0 } else { 1.0 })))).into()
+}
+
+/// A tile the controller is on (the page scrolls to it).
+fn tile_sel<'a>(p: &Pal, sel: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
+    let t = tile(p, sel, inner);
+    if sel { hearth_ui::follow::focused(t) } else { t }
 }
 
 fn lbl<'a>(p: &Pal, s: &str) -> E<'a, Msg> {
@@ -673,8 +681,13 @@ fn btn_hint<'a>(p: &Pal, b: &str, w: &str, acc: bool) -> E<'a, Msg> {
 
 fn big_row<'a>(p: &Pal, sel: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if sel { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) };
-    container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), if sel { Some((p.accent, 2.5)) } else { None })).into()
+    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), if sel { Some((p.accent, 2.5)) } else { None })).into();
+    // the page scrolls to the item the controller is on (hearth_ui::follow)
+    if sel { hearth_ui::follow::focused(r) } else { r }
 }
+
+/// The controller view's page, which scrolls with the controller.
+pub const PAD_PAGE: &str = "memory-pad-page";
 
 fn pad_view(a: &App) -> E<'static, Msg> {
     let p = a.p;
@@ -704,14 +717,14 @@ fn pad_view(a: &App) -> E<'static, Msg> {
         Page::This if shared => {
             left = left.push(tile(&p, false, column![row![lbl(&p, &if l.running.is_empty() { "Right now".to_string() } else { format!("Right now · {}", l.running) }), k::fill(), on_tag(a)].align_y(iced::Center), shared_bar(a, &l, 46.0, true), t(format!("{} GB free · the processor always keeps 4 GB", g1(free)), 15.0, p.muted)].spacing(12.0)));
             let (lo, hi) = (limit_lo(a), a.limit_max());
-            left = left.push(tile(&p, sel(&Target::Limit), column![row![lbl(&p, "Graphics may use up to"), k::fill(), tb(format!("{} GB", a.limit_gb()), 44.0, p.accent)].align_y(iced::Center), limit_slider(a, lo, hi), ticks_row(&p, lo, hi, linux_gb(&l), 15.0), t("◀ ▶ to change · used after a restart · the old setting stays in the boot menu", 15.0, p.muted)].spacing(12.0)));
+            left = left.push(tile_sel(&p, sel(&Target::Limit), column![row![lbl(&p, "Graphics may use up to"), k::fill(), tb(format!("{} GB", a.limit_gb()), 44.0, p.accent)].align_y(iced::Center), limit_slider(a, lo, hi), ticks_row(&p, lo, hi, linux_gb(&l), 15.0), t("◀ ▶ to change · used after a restart · the old setting stays in the boot menu", 15.0, p.muted)].spacing(12.0)));
             let mut games = Column::new().spacing(8.0).push(lbl(&p, "Games told the real amount"));
             for g in l.games.iter().take(6) {
                 let target = Target::Game(g.exe.clone(), !g.fixed);
                 let what = if g.fine && !g.fixed { "already fine".to_string() } else { format!("{} · {}", g.before, g.now) };
                 games = games.push(big_row(&p, sel(&target), row![t(g.name.clone(), 19.0, p.text), k::fill(), t(what, 16.0, p.muted), game_tag(&p, g)].spacing(14.0).align_y(iced::Center)));
             }
-            left = left.push(container(tile(&p, false, games)).height(Length::Fill));
+            left = left.push(tile(&p, false, games));
             if a.restart_due() {
                 right = right.push(tile(&p, true, column![lbl(&p, "Needs a restart"), tb(format!("{} GB is used after a restart", a.limit_gb()), 26.0, p.text), t("Hearth never restarts by itself. If it won't start, the next start goes back to the old setting.", 15.0, p.muted), big_button(&p, "Restart now")].spacing(10.0)));
             }
@@ -726,7 +739,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
                 let on = a.b(k_, d);
                 sw_rows = sw_rows.push(big_row(&p, sel(&Target::Set(k_, !on)), row![t(label, 19.0, p.text), k::fill(), k::switch::<Msg>(&p, on, None)].align_y(iced::Center)));
             }
-            left = left.push(container(tile(&p, false, sw_rows)).height(Length::Fill));
+            left = left.push(tile(&p, false, sw_rows));
         }
         Page::Devices | Page::Settings => {
             let mut rows = Column::new().spacing(8.0).push(lbl(&p, if a.page == Page::Devices { "Lending and borrowing" } else { "Hearth Memory" }));
@@ -735,7 +748,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
                 let on = a.b(k_, d);
                 rows = rows.push(big_row(&p, sel(&Target::Set(k_, !on)), row![t(label, 19.0, p.text), k::fill(), k::switch::<Msg>(&p, on, None)].align_y(iced::Center)));
             }
-            left = left.push(container(tile(&p, false, rows)).height(Length::Fill));
+            left = left.push(tile(&p, false, rows));
         }
     }
     let other = l.devices.iter().find(|d| !d.this).map(|d| d.name.clone()).unwrap_or_else(|| "another device".into());
@@ -751,7 +764,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
         safe = safe.push(row![k::dot::<Msg>(k::GREEN, 10.0), t(s, 17.0, p.text)].spacing(10.0).align_y(iced::Center));
     }
     right = right.push(container(tile(&p, false, safe)).height(Length::Fill));
-    hints = vec![("A", "Select", true), ("B", "Back", false), ("◀▶", "Change", false), ("Y", "Restart now", false), ("X", "Turn off", false), ("LB RB", "Pages", false)];
+    hints = vec![("A", "Select", true), ("B", "Back", false), ("◀▶", "Change", false), ("Y", "Restart now", false), ("X", "Turn off", false), ("LB RB", "Pages", false), ("⧉", "Close", false)];
     let mut hint_row = Row::new().spacing(22.0).align_y(iced::Center);
     for (b, w, acc) in hints {
         hint_row = hint_row.push(btn_hint(&p, b, w, acc));
@@ -762,7 +775,7 @@ fn pad_view(a: &App) -> E<'static, Msg> {
     let body = column![
         container(head).padding(k::pad(30.0, 48.0, 0.0, 48.0)),
         container(row![k::fill(), toast]).padding(k::pad(12.0, 48.0, 0.0, 48.0)),
-        row![container(left).width(Length::FillPortion(11)).height(Length::Fill), container(right).width(Length::FillPortion(7)).height(Length::Fill)].spacing(32.0).padding(k::pad(16.0, 48.0, 12.0, 48.0)).height(Length::Fill),
+        row![container(scrollable(left).id(iced::widget::Id::new(PAD_PAGE))).width(Length::FillPortion(11)).height(Length::Fill), container(right).width(Length::FillPortion(7)).height(Length::Fill)].spacing(32.0).padding(k::pad(16.0, 48.0, 12.0, 48.0)).height(Length::Fill),
         said,
         credit,
         foot,
