@@ -464,6 +464,9 @@ pub fn bar_dock(a: &App) -> E<'_> {
         let ns = sh.d_bool("netSpeed", false);
         c = c.push(irow(&p, Ic::Wave, "Network speed in the bar", "How fast things download and upload right now, next to the network icon", switch(&p, ns, Some(Msg::Set(json!({"netSpeed": !ns}))))));
         c = c.push(head(&p, "App menu"));
+        // Dec 2026: Super opens the Hearth menu ring (it takes the app menu's place); the app menu stays a choice.
+        let sm = sh.d_str("superMenu");
+        c = c.push(irow(&p, Ic::Menu, "Super key", if sm == "menu" { "Super opens the app menu below; Guide still opens the Hearth menu ring" } else { "Super and Guide open the Hearth menu ring: windows, apps and search, Quick Access, screenshots and power" }, seg(&p, vec![("Hearth menu ring".into(), sm != "menu", Some(Msg::Set(json!({"superMenu": ""})))), ("App menu".into(), sm == "menu", Some(Msg::Set(json!({"superMenu": "menu"}))))])));
         let am = sh.d_str("appMenu");
         for (v, l, d) in [("hearth", "Hearth", "Big centred panel with Apps and Games tabs"), ("centred", "Centred", "Pinned apps and Recommended, above the centred dock"), ("tiles", "Tiles", "App list and live tiles in the corner of a full-width bar"), ("start", "Start screen", "Full-screen live tiles; easiest with a controller"), ("classic", "Classic", "Two columns with your places; glassy, from the corner")] {
             let on = am == v || (am.is_empty() && v == "hearth");

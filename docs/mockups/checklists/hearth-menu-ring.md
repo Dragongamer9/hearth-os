@@ -73,3 +73,4 @@ theme the user sets"; "It would be nice to have the ring completely replace the 
 ## Settings
 
 - [x] Super opens the ring; the app menu stays a choice (superMenu: menu) — hosts/linux/desktop/shell/Settings.qml: "property string superMenu: \"\""
+- [x] Settings › Personalisation › Super key: Hearth menu ring or App menu — hosts/hearth-ui/apps/settings/src/cats/pers/desk.rs: "(\"App menu\".into(), sm == \"menu\", Some(Msg::Set(json!({\"superMenu\": \"menu\"}))))"

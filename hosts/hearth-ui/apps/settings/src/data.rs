@@ -658,7 +658,7 @@ pub fn setting_name(k: &str) -> String {
         "nightLight" => "Night light", "wallpaper" => "Wallpaper", "reduceMotion" => "Reduce motion", "pointerSpeed" => "Pointer speed",
         "lockOnWake" => "Lock when it wakes", "clock24" => "24-hour clock", "clipboardHistory" => "Clipboard history",
         "screenOffMinutes" => "Screen off after", "sleepMinutes" => "Sleep after", "look" => "Look", "mode" => "Mode", "accent" => "Accent colour",
-        "barStyle" => "Bar style", "dockMode" => "Dock", "subTheme" => "Sub theme", "sunset" => "Sunset mode", "appMenu" => "App menu",
+        "barStyle" => "Bar style", "dockMode" => "Dock", "subTheme" => "Sub theme", "sunset" => "Sunset mode", "appMenu" => "App menu", "superMenu" => "Super key",
         other => return other.to_string(),
     }
     .to_string()
