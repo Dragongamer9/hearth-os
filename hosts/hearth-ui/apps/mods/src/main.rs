@@ -90,6 +90,8 @@ pub enum Msg {
     Conv(conv::Act),
     Theme,
     Pad(pad::Button),
+    /// The mouse, touch or a key was used: back from the controller view it switched to by itself
+    Pointer,
     Tick,
     World(Result<(Vec<Game>, Value), String>),
     /// Each game's own mod loader (frameworks.rs): what's in, and putting one in
@@ -260,6 +262,8 @@ pub struct App {
     pub describe: hearth_ui::describe::Describe,
     pub p: Pal,
     pub tv: bool,
+    /// Opened full screen (Game Mode, --fullscreen / --tv): the controller view stays; otherwise it switches by itself
+    pub tv_fixed: bool,
     pub page: Page,
     pub games: Vec<Game>,
     pub instances: Value,
@@ -351,6 +355,7 @@ impl App {
             describe: hearth_ui::describe::Describe::new("mods", "Mod Manager").with_pages(BLOCKS).with_kit(&KIT),
             p: hearth_ui::theme::load(),
             tv,
+            tv_fixed: tv,
             page,
             games: Vec::new(),
             instances: Value::Null,
@@ -531,6 +536,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Pad(b) => {
             use pad::Button as B;
             a.nav_on = true;
+            // A controller used on the desktop: the controller view (board 7), as Hearth's other apps do; the mouse,
+            // touch or a key brings the desktop layout back (Msg::Pointer)
+            pad::ctrl_used();
+            if !a.tv && !a.tv_fixed {
+                a.tv = true;
+                pad::PAD_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
+                a.said = "A controller was found: the controller view · the mouse, touch or a key switches back".into();
+            }
             let (places, dialog) = nav::places();
             let (lo, hi) = nav::range(places.len(), dialog);
             if a.focus < lo || a.focus >= hi.max(lo + 1) {
@@ -566,6 +579,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
                 B::B if a.pop.is_some() => a.pop = None,
                 _ => return pages::pad(a, b),
+            }
+        }
+        Msg::Pointer => {
+            if a.tv && !a.tv_fixed && pad::desk_in_use() {
+                a.tv = false;
+                pad::PAD_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
             }
         }
         Msg::Tick => {
@@ -2020,6 +2039,13 @@ fn studio_values(a: &App) {
 
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad)];
+    // only while the controller view is up by itself: the mouse, touch or a key brings the desktop layout back
+    if a.tv && !a.tv_fixed {
+        s.push(iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) | iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { .. }) => Some(Msg::Pointer),
+            _ => None,
+        }));
+    }
     if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
