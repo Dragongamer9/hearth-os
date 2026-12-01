@@ -1751,14 +1751,14 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
         if id != "thunderstore" {
             if id == "nexus" {
                 // Nexus Mods gives each person their key on its own page: Sign in with Nexus opens it in your browser
-                r = r.push(row![crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))), crate::nav::chip(&p, "Sign in with Nexus", Ch::Plain, Sz::Md, Some(Msg::Open("https://next.nexusmods.com/settings/api-keys".into())))].spacing(8.0));
+                r = r.push(row![crate::nav::chip(&p, "Paste the key", Ch::Acc, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))), crate::nav::chip(&p, "Sign in with Nexus", Ch::Plain, Sz::Md, Some(Msg::Open("https://next.nexusmods.com/settings/api-keys".into())))].spacing(8.0));
                 if a.key_for == id {
-                    r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                    r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Paste", Ch::Plain, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
                 }
             } else if a.key_for == id {
-                r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
+                r = r.push(row![container(crate::nav::field(hearth_oss::w::secret_input(&p, "Paste the key", &a.key_text, Msg::KeyText, Msg::SaveKey), "mods-key", "Paste the key")).width(Length::Fill), crate::nav::chip(&p, "Paste", Ch::Plain, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, "Keep it", Ch::Acc, Sz::Md, Some(Msg::SaveKey))].spacing(8.0));
             } else {
-                r = r.push(crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id))));
+                r = r.push(row![crate::nav::chip(&p, "Paste the key", Ch::Acc, Sz::Md, Some(Msg::PasteKey(id))), crate::nav::chip(&p, if has(id) { "Change the key" } else { "Type the key" }, Ch::Plain, Sz::Md, Some(Msg::KeyFor(id)))].spacing(8.0));
             }
         }
         first.push(crate::look::card(&p, r));

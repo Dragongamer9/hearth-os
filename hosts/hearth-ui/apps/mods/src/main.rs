@@ -206,6 +206,9 @@ pub enum Msg {
     KeyText(String),
     KeyFor(&'static str),
     SaveKey,
+    /// Paste the key for that account (the clipboard by iced, then wl-paste) and keep it
+    PasteKey(&'static str),
+    Pasted(&'static str, Option<String>, bool),
     Keys(Vec<(&'static str, bool)>),
     Modlists(Result<Value, String>),
     // your other devices and the home server
@@ -630,7 +633,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Fw(v) => a.fw = v,
         Msg::WSets(v) => a.wsets = v,
-        Msg::FocusField(id) => return iced::widget::operation::focus(id),
+        Msg::FocusField(id) => {
+            hearth_ui::run::open_keyboard();
+            return iced::widget::operation::focus(id);
+        }
         Msg::SetsIn(w) => {
             a.sets_pending = sets::pending();
             if let Some(w) = w {
@@ -1337,6 +1343,30 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::KeyFor(s) => {
             a.key_for = s;
             a.key_text.clear();
+            // the field gets the typing at once, and the on-screen keyboard opens for it
+            hearth_ui::run::open_keyboard();
+            return iced::widget::operation::focus("mods-key");
+        }
+        Msg::PasteKey(s) => return iced::clipboard::read().map(move |c| Msg::Pasted(s, c, false)),
+        Msg::Pasted(s, c, tried) => {
+            let key: String = c.unwrap_or_default().split_whitespace().collect();
+            if key.is_empty() {
+                if !tried {
+                    return Task::perform(hearth_ui::run::paste_text(), move |c| Msg::Pasted(s, c, true));
+                }
+                a.said = "The clipboard is empty: copy the key on its page first, then press Paste the key.".into();
+                return Task::none();
+            }
+            if key.len() < 20 {
+                a.key_for = s;
+                a.key_text = key;
+                a.said = "That doesn't look like a whole key; it's in the box to check. Keep it saves it.".into();
+                return iced::widget::operation::focus("mods-key");
+            }
+            a.key_for = s;
+            a.key_text = key;
+            a.said = "Key pasted; checking it…".into();
+            return Task::done(Msg::SaveKey);
         }
         Msg::SaveKey => {
             let (src, key) = (a.key_for, a.key_text.trim().to_string());
