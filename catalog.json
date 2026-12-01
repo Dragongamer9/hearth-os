@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 93,
+  "serial": 94,
   "apps": [
     {
       "id": "command-center",
@@ -1418,16 +1418,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-listen-app",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-listen-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.1/hearth-listen-app-1.18.1.tar.gz",
-        "sha256": "9a99f5bb7499715b2d2e446eced13669569de0eb53bba4e0bd1a421ba51b86c1",
-        "size": 7400037,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-listen-app-1.18.2/hearth-listen-app-1.18.2.tar.gz",
+        "sha256": "4fb36a6ffa3359462b2db68dabaeb2605d18ac7bd74b927662c861856b75390c",
+        "size": 7404320,
         "notes": [
-          "New: recordings made into words with their times and voices, live captions, Send to Voice Studio",
-          "Built on whisper.cpp (MIT)",
-          "Made of blocks: Edit layout and Customize everything"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       },
       "group": "apps",
