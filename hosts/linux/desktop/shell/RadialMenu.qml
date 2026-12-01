@@ -127,10 +127,10 @@ PanelWindow {
     readonly property var titles: ({ main: "Hearth", windows: "Windows", apps: "Apps", all: "All apps", quick: "Quick Access", perf: "Performance", shot: "Screenshot", power: "Power" })
     readonly property var hintsFor: ({
         main: [["A", "Open"], ["B", "Close"], ["LS", "Point"]],
-        windows: [["A", "Switch to it"], ["X", "Close it"], ["Y", "Snap"], ["B", "Back"]],
-        apps: [["A", "Open"], ["Y", "Pin"], ["B", "Back"]],
+        windows: [["A", "Switch to it"], ["X", "Close it"], ["Y", "Snap"], ["B", "Back"], ["LS", "Point"]],
+        apps: [["A", "Open"], ["Y", "Pin"], ["B", "Back"], ["LB RB", "More apps"]],
         all: [["A", "Open"], ["Y", "Pin"], ["LB RB", "More apps"], ["B", "Back"]],
-        quick: [["◀ ▶", "Change"], ["A", "Switch"], ["B", "Back"]],
+        quick: [["◀ ▶", "Change"], ["A", lit && lit.qact === "volume" ? "Mute" : "Switch"], ["B", "Back"], ["LS", "Point"], ["RS", "Change"]],
         perf: [["A", "Use"], ["B", "Back"]],
         shot: [["A", "Take it"], ["B", "Back"]],
         power: [["A", "Do it"], ["B", "Back"]] })
@@ -233,6 +233,7 @@ PanelWindow {
         Qt.callLater(rebuild);
     }
     function lbrb(d) {
+        if (ring === "apps" && query === "") { go("all"); page = d > 0 ? 0 : pages - 1; return; }
         if (ring === "all") { page = (page + d + pages) % pages; sel = 0; tellPad(); return; }
         if (items.length) sel = ((sel < 0 ? 0 : sel) + d + items.length) % items.length;
     }
@@ -285,6 +286,7 @@ PanelWindow {
             else if (e.key === Qt.Key_PageUp) root.lbrb(-1);
             else if (e.key === Qt.Key_Delete && root.ring === "windows") root.button("x");
             else if (e.key === Qt.Key_Backspace) { if (root.query !== "") root.query = root.query.slice(0, -1); else root.back(); }
+            else if (root.ring === "main" && root.query === "" && (e.key === Qt.Key_W) && !(e.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) root.go("windows");   // Super, then W, then the arrows
             else if (e.text && e.text.length === 1 && e.text.charCodeAt(0) >= 32 && !(e.modifiers & Qt.ControlModifier)) {
                 if (root.ring !== "apps") { root.trail = [{ ring: "main", sel: 1 }]; root.ring = "apps"; }
                 root.query += e.text; root.sel = 0; root.tellPad();
@@ -406,25 +408,29 @@ PanelWindow {
                     id: face
                     anchors.fill: parent
                     radius: slot.isWin ? Theme.r(14) : width / 2
-                    color: slot.lit ? (slot.modelData.danger ? Theme.danger : Theme.accent) : (hover.containsMouse ? Theme.panel3 : Theme.panel2)
-                    border.color: slot.lit ? Qt.lighter(Theme.accent, 1.2) : (slot.modelData.on ? Theme.accent : Theme.line)
-                    border.width: slot.lit || slot.modelData.on ? 2 : 1
+                    // a window keeps its picture when pointed at: the accent goes round it instead
+                    color: slot.isWin ? Theme.bg2 : slot.lit ? (slot.modelData.danger ? Theme.danger : Theme.accent) : (hover.containsMouse ? Theme.panel3 : Theme.panel2)
+                    border.color: slot.lit ? (slot.isWin ? Theme.accent : Qt.lighter(Theme.accent, 1.2)) : (slot.modelData.on ? Theme.accent : Theme.line)
+                    border.width: slot.isWin && slot.lit ? 4 : slot.lit || slot.modelData.on ? 2 : 1
                     clip: true
                     Behavior on color { ColorAnimation { duration: Theme.quick } }
                     // a window: its picture (where the compositor can give one), else its app's icon
                     Loader {
+                        id: pic
                         anchors.fill: parent; anchors.margins: 4
                         active: slot.isWin && !WinList.bridged
                         sourceComponent: ScreencopyView { captureSource: slot.modelData.win; live: false }
+                        readonly property bool shows: !!item && item.hasContent === true
                     }
                     // an app: its icon on a tile; a window: its app's mark in the corner
                     AppIcon {
                         visible: !!slot.modelData.appId
-                        anchors.centerIn: slot.isWin ? undefined : parent
-                        anchors.right: slot.isWin ? parent.right : undefined
-                        anchors.bottom: slot.isWin ? parent.bottom : undefined
+                        anchors.centerIn: slot.isWin && pic.shows ? undefined : parent
+                        anchors.right: slot.isWin && pic.shows ? parent.right : undefined
+                        anchors.bottom: slot.isWin && pic.shows ? parent.bottom : undefined
                         anchors.margins: 6
-                        size: slot.isWin ? parent.width * 0.3 : parent.width * 0.52
+                        // no picture of the window (the compositor can't give one): its app's icon, big, in the middle
+                        size: slot.isWin && pic.shows ? parent.width * 0.3 : parent.width * 0.52
                         appId: slot.modelData.appId || ""
                         icon: slot.modelData.entry ? (slot.modelData.entry.icon || "") : ""
                     }
