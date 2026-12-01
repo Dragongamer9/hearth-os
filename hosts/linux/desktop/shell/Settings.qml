@@ -57,9 +57,6 @@ Singleton {
     // Settings › Personalization › Bar and dock › Right-click menu: "" (today's menu, the default; never written by
     // itself) | "today" | "windows" (Windows 11 style) | "compact" (Compact list) | "tiles" (Tiles and groups). Theme.menuStyle.
     property string menuStyle: ""
-    // Settings › Personalisation › Super key (Dec 1, 2026): "" (the Hearth menu ring, the approved design: it takes the
-    // Start menu's place) | "menu" (the app menu, as before). Never written by itself.
-    property string superMenu: ""
     property var menuTiles: ({})
     // ---- Sub themes (Settings › Personalisation; palettes.json "subThemes"). Missing = the default, never written by
     // itself: "" is the look's own colours (today's), so nobody's desktop changes until they pick one.
@@ -120,7 +117,6 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["superMenu"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -170,7 +166,6 @@ Singleton {
     onMenuTilesChanged: save("menuTiles")
     onShareStatusChanged: save("shareStatus")
     onMenuStyleChanged: save("menuStyle")
-    onSuperMenuChanged: save("superMenu")
     onSubThemeChanged: save("subTheme")
     onWallMatchChanged: save("wallMatch")
     onRestoreAppsChanged: save("restoreApps")

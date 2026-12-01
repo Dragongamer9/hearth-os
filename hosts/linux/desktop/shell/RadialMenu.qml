@@ -1,5 +1,6 @@
-// The Hearth menu ring (approved Dec 1, 2026: docs/mockups/hearth-menu-ring, checklist hearth-menu-ring.md). Super or
-// Guide opens it; it takes the place of the Start menu and the Guide menu. Rings of its own (›): Windows (every open
+// The Hearth menu ring (approved Dec 1, 2026: docs/mockups/hearth-menu-ring, checklist hearth-menu-ring.md). Guide on
+// the controller opens it, in place of the old Guide menu; it's for controller users only (the owner, Dec 1: "Ring is
+// only for Controller users not keyboard and mouse users"), so Super keeps the app menu. Rings of its own (›): Windows (every open
 // window as a picture: switch, close, minimise, full screen, snap, show desktop), Apps (pinned apps, All apps A to Z,
 // typing searches apps, files and Settings), Quick Access (sound and brightness turned on the ring, Wi-Fi, Bluetooth,
 // Do not disturb, Performance ›, Controller mouse, Controls), Screenshot and Power. Every colour is the person's theme

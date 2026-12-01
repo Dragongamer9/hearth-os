@@ -755,9 +755,9 @@ ShellRoot {
     }
     IpcHandler {
         target: "launcher"
-        // Super (and Super+Space): the Hearth menu ring, which takes the Start menu's place (Dec 1, 2026), unless
-        // Settings › Personalisation › Super key says the app menu
-        function toggle(): void { if (Settings.superMenu === "menu") launcher.toggle(); else if (radial.open) radial.close(); else { launcher.shown = false; radial.show(true); } }
+        // Super (and Super+Space): the app menu. The Hearth menu ring is for the controller (Guide) only (the owner,
+        // Dec 1, 2026: "Ring is only for Controller users not keyboard and mouse users").
+        function toggle(): void { launcher.toggle(); }
         function open(): void { launcher.shown = true; }
         function close(): void { launcher.shown = false; }
         // The launcher open at a section: apps or games.

@@ -5,11 +5,12 @@ Release: next
 
 The owner, Dec 1: "Improve the ring, update it. Make it have submenus as well. Also needs to follow the global theme or
 theme the user sets"; "It would be nice to have the ring completely replace the windows/ super button app menu"; then
-"Nice nice both look good". Ships as a Mantel update in the Hearth Store (RadialMenu.qml, hearth-pad, shell.qml).
+"Nice nice both look good"; then "Ring is only for Controller users not keyboard and mouse users" (Guide opens it, Super
+keeps the app menu). Ships as a Mantel update in the Hearth Store (RadialMenu.qml, hearth-pad, shell.qml).
 
 ## Every board
 
-- [x] Super or Guide opens the ring (it takes the Start menu's and the Guide menu's place) — hosts/linux/desktop/shell/shell.qml: "radial.show(true)"
+- [x] Guide opens the ring (it takes the Guide menu's place). Not Super: the owner, Dec 1, "Ring is only for Controller users not keyboard and mouse users", so Super keeps the app menu — hosts/linux/desktop/shell/Pad.qml: "radial.show(false);"
 - [x] The same ring with the keyboard, the mouse, touch and the controller — hosts/linux/desktop/shell/RadialMenu.qml: "onEntered: { root.sel = slot.index; root.tellPad(); }"
 - [x] › on a place that opens a ring of its own — hosts/linux/desktop/shell/RadialMenu.qml: "visible: !!slot.modelData.more; text: \"›\""
 - [x] The wedge the stick points at, and its mark on the inner edge — hosts/linux/desktop/shell/RadialMenu.qml: "g.arc(cx, cx, root.size * 0.245, a - 0.09, a + 0.09)"
@@ -70,7 +71,4 @@ theme the user sets"; "It would be nice to have the ring completely replace the 
 - [x] Screenshot › the whole screen, this window, an area, record — hosts/linux/desktop/shell/RadialMenu.qml: "{ label: \"Record the screen\", icon: \"record\", shot: \"record\" }"
 - [x] Power › sleep, lock, restart, sign out, turn off (Log out asks first, as the power menu does) — hosts/linux/desktop/shell/RadialMenu.qml: "if (it.pidx !== undefined) { close(); power.pick(it.pidx); return; }"
 
-## Settings
 
-- [x] Super opens the ring; the app menu stays a choice (superMenu: menu) — hosts/linux/desktop/shell/Settings.qml: "property string superMenu: \"\""
-- [x] Settings › Personalisation › Super key: Hearth menu ring or App menu — hosts/hearth-ui/apps/settings/src/cats/pers/desk.rs: "(\"App menu\".into(), sm == \"menu\", Some(Msg::Set(json!({\"superMenu\": \"menu\"}))))"
