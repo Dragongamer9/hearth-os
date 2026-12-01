@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 99,
+  "serial": 100,
   "apps": [
     {
       "id": "command-center",
@@ -1547,6 +1547,36 @@
       "licence": "GPL-3",
       "tagline": "Any key, mouse or controller button, your way",
       "about": "Remap keys, mouse and controller buttons for each game and app, with macros you record or write, turned on by themselves when the game is in front. Built on Input Remapper (GPL-3). Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "part-hearth-cleanup-app",
+      "name": "Hearth Cleanup",
+      "kind": "app",
+      "part": {
+        "id": "hearth-cleanup-app",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-cleanup-app",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cleanup-app-1.18.1/hearth-cleanup-app-1.18.1.tar.gz",
+        "sha256": "d25ce5b5dd8d590eb3e3024b48fcb6e5007cce843c1be0941d0c3aef49dad9b2",
+        "size": 7517213,
+        "notes": [
+          "New: Hearth Cleanup, see what fills your drives and free space safely; your things go to the Trash first; a controller view"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-cleanup-app",
+      "inImage": false,
+      "short": "Cleanup",
+      "card": "See what fills your drives and free space safely",
+      "icon": "CL",
+      "from": "#6ad1b5",
+      "to": "#2a8f7a",
+      "partId": "hearth-cleanup-app",
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "See what fills your drives and free space safely",
+      "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "tests": [
