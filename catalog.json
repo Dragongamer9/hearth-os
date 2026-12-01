@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 86,
+  "serial": 87,
   "apps": [
     {
       "id": "command-center",
@@ -1456,16 +1456,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-overlay",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-overlay",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-overlay-1.18.1/hearth-overlay-1.18.1.tar.gz",
-        "sha256": "71f4b0a189ea04af02eeb9628f550968a98e6d01561a667e795b202eb2901e2e",
-        "size": 7289585,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-overlay-1.18.2/hearth-overlay-1.18.2.tar.gz",
+        "sha256": "50d15433adf4c4ef2bcdf6bde89697165e43449936e9e9f9ca878742ef4d7c62",
+        "size": 7294248,
         "notes": [
-          "New: frame rate, GPU, CPU and memory over your games, for all games or one, changes show live",
-          "Frame-rate limit, show/hide keys and Game Mode's overlay levels; built on MangoHud (MIT) and GOverlay (GPL-3)",
-          "Made of blocks: Edit layout and Customize everything"
+          "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
       },
       "group": "apps",
