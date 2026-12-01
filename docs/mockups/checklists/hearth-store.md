@@ -122,7 +122,7 @@ Wording changed from the mockups by the owner's decisions (Nov 19):
 - [x] "Where apps go on this PC": This PC, Apps install as (AppImages in your home folder (~/.local/share/hearth/store/apps), no password or restart), List of apps with its green dot and time — hosts/hearth-ui/apps/store/src/view.rs: "AppImages in your home folder ({}), no password or restart"
 - [x] "Related": App store (Flathub) · Settings › Apps; Your Store apps' folder · Open in Files; Hearth OS updates · Settings › Updates & recovery — hosts/hearth-ui/apps/store/src/view.rs: "\"Your Store apps' folder\", \"Open in Files\""
 - [x] The switches remembered and never changed by themselves (settings_file.rs; opening writes nothing) — hosts/hearth-ui/apps/store/src/prefs.rs: "settings_file::merge_json(&crate::paths::prefs(), &m)"
-- [x] Bar: A Toggle, B Back — hosts/hearth-ui/apps/store/src/view.rs: "Page::Settings => (vec![hint(&p, \"A\", \"Toggle\"), hint(&p, \"B\", \"Back\")], vec![pages()]),"
+- [x] Bar: A Toggle, B Back (and ⧉ Close, Dec 1) — hosts/hearth-ui/apps/store/src/view.rs: "Page::Settings => (vec![hint(&p, \"A\", \"Toggle\"), hint(&p, \"B\", \"Back\")], vec![pages(), hint(&p, \"⧉\", \"Close\")]),"
 
 ## Behind the pages (the plan)
 - [x] The list of apps built into the image; a refresh from hearthos.fun used only when signed by the key built in — hosts/hearth-ui/apps/store/src/catalog.rs: "fn only_the_owners_signature_counts"
