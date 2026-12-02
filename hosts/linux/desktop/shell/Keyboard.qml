@@ -111,7 +111,7 @@ PanelWindow {
     implicitWidth: floating ? floatW : 0
     margins.left: floating ? leftAt : 0
     margins.top: floating ? Math.max(0, Math.min(screen.height - implicitHeight, (above ? Math.max(8, at.y - implicitHeight - 10) : at.y + at.h + 10) + moveY)) : 0
-    implicitHeight: floating ? Math.round(Math.min(screen.height * (bigPad ? 0.56 : 0.46), (cfg.size === "s" ? 300 : cfg.size === "l" ? 400 : 350) * (bigPad ? 1.22 : 1)))
+    implicitHeight: floating ? Math.round(Math.min(screen.height * (bigPad ? 0.56 : 0.46), (cfg.size === "s" ? 300 : cfg.size === "l" ? 400 : 350) * (bigPad ? 1.12 : 1)))
                              : Math.round(Math.min(screen.height * (cfg.size === "l" ? 0.5 : 0.44), Math.max(cfg.size === "s" ? 250 : 290, screen.width * (cfg.size === "s" ? 0.2 : cfg.size === "l" ? 0.29 : 0.24))))
     // under the text it's the mockup's look, in the person's theme (Settings › Personalise): glass, the theme's keys
     // and accent, a point at the text
