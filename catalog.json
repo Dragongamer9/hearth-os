@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 108,
+  "serial": 109,
   "apps": [
     {
       "id": "command-center",
@@ -266,14 +266,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.7/hearth-settings-app-1.18.7.tar.gz",
-        "sha256": "68d253d83b103f367c421305238d4f3e52f5c074abc92c00a382db72ba9ddd20",
-        "size": 11985812,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.8/hearth-settings-app-1.18.8.tar.gz",
+        "sha256": "e91e9d668a0514d4a367618e31ac2618ead14c042bd472fb0352725f908f00ec",
+        "size": 12087485,
         "notes": [
-          "System has a Hearth Cleanup link to free up space"
+          "Settings › Keyboard: where the on-screen keyboard opens (under the text or docked), its size, bigger with a controller, its look and opening by itself on a text box, at the top of the page."
         ]
       }
     },
