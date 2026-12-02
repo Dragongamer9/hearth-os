@@ -11,6 +11,7 @@
 mod conf;
 mod hot;
 mod place;
+mod tv;
 
 use hearth_oss_kit_a::need::{self, Have, Need};
 use hearth_oss_kit_a::{self as k, Ch, Sz, E};
@@ -97,6 +98,10 @@ enum Msg {
     Min,
     WClose,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -115,6 +120,9 @@ struct App {
     see: f32,
     said: String,
     getting: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn obj(v: Value) -> serde_json::Map<String, Value> {
@@ -155,6 +163,14 @@ impl App {
             see: 62.0,
             said: String::new(),
             getting: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("where") => 1,
+                Some("look") => 2,
+                Some("limit") => 3,
+                Some("keys") => 4,
+                _ => 0,
+            },
         };
         a.load();
         (a, Task::perform(need::probe(&MANGOHUD), Msg::Have))
@@ -472,6 +488,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             run::detached(&argv.iter().map(String::as_str).collect::<Vec<_>>());
             a.said = "Drag the box over your game: the overlay moves with it. Enter keeps it.".into();
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -646,6 +667,9 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("body", view_body(a))];
@@ -752,7 +776,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 }
 
 fn subscription(_a: &App) -> Subscription<Msg> {
-    Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)
+    Subscription::batch([
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ])
 }
 
 fn main() -> iced::Result {

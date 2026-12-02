@@ -72,6 +72,16 @@ swaymsg 'for_window [app_id="hearth-overlay"] floating enable, resize set 660 77
 before=$(md5sum "$OH/.config/MangoHud/MangoHud.conf")
 SHOT_WAIT=3.5 oss oss-a-03-overlay hearth-overlay "$OV"
 SHOT_WAIT=3.5 oss oss-a-03-overlay-forza hearth-overlay "$OV" --game wine-ForzaHorizon5.conf
+# its controller view (board controller-views/23-overlay): What shows, Where, Look, Limit, Keys, then What shows at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-1-what-shows hearth-overlay "$OV" --controller
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-2-where hearth-overlay "$OV" --controller --tv-page where
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-3-look hearth-overlay "$OV" --controller --tv-page look
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-4-limit hearth-overlay "$OV" --controller --tv-page limit
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-5-keys hearth-overlay "$OV" --controller --tv-page keys
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-6-handheld hearth-overlay "$OV" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=4.5 oss oss-a-03-overlay-editing hearth-overlay env HEARTH_ARRANGE_OPEN=overlay:settings HEARTH_STUDIO_STAGE=overlay:none "$OV"
 [ "$before" = "$(md5sum "$OH/.config/MangoHud/MangoHud.conf")" ] || echo "::error title=oss-03 overlay::opening it changed MangoHud.conf"
 # Drag it in the game to place it anywhere (place.rs): Hearth's see-through window over the game with the overlay's
