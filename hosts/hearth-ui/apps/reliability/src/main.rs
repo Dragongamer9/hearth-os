@@ -7,6 +7,8 @@
 //! Mouse, keyboard and the controller (as keys): Left / Right pick a day, Up goes to Days / Weeks, Down goes into the
 //! day's events (Up / Down between them, Left / Right between Details and Send logs), Enter presses, Esc closes.
 
+mod tv;
+
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
 use hearth_ui::time;
@@ -44,6 +46,10 @@ enum Msg {
     Maximize,
     Minimize,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -61,6 +67,8 @@ struct App {
     dlg: usize,
     send_msg: String,
     sending: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs).
+    look: hearth_oss_kit_a::tv::Look,
 }
 
 struct K {
@@ -111,6 +119,7 @@ impl App {
             dlg: 0,
             send_msg: String::new(),
             sending: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
         };
         let t = a.load();
         (a, t)
@@ -257,6 +266,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::SendOpen => return a.send(),
         Msg::CloseDetails => a.details = None,
         Msg::Close => return win::close(),
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
         Msg::Minimize => return win::minimize(),
@@ -641,11 +655,23 @@ fn details<'a>(a: &'a App, d: &'a Value) -> Element<'a, Msg> {
 }
 
 fn subscription(_a: &App) -> Subscription<Msg> {
-    Subscription::batch([Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::keyboard::listen().map(Msg::Key)])
+    Subscription::batch([
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ])
 }
 
 /// The app with Describe it's box under it when it's open (every Hearth app has it).
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 
