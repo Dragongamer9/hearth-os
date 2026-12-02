@@ -23,6 +23,9 @@ BUILT_IN_PROGRAMS = {
     # (apps/mods) is the same program, hearth-mods, and replaces it through its Store part.
     "hearth-mods",
 }
+# Helpers that ship inside another app's Store part, never apps of their own (test_store_parts.py BESIDE checks
+# they're in that app's quick update): Hearth Files' DirectLook.
+HELPERS = {"hearth-directlook"}
 # The built-in entries in v1.18.0's own Store list (os/system_files/usr/share/hearth/store/catalog.json).
 BUILT_IN_IDS = {
     "g15", "hearth-notes", "beacon", "usb-maker", "mantel", "files", "settings", "task-manager", "capture", "family", "server",
@@ -57,7 +60,7 @@ class StoreOnlyApps(unittest.TestCase):
     def test_every_hearth_app_is_built_in_or_a_store_app(self):
         for cargo in sorted((ROOT / "hosts/hearth-ui/apps").glob("*/Cargo.toml")):
             for name in re.findall(r'\[\[bin\]\]\s*name = "([^"]+)"', cargo.read_text()):
-                self.assertTrue(name in BUILT_IN_PROGRAMS or name in self.store_only,
+                self.assertTrue(name in BUILT_IN_PROGRAMS or name in self.store_only or name in HELPERS,
                                 f"{name} ({cargo.parent.name}) is new: add it to STORE_ONLY_APPS (build.sh) and store_apps (quick-update.yml); it isn't built in")
 
     def test_quick_update_writes_them_as_store_apps(self):
