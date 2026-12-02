@@ -1979,6 +1979,12 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
             Overlay::Bc => {
                 return crate::briefcase::key(a, named, shift);
             }
+            Overlay::SearchSet => {
+                if let Some(Named::Escape | Named::Enter) = named {
+                    a.overlay = None;
+                }
+                return Task::none();
+            }
             Overlay::Rename => {
                 if let Some(Named::Escape) = named {
                     return crate::rename::update(a, crate::rename::RMsg::Cancel);

@@ -393,6 +393,7 @@ pub fn view(a: &App) -> El<'_> {
         Some(Overlay::Props(pr)) => ui::dialog(base, props_dialog(a, pr), None),
         Some(Overlay::Bc) => ui::dialog(base, crate::briefcase::dialog(a), None),
         Some(Overlay::Sort) => ui::dialog(base, crate::sortdl::dialog(a), Some(Msg::Sort(crate::sortdl::SMsg::Cancel))),
+        Some(Overlay::SearchSet) => ui::dialog(base, crate::search_all::dialog(a), Some(Msg::SAll(crate::search_all::SaMsg::Close))),
         Some(Overlay::Rename) => ui::dialog(base, crate::rename::dialog(a), Some(Msg::Rename(crate::rename::RMsg::Cancel))),
         Some(ov) => ui::dialog(base, dialog(a, ov), None),
         None => base,
@@ -667,6 +668,10 @@ pub fn zone_items(a: &App, zone: &str) -> Vec<String> {
     if let Some(z) = a.describe.zone(zone) {
         return z;
     }
+    if zone == "bar" && a.found.is_some() {
+        // searching (search_all.rs, board 4): where, Kind, Date modified, Size, inside files
+        return vec!["sa-bar".into()];
+    }
     if zone == "bar" && a.in_archive() {
         // inside an archive (arc.rs, board 1): what can be done to what's in it
         return ["arc-add", "rename", "delete", "sep", "arc-extract", "arc-extract-to", "copy", "spacer", "more", "details"].iter().map(|s| s.to_string()).collect();
@@ -722,6 +727,7 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
             container(sr).width(Length::Fixed(if a.area.get().0 < 700.0 { 170.0 } else { 240.0 })).padding(pad(0.0, 0.0, 0.0, 4.0)).into()
         }
         "new" => lb(Ic::Plus, "New", true, w, "new"),
+        "sa-bar" => crate::search_all::bar(a),
         "arc-add" => lb(Ic::Plus, "Add files…", false, w, "arc-add"),
         "arc-extract" => lb(Ic::Download, "Extract all…", false, true, "arc-extract"),
         "arc-extract-to" => lb(Ic::Download, "Extract to…", false, has, "arc-extract-to"),
@@ -1741,6 +1747,7 @@ fn status_bar(a: &App) -> El<'_> {
     };
     let letter = drive::drive_for(&a.path, &a.ctx()).map(|d| d.letter.clone()).unwrap_or_else(|| "C".into());
     let right = match (free, total) {
+        _ if a.found.is_some() && a.sfilt.every_drive => crate::search_all::index_line(a),
         (Some(f), Some(t)) if t > 0 => format!("{letter}: {} free of {}", model::fmt_space(f), model::fmt_space(t)),
         _ => String::new(),
     };

@@ -297,6 +297,8 @@ pub enum Overlay {
     Sort,
     /// Rename several at once (rename.rs).
     Rename,
+    /// Settings › Search (search_all.rs).
+    SearchSet,
 }
 
 /// A change Hearth Files made that Undo can take back (the last 50, this session).
@@ -452,6 +454,7 @@ pub enum Msg {
     /// Sort my Downloads (sortdl.rs), and its note going after a while.
     Sort(crate::sortdl::SMsg),
     Rename(crate::rename::RMsg),
+    SAll(crate::search_all::SaMsg),
     /// Describe it (board 11) and what a feature made with it does when pressed
     Describe(hearth_ui::describe::DMsg),
     /// Edit layout right there (a right-click on a bar, the menus' Edit layout): Arrange on this block page, this
@@ -634,6 +637,8 @@ pub struct App {
     pub sort_plan: Option<crate::sortdl::Plan>,
     /// Rename several at once (rename.rs).
     pub bulk: Option<crate::rename::Bulk>,
+    /// Searching: where, Kind, Date modified, Size, inside files (search_all.rs).
+    pub sfilt: crate::search_all::Filters,
     pub sort_every: bool,
     pub sorted: Option<(usize, usize, usize)>,
     pub sorted_seq: u64,
@@ -762,6 +767,7 @@ impl App {
             band_at: Point::ORIGIN,
             sort_plan: None,
             bulk: None,
+            sfilt: Default::default(),
             sort_every: false,
             sorted: None,
             sorted_seq: 0,
@@ -770,7 +776,7 @@ impl App {
             area: Cell::new((900.0, 560.0)),
             cols: Cell::new(1),
             last_click: (usize::MAX, std::time::Instant::now()),
-            show: happ::arg("--show").unwrap_or_default(),
+            show: happ::arg("--search-all").map(|q| format!("searchall:{q}")).or_else(|| happ::arg("--show")).unwrap_or_default(),
             touched: false,
             saved_games: 0,
             term: Default::default(),
@@ -1135,7 +1141,7 @@ impl App {
             return filt(self.recent.clone());
         }
         let mut all: Vec<Entry> = match &self.found {
-            Some(f) => f.clone(),
+            Some(f) => f.iter().filter(|e| crate::search_all::passes(&self.sfilt, e)).cloned().collect(),
             None => {
                 let mut v = self.listing.as_ref().map(|l| l.entries.clone()).unwrap_or_default();
                 if let Some(l) = &self.listing {
@@ -2929,6 +2935,13 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Listed(seq, p, sel, push, r) => {
             let t = app.listed(seq, p, sel, push, r);
+            // CI's picture of Search every drive (board 4)
+            if let Some(q) = app.show.strip_prefix("searchall:").map(String::from) {
+                app.show.clear();
+                app.sfilt.every_drive = true;
+                app.search_text = q;
+                return Task::batch([t, crate::search_all::load_status(), update(app, Msg::SearchGo)]);
+            }
             // CI's picture of Rename several at once (board 3): the folder's files with the board's steps
             if app.show == "rename" && !app.entries.is_empty() {
                 app.show.clear();
@@ -3127,7 +3140,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::SearchGo => {
             let q = app.search_text.trim().to_string();
-            if q.is_empty() || app.listing.is_none() || app.in_trash() || app.on_cview() || !app.path.starts_with('/') {
+            if q.is_empty() || (!app.sfilt.every_drive && (app.listing.is_none() || app.in_trash() || app.on_cview() || !app.path.starts_with('/'))) {
                 return Task::none();
             }
             app.found = Some(vec![]);
@@ -3138,6 +3151,13 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
             app.cur = 0;
             app.zone = Zone::Main;
             app.seq += 1;
+            if app.sfilt.every_drive {
+                // every drive: the name index answers (search_all.rs)
+                app.sfilt.meta.clear();
+                app.search = None;
+                app.rebuild();
+                return crate::search_all::ask(app, &q);
+            }
             let mut args = a(&["search", &app.path.clone(), &q]);
             if app.hidden {
                 args.push("--hidden".into());
@@ -3366,6 +3386,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::TvPad(_) | Msg::TvPointer | Msg::TvToastOff => {}
         Msg::Sort(m) => return crate::sortdl::update(app, m),
         Msg::Rename(m) => return crate::rename::update(app, m),
+        Msg::SAll(m) => return crate::search_all::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
             if let Some(m2) = hearth_ui::studio::act(&m).and_then(crate::view::block_action) {

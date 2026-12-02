@@ -40,3 +40,11 @@ done
 cp "$H/Pictures/Trains/IMG_0412.jpg" "$H/Pictures/Trains/img_0421.JPG"
 touch "$H/Pictures/Trains/2026-11-10 Night Express 0421 (10).JPG"
 run files-archives-4-rename-several hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures/Trains" --view details --show rename
+
+# Search every drive (src/search_all.rs; board 4): the name index built first, then a search of every drive
+HS="$HEARTH_SHELL_DIR/hearth-search"; [ -f "$HS" ] || HS=
+if [ -n "$HS" ]; then
+  mkdir -p "$H/Documents/Trains" && touch "$H/Documents/Night Express.png" "$H/Documents/Trains/night express route.txt" "$H/Downloads/night-express-trailer.mp4"
+  timeout 120 python3 "$HS" index >/dev/null 2>&1 || echo "::warning title=files-archives::hearth-search index didn't finish"
+  run files-archives-5-every-drive hearth-files 0 "$BIN/hearth-files-app" "$H" --view details --search-all "night express"
+fi
