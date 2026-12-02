@@ -2978,7 +2978,10 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
             if let Some(q) = app.show.strip_prefix("searchall:").map(String::from) {
                 app.sfilt.every_drive = true;
                 app.search_text = q;
-                return Task::batch([t, crate::search_all::load_status(), update(app, Msg::SearchGo)]);
+                // with Settings › Search open over the results, as on the board
+                let go = update(app, Msg::SearchGo);
+                app.overlay = Some(Overlay::SearchSet);
+                return Task::batch([t, crate::search_all::load_status(), go]);
             }
             // CI's picture of Rename several at once (board 3): the folder's files with the board's steps
             if app.show == "rename-several" && !app.entries.is_empty() {

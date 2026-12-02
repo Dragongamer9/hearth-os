@@ -1138,14 +1138,39 @@ fn name_cell<'a>(a: &'a App, e: &Entry, size: f32) -> El<'a> {
         return text_input("", &a.rename_text).id(RENAME_ID).on_input(Msg::RenameText).on_submit(Msg::RenameDone).size(size).padding(pad(2.0, 6.0, 2.0, 6.0)).style(input_style(p, true)).into();
     }
     let mut name = model::shown_name(e, a.show_ext);
-    if a.found.is_some() && !e.where_.is_empty() && e.where_ != "." {
-        name = format!("{name}  ·  {}", e.where_);
+    // a search's results: the match lit in the name (rustyfiles board 4); where it is has its own column
+    if a.found.is_some() && e.orig_path.is_empty() {
+        let q = a.search_text.trim().to_lowercase();
+        let lower = name.to_lowercase();
+        if let (false, Some(at)) = (q.is_empty(), lower.find(&q)) {
+            if lower.len() == name.len() && name.is_char_boundary(at) && name.is_char_boundary(at + q.len()) {
+                let (x, rest) = name.split_at(at);
+                let (m, y) = rest.split_at(q.len());
+                let spans: [iced::widget::text::Span<'a, (), iced::Font>; 3] = [
+                    iced::widget::span(x.to_string()).color(p.text).font(ui::weight(iced::font::Weight::Normal)),
+                    iced::widget::span(m.to_string()).color(p.accent).font(ui::weight(iced::font::Weight::Bold)),
+                    iced::widget::span(y.to_string()).color(p.text).font(ui::weight(iced::font::Weight::Normal)),
+                ];
+                return iced::widget::rich_text(spans)
+                .size(size)
+                .wrapping(iced::widget::text::Wrapping::None)
+                .into();
+            }
+        }
     }
     if !e.orig_path.is_empty() {
         name = format!("{name}   ·   from {}", model::parent_of(&e.orig_path).replacen(&a.home, "~", 1));
     }
     let dim = e.cv.as_ref().map(|c| c.dim).unwrap_or(false) || e.name.starts_with('.');
     t1(name, size, if dim { p.muted } else { p.text }).into()
+}
+
+/// Where a search's result is: its folder from home (Pictures › Trains), or from its drive.
+fn where_words(a: &App, e: &Entry) -> String {
+    let w = if e.where_.is_empty() || e.where_ == "." { model::parent_of(&e.path) } else { e.where_.clone() };
+    let w = w.replacen(&a.home, "~", 1);
+    let w = w.strip_prefix("~/").or_else(|| w.strip_prefix('/')).unwrap_or(&w).to_string();
+    if w.is_empty() || w == "~" { "Home".into() } else { w.split('/').filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" › ") }
 }
 
 fn details_header<'a>(a: &'a App, cols: &[(&'static str, &'static str, f32)]) -> El<'a> {
@@ -1206,6 +1231,9 @@ fn details_list(a: &App) -> El<'_> {
         details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size", 96.0), ("", "Status", 190.0)])
     } else if a.in_archive() {
         details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size / packed", 170.0)])
+    } else if a.found.is_some() {
+        // search results (rustyfiles board 4): Name with the match lit, Where, Date modified, Size
+        details_header(a, &[("name", "Name", 0.0), ("", "Where", 260.0), ("date", "Date modified", 160.0), ("size", "Size", 96.0)])
     } else {
         details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size", 96.0)])
     };
@@ -1230,8 +1258,12 @@ fn details_list(a: &App) -> El<'_> {
                     let sel = a.marked.contains(&e.path) || (a.marked.is_empty() && *i == a.cur && a.zone == Zone::Main && a.has_focus_sel());
                     let mut r = row![
                         container(row![entry_icon(a, e, 16.0), name_cell(a, e, 14.0)].spacing(9.0).align_y(iced::Center)).width(Length::Fill),
+                        if a.found.is_some() {
+                            container(t1(where_words(a, e), 13.5, p.muted)).width(Length::Fixed(260.0)).padding(pad(0.0, 8.0, 0.0, 0.0)).clip(true)
+                        } else {
+                            container(t1(model::kind_name(e), 13.5, p.muted)).width(Length::Fixed(150.0)).padding(pad(0.0, 8.0, 0.0, 0.0)).clip(true)
+                        },
                         container(t1(model::fmt_date(e.mtime, false), 13.5, p.muted)).width(Length::Fixed(160.0)).clip(true),
-                        container(t1(model::kind_name(e), 13.5, p.muted)).width(Length::Fixed(150.0)).padding(pad(0.0, 8.0, 0.0, 0.0)).clip(true),
                         container(t1(if e.dir { a.dir_sizes.get(&e.path).map(|x| model::fmt_size(x.0)).unwrap_or_default() } else if in_arc && e.packed > 0 && e.packed < e.size { format!("{} / {}", model::fmt_size(e.size), model::fmt_size(e.packed)) } else { model::fmt_size(e.size) }, 13.5, p.muted)).width(Length::Fixed(if in_arc { 170.0 } else { 96.0 })).clip(true),
                     ]
                     .align_y(iced::Center)
