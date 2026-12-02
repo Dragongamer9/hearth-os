@@ -607,13 +607,20 @@ jobs:
           echo "::notice title=debian snapshot::$(python3 tools/debian_snapshot.py --json)"
 
       - name: Build
+        env:
+          HEARTH_MOK_KEY: ${{ secrets.HEARTH_MOK_KEY }}
         run: |
           set -o pipefail
           exec > >(tee /tmp/step.log) 2>&1
           trap 'sleep 1; msg=$(grep -v -e "^\s*$" -e "Copying blob" -e "Copying config" -e "Writing manifest" -e "^Get:" -e "^Unpacking " -e "^Setting up " -e "^Selecting previously" -e "^Preparing to unpack" -e "^(Reading database" /tmp/step.log | tail -30 | cut -c1-300 | sed -e "s/%/%25/g" | sed -e ":a;N;\$!ba;s/\n/%0A/g"); echo "::error title=image::$msg"' ERR
           v="${{ needs.app.outputs.version }}"
-          sudo podman build --pull=newer -f os-bases/peppermint/Containerfile --build-arg NIMBUS_VERSION="$v" \
+          # Hearth OS's module-signing key (the owner's secret HEARTH_MOK_KEY; build.sh signs Nvidia's and acpi_call's
+          # modules with it). Only on a file for the build step, never in the image or the log.
+          sec=()
+          if [ -n "${HEARTH_MOK_KEY:-}" ]; then umask 077; printf '%s\n' "$HEARTH_MOK_KEY" > /tmp/hearth-mok.key; sec=(--secret id=hearth_mok_key,src=/tmp/hearth-mok.key); fi
+          sudo podman build --pull=newer -f os-bases/peppermint/Containerfile --build-arg NIMBUS_VERSION="$v" "${sec[@]}" \
             --build-arg DEBIAN_SNAPSHOT="${DEBIAN_SNAPSHOT:-}" -t hearth-peppermint:latest .
+          rm -f /tmp/hearth-mok.key
           if grep -q 'HEARTH-SNAPSHOT-FALLBACK' /tmp/step.log; then echo "::warning title=debian snapshot::snapshot.debian.org didn't answer: built from Debian's live repositories (this update is bigger)"; fi
           comp=$(grep -o 'components: {.*' /tmp/step.log | tail -1 | cut -c1-900 || true)
           if [ -n "$comp" ]; then echo "::notice title=components::$comp"; else echo "::warning title=components::the files weren't marked with their pieces (updates stay big)"; fi

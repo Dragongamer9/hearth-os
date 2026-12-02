@@ -73,6 +73,7 @@ LABEL org.opencontainers.image.title="Hearth OS (Debian edition)" \
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=builder,source=/debs,target=/hearth-debs \
     --mount=type=tmpfs,dst=/tmp \
+    --mount=type=secret,id=hearth_mok_key,required=false \
     NVIDIA="${NVIDIA}" PEPPERMINT_DESKTOP="${PEPPERMINT_DESKTOP}" NIMBUS_VERSION="${NIMBUS_VERSION}" /ctx/build.sh
 
 RUN bootc container lint

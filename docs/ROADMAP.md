@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Fortnite on Hearth OS (the owner, Dec 2: "Fortnight on Linux is here, let's make it happen", then "Do part 1 and
+  part 2"; Epic's Easy Anti-Cheat Linux v2: Secure Boot with well-known keys, TPM 2.0 and measured boot, signed kernel
+  and modules, lockdown=integrity, kexec off, the BPF LSM, IOMMU without passthrough except on handhelds). Part 1, a
+  Settings update: Gaming › Fortnite and anti-cheat checks each one on the PC, Get ready adds the kernel options once
+  (admin password, a new boot entry, the one before startable, undoable), and gets Epic's own Linux launcher (.deb).
+  Part 2, a Hearth OS release (the owner's call): Nvidia's driver and acpi_call (Legion Go) signed in the image with
+  Hearth OS's own key (the owner makes it: secret HEARTH_MOK_KEY, public half os/system_files/usr/share/hearth/keys/
+  hearth-os-mok.der), approved once per PC from that page (mokutil, one blue screen), and the key sent to Epic
+  (linux-gaming@epicgames.com) for its well-known list. Steam Deck/SteamOS can't run it yet (feature/fortnite)
+
 - [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
   checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
   knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a

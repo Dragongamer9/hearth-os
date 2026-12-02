@@ -175,6 +175,33 @@ if have_pkg acpi-call-dkms; then
   "${APT[@]}" acpi-call-dkms && dkms autoinstall -k "$KVER" || OPTIONAL_MISSING+=("acpi-call-dkms(failed)")
 fi
 
+# ------------------------------------------------------------------ Hearth's signing key (Secure Boot, Fortnite)
+# The modules Hearth builds itself (Nvidia's driver, acpi_call) signed with Hearth OS's own key, so they load with
+# Secure Boot on once that key is approved on the PC (Settings › Gaming › Fortnite and anti-cheat: mokutil, one blue
+# screen at the next start), and Easy Anti-Cheat v2 accepts them once Epic lists the key (the owner, Dec 2: "Do part 1
+# and part 2"). The private key is the owner's (a CI secret, never in the repository); without it the modules are left
+# as before. The public half is os/system_files/usr/share/hearth/keys/hearth-os-mok.der.
+MOK_KEY=/run/secrets/hearth_mok_key
+MOK_CRT=/usr/share/hearth/keys/hearth-os-mok.der
+if [ -s "$MOK_KEY" ] && [ -s "$MOK_CRT" ]; then
+  SIGN=$(ls /usr/src/linux-headers-"$KVER"/scripts/sign-file /usr/lib/linux-kbuild-*/scripts/sign-file 2>/dev/null | head -1)
+  if [ -z "$SIGN" ]; then echo "::error::sign-file isn't in the kernel headers: Hearth's modules weren't signed"; exit 1; fi
+  n=0
+  for m in $(find "/usr/lib/modules/$KVER" \( -name 'nvidia*.ko*' -o -name 'acpi_call.ko*' \)); do
+    case "$m" in
+      *.ko.xz) xz -d -f "$m"; m="${m%.xz}" ;;
+      *.ko.zst) zstd -q -d --rm -f "$m"; m="${m%.zst}" ;;
+      *.ko.gz) gzip -d -f "$m"; m="${m%.gz}" ;;
+    esac
+    "$SIGN" sha256 "$MOK_KEY" "$MOK_CRT" "$m"
+    n=$((n + 1))
+  done
+  depmod -a "$KVER"
+  echo "::notice title=signed modules::$n of Hearth's own modules signed with Hearth OS's key"
+else
+  echo "::notice title=signed modules::no signing key in this build: Hearth's own modules aren't signed (Secure Boot keeps them out)"
+fi
+
 # ------------------------------------------------------------------ Handheld Daemon (controllers, TDP, power button)
 # Built by the builder from hhd-dev/hhd (tag in builder.sh) into /usr/lib/hhd, its Python dependencies installed
 # above from Debian. Hearth uses HHD, not InputPlumber (not in Debian anyway), and picks it up at runtime.

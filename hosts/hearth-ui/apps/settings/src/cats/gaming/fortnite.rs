@@ -14,6 +14,9 @@ use hearth_ui::ui::G;
 use iced::Task;
 use serde_json::{json, Value};
 
+/// Hearth OS's module-signing key, the public half (os/system_files; the modules in the image are signed with it).
+const KEY: &str = "/usr/share/hearth/keys/hearth-os-mok.der";
+
 /// Epic's own download of the launcher for Debian and Ubuntu (Epic's site; it updates itself).
 const EPIC_DEB: &str = "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb";
 /// The kernel options EAC v2 checks (lsm= is worked out from what this kernel runs, plus bpf).
@@ -22,6 +25,8 @@ const IOMMU: &[&str] = &["iommu.passthrough=0", "intel_iommu=on"];
 
 #[derive(Default)]
 pub struct St {
+    /// the one-time code the blue screen asks for, while the key waits to be approved
+    pub code: String,
     pub c: Value,
     pub busy: Busy,
     pub say: Say,
@@ -38,6 +43,9 @@ pub enum M {
     Undo,
     Done(Res),
     OpenEpic,
+    /// Part 2: approve Hearth OS's key (Nvidia's driver and acpi_call, signed with it in the image) at the next start
+    Enroll,
+    Enrolled(Res),
 }
 
 fn read_s(p: &str) -> String {
@@ -92,6 +100,11 @@ pub fn check() -> Value {
     let nv = nvidia();
     let key = hearth_key();
     let acpi = exists("/sys/module/acpi_call");
+    let key_file = exists(KEY);
+    let moks = std::process::Command::new("mokutil").arg("--list-enrolled").output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+    // every enrolled MOK must be one Epic knows (Hearth OS's once Epic lists it)
+    let other: Vec<String> = moks.lines().filter_map(|l| l.trim().strip_prefix("Subject:")).filter_map(|s| s.split("CN=").nth(1)).map(|s| s.split(',').next().unwrap_or("").trim().to_string()).filter(|cn| !cn.contains("Hearth OS")).collect();
+    let pending = std::process::Command::new("mokutil").arg("--list-new").output().map(|o| String::from_utf8_lossy(&o.stdout).contains("Hearth OS")).unwrap_or(false);
     let launcher = ["/usr/bin/epic-games-launcher", "/opt/epic-games-launcher", "/opt/Epic Games Launcher", "/usr/share/applications/epic-games-launcher.desktop", "/usr/share/applications/com.epicgames.launcher.desktop"].iter().any(|p| exists(p));
     let ready_args = FIXED.iter().all(|a| cmd.split_whitespace().any(|w| w == *a)) && cmd.contains("lsm=") && lsm.contains("bpf");
     json!({
@@ -100,6 +113,7 @@ pub fn check() -> Value {
         "bpf": lsm.split(',').any(|x| x == "bpf"), "kexec": kexec,
         "unsigned": tainted & (1 << 13) != 0, "nvidia": nv, "hearthKey": key, "acpiCall": acpi,
         "readyArgs": ready_args, "launcher": launcher, "lsm": lsm_value(),
+        "keyFile": key_file, "otherMoks": other, "keyPending": pending,
     })
 }
 
@@ -193,6 +207,20 @@ pub fn update(_sh: &mut Shared, st: &mut St, m: M) -> Task<M> {
                 st.say.bad(if r.err.is_empty() { "Nothing was changed".into() } else { r.err });
             }
         }
+        M::Enroll => {
+            // a one-time code for the blue screen (MokManager) at the next start; never kept anywhere
+            let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as u64 ^ d.as_secs()).unwrap_or(0) % 100_000_000;
+            st.code = format!("{n:08}");
+            let script = format!("printf '%s\\n%s\\n' '{c}' '{c}' | mokutil --import {KEY}", c = st.code);
+            return read(vec!["pkexec".into(), "sh".into(), "-c".into(), script], M::Enrolled);
+        }
+        M::Enrolled(r) => {
+            st.c = check();
+            if !r.ok {
+                st.code.clear();
+                st.say.bad(if r.err.is_empty() { "The key wasn't put forward".into() } else { r.err });
+            }
+        }
         M::OpenEpic => {
             kit::open(&["gtk-launch", "epic-games-launcher"]);
             st.say.ok("Opening the Epic Games Launcher…");
@@ -238,6 +266,22 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     let b = blocker(c);
     if !b.is_empty() {
         v.push(r(G::Info, "Not on this PC yet", b).chip("Waiting", Chip::Warn).view(&p));
+    }
+    // Part 2: Hearth OS's own key for the drivers Hearth builds (Nvidia's, acpi_call)
+    if (gb(c, "nvidia") || gb(c, "acpiCall")) && !gb(c, "hearthKey") {
+        v.push(head(&p, "Hearth's signing key"));
+        if !gb(c, "keyFile") {
+            v.push(r(G::Info, "Coming in a Hearth OS update", "Hearth OS's own key signs this PC's Nvidia driver (or the Legion Go's power driver) in a coming update. Then you approve it here once.").view(&p));
+        } else if !st.code.is_empty() || gb(c, "keyPending") {
+            let code = if st.code.is_empty() { "the code you were shown".to_string() } else { st.code.clone() };
+            v.push(r(G::Shield, "Approve it at the next start", format!("Restart. A blue screen (Shim UEFI key management) comes up: press a key, pick Enroll MOK, Continue, Yes, type {code}, then Reboot. Keep Secure Boot off until it's done.")).chip("Waiting", Chip::Warn).view(&p));
+        } else {
+            v.push(r(G::Shield, "Approve Hearth OS's key", "This PC's drivers that Hearth builds are signed with Hearth OS's own key. Approve it once (your admin password, then a blue screen at the next start) and they load with Secure Boot on").on(M::Enroll).view(&p));
+        }
+    }
+    if let Some(o) = c.get("otherMoks").and_then(|x| x.as_array()).filter(|a| !a.is_empty()) {
+        let names: Vec<String> = o.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+        v.push(r(G::Info, "A key Epic doesn't know is approved on this PC", format!("{}: Easy Anti-Cheat needs every approved key to be one it knows. Remove it with mokutil --delete if you don't need it.", names.join(", "))).chip("Check", Chip::Warn).view(&p));
     }
     v.push(head(&p, "Get ready"));
     if gb(c, "readyArgs") {
