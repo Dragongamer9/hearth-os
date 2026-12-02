@@ -45,11 +45,16 @@ shot() { grim "$OUT/$1.png" 2>/dev/null || echo "no picture $1" >>"$OUT/notes.tx
 
 # one Mantel (qml | rust) in one look: pictures, then (Steam-style only) a minute at rest
 run_one() {
-  local which=$1 look=$2 mode=$3
+  local which=$1 look=$2 mode=$3 lay=${4:-}
   export XDG_RUNTIME_DIR=/tmp/xdg-$which-$look-$mode HOME=/tmp/home-$which-$look-$mode
   rm -rf "$XDG_RUNTIME_DIR" "$HOME"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/nimbus" "$HOME/.config/nimbus" "$HOME/.local/share/applications"; chmod 700 "$XDG_RUNTIME_DIR"
   : >"$HOME/.local/share/nimbus/welcome-done"
   printf '{"look":"%s","mode":"%s","screenOffMinutes":0}\n' "$look" "$mode" >"$HOME/.local/share/nimbus/desktop.json"
+  if [ "$lay" = firehold ]; then
+    # Firehold merged into Mantel: its Desk layout as hearth-layout apply puts it in place (layouts/firehold.json)
+    printf '{"look":"%s","mode":"%s","screenOffMinutes":0,"layout":"firehold","barStyle":"bar","dockFloat":"on","dockStyle":"floating","gameModeAt":"before-status"}\n' "$look" "$mode" >"$HOME/.local/share/nimbus/desktop.json"
+    printf '{"items":{"start":["menu","appname","appmenus"],"end":["jobs","network","volume","battery","notifications"],"hidden":["search","desktops","activity","window"]}}\n' >"$HOME/.config/nimbus/bar.json"
+  fi
   printf '{"pins":["hearth-test-files","hearth-test-web","foot"]}\n' >"$HOME/.config/nimbus/desk.json"
   printf '[Desktop Entry]\nType=Application\nName=Hearth Files\nExec=foot\nIcon=system-file-manager\n' >"$HOME/.local/share/applications/hearth-test-files.desktop"
   printf '[Desktop Entry]\nType=Application\nName=Web Browser\nExec=foot\nIcon=applications-internet\n' >"$HOME/.local/share/applications/hearth-test-web.desktop"
@@ -70,7 +75,7 @@ XML
   export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
   wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 >/dev/null 2>&1 || true
   sleep $([ "$which" = qml ] && echo 25 || echo 10)
-  local tag="$look-$mode"
+  local tag="$look-$mode${lay:+-$lay}"
   foot -a foot -T "Terminal" >/dev/null 2>&1 & sleep 3
   shot "$which-$tag-1-desktop"
   if [ "$which" = qml ]; then timeout 20 quickshell ipc -p "$SH" call launcher toggle >/dev/null 2>&1; else hearth-mantel menu; fi
@@ -98,6 +103,9 @@ for lm in "steam dark" "hearth dark" "hearth light"; do
   command -v quickshell >/dev/null && run_one qml "$1" "$2"
   run_one rust "$1" "$2"
 done
+
+# Firehold's Desk on Mantel in Rust (the owner, Dec 2: Firehold merged into Mantel)
+run_one rust hearth dark firehold
 
 # side by side: QML on top, Rust below; how far apart (0 = the same picture)
 python3 - "$OUT" <<'PY' >>"$OUT/notes.txt"

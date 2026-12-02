@@ -868,17 +868,6 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Desktop(pick) => {
             st.desk_saved = true;
             st.desk.chosen = pick.to_string();
-            // Mantel in Rust's look: Firehold, or its own again when Mantel in Rust is picked
-            if pick == "firehold" || pick == "rust" {
-                let look = if pick == "firehold" { "firehold" } else { "mantel" };
-                if !data::set_mantel_look(look) {
-                    return exec(Ex::new(vec!["false".into()]).fail("Couldn't save the desktop"));
-                }
-                st.desk.firehold = pick == "firehold";
-                st.desk.mantel = "rust".into();
-            } else if pick == "mantel" {
-                st.desk.mantel = "mantel".into();
-            }
             return exec(Ex::new(data::desk_cmd(&st.desk, pick)).fail("Couldn't save the desktop").re("deskchoice"));
         }
         Msg::SwitchNow => run::detached(&["nimbus-mode", "desktop"]),

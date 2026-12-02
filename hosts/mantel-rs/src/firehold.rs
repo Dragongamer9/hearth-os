@@ -1,46 +1,15 @@
-//! Firehold's look on Mantel in Rust (a test; the owner, Dec 2: "Firehold look on Mantel"). Settings › System › Your
-//! desktop's "Firehold" picks Mantel in Rust and writes ~/.config/hearth/mantel-look.json {"look": "firehold"}; read
-//! once at the start (a new pick opens the next time Desktop Mode starts). The first step is Firehold's Desk bar
-//! (docs/mockups/firehold-plasma/11-desk-bar-app-menus.png): one full-width bar along the top with the app in front,
-//! its menus, the date and time in the middle, the mode pill and the status on the right, and the dock below. Couch,
-//! Away, Quick Settings and the notification cards come next (docs/mockups/checklists/firehold-plasma.md).
+//! Firehold merged into Mantel (the owner, Dec 2: "merge Mantel and Firehold", "Let's do it"). Firehold's Desk is a
+//! desktop layout like the others (hosts/linux/desktop/layouts/firehold.json, picked in Settings › Appearance ›
+//! Desktop layout; hearth-layout carries it too, so it's offered before the image has the file). With it, Mantel in
+//! Rust draws Firehold's Desk bar as docs/mockups/firehold-plasma/11-desk-bar-app-menus.png has it: the app in front
+//! (its icon and name) and its menus on the left, "Thu Nov 19 · 10:22 PM" in the middle, the mode pill and the status
+//! on the right, no flame or Game Mode button in the bar (the dock's Hearth button and the Super key open the app
+//! menu). Firehold's Couch, Away, Quick Settings and notification cards come next as Mantel's own
+//! (docs/mockups/checklists/firehold-plasma.md).
 
-use std::sync::OnceLock;
-
-fn file() -> std::path::PathBuf {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
-    home.join(".config/hearth/mantel-look.json")
-}
-
-/// Firehold's look is picked (read once; a broken file reads as not picked and is never written here).
-pub fn on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        if let Ok(v) = std::env::var("HEARTH_MANTEL_LOOK") {
-            return v == "firehold";
-        }
-        std::fs::read(file())
-            .ok()
-            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-            .and_then(|v| v.get("look").and_then(|x| x.as_str()).map(|x| x == "firehold"))
-            .unwrap_or(false)
-    })
-}
-
-/// Firehold's Desk bar, in place of the layout's: along the top, the app in front and its menus on the left, the clock
-/// in the middle, the mode pill and the status on the right; the floating dock below.
-pub fn desk(d: &mut crate::desk::Desk) {
-    d.edge = "top".into();
-    d.dock = true;
-    d.apps_in_bar = false;
-    d.start = ["appname", "appmenus"].iter().map(|s| s.to_string()).collect();
-    d.centre.clear();
-    d.end = ["mode", "network", "volume", "battery", "notifications"].iter().map(|s| s.to_string()).collect();
-    d.game_at = "start".into();
-    d.clock_at.clear();
-    d.panels.clear();
-    d.layout = "firehold".into();
-    d.status_pill = false;
+/// Firehold's Desk layout is the one in use.
+pub fn is(d: &crate::desk::Desk) -> bool {
+    d.layout == "firehold"
 }
 
 /// The middle of Firehold's bar: "Thu Nov 19 · 10:22 PM".

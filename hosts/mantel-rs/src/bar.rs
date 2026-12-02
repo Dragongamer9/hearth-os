@@ -375,7 +375,14 @@ pub fn block<'a>(s: &'a Shell, l: &Look, g: &Geom, vert: bool, id: &str) -> Opti
                 return None;
             }
             let n = front_name(s)?;
-            Some(container(l.tb(hearth_ui::ui::fit(&n, 30), 14.0, p.text)).padding(Padding { left: 8.0, right: 8.0, ..Padding::ZERO }).into())
+            let name = l.tb(hearth_ui::ui::fit(&n, 30), 14.0, p.text);
+            if crate::firehold::is(&s.desk) {
+                // Firehold's Desk: the app's own icon before its name
+                let w = s.wm.wins.iter().find(|w| w.active);
+                let app = w.and_then(|w| crate::apps::for_window(&s.apps, &w.app_id));
+                return Some(container(row![look::app_pic(app.and_then(|a| a.icon_path.as_deref()), 22.0), name].spacing(9).align_y(Alignment::Center)).padding(Padding { left: 6.0, right: 8.0, ..Padding::ZERO }).into());
+            }
+            Some(container(name).padding(Padding { left: 8.0, right: 8.0, ..Padding::ZERO }).into())
         }
         "appmenus" => {
             if vert || front_name(s).is_none() {
@@ -470,17 +477,25 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     let show_last = d.end.last().map(String::as_str) == Some("showdesktop");
     let side = g.side();
 
-    let mut start_ids: Vec<String> = d.start.clone();
+    let fire = crate::firehold::is(d);
+    // Firehold's Desk: the app in front where the flame would be (the dock's Hearth button opens the app menu)
+    let mut start_ids: Vec<String> = d.start.iter().filter(|x| !(fire && x.as_str() == "menu")).cloned().collect();
     if vert || g.shelf {
         start_ids.extend(d.centre.iter().cloned());
     }
     let start: Vec<Element<'_, Message>> = start_ids.iter().filter_map(|id| block(s, l, &g, vert, id)).collect();
     let end_ids: Vec<&String> = if show_last { d.end[..d.end.len() - 1].iter().collect() } else { d.end.iter().collect() };
-    let end: Vec<Element<'_, Message>> = end_ids.iter().filter_map(|id| block(s, l, &g, vert, id)).collect();
+    let mut end: Vec<Element<'_, Message>> = end_ids.iter().filter_map(|id| block(s, l, &g, vert, id)).collect();
+    // Firehold's mode pill, first of the status
+    if fire {
+        if let Some(m) = block(s, l, &g, vert, "mode") {
+            end.insert(0, m);
+        }
+    }
 
     let mut main: Vec<Element<'_, Message>> = Vec::new();
     // Firehold's Desk bar has no Game Mode button (its mode pill and Couch switch modes)
-    let gm = !l.game_mode_off && !crate::firehold::on();
+    let gm = !l.game_mode_off && !crate::firehold::is(d);
     if d.game_at == "start" && gm {
         main.push(game_mode(l, &g));
     }
@@ -520,7 +535,7 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     };
 
     // the middle: the clock pill, or a layout's middle blocks (and your apps)
-    let middle: Element<'_, Message> = if pill_centred && crate::firehold::on() {
+    let middle: Element<'_, Message> = if pill_centred && crate::firehold::is(d) {
         // Firehold's Desk bar: "Thu Nov 19 · 10:22 PM", bold, no pill
         let w = crate::firehold::clock_words(&s.clock);
         container(l.tb(w, 15.0, p.text)).center_x(Length::Fill).center_y(Length::Fixed(g.island_h)).into()

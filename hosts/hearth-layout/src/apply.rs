@@ -230,7 +230,7 @@ pub fn from_titlebar(t: &str) -> Option<layout::WindowButtons> {
 /// left out and named in the second list with why.
 pub fn all() -> (Vec<(Layout, bool)>, Vec<(PathBuf, String)>) {
     // Hearth's own in this order (the editor's pictures), then yours by name
-    const ORDER: &[&str] = &["hearth", "steam", "plasma", "gnome", "windows11", "macos"];
+    const ORDER: &[&str] = &["hearth", "steam", "plasma", "gnome", "windows11", "macos", "firehold"];
     let mut out: Vec<(Layout, bool)> = Vec::new();
     let mut bad = Vec::new();
     for (dir, mine) in [(paths::builtin_dir(), false), (paths::layouts_dir(), true)] {
@@ -252,8 +252,18 @@ pub fn all() -> (Vec<(Layout, bool)>, Vec<(PathBuf, String)>) {
             }
         }
     }
+    // Firehold's Desk (the owner, Dec 2: Firehold merged into Mantel): carried here too, so a Hearth OS whose image
+    // doesn't have its file yet still offers it (it comes with Settings' and Mantel's Store updates)
+    if !out.iter().any(|(l, _)| l.id == "firehold") {
+        if let Ok(l) = layout::parse(FIREHOLD) {
+            out.push((l, false));
+        }
+    }
     (out, bad)
 }
+
+/// Firehold's Desk layout (hosts/linux/desktop/layouts/firehold.json).
+pub const FIREHOLD: &str = include_str!("../../linux/desktop/layouts/firehold.json");
 
 pub fn load(f: &Path) -> Result<Layout, String> {
     let t = std::fs::read_to_string(f).map_err(|e| e.to_string())?;

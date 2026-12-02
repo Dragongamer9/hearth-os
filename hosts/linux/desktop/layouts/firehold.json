@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "id": "firehold",
+  "name": "Firehold",
+  "about": "Firehold's Desk: one bar along the top with the app in front and its menus, the date and time in the middle, this screen's mode and the status on the right, and a floating dock.",
+  "desktop": {
+    "barStyle": "bar",
+    "dockFloat": "on",
+    "dockStyle": "floating",
+    "gameModeAt": "before-status"
+  },
+  "bar": {
+    "start": [
+      "menu",
+      "appname",
+      "appmenus"
+    ],
+    "end": [
+      "jobs",
+      "network",
+      "volume",
+      "battery",
+      "notifications"
+    ],
+    "hidden": [
+      "search",
+      "desktops",
+      "activity",
+      "window"
+    ]
+  },
+  "panels": [],
+  "windowButtons": {
+    "side": "right",
+    "buttons": [
+      "iconify",
+      "max",
+      "close"
+    ]
+  }
+}
