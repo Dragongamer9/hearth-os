@@ -31,3 +31,12 @@ run files-archives-2-top-of-a-zip hearth-files 0 "$BIN/hearth-files-app" "$H/Dow
 if [ -f "$H/Downloads/Photos-2025.zip" ]; then
   run files-archives-3-locked hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Photos-2025.zip"
 fi
+
+# Rename several at once (src/rename.rs; board 3): ten photos, the board's steps, one name already taken
+mkdir -p "$H/Pictures/Trains"
+for i in 0412 0413 0414 0415 0416 0417 0418 0419 0420; do
+  [ -f "$H/Pictures/mountains.jpg" ] && cp "$H/Pictures/mountains.jpg" "$H/Pictures/Trains/IMG_$i.jpg" || head -c 2000 /dev/urandom > "$H/Pictures/Trains/IMG_$i.jpg"
+done
+cp "$H/Pictures/Trains/IMG_0412.jpg" "$H/Pictures/Trains/img_0421.JPG"
+touch "$H/Pictures/Trains/2026-11-10 Night Express 0421 (10).JPG"
+run files-archives-4-rename-several hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures/Trains" --view details --show rename

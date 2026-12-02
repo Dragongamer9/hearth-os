@@ -295,6 +295,8 @@ pub enum Overlay {
     Bc,
     /// Sort my Downloads' preview (sortdl.rs).
     Sort,
+    /// Rename several at once (rename.rs).
+    Rename,
 }
 
 /// A change Hearth Files made that Undo can take back (the last 50, this session).
@@ -309,6 +311,8 @@ pub enum Op {
     Sort { moves: Vec<(String, String)> },
     /// A change inside an archive (arc.rs): the copy kept from before it, put back by Undo.
     Archive { archive: String, backup: String },
+    /// Rename several at once (rename.rs): (from, to) of each.
+    Renames { pairs: Vec<(String, String)> },
 }
 
 #[derive(Debug, Clone)]
@@ -447,6 +451,7 @@ pub enum Msg {
     BgPress,
     /// Sort my Downloads (sortdl.rs), and its note going after a while.
     Sort(crate::sortdl::SMsg),
+    Rename(crate::rename::RMsg),
     /// Describe it (board 11) and what a feature made with it does when pressed
     Describe(hearth_ui::describe::DMsg),
     /// Edit layout right there (a right-click on a bar, the menus' Edit layout): Arrange on this block page, this
@@ -627,6 +632,8 @@ pub struct App {
     /// Sort my Downloads: what it would move (the preview), Show every file, and the note after it sorted
     /// (moved, folders, left where they were).
     pub sort_plan: Option<crate::sortdl::Plan>,
+    /// Rename several at once (rename.rs).
+    pub bulk: Option<crate::rename::Bulk>,
     pub sort_every: bool,
     pub sorted: Option<(usize, usize, usize)>,
     pub sorted_seq: u64,
@@ -754,6 +761,7 @@ impl App {
             band: None,
             band_at: Point::ORIGIN,
             sort_plan: None,
+            bulk: None,
             sort_every: false,
             sorted: None,
             sorted_seq: 0,
@@ -2508,6 +2516,7 @@ impl App {
             Op::Trash { paths } => paths.clone(),
             Op::Sort { moves } => moves.iter().map(|m| m.1.clone()).collect(),
             Op::Archive { archive, .. } => vec![archive.clone()],
+            Op::Renames { pairs } => pairs.iter().map(|x| x.1.clone()).collect(),
         };
         let what = if n.len() == 1 { format!("“{}”", base(&n[0])) } else { format!("{} items", n.len()) };
         match op {
@@ -2518,6 +2527,7 @@ impl App {
             Op::Move { .. } => format!("Move {what}"),
             Op::Sort { .. } => format!("Sort my Downloads ({what})"),
             Op::Archive { .. } => format!("the change in {what}"),
+            Op::Renames { .. } => format!("Rename {what}"),
         }
     }
 
@@ -2531,6 +2541,13 @@ impl App {
         let then = Then::Undone(is_undo, op.clone());
         match &op {
             Op::Archive { archive, backup } => Task::perform(crate::arc::restore(archive.clone(), backup.clone()), move |r| Msg::Did(then.clone(), r)),
+            Op::Renames { pairs } => {
+                let r = match crate::rename::undo(pairs, is_undo) {
+                    Ok(()) => Reply { value: serde_json::json!({}), err: String::new() },
+                    Err(e) => Reply { value: Value::Null, err: e },
+                };
+                Task::done(Msg::Did(then, r))
+            }
             Op::Rename { from, to } => {
                 let (f, t) = if is_undo { (to.clone(), from.clone()) } else { (from.clone(), to.clone()) };
                 Task::perform(backend::call(vec!["rename".into(), f, base(&t)], 30), move |r| Msg::Did(then.clone(), r))
@@ -2910,7 +2927,25 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
                 return Task::batch(tasks);
             }
         }
-        Msg::Listed(seq, p, sel, push, r) => return app.listed(seq, p, sel, push, r),
+        Msg::Listed(seq, p, sel, push, r) => {
+            let t = app.listed(seq, p, sel, push, r);
+            // CI's picture of Rename several at once (board 3): the folder's files with the board's steps
+            if app.show == "rename" && !app.entries.is_empty() {
+                app.show.clear();
+                let items: Vec<String> = app.entries.iter().filter(|e| !e.dir).take(12).map(|e| e.path.clone()).collect();
+                let _ = crate::rename::open(app, items);
+                if let Some(b) = app.bulk.as_mut() {
+                    use crate::rename::Step;
+                    b.steps = vec![
+                        Step::Replace { find: "IMG_".into(), with: "Night Express ".into(), case: false, whole: false, pattern: false },
+                        Step::Number { end: true, from: "1".into(), digits: 2, style: 0 },
+                        Step::Case { kind: 0 },
+                        Step::Date { front: true },
+                    ];
+                }
+            }
+            return t;
+        }
         Msg::Recent(r) => {
             if app.on_home() {
                 app.recent = r.get("recent").as_array().map(|a| a.iter().map(Entry::from_json).collect()).unwrap_or_default();
@@ -3330,6 +3365,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         // the controller view's, handled above
         Msg::TvPad(_) | Msg::TvPointer | Msg::TvToastOff => {}
         Msg::Sort(m) => return crate::sortdl::update(app, m),
+        Msg::Rename(m) => return crate::rename::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
             if let Some(m2) = hearth_ui::studio::act(&m).and_then(crate::view::block_action) {

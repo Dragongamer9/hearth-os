@@ -50,6 +50,28 @@ pub fn load(paths: Vec<(String, i64)>, max: u32) -> impl Future<Output = Vec<Thu
 }
 
 /// "Nov 10, 23:55" from a JPEG's EXIF date ("2026:11:10 23:55:01"), or "".
+/// When a JPEG photo was taken (its EXIF date): (year, month, day).
+pub fn exif_date(path: &str) -> Option<(i32, u32, u32)> {
+    let low = path.to_lowercase();
+    if !(low.ends_with(".jpg") || low.ends_with(".jpeg")) {
+        return None;
+    }
+    let mut buf = vec![0u8; 65536];
+    let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut buf)).ok()?;
+    let b = &buf[..n];
+    (0..b.len().saturating_sub(18)).find_map(|i| {
+        let w = &b[i..i + 19];
+        let dig = |j: usize| w[j].is_ascii_digit();
+        if (0..4).all(dig) && w[4] == b':' && dig(5) && dig(6) && w[7] == b':' && dig(8) && dig(9) && w[10] == b' ' {
+            let s = String::from_utf8_lossy(&w[..10]).to_string();
+            let (y, m, d) = (s[0..4].parse().ok()?, s[5..7].parse().ok()?, s[8..10].parse().ok()?);
+            if (1..=12).contains(&m) && (1..=31).contains(&d) { Some((y, m, d)) } else { None }
+        } else {
+            None
+        }
+    })
+}
+
 pub fn exif_taken(path: &str) -> String {
     let low = path.to_lowercase();
     if !(low.ends_with(".jpg") || low.ends_with(".jpeg")) {

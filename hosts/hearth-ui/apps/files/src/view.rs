@@ -393,6 +393,7 @@ pub fn view(a: &App) -> El<'_> {
         Some(Overlay::Props(pr)) => ui::dialog(base, props_dialog(a, pr), None),
         Some(Overlay::Bc) => ui::dialog(base, crate::briefcase::dialog(a), None),
         Some(Overlay::Sort) => ui::dialog(base, crate::sortdl::dialog(a), Some(Msg::Sort(crate::sortdl::SMsg::Cancel))),
+        Some(Overlay::Rename) => ui::dialog(base, crate::rename::dialog(a), Some(Msg::Rename(crate::rename::RMsg::Cancel))),
         Some(ov) => ui::dialog(base, dialog(a, ov), None),
         None => base,
     };

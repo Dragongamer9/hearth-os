@@ -17,6 +17,7 @@ pub mod extras;
 pub mod icons;
 pub mod ldescribe;
 pub mod menus;
+pub mod rename;
 pub mod model;
 pub mod osk_view;
 pub mod pad;

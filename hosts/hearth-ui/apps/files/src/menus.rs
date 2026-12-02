@@ -963,7 +963,7 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
                 }
             }
         }
-        "batchrename" => return a.ask(&format!("Rename {} items (# becomes 1, 2, 3…)", t.len()), "Name #", "Rename all", 4, Ask::BatchRename(t)),
+        "batchrename" => return crate::rename::open(a, t),
         "compress" => {
             let name = format!("{}.zip", if t.len() == 1 { let b = base(&t[0]); b.rfind('.').filter(|d| *d > 0).map(|d| b[..d].to_string()).unwrap_or(b) } else { a.listing.as_ref().map(|l| l.name.clone()).unwrap_or_else(|| "Archive".into()) });
             let n = name.chars().count() - 4;
@@ -1419,6 +1419,7 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
         }
         Some(Overlay::Bc) => crate::briefcase::update(a, crate::briefcase::BMsg::Ok),
         Some(Overlay::Sort) => crate::sortdl::update(a, crate::sortdl::SMsg::Go),
+        Some(Overlay::Rename) => crate::rename::update(a, crate::rename::RMsg::Go),
         Some(Overlay::Apps(d)) => open_with(a, Some(d.sel)),
         Some(Overlay::Preview(pv)) => {
             a.overlay = None;
@@ -1977,6 +1978,12 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
             }
             Overlay::Bc => {
                 return crate::briefcase::key(a, named, shift);
+            }
+            Overlay::Rename => {
+                if let Some(Named::Escape) = named {
+                    return crate::rename::update(a, crate::rename::RMsg::Cancel);
+                }
+                return Task::none();
             }
             Overlay::Sort => {
                 match named {
