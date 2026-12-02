@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 105,
+  "serial": 106,
   "apps": [
     {
       "id": "command-center",
@@ -209,18 +209,18 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.7/mantel-1.18.7.tar.gz",
-        "sha256": "4d2dd79d47eb2143415685321e14fdb0f71d6d6b8ca6f223216a5301dbd5f1e2",
-        "size": 10665472,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.8/mantel-1.18.8.tar.gz",
+        "sha256": "fef716f4f7f0212d113ea73bbdf098717f0a65c37e095a0b914fa0e892e2d038",
+        "size": 10698186,
         "notes": [
-          "The Hearth menu ring for controllers: Guide opens it, with rings of its own for Windows, Apps (search too), Quick Access, Screenshot and Power",
-          "Switch, close, minimise, snap and full-screen windows from the ring",
-          "Sound and Brightness turn right on the ring",
-          "The ring follows your theme and fits handhelds",
-          "The on-screen keyboard has Paste on its first page"
+          "The on-screen keyboard opens right under the text you're typing (above it when there's no room), with a point at the text",
+          "Typing goes straight into the box: accents and emoji too",
+          "The new look: four rows, word suggestions, Move / Dock / ✕, in your theme",
+          "Bigger with a controller, and opens by itself on a text box right after using the controller",
+          "Apps that can't say where their text is get the docked keyboard as before"
         ]
       },
       "group": "desktop"
