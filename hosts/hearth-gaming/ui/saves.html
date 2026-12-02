@@ -113,11 +113,20 @@ function gamesList() {
 function tvOn() { return document.body.classList.contains('tv'); }
 function mineOf(g) { return (S.backups || []).filter(b => b.id === g.id || b.title.toLowerCase() === g.title.toLowerCase()); }
 // The controller view's side (board controller-views/28-saves): Back up now, this game's backups, A Back up, X Bring one back.
+// board 28's way of writing when: "Today, 2:10 PM", "Yesterday, 11:48 PM", "Nov 29, 6:02 AM"
+function tvWhen(ms) {
+  if (!ms) return 'never';
+  const d = new Date(ms), now = new Date();
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Today, ${t}`;
+  if (new Date(now - 864e5).toDateString() === d.toDateString()) return `Yesterday, ${t}`;
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}, ${t}`;
+}
 function tvDetail(g) {
   if (!S.backups) loadBackups();
   const s = g.saves || {};
   const mine = S.backups ? mineOf(g).sort((a, b) => b.created - a.created).slice(0, 6) : [];
-  const rows = mine.map(b => `<button class="item noico f" data-key="tb:${esc(b.file)}" data-backup="${S.backups.indexOf(b)}"><span class="n">${esc(when(b.created))}</span><span class="end">${b.count} save${b.count === 1 ? '' : 's'}</span><span class="m">${esc(placeOf(b.file))}${b.host ? ` · from ${esc(b.host)}` : ''}</span></button>`).join('');
+  const rows = mine.map(b => `<button class="item noico f" data-key="tb:${esc(b.file)}" data-backup="${S.backups.indexOf(b)}"><span class="n">${esc(tvWhen(b.created))}</span><span class="end">${b.count} save${b.count === 1 ? '' : 's'}</span></button>`).join('');
   return `<div class="panel"><h3 class="cap">${esc(g.title)}</h3>
     <div class="list"><button class="item noico f" data-key="bk" data-act="backup" ${s.count ? '' : 'disabled'}><span class="n">Back up now</span><span class="end">to ${esc(destLabel(lastDest() || S.config.dest || ''))}</span></button>${rows || (S.backups ? '<div class="empty">No backups of it yet.</div>' : '<div class="empty">Looking for backups…</div>')}</div>
     <div class="acts tvbtns"><button class="btn primary f" data-key="tbk" data-act="backup" ${s.count ? '' : 'disabled'}><b class="hint">A</b>Back up</button><button class="btn f" data-key="trs" data-act="restoreFor"><b class="hint">X</b>Bring one back</button></div></div>`;
