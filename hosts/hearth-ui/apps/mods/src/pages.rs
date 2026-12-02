@@ -1830,13 +1830,13 @@ fn settings_page(a: &App) -> E<'_, Msg> {
 /// (under 1400 wide: a 1920x1080 handheld at Hearth's 150% is 1280x720) gets the board's own handheld picture: the list, then Play modded and Health in a narrow column,
 /// with the conflict lens only while a mod is carried.
 pub fn tv(a: &App) -> iced::Element<'_, Msg> {
-    iced::widget::responsive(move |sz| tv_at(a, sz.width)).into()
+    iced::widget::responsive(move |sz| tv_at(a, sz.width, sz.height)).into()
 }
 
-fn tv_at(a: &App, w: f32) -> iced::Element<'_, Msg> {
+fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     let p = a.p;
     let wide = w >= 1700.0;
-    let compact = w < 1400.0;
+    let compact = w < 1400.0 || h < 800.0;
     let mid_w = if wide { 460.0 } else if compact { 300.0 } else { 400.0 };
     let g = a.game().cloned().unwrap_or_default();
     let tabs: Vec<(String, bool, Msg)> = vec![
@@ -1857,7 +1857,7 @@ fn tv_at(a: &App, w: f32) -> iced::Element<'_, Msg> {
     let where_ = if compact { format!("{} · {} mods", a.profile(), g.mods) } else { format!("Mods · {} · {} mods · on the TV", a.profile(), g.mods) };
     let head = row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), if compact { 28.0 } else { 34.0 }), column![tb(ui::fit(&g.title, if compact { 22 } else { 40 }), if compact { 22.0 } else { 30.0 }, p.text), t(where_, if compact { 12.0 } else { 14.0 }, p.muted)], k::fill(), tabrow].spacing(if compact { 10.0 } else { 14.0 }).align_y(iced::Center);
     let body: E<'_, Msg> = if a.page == Page::Game || a.page == Page::Every {
-        ladder(a, true)
+        ladder(a, !compact)
     } else {
         page(a)
     };
