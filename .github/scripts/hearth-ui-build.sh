@@ -11,7 +11,7 @@ mkdir -p /tmp/w/hosts/linux/desktop/theme /tmp/w/cargo
 # A bootc base's /root is a link to /var/roothome, which isn't there in a plain container: cargo's home goes to /tmp.
 export HOME=/tmp/w CARGO_HOME=/tmp/w/cargo
 # hearth-ui includes hearth-core's settings_file.rs by path, and carries palettes.json as its built-in look.
-cp -a /src/hosts/hearth-ui /src/hosts/hearth-core /src/hosts/hearth-layout /tmp/w/hosts/
+cp -a /src/hosts/hearth-ui /src/hosts/hearth-core /src/hosts/hearth-layout /src/hosts/hearth-nearby /src/hosts/hearth-apptheme /tmp/w/hosts/
 # The Mod Manager (apps/mods) uses Hearth Mods' library (hosts/hearth-gaming, without its Tauri window), which uses
 # hearth-core's library; hearth-core carries these files in it.
 cp -a /src/hosts/hearth-gaming /tmp/w/hosts/
