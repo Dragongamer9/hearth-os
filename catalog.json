@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 104,
+  "serial": 105,
   "apps": [
     {
       "id": "command-center",
@@ -209,14 +209,18 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.6/mantel-1.18.6.tar.gz",
-        "sha256": "38a6b9595dfe17742941d5b2788b517ad9cccf1c4aa2014009fee5f523eba04a",
-        "size": 10657146,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.7/mantel-1.18.7.tar.gz",
+        "sha256": "4d2dd79d47eb2143415685321e14fdb0f71d6d6b8ca6f223216a5301dbd5f1e2",
+        "size": 10665472,
         "notes": [
-          "Your Tailscale devices pair by themselves, no code or PIN; Play on it from here; the remote desktop asks your own devices for no password"
+          "The Hearth menu ring for controllers: Guide opens it, with rings of its own for Windows, Apps (search too), Quick Access, Screenshot and Power",
+          "Switch, close, minimise, snap and full-screen windows from the ring",
+          "Sound and Brightness turn right on the ring",
+          "The ring follows your theme and fits handhelds",
+          "The on-screen keyboard has Paste on its first page"
         ]
       },
       "group": "desktop"
