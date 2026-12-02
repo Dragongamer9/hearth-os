@@ -10,6 +10,7 @@
 
 mod ha;
 mod mjpeg;
+mod tv;
 
 use ha::Ha;
 use hearth_oss::prefs::Prefs;
@@ -62,6 +63,11 @@ enum Msg {
     Ran(run::Output),
     Close,
     Drag,
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going, a light dimmed to a level.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
+    DimTv(String, u32),
 }
 
 struct App {
@@ -83,6 +89,9 @@ struct App {
     said: String,
     loading: bool,
     fixture: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn bg<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl std::future::Future<Output = Option<T>> + Send + 'static {
@@ -181,6 +190,14 @@ impl App {
             said: String::new(),
             loading: true,
             fixture: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("climate") => 1,
+                Some("cameras") => 2,
+                Some("energy") => 3,
+                Some("scenes") => 4,
+                _ => 0,
+            },
         };
         if let Some(wd) = fixture() {
             a.fixture = true;
@@ -385,7 +402,15 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             return a.reload();
         }
-        Msg::Key(ev) => return key(a, ev),
+        Msg::Key(ev) => {
+            if a.look.pointer() {
+                return Task::none();
+            }
+            if a.look.on {
+                return Task::none();
+            }
+            return key(a, ev);
+        }
         Msg::Server(s) => {
             a.prefs.m.insert("server".into(), json!(s.trim()));
         }
@@ -408,6 +433,19 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Ran(o) => {
             a.said = if o.ok { "Done. Set your home up on Home Assistant's own page, make a long-lived token there, and paste it here.".into() } else { format!("That didn't work: {}", o.why()) };
             return Task::perform(run::spawn(hearth_oss::server::args(&["status"])), |o| Msg::Status(o.json().unwrap_or(Value::Null)));
+        }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
+        Msg::DimTv(id, to) => {
+            // one light, dimmer or brighter (0: off)
+            if let Some(s) = a.world.states.iter_mut().find(|s| ha::id(s) == id) {
+                s["state"] = json!(if to == 0 { "off" } else { "on" });
+                s["attributes"]["brightness"] = json!((to as f64 * 2.55).round());
+            }
+            return if to == 0 { a.call("light", "turn_off", json!({"entity_id": id})) } else { a.call("light", "turn_on", json!({"entity_id": id, "brightness_pct": to})) };
         }
         Msg::Drag => return win::drag(),
         Msg::Close => return win::close(),
@@ -853,13 +891,22 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::keyboard::listen().map(Msg::Key)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // what your home says, again every 10 s while it's open and signed in (not in CI's pictures)
     if a.ha.is_some() && !a.fixture {
         s.push(iced::time::every(std::time::Duration::from_secs(10)).map(|_| Msg::Tick));
     }
     // the cameras as moving video (Home Assistant's camera_proxy_stream), only while their tile is shown
-    if a.tab == "home" || a.tab == "cameras" {
+    if a.tab == "home" || a.tab == "cameras" || (a.look.on && a.tv_page == 2) {
         if let Some((base, token)) = a.stream_from() {
             for c in a.cameras() {
                 let cam = mjpeg::Cam { base: base.clone(), token: token.clone(), id: ha::id(&c).to_string() };
@@ -871,6 +918,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

@@ -9,6 +9,17 @@ run home-0-sign-in hearth-home 20 env XDG_CONFIG_HOME="$HFX/empty" "$HM"
 swaymsg output HEADLESS-1 mode 1920x1080 >/dev/null 2>&1 || swaymsg output HEADLESS-1 resolution 1920x1080 >/dev/null 2>&1 || true
 run home-1-board hearth-home 0 env XDG_CONFIG_HOME="$HFX/config" HEARTH_HOME_FIXTURE="$HFX/home.json" "$HM"
 run home-2-edit-board hearth-home 0 env XDG_CONFIG_HOME="$HFX/config" HEARTH_HOME_FIXTURE="$HFX/home.json" HEARTH_ARRANGE_OPEN=home:board HEARTH_ARRANGE_PICK=lights "$HM"
+# The controller view (board controller-views/12-home): Rooms, Climate, Cameras, Energy, Scenes, then Rooms at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+HTV="XDG_CONFIG_HOME=$HFX/config HEARTH_HOME_FIXTURE=$HFX/home.json"
+run home-tv-1-rooms hearth-home 0 env $HTV "$HM" --controller
+run home-tv-2-climate hearth-home 0 env $HTV "$HM" --controller --tv-page climate
+run home-tv-3-cameras hearth-home 0 env $HTV "$HM" --controller --tv-page cameras
+run home-tv-4-energy hearth-home 0 env $HTV "$HM" --controller --tv-page energy
+run home-tv-5-scenes hearth-home 0 env $HTV "$HM" --controller --tv-page scenes
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run home-tv-6-handheld-rooms hearth-home 0 env $HTV "$HM" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # The cameras as moving video (mjpeg.rs): a stand-in for Home Assistant's camera_proxy_stream (MJPEG), two pictures a
 # second apart: the sweeping bar and the time on each camera moved between them.
 python3 "$ROOT/.github/scripts/hearth-apps-rust-shots.d/home-mjpeg.py" 18123 "$HFX" >/tmp/home-mjpeg.log 2>&1 &

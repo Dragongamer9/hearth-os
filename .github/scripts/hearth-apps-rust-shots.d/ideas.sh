@@ -61,3 +61,10 @@ run ideas-0-inbox hearth-ideas 20 env HEARTH_IDEAS_FIXTURE="$IFX/new.json" "$BIN
 run ideas-1-idea-page hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/new.json" "$BIN/hearth-ideas-app" --open 812
 run ideas-2-being-built hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/built.json" "$BIN/hearth-ideas-app" --open 812 --page built
 SHOT_WAIT=3.5 run ideas-3-ship-it hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/ready.json" "$BIN/hearth-ideas-app" --open 812 --page ship
+# The controller view (board controller-views/13-ideas): Inbox, Being built, then Inbox at a handheld's 1920x1080 at
+# 150 % (1280 x 720 for the app)
+run ideas-tv-1-inbox hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/new.json" "$BIN/hearth-ideas-app" --controller
+run ideas-tv-2-being-built hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/built.json" "$BIN/hearth-ideas-app" --controller --tv-page building
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run ideas-tv-3-handheld-inbox hearth-ideas 0 env HEARTH_IDEAS_FIXTURE="$IFX/new.json" "$BIN/hearth-ideas-app" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1

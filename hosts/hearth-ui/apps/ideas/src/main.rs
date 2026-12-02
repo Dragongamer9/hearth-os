@@ -13,6 +13,7 @@
 //! nothing is written then.
 
 mod data;
+mod tv;
 
 use data::{Ask, Build, Idea, State, Step, BASE, LOGS, REPO};
 use hearth_ui::app::{self, win};
@@ -88,6 +89,10 @@ enum Msg {
     Close,
     Resize(iced::window::Direction),
     Nothing,
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 const AIS: &[(&str, &str)] = &[("claude", "Claude"), ("chatgpt", "ChatGPT"), ("gemini", "Gemini"), ("grok", "Grok"), ("codex", "Codex")];
@@ -133,6 +138,9 @@ struct App {
     ship: Option<Ship>,
     os: String,
     now: i64,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn now() -> i64 {
@@ -212,6 +220,13 @@ impl App {
             ship: None,
             os: String::new(),
             now: now(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("roadmap") => 1,
+                Some("building") => 2,
+                Some("shipped") => 3,
+                _ => 0,
+            },
         };
         let mut t = vec![load_list(), gh(a_release(), K::Release)];
         if open > 0 {
@@ -523,6 +538,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 run::detached(&["xdg-open", &format!("https://github.com/{REPO}/pull/{}", p.number)]);
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1403,7 +1423,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // only while one is being built and open: once a minute
     if a.page == Page::Built && fixture().is_none() {
         s.push(iced::time::every(std::time::Duration::from_secs(60)).map(|_| Msg::Tick));
@@ -1413,6 +1441,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 
 /// The app with Describe it's box under it when it's open (every Hearth app has it).
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

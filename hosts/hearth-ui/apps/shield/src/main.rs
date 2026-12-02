@@ -13,6 +13,7 @@
 mod kit;
 mod count;
 mod data;
+mod tv;
 
 use data::{Data, Dev};
 use hearth_ui::app::{self, win};
@@ -92,6 +93,10 @@ pub enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -113,6 +118,9 @@ struct App {
     busy: bool,
     at: i64,
     server: String,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn this_pc() -> String {
@@ -172,6 +180,13 @@ impl App {
             busy: false,
             at: hearth_ui::time::now(),
             server: this_pc(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("devices") => 1,
+                Some("asked") => 2,
+                Some("lists") => 3,
+                _ => 0,
+            },
         };
         (a, t)
     }
@@ -350,6 +365,11 @@ fn update(app: &mut App, m: Msg) -> Task<Msg> {
             a_.said = "The Pi-hole's password is gone from this PC.".into();
             return load(&a_.settings);
         }
+        Msg::Pad(b) => return tv::press(a_, b),
+        Msg::Pointer => {
+            a_.look.pointer();
+        }
+        Msg::ToastOff => a_.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -793,7 +813,15 @@ fn view(a: &App) -> E<'_, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // live while it's looked at: Today and What was asked, every 5 seconds (one small read)
     if matches!(a.page, Page::Today | Page::Log) && !data::is_fixture() {
         s.push(iced::time::every(std::time::Duration::from_secs(5)).map(|_| Msg::Tick));
@@ -802,6 +830,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

@@ -23,6 +23,15 @@ f = json.load(open(sys.argv[1])); f.pop('/control/stats'); f['status']['ads']['o
 json.dump(f, open(sys.argv[1] + '.off', 'w'))
 PY
 run shield-9-off hearth-shield 0 env XDG_CONFIG_HOME="$SCFG" HEARTH_SHIELD_FIXTURE="$SFX.off" HEARTH_SHIELD_SERVER="Nvidia PC" "$S"
+# The controller view (board controller-views/11-shield): Today, Devices, Asked, Lists, then Today at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+shield tv-1-today "$S" --controller
+shield tv-2-devices "$S" --controller --tv-page devices
+shield tv-3-asked "$S" --controller --tv-page asked
+shield tv-4-lists "$S" --controller --tv-page lists
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+shield tv-5-handheld-today "$S" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=3 shield 10-edit-layout env HEARTH_ARRANGE_OPEN=shield:today HEARTH_ARRANGE_PICK=chart "$S"
 # Shield's own counter (count.rs, hearth-shield-count.timer: for a Hearth OS whose hearth-server-dns doesn't count),
 # one minute's count from AdGuard Home's answers

@@ -10,6 +10,7 @@
 
 mod dav;
 mod nc_app;
+mod tv;
 
 use dav::{Acct, Contact, Entry, Event};
 use hearth_oss::prefs::Prefs;
@@ -102,6 +103,10 @@ enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -125,6 +130,10 @@ struct App {
     said: String,
     path: String,
     fixture: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs); the share it asks about
+    /// stopping.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_confirm: Option<usize>,
 }
 
 fn bg<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl std::future::Future<Output = Option<T>> + Send + 'static {
@@ -252,7 +261,14 @@ impl App {
             d: Data::default(),
             loading: true,
             problem: String::new(),
-            nav: "home",
+            // --nav: the page it opens on (the controller view's pictures)
+            nav: match app::arg("--nav").as_deref() {
+                Some("files") => "files",
+                Some("calendar") => "calendar",
+                Some("contacts") => "contacts",
+                Some("shared") => "shared",
+                _ => "home",
+            },
             tab: "all",
             q: String::new(),
             login: None,
@@ -264,6 +280,8 @@ impl App {
             said: String::new(),
             path: String::new(),
             fixture: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_confirm: None,
         };
         if let Some(d) = fixture() {
             a.fixture = true;
@@ -560,6 +578,16 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.said = if o.ok { "Done. Finish Nextcloud's own first-time setup on its page (Open my cloud's page), then sign in here.".into() } else { format!("That didn't work: {}", o.why()) };
             return Task::perform(run::spawn(hearth_oss::server::args(&["status"])), |o| Msg::Status(o.json().unwrap_or(Value::Null)));
         }
+        Msg::Pad(b) => {
+            if b != hearth_oss_kit_a::pad::Button::X {
+                a.tv_confirm = None;
+            }
+            return tv::press(a, b);
+        }
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -975,7 +1003,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     if a.login.is_some() {
         s.push(iced::time::every(std::time::Duration::from_secs(3)).map(|_| Msg::Poll));
     }
@@ -983,6 +1019,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 
