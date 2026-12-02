@@ -82,7 +82,7 @@ fn taken(p: &str) -> String {
     }
     let t = std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
     let l = hearth_ui::time::local(t);
-    format!("{:04}-{:02}-{:02}", l.year, l.month, l.day)
+    format!("{:04}-{:02}-{:02}", l.year, l.mon + 1, l.day)
 }
 
 fn split_ext(name: &str, is_dir: bool) -> (String, String) {
