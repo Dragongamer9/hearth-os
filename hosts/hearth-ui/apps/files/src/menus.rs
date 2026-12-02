@@ -960,6 +960,14 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
         "preview" => {
             if let Some(e) = &e {
                 let e = e.clone();
+                // DirectLook (rustyfiles board 2): its own program, with the folder's files to go through
+                if !e.dir {
+                    let files: Vec<String> = a.entries.iter().filter(|x| !x.dir).map(|x| x.path.clone()).collect();
+                    let at = files.iter().position(|x| *x == e.path).unwrap_or(0);
+                    if crate::dl::open(&files, at) {
+                        return Task::none();
+                    }
+                }
                 a.overlay = Some(Overlay::Preview(Pv { e: e.clone(), text: String::new(), error: String::new() }));
                 let k = model::kind_of(&e);
                 if k == "text" || (k == "file" && e.size < 4 * 1024 * 1024) {

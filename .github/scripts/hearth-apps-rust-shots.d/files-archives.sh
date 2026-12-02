@@ -69,3 +69,25 @@ json.dump({d: {"auto": False, "rules": [
   {"name": "Videos by month", "on": False, "kind": "Video", "then": 1, "to": "~/Videos/{year}-{month}"}]}}, open(f, "w"))
 PY
 run files-archives-7-rules hearth-files 0 "$BIN/hearth-files-app" "$RD" --view details --show rules
+
+# DirectLook (src/directlook.rs; board 2): its own program over a Videos folder of ten; a 0:42 1920×1080 video
+# playing, the colored code of a script, and the details card of a spreadsheet
+VD="$H/Videos"; mkdir -p "$VD"
+for f in "a-trailer.mp4" "b-race.mp4" "c-snow.mp4" "d-bridge.mp4"; do head -c 3000 /dev/urandom > "$VD/$f"; done
+if command -v ffmpeg >/dev/null; then
+  ffmpeg -v error -y -f lavfi -i "gradients=s=1920x1080:c0=0x1f5a48:c1=0x0c1d18:x0=0:y0=0:x1=1920:y1=1080:speed=0.01,format=yuv420p" -f lavfi -i "sine=frequency=220" -t 42 -c:v libx264 -preset ultrafast -c:a aac "$VD/xbox-clip-1116.mp4" \
+    || ffmpeg -v error -y -f lavfi -i "color=c=0x1f5a48:s=1920x1080" -f lavfi -i "sine=frequency=220" -t 42 -c:v libx264 -preset ultrafast -c:a aac "$VD/xbox-clip-1116.mp4" \
+    || echo "::warning title=files-directlook::the sample video wasn't made"
+else
+  echo "::warning title=files-directlook::no ffmpeg on the runner: the video picture shows its details only"
+  head -c 3000 /dev/urandom > "$VD/xbox-clip-1116.mp4"
+fi
+printf '#!/bin/bash\n# tidy the downloads\nfor f in ~/Downloads/*; do\n  ext="${f##*.}"\n  mkdir -p "$ext"\ndone\n' > "$VD/tidy.sh"
+head -c 22000 /dev/urandom > "$VD/Budget 2027.ods"; touch -d "2026-11-19 10:00" "$VD/Budget 2027.ods"
+for f in "y-notes.txt" "z-poster.png"; do head -c 3000 /dev/urandom > "$VD/$f"; done
+( cd "$VD" && ls -1 | sort -f | sed "s|^|$VD/|" ) > /tmp/dl.list
+at=$(grep -n "xbox-clip-1116.mp4" /tmp/dl.list | cut -d: -f1); at=$((at - 1))
+cp /tmp/dl.list /tmp/dl-1.list; cp /tmp/dl.list /tmp/dl-2.list; cp /tmp/dl.list /tmp/dl-3.list
+run files-directlook-1-video hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-1.list --at "$at"
+run files-directlook-2-code hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-2.list --at "$(( $(grep -n 'tidy.sh' /tmp/dl.list | cut -d: -f1) - 1 ))"
+run files-directlook-3-card hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-3.list --at "$(( $(grep -n 'Budget 2027' /tmp/dl.list | cut -d: -f1) - 1 ))"

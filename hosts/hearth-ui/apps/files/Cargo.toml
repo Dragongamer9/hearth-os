@@ -21,6 +21,12 @@ path = "src/main.rs"
 name = "hearth-file-chooser"
 path = "src/chooser.rs"
 
+# DirectLook (rustyfiles board 2): Space's look at a file, its own program so a heavy video never slows Files. It
+# ships beside hearth-files-app in Files' Store update (src/dl.rs finds it there).
+[[bin]]
+name = "hearth-directlook"
+path = "src/directlook.rs"
+
 [dependencies]
 hearth-ui = { path = "../.." }
 hearth-oss-kit-a = { path = "../oss-kit-a" }

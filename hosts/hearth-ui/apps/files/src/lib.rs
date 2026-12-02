@@ -10,6 +10,7 @@ pub mod app;
 pub mod arc;
 pub mod backend;
 pub mod briefcase;
+pub mod dl;
 pub mod dnd;
 pub mod dragout;
 pub mod du;
