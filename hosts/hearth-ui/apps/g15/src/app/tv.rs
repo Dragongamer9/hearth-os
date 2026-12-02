@@ -183,7 +183,8 @@ fn gkeys_page(a: &App, fit: Fit, macros: bool) -> Parts<'_> {
             tv::tile(&p, fit, false, column![tv::words(&p, fit, note), tv::buttons(&p, fit, &[("X", if a.recording { "Stop" } else { "Record a macro" }), ("Y", next_set.as_str())], None)].spacing(10.0)),
         ])
     });
-    (tv::list(c), Some(right), vec![("A", "Change"), ("X", "Record a macro"), ("Y", "Next set")])
+    let y: &'static str = match a.set % 3 { 1 => "Set M2", 2 => "Set M3", _ => "Set M1" };
+    (tv::list(c), Some(right), vec![("A", "Change"), ("X", "Record a macro"), ("Y", y)])
 }
 
 fn screen_page(a: &App, fit: Fit) -> Parts<'_> {
