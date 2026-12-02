@@ -3250,6 +3250,8 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Fx(m) => return crate::extras::update(app, m),
         Msg::Bc(m) => return crate::briefcase::update(app, m),
         Msg::Pad(m) => return crate::pad::update(app, m),
+        // the controller view's, handled above
+        Msg::TvPad(_) | Msg::TvPointer | Msg::TvToastOff => {}
         Msg::Sort(m) => return crate::sortdl::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
