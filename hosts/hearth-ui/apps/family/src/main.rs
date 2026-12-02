@@ -16,6 +16,8 @@
 //! Left / Right between buttons, Enter presses, Esc closes (Deny on the question).
 //! $HEARTH_FAMILY_FIXTURE: a JSON file read instead of Hearth Link (CI's pictures).
 
+mod tv;
+
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
 use hearth_ui::ui::{self, gap, glyph, t, tb, tm, TitleMsgs, G};
@@ -55,6 +57,11 @@ enum Msg {
     Drag,
     Nothing,
     Close,
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going, who can connect to this PC.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
+    Share(run::Output),
 }
 
 struct App {
@@ -75,6 +82,11 @@ struct App {
     /// The focused row and button (controller and keys).
     fr: usize,
     fb: usize,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), its page, and who can
+    /// connect to this PC (moonlight.share.status).
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
+    share: Value,
 }
 
 fn now_ms() -> u64 {
@@ -156,8 +168,17 @@ impl App {
             code: String::new(),
             fr: 0,
             fb: 0,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("who") => 1,
+                Some("limits") => 2,
+                Some("settings") => 3,
+                _ => 0,
+            },
+            share: Value::Null,
         };
-        let t = if mode == Mode::Friends { link("moonlight.friends", json!({"check": true})) } else { Task::none() };
+        // the list; and who can connect to this PC, for the controller view's pages
+        let t = if mode == Mode::Friends { Task::batch([link("moonlight.friends", json!({"check": true})), tv::load_share()]) } else { Task::none() };
         (a, t)
     }
 
@@ -337,6 +358,16 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return key_press(a, key);
         }
         Msg::Key(_) | Msg::Nothing => {}
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
+        Msg::Share(o) => {
+            if let Some(v) = o.json().filter(|v| v.get("error").is_none()) {
+                a.share = v;
+            }
+        }
         Msg::Drag => return win::drag(),
         Msg::Close => {
             if a.mode == Mode::Ask {
@@ -655,11 +686,26 @@ fn subscription(a: &App) -> Subscription<Msg> {
         Mode::Notice => iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
         Mode::Friends => Subscription::none(),
     };
-    Subscription::batch([Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::keyboard::listen().map(Msg::Key), tick])
+    let pad = if a.mode == Mode::Friends {
+        Subscription::batch([
+            Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+            hearth_ui::focus::watch(),
+            iced::event::listen_with(|e, _, _| match e {
+                iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+                _ => None,
+            }),
+        ])
+    } else {
+        Subscription::none()
+    };
+    Subscription::batch([Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::keyboard::listen().map(Msg::Key), tick, pad])
 }
 
 /// The app with Describe it's box under it when it's open (every Hearth app has it).
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on && a.mode == Mode::Friends {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

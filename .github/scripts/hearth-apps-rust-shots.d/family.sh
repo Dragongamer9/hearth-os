@@ -45,6 +45,22 @@ import json, sys
 f = json.load(open(sys.argv[2]))
 json.dump({"moonlight.friends": f}, open(sys.argv[1], "w"))
 PY
+# The controller view (board controller-views/27-family): Friends' PCs, Who can connect and Time limits (this PC's
+# people, as moonlight.share.status answers), then Friends' PCs at a handheld's 1920x1080 at 150 % (1280 x 720)
+python3 - "$FFX" "$FAM" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["moonlight.share.status"] = {"on": True, "readable": True, "people": [
+  {"id": "3f9a", "name": "Dad's PC", "always": False, "what": "desktop", "limitMinutes": 60, "online": True, "relation": "family"},
+  {"id": "9e8d", "name": "Sam's Deck", "always": True, "what": "games", "limitMinutes": 0, "online": False, "relation": "friend"}]}
+json.dump(d, open(sys.argv[1], "w"))
+PY
+run family-tv-1-friends hearth-family 0 env HEARTH_FAMILY_FIXTURE="$FFX" "$BIN/hearth-family-app" --page friends --controller
+run family-tv-2-who hearth-family 0 env HEARTH_FAMILY_FIXTURE="$FFX" "$BIN/hearth-family-app" --page friends --controller --tv-page who
+run family-tv-3-limits hearth-family 0 env HEARTH_FAMILY_FIXTURE="$FFX" "$BIN/hearth-family-app" --page friends --controller --tv-page limits
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run family-tv-4-handheld hearth-family 0 env HEARTH_FAMILY_FIXTURE="$FFX" "$BIN/hearth-family-app" --page friends --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 for lay in a b; do
   famrest=0; [ "$lay" = a ] && famrest=20
   run "family-05-wants-to-connect-$lay" hearth-family-ask 0 env HEARTH_FAMILY_FIXTURE="$FFX" "$BIN/hearth-family-app" --ask --name "Chris's PC" --what desktop --limit 60 --layout "$lay"
