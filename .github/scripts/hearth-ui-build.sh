@@ -50,5 +50,8 @@ for b in hearth-task-manager hearth-system-restore hearth-reliability-history he
   test -x "target/release/$b" || { echo "::error title=Hearth's pure-Rust apps build::$b didn't build"; exit 1; }
   cp "target/release/$b" /tmp/w/out/
 done
+# Hearth Memory's graphics layer goes next to hearth-memory-app (its Store part; the app puts it in place when you turn it on)
+test -f target/release/libhearth_memory_layer.so || { echo "::error title=Hearth's pure-Rust apps build::Hearth Memory's graphics layer didn't build"; exit 1; }
+cp target/release/libhearth_memory_layer.so /tmp/w/out/
 tar -C /tmp/w/out -cf /out/hearth-ui.tar .
 ls -la /tmp/w/out

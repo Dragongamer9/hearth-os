@@ -12,6 +12,7 @@
 //!   --controller / --mouse         the controller view, or the other, whatever is used (pictures)
 
 mod games;
+mod layer;
 mod look;
 mod pad;
 mod view;
@@ -123,6 +124,10 @@ impl App {
                 a.history = v.into_iter().filter(|x| x.0 >= since).map(|x| (x.1, x.2)).collect();
             }
         }
+        // a Store update brought a new graphics layer: the one in your home folder brought up to it (not a setting)
+        if !fixture() && layer::is_on() {
+            let _ = layer::refresh();
+        }
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
         if app::flag("--controller") && std::env::var_os("HEARTH_MEMORY_TOAST").is_some() {
             a.toast = true;
@@ -203,8 +208,16 @@ pub fn save(a: &mut App, k: &'static str, v: Value) {
     m.insert(k.to_string(), v);
     if let Err(e) = hearth_oss_kit_a::save_settings(APP, m) {
         a.said = format!("Couldn't save that: {e}");
+        return;
     }
     a.set = settings();
+    // Games may borrow RAM: the graphics layer put in place or taken away (layer.rs), only when you change these
+    if matches!(k, "on" | "gamesBorrow" | "gamesBorrowGb") {
+        match layer::apply(&a.set) {
+            Ok(t) => a.said = t,
+            Err(e) => a.said = format!("Games couldn't be set to borrow RAM: {e}"),
+        }
+    }
 }
 
 fn keep_history(a: &App) {

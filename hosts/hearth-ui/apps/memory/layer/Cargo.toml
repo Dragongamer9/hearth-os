@@ -1,0 +1,18 @@
+# Hearth Memory's graphics layer (VK_LAYER_HEARTH_memory): the card's memory and the PC's RAM as one pool for games.
+# Shipped next to hearth-memory-app in its Hearth Store part; Hearth Memory puts it in your home folder when you turn
+# it on. No version line: the owner picks every version number.
+[package]
+name = "hearth-memory-layer"
+edition = "2021"
+description = "Hearth Memory's Vulkan layer: graphics memory and RAM as one pool"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "hearth_memory_layer"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+ash = { version = "0.38", default-features = false, features = ["std", "debug"] }
+serde_json = { workspace = true }

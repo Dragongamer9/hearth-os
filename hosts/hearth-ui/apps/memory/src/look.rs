@@ -564,7 +564,16 @@ pub fn look() -> Look {
     let mut speeds = Vec::new();
     if let Some(c) = card {
         l.kind = Kind::Card;
-        let lent = c.gtt_used;
+        // what the card keeps in RAM: amdgpu's own count, plus what Hearth's graphics layer put there for open games
+        let notes = crate::layer::notes();
+        let by_layer: u64 = notes.iter().filter(|n| n.open && now().saturating_sub(n.when) < 30).map(|n| n.in_ram).sum();
+        let lent = c.gtt_used + by_layer;
+        for n in notes.iter().filter(|n| n.moved > 0).take(3) {
+            l.events.push(Event {
+                title: format!("{} wanted more than the card has", n.game),
+                line: format!("{} went to RAM instead of the game stuttering or closing{}", gbw(n.peak.max(n.in_ram)), if n.open { " (still running)" } else { "" }),
+            });
+        }
         let (games, desk) = if c.vendor == "nvidia" {
             let o = std::process::Command::new("nvidia-smi").output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
             nvidia_split(&o)

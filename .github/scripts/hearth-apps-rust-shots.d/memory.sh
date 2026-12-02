@@ -21,3 +21,19 @@ SHOT_WAIT=6 run memory-0-real hearth-memory 0 env HOME=$MR XDG_CONFIG_HOME=$MR/.
 [ -e "$MR/.config/nimbus/memory.json" ] && echo "::error title=memory real look::opening it wrote a settings file" || echo "::notice title=memory real look::no settings written"
 [ -e "$MR/.drirc" ] && echo "::error title=memory real look::opening it wrote ~/.drirc" || true
 swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null 2>&1; sleep 0.3
+# The graphics layer (apps/memory/layer): loaded by the Vulkan loader from a home folder's implicit_layer.d, on, and a
+# program using Vulkan still runs (lavapipe here: one heap for everything, so it's left alone by design).
+ML=/tmp/memory-layer; rm -rf "$ML"; mkdir -p "$ML/.local/share/vulkan/implicit_layer.d" "$ML/.config/hearth"
+if [ -f "$BIN/libhearth_memory_layer.so" ]; then
+  printf '{"file_format_version":"1.2.0","layer":{"name":"VK_LAYER_HEARTH_memory","type":"GLOBAL","library_path":"%s","api_version":"1.3.0","implementation_version":"1","description":"test","disable_environment":{"HEARTH_MEMORY_LAYER_OFF":"1"}}}' "$BIN/libhearth_memory_layer.so" > "$ML/.local/share/vulkan/implicit_layer.d/hearth_memory.json"
+  echo '{"on":true,"sharedGb":8,"spillAt":0.8}' > "$ML/.config/hearth/memory-layer.json"
+  if env HOME=$ML XDG_DATA_HOME=$ML/.local/share XDG_CONFIG_HOME=$ML/.config VK_LOADER_DEBUG=error vulkaninfo > /tmp/ml.txt 2>&1; then
+    grep -q VK_LAYER_HEARTH_memory /tmp/ml.txt && echo "::notice title=memory layer::loaded, vulkaninfo ran through it ($(grep -m1 -i 'deviceName' /tmp/ml.txt | tr -s ' '))" \
+      || echo "::error title=memory layer::vulkaninfo ran but didn't list VK_LAYER_HEARTH_memory"
+  else
+    echo "::error title=memory layer::vulkaninfo failed with the layer on: $(tail -c 1500 /tmp/ml.txt | tr '\n' '|')"
+  fi
+  env HOME=$ML XDG_DATA_HOME=$ML/.local/share XDG_CONFIG_HOME=$ML/.config vkcube --c 30 >/tmp/ml-cube.txt 2>&1 && echo "::notice title=memory layer::vkcube drew 30 frames through it" || echo "::notice title=memory layer::vkcube didn't run here: $(tail -c 300 /tmp/ml-cube.txt | tr '\n' '|')"
+else
+  echo "::error title=memory layer::libhearth_memory_layer.so isn't next to the apps"
+fi

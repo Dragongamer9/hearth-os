@@ -201,6 +201,11 @@ jobs:
             test -x "/tmp/part/$APP"
             # The Mod Manager's Whole-game conversions: Hearth's TTW installer goes next to it (conv.rs ttw_installer
             # looks beside its own program, so the Store's copy finds it).
+            # Hearth Memory's graphics layer (the card's memory and the RAM as one pool for games) goes next to it:
+            # Hearth Memory copies it into your home folder when you turn it on (layer.rs finds it beside itself).
+            if [ "$APP" = hearth-memory-app ]; then
+              tar -C /tmp/part -xf /tmp/out/hearth-ui.tar ./libhearth_memory_layer.so && test -f /tmp/part/libhearth_memory_layer.so
+            fi
             if [ "$APP" = hearth-mods ]; then
               docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/ttw-installer-build.sh 2>&1 | tail -20
               tar -C /tmp/part -xf /tmp/out/ttw-installer.tar && test -x /tmp/part/ttw-installer
