@@ -156,7 +156,38 @@ const KIT = (() => {
     if (K.dialogOpen()) { const l = layer().firstChild; if (dlgBack) dlgBack(); else if (!l.dataset.locked) K.close(); return; }
     if (K.onBack) K.onBack();
   };
+  // ---------------------------------------------------------------- the controller view
+  // The approved boards (hearth-os docs/mockups/controller-views, checklist controller-views.md): the same page drawn
+  // big for a handheld or a TV (body.tv: the app's mark and line, LB · pages · RB lit in the accent, big rows, the
+  // button hints along the bottom with ⧉ Close at the right, the credit line). It comes by itself when the controller
+  // is used and goes with the mouse, touch or keys; ?tv=1 (CI's and the boards' pictures) keeps it.
+  K.tvFixed = /[?&]tv=1/.test(location.search);
+  K.tv = on => {
+    if (K.tvFixed) on = true;
+    if (document.body.classList.contains('tv') === on) return;
+    document.body.classList.toggle('tv', on);
+    if (!K.$('#kit-tvclose')) {
+      const c = document.createElement('div');
+      c.id = 'kit-tvclose';
+      c.innerHTML = '<span><b>⧉</b>Close</span>';
+      document.body.appendChild(c);
+      const cr = document.createElement('div');
+      cr.id = 'kit-tvcredit';
+      cr.innerHTML = `<b>${K.esc(document.title)}</b> · the controller view · switches by itself when a controller is used · the mouse or touch switches back`;
+      document.body.appendChild(cr);
+    }
+    K.onTv?.(on);
+  };
+  const leaveTv = () => { if (K.pad && !K.tvFixed) { K.pad = false; K.tv(false); } };
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.isTrusted) leaveTv(); }, true);
+  let lastXY = null;
+  document.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (lastXY && xy !== lastXY) leaveTv(); lastXY = xy; }, true);
+  // ⧉ (View) closes the window
+  K.closeWindow = () => { try { T?.window?.getCurrentWindow?.().close(); } catch (e) {} if (!T) window.close(); };
+  if (K.tvFixed) document.addEventListener('DOMContentLoaded', () => K.tv(true));
+
   document.addEventListener('keydown', e => {
+    if (K.pad && !K.tvFixed) K.tv(false);
     K.pad = false;
     if (K.capture && !K.dialogOpen()) { if (e.key === 'Escape') { e.preventDefault(); K.onBack?.(); } return; }
     const typing = e.target.tagName === 'INPUT' && e.target.type !== 'range';
@@ -181,12 +212,12 @@ const KIT = (() => {
     if (K.capture && !K.dialogOpen()) { try { K.capture(pads, now); } catch (e) { console.error(e); } return; }
     // The shared keyboard reads the controller itself while it's open.
     if (K.sharedOsk() && HearthOSK.isOpen()) { for (const k in held) held[k] = now; return; }
-    const st = { up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, lb: false, rb: false, start: false };
+    const st = { up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, lb: false, rb: false, start: false, view: false };
     for (const g of pads) {
       const bt = i => g.buttons[i]?.pressed;
       const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
       st.up ||= bt(12) || ay < -.6; st.down ||= bt(13) || ay > .6; st.left ||= bt(14) || ax < -.6; st.right ||= bt(15) || ax > .6;
-      st.a ||= bt(0); st.b ||= bt(1); st.x ||= bt(2); st.y ||= bt(3); st.lb ||= bt(4); st.rb ||= bt(5); st.start ||= bt(9);
+      st.a ||= bt(0); st.b ||= bt(1); st.x ||= bt(2); st.y ||= bt(3); st.lb ||= bt(4); st.rb ||= bt(5); st.start ||= bt(9); st.view ||= bt(8);
     }
     for (const [k, on] of Object.entries(st)) {
       if (!on) { held[k] = 0; continue; }
@@ -195,13 +226,14 @@ const KIT = (() => {
       const repeat = held[k] && now - held[k] > 380 && now - lastMove > 110;
       if (first) held[k] = now;
       if (!(first || (repeat && dir))) continue;
-      K.pad = true; lastMove = now;
+      K.pad = true; lastMove = now; K.tv(true);
       if (k === 'a') K.choose_(); else if (k === 'b') K.back();
       else if (k === 'x') { if (!K.dialogOpen()) K.onX?.(); }
       else if (k === 'y') { if (!K.dialogOpen()) K.onY?.(); }
       else if (k === 'lb') { if (!K.dialogOpen()) K.onTab?.(-1); }
       else if (k === 'rb') { if (!K.dialogOpen()) K.onTab?.(1); }
       else if (k === 'start') { if (!K.dialogOpen()) K.onStart?.(); }
+      else if (k === 'view') { if (!K.dialogOpen()) K.closeWindow(); }
       else K.move(k);
     }
   }

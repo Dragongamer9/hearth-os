@@ -24,8 +24,9 @@
 <body>
 <div class="app">
   <header>
-    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Saves</h1>
+    <h1 data-mark="SV" style="--mark1:#6fd08c;--mark2:#2a8f4e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Saves</h1>
     <span class="sub" id="sub"></span>
+    <span class="tvsub">Every game's saves, backed up and moved between your devices</span>
     <span class="spacer"></span>
     <div class="tabs" id="tabs"><span class="lbrb">LB</span><button class="tab f" data-tab="games">Games</button><button class="tab f" data-tab="backups">Backups</button><button class="tab f" data-tab="auto">Automatic</button><span class="lbrb">RB</span></div>
   </header>
@@ -56,7 +57,7 @@ async function load(refresh = false) {
   if (S.manifest && !S.manifest.ok) KIT.toast(S.manifest.error);
   else if (S.manifest?.note) KIT.toast(S.manifest.note);
 }
-async function loadBackups() { try { const r = await KIT.invoke('backups'); S.backups = r.backups || []; S.safetyDir = r.safetyDir; } catch (e) { S.backups = []; KIT.toast(KIT.err(e)); } if (S.tab === 'backups') render(); }
+async function loadBackups() { try { const r = await KIT.invoke('backups'); S.backups = r.backups || []; S.safetyDir = r.safetyDir; } catch (e) { S.backups = []; KIT.toast(KIT.err(e)); } if (S.tab === 'backups' || tvOn()) render(); }
 KIT.listen('saves://progress', ev => { const p = ev.payload || {}; if (KIT.dialogOpen()) KIT.setProgress(p.text, p.pct); else if (S.loading) { const el = $('#loadmsg'); if (el) el.textContent = p.text; } });
 KIT.listen('saves://done', ev => onDone(ev.payload || {}));
 
@@ -77,6 +78,11 @@ function render() {
   if (back) back.focus({ preventScroll: true }); else if (!KIT.dialogOpen() && (!document.activeElement || document.activeElement === document.body)) KIT.focusFirst('.item.sel') || KIT.focusFirst();
 }
 function footer() {
+  if (tvOn()) {
+    const t = [['A', 'Back up'], ['X', 'Bring back'], ['Y', 'Automatic'], ['B', 'Back'], ['LB', 'RB', 'Pages']];
+    $('#foot').innerHTML = t.map(x => x.length === 3 ? `<span><b class="wide">${x[0]}</b><b class="wide">${x[1]}</b>${x[2]}</span>` : `<span><b>${x[0]}</b>${x[1]}</span>`).join('');
+    return;
+  }
   const h = [['A', 'Choose'], ['B', 'Back']];
   if (S.tab === 'games') h.push(['X', S.picked.size ? `Select (${S.picked.size})` : 'Select'], ['Y', S.picked.size ? `Back up ${S.picked.size}` : 'Back up all']);
   h.push(['LB', 'RB', 'Switch tabs']);
@@ -84,6 +90,12 @@ function footer() {
 }
 function savesLine(g) {
   const s = g.saves;
+  if (tvOn() && s && s.count) {
+    const mine = S.backups ? mineOf(g) : [];
+    const last = mine.reduce((m, b) => Math.max(m, b.created), 0);
+    const state = !S.backups ? '' : !last ? ' <span class="badge muted">NOT YET</span>' : last >= (s.newest || 0) ? ' <span class="badge good">SAFE</span>' : ' <span class="badge">CHANGED SINCE</span>';
+    return `${s.count} save${s.count > 1 ? 's' : ''} · ${human(s.size)}${last ? ` · backed up ${when(last)}` : ''}${state}`;
+  }
   if (!s) return 'Not looked at';
   if (!s.count) return g.kind === 'emulator' ? 'No saves yet' : (s.knownAs || s.custom?.length ? 'No saves found on this PC' : 'Not in the save-location list');
   return `${s.count} file${s.count > 1 ? 's' : ''} · ${human(s.size)} · saved ${when(s.newest)}`;
@@ -94,13 +106,26 @@ function gamesList() {
       <span class="ico">${S.picked.has(g.id) ? '<span class="check on"></span>' : esc((g.title || '?')[0].toUpperCase())}</span>
       <span class="n">${esc(g.title)}</span>
       <span class="end"><span class="dot ${g.saves?.count ? 'good' : ''}"></span></span>
-      <span class="m">${esc(savesLine(g))}</span>
+      <span class="m">${tvOn() ? savesLine(g).replace(/^[^<]*/, t => esc(t)) : esc(savesLine(g))}</span>
     </button>`).join('');
   return `<div class="scroll"><div class="acts" style="margin-bottom:.6em"><button class="btn primary f" data-key="all" data-act="backupAll">${S.picked.size ? `Back up ${S.picked.size} chosen` : 'Back up all'}</button><button class="btn f" data-key="again" data-act="again">Look again</button></div><div class="list">${rows || '<div class="empty">No installed games found.</div>'}</div></div>`;
+}
+function tvOn() { return document.body.classList.contains('tv'); }
+function mineOf(g) { return (S.backups || []).filter(b => b.id === g.id || b.title.toLowerCase() === g.title.toLowerCase()); }
+// The controller view's side (board controller-views/28-saves): Back up now, this game's backups, A Back up, X Bring one back.
+function tvDetail(g) {
+  if (!S.backups) loadBackups();
+  const s = g.saves || {};
+  const mine = S.backups ? mineOf(g).sort((a, b) => b.created - a.created).slice(0, 6) : [];
+  const rows = mine.map(b => `<button class="item noico f" data-key="tb:${esc(b.file)}" data-backup="${S.backups.indexOf(b)}"><span class="n">${esc(when(b.created))}</span><span class="end">${b.count} save${b.count === 1 ? '' : 's'}</span><span class="m">${esc(placeOf(b.file))}${b.host ? ` · from ${esc(b.host)}` : ''}</span></button>`).join('');
+  return `<div class="panel"><h3 class="cap">${esc(g.title)}</h3>
+    <div class="list"><button class="item noico f" data-key="bk" data-act="backup" ${s.count ? '' : 'disabled'}><span class="n">Back up now</span><span class="end">to ${esc(destLabel(lastDest() || S.config.dest || ''))}</span></button>${rows || (S.backups ? '<div class="empty">No backups of it yet.</div>' : '<div class="empty">Looking for backups…</div>')}</div>
+    <div class="acts tvbtns"><button class="btn primary f" data-key="tbk" data-act="backup" ${s.count ? '' : 'disabled'}><b class="hint">A</b>Back up</button><button class="btn f" data-key="trs" data-act="restoreFor"><b class="hint">X</b>Bring one back</button></div></div>`;
 }
 function detail() {
   const g = game(S.sel);
   if (!g) return '<div class="empty">Choose a game.</div>';
+  if (tvOn()) return tvDetail(g);
   const s = g.saves || {};
   const where = [g.prefix ? '<span class="badge sky">Proton / Wine</span>' : '', g.kind === 'emulator' ? '<span class="badge muted">Emulator</span>' : `<span class="badge muted">${esc(SRC[g.source] || g.source)}</span>`].join(' ');
   const folders = (s.folders || []).map((f, i) => `<button class="folder f" data-key="fo:${i}" data-open="${esc(f.path)}"><span class="path">${esc(f.path)}</span><span class="end">${f.count} · ${esc(human(f.size))}</span></button>`).join('');
@@ -180,8 +205,9 @@ document.addEventListener('change', e => { if (e.target.id === 'keep') setSchedu
 document.addEventListener('input', e => { if (e.target.id === 'keep') $('#keepv').textContent = e.target.value; });
 function setTab(t) { S.tab = t; render(); KIT.focusFirst(`.tab[data-tab="${t}"]`); }
 KIT.onTab = d => { const order = ['games', 'backups', 'auto']; setTab(order[(order.indexOf(S.tab) + d + order.length) % order.length]); };
-KIT.onX = () => { if (S.tab !== 'games') return; const id = document.activeElement?.dataset?.game || S.sel; if (!id) return; S.picked.has(id) ? S.picked.delete(id) : S.picked.add(id); render(); };
-KIT.onY = () => { if (S.tab === 'games') backupMany(S.picked.size ? [...S.picked] : S.games.filter(g => g.saves?.count).map(g => g.id)); };
+KIT.onTv = () => render();
+KIT.onX = () => { if (tvOn()) { const g = game(document.activeElement?.dataset?.game || S.sel); if (g) restoreFor(g); return; } if (S.tab !== 'games') return; const id = document.activeElement?.dataset?.game || S.sel; if (!id) return; S.picked.has(id) ? S.picked.delete(id) : S.picked.add(id); render(); };
+KIT.onY = () => { if (tvOn()) return setTab('auto'); if (S.tab === 'games') backupMany(S.picked.size ? [...S.picked] : S.games.filter(g => g.saves?.count).map(g => g.id)); };
 KIT.onBack = () => { const a = document.activeElement; if (S.tab === 'games' && a && !a.dataset.game) KIT.focusFirst('.item.sel'); else if (S.picked.size) { S.picked.clear(); render(); } };
 
 async function rescan(id) {
