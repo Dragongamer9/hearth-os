@@ -165,8 +165,9 @@ fn page(a: &App, fit: Fit) -> Parts<'_> {
             if a.scenes.is_empty() {
                 c = c.push(tv::words(&p, fit, if a.up { "No scenes yet." } else { "OBS isn't running." }));
             }
-            c = c.push(sound(a, fit, false));
-            (tv::list(c), Some(tv::tiles(vec![viewers(a, fit)])), vec![("A", "Switch scene"), ("Y", "Save last 30 s"), ("X", "Stop")])
+            // board 26: what viewers see on the left (a lit tile), the scenes and the sound on the right
+            let right = tv::tiles(vec![tv::tile(&p, fit, false, c.spacing(8.0)), tv::tile(&p, fit, false, sound(a, fit, false))]);
+            (tv::list(Column::new().push(viewers(a, fit))), Some(right), vec![("A", "Switch scene"), ("Y", "Save last 30 s"), ("X", "Stop")])
         }
     }
 }

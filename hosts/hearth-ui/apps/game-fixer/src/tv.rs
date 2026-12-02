@@ -136,7 +136,7 @@ fn games_page(a: &App, fit: Fit) -> Parts<'_> {
         c = c.push(tv::words(&p, fit, if a.loading { "Looking for your games…" } else { "No games in Lutris yet." }));
     }
     let right = tv::tiles(vec![tv::tile(&p, fit, true, column![fixes_tile(a, fit, None), tv::buttons(&p, fit, &[("A", "Play"), ("X", "Logs")], Some(0))].spacing(10.0))]);
-    (tv::list(c), Some(right), vec![("A", "Play"), ("X", "Logs"), ("Y", "Settings")])
+    (tv::list(c), Some(right), vec![("A", "Play / on-off"), ("X", "Logs"), ("Y", "Settings")])
 }
 
 fn fixes_page(a: &App, fit: Fit) -> Parts<'_> {

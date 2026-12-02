@@ -153,7 +153,9 @@ fn list_page(a: &App, fit: Fit) -> Parts<'_> {
     let right = match a.item() {
         Some(i) => {
             let pw = if a.show_pw { i.password.clone() } else { "•".repeat(i.password.chars().count().clamp(8, 16)) };
-            let mut d = column![tv::label(&p, fit, &i.name), tv::kv(&p, fit, "Username", if i.user.is_empty() { "—".to_string() } else { i.user.clone() }), tv::kv(&p, fit, "Password", pw)].spacing(10.0);
+            // board 03: the login's name big, its site and when it changed, then its fields
+            let host = i.uri.split("://").nth(1).unwrap_or(&i.uri).split('/').next().unwrap_or("").to_string();
+            let mut d = column![tv::label(&p, fit, &i.name), tv::big(&p, fit, i.name.clone()), tv::words(&p, fit, if host.is_empty() { i.sub() } else { host }), tv::kv(&p, fit, "Username", if i.user.is_empty() { "—".to_string() } else { i.user.clone() }), tv::kv(&p, fit, "Password", pw)].spacing(10.0);
             if let Some((code, left, _)) = vault::totp_now(&i.totp, a.now as u64) {
                 d = d.push(row![t("Two-step code", fit.s(17.0), p.text), hearth_oss_kit_a::fill(), tb(format!("{} {}", &code[..code.len() / 2], &code[code.len() / 2..]), fit.s(22.0), p.accent), t(format!("  {left} s"), fit.s(14.0), p.muted)].align_y(iced::Center));
             }

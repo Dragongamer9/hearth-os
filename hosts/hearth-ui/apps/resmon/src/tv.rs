@@ -129,15 +129,16 @@ pub fn view(a: &App) -> E<'_, Msg> {
             .spacing(8.0),
         );
         let progs = top(a);
-        let mut c = Column::new().push(tv::label(&p, fit, &format!("Using the most · by {}", SORTS[a.tv_sort])));
+        // board 19: right now on the left (a lit tile), what's using the most on the right with End task under it
+        let mut c = Column::new().spacing(8.0).push(tv::label(&p, fit, &format!("Using the most · by {}", SORTS[a.tv_sort])));
         for (i, g) in progs.iter().enumerate().take(60) {
             let v = format!("{:.1}% · {:.0} MB", f(g, "cpu"), f(g, "mem") / 1048576.0);
             c = c.push(tv::line(&p, fit, a.look.focus == i, s(g, "name").to_string(), tv::value(&p, fit, v)));
         }
         let right = match &a.ask_end {
             Some(pr) => tv::tiles(vec![tv::tile(&p, fit, true, column![tv::label(&p, fit, "End it?"), tv::big(&p, fit, pr.name.clone()), tv::words(&p, fit, "Anything not saved in it is lost."), tv::buttons(&p, fit, &[("A", "End task"), ("B", "Keep it")], Some(0))].spacing(10.0))]),
-            None => tv::tiles(vec![now, tv::tile(&p, fit, false, column![tv::buttons(&p, fit, &[("X", "End task")], None), tv::words(&p, fit, a.toast.clone())].spacing(8.0))]),
+            None => tv::tiles(vec![tv::tile(&p, fit, false, c.push(tv::buttons(&p, fit, &[("X", "End task")], None)).push(tv::words(&p, fit, a.toast.clone())))]),
         };
-        Frame { mark: ("RE", rgb("#5ec8ff"), rgb("#3a55a0")), name: "Resource Monitor", sub: "What this device is doing".into(), pages: tv::names(&NAMES), page: page(a), left: tv::list(c), right: Some(right), hints: vec![("A", "Details"), ("X", "End task"), ("Y", "Sort")], toast: a.look.toast, said: a.err.clone() }
+        Frame { mark: ("RE", rgb("#5ec8ff"), rgb("#3a55a0")), name: "Resource Monitor", sub: "What this device is doing".into(), pages: tv::names(&NAMES), page: page(a), left: tv::list(Column::new().push(now)), right: Some(right), hints: vec![("A", "Details"), ("X", "End task"), ("Y", "Sort")], toast: a.look.toast, said: a.err.clone() }
     })
 }

@@ -161,14 +161,15 @@ fn devices_page(a: &App, fit: Fit) -> Parts<'_> {
     for (i, d) in a.devs.iter().enumerate() {
         c = c.push(tv::line2(&p, fit, f == i, d.name.clone(), d.sub.clone(), tv::value(&p, fit, if d.name == a.dev { "picked" } else { "" })));
     }
-    c = c.push(tv::sep(&p, fit, format!("{} · for {}", a.dev, a.preset)));
+    // right (board 18): the picked device's buttons for this profile, then Change it and Press to find
+    let mut m = Column::new().spacing(8.0).push(tv::label(&p, fit, &format!("{} · for {}", a.dev, a.preset)));
     for (j, ch) in a.changes.iter().enumerate() {
         let what = ir::out_words(&ch.out, |id| a.macro_name(id));
         let here = a.picked == Some(ch.ctl);
-        c = c.push(tv::line(&p, fit, f == a.devs.len() + j || (here && a.tv_find), ir::ctl_name(ch.ctl), tv::value(&p, fit, what)));
+        m = m.push(tv::line(&p, fit, f == a.devs.len() + j || (here && a.tv_find), ir::ctl_name(ch.ctl), tv::value(&p, fit, format!("→ {what}"))));
     }
     if a.changes.is_empty() {
-        c = c.push(tv::words(&p, fit, "Nothing changed for this device in this profile: X and a press finds a button."));
+        m = m.push(tv::words(&p, fit, "Nothing changed for this device in this profile: X and a press finds a button."));
     }
     let right = match a.editing {
         Some(ctl) => {
@@ -184,7 +185,7 @@ fn devices_page(a: &App, fit: Fit) -> Parts<'_> {
             o = o.push(tv::words(&p, fit, "A uses it · B leaves it as it was"));
             tv::tiles(vec![tv::tile(&p, fit, true, o)])
         }
-        None => tv::tiles(vec![tv::tile(&p, fit, true, column![tv::label(&p, fit, "A button"), tv::buttons(&p, fit, &[("A", "Change it"), ("X", "Press to find")], Some(0)), tv::words(&p, fit, if a.tv_find { "Press it on the device now".to_string() } else { a.said.clone() })].spacing(10.0))]),
+        None => tv::tiles(vec![tv::tile(&p, fit, false, m.push(tv::buttons(&p, fit, &[("A", "Change it"), ("X", "Press to find")], Some(0))).push(tv::words(&p, fit, if a.tv_find { "Press it on the device now".to_string() } else { a.said.clone() })))]),
     };
     let hints = if a.editing.is_some() { vec![("A", "Use it"), ("Y", "Keyboard")] } else { vec![("A", "Change"), ("X", "Find a key"), ("Y", "Profile")] };
     (tv::list(c), Some(right), hints)

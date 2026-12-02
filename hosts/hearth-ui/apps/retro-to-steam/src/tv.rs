@@ -9,7 +9,7 @@ use crate::{rom, App, Dlg, Msg};
 use hearth_oss_kit_a::pad::Button as P;
 use hearth_oss_kit_a::tv::{self, Did, Fit, Frame};
 use hearth_oss_kit_a::{rgb, E};
-use iced::widget::{column, Column, Row};
+use iced::widget::{column, container, Column, Row};
 use iced::{Length, Task};
 
 const NAMES: [&str; 4] = ["Games", "Art", "Consoles", "Settings"];
@@ -110,38 +110,58 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
 
 type Parts<'a> = (E<'a, Msg>, Option<E<'a, Msg>>, Vec<(&'static str, &'static str)>);
 
+/// The picked game's art (board 22): Cover, Hero and Logo, which picture of how many, then Add to Steam.
 fn art_tile<'a>(a: &'a App, fit: Fit) -> E<'a, Msg> {
     let p = a.p;
     let Some(g) = a.picked_game() else { return tv::tile(&p, fit, false, tv::words(&p, fit, "Pick a game.")) };
-    let h = if fit.compact { 120.0 } else { 170.0 };
-    let mut r = Row::new().spacing(10.0);
+    let mut c = Column::new().spacing(8.0).push(tv::label(&p, fit, &a.name_of(g)));
     for k in SHOWN {
-        r = r.push(column![crate::view::art_box(a, g, k, Length::Fill, h, None, 12.0, false), tv::words(&p, fit, match k {
+        let n = a.cands(g, k).len();
+        let at = a.pick_of(g, k) + 1;
+        let name = match k {
             Kind::Grid => "Cover",
             Kind::Hero => "Hero",
             _ => "Logo",
-        })]
-        .spacing(6.0)
-        .width(Length::FillPortion(1)));
+        };
+        c = c.push(tv::line(&p, fit, false, name, tv::choice(&p, fit, if n == 0 { "none found".to_string() } else { format!("{at} of {n}") })));
     }
     let in_steam = a.in_steam(g);
-    tv::tile(&p, fit, true, column![
-        tv::label(&p, fit, &a.name_of(g)),
-        r,
-        tv::buttons(&p, fit, &[("A", if in_steam { "In Steam" } else { "Add to Steam" }), ("Y", "What it adds")], Some(0)),
-        tv::words(&p, fit, "◀ ▶ the next cover · A adds every new game here · X takes them out"),
-    ]
-    .spacing(10.0))
+    let (_, _, new, _) = a.counts();
+    let all = format!("Add all {new}");
+    c = c.push(tv::buttons(&p, fit, &[("A", if in_steam { "In Steam" } else { "Add to Steam" }), ("Y", all.as_str())], Some(0)));
+    c = c.push(tv::words(&p, fit, "◀ ▶ the next cover · X takes them out"));
+    tv::tile(&p, fit, false, c)
 }
+
+/// Tiles in a row on the Games page.
+const COLS: usize = 3;
 
 fn games_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
     let (all, _, new, _) = a.counts();
-    let mut c = Column::new().push(tv::label(&p, fit, &format!("{all} games found · {new} not in Steam yet")));
-    for (i, g) in a.shown_games().iter().enumerate() {
-        c = c.push(tv::line2(&p, fit, a.look.focus == i, a.name_of(g), format!("{} · {}", g.system, g.year), tv::value(&p, fit, if a.in_steam(g) { "In Steam" } else { "New" })));
+    // board 22: the games as their covers, three to a row, the picked one ringed
+    let h = if fit.compact { 120.0 } else { 170.0 };
+    let games = a.shown_games();
+    let mut c = Column::new().spacing(12.0).push(tv::label(&p, fit, &format!("{all} games found · {new} not in Steam yet")));
+    for (ri, chunk) in games.chunks(COLS).enumerate() {
+        let mut r = Row::new().spacing(12.0);
+        for (j, g) in chunk.iter().enumerate() {
+            let i = ri * COLS + j;
+            let sel = a.look.focus == i;
+            let label = format!("{}\n{} · {}", a.name_of(g), g.system, if a.in_steam(g) { "in Steam" } else { "new" });
+            let b: E<'_, Msg> = container(crate::view::art_box(a, g, Kind::Grid, Length::Fill, h, Some(label), 14.0, false))
+                .width(Length::FillPortion(1))
+                .padding(if sel { 3.0 } else { 0.0 })
+                .style(hearth_ui::ui::boxed(if sel { p.accent } else { iced::Color::TRANSPARENT }, p.r(14.0), None))
+                .into();
+            r = r.push(if sel { hearth_ui::follow::focused(b) } else { b });
+        }
+        for _ in chunk.len()..COLS {
+            r = r.push(iced::widget::Space::new().width(Length::FillPortion(1)));
+        }
+        c = c.push(r);
     }
-    (tv::list(c), Some(tv::tiles(vec![art_tile(a, fit)])), vec![("A", "Add"), ("Y", "Add all"), ("◀ ▶", "Art")])
+    (tv::list(Column::new().push(tv::tile(&p, fit, false, c))), Some(tv::tiles(vec![art_tile(a, fit)])), vec![("A", "Add"), ("Y", "Add all"), ("◀ ▶", "Art")])
 }
 
 fn art_page(a: &App, fit: Fit) -> Parts<'_> {

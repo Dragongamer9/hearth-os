@@ -121,6 +121,8 @@ struct App {
     /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
     look: hearth_oss_kit_a::tv::Look,
     tv_page: usize,
+    /// Today page (board 11): true while the Today tile is picked (◀), false on the device list (▶).
+    tv_today: bool,
 }
 
 fn this_pc() -> String {
@@ -187,6 +189,7 @@ impl App {
                 Some("lists") => 3,
                 _ => 0,
             },
+            tv_today: false,
         };
         (a, t)
     }
@@ -305,7 +308,7 @@ fn update(app: &mut App, m: Msg) -> Task<Msg> {
             if a_.paused_left() > 0 {
                 return a_.change(a(&["ads-pause", "0"]), Some(("POST", "/api/dns/blocking".into(), Some(json!({"blocking": true})))), "Blocking again.");
             }
-            return a_.change(a(&["ads-pause", "300"]), Some(("POST", "/api/dns/blocking".into(), Some(json!({"blocking": false, "timer": 300})))), "Paused for 5 minutes: it blocks again by itself.");
+            return a_.change(a(&["ads-pause", "600"]), Some(("POST", "/api/dns/blocking".into(), Some(json!({"blocking": false, "timer": 600})))), "Paused for 10 minutes: it blocks again by itself.");
         }
         Msg::TurnOn(on) => {
             let v = if on { "on" } else { "off" };
@@ -710,7 +713,7 @@ const BLOCKS: &[PageDef] = &[
 const KIT: Kit = Kit {
     name: "Shield",
     buttons: &[
-        tile("pause", "Pause 5 min", G::Clock),
+        tile("pause", "Pause 10 min", G::Clock),
         tile("today", "Today", G::Pulse),
         tile("devices", "Devices", G::Users),
         tile("log", "What was asked", G::List),
@@ -796,7 +799,7 @@ fn view(a: &App) -> E<'_, Msg> {
     } else {
         tag(&p, format!("On · runs on the {}", a.server), Tag::Ok)
     };
-    let pause = if left > 0 { chip(&p, "Block again", Some(Msg::Pause)) } else { chip(&p, "Pause 5 min", if a.d.on { Some(Msg::Pause) } else { None }) };
+    let pause = if left > 0 { chip(&p, "Block again", Some(Msg::Pause)) } else { chip(&p, "Pause 10 min", if a.d.on { Some(Msg::Pause) } else { None }) };
     let bar = kit::title_bar(
         &p,
         "SH",

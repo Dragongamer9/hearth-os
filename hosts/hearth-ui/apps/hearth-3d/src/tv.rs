@@ -128,16 +128,22 @@ fn objects<'a>(a: &'a App, fit: Fit, sel: bool) -> Column<'a, Msg> {
 fn model_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
     let n = a.scene.objects.len();
-    let mut right = objects(a, fit, true);
+    // right (board 15): the scene in its own tile (its list scrolls), then the picked object's tile: Move, Turn and
+    // Size with the stick that does it, Pick and Render
+    let rows_shown = if fit.compact { 4.0 } else { 6.0 };
+    let scene = tv::tile(&p, fit, false, iced::widget::scrollable(objects(a, fit, true).spacing(8.0)).height(Length::Fixed(rows_shown * (if fit.compact { 60.0 } else { 66.0 }) + 30.0)));
+    let mut tiles = vec![scene];
     if let Some(o) = a.picked_obj() {
-        right = right.push(tv::sep(&p, fit, o.name.clone()));
+        let sticks = ["LS", "LT + LS", "RT + LS"];
         let vals = [format!("{:.2}, {:.2}, {:.2}", o.loc[0], o.loc[1], o.loc[2]), format!("{:.0}°", o.rot[2]), format!("{:.2}", o.scale[0])];
+        let mut c = Column::new().spacing(8.0).push(tv::label(&p, fit, &o.name));
         for (j, g) in GRABS.iter().enumerate() {
-            right = right.push(tv::line(&p, fit, a.look.focus == n + j, *g, tv::choice(&p, fit, vals[j].clone())));
+            c = c.push(tv::line(&p, fit, a.look.focus == n + j, *g, row![t(vals[j].clone(), fit.s(13.0), p.muted), tv::value(&p, fit, sticks[j])].spacing(14.0).align_y(iced::Center)));
         }
-        right = right.push(tv::buttons(&p, fit, &[("A", "Pick"), ("Y", "Render")], Some(0)));
+        c = c.push(tv::buttons(&p, fit, &[("A", "Pick"), ("Y", "Render")], Some(1)));
+        tiles.push(tv::tile(&p, fit, false, c));
     }
-    (view_tile(a, fit), Some(tv::list(right)), vec![("A", "Pick"), ("RS", "Orbit"), ("Y", "Render")])
+    (view_tile(a, fit), Some(tv::tiles(tiles)), vec![("A", "Pick"), ("RS", "Orbit"), ("Y", "Render")])
 }
 
 fn scene_page(a: &App, fit: Fit) -> Parts<'_> {

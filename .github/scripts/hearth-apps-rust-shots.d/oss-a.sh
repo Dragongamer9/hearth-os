@@ -74,6 +74,8 @@ SHOT_WAIT=3.5 oss oss-a-03-overlay hearth-overlay "$OV"
 SHOT_WAIT=3.5 oss oss-a-03-overlay-forza hearth-overlay "$OV" --game wine-ForzaHorizon5.conf
 # its controller view (board controller-views/23-overlay): What shows, Where, Look, Limit, Keys, then What shows at a
 # handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+# the controller view fills the screen like the other apps' (the floating window above was for the picture over a game)
+swaymsg 'for_window [app_id="hearth-overlay"] floating disable' >/dev/null 2>&1
 SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-1-what-shows hearth-overlay "$OV" --controller
 SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-2-where hearth-overlay "$OV" --controller --tv-page where
 SHOT_WAIT=3.5 oss oss-a-03-overlay-tv-3-look hearth-overlay "$OV" --controller --tv-page look

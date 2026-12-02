@@ -137,7 +137,7 @@ fn device_page(a: &App, fit: Fit) -> Parts<'_> {
             let games: Vec<String> = a.scan.picks.iter().filter(|pk| pk.runs == v.name || pk.runs == v.id).take(3).map(|pk| pk.name.clone()).collect();
             let used = if n == 0 { "No game uses it yet.".to_string() } else if games.is_empty() { format!("Used by {n} games.") } else { format!("Used by {n} games, including {}.", games.join(", ")) };
             let ask = a.tv_confirm.as_deref() == Some(v.id.as_str());
-            tv::tiles(vec![tv::tile(
+            Some(tv::tile(
                 &p,
                 fit,
                 true,
@@ -147,10 +147,26 @@ fn device_page(a: &App, fit: Fit) -> Parts<'_> {
                     tv::buttons(&p, fit, &[("A", if v.id == def { "The default" } else { "Make default" }), ("X", if ask { "X again removes it" } else { "Remove" })], Some(0)),
                 ]
                 .spacing(10.0),
-            )])
+            ))
         }
-        None => tv::tiles(vec![]),
+        None => None,
     };
+    // under it (board 08): Get more, the newest of each kind not on this device yet (Y opens the Get more page)
+    let mut more = Column::new().spacing(8.0).push(tv::label(&p, fit, "Get more"));
+    let mut n = 0;
+    for (fam, rs) in a.rels.iter().enumerate() {
+        if let Some(rel) = rs.iter().find(|rel| !a.scan.vers.iter().any(|v| v.name == rel.name || v.id == rel.tag)) {
+            more = more.push(tv::line(&p, fit, false, rel.name.clone(), tv::value(&p, fit, format!("{} · {} · GET", FAMILIES[fam].tab, rel.day))));
+            n += 1;
+        }
+        if n == 3 {
+            break;
+        }
+    }
+    if n == 0 {
+        more = more.push(tv::words(&p, fit, if a.rels.iter().all(|r| r.is_empty()) { "Looking for new versions…" } else { "You have the newest of each." }));
+    }
+    let right = tv::tiles(right.into_iter().chain([tv::tile(&p, fit, false, more)]).collect());
     (tv::list(c), Some(right), vec![("A", "Pick"), ("X", "Remove"), ("Y", "Get")])
 }
 

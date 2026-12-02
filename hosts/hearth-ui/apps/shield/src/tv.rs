@@ -7,14 +7,14 @@ use crate::{App, Msg};
 use hearth_oss_kit_a::pad::Button as P;
 use hearth_oss_kit_a::tv::{self, Did, Fit, Frame};
 use hearth_oss_kit_a::{commas, rgb, E};
-use iced::widget::{column, Column};
-use iced::Task;
+use iced::widget::{column, container, row, Column, Row, Space};
+use iced::{Length, Task};
 
 const NAMES: [&str; 4] = ["Today", "Devices", "Asked", "Lists"];
 
 fn rows(a: &App) -> usize {
     match a.tv_page {
-        0 => a.d.top.len(),
+        0 => a.d.devices.len(),
         1 => a.d.devices.len(),
         2 => a.d.log.len(),
         _ => a.d.lists.len() + 1,
@@ -45,7 +45,20 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
 fn act(a: &mut App, b: P) -> Task<Msg> {
     let f = a.look.focus;
     match (a.tv_page, b) {
-        (0, P::A) => crate::update(a, Msg::Pause),
+        (0, P::Left) => {
+            a.tv_today = true;
+            Task::none()
+        }
+        (0, P::Right) => {
+            a.tv_today = false;
+            Task::none()
+        }
+        (0, P::A) if a.tv_today || a.d.devices.is_empty() => crate::update(a, Msg::Pause),
+        // A Pick (board 11): the device opens on Devices, picked
+        (0, P::A) => {
+            a.tv_page = 1;
+            Task::none()
+        }
         (0, P::X) => {
             let on = a.d.on;
             crate::update(a, Msg::TurnOn(!on))
@@ -92,34 +105,56 @@ fn pct(a: u64, b: u64) -> u64 {
     }
 }
 
+/// The day by the hour (board 11): a bar for each hour, the newest lit.
+fn hours<'a>(a: &App, fit: Fit) -> E<'a, Msg> {
+    let p = a.p;
+    let h = if fit.compact { 64.0 } else { 110.0 };
+    let hs = &a.d.hours;
+    let max = hs.iter().map(|(x, b)| x + b).max().unwrap_or(0).max(1) as f32;
+    let mut r = Row::new().spacing(5.0).align_y(iced::Alignment::End).height(Length::Fixed(h));
+    for (i, (x, b)) in hs.iter().enumerate() {
+        let v = (*x + *b) as f32 / max;
+        let last = i + 1 == hs.len();
+        let c = if last { p.accent } else { hearth_ui::Pal::mix(p.panel, p.text, 0.10) };
+        r = r.push(container(Space::new()).width(Length::Fill).height(Length::Fixed((v * h).max(4.0))).style(hearth_ui::ui::boxed(c, 3.0, None)));
+    }
+    if hs.is_empty() {
+        return tv::words(&p, fit, "The day's hours show here once Shield has counted a few.");
+    }
+    r.into()
+}
+
 fn today_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
     let d = &a.d;
     let paused = a.paused_left() > 0;
-    let state = if !d.on { "Off: nothing is blocked".to_string() } else if paused { format!("Paused · {} min left", (a.paused_left() + 59) / 60) } else { "On".to_string() };
+    let state = if !d.on { " · off: nothing is blocked".to_string() } else if paused { format!(" · paused, {} min left", (a.paused_left() + 59) / 60) } else { String::new() };
+    let green = iced::Color::from_rgb8(0x6b, 0xd3, 0x8a);
+    let num = |n: String, sub: String, c: iced::Color| column![hearth_ui::ui::tb(n, fit.s(34.0), c), hearth_ui::ui::t(sub, fit.s(13.0), p.muted)].spacing(0.0);
+    // left (board 11): today, asked and blocked, the day by the hour, Pause and Turn off
+    let side = a.tv_today || d.devices.is_empty();
     let today = tv::tile(
         &p,
         fit,
-        true,
+        side,
         column![
             tv::label(&p, fit, "Today"),
-            tv::big(&p, fit, format!("{} asked", commas(d.asked))),
-            tv::words(&p, fit, format!("{} blocked · {}% · {state}", commas(d.blocked), pct(d.blocked, d.asked))),
-            tv::meter(&p, pct(d.blocked, d.asked) as f32 / 100.0),
-            tv::buttons(&p, fit, &[("A", if paused { "Block again" } else { "Pause 5 min" }), ("X", if d.on { "Turn off" } else { "Turn on" })], Some(0)),
+            row![num(commas(d.asked), "asked".into(), p.text), num(commas(d.blocked), format!("blocked · {}%{state}", pct(d.blocked, d.asked)), green)].spacing(36.0),
+            hours(a, fit),
+            tv::buttons(&p, fit, &[("A", if paused { "Block again" } else { "Pause 10 min" }), ("X", if d.on { "Turn off" } else { "Turn on" })], None),
         ]
-        .spacing(10.0),
+        .spacing(14.0),
     );
-    let mut top = Column::new().push(tv::label(&p, fit, "Blocked the most"));
-    for (i, (dom, who, n)) in d.top.iter().enumerate() {
-        top = top.push(tv::line2(&p, fit, a.look.focus == i, dom.clone(), who.clone(), tv::value(&p, fit, commas(*n))));
-    }
-    let left = tv::list(Column::new().push(today).push(top));
+    let left = tv::list(Column::new().push(today));
+    // right (board 11): every device, what it asked and how much of it was blocked
     let mut devs = Column::new().spacing(8.0).push(tv::label(&p, fit, "Devices"));
-    for dv in d.devices.iter().take(6) {
-        devs = devs.push(tv::kv(&p, fit, dv.name.clone(), dv.state.clone()));
+    for (i, dv) in d.devices.iter().enumerate() {
+        devs = devs.push(tv::line(&p, fit, !side && a.look.focus == i, dv.name.clone(), tv::value(&p, fit, format!("{} · {}%", commas(dv.asked), pct(dv.blocked, dv.asked)))));
     }
-    (left, Some(tv::tiles(vec![tv::tile(&p, fit, false, devs)])), vec![("A", "Pause"), ("X", "Off"), ("Y", "Rules")])
+    if d.devices.is_empty() {
+        devs = devs.push(tv::words(&p, fit, "No devices seen yet."));
+    }
+    (left, Some(tv::tiles(vec![tv::tile(&p, fit, false, devs)])), vec![("A", if side { "Pause" } else { "Pick" }), ("X", "Off"), ("Y", "Rules")])
 }
 
 fn devices_page(a: &App, fit: Fit) -> Parts<'_> {

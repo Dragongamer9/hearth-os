@@ -162,13 +162,32 @@ fn friends_page(a: &App, fit: Fit) -> Parts<'_> {
     }
     let field = text_input("A code from their PC", &a.code).id(CODE).on_input(Msg::Code).on_submit(Msg::Join).size(fit.s(18.0)).padding(12.0);
     c = c.push(tv::item(&p, fit, a.look.focus == fr.len(), field));
+    // board 27: the PCs and who's connected now on the left; the picked PC's card on the right (its screen, what you
+    // may do on it, Ask before connecting, Connect)
     let conn = a.data.get("connected").filter(|c| !c.is_null()).map(|c| gs(c, "name"));
-    let mut right = vec![tv::tile(&p, fit, false, column![tv::label(&p, fit, "Connected now"), tv::words(&p, fit, match &conn { Some(n) => format!("To {n} · X disconnects"), None => "Nobody is connected to this PC".into() })].spacing(8.0))];
-    if let Some(x) = fr.get(a.look.focus) {
+    let now = tv::tile(&p, fit, false, column![tv::label(&p, fit, "Connected now"), tv::words(&p, fit, match &conn { Some(n) => format!("To {n} · X disconnects"), None => "Nobody is connected to this PC".into() })].spacing(8.0));
+    let left = tv::list(Column::new().spacing(16.0).push(tv::tile(&p, fit, false, c.spacing(8.0))).push(now));
+    let right = fr.get(a.look.focus).map(|x| {
         let ask = x.get("ask").and_then(Value::as_bool) == Some(true);
-        right.insert(0, tv::tile(&p, fit, true, column![tv::label(&p, fit, &gs(x, "name")), tv::words(&p, fit, if ask { "Asks before connecting" } else { "Lets you straight in" }), tv::buttons(&p, fit, &[("A", "Connect"), ("X", "Disconnect")], Some(0)), tv::words(&p, fit, "☰ removes it")].spacing(10.0)));
-    }
-    (tv::list(c), Some(tv::tiles(right)), vec![("A", "Connect"), ("X", "Disconnect"), ("Y", "Limits")])
+        let online = gb(x, "online");
+        let g = iced::gradient::Linear::new(iced::Radians(2.4)).add_stop(0.0, rgb("#2f6fd6")).add_stop(1.0, rgb("#16306e"));
+        let screen = iced::widget::container(iced::widget::Space::new()).width(iced::Length::Fill).height(iced::Length::Fixed(if fit.compact { 90.0 } else { 140.0 })).style(move |_: &iced::Theme| iced::widget::container::Style {
+            background: Some(if online { iced::Background::Gradient(iced::Gradient::Linear(g)) } else { iced::Background::Color(hearth_ui::Pal::mix(p.panel, iced::Color::BLACK, 0.3)) }),
+            border: iced::Border { radius: 12.0.into(), ..Default::default() },
+            ..Default::default()
+        });
+        let what = if gs(x, "what") == "games" { "Games only" } else { "Whole desktop" };
+        tv::tiles(vec![tv::tile(&p, fit, false, column![
+            tv::label(&p, fit, &gs(x, "name")),
+            screen,
+            tv::big(&p, fit, gs(x, "name")),
+            tv::words(&p, fit, format!("{what} · {}", if online { "online" } else { "offline" })),
+            tv::line(&p, fit, false, "Ask before connecting", tv::on_off::<Msg>(&p, ask)),
+            tv::buttons(&p, fit, &[("A", "Connect"), ("X", "Disconnect")], Some(0)),
+            tv::words(&p, fit, "☰ removes it"),
+        ].spacing(10.0))])
+    });
+    (left, right, vec![("A", "Connect"), ("X", "Disconnect"), ("Y", "Limits")])
 }
 
 fn people_page(a: &App, fit: Fit, limits: bool) -> Parts<'_> {

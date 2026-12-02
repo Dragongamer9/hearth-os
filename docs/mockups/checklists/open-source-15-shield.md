@@ -12,7 +12,7 @@ Board: Hearth Shield (Pi-hole/AdGuard Home): ads and trackers blocked for every 
 ## Every part of the board
 - [x] Title bar: the SH mark, Hearth Shield, "· ads and trackers blocked for every device at home" (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/shield/src/main.rs: "ads and trackers blocked for every device at home"
 - [x] ON · RUNS ON THE NVIDIA PC tag (Paused · n min left, Off) (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/shield/src/main.rs: "On · runs on the {}"
-- [x] Pause 5 min (and Block again) (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/shield/src/main.rs: "\"Pause 5 min\""
+- [x] Pause 10 min (and Block again) (the owner, Dec 2, 2026: 10 minutes, as on the controller view's board; it was 5) — hosts/hearth-ui/apps/shield/src/main.rs: "\"Pause 10 min\""
 - [x] Minimize, maximize and close (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/oss-kit/kit.rs: "ui::G::Minimize"
 - [x] Side: Today, Devices 11, What was asked live, Block lists 6, Always allow 14, Always block 9, Family rules, Settings (each its own page) (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/shield/src/main.rs: "item(Page::Family, \"Family rules\""
 - [x] HOW IT WORKS and its words (CI pictures shield-1…10; needs testing on a device) — hosts/hearth-ui/apps/shield/src/main.rs: "as the address book for the whole house, so every device is covered, even ones you can't install apps on."
