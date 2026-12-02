@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 106,
+  "serial": 107,
   "apps": [
     {
       "id": "command-center",
@@ -1144,18 +1144,15 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.3/hearth-mods-1.18.3.tar.gz",
-        "sha256": "5e5e37c8bfb8bba2bec4f08ae1e0afa0cbd3a218bcb47f32ef977474ba514a44",
-        "size": 12684362,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.4/hearth-mods-1.18.4.tar.gz",
+        "sha256": "c68724d567857dbf79a2c115626bd1b03b16dc5c3d296d80a5e2cae9a7c907f1",
+        "size": 12683840,
         "notes": [
-          "Paste the key: copy your Nexus Mods (or mod.io, CurseForge) key and press it once",
-          "Type the key and A on a text box open the on-screen keyboard",
-          "The controller view comes on by itself when you use a controller, and goes back with the mouse or touch",
-          "Only the app in front reacts to the controller",
-          "The page scrolls with what's picked"
+          "The controller view fits handhelds like the ROG Ally and Legion Go: the list, then Play modded and Health; what a carried mod wins and loses shows while you move it",
+          "Smaller screens drop the side column"
         ]
       }
     },
