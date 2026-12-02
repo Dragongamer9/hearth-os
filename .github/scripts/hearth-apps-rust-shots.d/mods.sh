@@ -52,6 +52,10 @@ mm mods-07-game-mode "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen
 swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
 mm mods-07b-handheld "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen
 mm mods-07c-handheld-carrying "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen --lift
+# every page in the controller view (the owner: it does all the mouse one does): Accounts, Settings, Downloads
+HEARTH_SHOT_NAV=2 mm mods-07e-handheld-accounts "$MM" --page accounts --fullscreen
+HEARTH_SHOT_NAV=3 mm mods-07f-handheld-settings "$MM" --game steam:489830 --page settings --fullscreen
+mm mods-07g-handheld-modlists "$MM" --page modlists --fullscreen
 swaymsg output HEADLESS-1 resolution 1600x900 scale 1 >/dev/null 2>&1; sleep 1
 mm mods-07d-1600 "$MM" --game steam:489830 --mod "Noble Skyrim" --fullscreen
 swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1

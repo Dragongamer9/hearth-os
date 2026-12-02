@@ -74,6 +74,15 @@ pub fn chip<'a>(p: &Pal, label: impl Into<String>, kind: Ch, size: Sz, on: Optio
     }
 }
 
+/// A segmented choice (k::seg's look) whose every choice is a place the controller can reach.
+pub fn seg<'a>(p: &Pal, items: Vec<(String, bool, Msg)>) -> E<'a, Msg> {
+    let mut r = iced::widget::Row::new().spacing(4.0).align_y(iced::Center);
+    for (l, on, m) in items {
+        r = r.push(chip(p, l, if on { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(m)));
+    }
+    r.into()
+}
+
 pub fn click<'a>(el: impl Into<E<'a, Msg>>, on: Option<Msg>) -> E<'a, Msg> {
     match on {
         Some(m) => {

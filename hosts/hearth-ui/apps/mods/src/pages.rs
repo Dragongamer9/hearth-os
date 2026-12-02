@@ -450,7 +450,7 @@ fn mods_card(a: &App) -> E<'static, Msg> {
     .align_y(iced::Center);
     let filters = row![
         container(crate::nav::field(k::input(&p, &format!("⌕ Filter {total} mods"), &a.filter_text, Msg::FilterText), "mods-filter", "Filter")).width(Length::Fill),
-        k::seg(&p, vec![("All".into(), a.filter == 0, Msg::Filter(0)), ("On".into(), a.filter == 1, Msg::Filter(1)), ("Off".into(), a.filter == 2, Msg::Filter(2)), (format!("Conflicts {conflicts}"), a.filter == 3, Msg::Filter(3)), (format!("Updates {ups}"), a.filter == 4, Msg::Filter(4))])
+        crate::nav::seg(&p, vec![("All".into(), a.filter == 0, Msg::Filter(0)), ("On".into(), a.filter == 1, Msg::Filter(1)), ("Off".into(), a.filter == 2, Msg::Filter(2)), (format!("Conflicts {conflicts}"), a.filter == 3, Msg::Filter(3)), (format!("Updates {ups}"), a.filter == 4, Msg::Filter(4))])
     ]
     .spacing(8.0)
     .align_y(iced::Center);
@@ -569,7 +569,7 @@ fn lens_card(a: &App) -> E<'static, Msg> {
     let wins = files.iter().filter(|f| f["status"] == "wins").count();
     let loses = files.iter().filter(|f| f["status"] == "loses").count();
     let alone = files.iter().filter(|f| f["status"] == "alone").count();
-    let mut c = Column::new().spacing(5.0).push(heading(&p, format!("Conflict lens · {}", ui::fit(&name, 24)), k::seg(&p, vec![("Files".into(), a.lens_tab == 0, Msg::LensTab(0)), ("Mods".into(), a.lens_tab == 1, Msg::LensTab(1))])));
+    let mut c = Column::new().spacing(5.0).push(heading(&p, format!("Conflict lens · {}", ui::fit(&name, 24)), crate::nav::seg(&p, vec![("Files".into(), a.lens_tab == 0, Msg::LensTab(0)), ("Mods".into(), a.lens_tab == 1, Msg::LensTab(1))])));
     c = c.push(row![k::tag::<Msg>(&p, format!("Wins {} files", commas(wins as u64)), Tag::Ok), k::tag::<Msg>(&p, format!("Loses {}", commas(loses as u64)), Tag::Bad), k::tag::<Msg>(&p, format!("Alone {}", commas(alone as u64)), Tag::Dk)].spacing(6.0));
     // by mod: whom it beats and loses to, with file counts
     let mut by: std::collections::BTreeMap<(bool, String), usize> = std::collections::BTreeMap::new();
@@ -642,7 +642,7 @@ fn folder_card(a: &App) -> E<'static, Msg> {
         let m = a.detail.s["deploy"].as_str().unwrap_or("hardlink");
         vec![("Links".into(), m == "hardlink", Msg::DeployMode("hardlink")), ("Copies".into(), m == "copy", Msg::DeployMode("copy")), ("A layer".into(), m == "overlay", Msg::DeployMode("overlay"))]
     };
-    let modes = row![t("Mods go in as", 12.0, p.text), k::fill(), k::seg(&p, modes)].align_y(iced::Center);
+    let modes = row![t("Mods go in as", 12.0, p.text), k::fill(), crate::nav::seg(&p, modes)].align_y(iced::Center);
     k::card_fit(&p, column![heading(&p, "The game folder", k::tag(&p, "Never touched", Tag::Ok)), k::para(p.muted, words, 11.0), kvl(&p, "Game files changed", "0", k::GREEN), kvl(&p, "Written by the game last time", format!("{ow} files → Overwrite"), p.muted), modes].spacing(6.0))
 }
 
@@ -1003,7 +1003,7 @@ fn picked_card(a: &App, hits: &[sources::Hit]) -> E<'static, Msg> {
         c = c.push(row![k::mu1::<Msg>(&p, format!("Also on: {names} ({} there too) ·", crate::sync::short(&h.game)), 11.0), crate::nav::click(t(" Add there as well", 11.0, p.accent), Some(Msg::AlsoAdd))].align_y(iced::Center));
     }
     if !h.files.is_empty() {
-        c = c.push(k::cap(&p, "Which file")).push(k::seg(&p, h.files.iter().enumerate().take(4).map(|(i, f)| (ui::fit(&f.0, 22), i == a.find_file, Msg::FindFile(i))).collect()));
+        c = c.push(k::cap(&p, "Which file")).push(crate::nav::seg(&p, h.files.iter().enumerate().take(4).map(|(i, f)| (ui::fit(&f.0, 22), i == a.find_file, Msg::FindFile(i))).collect()));
     }
     let more_mods = h.needs.iter().filter(|nd| { let l = nd.to_lowercase(); !mine.iter().any(|m| m.contains(&l) || (l.contains(m.as_str()) && m.len() > 4)) }).count();
     let install_words = if more_mods == 0 { "Install".to_string() } else { format!("Install · {more_mods} more mod{} with it", if more_mods == 1 { "" } else { "s" }) };
@@ -1172,13 +1172,13 @@ fn how_card(a: &App) -> E<'static, Msg> {
     };
     let sw = |label: &str, key: &'static str, d: bool| -> E<'static, Msg> {
         let on = a.setting(key, d);
-        row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center).into()
+        crate::nav::click(row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center), Some(Msg::Setting(key, !on)))
     };
     let mut c = Column::new().spacing(8.0).push(k::h2::<Msg>(&p, "How updates work"));
-    c = c.push(row![t("Check for updates", 12.0, p.text), k::fill(), k::seg(&p, vec![("Never".into(), every == 0, Msg::CheckEvery(0)), ("Every night".into(), every == 1, Msg::CheckEvery(1)), ("When I open it".into(), every == 2, Msg::CheckEvery(2))])].align_y(iced::Center));
+    c = c.push(row![t("Check for updates", 12.0, p.text), k::fill(), crate::nav::seg(&p, vec![("Never".into(), every == 0, Msg::CheckEvery(0)), ("Every night".into(), every == 1, Msg::CheckEvery(1)), ("When I open it".into(), every == 2, Msg::CheckEvery(2))])].align_y(iced::Center));
     c = c.push(sw("Install updates by themselves", "autoInstall", false)).push(sw("Tell me on the Ally and the TV", "tellDevices", true));
     let days = a.settings["keepSnapshots"].as_u64().unwrap_or(60);
-    c = c.push(row![t("Keep snapshots", 12.0, p.text), k::fill(), k::seg(&p, vec![("30 days".into(), days == 30, Msg::KeepSnaps(0)), ("60 days".into(), days == 60, Msg::KeepSnaps(1)), ("90 days".into(), days == 90, Msg::KeepSnaps(2))]), k::mu1::<Msg>(&p, " · up to 20 GB", 11.0)].align_y(iced::Center)).push(sw("Old versions kept on the home server", "keepOld", true));
+    c = c.push(row![t("Keep snapshots", 12.0, p.text), k::fill(), crate::nav::seg(&p, vec![("30 days".into(), days == 30, Msg::KeepSnaps(0)), ("60 days".into(), days == 60, Msg::KeepSnaps(1)), ("90 days".into(), days == 90, Msg::KeepSnaps(2))]), k::mu1::<Msg>(&p, " · up to 20 GB", 11.0)].align_y(iced::Center)).push(sw("Old versions kept on the home server", "keepOld", true));
     c = c.push(k::para(p.muted, "Snapshots are tiny: they note what's on and where; mod files are kept once.", 11.0));
     c = c.push(k::cap(&p, "Or go back one mod only"));
     let mods = a.mods();
@@ -1188,7 +1188,7 @@ fn how_card(a: &App) -> E<'static, Msg> {
         for (f, v) in vs.iter().take(3) {
             seg.push((if v.is_empty() { f.clone() } else { v.clone() }, false, Msg::UseVersion(m.clone(), f.clone())));
         }
-        c = c.push(row![tb(ui::fit(m, 22), 12.0, p.text), k::mu1::<Msg>(&p, " · versions kept", 11.0), k::fill(), k::seg(&p, seg)].align_y(iced::Center));
+        c = c.push(row![tb(ui::fit(m, 22), 12.0, p.text), k::mu1::<Msg>(&p, " · versions kept", 11.0), k::fill(), crate::nav::seg(&p, seg)].align_y(iced::Center));
     }
     if a.detail.versions.is_empty() {
         c = c.push(k::mu(&p, "Each mod's older versions are kept when an update replaces it (Replace it, Update): then one mod can go back alone.", 11.0));
@@ -1320,7 +1320,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let send = k::card_fit(&p, column![k::h2::<Msg>(&p, "Send logs"), k::para(p.muted, "Sends this crash log, Proton's log, the mod list and load order, so it can be looked at. Nothing else from the PC.", 11.0), crate::nav::field(k::input(&p, "Note: what you were doing", &a.note, Msg::Note), "mods-note", "Note"), crate::nav::chip(&p, "Send logs", Ch::Acc, Sz::Lg, Some(Msg::SendLogs))].spacing(8.0));
     let sw = |label: &str, key: &'static str, d: bool| -> E<'static, Msg> {
         let on = a.setting(key, d);
-        row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center).into()
+        crate::nav::click(row![t(label.to_string(), 12.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center), Some(Msg::Setting(key, !on)))
     };
     let kind = a.inst()["game"].as_str().unwrap_or("").to_string();
     let get_logger: E<'static, Msg> = match more::crash_logger_page(&kind) {
@@ -1811,7 +1811,7 @@ fn settings_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let sw = |label: &str, key: &'static str, d: bool| -> E<'static, Msg> {
         let on = a.setting(key, d);
-        row![t(label.to_string(), 13.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center).into()
+        crate::nav::click(row![t(label.to_string(), 13.0, p.text), k::fill(), k::switch(&p, on, Some(Msg::Setting(key, !on)))].align_y(iced::Center), Some(Msg::Setting(key, !on)))
     };
     let c = column![
         k::h1::<Msg>(&p, "Settings"),
@@ -1829,6 +1829,9 @@ fn settings_page(a: &App) -> E<'_, Msg> {
 /// a TV or monitor gets board 7 as drawn, side column and all; a smaller screen drops the side column; a handheld
 /// (under 1400 wide: a 1920x1080 handheld at Hearth's 150% is 1280x720) gets the board's own handheld picture: the list, then Play modded and Health in a narrow column,
 /// with the conflict lens only while a mod is carried.
+/// The controller view's pages in its tab bar's order (LB / RB go through them).
+pub const TV_ORDER: &[Page] = &[Page::Game, Page::Find, Page::Updates, Page::Crashes, Page::Describe, Page::Downloads, Page::Modlists, Page::Conversions, Page::Organizer, Page::Accounts, Page::Settings, Page::Every];
+
 pub fn tv(a: &App) -> iced::Element<'_, Msg> {
     iced::widget::responsive(move |sz| tv_at(a, sz.width, sz.height)).into()
 }
@@ -1846,7 +1849,20 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
         (format!("Updates {}", a.updates["updates"].as_array().map(|u| u.len()).unwrap_or(0)), a.page == Page::Updates, Msg::Go(Page::Updates)),
         (format!("Crashes {}", a.detail.crashes.len()), a.page == Page::Crashes, Msg::Go(Page::Crashes)),
         ("Describe it".into(), a.page == Page::Describe, Msg::Go(Page::Describe)),
+        // everything the desktop's sidebar has (the owner, Dec 1: the controller view does all the mouse one does)
+        ("Downloads".into(), a.page == Page::Downloads, Msg::Go(Page::Downloads)),
+        ("Modlists".into(), a.page == Page::Modlists, Msg::Go(Page::Modlists)),
+        ("Conversions".into(), a.page == Page::Conversions, Msg::Go(Page::Conversions)),
+        ("Organizer".into(), a.page == Page::Organizer, Msg::Go(Page::Organizer)),
+        ("Accounts".into(), a.page == Page::Accounts, Msg::Go(Page::Accounts)),
+        ("Settings".into(), a.page == Page::Settings, Msg::Go(Page::Settings)),
+        ("Every game".into(), a.page == Page::Every, Msg::Go(Page::Every)),
     ];
+    // as many tabs as fit, the page you're on among them (LB / RB go through every page)
+    let show = if w >= 1700.0 { 9 } else if w >= 1400.0 { 7 } else { 5 };
+    let cur = tabs.iter().position(|x| x.1).unwrap_or(0);
+    let from = cur.saturating_sub(show / 2).min(tabs.len().saturating_sub(show));
+    let tabs: Vec<(String, bool, Msg)> = tabs.into_iter().skip(from).take(show).collect();
     let pill = |s2: &str| -> E<'static, Msg> { container(tb(s2.to_string(), 12.0, p.bg)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(p.text, 6.0, None)).into() };
     let (tab_sz, tab_pad, tab_gap) = if compact { (15.0, 10.0, 6.0) } else if wide { (18.0, 16.0, 18.0) } else { (16.0, 12.0, 10.0) };
     let mut tabrow = Row::new().spacing(tab_gap).align_y(iced::Center).push(pill("LB"));

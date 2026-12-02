@@ -564,7 +564,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 // the page scrolls with the controller (hearth_ui::follow)
                 _ if list_keys => return pages::pad(a, b),
                 B::Lb | B::Rb => {
-                    let order: Vec<Page> = SECTIONS.iter().map(|x| x.0).collect();
+                    let order: Vec<Page> = if a.tv { pages::TV_ORDER.to_vec() } else { SECTIONS.iter().map(|x| x.0).collect() };
                     let at = order.iter().position(|x| *x == a.page).unwrap_or(0);
                     let next = if b == B::Rb { (at + 1) % order.len() } else { (at + order.len() - 1) % order.len() };
                     a.focus = 0;
