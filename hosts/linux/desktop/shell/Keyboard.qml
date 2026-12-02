@@ -58,10 +58,10 @@ PanelWindow {
         id: imHelper
         command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\"; exit 2", root.imBin]
         running: !root.onKwin
-        stderr: SplitParser { onRead: line => console.log(line) }
+        stderr: SplitParser { onRead: line => console.info(line) }
         // 2: not here (an older Hearth OS or a failed build), 3: another input method has the seat: don't retry
-        onExited: code => { console.log("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && code !== 3) imRestart.start(); }
-        onStarted: console.log("hearth-labwc-im: started " + root.imBin)
+        onExited: code => { console.warn("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && code !== 3) imRestart.start(); }
+        onStarted: console.info("hearth-labwc-im: started " + root.imBin)
     }
     Timer { id: imRestart; interval: 3000; onTriggered: imHelper.running = !root.onKwin }
     Process {
