@@ -11,6 +11,13 @@ export HEARTH_RESMON_HELPER="$RFX" HEARTH_RESMON_PC_FIXTURE="$RPC/atx-desktop.js
 AI="Hearth AI Command Center"
 run resmon-1-overview hearth-resmon 0 "$BIN/hearth-resmon-app" --page overview --tick "$AI"
 run resmon-2-processor hearth-resmon 0 "$BIN/hearth-resmon-app" --page cpu --tick "$AI"
+# The controller view (board controller-views/19-resmon): Your PC, Processor, then Your PC at a handheld's 1920x1080
+# at 150 % (1280 x 720 for the app)
+run resmon-tv-1-your-pc hearth-resmon 0 "$BIN/hearth-resmon-app" --page pc --controller
+run resmon-tv-2-processor hearth-resmon 0 "$BIN/hearth-resmon-app" --page cpu --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run resmon-tv-3-handheld hearth-resmon 0 "$BIN/hearth-resmon-app" --page pc --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 run resmon-3-memory hearth-resmon 0 "$BIN/hearth-resmon-app" --page memory --tick "$AI"
 RESMON_DISK_NAMES=1 run resmon-4-disk hearth-resmon 0 "$BIN/hearth-resmon-app" --page disk
 run resmon-5-network hearth-resmon 0 "$BIN/hearth-resmon-app" --page network

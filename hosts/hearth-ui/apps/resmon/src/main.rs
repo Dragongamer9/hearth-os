@@ -17,6 +17,7 @@
 mod board;
 mod feed;
 mod graph;
+mod tv;
 mod view;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -128,6 +129,10 @@ pub enum Msg {
     Minimize,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 pub struct App {
@@ -172,6 +177,9 @@ pub struct App {
     pub part: String,
     pub part_cursor: String,
     pub have_disks: String,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and how it sorts.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_sort: usize,
 }
 
 pub fn push(h: &mut HashMap<String, VecDeque<f32>>, k: &str, v: f64) {
@@ -244,6 +252,8 @@ impl App {
             part: String::new(),
             part_cursor: String::new(),
             have_disks: String::new(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_sort: 0,
         };
         feed::set_want(a.wants());
         let mut tasks = vec![a.read("hwset", feed::other_cmd("hwset", "")), a.read_pc(false), a.read(
@@ -753,6 +763,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Key(ev) => return key(a, ev),
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
         Msg::Minimize => return win::minimize(),
@@ -864,6 +879,12 @@ fn subscription(a: &App) -> Subscription<Msg> {
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         Subscription::run(feed::stream).map(Msg::Feed),
         iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
     ];
     // The tab's other readings, Mantel's timers, only while the window is seen and not paused.
     if a.live() {
@@ -888,6 +909,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view::view(a), &a.p, &a.describe, Msg::Describe)
 }
 

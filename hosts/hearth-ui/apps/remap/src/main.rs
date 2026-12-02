@@ -15,6 +15,7 @@ mod debs;
 mod ir;
 mod pad;
 mod run;
+mod tv;
 
 use hearth_ui::app::{self, win};
 use hearth_ui::blocks::{bl, PageDef};
@@ -77,6 +78,10 @@ pub enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,6 +123,13 @@ struct App {
     ks: u32,
     /// where each macro is used ("X · BFME II"), worked out when presets change (never per frame)
     used: std::collections::HashMap<String, String>,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), its page, finding a
+    /// button by pressing it (and when it was found), the choice it's on while changing one.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
+    tv_find: bool,
+    tv_found_at: Option<Instant>,
+    tv_opt: usize,
 }
 
 const MACRO_COLOURS: [&str; 6] = ["#ff8a3d", "#5ec8ff", "#9be36b", "#e36bd3", "#ffd36b", "#b04fc8"];
@@ -190,6 +202,15 @@ impl App {
             games: games(),
             ks: ir::keystroke_ms(),
             used: Default::default(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("profiles") => 1,
+                Some("running") => 2,
+                _ => 0,
+            },
+            tv_find: false,
+            tv_found_at: None,
+            tv_opt: 0,
         };
         a.refresh_used();
         a.load_device(app::arg("--profile"));
@@ -431,6 +452,15 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Pressed(code) => {
+            // on the controller view a press is a press (tv.rs), unless X asked to find a button
+            if a.look.on {
+                if !a.tv_find {
+                    return Task::none();
+                }
+                a.tv_find = false;
+                a.tv_found_at = Some(Instant::now());
+                a.said.clear();
+            }
             let c = match code {
                 1000 | 1001 => Ctl::LeftStick,
                 1003 | 1004 => Ctl::RightStick,
@@ -440,7 +470,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 k if k < 1000 => Ctl::Btn(k),
                 _ => return Task::none(),
             };
-            return update(a, Msg::PickCtl(ir::ctl_id(c)));
+            let t = update(a, Msg::PickCtl(ir::ctl_id(c)));
+            if a.look.on {
+                a.tv_opt = 0;
+                return Task::batch([t, update(a, Msg::Edit(ir::ctl_id(c)))]);
+            }
+            return t;
         }
         Msg::Edit(id) => {
             if let Some(c) = ir::ctl_of(&id) {
@@ -730,6 +765,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.installed = ir::installed();
             a.devs = ir::devices();
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1304,7 +1344,15 @@ fn pad_events(path: &String) -> futures::channel::mpsc::UnboundedReceiver<u16> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     if a.recording {
         s.push(iced::keyboard::listen().map(Msg::Key));
     }
@@ -1315,6 +1363,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

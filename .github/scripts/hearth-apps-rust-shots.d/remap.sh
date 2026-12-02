@@ -13,6 +13,14 @@ SHOT_WAIT=3 run remap-1-board hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_
 run remap-2-everywhere hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" "$R" --profile Everywhere
 run remap-3-off hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_RUNNING=0 "$R" --profile "$RON"
 run remap-4-not-installed hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_INSTALLED=0 "$R" --profile "$RON"
+# The controller view (board controller-views/18-remap): Devices, Profiles, Running, then Devices at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=3 run remap-tv-1-devices hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" "$R" --profile "$RON" --controller
+run remap-tv-2-profiles hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" "$R" --profile "$RON" --controller --tv-page profiles
+run remap-tv-3-running hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" "$R" --profile "$RON" --controller --tv-page running
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=3 run remap-tv-4-handheld-devices hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" "$R" --profile "$RON" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=3 run remap-5-edit-layout hearth-remap 0 env XDG_CONFIG_HOME="$RCFG" HEARTH_REMAP_FIXTURE="$RFXF" HEARTH_REMAP_ON="$RON" HEARTH_ARRANGE_OPEN=remap:main HEARTH_ARRANGE_PICK=picture "$R" --profile "$RON"
 # opening it wrote nothing (red flag 9): the fixture's files are as they were made
 python3 "$ROOT/.github/scripts/hearth-apps-rust-shots.d/remap-fixture.py" --check "$RCFG" || echo "::error title=remap::opening Hearth Remap changed its files"
