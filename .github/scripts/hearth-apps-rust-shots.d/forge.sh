@@ -33,6 +33,16 @@ SHOT_WAIT=4 run forge-3-made hearth-forge 0 env $FENV "$FA" --page made
 SHOT_WAIT=4 run forge-4-waiting hearth-forge 0 env $FENV "$FA" --page waiting
 SHOT_WAIT=4 run forge-5-settings hearth-forge 0 env $FENV "$FA" --page settings
 SHOT_WAIT=5 run forge-6-edit-window hearth-forge 0 env $FENV HEARTH_ARRANGE_OPEN=forge:window HEARTH_ARRANGE_PICK=view "$FA"
+# The controller view (board controller-views/01-forge): Make, Your models, Engines, Settings at 1920x1080, then Make
+# and Engines at a handheld's 1920x1080 at 150 % (1280 x 720 for the app: the ROG Ally, the Legion Go S)
+SHOT_WAIT=5 run forge-tv-1-make hearth-forge 0 env $FENV "$FA" --controller
+SHOT_WAIT=4 run forge-tv-2-your-models hearth-forge 0 env $FENV "$FA" --controller --page made
+SHOT_WAIT=4 run forge-tv-3-engines hearth-forge 0 env $FENV "$FA" --controller --page models
+SHOT_WAIT=4 run forge-tv-4-settings hearth-forge 0 env $FENV "$FA" --controller --page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=5 run forge-tv-5-handheld-make hearth-forge 0 env $FENV "$FA" --controller
+SHOT_WAIT=4 run forge-tv-6-handheld-engines hearth-forge 0 env $FENV "$FA" --controller --page models
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # Rig it, Animate it, Your rigged models (boards forge-rig-animate/01-rig, 02-animate, 03-any-body): the Backrooms
 # crawler made 2 minutes ago, as board 1's picker says
 python3 -c 'import json,os,sys,time

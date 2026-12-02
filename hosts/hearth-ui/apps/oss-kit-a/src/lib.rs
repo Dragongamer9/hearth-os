@@ -9,6 +9,8 @@
 //! that touches starting the device), and the safe writers (settings_file.rs, red flag 9).
 
 pub mod need;
+pub mod pad;
+pub mod tv;
 pub mod yaml;
 
 use hearth_ui::describe::Describe;

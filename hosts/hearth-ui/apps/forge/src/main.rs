@@ -14,6 +14,7 @@
 mod forge;
 mod models;
 mod rig;
+mod tv;
 mod view3d;
 
 use forge::{Catalog, Model};
@@ -95,6 +96,11 @@ pub enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going, the words typed there.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
+    WordsTyped(String),
 }
 
 pub struct App {
@@ -129,6 +135,8 @@ pub struct App {
     pub turning: bool,
     pub exported: Option<std::path::PathBuf>,
     pub rg: rig::RigState,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs).
+    pub look: hearth_oss_kit_a::tv::Look,
 }
 
 fn read(p: &std::path::Path) -> Value {
@@ -187,6 +195,7 @@ impl App {
             turning: false,
             exported: None,
             rg: rig::RigState { speed: 1.0, follow: true, ..Default::default() },
+            look: hearth_oss_kit_a::tv::Look::start(),
         };
         a.made = forge::local_made();
         let _ = forge::helper();
@@ -657,6 +666,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             ]);
         }
         Msg::Folder(k, v) => a.set(k, json!(v)),
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
+        Msg::WordsTyped(w) => {
+            a.words = text_editor::Content::with_text(&w);
+        }
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1406,7 +1423,10 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
         iced::event::listen_with(|e, status, _id| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
             iced::Event::Window(iced::window::Event::FileDropped(p)) => Some(Msg::Dropped(p)),
             iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key: iced::keyboard::Key::Character(c), modifiers, .. }) if status == iced::event::Status::Ignored && modifiers.control() && c.as_str() == "v" => Some(Msg::Paste),
             _ => None,
@@ -1426,7 +1446,15 @@ fn subscription(a: &App) -> Subscription<Msg> {
     Subscription::batch(s)
 }
 
+/// The controller view's notice goes after a few seconds.
+pub fn after_toast() -> Task<Msg> {
+    hearth_oss_kit_a::tv::after(6, Msg::ToastOff)
+}
+
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 
