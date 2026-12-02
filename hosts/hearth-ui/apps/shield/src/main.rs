@@ -121,6 +121,8 @@ struct App {
     /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
     look: hearth_oss_kit_a::tv::Look,
     tv_page: usize,
+    /// Today page (board 11): true while the Today tile is picked (◀), false on the device list (▶).
+    tv_today: bool,
 }
 
 fn this_pc() -> String {
@@ -187,6 +189,7 @@ impl App {
                 Some("lists") => 3,
                 _ => 0,
             },
+            tv_today: false,
         };
         (a, t)
     }

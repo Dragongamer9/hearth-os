@@ -98,7 +98,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 - [x] SH mark, Hearth Shield, "Ads and trackers blocked for every device at home"; pages Today / Devices / Asked / Lists — hosts/hearth-ui/apps/shield/src/tv.rs: "\"Hearth Shield\""
 - [x] TODAY: 18,402 asked 4,117 blocked · 22%; buttons A Pause 10 min, X Turn off — hosts/hearth-ui/apps/shield/src/tv.rs: "\"Pause 10 min\""
 - [x] DEVICES: chris-hearth, ROG Xbox Ally, TCL TV, Phone — hosts/hearth-ui/apps/shield/src/tv.rs: "Devices"
-- [ ] Hints: A Pick, X Off, Y Rules, B Back, LB RB Pages, ⧉ Close
+- [x] Hints: A Pick, X Off, Y Rules, B Back, LB RB Pages, ⧉ Close — hosts/hearth-ui/apps/shield/src/tv.rs: "if side { \"Pause\" } else { \"Pick\" }"
 
 ## Board 12 (12-home): Hearth Home
 
@@ -197,7 +197,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 ## Board 25 (25-task-manager): Task Manager
 
 - [x] TM mark, Task Manager, "What's running"; pages Processes / Performance / Startup apps / Services — hosts/hearth-ui/apps/task-manager/src/tv.rs: "\"Task Manager\""
-- [ ] APPS · 7: Skyrim Special Edition, Steam, Hearth Store, Discord, Hearth Files
+- [x] APPS · 7: Skyrim Special Edition, Steam, Hearth Store, Discord, Hearth Files (the apps running at the time) — hosts/hearth-ui/apps/task-manager/src/tv.rs: "Apps · {apps} · by"
 - [x] SKYRIM SPECIAL EDITION: Processor, Memory, Graphics, Running for; buttons X End task, A Go to it — hosts/hearth-gaming/ui/saves.html: "Bring one back</button>"
 - [x] Hints: A Go to it, X End task, Y Sort, B Back, LB RB Pages, ⧉ Close — hosts/hearth-ui/apps/task-manager/src/tv.rs: "(\"A\", \"Go to it\")"
 

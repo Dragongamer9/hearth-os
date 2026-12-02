@@ -45,7 +45,20 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
 fn act(a: &mut App, b: P) -> Task<Msg> {
     let f = a.look.focus;
     match (a.tv_page, b) {
-        (0, P::A) => crate::update(a, Msg::Pause),
+        (0, P::Left) => {
+            a.tv_today = true;
+            Task::none()
+        }
+        (0, P::Right) => {
+            a.tv_today = false;
+            Task::none()
+        }
+        (0, P::A) if a.tv_today || a.d.devices.is_empty() => crate::update(a, Msg::Pause),
+        // A Pick (board 11): the device opens on Devices, picked
+        (0, P::A) => {
+            a.tv_page = 1;
+            Task::none()
+        }
         (0, P::X) => {
             let on = a.d.on;
             crate::update(a, Msg::TurnOn(!on))
@@ -119,10 +132,11 @@ fn today_page(a: &App, fit: Fit) -> Parts<'_> {
     let green = iced::Color::from_rgb8(0x6b, 0xd3, 0x8a);
     let num = |n: String, sub: String, c: iced::Color| column![hearth_ui::ui::tb(n, fit.s(34.0), c), hearth_ui::ui::t(sub, fit.s(13.0), p.muted)].spacing(0.0);
     // left (board 11): today, asked and blocked, the day by the hour, Pause and Turn off
+    let side = a.tv_today || d.devices.is_empty();
     let today = tv::tile(
         &p,
         fit,
-        true,
+        side,
         column![
             tv::label(&p, fit, "Today"),
             row![num(commas(d.asked), "asked".into(), p.text), num(commas(d.blocked), format!("blocked · {}%{state}", pct(d.blocked, d.asked)), green)].spacing(36.0),
@@ -135,12 +149,12 @@ fn today_page(a: &App, fit: Fit) -> Parts<'_> {
     // right (board 11): every device, what it asked and how much of it was blocked
     let mut devs = Column::new().spacing(8.0).push(tv::label(&p, fit, "Devices"));
     for (i, dv) in d.devices.iter().enumerate() {
-        devs = devs.push(tv::line(&p, fit, a.look.focus == i, dv.name.clone(), tv::value(&p, fit, format!("{} · {}%", commas(dv.asked), pct(dv.blocked, dv.asked)))));
+        devs = devs.push(tv::line(&p, fit, !side && a.look.focus == i, dv.name.clone(), tv::value(&p, fit, format!("{} · {}%", commas(dv.asked), pct(dv.blocked, dv.asked)))));
     }
     if d.devices.is_empty() {
         devs = devs.push(tv::words(&p, fit, "No devices seen yet."));
     }
-    (left, Some(tv::tiles(vec![tv::tile(&p, fit, false, devs)])), vec![("A", "Pause"), ("X", "Off"), ("Y", "Rules")])
+    (left, Some(tv::tiles(vec![tv::tile(&p, fit, false, devs)])), vec![("A", if side { "Pause" } else { "Pick" }), ("X", "Off"), ("Y", "Rules")])
 }
 
 fn devices_page(a: &App, fit: Fit) -> Parts<'_> {
