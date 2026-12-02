@@ -8,6 +8,7 @@
 //! for Linux (Epic's own .deb) is got only when you press Get. Nothing here changes by itself.
 
 use crate::cats::apps::kit::{self, *};
+use crate::cats::apps::kit::button;
 use crate::shared::Shared;
 use crate::widgets::*;
 use hearth_ui::ui::G;
@@ -265,7 +266,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     v.push(r(G::Shield, format!("{}  Signed drivers only", tick(!unsigned)), if unsigned { "A driver that isn't signed is loaded now" } else { "Every driver loaded is signed" }).indent().view(&p));
     let b = blocker(c);
     if !b.is_empty() {
-        v.push(r(G::Info, "Not on this PC yet", b).chip("Waiting", Chip::Warn).view(&p));
+        v.push(r(G::Info, "Not on this PC yet", b.clone()).chip("Waiting", Chip::Warn).view(&p));
     }
     // Part 2: Hearth OS's own key for the drivers Hearth builds (Nvidia's, acpi_call)
     if (gb(c, "nvidia") || gb(c, "acpiCall")) && !gb(c, "hearthKey") {
