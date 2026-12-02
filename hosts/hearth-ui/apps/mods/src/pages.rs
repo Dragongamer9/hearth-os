@@ -1901,6 +1901,9 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     .height(Length::Fill)
     .style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
     let health_box = container(hc).padding(18.0).width(Length::Fill).style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
+    // the mod list's pages (Mods, Every game) keep Play modded and Health beside them; the other pages are the desktop's
+    // own and get the whole width on a handheld (the owner, Dec 2: parts of them were still cut off on the Legion Go)
+    let list_page = a.page == Page::Game || a.page == Page::Every;
     // a handheld: the conflict lens only while a mod is carried (in Health's place), as the board's handheld picture
     let mid = if compact {
         if a.lifted.is_some() { column![play, moving] } else { column![play, health_box] }
@@ -1909,9 +1912,15 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     }
     .spacing(14.0)
     .width(Length::Fixed(mid_w));
-    let hint = |b: &str, w: &str| -> E<'static, Msg> { row![container(tb(b.to_string(), 13.0, p.bg)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(if b == "A" { p.accent } else { p.text }, 14.0, None)), t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into() };
+    let hint = |b: &str, w: &str| -> E<'static, Msg> { row![container(tb(b.to_string(), 13.0, p.bg)).center_x(Length::Fixed(if b.chars().count() > 2 { 56.0 } else { 28.0 })).center_y(Length::Fixed(28.0)).style(ui::boxed(if b == "A" { p.accent } else { p.text }, 14.0, None)), t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into() };
     let lifted = a.lifted.is_some();
-    let hints = row![hint("A", if lifted { "Drop here" } else { "Pick up" }), hint("B", if lifted { "Put it back" } else { "Back" }), hint("X", "On / off"), hint("Y", "More"), hint("≡", "Play modded"), hint("⧉", "Profiles")].spacing(if compact { 14.0 } else { 26.0 });
+    // the buttons for the page you're on: the mod list's own, else what every other page does with them
+    let hints = if list_page {
+        row![hint("A", if lifted { "Drop here" } else { "Pick up" }), hint("B", if lifted { "Put it back" } else { "Back" }), hint("X", "On / off"), hint("Y", "More"), hint("≡", "Play modded"), hint("⧉", "Profiles")]
+    } else {
+        row![hint("A", "Select"), hint("B", "Back"), hint("≡", "Play modded"), hint("LB RB", "Pages")]
+    }
+    .spacing(if compact { 14.0 } else { 26.0 });
     let qa = back::read_own("devices.json");
     let side = column![
         k::cap::<Msg>(&p, "The same on the ROG Ally"),
@@ -1925,7 +1934,11 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     .spacing(14.0)
     .width(Length::Fixed(460.0));
     let edge = if compact { 18.0 } else { 40.0 };
-    let main = column![head, gap(if compact { 10.0 } else { 16.0 }), row![container(body).width(Length::Fill).height(Length::Fill), mid].spacing(if compact { 14.0 } else { 24.0 }).height(Length::Fill), gap(10.0), hints].padding(k::pad(if compact { 16.0 } else { 30.0 }, edge, if compact { 12.0 } else { 20.0 }, edge));
+    let mut work = Row::new().push(container(body).width(Length::Fill).height(Length::Fill)).spacing(if compact { 14.0 } else { 24.0 }).height(Length::Fill);
+    if list_page || !compact {
+        work = work.push(mid);
+    }
+    let main = column![head, gap(if compact { 10.0 } else { 16.0 }), work, gap(10.0), hints].padding(k::pad(if compact { 16.0 } else { 30.0 }, edge, if compact { 12.0 } else { 20.0 }, edge));
     // the side column ("The same on the ROG Ally", Quick Access, typing, Steam's Game Mode) where there's room for it
     let all: E<'_, Msg> = if wide {
         row![container(main).width(Length::Fill), container(side).padding(30.0).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None))].into()
