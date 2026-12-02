@@ -113,7 +113,7 @@ fn viewers<'a>(a: &'a App, fit: Fit) -> E<'a, Msg> {
     let p = a.p;
     let h = if fit.compact { 200.0 } else { 330.0 };
     let pic: E<'a, Msg> = match &a.shot {
-        Some(hd) => image(hd.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fixed(h)).into(),
+        Some(hd) => container(image(hd.clone()).content_fit(iced::ContentFit::Contain).width(Length::Fill).height(Length::Fixed(h))).height(Length::Fixed(h)).clip(true).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fixed(h)).style(hearth_ui::ui::boxed(iced::Color::BLACK, p.r(10.0), None)).into(),
     };
     let state = if a.stream.active {

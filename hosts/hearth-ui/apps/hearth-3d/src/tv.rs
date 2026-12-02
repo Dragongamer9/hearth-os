@@ -111,7 +111,7 @@ type Parts<'a> = (E<'a, Msg>, Option<E<'a, Msg>>, Vec<(&'static str, &'static st
 fn view_tile<'a>(a: &'a App, fit: Fit) -> E<'a, Msg> {
     let p = a.p;
     let h = if fit.compact { 380.0 } else { 640.0 };
-    tv::tile(&p, fit, false, column![tv::label(&p, fit, "View · orbit with the right stick"), container(crate::viewport(a)).height(Length::Fixed(h)).width(Length::Fill)].spacing(10.0))
+    tv::tile(&p, fit, false, column![tv::label(&p, fit, "View · orbit with the right stick"), container(crate::viewport(a)).height(Length::Fixed(h)).width(Length::Fill).clip(true)].spacing(10.0))
 }
 
 fn objects<'a>(a: &'a App, fit: Fit, sel: bool) -> Column<'a, Msg> {

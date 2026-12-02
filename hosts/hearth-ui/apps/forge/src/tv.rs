@@ -173,7 +173,7 @@ fn make_page(a: &App, fit: Fit) -> (E<'_, Msg>, Option<E<'_, Msg>>, Vec<(&'stati
     let sub = format!("{from} · {}{}", m.name, if card.is_empty() { String::new() } else { format!(" · on the {}", card.replace("RTX ", "")) });
     let pic_h = if fit.compact { 170.0 } else { 300.0 };
     let pic: E<'_, Msg> = match a.thumb(&sid) {
-        Some(h) => image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(pic_h)).into(),
+        Some(h) => container(image(h.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(pic_h))).width(Length::Fill).height(Length::Fixed(pic_h)).clip(true).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fixed(pic_h)).style(hearth_ui::ui::boxed(hearth_ui::Pal::mix(p.panel, p.accent, 0.1), p.r(12.0), None)).into(),
     };
     let words_now = a.words.text();

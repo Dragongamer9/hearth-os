@@ -171,7 +171,7 @@ fn cameras_page(a: &App, fit: Fit) -> Parts<'_> {
         let id = ha::id(&cam).to_string();
         let h = if fit.compact { 220.0 } else { 340.0 };
         let pic: E<'_, Msg> = match a.cams.get(&id) {
-            Some(hd) => image(hd.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(h)).into(),
+            Some(hd) => container(image(hd.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(h))).height(Length::Fixed(h)).clip(true).into(),
             None => container(Space::new()).width(Length::Fill).height(Length::Fixed(h)).style(hearth_ui::ui::boxed(p.panel, p.r(12.0), None)).into(),
         };
         r = r.push(container(column![pic, tv::words(&p, fit, ha::name(&cam))].spacing(8.0)).width(Length::FillPortion(1)));
