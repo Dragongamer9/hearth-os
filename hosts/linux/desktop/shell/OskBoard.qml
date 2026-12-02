@@ -44,7 +44,8 @@ Item {
         slate: { bg: "#1b2028", bg2: "#222833", key: "#2d3542", mod: "#252c37", text: "#eef2f7", muted: "#9aa6b6", sel: "#f2f6fb", selText: "#111722", accent: Theme.accent, ink: Theme.accentInk },
         daylight: { bg: "#e9e6e1", bg2: "#dedad3", key: "#ffffff", mod: "#d4d0c8", text: "#1d1b20", muted: "#6b6670", sel: "#1d1b20", selText: "#ffffff", accent: Theme.accent, ink: Theme.accentInk }
     })
-    readonly property var th: (looks && looks[look]) || baseThemes[s.theme] || baseThemes.hearth
+    property var lookOverride: null      // the keyboard under the text: the person's theme (Keyboard.qml)
+    readonly property var th: lookOverride || (looks && looks[look]) || baseThemes[s.theme] || baseThemes.hearth
     // The key corners of this look (-1: round keys) and the ember's around them.
     function keyRadius(h) { return th.kr === undefined ? (s.size === "s" ? 9 : s.size === "l" ? 13 : 11) : th.kr < 0 ? h / 2 : th.kr; }
     readonly property int rowCount: vm && vm.rows ? vm.rows.length : 5

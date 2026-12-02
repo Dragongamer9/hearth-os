@@ -796,6 +796,8 @@ ShellRoot {
         function press(b: string): void { keyboard.padButton(b, true); keyboard.padButton(b, false); }
         function hold(b: string, ms: int): void { keyboard.holdButton(b, ms); }
         function tap(key: string): void { keyboard.tapKey(key); }
+        // the keyboard under the text, as if a text cursor were at x y (height h) on the screen (checks and pictures)
+        function place(x: int, y: int, h: int): void { keyboard.at = { x: x, y: y, w: 0, h: h }; keyboard.open = true; }
         function select(key: string): void { keyboard.tapKey(key, true); }
         // a long touch on a key (its accents open), the finger slid onto accent n, lifted (types it)
         function touchhold(key: string): void { keyboard.touchHold(key); }

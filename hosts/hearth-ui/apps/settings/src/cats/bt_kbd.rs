@@ -104,6 +104,9 @@ fn osk_default(k: &str) -> Value {
         "shape" => json!("full"),
         "size" => json!("m"),
         "position" => json!("bottom"),
+        "opens" => json!("text"),
+        "lookFrom" => json!("personalise"),
+        "padBig" | "autoOpen" => Value::Bool(true),
         "theme" => json!("hearth"),
         "haptics" => json!("light"),
         _ => Value::Null,
@@ -506,8 +509,17 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         b = b.push(choice(&p, G::Grid, "Size", "", [("s", "Small"), ("m", "Medium"), ("l", "Large")].iter().map(|&(v, l)| (l.to_string(), size == v, Some(M::Osk("size", json!(v))))).collect()));
         let shape = s.osk_str("shape");
         b = b.push(choice(&p, G::Grid, "Shape", "Split puts the halves at the edges, under your thumbs on a handheld's touchscreen", [("full", "Full"), ("split", "Split")].iter().map(|&(v, l)| (l.to_string(), shape == v, Some(M::Osk("shape", json!(v))))).collect()));
+        // Dec 2026 (the approved keyboard under the text): where it opens, bigger with a controller, its look, opening by itself
+        let opens = s.osk_str("opens");
+        b = b.push(choice(&p, G::Grid, "Where it opens", "Under the text needs the app to say where its text cursor is; the others always dock", [("text", "Under the text"), ("dock", "Docked")].iter().map(|&(v, l)| (l.to_string(), opens == v, Some(M::Osk("opens", json!(v))))).collect()));
         let pos = s.osk_str("position");
-        b = b.push(choice(&p, G::Grid, "Position", "", [("bottom", "Bottom"), ("top", "Top")].iter().map(|&(v, l)| (l.to_string(), pos == v, Some(M::Osk("position", json!(v))))).collect()));
+        b = b.push(choice(&p, G::Grid, "Position", "Where it docks", [("bottom", "Bottom"), ("top", "Top")].iter().map(|&(v, l)| (l.to_string(), pos == v, Some(M::Osk("position", json!(v))))).collect()));
+        let big = s.osk_bool("padBig");
+        b = b.push(srow(&p, G::Pad, "Bigger with a controller, by itself", "Bigger keys while the controller is what you use", switch(&p, big, Some(M::Osk("padBig", Value::Bool(!big))))));
+        let lf = s.osk_str("lookFrom");
+        b = b.push(choice(&p, G::Grid, "Look under the text", "", [("personalise", "Follows Settings › Personalise"), ("own", "Your theme")].iter().map(|&(v, l)| (l.to_string(), lf == v, Some(M::Osk("lookFrom", json!(v))))).collect()));
+        let ao = s.osk_bool("autoOpen");
+        b = b.push(srow(&p, G::Grid, "Open by itself on a text box", "Right after using the controller", switch(&p, ao, Some(M::Osk("autoOpen", Value::Bool(!ao))))));
         let trail = s.osk_bool("trail");
         b = b.push(srow(&p, G::Leaf, "Ember trail", "A warm glow follows the selection", switch(&p, trail, Some(M::Osk("trail", Value::Bool(!trail))))));
         let hap = s.osk_str("haptics");

@@ -112,7 +112,11 @@ var HearthOSK = (function () {
     fast: 'wheel',            // fast typing: 'wheel' (Ember Wheel on the left stick), 'split' (split sticks), 'off'
     shape: 'full',            // 'full', or 'split' (halves at the edges, for thumbs on a handheld's touchscreen)
     size: 'm',                // 's', 'm', 'l'
-    position: 'bottom',       // 'bottom' or 'top'
+    position: 'bottom',       // 'bottom' or 'top' (docked)
+    opens: 'text',            // Mantel: 'text' (right under the text, where the app says where it is) or 'dock'
+    padBig: true,             // Mantel: bigger by itself while the controller is what you use
+    lookFrom: 'personalise',  // Mantel, under the text: 'personalise' (Settings › Personalise's colours) or 'own' (theme)
+    autoOpen: true,           // Mantel: opens by itself on a text box right after using the controller
     theme: 'hearth',
     haptics: 'light',         // 'off', 'light', 'strong'
     trail: true               // the ember glow follows the selection with a short trail

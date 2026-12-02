@@ -90,6 +90,13 @@ jobs:
             # Mantel's keyboard, opened on that field: right under the text, with its point at the cursor
             ipc keyboard open; sleep 3; grim shots/kb-under-the-text.png || true
             for k in c o n s; do ipc keyboard tap "$k"; sleep 0.4; done; sleep 2; grim shots/kb-typing.png || true
+            # with a controller: bigger (board 3); near the bottom: above the text, pointing down (board 2)
+            ipc keyboard press down; ipc keyboard press right; sleep 2; grim shots/kb-controller.png || true
+            ipc keyboard close; sleep 1
+            ipc keyboard place 700 940 30; sleep 2; grim shots/kb-opens-above.png || true
+            ipc keyboard close; sleep 1
+            # an app that doesn't say where its text is (foot): docked, with the note (board 4)
+            ipc keyboard close; sleep 1
             ipc keyboard state > shots/kb-state.txt 2>&1 || true
             ipc keyboard close; sleep 1
             grep -i "hearth-labwc-im" shots/../shots/labwc.log "$XDG_RUNTIME_DIR/nimbus-shell.log" 2>/dev/null | tail -5 > shots/im.log || true

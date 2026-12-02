@@ -47,6 +47,7 @@ Scope {
     readonly property bool fullscreenApp: active !== null && active.fullscreen === true
     // The window in front (WinList: labwc's foreign-toplevel list, or KWin's through hearth-kwin-bridge): hearth-pad decides from its app id whether the app reads
     // the controller itself (controller-apps.json, X-Hearth-Controller=true in its .desktop file, or a claim).
+    property double usedAt: 0            // the controller's last press (hearth-pad's "used", at most once a second)
     readonly property string frontApp: active !== null ? (active.appId || "") : ""
     // What has the keys (hearth-pad's pad.log says it, so a controller that "only does D-pad and A" shows why).
     function keysWhy() {
@@ -185,7 +186,7 @@ Scope {
         case "help": help.toggle(); break;
         case "toast": help.toast(m.text); break;
         case "mouse": mouseOn = m.on; break;
-        case "used": SettingsNav.padUsed(); break;
+        case "used": usedAt = Date.now(); SettingsNav.padUsed(); break;
         case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
         case "owner": owner = m.app || ""; ownerMouse = m.mouse === true; break;
         }

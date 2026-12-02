@@ -184,7 +184,7 @@ static void locate(struct client *c) {
     wl_surface_destroy(mark_surf);
     mark_popup = NULL; mark_surf = NULL;
     wl_display_roundtrip(display);
-    if (!ok || !rect_got) { say(c, "at none\n"); return; }
+    if (!ok || !rect_got) { say(c, "at unknown\n"); return; }
     /* "at MX MY RX RY RW RH SW SH": the marker's top-left in the picture's pixels (the popup's place), the text
      * cursor's rectangle from the popup in logical pixels, and the picture's size; the caller turns both into its own
      * units (the picture's pixels over the screen's logical size is the scale). */
