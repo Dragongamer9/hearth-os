@@ -83,6 +83,15 @@ beat 3-library "$BMA" "${BOARD[@]}" --show library
 beat 4-edit-layout env HEARTH_ARRANGE_OPEN=beat-maker:window HEARTH_STUDIO_STAGE=beat-maker:none "$BMA" "${BOARD[@]}"
 beat 5-customize env HEARTH_ARRANGE_OPEN=beat-maker:notes HEARTH_STUDIO_STAGE=beat-maker:customize "$BMA" "${BOARD[@]}"
 beat 6-a-new-song env HOME="$BH/new" "$BMA"
+# its controller view (board controller-views/14-beat-maker): Beat, Song, Piano roll, Instruments, then Beat at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+beat tv-1-beat "$BMA" "${BOARD[@]}" --controller
+beat tv-2-song "$BMA" "${BOARD[@]}" --controller --tv-page song
+beat tv-3-roll "$BMA" "${BOARD[@]}" --controller --tv-page roll
+beat tv-4-instruments "$BMA" "${BOARD[@]}" --controller --tv-page instruments
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+beat tv-5-handheld-beat "$BMA" "${BOARD[@]}" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # the song rendered by Hearth's synth with no window: a WAV as long as the song, not silent
 if env HOME="$BH" "$BMA" --render "$SONG" /tmp/oss-beat-render.wav > /tmp/oss-beat-render.log 2>&1; then
   python3 - /tmp/oss-beat-render.wav <<'PY'

@@ -11,6 +11,7 @@
 //!   hearth-3d [FILE.blend]
 
 mod scene;
+mod tv;
 mod view3d;
 
 use hearth_oss_kit_a::need::{self, Have, Need};
@@ -118,6 +119,10 @@ pub enum Msg {
     Min,
     WClose,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -175,6 +180,9 @@ struct App {
     brush_r: f32,
     strength: f32,
     paint_ix: usize,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn cache_dir() -> PathBuf {
@@ -255,6 +263,13 @@ impl App {
             brush_r: 40.0,
             strength: 0.5,
             paint_ix: 4,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("scene") => 1,
+                Some("materials") => 2,
+                Some("render") => 3,
+                _ => 0,
+            },
         };
         (a, Task::perform(need::probe(&BLENDER), Msg::Have))
     }
@@ -1014,6 +1029,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.said = if o.ok { "Blender is here.".into() } else { format!("Couldn't get Blender: {}", o.why()) };
             return Task::perform(need::probe(&BLENDER), Msg::Have);
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1410,6 +1430,9 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("body", body(a))];
@@ -1506,7 +1529,16 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), iced::keyboard::listen().map(Msg::Key)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // only while it plays: a frame each 1/fps s
     if a.playing {
         s.push(iced::time::every(std::time::Duration::from_millis((1000 / a.scene.fps.max(1)) as u64)).map(|_| Msg::Tick));

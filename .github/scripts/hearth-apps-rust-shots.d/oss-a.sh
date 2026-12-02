@@ -125,6 +125,15 @@ oss_world hearth-3d
 H3="$BIN/hearth-3d"
 SHOT_WAIT=4 oss oss-a-17-hearth-3d hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body
 SHOT_WAIT=4 oss oss-a-17-hearth-3d-wire hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Gun --shade wire
+# its controller view (board controller-views/15-hearth-3d): Model, Scene, Materials, Render, then Model at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=4 oss oss-a-17-hearth-3d-tv-1-model hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body --controller
+SHOT_WAIT=4 oss oss-a-17-hearth-3d-tv-2-scene hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body --controller --tv-page scene
+SHOT_WAIT=4 oss oss-a-17-hearth-3d-tv-3-materials hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body --controller --tv-page materials
+SHOT_WAIT=4 oss oss-a-17-hearth-3d-tv-4-render hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body --controller --tv-page render
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=4 oss oss-a-17-hearth-3d-tv-5-handheld hearth-3d "$H3" "$OH/Models/quad-mech.blend" --pick Body --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=4.5 oss oss-a-17-hearth-3d-editing hearth-3d env HEARTH_ARRANGE_OPEN=hearth-3d:studio HEARTH_STUDIO_STAGE=hearth-3d:none "$H3" "$OH/Models/quad-mech.blend" --pick Body
 # Hearth 3D's Box select, Tab, Sculpt and Paint, each driven by a real drag (wl-drag.py, wlroots' virtual pointer):
 # a drawn box picks the objects in it; Tab with a box drawn over part of Body's own mesh (Blender's stand-in gives it:

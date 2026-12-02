@@ -12,6 +12,7 @@
 
 mod song;
 mod synth;
+mod tv;
 mod view;
 
 use hearth_ui::app::{self, win};
@@ -123,6 +124,11 @@ pub enum Msg {
     Min,
     Quit,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going, saving now.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
+    SaveTv,
 }
 
 pub struct App {
@@ -151,6 +157,10 @@ pub struct App {
     pub find: String,
     pub said: String,
     pub busy: String,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), its page, the step it's on.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
+    pub tv_step: usize,
 }
 
 static PLAYER: OnceLock<Mutex<Option<std::process::Child>>> = OnceLock::new();
@@ -226,6 +236,14 @@ impl App {
             find: String::new(),
             said: String::new(),
             busy: String::new(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("song") => 1,
+                Some("roll") => 2,
+                Some("instruments") => 3,
+                _ => 0,
+            },
+            tv_step: 0,
         };
         a.default_editors();
         if let Some(t) = app::arg("--track").and_then(|n| a.song.tracks.iter().position(|t| t.name == n)) {
@@ -1090,6 +1108,17 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
+        Msg::SaveTv => {
+            a.save();
+            if a.said.is_empty() {
+                a.said = format!("Saved: {}", a.file.display());
+            }
+        }
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1108,7 +1137,16 @@ fn subscription(a: &App) -> Subscription<Msg> {
         (iced::Event::Keyboard(k), iced::event::Status::Ignored) => Some(Msg::KeyEv(k)),
         _ => None,
     });
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), keys];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        keys,
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // only while playing: the playhead 30 times a second, the CPU once a second
     if a.playing.is_some() || a.recording.is_some() {
         s.push(iced::time::every(std::time::Duration::from_millis(33)).map(|_| Msg::Frame));
@@ -1118,6 +1156,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view::view(a), &a.p, &a.describe, Msg::Describe)
 }
 

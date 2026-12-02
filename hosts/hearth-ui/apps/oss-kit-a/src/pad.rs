@@ -25,6 +25,11 @@ pub enum Button {
     Right,
     Menu,
     View,
+    /// The right stick tilted (Hearth 3D orbits with it)
+    RsLeft,
+    RsRight,
+    RsUp,
+    RsDown,
 }
 
 /// The controller's presses, for as long as the app runs (Subscription::run).
@@ -137,7 +142,7 @@ struct Pad {
     range: [(i32, i32); 2],
     /// ABS_X … ABS_RZ: (min, max, where it was when opened: its rest), to tell a stick or trigger in use.
     rest: [(i32, i32, i32); 6],
-    stick: [i8; 2],
+    stick: [i8; 4],
     hat: [i32; 2],
     /// A real keyboard, mouse or touchpad (not a controller): read only to know the person went back to them.
     desk: bool,
@@ -196,7 +201,7 @@ fn open(path: &str) -> Option<Pad> {
                 return shut(fd);
             }
             DESK_READABLE.store(true, Ordering::Relaxed);
-            return Some(Pad { fd, path: path.to_string(), sony: false, range: [(0, 1); 2], rest: [(0, 0, 0); 6], stick: [0, 0], hat: [0, 0], desk: true, armed: false });
+            return Some(Pad { fd, path: path.to_string(), sony: false, range: [(0, 1); 2], rest: [(0, 0, 0); 6], stick: [0, 0, 0, 0], hat: [0, 0], desk: true, armed: false });
         }
         let mut range = [(-32768, 32767); 2];
         let mut rest = [(0, 0, 0); 6];
@@ -209,7 +214,7 @@ fn open(path: &str) -> Option<Pad> {
                 }
             }
         }
-        Some(Pad { fd, path: path.to_string(), sony: id[1] == SONY, range, rest, stick: [0, 0], hat: [0, 0], desk: false, armed: true })
+        Some(Pad { fd, path: path.to_string(), sony: id[1] == SONY, range, rest, stick: [0, 0, 0, 0], hat: [0, 0], desk: false, armed: true })
     }
 }
 
@@ -298,6 +303,25 @@ fn read(p: &mut Pad, out: &mut Vec<Button>) -> bool {
                             });
                         }
                         p.stick[i] = next;
+                    }
+                    // the right stick (RX, RY): its own range
+                    0x03 | 0x04 => {
+                        let i = (code - 1) as usize;
+                        let (lo, hi, _) = p.rest[code as usize];
+                        if hi > lo {
+                            let mid = (lo as f32 + hi as f32) / 2.0;
+                            let half = ((hi - lo) as f32 / 2.0).max(1.0);
+                            let (next, pressed) = stick(p.stick[i], (value as f32 - mid) / half);
+                            if pressed {
+                                out.push(match (code, next) {
+                                    (0x03, -1) => Button::RsLeft,
+                                    (0x03, _) => Button::RsRight,
+                                    (_, -1) => Button::RsUp,
+                                    _ => Button::RsDown,
+                                });
+                            }
+                            p.stick[i] = next;
+                        }
                     }
                     _ => {}
                 },
