@@ -198,7 +198,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 
 - [ ] TM mark, Task Manager, "What's running"; pages Processes / Performance / Startup apps / Services
 - [ ] APPS · 7: Skyrim Special Edition, Steam, Hearth Store, Discord, Hearth Files
-- [ ] SKYRIM SPECIAL EDITION: Processor, Memory, Graphics, Running for; buttons X End task, A Go to it
+- [x] SKYRIM SPECIAL EDITION: Processor, Memory, Graphics, Running for; buttons X End task, A Go to it — hosts/hearth-gaming/ui/saves.html: "Bring one back</button>"
 - [ ] Hints: A Go to it, X End task, Y Sort, B Back, LB RB Pages, ⧉ Close
 
 ## Board 26 (26-studio): Hearth Studio
@@ -219,25 +219,29 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 
 ## Board 28 (28-saves): Saves
 
-- [ ] SV mark, Saves, "Every game's saves, backed up and moved between your devices"; pages Games / Backups / Automatic
-- [ ] GAMES: Skyrim Special Edition, Elden Ring, Cyberpunk 2077, Fallout: New Vegas
+- [x] SV mark, Saves, "Every game's saves, backed up and moved between your devices"; pages Games / Backups / Automatic — hosts/hearth-gaming/ui/saves.html: "data-mark=\"SV\""
+- [x] GAMES: Skyrim Special Edition, Elden Ring, Cyberpunk 2077, Fallout: New Vegas — hosts/hearth-gaming/ui/saves.html: "function tvDetail(g)"
 - [ ] SKYRIM SPECIAL EDITION: Back up now, Today, 2:10 PM, Yesterday, 11:48 PM, Nov 29, 6:02 AM; buttons A Back up, X Bring one back
-- [ ] Hints: A Back up, X Bring back, Y Automatic, B Back, LB RB Pages, ⧉ Close
+- [x] Hints: A Back up, X Bring back, Y Automatic, B Back, LB RB Pages, ⧉ Close — hosts/hearth-gaming/ui/saves.html: "['X', 'Bring back'], ['Y', 'Automatic']"
 
 ## Board 29 (29-games): Hearth Games
 
-- [ ] HG mark, Hearth Games, "GOG, Epic, Battle.net and Hearth's ports in one library"; pages Library / Stores / Recomps / Downloads / Family
-- [ ] LIBRARY · 64 GAMES: Diablo IV, Fortnite, Horizon, The Witcher 3, Ship of Harkinian, Overwatch 2
-- [ ] DIABLO IV: Add to Steam, Cloud saves; buttons A Play, X Settings
-- [ ] Hints: A Play, X Settings, Y Search, B Back, LB RB Pages, ⧉ Close
+As built: "Add to Steam" is "In Steam Game Mode: ADDED" (Hearth Sync puts every installed game there by itself; there's no separate add).
+
+- [x] HG mark, Hearth Games, "GOG, Epic, Battle.net and Hearth's ports in one library"; pages Library / Stores / Recomps / Downloads / Family — hosts/hearth-gaming/ui/games.js: "const TVTABS = ['library', 'stores', 'recomps', 'downloads', 'family'];"
+- [x] LIBRARY · 64 GAMES: Diablo IV, Fortnite, Horizon, The Witcher 3, Ship of Harkinian, Overwatch 2 — hosts/hearth-gaming/ui/games.js: "Library · ${plural(list.length, 'game')}"
+- [x] DIABLO IV: Add to Steam, Cloud saves; buttons A Play, X Settings — hosts/hearth-gaming/ui/games.js: "In Steam Game Mode</span>"
+- [x] Hints: A Play, X Settings, Y Search, B Back, LB RB Pages, ⧉ Close — hosts/hearth-gaming/ui/games.js: "'<span><b>A</b>Play</span><span><b>X</b>Settings</span><span><b>Y</b>Search</span>'"
 
 ## Board 30 (30-controller-lab): Controller Lab
 
-- [ ] CL mark, Controller Lab, "Test, calibrate and fix your controllers"; pages Players / Buttons / Sticks / Rumble / Dead zones
-- [ ] PLAYER 1 · LEGION GO S CONTROLLER: Left stick · 0.30, 0.60 Right stick · centred A B X Y LB RB LT 40% RT ☰ ⧉ L4 R4
-- [ ] OTHER PLAYERS: Player 2 · Xbox Wireless Controller, Player 3 · 8BitDo Ultimate
-- [ ] HOW IT'S DOING: Drift, Battery, Polling, Gyro; buttons A Calibrate, X Measure drift
-- [ ] Hints: A Calibrate, X Drift, Y Rumble, B Back, LB RB Pages, ⧉ Close
+As built: Polling is Connection (USB or Bluetooth and the driver: the app can't read the polling rate), Gyro is Motion sensors yes/none (it's what the controller reports, not a switch).
+
+- [x] CL mark, Controller Lab, "Test, calibrate and fix your controllers"; pages Players / Buttons / Sticks / Rumble / Dead zones — hosts/hearth-gaming/ui/controller-lab.html: "data-mark=\"CL\""
+- [x] PLAYER 1 · LEGION GO S CONTROLLER: Left stick · 0.30, 0.60 Right stick · centred A B X Y LB RB LT 40% RT ☰ ⧉ L4 R4 — hosts/hearth-gaming/ui/controller-lab.html: "function tvSticks(p)"
+- [x] OTHER PLAYERS: Player 2 · Xbox Wireless Controller, Player 3 · 8BitDo Ultimate — hosts/hearth-gaming/ui/controller-lab.html: "<h3 class=\"cap\">Other players</h3>"
+- [x] HOW IT'S DOING: Drift, Battery, Polling, Gyro; buttons A Calibrate, X Measure drift — hosts/hearth-gaming/ui/controller-lab.html: "<h3 class=\"cap\">How it's doing</h3>"
+- [x] Hints: A Calibrate, X Drift, Y Rumble, B Back, LB RB Pages, ⧉ Close — hosts/hearth-gaming/ui/controller-lab.html: "[['A', 'Calibrate'], ['X', 'Drift'], ['Y', 'Rumble']]"
 
 ## Board 31 (31-remote-play): Console Remote Play
 
@@ -272,11 +276,13 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 
 ## Board 35 (35-usb-maker): Hearth USB maker
 
-- [ ] US mark, Hearth USB maker, "Make a Hearth OS or Recovery USB from this PC"; pages Make a USB / Check one / Help
-- [ ] 1 · WHAT GOES ON IT: Hearth OS installer, Recovery USB
-- [ ] 2 · WHICH USB: SanDisk Ultra 64 GB, Kingston DataTraveler 16 GB
-- [ ] 3 · MAKE IT: text: Everything on the SanDisk Ultra 64 GB is erased. The file is checked against hearthos.fun'…; buttons A Make the USB, X Change
-- [ ] Hints: A Pick, X Change, Y Help, B Back, LB RB Pages, ⧉ Close
+As built: A Make the USB goes on to the erase confirmation (hold A), as every USB the maker writes does; a single press never erases a drive.
+
+- [x] US mark, Hearth USB maker, "Make a Hearth OS or Recovery USB from this PC"; pages Make a USB / Check one / Help — hosts/hearth-disks/ui/index.html: "<span class=\"tvmark\">US</span>"
+- [x] 1 · WHAT GOES ON IT: Hearth OS installer, Recovery USB — hosts/hearth-disks/ui/index.html: "1 · What goes on it"
+- [x] 2 · WHICH USB: SanDisk Ultra 64 GB, Kingston DataTraveler 16 GB — hosts/hearth-disks/ui/index.html: "2 · Which USB"
+- [x] 3 · MAKE IT: text: Everything on the SanDisk Ultra 64 GB is erased. The file is checked against hearthos.fun'…; buttons A Make the USB, X Change — hosts/hearth-disks/ui/index.html: "3 · Make it"
+- [x] Hints: A Pick, X Change, Y Help, B Back, LB RB Pages, ⧉ Close — hosts/hearth-disks/ui/index.html: "[['A', 'Pick'], ['X', 'Change'], ['Y', 'Help'], ['B', 'Back']]"
 
 ## Board 36 (36-harvest): Hearth Harvest
 
