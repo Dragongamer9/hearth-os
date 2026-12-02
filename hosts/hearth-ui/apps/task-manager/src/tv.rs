@@ -187,7 +187,7 @@ fn performance(a: &App, fit: Fit) -> Parts<'_> {
     (tv::list(c), None, vec![])
 }
 
-fn list_page(a: &App, fit: Fit, title: &str) -> Parts<'_> {
+fn list_page<'a>(a: &'a App, fit: Fit, title: &str) -> Parts<'a> {
     let p = a.p;
     let rows = crate::pages::list_rows(a);
     let mut c = Column::new().push(tv::label(&p, fit, &format!("{title} · {}", rows.len())));
