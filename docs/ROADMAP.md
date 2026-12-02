@@ -35,6 +35,11 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   style of Memory, Cleanup and Mod Manager's (LB/RB pages, big tiles, the lit ring, the hints, ⧉ Close), switching on by
   itself when a controller is used, only the app in front reacting, the page following the selection. Each ships in
   that app's own Hearth Store update.
+- [ ] Hearth Files with what rustyfiles has (the owner, Dec 2: "Can we take this and make it our own?", "Fold it into
+  our file manager", boards "Looks good"; checklist docs/mockups/checklists/files-rustyfiles.md; rustyfiles is MIT,
+  its notice kept): archives that open like folders, DirectLook on Space, rename several at once, a name index to
+  search every drive, Ferry (send to your other devices), folder sizes and disk usage, tidying a folder with rules,
+  and all of it with a controller. Ships as Hearth Files Store updates.
 - [ ] Hearth Memory, a Store app for unified memory on every device (the owner, Dec 1: the graphics card and the RAM
   borrowing each other's memory, on any of his devices, and devices helping each other over the network; boards
   approved; checklist docs/mockups/checklists/hearth-memory.md): on a PC with a graphics card the RAM keeps overflow in
