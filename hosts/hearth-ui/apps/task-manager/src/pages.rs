@@ -152,7 +152,7 @@ fn studio_values(a: &App) {
     let Some(s) = a.sample.as_ref() else { return a.describe.values(Vec::new()) };
     a.describe.values(vec![
         ("cpu", format!("{:.0}%", s.cpu.total)),
-        ("memory", format!("{} of {}", gb(s.mem.used), gb(s.mem.total))),
+        ("memory", { let (u, t) = pool(s); format!("{} of {}", gb(u), gb(t)) }),
         ("processes", s.cpu.processes.to_string()),
         ("threads", s.cpu.threads.to_string()),
         ("uptime", uptime(s.uptime)),
@@ -215,7 +215,7 @@ pub fn view(a: &App) -> Element<'_, Msg> {
             items.push(("pane:cpu", graph_pane(&p, &a.cpu_hist, "CPU · 60 seconds", a.sample.as_ref().map(|s| format!("{:.0}%", s.cpu.total)).unwrap_or_default())));
         }
         if a.describe.wants_pane("memory") {
-            items.push(("pane:memory", graph_pane(&p, &a.mem_hist, "Memory · 60 seconds", a.sample.as_ref().map(|s| format!("{} of {}", gb(s.mem.used), gb(s.mem.total))).unwrap_or_default())));
+            items.push(("pane:memory", graph_pane(&p, &a.mem_hist, "Memory · 60 seconds", a.sample.as_ref().map(|s| { let (u, t) = pool(s); format!("{} of {}", gb(u), gb(t)) }).unwrap_or_default())));
         }
         if a.describe.wants_pane("busiest") {
             items.push(("pane:busiest", busiest_pane(a)));
@@ -1049,7 +1049,7 @@ fn devices(a: &App, s: &Sample) -> Vec<Dev> {
         Dev {
             key: "memory".into(),
             title: "Memory".into(),
-            sub: format!("{}/{} ({:.0}%)", gb(s.mem.used), gb(s.mem.total), 100.0 * s.mem.used as f32 / s.mem.total.max(1) as f32),
+            sub: { let (u, t) = pool(s); format!("{}/{} ({:.0}%)", gb(u), gb(t), 100.0 * u as f32 / t.max(1) as f32) },
             hist: hv(Some(&a.mem_hist)),
             color: Color::from_rgb8(0x9b, 0x7b, 0xff),
             max: 100.0,
@@ -1410,4 +1410,10 @@ fn sheet(a: &App) -> Element<'_, Msg> {
     }
     col = col.push(container(r).align_right(Length::Fill));
     ui::dialog_box(&p, 520.0, col)
+}
+
+
+/// Memory as shown: the RAM, plus the graphics card's own memory when Hearth Memory has them as one pool.
+pub fn pool(s: &crate::sample::Sample) -> (u64, u64) {
+    hearth_ui::pool::shown(s.mem.used, s.mem.total, s.gpus.iter().map(|g| (g.vendor.clone(), g.vram_total, g.vram_used)))
 }

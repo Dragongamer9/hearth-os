@@ -15,6 +15,7 @@ pub mod blocks;
 pub mod focus;
 pub mod follow;
 pub mod describe;
+pub mod pool;
 pub mod run;
 pub mod studio;
 pub mod studio_model;

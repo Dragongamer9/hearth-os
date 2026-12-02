@@ -1178,7 +1178,10 @@ fn overview_chips(a: &App, k: Tab, d: &Value) -> Vec<(String, &'static str)> {
         }
         Tab::Memory => {
             let mb = d.get("memBar").cloned().unwrap_or(Value::Null);
-            let mut v = vec![(format!("{} in use", size(f(&mb, "inUse"))), "main")];
+            // one pool (Hearth Memory): the RAM and the graphics card's own memory as one number
+            let cards = arr(d, "gpus").iter().map(|g| (s(g, "vendor").to_string(), f(g, "vramTotal") as u64, f(g, "vramUsed") as u64)).collect::<Vec<_>>();
+            let (pu, pt) = hearth_ui::pool::shown(f(&mb, "inUse") as u64, f(&mb, "total") as u64, cards.into_iter());
+            let mut v = if hearth_ui::pool::on() { vec![(format!("{} of {} in use (one pool)", size(pu as f64), size(pt as f64)), "main")] } else { vec![(format!("{} in use", size(f(&mb, "inUse"))), "main")] };
             if let Some(z) = d.get("zram").filter(|z| f(z, "mem") > 0.0) {
                 v.push((format!("{} compressed", size(f(z, "mem"))), ""));
             } else if f(&mb, "swapUsed") > 0.0 {
