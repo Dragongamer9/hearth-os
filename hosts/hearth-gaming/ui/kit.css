@@ -126,6 +126,7 @@ body.tv #kit-tvcredit { display:block; position:fixed; right:calc(var(--gut) * 1
 body.tv .split { grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); }
 body.tv .cap, .cap { text-transform:uppercase; letter-spacing:.06em; font-size:.68em; color:var(--muted); margin:0 0 .7em; }
 body.tv .btn .hint, .btn .hint { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; border-radius:50%; background:#f1e9e2; color:var(--ink); font-size:.8em; margin-right:.2em; }
+body.tv .btn.primary.f:focus, body.tv .btn.primary.f.focus { background:var(--ember); color:var(--ink); box-shadow:0 0 0 3px var(--text); }
 body.tv .btn.primary .hint { background:var(--ink); color:var(--ember); }
 body.tv .tvbtns { margin-top:.9em; display:grid; grid-template-columns:1fr 1fr; }
 body.tv .tvbtns .btn { justify-content:center; min-height:3.2em; font-weight:650; }

@@ -40,13 +40,40 @@ canvas { width:100%; height:5.2em; display:block; background:var(--bg2); border:
 .testing { position:fixed; top:.6em; left:50%; transform:translateX(-50%); background:var(--ember); color:var(--ink); padding:.4em 1em; border-radius:99px; font-weight:700; z-index:5; font-size:.85em; }
 .hold { height:.3em; background:var(--ink); border-radius:min(9px, var(--corner, 9px)); margin-top:.25em; width:0; }
 .player { display:inline-grid; place-items:center; width:2.3em; height:2.3em; border-radius:min(10px, var(--corner, 10px)); background:var(--ember); color:var(--ink); font-weight:800; grid-row:span 2; }
+/* The controller view (board controller-views/30-controller-lab): pages, big sticks, the buttons lit as they're pressed. */
+.tvonly { display:none; }
+body.tv .tvonly { display:flex; }
+body.tv header .spacer { flex:1; }
+.tvpanel { padding:1.1em 1.3em; }
+.tvpanel.lit { box-shadow:0 0 0 2px var(--ember); background:color-mix(in srgb, var(--ember) 7%, var(--panel)); }
+.tvsticks { display:flex; justify-content:center; gap:2.2em; margin:.6em 0 .4em; }
+.tvsticks figure { margin:0; text-align:center; }
+.tvsticks svg { width:min(15em, 26vh); height:min(15em, 26vh); display:block; }
+.tvsticks figcaption { color:var(--muted); font-size:.82em; margin-top:.3em; }
+.tvsticks .ring { fill:var(--bg2); stroke:var(--line); stroke-width:1; }
+.tvsticks .dz { fill:none; stroke:var(--muted); stroke-width:1; stroke-dasharray:3 3; }
+.tvsticks .stick { fill:var(--ember); }
+.tvsticks .stick.on { fill:var(--flame); stroke:#fff; stroke-width:1.5; }
+.tvsticks .trail { fill:none; stroke:color-mix(in srgb, var(--ember) 35%, transparent); stroke-width:1; }
+.tvchips { display:flex; flex-wrap:wrap; gap:.45em; margin-top:.5em; }
+.tvchips span { min-width:2.5em; padding:.4em .7em; border-radius:.55em; background:#f1e9e2; color:var(--ink); font-weight:750; text-align:center; font-size:.85em; }
+.tvchips span.on { background:var(--ember); }
+body.tv .tvrow { display:flex; align-items:center; gap:.8em; min-height:3.2em; padding:.6em 1em; border-radius:.6em; background:var(--panel2); margin-bottom:.45em; }
+.tvrow .n { flex:1; } .tvrow .v { color:var(--muted); font-size:.85em; }
+.tvtoggle { width:2.6em; height:1.4em; border-radius:99px; background:var(--panel3); position:relative; }
+.tvtoggle::after { content:""; position:absolute; top:.15em; left:.15em; width:1.1em; height:1.1em; border-radius:50%; background:#f1e9e2; }
+.tvtoggle.on { background:var(--ember); } .tvtoggle.on::after { left:auto; right:.15em; }
+body.tv .tvpad svg { width:100%; max-height:58vh; display:block; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h12a4 4 0 0 1 4 4l-1 5a2.5 2.5 0 0 1-4.4 1.2L15 16H9l-1.6 2.2A2.5 2.5 0 0 1 3 17l-1-5a4 4 0 0 1 4-4z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/></svg>Controller Lab</h1>
+    <h1 data-mark="CL" style="--mark1:#a58bff;--mark2:#6a4fc2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h12a4 4 0 0 1 4 4l-1 5a2.5 2.5 0 0 1-4.4 1.2L15 16H9l-1.6 2.2A2.5 2.5 0 0 1 3 17l-1-5a4 4 0 0 1 4-4z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/></svg>Controller Lab</h1>
     <span class="sub" id="sub"></span>
+    <span class="tvsub">Test, calibrate and fix your controllers</span>
+    <span class="spacer tvonly"></span>
+    <div class="tabs tvonly" id="tabs"><span class="lbrb">LB</span><button class="tab f" data-tvpage="0">Players</button><button class="tab f" data-tvpage="1">Buttons</button><button class="tab f" data-tvpage="2">Sticks</button><button class="tab f" data-tvpage="3">Rumble</button><button class="tab f" data-tvpage="4">Dead zones</button><span class="lbrb">RB</span></div>
   </header>
   <main id="main" class="split"></main>
   <footer id="foot"></footer>
@@ -57,7 +84,7 @@ canvas { width:100%; height:5.2em; display:block; background:var(--bg2); border:
 <script>
 'use strict';
 const { $, esc } = KIT;
-const S = { pads: [], denied: [], sel: null, built: null, test: false, holdB: 0, hearthDz: null, hist: {}, rest: {}, sampler: null, pending: false };
+const S = { tvPage: +(new URLSearchParams(location.search).get('tvpage') || 0) % 5, pads: [], denied: [], sel: null, built: null, test: false, holdB: 0, hearthDz: null, hist: {}, rest: {}, sampler: null, pending: false };
 const LABELS = {
   xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', back: 'View', start: 'Menu', guide: 'Xbox', share: 'Share', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT' },
   playstation: { south: '✕', east: '○', west: '□', north: '△', back: 'Create', start: 'Options', guide: 'PS', share: 'Mute', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' },
@@ -65,6 +92,76 @@ const LABELS = {
 };
 const pad = () => S.pads.find(p => p.id === S.sel);
 const pct = v => `${Math.round(v * 100)}%`;
+
+// ---------------------------------------------------------------- the controller view
+function tvOn() { return document.body.classList.contains('tv'); }
+function tvStick(k) {
+  return `<figure><svg viewBox="-50 -50 100 100"><g id="g-${k}"><circle class="ring" cx="0" cy="0" r="44"/><circle class="dz" id="dz-${k}" cx="0" cy="0" r="0"/><path class="trail" id="tl-${k}" d=""/><circle class="stick" id="sk-${k}" cx="0" cy="0" r="5"/></g></svg><figcaption id="sc-${k}">${k === 'l' ? 'Left' : 'Right'} stick</figcaption></figure>`;
+}
+function tvSticks(p) { return `<div class="tvsticks">${['l', 'r'].filter(k => p.sticks[k]).map(tvStick).join('')}</div>`; }
+function drift(p, k) { const r = S.rest[p.id]; return r && p.sticks[k] ? r[k] : null; }
+function driftWords(p) {
+  const r = S.rest[p.id];
+  if (!r) return ['not measured yet · X measures it', ''];
+  const k = r.l >= r.r ? 'l' : 'r', v = r[k];
+  return [`${k === 'l' ? 'left' : 'right'} stick ${pct(v)} · ${v > 0.12 ? 'worn' : v > 0.05 ? 'some' : 'fine'}`, v > 0.05 ? '<span class="badge">DRIFT</span>' : '<span class="badge good">OK</span>'];
+}
+function tvRow(n, v, end = '', key = '', act = '') {
+  const tag = key ? `button class="tvrow item noico f" data-key="${key}" ${act}` : 'div class="tvrow"';
+  return `<${tag}><span class="n">${n}</span><span class="v">${v}</span>${end}</${key ? 'button' : 'div'}>`;
+}
+function tvMain() {
+  const p = pad();
+  if (!p) return `<div class="panel tvpanel" style="grid-column:1/-1"><div class="empty">${S.unsupported ? 'Controller Lab reads controllers on Hearth OS for now.' : 'No controllers found. Connect one by USB or Bluetooth (Settings › Bluetooth).'}</div></div>`;
+  const L = LABELS[p.family] || LABELS.xbox;
+  const head = `PLAYER ${p.player} · ${esc((p.name || 'Controller').toUpperCase())}`;
+  const bat = p.battery ? (p.battery.pct != null ? `${p.battery.pct}%` : esc(p.battery.level || '')) + (p.battery.status === 'Charging' ? ' · charging' : '') : 'no battery reported';
+  const [dw, db] = driftWords(p);
+  const calA = `<div class="acts tvbtns"><button class="btn primary f" data-key="tv-cal" data-act="calibrate"><b class="hint">A</b>Calibrate</button><button class="btn f" data-key="tv-drift" data-act="drift"><b class="hint">X</b>Measure drift</button></div>`;
+  if (S.tvPage === 0) {
+    const chip = (id, t) => `<span id="b-${id}">${esc(t)}</span>`;
+    const chips = [chip('south', L.south), chip('east', L.east), chip('west', L.west), chip('north', L.north), chip('lb', L.lb), chip('rb', L.rb),
+      p.triggers.l ? `<span id="tc-l">${esc(L.lt)}</span>` : '', p.triggers.r ? `<span id="tc-r">${esc(L.rt)}</span>` : '', chip('start', '☰'), chip('back', '⧉'),
+      p.present?.paddles ? chip('p1', 'L4') + chip('p4', 'R4') : ''].join('');
+    const others = S.pads.filter(q => q.id !== p.id).map(q => { const [w, b] = driftWords(q); return tvRow(`Player ${q.player} · ${esc(q.name || 'Controller')}`, `${esc(q.bus)}${q.battery?.pct != null ? ` · ${q.battery.pct}%` : ''}${S.rest[q.id] ? ` · ${w.replace(/ ·.*/, '')}` : ''}`, b, `p:${esc(q.id)}`, `data-pad="${esc(q.id)}"`); }).join('');
+    return `<div style="display:grid;grid-template-rows:auto 1fr;gap:1em;min-height:0">
+      <div class="panel tvpanel lit"><h3 class="cap">${head}</h3>${tvSticks(p)}<div class="tvchips">${chips}</div></div>
+      <div class="panel tvpanel"><h3 class="cap">Other players</h3>${others || '<div class="empty">Only one controller is connected.</div>'}</div></div>
+      <div class="panel tvpanel"><h3 class="cap">How it's doing</h3>
+        ${tvRow('Drift', dw, db, 'tv-dr', 'data-act="drift"')}${tvRow('Battery', bat)}${tvRow('Connection', `${esc(p.bus)} · ${esc(p.driverLabel)}`)}
+        ${tvRow('Motion sensors', p.motion ? 'yes' : 'none', `<span class="tvtoggle ${p.motion ? 'on' : ''}"></span>`)}${calA}</div>`;
+  }
+  if (S.tvPage === 1) {
+    return `<div class="panel tvpanel tvpad pad"><h3 class="cap">${head}</h3>${svg(p, L)}</div>
+      <div class="panel tvpanel"><h3 class="cap">Button test</h3><p class="msg">Everything you press lights up on the left. In the test, buttons only light up (they don't move around Controller Lab); hold B to leave it.</p>
+        <div class="small msg" id="other">&nbsp;</div>
+        <div class="acts tvbtns" style="grid-template-columns:1fr"><button class="btn primary f" data-key="tv-test" data-act="test"><b class="hint">A</b>Start the button test</button></div></div>`;
+  }
+  if (S.tvPage === 2) {
+    const trig = ['l', 'r'].map(k => p.triggers[k] ? `<div class="meter"><span>${L[k + 't']}</span><span class="bar"><i id="tr-${k}"></i></span><span class="v" id="tv-${k}">0</span></div>` : '').join('');
+    const d = k => drift(p, k);
+    const dz = S.hearthDz != null ? `${pct(S.hearthDz)} (chosen here)` : "the driver's own";
+    return `<div class="panel tvpanel lit"><h3 class="cap">${head}</h3>${tvSticks(p)}<div style="display:grid;gap:.5em;margin-top:.6em">${trig}</div></div>
+      <div class="panel tvpanel"><h3 class="cap">Sticks</h3>
+        ${['l', 'r'].filter(k => p.sticks[k]).map(k => tvRow(`${k === 'l' ? 'Left' : 'Right'} stick drift`, d(k) == null ? 'X measures it' : pct(d(k)), d(k) == null ? '' : d(k) > 0.05 ? '<span class="badge">DRIFT</span>' : '<span class="badge good">OK</span>', `tv-d${k}`, 'data-act="drift"')).join('')}
+        ${tvRow('Dead zone', dz, '', 'tv-dz', 'data-act="deadzone"')}${tvRow('Calibrated', p.calibrated ? 'yes · ranges set here' : "no · the driver's ranges")}${calA}</div>`;
+  }
+  if (S.tvPage === 3) {
+    if (!p.rumble) return `<div class="panel tvpanel" style="grid-column:1/-1"><h3 class="cap">Rumble</h3><div class="empty">This controller doesn't report rumble.</div></div>`;
+    const r = (k, n, v, s, w) => `<button class="tvrow item noico f" data-key="${k}" data-act="buzz" data-s="${s}" data-w="${w}"><span class="n">${n}</span><span class="v">${v}</span></button>`;
+    return `<div class="panel tvpanel"><h3 class="cap">Rumble · ${head}</h3>
+        ${r('rb-both', 'Both motors', '70% · ½ s', 0.7, 0.7)}${r('rb-strong', 'Strong motor (the big one)', '100% · ½ s', 1, 0)}${r('rb-weak', 'Weak motor (the small one)', '100% · ½ s', 0, 1)}
+        <button class="tvrow item noico f" data-key="rb-more" data-act="rumble"><span class="n">Choose the strength and how long…</span><span class="v">Y</span></button></div>
+      <div class="panel tvpanel"><h3 class="cap">How it feels</h3><p class="msg">A buzzes this controller. A weak or missing buzz from one side can mean a worn motor; a game's own rumble setting can also turn it down.</p></div>`;
+  }
+  const dzNow = S.hearthDz != null ? pct(S.hearthDz) : "the driver's own";
+  return `<div class="panel tvpanel"><h3 class="cap">Dead zones · ${head}</h3>
+      ${tvRow('Dead zone now', dzNow, '', 'dz-choose', 'data-act="deadzone"')}
+      ${tvRow('Measure the drift and suggest one', S.recommend ? `last time: ${pct(S.recommend)}` : 'three seconds', '', 'dz-measure', 'data-act="drift"')}
+      ${p.calibrated ? tvRow('Undo calibration', "the driver's own ranges back", '', 'dz-reset', 'data-act="reset"') : ''}
+      <p class="small msg">A dead zone a little bigger than the drift stops the drift reaching games. It's the dashed circle on the sticks.</p></div>
+    <div class="panel tvpanel lit"><h3 class="cap">Sticks</h3>${tvSticks(p)}</div>`;
+}
 
 // ---------------------------------------------------------------- reading
 async function poll() {
@@ -92,6 +189,16 @@ function render() {
       <span class="m">${esc(p.driverLabel)} · ${esc(p.bus)}</span></button>`).join('');
   const denied = S.denied.length ? `<div class="panel small" style="margin-top:.6em"><b class="warn">Can't read:</b> ${S.denied.map(esc).join(', ')}<p class="note msg">This account isn't allowed to open ${S.denied.length > 1 ? 'them' : 'it'} (its permissions in /dev/input).</p></div>` : '';
   const help = `<div class="panel small" style="margin-top:.6em"><span class="msg">Controller Lab reads controllers the way games do (evdev). Press anything on a controller to see it here.</span></div>`;
+  if (tvOn()) {
+    document.querySelectorAll('[data-tvpage]').forEach(t => t.classList.toggle('on', +t.dataset.tvpage === S.tvPage));
+    $('#main').innerHTML = tvMain();
+    S.built = pad()?.id || null;
+    footer();
+    const back = focusKey && document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
+    if (back) back.focus({ preventScroll: true }); else if (!KIT.dialogOpen()) KIT.focusFirst(['#tv-cal', '#tv-test', '[data-key="tv-cal"]', '[data-key="rb-both"]', '[data-key="dz-choose"]'][S.tvPage].replace('#tv-cal', '[data-key="tv-cal"]').replace('#tv-test', '[data-key="tv-test"]')) || KIT.focusFirst('#main .f');
+    live();
+    return;
+  }
   $('#main').innerHTML = `<div class="scroll"><div class="list">${list || `<div class="empty">${S.unsupported ? 'Controller Lab reads controllers on Hearth OS for now.' : 'No controllers found. Connect one by USB or Bluetooth (Settings › Bluetooth).'}</div>`}</div>${denied}${help}</div><section class="detail" id="detail">${detail()}</section>`;
   S.built = pad()?.id || null;
   footer();
@@ -100,6 +207,11 @@ function render() {
   live();
 }
 function footer() {
+  if (tvOn() && !S.test) {
+    const t = [[['A', 'Calibrate'], ['X', 'Drift'], ['Y', 'Rumble']], [['A', 'Button test'], ['Y', 'Rumble']], [['A', 'Calibrate'], ['X', 'Drift']], [['A', 'Rumble'], ['Y', 'Strength…']], [['A', 'Choose'], ['X', 'Measure drift']]][S.tvPage];
+    $('#foot').innerHTML = [...t, ['B', 'Back']].map(x => `<span><b>${x[0]}</b>${x[1]}</span>`).join('') + '<span><b class="wide">LB</b><b class="wide">RB</b>Pages</span>';
+    return;
+  }
   $('#foot').innerHTML = S.test ? '<span><b class="wide">Hold B</b>Leave the button test (or Esc)</span>'
     : '<span><b>A</b>Choose</span><span><b>B</b>Back</span><span><b>Y</b>Button test</span><span><b>X</b>Rumble</span>';
 }
@@ -187,6 +299,12 @@ function live() {
     const st = document.getElementById('st-' + k); if (st) st.textContent = `${s.x.toFixed(2)}, ${s.y.toFixed(2)}  (${s.ax.raw}, ${s.ay.raw})`;
     const dr = document.getElementById('dr-' + k); if (dr) { dr.textContent = pct(m); dr.className = 'v ' + (m > 0.9 ? '' : m > Math.max(dz, 0.02) ? 'warn' : ''); }
   }
+  for (const k of ['l', 'r']) {
+    const t = p.triggers[k], c = document.getElementById('tc-' + k);
+    if (c && t) { c.textContent = (LABELS[p.family] || LABELS.xbox)[k + 't'] + (t.v > 0.03 && !t.onlyDigital ? ` ${pct(t.v)}` : ''); c.classList.toggle('on', t.v > 0.03 || !!t.digital); }
+    const s = p.sticks[k], cap = document.getElementById('sc-' + k);
+    if (cap && s) cap.textContent = `${k === 'l' ? 'Left' : 'Right'} stick · ${Math.hypot(s.x, s.y) < 0.05 ? 'centred' : `${s.x.toFixed(2)}, ${s.y.toFixed(2)}`}`;
+  }
   const o = document.getElementById('other'); if (o) o.textContent = p.other.length ? `Also pressed: ${p.other.join(', ')}` : ' ';
   if (p.motion) {
     const g = (S.hist[p.id + 'm'] ||= []); g.push([p.motion.gyro, p.motion.accel]); if (g.length > 150) g.shift();
@@ -222,11 +340,16 @@ document.addEventListener('click', e => {
   if (a === 'drift') return measureDrift();
   if (a === 'calibrate') return calibrate();
   if (a === 'deadzone') return deadzones();
+  if (b.dataset.tvpage) { S.tvPage = +b.dataset.tvpage; return render(); }
+  if (a === 'buzz') return KIT.invoke('rumble', { id: S.sel, strong: +b.dataset.s, weak: +b.dataset.w, ms: 600 }).catch(e => KIT.toast(KIT.err(e)));
+  if (a === 'page') { S.tvPage = +b.dataset.to; return render(); }
   if (a === 'reset') return KIT.invoke('reset', { id: S.sel }).then(n => KIT.toast(`The driver's own values are back (${n} axes)`)).catch(e => KIT.toast(KIT.err(e)));
 });
-KIT.onBack = () => { if (S.test) return stopTest(); if (!document.activeElement?.dataset?.pad) KIT.focusFirst('.item.sel'); };
-KIT.onY = () => startTest();
-KIT.onX = () => { if (pad()?.rumble) rumbleDialog(); };
+KIT.onBack = () => { if (S.test) return stopTest(); if (tvOn()) { if (S.tvPage) { S.tvPage = 0; render(); } return; } if (!document.activeElement?.dataset?.pad) KIT.focusFirst('.item.sel'); };
+KIT.onY = () => { if (tvOn()) return rumbleDialog(); startTest(); };
+KIT.onX = () => { if (tvOn()) return S.tvPage === 3 ? null : measureDrift(); if (pad()?.rumble) rumbleDialog(); };
+KIT.onTab = d => { if (!tvOn()) return; S.tvPage = (S.tvPage + d + 5) % 5; render(); };
+KIT.onTv = () => render();
 
 // The button test: the controller doesn't move around the page; hold B (or press Esc) to leave.
 function startTest() {
