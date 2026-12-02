@@ -26,6 +26,7 @@ mkdir -p /tmp/w/hosts/linux/desktop/shell && cp /src/hosts/linux/desktop/shell/k
 cp /src/hosts/linux/desktop/shell/input-layouts.json /tmp/w/hosts/linux/desktop/shell/
 # hearth-layout carries Mantel's ready-made desktops (screen.rs READY: one copy for both Mantels).
 cp -a /src/hosts/linux/desktop/shell/screens /tmp/w/hosts/linux/desktop/shell/
+cp -a /src/hosts/linux/desktop/layouts /tmp/w/hosts/linux/desktop/   # hearth-layout carries Firehold's layout (include_str)
 # Passwords, Cloud and Home carry the servers' helper and its user services (oss-kit server.rs), so they update with
 # the apps from the Store.
 cp /src/hosts/linux/desktop/shell/hearth-oss-server /tmp/w/hosts/linux/desktop/shell/

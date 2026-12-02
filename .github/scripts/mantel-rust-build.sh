@@ -14,6 +14,7 @@ cp /src/hosts/linux/desktop/theme/palettes.json /tmp/w/hosts/linux/desktop/theme
 cp /src/hosts/linux/desktop/shell/kde-settings.json /tmp/w/hosts/linux/desktop/shell/
 # hearth-layout's ready-made desktops (screen.rs READY, include_str!)
 cp -a /src/hosts/linux/desktop/shell/screens /tmp/w/hosts/linux/desktop/shell/
+cp -a /src/hosts/linux/desktop/layouts /tmp/w/hosts/linux/desktop/   # hearth-layout carries Firehold's layout (include_str)
 cd /tmp/w/hosts/mantel-rs
 if ! cargo build --release > /tmp/w/build.log 2>&1; then
   grep -A12 '^error' /tmp/w/build.log | head -60 | while read -r l; do echo "::error title=Mantel in Rust build::$l"; done
