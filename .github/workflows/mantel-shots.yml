@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text']
     paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
@@ -44,6 +44,10 @@ jobs:
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
+          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+            dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
+            bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
+          fi
           dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           labwc -C hosts/linux/desktop/labwc >shots/labwc.log 2>&1 &
           for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
@@ -56,7 +60,7 @@ jobs:
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"
           for s in "${list[@]}"; do
-            case "$s" in ''|'#'*) continue ;; esac
+            case "$s" in ''|'#'*|'@'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
             # hh-…: as on a 1920x1080 handheld (the ROG Ally, Legion Go S) at the 150% Hearth gives it
             case "$name" in hh-*) wlr-randr --output HEADLESS-1 --scale 1.5 ;; *) wlr-randr --output HEADLESS-1 --scale 1 ;; esac; sleep 1
@@ -67,6 +71,38 @@ jobs:
             echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"
             ipc ring close; sleep 1
           done
+          # @im: the keyboard under the text's input method on labwc (hearth-labwc-im): a GTK text field, where the
+          # helper says its text cursor is, and text typed into it through the input method
+          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+            zenity --entry --title "Rename" --text "Rename the folder" --entry-text "Truck consol" >/dev/null 2>&1 &
+            sleep 5
+            { pgrep -a hearth-labwc-im; ls -la hosts/linux/desktop/bin "$XDG_RUNTIME_DIR/hearth"; quickshell log -p "$NIMBUS_SHARE/desktop/shell" > shots/qs.log 2>&1; grep -i -E "labwc|Keyboard|imHelper|Process" shots/qs.log | tail -15; } > shots/im-ps.txt 2>&1 || true
+            echo "::notice title=IM-PS::$(tr '\n' ' ' < shots/im-ps.txt | cut -c1-900)"
+            python3 - <<'PY' > shots/im-probe.txt 2>&1 || true
+          import socket, os, time
+          s = socket.socket(socket.AF_UNIX); s.connect(os.environ['XDG_RUNTIME_DIR'] + '/hearth/im.sock'); f = s.makefile('rw')
+          def ask(c):
+              f.write(c + '\n'); f.flush(); return f.readline().strip()
+          print('S', ask('S')); print('P', ask('P')); print('T', ask('T e%20%C3%A9%20%E2%9C%93')); time.sleep(1)
+          PY
+            echo "::notice title=IM::$(tr '\n' ' ' < shots/im-probe.txt) | $(tr '\n' ' ' < shots/im.log | cut -c1-300)"
+            grim shots/im-typed.png || true
+            # Mantel's keyboard, opened on that field: right under the text, with its point at the cursor
+            ipc keyboard open; sleep 3; grim shots/kb-under-the-text.png || true
+            for k in c o n s; do ipc keyboard tap "$k"; sleep 0.4; done; sleep 2; grim shots/kb-typing.png || true
+            # with a controller: bigger (board 3); near the bottom: above the text, pointing down (board 2)
+            ipc keyboard press down; ipc keyboard press right; sleep 2; grim shots/kb-controller.png || true
+            ipc keyboard close; sleep 1
+            ipc keyboard place 700 940 30; sleep 2; grim shots/kb-opens-above.png || true
+            ipc keyboard close; sleep 1
+            # on a 1920x1080 handheld at 150% (the ROG Ally, Legion Go S)
+            wlr-randr --output HEADLESS-1 --scale 1.5; sleep 2
+            ipc keyboard place 420 330 24; sleep 2; grim shots/kb-handheld.png || true
+            ipc keyboard close; wlr-randr --output HEADLESS-1 --scale 1; sleep 1
+            ipc keyboard state > shots/kb-state.txt 2>&1 || true
+            ipc keyboard close; sleep 1
+            grep -i "hearth-labwc-im" shots/../shots/labwc.log "$XDG_RUNTIME_DIR/nimbus-shell.log" 2>/dev/null | tail -5 > shots/im.log || true
+          fi
           cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
           grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done || true
           # The shell didn't load: that's a failure (a QML error there would leave a desktop without its shell)
