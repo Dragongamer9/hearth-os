@@ -148,7 +148,7 @@ impl canvas::Program<Msg> for Diamond {
 }
 
 /// A picture of the game's art (its file when downloaded, else its own colours), with its name over the dark fade.
-fn art_box<'a>(a: &'a App, g: &'a Game, k: Kind, w: Length, h: f32, label: Option<String>, label_size: f32, diamond: bool) -> E<'a> {
+pub fn art_box<'a>(a: &'a App, g: &'a Game, k: Kind, w: Length, h: f32, label: Option<String>, label_size: f32, diamond: bool) -> E<'a> {
     let (top, bottom) = library::tile_colours(&g.title);
     let base: E = match a.shown(g, k) {
         Some(f) => image(image::Handle::from_path(f)).width(w).height(Length::Fixed(h)).content_fit(iced::ContentFit::Cover).into(),

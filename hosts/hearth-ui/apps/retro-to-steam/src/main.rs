@@ -13,6 +13,7 @@
 mod art;
 mod job;
 mod steam;
+mod tv;
 mod vdf;
 mod view;
 
@@ -92,6 +93,10 @@ pub enum Msg {
     Min,
     Quit,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 pub struct App {
@@ -121,6 +126,9 @@ pub struct App {
     pub busy_text: String,
     pub said: String,
     pub sgdb_key: String,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
 }
 
 pub fn rom(g: &Game) -> String {
@@ -163,6 +171,13 @@ impl App {
             busy_text: String::new(),
             said: String::new(),
             sgdb_key: String::new(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("art") => 1,
+                Some("consoles") => 2,
+                Some("settings") => 3,
+                _ => 0,
+            },
         };
         a.read_existing();
         (a, Task::perform(off(library::scan), Msg::Scanned))
@@ -602,6 +617,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let r = a.picked.clone();
             return pick_game(a, r);
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -645,7 +665,15 @@ fn cli_add() -> i32 {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // only while adding: what it's doing, twice a second
     if a.busy.is_some() {
         s.push(iced::time::every(std::time::Duration::from_millis(500)).map(|_| Msg::Tick));
@@ -654,6 +682,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view::view(a), &a.p, &a.describe, Msg::Describe)
 }
 

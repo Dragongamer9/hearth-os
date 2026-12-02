@@ -64,6 +64,15 @@ r2s 3-preview-only fixture.json "$R2" --pick "Super Metroid" --show preview
 r2s 4-art-sources fixture.json "$R2" --pick "Super Metroid" --show sources
 r2s 5-edit-layout fixture.json env HEARTH_ARRANGE_OPEN=retro-to-steam:window HEARTH_STUDIO_STAGE=retro-to-steam:none "$R2" --pick "Super Metroid"
 r2s 6-customize fixture.json env HEARTH_ARRANGE_OPEN=retro-to-steam:games HEARTH_STUDIO_STAGE=retro-to-steam:customize "$R2" --pick "Super Metroid"
+# its controller view (board controller-views/22-retro-to-steam): Games, Art, Consoles, Settings, then Games at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+r2s tv-1-games fixture.json "$R2" --pick "Super Metroid" --controller
+r2s tv-2-art fixture.json "$R2" --pick "Super Metroid" --controller --tv-page art
+r2s tv-3-consoles fixture.json "$R2" --pick "Super Metroid" --controller --tv-page consoles
+r2s tv-4-settings fixture.json "$R2" --pick "Super Metroid" --controller --tv-page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+r2s tv-5-handheld-games fixture.json "$R2" --pick "Super Metroid" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # Adding for real, into the pretend Steam: the new games go in, the 61 there stay, the old file is kept as .bak.
 V="$SH/.local/share/Steam/userdata/123456789/config/shortcuts.vdf"
 if env HOME="$SH" HEARTH_R2S_FIXTURE="$SH/fixture.json" "$R2" --add > /tmp/oss-r2s-add.log 2>&1; then
