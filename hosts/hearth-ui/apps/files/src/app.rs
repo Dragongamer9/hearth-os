@@ -1975,6 +1975,13 @@ impl App {
             self.touched = true;
             self.cursor = Point::new(382.0, 236.0);
             self.open_menu(false);
+        } else if has("tvmore") && self.overlay.is_none() && self.in_archive() && !self.entries.is_empty() {
+            // the controller's ☰ inside an archive (rustyfiles board 8): on the program, as the board has it
+            self.show.clear();
+            let i = self.entries.iter().position(|e| !e.dir && !e.name.contains('.')).unwrap_or(0);
+            self.look.focus = i;
+            self.cur = i;
+            tasks.push(crate::tv::press(self, hearth_oss_kit_a::pad::Button::Menu));
         } else if has("sort") && self.overlay.is_none() {
             // Sort my Downloads' preview (mockup sort-downloads-1), or with sorted: done, with its note (mockup 2).
             let then = has("sorted");

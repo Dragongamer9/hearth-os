@@ -1013,6 +1013,18 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
             let n = name.chars().count() - 4;
             return a.ask("Compress (end the name with .zip, .7z, .tar.zst, .tar.gz or .tar.xz)", &name, "Compress", n, Ask::Compress(t, a.path.clone()));
         }
+        // inside an archive (the controller's Y, board 8): the picked items, next to the archive
+        "arc-extract-here" => {
+            let Some((ar, _)) = crate::arc::split(&a.path) else { return Task::none() };
+            let picked: Vec<String> = if t.is_empty() { e.iter().map(|e| e.path.clone()).collect() } else { t.clone() };
+            let s = a.say("Extracting…", false);
+            return Task::batch(vec![s, Task::perform(crate::arc::extract(picked, ar.clone(), model::parent_of(&ar)), |r| Msg::Did(Then::ArcExtracted, r))]);
+        }
+        // Show disk usage from inside an archive: the folder the archive is in
+        "tv-du" => {
+            let d = crate::arc::split(&a.path).map(|(ar, _)| model::parent_of(&ar)).unwrap_or_else(|| a.path.clone());
+            return a.navigate(&format!("{}{d}", crate::du::PREFIX), "");
+        }
         "extracthere" if e.as_ref().map(|e| crate::arc::is_archive(&e.path)).unwrap_or(false) => {
             if let Some(e) = &e {
                 let s = a.say("Extracting…", false);

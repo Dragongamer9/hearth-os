@@ -78,7 +78,7 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
     }
     let n = rows(a);
     // the folder as tiles (board 24): ◀ ▶ move along a row, ▲ ▼ a row up or down
-    if a.tv_page < 2 && n > 0 && matches!(b, P::Left | P::Right | P::Up | P::Down) {
+    if a.tv_page < 2 && n > 0 && !a.in_archive() && matches!(b, P::Left | P::Right | P::Up | P::Down) {
         let f = a.look.focus;
         let to = match b {
             P::Left => f.saturating_sub(1),
@@ -111,8 +111,39 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
     Task::batch([first, r])
 }
 
+/// Board 8's ☰ on a file inside an archive: DirectLook, Extract here, Send with Ferry, Rename several, Show disk usage.
+const ARC_MORE: [(&str, &str); 5] = [("preview", "DirectLook"), ("arc-extract-here", "Extract here"), ("ferry-send", "Send with Ferry"), ("batchrename", "Rename several"), ("tv-du", "Show disk usage")];
+
+fn arc_menu(a: &App) -> crate::app::Menu {
+    let name = a.entries.get(a.look.focus).map(|e| e.name.clone()).unwrap_or_default();
+    crate::app::Menu {
+        title: format!("☰ {name}"),
+        items: ARC_MORE.iter().map(|(id, l)| crate::app::MenuItem::new(id, l)).collect(),
+        at: iced::Point::ORIGIN,
+        sel: 0,
+        short: false,
+        width: 0.0,
+    }
+}
+
 fn act(a: &mut App, b: P) -> Task<Msg> {
     let f = a.look.focus;
+    // inside an archive (rustyfiles board 8): Y extracts, X picks, ☰ its menu
+    if a.tv_page < 2 && a.in_archive() {
+        match b {
+            P::Y => {
+                a.cur = f;
+                return crate::menus::run_menu(a, "arc-extract-here");
+            }
+            P::Menu => {
+                a.cur = f;
+                a.overlay = Some(Overlay::Menu(arc_menu(a)));
+                a.tv_menu = 0;
+                return Task::none();
+            }
+            _ => {}
+        }
+    }
     match (a.tv_page, b) {
         (0 | 1, P::A) => {
             a.look.focus = 0;
@@ -199,8 +230,86 @@ fn tile<'a>(a: &'a App, fit: Fit, e: &crate::model::Entry, sel: bool, picked: bo
     }
 }
 
+/// What a file inside an archive is, in a word (board 8: folder, program · 18.2 MB, app shortcut, picture · 84 KB).
+fn arc_kind(e: &crate::model::Entry) -> String {
+    if e.dir {
+        return "folder".into();
+    }
+    let n = e.name.to_lowercase();
+    let k = if n.ends_with(".desktop") {
+        return "app shortcut".into();
+    } else if !e.name.contains('.') && e.name.chars().any(|c| c.is_lowercase()) {
+        "program"
+    } else {
+        match crate::model::kind_of(e) {
+            "image" => "picture",
+            "text" => "text",
+            "video" => "video",
+            "audio" => "sound",
+            "archive" => "archive",
+            "app" => "program",
+            "doc" => "document",
+            _ => "file",
+        }
+    };
+    format!("{k} · {}", size_words(e.size))
+}
+
+/// Inside an archive (rustyfiles board 8): its items, ☰'s menu and DirectLook beside them.
+fn archive_page(a: &App, fit: Fit) -> Parts<'_> {
+    let p = a.p;
+    let kind = a.listing.as_ref().map(|l| crate::arc::kind_words(&crate::arc::split(&l.path).map(|x| x.0).unwrap_or_default())).unwrap_or("ZIP archive");
+    let short = kind.split(' ').next().unwrap_or("ZIP").to_string();
+    let mut c = Column::new().push(tv::label(&p, fit, &format!("Inside the {short} · {} items", a.entries.len())));
+    for (i, e) in a.entries.iter().enumerate() {
+        let picked = a.marked.contains(&e.path);
+        c = c.push(tv::line(&p, fit, a.look.focus == i, format!("{}{}", if picked { "✓ " } else { "" }, e.name), tv::value(&p, fit, arc_kind(e))));
+    }
+    if a.entries.is_empty() {
+        c = c.push(tv::words(&p, fit, if a.loading { "Looking…" } else { "Nothing in it." }));
+    }
+    (tv::tile(&p, fit, false, tv::list(c)), Some(Space::new().into()), vec![("A", "Open"), ("Y", "Extract"), ("X", "Pick"), ("☰", "More")])
+}
+
+/// Board 8's right side inside an archive: ☰'s menu (lit when it's open) and DirectLook's look at the picked file.
+fn archive_side<'a>(a: &'a App, fit: Fit) -> E<'a, Msg> {
+    let p = a.p;
+    let open = matches!(a.overlay, Some(Overlay::Menu(_)));
+    let menu: E<'a, Msg> = match &a.overlay {
+        Some(Overlay::Menu(m)) => {
+            let mut c = Column::new().spacing(6.0).push(tv::label(&p, fit, &m.title));
+            for (i, it) in m.items.iter().enumerate() {
+                c = c.push(tv::line(&p, fit, a.tv_menu == i, it.label.clone(), tv::value(&p, fit, "")));
+            }
+            c.into()
+        }
+        _ => {
+            let m = arc_menu(a);
+            let mut c = Column::new().spacing(6.0).push(tv::label(&p, fit, &m.title));
+            for it in &m.items {
+                c = c.push(tv::line(&p, fit, false, it.label.clone(), tv::value(&p, fit, "")));
+            }
+            c.into()
+        }
+    };
+    let cur = a.entries.get(a.look.focus);
+    let h = if fit.compact { 120.0 } else { 170.0 };
+    let pic: E<'a, Msg> = match cur.and_then(|e| a.thumbs.get(&e.path)).and_then(|t| t.1.as_ref()) {
+        Some(hd) => image(hd.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(h)).into(),
+        None => {
+            let g = iced::gradient::Linear::new(iced::Radians(2.4)).add_stop(0.0, rgb("#1f5a48")).add_stop(1.0, rgb("#0f1f1a"));
+            container(Space::new()).width(Length::Fill).height(Length::Fixed(h)).style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(g))), border: iced::Border { radius: 10.0.into(), ..Default::default() }, ..Default::default() }).into()
+        }
+    };
+    let look = column![tv::label(&p, fit, "DirectLook"), pic, iced::widget::row![tv::hint(&p, fit, "◀", "", false), tv::hint(&p, fit, "▶", "the next file ·", false), tv::hint(&p, fit, "B", "close", false)].spacing(6.0).align_y(iced::Center)].spacing(10.0);
+    tv::tiles(vec![tv::tile(&p, fit, open, menu), tv::tile(&p, fit, false, look)])
+}
+
 fn folder_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
+    if a.in_archive() {
+        return archive_page(a, fit);
+    }
     let name = a.listing.as_ref().map(|l| l.name.clone()).unwrap_or_else(|| if a.on_this_pc() { "This PC".into() } else { "Home".into() });
     let mut c = Column::new().spacing(12.0).push(tv::label(&p, fit, &format!("{name} · {} items", a.entries.len())));
     for (ri, chunk) in a.entries.chunks(COLS).enumerate() {
@@ -283,7 +392,8 @@ pub fn view(a: &App) -> E<'_, Msg> {
             3 => network_page(a, fit),
             _ => folder_page(a, fit),
         };
-        let right = overlay(a, fit).or(right);
+        // inside an archive (board 8) ☰'s menu and DirectLook stay on the right; a question still shows over them
+        let right = if a.tv_page < 2 && a.in_archive() && !matches!(a.overlay, Some(Overlay::Input(_)) | Some(Overlay::Confirm(_))) { Some(archive_side(a, fit)) } else { overlay(a, fit).or(right) };
         let sub = if a.on_home() {
             "Home".to_string()
         } else if a.on_this_pc() {

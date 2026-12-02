@@ -91,3 +91,6 @@ cp /tmp/dl.list /tmp/dl-1.list; cp /tmp/dl.list /tmp/dl-2.list; cp /tmp/dl.list 
 run files-directlook-1-video hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-1.list --at "$at"
 run files-directlook-2-code hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-2.list --at "$(( $(grep -n 'tidy.sh' /tmp/dl.list | cut -d: -f1) - 1 ))"
 run files-directlook-3-card hearth-directlook 0 "$BIN/hearth-directlook" --list /tmp/dl-3.list --at "$(( $(grep -n 'Budget 2027' /tmp/dl.list | cut -d: -f1) - 1 ))"
+
+# With a controller inside an archive (src/tv.rs; board 8): ☰ open on the program, DirectLook beside it
+run files-archives-8-controller hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Capture-Card-1.1.zip/app" --controller --show tvmore
