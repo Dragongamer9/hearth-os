@@ -16,6 +16,14 @@ run passwords-3-card hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX
 run passwords-4-locked-big hearth-passwords 0 env $PENV "$PW"
 run passwords-5-edit-window hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" HEARTH_ARRANGE_OPEN=passwords:window HEARTH_ARRANGE_PICK=list "$PW" --open gh
 run passwords-6-edit-item hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" HEARTH_ARRANGE_OPEN=passwords:item HEARTH_ARRANGE_PICK=security "$PW" --open gh
+# The controller view (board controller-views/03-passwords): All with GitHub, Settings, locked, then All at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+run passwords-tv-1-all hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" "$PW" --controller --open gh
+run passwords-tv-2-settings hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" "$PW" --controller --tv-page settings
+run passwords-tv-3-locked hearth-passwords 0 env $PENV "$PW" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run passwords-tv-4-handheld-all hearth-passwords 0 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" "$PW" --controller --open gh
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # Filling in (fill.rs): the vault open (the made-up one), Super + Alt + P's helper with Firefox on GitHub's sign-in
 # page in front: the open vault answers on its socket, and the helper asks which login to type (Ask before filling).
 env $PENV HEARTH_PASSWORDS_FIXTURE="$PFX/vault.json" "$PW" --open gh >/tmp/passwords-open.log 2>&1 &

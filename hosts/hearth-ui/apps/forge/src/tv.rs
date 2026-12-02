@@ -283,6 +283,6 @@ pub fn view(a: &App) -> E<'_, Msg> {
         };
         let card = a.card();
         let sub = if card.is_empty() { "3D models from a photo or a few words".to_string() } else { format!("3D models from a photo or a few words · on {}", card) };
-        Frame { mark: ("FO", rgb("#ff9a4d"), rgb("#e0602a")), name: "Hearth Forge", sub, pages: &NAMES, page: page_i(a), left, right, hints, toast: a.look.toast, said: a.said.split('\u{1}').next().unwrap_or("").to_string() }
+        Frame { mark: ("FO", rgb("#ff9a4d"), rgb("#e0602a")), name: "Hearth Forge", sub, pages: tv::names(&NAMES), page: page_i(a), left, right, hints, toast: a.look.toast, said: a.said.split('\u{1}').next().unwrap_or("").to_string() }
     })
 }

@@ -14,6 +14,7 @@
 
 mod captions;
 mod recs;
+mod tv;
 mod whisper;
 
 use hearth_oss::prefs::Prefs;
@@ -78,6 +79,10 @@ enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct Play {
@@ -112,6 +117,9 @@ struct App {
     getting: String,
     cap_size: f32,
     models_size: u64,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 impl App {
@@ -144,6 +152,12 @@ impl App {
             getting: String::new(),
             cap_size,
             models_size: hearth_oss::dir_size(&whisper::models_dir()),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("captions") => 1,
+                Some("settings") => 2,
+                _ => 0,
+            },
         };
         (a, Task::batch([load(), Task::perform(bg(whisper::gpu), |g| Msg::Gpu(g.unwrap_or_default()))]))
     }
@@ -614,6 +628,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.models_size = hearth_oss::dir_size(&whisper::models_dir());
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1110,7 +1129,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     if a.playing() || a.recording.is_some() {
         s.push(iced::time::every(std::time::Duration::from_millis(200)).map(|_| Msg::Tick));
     }
@@ -1122,6 +1149,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

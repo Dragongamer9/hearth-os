@@ -55,6 +55,15 @@ SHOT="$CAPF/shot.png"
 
 run capture-2-take-recent hearth-capture 0 "$BIN/hearth-capture-app"
 run capture-3-recent hearth-capture 0 "$BIN/hearth-capture-app" --page recent
+# The controller view (board controller-views/02-capture): Take, Recent, Record, Settings, then Take at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+run capture-tv-1-take hearth-capture 0 "$BIN/hearth-capture-app" --controller
+run capture-tv-2-recent hearth-capture 0 "$BIN/hearth-capture-app" --controller --tv-page recent
+run capture-tv-3-record hearth-capture 0 "$BIN/hearth-capture-app" --controller --tv-page record
+run capture-tv-4-settings hearth-capture 0 "$BIN/hearth-capture-app" --controller --tv-page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run capture-tv-5-handheld-take hearth-capture 0 "$BIN/hearth-capture-app" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 run capture-4-edit hearth-capture 0 "$BIN/hearth-capture-app" --edit "$SHOT" --sample
 run capture-5-edit-share hearth-capture 0 "$BIN/hearth-capture-app" --edit "$SHOT" --sample --show share
 run capture-6-edit-saveas hearth-capture 0 "$BIN/hearth-capture-app" --edit "$SHOT" --sample --show saveas

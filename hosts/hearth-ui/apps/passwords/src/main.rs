@@ -13,6 +13,7 @@
 mod bw;
 mod fill;
 mod kp;
+mod tv;
 mod vault;
 
 use bw::Keys;
@@ -103,6 +104,10 @@ enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -154,6 +159,9 @@ struct App {
     events: Value,
     kp_pending: String,
     fixture: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs); its Settings page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_settings: bool,
 }
 
 fn data() -> PathBuf {
@@ -314,12 +322,19 @@ impl App {
             events: read(&data().join("events.json")),
             kp_pending: String::new(),
             fixture: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_settings: app::arg("--tv-page").as_deref() == Some("settings"),
         };
         if let Some(o) = fixture() {
             a.fixture = true;
             a.leaks = Some(0);
             a.opened(o);
             a.open = app::arg("--open").unwrap_or_else(|| a.items.first().map(|i| i.id.clone()).unwrap_or_default());
+            // the controller view starts on the item that's open
+            let open = a.open.clone();
+            if let Some(i) = a.shown().iter().position(|i| i.id == open) {
+                a.look.focus = i + 1;
+            }
             if app::arg("--show").as_deref() == Some("maker") {
                 a.maker = Some((a.maker_prefs(), "r7#Vq4mLp!8eZw2Tn%kHs9Yb".into()));
             }
@@ -845,6 +860,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 }
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1324,7 +1344,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // the 2-step code's countdown: once a second, only while one is on the screen
     let codes = a.open_ok && (a.item().map(|i| !i.totp.is_empty()).unwrap_or(false) || a.describe.wants_pane("codes"));
     if codes {
@@ -1338,6 +1366,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

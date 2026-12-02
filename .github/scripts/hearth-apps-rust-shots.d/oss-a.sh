@@ -21,6 +21,15 @@ GF="$BIN/hearth-game-fixer"
 oss oss-a-01-game-fixer hearth-game-fixer "$GF" --game bfme2
 oss oss-a-01-game-fixer-install hearth-game-fixer "$GF" --game bfme2 --show install
 oss oss-a-01-game-fixer-exigo hearth-game-fixer "$GF" --game exigo
+# its controller view (board controller-views/09-game-fixer): Games, Fixes, Logs, Settings, then Games at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+oss oss-a-01-game-fixer-tv-1-games hearth-game-fixer "$GF" --controller --game bfme2
+oss oss-a-01-game-fixer-tv-2-fixes hearth-game-fixer "$GF" --controller --game bfme2 --tv-page fixes
+oss oss-a-01-game-fixer-tv-3-logs hearth-game-fixer "$GF" --controller --game bfme2 --tv-page logs
+oss oss-a-01-game-fixer-tv-4-settings hearth-game-fixer "$GF" --controller --game bfme2 --tv-page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+oss oss-a-01-game-fixer-tv-5-handheld hearth-game-fixer "$GF" --controller --game bfme2
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=4.5 oss oss-a-01-game-fixer-editing hearth-game-fixer env HEARTH_ARRANGE_OPEN=game-fixer:window HEARTH_STUDIO_STAGE=game-fixer:none "$GF" --game bfme2
 SHOT_WAIT=4.5 oss oss-a-01-game-fixer-customize hearth-game-fixer env HEARTH_ARRANGE_OPEN=game-fixer:game HEARTH_STUDIO_STAGE=game-fixer:customize "$GF" --game bfme2
 # Opening it wrote nothing of Lutris' (red flag 9: only what you change is written)
@@ -35,6 +44,14 @@ export HEARTH_BUILTIN_PROTON_DIR="$OA/proton-manager/builtin" HEARTH_PM_WHO=Drag
 before=$(md5sum "$OH/.local/share/Steam/config/config.vdf")
 SHOT_WAIT=4 oss oss-a-02-proton-manager hearth-proton-manager "$PM"
 SHOT_WAIT=4.5 oss oss-a-02-proton-manager-editing hearth-proton-manager env HEARTH_ARRANGE_OPEN=proton-manager:page HEARTH_STUDIO_STAGE=proton-manager:none "$PM"
+# its controller view (board controller-views/08-proton-manager): On this device, Get more, Per game, then On this
+# device at a handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=4 oss oss-a-02-proton-manager-tv-1-device hearth-proton-manager "$PM" --controller
+SHOT_WAIT=4 oss oss-a-02-proton-manager-tv-2-get hearth-proton-manager "$PM" --controller --tv-page get
+SHOT_WAIT=4 oss oss-a-02-proton-manager-tv-3-games hearth-proton-manager "$PM" --controller --tv-page games
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=4 oss oss-a-02-proton-manager-tv-4-handheld hearth-proton-manager "$PM" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 [ "$before" = "$(md5sum "$OH/.local/share/Steam/config/config.vdf")" ] || echo "::error title=oss-02 proton manager::opening it changed Steam's config.vdf"
 unset HEARTH_BUILTIN_PROTON_DIR HEARTH_PM_WHO HEARTH_PM_PC
 
@@ -86,6 +103,15 @@ sh "$OA/bottles/run-office.sh"
 sleep 1.5
 SHOT_WAIT=4 oss oss-a-08-bottles hearth-bottles "$BO" --bottle "Office and tools"
 SHOT_WAIT=4.5 oss oss-a-08-bottles-editing hearth-bottles env HEARTH_ARRANGE_OPEN=bottles:bottle HEARTH_STUDIO_STAGE=bottles:none "$BO" --bottle "Office and tools"
+# its controller view (board controller-views/07-bottles): Bottles, Running, Get a program, Settings, then Bottles at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=4 oss oss-a-08-bottles-tv-1-bottles hearth-bottles "$BO" --controller --bottle "Office and tools"
+SHOT_WAIT=4 oss oss-a-08-bottles-tv-2-running hearth-bottles "$BO" --controller --bottle "Office and tools" --tv-page running
+SHOT_WAIT=4 oss oss-a-08-bottles-tv-3-get hearth-bottles "$BO" --controller --bottle "Office and tools" --tv-page get
+SHOT_WAIT=4 oss oss-a-08-bottles-tv-4-settings hearth-bottles "$BO" --controller --bottle "Office and tools" --tv-page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=4 oss oss-a-08-bottles-tv-5-handheld-bottles hearth-bottles "$BO" --controller --bottle "Office and tools"
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 pkill -f "import time; x = bytearray" 2>/dev/null
 # A community installer run by Hearth step by step (installer.rs): Notepad++'s manifest from bottlesdevs/programs
 # (a stand-in answer), its extras with winetricks, the download checked, the setup run with the bottle's Wine, the

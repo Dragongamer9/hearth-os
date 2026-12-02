@@ -118,7 +118,7 @@ pub struct Frame<'a, M> {
     pub mark: (&'a str, Color, Color),
     pub name: &'a str,
     pub sub: String,
-    pub pages: &'a [&'a str],
+    pub pages: Vec<String>,
     pub page: usize,
     /// The list on the left (it scrolls with the selection: `list`).
     pub left: E<'a, M>,
@@ -129,6 +129,11 @@ pub struct Frame<'a, M> {
     pub toast: bool,
     /// What the app just said (a line above the hints), if anything.
     pub said: String,
+}
+
+/// The pages' names for a Frame.
+pub fn names(n: &[&str]) -> Vec<String> {
+    n.iter().map(|s| s.to_string()).collect()
 }
 
 /// The whole view: `f` draws the board for the window's size.

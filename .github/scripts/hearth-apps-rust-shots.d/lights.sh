@@ -21,5 +21,13 @@ rm -f "$LCFG/hearth/lights.json"
 run lights-3-not-installed hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:1 HEARTH_LIGHTS_INSTALLED=0 "$L"
 run lights-4-not-running hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:1 HEARTH_LIGHTS_INSTALLED=1 "$L"
 SHOT_WAIT=3 run lights-5-edit-layout hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:46742 HEARTH_ARRANGE_OPEN=lights:main HEARTH_ARRANGE_PICK=picture "$L"
+# The controller view (board controller-views/06-lights): All with its parts, a part, Profiles, then All at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=3 run lights-tv-1-all hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:46742 "$L" --controller
+SHOT_WAIT=3 run lights-tv-2-part hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:46742 "$L" --controller --pick "Front fans@HID: /dev/hidraw3"
+SHOT_WAIT=3 run lights-tv-3-profiles hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:46742 "$L" --controller --tv-page profiles
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=3 run lights-tv-4-handheld-all hearth-lights 0 env XDG_CONFIG_HOME="$LCFG" HEARTH_OPENRGB=127.0.0.1:46742 "$L" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 kill $LPID 2>/dev/null
 swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null 2>&1; sleep 0.3

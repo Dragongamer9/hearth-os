@@ -11,6 +11,7 @@
 //! `--game SLUG` opens that game; `--show install` opens Install a game.
 
 mod lutris;
+mod tv;
 
 use hearth_oss_kit_a::need::{self, Have, Need};
 use hearth_oss_kit_a::{self as k, Ch, Sz, Tag, E};
@@ -87,6 +88,10 @@ enum Msg {
     Min,
     WClose,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -112,6 +117,9 @@ struct App {
     said: String,
     running: Option<String>,
     getting: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn now() -> i64 {
@@ -147,6 +155,13 @@ impl App {
             said: String::new(),
             running: None,
             getting: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("fixes") => 1,
+                Some("logs") => 2,
+                Some("settings") => 3,
+                _ => 0,
+            },
         };
         let t = Task::batch([Task::perform(need::probe(&LUTRIS), Msg::Have), curl("https://lutris.net/api/installers?page_size=1", Msg::Count)]);
         (a, t)
@@ -534,6 +549,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.said = if o.ok { "Lutris is here.".into() } else { format!("Couldn't get Lutris: {}", o.why()) };
             return Task::perform(need::probe(&LUTRIS), Msg::Have);
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -976,6 +996,9 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 // ------------------------------------------------------------------ the window
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || side(a))), ("page", page(a))];
@@ -1084,7 +1107,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 }
 
 fn subscription(_a: &App) -> Subscription<Msg> {
-    Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)
+    Subscription::batch([
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ])
 }
 
 fn main() -> iced::Result {

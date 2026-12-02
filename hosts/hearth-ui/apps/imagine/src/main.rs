@@ -12,6 +12,7 @@
 
 mod comfy;
 mod graph;
+mod tv;
 
 use comfy::Ask;
 use graph::{Node, Wire};
@@ -74,6 +75,13 @@ enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going, the words typed there, saving
+    /// the picture it's on.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
+    WordsTv(String),
+    SaveTv,
 }
 
 #[derive(Debug, Clone)]
@@ -116,6 +124,9 @@ struct App {
     recent: Vec<Value>,
     started_at: Option<std::time::Instant>,
     steps_live: f32,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn data() -> PathBuf {
@@ -199,6 +210,13 @@ impl App {
             recent: read(&data().join("recent.json")).as_array().cloned().unwrap_or_default(),
             started_at: None,
             steps_live: 0.0,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("pictures") => 1,
+                Some("queue") => 2,
+                Some("models") => 3,
+                _ => 0,
+            },
         };
         if let Some(v) = app::arg("--view") {
             a.prefs.m.insert("view".into(), json!(v));
@@ -798,6 +816,33 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Pan(dx, dy) => a.pan = Vector::new(a.pan.x + dx, a.pan.y + dy),
         Msg::Zoom(z) => a.zoom = z.clamp(0.3, 2.0),
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
+        Msg::WordsTv(w) => {
+            a.prompt = text_editor::Content::with_text(&w);
+            a.refresh_nodes();
+        }
+        Msg::SaveTv => {
+            // the picture the controller is on, into ~/Pictures/Imagine (each is kept there as it's made; this
+            // writes it again if it was moved or removed)
+            let Some((img, _, bytes)) = a.pics.get(a.sel).and_then(|p| p.done.clone()) else { return Task::none() };
+            let name = img.get("filename").and_then(Value::as_str).unwrap_or("picture.png").rsplit('/').next().unwrap_or("picture.png").to_string();
+            return Task::perform(
+                bg(move || {
+                    let dir = pictures_dir();
+                    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                    let f = dir.join(&name);
+                    if !f.exists() {
+                        std::fs::write(&f, &bytes).map_err(|e| e.to_string())?;
+                    }
+                    Ok(format!("Saved: {}", f.display()))
+                }),
+                |r| Msg::Done(r.unwrap_or_else(|| Err("it stopped".into()))),
+            );
+        }
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1283,7 +1328,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> Element<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     if a.ws.is_some() && a.busy() {
         s.push(iced::time::every(std::time::Duration::from_millis(300)).map(|_| Msg::Tick));
     }
@@ -1291,6 +1344,9 @@ fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

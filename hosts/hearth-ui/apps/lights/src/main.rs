@@ -19,6 +19,7 @@ mod debs;
 mod fx;
 mod orgb;
 mod stage;
+mod tv;
 
 use fx::{Choices, Look, Way};
 use hearth_ui::app::{self, win};
@@ -64,6 +65,10 @@ pub enum Msg {
     Min,
     Close,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -136,6 +141,9 @@ struct App {
     said: String,
     fixture: bool,
     hints: Vec<Hint>,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs); its Profiles page.
+    look_tv: hearth_oss_kit_a::tv::Look,
+    tv_profiles: bool,
 }
 
 const SWATCHES: [Rgb; 6] = [[0xff, 0x8a, 0x3d], [0xff, 0x3d, 0x6a], [0xb0, 0x4f, 0xc8], [0x5e, 0xc8, 0xff], [0x9b, 0xe3, 0x6b], [0xff, 0xff, 0xff]];
@@ -220,6 +228,8 @@ impl App {
             said: String::new(),
             fixture,
             hints: Vec::new(),
+            look_tv: hearth_oss_kit_a::tv::Look::start(),
+            tv_profiles: app::arg("--tv-page").as_deref() == Some("profiles"),
         };
         (a, Task::batch([load(), find_hints()]))
     }
@@ -561,6 +571,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 return update(a, Msg::StartIt);
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look_tv.pointer();
+        }
+        Msg::ToastOff => a.look_tv.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1041,10 +1056,21 @@ fn view(a: &App) -> E<'_, Msg> {
 }
 
 fn subscription(_a: &App) -> Subscription<Msg> {
-    Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)
+    Subscription::batch([
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ])
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    if a.look_tv.on {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

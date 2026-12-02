@@ -11,6 +11,7 @@
 //! info in its blocks window. `--bottle NAME` opens that bottle.
 
 mod installer;
+mod tv;
 
 use hearth_oss_kit_a::need::{self, Have, Need};
 use hearth_oss_kit_a::{self as k, yaml, Ch, Sz, Tag, E};
@@ -236,6 +237,10 @@ enum Msg {
     Min,
     WClose,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -256,6 +261,9 @@ struct App {
     notes: Value,
     said: String,
     busy: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
 }
 
 fn obj(v: Value) -> serde_json::Map<String, Value> {
@@ -333,6 +341,13 @@ impl App {
             notes: k::read_settings(APP),
             said: String::new(),
             busy: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("running") => 1,
+                Some("get") => 2,
+                Some("settings") => 3,
+                _ => 0,
+            },
         };
         let t = a.reload();
         let idx = Task::perform(run::spawn(run::args(&["curl", "-fsSL", "-m", "20", "https://raw.githubusercontent.com/bottlesdevs/programs/main/index.yml"])), Msg::Installers);
@@ -887,6 +902,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.said = if o.ok { "Bottles is here.".into() } else { format!("Couldn't get Bottles: {}", o.why()) };
             return Task::perform(need::probe(&BOTTLES), Msg::Have);
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1349,6 +1369,9 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || side(a))), ("page", page(a))];
@@ -1453,8 +1476,11 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
-        // a Windows program dropped on the window
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        // a Windows program dropped on the window; the mouse or touch (back from the controller view)
         iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
             iced::Event::Window(iced::window::Event::FileDropped(p)) => Some(Msg::Dropped(p)),
             _ => None,
         }),

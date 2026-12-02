@@ -29,6 +29,7 @@ mod kwin;
 mod pages;
 mod picker;
 mod picture;
+mod tv;
 
 use draw::R;
 use editor::{EMsg, Ed};
@@ -126,6 +127,10 @@ pub enum Msg {
     Loaded(String, Result<picture::Pic, String>),
     Ed(EMsg),
     Noop,
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 pub struct App {
@@ -163,6 +168,9 @@ pub struct App {
     /// Only for this run (CI's --delay, the menu's "take one now").
     pub delay_once: Option<i64>,
     pub ci_scroll_pill: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
 }
 
 /// One screen's picker: its name (KWin's), where it is on the desktop (logical pixels), its still picture, its
@@ -214,6 +222,14 @@ impl App {
         Task::batch(t)
     }
     /// Your choice, kept (only when it changed; merged into the file, red flag 9).
+    /// For the controller view's switches (tv.rs).
+    pub fn set_pref_pub(&mut self, k: &str, v: Value) {
+        self.set_pref(k, v)
+    }
+    /// The recent list again (the controller view's Recent).
+    pub fn load_recent_now(&self) -> Task<Msg> {
+        self.load_recent()
+    }
     fn set_pref(&mut self, k: &str, v: Value) {
         if self.prefs.get(k) == Some(&v) {
             return;
@@ -355,11 +371,21 @@ impl App {
         self.shot = path.to_string();
         self.ed.start(crop);
         self.phase = Phase::Idle;
+        // After it's taken (the controller view's switches, tv.rs): copy it when that's on; the editor unless that's
+        // off (an area still opens it: the editor cuts the area out)
+        let copy = if tv::copy_after(self) { self.run(&["copy", path]) } else { Task::none() };
+        if !tv::open_editor(self) && crop.is_none() {
+            self.page = Page::Recent;
+            self.tv_page = 1;
+            let close_picker = self.close_pickers();
+            self.screens.clear();
+            return Task::batch([close_picker, self.close_pill(), self.open_main(), self.load_recent(), copy]);
+        }
         self.page = Page::Edit;
         let p = path.to_string();
         let close_picker = self.close_pickers();
         self.screens.clear();
-        Task::batch([close_picker, self.close_pill(), self.open_main(), self.load_tools(), Task::perform(picture::load_async(p.clone()), move |r| Msg::Loaded(p.clone(), r))])
+        Task::batch([close_picker, self.close_pill(), self.open_main(), self.load_tools(), Task::perform(picture::load_async(p.clone()), move |r| Msg::Loaded(p.clone(), r)), copy])
     }
 
     fn pick_done(&mut self) -> Task<Msg> {
@@ -469,6 +495,13 @@ fn boot() -> (App, Task<Msg>) {
         ed: Ed::new(),
         delay_once: app::arg("--delay").and_then(|d| d.parse().ok()),
         ci_scroll_pill: app::flag("--scroll-pill"),
+        look: hearth_oss_kit_a::tv::Look::start(),
+        tv_page: match app::arg("--tv-page").as_deref() {
+            Some("recent") => 1,
+            Some("record") => 2,
+            Some("settings") => 3,
+            _ => 0,
+        },
     };
     // What CI and the menu's actions ask for.
     if app::flag("--sample") {
@@ -565,7 +598,32 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 return Task::batch([a.run(&["clean"]), iced::exit()]);
             }
         }
-        Msg::Key(ev) => return key(a, ev),
+        Msg::Key(ev) => {
+            if a.look.on && !a.look.fixed && hearth_oss_kit_a::pad::desk_in_use() {
+                a.look.pointer();
+            }
+            return key(a, ev);
+        }
+        Msg::Pad(b) => {
+            if a.main.is_none() {
+                return Task::none();
+            }
+            // in the editor (the mouse's and touch's): B goes back to Take, X copies it
+            if a.page == Page::Edit && a.look.on {
+                use hearth_oss_kit_a::pad::Button as P;
+                match b {
+                    P::B => a.page = Page::Take,
+                    P::X if !a.shot.is_empty() => return a.run(&["copy", &a.shot.clone()]),
+                    _ => {}
+                }
+                return Task::none();
+            }
+            return tv::press(a, b);
+        }
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Page(p) => {
             a.page = p;
             if p == Page::Recent {
@@ -969,6 +1027,10 @@ fn view(a: &App, id: window::Id) -> Element<'_, Msg> {
     if Some(id) == a.pill {
         return pages::pill_view(a);
     }
+    // the controller view, except while editing (the editor is the mouse's and touch's)
+    if a.look.on && a.page != Page::Edit {
+        return tv::view(a);
+    }
     hearth_ui::describe::with_bar(pages::main_view(a), &a.p, &a.describe, Msg::Describe)
 }
 
@@ -978,6 +1040,12 @@ fn subscription(_a: &App) -> Subscription<Msg> {
         iced::keyboard::listen().map(Msg::Key),
         window::close_events().map(Msg::Closed),
         window::resize_events().map(|(id, s)| Msg::Resized(id, s)),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
     ])
 }
 

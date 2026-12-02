@@ -11,6 +11,7 @@
 //! picks, each moved, sized, hidden and customized in Edit layout; its own buttons, panes and info in its blocks window.
 
 mod steam;
+mod tv;
 
 use hearth_oss_kit_a::{self as k, yaml, Ch, Sz, Tag, E};
 use hearth_ui::app::{self, win};
@@ -146,6 +147,10 @@ enum Msg {
     Min,
     WClose,
     Resize(iced::window::Direction),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 struct App {
@@ -165,6 +170,11 @@ struct App {
     find_setting: String,
     set: Value,
     said: String,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), its page, and the
+    /// version it asks about removing.
+    look: hearth_oss_kit_a::tv::Look,
+    tv_page: usize,
+    tv_confirm: Option<String>,
 }
 
 fn obj(v: Value) -> serde_json::Map<String, Value> {
@@ -474,6 +484,13 @@ impl App {
             find_setting: String::new(),
             set,
             said: String::new(),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("get") => 1,
+                Some("games") => 2,
+                _ => 0,
+            },
+            tv_confirm: None,
         };
         a.rels[3] = valve_rels();
         a.checked[3] = true;
@@ -900,6 +917,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Nav(page) => run::detached(&["hearth-settings-app", "--page", page]),
         Msg::FindSetting(s) => a.find_setting = s,
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Max => return win::toggle_maximize(),
         Msg::Min => return win::minimize(),
@@ -1206,6 +1228,9 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    if a.look.on {
+        return tv::view(a);
+    }
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || side(a))), ("page", page(a))];
@@ -1299,7 +1324,15 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a, Msg> {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme)];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
+    ];
     // only while something downloads: how far it got, twice a second
     if a.dl.as_ref().map(|d| !d.paused).unwrap_or(false) {
         s.push(iced::time::every(std::time::Duration::from_millis(500)).map(|_| Msg::Tick));

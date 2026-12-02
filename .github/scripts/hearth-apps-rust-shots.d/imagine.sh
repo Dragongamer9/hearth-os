@@ -21,6 +21,15 @@ SHOT_WAIT=4 run imagine-1-board hearth-imagine 0 env $IENV "$IM"
 SHOT_WAIT=4 run imagine-2-type-only hearth-imagine 0 env $IENV "$IM" --view type
 SHOT_WAIT=4 run imagine-3-graph-only hearth-imagine 0 env $IENV "$IM" --view graph
 SHOT_WAIT=4 run imagine-4-edit-window hearth-imagine 0 env $IENV HEARTH_ARRANGE_OPEN=imagine:window HEARTH_ARRANGE_PICK=results "$IM"
+# The controller view (board controller-views/05-imagine): Make, Pictures, Queue, Models, then Make at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=4 run imagine-tv-1-make hearth-imagine 0 env $IENV "$IM" --controller
+SHOT_WAIT=4 run imagine-tv-2-pictures hearth-imagine 0 env $IENV "$IM" --controller --tv-page pictures
+SHOT_WAIT=4 run imagine-tv-3-queue hearth-imagine 0 env $IENV "$IM" --controller --tv-page queue
+SHOT_WAIT=4 run imagine-tv-4-models hearth-imagine 0 env $IENV "$IM" --controller --tv-page models
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=4 run imagine-tv-5-handheld-make hearth-imagine 0 env $IENV "$IM" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 SHOT_WAIT=4 run imagine-5-edit-type hearth-imagine 0 env $IENV HEARTH_ARRANGE_OPEN=imagine:type HEARTH_ARRANGE_PICK=look "$IM"
 kill $cm 2>/dev/null; wait $cm 2>/dev/null
 # ComfyUI not there: what to do about it
