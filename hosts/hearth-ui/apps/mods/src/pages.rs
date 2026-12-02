@@ -1825,8 +1825,19 @@ fn settings_page(a: &App) -> E<'_, Msg> {
 
 // ================================================================== board 7: the controller view (Game Mode, TV, Ally)
 
+/// The controller view (board 7), sized for the screen it's on (the owner, Dec 1: the layout broke on the Legion Go S):
+/// a TV or monitor gets board 7 as drawn, side column and all; a smaller screen drops the side column; a handheld
+/// (under 1400 wide: a 1920x1080 handheld at Hearth's 150% is 1280x720) gets the board's own handheld picture: the list, then Play modded and Health in a narrow column,
+/// with the conflict lens only while a mod is carried.
 pub fn tv(a: &App) -> iced::Element<'_, Msg> {
+    iced::widget::responsive(move |sz| tv_at(a, sz.width, sz.height)).into()
+}
+
+fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     let p = a.p;
+    let wide = w >= 1700.0;
+    let compact = w < 1400.0 || h < 800.0;
+    let mid_w = if wide { 460.0 } else if compact { 300.0 } else { 400.0 };
     let g = a.game().cloned().unwrap_or_default();
     let tabs: Vec<(String, bool, Msg)> = vec![
         ("Mods".into(), a.page == Page::Game, Msg::Go(Page::Game)),
@@ -1837,14 +1848,16 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
         ("Describe it".into(), a.page == Page::Describe, Msg::Go(Page::Describe)),
     ];
     let pill = |s2: &str| -> E<'static, Msg> { container(tb(s2.to_string(), 12.0, p.bg)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(p.text, 6.0, None)).into() };
-    let mut tabrow = Row::new().spacing(18.0).align_y(iced::Center).push(pill("LB"));
+    let (tab_sz, tab_pad, tab_gap) = if compact { (15.0, 10.0, 6.0) } else if wide { (18.0, 16.0, 18.0) } else { (16.0, 12.0, 10.0) };
+    let mut tabrow = Row::new().spacing(tab_gap).align_y(iced::Center).push(pill("LB"));
     for (l, on, m) in tabs {
-        tabrow = tabrow.push(crate::nav::click(container(t(l, 18.0, if on { p.ink } else { p.muted })).padding(k::pad(8.0, 16.0, 8.0, 16.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
+        tabrow = tabrow.push(crate::nav::click(container(t(l, tab_sz, if on { p.ink } else { p.muted })).padding(k::pad(7.0, tab_pad, 7.0, tab_pad)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
     }
     tabrow = tabrow.push(pill("RB"));
-    let head = row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 34.0), column![tb(g.title.clone(), 30.0, p.text), t(format!("Mods · {} · {} mods · on the TV", a.profile(), g.mods), 14.0, p.muted)], k::fill(), tabrow].spacing(14.0).align_y(iced::Center);
+    let where_ = if compact { format!("{} · {} mods", a.profile(), g.mods) } else { format!("Mods · {} · {} mods · on the TV", a.profile(), g.mods) };
+    let head = row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), if compact { 28.0 } else { 34.0 }), column![tb(ui::fit(&g.title, if compact { 22 } else { 40 }), if compact { 22.0 } else { 30.0 }, p.text), t(where_, if compact { 12.0 } else { 14.0 }, p.muted)], k::fill(), tabrow].spacing(if compact { 10.0 } else { 14.0 }).align_y(iced::Center);
     let body: E<'_, Msg> = if a.page == Page::Game || a.page == Page::Every {
-        ladder(a, true)
+        ladder(a, !compact)
     } else {
         page(a)
     };
@@ -1871,10 +1884,18 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
     .padding(18.0)
     .height(Length::Fill)
     .style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
-    let mid = column![play, container(hc).padding(18.0).width(Length::Fill).style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0)))), moving].spacing(14.0).width(Length::Fixed(460.0));
+    let health_box = container(hc).padding(18.0).width(Length::Fill).style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
+    // a handheld: the conflict lens only while a mod is carried (in Health's place), as the board's handheld picture
+    let mid = if compact {
+        if a.lifted.is_some() { column![play, moving] } else { column![play, health_box] }
+    } else {
+        column![play, health_box, moving]
+    }
+    .spacing(14.0)
+    .width(Length::Fixed(mid_w));
     let hint = |b: &str, w: &str| -> E<'static, Msg> { row![container(tb(b.to_string(), 13.0, p.bg)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(if b == "A" { p.accent } else { p.text }, 14.0, None)), t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into() };
     let lifted = a.lifted.is_some();
-    let hints = row![hint("A", if lifted { "Drop here" } else { "Pick up" }), hint("B", if lifted { "Put it back" } else { "Back" }), hint("X", "On / off"), hint("Y", "More"), hint("≡", "Play modded"), hint("⧉", "Profiles")].spacing(26.0);
+    let hints = row![hint("A", if lifted { "Drop here" } else { "Pick up" }), hint("B", if lifted { "Put it back" } else { "Back" }), hint("X", "On / off"), hint("Y", "More"), hint("≡", "Play modded"), hint("⧉", "Profiles")].spacing(if compact { 14.0 } else { 26.0 });
     let qa = back::read_own("devices.json");
     let side = column![
         k::cap::<Msg>(&p, "The same on the ROG Ally"),
@@ -1887,8 +1908,14 @@ pub fn tv(a: &App) -> iced::Element<'_, Msg> {
     ]
     .spacing(14.0)
     .width(Length::Fixed(460.0));
-    let main = column![head, gap(16.0), row![container(body).width(Length::Fill).height(Length::Fill), mid].spacing(24.0).height(Length::Fill), gap(10.0), hints].padding(k::pad(30.0, 40.0, 20.0, 40.0));
-    let all = row![container(main).width(Length::Fill), container(side).padding(30.0).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None))];
+    let edge = if compact { 18.0 } else { 40.0 };
+    let main = column![head, gap(if compact { 10.0 } else { 16.0 }), row![container(body).width(Length::Fill).height(Length::Fill), mid].spacing(if compact { 14.0 } else { 24.0 }).height(Length::Fill), gap(10.0), hints].padding(k::pad(if compact { 16.0 } else { 30.0 }, edge, if compact { 12.0 } else { 20.0 }, edge));
+    // the side column ("The same on the ROG Ally", Quick Access, typing, Steam's Game Mode) where there's room for it
+    let all: E<'_, Msg> = if wide {
+        row![container(main).width(Length::Fill), container(side).padding(30.0).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None))].into()
+    } else {
+        container(main).width(Length::Fill).into()
+    };
     container(all).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, 0.0, None)).into()
 }
 
