@@ -53,7 +53,7 @@ PanelWindow {
     readonly property real floatW: Math.min(screen.width - 32, Math.max(760, Math.round(screen.width * 0.52)))
     readonly property real leftAt: floating ? Math.max(16, Math.min(screen.width - floatW - 16, at.x - floatW * 0.35)) : 0
     readonly property real notchX: floating ? Math.max(28, Math.min(floatW - 28, at.x - leftAt)) : 0
-    readonly property string imBin: decodeURIComponent(Qt.resolvedUrl("../bin/hearth-labwc-im").toString().replace(/^file:\/\//, ""))
+    readonly property string imBin: String(Quickshell.shellDir).replace(/\/$/, "") + "/../bin/hearth-labwc-im"
     Process {
         id: imHelper
         command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\"; exit 2", root.imBin]
