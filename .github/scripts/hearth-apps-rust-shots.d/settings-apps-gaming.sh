@@ -35,6 +35,7 @@ sag gaming-05-startup-animation 0 startup-animation
 sag gaming-06-animation-preview 0 startup-animation:preview-aurora
 sag gaming-07-games 0 games
 sag gaming-08-discord 0 discord
+sag gaming-13-fortnite 0 fortnite
 sag gaming-09-remote 0 remote
 sag gaming-10-controller 0 controller
 sag gaming-11-kwin-games 0 kwin-games

@@ -11,6 +11,7 @@ pub mod boot;
 mod controller;
 mod discord;
 mod family;
+mod fortnite;
 mod games;
 mod handheld;
 mod kwingames;
@@ -70,6 +71,7 @@ pages! {
     ("controller", controller, Controller, controller),
     ("kwin-games", kwingames, KwinGames, kwingames),
     ("handheld", handheld, Handheld, handheld),
+    ("fortnite", fortnite, Fortnite, fortnite),
 }
 
 /// The page of this category on screen (set while its dialog is asked for, which the frame does every time it draws),

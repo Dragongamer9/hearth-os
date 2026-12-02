@@ -263,6 +263,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
         let on = not_false(cfg, "lightMode");
         v.push(sw(&p, G::Server, "Light mode while you play", "Home server jobs wait while a game runs. Sharing keeps working.", on, Some(M::Light(!on))));
     }
+    v.push(link_row(&p, G::Play, "Fortnite and anti-cheat", "Is this PC ready for Fortnite: Secure Boot, TPM, the kernel options, the Epic Games Launcher", M::Go("fortnite")));
     v.push(head(&p, "Friends"));
     v.push(link_row(&p, G::Users, "Discord", "Which Discord the bar opens, what you're playing on Discord, friends joining", M::Go("discord")));
     page(v)
