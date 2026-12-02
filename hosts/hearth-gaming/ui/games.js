@@ -12,6 +12,9 @@ const S = {
   filt: 'all', installedOnly: false, q: '', busy: {}, error: '', desktop: {},
 };
 const TABS = ['library', 'downloads', 'stores', 'recomps', 'family'];
+// The controller view's order (board controller-views/29-games).
+const TVTABS = ['library', 'stores', 'recomps', 'downloads', 'family'];
+const tvOn = () => document.body.classList.contains('tv');
 const STORE = { gog: 'GOG', epic: 'Epic Games', amazon: 'Amazon', battlenet: 'Battle.net' };
 const MARK = { gog: 'GOG', epic: 'EPIC', amazon: 'prime', battlenet: 'B.net' };
 // Stage two (1.13): each installed game's cloud saves and its DLC (GOG and Epic; Amazon games have neither through nile).
@@ -304,6 +307,58 @@ async function extraAct(g, d, a, dlc) {
   gameExtras(g, d);
 }
 
+// ---------------------------------------------------------------- the controller view's library (board controller-views/29-games)
+function tvTile(g) {
+  const art = widePic(g) || pic(g);
+  const st = g.installed ? ' · installed' : downloading(g) ? ` · ${g.state === 'paused' ? 'paused' : g.progress != null ? Math.round(g.progress * 100) + '%' : 'queued'}` : '';
+  return `<button class="tvt f ${g.installed || downloading(g) ? '' : 'dim'}" data-id="${esc(g.id)}" style="${art ? `background-image:url('${esc(art)}')` : ''}">${art ? '' : `<span class="l">${esc((g.title || '?')[0])}</span>`}<span class="w"><b>${esc(g.title)}</b><small>${esc(STORE[g.source] || g.source)}${st}</small></span></button>`;
+}
+function tvSide() {
+  const g = game(S.tvSel) || shown()[0];
+  if (!g) return '<h3 class="cap">Library</h3><div class="empty">No games here yet.</div>';
+  const facts = [STORE[g.source] || g.source, g.sizeBytes ? human(g.sizeBytes) : '', g.minutes ? (g.minutes >= 60 ? `${Math.round(g.minutes / 6) / 10} hours played` : plural(g.minutes, 'minute') + ' played') : '', g.lastPlayed ? `last played ${when(g.lastPlayed)}` : '', g.installed ? 'in Steam Game Mode' : ''].filter(Boolean).join(' · ');
+  const sv = (S.tvSaves || {})[g.id];
+  const saves = !g.installed || !EXTRAS.includes(g.source) ? `<div class="tvrow"><span class="n">Cloud saves</span><span class="v">${g.installed ? `${esc(STORE[g.source] || g.source)} doesn't keep them` : 'once it\'s installed'}</span></div>`
+    : !sv ? '<div class="tvrow"><span class="n">Cloud saves</span><span class="v">looking…</span></div>'
+    : !sv.supported || sv.error ? `<div class="tvrow"><span class="n">Cloud saves</span><span class="v">${sv.error ? esc(sv.error) : 'not for this game'}</span></div>`
+    : `<button class="tvrow f" data-tvact="saves"><span class="n">Cloud saves</span><span class="v">${sv.on ? 'on' : 'off'}</span><span class="sw ${sv.on ? 'on' : ''}"><i></i></span></button>`;
+  const dl = downloading(g);
+  const a = g.installed ? 'Play' : dl ? (g.state === 'paused' ? 'Carry on' : 'Downloading') : g.source === 'battlenet' ? 'Install in Battle.net' : g.installKind === 'nimbus' ? 'Install' : 'Its page';
+  return `<h3 class="cap">${esc(g.title)}</h3><p class="tvfacts">${esc(facts)}</p>
+    <div class="tvrow"><span class="n">In Steam Game Mode</span>${g.installed ? '<span class="badge good">ADDED</span>' : '<span class="v">once it\'s installed</span>'}</div>${saves}
+    <div class="tvbtns2"><button class="btn primary f" data-tvact="a"><b class="hint">A</b>${esc(a)}</button><button class="btn f" data-tvact="settings"><b class="hint">X</b>Settings</button></div>`;
+}
+function tvLibraryHtml() {
+  const list = shown();
+  if (!game(S.tvSel)) S.tvSel = list[0]?.id;
+  if (S.tvSel && !S.tvSaves?.[S.tvSel]) setTimeout(() => tvSaves(game(S.tvSel)), 0);
+  return `<div class="tvsplit"><div class="panel"><div class="tvhead"><h3 class="cap">Library · ${plural(list.length, 'game')}</h3><input class="inp f" id="q" placeholder="Y searches" data-osk value="${esc(S.q)}"></div>
+    <div class="scroll"><div class="tvgrid grid">${list.map(tvTile).join('') || `<div class="empty" style="grid-column:1/-1">${S.q ? 'No game by that name.' : 'No games here yet.'}</div>`}</div></div></div>
+    <div class="panel" id="tvside">${tvSide()}</div></div>`;
+}
+async function tvSaves(g) {
+  if (!g?.installed || !EXTRAS.includes(g.source)) return;
+  S.tvSaves ||= {};
+  S.tvSaves[g.id] = await call('game.saves', { id: g.id }).catch(e => ({ error: KIT.err(e) }));
+  if (S.tvSel === g.id && $('#tvside')) $('#tvside').innerHTML = tvSide();
+}
+async function tvAct(a) {
+  const g = game(S.tvSel); if (!g) return;
+  if (a === 'settings') return openGame(g);
+  if (a === 'a') return g.installed ? play(g) : openGame(g);
+  if (a === 'saves') {
+    const sv = S.tvSaves?.[g.id]; if (!sv) return;
+    try { await call('game.setCloudSaves', { id: g.id, on: !sv.on }); } catch (e) { KIT.toast(KIT.err(e)); }
+    delete S.tvSaves[g.id]; await tvSaves(g); KIT.focusFirst('#tvside [data-tvact="saves"]');
+  }
+}
+document.addEventListener('focusin', e => {
+  const t = e.target.closest?.('.tvt'); if (!t || t.dataset.id === S.tvSel) return;
+  S.tvSel = t.dataset.id;
+  const side = $('#tvside'); if (side) side.innerHTML = tvSide();
+  if (!S.tvSaves?.[S.tvSel]) tvSaves(game(S.tvSel));
+});
+
 // ---------------------------------------------------------------- drawing
 function tileHtml(g) {
   const dl = downloading(g);
@@ -452,8 +507,10 @@ function render() {
   const had = ae?.closest('#main') ? (ae.dataset.id || ae.dataset.act || ae.dataset.filt || ae.dataset.rc || ae.dataset.rcs || ae.dataset.rca || ae.id) : null;
   const main = $('#main');
   if (S.loading) main.innerHTML = '<div class="empty"><div class="prog spin"><i></i></div>Reading your library…</div>';
+  else if (tvOn() && S.tab === 'library' && (anySignedIn() || S.games.length)) main.innerHTML = tvLibraryHtml();
   else main.innerHTML = (S.error ? `<p class="bad">${esc(S.error)}</p>` : '') + (S.tab === 'library' ? libraryHtml() : S.tab === 'downloads' ? downloadsHtml() : S.tab === 'recomps' ? recompsHtml() : S.tab === 'family' ? familyHtml() : storesHtml());
-  $('#foot').innerHTML = '<span><b>A</b>Choose</span><span><b>B</b>Back</span><span><b>X</b>Refresh</span>' + (S.tab === 'library' || S.tab === 'recomps' ? '<span><b>Y</b>Search</span>' : '') + (S.tab === 'library' ? '<span><b class="wide">☰</b>Menu</span>' : '') + '<span><b class="wide">LB</b><b class="wide">RB</b>Library, Downloads, Stores, Recomps</span>';
+  if (tvOn()) $('#foot').innerHTML = (S.tab === 'library' ? '<span><b>A</b>Play</span><span><b>X</b>Settings</span><span><b>Y</b>Search</span>' : '<span><b>A</b>Choose</span><span><b>X</b>Refresh</span>') + '<span><b>B</b>Back</span><span><b class="wide">LB</b><b class="wide">RB</b>Pages</span>';
+  else $('#foot').innerHTML = '<span><b>A</b>Choose</span><span><b>B</b>Back</span><span><b>X</b>Refresh</span>' + (S.tab === 'library' || S.tab === 'recomps' ? '<span><b>Y</b>Search</span>' : '') + (S.tab === 'library' ? '<span><b class="wide">☰</b>Menu</span>' : '') + '<span><b class="wide">LB</b><b class="wide">RB</b>Library, Downloads, Stores, Recomps</span>';
   if (had && !KIT.dialogOpen()) {
     const h = CSS.escape(had);
     const el = document.querySelector(`#main [data-id="${h}"], #main [data-act="${h}"], #main [data-filt="${h}"], #main [data-rc="${h}"], #main [data-rcs="${h}"], #main [data-rca="${h}"], #main #${h}`);
@@ -461,9 +518,9 @@ function render() {
   }
   if (S.tab === 'recomps') rcAfterRender();
   if (S.tab === 'stores' && !S.loading) VKB.stores(main.querySelector('.cards'));   // Steam's and Faugus' own games (vkbasalt.js)
-  const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const g = $('.grid'); if (g) g.innerHTML = shown().map(tileHtml).join('') || '<div class="empty" style="grid-column:1/-1">No game by that name.</div>'; };
+  const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const g = $('.grid'); if (g) g.innerHTML = shown().map(tvOn() ? tvTile : tileHtml).join('') || '<div class="empty" style="grid-column:1/-1">No game by that name.</div>'; };
 }
-function setTab(t) { S.tab = t; render(); KIT.focusFirst('#main .f'); poll(); if (t === 'family') famLoad(); }
+function setTab(t) { S.tab = t; render(); KIT.focusFirst(tvOn() && t === 'library' ? '#main .tvt' : '#main .f') || KIT.focusFirst('#main .f'); poll(); if (t === 'family') famLoad(); }
 
 document.addEventListener('click', e => {
   if (KIT.dialogOpen()) return;
@@ -471,6 +528,8 @@ document.addEventListener('click', e => {
   if (S.tab === 'recomps' && rcClick(e)) return;
   const more = e.target.closest('[data-more]'); if (more) { menuFor(more); return; }
   if (S.tab === 'family' && famClick(e)) return;
+  const tva = e.target.closest('[data-tvact]'); if (tva) return tvAct(tva.dataset.tvact);
+  const tvt = e.target.closest('.tvt'); if (tvt) { const g = game(tvt.dataset.id); if (g) { if (g.installed) play(g); else openGame(g); } return; }
   const tile = e.target.closest('.tile'); if (tile) { const g = game(tile.dataset.id); if (g) openGame(g); return; }
   const f = e.target.closest('[data-filt]'); if (f) { S.filt = f.dataset.filt; render(); return; }
   const dv = e.target.closest('[data-drive]'); if (dv) { KIT.invoke('use_drive', { mount: dv.dataset.drive }).then(r => { S.drives = r; KIT.toast('New games go there now'); render(); }).catch(err => KIT.toast(KIT.err(err))); return; }
@@ -500,8 +559,9 @@ document.addEventListener('keydown', e => {
   if (menuFor(document.activeElement)) e.preventDefault();
 });
 KIT.onStart = () => { if (S.tab !== 'recomps') menuFor(document.activeElement); };
-KIT.onTab = d => setTab(TABS[(TABS.indexOf(S.tab) + d + TABS.length) % TABS.length]);
-KIT.onX = () => { if (S.tab === 'recomps') { rcLoad(); KIT.toast('Recomps: looking again…'); } else if (S.tab === 'family') famLoad(); else refreshAll(); };
+KIT.onTab = d => { const order = tvOn() ? TVTABS : TABS; setTab(order[(order.indexOf(S.tab) + d + order.length) % order.length]); };
+KIT.onTv = () => { render(); if (S.tab === 'library') KIT.focusFirst(tvOn() ? `#main .tvt[data-id="${CSS.escape(S.tvSel || '')}"]` : '#main .tile') || KIT.focusFirst('#main .f'); };
+KIT.onX = () => { if (tvOn() && S.tab === 'library') return tvAct('settings'); if (S.tab === 'recomps') { rcLoad(); KIT.toast('Recomps: looking again…'); } else if (S.tab === 'family') famLoad(); else refreshAll(); };
 KIT.onY = () => { const q = S.tab === 'library' ? $('#q') : S.tab === 'recomps' ? $('#rq') : null; if (q) { q.focus(); if (KIT.usingPad()) KIT.openOsk(q); } };
 KIT.onBack = () => {
   if (S.tab === 'recomps' && RC.q) { RC.q = ''; render(); }
@@ -548,7 +608,7 @@ if (!KIT.live) {
 
 render();
 loadAll().then(() => {
-  loadDownloads(); poll(); KIT.focusFirst('#main .f');
+  loadDownloads(); poll(); KIT.focusFirst(tvOn() && S.tab === 'library' ? '#main .tvt' : '#main .f') || KIT.focusFirst('#main .f');
   const o = KIT.demoOpen; if (!o) return;
   if (o.get('game') && game(o.get('game'))) openGame(game(o.get('game')));
   else if (o.get('menu')) { const t = document.querySelector(`.tile[data-id="${CSS.escape(o.get('menu'))}"]`); if (t) menuFor(t); }

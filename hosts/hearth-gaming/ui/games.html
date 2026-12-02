@@ -92,15 +92,41 @@ main { grid-template-rows:auto 1fr; gap:.7em; }
 .fam .dot { width:.6em; height:.6em; border-radius:50%; background:var(--muted); display:inline-block; margin-left:.5em; }
 .fam .dot.on { background:#5fd38a; }
 .fam .join { display:flex; gap:.6em; align-items:center; }
+/* The controller view (board controller-views/29-games): the pages in the board's order, a library of wide cards and the
+   chosen game's side. */
+.short { display:none; } body.tv .tab .short { display:inline; } body.tv .tab .long { display:none; }
+body.tv #tabs .lbrb:first-child { order:0; } body.tv #tabs .lbrb:last-child { order:9; }
+body.tv #tabs [data-tab=library] { order:1; } body.tv #tabs [data-tab=stores] { order:2; } body.tv #tabs [data-tab=recomps] { order:3; }
+body.tv #tabs [data-tab=downloads] { order:4; } body.tv #tabs [data-tab=family] { order:5; }
+.tvsplit { display:grid; grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); gap:1.2em; height:100%; min-height:0; }
+.tvsplit > .panel { padding:1.1em 1.3em; min-height:0; display:flex; flex-direction:column; }
+.tvhead { display:flex; align-items:center; gap:1em; }
+.tvhead .cap { margin:0; flex:1; }
+.tvhead .inp { width:14em; font-size:.8em; }
+.tvgrid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.8em; padding:.25em; margin-top:.7em; }
+.tvt { position:relative; aspect-ratio:16/11; border-radius:.7em; overflow:hidden; background:var(--panel3) center/cover; border:0; padding:0; text-align:left; color:#fff; }
+.tvt::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, transparent 45%, rgba(0,0,0,.7)); }
+.tvt .l { position:absolute; inset:0; display:grid; place-items:center; font-size:3em; font-weight:800; color:var(--muted); }
+.tvt .w { position:absolute; left:.8em; right:.8em; bottom:.65em; z-index:1; display:flex; flex-direction:column; }
+.tvt .w b { font-size:1em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tvt .w small { font-size:.72em; opacity:.85; }
+.tvt.dim { filter:saturate(.6) brightness(.8); }
+body.tv .tvt.f:focus { box-shadow:0 0 0 3px var(--ember); background-color:var(--panel3); background-size:cover; background-position:center; background-repeat:no-repeat; }
+.tvfacts { color:var(--muted); font-size:.88em; line-height:1.5; margin:.2em 0 .9em; }
+.tvrow { display:flex; align-items:center; gap:.8em; min-height:3.2em; padding:.6em 1em; border-radius:.6em; background:var(--panel2); margin-bottom:.45em; border:0; color:inherit; font:inherit; text-align:left; width:100%; }
+.tvrow .n { flex:1; } .tvrow .v { color:var(--muted); font-size:.85em; }
+.tvrow .sw.on { background:var(--ember); border-color:var(--ember); }
+.tvbtns2 { display:grid; grid-template-columns:1fr 1fr; gap:.7em; margin-top:.5em; }
+.tvbtns2 .btn { justify-content:center; min-height:3.2em; font-weight:650; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9.5 8V6.5a2.5 2.5 0 0 1 5 0V8"/><path d="M6.5 8h11l1 11.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M10.5 11.5v5l4-2.5Z" fill="currentColor"/></svg>Hearth Games</h1>
+    <h1 data-mark="HG" style="--mark1:#ff9a4d;--mark2:#c0502a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9.5 8V6.5a2.5 2.5 0 0 1 5 0V8"/><path d="M6.5 8h11l1 11.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M10.5 11.5v5l4-2.5Z" fill="currentColor"/></svg>Hearth Games</h1>
     <span class="sub" id="sub"></span>
+    <span class="tvsub">GOG, Epic, Battle.net and Hearth's ports in one library</span>
     <span class="spacer"></span>
-    <div class="tabs" id="tabs"><span class="lbrb">LB</span><button class="tab f" data-tab="library">Library</button><button class="tab f" data-tab="downloads">Downloads</button><button class="tab f" data-tab="stores">Stores</button><button class="tab f" data-tab="recomps">Recomps</button><button class="tab f" data-tab="family">Family and friends</button><span class="lbrb">RB</span></div>
+    <div class="tabs" id="tabs"><span class="lbrb">LB</span><button class="tab f" data-tab="library">Library</button><button class="tab f" data-tab="downloads">Downloads</button><button class="tab f" data-tab="stores">Stores</button><button class="tab f" data-tab="recomps">Recomps</button><button class="tab f" data-tab="family"><span class="long">Family and friends</span><span class="short">Family</span></button><span class="lbrb">RB</span></div>
   </header>
   <main id="main"></main>
   <footer id="foot"></footer>
