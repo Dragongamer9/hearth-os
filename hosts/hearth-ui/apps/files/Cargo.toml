@@ -24,6 +24,9 @@ path = "src/chooser.rs"
 [dependencies]
 hearth-ui = { path = "../.." }
 hearth-oss-kit-a = { path = "../oss-kit-a" }
+# Archives that open like folders (src/arc.rs; from rustyfiles' rf-archive, MIT)
+hearth-archive = { path = "../archive" }
+anyhow = "1"
 # Pictures' thumbnails and the details pane's preview: decoded here, off the window's thread, and handed to iced as
 # pixels (so iced itself carries no picture formats).
 iced = { workspace = true, features = ["image-without-codecs"] }

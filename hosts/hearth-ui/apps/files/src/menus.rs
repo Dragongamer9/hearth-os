@@ -638,6 +638,25 @@ fn copy_targets(a: &App, on_folder: bool, t: &[String]) -> Vec<String> {
 /// The command bar's and the navigation row's buttons (also reached with the keyboard and the controller).
 pub fn command(a: &mut App, c: &str) -> Task<Msg> {
     match c {
+        // inside an archive (arc.rs, board 1)
+        "arc-add" => {
+            let dir = a.path.clone();
+            let start = crate::arc::split(&dir).map(|x| model::parent_of(&x.0)).unwrap_or_else(|| a.home.clone());
+            return Task::perform(crate::arc::pick_files(start), move |r| Msg::Did(Then::ArcPicked(dir.clone()), r));
+        }
+        "arc-extract" | "arc-extract-to" => {
+            let Some((ar, _)) = crate::arc::split(&a.path) else { return Task::none() };
+            let picked = c == "arc-extract-to" && !a.targets().is_empty();
+            let into = format!("{}/{}", model::parent_of(&ar), model::archive_stem(&base(&ar)));
+            let n = into.chars().count();
+            let (title, from) = if picked { (format!("Extract {} to", if a.targets().len() == 1 { format!("“{}”", base(&a.targets()[0])) } else { format!("{} items", a.targets().len()) }), a.path.clone() + "/") } else { (format!("Extract “{}” to", base(&ar)), ar.clone()) };
+            return a.ask(&title, &into, "Extract", n, Ask::ExtractTo(from));
+        }
+        "arc-test" => {
+            let Some((ar, _)) = crate::arc::split(&a.path) else { return Task::none() };
+            let s = a.say("Checking every file…", false);
+            return Task::batch(vec![s, Task::perform(crate::arc::test(ar), |r| Msg::Did(Then::ArcTested, r))]);
+        }
         "refresh" => return Task::batch(vec![a.reload(), a.refresh_places()]),
         "new" => {
             if !a.writable() {
@@ -948,7 +967,13 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
         "compress" => {
             let name = format!("{}.zip", if t.len() == 1 { let b = base(&t[0]); b.rfind('.').filter(|d| *d > 0).map(|d| b[..d].to_string()).unwrap_or(b) } else { a.listing.as_ref().map(|l| l.name.clone()).unwrap_or_else(|| "Archive".into()) });
             let n = name.chars().count() - 4;
-            return a.ask("Compress (end the name with .zip, .7z, .tar.gz or .tar.xz)", &name, "Compress", n, Ask::Compress(t, a.path.clone()));
+            return a.ask("Compress (end the name with .zip, .7z, .tar.zst, .tar.gz or .tar.xz)", &name, "Compress", n, Ask::Compress(t, a.path.clone()));
+        }
+        "extracthere" if e.as_ref().map(|e| crate::arc::is_archive(&e.path)).unwrap_or(false) => {
+            if let Some(e) = &e {
+                let s = a.say("Extracting…", false);
+                return Task::batch(vec![s, Task::perform(crate::arc::extract(vec![], e.path.clone(), a.path.clone()), |r| Msg::Did(Then::ArcExtracted, r))]);
+            }
         }
         "extracthere" => {
             if let Some(e) = &e {
@@ -1313,6 +1338,27 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
                 return Task::none();
             }
             match i.ask {
+                Ask::ArcPassword(p) => {
+                    let ar = crate::arc::split(&p).map(|x| x.0).unwrap_or_else(|| p.clone());
+                    crate::arc::set_password(&ar, &text);
+                    a.load(&p, "", true)
+                }
+                Ask::Rename(e) if crate::arc::inside(&e.path) => Task::perform(crate::arc::rename(e.path.clone(), text), |r| Msg::Did(Then::ArcEdited, r)),
+                Ask::NewFolder(dir) if crate::arc::inside(&dir) => Task::perform(crate::arc::new_folder(dir, text), |r| Msg::Did(Then::ArcEdited, r)),
+                Ask::ExtractTo(arch) if crate::arc::is_archive(&arch) || crate::arc::inside(&arch) => {
+                    let mut d = text;
+                    if let Some(r) = d.strip_prefix('~') {
+                        d = format!("{}{}", a.home, r);
+                    }
+                    if !d.starts_with('/') {
+                        d = format!("{}/{}", if a.in_archive() { crate::arc::split(&a.path).map(|x| model::parent_of(&x.0)).unwrap_or_default() } else { a.path.clone() }, d);
+                    }
+                    // "…/" : the items picked inside the archive; the archive itself: everything in it
+                    let picked: Vec<String> = if arch.ends_with('/') { a.targets().into_iter().filter(|t| crate::arc::inside(t)).collect() } else { vec![] };
+                    let ar = crate::arc::split(&arch).map(|x| x.0).unwrap_or_else(|| arch.clone());
+                    let s = a.say("Extracting…", false);
+                    Task::batch(vec![s, Task::perform(crate::arc::extract(picked, ar, d), |r| Msg::Did(Then::ArcExtracted, r))])
+                }
                 Ask::Rename(e) => {
                     let from = e.path.clone();
                     Task::perform(backend::call(vec!["rename".into(), e.path.clone(), text], 30), move |r| Msg::Did(Then::Renamed(from.clone()), r))
@@ -1334,6 +1380,12 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
                 Ask::FromTemplate(tp, dir) => {
                     let name = text.clone();
                     Task::perform(backend::call(vec!["from-template".into(), tp, dir.clone(), text], 30), move |r| Msg::Did(Then::Made(dir.clone(), name.clone()), r))
+                }
+                Ask::Compress(t, dir) if { let l = text.to_lowercase(); l.ends_with(".7z") || l.ends_with(".tar.zst") || l.ends_with(".tzst") } => {
+                    // 7z and tar.zst: Hearth's own archive engine (arc.rs), no 7-Zip needed
+                    let s = a.say("Compressing…", false);
+                    let to = format!("{dir}/{text}");
+                    Task::batch(vec![s, Task::perform(crate::arc::compress(t, to), move |r| Msg::Did(Then::Reload(format!("Made “{}”", base(&sv(&r.value, "path")))), r))])
                 }
                 Ask::Compress(t, dir) => {
                     let low = text.to_lowercase();
@@ -1410,6 +1462,7 @@ impl App {
 /// What a yes/no question does when you say yes.
 pub fn run_yes(a: &mut App, y: Yes) -> Task<Msg> {
     match y {
+        Yes::Delete(t) if t.first().map(|p| crate::arc::inside(p)).unwrap_or(false) => Task::perform(crate::arc::delete(t), |r| Msg::Did(Then::ArcEdited, r)),
         Yes::Delete(t) => {
             let n = t.len();
             let mut args = vec!["delete".to_string()];
@@ -1557,6 +1610,49 @@ pub fn did(a: &mut App, then: Then, r: Reply) -> Task<Msg> {
             let t = a.say(&s, false);
             Task::batch(vec![t, a.reload()])
         }
+        Then::ArcEdited => {
+            a.push_undo(Op::Archive { archive: sv(&r.value, "archive"), backup: sv(&r.value, "backup") });
+            a.marked.clear();
+            let s = a.say(&sv(&r.value, "said"), false);
+            Task::batch(vec![s, a.reload()])
+        }
+        Then::ArcExtracted => {
+            let w: Vec<String> = r.get("written").as_array().map(|x| x.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+            let dest = sv(&r.value, "dest");
+            let msg = if w.len() == 1 { format!("Extracted to “{}”", w[0].replacen(&a.home, "~", 1)) } else { format!("Extracted {} items to “{}”", w.len(), dest.replacen(&a.home, "~", 1)) };
+            a.say(&msg, false)
+        }
+        Then::ArcPicked(dir) => {
+            let paths: Vec<String> = r.get("paths").as_array().map(|x| x.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+            if paths.is_empty() {
+                return Task::none();
+            }
+            let s = a.say("Adding to the archive…", false);
+            Task::batch(vec![s, Task::perform(crate::arc::add(dir, paths), |r| Msg::Did(Then::ArcEdited, r))])
+        }
+        Then::ArcCopied => {
+            let w: Vec<String> = r.get("written").as_array().map(|x| x.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+            a.set_clip("copy", w)
+        }
+        Then::ArcOpen(e) => {
+            let Some(p) = r.get("written").as_array().and_then(|x| x.first()).and_then(Value::as_str).map(String::from) else { return a.say("Couldn't unpack it", true) };
+            let en = Entry { path: p.clone(), ..e };
+            Task::perform(backend::call(vec!["open-plan".into(), p], 15), move |r| Msg::Did(Then::OpenPlan(en.clone()), r))
+        }
+        Then::ArcTested => {
+            if let Some(l) = a.listing.as_mut() {
+                if let Some(o) = l.archive.as_object_mut() {
+                    o.insert("checked".into(), r.value.get("checked").cloned().unwrap_or(Value::Null));
+                    o.insert("checkError".into(), r.value.get("error").cloned().unwrap_or(Value::Null));
+                }
+            }
+            if r.value.get("checked").and_then(Value::as_bool) == Some(true) {
+                a.say("Every file's CRC is right", false)
+            } else {
+                let e = sv(&r.value, "error");
+                a.say(&format!("It didn't check out: {e}"), true)
+            }
+        }
         Then::Renamed(from) => {
             let to = sv(&r.value, "path");
             if !to.is_empty() && to != from {
@@ -1695,6 +1791,11 @@ pub fn did(a: &mut App, then: Then, r: Reply) -> Task<Msg> {
             Task::none()
         }
         Then::Undone(is_undo, op) => {
+            // a change in an archive: what was there before this undo is kept, for the other way
+            let op = match op {
+                Op::Archive { archive, .. } => Op::Archive { archive, backup: sv(&r.value, "backup") },
+                o => o,
+            };
             if is_undo { a.redo.push(op.clone()) } else { a.undo.push(op.clone()) }
             let s = a.say(&format!("{}{}", if is_undo { "Undone: " } else { "Redone: " }, App::op_name(&op)), false);
             Task::batch(vec![s, a.reload(), a.refresh_places()])

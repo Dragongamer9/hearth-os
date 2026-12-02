@@ -7,6 +7,7 @@
 //! window, started by hearth-portal with the request in HEARTH_PICK_REQUEST, the answer to HEARTH_PICK_RESULT).
 
 pub mod app;
+pub mod arc;
 pub mod backend;
 pub mod briefcase;
 pub mod dnd;

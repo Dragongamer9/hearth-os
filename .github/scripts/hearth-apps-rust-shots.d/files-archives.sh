@@ -1,0 +1,33 @@
+# Hearth Files' archives that open like folders (hosts/hearth-ui/apps/files/src/arc.rs; the approved board
+# docs/mockups/files-rustyfiles/files-rustyfiles-1-archives.png, checklist docs/mockups/checklists/files-rustyfiles.md).
+# A ZIP like the board's, opened like a folder, with the details pane; a locked one asking for its password when the
+# runner has zip. Sourced by hearth-apps-rust-test.sh inside its headless screen: run NAME APP_ID REST BINARY ARGS…
+H="$HOME"
+mkdir -p "$H/Downloads"
+python3 - "$H/Downloads" <<'PY' || echo "::warning title=files-archives::the sample archive wasn't made"
+import sys, zipfile, os, time
+d = sys.argv[1]
+t = time.mktime((2026, 11, 15, 18, 20, 0, 0, 0, -1))
+with zipfile.ZipFile(os.path.join(d, "Capture-Card-1.1.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+    def put(name, data):
+        zi = zipfile.ZipInfo(name, time.localtime(t)[:6])
+        zi.compress_type = zipfile.ZIP_DEFLATED if not name.endswith("/") else zipfile.ZIP_STORED
+        z.writestr(zi, data)
+    put("app/lib/", b"")
+    put("app/lib/libcapture.so", os.urandom(300000))
+    put("app/assets/", b"")
+    put("app/assets/splash.png", os.urandom(90000))
+    put("app/capture-card", os.urandom(180000) + b"\0" * 400000)
+    put("app/capture-card.desktop", b"[Desktop Entry]\nName=Capture Card\nExec=capture-card\n")
+    put("app/icon.png", os.urandom(84000))
+    put("app/README.txt", b"Capture Card 1.1\n" * 380)
+    put("app/LICENSE", b"GNU GENERAL PUBLIC LICENSE\n" * 1300)
+PY
+if command -v zip >/dev/null; then
+  (cd "$H/Downloads" && printf 'secret photos\n' > notes.txt && zip -q -P secret Photos-2025.zip notes.txt && rm -f notes.txt)
+fi
+run files-archives-1-inside-a-zip hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Capture-Card-1.1.zip/app" --view details --show pane
+run files-archives-2-top-of-a-zip hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Capture-Card-1.1.zip" --view details
+if [ -f "$H/Downloads/Photos-2025.zip" ]; then
+  run files-archives-3-locked hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Photos-2025.zip"
+fi

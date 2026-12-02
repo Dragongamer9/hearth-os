@@ -191,6 +191,8 @@ pub enum Ask {
     ExtractTo(String),
     /// Tags, signing in to a shared folder (extras.rs).
     Fx(crate::extras::AskFx),
+    /// A locked archive's password (arc.rs), then the place inside it to open.
+    ArcPassword(String),
 }
 
 #[derive(Debug, Clone)]
@@ -201,6 +203,8 @@ pub struct Input {
     pub ask: Ask,
     /// A password: what's typed isn't shown.
     pub secret: bool,
+    /// A line under the title, when there's more to say.
+    pub note: String,
 }
 
 /// What a yes/no question does when you say yes.
@@ -303,6 +307,8 @@ pub enum Op {
     Move { items: Vec<String>, srcs: Vec<String>, dest: String, back: String },
     /// Sort my Downloads: (from, to) of everything it moved.
     Sort { moves: Vec<(String, String)> },
+    /// A change inside an archive (arc.rs): the copy kept from before it, put back by Undo.
+    Archive { archive: String, backup: String },
 }
 
 #[derive(Debug, Clone)]
@@ -530,6 +536,13 @@ pub enum Then {
     Compare(Vec<String>),
     ThisPcLetter,
     Linked(String),
+    /// arc.rs: an archive was changed (Undo keeps its copy), unpacked (extracted, copied out, opened), tested.
+    ArcEdited,
+    ArcExtracted,
+    ArcCopied,
+    ArcOpen(Entry),
+    ArcTested,
+    ArcPicked(String),
 }
 
 pub struct App {
@@ -658,6 +671,7 @@ fn sv(v: &Value, k: &str) -> String {
 
 impl App {
     pub fn new(mode: Mode) -> (App, Task<Msg>) {
+        crate::arc::tidy_cache();
         let home = std::env::var("HOME").unwrap_or_else(|_| "/".into());
         let user = std::env::var("USER").unwrap_or_else(|_| base(&home));
         let (pick, start, props_only) = match &mode {
@@ -848,6 +862,19 @@ impl App {
             _ => HOME_PAGE.into(),
         }
     }
+    /// A folder inside an archive is shown (arc.rs).
+    pub fn in_archive(&self) -> bool {
+        self.listing.as_ref().map(|l| l.archive.is_object()).unwrap_or(false)
+    }
+
+    /// A locked archive: its password, then the place opens (arc.rs).
+    pub fn ask_password(&mut self, p: &str, wrong: bool) -> Task<Msg> {
+        let ar = crate::arc::split(p).map(|x| x.0).unwrap_or_else(|| p.to_string());
+        let note = if wrong { "That password isn't right. Try again: Hearth forgets it when you close the archive.".to_string() } else { "Type its password to open it. Hearth forgets it when you close the archive.".to_string() };
+        self.overlay = Some(Overlay::Input(Input { title: format!("{} is locked", base(&ar)), ok: "Open".into(), text: String::new(), ask: Ask::ArcPassword(p.to_string()), secret: true, note }));
+        operation::focus(DLG_ID)
+    }
+
     pub fn in_trash(&self) -> bool {
         self.listing.as_ref().map(|l| l.trash).unwrap_or(false)
     }
@@ -1445,7 +1472,7 @@ impl App {
     }
 
     pub fn ask(&mut self, title: &str, initial: &str, ok: &str, select_to: usize, ask: Ask) -> Task<Msg> {
-        self.overlay = Some(Overlay::Input(Input { title: title.into(), ok: ok.into(), text: initial.into(), ask, secret: false }));
+        self.overlay = Some(Overlay::Input(Input { title: title.into(), ok: ok.into(), text: initial.into(), ask, secret: false, note: String::new() }));
         Task::batch(vec![operation::focus(DLG_ID), operation::select_range(DLG_ID, 0, select_to.min(initial.chars().count()))])
     }
 
@@ -1747,6 +1774,11 @@ impl App {
 
     fn enter(&mut self, p: &str, push: bool) {
         let prev = self.path.clone();
+        if let Some((ar, _)) = crate::arc::split(&prev) {
+            if !(p == ar || p.starts_with(&format!("{ar}/"))) {
+                crate::arc::forget(&ar);
+            }
+        }
         if prev != p {
             if push && !prev.is_empty() {
                 self.back.push(prev);
@@ -1812,6 +1844,13 @@ impl App {
                 _ => self.say("There's nothing called that on Hearth (C:)", true),
             };
         }
+        if crate::arc::inside(p) {
+            self.load_seq += 1;
+            self.loading = true;
+            let seq = self.load_seq;
+            let (pp, ss) = (p.to_string(), sel.to_string());
+            return Task::perform(crate::arc::list(p.to_string()), move |r| Msg::Listed(seq, pp.clone(), ss.clone(), push, r));
+        }
         self.load_seq += 1;
         self.loading = true;
         let seq = self.load_seq;
@@ -1833,6 +1872,9 @@ impl App {
             return Task::none();
         }
         self.loading = false;
+        if r.err == crate::arc::LOCKED || r.err == crate::arc::WRONG {
+            return self.ask_password(&p, r.err == crate::arc::WRONG);
+        }
         let mut l = if r.ok() { Listing::from_json(&r.value) } else { Listing { path: p.clone(), name: base(&p), error: r.err.clone(), ..Default::default() } };
         if l.path.is_empty() {
             l.path = p.clone();
@@ -1975,6 +2017,9 @@ impl App {
 
     // ------------------------------------------------------------------ pictures
     pub fn want_thumbs(&mut self) -> Task<Msg> {
+        if self.in_archive() {
+            return Task::none();
+        }
         let v = self.shown_view();
         let mut want: Vec<(String, i64)> = Vec::new();
         let mut add = |e: &Entry, want: &mut Vec<(String, i64)>, thumbs: &HashMap<String, (i64, Option<Handle>, u32, u32, String)>, pending: &HashSet<String>| {
@@ -2017,6 +2062,9 @@ impl App {
 
     /// What the details pane looks up for the item picked: its earlier versions (snapshots of your files).
     pub fn details_lookups(&mut self) -> Task<Msg> {
+        if self.in_archive() {
+            return Task::none();
+        }
         let mut t = vec![self.want_thumbs()];
         if self.details_pane {
             let want = self.current().filter(|c| c.path.starts_with('/') && c.path != self.versions_of).map(|c| c.path.clone());
@@ -2083,6 +2131,14 @@ impl App {
                 self.found = None;
                 self.search = None;
             }
+            return self.navigate(&e.path, "");
+        }
+        if self.in_archive() {
+            let s = self.say(&format!("Opening “{}”…", e.name), false);
+            let en = e.clone();
+            return Task::batch(vec![s, Task::perform(crate::arc::unpack(vec![e.path.clone()]), move |r| Msg::Did(Then::ArcOpen(en.clone()), r))]);
+        }
+        if crate::arc::is_archive(&e.path) && !self.picking() {
             return self.navigate(&e.path, "");
         }
         let low = e.name.to_lowercase();
@@ -2363,6 +2419,13 @@ impl App {
         if t.is_empty() {
             return self.say("Pick something first", false);
         }
+        if crate::arc::inside(&t[0]) {
+            if mode == "cut" {
+                return self.say("Copy them out of the archive, then delete them here", false);
+            }
+            let s = self.say("Unpacking…", false);
+            return Task::batch(vec![s, Task::perform(crate::arc::unpack(t), |r| Msg::Did(Then::ArcCopied, r))]);
+        }
         if mode == "cut" && !self.writable() {
             return Task::none();
         }
@@ -2395,6 +2458,13 @@ impl App {
             let why = self.c_refusal_here();
             return self.say(if why.is_empty() { "You can't paste here" } else { &why }, !why.is_empty());
         }
+        if self.in_archive() {
+            if self.clip.is_empty() {
+                return self.say("Copy files first, then paste them into the archive", false);
+            }
+            let s = self.say("Adding to the archive…", false);
+            return Task::batch(vec![s, Task::perform(crate::arc::add(self.path.clone(), self.clip.clone()), |r| Msg::Did(Then::ArcEdited, r))]);
+        }
         let cut = self.clip_mode == "cut";
         Task::perform(backend::call(a(&["clip-get"]), 10), move |r| Msg::Did(Then::Clip(cut), r))
     }
@@ -2413,6 +2483,10 @@ impl App {
     pub fn trash_paths(&mut self, t: Vec<String>) -> Task<Msg> {
         if t.is_empty() {
             return Task::none();
+        }
+        if crate::arc::inside(&t[0]) {
+            let s = self.say("Deleting from the archive…", false);
+            return Task::batch(vec![s, Task::perform(crate::arc::delete(t), |r| Msg::Did(Then::ArcEdited, r))]);
         }
         let mut args = vec!["trash".to_string()];
         args.extend(t.iter().cloned());
@@ -2433,6 +2507,7 @@ impl App {
             Op::Create { items } | Op::Copy { items } | Op::Move { items, .. } => items.clone(),
             Op::Trash { paths } => paths.clone(),
             Op::Sort { moves } => moves.iter().map(|m| m.1.clone()).collect(),
+            Op::Archive { archive, .. } => vec![archive.clone()],
         };
         let what = if n.len() == 1 { format!("“{}”", base(&n[0])) } else { format!("{} items", n.len()) };
         match op {
@@ -2442,6 +2517,7 @@ impl App {
             Op::Copy { .. } => format!("Copy {what}"),
             Op::Move { .. } => format!("Move {what}"),
             Op::Sort { .. } => format!("Sort my Downloads ({what})"),
+            Op::Archive { .. } => format!("the change in {what}"),
         }
     }
 
@@ -2454,6 +2530,7 @@ impl App {
         }
         let then = Then::Undone(is_undo, op.clone());
         match &op {
+            Op::Archive { archive, backup } => Task::perform(crate::arc::restore(archive.clone(), backup.clone()), move |r| Msg::Did(then.clone(), r)),
             Op::Rename { from, to } => {
                 let (f, t) = if is_undo { (to.clone(), from.clone()) } else { (from.clone(), to.clone()) };
                 Task::perform(backend::call(vec!["rename".into(), f, base(&t)], 30), move |r| Msg::Did(then.clone(), r))
@@ -3310,7 +3387,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
 
 // ------------------------------------------------------------------ what the window listens to
 fn watch_target(a: &App) -> Option<String> {
-    if a.listing.as_ref().map(|l| l.error.is_empty()).unwrap_or(false) && a.found.is_none() && a.path.starts_with('/') && !a.loading {
+    if a.listing.as_ref().map(|l| l.error.is_empty()).unwrap_or(false) && a.found.is_none() && a.path.starts_with('/') && !a.loading && !a.in_archive() {
         Some(a.path.clone())
     } else {
         None

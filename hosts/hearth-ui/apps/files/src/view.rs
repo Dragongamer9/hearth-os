@@ -666,6 +666,10 @@ pub fn zone_items(a: &App, zone: &str) -> Vec<String> {
     if let Some(z) = a.describe.zone(zone) {
         return z;
     }
+    if zone == "bar" && a.in_archive() {
+        // inside an archive (arc.rs, board 1): what can be done to what's in it
+        return ["arc-add", "rename", "delete", "sep", "arc-extract", "arc-extract-to", "copy", "spacer", "more", "details"].iter().map(|s| s.to_string()).collect();
+    }
     let placed = a.describe.placed();
     let own: &[&str] = match zone {
         "titlebar" => TITLEBAR,
@@ -717,6 +721,9 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
             container(sr).width(Length::Fixed(if a.area.get().0 < 700.0 { 170.0 } else { 240.0 })).padding(pad(0.0, 0.0, 0.0, 4.0)).into()
         }
         "new" => lb(Ic::Plus, "New", true, w, "new"),
+        "arc-add" => lb(Ic::Plus, "Add files…", false, w, "arc-add"),
+        "arc-extract" => lb(Ic::Download, "Extract all…", false, true, "arc-extract"),
+        "arc-extract-to" => lb(Ic::Download, "Extract to…", false, has, "arc-extract-to"),
         "cut" => ib(Ic::Cut, has && w, "cut"),
         "copy" => ib(Ic::Copy, has, "copy"),
         "paste" => ib(Ic::Paste, w, "paste"),
@@ -965,11 +972,64 @@ fn main_area(a: &App) -> El<'_> {
         let bg = mouse_area(container(t(msg, 14.0, p.muted)).center_x(Length::Fill).center_y(Length::Fill)).on_press(Msg::BgPress).on_right_press(Msg::BgRight);
         return bg.into();
     }
-    match a.shown_view() {
+    let list = match a.shown_view() {
         View::Details => details_list(a),
         View::Compact => compact_list(a),
         v => icon_grid(a, v),
+    };
+    match arc_banner(a) {
+        Some(b) => column![b, list].into(),
+        None => list,
     }
+}
+
+/// Inside an archive (arc.rs, board 1): what kind it is and how changes are made.
+fn arc_banner(a: &App) -> Option<El<'_>> {
+    let p = a.p;
+    let ar = a.listing.as_ref().map(|l| &l.archive).filter(|v| v.is_object())?;
+    let file = base(&sv(ar, "file"));
+    let kind = sv(ar, "kind");
+    let editable = ar.get("editable").and_then(Value::as_bool).unwrap_or(false);
+    let what = if editable {
+        format!("changes are written into {file} when you make them (a copy is kept until it's done) · Undo takes them back")
+    } else {
+        format!("open, copy out or extract what's in {file}: this kind can't be changed")
+    };
+    let r = row![ico::<Msg>(Ic::Zip, p.accent, 18.0), tb(format!("Inside a {kind}"), 14.0, p.text), t1(format!("· {what}"), 13.5, p.muted)].spacing(10.0).align_y(iced::Center);
+    Some(
+        container(container(r).padding(pad(9.0, 14.0, 9.0, 14.0)).width(Length::Fill).style(ui::boxed(Pal::a(p.accent, 0.09), p.r(10.0), Some((Pal::a(p.accent, 0.35), 1.0)))))
+            .padding(pad(8.0, 12.0, 4.0, 12.0))
+            .into(),
+    )
+}
+
+/// The details pane for an archive's folder with nothing picked (board 1): what's in it, Extract all, Test it.
+fn arc_pane<'a>(a: &'a App, w: f32) -> Option<El<'a>> {
+    let p = a.p;
+    let ar = a.listing.as_ref().map(|l| &l.archive).filter(|v| v.is_object())?;
+    let n = |k: &str| ar.get(k).and_then(Value::as_u64).unwrap_or(0);
+    let checked = match ar.get("checked").and_then(Value::as_bool) {
+        Some(true) => ("✓ every file's CRC is right".to_string(), p.good),
+        Some(false) => (format!("✗ {}", sv(ar, "checkError")), p.danger),
+        None => ("Not yet: Test it checks every file".into(), p.muted),
+    };
+    let kv = |k: &str, v: String, c: Color| -> El<'static> { row![container(t1(k.to_string(), 13.0, p.muted)).width(Length::Fixed(96.0)), t1(v, 13.0, c)].into() };
+    let col = Column::new()
+        .spacing(9.0)
+        .padding(pad(14.0, 14.0, 14.0, 14.0))
+        .width(Length::Fixed(w))
+        .push(tb(base(&sv(ar, "file")), 15.0, p.text))
+        .push(kv("Kind", sv(ar, "kind"), p.text))
+        .push(kv("Packed", model::fmt_size(n("packed")), p.text))
+        .push(kv("Unpacked", model::fmt_size(n("unpacked")), p.text))
+        .push(kv("Items", format!("{} in {}", n("items"), model::plural(n("folders") as usize, "folder", "folders")), p.text))
+        .push(kv("Encrypted", if ar.get("encrypted").and_then(Value::as_bool).unwrap_or(false) { "Yes".into() } else { "No".into() }, p.text))
+        .push(kv("Checked", checked.0, checked.1))
+        .push(container(Space::new()).height(Length::Fixed(1.0)).width(Length::Fill).style(ui::boxed(p.line, 0.0, None)))
+        .push(t(if ar.get("editable").and_then(Value::as_bool).unwrap_or(false) { "Drag files out to unpack just those, or in to add them." } else { "Drag files out to unpack just those." }, 13.0, p.muted))
+        .push(Space::new().height(Length::Fill))
+        .push(row![big_btn(&p, "Extract all…", true, Some(Msg::Cmd("arc-extract"))), big_btn(&p, "Test it", false, Some(Msg::Cmd("arc-test")))].spacing(8.0));
+    Some(container(col).height(Length::Fill).into())
 }
 
 /// The scrollable every long view sits in (its offset is kept for drawing only the rows on screen).
@@ -1126,9 +1186,12 @@ fn details_list(a: &App) -> El<'_> {
     let in_bc = crate::briefcase::in_briefcase(a);
     let header = if in_bc {
         details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size", 96.0), ("", "Status", 190.0)])
+    } else if a.in_archive() {
+        details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size / packed", 170.0)])
     } else {
         details_header(a, &[("name", "Name", 0.0), ("date", "Date modified", 160.0), ("type", "Type", 150.0), ("size", "Size", 96.0)])
     };
+    let in_arc = a.in_archive();
     let rows = d_rows(a);
     let total = rows.len();
     let body = responsive(move |size: Size| {
@@ -1151,7 +1214,7 @@ fn details_list(a: &App) -> El<'_> {
                         container(row![entry_icon(a, e, 16.0), name_cell(a, e, 14.0)].spacing(9.0).align_y(iced::Center)).width(Length::Fill),
                         container(t1(model::fmt_date(e.mtime, false), 13.5, p.muted)).width(Length::Fixed(160.0)).clip(true),
                         container(t1(model::kind_name(e), 13.5, p.muted)).width(Length::Fixed(150.0)).padding(pad(0.0, 8.0, 0.0, 0.0)).clip(true),
-                        container(t1(if e.dir { String::new() } else { model::fmt_size(e.size) }, 13.5, p.muted)).width(Length::Fixed(96.0)).clip(true),
+                        container(t1(if e.dir { String::new() } else if in_arc && e.packed > 0 && e.packed < e.size { format!("{} / {}", model::fmt_size(e.size), model::fmt_size(e.packed)) } else { model::fmt_size(e.size) }, 13.5, p.muted)).width(Length::Fixed(if in_arc { 170.0 } else { 96.0 })).clip(true),
                     ]
                     .align_y(iced::Center)
                     .padding(pad(0.0, 2.0, 0.0, 12.0));
@@ -1552,6 +1615,11 @@ fn details_pane(a: &App) -> El<'_> {
     let w = if a.describe.knob("preview") == "right-big" { 420.0 } else { 262.0 };
     let mut col = Column::new().spacing(10.0).padding(pad(14.0, 14.0, 14.0, 14.0)).width(Length::Fixed(w));
     let sel: Vec<&Entry> = a.entries.iter().filter(|e| a.marked.contains(&e.path)).collect();
+    if sel.is_empty() {
+        if let Some(pane) = arc_pane(a, w) {
+            return pane;
+        }
+    }
     if sel.len() > 1 {
         let total: u64 = sel.iter().map(|e| e.size).sum();
         col = col.push(container(ico::<Msg>(Ic::Copy, p.muted, 60.0)).center_x(Length::Fill).height(Length::Fixed(150.0)).center_y(Length::Fixed(150.0)));
@@ -1641,10 +1709,16 @@ fn status_bar(a: &App) -> El<'_> {
         }
     } else {
         let mut s = model::plural(n, "item", "items");
+        let arc = a.listing.as_ref().map(|l| &l.archive).filter(|v| v.is_object());
+        if let Some(ar) = arc {
+            s = format!("{n} item{} here · {} in the archive", if n == 1 { "" } else { "s" }, ar.get("all").and_then(Value::as_u64).unwrap_or(0));
+        }
         let sel: Vec<&Entry> = a.entries.iter().filter(|e| a.marked.contains(&e.path)).collect();
         if !sel.is_empty() {
             let total: u64 = sel.iter().filter(|e| !e.dir).map(|e| e.size).sum();
-            s = format!("{s} · {} selected{}", sel.len(), if total > 0 { format!(", {}", model::fmt_size(total)) } else { String::new() });
+            let packed: u64 = sel.iter().filter(|e| !e.dir).map(|e| e.packed).sum();
+            let pk = if arc.is_some() && packed > 0 && packed < total { format!(" ({} packed)", model::fmt_size(packed)) } else { String::new() };
+            s = format!("{s} · {} selected{}{pk}", sel.len(), if total > 0 { format!(", {}", model::fmt_size(total)) } else { String::new() });
         }
         if a.search.is_some() {
             s = format!("{s} · searching…");
@@ -1856,6 +1930,7 @@ fn dialog<'a>(a: &'a App, ov: &'a Overlay) -> El<'a> {
         Overlay::Input(i) => {
             let col = column![
                 ts(i.title.clone(), 17.0, p.text),
+                if i.note.is_empty() { El::from(Space::new().height(Length::Fixed(0.0))) } else { t(i.note.clone(), 13.5, p.muted).into() },
                 text_input("", &i.text).id(DLG_ID).on_input(Msg::DlgText).on_submit(Msg::DlgOk).secure(i.secret).size(14.0).padding(9.0).style(input_style(p, true)),
                 buttons(vec![btn(&p, "Cancel", Kind::Normal, false, Some(Msg::DlgCancel)), btn(&p, i.ok.clone(), Kind::Primary, false, Some(Msg::DlgOk))]),
             ]

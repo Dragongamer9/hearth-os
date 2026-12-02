@@ -1,0 +1,42 @@
+# hearth-archive: archives that open like folders in Hearth Files (docs/mockups/checklists/files-rustyfiles.md, the
+# owner's approved boards of Dec 2, 2026). Reading, extracting, making and changing ZIP, 7z, RAR, tar and ISO.
+# Taken from rustyfiles' rf-archive (github.com/gelenmedya/rustyfiles at 5aaab63, MIT, Copyright (c) 2026 Özer Güzel;
+# its licence is in LICENSE beside this file), its messages put into English for Hearth. A library only: no program
+# of its own. No version line: the owner picks every version number.
+[package]
+name = "hearth-archive"
+edition = "2024"
+description = "Hearth Files' archives: ZIP, 7z, RAR, tar and ISO, opened like folders (from rustyfiles' rf-archive)"
+license = "MIT"
+publish = false
+
+[lib]
+name = "hearth_archive"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+zstd = { version = "0.14", default-features = false, features = ["zstdmt"] }
+bzip2 = "0.6"
+crc32fast = "1"
+zip = { version = "9.3", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "aes-crypto"] }
+sevenz-rust2 = { version = "0.24", default-features = false, features = ["compress", "aes256"] }
+lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz", "encoder"] }
+# rustyfiles' own RAR engine (crates.io/crates/rarchive, MIT)
+rarchive = "0.1"
+hadris-iso = { version = "=3.0.0-rc.3", default-features = false, features = ["std", "sync"] }
+hadris-fs = "=3.0.0-rc.3"
+hadris-io = "=3.0.0-rc.3"
+hadris-udf = { version = "=3.0.0-rc.3", default-features = false, features = ["std", "sync"] }
+hadris-storage = "=3.0.0-rc.3"
+chrono = "0.4"
+# OEM code pages (CP437, CP857, ...) for ZIP names without the UTF-8 flag
+oem_cp = "2"
+
+[dev-dependencies]
+hadris-iso = { version = "=3.0.0-rc.3", features = ["write"] }
+hadris-fs = { version = "=3.0.0-rc.3", features = ["std"] }
+hadris-storage = "=3.0.0-rc.3"
+hadris-udf = { version = "=3.0.0-rc.3", features = ["write"] }

@@ -14,6 +14,8 @@ pub struct Entry {
     pub path: String,
     pub dir: bool,
     pub size: u64,
+    /// Packed size, for an item inside an archive (arc.rs); 0 otherwise.
+    pub packed: u64,
     pub mtime: i64,
     pub mime: String,
     pub is_link: bool,
@@ -60,6 +62,7 @@ impl Entry {
             appimage: v.get("appimage").and_then(Value::as_bool).unwrap_or(false),
             in_menu: v.get("inMenu").and_then(Value::as_bool).unwrap_or(false),
             briefcase: v.get("briefcase").filter(|b| b.is_object()).cloned().unwrap_or(Value::Null),
+            packed: v.get("packed").and_then(Value::as_u64).unwrap_or(0),
             ..Default::default()
         }
     }
@@ -79,6 +82,8 @@ pub struct Listing {
     pub select: String,
     /// This folder is a Briefcase: its look (hearth-files list).
     pub briefcase: Value,
+    /// A folder inside an archive (arc.rs): the archive, its kind, packed and unpacked sizes, items, encrypted.
+    pub archive: Value,
 }
 
 impl Listing {
@@ -94,6 +99,7 @@ impl Listing {
             error: String::new(),
             select: s(v, "select"),
             briefcase: v.get("briefcase").filter(|b| b.is_object()).cloned().unwrap_or(Value::Null),
+            archive: v.get("archive").filter(|b| b.is_object()).cloned().unwrap_or(Value::Null),
         }
     }
     pub fn page(path: &str, name: &str) -> Listing {
