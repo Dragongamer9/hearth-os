@@ -391,7 +391,7 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
         let namec = if on { p.text } else { p.muted };
         let r: E<'static, Msg> = if big {
             let right = if let Some(u) = up { format!("{} → {} ready", s(&u["from"]), s(&u["to"])) } else if lifted { format!("{ver} · picked up") } else { ver.clone() };
-            row![handle, k::switch(&p, on, Some(Msg::Toggle(id.clone(), !on))), container(t(prio.to_string(), 14.0, p.muted)).width(Length::Fixed(44.0)).align_x(iced::Right), t(name.clone(), fs, namec).wrapping(Wrapping::None), k::fill(), t(right, 14.0, if up.is_some() { k::BLUE } else { p.muted })].spacing(14.0).align_y(iced::Center).into()
+            row![handle, k::switch(&p, on, Some(Msg::Toggle(id.clone(), !on))), container(t(prio.to_string(), 14.0, p.muted)).width(Length::Fixed(44.0)).align_x(iced::Right), t(name.clone(), fs, namec).wrapping(Wrapping::None), k::fill(), container(t(right, 14.0, if up.is_some() { k::BLUE } else { p.muted }).wrapping(Wrapping::None)).padding(k::pad(0.0, 18.0, 0.0, 0.0))].spacing(14.0).align_y(iced::Center).into()
         } else {
             let ring = container(t(prio.to_string(), 11.0, p.muted)).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((p.line, 1.2))));
             let flag: E<'static, Msg> = if mark.is_empty() {
@@ -1935,7 +1935,9 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     .width(Length::Fixed(460.0));
     let edge = if compact { 18.0 } else { 40.0 };
     let mut work = Row::new().push(container(body).width(Length::Fill).height(Length::Fill)).spacing(if compact { 14.0 } else { 24.0 }).height(Length::Fill);
-    if list_page || !compact {
+    // Play modded and Health beside the mod list only: every other page is the desktop's own and needs the width
+    // (Play modded stays on ≡)
+    if list_page {
         work = work.push(mid);
     }
     let main = column![head, gap(if compact { 10.0 } else { 16.0 }), work, gap(10.0), hints].padding(k::pad(if compact { 16.0 } else { 30.0 }, edge, if compact { 12.0 } else { 20.0 }, edge));
