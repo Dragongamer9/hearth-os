@@ -11,6 +11,15 @@ MCFG=/tmp/mouse-cfg; rm -rf "$MCFG"; mkdir -p "$MCFG"
 SHOT_WAIT=3 run mouse-1-board hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --pin 3
 run mouse-2-not-installed hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE=/nonexistent HEARTH_MOUSE_INSTALLED=0 "$M"
 SHOT_WAIT=3 run mouse-3-edit-layout hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" HEARTH_ARRANGE_OPEN=mouse:main HEARTH_ARRANGE_PICK=dpi "$M" --pin 3
+# The controller view (board controller-views/17-mouse): DPI, Buttons, Lights, Profiles, then DPI at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+SHOT_WAIT=3 run mouse-tv-1-dpi hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --controller
+SHOT_WAIT=3 run mouse-tv-2-buttons hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --controller --tv-page buttons
+SHOT_WAIT=3 run mouse-tv-3-lights hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --controller --tv-page lights
+SHOT_WAIT=3 run mouse-tv-4-profiles hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --controller --tv-page profiles
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+SHOT_WAIT=3 run mouse-tv-5-handheld-dpi hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" "$M" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # Sleep after on a mouse whose own protocol Hearth knows (hid.rs; the board's mouse standing in as a Razer DeathAdder
 # V2 Pro), its choices open; the board's own mouse (not known) says it can't be told from Linux (picture 1)
 SHOT_WAIT=3 run mouse-4-sleep-known hearth-mouse 0 env XDG_CONFIG_HOME="$MCFG" HEARTH_MOUSE_FIXTURE="$MFX" HEARTH_MOUSE_HID_AS=usb:1532:007d:0 "$M" --pin 3 --show sleep

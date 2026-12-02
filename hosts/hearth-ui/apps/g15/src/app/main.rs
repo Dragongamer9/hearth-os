@@ -13,6 +13,7 @@
 //!                  [--add-picture FILE [--at X]] (the editor, for CI's pictures)
 
 mod pics;
+mod tv;
 mod view;
 
 use hearth_g15::actions;
@@ -123,6 +124,10 @@ pub enum Msg {
     /// "Also show it": done typing a game's name.
     WhileDone,
     Saved(Result<(), String>),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    Pad(hearth_oss_kit_a::pad::Button),
+    Pointer,
+    ToastOff,
 }
 
 pub struct App {
@@ -163,6 +168,9 @@ pub struct App {
     pub grab_before: Option<Value>,
     /// "Also show it": typing a game's name.
     pub while_typing: bool,
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs), and its page.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
 }
 
 /// One change to g15.json: the value at a path (None removes it). Applied to the app's copy at once, and to the file
@@ -236,6 +244,13 @@ impl App {
             drop_at: None,
             grab_before: None,
             while_typing: false,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("screen") => 1,
+                Some("lights") => 2,
+                Some("macros") => 3,
+                _ => 0,
+            },
         };
         let first = app::arg("--page").unwrap_or_default();
         let (pg, part) = first.split_once(':').map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((first.clone(), String::new()));
@@ -773,6 +788,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.note = format!("Couldn't save that: {e}");
             }
         }
+        Msg::Pad(b) => return tv::press(a, b),
+        Msg::Pointer => {
+            a.look.pointer();
+        }
+        Msg::ToastOff => a.look.toast = false,
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
         Msg::Minimize => return win::minimize(),
@@ -1431,11 +1451,17 @@ fn subscription(a: &App) -> Subscription<Msg> {
     let mut v = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }),
         // Plugged in or not, and changes made with the keyboard's own keys (M1–M3, MR, the light button).
         iced::time::every(std::time::Duration::from_secs(10)).map(|_| Msg::Tick),
     ];
     // What's on the keyboard's screen now: once a second, only while a page showing it is open.
-    if matches!(a.page, Page::Screen | Page::Editor) || a.recording {
+    if matches!(a.page, Page::Screen | Page::Editor) || a.recording || a.look.on {
         v.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Live));
     }
     Subscription::batch(v)

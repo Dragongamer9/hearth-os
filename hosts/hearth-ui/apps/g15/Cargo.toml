@@ -22,6 +22,7 @@ path = "src/app/main.rs"
 
 [dependencies]
 hearth-ui = { path = "../.." }
+hearth-oss-kit-a = { path = "../oss-kit-a" }
 serde_json = { workspace = true }
 libc = { workspace = true }
 iced = { workspace = true }

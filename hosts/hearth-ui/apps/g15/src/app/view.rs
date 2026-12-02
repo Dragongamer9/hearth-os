@@ -274,6 +274,11 @@ fn big_title<'a>(p: &Pal, parts: Vec<(String, bool)>) -> E<'a> {
     r.into()
 }
 
+/// The keyboard's screen as a picture (the controller view's, tv.rs).
+pub fn lcd_pub<'a>(f: hearth_g15::lcd::Frame, w: f32, h: f32) -> E<'a> {
+    lcd(f, w, h, true)
+}
+
 fn lcd<'a>(f: hearth_g15::lcd::Frame, w: f32, h: f32, glow: bool) -> E<'a> {
     canvas(pics::Screen { frame: f, pick: None, glow }).width(Length::Fixed(w)).height(Length::Fixed(h)).into()
 }
@@ -426,6 +431,9 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a> {
 
 /// The G15 app with Describe it's box under it while it's open.
 pub fn shown(a: &App) -> E<'_> {
+    if a.look.on {
+        return crate::tv::view(a);
+    }
     hearth_ui::describe::with_bar(view(a), &a.p, &a.describe, Msg::Describe)
 }
 

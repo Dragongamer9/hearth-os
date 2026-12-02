@@ -9,6 +9,15 @@ run g15-1-overview hearth-g15-app 20 "$BIN/hearth-g15-app" --page overview
 run g15-2-g-keys hearth-g15-app 0 "$BIN/hearth-g15-app" --page g-keys --key 5
 run g15-3-keyboard-screen hearth-g15-app 0 "$BIN/hearth-g15-app" --page screen
 run g15-4-lighting hearth-g15-app 0 "$BIN/hearth-g15-app" --page lighting
+# The controller view (board controller-views/16-g15): G-keys, Screen, Lights, Macros, then G-keys at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+run g15-tv-1-g-keys hearth-g15-app 0 "$BIN/hearth-g15-app" --controller
+run g15-tv-2-screen hearth-g15-app 0 "$BIN/hearth-g15-app" --controller --tv-page screen
+run g15-tv-3-lights hearth-g15-app 0 "$BIN/hearth-g15-app" --controller --tv-page lights
+run g15-tv-4-macros hearth-g15-app 0 "$BIN/hearth-g15-app" --controller --tv-page macros
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run g15-tv-5-handheld-g-keys hearth-g15-app 0 "$BIN/hearth-g15-app" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 run g15-6-make-your-own hearth-g15-app 0 "$BIN/hearth-g15-app" --page editor:dads-screen --element 2
 run g15-7-hearth-actions hearth-g15-app 0 "$BIN/hearth-g15-app" --page g-keys --key 5 --show hearth
 run g15-8-games hearth-g15-app 0 "$BIN/hearth-g15-app" --page overview --show games
