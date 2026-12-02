@@ -1332,13 +1332,16 @@ fn subscription(a: &App) -> Subscription<Msg> {
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
-        iced::event::listen_with(|e, _, _| match e {
-            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
-            _ => None,
-        }),
     ];
     if a.ws.is_some() && a.busy() {
         s.push(iced::time::every(std::time::Duration::from_millis(300)).map(|_| Msg::Tick));
+    }
+    // the mouse, a click or a touch only matters while the controller view shows (it goes back to the usual look)
+    if a.look.on {
+        s.push(iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }));
     }
     Subscription::batch(s)
 }

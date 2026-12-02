@@ -881,10 +881,6 @@ fn subscription(a: &App) -> Subscription<Msg> {
         iced::keyboard::listen().map(Msg::Key),
         Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
-        iced::event::listen_with(|e, _, _| match e {
-            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
-            _ => None,
-        }),
     ];
     // The tab's other readings, Mantel's timers, only while the window is seen and not paused.
     if a.live() {
@@ -904,6 +900,13 @@ fn subscription(a: &App) -> Subscription<Msg> {
             Tab::Cpu => subs.push(ev(5, "focus")),
             _ => {}
         }
+    }
+    // the mouse, a click or a touch only matters while the controller view shows (it goes back to the usual look)
+    if a.look.on {
+        subs.push(iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::Pointer),
+            _ => None,
+        }));
     }
     Subscription::batch(subs)
 }
