@@ -20,6 +20,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 futures = { workspace = true }
 libc = { workspace = true }
+# "RAM may borrow from the card" (src/card.rs): the card's memory through Vulkan, served to Linux as a ublk device
+ash = "0.38"
+io-uring = "0.7"
 
 
 [dev-dependencies]

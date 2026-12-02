@@ -13,6 +13,7 @@
 
 #[path = "../../oss-kit/debs.rs"]
 mod debs;
+mod card;
 mod games;
 mod layer;
 mod look;
@@ -223,6 +224,22 @@ pub fn save(a: &mut App, k: &'static str, v: Value) {
     a.set = settings();
 }
 
+/// RAM may borrow from the card: hearth-memory-card turned on or off (card.rs; put on the PC with the admin password
+/// the first time), off the window's thread. Only when you change one of its settings.
+fn card_task(a: &mut App) -> Task<Msg> {
+    if fixture() {
+        return Task::none();
+    }
+    let on = a.on() && a.b("ramFromCard", false);
+    let gb = a.n("ramFromCardGb", 4).clamp(1, 64);
+    let was = a.look.as_ref().map(|l| l.helper.installed).unwrap_or(false);
+    if !on && !was {
+        return Task::none();
+    }
+    a.said = if on && !card::installed() { "Putting Hearth Memory's helper on the PC (asks for your admin password once)…".into() } else if on { "Lending the card's spare memory to the RAM…".into() } else { "Giving the card its memory back…".into() };
+    Task::perform(work(move || card::turn(on, gb)), Msg::LayerDone)
+}
+
 /// Games may borrow RAM: the graphics layer turned on or off for you (layer.rs), and put on the PC when it isn't yet
 /// (the administrator's password, off the window's thread). Only when you change one of its settings.
 fn layer_task(a: &mut App) -> Task<Msg> {
@@ -290,7 +307,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Set(k, v) => {
             a.pick = None;
             save(a, k, v);
-            let t = if matches!(k, "on" | "gamesBorrow" | "gamesBorrowGb") { layer_task(a) } else { Task::none() };
+            let mut t = if matches!(k, "on" | "gamesBorrow" | "gamesBorrowGb") { layer_task(a) } else { Task::none() };
+            if matches!(k, "on" | "ramFromCard" | "ramFromCardGb") {
+                t = Task::batch([t, card_task(a)]);
+            }
             if k == "on" && !a.on() {
                 a.said = "Hearth Memory is off: everything is as it was (a new graphics limit goes back after a restart).".into();
             }
@@ -438,6 +458,10 @@ fn shown(a: &App) -> Element<'_, Msg> {
 }
 
 fn main() -> iced::Result {
+    // hearth-memory-card (this same program, put on the PC): its own commands, no window
+    if let Some(code) = card::cli() {
+        std::process::exit(code);
+    }
     if app::handle_cli("hearth-memory-app", "Hearth Memory: the RAM and the graphics memory lending each other what they aren't using.\n  --page this|devices|settings\n  --controller / --mouse   the controller view, or the other, whatever is used") {
         return Ok(());
     }
