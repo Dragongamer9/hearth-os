@@ -11,3 +11,6 @@ for s in system net bt link pers apps gaming ai accounts hs privacy a11y updates
   run "settings-sections-$(printf %02d $n)-$s" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "sec-$s"
   n=$((n + 1))
 done
+
+# Settings › Keyboard (the keyboard under the text, board 4): Where it opens, Bigger with a controller, Look, Open by itself
+run settings-keyboard-osk hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page keyboard:osk
