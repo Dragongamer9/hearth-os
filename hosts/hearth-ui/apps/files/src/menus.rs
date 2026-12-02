@@ -189,6 +189,7 @@ impl App {
                     items.push(MenuItem::new("calcsize", "Calculate size").icon(Ic::Info));
                     if n == 1 {
                         items.push(MenuItem::new("diskusage", "Show disk usage").icon(Ic::Disc));
+                        items.push(MenuItem::new("rules", "Rules for this folder…").icon(Ic::Folder));
                     }
                 }
             }
@@ -644,6 +645,11 @@ fn copy_targets(a: &App, on_folder: bool, t: &[String]) -> Vec<String> {
 /// The command bar's and the navigation row's buttons (also reached with the keyboard and the controller).
 pub fn command(a: &mut App, c: &str) -> Task<Msg> {
     match c {
+        // rules for a folder (rules.rs, board 7): the one picked, else the one you're in
+        "rules" => {
+            let dir = a.targets().into_iter().find(|p| std::path::Path::new(p).is_dir()).unwrap_or_else(|| a.path.clone());
+            crate::rules::update(a, crate::rules::RuMsg::Open(dir))
+        }
         // folder sizes and disk usage (du.rs, board 6)
         "calcsize" => {
             let t: Vec<String> = a.targets().into_iter().filter(|p| std::path::Path::new(p).is_dir()).collect();
@@ -1454,6 +1460,7 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
             a.overlay = None;
             Task::none()
         }
+        Some(Overlay::Rules) => crate::rules::update(a, crate::rules::RuMsg::Apply),
         Some(Overlay::Apps(d)) => open_with(a, Some(d.sel)),
         Some(Overlay::Preview(pv)) => {
             a.overlay = None;
@@ -2048,6 +2055,12 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
             Overlay::SearchSet => {
                 if let Some(Named::Escape | Named::Enter) = named {
                     a.overlay = None;
+                }
+                return Task::none();
+            }
+            Overlay::Rules => {
+                if let Some(Named::Escape) = named {
+                    return crate::rules::update(a, crate::rules::RuMsg::Close);
                 }
                 return Task::none();
             }

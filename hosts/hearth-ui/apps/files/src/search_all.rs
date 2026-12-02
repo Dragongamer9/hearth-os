@@ -280,7 +280,7 @@ fn tile<'a>(p: &Pal, title: &str, sub: String, right: El<'a>) -> El<'a> {
         .into()
 }
 
-fn switch<'a>(p: &Pal, on: bool, m: Msg) -> El<'a> {
+pub fn switch<'a>(p: &Pal, on: bool, m: Msg) -> El<'a> {
     let (bg, knob) = (if on { p.accent } else { Pal::mix(p.panel, p.line, 0.8) }, Color::from_rgb(0.95, 0.92, 0.88));
     let dot = container(Space::new().width(Length::Fixed(18.0)).height(Length::Fixed(18.0))).style(ui::boxed(knob, 9.0, None));
     let inner = if on { row![Space::new().width(Length::Fill), dot] } else { row![dot, Space::new().width(Length::Fill)] };

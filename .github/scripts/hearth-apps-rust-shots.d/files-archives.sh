@@ -53,3 +53,19 @@ fi
 mkdir -p "$H/Games/SteamLibrary" "$H/Games/Trainz" "$H/Games/Emulation" "$H/Games/Backups" "$H/Games/Videos" "$H/Games/Heroic"
 for d in SteamLibrary:40 Trainz:14 Emulation:10 Backups:6 Videos:5 Heroic:3; do head -c "$(( ${d#*:} * 1000000 ))" /dev/urandom > "$H/Games/${d%%:*}/data.bin"; done
 run files-archives-6-disk-usage hearth-files 0 "$BIN/hearth-files-app" "usage:$H/Games"
+
+# Rules for a folder (src/rules.rs; board 7): a Downloads like the board's, its three rules (two on), what a run would do
+RD="$H/Tidy/Downloads"; mkdir -p "$RD" "$H/.config/hearth/files"
+for f in "Night Express.png" "screenshot-1121.png" "xbox-clip-1116.mp4" "notes.txt"; do head -c 3000 /dev/urandom > "$RD/$f"; done
+for f in "Capture-Card-1.0.AppImage:52" "hearth-1.17.deb:40" "hearth-1.18.deb:2"; do
+  n="${f%%:*}"; d="${f##*:}"; head -c 3000 /dev/urandom > "$RD/$n"; touch -d "$d days ago" "$RD/$n"
+done
+python3 - "$RD" "$H/.config/hearth/files/rules.json" <<'PY'
+import json, sys
+d, f = sys.argv[1], sys.argv[2]
+json.dump({d: {"auto": False, "rules": [
+  {"name": "Pictures into Pictures › From downloads", "on": True, "kind": "Picture", "then": 0, "to": "~/Pictures/From downloads"},
+  {"name": "Old installers to the Trash", "on": True, "ends": ["deb", "AppImage", "exe"], "olderDays": 30, "then": 3},
+  {"name": "Videos by month", "on": False, "kind": "Video", "then": 1, "to": "~/Videos/{year}-{month}"}]}}, open(f, "w"))
+PY
+run files-archives-7-rules hearth-files 0 "$BIN/hearth-files-app" "$RD" --view details --show rules

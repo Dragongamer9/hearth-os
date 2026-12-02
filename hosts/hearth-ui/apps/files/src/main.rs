@@ -9,11 +9,15 @@ fn main() -> iced::Result {
     ) {
         return Ok(());
     }
+    // A folder's rules, run by themselves (rules.rs: its systemd user path unit runs this), no window
+    if let Some(dir) = hearth_ui::app::arg("--run-rules") {
+        std::process::exit(hearth_files::rules::run_cli(&dir));
+    }
     // The first argument that isn't an option (or an option's value) is where to open.
     let mut open = String::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
-        if matches!(a.as_str(), "--page" | "--view" | "--show" | "--describe") {
+        if matches!(a.as_str(), "--page" | "--view" | "--show" | "--describe" | "--search-all") {
             let _ = it.next();
             continue;
         }

@@ -301,6 +301,8 @@ pub enum Overlay {
     Rename,
     /// Settings › Search (search_all.rs).
     SearchSet,
+    /// Rules for a folder (rules.rs, rustyfiles board 7)
+    Rules,
 }
 
 /// A change Hearth Files made that Undo can take back (the last 50, this session).
@@ -457,6 +459,7 @@ pub enum Msg {
     Sort(crate::sortdl::SMsg),
     Rename(crate::rename::RMsg),
     SAll(crate::search_all::SaMsg),
+    Rules(crate::rules::RuMsg),
     Du(crate::du::DuMsg),
     /// Describe it (board 11) and what a feature made with it does when pressed
     Describe(hearth_ui::describe::DMsg),
@@ -643,6 +646,8 @@ pub struct App {
     pub sort_plan: Option<crate::sortdl::Plan>,
     /// Rename several at once (rename.rs).
     pub bulk: Option<crate::rename::Bulk>,
+    /// Rules for a folder, while its dialog is open
+    pub rules: Option<crate::rules::Rules>,
     /// Searching: where, Kind, Date modified, Size, inside files (search_all.rs).
     pub sfilt: crate::search_all::Filters,
     /// A disk-usage page's answer (du.rs), and the folder sizes worked out before.
@@ -777,6 +782,7 @@ impl App {
             band_at: Point::ORIGIN,
             sort_plan: None,
             bulk: None,
+            rules: None,
             sfilt: Default::default(),
             du: Value::Null,
             du_sel: None,
@@ -2347,7 +2353,7 @@ impl App {
     fn show_more(&mut self) -> Task<Msg> {
         let list: Vec<String> = self.show.split(',').map(String::from).collect();
         // (Rename several and Search every drive are opened by Msg::Listed itself, after this)
-        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "pane" || x == "tabs" || x == "rename-several" || x.starts_with("searchall:")) {
+        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "pane" || x == "tabs" || x == "rename-several" || x == "rules" || x.starts_with("searchall:")) {
             return Task::none();
         }
         let has = |k: &str| list.iter().any(|x| x == k);
@@ -2617,6 +2623,10 @@ impl App {
             Op::Sort { moves } => {
                 // Quick renames inside Downloads, done here; each only when nothing of that name is in its way.
                 let n = crate::sortdl::swap(moves, is_undo);
+                if is_undo {
+                    // a rules run's Trash: what came back out loses its .trashinfo
+                    crate::rules::untrash_info(moves);
+                }
                 if is_undo { self.redo.push(op.clone()) } else { self.undo.push(op.clone()) }
                 self.sorted = None;
                 let msg = format!("{}{} ({} of {})", if is_undo { "Undone: " } else { "Redone: " }, App::op_name(&op), n, moves.len());
@@ -2982,6 +2992,12 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
                 let go = update(app, Msg::SearchGo);
                 app.overlay = Some(Overlay::SearchSet);
                 return Task::batch([t, crate::search_all::load_status(), go]);
+            }
+            // CI's picture of Rules for a folder (board 7): the folder's rules and what a run would do
+            if app.show == "rules" && app.listing.is_some() {
+                app.show.clear();
+                let d = app.path.clone();
+                return Task::batch([t, crate::rules::update(app, crate::rules::RuMsg::Open(d))]);
             }
             // CI's picture of Rename several at once (board 3): the folder's files with the board's steps
             if app.show == "rename-several" && !app.entries.is_empty() {
@@ -3428,6 +3444,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Sort(m) => return crate::sortdl::update(app, m),
         Msg::Rename(m) => return crate::rename::update(app, m),
         Msg::SAll(m) => return crate::search_all::update(app, m),
+        Msg::Rules(m) => return crate::rules::update(app, m),
         Msg::Du(m) => return crate::du::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
