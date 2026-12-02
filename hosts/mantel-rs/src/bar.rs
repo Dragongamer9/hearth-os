@@ -331,6 +331,18 @@ pub fn block<'a>(s: &'a Shell, l: &Look, g: &Geom, vert: bool, id: &str) -> Opti
             Some(ibtn(l, side, w, inner, Message::Nothing))
         }
         "notifications" if !compact => simple("bell", 19.0, p.text, Message::Nothing),
+        // Firehold's mode pill: this screen's mode (Desk here; Couch and Away come with Firehold's Couch)
+        "mode" => {
+            if vert {
+                return None;
+            }
+            let blue = iced::Color::from_rgb8(0x4d, 0xa3, 0xff);
+            let dot = container(Space::new().width(Length::Fixed(8.0)).height(Length::Fixed(8.0))).style(move |_| container::Style { background: Some(blue.into()), border: border::rounded(4.0), ..container::Style::default() });
+            let face = row![dot, l.tb("Desk", 13.0, p.text)].spacing(7).align_y(Alignment::Center);
+            let bg = a(p.text, 0.08);
+            let r = l.r(side / 2.0);
+            Some(container(face).padding(Padding { left: 12.0, right: 12.0, ..Padding::ZERO }).center_y(Length::Fixed((side - 6.0).max(24.0))).style(move |_| container::Style { background: Some(bg.into()), border: border::rounded(r), ..container::Style::default() }).into())
+        }
         // the layouts' own blocks
         "overview" => {
             let n = s.wm.desks.len().max(1);
@@ -467,7 +479,9 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     let end: Vec<Element<'_, Message>> = end_ids.iter().filter_map(|id| block(s, l, &g, vert, id)).collect();
 
     let mut main: Vec<Element<'_, Message>> = Vec::new();
-    if d.game_at == "start" && !l.game_mode_off {
+    // Firehold's Desk bar has no Game Mode button (its mode pill and Couch switch modes)
+    let gm = !l.game_mode_off && !crate::firehold::on();
+    if d.game_at == "start" && gm {
         main.push(game_mode(l, &g));
     }
     if !start.is_empty() {
@@ -480,7 +494,7 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     if !pill_centred && !g.shelf && !clock_last {
         main.push(clock(s, l, &g, vert));
     }
-    if d.game_at == "before-status" && !l.game_mode_off {
+    if d.game_at == "before-status" && gm {
         main.push(game_mode(l, &g));
     }
     if !end.is_empty() {
@@ -491,7 +505,7 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     if !pill_centred && !g.shelf && clock_last {
         main.push(clock(s, l, &g, vert));
     }
-    if d.game_at != "start" && d.game_at != "before-status" && !l.game_mode_off {
+    if d.game_at != "start" && d.game_at != "before-status" && gm {
         main.push(game_mode(l, &g));
     }
     if show_last {
@@ -506,7 +520,11 @@ pub fn view(s: &Shell) -> Element<'_, Message> {
     };
 
     // the middle: the clock pill, or a layout's middle blocks (and your apps)
-    let middle: Element<'_, Message> = if pill_centred {
+    let middle: Element<'_, Message> = if pill_centred && crate::firehold::on() {
+        // Firehold's Desk bar: "Thu Nov 19 · 10:22 PM", bold, no pill
+        let w = crate::firehold::clock_words(&s.clock);
+        container(l.tb(w, 15.0, p.text)).center_x(Length::Fill).center_y(Length::Fixed(g.island_h)).into()
+    } else if pill_centred {
         let time_font = if l.gaming() || l.name == "synthwave" { look::mono() } else { l.semi() };
         let time = text(s.clock.clone()).size(if l.thin { 13.0 } else { 15.0 }).color(p.text).font(time_font);
         let mut pill_row = row![time].spacing(12).align_y(Alignment::Center);

@@ -72,7 +72,12 @@ pub fn bar_json() -> PathBuf {
 }
 
 pub fn read() -> Desk {
-    from(&obj(&hearth_ui::theme::desktop_json()), &obj(&bar_json()))
+    let mut d = from(&obj(&hearth_ui::theme::desktop_json()), &obj(&bar_json()));
+    // Firehold's look (Settings › Your desktop › Firehold): its own Desk bar in place of the layout's
+    if crate::firehold::on() {
+        crate::firehold::desk(&mut d);
+    }
+    d
 }
 
 fn strs(v: Option<&Value>) -> Vec<String> {

@@ -513,6 +513,27 @@ pub struct Desk {
     /// hearth-your-desktop (then the Fedora rows above).
     pub mantel: String,
     pub rust_here: bool,
+    /// Firehold's look on Mantel in Rust (test; ~/.config/hearth/mantel-look.json's "look", which Mantel in Rust reads)
+    pub firehold: bool,
+}
+
+/// Mantel in Rust's look: "firehold" for Firehold's Couch and Desk on it, else its own (the owner, Dec 2: Firehold's look
+/// on Mantel). Written only when the person picks it (red flag 9: settings_file, merged, a .bak kept).
+pub fn mantel_look_file() -> std::path::PathBuf {
+    hearth_ui::paths::home().join(".config/hearth/mantel-look.json")
+}
+
+pub fn mantel_look_firehold() -> bool {
+    std::fs::read(mantel_look_file()).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|v| v.get("look").and_then(|x| x.as_str()).map(|x| x == "firehold")).unwrap_or(false)
+}
+
+/// Saves Mantel in Rust's look ("firehold" or "mantel").
+pub fn set_mantel_look(look: &str) -> bool {
+    let l = look.to_string();
+    hearth_ui::settings_file::update_json(&mantel_look_file(), move |m| {
+        m.insert("look".into(), serde_json::Value::String(l));
+    })
+    .is_ok()
 }
 
 // (Firehold (Rust, test) was archived on Nov 19: hearth-firehold-plasma's `choice` already answers "firehold" for a
@@ -539,7 +560,7 @@ pub fn desk(out: &str) -> Desk {
     let yd: serde_json::Value = serde_json::from_str(sec(&m, "yd").trim()).unwrap_or(serde_json::Value::Null);
     let mantel = yd.get("mantel").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let rust_here = yd.get("mantelRustHere").and_then(|v| v.as_bool()).unwrap_or(false);
-    Desk { plasma_fh, chosen: chosen.into(), labwc, labwc_missing, mantel, rust_here }
+    Desk { plasma_fh, chosen: chosen.into(), labwc, labwc_missing, mantel, rust_here, firehold: mantel_look_firehold() }
 }
 
 /// Saving a Desktop Mode choice: Firehold on Plasma's own helper saves its own line (hearth_settings_io).
@@ -548,7 +569,9 @@ pub fn desk_cmd(d: &Desk, pick: &str) -> Vec<String> {
     // >>> labwc on the Fedora edition: its picks, and KDE Plasma's pick moves off them (hearth-firehold-plasma alone
     // writes nothing when its reader already says plasma)
     let lw = |w: &str| if d.labwc { format!("hearth-labwc-desktop choose {w}") } else { "true".into() };
-    if pick == "mantel" || pick == "rust" {
+    if pick == "mantel" || pick == "rust" || pick == "firehold" {
+        // Firehold (test) is Mantel in Rust with Firehold's look; its look file is written by Msg::Desktop
+        let pick = if pick == "firehold" { "rust" } else { pick };
         return sh(&format!("y=/usr/share/nimbus/desktop/shell/hearth-your-desktop; [ -f \"$y\" ] || y=/usr/local/share/nimbus/desktop/shell/hearth-your-desktop; python3 \"$y\" mantel {pick} >/dev/null"));
     }
     let s = match pick {

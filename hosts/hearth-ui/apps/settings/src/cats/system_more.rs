@@ -609,10 +609,16 @@ fn your_desktop(a: &App) -> El<'_> {
     // Setting"): on Debian, Mantel or Mantel in Rust (marked Rust), both on labwc.
     if !d.mantel.is_empty() {
         let mut c = Column::new().spacing(10.0).push(t("What Desktop Mode opens. Nothing changes until you switch to Desktop Mode again.", sz(14.0), p.muted));
-        for (id, name, sub) in [("mantel", "Mantel", "Hearth's own desktop with all of Hearth's apps, built into Hearth OS"), ("rust", "Mantel in Rust", "The same desktop written in Rust, from the Hearth Store")] {
-            let on = d.mantel == id;
+        // the owner, Dec 2: Firehold's look on Mantel in Rust, a third choice (test)
+        let picked = if d.mantel == "rust" && d.firehold { "firehold" } else { d.mantel.as_str() };
+        for (id, name, sub) in [
+            ("mantel", "Mantel", "Hearth's own desktop with all of Hearth's apps, built into Hearth OS"),
+            ("rust", "Mantel in Rust", "The same desktop written in Rust, from the Hearth Store"),
+            ("firehold", "Firehold", "Firehold's Desk and Couch, on Mantel in Rust (a test, from the Hearth Store)"),
+        ] {
+            let on = picked == id;
             let here = id == "mantel" || d.rust_here;
-            let label = if id == "rust" { format!("{name}  ·  Rust") } else { name.to_string() };
+            let label = match id { "rust" => format!("{name}  ·  Rust"), "firehold" => format!("{name}  ·  test"), _ => name.to_string() };
             let right: El<'_> = if on { t1("Picked", sz(13.0), p.accent).into() }
                 else if !here { t1("Get it in the Hearth Store", sz(13.0), p.muted).into() }
                 else { btn(&p, "Use", Kind::Normal, false, Some(Msg::Desktop(id))) };
@@ -624,7 +630,7 @@ fn your_desktop(a: &App) -> El<'_> {
                 btn(&p, "Switch now", Kind::Primary, false, Some(Msg::SwitchNow))
             ].spacing(10.0).align_y(iced::Center)));
         }
-        c = c.push(value_row(&p, G::Shield, "Safe start", "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved.", "always on", true));
+        c = c.push(value_row(&p, G::Shield, "Safe start", "If Mantel in Rust or Firehold closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved.", "always on", true));
         return c.into();
     }
     let mut opts: Vec<(&'static str, &'static str, &'static str)> = Vec::new();

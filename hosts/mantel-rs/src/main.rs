@@ -12,6 +12,7 @@ mod bar;
 mod desk;
 mod dock;
 mod editor;
+mod firehold;
 mod look;
 mod menu;
 mod overview;
