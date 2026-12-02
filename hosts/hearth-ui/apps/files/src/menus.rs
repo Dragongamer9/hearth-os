@@ -1450,6 +1450,10 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
         Some(Overlay::Bc) => crate::briefcase::update(a, crate::briefcase::BMsg::Ok),
         Some(Overlay::Sort) => crate::sortdl::update(a, crate::sortdl::SMsg::Go),
         Some(Overlay::Rename) => crate::rename::update(a, crate::rename::RMsg::Go),
+        Some(Overlay::SearchSet) => {
+            a.overlay = None;
+            Task::none()
+        }
         Some(Overlay::Apps(d)) => open_with(a, Some(d.sel)),
         Some(Overlay::Preview(pv)) => {
             a.overlay = None;
