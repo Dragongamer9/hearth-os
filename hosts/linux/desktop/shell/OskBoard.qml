@@ -9,6 +9,10 @@ Item {
     id: board
     property var vm: null
     property bool overGame: false
+    // the keyboard under the text (Keyboard.qml): suggestions as small chips on the left, the best one tinted, and
+    // room on the right for its Move / Dock / ✕
+    property bool chips: false
+    property real reserveRight: 0
     signal tapped(int r, int c)
     signal longPressed(int r, int c)
     signal altPicked(int i)
@@ -104,24 +108,27 @@ Item {
                     required property string modelData
                     required property int index
                     readonly property bool sel: board.vm.active && board.vm.sel.r === -1 && board.vm.sel.c === index
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: board.topH
-                    radius: height / 2
-                    color: sel ? board.th.sel : board.th.bg2
-                    border.width: sel ? 3 : 0
-                    border.color: board.th.accent
+                    Layout.fillWidth: !board.chips
+                    Layout.preferredWidth: board.chips ? sugTxt.implicitWidth + 30 : -1
+                    Layout.preferredHeight: board.chips ? Math.round(board.topH * 0.86) : board.topH
+                    radius: board.chips ? 10 : height / 2
+                    color: sel ? board.th.sel : board.chips && sug.index === 0 ? Qt.rgba(board.th.accent.r, board.th.accent.g, board.th.accent.b, 0.18) : board.th.bg2
+                    border.width: sel ? 3 : board.chips ? 1 : 0
+                    border.color: sel || (board.chips && sug.index === 0) ? board.th.accent : (board.th.bbc !== undefined ? board.th.bbc : board.th.bg2)
                     Text {
+                        id: sugTxt
                         anchors.centerIn: parent
-                        width: parent.width - 16
+                        width: board.chips ? implicitWidth : parent.width - 16
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         text: sug.modelData
-                        color: sug.sel ? board.th.selText : sug.index === 0 ? board.th.accent : board.th.text
-                        font.family: Theme.font; font.pixelSize: Math.round(board.fontPx * 0.9); font.weight: Font.DemiBold
+                        color: sug.sel ? board.th.selText : sug.index === 0 && !board.chips ? board.th.accent : board.th.text
+                        font.family: Theme.font; font.pixelSize: board.chips ? 15 : Math.round(board.fontPx * 0.9); font.weight: board.chips ? Font.Medium : Font.DemiBold
                     }
                     MouseArea { anchors.fill: parent; onClicked: board.tapped(-1, sug.index) }
                 }
             }
+            Item { visible: board.chips && board.vm && board.vm.suggestions.length > 0; Layout.fillWidth: true }
             Text {
                 visible: !board.vm || !board.vm.suggestions.length
                 Layout.fillWidth: true
@@ -131,6 +138,7 @@ Item {
                 text: !board.vm || !board.vm.hints ? "" : board.s.fast === "wheel" ? "Left stick: Ember Wheel · A B X Y type its letters · right stick moves the pointer, RT clicks"
                     : board.s.fast === "split" ? "Point with both sticks · LT / RT type" : "A type · X ⌫ · Y space · LT ⇧ · LB RB move · ☰ Enter · B hide · hold A for accents · RT clicks"
             }
+            Item { visible: board.reserveRight > 0; Layout.preferredWidth: board.reserveRight }
             Rectangle {
                 Layout.preferredWidth: layTxt.implicitWidth + 16
                 Layout.preferredHeight: 22

@@ -153,6 +153,8 @@ PanelWindow {
         visible: root.open
         anchors { fill: parent; leftMargin: root.floating ? 0 : 8; rightMargin: root.floating ? 0 : 8; topMargin: root.floating ? (root.above ? 0 : 13) : (cfg.position === "top" ? 0 : 6); bottomMargin: root.floating ? (root.above ? 13 : 0) : (cfg.position === "top" ? 6 : 0) }
         vm: root.vm
+        chips: root.floating
+        reserveRight: root.floating ? 230 : 0
         looks: root.floating ? root.themeLook : OskThemes.themes
         look: root.floating ? "mantel" : OskThemes.resolve(root.cfg.theme)
         onTapped: (r, c) => { if (root.engine) { root.engine.setHints(false); root.engine.tap(r, c); } }
