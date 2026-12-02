@@ -648,7 +648,7 @@ pub fn command(a: &mut App, c: &str) -> Task<Msg> {
         // rules for a folder (rules.rs, board 7): the one picked, else the one you're in
         "rules" => {
             let dir = a.targets().into_iter().find(|p| std::path::Path::new(p).is_dir()).unwrap_or_else(|| a.path.clone());
-            crate::rules::update(a, crate::rules::RuMsg::Open(dir))
+            return crate::rules::update(a, crate::rules::RuMsg::Open(dir));
         }
         // folder sizes and disk usage (du.rs, board 6)
         "calcsize" => {
