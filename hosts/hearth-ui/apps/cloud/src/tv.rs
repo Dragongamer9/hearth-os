@@ -46,7 +46,8 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
         return Task::batch([first, r]);
     }
     let n = rows(a);
-    let r = match tv::press(&mut a.look, b, page(a), NAMES.len(), n) {
+    let pg = page(a);
+    let r = match tv::press(&mut a.look, b, pg, NAMES.len(), n) {
         Did::Page(i) => crate::update(a, Msg::Nav(NAVS[i])),
         Did::Close => crate::update(a, Msg::Close),
         Did::Moved => hearth_ui::follow::follow(),
