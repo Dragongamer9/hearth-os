@@ -123,7 +123,7 @@ PanelWindow {
     Row {
         visible: root.floating && root.open
         z: 3
-        anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: root.above ? 8 : 21 }
+        anchors { right: parent.right; rightMargin: 64; top: parent.top; topMargin: root.above ? 10 : 23 }
         spacing: 6
         Repeater {
             model: [["⤢", "Move", "move"], ["▁", "Dock", "dock"], ["✕", "", "close"]]
