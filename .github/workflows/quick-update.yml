@@ -105,6 +105,11 @@ jobs:
             docker pull -q "$base"
             docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/hearth-ui-build.sh 2>&1 | tail -20
             mkdir -p /tmp/part/bin && tar -C /tmp/part/bin -xf /tmp/out/hearth-ui.tar ./hearth-layout && test -x /tmp/part/bin/hearth-layout
+            # The keyboard under the text: Hearth's input method on labwc (hosts/linux/desktop/labwc-helpers), built
+            # for this Hearth OS. Without it the keyboard docks at the bottom as before, so a failed build never stops
+            # Mantel (red flag 2), but it's said loudly.
+            docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash -c 'apt-get update -qq >/dev/null && apt-get install -y -qq gcc pkg-config libwayland-dev libwayland-bin >/dev/null && bash /src/hosts/linux/desktop/labwc-helpers/build.sh /out/im' 2>&1 | tail -5 || true
+            if [ -x /tmp/out/im/hearth-labwc-im ]; then cp /tmp/out/im/hearth-labwc-im /tmp/part/bin/; else echo "::warning title=Mantel::hearth-labwc-im didn't build: the keyboard docks at the bottom"; fi
             echo "INNER=shell" >> "$GITHUB_ENV"
           elif [ "$APP" = hearth-game-mode ]; then
             # Hearth's Game Mode host (hosts/hearth-rs, with the UI built in): /usr/bin/nimbus starts the Store's copy

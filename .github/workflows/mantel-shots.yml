@@ -44,6 +44,10 @@ jobs:
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
+          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+            dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
+            bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
+          fi
           dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           labwc -C hosts/linux/desktop/labwc >shots/labwc.log 2>&1 &
           for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
@@ -70,10 +74,6 @@ jobs:
           # @im: the keyboard under the text's input method on labwc (hearth-labwc-im): a GTK text field, where the
           # helper says its text cursor is, and text typed into it through the input method
           if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
-            dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
-            bash hosts/linux/desktop/labwc-helpers/build.sh /tmp/im > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
-            /tmp/im/hearth-labwc-im > shots/im.log 2>&1 &
-            sleep 2
             zenity --entry --title "Rename" --text "Rename the folder" --entry-text "Truck consol" >/dev/null 2>&1 &
             sleep 5
             python3 - <<'PY' > shots/im-probe.txt 2>&1 || true
@@ -85,6 +85,11 @@ jobs:
           PY
             echo "::notice title=IM::$(tr '\n' ' ' < shots/im-probe.txt) | $(tr '\n' ' ' < shots/im.log | cut -c1-300)"
             grim shots/im-typed.png || true
+            # Mantel's keyboard, opened on that field: right under the text, with its point at the cursor
+            ipc keyboard open; sleep 3; grim shots/kb-under-the-text.png || true
+            ipc keyboard state > shots/kb-state.txt 2>&1 || true
+            ipc keyboard close; sleep 1
+            grep -i "hearth-labwc-im" shots/../shots/labwc.log "$XDG_RUNTIME_DIR/nimbus-shell.log" 2>/dev/null | tail -5 > shots/im.log || true
           fi
           cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
           grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done || true

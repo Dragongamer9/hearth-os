@@ -43,21 +43,74 @@ PanelWindow {
     readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || (home + "/.local/share"))
     readonly property var cfg: vm && vm.settings ? vm.settings : ({})
 
+    // ---- under the text (approved Dec 1, 2026: docs/mockups/keyboard-under-the-text). On labwc, Hearth's input method
+    // (bin/hearth-labwc-im, built with Mantel) says where the text cursor is; the keyboard opens right under it, with a
+    // point at the cursor, or above it when there's no room below. No input method, no text field, KWin, or Settings ›
+    // Keyboard › Where it opens: Docked: it docks at the bottom (or top) as before and windows make room.
+    property var at: null                // the text cursor on screen {x, y, w, h} (logical), or null: docked
+    readonly property bool floating: at !== null
+    readonly property bool above: floating && at.y + at.h + 10 + implicitHeight > screen.height - 8
+    readonly property real floatW: Math.min(screen.width - 32, Math.max(760, Math.round(screen.width * 0.52)))
+    readonly property real leftAt: floating ? Math.max(16, Math.min(screen.width - floatW - 16, at.x - floatW * 0.35)) : 0
+    readonly property real notchX: floating ? Math.max(28, Math.min(floatW - 28, at.x - leftAt)) : 0
+    readonly property string imBin: decodeURIComponent(Qt.resolvedUrl("../bin/hearth-labwc-im").toString().replace(/^file:\/\//, ""))
+    Process {
+        id: imHelper
+        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\"; exit 2", root.imBin]
+        running: !root.onKwin
+        stderr: SplitParser { onRead: line => console.log(line) }
+        // 2: not here (an older Hearth OS or a failed build), 3: another input method has the seat: don't retry
+        onExited: code => { if (code !== 2 && code !== 3) imRestart.start(); }
+    }
+    Timer { id: imRestart; interval: 3000; onTriggered: imHelper.running = !root.onKwin }
+    Process {
+        id: imLocate
+        command: ["python3", "-c", "import os,socket\ns=socket.socket(socket.AF_UNIX);s.settimeout(3)\ntry:\n s.connect(os.environ['XDG_RUNTIME_DIR']+'/hearth/im.sock');s.sendall(b'P\\n');print(s.makefile().readline().strip())\nexcept Exception:\n print('at none')"]
+        stdout: StdioCollector { onStreamFinished: root.placeFrom(text.trim()) }
+    }
+    // "at MX MY RX RY RW RH SW SH": the popup's place in the screen picture's pixels, the cursor from it (logical)
+    function placeFrom(line) {
+        const v = String(line).split(/\s+/);
+        if (v[0] !== "at" || v.length < 9 || root.cfg.position === "dock") { at = null; if (waitPlace.running) { waitPlace.stop(); open = true; } return; }
+        const n = v.slice(1, 9).map(Number), scale = n[6] / Math.max(1, screen.width);
+        if (!(scale > 0.4 && scale < 4)) { at = null; return; }
+        at = { x: n[0] / scale + n[2], y: n[1] / scale + n[3], w: n[4], h: Math.max(16, n[5]) };
+        if (waitPlace.running) { waitPlace.stop(); open = true; }
+    }
+    Timer { id: waitPlace; interval: 500; onTriggered: if (!root.open) root.open = true }
+    function locate() { if (!onKwin && imHelper.running && !imLocate.running && root.cfg.position !== "dock") imLocate.running = true; }
+    // It follows the text box: placed again a moment after typing stops
+    Timer { id: relocate; interval: 700; onTriggered: if (root.open && root.floating) root.locate() }
+
     visible: open
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-keyboard"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None       // typing goes to the window you're in
-    anchors { bottom: cfg.position !== "top"; top: cfg.position === "top"; left: true; right: true }
+    anchors { bottom: !floating && cfg.position !== "top"; top: floating || cfg.position === "top"; left: true; right: !floating }
+    implicitWidth: floating ? floatW : 0
+    margins.left: floating ? leftAt : 0
+    margins.top: floating ? (above ? Math.max(8, at.y - implicitHeight - 10) : at.y + at.h + 10) : 0
     implicitHeight: Math.round(Math.min(screen.height * (cfg.size === "l" ? 0.5 : 0.44), Math.max(cfg.size === "s" ? 250 : 290, screen.width * (cfg.size === "s" ? 0.2 : cfg.size === "l" ? 0.29 : 0.24))))
-    exclusiveZone: implicitHeight
+    exclusiveZone: floating ? 0 : implicitHeight
     color: "transparent"
 
+    // the point at the text cursor (above the keyboard, or below it when it opened above)
+    Canvas {
+        id: notch
+        visible: root.floating && root.open
+        x: root.notchX - 14; y: root.above ? parent.height - 14 : 0
+        width: 28; height: 14; z: 2
+        property color c: board.look && board.look.bg ? board.look.bg : Theme.panel
+        property bool up: !root.above
+        onUpChanged: requestPaint(); onCChanged: requestPaint()
+        onPaint: { const g = getContext("2d"); g.reset(); g.beginPath(); if (up) { g.moveTo(0, 14); g.lineTo(14, 0); g.lineTo(28, 14); } else { g.moveTo(0, 0); g.lineTo(14, 14); g.lineTo(28, 0); } g.closePath(); g.fillStyle = c; g.fill(); }
+    }
     OskBoard {
         id: board
         // (1.16, the rest fixes: hidden with its window, so its glow animation doesn't keep running while it's closed;
         // it woke the shell 60 times a second all day)
         visible: root.open
-        anchors { fill: parent; leftMargin: 8; rightMargin: 8; topMargin: cfg.position === "top" ? 0 : 6; bottomMargin: cfg.position === "top" ? 6 : 0 }
+        anchors { fill: parent; leftMargin: root.floating ? 0 : 8; rightMargin: root.floating ? 0 : 8; topMargin: root.floating ? (root.above ? 0 : 13) : (cfg.position === "top" ? 0 : 6); bottomMargin: root.floating ? (root.above ? 13 : 0) : (cfg.position === "top" ? 6 : 0) }
         vm: root.vm
         looks: OskThemes.themes
         look: OskThemes.resolve(root.cfg.theme)
@@ -108,7 +161,9 @@ PanelWindow {
         if (!engine) makeEngine();
         engine.reset(mode, "");
         engine.setHints(true);
-        open = true;
+        at = null;
+        // on labwc it opens once it knows where the text is (or after half a second, docked), so it never jumps
+        if (!onKwin && imHelper.running && cfg.position !== "dock") { waitPlace.restart(); locate(); } else open = true;
         typedLog = "";
         if (pad) pad.send({ cmd: "osk", open: true, split: cfg.fast === "split" });
     }
@@ -162,6 +217,7 @@ PanelWindow {
         return out;
     }
     function typeText(text, mods) {
+        if (floating) relocate.restart();
         if (!secret) typedLog = (typedLog + text).slice(-200);
         if (!hasWtype) { if (pad) pad.send({ cmd: "emit", text: text, mods: mods ? Object.keys(mods).filter(k => mods[k]) : [] }); return; }
         const args = modArgs(mods, true);
