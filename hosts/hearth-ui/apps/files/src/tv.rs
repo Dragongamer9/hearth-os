@@ -10,8 +10,10 @@ use crate::model::{HOME_PAGE, THIS_PC};
 use hearth_oss_kit_a::pad::Button as P;
 use hearth_oss_kit_a::tv::{self, Did, Fit, Frame};
 use hearth_oss_kit_a::{rgb, size_words, E};
-use iced::widget::{column, text_input, Column};
-use iced::Task;
+use hearth_ui::ui::{t, tb};
+use iced::widget::text::Wrapping;
+use iced::widget::{column, container, image, stack, text_input, Column, Row, Space};
+use iced::{Length, Task};
 
 const NAMES: [&str; 4] = ["Home", "This PC", "Recent", "Network"];
 /// The rename / new-name field, so the on-screen keyboard types into it.
@@ -75,6 +77,19 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
         return Task::batch([first, r]);
     }
     let n = rows(a);
+    // the folder as tiles (board 24): ◀ ▶ move along a row, ▲ ▼ a row up or down
+    if a.tv_page < 2 && n > 0 && matches!(b, P::Left | P::Right | P::Up | P::Down) {
+        let f = a.look.focus;
+        let to = match b {
+            P::Left => f.saturating_sub(1),
+            P::Right => (f + 1).min(n - 1),
+            P::Up => f.saturating_sub(COLS),
+            _ => (f + COLS).min(n - 1),
+        };
+        a.look.focus = to;
+        a.cur = to;
+        return Task::batch([first, hearth_ui::follow::follow()]);
+    }
     let r = match tv::press(&mut a.look, b, a.tv_page, NAMES.len(), n) {
         Did::Page(i) => {
             a.tv_page = i;
@@ -156,22 +171,57 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
 
 type Parts<'a> = (E<'a, Msg>, Option<E<'a, Msg>>, Vec<(&'static str, &'static str)>);
 
+/// How many tiles in a row (board 24).
+const COLS: usize = 3;
+
+/// One tile: the picture (or the folder's colour), its name and what it is along the bottom.
+fn tile<'a>(a: &'a App, fit: Fit, e: &crate::model::Entry, sel: bool, picked: bool) -> E<'a, Msg> {
+    let p = a.p;
+    let h = if fit.compact { 120.0 } else { 170.0 };
+    let pic: E<'a, Msg> = match a.thumbs.get(&e.path).and_then(|t| t.1.as_ref()) {
+        Some(hd) => image(hd.clone()).content_fit(iced::ContentFit::Cover).width(Length::Fill).height(Length::Fixed(h)).into(),
+        None => {
+            let tint = if e.dir { hearth_ui::Pal::mix(p.panel, rgb("#4a6b9a"), 0.55) } else { hearth_ui::Pal::mix(p.panel, p.accent, 0.18) };
+            container(Space::new()).width(Length::Fill).height(Length::Fixed(h)).style(hearth_ui::ui::boxed(tint, 0.0, None)).into()
+        }
+    };
+    let sub = if e.dir { "Folder".to_string() } else { size_words(e.size) };
+    let lab = container(column![tb(format!("{}{}", if picked { "✓ " } else { "" }, e.name), fit.s(16.0), p.text).wrapping(Wrapping::None), t(sub, fit.s(12.0), p.muted).wrapping(Wrapping::None)].spacing(1.0))
+        .width(Length::Fill)
+        .height(Length::Fixed(h))
+        .align_y(iced::alignment::Vertical::Bottom)
+        .padding(12.0);
+    let c: E<'a, Msg> = container(stack![pic, lab]).clip(true).width(Length::FillPortion(1)).style(hearth_ui::ui::boxed(p.panel, p.r(14.0), Some((if sel { p.accent } else { p.line }, if sel { 3.0 } else { 1.0 })))).into();
+    if sel {
+        hearth_ui::follow::focused(c)
+    } else {
+        c
+    }
+}
+
 fn folder_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
     let name = a.listing.as_ref().map(|l| l.name.clone()).unwrap_or_else(|| if a.on_this_pc() { "This PC".into() } else { "Home".into() });
-    let mut c = Column::new().push(tv::label(&p, fit, &format!("{name} · {} items", a.entries.len())));
-    for (i, e) in a.entries.iter().enumerate() {
-        let picked = a.marked.contains(&e.path);
-        let sub = if e.dir { "Folder".to_string() } else { format!("{} · {}", size_words(e.size), hearth_ui::time::when(e.mtime)) };
-        c = c.push(tv::line2(&p, fit, a.look.focus == i, format!("{}{}", if e.dir { "▸ " } else { "" }, e.name), sub, tv::value(&p, fit, if picked { "✓ selected" } else { "" })));
+    let mut c = Column::new().spacing(12.0).push(tv::label(&p, fit, &format!("{name} · {} items", a.entries.len())));
+    for (ri, chunk) in a.entries.chunks(COLS).enumerate() {
+        let mut r = Row::new().spacing(12.0);
+        for (j, e) in chunk.iter().enumerate() {
+            let i = ri * COLS + j;
+            r = r.push(tile(a, fit, e, a.look.focus == i, a.marked.contains(&e.path)));
+        }
+        for _ in chunk.len()..COLS {
+            r = r.push(Space::new().width(Length::FillPortion(1)));
+        }
+        c = c.push(r);
     }
     if a.entries.is_empty() {
         c = c.push(tv::words(&p, fit, if a.loading { "Looking…" } else { "Nothing here." }));
     }
+    let c = Column::new().push(tv::tile(&p, fit, false, c));
     let cur = a.entries.get(a.look.focus);
     let mut t = column![tv::label(&p, fit, &cur.map(|e| e.name.clone()).unwrap_or_default())].spacing(8.0);
-    for w in ["Open", "Copy", "Move to…", "Rename", "Delete"] {
-        t = t.push(tv::words(&p, fit, w));
+    for (w, v) in [("Open", ""), ("Copy", ""), ("Move to…", ""), ("Rename", "the keyboard opens"), ("Delete", "to the Trash")] {
+        t = t.push(tv::line(&p, fit, false, w, tv::value(&p, fit, v)));
     }
     t = t.push(tv::buttons(&p, fit, &[("A", "Open"), ("X", "Select")], Some(0)));
     t = t.push(tv::words(&p, fit, format!("Y: its menu (all of these and more){}", if a.marked.is_empty() { String::new() } else { format!(" · {} selected", a.marked.len()) })));
