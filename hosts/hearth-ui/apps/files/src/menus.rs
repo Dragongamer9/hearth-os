@@ -185,6 +185,12 @@ impl App {
                 if n == 1 && !e.dir {
                     items.push(MenuItem::new("preview", "Preview").key("Space").icon(Ic::Eye));
                 }
+                if e.dir && e.path.starts_with('/') && !self.in_archive() {
+                    items.push(MenuItem::new("calcsize", "Calculate size").icon(Ic::Info));
+                    if n == 1 {
+                        items.push(MenuItem::new("diskusage", "Show disk usage").icon(Ic::Disc));
+                    }
+                }
             }
             items.extend(crate::briefcase::menu_items(self, e.as_ref(), n, &t));
             items.extend(crate::extras::menu_items(self, e.as_ref(), n));
@@ -638,6 +644,30 @@ fn copy_targets(a: &App, on_folder: bool, t: &[String]) -> Vec<String> {
 /// The command bar's and the navigation row's buttons (also reached with the keyboard and the controller).
 pub fn command(a: &mut App, c: &str) -> Task<Msg> {
     match c {
+        // folder sizes and disk usage (du.rs, board 6)
+        "calcsize" => {
+            let t: Vec<String> = a.targets().into_iter().filter(|p| std::path::Path::new(p).is_dir()).collect();
+            if t.is_empty() {
+                return Task::none();
+            }
+            let s = a.say("Adding up…", false);
+            return Task::batch(vec![s, Task::perform(crate::du::calculate(t), |r| Msg::Did(Then::Sizes, r))]);
+        }
+        "diskusage" => {
+            let t = a.targets();
+            let d = t.first().filter(|p| std::path::Path::new(p.as_str()).is_dir()).cloned().unwrap_or_else(|| a.path.clone());
+            if !d.starts_with('/') {
+                return Task::none();
+            }
+            return a.navigate(&format!("{}{d}", crate::du::PREFIX), "");
+        }
+        "du-again" => return a.reload(),
+        "du-up" => return crate::du::update(a, crate::du::DuMsg::Up),
+        "du-trash" => {
+            let Some(p) = a.du_sel.clone() else { return a.say("Pick a folder in the list first", false) };
+            a.confirm(&format!("Move “{}” to the Trash?", base(&p)), &format!("It takes {}. You can put it back from the Trash.", a.dir_sizes.get(&p).map(|x| model::fmt_size(x.0)).unwrap_or_default()), "Move to Trash", Yes::DuTrash(p));
+            return Task::none();
+        }
         // inside an archive (arc.rs, board 1)
         "arc-add" => {
             let dir = a.path.clone();
@@ -1463,6 +1493,10 @@ impl App {
 /// What a yes/no question does when you say yes.
 pub fn run_yes(a: &mut App, y: Yes) -> Task<Msg> {
     match y {
+        Yes::DuTrash(p) => {
+            let t = vec![p];
+            Task::batch(vec![a.trash_paths(t), a.reload()])
+        }
         Yes::Delete(t) if t.first().map(|p| crate::arc::inside(p)).unwrap_or(false) => Task::perform(crate::arc::delete(t), |r| Msg::Did(Then::ArcEdited, r)),
         Yes::Delete(t) => {
             let n = t.len();
@@ -1630,6 +1664,34 @@ pub fn did(a: &mut App, then: Then, r: Reply) -> Task<Msg> {
             }
             let s = a.say("Adding to the archive…", false);
             Task::batch(vec![s, Task::perform(crate::arc::add(dir, paths), |r| Msg::Did(Then::ArcEdited, r))])
+        }
+        Then::DuScanned(p) => {
+            if a.path == p {
+                a.du = r.value.clone();
+                if let Some(l) = r.get("items").as_array() {
+                    for x in l {
+                        if let (Some(pp), Some(s)) = (x["path"].as_str().filter(|s| !s.is_empty()), x["size"].as_u64()) {
+                            a.dir_sizes.insert(pp.to_string(), (s, hearth_ui::time::now()));
+                        }
+                    }
+                }
+            }
+            Task::none()
+        }
+        Then::Sizes => {
+            let list = r.get("sizes").as_array().cloned().unwrap_or_default();
+            for x in &list {
+                if let (Some(p), Some(s)) = (x[0].as_str(), x[1].as_u64()) {
+                    a.dir_sizes.insert(p.to_string(), (s, hearth_ui::time::now()));
+                }
+            }
+            a.rebuild();
+            if list.len() == 1 {
+                let p = list[0][0].as_str().unwrap_or("").to_string();
+                let s = list[0][1].as_u64().unwrap_or(0);
+                return a.say(&format!("“{}” takes {}", base(&p), model::fmt_size(s)), false);
+            }
+            Task::none()
         }
         Then::ArcCopied => {
             let w: Vec<String> = r.get("written").as_array().map(|x| x.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();

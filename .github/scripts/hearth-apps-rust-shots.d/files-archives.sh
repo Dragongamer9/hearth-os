@@ -48,3 +48,8 @@ if [ -n "$HS" ]; then
   timeout 120 python3 "$HS" index >/dev/null 2>&1 || echo "::warning title=files-archives::hearth-search index didn't finish"
   run files-archives-5-every-drive hearth-files 0 "$BIN/hearth-files-app" "$H" --view details --search-all "night express"
 fi
+
+# Folder sizes and disk usage (src/du.rs; board 6): a few folders of different sizes, the page with its treemap
+mkdir -p "$H/Games/SteamLibrary" "$H/Games/Trainz" "$H/Games/Emulation" "$H/Games/Backups" "$H/Games/Videos" "$H/Games/Heroic"
+for d in SteamLibrary:40 Trainz:14 Emulation:10 Backups:6 Videos:5 Heroic:3; do head -c "$(( ${d#*:} * 1000000 ))" /dev/urandom > "$H/Games/${d%%:*}/data.bin"; done
+run files-archives-6-disk-usage hearth-files 0 "$BIN/hearth-files-app" "usage:$H/Games"

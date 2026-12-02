@@ -210,6 +210,8 @@ pub struct Input {
 /// What a yes/no question does when you say yes.
 #[derive(Debug, Clone)]
 pub enum Yes {
+    /// Disk usage's Move to Trash (du.rs).
+    DuTrash(String),
     Delete(Vec<String>),
     Empty,
     PickFinish(Vec<String>),
@@ -455,6 +457,7 @@ pub enum Msg {
     Sort(crate::sortdl::SMsg),
     Rename(crate::rename::RMsg),
     SAll(crate::search_all::SaMsg),
+    Du(crate::du::DuMsg),
     /// Describe it (board 11) and what a feature made with it does when pressed
     Describe(hearth_ui::describe::DMsg),
     /// Edit layout right there (a right-click on a bar, the menus' Edit layout): Arrange on this block page, this
@@ -551,6 +554,9 @@ pub enum Then {
     ArcOpen(Entry),
     ArcTested,
     ArcPicked(String),
+    /// du.rs: a disk-usage page's answer, and folder sizes added up.
+    DuScanned(String),
+    Sizes,
 }
 
 pub struct App {
@@ -639,6 +645,10 @@ pub struct App {
     pub bulk: Option<crate::rename::Bulk>,
     /// Searching: where, Kind, Date modified, Size, inside files (search_all.rs).
     pub sfilt: crate::search_all::Filters,
+    /// A disk-usage page's answer (du.rs), and the folder sizes worked out before.
+    pub du: Value,
+    pub du_sel: Option<String>,
+    pub dir_sizes: HashMap<String, (u64, i64)>,
     pub sort_every: bool,
     pub sorted: Option<(usize, usize, usize)>,
     pub sorted_seq: u64,
@@ -768,6 +778,9 @@ impl App {
             sort_plan: None,
             bulk: None,
             sfilt: Default::default(),
+            du: Value::Null,
+            du_sel: None,
+            dir_sizes: crate::du::remembered(),
             sort_every: false,
             sorted: None,
             sorted_seq: 0,
@@ -1044,8 +1057,18 @@ impl App {
     }
 
     pub fn crumbs(&self) -> Vec<drive::Crumb> {
+        // a disk-usage page (du.rs): its folder's way there, then Disk usage
+        if let Some(d) = crate::du::folder_of(&self.path) {
+            let mut c = self.crumbs_of(d);
+            c.push(drive::Crumb { label: "Disk usage".into(), path: self.path.clone() });
+            return c;
+        }
+        self.crumbs_of(&self.path)
+    }
+
+    fn crumbs_of(&self, p: &str) -> Vec<drive::Crumb> {
         use drive::Crumb;
-        let p = &self.path;
+        let p = &p.to_string();
         if p.is_empty() {
             return vec![];
         }
@@ -1858,6 +1881,17 @@ impl App {
                 _ => self.say("There's nothing called that on Hearth (C:)", true),
             };
         }
+        if let Some(d) = crate::du::folder_of(p).map(String::from) {
+            self.load_seq += 1;
+            self.loading = false;
+            self.enter(p, push);
+            self.listing = Some(Listing::page(p, &crate::du::title(p)));
+            self.path = p.to_string();
+            self.du = Value::Null;
+            self.rebuild();
+            let pp = p.to_string();
+            return Task::perform(crate::du::scan(d), move |r| Msg::Did(Then::DuScanned(pp.clone()), r));
+        }
         if crate::arc::inside(p) {
             self.load_seq += 1;
             self.loading = true;
@@ -2244,6 +2278,9 @@ impl App {
     }
 
     pub fn go_up(&mut self, close_at_top: bool) -> Task<Msg> {
+        if crate::du::folder_of(&self.path).is_some() {
+            return crate::du::update(self, crate::du::DuMsg::Up);
+        }
         if self.found.is_some() {
             self.found = None;
             self.search = None;
@@ -2864,7 +2901,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
                 if let Some(t) = target.strip_prefix('~') {
                     target = format!("{}{}", app.home, t);
                 }
-                if !target.starts_with('/') && !target.starts_with("hearth:") {
+                if !target.starts_with('/') && !target.starts_with("hearth:") && !target.starts_with(crate::du::PREFIX) {
                     if let Some(drive::Res::Path(p)) = drive::from_windows(&target, &app.ctx()) {
                         target = p;
                     } else {
@@ -3387,6 +3424,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Sort(m) => return crate::sortdl::update(app, m),
         Msg::Rename(m) => return crate::rename::update(app, m),
         Msg::SAll(m) => return crate::search_all::update(app, m),
+        Msg::Du(m) => return crate::du::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
             if let Some(m2) = hearth_ui::studio::act(&m).and_then(crate::view::block_action) {

@@ -668,6 +668,10 @@ pub fn zone_items(a: &App, zone: &str) -> Vec<String> {
     if let Some(z) = a.describe.zone(zone) {
         return z;
     }
+    if zone == "bar" && crate::du::folder_of(&a.path).is_some() {
+        // disk usage (du.rs, board 6)
+        return ["du-again", "du-up", "du-trash", "spacer", "du-meta"].iter().map(|s| s.to_string()).collect();
+    }
     if zone == "bar" && a.found.is_some() {
         // searching (search_all.rs, board 4): where, Kind, Date modified, Size, inside files
         return vec!["sa-bar".into()];
@@ -728,6 +732,10 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
         }
         "new" => lb(Ic::Plus, "New", true, w, "new"),
         "sa-bar" => crate::search_all::bar(a),
+        "du-again" => lb(Ic::Refresh, "Look again", false, true, "du-again"),
+        "du-up" => lb(Ic::Up, "Up a level", false, crate::du::folder_of(&a.path) != Some("/"), "du-up"),
+        "du-trash" => lb(Ic::Delete, "Move to Trash", false, a.du_sel.is_some(), "du-trash"),
+        "du-meta" => container(t1(crate::du::bar_line(a), 13.0, p.muted)).padding(pad(0.0, 12.0, 0.0, 0.0)).into(),
         "arc-add" => lb(Ic::Plus, "Add files…", false, w, "arc-add"),
         "arc-extract" => lb(Ic::Download, "Extract all…", false, true, "arc-extract"),
         "arc-extract-to" => lb(Ic::Download, "Extract to…", false, has, "arc-extract-to"),
@@ -963,6 +971,9 @@ fn main_area(a: &App) -> El<'_> {
     }
     if a.on_apps() {
         return apps_page(a);
+    }
+    if crate::du::folder_of(&a.path).is_some() {
+        return crate::du::page(a);
     }
     if a.entries.is_empty() {
         let msg = if a.loading {
@@ -1221,7 +1232,7 @@ fn details_list(a: &App) -> El<'_> {
                         container(row![entry_icon(a, e, 16.0), name_cell(a, e, 14.0)].spacing(9.0).align_y(iced::Center)).width(Length::Fill),
                         container(t1(model::fmt_date(e.mtime, false), 13.5, p.muted)).width(Length::Fixed(160.0)).clip(true),
                         container(t1(model::kind_name(e), 13.5, p.muted)).width(Length::Fixed(150.0)).padding(pad(0.0, 8.0, 0.0, 0.0)).clip(true),
-                        container(t1(if e.dir { String::new() } else if in_arc && e.packed > 0 && e.packed < e.size { format!("{} / {}", model::fmt_size(e.size), model::fmt_size(e.packed)) } else { model::fmt_size(e.size) }, 13.5, p.muted)).width(Length::Fixed(if in_arc { 170.0 } else { 96.0 })).clip(true),
+                        container(t1(if e.dir { a.dir_sizes.get(&e.path).map(|x| model::fmt_size(x.0)).unwrap_or_default() } else if in_arc && e.packed > 0 && e.packed < e.size { format!("{} / {}", model::fmt_size(e.size), model::fmt_size(e.packed)) } else { model::fmt_size(e.size) }, 13.5, p.muted)).width(Length::Fixed(if in_arc { 170.0 } else { 96.0 })).clip(true),
                     ]
                     .align_y(iced::Center)
                     .padding(pad(0.0, 2.0, 0.0, 12.0));
@@ -1706,6 +1717,8 @@ fn status_bar(a: &App) -> El<'_> {
     let n = a.entries.len();
     let left = if !a.note.is_empty() {
         t1(a.note.clone(), 13.0, if a.note_err { p.danger } else { p.text })
+    } else if crate::du::folder_of(&a.path).is_some() {
+        t1(crate::du::status_line(a), 13.0, p.muted)
     } else if crate::sortdl::here(a) && a.marked.is_empty() && a.search.is_none() {
         // Downloads (Sort my Downloads' mockups): what's loose, or the folders and "nothing loose".
         let loose = crate::sortdl::loose(a);
@@ -1748,6 +1761,7 @@ fn status_bar(a: &App) -> El<'_> {
     let letter = drive::drive_for(&a.path, &a.ctx()).map(|d| d.letter.clone()).unwrap_or_else(|| "C".into());
     let right = match (free, total) {
         _ if a.found.is_some() && a.sfilt.every_drive => crate::search_all::index_line(a),
+        _ if crate::du::folder_of(&a.path).is_some() => "Click a block to go into it".into(),
         (Some(f), Some(t)) if t > 0 => format!("{letter}: {} free of {}", model::fmt_space(f), model::fmt_space(t)),
         _ => String::new(),
     };

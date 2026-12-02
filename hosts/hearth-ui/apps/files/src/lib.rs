@@ -12,6 +12,7 @@ pub mod backend;
 pub mod briefcase;
 pub mod dnd;
 pub mod dragout;
+pub mod du;
 pub mod drive;
 pub mod extras;
 pub mod icons;
