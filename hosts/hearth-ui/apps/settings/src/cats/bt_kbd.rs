@@ -472,6 +472,24 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     };
     let body = if s.osk_open {
         let mut b = Column::new().spacing(8.0);
+        b = b.push(words(&p, "How Hearth's on-screen keyboard opens. Your choices are kept and never change by themselves."));
+        // Dec 2026, first as on board 4 (the approved keyboard under the text): where it opens, bigger with a controller, its look, opening by itself
+        let opens = s.osk_str("opens");
+        b = b.push(choice(&p, G::Grid, "Where it opens", "Under the text needs the app to say where its text cursor is; the others always dock", [("text", "Under the text"), ("dock", "Docked")].iter().map(|&(v, l)| (l.to_string(), opens == v, Some(M::Osk("opens", json!(v))))).collect()));
+        let pos = s.osk_str("position");
+        b = b.push(choice(&p, G::Grid, "Position", "Where it docks", [("bottom", "Bottom"), ("top", "Top")].iter().map(|&(v, l)| (l.to_string(), pos == v, Some(M::Osk("position", json!(v))))).collect()));
+        let size = s.osk_str("size");
+        b = b.push(choice(&p, G::Grid, "Size", "", [("s", "Small"), ("m", "Medium"), ("l", "Large")].iter().map(|&(v, l)| (l.to_string(), size == v, Some(M::Osk("size", json!(v))))).collect()));
+        let big = s.osk_bool("padBig");
+        b = b.push(srow(&p, G::Pad, "Bigger with a controller, by itself", "Bigger keys while the controller is what you use", switch(&p, big, Some(M::Osk("padBig", Value::Bool(!big))))));
+        let lf = s.osk_str("lookFrom");
+        b = b.push(choice(&p, G::Grid, "Look under the text", "", [("personalise", "Follows Settings › Personalise"), ("own", "Your theme")].iter().map(|&(v, l)| (l.to_string(), lf == v, Some(M::Osk("lookFrom", json!(v))))).collect()));
+        for (k, title, sub) in [("suggestions", "Word suggestions", "Words to pick above the keys, from a word list on this device")] {
+            let v = s.osk_bool(k);
+            b = b.push(srow(&p, G::Check, title, sub, switch(&p, v, Some(M::Osk(k, Value::Bool(!v))))));
+        }
+        let ao = s.osk_bool("autoOpen");
+        b = b.push(srow(&p, G::Grid, "Open by itself on a text box", "When you tap one, or right after using the controller", switch(&p, ao, Some(M::Osk("autoOpen", Value::Bool(!ao))))));
         b = b.push(press(&p, G::Grid, "Try the on-screen keyboard", "Y on the controller, the keyboard button on the taskbar, or a swipe in from the left edge", Some(M::TryOsk)));
         b = b.push(words(&p, "Its layouts (the globe key switches; Automatic follows the layouts above)"));
         let on = s.osk_layouts();
@@ -479,7 +497,7 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
             let has = on.iter().any(|x| x == id);
             b = b.push(srow(&p, G::Grid, name, "", switch(&p, has, Some(M::OskLayout(id)))));
         }
-        for (k, title, sub) in [("suggestions", "Word suggestions", "Words to pick above the keys, from a word list on this device"), ("learn", "Learn new words", "Remembers words you type (never passwords), only on this device"), ("autocap", "Capital letters", "At the start of a sentence"), ("doubleSpace", "Double space types a period", "")] {
+        for (k, title, sub) in [("learn", "Learn new words", "Remembers words you type (never passwords), only on this device"), ("autocap", "Capital letters", "At the start of a sentence"), ("doubleSpace", "Double space types a period", "")] {
             let v = s.osk_bool(k);
             b = b.push(srow(&p, G::Check, title, sub, switch(&p, v, Some(M::Osk(k, Value::Bool(!v))))));
         }
@@ -505,21 +523,8 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
             grid = grid.push(r);
         }
         b = b.push(grid);
-        let size = s.osk_str("size");
-        b = b.push(choice(&p, G::Grid, "Size", "", [("s", "Small"), ("m", "Medium"), ("l", "Large")].iter().map(|&(v, l)| (l.to_string(), size == v, Some(M::Osk("size", json!(v))))).collect()));
         let shape = s.osk_str("shape");
         b = b.push(choice(&p, G::Grid, "Shape", "Split puts the halves at the edges, under your thumbs on a handheld's touchscreen", [("full", "Full"), ("split", "Split")].iter().map(|&(v, l)| (l.to_string(), shape == v, Some(M::Osk("shape", json!(v))))).collect()));
-        // Dec 2026 (the approved keyboard under the text): where it opens, bigger with a controller, its look, opening by itself
-        let opens = s.osk_str("opens");
-        b = b.push(choice(&p, G::Grid, "Where it opens", "Under the text needs the app to say where its text cursor is; the others always dock", [("text", "Under the text"), ("dock", "Docked")].iter().map(|&(v, l)| (l.to_string(), opens == v, Some(M::Osk("opens", json!(v))))).collect()));
-        let pos = s.osk_str("position");
-        b = b.push(choice(&p, G::Grid, "Position", "Where it docks", [("bottom", "Bottom"), ("top", "Top")].iter().map(|&(v, l)| (l.to_string(), pos == v, Some(M::Osk("position", json!(v))))).collect()));
-        let big = s.osk_bool("padBig");
-        b = b.push(srow(&p, G::Pad, "Bigger with a controller, by itself", "Bigger keys while the controller is what you use", switch(&p, big, Some(M::Osk("padBig", Value::Bool(!big))))));
-        let lf = s.osk_str("lookFrom");
-        b = b.push(choice(&p, G::Grid, "Look under the text", "", [("personalise", "Follows Settings › Personalise"), ("own", "Your theme")].iter().map(|&(v, l)| (l.to_string(), lf == v, Some(M::Osk("lookFrom", json!(v))))).collect()));
-        let ao = s.osk_bool("autoOpen");
-        b = b.push(srow(&p, G::Grid, "Open by itself on a text box", "Right after using the controller", switch(&p, ao, Some(M::Osk("autoOpen", Value::Bool(!ao))))));
         let trail = s.osk_bool("trail");
         b = b.push(srow(&p, G::Leaf, "Ember trail", "A warm glow follows the selection", switch(&p, trail, Some(M::Osk("trail", Value::Bool(!trail))))));
         let hap = s.osk_str("haptics");
