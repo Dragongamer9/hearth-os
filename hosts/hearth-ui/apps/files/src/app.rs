@@ -2346,7 +2346,8 @@ impl App {
     /// each opens what it names once the folder is listed, the way a click would. Shown, never saved.
     fn show_more(&mut self) -> Task<Msg> {
         let list: Vec<String> = self.show.split(',').map(String::from).collect();
-        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "pane" || x == "tabs") {
+        // (Rename several and Search every drive are opened by Msg::Listed itself, after this)
+        if list.iter().all(|x| x.is_empty() || x == "widenav" || x == "pane" || x == "tabs" || x == "rename-several" || x.starts_with("searchall:")) {
             return Task::none();
         }
         let has = |k: &str| list.iter().any(|x| x == k);
