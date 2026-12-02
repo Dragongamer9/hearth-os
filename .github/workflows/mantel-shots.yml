@@ -76,7 +76,7 @@ jobs:
           if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
             zenity --entry --title "Rename" --text "Rename the folder" --entry-text "Truck consol" >/dev/null 2>&1 &
             sleep 5
-            { pgrep -a hearth-labwc-im; ls -la hosts/linux/desktop/bin "$XDG_RUNTIME_DIR/hearth"; quickshell log -p "$NIMBUS_SHARE/desktop/shell" 2>&1 | grep -i -E "labwc-im|Keyboard.qml|imHelper" | tail -15; } > shots/im-ps.txt 2>&1 || true
+            { pgrep -a hearth-labwc-im; ls -la hosts/linux/desktop/bin "$XDG_RUNTIME_DIR/hearth"; quickshell log -p "$NIMBUS_SHARE/desktop/shell" > shots/qs.log 2>&1; grep -i -E "labwc|Keyboard|imHelper|Process" shots/qs.log | tail -15; } > shots/im-ps.txt 2>&1 || true
             echo "::notice title=IM-PS::$(tr '\n' ' ' < shots/im-ps.txt | cut -c1-900)"
             python3 - <<'PY' > shots/im-probe.txt 2>&1 || true
           import socket, os, time
