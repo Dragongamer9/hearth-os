@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
+  checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
+  knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a
+  point at it, above it when there's no room, four rows with suggestions, Move / Dock / ✕, in the person's theme, bigger
+  with a controller, opens by itself on a text box after the controller, docked for apps that can't say where their
+  text is; Settings › Keyboard: Where it opens, Bigger with a controller, Look, Open by itself. A Mantel update and a
+  Settings update (needs testing on a device)
 - [x] The Hearth menu ring (the owner, Dec 1: "Improve the ring, update it. Make it have submenus as well. Also needs to
   follow the global theme or theme the user sets", "completely replace the windows/ super button app menu"; approved;
   checklist docs/mockups/checklists/hearth-menu-ring.md; "Ring is only for Controller users not keyboard and mouse users"):
