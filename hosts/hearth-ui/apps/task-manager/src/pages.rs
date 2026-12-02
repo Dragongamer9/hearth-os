@@ -897,7 +897,7 @@ fn vn(v: &Value, k: &str) -> f64 {
 }
 
 /// (key, cells, muted) for each row of the list page on show.
-fn list_rows(a: &App) -> Vec<(String, Vec<Cell>, bool)> {
+pub fn list_rows(a: &App) -> Vec<(String, Vec<Cell>, bool)> {
     let Some(l) = a.page.list() else { return vec![] };
     let Some(v) = a.lists.get(l) else { return vec![] };
     let key = match a.page {

@@ -15,3 +15,7 @@ tvshot() { # NAME APP_ID BINARY ARGS…: at 1920x1080, then at 150 %
 tvshot 20-reliability hearth-reliability "$BIN/hearth-reliability-history"
 # 21 System Restore (its helper reads this machine's restore points)
 tvshot 21-system-restore hearth-restore "$BIN/hearth-system-restore"
+# 25 Task Manager (this machine's processes): Processes, Performance, Startup apps
+tvshot 25-task-manager hearth-tasks "$BIN/hearth-task-manager" --page processes
+SHOT_WAIT=3 run tv-views-25-task-manager-performance hearth-tasks 0 "$BIN/hearth-task-manager" --page performance --controller
+SHOT_WAIT=3 run tv-views-25-task-manager-startup hearth-tasks 0 "$BIN/hearth-task-manager" --page startup --controller
