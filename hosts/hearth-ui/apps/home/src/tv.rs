@@ -144,12 +144,14 @@ fn rooms_page(a: &App, fit: Fit) -> Parts<'_> {
     if lights.is_empty() {
         c = c.push(tv::words(&p, fit, "No lights in this room: X goes to the next one."));
     }
+    // left (board 12): the room's lights in a lit tile, the scenes under it; right: the thermostat
     let mut scenes = Column::new().spacing(8.0).push(tv::label(&p, fit, "Scenes"));
     for s in a.of("scene").iter().take(4) {
-        scenes = scenes.push(tv::words(&p, fit, ha::name(s)));
+        scenes = scenes.push(tv::line(&p, fit, false, ha::name(s), tv::value(&p, fit, "Scenes page runs it")));
     }
-    let right = tv::tiles(vec![tv::tile(&p, fit, false, scenes), thermostat(a, fit)]);
-    (tv::list(c), Some(right), vec![("A", "On / off"), ("◀ ▶", "Dim"), ("X", "Room")])
+    let left = tv::list(Column::new().spacing(16.0).push(tv::tile(&p, fit, true, c.spacing(8.0))).push(tv::tile(&p, fit, false, scenes)));
+    let right = tv::tiles(vec![thermostat(a, fit)]);
+    (left, Some(right), vec![("A", "On / off"), ("◀ ▶", "Dim"), ("X", "Room")])
 }
 
 fn climate_page(a: &App, fit: Fit) -> Parts<'_> {

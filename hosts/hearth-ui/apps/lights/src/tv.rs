@@ -142,6 +142,28 @@ fn swatch<'a>(c: [u8; 3]) -> E<'a, Msg> {
 
 type Parts<'a> = (E<'a, Msg>, Option<E<'a, Msg>>, Vec<(&'static str, &'static str)>);
 
+/// The effect as a strip of light (board 06: the rainbow bar over Effect, Speed, Brightness).
+fn strip<'a>(effect: &str, c: [u8; 3], bright: u8, h: f32) -> E<'a, Msg> {
+    let k = (bright.max(15) as f32) / 100.0;
+    let dim = |r: u8, g: u8, b: u8| Color::from_rgb(r as f32 / 255.0 * k, g as f32 / 255.0 * k, b as f32 / 255.0 * k);
+    let e = effect.to_lowercase();
+    let mut g = iced::gradient::Linear::new(iced::Radians(std::f32::consts::FRAC_PI_2));
+    if e.contains("rainbow") || e.contains("spectrum") || e.contains("cycle") {
+        for (i, (r, gg, b)) in [(255, 64, 96), (255, 150, 60), (250, 220, 90), (80, 200, 110), (60, 150, 255), (140, 100, 255)].iter().enumerate() {
+            g = g.add_stop(i as f32 / 5.0, dim(*r, *gg, *b));
+        }
+    } else if e.contains("wave") || e.contains("breath") || e.contains("pulse") {
+        g = g.add_stop(0.0, dim(c[0] / 4, c[1] / 4, c[2] / 4)).add_stop(0.5, dim(c[0], c[1], c[2])).add_stop(1.0, dim(c[0] / 4, c[1] / 4, c[2] / 4));
+    } else {
+        g = g.add_stop(0.0, dim(c[0], c[1], c[2])).add_stop(1.0, dim(c[0], c[1], c[2]));
+    }
+    container(Space::new())
+        .width(Length::Fill)
+        .height(Length::Fixed(h))
+        .style(move |_: &iced::Theme| container::Style { background: Some(iced::Background::Gradient(iced::Gradient::Linear(g))), border: iced::Border { radius: 12.0.into(), ..Default::default() }, ..Default::default() })
+        .into()
+}
+
 fn look_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
     let f = a.look_tv.focus;
@@ -149,29 +171,35 @@ fn look_page(a: &App, fit: Fit) -> Parts<'_> {
     let pg = page(a);
     let title = if pg == 0 { "Everything".to_string() } else { a.groups[pg - 1].label.clone() };
     let eff = fx::EFFECTS.iter().find(|e| e.0 == lk.effect).map(|e| e.1).unwrap_or("Still");
-    let mut c = Column::new()
-        .push(tv::label(&p, fit, &title))
-        .push(tv::line(&p, fit, f == 0, "Effect", tv::choice(&p, fit, eff)))
-        .push(tv::line(&p, fit, f == 1, "Speed", tv::choice(&p, fit, format!("{}%", lk.speed))))
-        .push(tv::line(&p, fit, f == 2, "Brightness", tv::choice(&p, fit, format!("{}%", lk.brightness))))
-        .push(tv::line(&p, fit, f == 3, "Colour", row![t("◀", fit.s(17.0), p.accent), swatch(lk.colour), t(format!("{} ▶", fx::rgb_hex(lk.colour)), fit.s(17.0), p.accent)].spacing(8.0).align_y(iced::Center)));
-    if pg == 0 {
-        c = c.push(tv::sep(&p, fit, "Parts"));
+    // left (board 06): the lit tile with the effect as a strip of light, then Effect, Speed, Brightness (and Colour)
+    let look = column![
+        tv::label(&p, fit, &title),
+        strip(eff, lk.colour, if a.ch.all_off { 15 } else { lk.brightness }, if fit.compact { 54.0 } else { 78.0 }),
+        tv::line(&p, fit, f == 0, "Effect", tv::choice(&p, fit, eff)),
+        tv::line(&p, fit, f == 1, "Speed", tv::choice(&p, fit, format!("{}%", lk.speed))),
+        tv::line(&p, fit, f == 2, "Brightness", tv::choice(&p, fit, format!("{}%", lk.brightness))),
+        tv::line(&p, fit, f == 3, "Colour", row![t("◀", fit.s(17.0), p.accent), swatch(lk.colour), t(format!("{} ▶", fx::rgb_hex(lk.colour)), fit.s(17.0), p.accent)].spacing(8.0).align_y(iced::Center)),
+    ]
+    .spacing(8.0);
+    let left = tv::list(Column::new().push(tv::tile(&p, fit, true, look)));
+    // right (board 06): the parts, each with its colour, what it is, and on or off
+    let right = if pg == 0 {
+        let mut c = Column::new().spacing(8.0).push(tv::label(&p, fit, "Parts"));
         for (i, g) in a.groups.iter().enumerate() {
             let off = a.ch.all_off || a.is_off(g);
-            c = c.push(tv::line2(&p, fit, f == LOOK_ROWS + i, g.label.clone(), g.sub.clone(), row![swatch(g.dot), tv::on_off::<Msg>(&p, !off)].spacing(12.0).align_y(iced::Center)));
+            let name = row![swatch(g.dot), t(g.label.clone(), fit.s(17.0), p.text)].spacing(12.0).align_y(iced::Center);
+            c = c.push(tv::item(&p, fit, f == LOOK_ROWS + i, row![name, Space::new().width(Length::Fill), t(g.sub.clone(), fit.s(13.0), p.muted), tv::on_off::<Msg>(&p, !off)].spacing(12.0).align_y(iced::Center)));
         }
         if a.groups.is_empty() {
             c = c.push(tv::words(&p, fit, "No lights seen yet: Y looks again."));
         }
-    }
-    let state = if a.ch.all_off { "All off · X turns them on" } else { "On" };
-    let prof = a.ch.profiles.iter().find(|x| x.id == a.ch.current).map(|x| x.name.clone()).unwrap_or_default();
-    let right = tv::tiles(vec![
-        tv::tile(&p, fit, true, column![tv::label(&p, fit, "Now"), tv::big(&p, fit, eff), tv::words(&p, fit, format!("{} · profile {}", state, prof))].spacing(8.0)),
-        tv::tile(&p, fit, false, column![tv::label(&p, fit, "OpenRGB"), tv::words(&p, fit, a.said.clone()), tv::words(&p, fit, format!("{} devices", a.devs.len()))].spacing(8.0)),
-    ]);
-    (tv::list(c), Some(right), vec![("A", "Pick"), ("◀ ▶", "Change"), ("X", "Off")])
+        tv::tiles(vec![tv::tile(&p, fit, false, c)])
+    } else {
+        let state = if a.ch.all_off { "All off · X turns them on" } else { "On" };
+        let prof = a.ch.profiles.iter().find(|x| x.id == a.ch.current).map(|x| x.name.clone()).unwrap_or_default();
+        tv::tiles(vec![tv::tile(&p, fit, false, column![tv::label(&p, fit, "Now"), tv::big(&p, fit, eff), tv::words(&p, fit, format!("{} · profile {}", state, prof))].spacing(8.0))])
+    };
+    (left, Some(right), vec![("A", "Pick"), ("◀ ▶", "Change"), ("X", "Off")])
 }
 
 fn profiles_page(a: &App, fit: Fit) -> Parts<'_> {

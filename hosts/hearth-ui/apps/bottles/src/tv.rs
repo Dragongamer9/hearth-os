@@ -182,26 +182,23 @@ fn bottles_page(a: &App, fit: Fit) -> Parts<'_> {
     if a.bottles.is_empty() {
         c = c.push(tv::words(&p, fit, "No bottles yet: make one on the keyboard-and-mouse view, or Get a program."));
     }
-    if let Some(bt) = a.bottle() {
-        c = c.push(tv::sep(&p, fit, format!("In {}", bt.name)));
-        for (j, pg) in bt.progs.iter().enumerate() {
-            c = c.push(tv::line2(&p, fit, f == a.bottles.len() + j, pg.name.clone(), pg.exe.clone(), tv::value(&p, fit, if f == a.bottles.len() + j { "A starts it" } else { "" })));
+    // right (board 07): what's in the picked bottle, its programs (A starts one), then Start it, Snapshot, Settings
+    let mut r = Column::new().spacing(8.0);
+    match a.bottle() {
+        Some(bt) => {
+            r = r.push(tv::label(&p, fit, &format!("In {}", bt.name)));
+            for (j, pg) in bt.progs.iter().enumerate() {
+                r = r.push(tv::line(&p, fit, f == a.bottles.len() + j, pg.name.clone(), tv::value(&p, fit, pg.exe.clone())));
+            }
+            if bt.progs.is_empty() {
+                r = r.push(tv::words(&p, fit, "No programs in it yet: ☰ runs a program's .exe in it."));
+            }
+            r = r.push(tv::words(&p, fit, format!("{} programs · {}", bt.progs.len(), bt.runner())));
         }
-        if bt.progs.is_empty() {
-            c = c.push(tv::words(&p, fit, "No programs in it yet: ☰ runs a program's .exe in it."));
-        }
+        None => r = r.push(tv::label(&p, fit, "A bottle")),
     }
-    let right = tv::tiles(vec![tv::tile(
-        &p,
-        fit,
-        true,
-        column![
-            tv::label(&p, fit, &a.bottle().map(|b| b.name.clone()).unwrap_or_else(|| "A bottle".into())),
-            tv::words(&p, fit, a.bottle().map(|b| format!("{} programs · {}", b.progs.len(), b.runner())).unwrap_or_default()),
-            tv::buttons(&p, fit, &[("A", "Start it"), ("Y", "Snapshot"), ("X", "Settings")], Some(0)),
-        ]
-        .spacing(10.0),
-    )]);
+    r = r.push(tv::buttons(&p, fit, &[("A", "Start it"), ("Y", "Snapshot"), ("X", "Settings")], Some(0)));
+    let right = tv::tiles(vec![tv::tile(&p, fit, false, r)]);
     (tv::list(c), Some(right), vec![("A", "Start"), ("Y", "Snapshot"), ("X", "Settings")])
 }
 

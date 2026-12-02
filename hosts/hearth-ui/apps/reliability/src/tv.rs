@@ -66,7 +66,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
             let lab = a.day_label(*i, &rows);
             bars = bars.push(column![bar, t(lab, fit.s(12.0), if on { p.accent } else { p.muted })].spacing(6.0).align_x(iced::Center).width(Length::FillPortion(1)));
         }
-        let days = tv::tile(&p, fit, false, column![tv::label(&p, fit, if a.weeks { "The last weeks · ◀ ▶ to pick a week" } else { "The last 14 days · ◀ ▶ to pick a day" }), container(bars).height(Length::Fixed(h + 30.0))].spacing(12.0));
+        let days = tv::tile(&p, fit, true, column![tv::label(&p, fit, if a.weeks { "The last weeks · ◀ ▶ to pick a week" } else { "The last 14 days · ◀ ▶ to pick a day" }), container(bars).height(Length::Fixed(h + 30.0))].spacing(12.0));
         let cur = a.cur();
         let day = cur.as_ref().map(|r| a.long_day(r)).unwrap_or_default();
         let mut evs = Column::new().push(tv::label(&p, fit, &day));
@@ -78,8 +78,9 @@ pub fn view(a: &App) -> E<'_, Msg> {
             evs = evs.push(tv::words(&p, fit, "Nothing went wrong that day."));
         }
         evs = evs.push(tv::buttons(&p, fit, &[("A", "Details"), ("X", "Send logs")], Some(0)));
-        let left = tv::list(Column::new().push(days).push(evs));
-        let right = a.details.as_ref().map(|d| {
+        // board 20: the days on the left (a lit tile), the picked day's events beside it with Details and Send logs
+        let left = tv::list(Column::new().push(days));
+        let details = a.details.as_ref().map(|d| {
             let mut c = column![tv::label(&p, fit, "Details"), tv::big(&p, fit, s(d, "t")), tv::words(&p, fit, s(d, "s"))].spacing(8.0);
             if let Some(lines) = d.get("lines").and_then(Value::as_array) {
                 for l in lines.iter().take(12) {
@@ -87,8 +88,9 @@ pub fn view(a: &App) -> E<'_, Msg> {
                 }
             }
             c = c.push(tv::words(&p, fit, if a.sending { "Sending…".to_string() } else { a.send_msg.clone() }));
-            tv::tiles(vec![tv::tile(&p, fit, true, c)])
+            tv::tile(&p, fit, false, c)
         });
+        let right = Some(tv::tiles([tv::tile(&p, fit, false, evs.spacing(8.0))].into_iter().chain(details).collect()));
         Frame { mark: ("RH", rgb("#9be36b"), rgb("#2a8f7a")), name: "Reliability history", sub: "How steady this device has been".into(), pages: tv::names(&NAMES), page: if a.weeks { 1 } else { 0 }, left, right, hints: vec![("◀ ▶", "Day"), ("A", "Details"), ("X", "Send logs")], toast: a.look.toast, said: String::new() }
     })
 }
