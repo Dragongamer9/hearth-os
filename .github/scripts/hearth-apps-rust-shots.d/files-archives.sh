@@ -39,7 +39,7 @@ for i in 0412 0413 0414 0415 0416 0417 0418 0419 0420; do
 done
 cp "$H/Pictures/Trains/IMG_0412.jpg" "$H/Pictures/Trains/img_0421.JPG"
 touch "$H/Pictures/Trains/2026-11-10 Night Express 0421 (10).JPG"
-run files-archives-4-rename-several hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures/Trains" --view details --show rename
+run files-archives-4-rename-several hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures/Trains" --view details --show rename-several
 
 # Search every drive (src/search_all.rs; board 4): the name index built first, then a search of every drive
 HS="$HEARTH_SHELL_DIR/hearth-search"; [ -f "$HS" ] || HS=

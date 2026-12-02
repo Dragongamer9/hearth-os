@@ -670,7 +670,7 @@ pub fn zone_items(a: &App, zone: &str) -> Vec<String> {
     }
     if zone == "bar" && crate::du::folder_of(&a.path).is_some() {
         // disk usage (du.rs, board 6)
-        return ["du-again", "du-up", "du-trash", "spacer", "du-meta"].iter().map(|s| s.to_string()).collect();
+        return ["du-again", "du-up", "du-trash", "du-meta", "spacer"].iter().map(|s| s.to_string()).collect();
     }
     if zone == "bar" && a.found.is_some() {
         // searching (search_all.rs, board 4): where, Kind, Date modified, Size, inside files
@@ -735,7 +735,7 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
         "du-again" => lb(Ic::Refresh, "Look again", false, true, "du-again"),
         "du-up" => lb(Ic::Up, "Up a level", false, crate::du::folder_of(&a.path) != Some("/"), "du-up"),
         "du-trash" => lb(Ic::Delete, "Move to Trash", false, a.du_sel.is_some(), "du-trash"),
-        "du-meta" => container(t1(crate::du::bar_line(a), 13.0, p.muted)).padding(pad(0.0, 12.0, 0.0, 0.0)).into(),
+        "du-meta" => container(t1(crate::du::bar_line(a), 13.0, p.muted).width(Length::Shrink)).padding(pad(0.0, 12.0, 0.0, 16.0)).into(),
         "arc-add" => lb(Ic::Plus, "Add files…", false, w, "arc-add"),
         "arc-extract" => lb(Ic::Download, "Extract all…", false, true, "arc-extract"),
         "arc-extract-to" => lb(Ic::Download, "Extract to…", false, has, "arc-extract-to"),
@@ -1013,9 +1013,9 @@ fn arc_banner(a: &App) -> Option<El<'_>> {
     } else {
         format!("open, copy out or extract what's in {file}: this kind can't be changed")
     };
-    let r = row![ico::<Msg>(Ic::Zip, p.accent, 18.0), tb(format!("Inside a {kind}"), 14.0, p.text), t1(format!("· {what}"), 13.5, p.muted)].spacing(10.0).align_y(iced::Center);
+    let r = row![ico::<Msg>(Ic::Zip, p.accent, 18.0), tb(format!("Inside a {kind}"), 14.0, p.text), t(format!("· {what}"), 13.5, p.muted).width(Length::Fill)].spacing(10.0).align_y(iced::Center);
     Some(
-        container(container(r).padding(pad(9.0, 14.0, 9.0, 14.0)).width(Length::Fill).style(ui::boxed(Pal::a(p.accent, 0.09), p.r(10.0), Some((Pal::a(p.accent, 0.35), 1.0)))))
+        container(container(r).padding(pad(9.0, 14.0, 9.0, 14.0)).width(Length::Fill).clip(true).style(ui::boxed(Pal::a(p.accent, 0.09), p.r(10.0), Some((Pal::a(p.accent, 0.35), 1.0)))))
             .padding(pad(8.0, 12.0, 4.0, 12.0))
             .into(),
     )

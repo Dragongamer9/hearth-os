@@ -2973,14 +2973,14 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Listed(seq, p, sel, push, r) => {
             let t = app.listed(seq, p, sel, push, r);
             // CI's picture of Search every drive (board 4)
+            // (kept until the window closes: a later listing, the start page before the folder, would clear it again)
             if let Some(q) = app.show.strip_prefix("searchall:").map(String::from) {
-                app.show.clear();
                 app.sfilt.every_drive = true;
                 app.search_text = q;
                 return Task::batch([t, crate::search_all::load_status(), update(app, Msg::SearchGo)]);
             }
             // CI's picture of Rename several at once (board 3): the folder's files with the board's steps
-            if app.show == "rename" && !app.entries.is_empty() {
+            if app.show == "rename-several" && !app.entries.is_empty() {
                 app.show.clear();
                 let items: Vec<String> = app.entries.iter().filter(|e| !e.dir).take(12).map(|e| e.path.clone()).collect();
                 let _ = crate::rename::open(app, items);
