@@ -46,6 +46,8 @@ Sources: hearth-workspace hearth/mockups/2026-12-02-files-rustyfiles. Ships as H
 
 ## 5 · Ferry
 
+As built: on Nearby Share's library (the owner, Dec 2: "Ok" to building it on Nearby Share), LocalSend's open protocol, so phones and PCs with LocalSend can send too (hosts/hearth-ui/apps/ferry, src/ferry.rs).
+
 - [ ] Right-click › Send with Ferry › Nearby devices (paired / new)
 - [ ] Settings › Ferry: the switch (off until turned on), this PC's name, the firewall port opened once through hearth-admin; Who can send to you (paired straight away, anyone else asks first)
 - [ ] A device asking: "… wants to send you N files", what and how big, the pairing code; Decline, Accept once, Accept and pair

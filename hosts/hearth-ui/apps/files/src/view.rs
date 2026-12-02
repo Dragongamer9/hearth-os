@@ -394,6 +394,7 @@ pub fn view(a: &App) -> El<'_> {
         Some(Overlay::Bc) => ui::dialog(base, crate::briefcase::dialog(a), None),
         Some(Overlay::Sort) => ui::dialog(base, crate::sortdl::dialog(a), Some(Msg::Sort(crate::sortdl::SMsg::Cancel))),
         Some(Overlay::Rules) => ui::dialog(base, crate::rules::dialog(a), Some(Msg::Rules(crate::rules::RuMsg::Close))),
+        Some(Overlay::Ferry) => ui::dialog(base, crate::ferry::dialog(a), Some(Msg::Ferry(crate::ferry::FMsg::Close))),
         Some(Overlay::SearchSet) => ui::dialog(base, crate::search_all::dialog(a), Some(Msg::SAll(crate::search_all::SaMsg::Close))),
         Some(Overlay::Rename) => ui::dialog(base, crate::rename::dialog(a), Some(Msg::Rename(crate::rename::RMsg::Cancel))),
         Some(ov) => ui::dialog(base, dialog(a, ov), None),
@@ -1793,6 +1794,8 @@ fn status_bar(a: &App) -> El<'_> {
     };
     let letter = drive::drive_for(&a.path, &a.ctx()).map(|d| d.letter.clone()).unwrap_or_else(|| "C".into());
     let right = match (free, total) {
+        // Ferry sending (board 5): "↑ Ferry: sending to ROG Ally · 61% · 38 MB/s", in the accent
+        _ if !a.ferry_line.is_empty() => String::new(),
         _ if a.found.is_some() && a.sfilt.every_drive => crate::search_all::index_line(a),
         _ if crate::du::folder_of(&a.path).is_some() => "Click a block to go into it".into(),
         (Some(f), Some(t)) if t > 0 => format!("{letter}: {} free of {}", model::fmt_space(f), model::fmt_space(t)),
@@ -1809,6 +1812,9 @@ fn status_bar(a: &App) -> El<'_> {
         if !bl.is_empty() {
             extra = extra.push(t1(bl.join(" · "), 13.0, p.muted));
         }
+    }
+    if !a.ferry_line.is_empty() {
+        extra = extra.push(t1(a.ferry_line.clone(), 13.0, p.accent));
     }
     container(row![left, Space::new().width(Length::Fill), extra, gap(14.0, 1.0), t1(right, 13.0, p.muted)].align_y(iced::Center))
         .padding(pad(0.0, 16.0, 0.0, 16.0))

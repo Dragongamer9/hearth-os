@@ -204,6 +204,7 @@ jobs:
             # Hearth Files' DirectLook (Space): its own program, beside Files (dl.rs looks there first)
             if [ "$APP" = hearth-files-app ]; then
               tar -C /tmp/part -xf /tmp/out/hearth-ui.tar ./hearth-directlook && test -x /tmp/part/hearth-directlook
+              tar -C /tmp/part -xf /tmp/out/hearth-ui.tar ./hearth-ferry && test -x /tmp/part/hearth-ferry
             fi
             if [ "$APP" = hearth-mods ]; then
               docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/ttw-installer-build.sh 2>&1 | tail -20

@@ -94,3 +94,10 @@ run files-directlook-3-card hearth-directlook 0 "$BIN/hearth-directlook" --list 
 
 # With a controller inside an archive (src/tv.rs; board 8): ☰ open on the program, DirectLook beside it
 run files-archives-8-controller hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads/Capture-Card-1.1.zip/app" --controller --show tvmore
+
+# Ferry (src/ferry.rs, apps/ferry; board 5): its receiver running (on Nearby Share's library), Settings › Ferry
+mkdir -p "$H/.config/hearth/ferry" && printf '{"on": true, "who": "ask", "firewall": true}\n' > "$H/.config/hearth/ferry/ferry.json"
+"$BIN/hearth-ferry" serve > /tmp/ferry.log 2>&1 & FERRY=$!
+sleep 3
+run files-archives-9-ferry hearth-files 0 "$BIN/hearth-files-app" "$H/Downloads" --view details --show ferry
+kill $FERRY 2>/dev/null; grep -v '^$' /tmp/ferry.log | tail -5 | while read -r l; do echo "::notice title=ferry log::$l"; done

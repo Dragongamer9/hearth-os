@@ -5,9 +5,9 @@ import pathlib, re, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 # helpers that are part of another app's quick update, not apps of their own
-NOT_APPS = {"hearth-g15", "hearth-directlook"}
+NOT_APPS = {"hearth-g15", "hearth-directlook", "hearth-ferry"}
 # a helper that ships inside another app's quick update: (helper, app), checked in quick-update.yml
-BESIDE = {"hearth-directlook": "hearth-files-app"}
+BESIDE = {"hearth-directlook": "hearth-files-app", "hearth-ferry": "hearth-files-app"}
 
 
 class StoreParts(unittest.TestCase):
@@ -19,7 +19,7 @@ class StoreParts(unittest.TestCase):
         for cargo in sorted((ROOT / "hosts/hearth-ui/apps").glob("*/Cargo.toml")):
             for name in re.findall(r'\[\[bin\]\]\s*name = "([^"]+)"', cargo.read_text()):
                 if name in BESIDE:
-                    self.assertRegex(q, rf'"\$APP" = {BESIDE[name]} \]; then\s*\n\s*tar [^\n]*\./{name}', f"{name} doesn't ship in {BESIDE[name]}'s quick update")
+                    self.assertRegex(q, rf'"\$APP" = {BESIDE[name]} \]; then(?:\s*\n\s*tar [^\n]*)*?\./{name}', f"{name} doesn't ship in {BESIDE[name]}'s quick update")
                 if name not in NOT_APPS:
                     self.assertIn(name, opts, f"{name} ({cargo.parent.name}) can't get a quick update: add it to quick-update.yml")
 

@@ -185,6 +185,10 @@ impl App {
                 if n == 1 && !e.dir {
                     items.push(MenuItem::new("preview", "Preview").key("Space").icon(Ic::Eye));
                 }
+                // Ferry (rustyfiles board 5): to your other devices nearby
+                if e.path.starts_with('/') && !self.in_archive() {
+                    items.push(MenuItem::new("ferry", "↑ Send with Ferry  ▸").icon(Ic::OpenWith));
+                }
                 if e.dir && e.path.starts_with('/') && !self.in_archive() {
                     items.push(MenuItem::new("calcsize", "Calculate size").icon(Ic::Info));
                     if n == 1 {
@@ -786,6 +790,20 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
     a.menu_on_folder = false;
     let t = if on_folder { vec![] } else { a.targets() };
     let e = if on_folder { None } else { a.current().cloned() };
+    // Ferry (rustyfiles board 5): Send with Ferry ▸ the devices nearby; Ferry settings
+    if let Some(dev) = id.strip_prefix("ferry-to:") {
+        let paths = if t.is_empty() { a.ferry_paths.clone() } else { t.clone() };
+        return crate::ferry::send_to(a, dev, paths);
+    }
+    match id {
+        "ferry" | "ferry-send" => {
+            a.ferry_paths = if t.is_empty() { e.iter().map(|e| e.path.clone()).collect() } else { t.clone() };
+            crate::ferry::nearby_menu(a);
+            return Task::none();
+        }
+        "ferry-settings" => return crate::ferry::update(a, crate::ferry::FMsg::Open),
+        _ => {}
+    }
     if let Some(v) = id.strip_prefix("view:") {
         if let Some(v) = View::from(v) {
             a.view = v;
@@ -1481,6 +1499,7 @@ pub fn dialog_ok(a: &mut App) -> Task<Msg> {
             Task::none()
         }
         Some(Overlay::Rules) => crate::rules::update(a, crate::rules::RuMsg::Apply),
+        Some(Overlay::Ferry) => Task::none(),
         Some(Overlay::Apps(d)) => open_with(a, Some(d.sel)),
         Some(Overlay::Preview(pv)) => {
             a.overlay = None;
@@ -2081,6 +2100,12 @@ pub fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
             Overlay::Rules => {
                 if let Some(Named::Escape) = named {
                     return crate::rules::update(a, crate::rules::RuMsg::Close);
+                }
+                return Task::none();
+            }
+            Overlay::Ferry => {
+                if let Some(Named::Escape) = named {
+                    return crate::ferry::update(a, crate::ferry::FMsg::Close);
                 }
                 return Task::none();
             }

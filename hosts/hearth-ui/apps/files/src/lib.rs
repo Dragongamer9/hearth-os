@@ -12,6 +12,7 @@ pub mod backend;
 pub mod briefcase;
 pub mod dl;
 pub mod dnd;
+pub mod ferry;
 pub mod dragout;
 pub mod du;
 pub mod drive;

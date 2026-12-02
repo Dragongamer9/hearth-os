@@ -303,6 +303,8 @@ pub enum Overlay {
     SearchSet,
     /// Rules for a folder (rules.rs, rustyfiles board 7)
     Rules,
+    /// Settings › Ferry (ferry.rs, rustyfiles board 5)
+    Ferry,
 }
 
 /// A change Hearth Files made that Undo can take back (the last 50, this session).
@@ -460,6 +462,7 @@ pub enum Msg {
     Rename(crate::rename::RMsg),
     SAll(crate::search_all::SaMsg),
     Rules(crate::rules::RuMsg),
+    Ferry(crate::ferry::FMsg),
     Du(crate::du::DuMsg),
     /// Describe it (board 11) and what a feature made with it does when pressed
     Describe(hearth_ui::describe::DMsg),
@@ -648,6 +651,12 @@ pub struct App {
     pub bulk: Option<crate::rename::Bulk>,
     /// Rules for a folder, while its dialog is open
     pub rules: Option<crate::rules::Rules>,
+    /// Settings › Ferry while it's open; what's being sent (the status bar) and whether to keep asking
+    pub ferry: Option<crate::ferry::Ferry>,
+    pub ferry_line: String,
+    pub ferry_watch: bool,
+    /// what Send with Ferry ▸ was opened on (the Nearby menu's pick sends these)
+    pub ferry_paths: Vec<String>,
     /// Searching: where, Kind, Date modified, Size, inside files (search_all.rs).
     pub sfilt: crate::search_all::Filters,
     /// A disk-usage page's answer (du.rs), and the folder sizes worked out before.
@@ -783,6 +792,10 @@ impl App {
             sort_plan: None,
             bulk: None,
             rules: None,
+            ferry: None,
+            ferry_line: String::new(),
+            ferry_watch: false,
+            ferry_paths: vec![],
             sfilt: Default::default(),
             du: Value::Null,
             du_sel: None,
@@ -1982,6 +1995,10 @@ impl App {
             self.look.focus = i;
             self.cur = i;
             tasks.push(crate::tv::press(self, hearth_oss_kit_a::pad::Button::Menu));
+        } else if has("ferry") && self.overlay.is_none() {
+            // Settings › Ferry (rustyfiles board 5)
+            self.show.clear();
+            tasks.push(crate::ferry::update(self, crate::ferry::FMsg::Open));
         } else if has("sort") && self.overlay.is_none() {
             // Sort my Downloads' preview (mockup sort-downloads-1), or with sorted: done, with its note (mockup 2).
             let then = has("sorted");
@@ -3452,6 +3469,7 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Rename(m) => return crate::rename::update(app, m),
         Msg::SAll(m) => return crate::search_all::update(app, m),
         Msg::Rules(m) => return crate::rules::update(app, m),
+        Msg::Ferry(m) => return crate::ferry::update(app, m),
         Msg::Du(m) => return crate::du::update(app, m),
         Msg::Describe(m) => {
             // one of Files' buttons dragged in (drag and drop), pressed: Files does it
@@ -3537,6 +3555,10 @@ pub fn subscription(a: &App) -> Subscription<Msg> {
     }
     if let Some(s) = &a.search {
         subs.push(Subscription::run_with(Run { seq: s.seq, cmd: s.cmd.clone() }, backend::lines).map(Msg::Found));
+    }
+    // Ferry: what's being sent, once a second while something goes (nothing otherwise)
+    if a.ferry_watch {
+        subs.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Ferry(crate::ferry::FMsg::Tick)));
     }
     if let Some(j) = &a.job {
         if !j.cancelling {

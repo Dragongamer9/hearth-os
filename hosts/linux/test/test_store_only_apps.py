@@ -25,7 +25,7 @@ BUILT_IN_PROGRAMS = {
 }
 # Helpers that ship inside another app's Store part, never apps of their own (test_store_parts.py BESIDE checks
 # they're in that app's quick update): Hearth Files' DirectLook.
-HELPERS = {"hearth-directlook"}
+HELPERS = {"hearth-directlook", "hearth-ferry"}
 # The built-in entries in v1.18.0's own Store list (os/system_files/usr/share/hearth/store/catalog.json).
 BUILT_IN_IDS = {
     "g15", "hearth-notes", "beacon", "usb-maker", "mantel", "files", "settings", "task-manager", "capture", "family", "server",
