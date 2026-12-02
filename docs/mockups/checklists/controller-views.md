@@ -221,7 +221,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 
 - [x] SV mark, Saves, "Every game's saves, backed up and moved between your devices"; pages Games / Backups / Automatic — hosts/hearth-gaming/ui/saves.html: "data-mark=\"SV\""
 - [x] GAMES: Skyrim Special Edition, Elden Ring, Cyberpunk 2077, Fallout: New Vegas — hosts/hearth-gaming/ui/saves.html: "function tvDetail(g)"
-- [ ] SKYRIM SPECIAL EDITION: Back up now, Today, 2:10 PM, Yesterday, 11:48 PM, Nov 29, 6:02 AM; buttons A Back up, X Bring one back
+- [x] SKYRIM SPECIAL EDITION: Back up now, Today, 2:10 PM, Yesterday, 11:48 PM, Nov 29, 6:02 AM; buttons A Back up, X Bring one back — hosts/hearth-gaming/ui/saves.html: "return `Today, ${t}`;"
 - [x] Hints: A Back up, X Bring back, Y Automatic, B Back, LB RB Pages, ⧉ Close — hosts/hearth-gaming/ui/saves.html: "['X', 'Bring back'], ['Y', 'Automatic']"
 
 ## Board 29 (29-games): Hearth Games
