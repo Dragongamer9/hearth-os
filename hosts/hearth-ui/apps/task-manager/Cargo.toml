@@ -20,3 +20,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = { workspace = true }
 futures = { workspace = true }
 libc = { workspace = true }
+# "Go to it" (src/goto.rs): the desktop's window list (wlr-foreign-toplevel), as G15 reads it
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }

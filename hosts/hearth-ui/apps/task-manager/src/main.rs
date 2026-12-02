@@ -12,6 +12,7 @@
 
 mod apps;
 mod devset;
+mod goto;
 mod memset;
 mod pages;
 mod sample;
@@ -234,6 +235,8 @@ pub struct Sheet {
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    /// "Go to it" (the controller view): the app's window brought to the front; its details when it has none
+    Went(String, Result<bool, String>),
     /// Describe it (hearth_ui::describe; every Hearth app has it)
     Describe(hearth_ui::describe::DMsg),
     Theme,
@@ -1126,6 +1129,18 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.look.pointer();
         }
         Msg::ToastOff => a.look.toast = false,
+        Msg::Went(k, r) => {
+            if r != Ok(true) {
+                // no window of its own here (or the desktop wouldn't say): its details instead
+                a.sel = Some(k.clone());
+                let t = update(a, Msg::RowMenu(k));
+                let i = a.menu.as_ref().and_then(|m| m.items.iter().position(|it| it.label == "Go to details"));
+                return match i {
+                    Some(i) => Task::batch([t, update(a, Msg::MenuPick(i))]),
+                    None => t,
+                };
+            }
+        }
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
         Msg::Minimize => return win::minimize(),

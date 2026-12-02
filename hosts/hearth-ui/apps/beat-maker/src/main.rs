@@ -91,6 +91,8 @@ pub enum Msg {
     StepVel(usize, usize, u8),
     Swing,
     AddRow,
+    /// a beat row's sound: the next drum (the controller view's X)
+    NextSound(usize),
     Grid(f32),
     Fit,
     AddNote(i32, f32),
@@ -838,6 +840,20 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 let have: Vec<song::Drum> = rows.iter().map(|r| r.drum).collect();
                 if let Some((d, n)) = song::DRUMS.iter().find(|(d, _)| !have.contains(d)) {
                     rows.push(Row { name: n.to_string(), drum: *d, hits: vec![0; *steps] });
+                }
+                a.save();
+            }
+        }
+        Msg::NextSound(r) => {
+            if let Some((rows, _, _)) = a.beat_rows_mut() {
+                if let Some(rw) = rows.get_mut(r) {
+                    let i = song::DRUMS.iter().position(|(d, _)| *d == rw.drum).unwrap_or(0);
+                    let (d, n) = song::DRUMS[(i + 1) % song::DRUMS.len()];
+                    // a name that was the drum's own follows it; one you typed stays
+                    if song::DRUMS.iter().any(|(_, x)| *x == rw.name) {
+                        rw.name = n.to_string();
+                    }
+                    rw.drum = d;
                 }
                 a.save();
             }

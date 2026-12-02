@@ -96,7 +96,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 ## Board 11 (11-shield): Hearth Shield
 
 - [x] SH mark, Hearth Shield, "Ads and trackers blocked for every device at home"; pages Today / Devices / Asked / Lists — hosts/hearth-ui/apps/shield/src/tv.rs: "\"Hearth Shield\""
-- [ ] TODAY: 18,402 asked 4,117 blocked · 22%; buttons A Pause 10 min, X Turn off
+- [x] TODAY: 18,402 asked 4,117 blocked · 22%; buttons A Pause 10 min, X Turn off — hosts/hearth-ui/apps/shield/src/tv.rs: "\"Pause 10 min\""
 - [x] DEVICES: chris-hearth, ROG Xbox Ally, TCL TV, Phone — hosts/hearth-ui/apps/shield/src/tv.rs: "Devices"
 - [ ] Hints: A Pick, X Off, Y Rules, B Back, LB RB Pages, ⧉ Close
 
@@ -120,7 +120,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 - [x] BM mark, Hearth Beat Maker, "Night drive · 120 BPM · built on LMMS"; pages Beat / Song / Piano roll / Instruments — hosts/hearth-ui/apps/beat-maker/src/tv.rs: "\"Hearth Beat Maker\""
 - [x] BEAT · PATTERN 1: Kick Snare Hi-hat Clap Bass — hosts/hearth-ui/apps/beat-maker/src/tv.rs: "pattern"
 - [x] PLAYING: Tempo, Pattern, Swing; buttons ≡ Play, Y Save — hosts/hearth-ui/apps/beat-maker/src/tv.rs: "playing"
-- [ ] Hints: A Step on / off, ≡ Play, X Sound, B Back, LB RB Pages, ⧉ Close
+- [x] Hints: A Step on / off, ≡ Play, X Sound, B Back, LB RB Pages, ⧉ Close — hosts/hearth-ui/apps/beat-maker/src/tv.rs: "(\"X\", \"Sound\")"
 
 ## Board 15 (15-hearth-3d): Hearth 3D
 
@@ -199,7 +199,7 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 - [x] TM mark, Task Manager, "What's running"; pages Processes / Performance / Startup apps / Services — hosts/hearth-ui/apps/task-manager/src/tv.rs: "\"Task Manager\""
 - [ ] APPS · 7: Skyrim Special Edition, Steam, Hearth Store, Discord, Hearth Files
 - [x] SKYRIM SPECIAL EDITION: Processor, Memory, Graphics, Running for; buttons X End task, A Go to it — hosts/hearth-gaming/ui/saves.html: "Bring one back</button>"
-- [ ] Hints: A Go to it, X End task, Y Sort, B Back, LB RB Pages, ⧉ Close
+- [x] Hints: A Go to it, X End task, Y Sort, B Back, LB RB Pages, ⧉ Close — hosts/hearth-ui/apps/task-manager/src/tv.rs: "(\"A\", \"Go to it\")"
 
 ## Board 26 (26-studio): Hearth Studio
 

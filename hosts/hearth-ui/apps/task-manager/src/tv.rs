@@ -103,6 +103,11 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
                 (P::A | P::Menu, Some(k)) => {
                     // its menu (on Processes A goes straight to its details)
                     if b == P::A && a.page == Page::Processes {
+                        // board 25: A goes to the app (its window to the front); its details when it has no window
+                        if let Some(g) = groups(a).get(a.look.focus).filter(|g| g.kind == "app" || g.kind == "game") {
+                            let (d, e, n, kk) = (g.desktop.clone(), g.exe.clone(), g.name.clone(), k.clone());
+                            return Task::batch([first, Task::perform(async move { crate::goto::go(&d, &e, &n) }, move |r| Msg::Went(kk.clone(), r))]);
+                        }
                         a.sel = Some(k.clone());
                         let t = crate::update(a, Msg::RowMenu(k));
                         let i = a.menu.as_ref().and_then(|m| m.items.iter().position(|it| it.label == "Go to details"));
@@ -164,13 +169,13 @@ fn processes(a: &App, fit: Fit) -> Parts<'_> {
                 tv::kv(&p, fit, "Graphics", format!("{:.0}%", g.gpu)),
                 tv::kv(&p, fit, "Processes", g.pids.len().to_string()),
                 tv::kv(&p, fit, "PC on for", hearth_ui::time::hms(up as f64)),
-                tv::buttons(&p, fit, &[("X", "End task"), ("A", "Go to details")], Some(0)),
+                tv::buttons(&p, fit, &[("X", "End task"), ("A", if g.kind == "app" || g.kind == "game" { "Go to it" } else { "Go to details" })], Some(1)),
                 tv::words(&p, fit, "☰ its menu: efficiency mode, priority, keep running, open file location…"),
             ]
             .spacing(8.0),
         )])
     });
-    (tv::list(c), right, vec![("A", "Details"), ("X", "End task"), ("Y", "Sort")])
+    (tv::list(c), right, vec![("A", "Go to it"), ("X", "End task"), ("Y", "Sort")])
 }
 
 fn performance(a: &App, fit: Fit) -> Parts<'_> {

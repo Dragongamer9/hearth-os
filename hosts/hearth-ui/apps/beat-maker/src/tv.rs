@@ -27,7 +27,8 @@ fn beat(song: &Song, pat: Option<usize>) -> Option<(&Vec<crate::song::Row>, usiz
 
 fn rows(a: &App) -> usize {
     match a.tv_page {
-        0 => beat(&a.song, a.beat_pat).map(|b| b.0.len()).unwrap_or(0),
+        // the rows, then "+ Add a row"
+        0 => beat(&a.song, a.beat_pat).map(|b| b.0.len() + 1).unwrap_or(0),
         1 => 2 + a.song.tracks.len(),
         2 => a.notes().map(|n| n.len()).unwrap_or(0),
         _ => KNOBS.len() + 1,
@@ -71,10 +72,14 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
             Task::none()
         }
         (0, P::A) => {
+            if f + 1 == rows(a) {
+                return crate::update(a, Msg::AddRow);
+            }
             let s = a.tv_step;
             crate::update(a, Msg::Step(f, s))
         }
-        (0, P::X) => crate::update(a, Msg::AddRow),
+        // board 14: X changes the row's sound (the next drum)
+        (0, P::X) if f + 1 < rows(a) => crate::update(a, Msg::NextSound(f)),
         (1, P::Left | P::Right) if f == 0 => crate::update(a, Msg::Bpm(if next { 5 } else { -5 })),
         (1, P::A | P::Left | P::Right) if f == 1 => crate::update(a, Msg::Swing),
         (1, P::A) => crate::update(a, Msg::Mute(f - 2)),
@@ -161,10 +166,11 @@ fn beat_page(a: &App, fit: Fit) -> Parts<'_> {
                 let line = row![container(tb(rw.name.clone(), fit.s(17.0), p.text).wrapping(Wrapping::None)).width(Length::Fixed(if fit.compact { 80.0 } else { 110.0 })), cells].spacing(12.0).align_y(iced::Center);
                 c = c.push(tv::item(&p, fit, sel, line));
             }
+            c = c.push(tv::line(&p, fit, a.look.focus == rws.len(), "+ Add a row", tv::value(&p, fit, "A")));
         }
         None => c = c.push(tv::words(&p, fit, "No beat pattern in this song yet.")),
     }
-    (tv::list(c), Some(tv::tiles(vec![playing(a, fit)])), vec![("A", "Step on / off"), ("☰", "Play"), ("X", "Add a row")])
+    (tv::list(c), Some(tv::tiles(vec![playing(a, fit)])), vec![("A", "Step on / off"), ("☰", "Play"), ("X", "Sound")])
 }
 
 fn song_page(a: &App, fit: Fit) -> Parts<'_> {

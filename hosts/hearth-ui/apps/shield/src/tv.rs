@@ -127,7 +127,7 @@ fn today_page(a: &App, fit: Fit) -> Parts<'_> {
             tv::label(&p, fit, "Today"),
             row![num(commas(d.asked), "asked".into(), p.text), num(commas(d.blocked), format!("blocked · {}%{state}", pct(d.blocked, d.asked)), green)].spacing(36.0),
             hours(a, fit),
-            tv::buttons(&p, fit, &[("A", if paused { "Block again" } else { "Pause 5 min" }), ("X", if d.on { "Turn off" } else { "Turn on" })], None),
+            tv::buttons(&p, fit, &[("A", if paused { "Block again" } else { "Pause 10 min" }), ("X", if d.on { "Turn off" } else { "Turn on" })], None),
         ]
         .spacing(14.0),
     );
