@@ -677,7 +677,7 @@ mod tests {
         assert_eq!(fs::read(dest.join("proje/yeni/deep/c.txt")).unwrap(), b"ucuncu");
         assert_eq!(fs::read(dest.join("proje/z.txt")).unwrap(), b"merhaba");
         // errors
-        assert!(err(run_rename(&arch, "proje/z.txt", "YENI", &o)).contains("zaten var"));
+        assert!(err(run_rename(&arch, "proje/z.txt", "YENI", &o)).contains("already an item"));
         assert!(err(run_rename(&arch, "proje/yok.txt", "q", &o)).contains("That item isn't there"));
         for bad in ["", ".", "..", "a/b", r"a\b", "a:b", "a*", "a?", "a\"", "a<", "a>", "a|"] {
             assert!(err(run_rename(&arch, "proje/z.txt", bad, &o)).contains("That name can't be used"), "{bad}");
@@ -693,7 +693,7 @@ mod tests {
         let n = names(&arch, &o);
         assert!(n.contains(&"proje/klasor".to_string()) && n.contains(&"proje/klasor/ic".to_string()), "{n:?}");
         let e = err(create_dir(&arch, "proje", "KLASOR", &o, &mut |_| {}, &|| false));
-        assert!(e.contains("zaten var"), "{e}");
+        assert!(e.contains("already an item"), "{e}");
         let e = err(create_dir(&arch, "proje", "a/b", &o, &mut |_| {}, &|| false));
         assert!(e.contains("That name can't be used"), "{e}");
         let dest = out.join("y");
