@@ -1,12 +1,12 @@
 //! Hearth Files' controller view (the approved board docs/mockups/controller-views/24-files.png, checklist
-//! docs/mockups/checklists/controller-views.md): Home, This PC, Recent and Network, drawn with the shared kit
+//! docs/mockups/checklists/controller-views.md): Here, Places, Recent and Drives (rustyfiles board 8's names), drawn with the shared kit
 //! (hearth_oss_kit_a::tv). Open a file or folder (A), select several (X), the file's own menu (Y: Open, Copy, Cut,
 //! Move to…, Rename, Delete and the rest, the same menu as a right-click), its questions (rename with the on-screen
 //! keyboard, delete?) answered with A and B, B back up. It switches on by itself when a controller is used and back
 //! with the mouse, touch or keys.
 
 use crate::app::{App, Msg, Overlay};
-use crate::model::{HOME_PAGE, THIS_PC};
+use crate::model::THIS_PC;
 use hearth_oss_kit_a::pad::Button as P;
 use hearth_oss_kit_a::tv::{self, Did, Fit, Frame};
 use hearth_oss_kit_a::{rgb, size_words, E};
@@ -15,18 +15,21 @@ use iced::widget::text::Wrapping;
 use iced::widget::{column, container, image, stack, text_input, Column, Row, Space};
 use iced::{Length, Task};
 
-const NAMES: [&str; 4] = ["Home", "This PC", "Recent", "Network"];
+/// The pages (rustyfiles board 8; the owner, Dec 2: its names over board 24's): the folder you're in, your places
+/// (home, favourites, quick access, network shares), recent files, and your drives (This PC).
+const NAMES: [&str; 4] = ["Here", "Places", "Recent", "Drives"];
 /// The rename / new-name field, so the on-screen keyboard types into it.
 pub const FIELD: &str = "files-tv-field";
 
-fn network(a: &App) -> Vec<(String, String)> {
-    a.places.iter().filter(|n| n.kind == "network" && !n.path.is_empty()).map(|n| (n.label.clone(), n.path.clone())).collect()
+/// Places: the left menu's own places (not the folders under them), with where each is in the list.
+fn places(a: &App) -> Vec<(usize, String, String)> {
+    a.places.iter().enumerate().filter(|(_, n)| n.depth == 0 && !n.label.is_empty() && n.kind != "heading").map(|(i, n)| (i, n.label.clone(), n.path.clone())).collect()
 }
 
 fn rows(a: &App) -> usize {
     match a.tv_page {
+        1 => places(a).len(),
         2 => a.recent.len(),
-        3 => network(a).len(),
         _ => a.entries.len(),
     }
 }
@@ -78,7 +81,7 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
     }
     let n = rows(a);
     // the folder as tiles (board 24): ◀ ▶ move along a row, ▲ ▼ a row up or down
-    if a.tv_page < 2 && n > 0 && !a.in_archive() && matches!(b, P::Left | P::Right | P::Up | P::Down) {
+    if (a.tv_page == 0 || a.tv_page == 3) && n > 0 && !a.in_archive() && matches!(b, P::Left | P::Right | P::Up | P::Down) {
         let f = a.look.focus;
         let to = match b {
             P::Left => f.saturating_sub(1),
@@ -93,15 +96,15 @@ pub fn press(a: &mut App, b: P) -> Task<Msg> {
     let r = match tv::press(&mut a.look, b, a.tv_page, NAMES.len(), n) {
         Did::Page(i) => {
             a.tv_page = i;
+            a.look.focus = 0;
             match i {
-                0 => crate::app::update(a, Msg::Go(HOME_PAGE.into())),
-                1 => crate::app::update(a, Msg::Go(THIS_PC.into())),
+                3 => crate::app::update(a, Msg::Go(THIS_PC.into())),
                 _ => Task::none(),
             }
         }
         Did::Close => crate::app::update(a, Msg::Close),
         Did::Moved => {
-            if a.tv_page < 2 {
+            if a.tv_page == 0 || a.tv_page == 3 {
                 a.cur = a.look.focus;
             }
             hearth_ui::follow::follow()
@@ -129,7 +132,7 @@ fn arc_menu(a: &App) -> crate::app::Menu {
 fn act(a: &mut App, b: P) -> Task<Msg> {
     let f = a.look.focus;
     // inside an archive (rustyfiles board 8): Y extracts, X picks, ☰ its menu
-    if a.tv_page < 2 && a.in_archive() {
+    if a.tv_page == 0 && a.in_archive() {
         match b {
             P::Y => {
                 a.cur = f;
@@ -145,11 +148,21 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
         }
     }
     match (a.tv_page, b) {
-        (0 | 1, P::A) => {
+        (0 | 3, P::A) => {
             a.look.focus = 0;
+            // a drive opens on Here
+            a.tv_page = 0;
             a.activate(f)
         }
-        (0 | 1, P::X) => {
+        (1, P::A) => match places(a).get(f).map(|x| x.0) {
+            Some(k) => {
+                a.tv_page = 0;
+                a.look.focus = 0;
+                a.open_place(k)
+            }
+            None => Task::none(),
+        },
+        (0 | 3, P::X) => {
             if let Some(e) = a.entries.get(f) {
                 let p = e.path.clone();
                 if !a.marked.remove(&p) {
@@ -158,7 +171,7 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
             }
             Task::none()
         }
-        (0 | 1, P::Y) => {
+        (0 | 3, P::Y) => {
             a.cur = f;
             a.open_menu(false);
             a.tv_menu = match &a.overlay {
@@ -167,7 +180,7 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
             };
             Task::none()
         }
-        (0 | 1, P::Menu) => crate::menus::command(a, "paste"),
+        (0 | 3, P::Menu) => crate::menus::command(a, "paste"),
         (2, P::A) => match a.recent.get(f).map(|e| if e.where_.is_empty() { e.path.clone() } else { e.where_.clone() }) {
             Some(dir) => {
                 a.tv_page = 0;
@@ -176,17 +189,10 @@ fn act(a: &mut App, b: P) -> Task<Msg> {
             }
             None => Task::none(),
         },
-        (3, P::A) => match network(a).get(f).map(|x| x.1.clone()) {
-            Some(path) => {
-                a.tv_page = 0;
-                a.look.focus = 0;
-                crate::app::update(a, Msg::Quick(path))
-            }
-            None => Task::none(),
-        },
+
         (_, P::B) => {
             a.look.focus = 0;
-            if a.tv_page >= 2 {
+            if a.tv_page == 1 || a.tv_page == 2 {
                 a.tv_page = 0;
                 return Task::none();
             }
@@ -346,15 +352,15 @@ fn recent_page(a: &App, fit: Fit) -> Parts<'_> {
     (tv::list(c), None, vec![("A", "Go to it")])
 }
 
-fn network_page(a: &App, fit: Fit) -> Parts<'_> {
+fn places_page(a: &App, fit: Fit) -> Parts<'_> {
     let p = a.p;
-    let mut c = Column::new().push(tv::label(&p, fit, "Network"));
-    let n = network(a);
-    for (i, (l, path)) in n.iter().enumerate() {
+    let mut c = Column::new().push(tv::label(&p, fit, "Places"));
+    let n = places(a);
+    for (i, (_, l, path)) in n.iter().enumerate() {
         c = c.push(tv::line2(&p, fit, a.look.focus == i, l.clone(), path.clone(), tv::value(&p, fit, "")));
     }
     if n.is_empty() {
-        c = c.push(tv::words(&p, fit, "No shared folders found on your network."));
+        c = c.push(tv::words(&p, fit, "Your places show here."));
     }
     (tv::list(c), None, vec![("A", "Open it")])
 }
@@ -388,12 +394,12 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let p = a.p;
     tv::view(p, move |fit| {
         let (left, right, hints) = match a.tv_page {
+            1 => places_page(a, fit),
             2 => recent_page(a, fit),
-            3 => network_page(a, fit),
             _ => folder_page(a, fit),
         };
         // inside an archive (board 8) ☰'s menu and DirectLook stay on the right; a question still shows over them
-        let right = if a.tv_page < 2 && a.in_archive() && !matches!(a.overlay, Some(Overlay::Input(_)) | Some(Overlay::Confirm(_))) { Some(archive_side(a, fit)) } else { overlay(a, fit).or(right) };
+        let right = if a.tv_page == 0 && a.in_archive() && !matches!(a.overlay, Some(Overlay::Input(_)) | Some(Overlay::Confirm(_))) { Some(archive_side(a, fit)) } else { overlay(a, fit).or(right) };
         let sub = if a.on_home() {
             "Home".to_string()
         } else if a.on_this_pc() {

@@ -189,6 +189,8 @@ front reacts (hearth_ui::focus); the page scrolls with the selection (hearth_ui:
 
 ## Board 24 (24-files): Hearth Files
 
+As built: the pages are Here / Places / Recent / Drives, as the later approved rustyfiles board 8 names them (the owner, Dec 2: "Ok"): Here is the folder you're in, Places your home, favourites and network shares, Drives This PC.
+
 - [x] FI mark, Hearth Files, "Home › Pictures"; pages Home / This PC / Recent / Network — hosts/hearth-ui/apps/files/src/tv.rs: "\"Hearth Files\""
 - [x] PICTURES · 214 ITEMS: Screenshots, Truck console, Iron Horizon, snow-bridge.png, helmet.png, desktop.png — hosts/hearth-ui/apps/files/src/tv.rs: "items\", a.entries.len()"
 - [x] SCREENSHOTS: Open, Copy, Move to…, Rename, Delete; buttons A Open, X Select — hosts/hearth-ui/apps/files/src/tv.rs: "(\"Delete\", \"to the Trash\")"
