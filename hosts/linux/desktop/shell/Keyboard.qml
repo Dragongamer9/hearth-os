@@ -93,6 +93,8 @@ PanelWindow {
     margins.top: floating ? (above ? Math.max(8, at.y - implicitHeight - 10) : at.y + at.h + 10) : 0
     implicitHeight: Math.round(Math.min(screen.height * (cfg.size === "l" ? 0.5 : 0.44), Math.max(cfg.size === "s" ? 250 : 290, screen.width * (cfg.size === "s" ? 0.2 : cfg.size === "l" ? 0.29 : 0.24))))
     exclusiveZone: floating ? 0 : implicitHeight
+    // under the text, its place counts from the screen's corner, not from below the bar (the bar's own space)
+    exclusionMode: floating ? ExclusionMode.Ignore : ExclusionMode.Normal
     color: "transparent"
 
     // the point at the text cursor (above the keyboard, or below it when it opened above)
