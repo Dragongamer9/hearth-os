@@ -2,8 +2,10 @@
 //! for games (the owner, Dec 2, 2026: "show Ram and GPU Ram as unified so they just show up as 1", and the card using
 //! the PC's RAM "when graphics memory starts getting full, very aggressively").
 //!
-//! A Vulkan layer Hearth Memory puts in your home folder (~/.local/share/vulkan/implicit_layer.d) when you turn it on,
-//! and takes away when you turn it off; DXVK and VKD3D-Proton games go through it too. It:
+//! A Vulkan layer for every program on the PC (/usr/share/vulkan/implicit_layer.d, the hearth-memory-layer package
+//! Hearth Memory puts on with your admin password; your home folder without it); DXVK and VKD3D-Proton games too.
+//! Each person's own Hearth Memory settings turn it on or off for them (~/.config/hearth/memory-layer.json, else
+//! /etc/hearth/memory-layer.json). It:
 //! - tells games the card has its own memory plus the shared RAM (heap size and budget), like Windows' total graphics
 //!   memory, so they stop treating the card as full;
 //! - once the card is past "spill at" (80% by default), puts new allocations in RAM the card reads over its slot, in a
@@ -142,8 +144,17 @@ fn config() -> &'static Config {
         if std::env::var("HEARTH_MEMORY_LAYER_OFF").map(|v| v == "1").unwrap_or(false) {
             return Config::default();
         }
+        // what draws the screen never borrows RAM (a slow compositor would make everything lag)
+        let exe = std::fs::read_link("/proc/self/exe").ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
+        if policy::NEVER.iter().any(|n| exe == *n || exe.starts_with(&format!("{n}-"))) {
+            return Config::default();
+        }
         let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| home().join(".config"));
-        std::fs::read_to_string(dir.join("hearth/memory-layer.json")).map(|t| Config::from_json(&t)).unwrap_or_default()
+        // yours (Hearth Memory's settings), else the PC's (written with the system-wide layer, for its other people)
+        std::fs::read_to_string(dir.join("hearth/memory-layer.json"))
+            .or_else(|_| std::fs::read_to_string("/etc/hearth/memory-layer.json"))
+            .map(|t| Config::from_json(&t))
+            .unwrap_or_default()
     })
 }
 

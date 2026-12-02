@@ -20,6 +20,9 @@ pub struct Config {
 
 pub const GB: u64 = 1024 * 1024 * 1024;
 
+/// Programs that draw the screen: never moved to RAM, so the desktop and Game Mode stay smooth whatever a game does.
+pub const NEVER: &[&str] = &["gamescope", "gamescope-wl", "labwc", "mantel", "hearth-mantel", "kwin_wayland", "Xwayland", "sway", "cage", "weston", "quickshell", "hearth-greeter"];
+
 impl Default for Config {
     fn default() -> Self {
         Config { on: false, shared: 8 * GB, spill_at: 0.80, keep: 4 * GB, one_pool: true }

@@ -11,6 +11,8 @@
 //!   --page this|devices|settings   that page
 //!   --controller / --mouse         the controller view, or the other, whatever is used (pictures)
 
+#[path = "../../oss-kit/debs.rs"]
+mod debs;
 mod games;
 mod layer;
 mod look;
@@ -49,6 +51,8 @@ pub enum Msg {
     Later,
     Restart,
     Restarted(Result<(), String>),
+    /// the system-wide graphics layer put on the PC (layer::install_system)
+    LayerDone(Result<String, String>),
     Game(String, bool),
     Gamed(Result<(), String>),
     Pick(&'static str),
@@ -124,9 +128,15 @@ impl App {
                 a.history = v.into_iter().filter(|x| x.0 >= since).map(|x| (x.1, x.2)).collect();
             }
         }
-        // a Store update brought a new graphics layer: the one in your home folder brought up to it (not a setting)
+        // a Store update brought a new graphics layer: the home-folder copy brought up to it (not a setting); the
+        // system-wide one needs the admin password, so you're told and it's put in when you next press its switch
         if !fixture() && layer::is_on() {
-            let _ = layer::refresh();
+            if layer::manifest().is_file() {
+                let _ = layer::refresh();
+            }
+            if layer::system_outdated() && a.b("gamesBorrow", true) && a.on() {
+                a.said = "Hearth Memory's graphics layer has an update: turn \"Games may borrow RAM\" off and on to put it in (asks for your admin password).".into();
+            }
         }
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
         if app::flag("--controller") && std::env::var_os("HEARTH_MEMORY_TOAST").is_some() {
@@ -211,13 +221,24 @@ pub fn save(a: &mut App, k: &'static str, v: Value) {
         return;
     }
     a.set = settings();
-    // Games may borrow RAM: the graphics layer put in place or taken away (layer.rs), only when you change these
-    if matches!(k, "on" | "gamesBorrow" | "gamesBorrowGb") {
-        match layer::apply(&a.set) {
-            Ok(t) => a.said = t,
-            Err(e) => a.said = format!("Games couldn't be set to borrow RAM: {e}"),
-        }
+}
+
+/// Games may borrow RAM: the graphics layer turned on or off for you (layer.rs), and put on the PC when it isn't yet
+/// (the administrator's password, off the window's thread). Only when you change one of its settings.
+fn layer_task(a: &mut App) -> Task<Msg> {
+    if fixture() {
+        return Task::none();
     }
+    match layer::apply(&a.set) {
+        Ok(layer::Next::Done(t)) => a.said = t,
+        Ok(layer::Next::Install) => {
+            a.said = "Putting Hearth Memory's graphics layer on the PC for every program (asks for your admin password once)…".into();
+            let set = a.set.clone();
+            return Task::perform(work(move || layer::install_system(&set)), Msg::LayerDone);
+        }
+        Err(e) => a.said = format!("Programs couldn't be set to borrow RAM: {e}"),
+    }
+    Task::none()
 }
 
 fn keep_history(a: &App) {
@@ -269,9 +290,11 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Set(k, v) => {
             a.pick = None;
             save(a, k, v);
+            let t = if matches!(k, "on" | "gamesBorrow" | "gamesBorrowGb") { layer_task(a) } else { Task::none() };
             if k == "on" && !a.on() {
                 a.said = "Hearth Memory is off: everything is as it was (a new graphics limit goes back after a restart).".into();
             }
+            return t;
         }
         Msg::Limit(v) => {
             a.limit_drag = Some(v);
@@ -317,6 +340,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Err(e) = r {
                 a.said = format!("Nothing changed: {e}");
             }
+        }
+        Msg::LayerDone(r) => {
+            a.said = match r {
+                Ok(t) => t,
+                Err(e) => format!("Programs couldn't be set to borrow RAM: {e}"),
+            };
         }
         Msg::Game(exe, on) => {
             if fixture() {

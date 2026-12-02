@@ -1,11 +1,17 @@
-//! Games may borrow RAM: Hearth Memory's graphics layer (apps/memory/layer, VK_LAYER_HEARTH_memory) put in place or
-//! taken away. It lives in your home folder only (no password, no restart, nothing on the system):
-//!   ~/.local/share/hearth/memory/libhearth_memory_layer.so   the layer (copied from beside this program: the Store's copy)
-//!   ~/.local/share/vulkan/implicit_layer.d/hearth_memory.json the loader's note that turns it on for every game
-//!   ~/.config/hearth/memory-layer.json                        what the layer does (from Hearth Memory's own settings,
+//! Games may borrow RAM: Hearth Memory's graphics layer (apps/memory/layer, VK_LAYER_HEARTH_memory), system-wide (the
+//! owner, Dec 2, 2026: "Making it system wide be better"): every Vulkan program of every person on the PC, Steam's
+//! games and Game Mode included.
+//!   /usr/lib/hearth/memory/libhearth_memory_layer.so          the layer   } a small package, hearth-memory-layer, put on
+//!   /usr/share/vulkan/implicit_layer.d/hearth_memory.json     the loader's note } with your admin password once (and
+//!                                                               again only when a Store update brings a new layer)
+//!   ~/.config/hearth/memory-layer.json                        what it does for you (from Hearth Memory's own settings,
 //!                                                             written only when you change them; one source of truth)
-//! Off (Hearth Memory off, or "Games may borrow RAM" off): the loader's note is removed and games run as before.
-//! A game started before a change keeps what it had until it's started again.
+//!   /etc/hearth/memory-layer.json                             what it does for the PC's other people (written with
+//!                                                             the package, from your choices then)
+//! Off ("Games may borrow RAM" or Hearth Memory off): your file says off and the layer does nothing in your programs; no
+//! password. Without the admin password it goes in your home folder instead (~/.local/share/hearth/memory and
+//! ~/.local/share/vulkan/implicit_layer.d): your own programs only. A program started before a change keeps what it
+//! had until it's started again.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -25,6 +31,22 @@ pub fn manifest() -> PathBuf {
 pub fn installed_so() -> PathBuf {
     data().join("hearth/memory").join(SO)
 }
+pub const SYS_SO: &str = "/usr/lib/hearth/memory/libhearth_memory_layer.so";
+pub const SYS_MANIFEST: &str = "/usr/share/vulkan/implicit_layer.d/hearth_memory.json";
+pub const SYS_CONFIG: &str = "/etc/hearth/memory-layer.json";
+pub const PACKAGE: &str = "hearth-memory-layer";
+
+/// The system-wide layer is on the PC.
+pub fn system() -> bool {
+    Path::new(SYS_MANIFEST).is_file() && Path::new(SYS_SO).is_file()
+}
+/// The system-wide layer is older than the one that came with this program (a Store update brought a new one).
+pub fn system_outdated() -> bool {
+    match (bundled(), system()) {
+        (Some(b), true) => std::fs::read(b).ok() != std::fs::read(SYS_SO).ok(),
+        _ => false,
+    }
+}
 pub fn config_file() -> PathBuf {
     config_dir().join("hearth/memory-layer.json")
 }
@@ -36,9 +58,9 @@ pub fn bundled() -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// Whether games go through it now.
+/// Whether the layer is on this PC for you (system-wide, or in your home folder).
 pub fn is_on() -> bool {
-    manifest().is_file() && installed_so().is_file()
+    system() || (manifest().is_file() && installed_so().is_file())
 }
 
 fn write_atomic(f: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -74,19 +96,59 @@ pub fn layer_config(set: &Value) -> Value {
     json!({ "on": on, "sharedGb": gb, "spillAt": 0.80, "keepGb": crate::KEEP / crate::look::GB, "onePool": true })
 }
 
-/// Puts the layer in place or takes it away, as the settings say. Ok(text) says what happened.
-pub fn apply(set: &Value) -> Result<String, String> {
+/// What happens after the settings changed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    Done(String),
+    /// the system-wide layer has to be put on the PC (or brought up to date): install_system(), off the window's thread
+    Install,
+}
+
+/// Your settings for the layer written; Next::Install when the system-wide layer isn't on the PC (or is older).
+pub fn apply(set: &Value) -> Result<Next, String> {
     let cfg = layer_config(set);
     write_atomic(&config_file(), serde_json::to_string_pretty(&cfg).unwrap_or_default().as_bytes())?;
     if cfg["on"].as_bool() != Some(true) {
-        if manifest().exists() {
-            std::fs::remove_file(manifest()).map_err(|e| e.to_string())?;
-        }
-        return Ok("Games use only the card's own memory again (a running game keeps its setting until it's started again).".into());
+        return Ok(Next::Done("Programs use only the card's own memory again (one already running keeps its setting until it's started again).".into()));
     }
-    refresh()?;
-    write_atomic(&manifest(), serde_json::to_string_pretty(&manifest_json(&installed_so())).unwrap_or_default().as_bytes())?;
-    Ok(format!("Games now see the card's memory and {} GB of RAM as one pool. Start a game again for it to take effect.", cfg["sharedGb"]))
+    if !system() || system_outdated() {
+        return Ok(Next::Install);
+    }
+    // the system-wide one is here: a home-folder copy from before isn't needed
+    let _ = std::fs::remove_file(manifest());
+    Ok(Next::Done(on_text(&cfg)))
+}
+
+fn on_text(cfg: &Value) -> String {
+    format!("Every program now sees the card's memory and {} GB of RAM as one pool. Start a game again for it to take effect.", cfg["sharedGb"])
+}
+
+/// The system-wide layer put on the PC (asks for the administrator's password). Without the password: your home
+/// folder's copy instead, for your own programs.
+pub fn install_system(set: &Value) -> Result<String, String> {
+    let cfg = layer_config(set);
+    let Some(b) = bundled() else {
+        return Err("this copy of Hearth Memory came without its graphics layer: get Hearth Memory again from the Hearth Store".into());
+    };
+    let so = std::fs::read(&b).map_err(|e| e.to_string())?;
+    let man = serde_json::to_string_pretty(&manifest_json(Path::new(SYS_SO))).unwrap_or_default();
+    let others = serde_json::to_string_pretty(&cfg).unwrap_or_default();
+    // the package's own version only orders its copies (a newer one replaces an older one); it isn't Hearth's
+    let ver = format!("1.{}", crate::look::now());
+    let files: Vec<(&str, Vec<u8>, u32)> = vec![(SYS_SO, so, 0o644), (SYS_MANIFEST, man.into_bytes(), 0o644), (SYS_CONFIG, others.into_bytes(), 0o644)];
+    let r = crate::debs::build_bytes(PACKAGE, &ver, "Hearth Memory: the graphics card's memory and the PC's RAM as one pool for every program", &files, "").and_then(|deb| crate::debs::install(&deb));
+    match r {
+        Ok(()) => {
+            let _ = std::fs::remove_file(manifest());
+            Ok(on_text(&cfg))
+        }
+        Err(e) => {
+            // your own programs still get it, from your home folder
+            refresh()?;
+            write_atomic(&manifest(), serde_json::to_string_pretty(&manifest_json(&installed_so())).unwrap_or_default().as_bytes())?;
+            Ok(format!("It couldn't go on the whole PC ({e}), so it's on for your own programs from your home folder. {}", on_text(&cfg)))
+        }
+    }
 }
 
 /// The layer in your home folder brought up to the one that came with this program (after a Store update).

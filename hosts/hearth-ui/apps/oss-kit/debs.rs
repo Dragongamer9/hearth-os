@@ -89,7 +89,12 @@ pub fn build(package: &str, version: &str, about: &str, files: &[(&str, String, 
     build_with(package, version, about, "", files, postinst)
 }
 
-fn build_with(package: &str, version: &str, about: &str, depends: &str, files: &[(&str, String, u32)], postinst: &str) -> Result<PathBuf, String> {
+/// The same, with files that aren't text (a program or a library), as bytes.
+pub fn build_bytes(package: &str, version: &str, about: &str, files: &[(&str, Vec<u8>, u32)], postinst: &str) -> Result<PathBuf, String> {
+    build_with(package, version, about, "", files, postinst)
+}
+
+fn build_with<B: AsRef<[u8]>>(package: &str, version: &str, about: &str, depends: &str, files: &[(&str, B, u32)], postinst: &str) -> Result<PathBuf, String> {
     use std::os::unix::fs::PermissionsExt;
     let root = cache().join(format!("{package}-build"));
     let _ = std::fs::remove_dir_all(&root);
@@ -104,7 +109,7 @@ fn build_with(package: &str, version: &str, about: &str, depends: &str, files: &
     for (path, body, mode) in files {
         let f = root.join(path.trim_start_matches('/'));
         std::fs::create_dir_all(f.parent().unwrap_or(&root)).map_err(|e| e.to_string())?;
-        std::fs::write(&f, body).map_err(|e| e.to_string())?;
+        std::fs::write(&f, body.as_ref()).map_err(|e| e.to_string())?;
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(*mode)).map_err(|e| e.to_string())?;
     }
     let out = cache().join(format!("{package}_{version}_all.deb"));
@@ -120,7 +125,7 @@ fn build_with(package: &str, version: &str, about: &str, depends: &str, files: &
 /// packages turn on (`units`), so nothing new starts with the PC until the person turns it on in the app.
 pub fn get_from_debian(name: &str, about: &str, depends: &str, units: &[&str]) -> Result<(), String> {
     let off: String = units.iter().map(|u| format!("systemctl disable --now {u} 2>/dev/null || true\n")).collect();
-    let deb = build_with(name, "1", about, depends, &[], &off)?;
+    let deb = build_with::<String>(name, "1", about, depends, &[], &off)?;
     install(&deb)
 }
 
