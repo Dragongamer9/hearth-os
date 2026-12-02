@@ -312,7 +312,8 @@ PanelWindow {
 
     // ---- drawing
     readonly property bool big: ring === "windows" || items.length > 9
-    readonly property real size: Math.min(width, height) * (big ? 0.76 : 0.66)
+    // the ring, its names and the hints under it fit above the dock on a 1280x720 handheld (1920x1080 at 150%) too
+    readonly property real size: Math.min(Math.min(width, height) * (big ? 0.76 : 0.66), height - 200)
 
     // the icons, drawn as the mockup's: stroked lines in the text colour, the accent's ink when lit
     readonly property var paths: ({
