@@ -26,7 +26,16 @@
       "search",
       "desktops",
       "activity",
-      "window"
+      "window",
+      "tray",
+      "background",
+      "privacy",
+      "printers",
+      "disks",
+      "discord",
+      "keyboard",
+      "layout",
+      "bluetooth"
     ]
   },
   "panels": [],

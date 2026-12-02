@@ -53,7 +53,7 @@ run_one() {
   if [ "$lay" = firehold ]; then
     # Firehold merged into Mantel: its Desk layout as hearth-layout apply puts it in place (layouts/firehold.json)
     printf '{"look":"%s","mode":"%s","screenOffMinutes":0,"layout":"firehold","barStyle":"bar","dockFloat":"on","dockStyle":"floating","gameModeAt":"before-status"}\n' "$look" "$mode" >"$HOME/.local/share/nimbus/desktop.json"
-    printf '{"items":{"start":["menu","appname","appmenus"],"end":["jobs","network","volume","battery","notifications"],"hidden":["search","desktops","activity","window"]}}\n' >"$HOME/.config/nimbus/bar.json"
+    printf '{"items":{"start":["menu","appname","appmenus"],"end":["jobs","network","volume","battery","notifications"],"hidden":["search","desktops","activity","window","tray","background","privacy","printers","disks","discord","keyboard","layout","bluetooth"]}}\n' >"$HOME/.config/nimbus/bar.json"
   fi
   printf '{"pins":["hearth-test-files","hearth-test-web","foot"]}\n' >"$HOME/.config/nimbus/desk.json"
   printf '[Desktop Entry]\nType=Application\nName=Hearth Files\nExec=foot\nIcon=system-file-manager\n' >"$HOME/.local/share/applications/hearth-test-files.desktop"
