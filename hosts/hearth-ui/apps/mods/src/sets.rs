@@ -144,7 +144,7 @@ pub fn install_nexus(inst_id: &str, game_key: &str, domain: &str, slug: &str) ->
     Ok(if by_hand.is_empty() {
         format!("{name}: a new profile \"{profile}\", and its {queued} mods are downloading; each goes in as it finishes.")
     } else {
-        format!("{name}: a new profile \"{profile}\". {queued} mods are downloading; {} need Mod Manager Download on their page (Nexus Mods without Premium): Next file › opens each.", by_hand.len())
+        format!("{name}: a new profile \"{profile}\". {queued} mods are downloading; {} need one press each on their page (Nexus Mods without Premium): the first is open, and each next one opens as the last goes in.", by_hand.len())
     })
 }
 

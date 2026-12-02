@@ -125,6 +125,8 @@ pub struct World {
     pub f34_free_gb: u64,
     /// A TTW download Hearth caught (Hearth Browser's downloads, or the one you picked).
     pub mpi: Option<PathBuf>,
+    /// Signed in to Nexus Mods: Get fetches every required mod by itself (get_all).
+    pub signed_in: bool,
 }
 
 impl World {
@@ -437,10 +439,12 @@ pub fn look() -> World {
     };
     w.reqs = REQS.iter().map(|r| (r.chip, there(r), r.url)).collect();
     let f4se = there(&REQS[1]) && there(&REQS[2]);
-    w.f34.push(Need { ok: f4se, text: "Fallout 4 Script Extender (F4SE) and its Address Library".into(), sub: String::new(), right: if f4se { "put in by Hearth".into() } else { String::new() }, get: if f4se { None } else { Some(Act::Open(if there(&REQS[1]) { REQS[2].url } else { REQS[1].url }.into())) } });
+    w.signed_in = hearth_gaming::nexus::account().is_some();
+    let signed = w.signed_in;
+    w.f34.push(Need { ok: f4se, text: "Fallout 4 Script Extender (F4SE) and its Address Library".into(), sub: String::new(), right: if f4se { "put in by Hearth".into() } else { String::new() }, get: if f4se { None } else if signed { Some(Act::GetAll("f34")) } else { Some(Act::Open(if there(&REQS[1]) { REQS[2].url } else { REQS[1].url }.into())) } });
     let nexus: Vec<&(&str, bool, &str)> = w.reqs.iter().filter(|r| r.0 != "ReShade").collect();
     let got = nexus.iter().filter(|r| r.1).count();
-    w.f34.push(Need { ok: got == nexus.len(), text: format!("{} required mods across the three games", nexus.len()), sub: " · from Nexus Mods".into(), right: format!("{got} of {}", nexus.len()), get: nexus.iter().find(|r| !r.1).map(|r| Act::Open(r.2.into())) });
+    w.f34.push(Need { ok: got == nexus.len(), text: format!("{} required mods across the three games", nexus.len()), sub: " · from Nexus Mods".into(), right: format!("{got} of {}", nexus.len()), get: nexus.iter().find(|r| !r.1).map(|r| if signed { Act::GetAll("f34") } else { Act::Open(r.2.into()) }) });
     let zip = installer_zip();
     let have_zip = zip.is_file();
     w.f34.push(Need { ok: true, text: "The Fallout 34 installer".into(), sub: format!(" · {F34_VERSION}, hosted by Hearth with Cobalt's permission"), right: if have_zip { "downloaded".into() } else { format!("{} MB, fetched by itself", F34_SIZE / 1_000_000) }, get: None });
@@ -490,6 +494,9 @@ pub enum Act {
     Looked(Box<World>),
     Said(Result<String, String>),
     HowIn,
+    /// Signed in: every required mod fetched and installed by itself, then the conversion starts (the owner, Dec 2)
+    GetAll(&'static str),
+    GotAll(Result<String, String>),
 }
 
 impl Default for Act {
@@ -1112,7 +1119,33 @@ fn walk_named(dir: &Path, name: &str, depth: u8) -> Option<PathBuf> {
 pub fn update(a: &mut App, act: Act) -> Task<Msg> {
     let refresh = || Task::perform(back::work(look), |w| Msg::Conv(Act::Looked(Box::new(w))));
     match act {
-        Act::Looked(w) => a.conv = *w,
+        Act::Looked(w) => {
+            a.conv = *w;
+            // Get everything (signed in): once every required mod is in, the conversion starts by itself
+            let auto = back::read_own("conv-auto.json");
+            for id in ["f34", "ttw"] {
+                if auto[id] == true && a.conv.ready(id) && !matches!(a.conv.st(id)["state"].as_str(), Some("running") | Some("paused") | Some("done")) {
+                    let mut v = auto.clone();
+                    v[id] = json!(false);
+                    let _ = back::write_own("conv-auto.json", &v);
+                    a.said = "Everything it needs is in: starting.".into();
+                    return Task::perform(back::work(move || start(id, false)), |r| Msg::Conv(Act::Said(r)));
+                }
+            }
+        }
+        Act::GetAll(id) => {
+            a.said = "Getting every mod it needs from Nexus Mods…".into();
+            return Task::perform(back::work(move || get_all(id)), |r| Msg::Conv(Act::GotAll(r)));
+        }
+        Act::GotAll(r) => {
+            a.sets_pending = crate::sets::pending();
+            a.said = r.unwrap_or_else(|e| e);
+            // without Nexus Premium: the first file's page opens by itself (each next one opens as the last goes in)
+            if let Some(u) = crate::sets::next_by_hand() {
+                let _ = hearth_gaming::guided::open_in_browser(&u);
+            }
+            return refresh_task();
+        }
         Act::Said(r) => {
             a.said = r.unwrap_or_else(|e| e);
             return refresh();
@@ -1182,6 +1215,101 @@ pub fn update(a: &mut App, act: Act) -> Task<Msg> {
         }
     }
     Task::none()
+}
+
+/// Nexus Mods' game and mod from a mod page's address ("https://www.nexusmods.com/fallout4/mods/64880?tab=files").
+fn nexus_of(url: &str) -> Option<(String, u64)> {
+    let rest = url.split("nexusmods.com/").nth(1)?;
+    let mut parts = rest.split('/');
+    let domain = parts.next()?.to_string();
+    if parts.next()? != "mods" {
+        return None;
+    }
+    let id = parts.next()?.split(['?', '#']).next()?.parse().ok()?;
+    Some((domain, id))
+}
+
+/// A mod's main file: the newest in its Main files (else the newest that isn't old or archived).
+fn main_file(key: &str, domain: &str, mod_id: u64) -> Result<(u64, String), String> {
+    let v = hearth_gaming::nexus::files(key, domain, mod_id)?;
+    let files = v["files"].as_array().cloned().unwrap_or_default();
+    let newest = |cat: Option<&str>| {
+        files
+            .iter()
+            .filter(|f| match cat {
+                Some(c) => f["category_name"].as_str() == Some(c),
+                None => !matches!(f["category_name"].as_str(), Some("OLD_VERSION") | Some("ARCHIVED") | Some("DELETED")),
+            })
+            .max_by_key(|f| f["uploaded_timestamp"].as_u64().unwrap_or(0))
+            .cloned()
+    };
+    let f = newest(Some("MAIN")).or_else(|| newest(None)).ok_or_else(|| format!("No file to download on mod {mod_id}"))?;
+    Ok((f["file_id"].as_u64().unwrap_or(0), f["name"].as_str().unwrap_or("").to_string()))
+}
+
+/// Signed in to Nexus Mods (the owner, Dec 2: "it should automatically download each mod it needs and start up the
+/// conversion"): every required mod that isn't here is downloaded and goes into its own game as it finishes (the same
+/// queue as a Collection's, sets.rs), and the conversion starts by itself once everything is in (Act::Looked). Nexus
+/// Mods lets an app download by itself only with Premium; without it each file's page opens in turn for its one
+/// Mod Manager Download press, and the next opens as soon as the last one goes in.
+pub fn get_all(id: &'static str) -> Result<String, String> {
+    let acct = hearth_gaming::nexus::account().ok_or_else(|| "Sign in to Nexus Mods first (Accounts): then everything it needs downloads by itself.".to_string())?;
+    let w = look();
+    let mut all = back::read_own("sets.json");
+    if !all.is_object() {
+        all = json!({});
+    }
+    let (mut queued, mut by_hand, mut other) = (0usize, 0usize, Vec::new());
+    for (i, r) in REQS.iter().enumerate() {
+        if w.reqs.get(i).map(|x| x.1).unwrap_or(true) {
+            continue;
+        }
+        let Some((domain, mid)) = nexus_of(r.url) else {
+            other.push(r.chip);
+            continue;
+        };
+        let g = match r.game {
+            "fo3" => &w.fo3,
+            "fnv" => &w.fnv,
+            _ => &w.fo4,
+        };
+        let Some(g) = g else { continue };
+        let (fid, fname) = main_file(&acct.key, &domain, mid)?;
+        let k = format!("conv-{id}-{}", r.game);
+        if !all[&k].is_object() {
+            all[&k] = json!({"set": if id == "f34" { "Fallout 34" } else { "Tale of Two Wastelands" }, "inst": g.inst.clone().unwrap_or_default(), "game": g.key, "profile": "", "files": [], "byHand": []});
+        }
+        if all[&k]["files"].as_array().map(|f| f.iter().any(|x| x["modId"] == json!(mid) && x["fileId"] == json!(fid))).unwrap_or(false) {
+            continue;
+        }
+        if let Some(f) = all[&k]["files"].as_array_mut() {
+            f.push(json!({"modId": mid, "fileId": fid, "name": if fname.is_empty() { r.name.to_string() } else { fname }, "installed": false}));
+        }
+        match crate::sync::nexus_get(domain.clone(), mid, fid, g.key.clone()) {
+            Ok(_) => queued += 1,
+            Err(_) => {
+                by_hand += 1;
+                if let Some(l) = all[&k]["byHand"].as_array_mut() {
+                    l.push(json!(hearth_gaming::nexus::files_page(&domain, mid, Some(fid))));
+                }
+            }
+        }
+    }
+    back::write_own("sets.json", &all)?;
+    let mut auto = back::read_own("conv-auto.json");
+    if !auto.is_object() {
+        auto = json!({});
+    }
+    auto[id] = json!(true);
+    back::write_own("conv-auto.json", &auto)?;
+    let mut said = if queued + by_hand == 0 { "Every Nexus mod it needs is already here or on its way.".to_string() } else { format!("{queued} mods downloading; each goes into its game as it finishes, and the conversion starts by itself when everything's in.") };
+    if by_hand > 0 {
+        said = format!("{said} {by_hand} need one press each on their page (Nexus Mods without Premium): the first is open, and the next opens as each one goes in.");
+    }
+    if !other.is_empty() {
+        said = format!("{said} Not on Nexus Mods: {} (Get on its chip).", other.join(", "));
+    }
+    Ok(said)
 }
 
 pub fn refresh_task() -> Task<Msg> {

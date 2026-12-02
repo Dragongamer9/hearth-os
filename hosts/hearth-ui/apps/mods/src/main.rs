@@ -85,6 +85,8 @@ fn page_named(s: &str) -> Option<Page> {
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    /// The window's size as iced reports it (with the zoom in use)
+    Win(iced::Size),
     Describe(hearth_ui::describe::DMsg),
     /// Whole-game conversions (conv.rs)
     Conv(conv::Act),
@@ -265,6 +267,11 @@ pub struct App {
     pub describe: hearth_ui::describe::Describe,
     pub p: Pal,
     pub tv: bool,
+    /// The window's size before the controller view's zoom (logical, at the system's scale), and the zoom in use: the
+    /// controller view is laid out for at least 1600x900 and shrunk to fit a smaller screen as a whole, so nothing is
+    /// ever cut off on a handheld (the owner, Dec 2: "some things still getting cut off").
+    pub base: iced::Size,
+    pub zoom_used: f32,
     /// Opened full screen (Game Mode, --fullscreen / --tv): the controller view stays; otherwise it switches by itself
     pub tv_fixed: bool,
     pub page: Page,
@@ -358,6 +365,8 @@ impl App {
             describe: hearth_ui::describe::Describe::new("mods", "Mod Manager").with_pages(BLOCKS).with_kit(&KIT),
             p: hearth_ui::theme::load(),
             tv,
+            base: iced::Size::ZERO,
+            zoom_used: 1.0,
             tv_fixed: tv,
             page,
             games: Vec::new(),
@@ -526,6 +535,27 @@ impl App {
     }
 }
 
+/// The controller view's zoom: 1 where the window is at least 1600x900, else the whole view shrunk to fit (no less
+/// than 0.6); the mouse view is never zoomed.
+pub fn zoom_for(a: &App) -> f32 {
+    if !a.tv || a.base.width <= 0.0 || a.base.height <= 0.0 {
+        return 1.0;
+    }
+    (a.base.width / 1600.0).min(a.base.height / 900.0).clamp(0.6, 1.0)
+}
+
+/// Every message, then the zoom iced will use next (so a size it reports can be turned back into the window's own).
+fn update_zoomed(a: &mut App, m: Msg) -> Task<Msg> {
+    if let Msg::Win(sz) = m {
+        a.base = iced::Size::new(sz.width * a.zoom_used, sz.height * a.zoom_used);
+        a.zoom_used = zoom_for(a);
+        return Task::none();
+    }
+    let t = update(a, m);
+    a.zoom_used = zoom_for(a);
+    t
+}
+
 fn update(a: &mut App, m: Msg) -> Task<Msg> {
     match m {
         Msg::Describe(dm) => {
@@ -535,6 +565,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return a.describe.update(dm).map(Msg::Describe);
         }
         Msg::Conv(act) => return conv::update(a, act),
+        Msg::Win(_) => {}
         Msg::Theme => a.p = hearth_ui::theme::load(),
         Msg::Pad(b) => {
             use pad::Button as B;
@@ -641,13 +672,19 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.sets_pending = sets::pending();
             if let Some(w) = w {
                 a.said = w;
+                // without Nexus Premium: the next file's page opens by itself as soon as the last one went in (the owner,
+                // Dec 2: a set downloads everything it needs by itself)
+                if let Some(u) = sets::next_by_hand() {
+                    let _ = hearth_gaming::guided::open_in_browser(&u);
+                    a.said = format!("{} The next file's page is open: press Mod Manager Download.", a.said);
+                }
                 return a.reload_detail();
             }
         }
         Msg::SetNext => match sets::next_by_hand() {
             Some(u) => {
                 let _ = hearth_gaming::guided::open_in_browser(&u);
-                a.said = "Its page is open: press Mod Manager Download, then Next file › for the one after.".into();
+                a.said = "Its page is open: press Mod Manager Download, the next one opens by itself once it's in.".into();
             }
             None => a.said = "No more files to press for.".into(),
         },
@@ -699,11 +736,18 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             );
         }
         Msg::FwDone(r, st) => {
+            let from_set = st.is_null();
             if !st.is_null() {
                 a.fw = st;
             }
             a.sets_pending = sets::pending();
             a.said = r.unwrap_or_else(|e| e);
+            // a Collection without Nexus Premium: its first file's page opens by itself (then each next one, SetsIn)
+            if from_set && a.sets_pending {
+                if let Some(u) = sets::next_by_hand() {
+                    let _ = hearth_gaming::guided::open_in_browser(&u);
+                }
+            }
         }
         Msg::Detail(d) => {
             if d.key == a.pick || a.game().map(|g| g.key == d.key).unwrap_or(false) {
@@ -2068,7 +2112,16 @@ fn studio_values(a: &App) {
 }
 
 fn subscription(a: &App) -> Subscription<Msg> {
-    let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(pad::presses).map(Msg::Pad), hearth_ui::focus::watch()];
+    let mut s = vec![
+        Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
+        Subscription::run(pad::presses).map(Msg::Pad),
+        hearth_ui::focus::watch(),
+        iced::event::listen_with(|e, _, _| match e {
+            iced::Event::Window(iced::window::Event::Resized(sz)) => Some(Msg::Win(sz)),
+            iced::Event::Window(iced::window::Event::Opened { size, .. }) => Some(Msg::Win(size)),
+            _ => None,
+        }),
+    ];
     // only while the controller view is up by itself: the mouse, touch or a key brings the desktop layout back
     if a.tv && !a.tv_fixed {
         s.push(iced::event::listen_with(|e, _, _| match e {
@@ -2111,7 +2164,7 @@ fn main() -> iced::Result {
     let _ = std::fs::write(hearth_gaming::mods_app::pid_file(), std::process::id().to_string());
     hearth_gaming::mods_app::become_worker();
     let w = app::window("hearth-mods", (1600.0, 960.0), (1024.0, 640.0));
-    iced::application(App::new, update, view).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+    iced::application(App::new, update_zoomed, view).scale_factor(|a: &App| a.zoom_used).title(|_: &App| "Mod Manager".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
 }
 
 /// The whole sets' cards for your games (sets.rs), off the window's thread.
