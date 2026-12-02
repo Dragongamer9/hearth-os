@@ -123,8 +123,13 @@ fn blocker(c: &Value) -> String {
     if gb(c, "nvidia") && !gb(c, "hearthKey") {
         return "This PC's Nvidia driver isn't signed with a key Epic trusts yet: with these options (and Secure Boot) it wouldn't load and the screen would fall back to a basic driver. Hearth's own signing key fixes this in a coming Hearth OS update.".into();
     }
+    String::new()
+}
+
+/// What stops working (but doesn't stop the PC) until Hearth's key is in: the Legion Go's power limits (acpi_call).
+fn caveat(c: &Value) -> String {
     if gb(c, "acpiCall") && !gb(c, "hearthKey") {
-        return "This handheld's power limits use a driver (acpi_call) that isn't signed with a key Epic trusts yet: it wouldn't load. Hearth's own signing key fixes this in a coming Hearth OS update.".into();
+        return "With Secure Boot on, this handheld's custom power limits (TDP) stop working until Hearth's own signing key is in (acpi_call isn't signed yet). Games, Fortnite included, still run at the handheld's own power modes.".into();
     }
     String::new()
 }
@@ -264,6 +269,10 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
     }
     let unsigned = gb(c, "unsigned");
     v.push(r(G::Shield, format!("{}  Signed drivers only", tick(!unsigned)), if unsigned { "A driver that isn't signed is loaded now" } else { "Every driver loaded is signed" }).indent().view(&p));
+    let cv = caveat(c);
+    if !cv.is_empty() {
+        v.push(r(G::Info, "Power limits", cv).chip("Note", Chip::Warn).view(&p));
+    }
     let b = blocker(c);
     if !b.is_empty() {
         v.push(r(G::Info, "Not on this PC yet", b.clone()).chip("Waiting", Chip::Warn).view(&p));
