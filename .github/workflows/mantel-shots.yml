@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text']
     paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
@@ -56,7 +56,7 @@ jobs:
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"
           for s in "${list[@]}"; do
-            case "$s" in ''|'#'*) continue ;; esac
+            case "$s" in ''|'#'*|'@'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
             # hh-…: as on a 1920x1080 handheld (the ROG Ally, Legion Go S) at the 150% Hearth gives it
             case "$name" in hh-*) wlr-randr --output HEADLESS-1 --scale 1.5 ;; *) wlr-randr --output HEADLESS-1 --scale 1 ;; esac; sleep 1
@@ -67,6 +67,25 @@ jobs:
             echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"
             ipc ring close; sleep 1
           done
+          # @im: the keyboard under the text's input method on labwc (hearth-labwc-im): a GTK text field, where the
+          # helper says its text cursor is, and text typed into it through the input method
+          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+            dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
+            bash hosts/linux/desktop/labwc-helpers/build.sh /tmp/im > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
+            /tmp/im/hearth-labwc-im > shots/im.log 2>&1 &
+            sleep 2
+            zenity --entry --title "Rename" --text "Rename the folder" --entry-text "Truck consol" >/dev/null 2>&1 &
+            sleep 5
+            python3 - <<'PY' > shots/im-probe.txt 2>&1 || true
+          import socket, os, time
+          s = socket.socket(socket.AF_UNIX); s.connect(os.environ['XDG_RUNTIME_DIR'] + '/hearth/im.sock'); f = s.makefile('rw')
+          def ask(c):
+              f.write(c + '\n'); f.flush(); return f.readline().strip()
+          print('S', ask('S')); print('P', ask('P')); print('T', ask('T e%20%C3%A9%20%E2%9C%93')); time.sleep(1)
+          PY
+            echo "::notice title=IM::$(tr '\n' ' ' < shots/im-probe.txt) | $(tr '\n' ' ' < shots/im.log | cut -c1-300)"
+            grim shots/im-typed.png || true
+          fi
           cp "$XDG_RUNTIME_DIR/nimbus-shell.log" shots/shell.log 2>/dev/null || true
           grep -E "qml:[0-9]+|Error|error:|TypeError|ReferenceError|is not defined|Cannot" shots/shell.log | grep -v "locale" | head -12 | while read -r l; do echo "::warning title=SHELL::$(printf '%s' "$l" | cut -c1-300)"; done || true
           # The shell didn't load: that's a failure (a QML error there would leave a desktop without its shell)
