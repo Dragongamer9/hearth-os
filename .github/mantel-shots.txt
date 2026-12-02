@@ -2,4 +2,4 @@ hh-ring-main=ring at main 0
 hh-ring-windows=ring at windows 0
 hh-ring-quick=ring at quick 0
 hh-ring-apps=ring at apps 0
-# handheld
+# handheld 2
