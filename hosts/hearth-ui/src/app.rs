@@ -12,6 +12,7 @@ pub const INTER: Font = Font::with_name("Inter");
 /// Also picks how the app draws (renderer), before iced starts: every app's builder calls this before `.run()`.
 pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settings {
     renderer(app_id);
+    let _ = APP_ID.set(app_id.to_string());
     window::Settings {
         size: Size::new(size.0, size.1),
         min_size: Some(Size::new(min.0, min.1)),
@@ -103,9 +104,17 @@ static PICKED: OnceLock<&'static str> = OnceLock::new();
 static GPU_SEEN: AtomicBool = AtomicBool::new(false);
 static PANICKED: AtomicBool = AtomicBool::new(false);
 static MARK: OnceLock<String> = OnceLock::new();
+static APP_ID: OnceLock<String> = OnceLock::new();
+
+/// This app's Wayland app id (what app::window or app::renderer was given), for hearth-pad's socket (the controller
+/// view claims the controller while it shows: hearth_oss_kit_a::pad::claim).
+pub fn app_id() -> Option<&'static str> {
+    APP_ID.get().map(String::as_str)
+}
 
 /// How this app draws: "gpu" (wgpu, falling back to tiny-skia by itself) or "cpu" (tiny-skia). Decided once.
 pub fn renderer(app_id: &str) -> &'static str {
+    let _ = APP_ID.set(app_id.to_string());
     PICKED.get_or_init(|| {
         leave_gamescope_layer();
         let (pick, why) = pick_renderer(app_id);

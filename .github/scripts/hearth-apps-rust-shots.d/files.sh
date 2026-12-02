@@ -80,6 +80,13 @@ run files-2-home hearth-files 0 "$BIN/hearth-files-app" --page home
 run files-3-thispc hearth-files 0 "$BIN/hearth-files-app" --page thispc
 run files-4-pictures-pane hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures" --view large --show tabs,pane,select
 run files-5-right-click hearth-files 0 "$BIN/hearth-files-app" "$H" --view details --show menu
+# The controller view (board controller-views/24-files): a folder (Pictures), This PC, then the folder at a handheld's
+# 1920x1080 at 150 % (1280 x 720 for the app)
+run files-tv-1-pictures hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures" --controller
+run files-tv-2-thispc hearth-files 0 "$BIN/hearth-files-app" --page thispc --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+run files-tv-3-handheld hearth-files 0 "$BIN/hearth-files-app" "$H/Pictures" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 run files-6-view-menu hearth-files 0 "$BIN/hearth-files-app" "$H" --view details --show view
 run files-7-properties hearth-files 0 "$BIN/hearth-files-app" "$H/Desktop" --view details --show props
 run files-8-cdrive hearth-files 0 "$BIN/hearth-files-app" --page c

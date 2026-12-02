@@ -23,6 +23,7 @@ pub mod sortdl;
 pub mod split;
 pub mod terminal;
 pub mod thumbs;
+pub mod tv;
 pub mod view;
 // Hearth's on-screen keyboard engine and its looks, shared with hearth-pad-host (the same files, not copies): the
 // Open / Save window draws the keyboard inside itself in Game Mode (pad.rs).

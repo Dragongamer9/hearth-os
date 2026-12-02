@@ -23,6 +23,7 @@ path = "src/chooser.rs"
 
 [dependencies]
 hearth-ui = { path = "../.." }
+hearth-oss-kit-a = { path = "../oss-kit-a" }
 # Pictures' thumbnails and the details pane's preview: decoded here, off the window's thread, and handed to iced as
 # pixels (so iced itself carries no picture formats).
 iced = { workspace = true, features = ["image-without-codecs"] }

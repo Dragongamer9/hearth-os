@@ -45,6 +45,9 @@ impl Look {
         let forced = if hearth_ui::app::flag("--controller") { Some(true) } else if hearth_ui::app::flag("--mouse") { Some(false) } else { None };
         let l = Look { on: forced.unwrap_or(false), fixed: forced.is_some(), toast: false, focus: 0 };
         pad::PAD_LOOK.store(l.on, std::sync::atomic::Ordering::Relaxed);
+        if l.on {
+            pad::claim(true);
+        }
         l
     }
 
@@ -54,6 +57,7 @@ impl Look {
         }
         self.on = on;
         pad::PAD_LOOK.store(on, std::sync::atomic::Ordering::Relaxed);
+        pad::claim(on);
         self.toast = on;
         if on {
             self.focus = 0;

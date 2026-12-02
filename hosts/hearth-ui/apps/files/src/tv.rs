@@ -1,0 +1,248 @@
+//! Hearth Files' controller view (the approved board docs/mockups/controller-views/24-files.png, checklist
+//! docs/mockups/checklists/controller-views.md): Home, This PC, Recent and Network, drawn with the shared kit
+//! (hearth_oss_kit_a::tv). Open a file or folder (A), select several (X), the file's own menu (Y: Open, Copy, Cut,
+//! Move to…, Rename, Delete and the rest, the same menu as a right-click), its questions (rename with the on-screen
+//! keyboard, delete?) answered with A and B, B back up. It switches on by itself when a controller is used and back
+//! with the mouse, touch or keys.
+
+use crate::app::{App, Msg, Overlay};
+use crate::model::{HOME_PAGE, THIS_PC};
+use hearth_oss_kit_a::pad::Button as P;
+use hearth_oss_kit_a::tv::{self, Did, Fit, Frame};
+use hearth_oss_kit_a::{rgb, size_words, E};
+use iced::widget::{column, text_input, Column};
+use iced::Task;
+
+const NAMES: [&str; 4] = ["Home", "This PC", "Recent", "Network"];
+/// The rename / new-name field, so the on-screen keyboard types into it.
+pub const FIELD: &str = "files-tv-field";
+
+fn network(a: &App) -> Vec<(String, String)> {
+    a.places.iter().filter(|n| n.kind == "network" && !n.path.is_empty()).map(|n| (n.label.clone(), n.path.clone())).collect()
+}
+
+fn rows(a: &App) -> usize {
+    match a.tv_page {
+        2 => a.recent.len(),
+        3 => network(a).len(),
+        _ => a.entries.len(),
+    }
+}
+
+pub fn press(a: &mut App, b: P) -> Task<Msg> {
+    let mut first = Task::none();
+    if a.look.pressed() {
+        first = tv::after(6, Msg::TvToastOff);
+    }
+    if !a.look.on {
+        return first;
+    }
+    // a menu or a question open: the D-pad moves in it, A picks or says yes, B closes it
+    if let Some(ov) = &a.overlay {
+        let r = match ov {
+            Overlay::Menu(m) => {
+                let n = m.items.len();
+                let ok: Vec<usize> = (0..n).filter(|i| !m.items[*i].sep && !m.items[*i].heading).collect();
+                let pos = ok.iter().position(|i| *i == a.tv_menu).unwrap_or(0);
+                match b {
+                    P::Up | P::Down if !ok.is_empty() => {
+                        a.tv_menu = ok[if b == P::Up { pos.saturating_sub(1) } else { (pos + 1).min(ok.len() - 1) }];
+                        hearth_ui::follow::follow()
+                    }
+                    P::A => {
+                        let i = a.tv_menu;
+                        crate::app::update(a, Msg::MenuPick(i))
+                    }
+                    P::B | P::Y => crate::app::update(a, Msg::MenuClose),
+                    _ => Task::none(),
+                }
+            }
+            Overlay::Input(_) => match b {
+                P::A => crate::app::update(a, Msg::DlgOk),
+                P::Y => {
+                    hearth_ui::run::open_keyboard();
+                    iced::widget::operation::focus(FIELD)
+                }
+                P::B => crate::app::update(a, Msg::DlgCancel),
+                _ => Task::none(),
+            },
+            _ => match b {
+                P::A => crate::app::update(a, Msg::DlgOk),
+                P::B => crate::app::update(a, Msg::DlgCancel),
+                _ => Task::none(),
+            },
+        };
+        return Task::batch([first, r]);
+    }
+    let n = rows(a);
+    let r = match tv::press(&mut a.look, b, a.tv_page, NAMES.len(), n) {
+        Did::Page(i) => {
+            a.tv_page = i;
+            match i {
+                0 => crate::app::update(a, Msg::Go(HOME_PAGE.into())),
+                1 => crate::app::update(a, Msg::Go(THIS_PC.into())),
+                _ => Task::none(),
+            }
+        }
+        Did::Close => crate::app::update(a, Msg::Close),
+        Did::Moved => {
+            if a.tv_page < 2 {
+                a.cur = a.look.focus;
+            }
+            hearth_ui::follow::follow()
+        }
+        Did::Press(b) => act(a, b),
+    };
+    Task::batch([first, r])
+}
+
+fn act(a: &mut App, b: P) -> Task<Msg> {
+    let f = a.look.focus;
+    match (a.tv_page, b) {
+        (0 | 1, P::A) => {
+            a.look.focus = 0;
+            a.activate(f)
+        }
+        (0 | 1, P::X) => {
+            if let Some(e) = a.entries.get(f) {
+                let p = e.path.clone();
+                if !a.marked.remove(&p) {
+                    a.marked.insert(p);
+                }
+            }
+            Task::none()
+        }
+        (0 | 1, P::Y) => {
+            a.cur = f;
+            a.open_menu(false);
+            a.tv_menu = match &a.overlay {
+                Some(Overlay::Menu(m)) => (0..m.items.len()).find(|i| !m.items[*i].sep && !m.items[*i].heading).unwrap_or(0),
+                _ => 0,
+            };
+            Task::none()
+        }
+        (0 | 1, P::Menu) => crate::menus::command(a, "paste"),
+        (2, P::A) => match a.recent.get(f).map(|e| if e.where_.is_empty() { e.path.clone() } else { e.where_.clone() }) {
+            Some(dir) => {
+                a.tv_page = 0;
+                a.look.focus = 0;
+                crate::app::update(a, Msg::Quick(dir))
+            }
+            None => Task::none(),
+        },
+        (3, P::A) => match network(a).get(f).map(|x| x.1.clone()) {
+            Some(path) => {
+                a.tv_page = 0;
+                a.look.focus = 0;
+                crate::app::update(a, Msg::Quick(path))
+            }
+            None => Task::none(),
+        },
+        (_, P::B) => {
+            a.look.focus = 0;
+            if a.tv_page >= 2 {
+                a.tv_page = 0;
+                return Task::none();
+            }
+            if !a.marked.is_empty() {
+                a.marked.clear();
+                return Task::none();
+            }
+            crate::app::update(a, Msg::Back)
+        }
+        _ => Task::none(),
+    }
+}
+
+type Parts<'a> = (E<'a, Msg>, Option<E<'a, Msg>>, Vec<(&'static str, &'static str)>);
+
+fn folder_page(a: &App, fit: Fit) -> Parts<'_> {
+    let p = a.p;
+    let name = a.listing.as_ref().map(|l| l.name.clone()).unwrap_or_else(|| if a.on_this_pc() { "This PC".into() } else { "Home".into() });
+    let mut c = Column::new().push(tv::label(&p, fit, &format!("{name} · {} items", a.entries.len())));
+    for (i, e) in a.entries.iter().enumerate() {
+        let picked = a.marked.contains(&e.path);
+        let sub = if e.dir { "Folder".to_string() } else { format!("{} · {}", size_words(e.size), hearth_ui::time::when(e.mtime)) };
+        c = c.push(tv::line2(&p, fit, a.look.focus == i, format!("{}{}", if e.dir { "▸ " } else { "" }, e.name), sub, tv::value(&p, fit, if picked { "✓ selected" } else { "" })));
+    }
+    if a.entries.is_empty() {
+        c = c.push(tv::words(&p, fit, if a.loading { "Looking…" } else { "Nothing here." }));
+    }
+    let cur = a.entries.get(a.look.focus);
+    let mut t = column![tv::label(&p, fit, &cur.map(|e| e.name.clone()).unwrap_or_default())].spacing(8.0);
+    for w in ["Open", "Copy", "Move to…", "Rename", "Delete"] {
+        t = t.push(tv::words(&p, fit, w));
+    }
+    t = t.push(tv::buttons(&p, fit, &[("A", "Open"), ("X", "Select")], Some(0)));
+    t = t.push(tv::words(&p, fit, format!("Y: its menu (all of these and more){}", if a.marked.is_empty() { String::new() } else { format!(" · {} selected", a.marked.len()) })));
+    (tv::list(c), Some(tv::tiles(vec![tv::tile(&p, fit, true, t)])), vec![("A", "Open"), ("X", "Select"), ("Y", "Menu")])
+}
+
+fn recent_page(a: &App, fit: Fit) -> Parts<'_> {
+    let p = a.p;
+    let mut c = Column::new().push(tv::label(&p, fit, "Recent"));
+    for (i, e) in a.recent.iter().enumerate() {
+        c = c.push(tv::line2(&p, fit, a.look.focus == i, e.name.clone(), e.where_.clone(), tv::value(&p, fit, e.opened.clone())));
+    }
+    (tv::list(c), None, vec![("A", "Go to it")])
+}
+
+fn network_page(a: &App, fit: Fit) -> Parts<'_> {
+    let p = a.p;
+    let mut c = Column::new().push(tv::label(&p, fit, "Network"));
+    let n = network(a);
+    for (i, (l, path)) in n.iter().enumerate() {
+        c = c.push(tv::line2(&p, fit, a.look.focus == i, l.clone(), path.clone(), tv::value(&p, fit, "")));
+    }
+    if n.is_empty() {
+        c = c.push(tv::words(&p, fit, "No shared folders found on your network."));
+    }
+    (tv::list(c), None, vec![("A", "Open it")])
+}
+
+/// The open menu or question, over the right side.
+fn overlay<'a>(a: &'a App, fit: Fit) -> Option<E<'a, Msg>> {
+    let p = a.p;
+    let ov = a.overlay.as_ref()?;
+    let inner: E<'a, Msg> = match ov {
+        Overlay::Menu(m) => {
+            let mut c = Column::new().spacing(4.0).push(tv::label(&p, fit, if m.title.is_empty() { "Menu" } else { &m.title }));
+            for (i, it) in m.items.iter().enumerate() {
+                if it.sep || it.heading {
+                    continue;
+                }
+                c = c.push(tv::line(&p, fit, a.tv_menu == i, it.label.clone(), tv::value(&p, fit, it.key.clone())));
+            }
+            c.push(tv::words(&p, fit, "A picks · B closes")).into()
+        }
+        Overlay::Input(inp) => {
+            let field = text_input("", &inp.text).id(FIELD).on_input(Msg::DlgText).on_submit(Msg::DlgOk).secure(inp.secret).size(fit.s(18.0)).padding(12.0);
+            column![tv::label(&p, fit, &inp.title), tv::item(&p, fit, true, field), tv::buttons(&p, fit, &[("A", inp.ok.as_str()), ("Y", "Keyboard")], Some(0)), tv::words(&p, fit, "B cancels")].spacing(10.0).into()
+        }
+        Overlay::Confirm(cf) => column![tv::label(&p, fit, &cf.title), tv::words(&p, fit, cf.text.clone()), tv::buttons(&p, fit, &[("A", cf.ok.as_str()), ("B", "Cancel")], Some(0))].spacing(10.0).into(),
+        _ => column![tv::label(&p, fit, "Open on the keyboard-and-mouse view"), tv::words(&p, fit, "A goes on · B closes it")].spacing(10.0).into(),
+    };
+    Some(tv::tiles(vec![tv::tile(&p, fit, true, inner)]))
+}
+
+pub fn view(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    tv::view(p, move |fit| {
+        let (left, right, hints) = match a.tv_page {
+            2 => recent_page(a, fit),
+            3 => network_page(a, fit),
+            _ => folder_page(a, fit),
+        };
+        let right = overlay(a, fit).or(right);
+        let sub = if a.on_home() {
+            "Home".to_string()
+        } else if a.on_this_pc() {
+            "This PC".to_string()
+        } else {
+            let home = hearth_ui::paths::home().display().to_string();
+            let rel = a.path.strip_prefix(&home).map(|r| format!("Home{}", r.replace('/', " › "))).unwrap_or_else(|| a.path.replace('/', " › "));
+            rel
+        };
+        Frame { mark: ("FI", rgb("#5ec8ff"), rgb("#2a7fb8")), name: "Hearth Files", sub, pages: tv::names(&NAMES), page: a.tv_page, left, right, hints, toast: a.look.toast, said: a.note.clone() }
+    })
+}

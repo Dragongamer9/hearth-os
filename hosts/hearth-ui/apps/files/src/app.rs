@@ -494,6 +494,10 @@ pub enum Msg {
     WinSize(f32, f32),
     DragOutReady(Option<(usize, usize)>),
     DragOut(crate::dragout::Out),
+    /// The controller view (tv.rs): a press, the mouse or touch, the notice going.
+    TvPad(hearth_oss_kit_a::pad::Button),
+    TvPointer,
+    TvToastOff,
 }
 
 /// What to do once hearth-files answered.
@@ -634,6 +638,11 @@ pub struct App {
     pub menu_targets: Vec<String>,
     /// The window's size (for dragging out: when the pointer leaves it).
     pub win: (f32, f32),
+    /// Which look shows: the controller view by itself when a controller is used (tv.rs; not in the Open / Save
+    /// window, whose controller is pad.rs's), its page, the menu row it's on.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
+    pub tv_menu: usize,
 }
 
 pub const SCROLL_ID: &str = "files-main";
@@ -751,7 +760,13 @@ impl App {
             drag_pending: None,
             menu_targets: vec![],
             win: (1180.0, 740.0),
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: 0,
+            tv_menu: 0,
         };
+        if s.picking() {
+            s.look = hearth_oss_kit_a::tv::Look { on: false, fixed: true, toast: false, focus: 0 };
+        }
         // CI's pictures: the wider left menu (as dragged past 200 px), shown, never saved.
         if s.show.split(',').any(|x| x == "widenav") {
             s.nav_w = 240.0;
@@ -2668,6 +2683,18 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
 
 fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
     match m {
+        Msg::TvPad(b) => return crate::tv::press(app, b),
+        Msg::TvPointer => {
+            app.look.pointer();
+            return Task::none();
+        }
+        Msg::TvToastOff => {
+            app.look.toast = false;
+            return Task::none();
+        }
+        _ => {}
+    }
+    match m {
         Msg::Theme => app.p = hearth_ui::theme::load(),
         Msg::Drag => return win::drag(),
         Msg::Maximize => return win::toggle_maximize(),
@@ -3292,8 +3319,11 @@ pub fn subscription(a: &App) -> Subscription<Msg> {
     let mut subs = vec![
         Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme),
         iced::keyboard::listen().map(Msg::Key),
+        Subscription::run(hearth_oss_kit_a::pad::presses).map(Msg::TvPad),
+        hearth_ui::focus::watch(),
         iced::event::listen_with(|ev, _status, _id| match ev {
             iced::Event::Window(iced::window::Event::FileDropped(p)) => Some(Msg::FileDropped(p)),
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. }) | iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::TvPointer),
             _ => None,
         }),
         // Drives plugged in or taken out (hearth-files watch --mounts: poll() on /proc/self/mounts, no cost at rest).

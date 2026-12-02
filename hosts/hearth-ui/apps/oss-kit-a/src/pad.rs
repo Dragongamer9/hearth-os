@@ -78,6 +78,32 @@ pub fn desk_in_use() -> bool {
     !recent(&CTRL_AT, 3000)
 }
 
+/// While the controller view shows, this app has the controller in Desktop Mode: hearth-pad (the desktop's controller
+/// helper) sends no pointer, clicks or keys over its window, so a press never does two things (its socket,
+/// <runtime dir>/hearth/pad.sock: {"claim": app id}, held while the connection stays open). Back to the keyboard-and-
+/// mouse look, it's given back ({"release": …}) and the helper's pointer works again. Nothing happens where there's no
+/// helper (Game Mode, CI).
+pub fn claim(on: bool) {
+    use std::io::Write;
+    static HELD: std::sync::Mutex<Option<std::os::unix::net::UnixStream>> = std::sync::Mutex::new(None);
+    let Some(id) = hearth_ui::app::app_id() else { return };
+    let Ok(mut held) = HELD.lock() else { return };
+    if on {
+        if held.is_some() {
+            return;
+        }
+        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() })));
+        if let Ok(mut s) = std::os::unix::net::UnixStream::connect(dir.join("hearth/pad.sock")) {
+            let _ = s.set_write_timeout(Some(std::time::Duration::from_millis(200)));
+            if s.write_all(format!("{{\"claim\": \"{id}\"}}\n").as_bytes()).is_ok() {
+                *held = Some(s);
+            }
+        }
+    } else if let Some(mut s) = held.take() {
+        let _ = s.write_all(format!("{{\"release\": \"{id}\"}}\n").as_bytes());
+    }
+}
+
 /// The controller was used (also from main.rs for a press it was told of).
 pub fn ctrl_used() {
     CTRL_AT.store(now_ms(), Ordering::Relaxed);

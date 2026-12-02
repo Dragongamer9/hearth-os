@@ -219,6 +219,9 @@ fn second_pane(a: &App) -> El<'_> {
 }
 
 pub fn view(a: &App) -> El<'_> {
+    if a.look.on {
+        return crate::tv::view(a);
+    }
     let p = a.p;
     let picking = a.picking();
     let mut col = Column::new();
