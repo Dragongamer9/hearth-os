@@ -284,6 +284,45 @@ main.dm[hidden] { display:none; }
 .nums { display:flex; gap:1.2em; flex-wrap:wrap; color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; }
 .logbox { white-space:pre-wrap; font-family:ui-monospace, monospace; font-size:.72em; max-height:50vh; overflow:auto; background:var(--bg2); border-radius:min(10px, var(--corner, 10px)); padding:.6em; user-select:text; -webkit-user-select:text; }
 @media (max-width: 760px) { .pane { grid-template-columns:1fr; } }
+/* The USB maker's controller view (hearth-os docs/mockups/controller-views/35-usb-maker.png): on by itself when a
+   controller is used here, back with the mouse or touch; ?tv=1 keeps it (pictures). */
+.tvh, .tvf, .tvcredit { display:none; }
+body.tv { font-size:clamp(17px, .95vw + 6px, 26px); }
+body.tv header.mb, body.tv footer.sb { display:none; }
+body.tv .tvh { display:flex; align-items:center; gap:.9em; padding:1.1em calc(var(--gut) * 1.4) .8em; }
+.tvmark { display:inline-grid; place-items:center; width:2.4em; height:2.4em; border-radius:.55em; background:linear-gradient(135deg, #5aa9ff, #2f6fd6); color:#fff; font-weight:800; font-size:.95em; }
+.tvname b { display:block; font-size:1.45em; } .tvname small { color:var(--muted); font-size:.8em; }
+.tvh .sp { flex:1; }
+.tvtabs { display:flex; gap:.35em; align-items:center; }
+.tvtabs .lbrb { display:inline-grid; place-items:center; min-width:2.2em; height:1.5em; border-radius:.4em; background:#f1e9e2; color:#1a1210; font-size:.62em; font-weight:800; }
+.tvtabs button { padding:.35em .9em; border-radius:99px; color:var(--muted); font-weight:650; background:none; border:0; font:inherit; font-weight:650; cursor:pointer; }
+.tvtabs button.on { background:var(--ember); color:#1a1210; }
+body.tv .tvf { display:flex; align-items:center; gap:1.4em; padding:.85em calc(var(--gut) * 1.4); background:rgba(0,0,0,.45); font-size:.85em; }
+.tvf b { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; padding:0 .3em; border-radius:99px; background:#f1e9e2; color:#1a1210; font-size:.8em; margin-right:.4em; }
+.tvf span:first-child b { background:var(--ember); }
+.tvf .sp { flex:1; }
+body.tv .tvcredit { display:block; position:fixed; right:calc(var(--gut) * 1.4); bottom:3.9em; font-size:.45em; color:var(--muted); }
+body.tv .usb { padding:0 calc(var(--gut) * 1.4) .8em; }
+.tvsplit { display:grid; grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); gap:1.1em; height:100%; min-height:0; }
+.tvcol { display:flex; flex-direction:column; gap:1em; min-height:0; }
+.tvp { background:var(--panel); border:1px solid var(--line); border-radius:1em; padding:1em 1.2em; min-height:0; overflow:auto; }
+.tvp.grow { flex:1; }
+.tvp .cap { text-transform:uppercase; letter-spacing:.06em; font-size:.66em; color:var(--muted); margin:0 0 .7em; }
+.tvr { display:flex; align-items:center; gap:.8em; width:100%; min-height:3.1em; padding:.55em 1em; border-radius:.6em; background:var(--panel2, var(--bg2)); border:0; color:inherit; font:inherit; text-align:left; margin-bottom:.45em; cursor:pointer; }
+.tvr .n { flex:1; } .tvr .v { color:var(--muted); font-size:.82em; }
+.tvr.dim .n { color:var(--muted); }
+.tvr .dico { width:1.8em; height:1.8em; border-radius:.4em; display:grid; place-items:center; background:linear-gradient(135deg, #e0603a, #b83a3a); color:#fff; }
+.tvr.dim .dico { background:#4a4440; }
+.tvr .dico svg { width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:1.8; }
+.tvb { font-size:.62em; font-weight:800; letter-spacing:.05em; padding:.3em .6em; border-radius:.35em; background:var(--bg2); color:var(--muted); }
+.tvb.lit { color:var(--ember); }
+body.tv .tvr.f:focus { outline:none; box-shadow:0 0 0 3px var(--ember); background:color-mix(in srgb, var(--ember) 14%, var(--panel)); }
+.tvtext { color:var(--muted); line-height:1.5; margin:.1em 0 .9em; font-size:.9em; }
+.tvbtns { display:grid; grid-template-columns:1fr 1fr; gap:.7em; }
+.tvbtns .btn { justify-content:center; min-height:3em; font-weight:650; }
+.btn .hint { display:inline-grid; place-items:center; min-width:1.6em; height:1.6em; border-radius:50%; background:#f1e9e2; color:#1a1210; font-size:.8em; margin-right:.4em; }
+.btn.primary .hint { background:#1a1210; color:var(--ember); }
+.tvkv { display:grid; grid-template-columns:auto 1fr; gap:.55em 1.2em; font-size:.9em; } .tvkv dt { font-weight:650; } .tvkv dd { margin:0; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -300,6 +339,7 @@ main.dm[hidden] { display:none; }
     <span class="sp"></span>
     <span class="note">Nothing changes until you confirm it</span>
   </header>
+  <header class="tvh" id="tvh"><span class="tvmark">US</span><span class="tvname"><b>Hearth USB maker</b><small>Make a Hearth OS or Recovery USB from this PC</small></span><span class="sp"></span><span class="tvtabs" id="tvtabs"></span></header>
   <main class="dm">
     <section class="vl" aria-label="Volumes">
       <div class="cols vh"><span>Volume</span><span>Layout</span><span>Type</span><span>File system</span><span>Status</span><span>Capacity</span><span>Free space</span><span>% Free</span></div>
@@ -319,6 +359,8 @@ main.dm[hidden] { display:none; }
     </section>
   </main>
   <section class="usb" id="usb" hidden></section>
+  <span class="tvcredit"><b>Hearth USB maker</b> · the controller view · switches by itself when a controller is used · the mouse or touch switches back</span>
+  <footer class="tvf" id="tvf"></footer>
   <footer class="sb"><span id="status">Looking at the drives…</span><span class="sp"></span><span id="hint"></span><span id="sum"></span></footer>
 </div>
 <div id="menu"></div>
@@ -660,6 +702,7 @@ function back() {
   if (sharedOsk() && HearthOSK.isOpen()) { HearthOSK.close(); return; }
   if (oskTarget) { closeOsk(); return; }
   if ($('#menu').firstChild) { closeMenu(); return; }
+  if (tvBoard() && U.tvPage && !$('#layer').firstChild) { U.tvPage = 0; renderUsb(); focusFirstUsb(); return; }
   if (S.view === 'usb' && !$('#layer').firstChild) { usbBack(); return; }
   const dlg = $('#layer').firstChild;
   if (dlg) { if (!dlg.dataset.locked) closeDialog(); return; }
@@ -1232,12 +1275,12 @@ function pad() {
   const pads = HearthGamepad.pads();
   const now = performance.now();
   if (sharedOsk() && HearthOSK.isOpen()) { for (const k in held) held[k] = now; return; }
-  const state = { up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, lb: false, rb: false, start: false };
+  const state = { up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, lb: false, rb: false, start: false, view: false };
   for (const g of pads) {
     const bt = i => g.buttons[i]?.pressed;
     const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
     state.up ||= bt(12) || ay < -.6; state.down ||= bt(13) || ay > .6; state.left ||= bt(14) || ax < -.6; state.right ||= bt(15) || ax > .6;
-    state.a ||= bt(0); state.b ||= bt(1); state.x ||= bt(2); state.y ||= bt(3); state.lb ||= bt(4); state.rb ||= bt(5); state.start ||= bt(9);
+    state.a ||= bt(0); state.b ||= bt(1); state.x ||= bt(2); state.y ||= bt(3); state.lb ||= bt(4); state.rb ||= bt(5); state.start ||= bt(9); state.view ||= bt(8);
   }
   if (!state.a) holdEnd('pad');
   for (const [k, on] of Object.entries(state)) {
@@ -1248,10 +1291,13 @@ function pad() {
     if (!(first || (repeat && ['up','down','left','right'].includes(k)))) continue;
     if (!S.pad) { S.pad = true; document.body.classList.add('pad'); }
     lastPadMove = now;
+    if (S.view === 'usb' && !tvOn() && !$('#layer').firstChild) { tvSet(true); continue; }
+    if (tvBoard() && !$('#layer').firstChild && (k === 'lb' || k === 'rb' || k === 'x' || k === 'y')) { tvKey(k); continue; }
     if (k === 'a') choose(); else if (k === 'b') back();
     else if (k === 'y') { if (!$('#layer').firstChild && !$('#menu').firstChild) { if (S.view === 'usb') usbRefresh(); else { lastJson = ''; load(false); } } }
     else if (k === 'lb' || k === 'rb') { if (S.view === 'usb' && !$('#layer').firstChild) usbTab(k === 'rb' ? 1 : -1); else if ($('#layer .dlg[data-props]')) propTab(k === 'rb' ? 1 : -1); }
     else if (k === 'x') { if (S.view === 'usb' && U.step === 'run') usbClick({ dataset: { u: 'cancel' } }); else actions(); }
+    else if (k === 'view') { if (tvOn() && !$('#layer').firstChild) menuPick('quit'); }
     else if (k === 'start') { if (S.view !== 'usb' && !$('#layer').firstChild) { if ($('#menu').firstChild) closeMenu(); else openTop('file'); } }
     else move(k);
   }
@@ -1270,7 +1316,7 @@ document.addEventListener('focusin', e => {
 window.addEventListener('focus', () => { if (!$('#layer').firstChild && !$('#menu').firstChild && S.view !== 'usb') load(); });
 load(false).then(() => {
   if (window.__DISKS_USB_FILE) openUsb(window.__DISKS_USB_FILE);
-  else if (window.__DISKS_USB_FIRST) openUsb();
+  else if (window.__DISKS_USB_FIRST || TV_FIXED) openUsb().then(() => { if (TV_FIXED) tvSet(true); });
   else focusMain();
 });
 
@@ -1303,6 +1349,7 @@ async function openUsb(file) {
 }
 function closeUsb() {
   S.view = 'disks';
+  document.body.classList.remove('tv');
   $('#usb').hidden = true; $('main').hidden = false; $('#usbOpen').hidden = S.host !== 'linux';
   $('#hint').textContent = '';
   lastJson = ''; load(false).then(() => focusMain());
@@ -1321,7 +1368,7 @@ function usbTab(dir) {
 async function loadCache() { try { U.cache = (await invoke('usb_cache')).files || []; } catch (e) { U.cache = []; } if (U.step === 'pick' && U.tab === 'cache') renderUsb(true); }
 function usbRefresh() { if (U.step === 'drive') loadDrives(); else if (U.step === 'item' && U.entry && !U.entry.windows) resolveEntry(U.entry); else if (U.tab === 'cache') loadCache(); }
 async function usbTick() {
-  if (U.step === 'drive') await loadDrives();
+  if (U.step === 'drive' || (tvBoard() && U.tvPage === 0)) await loadDrives();
   if (U.step === 'item' && U.watching) {
     try {
       const f = await invoke('usb_find_windows', { since: U.watching });
@@ -1351,6 +1398,7 @@ async function resolveEntry(e) {
   catch (err) { U.error = String(err); }
   U.resolving = false;
   if (U.step === 'item' && U.entry === e) { renderUsb(true); if (U.release) focusFirstUsb('[data-u="to-drive"]'); }
+  else if (tvBoard()) renderUsb(true);
 }
 
 async function usbCheckFile(path, fromMicrosoft) {
@@ -1371,7 +1419,7 @@ async function loadDrives() {
     U.drives = r.drives;
     if (U.drive && !U.drives.find(d => d.id === U.drive.id && d.fingerprint === U.drive.fingerprint)) U.drive = null;
   } catch (e) { U.error = String(e); }
-  if (U.step === 'drive') renderUsb(true);
+  if (U.step === 'drive' || tvBoard()) renderUsb(true);
 }
 
 function usbClick(b) {
@@ -1565,7 +1613,111 @@ function entryCard(e) {
 }
 function driveIcon(k) { return `<svg viewBox="0 0 24 24">${ICONS[k] || ICONS.usb}</svg>`; }
 
+// ---------------------------------------------------------------- the controller view (board controller-views/35-usb-maker)
+const TV_FIXED = /[?&]tv=1/.test(location.search);
+const TV_PAGES = ['Make a USB', 'Check one', 'Help'];
+let tvPadAt = 0;
+function tvOn() { return document.body.classList.contains('tv'); }
+// The three pages stand in for picking (what goes on it, which USB); the options, the erase confirmation (hold A),
+// writing and the result keep their own steps.
+function tvBoard() { return tvOn() && S.view === 'usb' && ['pick', 'item', 'drive'].includes(U.step); }
+function tvSet(on) {
+  if (TV_FIXED) on = true;
+  if (S.view !== 'usb') on = false;
+  if (on) tvPadAt = performance.now();
+  if (tvOn() === on) return;
+  document.body.classList.toggle('tv', on);
+  if (on && ['item', 'drive'].includes(U.step)) U.step = 'pick';
+  U.tvPage ||= 0;
+  if (on) loadDrives();
+  renderUsb(); focusFirstUsb(on ? '#usb .tvr' : null);
+}
+function tvChrome() {
+  $('#tvtabs').innerHTML = `<span class="lbrb">LB</span>${TV_PAGES.map((n, i) => `<button class="${(U.tvPage || 0) === i && tvBoard() ? 'on' : ''}" data-tvtab="${i}" tabindex="-1">${n}</button>`).join('')}<span class="lbrb">RB</span>`;
+  const h = !tvBoard() ? [['A', 'Choose'], ['B', 'Back']] : U.tvPage === 1 ? [['A', 'Check'], ['Y', 'Help'], ['B', 'Back']] : U.tvPage === 2 ? [['B', 'Back']] : [['A', 'Pick'], ['X', 'Change'], ['Y', 'Help'], ['B', 'Back']];
+  $('#tvf').innerHTML = h.map(([b, w]) => `<span><b>${b}</b>${w}</span>`).join('') + (tvBoard() ? '<span><b>LB</b><b>RB</b>Pages</span>' : '') + '<span class="sp"></span><span><b>⧉</b>Close</span>';
+}
+function tvKey(k) {
+  if (k === 'lb' || k === 'rb') { U.tvPage = ((U.tvPage || 0) + (k === 'rb' ? 1 : -1) + 3) % 3; if (U.tvPage === 1) loadCache(); renderUsb(); focusFirstUsb('#usb .tvr'); }
+  else if (k === 'y') { U.tvPage = 2; renderUsb(); }
+  else if (k === 'x' && U.tvPage === 0) focusFirstUsb('#usb [data-tv="entry"]');
+}
+function renderTv(keepFocus) {
+  const focusKey = keepFocus ? document.activeElement?.dataset?.key : null;
+  const c = U.catalog || { entries: [] };
+  let html = '';
+  if (!U.tvPage) {
+    const r = U.release;
+    const rows = c.entries.filter(e => e.group === 'hearth').map(e => {
+      const picked = U.entry && U.entry.id === e.id;
+      const what = `${e.flavour}${picked && r ? ` · ${r.version}` : ''} · ${picked && r ? human(r.size) : e.sizeHint}`;
+      return `<button class="tvr f" data-tv="entry" data-id="${esc(e.id)}" data-key="tve:${esc(e.id)}"><span class="n">${esc(e.name === 'Hearth OS' ? 'Hearth OS installer' : e.name)}</span><span class="v">${esc(what)}</span>${picked ? `<span class="tvb lit">${U.resolving ? 'LOOKING' : 'PICKED'}</span>` : ''}</button>`;
+    }).join('');
+    const need = r ? r.size : 0;
+    const drives = U.drives.map(d => {
+      const small = need && d.size < need, sel = U.drive && U.drive.id === d.id;
+      return `<button class="tvr f ${small ? 'dim' : ''}" data-tv="drive" data-id="${esc(d.id)}" data-key="tvd:${esc(d.id)}"><span class="dico">${driveIcon(d.kind)}</span><span class="n">${esc(d.name)} ${esc(human(d.size))}</span><span class="v">${small ? `too small for the ${esc(U.entry ? U.entry.name : 'file')}` : esc(d.connection)}${d.internal ? ' · internal drive' : ''}</span>${small ? '<span class="tvb">TOO SMALL</span>' : sel ? '<span class="tvb lit">PICKED</span>' : ''}</button>`;
+    }).join('');
+    const d = U.drive && !(need && U.drive.size < need) ? U.drive : null;
+    const ready = !!(U.entry && r && d);
+    const text = !U.entry ? 'Pick what goes on it (1) and the USB (2).'
+      : U.resolving ? `Asking hearthos.fun for the newest ${esc(U.entry.name)}…`
+      : !r ? esc(U.error || `Couldn't find the newest ${U.entry.name}.`)
+      : !d ? 'Now pick the USB it goes on (2).'
+      : `Everything on the ${esc(d.name)} ${esc(human(d.size))} is erased. The file is checked against hearthos.fun's list before and after writing.`;
+    html = `<div class="tvsplit"><div class="tvcol"><div class="tvp"><h3 class="cap">1 · What goes on it</h3>${rows || '<div class="empty">Hearth OS isn\'t in the list.</div>'}</div>
+      <div class="tvp grow"><h3 class="cap">2 · Which USB</h3>${drives || '<div class="empty">Plug in a USB drive or SD card (8 GB or more).</div>'}</div></div>
+      <div class="tvp"><h3 class="cap">3 · Make it</h3><p class="tvtext">${text}</p>
+        <div class="tvbtns"><button class="btn primary f" data-tv="go" data-key="tvgo" ${ready ? '' : 'disabled'}><b class="hint">A</b>Make the USB</button><button class="btn f" data-tv="change" data-key="tvchange"><b class="hint">X</b>Change</button></div></div></div>`;
+  } else if (U.tvPage === 1) {
+    const files = (U.cache || []).map(f => `<button class="tvr f" data-u="cached" data-id="${esc(f.path)}" data-key="tvc:${esc(f.path)}"><span class="n">${esc(f.name || f.file)}</span><span class="v">${esc(f.version || '')} ${esc(human(f.size))}</span>${f.verifiedBy ? '<span class="tvb lit">CHECKED</span>' : ''}</button>`).join('');
+    html = `<div class="tvsplit"><div class="tvcol"><div class="tvp grow"><h3 class="cap">Check one</h3>
+        <button class="tvr f" data-u="pick-file" data-key="tvpick"><span class="n">An ISO or disk image on this PC…</span><span class="v">A chooses it</span></button>
+        <h3 class="cap" style="margin-top:1em">Downloaded before</h3>${files || '<div class="empty">Nothing downloaded yet.</div>'}</div></div>
+      <div class="tvp"><h3 class="cap">How it's checked</h3><p class="tvtext">Hearth works out the file's SHA-256 and compares it with the list beside it (SHA256SUMS, name.sha256 …) or, for Hearth OS, hearthos.fun's own list. Then it says what's in it, and you can put it on a USB.</p></div></div>`;
+  } else {
+    html = `<div class="tvsplit"><div class="tvp"><h3 class="cap">Help</h3><dl class="tvkv">
+        <dt>Hearth OS installer</dt><dd>The offline USB: start a PC from it to put Hearth OS on it. It needs a USB as big as the file.</dd>
+        <dt>Recovery USB</dt><dd>Starts a PC that won't start, to fix it or get your files off it.</dd>
+        <dt>Starting from it</dt><dd>Plug it in, switch the PC on and press its boot menu key (often F12, F8, F11 or Esc), then pick the USB.</dd>
+        <dt>Erasing</dt><dd>Making the USB erases everything on it. You hold A to say yes; the drive Hearth runs from is never shown.</dd>
+        <dt>Other systems</dt><dd>Windows, Linux or your own ISO: with a mouse, Make a bootable USB shows them all.</dd></dl></div>
+      <div class="tvp"><h3 class="cap">Checked twice</h3><p class="tvtext">The download is checked against hearthos.fun's list before it's written, and the USB is read back and checked again after.</p></div></div>`;
+  }
+  $('#usb').innerHTML = html;
+  const el = focusKey && document.querySelector(`#usb [data-key="${CSS.escape(focusKey)}"]`);
+  if (el) el.focus({ preventScroll: true }); else if (!document.activeElement || document.activeElement === document.body || !$('#usb').contains(document.activeElement)) focusFirstUsb('#usb .tvr');
+}
+function tvClick(b) {
+  const t = b.dataset.tv, id = b.dataset.id;
+  if (t === 'entry') {
+    const e = (U.catalog?.entries || []).find(x => x.id === id); if (!e) return;
+    U.ventoy = false; U.file = null; U.entry = e; U.watching = 0;
+    resolveEntry(e).then(() => { if (tvBoard() && !U.drive) focusFirstUsb('#usb [data-tv="drive"]:not(.dim)'); });
+    return;
+  }
+  if (t === 'drive') {
+    const d = U.drives.find(x => x.id === id); if (!d) return;
+    if (U.release && d.size < U.release.size) { $('#hint').textContent = 'That USB is too small for it.'; return; }
+    U.drive = d; renderUsb(true); focusFirstUsb('#usb [data-tv="go"]'); return;
+  }
+  if (t === 'change') { focusFirstUsb('#usb [data-tv="entry"]'); return; }
+  if (t === 'go') { if (!U.entry || !U.release || !U.drive) return; U.step = needsOptions() ? 'options' : 'confirm'; U.typed = ''; renderUsb(); focusFirstUsb(); }
+}
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tvtab]'); if (tab && tvBoard()) { U.tvPage = +tab.dataset.tvtab; if (U.tvPage === 1) loadCache(); renderUsb(); return; }
+  const b = e.target.closest('[data-tv]'); if (!b || b.disabled || $('#layer').firstChild) return;
+  tvClick(b);
+});
+// The mouse or a touch: back to the usual look (not for the moment after a controller press).
+let tvXY = '';
+document.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (tvXY && xy !== tvXY && tvOn() && performance.now() - tvPadAt > 800) tvSet(false); tvXY = xy; }, true);
+document.addEventListener('pointerdown', e => { if (tvOn() && e.pointerType !== 'mouse' && performance.now() - tvPadAt > 800) tvSet(false); }, true);
+document.addEventListener('mousedown', e => { if (tvOn() && e.isTrusted && performance.now() - tvPadAt > 800) tvSet(false); }, true);
+
 function renderUsb(keepFocus) {
+  if (tvOn()) tvChrome();
+  if (tvBoard()) return renderTv(keepFocus);
   const focusKey = keepFocus ? document.activeElement?.dataset?.key : null;
   const el = $('#usb');
   const back = `<button class="btn f" data-u="back" data-key="usb-back">${U.step === 'pick' ? '← Disks' : '← Back'}</button>`;
@@ -1751,9 +1903,9 @@ function demoInvoke(cmd, args) {
     E('fedora-workstation', 'linux', 'Fedora', 'Fedora Workstation', 'GNOME', '2.9 GB', 'Fedora (43) … (46) release keys'), E('fedora-kde', 'linux', 'Fedora', 'Fedora KDE Plasma Desktop', 'KDE Plasma', '3.4 GB', 'Fedora release keys'),
     E('ubuntu-lts', 'linux', 'Ubuntu', 'Ubuntu', 'Desktop, long-term support', '6 GB', 'Ubuntu CD Image Automatic Signing Key (2012)'), E('mint-cinnamon', 'linux', 'Linux Mint', 'Linux Mint', 'Cinnamon', '2.9 GB', 'Linux Mint ISO Signing Key'),
     E('popos-intel', 'linux', 'Pop!_OS', 'Pop!_OS', 'AMD and Intel graphics', '3 GB', null), E('bazzite', 'linux', 'Bazzite', 'Bazzite', 'Desktop, KDE Plasma', '8 GB', null),
-    E('windows-11', 'windows', 'Windows', 'Windows 11', 'Home, Pro and Education', '7 GB', null, true), E('hearth-fedora', 'hearth', 'Hearth OS', 'Hearth OS', 'Offline USB', '9 GB', null)] });
+    E('windows-11', 'windows', 'Windows', 'Windows 11', 'Home, Pro and Education', '7 GB', null, true), E('hearth-fedora', 'hearth', 'Hearth OS', 'Hearth OS', 'Offline USB', '9 GB', null), E('hearth-recovery', 'hearth', 'Hearth OS', 'Recovery USB', 'fixes a PC that won\'t start', '1.2 GB', null)] });
   if (cmd === 'usb_resolve') return Promise.resolve({ id: args.id, name: 'Fedora Workstation (GNOME)', version: '44', url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/Fedora-Workstation-Live-44-1.7.x86_64.iso', file: 'Fedora-Workstation-Live-44-1.7.x86_64.iso', size: 2851612672, signedBy: 'Fedora (43) … (46) release keys', cached: false });
-  if (cmd === 'usb_drives') return Promise.resolve({ busy: false, drives: [{ id: 'usb1', device: '/dev/sdb', name: 'SanDisk Cruzer Blade', size: 32 * 1e9, serial: 'AA00', kind: 'usb', connection: 'USB', internal: false, partitions: ['"STICK" (Files), 32 GB, 1.2 GB used'], fingerprint: 'f' }] });
+  if (cmd === 'usb_drives') return Promise.resolve({ busy: false, drives: [{ id: 'usb1', device: '/dev/sdb', name: 'SanDisk Cruzer Blade', size: 32 * 1e9, serial: 'AA00', kind: 'usb', connection: 'USB', internal: false, partitions: ['"STICK" (Files), 32 GB, 1.2 GB used'], fingerprint: 'f' }, { id: 'usb2', device: '/dev/sdc', name: 'Kingston DataTraveler', size: 2e9, serial: 'BB00', kind: 'usb', connection: 'USB', internal: false, partitions: [], fingerprint: 'g' }] });
   if (cmd === 'usb_cache') return Promise.resolve({ files: [] });
   if (cmd === 'usb_ventoy') return Promise.resolve({ version: '1.1.06', license: 'GPL-3.0', homepage: 'https://www.ventoy.net/' });
   if (cmd === 'usb_log') return Promise.resolve('preview');
