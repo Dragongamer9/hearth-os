@@ -30,6 +30,15 @@ studio 9-where-both "$ST" --show where
 cp /tmp/studio-one.json "$OH/.config/hearth/studio.json"
 studio 5-edit-layout env HEARTH_ARRANGE_OPEN=studio:window HEARTH_STUDIO_STAGE=studio:none "$ST"
 studio 6-customize env HEARTH_ARRANGE_OPEN=studio:window HEARTH_STUDIO_STAGE=studio:customize "$ST"
+# its controller view (board controller-views/26-studio): Scenes, Sound, Go live, Settings, then Scenes at a
+# handheld's 1920x1080 at 150 % (1280 x 720 for the app)
+studio tv-1-scenes "$ST" --controller
+studio tv-2-sound "$ST" --controller --tv-page sound
+studio tv-3-go-live "$ST" --controller --tv-page live
+studio tv-4-settings "$ST" --controller --tv-page settings
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 1
+studio tv-5-handheld-scenes "$ST" --controller
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1 >/dev/null 2>&1; sleep 1
 # live with a pretend OBS: its CPU said, not limited (it's drawing OBS's meters and picture, as asked)
 env HOME="$OH" HEARTH_OBS_PORT=4466 XDG_CONFIG_HOME="$OH/.config" "$ST" >/tmp/oss-studio-live.log 2>&1 &
 LP=$!; sleep 6; a1=$(awk '{print $14 + $15}' /proc/$LP/stat 2>/dev/null || echo 0); sleep 10; a2=$(awk '{print $14 + $15}' /proc/$LP/stat 2>/dev/null || echo 0)
