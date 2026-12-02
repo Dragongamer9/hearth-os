@@ -286,7 +286,7 @@ var HearthOSK = (function () {
     var E = {
       mode: opts.mode || 'text', enterLabel: opts.enterLabel || '', panel: 'letters', layoutIx: 0,
       shift: false, caps: false, autoShift: false, ctrl: false, alt: false,
-      sel: { r: 1, c: 0 }, active: true, hints: false,
+      sel: { r: 1, c: 0 }, active: true, hints: false, compact: false,
       popup: null,           // {key, alts, i, replace}
       emojiCat: 'smileys', emojiPage: 0, symPage: 1,
       sugg: [], wheel: null, split: { l: null, r: null },
@@ -416,6 +416,19 @@ var HearthOSK = (function () {
       var term = E.mode === 'terminal';
       if (term) rows.push([K('esc', '', LABELS.esc, 1.2), K('tab', '', LABELS.tab, 1.2), K('ctrl', '', LABELS.ctrl, 1.2, { on: E.ctrl }), K('alt', '', LABELS.alt, 1.2, { on: E.alt }),
         K('ch', '|'), K('ch', '~'), K('ch', '/'), K('ch', '-'), K('home', '', LABELS.home, 1.1), K('end', '', LABELS.end, 1.1), K('up', '', '↑'), K('down', '', '↓')]);
+      if (E.compact && !term) {
+        rows.push(chars(L.rows[0]));
+        rows.push(chars(L.rows[1]));
+        rows.push([K('shift', '', LABELS.shift, 1.4, { on: E.shift || E.caps, lock: E.caps })].concat(chars(L.rows[2])).concat([K('bksp', '', LABELS.bksp, 1.4)]));
+        var cb = [K('sym', '', LABELS.sym, 1.5)];
+        if (E.mode !== 'password' && E.mode !== 'number') cb.push(K('emoji', '', LABELS.emoji, 1.1));
+        var tl = E.mode === 'email' ? ['@', '.'] : E.mode === 'url' ? ['/', '.'] : [',', '.'];
+        cb.push(K('ch', tl[0]));
+        if (host !== 'web') cb.push(K('paste', '', LABELS.paste, 1.3));
+        cb.push(K('space', ' ', layout().name, 4.2), K('ch', tl[1]), K('enter', '', E.enterLabel || LABELS.enter, 1.6, { go: true }));
+        rows.push(cb);
+        return rows;
+      }
       rows.push(chars('1234567890').concat([K('bksp', '', LABELS.bksp, 1.5)]));
       rows.push(chars(L.rows[0]));
       rows.push(chars(L.rows[1]).concat([K('enter', '', E.enterLabel || LABELS.enter, 1.6, { go: true })]));
@@ -828,6 +841,9 @@ var HearthOSK = (function () {
       setActive: function (on) { E.active = !!on; if (on && E.sel.r < -1) E.sel = { r: 1, c: 0 }; changed(); },
       isActive: function () { return E.active; },
       setHints: function (on) { if (E.hints !== !!on) { E.hints = !!on; changed(); } },
+      // The keyboard under the text (Mantel, Dec 2026): four rows, no number row, ⌫ beside the letters and
+      // ?123 ☺ , Paste space . ↵ along the bottom, as the approved mockup draws it
+      setCompact: function (on) { if (E.compact !== !!on) { E.compact = !!on; refresh(); changed(); } },
       setAdapter: function (a) { opts.adapter = a; },
       setPanel: setPanel,
       onChange: function (f) { listeners.push(f); return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },

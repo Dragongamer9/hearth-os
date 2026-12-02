@@ -51,8 +51,10 @@ PanelWindow {
     readonly property bool floating: at !== null
     readonly property bool above: floating && at.y + at.h + 10 + implicitHeight > screen.height - 8
     readonly property real floatW: Math.min(screen.width - 32, Math.max(760, Math.round(screen.width * 0.52)))
-    readonly property real leftAt: floating ? Math.max(16, Math.min(screen.width - floatW - 16, at.x - floatW * 0.35)) : 0
+    readonly property real leftAt: floating ? Math.max(0, Math.min(screen.width - floatW, Math.max(16, Math.min(screen.width - floatW - 16, at.x - floatW * 0.35)) + moveX)) : 0
+    property bool dockedNow: false       // Dock pressed: docked until it's closed
     readonly property real notchX: floating ? Math.max(28, Math.min(floatW - 28, at.x - leftAt)) : 0
+    readonly property bool notchShown: floating && Math.abs(moveX) < 1 && Math.abs(moveY) < 1
     readonly property string imBin: String(Quickshell.shellDir).replace(/\/$/, "") + "/../bin/hearth-labwc-im"
     Process {
         id: imHelper
@@ -79,7 +81,7 @@ PanelWindow {
         if (waitPlace.running) { waitPlace.stop(); open = true; }
     }
     Timer { id: waitPlace; interval: 500; onTriggered: if (!root.open) root.open = true }
-    function locate() { if (!onKwin && imHelper.running && !imLocate.running && root.cfg.position !== "dock") imLocate.running = true; }
+    function locate() { if (!dockedNow && !onKwin && imHelper.running && !imLocate.running && root.cfg.position !== "dock") imLocate.running = true; }
     // It follows the text box: placed again a moment after typing stops
     Timer { id: relocate; interval: 700; onTriggered: if (root.open && root.floating) root.locate() }
 
@@ -90,8 +92,15 @@ PanelWindow {
     anchors { bottom: !floating && cfg.position !== "top"; top: floating || cfg.position === "top"; left: true; right: !floating }
     implicitWidth: floating ? floatW : 0
     margins.left: floating ? leftAt : 0
-    margins.top: floating ? (above ? Math.max(8, at.y - implicitHeight - 10) : at.y + at.h + 10) : 0
-    implicitHeight: Math.round(Math.min(screen.height * (cfg.size === "l" ? 0.5 : 0.44), Math.max(cfg.size === "s" ? 250 : 290, screen.width * (cfg.size === "s" ? 0.2 : cfg.size === "l" ? 0.29 : 0.24))))
+    margins.top: floating ? Math.max(0, Math.min(screen.height - implicitHeight, (above ? Math.max(8, at.y - implicitHeight - 10) : at.y + at.h + 10) + moveY)) : 0
+    implicitHeight: floating ? Math.round(Math.min(screen.height * 0.46, cfg.size === "s" ? 300 : cfg.size === "l" ? 400 : 350))
+                             : Math.round(Math.min(screen.height * (cfg.size === "l" ? 0.5 : 0.44), Math.max(cfg.size === "s" ? 250 : 290, screen.width * (cfg.size === "s" ? 0.2 : cfg.size === "l" ? 0.29 : 0.24))))
+    // under the text it's the mockup's look, in the person's theme (Settings › Personalise): glass, the theme's keys
+    // and accent, a point at the text
+    readonly property var themeLook: ({ mantel: { bg: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.94), bg2: Theme.panel2, key: Theme.panel2,
+        mod: Qt.darker(Theme.panel2, 1.35), text: Theme.text, muted: Theme.muted, sel: Theme.accent, selText: Theme.accentInk, accent: Theme.accent,
+        ink: Theme.accentInk, kr: 11, br: 20, bbc: Theme.line } })
+    onFloatingChanged: if (engine) engine.setCompact(floating)
     exclusiveZone: floating ? 0 : implicitHeight
     // under the text, its place counts from the screen's corner, not from below the bar (the bar's own space)
     exclusionMode: floating ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -100,13 +109,42 @@ PanelWindow {
     // the point at the text cursor (above the keyboard, or below it when it opened above)
     Canvas {
         id: notch
-        visible: root.floating && root.open
+        visible: root.notchShown && root.open
         x: root.notchX - 14; y: root.above ? parent.height - 14 : 0
         width: 28; height: 14; z: 2
-        property color c: board.look && board.look.bg ? board.look.bg : Theme.panel
+        property color c: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.94)
         property bool up: !root.above
         onUpChanged: requestPaint(); onCChanged: requestPaint()
         onPaint: { const g = getContext("2d"); g.reset(); g.beginPath(); if (up) { g.moveTo(0, 14); g.lineTo(14, 0); g.lineTo(28, 14); } else { g.moveTo(0, 0); g.lineTo(14, 14); g.lineTo(28, 0); } g.closePath(); g.fillStyle = c; g.fill(); }
+    }
+    // Move (drag it somewhere else), Dock (back to the bottom this time), ✕ (close): the mockup's three, top right
+    property real moveX: 0
+    property real moveY: 0
+    Row {
+        visible: root.floating && root.open
+        z: 3
+        anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: root.above ? 8 : 21 }
+        spacing: 6
+        Repeater {
+            model: [["⤢", "Move", "move"], ["▁", "Dock", "dock"], ["✕", "", "close"]]
+            delegate: Rectangle {
+                required property var modelData
+                width: tl.implicitWidth + 20; height: 26; radius: 9
+                color: ta.containsMouse ? Theme.panel3 : "transparent"
+                border.color: Theme.line
+                Text { id: tl; anchors.centerIn: parent; text: modelData[0] + (modelData[1] ? "  " + modelData[1] : ""); color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                MouseArea {
+                    id: ta
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: modelData[2] === "move" ? Qt.SizeAllCursor : Qt.PointingHandCursor
+                    property point from
+                    onPressed: m => from = Qt.point(m.x, m.y)
+                    onPositionChanged: m => { if (modelData[2] === "move" && pressed) { root.moveX += m.x - from.x; root.moveY += m.y - from.y; } }
+                    onClicked: { if (modelData[2] === "dock") { root.dockedNow = true; root.at = null; } else if (modelData[2] === "close") root.closeRequested(); }
+                }
+            }
+        }
     }
     OskBoard {
         id: board
@@ -115,8 +153,8 @@ PanelWindow {
         visible: root.open
         anchors { fill: parent; leftMargin: root.floating ? 0 : 8; rightMargin: root.floating ? 0 : 8; topMargin: root.floating ? (root.above ? 0 : 13) : (cfg.position === "top" ? 0 : 6); bottomMargin: root.floating ? (root.above ? 13 : 0) : (cfg.position === "top" ? 6 : 0) }
         vm: root.vm
-        looks: OskThemes.themes
-        look: OskThemes.resolve(root.cfg.theme)
+        looks: root.floating ? root.themeLook : OskThemes.themes
+        look: root.floating ? "mantel" : OskThemes.resolve(root.cfg.theme)
         onTapped: (r, c) => { if (root.engine) { root.engine.setHints(false); root.engine.tap(r, c); } }
         onLongPressed: (r, c) => { if (root.engine) root.engine.longPress(r, c); }
         onAltPicked: i => { if (root.engine) root.engine.pickAlt(i); }
@@ -164,7 +202,7 @@ PanelWindow {
         if (!engine) makeEngine();
         engine.reset(mode, "");
         engine.setHints(true);
-        at = null;
+        at = null; moveX = 0; moveY = 0; dockedNow = false;
         // on labwc it opens once it knows where the text is (or after half a second, docked), so it never jumps
         if (!onKwin && imHelper.running && cfg.position !== "dock") { waitPlace.restart(); locate(); } else open = true;
         typedLog = "";
