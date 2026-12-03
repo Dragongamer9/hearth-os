@@ -15,7 +15,9 @@ pub const INTER: Font = Font::with_name("Inter");
 /// (1280 x 720 points) and a smallest size of 1100 x 700 could never be shrunk to fit it. See [`fit`].
 pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settings {
     renderer(app_id);
-    let (size, min, maximized) = fit(size, min, screen_points());
+    let scr = screen_points();
+    let (size, min, maximized) = fit(size, min, scr);
+    eprintln!("hearth-ui: window {} x {}, smallest {} x {}, maximized {}, screen {}", size.0, size.1, min.0, min.1, maximized, scr.map(|s| format!("{} x {} points", s.0, s.1)).unwrap_or("not known".into()));
     window::Settings {
         size: Size::new(size.0, size.1),
         min_size: Some(Size::new(min.0, min.1)),

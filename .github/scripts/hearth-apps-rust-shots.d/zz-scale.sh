@@ -18,15 +18,25 @@ def walk(n):
         r = walk(k)
         if r: return r
 r = walk(t); print("%d %d" % (r["width"], r["height"]) if r else "0 0")' "$id")
+  said=$(grep -m1 "hearth-ui: window" "/tmp/scale-$tag.log" | sed 's/.*hearth-ui: //')
+  echo "::notice title=scale $tag (the app)::$said"
+  python3 - "$said" "$tag" <<'PY'
+import re, sys
+m = re.search(r"window ([\d.]+) x ([\d.]+), smallest ([\d.]+) x ([\d.]+), maximized (\w+), screen ([\d.]+) x ([\d.]+)", sys.argv[1])
+if not m: print("::error title=scale %s::the app didn't say its size or didn't see the screen: %s" % (sys.argv[2], sys.argv[1])); sys.exit()
+w, h, mw, mh, _, sw, sh = m.groups(); w, h, mw, mh, sw, sh = map(float, (w, h, mw, mh, sw, sh))
+if w > sw or h > sh or mw > sw or mh > sh: print("::error title=scale %s::window %g x %g (smallest %g x %g) is bigger than the screen (%g x %g points)" % (sys.argv[2], w, h, mw, mh, sw, sh))
+PY
   sw=$(swaymsg -t get_outputs | python3 -c 'import json,sys; o=json.load(sys.stdin)[0]["rect"]; print(o["width"], o["height"])')
   set -- $r $sw
   if [ "$1" -eq 0 ]; then echo "::warning title=scale $tag::it didn't open: $(tail -c 400 /tmp/scale-$tag.log | tr '\n' '|')"
   elif [ "$1" -gt "$3" ] || [ "$2" -gt "$4" ]; then echo "::error title=scale $tag::window $1 x $2 is bigger than the screen ($3 x $4 points)"
   else echo "::notice title=scale $tag::window $1 x $2 fits the screen ($3 x $4 points)"; fi
-  grim "$ROOT/shots/scale-$tag.png" 2>/dev/null
+  grim "$ROOT/shots/zz-scale-$tag.png" 2>/dev/null
   kill $pid 2>/dev/null; wait $pid 2>/dev/null; sleep 0.3
 }
 command -v wlr-randr >/dev/null || echo "::warning title=scale::wlr-randr isn't installed: the apps can't see the screen's size"
+swaymsg floating_maximum_size -1 x -1 >/dev/null 2>&1
 for scr in "1920x1080 1.5 150" "1280x800 2 200"; do
   set -- $scr; swaymsg output HEADLESS-1 resolution "$1" scale "$2" >/dev/null 2>&1; sleep 0.6; s=$3
   scale_one "$s-store" hearth-store "$BIN/hearth-store-app"
