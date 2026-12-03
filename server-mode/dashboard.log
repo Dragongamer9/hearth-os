@@ -1,0 +1,156 @@
+warning: Error disabling address space randomization: Operation not permitted
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/server-mode.qml"
+[32m  INFO[0m: Shell ID: "8cf77242709dae84b05f417b909d0e4c" Path ID "8cf77242709dae84b05f417b909d0e4c"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[New Thread 0x71b9d79ff6c0 (LWP 4192) (id 2)]
+[Detaching after fork from child process 4193]
+[33m  WARN[0m: Call to org.freedesktop.portal.Settings.ReadAll failed QDBusError("org.freedesktop.DBus.Error.Disconnected", "Not connected to D-Bus server")
+[New Thread 0x71b9d4b086c0 (LWP 4194) (id 3)]
+[New Thread 0x71b9d3b076c0 (LWP 4195) (id 4)]
+[New Thread 0x71b9d21ff6c0 (LWP 4196) (id 5)]
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/d83jknhpt/log.qslog"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/deskmenus.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/fhp.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[New Thread 0x71b9cf4f76c0 (LWP 4197) (id 6)]
+[New Thread 0x71b9cdbff6c0 (LWP 4198) (id 7)]
+[New Thread 0x71b9cc5ff6c0 (LWP 4199) (id 8)]
+[New Thread 0x71b9cac7f6c0 (LWP 4200) (id 9)]
+[Detaching after vfork from child process 4207]
+[Detaching after vfork from child process 4211]
+[Detaching after vfork from child process 4214]
+[Detaching after vfork from child process 4215]
+[Detaching after vfork from child process 4218]
+[Detaching after vfork from child process 4219]
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[130:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[188:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[40:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ServerDash.qml[108:5]: Read of /tmp/xdg/hearth-server/countdown.json failed: File does not exist.
+[Detaching after vfork from child process 4220]
+[Detaching after vfork from child process 4222]
+[31m ERROR[97m quickshell.wayland.buffer.dmabuf[0m: Failed to query render formats: No GL context.
+[33m  WARN[97m quickshell.wayland.buffer[0m: Render format initialization failed. All buffers will fall back to SHM.
+[New Thread 0x71b9c90166c0 (LWP 4223) (id 10)]
+[New Thread 0x71b9c80156c0 (LWP 4224) (id 11)]
+[New Thread 0x71b9c67ff6c0 (LWP 4225) (id 12)]
+[New Thread 0x71b9c51ff6c0 (LWP 4226) (id 13)]
+[Detaching after vfork from child process 4238]
+[Detaching after vfork from child process 4250]
+[Detaching after vfork from child process 4262]
+[Detaching after vfork from child process 4271]
+[Detaching after vfork from child process 4289]
+[Detaching after vfork from child process 4301]
+[Detaching after vfork from child process 4303]
+[Detaching after vfork from child process 4310]
+[Detaching after vfork from child process 4312]
+[Detaching after vfork from child process 4320]
+[Detaching after vfork from child process 4333]
+[Detaching after vfork from child process 4343]
+[Detaching after vfork from child process 4352]
+[Detaching after vfork from child process 4369]
+[Detaching after vfork from child process 4384]
+[Detaching after vfork from child process 4386]
+[Detaching after vfork from child process 4388]
+[Detaching after vfork from child process 4392]
+[Detaching after vfork from child process 4397]
+[Detaching after vfork from child process 4401]
+[Detaching after vfork from child process 4408]
+[Detaching after vfork from child process 4416]
+[Detaching after vfork from child process 4417]
+[Detaching after vfork from child process 4421]
+[Detaching after vfork from child process 4423]
+[Detaching after vfork from child process 4429]
+[Detaching after vfork from child process 4437]
+[Detaching after vfork from child process 4439]
+[Detaching after vfork from child process 4448]
+[Detaching after vfork from child process 4456]
+[Detaching after vfork from child process 4458]
+[Detaching after vfork from child process 4461]
+[Detaching after vfork from child process 4468]
+[Detaching after vfork from child process 4470]
+[Detaching after vfork from child process 4474]
+[Detaching after vfork from child process 4475]
+[Detaching after vfork from child process 4486]
+[Detaching after vfork from child process 4489]
+[Detaching after vfork from child process 4497]
+[Detaching after vfork from child process 4500]
+[Detaching after vfork from child process 4511]
+[Detaching after vfork from child process 4513]
+[Detaching after vfork from child process 4528]
+[Detaching after vfork from child process 4529]
+[Detaching after vfork from child process 4531]
+[Detaching after vfork from child process 4538]
+[Detaching after vfork from child process 4545]
+[Detaching after vfork from child process 4548]
+[Detaching after vfork from child process 4558]
+[Detaching after vfork from child process 4560]
+[Detaching after vfork from child process 4569]
+[Detaching after vfork from child process 4574]
+[Detaching after vfork from child process 4575]
+[Detaching after vfork from child process 4590]
+[Detaching after vfork from child process 4597]
+[Detaching after vfork from child process 4603]
+[Detaching after vfork from child process 4612]
+[Detaching after vfork from child process 4613]
+[Detaching after vfork from child process 4622]
+[Detaching after vfork from child process 4625]
+[Detaching after vfork from child process 4626]
+[Detaching after vfork from child process 4635]
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[33m  WARN[0m: QQmlVMEMetaObject: Internal error - attempted to evaluate a function in an invalid context
+[33m  WARN[97m scene[0m: @AppBlocks.qml[309:-1]: TypeError: Property 'alive' of object AppBlocks_QMLTYPE_166(0x71b9c2dcca60) is not a function (exception occurred during delayed function evaluation)
+[Detaching after vfork from child process 4645]
+[Detaching after vfork from child process 4647]
+[Detaching after vfork from child process 4649]
+[Detaching after vfork from child process 4654]
+[Detaching after vfork from child process 4664]
+[Detaching after vfork from child process 4667]
+[Detaching after vfork from child process 4700]
+[Detaching after vfork from child process 4725]
+[Detaching after vfork from child process 4732]
+[Detaching after vfork from child process 4735]
+[Detaching after vfork from child process 4736]
+[Detaching after vfork from child process 4745]
+[Detaching after vfork from child process 4748]
+[Detaching after vfork from child process 4749]
+[Detaching after vfork from child process 4756]
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[33m  WARN[0m: QQmlVMEMetaObject: Internal error - attempted to evaluate a function in an invalid context
+[33m  WARN[97m scene[0m: @AppBlocks.qml[309:-1]: TypeError: Property 'alive' of object AppBlocks_QMLTYPE_166(0x71b9caf1a220) is not a function (exception occurred during delayed function evaluation)
+[Detaching after vfork from child process 4764]
+[Detaching after vfork from child process 4769]
+[Detaching after vfork from child process 4770]
+[Detaching after vfork from child process 4784]
+[Detaching after vfork from child process 4799]
+[Detaching after vfork from child process 4807]
+[Detaching after vfork from child process 4812]
+[Detaching after vfork from child process 4813]
+[Detaching after vfork from child process 4822]
+[Detaching after vfork from child process 4827]
+[Detaching after vfork from child process 4830]
+[Detaching after vfork from child process 4831]
+[Detaching after vfork from child process 4832]
+[Detaching after vfork from child process 4837]
+[Detaching after vfork from child process 4840]
+[Detaching after vfork from child process 4841]
+[Detaching after vfork from child process 4848]
+[Detaching after vfork from child process 4855]
+[Detaching after vfork from child process 4858]
+[Detaching after vfork from child process 4859]
+[Detaching after vfork from child process 4860]
+[Detaching after vfork from child process 4869]
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[33m  WARN[0m: QQmlVMEMetaObject: Internal error - attempted to evaluate a function in an invalid context
+[33m  WARN[97m scene[0m: @AppBlocks.qml[309:-1]: TypeError: Property 'alive' of object AppBlocks_QMLTYPE_166(0x71b9caf1a840) is not a function (exception occurred during delayed function evaluation)
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nimbus", "--settings-call", "steamMode.status", "{}")
+[Detaching after vfork from child process 4887]
+[Detaching after vfork from child process 4889]
+[Detaching after vfork from child process 4893]
+[Detaching after vfork from child process 4896]
+[Detaching after vfork from child process 4903]
