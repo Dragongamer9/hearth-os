@@ -334,6 +334,11 @@ def read(wmname=None):
     for o in outs:
         o['cooler'] = hms.is_cooler(o.get('model'), o.get('description'))
         o['main'] = o.get('name') == main_name
+        # Settings › Display's "(Recommended)" scale, as Windows marks one (the same rule Desktop Mode's start uses).
+        try:
+            o['recommendedScale'] = auto_scale(o) or 1.0
+        except Exception:  # noqa: BLE001
+            o['recommendedScale'] = 1.0
     return outs
 
 

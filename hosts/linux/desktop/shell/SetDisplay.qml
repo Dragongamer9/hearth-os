@@ -648,55 +648,52 @@ SetPage {
         current: !!page.sinfo && !!page.sinfo.x11Scale && page.sinfo.x11Scale.self
         onChosen: v => page.option({ x11Scale: v }, v ? "X11 apps scale themselves" : "KWin scales X11 apps")
     }
-    SetChoice {
+    // Scale & layout, one to one with Windows 11's Settings › System › Display (the owner, Dec 3: "some screen setting
+    // only show 150 and up, needs to show all of them, have a drop down menu for them same for the screen resolution";
+    // "the Settings needs to be 1 to 1 with windows setting"): Scale, Display resolution, Display orientation and
+    // Refresh rate, each a drop-down list with every choice, the recommended one marked "(Recommended)".
+    readonly property var scaleSteps: [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3]
+    readonly property real curScale: page.out ? Math.round(page.out.scale * 100) / 100 : 1
+    readonly property real recScale: page.out && page.out.recommendedScale ? page.out.recommendedScale : 1
+    SetDropdown {
         visible: !!page.out && page.out.enabled
-        icon: "display"; title: "Scale"; sub: "Makes text, apps and the bar bigger or smaller"
-        // Fractional steps; KWin draws in-between scales sharply, so it gets more of them.
-        options: (page.kwin ? [1, 1.1, 1.25, 1.4, 1.5, 1.75, 2, 2.25, 2.5, 3] : [1, 1.25, 1.5, 1.75, 2])
-            .concat(page.out && [1, 1.1, 1.25, 1.4, 1.5, 1.75, 2, 2.25, 2.5, 3].indexOf(Math.round(page.out.scale * 100) / 100) < 0 ? [Math.round(page.out.scale * 100) / 100] : [])
-            .sort((a, b) => a - b).map(v => ({ value: v, label: Math.round(v * 100) + "%" }))
-        current: page.out ? Math.round(page.out.scale * 100) / 100 : 1
+        icon: "display"; title: "Scale"; sub: "Change the size of text, apps, and other items"
+        boxWidth: 240
+        options: page.scaleSteps.concat(page.scaleSteps.indexOf(page.curScale) < 0 ? [page.curScale] : [])
+            .sort((a, b) => a - b).map(v => ({ value: v, label: Math.round(v * 100) + "%" + (Math.abs(v - page.recScale) < 0.01 ? " (Recommended)" : "") }))
+        current: page.curScale
         onChosen: v => page.apply(0, 0, 0, v)
     }
-    // Resolution as a choice (mockups A2 and B2): the screen's own and the next one down, plus Other… for the rest
-    // (the list below); in the controller look every resolution, one after another with ‹ ›.
-    property bool otherRes: false
-    readonly property var resChoices: {
-        const all = resolutions.map(r => ({ value: r.w + "x" + r.h, label: r.w + " × " + r.h }));
-        if (SetStyle.big) return all;
-        const top = all.slice(0, 2);
-        const curK = cur ? cur.width + "x" + cur.height : "";
-        if (curK && !top.some(o => o.value === curK)) top.push({ value: curK, label: cur.width + " × " + cur.height });
-        return all.length > top.length ? top.concat([{ value: "other", label: "Other…" }]) : top;
-    }
-    SetChoice {
+    // Every resolution the screen offers, biggest (the screen's own) first.
+    readonly property var resChoices: resolutions.map((r, i) => ({ value: r.w + "x" + r.h, label: r.w + " × " + r.h + (i === 0 ? " (Recommended)" : "") }))
+    SetDropdown {
         visible: page.resolutions.length > 0
-        icon: "window"; title: "Resolution"
-        sub: page.resolutions.length ? "Recommended: " + page.resolutions[0].w + " × " + page.resolutions[0].h : ""
+        icon: "window"; title: "Display resolution"; sub: "Adjust the resolution to fit your connected display"
+        boxWidth: 260
         options: page.resChoices
-        current: page.otherRes ? "other" : page.cur ? page.cur.width + "x" + page.cur.height : ""
+        current: page.cur ? page.cur.width + "x" + page.cur.height : ""
         onChosen: v => {
-            if (v === "other") { page.otherRes = true; return; }
-            page.otherRes = false;
             const [w, h] = v.split("x").map(Number);
             const m = page.out.modes.filter(x => x.width === w && x.height === h).sort((a, b) => b.refresh - a.refresh)[0];
             if (m) page.apply(m.width, m.height, m.refresh, 0);
         }
     }
-    SetChoice {
+    // Display orientation (wlr-randr's --transform, KWin's rotation), in Windows' words.
+    SetDropdown {
+        visible: !!page.out && page.out.enabled
+        icon: "restart"; title: "Display orientation"
+        boxWidth: 240
+        options: [{ value: "normal", label: "Landscape" }, { value: "left", label: "Portrait" }, { value: "inverted", label: "Landscape (flipped)" }, { value: "right", label: "Portrait (flipped)" }]
+        current: page.out ? (page.out.rotation || "normal") : "normal"
+        onChosen: v => { const c = {}; c[page.out.name] = { rotation: v }; page.tryChange(c); }
+    }
+    SetDropdown {
         visible: page.rates.length > 1
-        icon: "bolt"; title: "Refresh rate"; sub: "Higher is smoother; lower saves battery"
+        icon: "bolt"; title: "Refresh rate"; sub: "A higher rate gives smoother motion, but also uses more power"
+        boxWidth: 200
         options: page.rates.map(r => ({ value: r, label: r + " Hz" }))
         current: page.cur ? Math.round(page.cur.refresh) : 0
         onChosen: r => { const m = page.out.modes.find(x => x.width === page.cur.width && x.height === page.cur.height && Math.round(x.refresh) === r); if (m) page.apply(m.width, m.height, m.refresh, 0); }
-    }
-    // Rotation: for a screen on its side (both compositors: wlr-randr's --transform, KWin's rotation).
-    SetChoice {
-        visible: !!page.out && page.out.enabled
-        icon: "restart"; title: "Rotation"; sub: "Turn the picture for a screen that's on its side or upside down"
-        options: [{ value: "normal", label: "Normal" }, { value: "left", label: "Left" }, { value: "right", label: "Right" }, { value: "inverted", label: "Upside down" }]
-        current: page.out ? (page.out.rotation || "normal") : "normal"
-        onChosen: v => { const c = {}; c[page.out.name] = { rotation: v }; page.tryChange(c); }
     }
     SetHeader { id: severalHead; text: "Several screens"; visible: page.outs.length > 1 && !!page.out }
     SetChoice {
@@ -710,7 +707,7 @@ SetPage {
     // The main screen: the bar, notifications and new windows go there (KWin's priority; Super+P's "This screen").
     SetSwitch {
         visible: page.outs.length > 1 && !!page.out && page.out.enabled
-        icon: "display"; title: "Make this the main screen"
+        icon: "display"; title: "Make this my main display"
         sub: page.out && page.out.cooler ? "This is a cooler's screen: it's kept for the cooler screen app, never the main screen"
              : page.isMain ? "This is the main screen: the bar, notifications and Game Mode are here" : "Moves the bar, notifications and new windows here, and Game Mode from its next start"
         enabled: !page.isMain && !(page.out && page.out.cooler)
@@ -775,22 +772,6 @@ SetPage {
         value: "Not available"
         enabled: false
         opacity: 0.5
-    }
-    SetExpander {
-        visible: page.resolutions.length > 0 && page.otherRes && !SetStyle.big
-        icon: "window"; title: "Other resolutions"; sub: "Sharper with more pixels"
-        value: page.cur ? page.cur.width + " × " + page.cur.height : ""
-        Repeater {
-            model: page.resolutions.slice(0, 10)
-            delegate: SetRow {
-                required property var modelData
-                required property int index
-                icon: "display"; chevron: false
-                title: modelData.w + " × " + modelData.h + (index === 0 ? "  (native)" : "")
-                value: page.cur && page.cur.width === modelData.w && page.cur.height === modelData.h ? "In use" : ""
-                onActivated: { const m = page.out.modes.filter(x => x.width === modelData.w && x.height === modelData.h).sort((a, b) => b.refresh - a.refresh)[0]; page.apply(m.width, m.height, m.refresh, 0); }
-            }
-        }
     }
     Text { visible: !page.out; text: "Display settings work in Desktop Mode."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
     Text { visible: page.notice !== ""; text: page.notice; color: SetStyle.warn; wrapMode: Text.Wrap; Layout.fillWidth: true; font.family: Theme.font; font.pixelSize: 14 }

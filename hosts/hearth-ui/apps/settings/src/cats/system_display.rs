@@ -24,6 +24,19 @@ fn kwin(st: &State) -> bool {
     vs(st.j("screens"), "wm") == "kwin"
 }
 const NEEDS_KWIN: &str = "Needs KWin (KDE Plasma's window manager)";
+const DD_SCALE: &str = "dd:scale";
+const DD_RES: &str = "dd:res";
+const DD_HZ: &str = "dd:hz";
+const DD_ORI: &str = "dd:ori";
+
+/// A drop-down row (Windows' Display page): what's picked on its button; pressed, every choice opens under it.
+fn dd<'a>(p: &Pal, st: &State, g: G, title: &str, sub: impl Into<String>, shown: impl Into<String>, key: &'static str, opts: Vec<(String, bool, Msg)>) -> E<'a, Msg> {
+    crate::cats::net::kit::dropdown(p, g, title.to_string(), sub, shown, st.open == key, Msg::Open(key.to_string()), opts)
+}
+/// A choice in an open list: the list closes, then the change.
+fn pick_then(key: &'static str, m: Msg) -> Msg {
+    Msg::Seq(vec![Msg::Open(key.to_string()), m])
+}
 
 /// The screen being set: the picked one, else the first that's on.
 pub fn cur(st: &State) -> Option<&Value> {
@@ -423,23 +436,157 @@ pub fn view(a: &App) -> El<'_> {
     c = c.push(head(&p, "Scale & layout"));
     if vb(o, "enabled") {
         let now = (vf(o, "scale", 1.0) * 100.0).round() / 100.0;
-        // Four steps as the mockup shows them (100% to 175%; on a big sharp screen 150% to 250%), and the one in use.
-        let native_w = sizes(o).first().map(|x| x.0).unwrap_or(0);
-        let mut steps: Vec<f64> = if native_w >= 3000 { vec![1.5, 1.75, 2.0, 2.5] } else { vec![1.0, 1.25, 1.5, 1.75] };
+        // Every step as Windows 11 lists them, the one in use, and "(Recommended)" by the screen's sharpness (the
+        // owner, Dec 3: all of them, in a drop-down list, "1 to 1 with windows setting").
+        let rec = vf(o, "recommendedScale", 1.0);
+        let mut steps: Vec<f64> = vec![1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0];
         if !steps.iter().any(|s| (s - now).abs() < 0.001) {
             steps.push(now);
             steps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         }
-        let mut sc_ch = serde_json::Map::new();
+        let label = |s: f64| format!("{}%{}", (s * 100.0).round(), if (s - rec).abs() < 0.01 { " (Recommended)" } else { "" });
         let opts: Vec<(String, bool, Msg)> = steps
             .iter()
             .map(|s| {
-                sc_ch.clear();
-                sc_ch.insert(name.clone(), json!({"scale": s}));
-                (format!("{}%", (s * 100.0).round()), (s - now).abs() < 0.001, Msg::Try(Value::Object(sc_ch.clone())))
+                let mut ch = serde_json::Map::new();
+                ch.insert(name.clone(), json!({"scale": s}));
+                (label(*s), (s - now).abs() < 0.001, pick_then(DD_SCALE, Msg::Try(Value::Object(ch))))
             })
             .collect();
-        c = c.push(srow(&p, G::Grid, "Scale", "Text, apps and the bar", choice(&p, opts)));
+        c = c.push(dd(&p, st, G::Grid, "Scale", "Change the size of text, apps, and other items", label(now), DD_SCALE, opts));
+    }
+    let all = sizes(o);
+    if !all.is_empty() {
+        let now_s = m.map(|m| (vf(m, "width", 0.0) as i64, vf(m, "height", 0.0) as i64));
+        let mode_msg = |w: i64, h: i64| -> Msg {
+            let best = va(o, "modes").iter().filter(|x| vf(x, "width", 0.0) as i64 == w && vf(x, "height", 0.0) as i64 == h).map(|x| vf(x, "refresh", 0.0)).fold(0.0f64, f64::max);
+            let mut ch = serde_json::Map::new();
+            ch.insert(name.clone(), json!({"mode": {"w": w, "h": h, "r": best}}));
+            pick_then(DD_RES, Msg::Try(Value::Object(ch)))
+        };
+        // Every resolution the screen offers, its own first, marked "(Recommended)" as Windows does.
+        let res_label = |i: usize, w: i64, h: i64| format!("{w} × {h}{}", if i == 0 { " (Recommended)" } else { "" });
+        let opts: Vec<(String, bool, Msg)> = all.iter().enumerate().map(|(i, (w, h))| (res_label(i, *w, *h), now_s == Some((*w, *h)), mode_msg(*w, *h))).collect();
+        let shown = now_s.map(|(w, h)| res_label(all.iter().position(|x| *x == (w, h)).unwrap_or(usize::MAX), w, h)).unwrap_or_default();
+        c = c.push(dd(&p, st, G::Display, "Display resolution", "Adjust the resolution to fit your connected display", shown, DD_RES, opts));
+    }
+    if outs(st).len() > 1 {
+        let opts: Vec<(String, bool, Msg)> = outs(st).iter().take(4).map(|x| (format!("{}{}", name_of(x).split(' ').take(3).collect::<Vec<_>>().join(" "), if vb(x, "enabled") { "" } else { " (off)" }), vs(x, "name") == name, Msg::Pick(vs(x, "name")))).collect();
+        c = c.push(srow(&p, G::Display, "Screen", "The settings below are for this one", choice(&p, opts)));
+    }
+
+    // ---- Brightness & colour
+    c = c.push(head(&p, "Brightness & colour"));
+    if let Some(b) = st.num.get("bright").map(|v| *v as u32).or_else(|| st.raw("bright").trim().split(',').nth(3).and_then(|x| x.trim_end_matches('%').parse().ok())) {
+        c = c.push(srow(&p, G::Display, "Brightness", format!("{b}% · only for screens that let Hearth change it"), slider_u32(b.clamp(1, 100), 1..=100, |v| Msg::Num("bright", v as f32), Msg::NumDone("bright"))));
+    }
+    let sc = st.j("screens");
+    if vb(sc, "autoBrightness.capable") {
+        let auto_on = vb(sc, "autoBrightness.on");
+        c = c.push(srow(&p, G::Display, "Auto-brightness", "The screen follows the light in the room", sw(&p, auto_on, option(json!({"autoBrightness": !auto_on}), if auto_on { "Auto-brightness off" } else { "Auto-brightness on" }))));
+        if auto_on {
+            let off = st.num.get("autooff").copied().unwrap_or(vf(sc, "autoBrightness.offset", 0.0) as f32);
+            let word = if off.round() == 0.0 { "As picked".to_string() } else { format!("{}{}%", if off > 0.0 { "+" } else { "" }, off.round()) };
+            c = c.push(srow(&p, G::Display, "How bright", format!("{word} · darker or brighter than Auto-brightness picks for the room"), slider_f32(off, -40.0..=40.0, 5.0, |v| Msg::Num("autooff", v), Msg::NumDone("autooff"))));
+            c = c.push(line(&p, if vb(sc, "autoBrightness.paused") { "Auto-brightness is paused: you set the brightness yourself. It follows the room again when the light changes." } else { "Setting the brightness yourself pauses Auto-brightness until the light in the room changes." }));
+        }
+    }
+    let ext = ext_list(st);
+    for (n, label, val, ddc) in &ext {
+        let v = st.numof.get(n).copied().unwrap_or(*val as f32);
+        let who = n.clone();
+        c = c.push(srow(&p, G::Display, format!("Brightness · {label}"), if *ddc { "Through the screen's own controls (DDC/CI); the screen keeps it" } else { "Set by KWin" }, slider_f32(v, 0.0..=100.0, 1.0, move |x| Msg::NumOf(who.clone(), x), Msg::NumDone("ext"))));
+    }
+    if ext.is_empty() && st.has("ddc") && !vb(st.j("ddc"), "available") && outs(st).iter().any(|x| !["eDP", "LVDS", "DSI"].iter().any(|i| vs(x, "name").starts_with(i))) {
+        c = c.push(line(&p, format!("External screens' brightness: {}", vs(st.j("ddc"), "why"))));
+    }
+    let night = sh.d_bool("nightLight", false);
+    let mode = { let m = sh.d_str("nightMode"); if m.is_empty() { "times".to_string() } else { m } };
+    let from = { let f = sh.d_str("nightFrom"); if f.is_empty() { "19:30".to_string() } else { f } };
+    let to = { let f = sh.d_str("nightTo"); if f.is_empty() { "07:00".to_string() } else { f } };
+    let place = sh.d_str("nightPlace");
+    let night_sub = match mode.as_str() {
+        "always" => "Warmer colours all the time".to_string(),
+        "location" if !place.is_empty() => format!("Warmer colours from sunset to sunrise in {place}"),
+        "location" => "From sunset to sunrise: pick your town below".to_string(),
+        _ => format!("Warmer colours from {} to {}", hhmm12(&from), hhmm12(&to)),
+    };
+    let night_msg = |v: Value| Msg::Desk(v, Ex::new(screens(&["night"])).fail("Couldn't change Night light"));
+    c = c.push(srow(&p, G::Moon, "Night light", night_sub, sw(&p, night, night_msg(json!({"nightLight": !night})))));
+    let hdr_ok = vb(gm, "screen.hdr") && vb(gm, "has.hdr");
+    let hdr_sub = if !st.has("gm") {
+        "Brighter, more vivid picture in games and videos that have it".to_string()
+    } else if !vb(gm, "screen.hdr") {
+        "This screen doesn't have HDR".into()
+    } else if !vb(gm, "has.hdr") {
+        "This PC's gamescope can't do HDR".into()
+    } else {
+        format!("Brighter, more vivid picture in games and videos that have it{}", if vb(gm, "hdr") { " · in Game Mode" } else { "" })
+    };
+    let hdr_now = vb(gm, "hdr");
+    c = c.push(srow(&p, G::Display, "HDR", hdr_sub, switch(&p, hdr_now, if hdr_ok { Some(Msg::Exec(Ex::new(py("hearth-gamemode-display", &["set", &json!({"hdr": !hdr_now}).to_string()])).store("gm").ok(format!("{} · from the next time Game Mode starts", if hdr_now { "HDR off" } else { "HDR on" })))) } else { None })));
+    // The TV fix (settings-windows-11 display.png; the owner, Nov 27): Mantel puts the kept settings back on a screen
+    // that comes back; on unless turned off here (screens.json reconnectRestore, hearth-screens option).
+    if st.has("screens") {
+        let back = sc.get("reconnectRestore").and_then(Value::as_bool).unwrap_or(true);
+        c = c.push(srow(&p, G::Update, "Put my screen settings back when the TV reconnects", "", sw(&p, back, option(json!({"reconnectRestore": !back}), if back { "Screen settings: not put back when a screen reconnects" } else { "Screen settings: put back when a screen reconnects" }))));
+    }
+    if night {
+        let temp = st.num.get("nighttemp").copied().unwrap_or(sh.d_num("nightTemp", 3700.0) as f32);
+        // Further right is warmer: the slider runs from 6500 K (left) down to 2000 K (right).
+        c = c.push(srow(&p, G::Moon, "How warm", format!("{} K · further right is warmer", (temp / 100.0).round() * 100.0), slider_f32(8500.0 - temp, 2000.0..=6500.0, 100.0, |v| Msg::Num("nighttemp", 8500.0 - v), Msg::NumDone("nighttemp"))));
+        c = c.push(srow(&p, G::Clock, "When", "", choice(&p, vec![
+            ("Your times".into(), mode == "times", night_msg(json!({"nightMode": "times"}))),
+            ("Sunset to sunrise".into(), mode == "location", night_msg(json!({"nightMode": "location"}))),
+            ("All the time".into(), mode == "always", night_msg(json!({"nightMode": "always"}))),
+        ])));
+        if mode == "location" {
+            let q = st.txt("place").to_string();
+            let search = Msg::Exec(Ex::new(py("hearth-widgets", &["places", q.trim()])).store("places").fail("Couldn't look that up"));
+            c = c.push(srow(&p, G::Search, "Your town", if place.is_empty() { "Type your town or city, then Enter".to_string() } else { format!("{place} · type another town, then Enter") }, field(&p, "Your town or city", &q, |s| Msg::Text("place", s)).on_submit(search).width(Length::Fixed(sz(280.0))).into()));
+            let found = va(st.j("places"), "places");
+            if !found.is_empty() {
+                for pl in found.iter().take(4) {
+                    let lbl = if vs(pl, "label").is_empty() { vs(pl, "name") } else { vs(pl, "label") };
+                    let nm = if vs(pl, "name").is_empty() { lbl.clone() } else { vs(pl, "name") };
+                    c = c.push(pick_row(&p, lbl, Msg::Desk(json!({"nightLat": vf(pl, "lat", 0.0), "nightLon": vf(pl, "lon", 0.0), "nightPlace": nm, "nightMode": "location"}), Ex::new(screens(&["night"])).ok("Night light: sunset to sunrise there"))));
+                }
+            } else if st.has("places") {
+                c = c.push(line(&p, if vs(st.j("places"), "error").is_empty() { "No place called that".to_string() } else { vs(st.j("places"), "error") }));
+            }
+        }
+        if mode != "always" {
+            let fade = sh.d_num("nightFade", 30.0) as i64;
+            c = c.push(srow(&p, G::Clock, "Fade", "How long the colours take to change", choice(&p, [5, 15, 30, 60].iter().map(|v| (format!("{v} min"), fade == *v, night_msg(json!({"nightFade": v})))).collect())));
+        }
+        if mode == "times" {
+            c = c.push(srow(&p, G::Moon, "Starts at", "Night light comes on", choice(&p, ["18:00", "19:00", "19:30", "20:00", "21:00", "22:00"].iter().map(|v| (v.to_string(), from == *v, night_msg(json!({"nightFrom": v})))).collect())));
+            c = c.push(srow(&p, G::Display, "Ends at", "Back to normal colours", choice(&p, ["05:00", "06:00", "07:00", "08:00", "09:00"].iter().map(|v| (v.to_string(), to == *v, night_msg(json!({"nightTo": v})))).collect())));
+        }
+    }
+
+    // ---- Scale & layout (the mockup's)
+    c = c.push(head(&p, "Scale & layout"));
+    if vb(o, "enabled") {
+        let now = (vf(o, "scale", 1.0) * 100.0).round() / 100.0;
+        // Every step as Windows 11 lists them, the one in use, and "(Recommended)" by the screen's sharpness (the
+        // owner, Dec 3: all of them, in a drop-down list, "1 to 1 with windows setting").
+        let rec = vf(o, "recommendedScale", 1.0);
+        let mut steps: Vec<f64> = vec![1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0];
+        if !steps.iter().any(|s| (s - now).abs() < 0.001) {
+            steps.push(now);
+            steps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        }
+        let label = |s: f64| format!("{}%{}", (s * 100.0).round(), if (s - rec).abs() < 0.01 { " (Recommended)" } else { "" });
+        let opts: Vec<(String, bool, Msg)> = steps
+            .iter()
+            .map(|s| {
+                let mut ch = serde_json::Map::new();
+                ch.insert(name.clone(), json!({"scale": s}));
+                (label(*s), (s - now).abs() < 0.001, pick_then(DD_SCALE, Msg::Try(Value::Object(ch))))
+            })
+            .collect();
+        c = c.push(dd(&p, st, G::Grid, "Scale", "Change the size of text, apps, and other items", label(now), DD_SCALE, opts));
     }
     let all = sizes(o);
     if !all.is_empty() {
@@ -478,28 +625,29 @@ pub fn view(a: &App) -> El<'_> {
         let now_r = m.map(|m| vf(m, "refresh", 0.0).round() as i64).unwrap_or(0);
         let opts: Vec<(String, bool, Msg)> = rs
             .iter()
-            .take(4)
             .map(|r| {
                 let (w, h) = m.map(|m| (vf(m, "width", 0.0), vf(m, "height", 0.0))).unwrap_or((0.0, 0.0));
                 let exact = va(o, "modes").iter().find(|x| vf(x, "width", 0.0) == w && vf(x, "height", 0.0) == h && vf(x, "refresh", 0.0).round() as i64 == *r).map(|x| vf(x, "refresh", 0.0)).unwrap_or(*r as f64);
                 let mut ch = serde_json::Map::new();
                 ch.insert(name.clone(), json!({"mode": {"w": w, "h": h, "r": exact}}));
-                (format!("{r} Hz"), *r == now_r, Msg::Try(Value::Object(ch)))
+                (format!("{r} Hz"), *r == now_r, pick_then(DD_HZ, Msg::Try(Value::Object(ch))))
             })
             .collect();
-        c = c.push(srow(&p, G::Update, "Refresh rate", vrr_line, choice(&p, opts)));
+        c = c.push(dd(&p, st, G::Update, "Refresh rate", vrr_line, format!("{now_r} Hz"), DD_HZ, opts));
     }
     if vb(o, "enabled") {
         let rot = if vs(o, "rotation").is_empty() { "normal".to_string() } else { vs(o, "rotation") };
-        let opts: Vec<(String, bool, Msg)> = [("normal", "Normal"), ("left", "Left"), ("right", "Right"), ("inverted", "Upside down")]
+        const ORI: [(&str, &str); 4] = [("normal", "Landscape"), ("left", "Portrait"), ("inverted", "Landscape (flipped)"), ("right", "Portrait (flipped)")];
+        let opts: Vec<(String, bool, Msg)> = ORI
             .iter()
             .map(|(v, l)| {
                 let mut ch = serde_json::Map::new();
                 ch.insert(name.clone(), json!({"rotation": v}));
-                (l.to_string(), rot == *v, Msg::Try(Value::Object(ch)))
+                (l.to_string(), rot == *v, pick_then(DD_ORI, Msg::Try(Value::Object(ch))))
             })
             .collect();
-        c = c.push(srow(&p, G::Update, "Rotation", "Turn the picture for a screen that's on its side or upside down", choice(&p, opts)));
+        let shown = ORI.iter().find(|(v, _)| *v == rot).map(|x| x.1).unwrap_or("Landscape");
+        c = c.push(dd(&p, st, G::Update, "Display orientation", "", shown, DD_ORI, opts));
     }
     // KWin's only (the owner, Nov 28: every button has to work; KWin is retired, Mantel runs on labwc): shown on KWin alone
     if k {
@@ -633,9 +781,16 @@ pub fn view(a: &App) -> El<'_> {
             }
         }
         if vb(o, "enabled") {
-            if k {
-            c = c.push(srow(&p, G::Display, "Make this the main screen", if !k { NEEDS_KWIN.to_string() } else if is_main { "This is the main screen: the panel, notifications and new windows are here".into() } else { "Moves the panel, notifications and new windows here".into() }, switch(&p, is_main, if k && !is_main { Some(Msg::SetNow(json!({"priority": 1}), format!("Main screen: {}", name_of(o)))) } else { None })));
-            }
+            // Make this my main display (Windows' words): kept by hearth-screens (screens.json "main", by model and serial)
+            // on labwc, KWin's priority 1 there. Never a cooler's little screen.
+            let cooler = vb(o, "cooler");
+            let is_main = if k { is_main } else { vb(o, "main") };
+            let sub = if cooler { "This is a cooler's screen: it's kept for the cooler screen app, never the main display".to_string() }
+                else if is_main { "This is the main display: the panel, notifications and Game Mode are here".into() }
+                else { "Moves the panel, notifications and new windows here, and Game Mode from its next start".into() };
+            let msg = if is_main || cooler { None } else if k { Some(Msg::SetNow(json!({"priority": 1}), format!("Main display: {}", name_of(o)))) }
+                else { Some(Msg::Exec(Ex::new(screens(&["main", &name])).store("screens").ok(&format!("Main display: {}", name_of(o))).fail("Couldn't make it the main display"))) };
+            c = c.push(srow(&p, G::Display, "Make this my main display", sub, switch(&p, is_main, msg)));
         }
         let use_on = vb(o, "enabled");
         let use_msg = if !use_on || !others.is_empty() {
