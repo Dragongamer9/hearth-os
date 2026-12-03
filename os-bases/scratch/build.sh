@@ -184,6 +184,9 @@ if [ -d "$out/modules/lib/modules" ]; then
   mkdir -p "$root/lib/modules" && cp -a "$out"/modules/lib/modules/* "$root/lib/modules/"
 fi
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-devices" "$root/bin/hearth-devices"
+# The kernel asks for some drivers itself (request_module: the sound card's codec, file systems) through
+# /sbin/modprobe: hearth-devices answers to that name too.
+mkdir -p "$root/sbin" && ln -sf ../bin/hearth-devices "$root/sbin/modprobe"
 # Firmware: what graphics cards, Wi-Fi and Bluetooth chips load when their driver starts (the kernel reads
 # /lib/firmware itself), from kernel.org's linux-firmware, checked against its published checksum; only the
 # makers in firmware.list.

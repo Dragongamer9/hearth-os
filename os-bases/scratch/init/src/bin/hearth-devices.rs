@@ -5,6 +5,7 @@
 //!
 //!   hearth-devices          keeps listening
 //!   hearth-devices once     loads what's missing now and ends (tests)
+//!   modprobe NAME           (as /sbin/modprobe, a link to it) the kernel asking for a driver by name or alias
 
 use hearth_init::modules::{self, Index, Report};
 
@@ -45,7 +46,39 @@ fn tell(r: &Report) {
     }
 }
 
+/// Run as /sbin/modprobe (the kernel's own request for a driver by name or alias: request_module, which sound,
+/// file systems and crypto use): loads it with what it needs first. `-q`, `--` and other flags are read and passed over.
+fn modprobe(args: &[String]) -> i32 {
+    let want: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
+    let Some(name) = want.first() else { return 1 };
+    let Some(ix) = Index::load() else { return 1 };
+    let mut names = vec![name.replace('-', "_")];
+    if ix.load_order(&names[0]).is_empty() && !modules::loaded(&names[0]) {
+        names = ix.drivers_for(name);
+    }
+    let mut ok = false;
+    for n in names {
+        if modules::loaded(&n) {
+            ok = true;
+            continue;
+        }
+        let (done, bad) = modules::load(&ix, &n);
+        ok |= bad.is_empty() && (!done.is_empty() || modules::loaded(&n));
+        for b in bad {
+            eprintln!("[hearth-devices] modprobe {name}: {b}");
+        }
+    }
+    if ok { 0 } else { 1 }
+}
+
 fn main() {
+    let argv: Vec<String> = std::env::args().collect();
+    if argv.first().is_some_and(|a| a.ends_with("modprobe")) {
+        std::process::exit(modprobe(&argv[1..]));
+    }
+    if argv.get(1).map(String::as_str) == Some("modprobe") {
+        std::process::exit(modprobe(&argv[2..]));
+    }
     let once = std::env::args().nth(1).as_deref() == Some("once");
     let Some(ix) = Index::load() else {
         println!("[hearth-devices] this kernel has no drivers to load");
