@@ -1856,14 +1856,14 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
     foot = foot.push(Space::new().width(Length::Fill)).push(hints);
 
     let pad_ = Padding { top: 32.0 * k, bottom: 22.0 * k, left: 72.0 * k, right: 72.0 * k };
-    let mut page = if lower {
+    let mut page = if st.tab == 1 {
+        column![top, Space::new().height(24.0 * k), library_view(s0, k), Space::new().height(Length::Fill), lib_hints(s0, k)].padding(pad_)
+    } else if lower {
         column![top, Space::new().height(28.0 * k), lower_rows(s0, k, now), Space::new().height(Length::Fill), foot].padding(pad_)
     } else {
         column![top, Space::new().height(22.0 * k), hero, Space::new().height(26.0 * k), body, Space::new().height(Length::Fill), foot].padding(pad_)
     };
-    if st.tab == 1 {
-        page = column![top, Space::new().height(24.0 * k), library_view(s0, k), Space::new().height(Length::Fill), lib_hints(s0, k)].padding(pad_);
-    } else if st.tab != 0 {
+    if st.tab > 1 {
         page = column![top_only(s0, k), Space::new().height(80.0 * k), container(text(format!("{} opens here next: for now its games are on Home", TABS[st.tab])).size(24.0 * k).color(P::mut_()).font(l.font)).center_x(Length::Fill)].padding(pad_);
     }
     let _ = &st.said;
