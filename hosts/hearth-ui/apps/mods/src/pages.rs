@@ -1666,7 +1666,16 @@ fn every_page(a: &App) -> E<'_, Msg> {
 // ================================================================== Hearth Mods' other pages
 
 fn modlists_page(a: &App) -> E<'_, Msg> {
+    // The page's width decides the cards' and so their pictures' size: a picture fills its card's width (Wabbajack's
+    // pictures are 16:9), at every window size and in the controller view's zoom.
+    iced::widget::responsive(move |sz| modlists_at(a, sz.width)).into()
+}
+
+fn modlists_at(a: &App, w: f32) -> E<'_, Msg> {
     let p = a.p;
+    // three cards a row: the page's padding (20 each side), the gaps (12), the scroll bar, each card's padding (8)
+    let card_w = ((w - 40.0 - 24.0 - 10.0) / 3.0 - 16.0).max(80.0);
+    let pic_h = (card_w * 9.0 / 16.0).round() + 2.0;
     let mut c = Column::new().spacing(10.0).push(k::h1::<Msg>(&p, "Modlists & collections")).push(k::mu(&p, "Wabbajack lists through jackify-engine (GPL-3); each installs into a new instance. Nexus Collections and Thunderstore packs install the same way, into a new profile.", 12.0));
     let lists = a.modlists["gallery"]["lists"].as_array().or(a.modlists["gallery"].as_array()).cloned().unwrap_or_default();
     let by_id = |t: &str| lists.iter().find(|l| s(&l["title"]) == t).cloned().unwrap_or(Value::Null);
@@ -1696,7 +1705,7 @@ fn modlists_page(a: &App) -> E<'_, Msg> {
         if l["down"] == true { tags = tags.push(k::tag::<Msg>(&p, "Down for now", Tag::Warn)); }
         let game = if s(&l["gameName"]).is_empty() { s(&l["game"]) } else { s(&l["gameName"]) };
         let card = column![
-            stack![modlist_pic(l, 0.0, 0.0, 8.0), container(tags).padding(8.0)],
+            stack![modlist_pic(l, 0.0, pic_h, 8.0), container(tags).padding(8.0)],
             tb(ui::fit(&s(&l["title"]), 34), 15.0, p.text),
             k::mu(&p, [game, s(&l["author"]), s(&l["version"])].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "), 11.0),
             k::mu(&p, ui::fit(&s(&l["description"]), 110), 11.0),
