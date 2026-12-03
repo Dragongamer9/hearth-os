@@ -595,7 +595,19 @@ impl Node {
 
 /// Mantel's remote desktop helper (Settings › Remote play › Use this PC from anywhere).
 pub const REMOTE_HELPER: &str = "/usr/share/nimbus/desktop/shell/hearth-remote-desktop";
-pub(crate) fn remote_helper() -> String { std::env::var("HEARTH_REMOTE_DESKTOP").unwrap_or_else(|_| REMOTE_HELPER.to_string()) }
+/// The remote-desktop helper: $HEARTH_REMOTE_DESKTOP, else the Hearth Store's Mantel copy when hearth-part allows it
+/// (red flag 13: its newer helper is the one used), else the built-in one.
+pub(crate) fn remote_helper() -> String {
+    if let Ok(p) = std::env::var("HEARTH_REMOTE_DESKTOP") { return p; }
+    let built = std::path::Path::new(REMOTE_HELPER).parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default();
+    let tool = std::env::var("HEARTH_PART_TOOL").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-part".into());
+    if let Ok(o) = std::process::Command::new(&tool).args(["path", "mantel", &built]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output() {
+        let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        let store = std::path::Path::new(&dir).join("hearth-remote-desktop");
+        if o.status.success() && !dir.is_empty() && dir != built && store.is_file() { return store.to_string_lossy().to_string(); }
+    }
+    REMOTE_HELPER.to_string()
+}
 
 /// Runs a helper (python3 PATH ARGS...) and reads its last line as JSON, stopped after `secs`.
 pub fn run_timed(path: &str, args: &[&str], secs: u64) -> Result<Value, String> {

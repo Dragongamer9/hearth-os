@@ -1043,6 +1043,15 @@ def set_cmd(key, raw):
         if raw == 'off':
             run(['systemctl', '--user', 'stop', AWAKE_UNIT + '.service'], 10)
         return {'ok': True, 'changed': changed}
+    if key == 'screenOff':
+        changed = set_key('screenOff', raw)
+        # Sunshine's prep command points at this copy of the helper (the Hearth Store's Mantel's, when that's the one
+        # that ran), so a newer copy's stream start and end are the ones used. Sunshine reads it at its next start.
+        if cfg['on'] and raw == 'on':
+            st = state()
+            if tune_apply(st, gpu()):
+                state_write(st)
+        return {'ok': True, 'changed': changed}
     raise Fail('Unknown setting')
 
 
