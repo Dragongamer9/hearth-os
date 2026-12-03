@@ -1,0 +1,4 @@
+# Drivers for what's plugged in after start (pads, USB sticks, docks), and the kernel's news for libinput
+# (hearth-devices, init/src/modules.rs; hearth-init loads the drivers for what's in the PC at start).
+run = /bin/hearth-devices
+restart = always

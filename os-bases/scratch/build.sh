@@ -24,10 +24,21 @@ if [ ! -f "$out/bzImage" ] || [ "$(cat "$out/kernel-built-from" 2>/dev/null)" !=
   cd "linux-${KERNEL}"
   make -s x86_64_defconfig
   make -s kvm_guest.config
-  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2}' "$here/kernel.config" | xargs scripts/config
+  awk '$1=="enable"{print "--enable " $2} $1=="disable"{print "--disable " $2} $1=="module"{print "--module " $2}' "$here/kernel.config" | xargs scripts/config
   make -s olddefconfig
-  make -s -j"$jobs" bzImage
+  # A switch the kernel dropped (something it needs is off) is said, not silently lost.
+  awk '$1=="enable"||$1=="module"{print $1, $2}' "$here/kernel.config" | while read -r how sym; do
+    got="$(scripts/config --state "$sym")"
+    want=y; [ "$how" = module ] && want=m
+    [ "$got" = "$want" ] || echo "::warning title=Kernel::$sym is '$got', not '$want' (kernel.config)"
+  done
+  make -s -j"$jobs" bzImage modules
   cp arch/x86/boot/bzImage "$out/bzImage"
+  # The drivers (modules), with the lists hearth-init reads (modules.dep, modules.alias), stripped.
+  rm -rf "$out/modules"
+  make -s INSTALL_MOD_PATH="$out/modules" INSTALL_MOD_STRIP=1 modules_install
+  rm -f "$out"/modules/lib/modules/*/build "$out"/modules/lib/modules/*/source
+  echo "::notice title=Kernel::$(find "$out/modules" -name '*.ko*' | wc -l) drivers as modules, $(du -sh "$out/modules" | cut -f1)"
   echo "$KERNEL" > "$out/kernel-version"
   echo "$want" > "$out/kernel-built-from"
   cd "$out" && rm -rf "linux-${KERNEL}" "linux-${KERNEL}.tar.xz" sha256sums.asc
@@ -165,6 +176,15 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   [ -f "$font" ] && mkdir -p "$root/usr/share/fonts/truetype/dejavu" && cp "$font" "$root/usr/share/fonts/truetype/dejavu/"
   du -sh "$root/usr/lib" "$root/bin/firehold-comp"
 fi
+# The drivers hearth-init loads by itself (init/src/modules.rs) and hearth-devices for what's plugged in later.
+if [ -d "$out/modules/lib/modules" ]; then
+  mkdir -p "$root/lib/modules" && cp -a "$out"/modules/lib/modules/* "$root/lib/modules/"
+fi
+cp "$out/target/x86_64-unknown-linux-musl/release/hearth-devices" "$root/bin/hearth-devices"
+# Firmware: what graphics cards, Wi-Fi and Bluetooth chips load when their driver starts (the kernel reads
+# /lib/firmware itself), from kernel.org's linux-firmware, checked against its published checksum; only the
+# makers in firmware.list.
+"$here/firmware.sh" "$out" "$root/lib/firmware"
 cp "$out/uutils/bin/coreutils" "$root/bin/coreutils"
 # One program, many names.
 for cmd in $("$out/uutils/bin/coreutils" --list); do
@@ -197,6 +217,6 @@ ln -sfn home "$root/Users"; ln -sfn data/apps "$root/Program Files"; ln -sfn dat
 mkdir -p "$root/var/lib"; ln -sfn var/lib "$root/ProgramData"
 printf '%s\n' ProgramData bin boot data dev etc home init lib lib64 lost+found media mnt opt proc root run sbin srv sys tmp usr var > "$root/.hidden"
 printf 'NAME="Hearth"\nID=hearth\nPRETTY_NAME="Hearth (from scratch, test)"\n' > "$root/etc/os-release"
-(cd "$root" && find . | cpio -o -H newc --quiet | gzip -9) > "$out/initramfs.cpio.gz"
+(cd "$root" && find . | cpio -o -H newc --quiet | gzip -6) > "$out/initramfs.cpio.gz"
 ls -la "$out/bzImage" "$out/initramfs.cpio.gz"
 echo "::endgroup::"

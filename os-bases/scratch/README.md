@@ -39,13 +39,23 @@ owner says it's ready. Hearth OS stays on Debian until then.
    **Drive letters**: every drive plugged in gets D: to Y: (Z: is how Windows apps see the whole system) and keeps it,
    by the Debian edition's rules and in its file (`~/.config/hearth/drive-letters.json`, hearth_drive_letters.py's);
    `hearth-drives` (init/src/drives.rs) opens each at /run/media/<letter> (tested: a USB stick is D: twice).
-6. **Graphics** (now): Firehold (`hosts/firehold-comp`, Rust on Smithay) runs on the graphics card through seatd and
-   shows `hearth-hello` (`hello/`, the first window, a Rust Wayland app): tested on GitHub with a screenshot
-   (hearth-scratch-firehold.png, Nov 29), drawn by Mesa in software. Next: Mantel in Rust on Firehold, then Vulkan
-   (AMD, Intel, Nvidia's NVK) for real graphics cards.
-7. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
-8. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
-9. A spare device (the owner's pick), then side by side with the Debian edition.
+6. **Graphics** (done in a virtual machine, Nov 29): Firehold (`hosts/firehold-comp`, Rust on Smithay) runs on the
+   graphics card through seatd, with Mantel in Rust (its bar, dock and wallpaper), hearth-hello and Hearth Files
+   (Win+E opens it on This PC): tested on GitHub with a screenshot (hearth-scratch-firehold.png), drawn by Mesa in
+   software.
+7. **Real PCs** (now, Dec 2): the kernel's drivers for real parts as modules (AMD, Intel and Nvidia graphics; Wi-Fi
+   and Bluetooth from Intel, MediaTek, Qualcomm and Realtek; sound; pads and handheld buttons; wired network), and
+   NVMe, SATA and simpledrm (the screen the PC's firmware set up) built in, so there's always a picture.
+   **Hearth loads drivers itself, in Rust** (`init/src/modules.rs`, what udev and kmod do elsewhere): hearth-init
+   finds every part's modalias in /sys and loads its driver with what it needs first, before the desktop;
+   `hearth-devices` (a service) does the same for what's plugged in later and passes the kernel's news on to
+   libinput (libudev-zero). A misbehaving driver is kept off with the kernel's `module_blacklist=`. Firmware from
+   kernel.org's linux-firmware, checked, only the makers in `firmware.list`, packed (xz) (`firmware.sh`). The test
+   on GitHub checks that the virtual sound and network cards' drivers are ones Hearth loaded. Next: Mesa's drivers for real cards
+   (radv, anv, iris, zink, the Vulkan loader), then NVK for Nvidia.
+8. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
+9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
+10. A spare device (the owner's pick), then side by side with the Debian edition.
 
 ## What's Rust
 

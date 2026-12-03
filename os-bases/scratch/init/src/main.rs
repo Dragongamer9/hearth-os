@@ -1,12 +1,11 @@
-//! hearth-init: the first program the kernel starts (PID 1) in the from-scratch Hearth base, on Asterinas (a kernel
-//! written in Rust that runs Linux programs).
+//! hearth-init: the first program the kernel starts (PID 1) in the from-scratch Hearth base, on the Linux kernel.
 //!
 //! It mounts the system folders, names the computer, says it's up, then either runs the start-up checks and turns
 //! the machine off (`hearth.test=1` on the kernel's command line, for the build machines) or gives a simple prompt.
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{layout, services, slots};
+use hearth_init::{layout, modules, services, slots};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -144,9 +143,37 @@ fn power_off() -> ! {
     }
 }
 
+/// The drivers for what's in the PC (modules.rs), before the disks, the desktop and the services: graphics card,
+/// Wi-Fi, sound, pads. A driver that fails is said and skipped; Hearth starts without it.
+fn drivers() {
+    let Some(ix) = modules::Index::load() else {
+        say("drivers: this kernel has none to load (all built in)");
+        return;
+    };
+    let t = std::time::Instant::now();
+    let r = modules::coldplug(&ix);
+    say(&format!("drivers: loaded {} in {} ms{}", r.loaded.len(), t.elapsed().as_millis(), if r.loaded.is_empty() { String::new() } else { format!(": {}", r.loaded.join(", ")) }));
+    for p in &r.problems {
+        say(&format!("drivers: couldn't load {p}"));
+    }
+}
+
 fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
     let mut ok = true;
     say("start-up checks:");
+    // Drivers Hearth loaded itself: the build machine's virtual sound card (snd_hda_intel) and network card
+    // (e1000e) are drivers here, not built in, so finding both loaded shows the loader works.
+    if read("/proc/cmdline").contains("hearth.test.drivers=1") {
+        let want = ["snd_hda_intel", "e1000e"];
+        let have: Vec<&str> = want.iter().copied().filter(|m| modules::loaded(m)).collect();
+        let sound = std::path::Path::new("/sys/class/sound/card0").exists();
+        say(&format!("drivers loaded by Hearth: {} of {} ({}), a sound card {}", have.len(), want.len(), have.join(", "), if sound { "is there" } else { "isn't there" }));
+        if have.len() == want.len() && sound {
+            say("DRIVERS-OK");
+        } else {
+            ok = false;
+        }
+    }
     say(&format!("kernel {}", read("/proc/sys/kernel/osrelease")));
     say(&format!("this computer is called {}", read("/proc/sys/kernel/hostname")));
     let mem = read("/proc/meminfo").lines().next().unwrap_or("").to_string();
@@ -544,6 +571,7 @@ fn main() {
         say(&format!("services: {p}"));
     }
     let mut manager = services::Manager::new(list);
+    drivers();
     check_slot();
     // Your files: Users, Program Files and Games on the data partition (layout.rs).
     let (kept, said) = layout::setup(slots::partition_named("HEARTH-DATA"), &|s, t, k, f| mount(s, t, k, f));

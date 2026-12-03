@@ -1,0 +1,19 @@
+# The firmware Hearth from scratch carries (firmware.sh): kernel.org's linux-firmware, only these makers' folders
+# and files. One a line: a folder or a file in linux-firmware. Nvidia's comes with NVK (it's large).
+version 20261124
+amdgpu
+i915
+xe
+intel/ibt-*
+iwlwifi-*
+mediatek/mt7922*
+mediatek/mt7921*
+mediatek/mt7925*
+mediatek/BT_RAM_CODE_MT79*
+mediatek/WIFI_*MT79*
+ath11k
+rtw89
+rtl_nic
+rtl_bt
+regulatory.db
+regulatory.db.p7s
