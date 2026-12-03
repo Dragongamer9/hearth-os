@@ -27,6 +27,8 @@ GCC_CONFIG += --enable-languages=c,c++ --disable-multilib --disable-libsanitizer
 MAK
 # On a failure, the lines that say why (a parallel build's last lines are often another part's), then the end.
 why() { grep -n -E 'error:|Error [0-9]|\*\*\*|No such file|not found|failed' "$out/toolchain.log" | grep -v -E 'Werror|-error' | head -30; echo ...; tail -20 "$out/toolchain.log"; }
+# Downloads time out now and then (musl.libc.org): fetch the sources first, three tries.
+for try in 1 2 3; do make -C "$work" extract_all >"$out/toolchain.log" 2>&1 && break; echo "downloads: try $try didn't finish"; sleep 30; done
 make -C "$work" -j"$(nproc)" >"$out/toolchain.log" 2>&1 || { why; exit 1; }
 make -C "$work" install >>"$out/toolchain.log" 2>&1 || { tail -40 "$out/toolchain.log"; exit 1; }
 rm -rf "$work"

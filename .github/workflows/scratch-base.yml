@@ -62,8 +62,11 @@ jobs:
             out/brush
           key: scratch-tools-3-musl
 
+      # Kept as soon as it's built, even when a later step fails (actions/cache keeps only after a run that passes, so
+      # a failed run built the compiler again, about 45 minutes, and its downloads can time out).
       - name: Kept from earlier builds (Hearth's toolchain)
-        uses: actions/cache@v4
+        id: tc
+        uses: actions/cache/restore@v4
         with:
           path: out/toolchain
           key: scratch-toolchain-${{ hashFiles('os-bases/scratch/toolchain.sh') }}
@@ -73,6 +76,13 @@ jobs:
           os-bases/scratch/toolchain.sh out 2>&1 | tail -80 > toolchain.out; code=${PIPESTATUS[0]}
           if [ $code -ne 0 ]; then awk 'BEGIN{ORS="%0A"} {print}' toolchain.out | sed 's/^/::error title=Toolchain::/'; echo; exit 1; fi
           echo "::notice title=Toolchain::$(tail -1 toolchain.out)"
+
+      - name: Keep the toolchain for next time
+        if: steps.tc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/toolchain
+          key: scratch-toolchain-${{ hashFiles('os-bases/scratch/toolchain.sh') }}
 
       # The C groundwork is kept after every run, even a failed one: each library built has its own stamp (its recipe
       # line), so the next run builds only what's new or changed.
