@@ -62,6 +62,7 @@ pub fn size_words(w: u32, h: u32) -> String {
         1080 => "1080p".into(),
         1440 => "1440p".into(),
         2160 => "4K".into(),
+        _ if w > h => format!("{h}p"),
         _ => format!("{w}×{h}"),
     }
 }

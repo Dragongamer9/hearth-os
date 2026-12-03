@@ -1034,6 +1034,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     }
                 }
                 a.autoplay = true;
+                if let Some(id) = a.picked().map(|d| d.id.clone()) {
+                    if !a.games.contains_key(&id) {
+                        t.push(load_games(a, &id, false));
+                    }
+                }
             }
             Task::batch(t)
         }

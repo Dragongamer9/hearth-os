@@ -408,25 +408,29 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let flat = |g: G, l: &str, on: bool, m: Msg| -> E<'_, Msg> { click(container(row![glyph(g, if on { TX } else { SOFT }, 18.0), one(t(l.to_string(), 15.0, if on { TX } else { SOFT }))].spacing(8.0).align_y(iced::Center)).padding(pad(9.0, 12.0, 9.0, 12.0)).style(bx(if on { CARD2 } else { Color::TRANSPARENT }, 8.0, None)), Some(m)) };
         let stats_btn = column![
             if a.shows("stats") || a.stats_on { container(one(t("What the stream is doing", 13.0, INK))).padding(pad(4.0, 10.0, 4.0, 10.0)).style(bx(SOFT, 6.0, None)).into() } else { gap(1.0, 1.0) },
-            flat(G::Stats, "Stats", a.stats_on || a.shows("stats"), Msg::StatsToggle),
+            container(flat(G::Stats, "Stats", a.stats_on || a.shows("stats"), Msg::StatsToggle)).center_y(Length::Fixed(44.0)),
         ]
         .align_x(iced::Center)
         .spacing(6.0);
         let end = click(container(row![glyph(G::Exit, Color::from_rgb8(0xff, 0xb3, 0xb3), 18.0), one(t("End", 15.0, Color::from_rgb8(0xff, 0xb3, 0xb3)))].spacing(8.0).align_y(iced::Center)).padding(pad(9.0, 14.0, 9.0, 14.0)).style(bx(Color::from_rgb8(0x5a, 0x22, 0x22), 8.0, None)), Some(Msg::End));
+        // Every part sits in the same 44 px band (the Stats button's label rises above its own).
+        fn cy<'a>(e: E<'a, Msg>) -> E<'a, Msg> {
+            container(e).center_y(Length::Fixed(44.0)).into()
+        }
         let bar = row![
-            column![one(t6(pcg, 15.0, TX)), one(t(place, 12.5, MUT))].spacing(2.0),
-            sep(),
-            ms, bars(s.bars(), OK), one(t(format!("{} {} · {} Mbps · {}", s.size(), s.fps, s.kbps / 1000, s.codec), 14.0, SOFT)),
-            sep(),
-            q,
-            sep(),
-            flat(G::Keyboard, "Keyboard", false, Msg::Keyboard),
-            flat(G::Mouse, "Mouse", false, Msg::MouseToggle),
-            flat(G::Mic, "Mic", a.prefs.mic, Msg::MicToggle),
+            cy(column![one(t6(pcg, 15.0, TX)), one(t(place, 12.5, MUT))].spacing(2.0).into()),
+            cy(sep().into()),
+            cy(ms.into()), cy(bars(s.bars(), OK)), cy(one(t(format!("{} {} · {} Mbps · {}", s.size(), s.fps, s.kbps / 1000, s.codec), 14.0, SOFT)).into()),
+            cy(sep().into()),
+            cy(q),
+            cy(sep().into()),
+            cy(flat(G::Keyboard, "Keyboard", false, Msg::Keyboard)),
+            cy(flat(G::Mouse, "Mouse", false, Msg::MouseToggle)),
+            cy(flat(G::Mic, "Mic", a.prefs.mic, Msg::MicToggle)),
             stats_btn,
-            click(container(glyph(if a.full { G::Unfull } else { G::Full }, SOFT, 18.0)).padding(9.0), Some(Msg::FullScreen)),
-            sep(),
-            end,
+            cy(click(container(glyph(if a.full { G::Unfull } else { G::Full }, SOFT, 18.0)).padding(9.0), Some(Msg::FullScreen))),
+            cy(sep().into()),
+            cy(end),
         ]
         .spacing(12.0)
         .align_y(iced::alignment::Vertical::Bottom);
