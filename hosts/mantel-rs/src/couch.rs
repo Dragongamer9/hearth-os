@@ -1477,13 +1477,15 @@ fn lower_rows(s0: &Shell, k: f32, now: i64) -> Element<'_, Message> {
     // Watch and listen
     if !d.apps.is_empty() {
         col = col.push(head(l, "Watch and listen", "opens full screen on the TV · B comes back here".into(), k)).push(Space::new().height(12.0 * k));
-        let mut r = Row::new().spacing(16.0 * k);
+        // 16 px between tiles as drawn: the focus ring's own 4 px each side counts towards it
+        let mut r = Row::new().spacing(8.0 * k);
         for (i, m) in d.apps.iter().take(8).enumerate() {
             let (c1, c2) = (hex(&m.c1), hex(&m.c2));
             let bg = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(Background::Gradient(iced::Gradient::Linear(iced::gradient::Linear::new(iced::Radians(2.2)).add_stop(0.0, c1).add_stop(1.0, c2)))), ..Default::default() });
             let blob = |sz: f32, c: Color| container(Space::new()).width(Length::Fixed(sz * k)).height(Length::Fixed(sz * k)).style(move |_| container::Style { background: Some(c.into()), border: border::rounded(sz * k / 2.0), ..Default::default() });
-            let deco_a = container(blob(90.0, hex("#12ffffff"))).padding(Padding { top: 0.0, left: 128.0 * k, ..Padding::ZERO });
-            let deco_b = container(blob(70.0, hex("#26000000"))).padding(Padding { top: 55.0 * k, ..Padding::ZERO });
+            // the mockup's two soft circles, half outside the tile (top right, bottom left)
+            let deco_a = iced::widget::pin(blob(90.0, hex("#12ffffff"))).x(128.0 * k).y(-50.0 * k);
+            let deco_b = iced::widget::pin(blob(70.0, hex("#26000000"))).x(-20.0 * k).y(55.0 * k);
             let name = container(text(m.name.clone()).size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::ExtraBold))).padding(Padding { left: 16.0 * k, ..Padding::ZERO }).center_y(Length::Fill);
             let pic = container(iced::widget::Stack::with_children(vec![bg.into(), deco_a.into(), deco_b.into(), name.into()])).width(Length::Fixed(206.0 * k)).height(Length::Fixed(90.0 * k)).clip(true).style(move |_| container::Style { border: border::rounded(14.0 * k), ..Default::default() });
             let sub = media_sub(m, d.media.as_ref(), &notes);
