@@ -92,6 +92,8 @@ fn lbrb<'a>() -> E<'a, Msg> {
 }
 
 fn frame<'a>(a: &'a App, nav: bool, page: E<'a, Msg>, left: Vec<E<'a, Msg>>, right: Vec<E<'a, Msg>>) -> E<'a, Msg> {
+    // The page comes up into place each time it opens (motion: 180 ms, OutCubic; at once with Reduce motion).
+    let page = hearth_ui::motion::rise(page, a.motion.get("page", 1.0));
     let body: E<'a, Msg> = if nav { row![sidebar(a), page].height(Length::Fill).into() } else { container(page).width(Length::Fill).height(Length::Fill).into() };
     let all: E<'a, Msg> = column![title_bar(), body, hints(left, right, 54.0, 28.0, 28.0, BG)].into();
     let all = container(all).style(bx(BG, 0.0, None)).width(Length::Fill).height(Length::Fill);
@@ -466,7 +468,12 @@ fn set_row<'a>(a: &'a App, i: usize, g: G, title: &str, line: &str, end: E<'a, M
 }
 
 /// A drop-down's choices, open under its row (Picture size, Video format, Sound): the one in use ticked.
-fn dd_list<'a>(key: &'static str, opts: &[(&'static str, &'static str)], cur: &str) -> E<'a, Msg> {
+fn dd_list<'a>(a: &App, key: &'static str, opts: &[(&'static str, &'static str)], cur: &str) -> E<'a, Msg> {
+    let t = a.motion.get(&format!("dd:{key}"), 1.0);
+    hearth_ui::motion::open(dd_items(key, opts, cur), t, 12.0 + opts.len() as f32 * 46.0)
+}
+
+fn dd_items<'a>(key: &'static str, opts: &[(&'static str, &'static str)], cur: &str) -> E<'a, Msg> {
     let mut c = Column::new().spacing(2.0);
     for (v, l) in opts {
         let on = *v == cur;
@@ -499,7 +506,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     .spacing(8.0)
     .width(Length::Fill);
     if open("size") {
-        left = left.push(dd_list("size", &SIZES, &p.size));
+        left = left.push(dd_list(a, "size", &SIZES, &p.size));
     }
     left = left.push(column![
         set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")),
@@ -508,7 +515,7 @@ fn settings(a: &App) -> E<'_, Msg> {
         set_row(a, 4, G::Bolt, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 200.0, false, Msg::Dd(Some("codec")))),
     ].spacing(8.0));
     if open("codec") {
-        left = left.push(dd_list("codec", &CODECS, &p.codec));
+        left = left.push(dd_list(a, "codec", &CODECS, &p.codec));
     }
     let left = left.push(column![
         sec("Away from home", 14.0),
@@ -524,7 +531,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     .spacing(8.0)
     .width(Length::Fill);
     if open("sound") {
-        right = right.push(dd_list("sound", &SOUNDS, &p.sound));
+        right = right.push(dd_list(a, "sound", &SOUNDS, &p.sound));
     }
     let right = right.push(column![
         set_row(a, 10, G::Mic, "Send my microphone", "For voice chat in games on the PC", tog(p.mic, "mic")),

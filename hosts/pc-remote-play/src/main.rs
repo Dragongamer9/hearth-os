@@ -143,6 +143,8 @@ pub struct App {
     pub show: Vec<String>,
     /// Settings' open drop-down ("size", "codec", "sound").
     pub dd: Option<&'static str>,
+    /// Pages coming in, lists opening (hearth-ui's motion: frames only while something moves).
+    pub motion: hearth_ui::motion::Motion,
     /// CI's pictures: Play once the PC's games are known (so it starts the last-played game).
     autoplay: bool,
 }
@@ -177,6 +179,7 @@ pub enum Msg {
     Tick,
     Set(&'static str, Value),
     Dd(Option<&'static str>),
+    Frame(Instant),
     Quality(&'static str),
     Chip(String),
     Sort,
@@ -410,6 +413,8 @@ impl App {
             show,
             autoplay: false,
             dd: None,
+            // CI's pictures show each page as it rests.
+            motion: if prp::fixture().is_some() { hearth_ui::motion::Motion::still() } else { hearth_ui::motion::Motion::new() },
         };
         (a, work(boot, |(s, t, n, p)| Msg::Booted(s, t, n, p)))
     }
@@ -549,6 +554,9 @@ pub enum Power {
 }
 
 fn go(a: &mut App, p: Page) -> Task<Msg> {
+    if a.page != p {
+        a.motion.restart("page", 0.0, 1.0, hearth_ui::motion::NORMAL);
+    }
     a.page = p;
     a.focus = 0;
     a.menu = false;
@@ -1190,6 +1198,13 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Tick => Task::none(),
         Msg::Dd(d) => {
             a.dd = if a.dd == d { None } else { d };
+            if let Some(k) = a.dd {
+                a.motion.restart(&format!("dd:{k}"), 0.0, 1.0, hearth_ui::motion::QUICK);
+            }
+            Task::none()
+        }
+        Msg::Frame(now) => {
+            a.motion.tick(now);
             Task::none()
         }
         Msg::Set(k, v) => {
@@ -1375,6 +1390,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
     if a.page == Page::Stream {
         s.push(iced::event::listen_with(inputs));
     }
+    s.push(a.motion.subscription(Msg::Frame));
     Subscription::batch(s)
 }
 
