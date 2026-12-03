@@ -129,12 +129,14 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
         .padding(Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } })
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| {
-            let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
+            let hover = matches!(st, button::Status::Hovered);
+            // Pressed: a little darker than at rest, so a press is felt (motion.rs's press does the same).
+            let down = matches!(st, button::Status::Pressed) && enabled;
             let bg = match kind {
-                Kind::Primary if enabled => if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent },
+                Kind::Primary if enabled => if down { Pal::mix(p.accent, Color::BLACK, 0.14) } else if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent },
                 Kind::Primary => p.line,
-                Kind::Danger => if hover { Pal::mix(p.danger, Color::WHITE, 0.12) } else { p.danger },
-                Kind::Normal => if hover && enabled { p.hover() } else { Color::TRANSPARENT },
+                Kind::Danger => if down { Pal::mix(p.danger, Color::BLACK, 0.14) } else if hover { Pal::mix(p.danger, Color::WHITE, 0.12) } else { p.danger },
+                Kind::Normal => if down { Pal::mix(p.hover(), Color::BLACK, 0.2) } else if hover && enabled { p.hover() } else { Color::TRANSPARENT },
             };
             button::Style {
                 background: Some(Background::Color(bg)),
