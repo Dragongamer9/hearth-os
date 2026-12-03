@@ -654,7 +654,8 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
         Message::CouchOpt(i) => {
             if let Some(g) = s.couch.options.clone() {
                 s.couch.opt_row = i.min(couch::OPTS.len() - 1);
-                let a = couch::options_pick(&mut s.couch, &g, couch::OPTS[s.couch.opt_row]);
+                let what = couch::OPTS[s.couch.opt_row];
+                let a = couch::options_pick(&mut s.couch, &g, what);
                 return couch_act(s, a);
             }
         }

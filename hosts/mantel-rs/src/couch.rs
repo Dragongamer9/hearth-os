@@ -1768,10 +1768,11 @@ fn options_view<'a>(s0: &'a Shell, g: &Game, k: f32) -> Element<'a, Message> {
         list = list.push(mouse_area(ring(card.into(), on, 14.0 * k, k)).on_press(Message::CouchOpt(i)));
     }
     let hints = row![Space::new().width(Length::Fill), hint(l, "A", "Select", k), hint(l, "◀▶", "Change", k), hint(l, "B", "Back", k)].spacing(30.0 * k).align_y(Alignment::Center);
-    let mut panel_col = column![head, Space::new().height(26.0 * k), list, Space::new().height(Length::Fill), hints].padding(Padding { top: 44.0 * k, bottom: 26.0 * k, left: 44.0 * k, right: 44.0 * k });
-    if st.confirm {
-        panel_col = column![head, Space::new().height(Length::Fill), container(column![text(format!("Uninstall {}?", g.title)).size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold)), text("Its saves stay on Hearth Storage. A: Uninstall · B: Keep it").size(16.0 * k).color(P::mut_()).font(l.font)].spacing(8.0 * k).align_x(Alignment::Center)).center_x(Length::Fill), Space::new().height(Length::Fill)].padding(44.0 * k);
-    }
+    let panel_col = if !st.confirm {
+        column![head, Space::new().height(26.0 * k), list, Space::new().height(Length::Fill), hints].padding(Padding { top: 44.0 * k, bottom: 26.0 * k, left: 44.0 * k, right: 44.0 * k })
+    } else {
+        column![head, Space::new().height(Length::Fill), container(column![text(format!("Uninstall {}?", g.title)).size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold)), text("Its saves stay on Hearth Storage. A: Uninstall · B: Keep it").size(16.0 * k).color(P::mut_()).font(l.font)].spacing(8.0 * k).align_x(Alignment::Center)).center_x(Length::Fill), Space::new().height(Length::Fill)].padding(44.0 * k)
+    };
     let panel = container(panel_col).width(Length::Fixed(700.0 * k)).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#1a1513").into()), border: Border { color: hex("#12ffffff"), width: 1.0, radius: 0.0.into() }, ..Default::default() });
     let dim = mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#8c080605").into()), ..Default::default() })).on_press(Message::CouchOptClose);
     Stack::with_children(vec![dim.into(), row![Space::new().width(Length::Fill), mouse_area(panel).on_press(Message::Nothing)].into()]).into()
