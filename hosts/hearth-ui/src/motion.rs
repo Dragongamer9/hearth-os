@@ -139,7 +139,8 @@ impl Motion {
     }
 
     /// Frames while something moves; nothing at rest.
-    pub fn subscription<M: 'static>(&self, on_frame: fn(Instant) -> M) -> Subscription<M> {
+    /// `on_frame` is a message's own name (Msg::Frame): iced needs one that holds nothing.
+    pub fn subscription<M: 'static, F: Fn(Instant) -> M + Send + Sync + 'static>(&self, on_frame: F) -> Subscription<M> {
         if self.busy() {
             iced::window::frames().map(on_frame)
         } else {
