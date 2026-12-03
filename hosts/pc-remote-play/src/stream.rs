@@ -433,6 +433,8 @@ mod real {
     }
 
     pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>) -> Result<(), (String, u8)> {
+        // OpenSSL's libcrypto, which Moonlight's core encrypts the stream with (this also links it in).
+        openssl_sys::init();
         gst::init().map_err(|e| (format!("The player couldn't start ({e})"), 4))?;
         // 1. Wake it, and find it.
         if ask.wake {

@@ -23,7 +23,7 @@ path = "src/main.rs"
 [features]
 default = ["stream"]
 # The picture and sound (Moonlight's core and GStreamer). Without it every page still works and Play says the player isn't there.
-stream = ["dep:moonlight-common", "dep:gstreamer", "dep:gstreamer-app", "dep:pem"]
+stream = ["dep:moonlight-common", "dep:gstreamer", "dep:gstreamer-app", "dep:pem", "dep:openssl-sys"]
 
 [dependencies]
 hearth-ui = { path = "../hearth-ui" }
@@ -39,6 +39,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 # Moonlight's client (pairing, the app list, starting a stream) and its C streaming core, pinned to one commit.
 moonlight-common = { git = "https://github.com/MrCreativ3001/moonlight-common-rust", rev = "23bbe19d3bb760a5c659bfc9e0db16747beac878", default-features = false, features = ["std", "rustcrypto", "stream-c"], optional = true }
 pem = { version = "3", optional = true }
+# Moonlight's C core encrypts the stream with OpenSSL's libcrypto (built from source, as moonlight-common-sys does);
+# named here so it's linked in (nothing in Rust calls it otherwise).
+openssl-sys = { version = "0.9", features = ["vendored"], optional = true }
 gstreamer = { version = "0.24", optional = true }
 gstreamer-app = { version = "0.24", optional = true }
 
