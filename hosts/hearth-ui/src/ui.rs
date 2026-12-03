@@ -33,7 +33,22 @@ pub fn with_face<R>(face: Option<&'static str>, scale: f32, f: impl FnOnce() -> 
     r
 }
 fn scaled(size: f32) -> f32 {
-    size * SCALE.with(|x| x.get())
+    size * SCALE.with(|x| x.get()) * text_size()
+}
+
+/// Settings › Accessibility › Text size (accessibility.json `textScale`: 1, 1.15, 1.3 or 1.5), read once when the app
+/// starts, as that setting says ("Apps open now use it after you sign out and in again"). Only ever read: never
+/// written here. HEARTH_TEXT_SCALE for tests.
+pub fn text_size() -> f32 {
+    static K: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *K.get_or_init(|| {
+        let v = std::env::var("HEARTH_TEXT_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).or_else(|| {
+            let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+            let b = std::fs::read(dir.join("nimbus/accessibility.json")).ok()?;
+            serde_json::from_slice::<serde_json::Value>(&b).ok()?["textScale"].as_f64().map(|f| f as f32)
+        });
+        v.filter(|k| k.is_finite()).unwrap_or(1.0).clamp(1.0, 1.5)
+    })
 }
 
 pub fn weight(w: font::Weight) -> Font {
