@@ -27,11 +27,26 @@ fn hex(s: &str) -> Color {
     let s = s.trim_start_matches('#');
     let v = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).unwrap_or(0);
     if s.len() == 8 {
-        Color::from_rgba8(v(2), v(4), v(6), v(0) as f32 / 255.0)
+        Color::from_rgba8(v(2), v(4), v(6), linear_alpha(v(0) as f32 / 255.0, [v(2), v(4), v(6)]))
     } else {
         Color::from_rgb8(v(0), v(2), v(4))
     }
 }
+/// The mockup's see-through colours were blended the way a browser blends (in sRGB); iced blends in linear light,
+/// where a little white shows far brighter and a dark veil far lighter. The alpha that gives the mockup's result
+/// over the Couch's dark background (about 10% grey) instead.
+pub fn linear_alpha(a: f32, rgb: [u8; 3]) -> f32 {
+    let lin = |x: f32| if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
+    let c = (rgb[0] as f32 * 0.2126 + rgb[1] as f32 * 0.7152 + rgb[2] as f32 * 0.0722) / 255.0;
+    let bg = 0.1f32;
+    let want = lin(bg + a * (c - bg));
+    let (lb, lc) = (lin(bg), lin(c));
+    if (lc - lb).abs() < 1e-4 {
+        return a;
+    }
+    ((want - lb) / (lc - lb)).clamp(0.0, 1.0)
+}
+
 struct P;
 impl P {
     fn ac() -> Color { hex("#ff7a2f") }
@@ -1879,6 +1894,14 @@ mod tests {
 
     fn g(id: &str, title: &str, played: i64, installed: bool) -> Game {
         Game { id: id.into(), title: title.into(), installed, last_played: played, store: "Steam".into(), ..Default::default() }
+    }
+
+    #[test]
+    fn see_through_colours_look_as_drawn() {
+        // a little white over the dark background shows as little; a dark veil darkens as much as drawn
+        assert!(linear_alpha(0.06, [255, 255, 255]) < 0.03);
+        assert!(linear_alpha(0.55, [8, 6, 5]) > 0.55);
+        assert_eq!(linear_alpha(1.0, [255, 255, 255]), 1.0);
     }
 
     #[test]
