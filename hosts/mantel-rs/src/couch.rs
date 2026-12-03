@@ -1426,12 +1426,25 @@ fn tile<'a>(s0: &Shell, g: &Game, line: String, badge: Option<(String, Color)>, 
     tile_sized(s0, g, None, line, badge, corner, progress, on, row_i, col, k, (230.0, 118.0, 18.0, 13.5))
 }
 
+/// A tile's store tag (GameTile.qml): Hearth's own, else the store, with " · Heroic" for the stores Heroic runs.
+pub fn tile_tag(g: &Game) -> String {
+    if !g.tag.is_empty() {
+        g.tag.clone()
+    } else if ["gog", "epic", "amazon"].contains(&g.source.as_str()) {
+        format!("{} · Heroic", g.store)
+    } else if g.store.is_empty() {
+        g.source.clone()
+    } else {
+        g.store.clone()
+    }
+}
+
 /// A game tile of a given size (w, h, the name's size, the line's size); `label`: its own corner label.
 #[allow(clippy::too_many_arguments)]
 fn tile_sized<'a>(s0: &Shell, g: &Game, label: Option<String>, line: String, badge: Option<(String, Color)>, corner: bool, progress: Option<f64>, on: bool, row_i: usize, col: usize, k: f32, size: (f32, f32, f32, f32)) -> Element<'a, Message> {
     let l = &s0.look;
     let (tw, th) = (size.0 * k, size.1 * k);
-    let store = label.unwrap_or_else(|| if !g.tag.is_empty() { g.tag.clone() } else if g.store.is_empty() { g.source.clone() } else { g.store.clone() });
+    let store = label.unwrap_or_else(|| tile_tag(g));
     let mut layers: Vec<Element<'a, Message>> = vec![art(g, Length::Fixed(tw), Length::Fixed(th), 12.0 * k)];
     layers.push(container(chip(l, store, 12.0 * k, Color::WHITE, hex("#99000000"), k)).padding(10.0 * k).align_bottom(Length::Fill).into());
     if let Some((b, c)) = badge.filter(|_| corner) {
@@ -1624,7 +1637,9 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         for (i, (g, t)) in fresh.iter().enumerate() {
             let p = prog.get(&g.id).cloned().unwrap_or(Value::Null);
             let b = badge(g, dl_map.get(&g.id), *t, now, true);
-            r = r.push(tile(s0, g, added_sub(g, &p, *t, now), b, true, None, sel(2, i), 2, i, k));
+            // a Beacon game with a mod picked says so (board 1's "Beacon · mod")
+            let label = (g.source == "beacon" && g.tag.is_empty() && !s(&p, "mod").is_empty()).then(|| "Beacon · mod".to_string());
+            r = r.push(tile_sized(s0, g, label, added_sub(g, &p, *t, now), b, true, None, sel(2, i), 2, i, k, (230.0, 118.0, 18.0, 13.5)));
         }
         left = left.push(r);
     }
