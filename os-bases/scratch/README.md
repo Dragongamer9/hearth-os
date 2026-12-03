@@ -51,8 +51,8 @@ owner says it's ready. Hearth OS stays on Debian until then.
    `hearth-devices` (a service) does the same for what's plugged in later and passes the kernel's news on to
    libinput (libudev-zero). A misbehaving driver is kept off with the kernel's `module_blacklist=`. Firmware from
    kernel.org's linux-firmware, checked, only the makers in `firmware.list`, packed (xz) (`firmware.sh`). The test
-   on GitHub checks that the virtual sound and network cards' drivers are ones Hearth loaded. Next: Mesa's drivers for real cards
-   (radv, anv, iris, zink, the Vulkan loader), then NVK for Nvidia.
+   on GitHub checks that the virtual sound and network cards' drivers are ones Hearth loaded. Mesa's AMD driver (radv) and zink and
+   the Vulkan loader are in the build; Intel's (anv, iris) and Nvidia's (NVK) come once LLVM is built.
 8. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
 9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 10. A spare device (the owner's pick), then side by side with the Debian edition.
