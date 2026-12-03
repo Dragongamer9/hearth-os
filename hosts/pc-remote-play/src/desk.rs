@@ -465,42 +465,75 @@ fn set_row<'a>(a: &'a App, i: usize, g: G, title: &str, line: &str, end: E<'a, M
     ring0(a.ring && a.focus == i, 12.0, CARD, container(row![icon, column![t(title.to_string(), 17.0, TX), t(line.to_string(), 14.0, MUT)].spacing(3.0).width(Length::Fill), end].spacing(16.0).align_y(iced::Center)).padding(pad(12.0, 18.0, 12.0, 18.0)).width(Length::Fill)).width(Length::Fill).into()
 }
 
+/// A drop-down's choices, open under its row (Picture size, Video format, Sound): the one in use ticked.
+fn dd_list<'a>(key: &'static str, opts: &[(&'static str, &'static str)], cur: &str) -> E<'a, Msg> {
+    let mut c = Column::new().spacing(2.0);
+    for (v, l) in opts {
+        let on = *v == cur;
+        let r = row![one(t(l.to_string(), 15.5, if on { ACC2 } else { TX })), fill(), if on { glyph(G::Check, ACC2, 16.0) } else { gap(16.0, 1.0) }].align_y(iced::Center);
+        let val: serde_json::Value = if key == "fps" { json!(v.parse::<u32>().unwrap_or(0)) } else { json!(v) };
+        c = c.push(click(container(r).padding(pad(10.0, 16.0, 10.0, 16.0)).width(Length::Fill).style(bx(if on { CARD2 } else { CARD }, 8.0, None)), Some(Msg::Set(key, val))));
+    }
+    container(c).padding(6.0).width(Length::Fill).style(bx(CARD, 12.0, Some((EDGE, 1.0)))).into()
+}
+
+const SIZES: [(&str, &str); 5] = [("screen", "Match this screen"), ("720p", "720p"), ("1080p", "1080p"), ("1440p", "1440p"), ("4k", "4K")];
+const CODECS: [(&str, &str); 4] = [("best", "Best both can do"), ("av1", "AV1"), ("hevc", "HEVC"), ("h264", "H.264")];
+const SOUNDS: [(&str, &str); 3] = [("device", "This device's"), ("stereo", "Stereo"), ("surround", "Surround (5.1)")];
+
 fn settings(a: &App) -> E<'_, Msg> {
     let p = &a.prefs;
     let segm = |items: &[(&str, &str)], cur: &str, key: &'static str| -> E<'_, Msg> { seg(items.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Set(key, json!(v)))).collect(), 15.0, 6.0, 14.0, false) };
     let tog = |on: bool, key: &'static str| toggle(on, 1.0, false, Some(Msg::Set(key, json!(!on))));
-    let size_l = match p.size.as_str() { "720p" => "720p", "1080p" => "1080p", "1440p" => "1440p", "4k" => "4K", _ => "Match this screen" };
-    let codec_l = match p.codec.as_str() { "av1" => "AV1", "hevc" => "HEVC", "h264" => "H.264", _ => "Best both can do" };
-    let sound_l = match p.sound.as_str() { "stereo" => "Stereo", "surround" => "Surround", _ => "This device's" };
+    let label = |all: &[(&str, &'static str)], cur: &str| all.iter().find(|(v, _)| *v == cur).map(|x| x.1).unwrap_or(all[0].1);
+    let size_l = label(&SIZES, &p.size);
+    let codec_l = label(&CODECS, &p.codec);
+    let sound_l = label(&SOUNDS, &p.sound);
+    let open = |k: &str| a.dd == Some(k);
     let fps = p.fps.to_string();
     let tp = &a.this_pc;
-    let left = column![
+    let mut left = column![
         sec("Picture", 0.0),
-        set_row(a, 0, G::Full, "Picture size", "Match this screen: 1920 × 1080 on the laptop, 1280 × 800 on the Ally", dd(size_l, 260.0, false, Msg::Focus(0))),
-        set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")),
-        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother")], &p.quality, "quality")),
-        set_row(a, 3, G::Sun, "HDR", "When both screens can", tog(p.hdr, "hdr")),
-        set_row(a, 4, G::Bolt, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 200.0, false, Msg::Focus(4))),
-        sec("Away from home", 14.0),
-        set_row(a, 5, G::Building, "Lower it by itself away from home", "1080p 60 up to 30 Mbps; at home it goes back up", tog(p.away_lower, "awayLower")),
-        set_row(a, 6, G::Phone, "Ask first on a phone's hotspot", "An hour can use about 10 GB", tog(p.hotspot_ask, "hotspotAsk")),
+        set_row(a, 0, G::Full, "Picture size", "Match this screen: 1920 × 1080 on the laptop, 1280 × 800 on the Ally", dd(size_l, 260.0, false, Msg::Dd(Some("size")))),
     ]
     .spacing(8.0)
     .width(Length::Fill);
-    let right = column![
+    if open("size") {
+        left = left.push(dd_list("size", &SIZES, &p.size));
+    }
+    left = left.push(column![
+        set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")),
+        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother")], &p.quality, "quality")),
+        set_row(a, 3, G::Sun, "HDR", "When both screens can", tog(p.hdr, "hdr")),
+        set_row(a, 4, G::Bolt, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 200.0, false, Msg::Dd(Some("codec")))),
+    ].spacing(8.0));
+    if open("codec") {
+        left = left.push(dd_list("codec", &CODECS, &p.codec));
+    }
+    let left = left.push(column![
+        sec("Away from home", 14.0),
+        set_row(a, 5, G::Building, "Lower it by itself away from home", "1080p 60 up to 30 Mbps; at home it goes back up", tog(p.away_lower, "awayLower")),
+        set_row(a, 6, G::Phone, "Ask first on a phone's hotspot", "An hour can use about 10 GB", tog(p.hotspot_ask, "hotspotAsk")),
+    ].spacing(8.0));
+    let mut right = column![
         sec("Controls and sound", 0.0),
         set_row(a, 7, G::Pad, "Controller", "Sent as an Xbox controller; rumble and motion both ways", tog(p.controller, "controller")),
         set_row(a, 8, G::Mouse, "Mouse for the desktop", "The pointer moves as on the PC (off for games)", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")),
-        set_row(a, 9, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 180.0, false, Msg::Focus(9))),
+        set_row(a, 9, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 180.0, false, Msg::Dd(Some("sound")))),
+    ]
+    .spacing(8.0)
+    .width(Length::Fill);
+    if open("sound") {
+        right = right.push(dd_list("sound", &SOUNDS, &p.sound));
+    }
+    let right = right.push(column![
         set_row(a, 10, G::Mic, "Send my microphone", "For voice chat in games on the PC", tog(p.mic, "mic")),
         sec("This PC", 14.0),
         set_row(a, 11, G::Remote, "Let my devices play on this PC", &format!("Sunshine, only for your own devices · {}", if !tp.known { "checking" } else if tp.on { "on" } else { "off" }), toggle(tp.on, 1.0, false, Some(Msg::ThisPcSet("on", !tp.on)))),
         set_row(a, 12, G::Moon, "Turn its screen off while I play", "So nobody at home sees your game", toggle(tp.screen_off, 1.0, false, Some(Msg::ThisPcSet("screenOff", !tp.screen_off)))),
         gap(1.0, 6.0),
         t("Saved as you change them. Hearth never changes these by itself.", 14.5, MUT),
-    ]
-    .spacing(8.0)
-    .width(Length::Fill);
+    ].spacing(8.0));
     let mut col = Column::new().spacing(10.0).push(h1("Settings"));
     if let Some(n) = note(a) {
         col = col.push(n);

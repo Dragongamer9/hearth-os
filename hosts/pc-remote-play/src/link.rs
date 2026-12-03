@@ -25,6 +25,8 @@ fn fixture() -> Option<Value> {
 fn when(v: &Value) -> u64 {
     match v.as_i64() {
         Some(n) if n < 0 => crate::now().saturating_sub(n.unsigned_abs()),
+        // Hearth Link says its times in milliseconds (lastSeen); the app works in seconds.
+        Some(n) if n > 100_000_000_000 => (n / 1000) as u64,
         Some(n) => n as u64,
         None => 0,
     }
@@ -94,6 +96,102 @@ pub fn parse_status(v: &Value) -> Status {
     Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), devices }
 }
 
+/// One of your devices on Tailscale (`tailscale status --json`): signed in with this device's own account.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TsPeer {
+    pub host: String,
+    /// Its MagicDNS name (without the dot at the end), else its first Tailscale address.
+    pub addr: String,
+    pub online: bool,
+    pub os: String,
+    pub last_seen: u64,
+}
+
+/// Tailscale here: on, the account ("name@") and your other devices on it (only your own account's).
+pub fn parse_tailscale(v: &Value) -> (bool, String, Vec<TsPeer>) {
+    let on = v["BackendState"] == "Running";
+    let uid = v["Self"]["UserID"].as_u64().unwrap_or(0);
+    let login = v["User"][uid.to_string()]["LoginName"].as_str().unwrap_or("");
+    let account = login.split('@').next().filter(|s| !s.is_empty()).map(|s| format!("{s}@")).unwrap_or_default();
+    let mut peers = Vec::new();
+    if let Some(m) = v["Peer"].as_object() {
+        for p in m.values() {
+            if uid == 0 || p["UserID"].as_u64() != Some(uid) {
+                continue; // shared with you or a tagged server: not one of yours
+            }
+            let host = p["HostName"].as_str().unwrap_or("").to_string();
+            let dns = p["DNSName"].as_str().unwrap_or("").trim_end_matches('.').to_string();
+            let ip = p["TailscaleIPs"].as_array().and_then(|a| a.first()).and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let addr = if dns.is_empty() { ip } else { dns };
+            if host.is_empty() || addr.is_empty() {
+                continue;
+            }
+            let seen = p["LastSeen"].as_str().and_then(rfc3339_secs).unwrap_or(0);
+            peers.push(TsPeer { host, addr, online: p["Online"] == true, os: p["OS"].as_str().unwrap_or("").to_string(), last_seen: seen });
+        }
+    }
+    peers.sort_by(|a, b| a.host.to_lowercase().cmp(&b.host.to_lowercase()));
+    (on, account, peers)
+}
+
+/// "2026-12-03T21:00:05Z" → seconds since 1970 (UTC; Tailscale's own format), or None.
+fn rfc3339_secs(s: &str) -> Option<u64> {
+    let (d, t) = s.split_once('T')?;
+    let mut dp = d.split('-').map(|x| x.parse::<i64>().ok());
+    let (y, mo, da) = (dp.next()??, dp.next()??, dp.next()??);
+    let t: String = t.chars().take(8).collect();
+    let mut tp = t.split(':').map(|x| x.parse::<i64>().ok());
+    let (h, mi, se) = (tp.next()??, tp.next()??, tp.next()??);
+    if y < 2000 {
+        return None;
+    }
+    // days from civil (Howard Hinnant's algorithm)
+    let yy = if mo <= 2 { y - 1 } else { y };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * (mo + if mo > 2 { -3 } else { 9 }) + 2) / 5 + da - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some((days * 86_400 + h * 3600 + mi * 60 + se) as u64)
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    let n = |s: &str| s.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>();
+    !a.is_empty() && n(a) == n(b)
+}
+
+/// Your devices: Hearth Link's, with Tailscale's own word on whether each is on (Hearth Link marks one online only
+/// after it heard from it in the last minute), and your Tailscale devices Hearth Link hasn't paired yet (computers
+/// only; their id is "ts:<address>"). This device itself is left out.
+pub fn merge_tailscale(mut devices: Vec<Device>, ts: &[TsPeer], me: &str) -> Vec<Device> {
+    for d in devices.iter_mut() {
+        if let Some(p) = ts.iter().find(|p| same_name(&p.host, &d.name) || same_name(p.addr.split('.').next().unwrap_or(""), &d.name)) {
+            d.online |= p.online;
+            if d.last_seen == 0 || p.last_seen > d.last_seen {
+                d.last_seen = d.last_seen.max(p.last_seen);
+            }
+        }
+    }
+    for p in ts {
+        let phone = matches!(p.os.to_lowercase().as_str(), "android" | "ios" | "tvos");
+        let known = devices.iter().any(|d| same_name(&p.host, &d.name) || same_name(p.addr.split('.').next().unwrap_or(""), &d.name));
+        if phone || known || same_name(&p.host, me) {
+            continue;
+        }
+        devices.push(Device {
+            id: format!("ts:{}", p.addr),
+            name: p.host.clone(),
+            online: p.online,
+            lan: false,
+            relation: "mine".into(),
+            kind: if p.os.eq_ignore_ascii_case("windows") { "windows".into() } else { "pc".into() },
+            can_wake: false,
+            last_seen: if p.online { crate::now() } else { p.last_seen },
+        });
+    }
+    devices
+}
+
 /// A PC's remote play (its Sunshine): on, running, and the address to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Remote {
@@ -110,6 +208,10 @@ pub struct Remote {
 }
 
 pub fn remote(id: &str) -> Result<Remote, String> {
+    // A Tailscale device Hearth Link hasn't paired yet: its address is all there is (its Sunshine is asked directly).
+    if let Some(addr) = id.strip_prefix("ts:") {
+        return Ok(Remote { on: true, running: true, host: addr.to_string(), tailscale: true, ..Remote::default() });
+    }
     let v = call("peer.remote", json!({"id": id}), 25)?;
     let host = v["host"].as_str().unwrap_or("").to_string();
     if !host.is_empty() && !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)) {
@@ -160,6 +262,9 @@ pub fn store_name(s: &str) -> &'static str {
 
 /// A PC's installed games, most recently played first (its own devices only: Hearth Link says no otherwise).
 pub fn games(id: &str, refresh: bool) -> Result<Vec<PcGame>, String> {
+    if id.starts_with("ts:") {
+        return Err("Its games show once Hearth Link pairs with it (by itself, within a minute of Hearth Link being on there). Desktop and Steam Big Picture work now.".into());
+    }
     let v = call("games", json!({"peer": id, "refresh": refresh}), 45)?;
     Ok(parse_games(&v))
 }
@@ -205,6 +310,28 @@ mod tests {
         assert_eq!(s.devices.len(), 2);
         assert!(s.devices[0].online && s.devices[0].can_wake && s.devices[0].relation == "mine");
         assert_eq!(s.devices[1].relation, "family");
+    }
+
+    #[test]
+    fn tailscale_says_whats_on_and_adds_the_rest() {
+        let v = json!({"BackendState": "Running", "Self": {"UserID": 7}, "User": {"7": {"LoginName": "game305.cl@gmail.com"}},
+            "Peer": {
+                "a": {"HostName": "chris-hearth", "DNSName": "chris-hearth.tail1.ts.net.", "Online": true, "UserID": 7, "OS": "linux", "TailscaleIPs": ["100.64.0.2"]},
+                "b": {"HostName": "chris-ally", "DNSName": "chris-ally.tail1.ts.net.", "Online": true, "UserID": 7, "OS": "linux", "LastSeen": "2026-12-03T21:00:05Z"},
+                "c": {"HostName": "Pixel-9", "DNSName": "pixel-9.tail1.ts.net.", "Online": true, "UserID": 7, "OS": "android"},
+                "d": {"HostName": "friends-pc", "DNSName": "friends-pc.tail1.ts.net.", "Online": true, "UserID": 9, "OS": "windows"}}});
+        let (on, acct, peers) = parse_tailscale(&v);
+        assert!(on);
+        assert_eq!(acct, "game305.cl@");
+        assert_eq!(peers.len(), 3, "the friend's shared device isn't yours");
+        let hearth = vec![Device { id: "pc1".into(), name: "chris-hearth".into(), online: false, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: true, last_seen: 5 }];
+        let all = merge_tailscale(hearth, &peers, "chris-hearth-laptop");
+        assert_eq!(all.len(), 2, "the PC, and the Ally Hearth Link hasn't paired yet (no phone)");
+        assert!(all[0].online, "Tailscale says it's on even if Hearth Link didn't hear from it this minute");
+        assert_eq!(all[1].id, "ts:chris-ally.tail1.ts.net");
+        assert_eq!(rfc3339_secs("1970-01-02T00:00:01Z"), None);
+        assert_eq!(rfc3339_secs("2026-12-03T21:00:05Z"), Some(1_796_331_605));
+        assert_eq!(when(&json!(1_796_331_605_000u64)), 1_796_331_605, "Hearth Link's milliseconds");
     }
 
     #[test]
