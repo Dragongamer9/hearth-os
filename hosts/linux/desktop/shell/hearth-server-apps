@@ -878,14 +878,42 @@ def data_root():
     return r if isinstance(r, str) and r.startswith('/') and os.path.isdir(os.path.dirname(r)) else DATA_ROOT
 
 
-def set_data_root(path):
-    """New apps on the fast drive from now on. Apps already set up keep theirs where they are (each one knows its own)."""
-    if not (isinstance(path, str) and path.startswith(('/var/mnt/', '/mnt/')) and '..' not in path.split('/')):
+def set_data_root(path, copy_to=''):
+    """New apps on the fast drive from now on. Apps already set up keep theirs where they are (each one knows its own).
+    copy_to: the pool, where everything on the fast drive is copied every night (a drive that dies loses nothing)."""
+    ok = lambda p: isinstance(p, str) and p.startswith(('/var/mnt/', '/mnt/')) and '..' not in p.split('/')
+    if not ok(path) or (copy_to and not ok(copy_to)):
         raise Fail('the fast drive is one Hearth set up (under /mnt)')
     os.makedirs(path, exist_ok=True)
-    if data_root() != path:
-        sio.update_json(SETTINGS, lambda d: d.__setitem__('dataRoot', path))
-    return {'ok': True, 'dataRoot': path}
+
+    def change(d):
+        d['dataRoot'] = path
+        if copy_to:
+            d['dataCopy'] = copy_to
+    raw = sio.load_json(SETTINGS, {}, repair=False) if os.path.exists(SETTINGS) else {}
+    if raw.get('dataRoot') != path or (copy_to and raw.get('dataCopy') != copy_to):
+        sio.update_json(SETTINGS, change)
+    return {'ok': True, 'dataRoot': path, 'dataCopy': copy_to}
+
+
+def data_copy(now=None):
+    """Every night: the fast drive's server apps copied to the pool (rsync, as the apps' own user ids; files gone from
+    the fast drive are kept in the copy for 30 days in its .removed folder, never just deleted)."""
+    raw = sio.load_json(SETTINGS, {}, repair=False) if os.path.exists(SETTINGS) else {}
+    src, dst = raw.get('dataRoot'), raw.get('dataCopy')
+    if not (isinstance(src, str) and isinstance(dst, str) and os.path.isdir(src) and os.path.isdir(os.path.dirname(dst.rstrip('/')))):
+        return None
+    os.makedirs(dst, exist_ok=True)
+    day = time.strftime('%Y-%m-%d', time.localtime(now or time.time()))
+    code, o = cmd(['podman', 'unshare', 'rsync', '-a', '--delete', '--backup', '--backup-dir=' + os.path.join(dst, '.removed', day),
+                   '--exclude=/.removed', src.rstrip('/') + '/', dst.rstrip('/') + '/'], 6 * 3600)
+    old = os.path.join(dst, '.removed')
+    if os.path.isdir(old):
+        cut = time.strftime('%Y-%m-%d', time.localtime((now or time.time()) - 30 * 86400))
+        for x in os.listdir(old):
+            if x < cut:
+                cmd(['podman', 'unshare', 'rm', '-rf', os.path.join(old, x)], 600)
+    return {'ok': code == 0, 'said': o.strip()[-160:] if code else ''}
 
 
 def data_dir(aid, sub=''):
@@ -1328,6 +1356,12 @@ def update_out(aid):
 
 def apps_nightly(now=None):
     out = {}
+    try:
+        dc = data_copy(now)
+        if dc is not None:
+            out['_copy'] = dc
+    except Fail as e:
+        out['_copy'] = {'ok': False, 'said': str(e)}
     for aid in CATALOG:
         if not (podman_ok() and installed(aid)):
             continue

@@ -339,7 +339,8 @@ def drive_setup(req):
         if mnt:
             set_key('pool', mnt)
     if req['use'] == 'apps' and res.get('mount'):
-        apps_mod().set_data_root(os.path.join(res['mount'], 'Server apps'))
+        apps_mod().set_data_root(os.path.join(res['mount'], 'Server apps'),
+                                 os.path.join(pool['mount'], 'Server apps (copy)') if pool else '')
     return {'ok': True, 'done': True, 'what': USES[req['use']]}
 
 

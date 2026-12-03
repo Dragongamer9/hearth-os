@@ -204,6 +204,18 @@ class DataFolders(Env):
         self.assertEqual(m.data_dir('immich'), m.DATA_ROOT + '/Immich')
         self.assertEqual(m.data_dir('nextcloud'), self.t + '/mnt/Apps/Server apps/Nextcloud')
 
+    def test_the_fast_drive_is_copied_to_the_pool_every_night_keeping_what_was_removed(self):
+        m = self.apps()
+        src, dst = self.t + '/fast/Server apps', self.t + '/pool/Server apps (copy)'
+        os.makedirs(src)
+        os.makedirs(self.t + '/pool')
+        m.sio.update_json(m.SETTINGS, lambda d: d.update(dataRoot=src, dataCopy=dst))
+        m.data_copy(now=time.mktime((2026, 12, 3, 4, 30, 0, 0, 0, -1)))
+        rs = next(c for c in self.calls if 'rsync' in c)
+        self.assertIn('--backup', rs)
+        self.assertIn('--backup-dir=' + dst + '/.removed/2026-12-03', rs)
+        self.assertEqual(rs[-2:], [src + '/', dst + '/'])
+
     def test_the_fast_drive_must_be_a_hearth_drive(self):
         m = self.apps()
         with self.assertRaises(m.Fail):
