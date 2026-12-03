@@ -72,6 +72,19 @@ pub struct Game {
     pub last_played: i64,
     pub minutes: i64,
     pub size: String,
+    /// the tile's own label when Hearth gives one ("Beacon · Other games")
+    pub tag: String,
+}
+
+/// A media app on this PC for Watch and listen (fhp.js MEDIA, in the mockup's order).
+#[derive(Debug, Clone, Default)]
+pub struct MediaApp {
+    pub key: String,
+    pub name: String,
+    pub c1: String,
+    pub c2: String,
+    pub id: String,
+    pub web: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -91,6 +104,7 @@ pub struct Data {
     pub cards: Value,
     pub media: Option<Media>,
     pub pins: Vec<String>,
+    pub apps: Vec<MediaApp>,
     pub me: String,
     pub initial: String,
     pub net: String,
@@ -362,6 +376,177 @@ pub fn clock(us: i64) -> String {
     }
 }
 
+// Watch and listen: the media apps you have, in the mockup's order (fhp.js MEDIA, mediaApps).
+const MEDIA: [(&str, &str, &str, &str); 12] = [
+    ("jellyfin", "Jellyfin", "#2a3a6a", "#7a4aa0"),
+    ("youtube", "YouTube", "#5a1a1a", "#a03a2a"),
+    ("plex", "Plex", "#3a3010", "#a08020"),
+    ("spotify", "Spotify", "#123a24", "#2a8a4a"),
+    ("twitch", "Twitch", "#2a1a4a", "#6a3aa0"),
+    ("hearth-photos", "Hearth Photos", "#4a2a18", "#c06a2a"),
+    ("moonlight", "Moonlight", "#1a2a3a", "#3a6a8a"),
+    ("hearth-tv", "Hearth TV", "#3a1a10", "#ff7a2f"),
+    ("kodi", "Kodi", "#14283a", "#2a7aa0"),
+    ("vlc", "VLC", "#3a2410", "#c0701a"),
+    ("netflix", "Netflix", "#3a0a0a", "#a01a1a"),
+    ("haruna", "Haruna", "#2a1a3a", "#6a4a9a"),
+];
+
+pub fn media_apps(apps: &[crate::apps::App]) -> Vec<MediaApp> {
+    let mut out = Vec::new();
+    for (key, name, c1, c2) in MEDIA {
+        let flat = key.replace('-', "");
+        let found = apps.iter().find(|a| {
+            let id = a.id.to_lowercase();
+            let n = a.name.to_lowercase();
+            id.contains(key) || n == name.to_lowercase() || n.chars().filter(|c| c.is_ascii_lowercase()).collect::<String>() == flat
+        });
+        if let Some(a) = found {
+            let web = a.exec.contains("http://") || a.exec.contains("https://");
+            out.push(MediaApp { key: key.into(), name: name.into(), c1: c1.into(), c2: c2.into(), id: a.id.clone(), web });
+        }
+    }
+    out
+}
+
+/// The line under a media app (fhp.js mediaSub): what it's playing, the notes Hearth has, "in Firefox".
+pub fn media_sub(m: &MediaApp, player: Option<&Media>, notes: &Value) -> String {
+    if let Some(p) = player {
+        let app = p.app.to_lowercase();
+        if app.contains(&m.key.replace('-', "")) || app == m.name.to_lowercase() || p.bus.to_lowercase().contains(&m.key.replace('-', "")) {
+            // a show's episode, short ("Band of Brothers · E3"), else the title
+            let ep = p.title.split_whitespace().find(|w| w.len() > 1 && w.starts_with('E') && w[1..].chars().all(|c| c.is_ascii_digit()));
+            let what = match (p.album.is_empty(), ep) {
+                (false, Some(e)) => format!("{} · {e}", p.album),
+                (false, None) => format!("{} · {}", p.album, p.title),
+                _ => p.title.clone(),
+            };
+            return format!("{}{}", if p.playing { "" } else { "Paused · " }, what);
+        }
+    }
+    if !s(notes, &m.key).is_empty() {
+        return s(notes, &m.key).to_string();
+    }
+    if m.web {
+        return "in Firefox".into();
+    }
+    match m.key.as_str() {
+        "moonlight" => "Stream from the PC".into(),
+        "hearth-tv" => "The TV app".into(),
+        _ => String::new(),
+    }
+}
+
+/// A launcher's row (Beacon): what you did last first (played, or came onto this PC), in the library's order else.
+pub fn launcher_row<'a>(games: &'a [Game], added: &Value) -> Vec<&'a Game> {
+    let mut v: Vec<(usize, &Game)> = games.iter().filter(|g| g.source == "beacon").enumerate().collect();
+    let act = |g: &Game| g.last_played.max(added.get(&g.id).and_then(Value::as_i64).unwrap_or(0));
+    v.sort_by(|a, b| act(b.1).cmp(&act(a.1)).then(a.0.cmp(&b.0)));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// A Beacon tile's line (Home.qml beaconSub).
+pub fn beacon_sub(g: &Game, p: &Value, dl: Option<&Value>, now: i64) -> String {
+    if g.update && !s(p, "version").is_empty() {
+        let m = if s(p, "mod").is_empty() { String::new() } else { format!("{} · ", s(p, "mod")) };
+        let size = if s(p, "size").is_empty() { String::new() } else { format!(" · {}", s(p, "size")) };
+        return format!("{m}{} ready{size}", s(p, "version"));
+    }
+    if !s(p, "campaign").is_empty() {
+        if let Some(ch) = n(p, "chapter").filter(|c| *c > 0.0) {
+            let c = s(p, "campaign");
+            let c = c.strip_suffix(" campaign").unwrap_or(c);
+            return format!("{c} · Chapter {}", ch as i64);
+        }
+    }
+    if !g.installed {
+        return "Not installed".into();
+    }
+    if let Some(d) = dl {
+        return if s(d, "state") == "running" { format!("Downloading · {}%", n(d, "percent").unwrap_or(0.0) as i64) } else { "Waiting to download".into() };
+    }
+    if g.last_played > 0 {
+        let w = ago_short(g.last_played, now).to_lowercase();
+        let w = if w.ends_with(" days") { format!("{w} ago") } else { w };
+        return format!("Installed · {w}");
+    }
+    "Installed".into()
+}
+
+/// One of your devices on Hearth Link (fhp.js deviceCard): (title, line, action, button).
+pub fn device_card(d: &Value, now: i64) -> (String, String, String, String) {
+    let name = if s(d, "name").is_empty() { "Device".to_string() } else { s(d, "name").to_string() };
+    let on = |k: &str| d.get(k) == Some(&json!(true));
+    let family = on("family");
+    let battery = n(d, "battery").map(|b| format!("{}%", b as i64));
+    let low = |t: i64| ago_short(t, now).to_lowercase();
+    if on("online") && !s(d, "playing").is_empty() {
+        let up = hm((n(d, "uptime").unwrap_or(0.0) / 60.0) as i64);
+        let up = match up.find(" h ") { Some(i) => up[..i + 2].to_string(), None => up };
+        let btn = if family { if name.to_lowercase().contains("dad") { "Help him" } else if name.to_lowercase().contains("mom") || name.to_lowercase().contains("mum") { "Help her" } else { "Help" } } else { "" };
+        return (format!("{name} · in {}", s(d, "playing")), format!("Online {up} · Hearth Link{}", if family { ", family" } else { "" }), if family { "help".into() } else { String::new() }, btn.into());
+    }
+    if on("online") {
+        let asleep = s(d, "kind") == "handheld" && s(d, "mode") == "sleep";
+        let first = match n(d, "savesAt").filter(|t| *t > 0.0) { Some(t) => format!("Saves sent {}", low(t as i64)), None => format!("Hearth Link{}", if family { ", family" } else { "" }) };
+        let sub = [Some(first), battery].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+        return (format!("{name}{}", if asleep { " · asleep" } else { " · on" }), sub, if family { "help".into() } else { String::new() }, if family { "Help".into() } else { String::new() });
+    }
+    let off = if s(d, "kind") == "handheld" { "asleep" } else { "off" };
+    let sub = if let Some(b) = n(d, "backupAt").filter(|t| *t > 0.0).map(|t| t as i64) {
+        use chrono::{TimeZone, Timelike};
+        let evening = chrono::Local.timestamp_millis_opt(b).single().map(|x| x.hour() >= 18).unwrap_or(false);
+        format!("Backed up {}", if now - b < 36 * 3_600_000 && evening { "last night".to_string() } else { low(b) })
+    } else if let Some(t) = n(d, "savesAt").filter(|t| *t > 0.0).map(|t| t as i64) {
+        format!("Saves sent {}{}", low(t), battery.map(|b| format!(" · {b}")).unwrap_or_default())
+    } else if let Some(t) = n(d, "lastSeen").filter(|t| *t > 0.0).map(|t| t as i64) {
+        format!("Last seen {}", low(t))
+    } else {
+        "Hearth Link".into()
+    };
+    let wake = on("wake");
+    (format!("{name} · {off}"), sub, if wake { "wake".into() } else { String::new() }, if wake { "Wake".into() } else { String::new() })
+}
+
+/// A device's letter: its name without the maker's word (ROG Ally: A).
+pub fn device_letter(name: &str) -> String {
+    let mut n = name.trim();
+    for p in ["the ", "rog ", "asus ", "lenovo ", "steam ", "my "] {
+        if n.to_lowercase().starts_with(p) {
+            n = &n[p.len()..];
+            break;
+        }
+    }
+    n.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into())
+}
+
+/// A controller at 15% or less, not charging: the TV-style notice.
+pub fn low_pad(ctrls: &[Value]) -> Option<&Value> {
+    ctrls.iter().find(|c| s(c, "kind") == "pad" && n(c, "percent").unwrap_or(100.0) <= 15.0 && c.get("charging") != Some(&json!(true)))
+}
+
+/// Your devices on Hearth Link (hearth-device-status, hearth-link-settings), as Firehold read them; never friends'.
+fn hearth_devices() -> Value {
+    let st = last_json(&helper("hearth-device-status", &["devices"]));
+    let ls = last_json(&helper("hearth-link-settings", &["status"]));
+    let rel: HashMap<String, String> = ls.get("paired").and_then(Value::as_array).map(|a| a.iter().map(|p| (s(p, "id").to_string(), s(p, "relation").to_string())).collect()).unwrap_or_default();
+    let mut out = Vec::new();
+    for d in st.get("devices").and_then(Value::as_array).cloned().unwrap_or_default() {
+        if d.get("friend") == Some(&json!(true)) {
+            continue;
+        }
+        let stv = d.get("status").cloned().unwrap_or(Value::Null);
+        let id = s(&d, "id").to_string();
+        let family = rel.get(&id).map(String::as_str).unwrap_or(s(&d, "relation")) == "family";
+        out.push(json!({"id": id, "name": if s(&d, "name").is_empty() { s(&stv, "name") } else { s(&d, "name") }, "online": d.get("online") == Some(&json!(true)),
+            "kind": s(&stv, "kind"), "mode": s(&stv, "mode"), "lastSeen": d.get("lastSeen").cloned().unwrap_or(json!(0)),
+            "playing": stv.get("playing").map(|p| s(p, "title")).unwrap_or(""), "battery": stv.get("battery").and_then(|b| b.get("percent")).cloned().unwrap_or(Value::Null),
+            "uptime": stv.get("uptime").cloned().unwrap_or(json!(0)), "wake": d.get("wake") == Some(&json!(true)), "family": family,
+            "savesAt": d.get("savesAt").or(stv.get("savesAt")).cloned().unwrap_or(json!(0)), "backupAt": d.get("backupAt").or(stv.get("backupAt")).cloned().unwrap_or(json!(0))}));
+    }
+    Value::Array(out)
+}
+
 // ---------------------------------------------------------------- reading (off the UI thread)
 
 fn home() -> PathBuf {
@@ -401,6 +586,7 @@ pub fn games_from(v: &Value) -> Vec<Game> {
                 last_played: g.get("lastPlayed").and_then(Value::as_i64).unwrap_or(0),
                 minutes: g.get("minutes").and_then(Value::as_i64).unwrap_or(0),
                 size: s(g, "size").into(),
+                tag: s(g, "tag").into(),
             }
         })
         .collect()
@@ -422,6 +608,7 @@ pub fn load(fast: bool, before: &Data) -> Data {
                 look::preload_image(Path::new(&g.art), 960);
             }
         }
+        d.apps = media_apps(&crate::apps::all());
         let cfg = read_json(&config_home().join("nimbus/firehold.json"));
         d.pins = cfg.get("pins").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     }
@@ -457,6 +644,7 @@ pub fn cards(fast: bool, before: &Value) -> Value {
         out.insert("profiles".into(), profiles());
         let (also, storage) = also_on();
         out.insert("alsoOn".into(), json!(also));
+        out.insert("devices".into(), hearth_devices());
         out.insert("savesToStorage".into(), json!(storage));
     }
     Value::Object(out)
@@ -798,12 +986,33 @@ pub fn busy(st: &State) -> bool {
 // ---------------------------------------------------------------- the controller and the keys
 
 /// The rows the focus moves through: the hero's buttons, Continue playing, Recently added.
-pub fn rows(st: &State) -> [usize; 3] {
+/// The rows the focus moves through (Home.qml): 0 the hero's buttons, 1 Continue playing, 2 Recently added, 3 Watch
+/// and listen, 4 Beacon, 5 Steam, 6 From your Hearth.
+pub fn rows(st: &State) -> [usize; 7] {
     let now = now_ms();
     let g = continue_game(&st.data.games);
     let skip = g.map(|g| g.id.clone()).unwrap_or_default();
     let added = st.data.cards.get("added").cloned().unwrap_or(Value::Null);
-    [if g.is_some() { 4 } else { 1 }, continue_row(&st.data.games, &st.data.pins, &skip, 5).len(), added_row(&st.data.games, &added, now, 5).len()]
+    [
+        if g.is_some() { 4 } else { 1 },
+        continue_row(&st.data.games, &st.data.pins, &skip, 5).len(),
+        added_row(&st.data.games, &added, now, 5).len(),
+        st.data.apps.len().min(8),
+        launcher_row(&st.data.games, &added).len().min(6),
+        steam_row(&st.data.games).len(),
+        devices(&st.data.cards).len(),
+    ]
+}
+
+fn steam_row(games: &[Game]) -> Vec<&Game> {
+    let mut v: Vec<&Game> = games.iter().filter(|g| g.source == "steam" && g.installed).collect();
+    v.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+    v.truncate(7);
+    v
+}
+
+fn devices(cards: &Value) -> Vec<Value> {
+    cards.get("devices").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().take(3).collect()
 }
 
 pub enum Act {
@@ -811,6 +1020,10 @@ pub enum Act {
     Close,
     Play(String),
     Page(String),
+    /// a media app (its .desktop id)
+    App(String),
+    /// a device's Help or Wake (hearth-device-status, hearth-link-settings)
+    Device(String, String),
 }
 
 /// One press: "up", "down", "left", "right", "a", "b", "x", "y", "lb", "rb".
@@ -869,8 +1082,34 @@ pub fn activate(st: &mut State, row: usize, col: usize) -> Act {
             let added = st.data.cards.get("added").cloned().unwrap_or(Value::Null);
             added_row(&st.data.games, &added, now, 5).get(col).map(|(g, _)| if g.installed { Act::Play(g.id.clone()) } else { Act::Page(g.id.clone()) }).unwrap_or(Act::None)
         }
+        3 => st.data.apps.get(col).map(|m| Act::App(m.id.clone())).unwrap_or(Act::None),
+        4 => {
+            let added = st.data.cards.get("added").cloned().unwrap_or(Value::Null);
+            launcher_row(&st.data.games, &added).get(col).map(|g| if g.installed { Act::Play(g.id.clone()) } else { Act::Page(g.id.clone()) }).unwrap_or(Act::None)
+        }
+        5 => steam_row(&st.data.games).get(col).map(|g| Act::Play(g.id.clone())).unwrap_or(Act::None),
+        6 => devices(&st.data.cards).get(col).map(|d| { let (_, _, a, _) = device_card(d, now); if a.is_empty() { Act::None } else { Act::Device(a, s(d, "id").to_string()) } }).unwrap_or(Act::None),
         _ => Act::None,
     }
+}
+
+/// A device's Help (its remote desktop, then Moonlight) or Wake, as Firehold did.
+pub fn device_do(action: &str, id: &str) {
+    if id.len() < 16 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return;
+    }
+    let id = id.to_string();
+    let action = action.to_string();
+    let _ = std::thread::Builder::new().name("couch-device".into()).spawn(move || {
+        if action == "wake" {
+            let _ = helper("hearth-device-status", &["wake", &id]);
+        } else if action == "help" {
+            let r = last_json(&helper("hearth-link-settings", &["remote", &id]));
+            if r.get("on") == Some(&json!(true)) {
+                let _ = std::process::Command::new("sh").args(["-c", "command -v moonlight >/dev/null && exec moonlight || exec flatpak run com.moonlight_stream.Moonlight"]).stdin(std::process::Stdio::null()).spawn();
+            }
+        }
+    });
 }
 
 // ---------------------------------------------------------------- drawing (board 1, at 1920 x 1080 and scaled)
@@ -914,9 +1153,15 @@ fn bar<'a>(pct: f64, k: f32, track: Color) -> Element<'a, Message> {
 }
 
 fn tile<'a>(s0: &Shell, g: &Game, line: String, badge: Option<(String, Color)>, corner: bool, progress: Option<f64>, on: bool, row_i: usize, col: usize, k: f32) -> Element<'a, Message> {
+    tile_sized(s0, g, None, line, badge, corner, progress, on, row_i, col, k, (230.0, 118.0, 18.0, 13.5))
+}
+
+/// A game tile of a given size (w, h, the name's size, the line's size); `label`: its own corner label.
+#[allow(clippy::too_many_arguments)]
+fn tile_sized<'a>(s0: &Shell, g: &Game, label: Option<String>, line: String, badge: Option<(String, Color)>, corner: bool, progress: Option<f64>, on: bool, row_i: usize, col: usize, k: f32, size: (f32, f32, f32, f32)) -> Element<'a, Message> {
     let l = &s0.look;
-    let (tw, th) = (230.0 * k, 118.0 * k);
-    let store = if g.store.is_empty() { g.source.clone() } else { g.store.clone() };
+    let (tw, th) = (size.0 * k, size.1 * k);
+    let store = label.unwrap_or_else(|| if !g.tag.is_empty() { g.tag.clone() } else if g.store.is_empty() { g.source.clone() } else { g.store.clone() });
     let mut layers: Vec<Element<'a, Message>> = vec![art(g, Length::Fixed(tw), Length::Fixed(th), 12.0 * k)];
     layers.push(container(chip(l, store, 12.0 * k, Color::WHITE, hex("#99000000"), k)).padding(10.0 * k).align_bottom(Length::Fill).into());
     if let Some((b, c)) = badge.filter(|_| corner) {
@@ -930,7 +1175,13 @@ fn tile<'a>(s0: &Shell, g: &Game, line: String, badge: Option<(String, Color)>, 
     let pic = container(Stack::with_children(layers)).width(tw).height(th).clip(true).style(move |_| container::Style { border: border::rounded(12.0 * k), ..Default::default() });
     let body = column![
         ring(pic.into(), on, 12.0 * k, k),
-        column![text(g.title.clone()).size(18.0 * k).color(P::tx()).font(w(l.font, font::Weight::Semibold)), text(line).size(13.5 * k).color(P::mut_()).font(l.font)].spacing(2.0 * k).padding(Padding { left: 4.0 * k, ..Padding::ZERO })
+        {
+            let mut c = column![text(g.title.clone()).size(size.2 * k).color(P::tx()).font(w(l.font, font::Weight::Semibold))].spacing(2.0 * k).padding(Padding { left: 4.0 * k, ..Padding::ZERO });
+            if !line.is_empty() {
+                c = c.push(text(line).size(size.3 * k).color(P::mut_()).font(l.font));
+            }
+            c
+        }
     ]
     .spacing(6.0 * k)
     .width(Length::Fixed(tw + 8.0 * k));
@@ -1171,22 +1422,35 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
 
     let body = row![left, Space::new().width(Length::Fill), side].align_y(Alignment::Start);
 
-    // ---- the button hints
-    let hints = row![
-        Space::new().width(Length::Fill),
-        hint(l, "A", if game.is_some() && st.row == 0 && st.col == 0 { "Continue" } else { "Open" }, k),
-        hint(l, "X", "Options", k),
-        hint(l, "Y", "Search", k),
-        hint(l, "≡", "Quick Settings", k),
-        hint(l, "⧉", "Everything open", k),
-        hint(l, "LB RB", "Tabs", k)
-    ]
-    .spacing(30.0 * k)
-    .align_y(Alignment::Center);
+    // ---- the button hints (board 1 on the first rows, board 2 further down) and the TV-style notice
+    let lower = st.row > 2;
+    let mut hints = Row::new().spacing(30.0 * k).align_y(Alignment::Center);
+    hints = hints.push(hint(l, "A", if game.is_some() && st.row == 0 && st.col == 0 { "Continue" } else { "Play" }, k)).push(hint(l, "X", "Options", k)).push(hint(l, "Y", "Search", k));
+    if !lower {
+        hints = hints.push(hint(l, "≡", "Quick Settings", k)).push(hint(l, "⧉", "Everything open", k));
+    }
+    hints = hints.push(hint(l, "LB RB", "Tabs", k));
+    if lower {
+        hints = hints.push(hint(l, "B", "Back to top", k));
+    }
+    let mut foot = Row::new().align_y(Alignment::Center);
+    if let Some(lp) = low_pad(&ctrls) {
+        let pl = n(lp, "player").unwrap_or(1.0) as i64;
+        let who = if pl == 1 { "Your controller is at ".to_string() } else { format!("Player {pl}'s controller is at ") };
+        let ico = container(look::icon::<Message>("pad", 20.0 * k, P::warn())).center_x(Length::Fixed(34.0 * k)).center_y(Length::Fixed(34.0 * k)).style(move |_| container::Style { background: Some(hex("#3a3020").into()), border: border::rounded(11.0 * k), ..Default::default() });
+        let words = column![text(format!("{who}{}%", n(lp, "percent").unwrap_or(0.0) as i64)).size(16.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold)), text("Plug it in soon · hold ≡ to see all notifications").size(14.0 * k).color(P::mut_()).font(l.font)].spacing(2.0 * k);
+        foot = foot.push(boxed(row![ico, words].spacing(14.0 * k).align_y(Alignment::Center), hex("#231f1d"), 16.0 * k, Some(hex("#17ffffff"))).padding(Padding { top: 0.0, bottom: 0.0, left: 18.0 * k, right: 18.0 * k }).center_y(Length::Fixed(64.0 * k)).width(Length::Fixed(600.0 * k)));
+    }
+    foot = foot.push(Space::new().width(Length::Fill)).push(hints);
 
-    let mut page = column![top, Space::new().height(22.0 * k), hero, Space::new().height(26.0 * k), body, Space::new().height(Length::Fill), hints].padding(Padding { top: 32.0 * k, bottom: 26.0 * k, left: 72.0 * k, right: 72.0 * k });
+    let pad_ = Padding { top: 32.0 * k, bottom: 22.0 * k, left: 72.0 * k, right: 72.0 * k };
+    let mut page = if lower {
+        column![top, Space::new().height(28.0 * k), lower_rows(s0, k, now), Space::new().height(Length::Fill), foot].padding(pad_)
+    } else {
+        column![top, Space::new().height(22.0 * k), hero, Space::new().height(26.0 * k), body, Space::new().height(Length::Fill), foot].padding(pad_)
+    };
     if st.tab != 0 {
-        page = column![top_only(s0, k), Space::new().height(80.0 * k), container(text(format!("{} opens here next: for now its games are on Home", TABS[st.tab])).size(24.0 * k).color(P::mut_()).font(l.font)).center_x(Length::Fill)].padding(Padding { top: 32.0 * k, bottom: 26.0 * k, left: 72.0 * k, right: 72.0 * k });
+        page = column![top_only(s0, k), Space::new().height(80.0 * k), container(text(format!("{} opens here next: for now its games are on Home", TABS[st.tab])).size(24.0 * k).color(P::mut_()).font(l.font)).center_x(Length::Fill)].padding(pad_);
     }
     let _ = &st.said;
     container(page)
@@ -1194,6 +1458,88 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         .height(Length::Fill)
         .style(move |_| container::Style { background: Some(Background::Gradient(iced::Gradient::Linear(iced::gradient::Linear::new(iced::Radians(std::f32::consts::PI)).add_stop(0.0, hex("#1c120d")).add_stop(1.0, hex("#120c0a"))))), ..Default::default() })
         .into()
+}
+
+/// Board 2: the rows further down the home: Watch and listen, Beacon, Steam, From your Hearth.
+fn lower_rows(s0: &Shell, k: f32, now: i64) -> Element<'_, Message> {
+    let st = &s0.couch;
+    let l = &s0.look;
+    let d = &st.data;
+    let cards = &d.cards;
+    let prog = cards.get("progress").cloned().unwrap_or(Value::Null);
+    let added = cards.get("added").cloned().unwrap_or(Value::Null);
+    let notes = cards.get("mediaNotes").cloned().unwrap_or(Value::Null);
+    let downloads = cards.get("downloads").and_then(Value::as_array).cloned().unwrap_or_default();
+    let dl_map: HashMap<String, Value> = downloads.iter().map(|x| (s(x, "id").to_string(), x.clone())).collect();
+    let sel = |r: usize, c: usize| st.row == r && st.col == c;
+    let mut col = Column::new().width(Length::Fill);
+
+    // Watch and listen
+    if !d.apps.is_empty() {
+        col = col.push(head(l, "Watch and listen", "opens full screen on the TV · B comes back here".into(), k)).push(Space::new().height(12.0 * k));
+        let mut r = Row::new().spacing(16.0 * k);
+        for (i, m) in d.apps.iter().take(8).enumerate() {
+            let (c1, c2) = (hex(&m.c1), hex(&m.c2));
+            let bg = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(Background::Gradient(iced::Gradient::Linear(iced::gradient::Linear::new(iced::Radians(2.2)).add_stop(0.0, c1).add_stop(1.0, c2)))), ..Default::default() });
+            let blob = |sz: f32, c: Color| container(Space::new()).width(Length::Fixed(sz * k)).height(Length::Fixed(sz * k)).style(move |_| container::Style { background: Some(c.into()), border: border::rounded(sz * k / 2.0), ..Default::default() });
+            let deco_a = container(blob(90.0, hex("#12ffffff"))).padding(Padding { top: 0.0, left: 128.0 * k, ..Padding::ZERO });
+            let deco_b = container(blob(70.0, hex("#26000000"))).padding(Padding { top: 55.0 * k, ..Padding::ZERO });
+            let name = container(text(m.name.clone()).size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::ExtraBold))).padding(Padding { left: 16.0 * k, ..Padding::ZERO }).center_y(Length::Fill);
+            let pic = container(iced::widget::Stack::with_children(vec![bg.into(), deco_a.into(), deco_b.into(), name.into()])).width(Length::Fixed(206.0 * k)).height(Length::Fixed(90.0 * k)).clip(true).style(move |_| container::Style { border: border::rounded(14.0 * k), ..Default::default() });
+            let sub = media_sub(m, d.media.as_ref(), &notes);
+            let t = column![ring(pic.into(), sel(3, i), 14.0 * k, k), text(sub).size(13.0 * k).color(P::mut_()).font(l.font)].spacing(3.0 * k).width(Length::Fixed(214.0 * k));
+            r = r.push(mouse_area(t).on_press(Message::CouchAt(3, i)));
+        }
+        col = col.push(r).push(Space::new().height(22.0 * k));
+    }
+    // Beacon
+    let beacon = launcher_row(&d.games, &added);
+    if !beacon.is_empty() {
+        col = col.push(head(l, "Beacon · Battle for Middle-earth and more", format!("{} game{} · Beacon keeps their mods and patches", beacon.len(), if beacon.len() == 1 { "" } else { "s" }), k)).push(Space::new().height(14.0 * k));
+        let mut r = Row::new().spacing(12.0 * k).align_y(Alignment::Start);
+        for (i, g) in beacon.iter().take(6).enumerate() {
+            let p = prog.get(&g.id).cloned().unwrap_or(Value::Null);
+            let big = sel(4, i);
+            let label = if !g.tag.is_empty() { g.tag.clone() } else if !s(&p, "mod").is_empty() { "Beacon · mod".into() } else { "Beacon".into() };
+            let b = badge(g, dl_map.get(&g.id), 0, now, false);
+            let size = if big { (330.0, 186.0, 21.0, 15.0) } else { (250.0, 140.0, 17.0, 13.0) };
+            r = r.push(tile_sized(s0, g, Some(label), beacon_sub(g, &p, dl_map.get(&g.id), now), b, true, None, big, 4, i, k, size));
+        }
+        col = col.push(r).push(Space::new().height(18.0 * k));
+    }
+    // Steam
+    let steam = steam_row(&d.games);
+    if !steam.is_empty() {
+        let all = d.games.iter().filter(|g| g.source == "steam" && g.installed).count();
+        col = col.push(head(l, &format!("Steam · {all} installed"), "sorted by last played".into(), k)).push(Space::new().height(14.0 * k));
+        let mut r = Row::new().spacing(12.0 * k);
+        for (i, g) in steam.iter().enumerate() {
+            let b = badge(g, dl_map.get(&g.id), 0, now, false);
+            r = r.push(tile_sized(s0, g, None, String::new(), b, true, None, sel(5, i), 5, i, k, (226.0, 127.0, 18.0, 13.0)));
+        }
+        col = col.push(r).push(Space::new().height(22.0 * k));
+    }
+    // From your Hearth
+    let devs = devices(cards);
+    if !devs.is_empty() {
+        col = col.push(text("From your Hearth").size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold))).push(Space::new().height(12.0 * k));
+        let mut r = Row::new().spacing(14.0 * k);
+        for (i, dv) in devs.iter().enumerate() {
+            let (title, sub, _, button) = device_card(dv, now);
+            let tone = [hex("#2a3a2a"), hex("#3a2a22"), hex("#2a2a36")][i % 3];
+            let letter = container(text(device_letter(s(dv, "name"))).size(16.0 * k).color(if i == 0 { hex("#cceeee") } else { P::tx() }).font(w(l.font, font::Weight::ExtraBold))).center_x(Length::Fixed(40.0 * k)).center_y(Length::Fixed(40.0 * k)).style(move |_| container::Style { background: Some(tone.into()), border: border::rounded(11.0 * k), ..Default::default() });
+            let words = column![text(title).size(16.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold)), text(sub).size(14.0 * k).color(P::mut_()).font(l.font)].spacing(3.0 * k).width(Length::Fill);
+            let mut inner = Row::new().spacing(14.0 * k).align_y(Alignment::Center).push(letter).push(words);
+            if !button.is_empty() {
+                inner = inner.push(boxed(text(button).size(14.0 * k).color(P::tx()).font(w(l.font, font::Weight::Semibold)), hex("#17ffffff"), 10.0 * k, None).padding(Padding { top: 8.0 * k, bottom: 8.0 * k, left: 14.0 * k, right: 14.0 * k }));
+            }
+            let wd = [470.0, 380.0, 340.0][i.min(2)] * k;
+            let cardv = boxed(inner, hex("#db1e1a18"), 18.0 * k, Some(P::line())).padding(Padding { top: 0.0, bottom: 0.0, left: 18.0 * k, right: 18.0 * k }).center_y(Length::Fixed(68.0 * k)).width(Length::Fixed(wd));
+            r = r.push(mouse_area(ring(cardv.into(), sel(6, i), 18.0 * k, k)).on_press(Message::CouchAt(6, i)));
+        }
+        col = col.push(r);
+    }
+    col.into()
 }
 
 fn top_only(s0: &Shell, k: f32) -> Element<'_, Message> {
@@ -1250,11 +1596,30 @@ mod tests {
     }
 
     #[test]
+    fn board_2_lines_match_firehold() {
+        let now = 1_800_000_000_000;
+        let aotr = Game { update: true, installed: true, source: "beacon".into(), ..g("beacon:aotr", "Age of the Ring", 0, true) };
+        assert_eq!(beacon_sub(&aotr, &json!({"version": "8.4", "mod": "Witch-king mod", "size": "1.1 GB"}), None, now), "Witch-king mod · 8.4 ready · 1.1 GB");
+        assert_eq!(beacon_sub(&g("r", "R", now, true), &json!({"campaign": "Angmar", "chapter": 5}), None, now), "Angmar · Chapter 5");
+        assert_eq!(beacon_sub(&g("c", "C", 0, false), &Value::Null, None, now), "Not installed");
+        assert_eq!(beacon_sub(&g("b", "B", now - 2 * DAY - 60 * M, true), &Value::Null, None, now), "Installed · 2 days ago");
+        let dad = json!({"name": "Dad's PC", "online": true, "playing": "Trains 2010", "uptime": 3700, "family": true});
+        assert_eq!(device_card(&dad, now), ("Dad's PC · in Trains 2010".into(), "Online 1 h · Hearth Link, family".into(), "help".into(), "Help him".into()));
+        let ally = json!({"name": "ROG Ally", "online": false, "kind": "handheld", "battery": 64, "savesAt": now - 10 * M, "wake": true});
+        assert_eq!(device_card(&ally, now), ("ROG Ally · asleep".into(), "Saves sent 10 min ago · 64%".into(), "wake".into(), "Wake".into()));
+        assert_eq!(device_letter("ROG Ally"), "A");
+        assert_eq!(device_letter("Laptop"), "L");
+        let m = MediaApp { key: "jellyfin".into(), name: "Jellyfin".into(), ..Default::default() };
+        let p = Media { app: "Jellyfin".into(), album: "Band of Brothers".into(), title: "S1 E3 “Carentan”".into(), playing: true, ..Default::default() };
+        assert_eq!(media_sub(&m, Some(&p), &Value::Null), "Band of Brothers · E3");
+    }
+
+    #[test]
     fn the_focus_moves_between_rows_and_b_goes_back() {
         let now = now_ms();
         let mut st = State::default();
         st.data.games = vec![g("a", "A", now - 41 * M, true), g("b", "B", now - DAY, true), g("c", "C", now - 2 * DAY, true)];
-        assert_eq!(rows(&st), [4, 2, 0]);
+        assert_eq!(rows(&st), [4, 2, 0, 0, 0, 0, 0]);
         press(&mut st, "right");
         press(&mut st, "right");
         assert_eq!((st.row, st.col), (0, 2));

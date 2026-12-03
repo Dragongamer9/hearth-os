@@ -355,6 +355,16 @@ fn couch_act(s: &mut Shell, a: couch::Act) -> Task<Message> {
             couch::game_do("page", &id);
             close_couch(s)
         }
+        couch::Act::App(id) => {
+            if let Some(a) = s.apps.iter().find(|a| a.id == id).cloned() {
+                apps::launch(&a);
+            }
+            close_couch(s)
+        }
+        couch::Act::Device(action, id) => {
+            couch::device_do(&action, &id);
+            Task::none()
+        }
     }
 }
 

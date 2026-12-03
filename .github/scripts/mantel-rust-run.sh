@@ -98,6 +98,11 @@ XML
     shot "$which-$tag-3-couch"
     hearth-mantel couch-key down; sleep 1; hearth-mantel couch-key right; sleep 2
     shot "$which-$tag-4-couch-row"
+    # board 2: further down, the controller on Beacon's second tile, Player 2's controller low (the notice)
+    python3 "$(dirname "$0")/firehold-plasma-fixtures.py" --low /tmp/couch-fixtures
+    hearth-mantel couch-key b; hearth-mantel couch-key b; sleep 1; hearth-mantel desk; sleep 1; hearth-mantel couch; sleep 5
+    for k in down down down down left left left right; do hearth-mantel couch-key $k; sleep 0.3; done; sleep 2
+    shot "$which-$tag-6-couch-board2"
     hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key b; sleep 2
     shot "$which-$tag-5-back-to-desk"
   fi
