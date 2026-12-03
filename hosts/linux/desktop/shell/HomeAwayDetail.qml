@@ -120,7 +120,7 @@ Item {
                 k: pg.k; label: "WHAT EACH APP IS USING"
                 Layout.alignment: Qt.AlignTop
                 RowLayout { Layout.fillWidth: true; Layout.bottomMargin: 2 * pg.k; spacing: 0
-                    Repeater { model: [["App", 214], ["Processor", 184], ["Memory", 184], ["Disk", 164], ["Network", 0]]
+                    Repeater { model: [["App", 214], ["Processor", 184], ["Memory", 200], ["Disk", 164], ["Network", 0]]
                         delegate: Text { required property var modelData; Layout.preferredWidth: modelData[1] * pg.k; Layout.fillWidth: modelData[1] === 0
                             text: modelData[0]; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 16 * pg.k } } }
                 Repeater {
@@ -134,16 +134,17 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: HomeLook.line }
                         Item {
                             Layout.fillWidth: true; implicitHeight: 46 * pg.k
-                            Rectangle { anchors.fill: parent; visible: pg.sel === row.index; color: "transparent"; border.color: HomeLook.accent; border.width: 3 * pg.k; radius: 8 * pg.k }
+                            Rectangle { anchors.fill: parent; anchors.leftMargin: -12 * pg.k; anchors.rightMargin: -12 * pg.k; visible: pg.sel === row.index; color: "transparent"; border.color: HomeLook.accent; border.width: 3 * pg.k; radius: 8 * pg.k }
                             MouseArea { anchors.fill: parent; onClicked: { pg.sel = row.index; pg.acting = true; pg.actSel = 0; } }
                             RowLayout { anchors { fill: parent; leftMargin: 0 } spacing: 0
                                 Text { Layout.preferredWidth: 214 * pg.k; text: row.modelData.name + (row.modelData.paused ? " (paused)" : ""); color: HomeLook.text; font.family: Theme.font; font.pixelSize: 18 * pg.k; elide: Text.ElideRight }
                                 RowLayout { Layout.preferredWidth: 184 * pg.k; spacing: 14 * pg.k
                                     HomeBar { k: pg.k; Layout.preferredWidth: 100 * pg.k; value: (row.modelData.cpu || 0) / 100 }
-                                    Text { text: row.modelData.cpu === null ? "—" : Math.round(row.modelData.cpu) + "%"; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k } }
+                                    Text { Layout.preferredWidth: 60 * pg.k; text: row.modelData.cpu === null ? "—" : Math.round(row.modelData.cpu) + "%"; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k } }
                                 RowLayout { Layout.preferredWidth: 184 * pg.k; spacing: 14 * pg.k
                                     HomeBar { k: pg.k; Layout.preferredWidth: 100 * pg.k; fill: "#7aa7ff"; value: (row.modelData.mem || 0) / pg.memTotal * 4 }
-                                    Text { text: pg.mem(row.modelData.mem); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k; wrapMode: Text.NoWrap } }
+                                    Text { Layout.preferredWidth: 70 * pg.k; text: pg.mem(row.modelData.mem); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k; wrapMode: Text.NoWrap } }
+                                Item { Layout.preferredWidth: 16 * pg.k }
                                 Text { Layout.preferredWidth: 164 * pg.k; text: pg.disk(row.modelData.disk); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k }
                                 Text { Layout.fillWidth: true; text: pg.net(row.modelData); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k } }
                         }

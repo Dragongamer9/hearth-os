@@ -55,7 +55,7 @@ ShellRoot {
     PanelWindow {
         id: claudeBtn
         screen: root.realScreen()
-        visible: !!root.claudeScreen() && !settingsApp.shown && !root.claudeOpen
+        visible: !!root.claudeScreen() && !settingsApp.shown && !root.claudeOpen && !dash.isHome()
         anchors { top: true; right: true }
         margins { top: 18; right: 18 }
         implicitWidth: btnRow.implicitWidth + 28

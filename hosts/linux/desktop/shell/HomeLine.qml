@@ -17,7 +17,7 @@ Item {
     Layout.fillWidth: true
     implicitHeight: Math.max(texts.implicitHeight, rightRow.implicitHeight) + 2 * 12 * k
     Rectangle { visible: !l.first; anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: HomeLook.line }
-    Rectangle { anchors.fill: parent; anchors.margins: -4 * l.k; visible: l.picked; color: "transparent"; border.color: HomeLook.accent; border.width: 3 * l.k; radius: 10 * l.k }
+    Rectangle { anchors.fill: parent; anchors.topMargin: -2 * l.k; anchors.bottomMargin: -2 * l.k; anchors.leftMargin: -12 * l.k; anchors.rightMargin: -12 * l.k; visible: l.picked; color: "transparent"; border.color: HomeLook.accent; border.width: 3 * l.k; radius: 10 * l.k }
     MouseArea { anchors.fill: parent; onClicked: l.clicked() }
     RowLayout {
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }

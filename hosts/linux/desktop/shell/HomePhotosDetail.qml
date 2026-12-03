@@ -88,7 +88,7 @@ Item {
                 }
                 HomeCard {
                     k: pg.k; label: "TODAY"
-                    visible: pg.v.running
+                    visible: !!pg.v.running
                     Grid {
                         Layout.fillWidth: true
                         columns: 8; spacing: 10 * pg.k
