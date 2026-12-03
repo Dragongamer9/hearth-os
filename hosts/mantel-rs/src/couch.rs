@@ -983,7 +983,9 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
     let sel = |r: usize, c: usize| st.row == r && st.col == c;
 
     // ---- the top bar
-    let flame = container(look::flame::<Message>(26.0 * k)).center_x(Length::Fixed(44.0 * k)).center_y(Length::Fixed(44.0 * k)).style(move |_| container::Style { background: Some(P::ac().into()), border: border::rounded(12.0 * k), ..Default::default() });
+    // Firehold's own tile (Logo.qml): its flame drawn on the accent colour
+    let flame_svg = iced::widget::svg::Handle::from_memory(&br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 3 C 12 7 7 9 7 14 A 5 5 0 0 0 17 14 C 17 11 15 9.5 14.5 8 C 14 10 13 11 12 11 C 12.5 8 12.5 5 12 3 Z" fill="none" stroke="#2a1206" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>"##[..]);
+    let flame = container(iced::widget::svg(flame_svg).width(Length::Fixed(26.0 * k)).height(Length::Fixed(26.0 * k))).center_x(Length::Fixed(44.0 * k)).center_y(Length::Fixed(44.0 * k)).style(move |_| container::Style { background: Some(P::ac().into()), border: border::rounded(12.0 * k), ..Default::default() });
     let mut tabs = Row::new().spacing(30.0 * k).align_y(Alignment::Center);
     for (i, t) in TABS.iter().enumerate() {
         let on = st.tab == i;
