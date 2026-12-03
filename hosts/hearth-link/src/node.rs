@@ -1178,7 +1178,7 @@ impl Node {
                 Ok(Value::Object(out))
             }
             "ticket" => Ok(json!({"ticket": self.ticket()})),
-            "peer.wake" | "peer.remote" | "peer.remote.pin" | "peer.play" => self.family_command(cmd, a).await,
+            "peer.wake" | "peer.remote" | "peer.remote.pin" | "peer.play" | "peer.launch" | "peer.note" => self.family_command(cmd, a).await,
             c if c.starts_with("moonlight.") => self.moon_command(c, a).await,
             c if c.starts_with("storage.") => self.storage_command(c, a).await,
             c if c.starts_with("bench.") => self.bench_command(c, a).await,

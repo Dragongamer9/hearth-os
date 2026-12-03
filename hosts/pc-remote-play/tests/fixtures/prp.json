@@ -1,0 +1,139 @@
+{
+  "tailscale": {
+    "on": true,
+    "account": "game305.cl@"
+  },
+  "net": {
+    "kind": "wifi",
+    "name": "Work Wi-Fi",
+    "metered": false
+  },
+  "thisPc": {
+    "on": true,
+    "screenOff": false
+  },
+  "link": {
+    "status": {
+      "me": {
+        "name": "chris-hearth-laptop"
+      },
+      "peers": [
+        {
+          "id": "pc1",
+          "name": "chris-hearth",
+          "online": true,
+          "lan": false,
+          "relation": "mine",
+          "kind": "pc",
+          "canWake": true,
+          "lastSeen": -30
+        },
+        {
+          "id": "pc2",
+          "name": "Dad's PC",
+          "online": false,
+          "lan": false,
+          "relation": "family",
+          "kind": "pc",
+          "canWake": false,
+          "lastSeen": -7200
+        },
+        {
+          "id": "pc3",
+          "name": "Living room PC",
+          "online": false,
+          "lan": false,
+          "relation": "mine",
+          "kind": "pc",
+          "canWake": false,
+          "lastSeen": 0
+        },
+        {
+          "id": "ph1",
+          "name": "Chris's phone",
+          "online": true,
+          "relation": "mine",
+          "kind": "phone"
+        }
+      ]
+    },
+    "remote:pc1": {
+      "on": true,
+      "running": true,
+      "host": "chris-hearth.tail1234.ts.net",
+      "tailscale": true,
+      "gpu": "RTX 5070",
+      "screenOff": true
+    },
+    "remote:pc2": {
+      "on": true,
+      "running": false,
+      "host": "",
+      "tailscale": true
+    },
+    "games:pc1": {
+      "games": [
+        {
+          "id": "steam:100",
+          "title": "Lanternfall",
+          "store": "steam",
+          "minutes": 1860,
+          "lastPlayed": -50000
+        },
+        {
+          "id": "steam:101",
+          "title": "Rust Run Rally",
+          "store": "steam",
+          "minutes": 420,
+          "lastPlayed": -260000
+        },
+        {
+          "id": "epic:tidewatch",
+          "title": "Tidewatch",
+          "store": "epic",
+          "minutes": 0,
+          "lastPlayed": 0
+        },
+        {
+          "id": "gog:ironroot",
+          "title": "Ironroot Siege",
+          "store": "gog",
+          "minutes": 900,
+          "lastPlayed": -700000
+        },
+        {
+          "id": "steam:104",
+          "title": "Ember Drift",
+          "store": "steam",
+          "minutes": 95,
+          "lastPlayed": -400000
+        },
+        {
+          "id": "steam:105",
+          "title": "Hollow Pines",
+          "store": "steam",
+          "minutes": 300,
+          "lastPlayed": -1200000
+        },
+        {
+          "id": "steam:106",
+          "title": "Stormglass",
+          "store": "steam",
+          "minutes": 40,
+          "lastPlayed": -2000000
+        },
+        {
+          "id": "steam:107",
+          "title": "Quiet Orbit",
+          "store": "steam",
+          "minutes": 12,
+          "lastPlayed": -3000000
+        }
+      ]
+    }
+  },
+  "rtt": 18,
+  "lines": {
+    "Work Wi-Fi": 60
+  }
+}

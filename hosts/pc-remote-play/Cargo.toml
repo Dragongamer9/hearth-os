@@ -1,0 +1,62 @@
+# Hearth PC Remote Play (approved mockups docs/mockups/pc-remote-play, checklist docs/mockups/checklists/pc-remote-play.md):
+# a Hearth Store app that plays your own PCs from anywhere, Moonlight-style, with no PIN between your own devices (Hearth
+# Link hands the PIN over). Pure Rust on hearth-ui (iced); the streaming core is Moonlight's own (moonlight-common-c,
+# through moonlight-common-rust, GPL-3.0), the picture decoded on the graphics card through GStreamer (VA-API). Its own
+# workspace, so GStreamer and moonlight-common-c are needed only here. Built and tested only in GitHub Actions
+# (.github/workflows/pc-remote-play.yml). Its version is the owner's (MAJOR.SMALL.N; the first would be 1.18.1, on his go-ahead).
+[package]
+name = "hearth-pc-remote-play"
+version = "0.0.0"
+edition = "2021"
+description = "Hearth PC Remote Play: play your own PCs from anywhere"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "prp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-pc-remote-play"
+path = "src/main.rs"
+
+[features]
+default = ["stream"]
+# The picture and sound (Moonlight's core and GStreamer). Without it every page still works and Play says the player isn't there.
+stream = ["dep:moonlight-common", "dep:gstreamer", "dep:gstreamer-app", "dep:pem", "dep:openssl-sys"]
+
+[dependencies]
+hearth-ui = { path = "../hearth-ui" }
+iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol", "image"] }
+serde_json = "1"
+futures = "0.3"
+libc = "0.2"
+getrandom = "0.2"
+log = { version = "0.4", features = ["std"] }
+# Steam's public game pictures for the Games page (rustls).
+ureq = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# Moonlight's client (pairing, the app list, starting a stream) and its C streaming core, pinned to one commit.
+moonlight-common = { git = "https://github.com/MrCreativ3001/moonlight-common-rust", rev = "23bbe19d3bb760a5c659bfc9e0db16747beac878", default-features = false, features = ["std", "rustcrypto", "stream-c"], optional = true }
+pem = { version = "3", optional = true }
+# Moonlight's C core encrypts the stream with OpenSSL's libcrypto (built from source, as moonlight-common-sys does);
+# named here so it's linked in (nothing in Rust calls it otherwise).
+openssl-sys = { version = "0.9", features = ["vendored"], optional = true }
+gstreamer = { version = "0.24", optional = true }
+gstreamer-app = { version = "0.24", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+# The same softbuffer hearth-ui uses (hosts/hearth-ui/vendor/README.md).
+[patch.crates-io]
+softbuffer = { path = "../hearth-ui/vendor/softbuffer" }

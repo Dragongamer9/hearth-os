@@ -8,6 +8,11 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth PC Remote Play (the owner, Dec 3: "make our own version then, that fits our needs", about Moonlight;
+  approved; checklist docs/mockups/checklists/pc-remote-play.md): a Store app that plays your own PCs from anywhere:
+  your PCs paired by themselves (no PIN), their games with art, Wake, quality picked for home or away, the streaming
+  bar and stats, a trouble page, and an Ally layout. Rust, GPL-3.0 (Moonlight's streaming core through
+  moonlight-common-rust), with Sunshine on the PCs.
 - [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
   checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
   knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a

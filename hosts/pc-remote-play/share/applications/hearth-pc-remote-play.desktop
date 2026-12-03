@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth PC Remote Play
+GenericName=Play your PCs from anywhere
+Comment=Play the games on your own Hearth PCs from here, at home or away, with no PIN between your own devices
+Exec=/usr/bin/hearth-pc-remote-play
+Icon=hearth-pc-remote-play
+Categories=Game;Network;RemoteAccess;
+Keywords=remote;play;stream;moonlight;sunshine;pc;games;
+StartupWMClass=hearth-pc-remote-play
