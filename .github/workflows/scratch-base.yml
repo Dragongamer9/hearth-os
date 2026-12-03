@@ -30,6 +30,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply >/dev/null
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
+          # Wayland's own scanner, as new as the Wayland Hearth builds (Ubuntu 24.04's is 1.22), for this machine.
+          sudo apt-get install -y -qq libexpat1-dev >/dev/null
+          curl -fsSL https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.24.0/downloads/wayland-1.24.0.tar.xz -o /tmp/wl.tar.xz
+          echo "82892487a01ad67b334eca83b54317a7c86a03a89cfadacfef5211f11a5d0536  /tmp/wl.tar.xz" | sha256sum -c -
+          tar -C /tmp -xf /tmp/wl.tar.xz && cd /tmp/wayland-1.24.0
+          meson setup build -Dlibraries=false -Dscanner=true -Ddocumentation=false -Dtests=false -Ddtd_validation=false --prefix=/usr >/dev/null
+          sudo ninja -C build install >/dev/null && wayland-scanner --version
+          cd "$GITHUB_WORKSPACE"
           # QEMU uses the machine's virtualisation when it's there.
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
