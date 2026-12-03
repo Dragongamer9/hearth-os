@@ -105,6 +105,8 @@ pub struct Remote {
     pub relay: bool,
     /// The PC's own name for itself and its graphics card, when it says ("RTX 5070").
     pub gpu: String,
+    /// That PC turns its screen off while your own device plays (its Settings › This PC).
+    pub screen_off: bool,
 }
 
 pub fn remote(id: &str) -> Result<Remote, String> {
@@ -113,7 +115,7 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     if !host.is_empty() && !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)) {
         return Err("That PC gave an address that isn't one".into());
     }
-    Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string() })
+    Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string(), screen_off: v["screenOff"] == true })
 }
 
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
