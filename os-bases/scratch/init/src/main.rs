@@ -289,8 +289,15 @@ dir 'C:\Users\hearth' | wc -l"#;
         ok &= run("/bin/hearth-inputcheck", &[]);
     }
     // The desktop's groundwork: Firehold (Hearth's compositor, Rust) on the graphics card, showing the first window.
+    // Only on a graphics card's own driver: the firmware's screen (simpledrm, there on every PC that starts with
+    // UEFI) shows the start-up picture, but Firehold doesn't draw on it yet.
+    let card_driver = std::fs::read_link("/sys/class/drm/card0/device/driver").ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
     if std::path::Path::new("/bin/firehold-comp").exists() && std::path::Path::new("/dev/dri/card0").exists() {
-        ok &= firehold();
+        if card_driver == "simple-framebuffer" || card_driver == "simpledrm" || card_driver == "efi-framebuffer" {
+            say(&format!("the screen is the firmware's ({card_driver}): Firehold waits for a graphics card's own driver"));
+        } else {
+            ok &= firehold();
+        }
     }
     // The logs.
     std::thread::sleep(std::time::Duration::from_millis(1500));
