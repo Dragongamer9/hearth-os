@@ -57,6 +57,8 @@ pub struct Net {
 pub struct Ts {
     pub on: bool,
     pub account: String,
+    /// Your other devices on Tailscale (merged with Hearth Link's list: link::merge_tailscale).
+    pub peers: Vec<link::TsPeer>,
 }
 
 /// A stream being set up (board 3).
@@ -139,6 +141,10 @@ pub struct App {
     pub next_frame: Option<image::Handle>,
     shown: Option<Alloc>,
     pub show: Vec<String>,
+    /// Settings' open drop-down ("size", "codec", "sound").
+    pub dd: Option<&'static str>,
+    /// Pages coming in, lists opening (hearth-ui's motion: frames only while something moves).
+    pub motion: hearth_ui::motion::Motion,
     /// CI's pictures: Play once the PC's games are known (so it starts the last-played game).
     autoplay: bool,
 }
@@ -172,6 +178,8 @@ pub enum Msg {
     End,
     Tick,
     Set(&'static str, Value),
+    Dd(Option<&'static str>),
+    Frame(Instant),
     Quality(&'static str),
     Chip(String),
     Sort,
@@ -285,14 +293,11 @@ fn read_net() -> Net {
 /// Tailscale here (its own CLI, read only): on, and the account as "name@".
 fn read_ts() -> Ts {
     if let Some(f) = fixture() {
-        return Ts { on: f["tailscale"]["on"] != false, account: f["tailscale"]["account"].as_str().unwrap_or("").into() };
+        return Ts { on: f["tailscale"]["on"] != false, account: f["tailscale"]["account"].as_str().unwrap_or("").into(), peers: Vec::new() };
     }
     let v: Value = serde_json::from_str(&output(&["tailscale", "status", "--json"], 6)).unwrap_or(Value::Null);
-    let on = v["BackendState"] == "Running";
-    let uid = v["Self"]["UserID"].as_u64().map(|u| u.to_string()).unwrap_or_default();
-    let login = v["User"][&uid]["LoginName"].as_str().unwrap_or("");
-    let account = login.split('@').next().filter(|s| !s.is_empty()).map(|s| format!("{s}@")).unwrap_or_default();
-    Ts { on, account }
+    let (on, account, peers) = link::parse_tailscale(&v);
+    Ts { on, account, peers }
 }
 
 /// The PC's remote-desktop helper: the Hearth Store's Mantel copy when hearth-part allows it, else the built-in one.
@@ -407,6 +412,9 @@ impl App {
             shown: None,
             show,
             autoplay: false,
+            dd: None,
+            // CI's pictures show each page as it rests.
+            motion: if prp::fixture().is_some() { hearth_ui::motion::Motion::still() } else { hearth_ui::motion::Motion::new() },
         };
         (a, work(boot, |(s, t, n, p)| Msg::Booted(s, t, n, p)))
     }
@@ -546,6 +554,9 @@ pub enum Power {
 }
 
 fn go(a: &mut App, p: Page) -> Task<Msg> {
+    if a.page != p {
+        a.motion.restart("page", 0.0, 1.0, hearth_ui::motion::NORMAL);
+    }
     a.page = p;
     a.focus = 0;
     a.menu = false;
@@ -870,6 +881,12 @@ fn on_key(a: &mut App, ev: KEvent) -> Task<Msg> {
         return Task::none();
     }
     let KEvent::KeyPressed { key, modifiers, .. } = ev else { return Task::none() };
+    if a.dd.is_some() {
+        if let Key::Named(Named::Escape) = key {
+            a.dd = None;
+        }
+        return Task::none();
+    }
     if a.searching {
         if let Key::Named(Named::Escape | Named::Enter) = key {
             a.searching = false;
@@ -1074,10 +1091,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match st {
                 Ok(s) => {
                     a.me = s.me.clone();
-                    a.devices = Load::Ready(s.devices);
+                    a.devices = Load::Ready(link::merge_tailscale(s.devices, &a.ts.peers, &s.me));
                     if a.pick.is_empty() {
                         a.pick = a.picked().map(|d| d.id.clone()).unwrap_or_default();
                     }
+                }
+                // Hearth Link isn't running here: your Tailscale devices still show (and play, if their Sunshine is on).
+                Err(e) if !a.ts.peers.is_empty() => {
+                    a.devices = Load::Ready(link::merge_tailscale(Vec::new(), &a.ts.peers, ""));
+                    a.note = Some(format!("{e}: showing your Tailscale devices"));
                 }
                 Err(e) => a.devices = Load::Failed(e),
             }
@@ -1174,7 +1196,19 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             Task::none()
         }
         Msg::Tick => Task::none(),
+        Msg::Dd(d) => {
+            a.dd = if a.dd == d { None } else { d };
+            if let Some(k) = a.dd {
+                a.motion.restart(&format!("dd:{k}"), 0.0, 1.0, hearth_ui::motion::QUICK);
+            }
+            Task::none()
+        }
+        Msg::Frame(now) => {
+            a.motion.tick(now);
+            Task::none()
+        }
         Msg::Set(k, v) => {
+            a.dd = None;
             if let Err(e) = prefs::set(&a.prefs, k, v) {
                 a.note = Some(e);
             }
@@ -1356,6 +1390,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
     if a.page == Page::Stream {
         s.push(iced::event::listen_with(inputs));
     }
+    s.push(a.motion.subscription(Msg::Frame));
     Subscription::batch(s)
 }
 

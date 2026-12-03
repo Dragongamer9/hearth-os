@@ -31,6 +31,7 @@ fn top<'a>(a: &'a App, on: Option<usize>) -> E<'a, Msg> {
 }
 
 fn page<'a>(a: &'a App, on: Option<usize>, body: E<'a, Msg>, left: Vec<E<'a, Msg>>, right: Vec<E<'a, Msg>>) -> E<'a, Msg> {
+    let body = hearth_ui::motion::rise(body, a.motion.get("page", 1.0));
     container(column![top(a, on), hline(LINE), container(body).padding(pad(18.0, 22.0, 12.0, 22.0)).width(Length::Fill).height(Length::Fill), hints(left, right, 50.0, 22.0, 22.0, BG)]).width(Length::Fill).height(Length::Fill).style(bx(BG, 0.0, None)).into()
 }
 

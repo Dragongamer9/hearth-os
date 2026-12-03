@@ -154,10 +154,8 @@ pub fn vline<'a, M: 'a>(col: Color, h: f32) -> E<'a, M> {
 }
 
 pub fn click<'a, M: Clone + 'a>(e: impl Into<E<'a, M>>, m: Option<M>) -> E<'a, M> {
-    match m {
-        Some(m) => mouse_area(e).on_press(m).interaction(mouse::Interaction::Pointer).into(),
-        None => e.into(),
-    }
+    // Lights a little under the pointer and darkens while pressed (hearth-ui's motion::press).
+    hearth_ui::motion::press(e, m, Color::TRANSPARENT, 10.0, None)
 }
 
 /// The focus ring (`.focus`: 3 px orange, 3 px outside). Space is always kept, so nothing moves with the focus.
@@ -199,8 +197,8 @@ pub fn btn<'a, M: Clone + 'a>(label: &str, icon: Option<G>, k: B, big: bool, siz
     }
     r = r.push(lbl);
     let (pv, ph, rad) = if big { (14.0, 26.0, 12.0) } else { (9.0, 18.0, 9.0) };
-    let b = container(r).padding(pad(pv, ph, pv, ph)).style(bx(bg, rad, Some((line, 1.0))));
-    ring(focused, rad, click(b, on))
+    let b = container(r).padding(pad(pv, ph, pv, ph));
+    ring(focused, rad, hearth_ui::motion::press(b, on, bg, rad, Some((line, 1.0))))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
