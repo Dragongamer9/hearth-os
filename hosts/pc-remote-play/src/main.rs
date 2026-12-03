@@ -103,6 +103,10 @@ pub struct App {
     pub remote: HashMap<String, Remote>,
     /// Each PC's round trip (ms) from here, by Tailscale's own ping, asked when its card shows.
     pub rtt: HashMap<String, u32>,
+    /// The most the PC sent down to this network in a stream (Mbps), by network name, kept in the cache (not a
+    /// setting): Right now's "about N Mbps down from the PC".
+    pub lines: HashMap<String, u32>,
+    peak_kbps: u32,
     pub games: HashMap<String, Load<Vec<PcGame>>>,
     pub art: HashMap<String, image::Handle>,
     /// Games' store chip: "all", "steam", "epic", "gog", "retro", "week".
@@ -370,6 +374,8 @@ impl App {
             pick: String::new(),
             remote: HashMap::new(),
             rtt: HashMap::new(),
+            lines: read_lines(),
+            peak_kbps: 0,
             games: HashMap::new(),
             art: HashMap::new(),
             chip: "all".into(),
@@ -471,6 +477,28 @@ impl App {
     pub fn last_played(&self) -> Option<&PcGame> {
         let d = self.picked()?;
         self.games_of(&d.id)?.iter().filter(|g| g.last_played > 0).max_by_key(|g| g.last_played)
+    }
+}
+
+fn lines_file() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| prp::home().join(".cache")).join("hearth/pc-remote-play/lines.json")
+}
+
+fn read_lines() -> HashMap<String, u32> {
+    if let Some(f) = fixture() {
+        return f["lines"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_u64()? as u32))).collect()).unwrap_or_default();
+    }
+    std::fs::read(lines_file()).ok().and_then(|b| serde_json::from_slice::<HashMap<String, u32>>(&b).ok()).unwrap_or_default()
+}
+
+fn write_lines(l: &HashMap<String, u32>) {
+    let f = lines_file();
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = f.with_extension("tmp");
+    if std::fs::write(&tmp, serde_json::to_vec(l).unwrap_or_default()).is_ok() {
+        let _ = std::fs::rename(tmp, f);
     }
 }
 
@@ -667,6 +695,7 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
             Task::none()
         }
         SEv::Stats(s) => {
+            a.peak_kbps = a.peak_kbps.max(s.kbps);
             a.stats = s;
             Task::none()
         }
@@ -709,6 +738,11 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
             Task::none()
         }
         SEv::Ended => {
+            if a.peak_kbps >= 1000 && !a.net.name.is_empty() {
+                a.lines.insert(a.net.name.clone(), a.peak_kbps / 1000);
+                write_lines(&a.lines);
+            }
+            a.peak_kbps = 0;
             if matches!(a.page, Page::Stream | Page::Connecting) && a.trouble.is_none() {
                 a.page = Page::Pcs;
             }

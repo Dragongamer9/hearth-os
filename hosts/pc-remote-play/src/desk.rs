@@ -222,12 +222,13 @@ fn pcs(a: &App) -> E<'_, Msg> {
     let rn = |g: G, title: String, line: E<'static, Msg>| -> E<'static, Msg> {
         container(row![container(glyph(g, SOFT, 20.0)).center_x(Length::Fixed(40.0)), column![t(title, 17.0, TX), line].spacing(3.0)].spacing(14.0).align_y(iced::Center)).padding(pad(14.0, 18.0, 14.0, 18.0)).width(Length::Fill).style(bx(CARD2, 12.0, None)).into()
     };
-    let where_line = if net.is_empty() { "Not on a network".to_string() } else { format!("{net}{}", if a.net.metered { " · a metered connection" } else { "" }) };
+    let speed = a.lines.get(&a.net.name).map(|m| format!(" · about **{m} Mbps** down from the PC")).unwrap_or_default();
+    let where_line = if net.is_empty() { "Not on a network".to_string() } else { format!("{net}{}{speed}", if a.net.metered { " · a metered connection" } else { "" }) };
     let right_now = container(column![
         one(t6("Right now", 21.0, TX)),
         t("Picked by itself for this connection: change it in Settings.", 14.5, MUT),
         gap(1.0, 10.0),
-        rn(G::Wifi, (if away { "Away from home" } else { "At home" }).to_string(), t(where_line, 14.0, MUT).into()),
+        rn(G::Wifi, (if away { "Away from home" } else { "At home" }).to_string(), rich1(&where_line, 14.0, MUT, SOFT)),
         rn(G::Stats, format!("{} · {} fps · up to {} Mbps", prp::plan::size_words(w.width, w.height), w.fps, w.kbps / 1000), rich1(&format!("At home it would be **{} {} · {} Mbps{}**", prp::plan::size_words(home.width, home.height), home.fps, home.kbps / 1000, if home.hdr { " · HDR" } else { "" }), 14.0, MUT, SOFT)),
         rn(G::Lock, "Only your own devices".to_string(), t("Encrypted end to end; nothing is open to the internet", 14.0, MUT).into()),
     ]

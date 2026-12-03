@@ -20,7 +20,7 @@ Release: next
 - [x] The picked PC's card: picture, name, what it is, chips (On / Sleeping / Offline, Direct · ms, its best picture, its games count) — hosts/pc-remote-play/src/desk.rs: "Some(ms) => format!(\"{path} · {ms} ms\")"
 - [x] Play, Desktop, Steam Big Picture; "Last played: … Play picks up where you left off" — hosts/pc-remote-play/src/desk.rs: "Play picks up where you left off."
 - [x] Your other PCs: each with what it is, status chip; this device says "You're on it"; Wake for a sleeping one — hosts/pc-remote-play/src/desk.rs: "\"Off at the wall, or not on the internet\""
-- [ ] Right now: where you are (home / away, network, speed), the quality picked, "Only your own devices" (still open: "about 60 Mbps down" needs a line test before a stream)
+- [x] Right now: where you are (home / away, network, speed), the quality picked, "Only your own devices" — hosts/pc-remote-play/src/desk.rs: "about **{m} Mbps** down from the PC"
 - [x] Hints: A Play, X Desktop, Y Games, ☰ Settings — hosts/pc-remote-play/src/desk.rs: "hint(&[\"☰\"], \"Settings\", 16.0)"
 
 ## 2. Games
