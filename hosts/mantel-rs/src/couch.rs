@@ -1089,8 +1089,8 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         let mut r = Row::new().spacing(12.0 * k);
         for (i, g) in cont.iter().enumerate() {
             let p = prog.get(&g.id).cloned().unwrap_or(Value::Null);
-            let b = badge(g, dl_map.get(&g.id), 0, now, false);
-            r = r.push(tile(s0, g, continue_sub(g, &p, now, &d.me), b, true, n(&p, "percent"), sel(1, i), 1, i, k));
+            // board 1: Continue playing's tiles have only their store and their progress (badges are the other rows')
+            r = r.push(tile(s0, g, continue_sub(g, &p, now, &d.me), None, false, n(&p, "percent"), sel(1, i), 1, i, k));
         }
         left = left.push(r).push(Space::new().height(20.0 * k));
     }
@@ -1148,7 +1148,13 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         let playpic = container(text("▶").size(26.0 * k).color(Color::WHITE).font(font_)).center_x(Length::Fixed(64.0 * k)).center_y(Length::Fixed(64.0 * k)).style(move |_| container::Style { background: Some(Background::Gradient(iced::Gradient::Linear(iced::gradient::Linear::new(iced::Radians(2.4)).add_stop(0.0, hex("#2a3a6a")).add_stop(1.0, hex("#7a4aa0"))))), border: border::rounded(10.0 * k), ..Default::default() });
         let what = if m.album.is_empty() { m.title.clone() } else { format!("{} · {}", m.album, m.title) };
         let pct = if m.len_us > 0 { m.pos_us as f64 * 100.0 / m.len_us as f64 } else { 0.0 };
-        let small_btn = |t: &str, msg: Message| -> Element<'static, Message> { mouse_area(boxed(text(t.to_string()).size(15.0 * k).color(P::tx()).font(w(font_, font::Weight::Bold)), P::btn(), 8.0 * k, None).center_x(Length::Fixed(40.0 * k)).center_y(Length::Fixed(32.0 * k))).on_press(msg).into() };
+        // pause, play and skip drawn as shapes (the fonts here have no media signs)
+        let blk = |wd: f32, ht: f32| -> Element<'static, Message> { boxed(Space::new(), P::tx(), 1.0 * k, None).width(Length::Fixed(wd * k)).height(Length::Fixed(ht * k)).into() };
+        let tri = |sz: f32| -> Element<'static, Message> { text("▶").size(sz * k).color(P::tx()).font(font_).into() };
+        let pause_face: Element<'static, Message> = row![blk(4.0, 13.0), blk(4.0, 13.0)].spacing(4.0 * k).into();
+        let play_face: Element<'static, Message> = tri(14.0);
+        let skip_face: Element<'static, Message> = row![tri(12.0), blk(3.0, 11.0)].spacing(1.0 * k).align_y(Alignment::Center).into();
+        let small_btn = move |face: Element<'static, Message>, msg: Message| -> Element<'static, Message> { mouse_area(boxed(face, P::btn(), 8.0 * k, None).center_x(Length::Fixed(40.0 * k)).center_y(Length::Fixed(32.0 * k))).on_press(msg).into() };
         let info = column![
             text(format!("Playing on the TV · {}", m.app)).size(14.0 * k).color(P::mut_()).font(font_),
             text(what).size(17.0 * k).color(P::tx()).font(w(font_, font::Weight::Semibold)),
@@ -1157,7 +1163,7 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         ]
         .spacing(2.0 * k)
         .width(Length::Fill);
-        let btns = row![small_btn(if m.playing { "❚❚" } else { "▶" }, Message::CouchMedia("PlayPause".into())), small_btn("⏭", Message::CouchMedia("Next".into()))].spacing(8.0 * k);
+        let btns = row![small_btn(if m.playing { pause_face } else { play_face }, Message::CouchMedia("PlayPause".into())), small_btn(skip_face, Message::CouchMedia("Next".into()))].spacing(8.0 * k);
         side = side.push(card(row![playpic, info, btns].spacing(14.0 * k).align_y(Alignment::Center).into()));
     }
 
