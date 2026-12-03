@@ -54,6 +54,12 @@ run_one() {
     # Firehold merged into Mantel: its Desk layout as hearth-layout apply puts it in place (layouts/firehold.json)
     printf '{"look":"%s","mode":"%s","screenOffMinutes":0,"layout":"firehold","barStyle":"bar","dockFloat":"on","dockStyle":"floating","gameModeAt":"before-status"}\n' "$look" "$mode" >"$HOME/.local/share/nimbus/desktop.json"
     printf '{"items":{"start":["menu","appname","appmenus"],"end":["jobs","network","volume","battery","notifications"],"hidden":["search","desktops","activity","window","tray","background","privacy","printers","disks","discord","keyboard","layout","bluetooth"]}}\n' >"$HOME/.config/nimbus/bar.json"
+    # Firehold's Couch (couch.rs): the approved mockups' sample games, cards and media player (firehold-plasma-fixtures.py)
+    FX=/tmp/couch-fixtures
+    python3 "$(dirname "$0")/firehold-plasma-fixtures.py" "$HOME" "$FX" || err "the Couch's stand-ins couldn't be written"
+    export HEARTH_FIREHOLD_HOME_FIXTURE="$FX/home.json" HEARTH_FIREHOLD_SYS_FIXTURE="$FX/sys.json"
+  else
+    unset HEARTH_FIREHOLD_HOME_FIXTURE HEARTH_FIREHOLD_SYS_FIXTURE
   fi
   printf '{"pins":["hearth-test-files","hearth-test-web","foot"]}\n' >"$HOME/.config/nimbus/desk.json"
   printf '[Desktop Entry]\nType=Application\nName=Hearth Files\nExec=foot\nIcon=system-file-manager\n' >"$HOME/.local/share/applications/hearth-test-files.desktop"
@@ -69,6 +75,9 @@ XML
     printf 'hearth-mantel session >%s/shell.log 2>&1 &\n' "$XDG_RUNTIME_DIR" >/tmp/rc-$which/autostart
   fi
   dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+  if [ "$lay" = firehold ] && [ -f /tmp/couch-fixtures/mpris.py ]; then
+    python3 /tmp/couch-fixtures/mpris.py >"$OUT/couch-mpris.log" 2>&1 &
+  fi
   labwc -C /tmp/rc-$which >"$OUT/labwc-$which.log" 2>&1 &
   local lw=$!
   for i in $(seq 60); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 0.5; done
@@ -83,6 +92,15 @@ XML
   shot "$which-$tag-2-menu"
   if [ "$which" = qml ]; then timeout 20 quickshell ipc -p "$SH" call launcher toggle >/dev/null 2>&1; else hearth-mantel menu; fi
   sleep 2
+  # Firehold's Couch (couch.rs; docs/mockups/firehold-plasma/01-couch-home.png), then the controller moving down a row
+  if [ "$which" = rust ] && [ "$lay" = firehold ]; then
+    hearth-mantel couch; sleep 6
+    shot "$which-$tag-3-couch"
+    hearth-mantel couch-key down; sleep 1; hearth-mantel couch-key right; sleep 2
+    shot "$which-$tag-4-couch-row"
+    hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key b; sleep 2
+    shot "$which-$tag-5-back-to-desk"
+  fi
   if [ "$look" = steam ]; then
     pkill -x foot; sleep 2
     local pat; pat=$([ "$which" = qml ] && echo '^quickshell' || echo 'hearth-mantel session')

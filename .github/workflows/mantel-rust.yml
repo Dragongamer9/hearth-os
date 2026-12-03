@@ -115,7 +115,7 @@ jobs:
       - name: labwc, as the image has it
         run: |
           tar -C / -xzf /tmp/qsa/quickshell.tgz
-          dnf5 -y install git python3 wlr-randr mesa-vulkan-drivers vulkan-loader python3-pillow procps-ng dbus-daemon dbus-tools findutils foot google-noto-sans-fonts rsms-inter-fonts >/dev/null 2>&1 || true
+          dnf5 -y install git python3 wlr-randr mesa-vulkan-drivers vulkan-loader python3-pillow procps-ng dbus-daemon dbus-tools findutils foot google-noto-sans-fonts rsms-inter-fonts python3-dbus python3-gobject systemd >/dev/null 2>&1 || true
           bash os-bases/anatase/labwc-install.sh 2>&1 | grep -E '::|^Error' || true
           mkdir -p /usr/share/nimbus && cp -a hosts/linux/desktop /usr/share/nimbus/desktop
           install -Dm755 /tmp/hm/hearth-mantel /usr/local/bin/hearth-mantel

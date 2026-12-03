@@ -331,7 +331,7 @@ pub fn block<'a>(s: &'a Shell, l: &Look, g: &Geom, vert: bool, id: &str) -> Opti
             Some(ibtn(l, side, w, inner, Message::Nothing))
         }
         "notifications" if !compact => simple("bell", 19.0, p.text, Message::Nothing),
-        // Firehold's mode pill: this screen's mode (Desk here; Couch and Away come with Firehold's Couch)
+        // Firehold's mode pill: this screen's mode (Desk here; a press opens the Couch; Away comes next)
         "mode" => {
             if vert {
                 return None;
@@ -341,7 +341,8 @@ pub fn block<'a>(s: &'a Shell, l: &Look, g: &Geom, vert: bool, id: &str) -> Opti
             let face = row![dot, l.tb("Desk", 13.0, p.text)].spacing(7).align_y(Alignment::Center);
             let bg = a(p.text, 0.08);
             let r = l.r(side / 2.0);
-            Some(container(face).padding(Padding { left: 12.0, right: 12.0, ..Padding::ZERO }).center_y(Length::Fixed((side - 6.0).max(24.0))).style(move |_| container::Style { background: Some(bg.into()), border: border::rounded(r), ..container::Style::default() }).into())
+            // a press: Firehold's Couch (couch.rs)
+            Some(mouse_area(container(face).padding(Padding { left: 12.0, right: 12.0, ..Padding::ZERO }).center_y(Length::Fixed((side - 6.0).max(24.0))).style(move |_| container::Style { background: Some(bg.into()), border: border::rounded(r), ..container::Style::default() })).on_press(Message::CouchOpen).into())
         }
         // the layouts' own blocks
         "overview" => {

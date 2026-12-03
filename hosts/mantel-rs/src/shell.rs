@@ -15,7 +15,7 @@ use std::collections::HashSet;
 
 use crate::apps::{self, App};
 use crate::look::{self, Look};
-use crate::{bar, desk, dock, menu, overview, panels, screen, sys, wall, wm};
+use crate::{bar, couch, desk, dock, menu, overview, pad, panels, screen, sys, wall, wm};
 
 #[to_layer_message(multi)]
 #[derive(Debug, Clone)]
@@ -67,6 +67,15 @@ pub enum Message {
     OwnAllow(String, String),
     FirstChoose(String),
     Editor(crate::editor::EMsg),
+    // Firehold's Couch (couch.rs)
+    CouchOpen,
+    CouchClose,
+    CouchData(Box<couch::Data>),
+    CouchTick,
+    CouchPad(pad::Button),
+    CouchAt(usize, usize),
+    CouchTab(usize),
+    CouchMedia(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,6 +89,7 @@ enum Surf {
     Screen,
     First,
     Editor,
+    Couch,
 }
 
 pub struct Shell {
@@ -108,6 +118,8 @@ pub struct Shell {
     /// the desktop's layout (desk.rs): the bar's edge and blocks, the dock, the extra panels
     pub desk: desk::Desk,
     pub overview: overview::State,
+    /// Firehold's Couch (couch.rs), while it's open
+    pub couch: couch::State,
 }
 
 impl Shell {
@@ -125,6 +137,9 @@ impl Shell {
     }
     pub fn overview_open(&self) -> bool {
         self.id_of(Surf::Overview).is_some()
+    }
+    pub fn couch_open(&self) -> bool {
+        self.id_of(Surf::Couch).is_some()
     }
 }
 
@@ -164,6 +179,7 @@ fn boot() -> (Shell, Task<Message>) {
         tick: 0,
         desk: dk,
         overview: overview::State::default(),
+        couch: couch::State::default(),
     };
     let mut st = st;
     let w = Id::unique();
@@ -301,6 +317,47 @@ fn edge_anchor(edge: &str, band: u32) -> (Anchor, (u32, u32)) {
     }
 }
 
+/// Firehold's Couch over everything (the whole screen, the bar and dock under it), keys and the controller its own.
+fn open_couch(s: &mut Shell) -> Task<Message> {
+    if s.couch_open() {
+        return Task::none();
+    }
+    let id = Id::unique();
+    s.surfs.push((id, Surf::Couch));
+    s.couch.row = 0;
+    s.couch.col = 0;
+    s.couch.tab = 0;
+    let all = Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right;
+    let before = s.couch.data.clone();
+    Task::batch([
+        Task::done(Message::NewLayerShell { settings: layer((0, 0), all, Layer::Overlay, -1, KeyboardInteractivity::Exclusive, "hearth-couch"), id }),
+        Task::perform(async move { couch::load(false, &before) }, |d| Message::CouchData(Box::new(d))),
+    ])
+}
+fn close_couch(s: &mut Shell) -> Task<Message> {
+    match s.id_of(Surf::Couch) {
+        Some(id) => {
+            s.surfs.retain(|x| x.0 != id);
+            Task::done(Message::RemoveWindow(id))
+        }
+        None => Task::none(),
+    }
+}
+fn couch_act(s: &mut Shell, a: couch::Act) -> Task<Message> {
+    match a {
+        couch::Act::None => Task::none(),
+        couch::Act::Close => close_couch(s),
+        couch::Act::Play(id) => {
+            couch::game_do("play", &id);
+            close_couch(s)
+        }
+        couch::Act::Page(id) => {
+            couch::game_do("page", &id);
+            close_couch(s)
+        }
+    }
+}
+
 fn open_overview(s: &mut Shell) -> Task<Message> {
     if let Some(id) = s.id_of(Surf::Overview) {
         s.surfs.retain(|x| x.0 != id);
@@ -416,6 +473,17 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
             if c.trim() == "overview" {
                 return open_overview(s);
             }
+            // hearth-mantel couch | desk: Firehold's Couch, and back to the Desk
+            if c.trim() == "couch" {
+                return open_couch(s);
+            }
+            if c.trim() == "desk" {
+                return close_couch(s);
+            }
+            if let Some(k) = c.trim().strip_prefix("couch-key ") {
+                let a = couch::press(&mut s.couch, k.trim());
+                return couch_act(s, a);
+            }
             // hearth-mantel guide | edit | first (Build anything)
             match c.trim() {
                 "guide" => s.screen.guide = !s.screen.guide,
@@ -516,7 +584,75 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
                 }
             }
         }
+        Message::CouchOpen => return open_couch(s),
+        Message::CouchClose => return close_couch(s),
+        Message::CouchData(d) => {
+            s.couch.data = *d;
+            s.couch.loaded = true;
+        }
+        Message::CouchTick => {
+            if s.couch_open() {
+                let before = s.couch.data.clone();
+                return Task::perform(async move { couch::load(true, &before) }, |d| Message::CouchData(Box::new(d)));
+            }
+        }
+        Message::CouchPad(b) => {
+            if s.couch_open() {
+                use pad::Button as B;
+                let k = match b {
+                    B::A => "a",
+                    B::B => "b",
+                    B::X => "x",
+                    B::Y => "y",
+                    B::Lb => "lb",
+                    B::Rb => "rb",
+                    B::Up => "up",
+                    B::Down => "down",
+                    B::Left => "left",
+                    B::Right => "right",
+                    B::Menu | B::View => "",
+                };
+                let a = couch::press(&mut s.couch, k);
+                return couch_act(s, a);
+            }
+        }
+        Message::CouchAt(r, c) => {
+            let a = couch::activate(&mut s.couch, r, c);
+            return couch_act(s, a);
+        }
+        Message::CouchTab(i) => s.couch.tab = i.min(couch::TABS.len() - 1),
+        Message::CouchMedia(m) => {
+            if let Some(md) = s.couch.data.media.clone() {
+                couch::media_do(&md.bus, &m);
+                if m == "PlayPause" {
+                    if let Some(x) = s.couch.data.media.as_mut() {
+                        x.playing = !x.playing;
+                    }
+                }
+            }
+        }
         Message::Key(k) => {
+            if s.couch_open() {
+                use keyboard::key::Named;
+                if let keyboard::Event::KeyPressed { key, .. } = &k {
+                    let name = match key.as_ref() {
+                        keyboard::Key::Named(Named::ArrowUp) => "up",
+                        keyboard::Key::Named(Named::ArrowDown) => "down",
+                        keyboard::Key::Named(Named::ArrowLeft) => "left",
+                        keyboard::Key::Named(Named::ArrowRight) => "right",
+                        keyboard::Key::Named(Named::Enter) => "a",
+                        keyboard::Key::Named(Named::Escape) | keyboard::Key::Named(Named::Backspace) => "b",
+                        keyboard::Key::Named(Named::PageUp) => "lb",
+                        keyboard::Key::Named(Named::PageDown) => "rb",
+                        keyboard::Key::Character("x") => "x",
+                        keyboard::Key::Character("y") => "y",
+                        _ => "",
+                    };
+                    let a = couch::press(&mut s.couch, name);
+                    return couch_act(s, a);
+                }
+                return Task::none();
+            }
             if s.id_of(Surf::Editor).is_some() {
                 return crate::editor::key(s, k);
             }
@@ -659,6 +795,7 @@ fn view(s: &Shell, id: Id) -> Element<'_, Message> {
         Some(Surf::Screen) => screen::view(s),
         Some(Surf::First) => screen::first_view(s),
         Some(Surf::Editor) => crate::editor::view(s),
+        Some(Surf::Couch) => couch::view(s),
         None => iced::widget::Space::new().into(),
     }
 }
@@ -674,8 +811,17 @@ fn subscription(s: &Shell) -> Subscription<Message> {
         Subscription::run(sys::minutes).map(|_| Message::Tick),
         iced::window::resize_events().map(|(id, size)| Message::Resized(id, size)),
     ];
-    if s.menu_open() || s.overview_open() || s.screen.on || s.id_of(Surf::Editor).is_some() {
+    if s.menu_open() || s.overview_open() || s.screen.on || s.id_of(Surf::Editor).is_some() || s.couch_open() {
         v.push(keyboard::listen().map(Message::Key));
+    }
+    // the Couch: the controller, and a fresh look at its cards (every 5 s while something downloads, else a minute)
+    if s.couch_open() {
+        v.push(Subscription::run(pad::presses).map(Message::CouchPad));
+        if couch::busy(&s.couch) {
+            v.push(Subscription::run(couch::every_5s).map(|_| Message::CouchTick));
+        } else {
+            v.push(Subscription::run(couch::every_minute).map(|_| Message::CouchTick));
+        }
     }
     // your AI's blocks: a look every 10 s while they're on screen (each its own boxed-in program)
     if (s.screen.on && !s.screen.own_ids().is_empty()) || !s.editor.own_ids().is_empty() {

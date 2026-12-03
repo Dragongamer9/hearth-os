@@ -5,10 +5,13 @@
 //!                              (labwc's autostart runs it in place of Quickshell when the Store's copy is installed)
 //!   hearth-mantel menu         opens or closes the app menu of the running shell (labwc's Super key)
 //!   hearth-mantel guide | edit | first   your desktop's Guide, the block editor, the first start (Build anything)
+//!   hearth-mantel couch | desk   Firehold's Couch (the controller and TV home), and back to the Desk
+//!   hearth-mantel couch-key KEY  a controller press in the Couch (a, b, x, y, up, down, left, right, lb, rb)
 //!   hearth-mantel check        what it would show, as text (tests): the look, the apps, the pins, the status
 
 mod apps;
 mod bar;
+mod couch;
 mod desk;
 mod dock;
 mod editor;
@@ -16,6 +19,7 @@ mod firehold;
 mod look;
 mod menu;
 mod overview;
+mod pad;
 mod panels;
 mod screen;
 mod shell;
@@ -23,7 +27,7 @@ mod sys;
 mod wall;
 mod wm;
 
-const USAGE: &str = "usage: hearth-mantel session | menu | overview | guide | edit | first | check";
+const USAGE: &str = "usage: hearth-mantel session | menu | overview | guide | edit | first | couch | desk | couch-key KEY | check";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -36,6 +40,13 @@ fn main() {
             if sys::send_command("overview") { 0 } else { 1 }
         }
         // Build anything: the Guide (Home), the block editor, the first start's choice
+        // Firehold's Couch (couch.rs) and back to the Desk; couch-key: a press as the controller sends it (checks)
+        Some(c @ ("couch" | "desk")) => {
+            if sys::send_command(c) { 0 } else { 1 }
+        }
+        Some("couch-key") if args.len() > 1 => {
+            if sys::send_command(&format!("couch-key {}", args[1])) { 0 } else { 1 }
+        }
         Some(c @ ("guide" | "edit" | "first")) => {
             if sys::send_command(c) { 0 } else { 1 }
         }
