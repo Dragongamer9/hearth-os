@@ -17,7 +17,7 @@ Item {
     signal close()
     signal said(string text, bool bad)
     signal dashAct(var args, string ok)
-    HomeData { id: data; page: "apps"; live: pg.visible; onSaid: (t, b) => pg.said(t, b) }
+    HomeData { id: src; page: "apps"; live: pg.visible; onSaid: (t, b) => pg.said(t, b) }
 
     property int kind: 0              // 0 All, 1 Yours, then the kinds
     property int sel: 0
@@ -26,7 +26,7 @@ Item {
     property string query: ""
     property string code: ""          // the picked app's address as a QR (Open)
     property bool askSure: false
-    readonly property var v: data.v || ({})
+    readonly property var v: src.v || ({})
     readonly property var kinds: [{ id: "all", name: "All" }, { id: "yours", name: "Yours" }].concat(v.kinds || [])
     function tileOf(id) { return (pg.tiles || []).find(t => t.id === id) || null; }
     // Hearth's own services, as cards beside the catalog's
@@ -88,14 +88,14 @@ Item {
         if (a.native) {
             if (a.running) return;
             if (a.native === "ads") return pg.dashAct(["dns", "ads", "on"], "Ad blocker on ✓");
-            if (a.native === "media") return data.actWith("hearth-home-server", ["app-install", "jellyfin"], "Getting Jellyfin…");
+            if (a.native === "media") return src.actWith("hearth-home-server", ["app-install", "jellyfin"], "Getting Jellyfin…");
             return Quickshell.execDetached(["hearth-settings", "hs-services"]);
         }
         if (a.installing) return;
-        if (a.update) return data.actWith("hearth-server-apps", ["update", a.id], "Updating " + a.name + "…");
-        if (!a.installed) return data.actWith("hearth-server-apps", ["get", a.id], "Getting " + a.name + "… it turns on when it's downloaded");
-        if (!a.on) return data.actWith("hearth-server-apps", ["set", a.id, "on", "on"], a.name + " on ✓");
-        data.act(["app-code", a.id]);
+        if (a.update) return src.actWith("hearth-server-apps", ["update", a.id], "Updating " + a.name + "…");
+        if (!a.installed) return src.actWith("hearth-server-apps", ["get", a.id], "Getting " + a.name + "… it turns on when it's downloaded");
+        if (!a.on) return src.actWith("hearth-server-apps", ["set", a.id, "on", "on"], a.name + " on ✓");
+        src.act(["app-code", a.id]);
         codeRead.running = true;
     }
     Timer { id: codeRead; interval: 900; onTriggered: pg.code = "file://" + (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-server-home/app-code.png?" + Date.now() }
@@ -209,7 +209,7 @@ Item {
                     }
                 }
             }
-            Text { visible: !pg.shown.length; text: data.v ? (pg.query !== "" ? "No app matches “" + pg.query + "”." : "Nothing here yet.") : (data.error || "Looking at your apps…"); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 19 * pg.k }
+            Text { visible: !pg.shown.length; text: src.v ? (pg.query !== "" ? "No app matches “" + pg.query + "”." : "Nothing here yet.") : (src.error || "Looking at your apps…"); color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 19 * pg.k }
             Item { Layout.fillHeight: true }
         }
         // the picked app's panel

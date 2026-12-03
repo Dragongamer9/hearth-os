@@ -14,8 +14,8 @@ Item {
     property string host: ""
     signal close()
     signal said(string text, bool bad)
-    HomeData { id: data; page: "sharing"; live: pg.visible; onSaid: (t, b) => { pg.said(t, b); if (!b) { pg.typing = ""; pg.pw = ""; } } }
-    readonly property var v: data.v || ({})
+    HomeData { id: src; page: "sharing"; live: pg.visible; onSaid: (t, b) => { pg.said(t, b); if (!b) { pg.typing = ""; pg.pw = ""; } } }
+    readonly property var v: src.v || ({})
     readonly property var shares: v.shares || []
     readonly property var links: v.links || []
     readonly property var lk: v.locked || ({})
@@ -28,7 +28,7 @@ Item {
     function copy(url) { Quickshell.execDetached(["sh", "-c", "printf %s \"$1\" | wl-copy", "sh", url]); pg.said("Copied ✓", false); }
     function lockOrUnlock() {
         if (!lk.made) { typing = "setup"; pwBox.forceActiveFocus(); return; }
-        if (lk.open) data.act(["lock"], "Locked ✓");
+        if (lk.open) src.act(["lock"], "Locked ✓");
         else { typing = "unlock"; pwBox.forceActiveFocus(); }
     }
     function newLink() {
@@ -38,10 +38,10 @@ Item {
         typing = "link"; forBox.forceActiveFocus();
     }
     function makeLink() {
-        data.act(["link-new"], "Link made ✓ (Copy it from the list)", JSON.stringify({ path: draft.path, for: forBox.text, days: draft.days, max: draft.max, upload: draft.upload, password: pw }));
+        src.act(["link-new"], "Link made ✓ (Copy it from the list)", JSON.stringify({ path: draft.path, for: forBox.text, days: draft.days, max: draft.max, upload: draft.upload, password: pw }));
     }
     function enter() {
-        if (sel < shares.length) { const s = shares[sel]; data.act(["share", s.id, s.on ? "off" : "on"], s.name + (s.on ? " isn't shared now" : " is shared ✓")); }
+        if (sel < shares.length) { const s = shares[sel]; src.act(["share", s.id, s.on ? "off" : "on"], s.name + (s.on ? " isn't shared now" : " is shared ✓")); }
         else if (sel < shares.length + links.length) copy(links[sel - shares.length].url);
         else lockOrUnlock();
     }
@@ -60,7 +60,7 @@ Item {
     HomeFrame {
         anchors.fill: parent
         k: pg.k; host: pg.host; icon: "share"; title: "Sharing"
-        sub: !data.v ? "Looking at your shares…" : (pg.v.counts.shares + " shared folder" + (pg.v.counts.shares === 1 ? "" : "s") + " · " + pg.v.counts.links + " link" + (pg.v.counts.links === 1 ? "" : "s") + " · " + pg.v.counts.locked + " locked folder")
+        sub: !src.v ? "Looking at your shares…" : (pg.v.counts.shares + " shared folder" + (pg.v.counts.shares === 1 ? "" : "s") + " · " + pg.v.counts.links + " link" + (pg.v.counts.links === 1 ? "" : "s") + " · " + pg.v.counts.locked + " locked folder")
         keys: [["A", "Select", "a"], ["X", "New link", "x"], ["Y", "Lock or unlock", "y"], ["☰", "Settings", "menu"]]
         onPressed: n => { if (!pg.key(n)) pg.close(); }
         corner: [ HomeButton { k: pg.k; primary: true; text: "+ New link"; onClicked: pg.newLink() } ]
@@ -102,7 +102,7 @@ Item {
                         }
                     }
                     Text { visible: !pg.links.length; Layout.bottomMargin: 4 * pg.k; text: "No links yet: X makes one for the picked folder."; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k }
-                    Text { visible: !!data.v && !pg.v["public"]; Layout.topMargin: 8 * pg.k; Layout.bottomMargin: 4 * pg.k; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    Text { visible: !!src.v && !pg.v["public"]; Layout.topMargin: 8 * pg.k; Layout.bottomMargin: 4 * pg.k; Layout.fillWidth: true; wrapMode: Text.WordWrap
                         text: "These links work at home and on Tailscale. For anyone, anywhere: Settings › Home server › Files & links › Links for anyone."
                         color: HomeLook.dim; font.family: Theme.font; font.pixelSize: 16 * pg.k }
                 }
@@ -159,7 +159,7 @@ Item {
                     Rectangle { visible: pg.typing === "unlock" || pg.typing === "setup" || pg.typing === "link"; Layout.fillWidth: true; Layout.topMargin: 12 * pg.k; implicitHeight: 44 * pg.k; radius: 8 * pg.k; color: HomeLook.card2; border.color: HomeLook.accent
                         TextInput { id: pwBox; anchors { fill: parent; margins: 10 * pg.k } echoMode: TextInput.Password; color: HomeLook.text; font.family: Theme.font; font.pixelSize: 18 * pg.k
                             onTextChanged: pg.pw = text
-                            Keys.onReturnPressed: { if (pg.typing === "unlock") data.act(["unlock"], "Unlocked ✓", text); else if (pg.typing === "setup") data.act(["locked-setup"], "Locked folder made ✓", text); else pg.makeLink(); text = ""; }
+                            Keys.onReturnPressed: { if (pg.typing === "unlock") src.act(["unlock"], "Unlocked ✓", text); else if (pg.typing === "setup") src.act(["locked-setup"], "Locked folder made ✓", text); else pg.makeLink(); text = ""; }
                             Keys.onEscapePressed: { pg.typing = ""; text = ""; } }
                         Text { anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 * pg.k } visible: pwBox.text === ""; color: HomeLook.dim; font.family: Theme.font; font.pixelSize: 17 * pg.k
                             text: pg.typing === "link" ? "The link's password (Enter makes the link)" : pg.typing === "setup" ? "A password for it (Enter)" : "Your password (Enter)" } }

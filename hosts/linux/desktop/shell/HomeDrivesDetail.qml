@@ -16,8 +16,8 @@ Item {
     property string host: ""
     signal close()
     signal said(string text, bool bad)
-    HomeData { id: data; page: "drives"; live: pg.visible; onSaid: (t, b) => { pg.said(t, b); if (!b) pg.plan = null; } }
-    readonly property var v: data.v || ({})
+    HomeData { id: src; page: "drives"; live: pg.visible; onSaid: (t, b) => { pg.said(t, b); if (!b) pg.plan = null; } }
+    readonly property var v: src.v || ({})
     readonly property var pool: v.pool || null
     readonly property var nd: v.new || null
     readonly property var uses: [["grow", "More space"], ["safe", "Safe copy"], ["apps", "Fast drive for apps"], ["own", "Its own drive"]]
@@ -40,12 +40,12 @@ Item {
     function setUp() {
         if (!nd) return;
         if (!plan) { planRead.running = true; return; }
-        data.act(["drive-setup"], plan.what + ": set up ✓", JSON.stringify({ device: nd.device, use: uses[choice][0], step: "do", confirm: plan.confirm }));
+        src.act(["drive-setup"], plan.what + ": set up ✓", JSON.stringify({ device: nd.device, use: uses[choice][0], step: "do", confirm: plan.confirm }));
     }
     // The plan's answer (what to confirm) is read back from the helper's last answer.
     Process {
         id: planRead
-        command: ["python3", data.dir("hearth-server-home"), "drive-setup"]
+        command: ["python3", src.dir("hearth-server-home"), "drive-setup"]
         environment: ({ HEARTH_INPUT: JSON.stringify({ device: pg.nd ? pg.nd.device : "", use: pg.uses[pg.choice][0], step: "plan" }) })
         stdout: StdioCollector { onStreamFinished: { try { const j = JSON.parse(text); if (j.ok === false) pg.said(j.error, true); else if (!j.canFormat) pg.said(j.why, true); else pg.plan = j; } catch (e) {} } }
     }
@@ -58,7 +58,7 @@ Item {
             else if (n === "left" && sel === 5) sel = 4;
             else if (n === "a") { if (sel < 4) { choice = sel; plan = null; } else if (sel === 4) setUp(); else { notNow = true; plan = null; } }
         }
-        if (n === "x") { data.actWith("hearth-home-server", ["drives"], "Checked ✓"); }
+        if (n === "x") { src.actWith("hearth-home-server", ["drives"], "Checked ✓"); }
         else if (n === "y") showUse = !showUse;
         else if (n === "menu") Quickshell.execDetached(["hearth-settings", "hs-drives"]);
         return true;
@@ -68,7 +68,7 @@ Item {
         anchors.fill: parent
         k: pg.k; host: pg.host; icon: "drive"; title: "Drives"
         sub: pg.pool ? "Pool “" + pg.pool.label + "” · " + pg.pool.count + " drive" + (pg.pool.count === 1 ? "" : "s") + " · " + pg.pool.kindText
-                     : (data.v ? "No pool yet: plug in a drive and pick Safe copy to start one" : "Looking at your drives…")
+                     : (src.v ? "No pool yet: plug in a drive and pick Safe copy to start one" : "Looking at your drives…")
         keys: [["A", "Select", "a"], ["X", "Check a drive now", "x"], ["Y", "What's using the space", "y"], ["☰", "Drive settings", "menu"]]
         onPressed: n => { if (!pg.key(n)) pg.close(); }
         corner: [ HomeChip { k: pg.k; size: 18; text: !pg.v.level ? "" : pg.v.level === "ok" ? "Healthy" : pg.v.level === "watch" ? "Watch" : "Failing"; tone: pg.v.level === "ok" ? "ok" : "warn" } ]
@@ -133,7 +133,7 @@ Item {
                                 text: "⚠ " + modelData; wrapMode: Text.WordWrap; color: HomeLook.warn; font.family: Theme.font; font.pixelSize: 18 * pg.k }
                         }
                     }
-                    Text { visible: !(pg.v.drives || []).length; text: data.v ? "No drives checked yet: Hearth looks at them every night (X: check now)." : "…"; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k }
+                    Text { visible: !(pg.v.drives || []).length; text: src.v ? "No drives checked yet: Hearth looks at them every night (X: check now)." : "…"; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k }
                 }
                 HomeCard {
                     k: pg.k; label: "WHAT'S USING THE SPACE"; visible: pg.showUse

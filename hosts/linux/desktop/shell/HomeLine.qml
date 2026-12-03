@@ -12,7 +12,7 @@ Item {
     property bool first: false
     property bool picked: false
     property real titleSize: 20
-    default property alias right: rightRow.data
+    default property alias trailing: rightRow.data
     signal clicked()
     Layout.fillWidth: true
     implicitHeight: Math.max(texts.implicitHeight, rightRow.implicitHeight) + 2 * 12 * k

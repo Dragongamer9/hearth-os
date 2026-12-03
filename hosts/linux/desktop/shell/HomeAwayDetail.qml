@@ -15,8 +15,8 @@ Item {
     property var who: []              // the dashboard's "who's connected" (which of your services each device uses)
     signal close()
     signal said(string text, bool bad)
-    HomeData { id: data; page: "away"; live: pg.visible; every: 4000; onSaid: (t, b) => pg.said(t, b) }
-    readonly property var v: data.v || ({})
+    HomeData { id: src; page: "away"; live: pg.visible; every: 4000; onSaid: (t, b) => pg.said(t, b) }
+    readonly property var v: src.v || ({})
     readonly property var devs: v.devices || []
     readonly property var apps: (v.usage || {}).apps || []
     readonly property real memTotal: (v.usage || {}).memTotal || 1
@@ -47,12 +47,12 @@ Item {
             const now = a.memLimit ? parseInt(a.memLimit) * (a.memLimit.endsWith("g") ? 1024 : 1) : Math.max(512, Math.round((a.mem || 0) / 1048576 / 512 + 1) * 512);
             const next = what === "memory-more" ? now * 2 : Math.max(256, Math.round(now / 2));
             const txt = next >= 1024 ? Math.round(next / 1024) + "g" : next + "m";
-            return data.actWith("hearth-server-apps", ["memory", a.id, txt], a.name + " may use " + txt.replace("g", " GB").replace("m", " MB") + " ✓ (it restarts)");
+            return src.actWith("hearth-server-apps", ["memory", a.id, txt], a.name + " may use " + txt.replace("g", " GB").replace("m", " MB") + " ✓ (it restarts)");
         }
-        if (what === "pause") return data.actWith("hearth-server-apps", ["app", a.id, a.paused ? "unpause" : "pause"], a.paused ? a.name + " goes on ✓" : a.name + " paused ✓");
-        data.actWith("hearth-server-apps", ["app", a.id, "restart"], "Restarting " + a.name + "…");
+        if (what === "pause") return src.actWith("hearth-server-apps", ["app", a.id, a.paused ? "unpause" : "pause"], a.paused ? a.name + " goes on ✓" : a.name + " paused ✓");
+        src.actWith("hearth-server-apps", ["app", a.id, "restart"], "Restarting " + a.name + "…");
     }
-    function showCode() { data.act(["device-code"]); codeRead.restart(); }
+    function showCode() { src.act(["device-code"]); codeRead.restart(); }
     Timer { id: codeRead; interval: 900; onTriggered: pg.code = "file://" + (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-server-home/device-code.png?" + Date.now() }
     Component.onCompleted: showCode()
     property int actSel: 0
@@ -81,7 +81,7 @@ Item {
         sub: "Hearth Link · Tailscale · nothing is open to the internet unless you share a link"
         keys: [["A", "Select", "a"], ["X", "Add a device", "x"], ["Y", "Restart an app", "y"], ["☰", "Settings", "menu"]]
         onPressed: n => { if (!pg.key(n)) pg.close(); }
-        corner: [ HomeChip { k: pg.k; size: 18; text: !data.v ? "" : pg.v.tailscale ? "On" : "Off"; tone: pg.v.tailscale ? "ok" : "n" } ]
+        corner: [ HomeChip { k: pg.k; size: 18; text: !src.v ? "" : pg.v.tailscale ? "On" : "Off"; tone: pg.v.tailscale ? "ok" : "n" } ]
 
         RowLayout {
             anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -103,7 +103,7 @@ Item {
                         }
                     }
                     Text { visible: !pg.devs.length; Layout.bottomMargin: 4 * pg.k; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k
-                        text: !data.v ? "…" : !pg.v.installed ? "Tailscale isn't on this PC." : !pg.v.tailscale ? "Tailscale is off: Settings › Home server › Tailscale." : "None of your devices are on Tailscale yet: add one below." }
+                        text: !src.v ? "…" : !pg.v.installed ? "Tailscale isn't on this PC." : !pg.v.tailscale ? "Tailscale is off: Settings › Home server › Tailscale." : "None of your devices are on Tailscale yet: add one below." }
                 }
                 HomeCard {
                     k: pg.k; label: "ADD A DEVICE"
@@ -158,7 +158,7 @@ Item {
                         }
                     }
                 }
-                Text { visible: !pg.apps.length; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k; text: data.v ? "No server app is running." : "…" }
+                Text { visible: !pg.apps.length; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 18 * pg.k; text: src.v ? "No server app is running." : "…" }
                 Text { Layout.topMargin: 14 * pg.k; Layout.bottomMargin: 4 * pg.k; text: "Tap an app to restart it, pause it, or give it more or less memory."; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k }
             }
         }

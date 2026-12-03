@@ -15,8 +15,8 @@ Item {
     signal close()
     signal said(string text, bool bad)
     signal openApps()
-    HomeData { id: data; page: "photos"; live: pg.visible; onSaid: (t, b) => pg.said(t, b) }
-    readonly property var v: data.v || ({})
+    HomeData { id: src; page: "photos"; live: pg.visible; onSaid: (t, b) => pg.said(t, b) }
+    readonly property var v: src.v || ({})
     property int sel: 0               // the phones, then Add phone, then the Keep safe switches
     property string code: ""
     property string codeTitle: ""
@@ -26,11 +26,11 @@ Item {
     readonly property int rows: phones.length + 1 + safe.length
     onVisibleChanged: { code = ""; sel = 0; }
     function n(x) { return (x || 0).toLocaleString(Qt.locale("en_US"), "f", 0); }
-    function showCode(cmd, title) { codeTitle = title; data.act([cmd]); codeRead.restart(); }
+    function showCode(cmd, title) { codeTitle = title; src.act([cmd]); codeRead.restart(); }
     Timer { id: codeRead; interval: 900; onTriggered: pg.code = "file://" + (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-server-home/phone-code.png?" + Date.now() }
     function safeOn(id) { return id === "secondCopy" ? !!pg.v.secondCopy : !!(pg.v.phoneSettings || {})[id]; }
     function toggleSafe(id) {
-        if (id === "secondCopy") data.act(["set", "secondCopy", pg.v.secondCopy ? "off" : "on"], "Saved ✓");
+        if (id === "secondCopy") src.act(["set", "secondCopy", pg.v.secondCopy ? "off" : "on"], "Saved ✓");
         else pg.said("That one is the Immich app's own setting on each phone: Settings › Backup in the Immich app.", false);
     }
     function key(n) {
@@ -50,7 +50,7 @@ Item {
     HomeFrame {
         anchors.fill: parent
         k: pg.k; host: pg.host; icon: "image"; title: "Photo backup"
-        sub: !data.v ? "Looking at Immich…" : !pg.v.installed ? "Immich isn't here yet: Get it in Server apps, then add your phones"
+        sub: !src.v ? "Looking at Immich…" : !pg.v.installed ? "Immich isn't here yet: Get it in Server apps, then add your phones"
              : !pg.v.running ? "Immich is off: turn it on in Server apps"
              : "Immich · " + pg.n(pg.v.photos) + " photos and " + pg.n(pg.v.videos) + " videos" + (pg.v.bytesText ? " · " + pg.v.bytesText + " on the Drives pool" : "")
         keys: [["A", "Select", "a"], ["X", "Add a phone", "x"], ["Y", "Open Immich", "y"], ["☰", "Settings", "menu"]]
@@ -139,7 +139,7 @@ Item {
                             TextInput { id: appleId; anchors { fill: parent; margins: 10 * pg.k } color: HomeLook.text; font.family: Theme.font; font.pixelSize: 17 * pg.k; inputMethodHints: Qt.ImhEmailCharactersOnly }
                             Text { anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 * pg.k } visible: appleId.text === ""; text: "Your Apple ID (email)"; color: HomeLook.dim; font.family: Theme.font; font.pixelSize: 17 * pg.k } }
                         HomeButton { k: pg.k; primary: true; text: pg.ic.installed ? "Bring them home" : "Get the iCloud mover"
-                            onClicked: data.act(["icloud-start"], pg.ic.installed ? "The iCloud mover is on ✓: sign in to Apple on its page" : "Getting the iCloud mover… it starts when it's downloaded", appleId.text) }
+                            onClicked: src.act(["icloud-start"], pg.ic.installed ? "The iCloud mover is on ✓: sign in to Apple on its page" : "Getting the iCloud mover… it starts when it's downloaded", appleId.text) }
                     }
                 }
                 HomeCard {
