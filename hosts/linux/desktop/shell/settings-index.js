@@ -5240,6 +5240,12 @@ var ENTRIES = [
 "i": "lock"
 },
 {
+"t": "Unlock again",
+"p": "updates",
+"d": "Makes the system writable now and puts the packages you added back. Your admin password is asked once.",
+"i": "lock"
+},
+{
 "t": "Turn my changes back on",
 "p": "updates",
 "d": "Uses the packages you added again, now. If Hearth then doesn't start, it starts without them again by itself.",
