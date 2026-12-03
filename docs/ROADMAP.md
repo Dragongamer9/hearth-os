@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] The Hearth Store as the only store on the PC (the owner, Dec 3: "i want to make our Store the only store on the
+  PC", Flatpaks in a Flatpak section and an AppImage section that searches the online AppImage store; mockups
+  approved "I like it lets do it"; checklist docs/mockups/checklists/hearth-store-one-store.md): a new look where colour
+  says where an app comes from (Hearth ember, Flatpak cobalt, AppImage jade), one search over Hearth, Flathub and
+  AppImageHub, a Flatpak section by category with what each app can reach, an AppImage section searching AppImageHub
+  online (checked downloads into Applications, added to apps and Game Mode), every update in Library, links and files
+  for other stores open here. Ships as a Hearth Store update of the Store; Flatpak and FUSE 2 are already in the image.
 - [ ] Kernel updates through the Hearth Store (the owner, Dec 3: "Yes put kernal updates through the store"; like other
   OSes, they come through the store and need a restart): CI builds a twin of the released image with only the kernel
   changed, on top of the release (minutes, not a full build); a Store item switches the PC to it (bootc), saying a
