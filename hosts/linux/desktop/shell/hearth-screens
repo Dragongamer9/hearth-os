@@ -15,6 +15,8 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
                                      "vrr", "icc"}}}; prints info (with "problem" if a screen didn't take it)
   hearth-screens keep '["DP-1"]'     save what those screens show now (Settings › Display's Keep)
   hearth-screens set JSON            apply, then keep those screens; {"tearing": bool} too (KWin)
+  hearth-screens main NAME           Make this the main screen (kept in screens.json's "main", by model and serial;
+                                     never a cooler's little screen). get marks each screen "main" and "cooler"
   hearth-screens restore             at Desktop Mode's start: put the saved settings back (a mode a screen doesn't list
                                      is left out and you're told; never every screen off); KWin's Night Light and
                                      tearing from the saved settings; small sharp screens without a saved scale get one
@@ -64,6 +66,7 @@ import glob
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import hearth_settings_io as io  # noqa: E402
+import hearth_main_screen as hms  # noqa: E402
 
 CONFIG = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
 NIMBUS = os.path.join(CONFIG, 'nimbus')
@@ -321,7 +324,33 @@ def read_kwin():
 
 
 def read(wmname=None):
-    return read_kwin() if (wmname or wm()) == 'kwin' else read_labwc()
+    outs = read_kwin() if (wmname or wm()) == 'kwin' else read_labwc()
+    # The main screen (your pick, else the first that isn't a cooler's screen) and the coolers' little screens.
+    try:
+        main_name = hms.pick([{'name': o.get('name'), 'model': o.get('model'), 'serial': o.get('serial'), 'description': o.get('description'),
+                               'internal': str(o.get('name') or '').startswith(('eDP', 'LVDS', 'DSI'))} for o in outs], SAVED)
+    except Exception:  # noqa: BLE001 (never in the way of reading the screens)
+        main_name = ''
+    for o in outs:
+        o['cooler'] = hms.is_cooler(o.get('model'), o.get('description'))
+        o['main'] = o.get('name') == main_name
+    return outs
+
+
+def set_main(name, wmname=None):
+    """Settings › Display › Make this the main screen: kept by model and serial (found again on another port), and
+    the port. Never a cooler's screen. Mantel moves its bar there at once; Game Mode uses it from its next start."""
+    wmname = wmname or wm()
+    live = read(wmname)
+    o = next((x for x in live if x.get('name') == name), None)
+    if not o:
+        raise Refused('That screen isn\'t plugged in now')
+    if o.get('cooler'):
+        raise Refused('A cooler\'s screen can\'t be the main screen')
+    save_entries({}, {'main': {'name': name, 'model': o.get('model') or '', 'serial': o.get('serial') or ''}})
+    if wmname == 'kwin':
+        apply({'outputs': {name: {'priority': 1}}}, wmname, live)
+    return info(wmname)
 
 
 # ------------------------------------------------------------------ the saved settings (screens.json + display.sh)
@@ -1412,6 +1441,12 @@ def restore_plan(live, sv, wmname):
                     c['hdrCal'] = cal
         if c:
             changes[o['name']] = c
+    # A cooler's little screen isn't a desktop: it's turned off here (the pointer and windows can't wander onto it),
+    # unless it's the only screen or you turned it on yourself in Settings › Display.
+    others_on = any(o.get('enabled') and not o.get('cooler') for o in live)
+    for o in live:
+        if o.get('cooler') and o.get('enabled') and others_on and (outs.get(o['name']) or {}).get('enabled') is not True:
+            changes.setdefault(o['name'], {})['enabled'] = False
     # Never every screen off: a screen turned off there, with the one left on unplugged now.
     on = {o['name'] for o in live if o.get('enabled')}
     for n, c in changes.items():
@@ -1756,6 +1791,8 @@ def main(argv):
             names = json.loads(arg or '[]')
             keep(names if isinstance(names, list) else [names])
             print(json.dumps(info()))
+        elif cmd == 'main':
+            print(json.dumps(set_main(arg)))
         elif cmd == 'restore':
             print(json.dumps(restore()))
         elif cmd == 'autoscale':

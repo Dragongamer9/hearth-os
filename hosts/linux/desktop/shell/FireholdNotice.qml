@@ -9,7 +9,7 @@ PanelWindow {
     id: nt
     property var fh
     readonly property real k: Math.min((screen ? screen.width : 1920) / 1920, (screen ? screen.height : 1080) / 1080) || 1
-    screen: Quickshell.screens[0]
+    screen: MainScreen.screen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-firehold-notice"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

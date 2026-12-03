@@ -8,6 +8,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Your TV as the main screen, never the cooler's (the owner, Dec 3: "I need my tv as my main monitor", after a
+  Corsair Nautilus LCD's little DisplayPort screen took the desktop): Settings › Display › Make this the main screen
+  works on Mantel (kept by the screen's model and serial, so it's found again on another port); Mantel's bar, menus,
+  notifications and desktops go there (MainScreen.qml); Game Mode tells gamescope the main screen (--prefer-output, and
+  starts again without it if gamescope closes at once); a cooler's or case's little screen is never the main screen, a
+  desktop or Game Mode's, and Desktop Mode turns it off until the cooler screen app uses it. Ships as Store updates of
+  Mantel and the session (needs testing on a device).
 - [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
   checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
   knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a

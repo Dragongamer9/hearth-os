@@ -253,7 +253,7 @@ Scope {
     LazyLoader {
         active: cap.phase === "wait" && cap.countdown > 0 && tick.running
         PanelWindow {
-            screen: cap.screenByName(cap.screenName) || Quickshell.screens[0]
+            screen: cap.screenByName(cap.screenName) || MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-capture-countdown"
             exclusionMode: ExclusionMode.Ignore
@@ -279,7 +279,7 @@ Scope {
         active: cap.phase === "scroll"
         PanelWindow {
             id: sp
-            readonly property var scr: cap.screenByName(cap.selScreen) || Quickshell.screens[0]
+            readonly property var scr: cap.screenByName(cap.selScreen) || MainScreen.screen
             readonly property bool below: !!cap.scrollGeo && !!scr && cap.scrollGeo.y - scr.y < 110 && cap.scrollGeo.y - scr.y + cap.scrollGeo.h < scr.height - 110
             screen: scr
             WlrLayershell.layer: WlrLayer.Overlay

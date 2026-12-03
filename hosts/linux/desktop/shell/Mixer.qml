@@ -31,7 +31,7 @@ Scope {
 
     function open() { openNear(null, -1, -1, false); }
     function openNear(scr, x, y, up) {
-        atScreen = scr || (Quickshell.screens.length ? Quickshell.screens[0] : null);
+        atScreen = scr || (MainScreen.screen);
         atX = x; atY = y; above = !!up;
         current = appKeys.length ? 2 : 1;
         menuFor = "";
@@ -390,7 +390,7 @@ Scope {
     PanelWindow {
         id: panel
         visible: mx.shown
-        screen: mx.atScreen || (Quickshell.screens.length ? Quickshell.screens[0] : null)
+        screen: mx.atScreen || (MainScreen.screen)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-mixer"
         WlrLayershell.keyboardFocus: mx.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

@@ -110,7 +110,7 @@ Scope {
         return "show";
     }
     function edgeArgs(anchor) {
-        const s = Quickshell.screens.length ? Quickshell.screens[0] : null;
+        const s = MainScreen.screen;
         const edge = DeskState.classicBar ? "bottom" : Theme.barEdge;
         const bar = edge === "top" ? DeskState.topInset : edge === "left" ? DeskState.leftInset : edge === "right" ? DeskState.rightInset : DeskState.bottomInset;
         const scr = s ? (s.width + "x" + s.height + "+" + (s.x || 0) + "+" + (s.y || 0)) : "1920x1080+0+0";

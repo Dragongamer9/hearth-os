@@ -99,7 +99,7 @@ Scope {
     PanelWindow {
         id: panel
         visible: sw.shown
-        screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+        screen: MainScreen.screen
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-screens-switch"
         WlrLayershell.keyboardFocus: sw.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

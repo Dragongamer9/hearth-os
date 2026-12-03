@@ -11,7 +11,7 @@ PanelWindow {
     id: pf
     property var fh
     readonly property var game: fh.frontGame()
-    screen: game && game.screens && game.screens.length ? game.screens[0] : Quickshell.screens[0]
+    screen: game && game.screens && game.screens.length ? game.screens[0] : MainScreen.screen
     readonly property real k: Math.min((screen ? screen.width : 1920) / 1920, (screen ? screen.height : 1080) / 1080) || 1
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-firehold-perf"

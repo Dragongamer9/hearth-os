@@ -13,7 +13,7 @@ import "firehold.js" as F
 PanelWindow {
     id: fr
     property var fh
-    screen: Quickshell.screens[0]
+    screen: MainScreen.screen
     readonly property int titleH: 31          // KWin's title bar in Hearth's frames (hearth_aurorae TITLE_H + the border)
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hearth-firehold-frames"

@@ -176,7 +176,8 @@ SetPage {
     }
     readonly property var others: outs.filter(o => o.enabled && out && o.name !== out.name)
     // The main screen (KWin's priority 1; the bar, notifications and new windows go there). Under labwc: the first.
-    readonly property bool isMain: !!out && (kwin ? out.priority === 1 : outs.filter(o => o.enabled)[0] === out)
+    // Under labwc (and KWin too now): hearth-screens marks it ("main": your pick, else the first that isn't a cooler's screen).
+    readonly property bool isMain: !!out && (out.main === true || (out.main === undefined && (kwin ? out.priority === 1 : outs.filter(o => o.enabled)[0] === out)))
     readonly property string side: {
         if (!out || !others.length || !out.position) return "";
         const o = others[0], p = out.position, q = o.position || { x: 0, y: 0 };
@@ -325,7 +326,7 @@ SetPage {
             spacing: 6
             Text {
                 Layout.fillWidth: true
-                text: page.out ? (page.out.model || page.out.description || page.out.name) + (page.drawn.length < 2 || page.isMain ? " · main display" : "") : ""
+                text: page.out ? (page.out.model || page.out.description || page.out.name) + (page.out.cooler ? " · cooler screen" : page.drawn.length < 2 || page.isMain ? " · main display" : "") : ""
                 color: Theme.text; font.family: Theme.font; font.pixelSize: 19; font.weight: Font.DemiBold; elide: Text.ElideRight
             }
             Text {
@@ -710,11 +711,11 @@ SetPage {
     SetSwitch {
         visible: page.outs.length > 1 && !!page.out && page.out.enabled
         icon: "display"; title: "Make this the main screen"
-        sub: !page.kwin ? page.needsKwin : page.isMain ? "This is the main screen: the bar, notifications and new windows are here" : "Moves the bar, notifications and new windows here"
-        enabled: page.kwin && !page.isMain
-        opacity: page.kwin ? 1 : 0.5
+        sub: page.out && page.out.cooler ? "This is a cooler's screen: it's kept for the cooler screen app, never the main screen"
+             : page.isMain ? "This is the main screen: the bar, notifications and Game Mode are here" : "Moves the bar, notifications and new windows here, and Game Mode from its next start"
+        enabled: !page.isMain && !(page.out && page.out.cooler)
         checked: page.isMain
-        onToggled: v => { if (v) page.setNow({ priority: 1 }, "Main screen: " + (page.out.model || page.out.name)); }
+        onToggled: v => { if (v) screensJob.run(["main", page.out.name], r => { page.took(r); SettingsNav.toast("Main screen: " + (page.out.model || page.out.name)); }, err => { page.problem = err; page.load(); }); }
     }
     SetSwitch {
         visible: page.outs.length > 1 && !!page.out

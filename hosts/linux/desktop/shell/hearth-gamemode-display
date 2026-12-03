@@ -26,6 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import hearth_settings_io as io  # noqa: E402
+import hearth_main_screen as hms  # noqa: E402
 
 CONF = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'nimbus', 'session.conf')
 KEY = 'NIMBUS_GAMESCOPE_ARGS'
@@ -119,6 +120,14 @@ def edid_name(raw):
     return ''
 
 
+def edid_serial(raw):
+    for d in range(54, 126, 18):
+        blk = raw[d:d + 18]
+        if len(blk) == 18 and blk[:3] == b'\0\0\0' and blk[3] == 0xFF:
+            return blk[5:].split(b'\n')[0].decode('ascii', 'replace').strip(' \x00')
+    return ''
+
+
 def screen():
     """The screen Game Mode uses: the first connected external one, else the built-in one; its modes from Desktop
     Mode's compositor (hearth-screens get) when it runs, else from the kernel's list."""
@@ -132,8 +141,12 @@ def screen():
         except OSError:
             continue
         name = os.path.basename(d).split('-', 1)[1]
-        conns.append({'name': name, 'dir': d, 'internal': name.startswith(('eDP', 'LVDS', 'DSI')), 'raw': raw})
-    conns.sort(key=lambda c: c['internal'])
+        conns.append({'name': name, 'dir': d, 'internal': name.startswith(('eDP', 'LVDS', 'DSI')), 'raw': raw,
+                      'model': edid_name(raw), 'serial': edid_serial(raw)})
+    # The main screen (your pick in Settings › Display, else the first that isn't a cooler's screen): the one the
+    # session tells gamescope to use (--prefer-output), so its modes are the ones listed here.
+    want = hms.pick(conns) if conns else ''
+    conns.sort(key=lambda c: (c['name'] != want, c['internal']))
     c = conns[0] if conns else None
     out = {'name': c['name'] if c else '', 'model': edid_name(c['raw']) if c else '', 'hdr': edid_hdr(c['raw']) if c else False, 'modes': []}
     modes = {}

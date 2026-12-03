@@ -32,7 +32,7 @@ Scope {
                                 title: title || "", desc: desc || "", prompt: prompt || "" }]);
     }
     onActiveChanged: {
-        if (active) { const t = WinList.activeToplevel; promptScreen = (t && t.screens && t.screens.length ? t.screens[0] : null) || Quickshell.screens[0]; }
+        if (active) { const t = WinList.activeToplevel; promptScreen = (t && t.screens && t.screens.length ? t.screens[0] : null) || MainScreen.screen; }
         const pad = SettingsNav.pad;
         if (!active && pad) pad.closeKeyboard();
         else if (active && pad && pad.keyboard && pad.keyboard.open) pad.openKeyboard(secret ? "password" : "text");
@@ -76,7 +76,7 @@ Scope {
         active: ap.active
         PanelWindow {
             id: win
-            screen: ap.promptScreen || Quickshell.screens[0]
+            screen: ap.promptScreen || MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-askpass"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive

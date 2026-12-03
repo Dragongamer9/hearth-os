@@ -22,7 +22,7 @@ Scope {
     readonly property var screen0: {
         const a = WinList.activeToplevel;
         try { if (a && a.screens && a.screens.length) return a.screens[0]; } catch (e) {}
-        return Quickshell.screens.length ? Quickshell.screens[0] : null;
+        return MainScreen.screen;
     }
     onPhaseChanged: SettingsNav.forceCloseShown = phase === "confirm"
 

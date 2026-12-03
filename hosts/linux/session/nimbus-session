@@ -341,6 +341,69 @@ panel_script() {
   case "$r" in written|removed) log "built-in screen for gamescope: $r" ;; esac
   return 0
 }
+# The main screen for gamescope (the owner, Dec 3, 2026: "I need my tv as my main monitor"): your pick from Settings ›
+# Display (screens.json's "main": found by the screen's model and serial, else its port), else the first connected screen
+# that isn't a cooler's little screen (an AIO's LCD is a DisplayPort monitor too), external ones first. The same rules as
+# Mantel's hearth_main_screen.py; here on its own so the session needs nothing else. Prints a connector name, or nothing.
+main_output() {
+  have python3 || return 0
+  timeout 5 python3 - "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/screens.json" <<'PY' 2>/dev/null
+import glob, json, os, re, sys
+COOLER = re.compile(r'nautilus\s*lcd|elite\s*lcd|lcd\s*cap|capellix|kraken|titan.*lcd|icue.*lcd|lian\s*li.*lcd|hydroshift|galahad.*lcd|aio\s*lcd|turzx|sensor\s*panel', re.I)
+def desc(raw, tag):
+    for d in range(54, 126, 18):
+        b = raw[d:d + 18]
+        if len(b) == 18 and b[:3] == b'\0\0\0' and b[3] == tag:
+            return b[5:].split(b'\n')[0].decode('ascii', 'replace').strip(' \x00')
+    return ''
+conns = []
+for st in sorted(glob.glob(os.path.join(os.environ.get('HEARTH_SYS_DRM', '/sys/class/drm'), 'card*-*/status'))):
+    d = os.path.dirname(st)
+    try:
+        if open(st).read().strip() != 'connected':
+            continue
+        raw = open(os.path.join(d, 'edid'), 'rb').read()
+    except OSError:
+        continue
+    n = os.path.basename(d).split('-', 1)[1]
+    conns.append({'name': n, 'model': desc(raw, 0xFC), 'serial': desc(raw, 0xFF), 'internal': n.startswith(('eDP', 'LVDS', 'DSI'))})
+usable = [c for c in conns if not COOLER.search(c['model'])]
+try:
+    m = json.load(open(sys.argv[1])).get('main') or {}
+except (OSError, ValueError, AttributeError):
+    m = {}
+pick = ''
+if isinstance(m, dict) and m:
+    same = [c for c in usable if m.get('model') and c['model'] == m['model'] and (not m.get('serial') or c['serial'] == m['serial'])] \
+        or [c for c in usable if m.get('model') and c['model'] == m['model']]
+    pick = next((c['name'] for c in same if c['name'] == m.get('name')), same[0]['name'] if same else '')
+    if not pick and any(c['name'] == m.get('name') for c in usable):
+        pick = m['name']
+if not pick and usable:
+    pick = sorted(usable, key=lambda c: c['internal'])[0]['name']
+print(pick)
+PY
+}
+# gamescope's options get --prefer-output for the main screen, unless you gave one yourself (or an extra player's
+# seat says which screen); a cooler's screen connected never takes Game Mode.
+prefer_main_output() {
+  pmo_added=""
+  [ -z "$HEARTH_SEAT" ] || return 0
+  case " $NIMBUS_GAMESCOPE_ARGS " in *" -O "*|*" --prefer-output "*|*" --prefer-output="*) return 0 ;; esac
+  mo="$(main_output)"
+  case "$mo" in ''|*[!A-Za-z0-9-]*) return 0 ;; esac
+  NIMBUS_GAMESCOPE_ARGS="$NIMBUS_GAMESCOPE_ARGS --prefer-output $mo"
+  pmo_added="$mo"
+  log "game mode: on the main screen ($mo)"
+}
+# gamescope closed at once with the main screen asked for (red flag 2): once more without it, as before this.
+drop_main_output() {
+  [ -n "${pmo_added:-}" ] || return 1
+  log "game mode: gamescope closed at once with --prefer-output $pmo_added; once more without it"
+  NIMBUS_GAMESCOPE_ARGS="$(printf ' %s' "$NIMBUS_GAMESCOPE_ARGS" | sed "s/ --prefer-output $pmo_added//")"
+  pmo_added=""
+  return 0
+}
 run_game() {
   log "game mode"
   # Settings › Display writes gamescope's options (resolution, refresh rate) here: read again every time, so a new
@@ -361,6 +424,7 @@ run_game() {
     NIMBUS_GAMESCOPE_ARGS=$(printf ' %s\n' "$NIMBUS_GAMESCOPE_ARGS" | sed -E "s/$MODE_ARGS_RE/\\1/g")
   fi
   panel_script
+  command -v prefer_main_output >/dev/null 2>&1 && prefer_main_output
   # Hearth Game Mode at one of its pages (nimbus-mode hearth-page: Settings' links to what has no app of its own yet),
   # for this start only; the watchdog gives it to Hearth's first start (a restart after a crash opens as usual).
   HEARTH_START_PAGE=""
@@ -431,6 +495,7 @@ run_game() {
     # shellcheck disable=SC2086
     gamescope $full $extra $NIMBUS_GAMESCOPE_ARGS $seatargs -- "$WATCHDOG" "$NIMBUS_APP"
     gs_rc=$?
+    if [ "$gs_rc" -ne 0 ] && [ $(( $(date +%s) - gs_started )) -lt 20 ] && [ ! -s "$NEXT" ] && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
     [ "$gs_rc" -ne 0 ] && [ $(( $(date +%s) - gs_started )) -lt 20 ] && [ -z "$HEARTH_SEAT" ] && [ ! -s "$NEXT" ] && has_mode_args "$NIMBUS_GAMESCOPE_ARGS" || break
     gs_fails=$((gs_fails + 1))
     if [ "$gs_fails" -ge 2 ]; then
@@ -1559,6 +1624,7 @@ run_steam_mode() {
   if command -v mode_not_listed >/dev/null 2>&1 && mode_not_listed "$NIMBUS_GAMESCOPE_ARGS"; then
     NIMBUS_GAMESCOPE_ARGS=$(printf ' %s\n' "$NIMBUS_GAMESCOPE_ARGS" | sed -E "s/$MODE_ARGS_RE/\\1/g")
   fi
+  command -v prefer_main_output >/dev/null 2>&1 && prefer_main_output
   command -v panel_script >/dev/null 2>&1 && panel_script
   # Steam's "Switch to Desktop" (and Game Mode) runs steamos-session-select: Hearth's own comes first on Steam's PATH and
   # asks this session (nothing about the login screen or the next start changes).
@@ -1662,6 +1728,8 @@ SHIM
     exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg
   )
   rc=$?
+  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
+     && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
   [ "$rc" -ne 0 ] && [ "$s_retry" = 1 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
     && command -v has_mode_args >/dev/null 2>&1 && has_mode_args "$NIMBUS_GAMESCOPE_ARGS" || break
   s_retry=0

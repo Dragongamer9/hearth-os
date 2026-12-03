@@ -16,7 +16,7 @@ PanelWindow {
     function open() { at = Math.max(0, Activities.list.findIndex(a => a.id === Activities.current)); editing = false; shown = true; }
     function close() { shown = false; editing = false; }
     Component.onCompleted: Activities.switcher = sw
-    screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+    screen: MainScreen.screen
     visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-activities"

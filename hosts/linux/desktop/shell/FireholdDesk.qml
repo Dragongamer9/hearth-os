@@ -14,7 +14,7 @@ import "firehold.js" as F
 Scope {
     id: dk
     property var fh
-    readonly property var scr: fh.deskScreen || (Quickshell.screens.length ? Quickshell.screens[0] : null)
+    readonly property var scr: fh.deskScreen || (MainScreen.screen)
     readonly property real k: scr ? Math.min(scr.width / 1920, scr.height / 1080) : 1
     readonly property string font: F.font(Theme.font)
     Component.onCompleted: SettingsNav.fireholdDesk = true

@@ -70,7 +70,7 @@ Scope {
 
     PanelWindow {
         visible: cal.shown
-        screen: Quickshell.screens.find(s => cal.o && s.name === cal.o.name) || (Quickshell.screens.length ? Quickshell.screens[0] : null)
+        screen: Quickshell.screens.find(s => cal.o && s.name === cal.o.name) || (MainScreen.screen)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-hdr-calibrate"
         WlrLayershell.keyboardFocus: cal.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

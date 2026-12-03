@@ -12,7 +12,7 @@ PanelWindow {
     id: st
     property var fh
     readonly property var pal: F.C
-    screen: Quickshell.screens[0]
+    screen: MainScreen.screen
     readonly property real k: Math.min((screen ? screen.width : 1920) / 1920, (screen ? screen.height : 1080) / 1080) || 1
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-firehold-settings"

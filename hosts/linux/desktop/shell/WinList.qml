@@ -83,7 +83,7 @@ Singleton {
         property bool syncing: false        // set while KWin's own values come in, so they aren't sent back
         readonly property var screens: {
             const s = Quickshell.screens.filter(x => x.name === output);
-            return s.length ? s : (Quickshell.screens.length ? [Quickshell.screens[0]] : []);
+            return s.length ? s : (Quickshell.screens.length ? [MainScreen.screen] : []);
         }
         onMinimizedChanged: if (!syncing && hub) hub.send({ op: "minimize", id: wid, on: minimized })
         onMaximizedChanged: if (!syncing && hub) hub.send({ op: "maximize", id: wid, on: maximized })

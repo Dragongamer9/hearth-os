@@ -38,7 +38,7 @@ Item {
 
     // ---- the "bar" ModesCard.qml draws from (as Plasma's mode pill gives it)
     readonly property var cfg: fh ? fh.cfg : ({})
-    readonly property string myScreen: fh && fh.deskScreen ? fh.deskScreen.name : (Quickshell.screens.length ? Quickshell.screens[0].name : "")
+    readonly property string myScreen: fh && fh.deskScreen ? fh.deskScreen.name : (MainScreen.name)
     readonly property var me: {
         for (const s of modes.screens) if (s.name === myScreen) return s;
         return { name: myScreen, mode: fh && fh.posture === "couch" ? "couch" : "desk", tv: false, why: "" };

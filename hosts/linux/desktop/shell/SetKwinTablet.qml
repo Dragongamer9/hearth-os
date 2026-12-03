@@ -210,7 +210,7 @@ SetPage {
     LazyLoader {
         active: page.calibrating !== null
         KwinCalibrate {
-            target: Quickshell.screens.find(s => s.name === (page.calibrating || {}).outputName) || Quickshell.screens[0]
+            target: Quickshell.screens.find(s => s.name === (page.calibrating || {}).outputName) || MainScreen.screen
             property string before: (page.calibrating || {}).calibrationMatrix || ""
             onDone: m => {
                 const d = page.calibrating;
