@@ -62,6 +62,37 @@ jobs:
             out/brush
           key: scratch-tools-3-musl
 
+      # Intel's graphics drivers need Mesa's OpenCL shader compiler (intel_clc) while Mesa builds. It runs on this
+      # machine only, made from Ubuntu's LLVM and libclc; nothing of it goes into Hearth. Kept between runs.
+      - name: Kept from earlier builds (intel_clc)
+        id: clc
+        uses: actions/cache/restore@v4
+        with:
+          path: out/intel-clc
+          key: scratch-intel-clc-24.2.8-1
+      - name: intel_clc for this machine (Mesa's Intel shader compiler)
+        if: steps.clc.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y -qq llvm-18-dev libclang-18-dev clang-18 libclc-18-dev libllvmspirvlib-18-dev spirv-tools glslang-tools libdrm-dev zlib1g-dev libexpat1-dev >/dev/null
+          curl -fsSL https://archive.mesa3d.org/mesa-24.2.8.tar.xz -o /tmp/mesa.tar.xz
+          echo "999d0a854f43864fc098266aaf25600ce7961318a1e2e358bff94a7f53580e30  /tmp/mesa.tar.xz" | sha256sum -c -
+          tar -C /tmp -xf /tmp/mesa.tar.xz && cd /tmp/mesa-24.2.8
+          PATH=/usr/lib/llvm-18/bin:$PATH meson setup build -Dintel-clc=enabled -Dinstall-intel-clc=true -Dgallium-drivers= -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=enabled -Dshared-llvm=enabled -Dbuild-tests=false --prefix="$GITHUB_WORKSPACE/out/intel-clc" > setup.log 2>&1 || { tail -40 setup.log | sed 's/^/::error title=intel_clc::/'; exit 1; }
+          ninja -C build src/intel/compiler/intel_clc > ninja.log 2>&1 || { grep -A6 -E 'error|FAILED' ninja.log | head -40 | sed 's/^/::error title=intel_clc::/'; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/out/intel-clc/bin" && cp build/src/intel/compiler/intel_clc "$GITHUB_WORKSPACE/out/intel-clc/bin/"
+          "$GITHUB_WORKSPACE/out/intel-clc/bin/intel_clc" --help 2>&1 | head -2 || true
+      - name: Keep intel_clc for next time
+        if: steps.clc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/intel-clc
+          key: scratch-intel-clc-24.2.8-1
+      - name: intel_clc on the path
+        run: |
+          # it uses Ubuntu's LLVM and libclc libraries at run time
+          sudo apt-get install -y -qq libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null 2>&1 || sudo apt-get install -y -qq llvm-18 libclang-18-dev libclc-18-dev libllvmspirvlib-18-dev >/dev/null
+          echo "$GITHUB_WORKSPACE/out/intel-clc/bin" >> "$GITHUB_PATH"
+
       # Kept as soon as it's built, even when a later step fails (actions/cache keeps only after a run that passes, so
       # a failed run built the compiler again, about 45 minutes, and its downloads can time out).
       - name: Kept from earlier builds (Hearth's toolchain)
