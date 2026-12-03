@@ -25,7 +25,9 @@ LINUX_VER =
 COMMON_CONFIG += --disable-nls CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
 GCC_CONFIG += --enable-languages=c,c++ --disable-multilib --disable-libsanitizer
 MAK
-make -C "$work" -j"$(nproc)" >"$out/toolchain.log" 2>&1 || { tail -60 "$out/toolchain.log"; exit 1; }
+# On a failure, the lines that say why (a parallel build's last lines are often another part's), then the end.
+why() { grep -n -E 'error:|Error [0-9]|\*\*\*|No such file|not found|failed' "$out/toolchain.log" | grep -v -E 'Werror|-error' | head -30; echo ...; tail -20 "$out/toolchain.log"; }
+make -C "$work" -j"$(nproc)" >"$out/toolchain.log" 2>&1 || { why; exit 1; }
 make -C "$work" install >>"$out/toolchain.log" 2>&1 || { tail -40 "$out/toolchain.log"; exit 1; }
 rm -rf "$work"
 "$out/toolchain/bin/x86_64-linux-musl-gcc" --version | head -1

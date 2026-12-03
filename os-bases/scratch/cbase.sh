@@ -54,9 +54,25 @@ cpu_family = 'x86_64'
 cpu = 'x86_64'
 endian = 'little'
 INI
+# The same for CMake projects (the Vulkan loader).
+cmtc="$out/cmake-cross.cmake"
+cat > "$cmtc" <<CMAKE
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+set(CMAKE_C_COMPILER $out/bin/hearth-gcc)
+set(CMAKE_CXX_COMPILER $out/bin/hearth-g++)
+set(CMAKE_ASM_COMPILER $out/bin/hearth-gcc)
+set(CMAKE_SYSROOT $sys)
+set(CMAKE_FIND_ROOT_PATH $sys)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+CMAKE
 
 fetch() { # url sha256 -> unpacked folder
-  local url="$1" want="$2" file="$src/$(basename "$1")"
+  # Named by where it comes from too: two projects' releases can share a file name (v1.4.304.tar.gz).
+  local url="$1" want="$2" file="$src/$(printf '%s' "$1" | sha1sum | cut -c1-8)-$(basename "$1")"
   [ -f "$file" ] || curl -fsSL -o "$file" "$url"
   local got; got="$(sha256sum "$file" | cut -d' ' -f1)"
   if [ "$want" = first ]; then
@@ -110,6 +126,15 @@ while read -r name version url sha build args; do
         fi
         if ! env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_SYSROOT_DIR ninja -C build > ninja.log 2>&1; then
           echo "error: $name didn't build:"; grep -E -A8 'error:|FAILED:' ninja.log | grep -vE '^/.*hearth-g(cc|\+\+) ' | head -60; exit 1
+        fi
+        DESTDIR="$sys" ninja -C build install >/dev/null ;;
+      cmake)
+        # shellcheck disable=SC2086
+        if ! cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$cmtc" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib $args > cmake-setup.log 2>&1; then
+          echo "error: $name's cmake setup failed:"; tail -30 cmake-setup.log; exit 1
+        fi
+        if ! ninja -C build > ninja.log 2>&1; then
+          echo "error: $name didn't build:"; grep -E -A8 'error:|FAILED:' ninja.log | head -60; exit 1
         fi
         DESTDIR="$sys" ninja -C build install >/dev/null ;;
     esac

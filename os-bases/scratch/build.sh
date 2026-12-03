@@ -172,6 +172,9 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   [ -d "$sys/usr/lib/dri" ] && cp -a "$sys/usr/lib/dri" "$root/usr/lib/"
   [ -d "$sys/usr/lib/gbm" ] && cp -a "$sys/usr/lib/gbm" "$root/usr/lib/"
   [ -d "$sys/usr/share/drirc.d" ] && mkdir -p "$root/usr/share" && cp -a "$sys/usr/share/drirc.d" "$root/usr/share/"
+  # Vulkan: the drivers' lists (icd.d: radv, anv), which the Vulkan loader reads to find them.
+  [ -d "$sys/usr/share/vulkan" ] && mkdir -p "$root/usr/share" && cp -a "$sys/usr/share/vulkan" "$root/usr/share/"
+  echo "::notice title=Graphics drivers::Vulkan: $(ls "$sys"/usr/share/vulkan/icd.d 2>/dev/null | tr '\n' ' ')· OpenGL: $(ls "$sys"/usr/lib/dri 2>/dev/null | sed 's/_dri.so//' | tr '\n' ' ')"
   font=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
   [ -f "$font" ] && mkdir -p "$root/usr/share/fonts/truetype/dejavu" && cp "$font" "$root/usr/share/fonts/truetype/dejavu/"
   du -sh "$root/usr/lib" "$root/bin/firehold-comp"
