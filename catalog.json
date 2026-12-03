@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 109,
+  "serial": 110,
   "apps": [
     {
       "id": "command-center",
@@ -1577,6 +1577,40 @@
       "licence": "GPL-3.0",
       "tagline": "See what fills your drives and free space safely",
       "about": "See what fills each drive and free space safely: caches that rebuild themselves, the Trash, what removed apps and games left behind (their saves kept), big files you haven't opened in a year and copies of the same file. You see the list first, your things go to the Trash before they're gone, and it can clean up by itself when space runs low. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "part-hearth-pc-remote-play",
+      "name": "Hearth PC Remote Play",
+      "kind": "app",
+      "part": {
+        "id": "hearth-pc-remote-play",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-pc-remote-play",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.1/hearth-pc-remote-play-1.18.1.tar.gz",
+        "sha256": "86406e971c2ec2cc195247891f868374c23584daddf401312bc9e0f64a67c47f",
+        "size": 9567024,
+        "notes": [
+          "Play your own PCs from anywhere, at home or away",
+          "No PIN between your own devices: Hearth Link pairs them",
+          "Games: your PC's Steam, Epic and GOG games, started for you",
+          "Moonlight's streaming core, the picture decoded on the graphics card",
+          "The Ally's pages and the hold-Guide quick menu"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-pc-remote-play",
+      "inImage": false,
+      "short": "PC Remote Play",
+      "card": "Play your own PCs from anywhere",
+      "icon": "PR",
+      "from": "#ff9a52",
+      "to": "#d9531e",
+      "partId": "hearth-pc-remote-play",
+      "builtOn": "Moonlight's streaming core",
+      "licence": "GPL-3.0",
+      "tagline": "Play your own PCs from anywhere",
+      "about": "Play the games on your own Hearth PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Hearth Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "tests": [
