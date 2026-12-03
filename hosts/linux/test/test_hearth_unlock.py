@@ -248,7 +248,8 @@ class Starting(Base):
         self.assertEqual(d(True, False, False, False, False, 0), 'mount')
         self.assertEqual(d(True, False, False, False, False, 5), 'mount')   # an empty layer can't be the problem
         self.assertEqual(d(True, False, False, False, True, 0), 'mount')
-        self.assertEqual(d(True, False, False, False, True, 1), 'safe-start')
+        self.assertEqual(d(True, False, False, False, True, 1), 'mount')    # one cut start (a power loss) isn't enough
+        self.assertEqual(d(True, False, False, False, True, 2), 'safe-start')
         self.assertEqual(d(True, True, False, False, True, 1), 'locked')
         self.assertEqual(d(True, False, True, False, True, 0), 'clean')
         self.assertEqual(d(True, False, False, True, True, 0), 'suspended')
@@ -258,7 +259,8 @@ class Starting(Base):
         self.touch_upper(A)
         self.assertTrue(self.boot())                  # start with your changes...
         self.assertEqual(self.u.load_layer(A)['pending'], 1)
-        self.assertFalse(self.boot())                 # ...never reached Hearth: the next one is without them
+        self.assertTrue(self.boot())                  # ...never reached Hearth once (a power cut): still with them
+        self.assertFalse(self.boot())                 # twice in a row: the next one is without them
         layer = self.u.load_layer(A)
         self.assertTrue(layer['suspended'])
         self.assertEqual(self.u.status()['notice']['kind'], 'safe-start')
