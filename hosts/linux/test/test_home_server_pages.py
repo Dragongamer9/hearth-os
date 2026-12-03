@@ -165,6 +165,30 @@ class OnePress(Env):
         self.assertEqual((pl['cat'], pl['color']), ('files', '#d0a040'))
 
 
+class ICloudMover(Env):
+    def test_its_apple_id_goes_in_its_arguments_and_nothing_else_does(self):
+        m = self.apps()
+        with self.assertRaises(m.Fail):
+            m.set_opt('icloud', 'appleId', 'not an email; rm -rf ~')
+        m.restart_if_on = lambda aid: None
+        m.set_opt('icloud', 'appleId', 'chris@example.com')
+        argv = m.run_argv('icloud', m.settings()['apps']['icloud'], {}, '100.84.12.7')
+        i = argv.index('--username')
+        self.assertEqual(argv[i + 1], 'chris@example.com')
+        self.assertIn('--password-provider', argv)
+        self.assertEqual(argv[argv.index('--password-provider') + 1], 'webui', 'the Apple password goes to its own page, never through Hearth')
+        self.assertIn('127.0.0.1:8484:8080/tcp', ' '.join(argv), 'its sign-in page: this PC and Tailscale only')
+        self.assertNotIn('0.0.0.0', ' '.join(argv))
+
+    def test_it_needs_the_apple_id_before_it_turns_on(self):
+        m = self.apps()
+        m.ensure_units = lambda: None
+        with self.assertRaises(m.Fail) as e:
+            m.switch('icloud', True)
+        self.assertIn('Apple ID', str(e.exception))
+        self.assertEqual(next(a for a in m.list_apps()['apps'] if a['id'] == 'icloud')['needs'][0]['key'], 'appleId')
+
+
 class DataFolders(Env):
     def test_an_app_already_set_up_keeps_its_folder(self):
         m = self.apps()

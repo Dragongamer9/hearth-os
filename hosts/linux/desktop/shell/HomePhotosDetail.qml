@@ -21,6 +21,7 @@ Item {
     property string code: ""
     property string codeTitle: ""
     readonly property var phones: v.phones || []
+    readonly property var ic: v.icloudApp || ({})
     readonly property var safe: [["secondCopy", "A second copy on Hearth Storage"], ["freeUp", "Free up space on the phone after backup"], ["videos", "Videos too"]]
     readonly property int rows: phones.length + 1 + safe.length
     onVisibleChanged: { code = ""; sel = 0; }
@@ -123,9 +124,23 @@ Item {
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k
                         text: "A one-time copy of everything in iCloud Photos, then new ones keep coming (Hearth's iCloud mover)" }
                     HomeBar { k: pg.k; Layout.fillWidth: true; Layout.topMargin: 14 * pg.k; value: pg.v.icloud ? pg.v.icloud.copied / Math.max(1, pg.v.icloud.total) : 0 }
-                    Text { Layout.topMargin: 8 * pg.k; Layout.bottomMargin: 4 * pg.k; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k
-                        text: pg.v.icloud ? pg.n(pg.v.icloud.copied) + " of " + pg.n(pg.v.icloud.total) + " copied" + (pg.v.icloud.left ? " · about " + pg.v.icloud.left + " left" : "")
-                                         : "Not started: Get the iCloud mover in Server apps, then sign in to Apple on its own page" }
+                    Text { Layout.topMargin: 8 * pg.k; Layout.bottomMargin: 4 * pg.k; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: HomeLook.muted; font.family: Theme.font; font.pixelSize: 17 * pg.k
+                        text: pg.v.icloud && pg.v.icloud.signIn ? "Sign in to Apple on its own page: " + pg.v.icloud.address + " (your password and code go to it, never through Hearth)"
+                            : pg.v.icloud && pg.v.icloud.total ? pg.n(pg.v.icloud.copied) + " of " + pg.n(pg.v.icloud.total) + " copied" + (pg.v.icloud.left ? " · about " + pg.v.icloud.left + " left" : "")
+                            : pg.v.icloud ? "Starting…"
+                            : pg.ic.installing ? "Getting the iCloud mover… " + pg.ic.progress + "%"
+                            : pg.ic.error ? pg.ic.error
+                            : "Not started yet" }
+                    // Not started: your Apple ID (its email), then Bring them home (the iCloud mover, one press)
+                    RowLayout {
+                        visible: !pg.v.icloud && !pg.ic.installing
+                        Layout.fillWidth: true; Layout.topMargin: 6 * pg.k; Layout.bottomMargin: 4 * pg.k; spacing: 12 * pg.k
+                        Rectangle { visible: (pg.ic.needs || []).length > 0; Layout.fillWidth: true; implicitHeight: 42 * pg.k; radius: 8 * pg.k; color: HomeLook.card2; border.color: HomeLook.line
+                            TextInput { id: appleId; anchors { fill: parent; margins: 10 * pg.k } color: HomeLook.text; font.family: Theme.font; font.pixelSize: 17 * pg.k; inputMethodHints: Qt.ImhEmailCharactersOnly }
+                            Text { anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 * pg.k } visible: appleId.text === ""; text: "Your Apple ID (email)"; color: HomeLook.dim; font.family: Theme.font; font.pixelSize: 17 * pg.k } }
+                        HomeButton { k: pg.k; primary: true; text: pg.ic.installed ? "Bring them home" : "Get the iCloud mover"
+                            onClicked: data.act(["icloud-start"], pg.ic.installed ? "The iCloud mover is on ✓: sign in to Apple on its page" : "Getting the iCloud mover… it starts when it's downloaded", appleId.text) }
+                    }
                 }
                 HomeCard {
                     k: pg.k; label: "KEEP SAFE"

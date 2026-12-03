@@ -16,6 +16,7 @@ you change, atomic, .bak, merged; defaults filled in when read, never saved).
   hearth-server-home share ID on|off                          a shared folder on or off
   hearth-server-home link-new                                 JSON on stdin {path, for, days, max, password, upload}
   hearth-server-home link-stop ID
+  hearth-server-home icloud-start                             your Apple ID on stdin (if not saved yet): get or turn on the iCloud mover
   hearth-server-home drive-setup                              JSON on stdin {device, use: grow|safe|apps|own, step: plan|do, confirm}
   hearth-server-home set KEY VALUE                            Server mode's own choices for these pages
 
@@ -374,7 +375,10 @@ def view_photos():
     m = apps_mod()
     lst = cached('apps', 20, m.list_apps)
     im = next((a for a in lst.get('apps') or [] if a['id'] == 'immich'), None)
+    ic = next((a for a in lst.get('apps') or [] if a['id'] == 'icloud'), None) or {}
     out = {'installed': bool(im and im.get('installed')), 'running': bool(im and im.get('running')), 'phones': [], 'today': [],
+           'icloudApp': {'installed': bool(ic.get('installed')), 'running': bool(ic.get('running')), 'installing': bool(ic.get('installing')),
+                         'progress': ic.get('progress') or 0, 'needs': ic.get('needs') or [], 'error': ic.get('error') or ''},
            'secondCopy': settings()['secondCopy'], 'addresses': (im or {}).get('addresses') or []}
     if not out['running']:
         return out
@@ -395,6 +399,7 @@ def view_photos():
         label = ('%s (%s)' % (nm[1], nm[0])) if nm and nm[1] else (nm[0] if nm else 'Phone %d' % (i + 1))
         out['phones'].append({'name': label, 'last': r['last'], 'lastText': clock(r['last']) if r['last'] else '', 'today': r['today'],
                               'backing': bool(r['last'] and time.time() - r['last'] < 3 * 86400)})
+    out['icloud'] = icloud_progress(lst)
     # Today's newest pictures: Immich's own small previews (thumbs), straight from its folder.
     thumbs = os.path.join(lib, 'thumbs') if lib else ''
     newest = []
@@ -413,6 +418,48 @@ def view_photos():
         newest.sort(reverse=True)
     out['today'] = [p for _, p in newest[:8]]
     return out
+
+
+def icloud_progress(lst=None):
+    """The iCloud mover's copy (its own status page, on this PC only): how many of how many, about how long is left, and
+    whether it's waiting for you to sign in to Apple on its page. None when it isn't on."""
+    lst = lst or cached('apps', 20, apps_mod().list_apps)
+    ic = next((a for a in lst.get('apps') or [] if a['id'] == 'icloud'), None)
+    if not ic or not ic.get('running'):
+        return None
+    import urllib.request
+    try:
+        st = json.loads(urllib.request.urlopen('http://127.0.0.1:8484/api/status', timeout=3).read(1 << 16))
+    except (OSError, ValueError):
+        return {'state': 'starting', 'copied': 0, 'total': 0, 'left': '', 'address': (ic.get('addresses') or [''])[0]}
+    pr = st.get('progress') if isinstance(st.get('progress'), dict) else {}
+    total = int(pr.get('photo_count') or pr.get('photoCount') or 0)
+    done = int(pr.get('counter') or 0)
+    state = str(st.get('state') or '')
+    # About how long: from how fast the last few minutes went (kept in the runtime folder, never a setting).
+    f = os.path.join(RUN, 'icloud-rate.json')
+    try:
+        r = json.load(open(f))
+    except (OSError, ValueError):
+        r = {}
+    now = time.time()
+    left = ''
+    if r.get('done') is not None and now - r.get('at', now) > 30 and done > r['done'] and total > done:
+        secs = (total - done) / ((done - r['done']) / (now - r['at']))
+        left = ('%d h' % round(secs / 3600)) if secs >= 5400 else ('%d min' % max(1, round(secs / 60)))
+        r = {'at': now, 'done': done, 'left': left}
+    elif r.get('done') is None or done < r.get('done', 0) or now - r.get('at', now) > 900:
+        r = {'at': now, 'done': done, 'left': r.get('left', '')}
+    left = left or r.get('left', '')
+    try:
+        os.makedirs(RUN, mode=0o700, exist_ok=True)
+        with open(f + '.tmp', 'w') as fh:
+            json.dump(r, fh)
+        os.replace(f + '.tmp', f)
+    except OSError:
+        pass
+    return {'state': state, 'copied': done, 'total': total, 'left': left if total > done else '',
+            'signIn': state in ('need_password', 'need_mfa'), 'address': (ic.get('addresses') or [''])[0]}
 
 
 # ------------------------------------------------------------------ 5. Sharing
@@ -734,6 +781,15 @@ def main(argv):
         return link_new(req)
     if a[:1] == ['link-stop'] and len(a) == 2:
         return hs_mod().link_remove(a[1])
+    if a == ['icloud-start']:
+        # Photo backup › From iCloud in one press: your Apple ID (its email, if it isn't saved yet), then the iCloud mover
+        # is got and turned on (or just turned on when it's already here). Your Apple password is never asked for here.
+        m = apps_mod()
+        if inp.strip():
+            m.set_opt('icloud', 'appleId', inp.strip())
+        if not m.installed('icloud'):
+            return m.get('icloud')
+        return m.switch('icloud', True)
     if a == ['drive-setup']:
         try:
             req = json.loads(inp)

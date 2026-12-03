@@ -255,6 +255,21 @@ CATALOG.update({
         'ports': [(3001, 'tcp')], 'volumes': [('data', '/app/data')],
         'env': {}, 'opts': {}, 'password': None, 'web': 'http', 'backup': ['data'],
     },
+    # The iCloud mover (Server mode › Photo backup's "From iCloud"): icloudpd (MIT) copies everything in iCloud Photos
+    # into a folder here once, then new ones every hour. You sign in to Apple on its own page (its address on Server
+    # apps; Tailscale and this PC only): your Apple password and code go to icloudpd there and never through Hearth.
+    'icloud': {
+        'name': 'iCloud mover', 'kind': 'app', 'icon': 'cloud', 'reach': 'tailscale', 'size': 'about 300 MB, plus your photos',
+        'desc': 'Brings your iCloud photos home: a one-time copy of everything in iCloud Photos, then new ones keep coming every hour (icloudpd). Sign in to Apple on its own page; your password and code go to it and never through Hearth.',
+        'images': ['docker.io/icloudpd/icloudpd:latest'],
+        'ports': [(8484, 'tcp', 8080)], 'private': [8484], 'volumes': [('session', '/root/.pyicloud')],
+        'env': {},
+        'opts': {'appleId': {'default': '', 'email': True, 'label': 'Your Apple ID (its email address)'},
+                 'folder': {'default': '~/Pictures/iCloud Photos', 'folder': True, 'rw': True, 'mount': '/data', 'label': 'Where your iCloud photos go'}},
+        'args': ['icloudpd', '--username', '{appleId}', '--directory', '/data', '--cookie-directory', '/root/.pyicloud',
+                 '--password-provider', 'webui', '--mfa-provider', 'webui', '--webui-api', '--watch-with-interval', '3600'],
+        'password': None, 'web': 'http', 'needs': ['appleId'],
+    },
 })
 
 # Server mode's Server apps page (board 2): each app's kind (the chips), one line on its card and its colour.
@@ -274,6 +289,7 @@ CARDS = {
     'paperless': ('files', 'Scan letters, find them by what they say', '#d0a040'),
     'qbittorrent': ('downloads', 'Downloads, into your Media folders', '#3a5aa8'),
     'uptimekuma': ('tools', 'Tells you when a site or device goes down', '#6e6e6e'),
+    'icloud': ('photos', 'Your iCloud photos, brought home', '#4a8ad8'),
 }
 KINDS = [('media', 'Media'), ('photos', 'Photos'), ('files', 'Files'), ('smarthome', 'Smart home'), ('games', 'Games'),
          ('downloads', 'Downloads'), ('tools', 'Tools')]
@@ -497,6 +513,8 @@ def opt_ok(o, v):
         return v in o['choices']
     if o.get('text'):
         return _text(v)
+    if o.get('email'):
+        return v == '' or bool(re.fullmatch(r'[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}', v))
     if o.get('folder'):
         p = os.path.expanduser(v)
         return v.startswith(('~/', '/')) and '..' not in v.split('/') and len(v) < 300 and not p.startswith(('/proc', '/sys', '/dev', '/etc', '/boot'))
@@ -964,7 +982,9 @@ def run_argv(aid, cfg=None, sec=None, ts_ip=None):
         gf, gv = horizon_game_files()
         if gf:
             argv += ['-v', '%s:/opt/horizon/.local/horizon-client/%s:ro' % (gf, gv)]
-    argv += ['--env-file', '@ENV@', a['images'][0]] + list(a.get('args') or [])
+    # An app's arguments may name one of its options ({appleId}): your choice, checked against its option when saved.
+    argv += ['--env-file', '@ENV@', a['images'][0]] + [re.sub(r'^\{(\w+)\}$', lambda m: str(cfg['opts'].get(m.group(1), '')), x)
+                                                       for x in (a.get('args') or [])]
     if aid == 'terraria':
         w = '/root/.local/share/Terraria/Worlds/%s.wld' % cfg['opts']['worldName'].replace(' ', '_')
         argv += ['-world', w, '-autocreate', cfg['opts']['worldSize'], '-worldname', cfg['opts']['worldName']]
@@ -1447,6 +1467,9 @@ def switch(aid, on):
         pw = a.get('password')
         if pw and pw.get('required') and len((secrets_read().get(aid) or {}).get('password') or '') < pw['min']:
             raise Fail('Set a password of at least %d characters first' % pw['min'])
+        for need in a.get('needs') or []:
+            if not cfg['opts'].get(need):
+                raise Fail('%s needs %s first (Settings for this app)' % (a['name'], a['opts'][need]['label'][0].lower() + a['opts'][need]['label'][1:]))
         clash = [CATALOG[o]['name'] for o, c in settings()['apps'].items() if o != aid and c['on']
                  and {p[0] for p in CATALOG[o]['ports']} & {p[0] for p in a['ports']}]
         if clash:
@@ -1577,13 +1600,15 @@ def list_apps():
             'on': cfg['on'], 'state': us, 'running': us == 'active', 'failed': us == 'failed', 'reach': cfg['reach'],
             'defaultReach': a['reach'], 'eula': cfg['eula'] if a.get('eula') else None, 'eulaUrl': a.get('eula', ''),
             'opts': [{'key': k, 'label': o['label'], 'value': cfg['opts'][k], 'choices': o.get('choices') or [],
-                      'text': bool(o.get('text')), 'folder': bool(o.get('folder'))} for k, o in a['opts'].items()],
+                      'text': bool(o.get('text') or o.get('email')), 'email': bool(o.get('email')), 'folder': bool(o.get('folder'))} for k, o in a['opts'].items()],
             'password': None if not pw else {'set': bool((sec.get(aid) or {}).get('password')), 'min': pw['min'], 'required': bool(pw.get('required'))},
             'data': data_dir(aid), 'addresses': address(aid, cfg, ts_ip, lan, host) if inst else [],
             'cat': CARDS.get(aid, ('tools', '', ''))[0], 'card': CARDS.get(aid, ('', a['desc'][:60], ''))[1] or a['desc'][:60],
             'color': CARDS.get(aid, ('', '', '#6e6e6e'))[2] or '#6e6e6e', 'fromStore': bool(a.get('fromStore')),
             'update': bool(ist.get('update')) and inst, 'memory': cfg.get('memory') or a.get('memory') or '',
             'autoPassword': bool(pw and pw.get('auto')), 'backedUp': ist.get('backedUp') or 0,
+            'needs': [{'key': n, 'label': a['opts'][n]['label'], 'email': bool(a['opts'][n].get('email'))}
+                      for n in a.get('needs') or [] if not cfg['opts'].get(n)],
         })
     return {'podman': pod, 'tailscale': bool(ts_ip), 'apps': apps, 'on': sum(1 for x in apps if x['on']),
             'kinds': [{'id': k, 'name': n} for k, n in KINDS]}
