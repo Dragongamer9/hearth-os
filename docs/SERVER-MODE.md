@@ -41,6 +41,45 @@ dashboard only shows them and lets you restart or pause them.
   while with no jobs the processor goes to power-saver and an Nvidia graphics card to the limit you chose (120 W by
   default); full power comes back the moment a job starts, always before Game Mode, and whenever Server mode ends.
 
+## Home server pages (from ZimaOS, approved Dec 3, 2026)
+
+Mockups `docs/mockups/home-server`, checklist `docs/mockups/checklists/home-server.md`. Five tiles come first on the
+dashboard (they take the place of the older Server apps and Drive health tiles), and each opens full screen in the
+boards' look (`Home*.qml`, data from `hearth-server-home view <page>` every 5 s while it shows; the dashboard reads the
+tiles from its last answer and asks for a new one in the background, so it never waits):
+
+- **Server apps**: one press (Get) downloads an app and turns it on (`hearth-server-apps get`). Kinds (LB RB), Search
+  (Y), each app's "Hearth will" (its folder, Tailscale only or home and Tailscale, its account, its settings backed up
+  every night), Open (its address as a code for your phone). New in the catalog: Nextcloud, Home Assistant, Paperless
+  (with its own cache in one pod, its password made once and kept with the others), qBittorrent, Uptime Kuma. **The
+  Hearth Store publishes more** in its signed list (catalog.json's `serverApps`): used only when the owner's key signed
+  it and it's newer than the built-in list; a listed app may only use images from docker.io or ghcr.io, ports from 1024
+  up and folders of its own, and a built-in app only gets new words from it. Every night (the world backups' timer, now
+  on whenever an app is installed) each app's settings folders go to `Settings backups` beside its data (7 kept), and
+  the registry is asked (by digest, nothing downloaded) whether a newer version is out: its card then says Update.
+- **Drives**: the pool (a Hearth btrfs drive, read from `/sys/fs/btrfs` without root), what uses it, each drive's
+  health and temperature from the root helper's record, the warning for a drive wearing out (worn spots it moved this
+  month, counted from the month's first look), and **Add a drive** for an empty drive: More space (`grow`: it joins the
+  pool as it is, nothing moves), Safe copy (mirror), Fast drive for apps (new server apps keep their data there; apps
+  already set up keep theirs where they are) or Its own drive. Set it up asks twice, the second time naming the drive;
+  the root helper still refuses the system drive and any drive in use.
+- **Photo backup**: Immich's own database (inside its pod, nothing changed) for each phone's backups today and when it
+  last backed up; Add phone shows Immich's address as a code for the Immich app; today's pictures are Immich's own
+  previews; Keep safe's "a second copy on Hearth Storage" is Server mode's own choice (`server-home.json`).
+- **Sharing**: the home server's shared folders (on or off), its links (with "can upload too": the link's page takes
+  files into its own folder) and the drop zone; **links for anyone, anywhere** with `hearth-home-server public-links on`
+  (Tailscale Funnel to a links-only door on 127.0.0.1:8098: Files on the web, the drop-off and your server apps are never
+  on it); the **locked folder** is a locked Briefcase (`~/Private`, gocryptfs: locks after 15 minutes and on sleep).
+- **Away from home**: your Tailscale devices (connected or last seen, how quick each answers: one `tailscale ping` a
+  minute in the background), Add a device (a code for the phone's camera) and **what each app is using**, read from
+  the kernel (each app's control group and network counters; Jellyfin counts its own bytes with `IPAccounting=yes`):
+  tap one to restart it, pause it, or give it more or less memory (`hearth-server-apps app|memory`).
+
+How it ships (red flag 14): the pages are in Mantel's shell folder, so they come as a **Mantel** Store update; the
+session (a **Session** Store update) starts the Store's Mantel copy of `server-mode.qml` when hearth-part allows it,
+and starts again at once with the built-in one if it never says it's up; the drive choices are in the **Home server
+helper** Store part.
+
 ## Settings
 
 - **Settings › Home server › Server mode**: Use Server mode, Open now, Startup and schedule; power when idle (limits, drive

@@ -8,6 +8,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Home server, borrowed from ZimaOS (the owner, Dec 3: "Let's do all of it", "This will enhance our server side";
+  approved; checklist docs/mockups/checklists/home-server.md): Server mode's dashboard gets Server apps, Drives, Photo
+  backup, Sharing and Away from home, each with its own page: one-press server apps from a list the Hearth Store
+  publishes, the drives as one pool with each drive's health and Add a drive, phones backing up to Immich with the
+  iCloud copy, shared folders, links for anyone and a locked folder, your devices away and what each app is using.
+  Ships as Store updates (Mantel, the session, the Home server helper).
 - [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
   checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
   knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a

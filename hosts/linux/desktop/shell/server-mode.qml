@@ -177,6 +177,8 @@ ShellRoot {
         function press(b: string): void {
             if (b === "new" && dash.rulesDet) dash.rulesDet.newRule();
             else if (b === "window" && dash.ithilView) dash.ithilView.cycle(1);
+            // The home-server pages: a key's name (a, b, x, y, up, down, left, right, lb, rb, menu), as the controller sends
+            else if (dash.isHome()) dash.homeKey(b);
         }
         function idle(s: string): void { if (s === "dim" || s === "off" || s === "on") dash.screenState = s; }
         function state(): string { return JSON.stringify({ overlay: dash.overlay, sel: dash.sel, screen: dash.screenState, count: dash.count, remote: !!dash.remote, tiles: dash.tiles.length, settings: settingsApp.shown }); }

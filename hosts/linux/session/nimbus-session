@@ -1863,6 +1863,7 @@ server_start_mode() {
 run_server() {
   leave_game_env
   log "server mode"
+  store_qml=""
   rm -f "$RUN/hearth-server-mode-failed" "$RUN/hearth-server-dash-failed" "$RUN/hearth-server-dash-up"
   why="$(server_cant_reason)"
   if [ -n "$why" ]; then server_failed "$why"; return 0; fi
@@ -1898,7 +1899,18 @@ run_server() {
     HEARTH_SERVER_MODE=1 HEARTH_SERVER_APP="$SERVER_APP" HEARTH_SERVER_HELPER="$SERVER_HELPER" HEARTH_SERVER_LOG="$SERVER_LOG" \
       "$SERVER_CAGE" -s -- sh "$SERVER_CAGE_RUN" >>"$SERVER_LOG" 2>&1 &
   else
-    HEARTH_SERVER_MODE=1 HEARTH_SERVER_QML="$SERVER_QML" HEARTH_SERVER_LOG="$SERVER_LOG" labwc -C "$SERVER_LABWC" >>"$SERVER_LOG" 2>&1 &
+    # The dashboard from the Hearth Store's Mantel when there's one that may be used (hearth-part: signed, made for this
+    # Hearth OS, not failed): Server mode's pages come as Mantel updates. It must say it's up like the built-in one; if
+    # it doesn't, it's marked failed and Server mode starts again at once with the built-in dashboard (red flag 2).
+    sqml="$SERVER_QML"; store_qml=""
+    if [ -z "${HEARTH_SERVER_QML:-}" ] && [ -z "${SERVER_STORE_RETRY:-}" ] && [ -x "$HEARTH_PART_TOOL" ]; then
+      spick=$("$HEARTH_PART_TOOL" path mantel "$SHARE/desktop/shell" 2>/dev/null) || spick=""
+      if [ -n "$spick" ] && [ "$spick" != "$SHARE/desktop/shell" ] && [ -f "$spick/server-mode.qml" ]; then
+        store_qml="$spick/server-mode.qml"; sqml="$store_qml"
+        log "server mode: the dashboard from the Hearth Store's Mantel ($spick)"
+      fi
+    fi
+    HEARTH_SERVER_MODE=1 HEARTH_SERVER_QML="$sqml" HEARTH_SERVER_LOG="$SERVER_LOG" labwc -C "$SERVER_LABWC" >>"$SERVER_LOG" 2>&1 &
   fi
   lpid=$!
   # The dashboard must say it's up (server-mode.qml writes $RUN/hearth-server-dash-up) within SERVER_UP_SECS, or labwc is
@@ -1923,6 +1935,22 @@ run_server() {
   server_helper leaving >/dev/null
   ran=$(( $(date +%s) - started ))
   next_now="$(cat "$NEXT" 2>/dev/null)"
+  # The Store's dashboard: good once it lasted or you switched from it; failed when it never came up or closed at once
+  # (then the built-in one, now).
+  if [ -n "${store_qml:-}" ]; then
+    case "$next_now" in
+      game|steam|desktop|server|logout|hearth|steamgame) "$HEARTH_PART_TOOL" ok mantel >/dev/null 2>&1 ;;
+      *)
+        if [ -s "$RUN/hearth-server-dash-failed" ] || [ "$ran" -lt 20 ]; then
+          "$HEARTH_PART_TOOL" failed mantel >/dev/null 2>&1
+          log "server mode: the Store's dashboard didn't come up; the built-in one"
+          [ -f "$SV_FAILS" ] && { sed '$d' "$SV_FAILS" >"$SV_FAILS.new" && mv -f "$SV_FAILS.new" "$SV_FAILS"; }
+          SERVER_STORE_RETRY=1 run_server
+          return 0
+        fi ;;
+    esac
+    [ "$ran" -ge "$SERVER_GOOD_SECS" ] && "$HEARTH_PART_TOOL" ok mantel >/dev/null 2>&1
+  fi
   case "$next_now" in
     game|steam|desktop|server|logout|hearth|steamgame)
       log "server mode ended (code $rc); $next_now asked for"

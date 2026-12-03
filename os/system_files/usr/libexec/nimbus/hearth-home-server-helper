@@ -19,8 +19,8 @@ Storage's shares in /etc/samba/hearth-storage.conf, the home server's in /etc/sa
   smb-password          your Samba password, one line on stdin (straight to smbpasswd, never kept or logged)
   drives                every drive: size, model, space, SMART health and temperature (smartctl), which is the system's
   format-plan DEV       what formatting DEV would do, the drive's name and size to confirm, and its token
-  format                JSON on stdin {"device","use": "storage"|"backup"|"mirror","label","token","confirm1": true,
-                        "confirm2": "<the drive's name · size, as format-plan gave it>","target" (mirror),"dryRun"}
+  format                JSON on stdin {"device","use": "storage"|"backup"|"mirror"|"grow","label","token","confirm1": true,
+                        "confirm2": "<the drive's name · size, as format-plan gave it>","target" (mirror, grow),"dryRun"}
   snapshot run          the timer: take the snapshots that are due and drop the ones past their keep counts
                         (waits while you play when Light mode is on)
   tailscale start|stop  tailscaled now (not at boot), and you as its operator so Settings can sign in and change it
@@ -919,7 +919,7 @@ def recycle_empty(plan, now):
 # ------------------------------------------------------------------ drives
 
 def lsblk():
-    code, out = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,SIZE,TYPE,MODEL,SERIAL,TRAN,ROTA,RM,FSTYPE,LABEL,UUID,MOUNTPOINTS,WWN'], timeout=20)
+    code, out = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,SIZE,TYPE,MODEL,SERIAL,TRAN,ROTA,RM,FSTYPE,LABEL,UUID,MOUNTPOINTS,WWN,HCTL'], timeout=20)
     try:
         return json.loads(out).get('blockdevices') or [] if code == 0 else []
     except ValueError:
@@ -955,6 +955,8 @@ def smart_read(j):
             aid, raw = int(a.get('id')), int((a.get('raw') or {}).get('value') or 0)
         except (TypeError, ValueError):
             continue
+        if aid == 5:
+            out['moved'] = raw          # Server mode › Drives: how many it moved this month comes from this
         if aid in ATA_WEAR and raw > 0:
             out['signs'].append('%d %s' % (raw, ATA_WEAR[aid]))
     nv = j.get('nvme_smart_health_information_log') or {}
@@ -976,6 +978,18 @@ def smart_read(j):
     elif out['signs']:
         out['level'] = 'watch'
     return out
+
+
+def port_text(d):
+    """Where it's plugged in, in words: "USB", "NVMe" or "SATA 5" (the controller's port, counted from 1)."""
+    if d.get('tran') == 'usb':
+        return 'USB'
+    if d.get('tran') == 'nvme' or str(d.get('name', '')).startswith('nvme'):
+        return 'NVMe'
+    h = str(d.get('hctl') or '').split(':')
+    if d.get('tran') == 'sata' and h and h[0].isdigit():
+        return 'SATA %d' % (int(h[0]) + 1)
+    return (d.get('tran') or '').upper()
 
 
 def size_text(n):
@@ -1033,7 +1047,9 @@ def drives():
                     'sizeText': size_text(int(d.get('size') or 0)), 'kind': 'NVMe' if d.get('tran') == 'nvme' or d.get('name', '').startswith('nvme') else ('HDD' if d.get('rota') in (True, 1, '1') else 'SSD'),
                     'usb': d.get('tran') == 'usb', 'removable': d.get('rm') in (True, 1, '1'), 'system': d.get('name') in sysd,
                     'mounts': mounts, 'used': used, 'total': total, 'fs': fs, 'empty': not (d.get('children') or d.get('fstype')),
-                    'smart': smart(d.get('path')), 'confirm': confirm_text(d), 'token': token(d)})
+                    'smart': smart(d.get('path')), 'confirm': confirm_text(d), 'token': token(d),
+                    'parts': [d.get('name')] + [c.get('name') for c in (d.get('children') or []) if c.get('name')],
+                    'port': port_text(d)})
     health_record(out)
     return {'ok': True, 'drives': out}
 
@@ -1041,13 +1057,28 @@ def drives():
 DRIVE_HEALTH = '/var/lib/hearth/home-server-drives.json'    # 1.13: each drive's health, for Server mode's tile (0644)
 
 
-def health_record(drives_list, now=None):
-    """What Server mode's Drive health tile shows: names, sizes, kinds and their self-check, never what's on them."""
-    rec = {'at': int(time.time() if now is None else now),
-           'drives': [{'model': d['model'], 'sizeText': d['sizeText'], 'kind': d['kind'], 'system': d['system'], 'usb': d['usb'],
-                       'smart': d['smart']} for d in drives_list]}
+def health_record(drives_list, now=None, path=None):
+    """What Server mode's Drives page shows: names, sizes, kinds, their self-check and how many worn spots each moved
+    this month (from the count at the month's first look), never what's on them."""
+    now = time.time() if now is None else now
+    month = time.strftime('%Y-%m', time.localtime(now))
     try:
-        write(DRIVE_HEALTH, json.dumps(rec) + '\n', 0o644)
+        prev = json.load(open(path or DRIVE_HEALTH))
+    except (OSError, ValueError):
+        prev = {}
+    base = prev.get('monthStart') if isinstance(prev.get('monthStart'), dict) and prev.get('month') == month else {}
+    rows = []
+    for d in drives_list:
+        sm = d['smart'] or {}
+        moved = sm.get('moved') if isinstance(sm.get('moved'), int) else None
+        if moved is not None and d['token'] not in base:
+            base[d['token']] = moved
+        rows.append({'model': d['model'], 'sizeText': d['sizeText'], 'kind': d['kind'], 'system': d['system'], 'usb': d['usb'],
+                     'smart': d['smart'], 'token': d['token'], 'parts': d.get('parts') or [],
+                     'movedMonth': (moved - base[d['token']]) if moved is not None else None})
+    rec = {'at': int(now), 'month': month, 'monthStart': base, 'drives': rows}
+    try:
+        write(path or DRIVE_HEALTH, json.dumps(rec) + '\n', 0o644)
     except OSError:
         pass
 
@@ -1077,22 +1108,25 @@ def format_plan(dev, use='storage', label='', target='', user='', d=None, sys_di
     if mounts_of(d):
         plan.update(canFormat=False, why='It\'s in use (%s). Eject it in Hearth Files first' % ', '.join(mounts_of(d)[:3]))
         return plan
-    if use not in ('storage', 'backup', 'mirror'):
-        raise Fail('use it as storage, backup or mirror')
-    if use == 'mirror':
+    if use not in ('storage', 'backup', 'mirror', 'grow'):
+        raise Fail('use it as storage, backup, mirror or more space')
+    if use in ('mirror', 'grow'):
         if not isinstance(target, str) or not target.startswith(('/mnt/', '/var/mnt/')) or not PATH_RE.fullmatch(target):
-            plan.update(canFormat=False, why='Pick the drive to mirror: one Hearth set up (under /mnt)')
+            plan.update(canFormat=False, why='Pick the pool to add it to: a drive Hearth set up (under /mnt)')
             return plan
         m = mount_info(target)
         if m['fstype'] != 'btrfs' or m['target'] != os.path.realpath(target):
-            plan.update(canFormat=False, why='Mirroring needs a btrfs drive Hearth set up as more storage')
+            plan.update(canFormat=False, why='This needs a btrfs drive Hearth set up as more storage')
             return plan
         if disks_of(m['source']) & disks:
-            plan.update(canFormat=False, why='The system drive is never mirrored')
+            plan.update(canFormat=False, why='The system drive is never mirrored or added to')
             return plan
-        plan['steps'] = [['wipefs', '-a', dev], ['btrfs', 'device', 'add', '-f', dev, m['target']],
-                         ['systemd-run', '--unit=hearth-home-server-mirror', '--property=IOSchedulingClass=idle', '--property=Nice=19',
-                          'btrfs', 'balance', 'start', '-dconvert=raid1', '-mconvert=raid1', m['target']]]
+        plan['steps'] = [['wipefs', '-a', dev], ['btrfs', 'device', 'add', '-f', dev, m['target']]]
+        if use == 'mirror':
+            plan['steps'].append(['systemd-run', '--unit=hearth-home-server-mirror', '--property=IOSchedulingClass=idle', '--property=Nice=19',
+                                  'btrfs', 'balance', 'start', '-dconvert=raid1', '-mconvert=raid1', m['target']])
+        # More space ('grow'): the drive joins the pool as it is (mirrored like the rest when the pool is mirrored);
+        # nothing on the pool moves, new files use the new space.
         plan['target'] = m['target']
         return plan
     if not LABEL_RE.fullmatch(label or ''):
@@ -3004,6 +3038,7 @@ def jellyfin_dropin(user, ts_only):
     d = JELLYFIN_DATA
     lines = ['# Hearth home server: the media server (hearth-home-server-helper). Settings › Home server › Services.', '[Service]',
              'User=%s' % user,
+             'IPAccounting=yes',      # Server mode › Away from home: how fast it sends (its own byte counts, nothing else)
              'ExecStart=',
              'ExecStart=%s/jellyfin/jellyfin/jellyfin --datadir %s/data --configdir %s/config --cachedir %s/cache --logdir %s/log '
              '--webdir %s/jellyfin/jellyfin/jellyfin-web --ffmpeg /usr/bin/ffmpeg' % (APPS_DIR, d, d, d, d, APPS_DIR)]

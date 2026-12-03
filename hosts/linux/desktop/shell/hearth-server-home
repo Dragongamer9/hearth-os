@@ -1,0 +1,753 @@
+#!/usr/bin/python3
+"""hearth-server-home: Server mode's home-server pages (docs/SERVER-MODE.md "Home server pages"; approved mockups
+docs/mockups/home-server, checklist docs/mockups/checklists/home-server.md): Server apps, Drives, Photo backup, Sharing
+and Away from home, and their dashboard tiles. It reads what Hearth's own helpers already keep (hearth-server-apps,
+hearth-home-server and its root helper's drive record, hearth-briefcase, Tailscale) and adds nothing of its own except
+Server mode's few choices for these pages (~/.config/nimbus/server-home.json, through hearth_settings_io: only the key
+you change, atomic, .bak, merged; defaults filled in when read, never saved).
+
+  hearth-server-home view apps|drives|photos|sharing|away     one page's JSON
+  hearth-server-home tiles                                    the five tiles' JSON (for hearth-server-mode dash)
+  hearth-server-home phone-code                               the QR for "Add phone" (Immich's address on Tailscale)
+  hearth-server-home device-code                              the QR for "Add a device" (Tailscale's page for the phone)
+  hearth-server-home app-code ID                              the QR for an app's address (Open on Server apps)
+  hearth-server-home lock | unlock                            the locked folder (password on stdin for unlock)
+  hearth-server-home locked-setup                             make the locked folder (password on stdin)
+  hearth-server-home share ID on|off                          a shared folder on or off
+  hearth-server-home link-new                                 JSON on stdin {path, for, days, max, password, upload}
+  hearth-server-home link-stop ID
+  hearth-server-home drive-setup                              JSON on stdin {device, use: grow|safe|apps|own, step: plan|do, confirm}
+  hearth-server-home set KEY VALUE                            Server mode's own choices for these pages
+
+Nothing here runs at start-up, and nothing here is needed for Server mode to come up: a page whose helper fails says so
+and the dashboard carries on.
+"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import hearth_settings_io as sio  # noqa: E402
+
+HOME = os.path.expanduser('~')
+CONFIG_HOME = os.environ.get('XDG_CONFIG_HOME') or os.path.join(HOME, '.config')
+RUN = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-server-home')
+SETTINGS = os.path.join(CONFIG_HOME, 'nimbus', 'server-home.json')
+DRIVE_HEALTH = os.environ.get('HEARTH_DRIVE_HEALTH', '/var/lib/hearth/home-server-drives.json')
+SYS_BTRFS = os.environ.get('HEARTH_SYS_BTRFS', '/sys/fs/btrfs')
+DEFAULTS = {
+    'pool': '',                  # the pool's folder (a Hearth btrfs drive under /var/mnt); empty: the biggest one
+    'locked': '~/Private',       # the locked folder (a locked Briefcase)
+    'secondCopy': False,         # Photo backup › Keep safe: a second copy of the photos on Hearth Storage
+}
+
+
+class Fail(Exception):
+    pass
+
+
+def load_mod(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    spec = importlib.util.spec_from_loader(name, loader)
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    return m
+
+
+_MODS = {}
+
+
+def apps_mod():
+    if 'apps' not in _MODS:
+        _MODS['apps'] = load_mod('hearth_server_apps', os.path.join(HERE, 'hearth-server-apps'))
+        _MODS['apps'].store_merge_once()
+    return _MODS['apps']
+
+
+def hs_mod():
+    if 'hs' not in _MODS:
+        _MODS['hs'] = load_mod('hearth_home_server', os.path.join(HERE, 'hearth-home-server'))
+    return _MODS['hs']
+
+
+def run(args, timeout=30, inp=None):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, input=inp)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, '', str(e)
+
+
+def settings():
+    raw = sio.load_json(SETTINGS, {}) if os.path.exists(SETTINGS) else {}
+    return sio.with_defaults(raw if isinstance(raw, dict) else {}, DEFAULTS)
+
+
+def set_key(key, value):
+    if key not in DEFAULTS:
+        raise Fail('not one of these pages\' settings: ' + key[:30])
+    if isinstance(DEFAULTS[key], bool):
+        if value not in ('on', 'off'):
+            raise Fail('on or off')
+        value = value == 'on'
+    elif key == 'pool' and value and not (value.startswith(('/var/mnt/', '/mnt/')) and os.path.ismount(value)):
+        raise Fail('the pool is a drive Hearth set up (under /mnt)')
+    elif key == 'locked' and not (value.startswith('~/') and '..' not in value.split('/')):
+        raise Fail('a folder in your Home')
+    if settings()[key] != value:
+        sio.update_json(SETTINGS, lambda d: d.__setitem__(key, value))
+    return {'ok': True}
+
+
+def cached(name, secs, fn):
+    """fn() at most every secs seconds (its last answer kept in the runtime folder, for the page's 5-second looks)."""
+    p = os.path.join(RUN, name + '.json')
+    try:
+        if time.time() - os.stat(p).st_mtime < secs:
+            with open(p) as f:
+                return json.load(f)
+    except (OSError, ValueError):
+        pass
+    v = fn()
+    try:
+        os.makedirs(RUN, mode=0o700, exist_ok=True)
+        with open(p + '.tmp', 'w') as f:
+            json.dump(v, f)
+        os.replace(p + '.tmp', p)
+    except OSError:
+        pass
+    return v
+
+
+def size_text(n):
+    if not n:
+        return '0 GB'
+    for unit, f in (('TB', 1e12), ('GB', 1e9), ('MB', 1e6)):
+        if n >= f:
+            v = n / f
+            return ('%.1f' % v).rstrip('0').rstrip('.') + ' ' + unit
+    return '%d B' % n
+
+
+def clock(t):
+    lt = time.localtime(t)
+    return time.strftime('%I:%M %p', lt).lstrip('0')
+
+
+# ------------------------------------------------------------------ 2. Server apps
+
+def view_apps():
+    m = apps_mod()
+    lst = cached('apps', 20, m.list_apps)
+    apps = lst.get('apps') or []
+    run_ = [a for a in apps if a.get('running')]
+    return {'apps': apps, 'kinds': lst.get('kinds') or [], 'podman': lst.get('podman'), 'tailscale': lst.get('tailscale'),
+            'running': len(run_), 'installed': sum(1 for a in apps if a.get('installed')),
+            'updates': [a['name'] for a in apps if a.get('update')]}
+
+
+def hearth_will(a):
+    """Board 2's "Hearth will:" line for an app: what one press sets up."""
+    bits = []
+    folder = next((o['value'] for o in a.get('opts') or [] if o.get('folder')), '')
+    bits.append('make %s' % (('<b>%s</b>' % folder.replace('~/', '')) if folder else 'its own folder in Server apps'))
+    bits.append('open it on Tailscale only (not the internet)' if a.get('defaultReach') == 'tailscale'
+                else 'open it on your home network and Tailscale (not the internet)')
+    if a.get('autoPassword'):
+        bits.append('make its account with your name and a password it shows you')
+    bits.append('back up its settings every night with the rest')
+    return 'Hearth will: ' + ', '.join(bits[:-1]) + ', and ' + bits[-1] + '.'
+
+
+# ------------------------------------------------------------------ 3. Drives
+
+def btrfs_pools(mountinfo='/proc/self/mountinfo'):
+    """Every btrfs drive Hearth set up (mounted under /var/mnt or /mnt), from sysfs: no root needed."""
+    mounts = {}
+    try:
+        for line in open(mountinfo):
+            f = line.split()
+            i = f.index('-')
+            if f[i + 1] == 'btrfs' and f[4].startswith(('/var/mnt/', '/mnt/')):
+                mounts.setdefault(f[i + 2], f[4])
+    except (OSError, ValueError):
+        pass
+    pools = []
+    try:
+        uuids = os.listdir(SYS_BTRFS)
+    except OSError:
+        uuids = []
+    for u in uuids:
+        base = os.path.join(SYS_BTRFS, u)
+        if not os.path.isdir(os.path.join(base, 'devices')):
+            continue
+        devs = sorted(os.listdir(os.path.join(base, 'devices')))
+        mnt = next((mounts[s] for s in mounts if os.path.basename(s) in devs), '')
+        if not mnt:
+            continue
+        try:
+            label = open(os.path.join(base, 'label')).read().strip()
+        except OSError:
+            label = ''
+        try:
+            prof = sorted(os.listdir(os.path.join(base, 'allocation', 'data')))
+            prof = [p for p in prof if os.path.isdir(os.path.join(base, 'allocation', 'data', p))]
+        except OSError:
+            prof = []
+        st = os.statvfs(mnt)
+        mirrored = any(p.startswith(('raid1', 'raid10')) for p in prof)
+        pools.append({'uuid': u, 'label': label or os.path.basename(mnt), 'mount': mnt, 'devices': devs,
+                      'mirrored': mirrored, 'profile': prof[0] if len(prof) == 1 else ','.join(prof),
+                      'total': st.f_blocks * st.f_frsize, 'free': st.f_bavail * st.f_frsize,
+                      'used': (st.f_blocks - st.f_bfree) * st.f_frsize})
+    pools.sort(key=lambda p: -p['total'])
+    return pools
+
+
+def pool_kind(p):
+    n = len(p['devices'])
+    if p['mirrored']:
+        return 'mirrored in pairs (safe if one drive in a pair dies)' if n > 2 else 'mirrored (safe if one drive dies)'
+    return 'one drive' if n == 1 else 'more space, not mirrored'
+
+
+def lsblk():
+    code, out, _ = run(['lsblk', '-J', '-b', '-o', 'NAME,PATH,SIZE,TYPE,MODEL,TRAN,ROTA,RM,FSTYPE,MOUNTPOINTS,HCTL'], 20)
+    try:
+        return json.loads(out).get('blockdevices') or [] if code == 0 else []
+    except ValueError:
+        return []
+
+
+def view_drives():
+    s = settings()
+    pools = btrfs_pools()
+    pool = next((p for p in pools if p['mount'] == s['pool']), pools[0] if pools else None)
+    try:
+        rec = json.load(open(DRIVE_HEALTH))
+    except (OSError, ValueError):
+        rec = {}
+    health = rec.get('drives') or []
+    in_pool = set(pool['devices']) if pool else set()
+    drives = []
+    for i, d in enumerate([h for h in health if not h.get('system')]):
+        sm = d.get('smart') or {}
+        lvl = sm.get('level') or 'unknown'
+        drives.append({'name': d.get('model') or 'Drive', 'sizeText': d.get('sizeText') or '', 'kind': d.get('kind') or '',
+                       'level': lvl, 'chip': {'failing': 'Failing', 'watch': 'Watch it', 'ok': 'Healthy'}.get(lvl, 'No data'),
+                       'temp': sm.get('temp'), 'movedMonth': d.get('movedMonth'), 'signs': sm.get('signs') or [],
+                       'inPool': bool(set(d.get('parts') or []) & in_pool)})
+    pooled = [d for d in drives if d['inPool']] or drives
+    for i, d in enumerate(pooled):
+        d['title'] = 'Drive %d' % (i + 1)
+    warn = []
+    for d in pooled:
+        if d['level'] == 'failing':
+            warn.append('%s is failing its health check: copy what\'s on it now. Hearth checks it every night.' % d['title'])
+        elif d['level'] == 'watch':
+            mv = d['movedMonth']
+            why = ('moved %d worn spots to spare ones this month' % mv) if isinstance(mv, int) and mv > 0 else ', '.join(d['signs'][:2])
+            warn.append('%s %s. Still fine, but it may wear out sooner: Hearth checks it every night and tells you first.' % (d['title'], why))
+    # A new drive: a whole disk with nothing on it, not the system's, not in the pool.
+    new = None
+    for d in lsblk():
+        if d.get('type') != 'disk' or str(d.get('name', '')).startswith(('loop', 'zram', 'sr', 'ram')):
+            continue
+        if d.get('children') or d.get('fstype') or any(d.get('mountpoints') or []) or d.get('rm') in (True, 1, '1'):
+            continue
+        port = 'USB' if d.get('tran') == 'usb' else 'NVMe' if d.get('tran') == 'nvme' else \
+            ('SATA %d' % (int(str(d.get('hctl')).split(':')[0]) + 1) if d.get('tran') == 'sata' and str(d.get('hctl') or '').split(':')[0].isdigit() else '')
+        new = {'device': d.get('path'), 'name': (d.get('model') or '').strip() or 'A drive', 'sizeText': size_text(int(d.get('size') or 0)),
+               'port': port, 'kind': 'SSD' if d.get('rota') in (False, 0, '0') else 'HDD'}
+        break
+    usage = []
+    if pool:
+        usage = pool_usage(pool)
+    return {'pool': pool and dict(pool, kindText=pool_kind(pool), count=len(pool['devices'])), 'pools': pools,
+            'drives': pooled, 'warnings': warn, 'checked': rec.get('at') or 0, 'checkedText': clock(rec['at']) if rec.get('at') else '',
+            'new': new, 'usage': usage,
+            'level': 'failing' if any(d['level'] == 'failing' for d in pooled) else 'watch' if any(d['level'] == 'watch' for d in pooled) else 'ok'}
+
+
+def pool_usage(pool):
+    """What uses the pool: its top folders that matter (Media, Photos, Games, Server apps), counted at most hourly."""
+    want = []
+    for name in sorted(os.listdir(pool['mount'])) if os.path.isdir(pool['mount']) else []:
+        p = os.path.join(pool['mount'], name)
+        if os.path.isdir(p) and not name.startswith('.'):
+            want.append(p)
+    sizes = apps_mod().du_sizes(want[:12])
+    rows = [{'name': os.path.basename(p), 'bytes': sizes.get(p)} for p in want[:12] if sizes.get(p)]
+    rows.sort(key=lambda r: -r['bytes'])
+    return [dict(r, text=size_text(r['bytes'])) for r in rows[:4]]
+
+
+USES = {'grow': 'More space', 'safe': 'Safe copy', 'apps': 'Fast drive for apps', 'own': 'Its own drive'}
+
+
+def drive_letter(pools):
+    """The letter Hearth Files gives the next drive (C: is Hearth OS, then each data drive in turn)."""
+    return chr(ord('D') + len(pools)) + ':'
+
+
+def drive_setup(req):
+    """Board 3's Add a drive. step "plan": what it would do and what to confirm (the root helper's format-plan, which
+    refuses the system drive and any drive in use); step "do" with the same confirm text: it's done. A drive with
+    anything on it is never offered here (only empty ones), and the root helper still asks for both confirmations."""
+    if not isinstance(req, dict) or req.get('use') not in USES:
+        raise Fail('pick More space, Safe copy, Fast drive for apps or Its own drive')
+    dev = req.get('device') or ''
+    nd = view_drives()
+    if not nd['new'] or nd['new']['device'] != dev:
+        raise Fail('That drive isn\'t here anymore, or it has something on it now')
+    pool = nd['pool']
+    use, label, target = 'storage', '', ''
+    if req['use'] == 'grow':
+        if not pool:
+            raise Fail('There\'s no pool to add it to yet: pick Safe copy or Its own drive to start one')
+        use, target = 'grow', pool['mount']
+    elif req['use'] == 'safe':
+        if pool:
+            use, target = 'mirror', pool['mount']
+        else:
+            label = 'Everything'
+    elif req['use'] == 'apps':
+        label = 'Apps'
+    else:
+        taken = {p['label'] for p in nd['pools']}
+        label = next('Drive-%s' % c for c in 'EFGHIJKLMNOPQRSTUVWXYZ' if 'Drive-%s' % c not in taken)
+    hs = hs_mod()
+    plan = hs.root(['format-plan', dev])
+    if req.get('step') != 'do':
+        return {'ok': True, 'confirm': plan.get('confirm'), 'canFormat': plan.get('canFormat'), 'why': plan.get('why') or '',
+                'use': req['use'], 'what': USES[req['use']], 'device': dev}
+    if req.get('confirm') != plan.get('confirm'):
+        raise Fail('That isn\'t the drive you picked: press Set it up again')
+    res = hs.root(['format'], json.dumps({'device': dev, 'use': use, 'label': label, 'target': target, 'token': plan['token'],
+                                          'confirm1': True, 'confirm2': plan['confirm']}))
+    if req['use'] == 'safe' and not pool:
+        mnt = res.get('mount') or ''
+        if mnt:
+            set_key('pool', mnt)
+    if req['use'] == 'apps' and res.get('mount'):
+        apps_mod().set_data_root(os.path.join(res['mount'], 'Server apps'))
+    return {'ok': True, 'done': True, 'what': USES[req['use']]}
+
+
+# ------------------------------------------------------------------ 4. Photo backup (Immich)
+
+IMMICH_SQL = (
+    "select coalesce(a.\"deviceId\", ''), count(*) filter (where a.type = 'IMAGE'), count(*) filter (where a.type = 'VIDEO'), "
+    "count(*) filter (where a.\"createdAt\" >= date_trunc('day', now())), extract(epoch from max(a.\"createdAt\"))::bigint "
+    "from {t} a where a.\"deletedAt\" is null group by 1 order by 5 desc nulls last;")
+IMMICH_SESSIONS = "select \"deviceOS\", \"deviceType\", extract(epoch from \"updatedAt\")::bigint from session order by 3 desc limit 20;"
+
+
+def immich_rows():
+    """Each phone's counts from Immich's own database (inside its pod, as its own user): no keys, nothing changed."""
+    for t in ('asset', 'assets'):
+        code, out, _ = run(['podman', 'exec', 'hearth-app-immich-db', 'psql', '-U', 'immich', '-d', 'immich', '-At', '-F', '\t',
+                            '-c', IMMICH_SQL.format(t=t)], 20)
+        if code == 0:
+            rows = []
+            for line in out.splitlines():
+                f = line.split('\t')
+                if len(f) == 5:
+                    try:
+                        rows.append({'device': f[0], 'photos': int(f[1]), 'videos': int(f[2]), 'today': int(f[3]),
+                                     'last': int(f[4] or 0)})
+                    except ValueError:
+                        pass
+            return rows
+    return None
+
+
+def view_photos():
+    m = apps_mod()
+    lst = cached('apps', 20, m.list_apps)
+    im = next((a for a in lst.get('apps') or [] if a['id'] == 'immich'), None)
+    out = {'installed': bool(im and im.get('installed')), 'running': bool(im and im.get('running')), 'phones': [], 'today': [],
+           'secondCopy': settings()['secondCopy'], 'addresses': (im or {}).get('addresses') or []}
+    if not out['running']:
+        return out
+    rows = cached('immich', 60, immich_rows) or []
+    try:
+        lib = m.data_dir('immich', 'library')
+    except Exception:
+        lib = ''
+    out['photos'] = sum(r['photos'] for r in rows)
+    out['videos'] = sum(r['videos'] for r in rows)
+    out['todayCount'] = sum(r['today'] for r in rows)
+    out['bytes'] = (m.du_sizes([lib]) or {}).get(lib) if lib else None
+    out['bytesText'] = size_text(out['bytes']) if out['bytes'] else ''
+    code, sess, _ = run(['podman', 'exec', 'hearth-app-immich-db', 'psql', '-U', 'immich', '-d', 'immich', '-At', '-F', '\t', '-c', IMMICH_SESSIONS], 20)
+    names = [l.split('\t') for l in sess.splitlines()] if code == 0 else []
+    for i, r in enumerate(rows[:6]):
+        nm = names[i] if i < len(names) and len(names[i]) == 3 else None
+        label = ('%s (%s)' % (nm[1], nm[0])) if nm and nm[1] else (nm[0] if nm else 'Phone %d' % (i + 1))
+        out['phones'].append({'name': label, 'last': r['last'], 'lastText': clock(r['last']) if r['last'] else '', 'today': r['today'],
+                              'backing': bool(r['last'] and time.time() - r['last'] < 3 * 86400)})
+    # Today's newest pictures: Immich's own small previews (thumbs), straight from its folder.
+    thumbs = os.path.join(lib, 'thumbs') if lib else ''
+    newest = []
+    if thumbs and os.path.isdir(thumbs):
+        cut = time.time() - 86400
+        for root, _, files in os.walk(thumbs):
+            for f in files:
+                if f.endswith(('-preview.jpeg', '-preview.webp', '_preview.jpeg', '_preview.webp', '.webp', '.jpeg')) and 'thumbnail' not in f:
+                    p = os.path.join(root, f)
+                    try:
+                        t = os.stat(p).st_mtime
+                    except OSError:
+                        continue
+                    if t >= cut:
+                        newest.append((t, p))
+        newest.sort(reverse=True)
+    out['today'] = [p for _, p in newest[:8]]
+    return out
+
+
+# ------------------------------------------------------------------ 5. Sharing
+
+def view_sharing():
+    hs = hs_mod()
+    data = hs.load()
+    host = socket.gethostname().split('.')[0]
+    people = {p.get('name'): p for p in data.get('people') or [] if isinstance(p, dict)}
+    shares = []
+    for s in data.get('shares') or []:
+        if not isinstance(s, dict):
+            continue
+        acc = s.get('people') if isinstance(s.get('people'), dict) else {}
+        who = [n for n, a in acc.items() if a in ('read', 'write')]
+        write = bool(s.get('write'))
+        if who:
+            line = 'You and %s · %s' % (', '.join(who[:2]), 'read and write' if write or any(acc.get(n) == 'write' for n in who) else 'read')
+            chip = 'Read and write' if write else 'Read'
+        elif s.get('reach') == 'none' or s.get('private'):
+            line, chip = 'Only you', 'Only you'
+        else:
+            line = 'Everyone at home can %s · \\\\%s\\%s' % ('read and write' if write else 'read', host, s.get('name'))
+            chip = 'Read and write' if write else 'Read'
+        if s.get('id') == 'scans' or os.path.basename(s.get('path') or '') == 'Scans':
+            line = 'Paperless puts letters here'
+        shares.append({'id': s.get('id'), 'name': s.get('name'), 'path': s.get('path') or '', 'line': line, 'chip': chip,
+                       'on': s.get('on', True) is not False})
+    ts_dns, ts_ip = hs.ts_name_ip()
+    try:
+        fv = hs.files_view()
+    except Exception:
+        fv = {'links': [], 'dropoff': {}}
+    now = time.time() * 1000
+    links = []
+    for l in fv.get('links') or []:
+        if l.get('expired') or l.get('used'):
+            continue
+        days = int((l['expires'] - now) // 86400000) + 1 if l.get('expires') else 0
+        if l.get('upload'):
+            chip = 'Upload on'
+        elif l.get('max'):
+            chip = '%d of %d' % (l.get('count', 0), l['max'])
+        elif days:
+            chip = 'Ends in %d day%s' % (days, '' if days == 1 else 's')
+        else:
+            chip = 'No end date'
+        bits = []
+        if l.get('expires'):
+            bits.append('ends ' + time.strftime('%b %-d', time.localtime(l['expires'] / 1000)))
+        elif l.get('max'):
+            bits.append('ends after %d downloads · %d so far' % (l['max'], l.get('count', 0)))
+        else:
+            bits.append('no end date')
+        if l.get('upload'):
+            bits.insert(0, 'can upload too')
+        if l.get('pw'):
+            bits.append('password')
+        if l.get('today'):
+            bits.append('opened %d time%s today' % (l['today'], '' if l['today'] == 1 else 's'))
+        url = (l.get('public') or (l.get('urls') or [''])[0])
+        links.append({'id': l.get('id'), 'name': l.get('for') or l.get('label'), 'url': url,
+                      'urlText': re.sub(r'^https?://', '', url), 'line': ' · '.join(bits), 'chip': chip, 'today': l.get('today', 0)})
+    locked = locked_view()
+    return {'shares': shares, 'links': links, 'dropoff': fv.get('dropoff') or {}, 'locked': locked,
+            'public': bool(fv.get('public')), 'tailscale': bool(ts_dns),
+            'counts': {'shares': len([x for x in shares if x['on']]), 'links': len(links), 'locked': 1 if locked.get('made') else 0}}
+
+
+def locked_path():
+    return os.path.expanduser(settings()['locked'])
+
+
+def briefcase(args, inp=None, timeout=60):
+    code, out, err = run([sys.executable, os.path.join(HERE, 'hearth-briefcase')] + args, timeout, inp)
+    last = (out.strip().splitlines() or [''])[-1]
+    try:
+        v = json.loads(last)
+    except ValueError:
+        v = {}
+    if code != 0:
+        raise Fail((v.get('error') if isinstance(v, dict) else '') or err.strip()[-200:] or 'That didn\'t work')
+    return v
+
+
+def locked_view():
+    p = locked_path()
+    v = {'path': p, 'name': os.path.basename(p), 'made': False, 'open': False}
+    if not os.path.isfile(os.path.join(p, '.briefcase.json')):
+        return v
+    try:
+        st = briefcase(['status', p], timeout=20)
+    except Fail:
+        return dict(v, made=True)
+    al = st.get('autolock') or {}
+    return dict(v, made=bool(st.get('locked')), open=bool(st.get('unlocked')), mount=st.get('mount') or '',
+                minutes=int(al.get('minutes') or 0), onSleep=al.get('onSleep', True) is not False, lockIn=st.get('lockIn'))
+
+
+def locked_setup(password):
+    p = locked_path()
+    if not os.path.isfile(os.path.join(p, '.briefcase.json')):
+        briefcase(['new', os.path.dirname(p), os.path.basename(p), '--ensure'])
+    briefcase(['customize', p, json.dumps({'autolock': {'minutes': 15, 'onSleep': True}})])
+    return briefcase(['lock-setup', p], password + '\n', 600)
+
+
+def link_new(req):
+    """A link for anyone (Sharing's + New link): the home server's link, plus "can upload too" (a page that takes files
+    into that folder) and its public address when sharing links to the internet is on (Tailscale Funnel)."""
+    if not isinstance(req, dict):
+        raise Fail('the request must be a JSON object')
+    return hs_mod().link_add(req)
+
+
+# ------------------------------------------------------------------ 6. Away from home
+
+def view_away():
+    hs = hs_mod()
+    try:
+        st = hs.ts_status()
+    except Exception:
+        st = {}
+    devs = []
+    for p in st.get('peers') or []:
+        last = p.get('lastSeen') or ''
+        devs.append({'name': p.get('name'), 'os': p.get('os'), 'online': p.get('online'), 'lastSeen': last,
+                     'ms': ping_ms(p)})
+    use = cached('usage', 4, apps_mod().usage)
+    return {'tailscale': st.get('state') == 'Running', 'installed': bool(st.get('installed')), 'devices': devs,
+            'usage': use, 'name': st.get('dns') or ''}
+
+
+def ping_ms(p):
+    """How quick each online device answers, from the last `tailscale ping` (done in the background, once a minute)."""
+    if not p.get('online') or not p.get('ips'):
+        return None
+    f = os.path.join(RUN, 'ping.json')
+    try:
+        d = json.load(open(f))
+    except (OSError, ValueError):
+        d = {}
+    ip = p['ips'][0]
+    e = d.get(ip) or {}
+    if time.time() - (e.get('at') or 0) > 60 and not e.get('busy'):
+        d[ip] = dict(e, busy=int(time.time()))
+        try:
+            os.makedirs(RUN, mode=0o700, exist_ok=True)
+            with open(f + '.tmp', 'w') as fh:
+                json.dump(d, fh)
+            os.replace(f + '.tmp', f)
+            subprocess.Popen([sys.executable, os.path.realpath(__file__), 'ping', ip], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+    return e.get('ms')
+
+
+def ping(ip):
+    code, out, _ = run(['tailscale', 'ping', '-c', '1', '--timeout', '5s', ip], 10)
+    m = re.search(r'in (\d+(?:\.\d+)?)ms', out)
+    f = os.path.join(RUN, 'ping.json')
+    with sio.locked(f):
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            d = {}
+        d[ip] = {'at': int(time.time()), 'ms': round(float(m.group(1))) if m else None}
+        with open(f + '.tmp', 'w') as fh:
+            json.dump(d, fh)
+        os.replace(f + '.tmp', f)
+    return {'ok': True}
+
+
+def qr(text, name):
+    """A QR code as a PNG in the runtime folder (qrencode), for the page to show."""
+    if not shutil.which('qrencode'):
+        raise Fail('qrencode isn\'t on this PC')
+    os.makedirs(RUN, mode=0o700, exist_ok=True)
+    p = os.path.join(RUN, name + '.png')
+    code, _, err = run(['qrencode', '-s', '8', '-m', '2', '-o', p, text], 10)
+    if code != 0:
+        raise Fail('Couldn\'t draw the code: ' + err.strip()[-120:])
+    return {'png': p, 'text': text}
+
+
+def phone_code():
+    """Add phone: the Immich app's server address (this PC on Tailscale), as a code the Immich app can scan."""
+    im = view_photos()
+    if not im['running']:
+        raise Fail('Get Immich first (Server apps)')
+    addr = next((a for a in im['addresses'] if '100.' in a or '.ts.net' in a), (im['addresses'] or [''])[0])
+    if not addr:
+        raise Fail('Immich has no address yet')
+    return qr(addr, 'phone-code')
+
+
+def device_code():
+    """Add a device: the phone's camera opens Tailscale's page for that phone (the app, then a tap to sign in with the
+    same account as this PC); a Hearth device pairs by itself once it's on Tailscale with your account (Hearth Link).
+    No sign-in keys are made or kept here (they'd be secrets)."""
+    return qr('https://tailscale.com/download', 'device-code')
+
+
+# ------------------------------------------------------------------ the tiles (board 1)
+
+def tiles():
+    out = []
+    try:
+        a = view_apps()
+        names = [x['name'] for x in a['apps'] if x.get('running')]
+        out.append({'id': 'apps', 'title': 'Server apps', 'icon': 'grid',
+                    'engine': (', '.join(names[:3]) + (' and %d more' % (len(names) - 3) if len(names) > 3 else '')) or 'None running',
+                    'state': 'running' if names else 'off', 'chip': '%d running' % len(names) if names else 'Get some',
+                    'big': str(len(names)), 'unit': 'apps running' if len(names) != 1 else 'app running',
+                    'sub': ('%s has an update' % a['updates'][0]) if a['updates'] else 'All up to date', 'rows': [], 'actions': []})
+    except Exception as e:
+        out.append({'id': 'apps', 'title': 'Server apps', 'icon': 'grid', 'state': 'stopped', 'chip': 'Check', 'big': '—', 'unit': '', 'sub': str(e)[:80], 'rows': [], 'actions': []})
+    try:
+        d = view_drives()
+        p = d['pool']
+        lvl = d['level']
+        out.append({'id': 'drives', 'title': 'Drives', 'icon': 'drive',
+                    'engine': ('Pool “%s” · %s' % (p['label'], 'mirrored' if p['mirrored'] else 'one drive' if p['count'] == 1 else 'not mirrored')) if p else 'No pool yet',
+                    'state': 'warn' if lvl != 'ok' else 'running', 'chip': {'failing': 'Failing', 'watch': 'Watch'}.get(lvl, 'Healthy'),
+                    'big': size_text(p['used']).split(' ')[0] + ' ' + size_text(p['used']).split(' ')[1] if p else str(len(d['drives'])),
+                    'unit': ('of %s used' % size_text(p['total'])) if p else 'drives',
+                    'sub': '%d drives · %s%s' % (len(d['drives']), 'all healthy' if lvl == 'ok' else 'one needs you',
+                                                  (' · checked ' + d['checkedText']) if d['checkedText'] else ''), 'rows': [], 'actions': []})
+    except Exception as e:
+        out.append({'id': 'drives', 'title': 'Drives', 'icon': 'drive', 'state': 'stopped', 'chip': 'Check', 'big': '—', 'unit': '', 'sub': str(e)[:80], 'rows': [], 'actions': []})
+    try:
+        ph = view_photos()
+        phones = ph['phones']
+        out.append({'id': 'photos', 'title': 'Photo backup', 'icon': 'image',
+                    'engine': 'Immich · %d phone%s' % (len(phones), '' if len(phones) == 1 else 's') if ph['running'] else 'Immich · not on yet',
+                    'state': 'running' if ph['running'] else 'off', 'chip': 'Up to date' if ph['running'] else 'Off',
+                    'big': str(ph.get('todayCount', 0)) if ph['running'] else '—', 'unit': 'new today' if ph['running'] else 'Get Immich in Server apps',
+                    'sub': (' · '.join(x['name'] for x in phones[:2]) + (' · last at ' + phones[0]['lastText'] if phones and phones[0]['lastText'] else '')) if phones else '',
+                    'rows': [], 'actions': []})
+    except Exception as e:
+        out.append({'id': 'photos', 'title': 'Photo backup', 'icon': 'image', 'state': 'stopped', 'chip': 'Check', 'big': '—', 'unit': '', 'sub': str(e)[:80], 'rows': [], 'actions': []})
+    try:
+        sh = view_sharing()
+        top = max(sh['links'], key=lambda l: l['today'], default=None)
+        n = len(sh['links'])
+        out.append({'id': 'sharing', 'title': 'Sharing', 'icon': 'share', 'engine': 'Folders and links', 'state': 'running',
+                    'chip': '%d link%s' % (n, '' if n == 1 else 's'), 'big': str(n), 'unit': 'link shared' if n == 1 else 'links shared',
+                    'sub': ('“%s” opened %d time%s today' % (top['name'], top['today'], '' if top['today'] == 1 else 's')) if top and top['today'] else
+                           '%d shared folder%s' % (sh['counts']['shares'], '' if sh['counts']['shares'] == 1 else 's'), 'rows': [], 'actions': []})
+    except Exception as e:
+        out.append({'id': 'sharing', 'title': 'Sharing', 'icon': 'share', 'state': 'stopped', 'chip': 'Check', 'big': '—', 'unit': '', 'sub': str(e)[:80], 'rows': [], 'actions': []})
+    try:
+        aw = cached('away-tile', 30, lambda: {k: v for k, v in view_away().items() if k != 'usage'})
+        away = [x for x in aw['devices'] if x['online']]
+        out.append({'id': 'away', 'title': 'Away from home', 'icon': 'globe', 'engine': 'Hearth Link · Tailscale',
+                    'state': 'running' if aw['tailscale'] else 'off', 'chip': 'On' if aw['tailscale'] else 'Off',
+                    'big': str(len(away)), 'unit': 'device away' if len(away) == 1 else 'devices away',
+                    'sub': ' · '.join(x['name'] for x in away[:2]) if away else ('Nobody away right now' if aw['tailscale'] else 'Turn on Tailscale'),
+                    'rows': [], 'actions': []})
+    except Exception as e:
+        out.append({'id': 'away', 'title': 'Away from home', 'icon': 'globe', 'state': 'stopped', 'chip': 'Check', 'big': '—', 'unit': '', 'sub': str(e)[:80], 'rows': [], 'actions': []})
+    return out
+
+
+FIXTURE = os.environ.get('HEARTH_SERVER_HOME_FIXTURE', '')   # CI pictures and tests only: every page's data from a file
+
+
+def main(argv):
+    a = argv[1:]
+    inp = os.environ.get('HEARTH_INPUT', '')
+    if FIXTURE:
+        fx = json.load(open(FIXTURE))
+        if a[:1] == ['view'] and len(a) == 2:
+            return fx[a[1]]
+        if a == ['tiles']:
+            return fx['tiles']
+        if a[:1] == ['ping']:
+            return {'ok': True}
+        if a[0] in ('phone-code', 'device-code', 'app-code'):
+            return qr(fx.get('codes', {}).get(a[0], 'https://tailscale.com/download'), 'phone-code' if a[0] == 'phone-code' else a[0])
+        return {'ok': True}
+    if a[:1] == ['view'] and len(a) == 2:
+        fn = {'apps': view_apps, 'drives': view_drives, 'photos': view_photos, 'sharing': view_sharing, 'away': view_away}.get(a[1])
+        if not fn:
+            raise Fail('apps, drives, photos, sharing or away')
+        v = fn()
+        if a[1] == 'apps':
+            for x in v['apps']:
+                x['will'] = hearth_will(x)
+        return v
+    if a == ['tiles']:
+        return cached('tiles', 15, tiles)
+    if a == ['phone-code']:
+        return phone_code()
+    if a == ['device-code']:
+        return device_code()
+    if a[:1] == ['app-code'] and len(a) == 2:
+        app = next((x for x in view_apps()['apps'] if x['id'] == a[1]), None)
+        if not app or not app.get('addresses'):
+            raise Fail('It has no address yet: Get it and turn it on first')
+        return qr(app['addresses'][0], 'app-code')
+    if a[:1] == ['ping'] and len(a) == 2:
+        return ping(a[1])
+    if a == ['lock']:
+        return briefcase(['lock', locked_path()])
+    if a == ['unlock']:
+        return briefcase(['unlock', locked_path()], inp + '\n')
+    if a == ['locked-setup']:
+        return locked_setup(inp)
+    if a[:1] == ['share'] and len(a) == 3 and a[2] in ('on', 'off'):
+        hs_mod().share_set(a[1], 'on', a[2])
+        return {'ok': True}
+    if a == ['link-new']:
+        try:
+            req = json.loads(inp)
+        except ValueError:
+            raise Fail('the request must be JSON')
+        return link_new(req)
+    if a[:1] == ['link-stop'] and len(a) == 2:
+        return hs_mod().link_remove(a[1])
+    if a == ['drive-setup']:
+        try:
+            req = json.loads(inp)
+        except ValueError:
+            raise Fail('the request must be JSON')
+        return drive_setup(req)
+    if a[:1] == ['set'] and len(a) == 3:
+        return set_key(a[1], a[2])
+    raise Fail('view, tiles, phone-code, device-code, lock, unlock, share, link-new, link-stop, set')
+
+
+if __name__ == '__main__':
+    try:
+        print(json.dumps(main(sys.argv)))
+    except Fail as e:
+        print(json.dumps({'ok': False, 'error': str(e)}))
+        sys.exit(1)

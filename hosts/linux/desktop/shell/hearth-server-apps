@@ -21,6 +21,9 @@ settings, handed to Podman in a 0600 env file in your runtime folder (never on a
   hearth-server-apps list                    JSON: the catalog with installed, on, running, reach, addresses, options
   hearth-server-apps quick                   the apps that are on, in short (Server mode's dashboard, Hearth Link)
   hearth-server-apps install ID | update ID  pull its images (in its own transient unit of yours, at low priority)
+  hearth-server-apps get ID                  Server mode's one press: install, then turn it on when it's downloaded
+  hearth-server-apps usage                   what each running server app uses (processor, memory, disk, network)
+  hearth-server-apps app ID restart|pause|unpause | memory ID SIZE|none     Server mode's Away from home page
   hearth-server-apps set ID on|off           on needs it installed (and Minecraft's EULA accepted)
   hearth-server-apps set ID reach home|tailscale
   hearth-server-apps set ID eula on|off      Minecraft and Horizon (Mojang's EULA)
@@ -73,6 +76,7 @@ TOPIC_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 URL_RE = re.compile(r'^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/-]*)?$')
 TEXT_RE = re.compile(r'^[A-Za-z0-9 _.\'-]{1,40}$')
 AGAIN = 24 * 3600
+MEM_RE = re.compile(r'^[1-9][0-9]{2,5}m$|^[1-9][0-9]?g$')
 
 
 class Fail(Exception):
@@ -205,6 +209,176 @@ CATALOG = {
         'password': None, 'web': 'http',
     },
 }
+
+# Home server from ZimaOS (Dec 3, 2026; docs/mockups/checklists/home-server.md): more one-press apps. Paperless runs
+# with its own cache (Valkey) in one pod, like Immich; every one is off and not installed until you press Get.
+CATALOG.update({
+    'nextcloud': {
+        'name': 'Nextcloud', 'kind': 'app', 'icon': 'cloud', 'reach': 'tailscale', 'size': 'about 1 GB, plus your files',
+        'desc': 'Files, calendar and contacts, like your own cloud: the Nextcloud apps on your phone and PC sync with this PC. Open its page once to make your account.',
+        'images': ['docker.io/library/nextcloud:stable'],
+        'ports': [(8380, 'tcp', 80)], 'volumes': [('html', '/var/www/html')],
+        'env': {}, 'opts': {}, 'password': None, 'web': 'http', 'backup': ['html/config'],
+    },
+    'homeassistant': {
+        'name': 'Home Assistant', 'kind': 'app', 'icon': 'home', 'reach': 'tailscale', 'size': 'about 1.5 GB',
+        'desc': 'Lights, plugs and sensors in one place, with automations that run on this PC. Open its page once to make your account and add your devices.',
+        'images': ['ghcr.io/home-assistant/home-assistant:stable'],
+        'ports': [(8123, 'tcp')], 'volumes': [('config', '/config')],
+        'env': {'TZ': 'UTC'}, 'opts': {}, 'password': None, 'web': 'http', 'backup': ['config'],
+    },
+    'paperless': {
+        'name': 'Paperless', 'kind': 'app', 'icon': 'doc', 'reach': 'tailscale', 'size': 'about 600 MB',
+        'desc': 'Scan letters and find them by what they say: anything put in its Scans folder is read (OCR), filed and searchable. From Paperless-ngx.',
+        'images': ['ghcr.io/paperless-ngx/paperless-ngx:latest', 'docker.io/valkey/valkey:8-bookworm'],
+        'ports': [(8000, 'tcp')], 'volumes': [('data', '/usr/src/paperless/data'), ('media', '/usr/src/paperless/media')],
+        'env': {'PAPERLESS_REDIS': 'redis://127.0.0.1:6379', 'USERMAP_UID': '0', 'USERMAP_GID': '0'},
+        'opts': {'scans': {'default': '~/Documents/Scans', 'folder': True, 'rw': True, 'mount': '/usr/src/paperless/consume',
+                           'label': 'Scans folder (Paperless files what you put here)'}},
+        'password': {'env': 'PAPERLESS_ADMIN_PASSWORD', 'min': 8, 'required': True, 'auto': True},
+        'web': 'http', 'pod': True, 'sidecars': [{'suffix': 'redis', 'image': 1}], 'memory': '1g', 'backup': ['data'],
+    },
+    'qbittorrent': {
+        'name': 'qBittorrent', 'kind': 'app', 'icon': 'download', 'reach': 'tailscale', 'size': 'about 200 MB',
+        'desc': 'Downloads, straight into your Media folders: add a torrent from its page on any of your devices.',
+        'images': ['docker.io/linuxserver/qbittorrent:latest'],
+        'ports': [(8090, 'tcp'), (6881, 'tcp'), (6881, 'udp')], 'private': [8090], 'volumes': [('config', '/config')],
+        'env': {'WEBUI_PORT': '8090', 'PUID': '0', 'PGID': '0'},
+        'opts': {'downloads': {'default': '~/Media/Downloads', 'folder': True, 'rw': True, 'mount': '/downloads',
+                               'label': 'Where downloads go'}},
+        'password': None, 'web': 'http', 'backup': ['config'],
+    },
+    'uptimekuma': {
+        'name': 'Uptime Kuma', 'kind': 'app', 'icon': 'pulse', 'reach': 'tailscale', 'size': 'about 400 MB',
+        'desc': 'Tells you when a site or device goes down: it checks them every minute and can send to your phone (ntfy).',
+        'images': ['docker.io/louislam/uptime-kuma:1'],
+        'ports': [(3001, 'tcp')], 'volumes': [('data', '/app/data')],
+        'env': {}, 'opts': {}, 'password': None, 'web': 'http', 'backup': ['data'],
+    },
+})
+
+# Server mode's Server apps page (board 2): each app's kind (the chips), one line on its card and its colour.
+CARDS = {
+    'minecraft': ('games', 'A world for you and your friends', '#4e8a3a'),
+    'horizon': ('games', 'Minecraft rewritten in Rust, no Java', '#3a6e8a'),
+    'valheim': ('games', 'Your Viking world, always on', '#6e5a3a'),
+    'terraria': ('games', 'Dig, build and fight with friends', '#3a7a4e'),
+    'palworld': ('games', 'Your Palworld server', '#3a8a8a'),
+    'vaultwarden': ('tools', 'Your passwords, on your own server', '#a8323e'),
+    'immich': ('photos', 'Your phone photos, backed up and searchable', '#2f7bd8'),
+    'navidrome': ('media', 'Your music library, streamed', '#7c3aa8'),
+    'ntfy': ('tools', 'Notifications to your phone, from here', '#3a8a6e'),
+    'urbackup': ('files', 'Every PC in the house, backed up', '#5a6e8a'),
+    'nextcloud': ('files', 'Files, calendar and contacts, like your own cloud', '#1f6fb0'),
+    'homeassistant': ('smarthome', 'Lights, plugs and sensors in one place', '#33a0c8'),
+    'paperless': ('files', 'Scan letters, find them by what they say', '#d0a040'),
+    'qbittorrent': ('downloads', 'Downloads, into your Media folders', '#3a5aa8'),
+    'uptimekuma': ('tools', 'Tells you when a site or device goes down', '#6e6e6e'),
+}
+KINDS = [('media', 'Media'), ('photos', 'Photos'), ('files', 'Files'), ('smarthome', 'Smart home'), ('games', 'Games'),
+         ('downloads', 'Downloads'), ('tools', 'Tools')]
+
+# The list the Hearth Store publishes (catalog.json's "serverApps", signed with the Store list by the owner's key): new
+# apps and new words for these, without a Hearth OS release. Read from the Store's checked copy when its signature and
+# serial are good, else the built-in list's; nothing here is ever installed by itself (red flag 15).
+STORE_CATALOG = os.environ.get('HEARTH_STORE_CATALOG', '/usr/share/hearth/store/catalog.json')
+STORE_KEY = os.environ.get('HEARTH_STORE_KEY', '/usr/share/hearth/store/catalog-key.pub')
+STORE_CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.join(HOME, '.cache'), 'hearth', 'hearth-store')
+IMAGE_RE = re.compile(r'^(docker\.io|ghcr\.io)/[a-z0-9._/-]{1,120}(:[A-Za-z0-9._-]{1,60})?(@sha256:[0-9a-f]{64})?$')
+ID_RE = re.compile(r'^[a-z][a-z0-9]{1,30}$')
+VOL_RE = re.compile(r'^[A-Za-z0-9 _-]{1,30}$')
+COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
+KIND_IDS = {k for k, _ in KINDS}
+
+
+def store_app_ok(v):
+    """An app from the Store's list as Hearth will run it, or None: only images from the big registries, ports from 1024
+    up, volumes in its own folder, plain text everywhere. Nothing it says can reach outside its own container."""
+    if not isinstance(v, dict) or not _text(v.get('name') or '') or v.get('reach') not in ('home', 'tailscale'):
+        return None
+    imgs = v.get('images')
+    if not isinstance(imgs, list) or not 1 <= len(imgs) <= 3 or not all(isinstance(i, str) and IMAGE_RE.fullmatch(i) for i in imgs):
+        return None
+    ports = []
+    for p in v.get('ports') or []:
+        if not (isinstance(p, list) and len(p) in (2, 3) and isinstance(p[0], int) and 1024 <= p[0] <= 65535 and p[1] in ('tcp', 'udp')
+                and (len(p) == 2 or (isinstance(p[2], int) and 1 <= p[2] <= 65535))):
+            return None
+        ports.append(tuple(p))
+    vols = []
+    for x in v.get('volumes') or []:
+        if not (isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and VOL_RE.fullmatch(x[0]) and isinstance(x[1], str)
+                and x[1].startswith('/') and '..' not in x[1] and len(x[1]) < 120):
+            return None
+        vols.append(tuple(x))
+    env = v.get('env') or {}
+    if not ports or not isinstance(env, dict) or not all(isinstance(k, str) and re.fullmatch(r'[A-Z][A-Z0-9_]{0,40}', k) and isinstance(x, str) and len(x) < 200 for k, x in env.items()):
+        return None
+    desc = v.get('desc') if isinstance(v.get('desc'), str) else ''
+    return {'name': v['name'], 'kind': 'game' if v.get('cat') == 'games' else 'app', 'icon': 'grid', 'reach': v['reach'],
+            'size': str(v.get('size') or '')[:60], 'desc': desc[:400], 'images': imgs, 'ports': ports, 'volumes': vols,
+            'env': dict(env), 'opts': {}, 'password': None, 'web': 'http' if v.get('web') else None, 'fromStore': True}
+
+
+def store_list():
+    """The "serverApps" of the Store list in use: the Store's refreshed copy when the owner's key signed it and it's
+    newer than the built-in one, else the built-in one's. {} when neither has any."""
+    def read(p):
+        try:
+            with open(p, 'rb') as f:
+                b = f.read(2 << 20)
+            return b, json.loads(b)
+        except (OSError, ValueError):
+            return b'', None
+    _, built = read(STORE_CATALOG)
+    use = built if isinstance(built, dict) else {}
+    cb, cached = read(os.path.join(STORE_CACHE, 'catalog.json'))
+    try:
+        key = open(STORE_KEY).read().strip()
+        sig = open(os.path.join(STORE_CACHE, 'catalog.json.sig')).read().strip()
+    except OSError:
+        key = sig = ''
+    if isinstance(cached, dict) and key and sig and int(cached.get('serial') or 0) > int(use.get('serial') or 0):
+        import base64
+        try:
+            ok = ed25519_ok(cb, [base64.b64encode(bytes.fromhex(sig)).decode()], keys=[base64.b64encode(bytes.fromhex(key)).decode()])
+        except ValueError:
+            ok = False
+        if ok:
+            use = cached
+    sa = use.get('serverApps')
+    return sa if isinstance(sa, dict) else {}
+
+
+_MERGED = []
+
+
+def store_merge_once():
+    if not _MERGED:
+        _MERGED.append(1)
+        store_merge()
+
+
+def store_merge():
+    """The Store's apps join the catalog; for the built-in ones, only their words and colour change."""
+    try:
+        sa = store_list()
+    except Exception:
+        return
+    for aid, v in sa.items():
+        if not isinstance(aid, str) or not ID_RE.fullmatch(aid) or not isinstance(v, dict):
+            continue
+        cat = v.get('cat') if v.get('cat') in KIND_IDS else None
+        card = v.get('card') if isinstance(v.get('card'), str) and len(v['card']) <= 80 else None
+        col = v.get('color') if isinstance(v.get('color'), str) and COLOR_RE.fullmatch(v['color']) else None
+        if aid not in CATALOG:
+            a = store_app_ok(v)
+            if not a:
+                continue
+            CATALOG[aid] = a
+        old = CARDS.get(aid, ('tools', '', '#6e6e6e'))
+        CARDS[aid] = (cat or old[0], card or old[1], col or old[2])
+
 
 APP_DEFAULT = {'on': False, 'reach': None, 'eula': False, 'opts': {}}
 NTFY_DEFAULT = {'on': False, 'server': 'https://ntfy.sh', 'topic': '', 'alerts': True, 'apps': True}
@@ -678,9 +852,31 @@ def lan_ip():
         return ''
 
 
+def data_root():
+    """Where a new app keeps its data: ~/Server apps, or the fast drive for apps (Server mode › Drives) once you set one."""
+    if os.environ.get('HEARTH_SERVER_APPS_DATA'):
+        return DATA_ROOT
+    r = sio.load_json(SETTINGS, {}, repair=False).get('dataRoot') if os.path.exists(SETTINGS) else None
+    return r if isinstance(r, str) and r.startswith('/') and os.path.isdir(os.path.dirname(r)) else DATA_ROOT
+
+
+def set_data_root(path):
+    """New apps on the fast drive from now on. Apps already set up keep theirs where they are (each one knows its own)."""
+    if not (isinstance(path, str) and path.startswith(('/var/mnt/', '/mnt/')) and '..' not in path.split('/')):
+        raise Fail('the fast drive is one Hearth set up (under /mnt)')
+    os.makedirs(path, exist_ok=True)
+    if data_root() != path:
+        sio.update_json(SETTINGS, lambda d: d.__setitem__('dataRoot', path))
+    return {'ok': True, 'dataRoot': path}
+
+
 def data_dir(aid, sub=''):
-    d = os.path.join(DATA_ROOT, CATALOG[aid]['name'])
-    return os.path.join(d, sub) if sub else d
+    """The app's own folder: where it was set up (kept in its install state), else where new apps go now."""
+    st = (state().get(aid) or {}) if os.path.exists(STATE) else {}
+    root = st.get('dataRoot') if isinstance(st.get('dataRoot'), str) and os.path.isdir(st['dataRoot']) else None
+    if root is None and os.path.isdir(os.path.join(DATA_ROOT, CATALOG[aid]['name'])):
+        root = DATA_ROOT
+    return os.path.join(root or data_root(), CATALOG[aid]['name'], sub) if sub else os.path.join(root or data_root(), CATALOG[aid]['name'])
 
 
 def name(aid):
@@ -719,6 +915,11 @@ def env_for(aid, cfg, sec):
         env['ROCKET_PORT'] = '80'
     if aid == 'palworld':
         env['PORT'] = '8211'
+    if aid == 'paperless':
+        import getpass
+        env['PAPERLESS_ADMIN_USER'] = getpass.getuser()
+    if aid == 'homeassistant':
+        env['TZ'] = (os.path.realpath('/etc/localtime').split('zoneinfo/', 1) + ['UTC'])[1] if 'zoneinfo/' in os.path.realpath('/etc/localtime') else 'UTC'
     return env
 
 
@@ -746,6 +947,10 @@ def run_argv(aid, cfg=None, sec=None, ts_ip=None):
         argv += ['--pod', name(aid) + '-pod']
     else:
         argv += port_args(aid, cfg['reach'], ts_ip)
+    # Its memory: what you gave it on Server mode's Away from home page, else the catalog's limit, else none.
+    mem = cfg.get('memory') if isinstance(cfg.get('memory'), str) and MEM_RE.fullmatch(cfg['memory']) else a.get('memory')
+    if mem:
+        argv += ['--memory', mem]
     for sub, inner in a['volumes']:
         if aid == 'immich' and sub == 'database':
             continue
@@ -805,6 +1010,18 @@ def run(aid):
         code, o = cmd(['podman', 'run', '-d', '--rm', '--name', name(aid) + '-redis', '--pod', pod, '--pull=never', imgs[2]], 60)
         if code != 0:
             raise Fail('Its cache didn\'t start: ' + o.strip()[-200:])
+    if a.get('pod') and a.get('sidecars'):
+        # Paperless's cache (and any other helper an app needs) in the same pod, started before the app.
+        pod = name(aid) + '-pod'
+        cmd(['podman', 'pod', 'rm', '-f', '--ignore', pod], 60)
+        code, o = cmd(['podman', 'pod', 'create', '--name', pod] + port_args(aid, cfg['reach'], ts_ip), 60)
+        if code != 0:
+            raise Fail('Couldn\'t make its pod: ' + o.strip()[-200:])
+        for sc in a['sidecars']:
+            code, o = cmd(['podman', 'run', '-d', '--rm', '--name', name(aid) + '-' + sc['suffix'], '--pod', pod, '--pull=never',
+                           '--label', 'hearth.app=' + aid, a['images'][sc['image']]], 60)
+            if code != 0:
+                raise Fail('Its helper didn\'t start: ' + o.strip()[-200:])
     os.execvp('podman', argv)
 
 
@@ -969,8 +1186,9 @@ def worlds_run(now=None):
     """The nightly run: every installed game server's world (one with players on waits an hour, once), then pruning."""
     w = settings()['worlds']
     done, waited = [], []
+    nightly = apps_nightly(now)
     if not w['on']:
-        return {'ok': True, 'done': done, 'off': True}
+        return {'ok': True, 'done': done, 'off': True, 'apps': nightly}
     for aid in WORLDS:
         if not os.path.isdir(data_dir(aid)):
             continue
@@ -986,13 +1204,134 @@ def worlds_run(now=None):
         except Fail as e:
             state_set(aid, worldError=str(e))
         world_prune(aid, w['keep'], now)
-    return {'ok': True, 'done': done, 'waited': waited}
+    return {'ok': True, 'done': done, 'waited': waited, 'apps': nightly}
+
+
+# ------------------------------------------------------------------ every night: settings backups and updates
+# Each installed app's settings (the catalog's 'backup' folders: its config, never your photos or files) into
+# ~/Server apps/<name>/Settings backups, the last 7 kept; and whether a newer version of its images is out (asked of the
+# registry by digest, nothing downloaded: Update stays your press).
+APP_BACKUP_KEEP = 7
+
+
+def app_settings_backup(aid, now=None):
+    a = CATALOG[aid]
+    subs = [b for b in (a.get('backup') or []) if os.path.isdir(os.path.join(data_dir(aid), b))]
+    if not subs:
+        return None
+    now = now or time.time()
+    dest = os.path.join(data_dir(aid), 'Settings backups')
+    os.makedirs(dest, exist_ok=True)
+    f = os.path.join(dest, time.strftime('%Y-%m-%d %H%M', time.localtime(now)) + '.tar.gz')
+    # podman unshare: containers own some of these files (their own user ids)
+    code, o = cmd(['podman', 'unshare', 'tar', '-czf', f + '.part', '-C', data_dir(aid)] + subs, 1800)
+    if code != 0:
+        cmd(['podman', 'unshare', 'rm', '-f', f + '.part'], 60)
+        raise Fail('Its settings backup didn\'t finish: ' + o.strip()[-120:])
+    cmd(['podman', 'unshare', 'chown', '0:0', f + '.part'], 60)
+    os.replace(f + '.part', f)
+    old = sorted(x for x in os.listdir(dest) if x.endswith('.tar.gz'))
+    for x in old[:-APP_BACKUP_KEEP]:
+        try:
+            os.remove(os.path.join(dest, x))
+        except OSError:
+            pass
+    return f
+
+
+def _registry(ref):
+    m = re.match(r'^([^/]+)/(.+?)(?::([^:@/]+))?(?:@.*)?$', ref)
+    if not m:
+        return None
+    host, repo, tag = m.group(1), m.group(2), m.group(3) or 'latest'
+    if host == 'docker.io':
+        host = 'registry-1.docker.io'
+        if '/' not in repo:
+            repo = 'library/' + repo
+    return host, repo, tag
+
+
+def remote_digest(ref, timeout=30):
+    """The digest a registry has for ref now (HEAD, with an anonymous token when it asks for one), or None."""
+    import urllib.request
+    import urllib.error
+    r = _registry(ref)
+    if not r:
+        return None
+    host, repo, tag = r
+    url = 'https://%s/v2/%s/manifests/%s' % (host, repo, tag)
+    acc = ', '.join(['application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json',
+                     'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'])
+
+    def head(tok=None):
+        h = {'Accept': acc, 'User-Agent': 'hearth-server-apps'}
+        if tok:
+            h['Authorization'] = 'Bearer ' + tok
+        return urllib.request.urlopen(urllib.request.Request(url, method='HEAD', headers=h), timeout=timeout)
+    try:
+        resp = head()
+    except urllib.error.HTTPError as e:
+        if e.code != 401:
+            return None
+        wa = e.headers.get('WWW-Authenticate') or ''
+        f = dict(re.findall(r'(\w+)="([^"]*)"', wa))
+        if not f.get('realm', '').startswith('https://'):
+            return None
+        q = '%s?service=%s&scope=%s' % (f['realm'], f.get('service', ''), f.get('scope') or 'repository:%s:pull' % repo)
+        try:
+            tok = json.loads(urllib.request.urlopen(q, timeout=timeout).read(65536)).get('token')
+            resp = head(tok)
+        except (OSError, ValueError, urllib.error.HTTPError):
+            return None
+    except OSError:
+        return None
+    return resp.headers.get('Docker-Content-Digest')
+
+
+def local_digests(ref):
+    code, o = cmd(['podman', 'image', 'inspect', '--format', '{{.Digest}} {{range .RepoDigests}}{{.}} {{end}}', ref], 30)
+    return set(x.split('@')[-1] for x in o.split()) if code == 0 else set()
+
+
+def update_out(aid):
+    """True when the registry has another version of any of its images than the one here; None when it can't say."""
+    seen = False
+    for ref in CATALOG[aid]['images']:
+        rd = remote_digest(ref)
+        if not rd:
+            continue
+        seen = True
+        if rd not in local_digests(ref):
+            return True
+    return False if seen else None
+
+
+def apps_nightly(now=None):
+    out = {}
+    for aid in CATALOG:
+        if not (podman_ok() and installed(aid)):
+            continue
+        r = {}
+        try:
+            f = app_settings_backup(aid, now)
+            if f:
+                state_set(aid, backedUp=int(now or time.time()), backupError='')
+                r['backup'] = os.path.basename(f)
+        except Fail as e:
+            state_set(aid, backupError=str(e))
+            r['backupError'] = str(e)
+        up = update_out(aid)
+        if up is not None:
+            state_set(aid, update=up, updateChecked=int(time.time()))
+            r['update'] = up
+        out[aid] = r
+    return out
 
 
 def worlds_sync():
     """The nightly timer on only while backups are on and a game server is installed."""
     w = settings()['worlds']
-    want = w['on'] and any(os.path.isdir(data_dir(a)) for a in WORLDS)
+    want = (w['on'] and any(os.path.isdir(data_dir(a)) for a in WORLDS)) or any(os.path.isdir(data_dir(a)) for a in CATALOG if a not in WORLDS)
     ensure_units()
     cmd(['systemctl', '--user', 'enable' if want else 'disable', '--now', 'hearth-server-worlds.timer'], 30)
     return want
@@ -1032,26 +1371,37 @@ def worlds_view():
 
 # ------------------------------------------------------------------ install, switch, remove
 
-def install(aid, update=False):
+def get(aid):
+    """Server mode's one press (Server apps › Get): download it, then turn it on by itself when the download is done."""
+    return install(aid, False, then_on=True)
+
+
+def install(aid, update=False, then_on=False):
     a = app_or_fail(aid)
     if not podman_ok():
         raise Fail('Podman isn\'t on this PC')
     st = state().get(aid) or {}
     if st.get('installing') and time.time() - (st.get('begun') or 0) < 3 * 3600:
         return {'started': False, 'note': 'already working on it'}
+    pw = a.get('password')
+    if pw and pw.get('auto') and not (secrets_read().get(aid) or {}).get('password'):
+        # One press: its account's password made here, kept with the others (0600), shown on its page when you ask.
+        secret_set(aid, 'password', secrets.token_urlsafe(12))
     if aid == 'immich' and not (secrets_read().get('immich') or {}).get('db'):
         secret_set('immich', 'db', secrets.token_urlsafe(24))     # its own database's password, made once, never shown
-    state_set(aid, installing=True, progress=0, step='starting', error='', begun=int(time.time()))
+    st0 = state().get(aid) or {}
+    state_set(aid, installing=True, progress=0, step='starting', error='', begun=int(time.time()),
+              dataRoot=st0.get('dataRoot') or os.path.dirname(data_dir(aid)))
     code, o = cmd(['systemd-run', '--user', '--unit=hearth-app-install-%s-%d' % (aid, int(time.time())), '--collect',
                    '--property=Nice=10', '--property=IOSchedulingClass=idle', '--property=RuntimeMaxSec=3h',
-                   sys.executable, script(), 'job', aid] + (['update'] if update else []), 30)
+                   sys.executable, script(), 'job', aid] + (['update'] if update else ['on'] if then_on else []), 30)
     if code != 0:
         state_set(aid, installing=False, error='couldn\'t start: ' + o.strip()[-160:])
         raise Fail('Couldn\'t start it: %s' % o.strip()[-200:])
     return {'started': True, 'name': a['name']}
 
 
-def job(aid, update=False):
+def job(aid, update=False, then_on=False):
     """The pull itself. Anything wrong: you're told why, and an installed app keeps its old images."""
     a = app_or_fail(aid)
     imgs = a['images']
@@ -1068,10 +1418,14 @@ def job(aid, update=False):
             state_set(aid, step='downloading %s' % a['name'], progress=50)
             ver = engine_install(aid, progress=lambda got, total: state_set(aid, progress=50 + int(45 * got / total)))
             state_set(aid, version=ver)
-        state_set(aid, installing=False, progress=100, step='done', error='', installedAt=int(time.time()))
-        if aid in WORLDS:
-            os.makedirs(data_dir(aid), exist_ok=True)
-            worlds_sync()
+        state_set(aid, installing=False, progress=100, step='done', error='', installedAt=int(time.time()), update=False)
+        os.makedirs(data_dir(aid), exist_ok=True)
+        worlds_sync()        # the nightly timer: worlds, and every app's settings backup and update check
+        if then_on:
+            try:
+                switch(aid, True)
+            except Fail as e:          # Minecraft's EULA, a port another app uses: it's there, and you're told why it's off
+                state_set(aid, error=str(e))
         if update and settings()['apps'][aid]['on']:
             cmd(['systemctl', '--user', 'restart', unit(aid)], 60)
     except Fail as e:
@@ -1226,8 +1580,13 @@ def list_apps():
                       'text': bool(o.get('text')), 'folder': bool(o.get('folder'))} for k, o in a['opts'].items()],
             'password': None if not pw else {'set': bool((sec.get(aid) or {}).get('password')), 'min': pw['min'], 'required': bool(pw.get('required'))},
             'data': data_dir(aid), 'addresses': address(aid, cfg, ts_ip, lan, host) if inst else [],
+            'cat': CARDS.get(aid, ('tools', '', ''))[0], 'card': CARDS.get(aid, ('', a['desc'][:60], ''))[1] or a['desc'][:60],
+            'color': CARDS.get(aid, ('', '', '#6e6e6e'))[2] or '#6e6e6e', 'fromStore': bool(a.get('fromStore')),
+            'update': bool(ist.get('update')) and inst, 'memory': cfg.get('memory') or a.get('memory') or '',
+            'autoPassword': bool(pw and pw.get('auto')), 'backedUp': ist.get('backedUp') or 0,
         })
-    return {'podman': pod, 'tailscale': bool(ts_ip), 'apps': apps, 'on': sum(1 for x in apps if x['on'])}
+    return {'podman': pod, 'tailscale': bool(ts_ip), 'apps': apps, 'on': sum(1 for x in apps if x['on']),
+            'kinds': [{'id': k, 'name': n} for k, n in KINDS]}
 
 
 def quick():
@@ -1242,6 +1601,226 @@ def quick():
                          'port': a['ports'][0][0]})
     return {'apps': rows, 'on': len(rows), 'running': sum(1 for r in rows if r['state'] == 'active'),
             'failed': [r['name'] for r in rows if r['state'] == 'failed']}
+
+
+# ------------------------------------------------------------------ what each app is using (Server mode, board 6)
+#
+# Read from the kernel, not from podman's words (they change between versions): each app's control group (processor
+# time, memory), its network namespace's byte counters (containers) or systemd's IP accounting (Hearth's own services),
+# and its folder's size (counted at most once an hour, in the background). Speeds are the change since the last look,
+# kept in your runtime folder. Nothing here is a setting.
+CGROUP_ROOT = os.environ.get('HEARTH_CGROUP_ROOT', '/sys/fs/cgroup')
+USAGE_RT = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'hearth-server-apps', 'usage.json')
+DU_RT = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'hearth-server-apps', 'du.json')
+# Hearth's own services that are server apps too: (id, name, systemd unit, user unit?, its data folder).
+NATIVE = [('jellyfin', 'Jellyfin', 'hearth-jellyfin.service', False, '/var/lib/hearth/jellyfin'),
+          ('adguard', 'AdGuard Home', 'hearth-server-dns.service', False, ''),
+          ('sunshine', 'Sunshine', 'app-dev.lizardbyte.app.Sunshine.service', True, ''),
+          ('sunshine', 'Sunshine', 'sunshine.service', True, ''),
+          ('ollama', 'AI chat', 'hearth-ollama.service', False, '')]
+
+
+def cg_read(cg):
+    """(processor microseconds, memory bytes) of a control group path, or (None, None)."""
+    base = CGROUP_ROOT + cg if cg.startswith('/') else os.path.join(CGROUP_ROOT, cg)
+    cpu = mem = None
+    try:
+        for line in open(os.path.join(base, 'cpu.stat')):
+            if line.startswith('usage_usec '):
+                cpu = int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    try:
+        mem = int(open(os.path.join(base, 'memory.current')).read().strip())
+    except (OSError, ValueError):
+        pass
+    return cpu, mem
+
+
+def pid_cg(pid):
+    try:
+        for line in open('/proc/%d/cgroup' % pid):
+            if line.startswith('0::'):
+                return line[3:].strip()
+    except OSError:
+        pass
+    return ''
+
+
+def pid_net(pid):
+    """(received, sent) bytes of the process's network namespace, not counting lo."""
+    rx = tx = 0
+    try:
+        for line in open('/proc/%d/net/dev' % pid).readlines()[2:]:
+            name, rest = line.split(':', 1)
+            if name.strip() == 'lo':
+                continue
+            f = rest.split()
+            rx += int(f[0])
+            tx += int(f[8])
+    except (OSError, ValueError, IndexError):
+        return None
+    return rx, tx
+
+
+def du_sizes(paths, now=None):
+    """Each folder's size from the last count; a new count is started in the background when it's over an hour old."""
+    now = now or time.time()
+    try:
+        d = json.load(open(DU_RT))
+    except (OSError, ValueError):
+        d = {}
+    if now - (d.get('at') or 0) > 3600 and not d.get('running') and paths:
+        try:
+            os.makedirs(os.path.dirname(DU_RT), mode=0o700, exist_ok=True)
+            with open(DU_RT + '.tmp', 'w') as f:
+                json.dump(dict(d, running=int(now)), f)
+            os.replace(DU_RT + '.tmp', DU_RT)
+            subprocess.Popen([sys.executable, script(), 'du-count'] + sorted(set(paths)), stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+    return d.get('sizes') or {}
+
+
+def du_count(paths):
+    sizes = {}
+    for p in paths:
+        code, o = cmd(['nice', '-n', '19', 'ionice', '-c', '3', 'du', '-sb', '--one-file-system', p], 1800)
+        try:
+            sizes[p] = int(o.split()[0]) if o.strip() else None
+        except ValueError:
+            sizes[p] = None
+    with open(DU_RT + '.tmp', 'w') as f:
+        json.dump({'at': int(time.time()), 'sizes': sizes}, f)
+    os.replace(DU_RT + '.tmp', DU_RT)
+    return {'ok': True}
+
+
+def usage(now=None):
+    """Board 6's table: each running server app, its processor (% of the whole PC), memory, disk and network speed."""
+    now = now or time.time()
+    ncpu = os.cpu_count() or 1
+    groups = {}          # app id -> {'name', 'cgs': [], 'pids': [], 'net': (rx, tx) or None, 'dir'}
+    store_merge_once()
+    s = settings()
+    if have('podman'):
+        code, o = cmd(['podman', 'ps', '--format', '{{.Names}}'], 20)
+        names = [n.strip() for n in o.split() if n.strip().startswith('hearth-app-')] if code == 0 else []
+        if names:
+            code, o = cmd(['podman', 'inspect', '--format', '{{.Name}} {{.State.Pid}}'] + names, 20)
+            for line in (o.splitlines() if code == 0 else []):
+                try:
+                    n, pid = line.split()[0].lstrip('/'), int(line.split()[1])
+                except (IndexError, ValueError):
+                    continue
+                aid = n[len('hearth-app-'):]
+                for suf in ('-db', '-redis'):
+                    if aid.endswith(suf) and aid[:-len(suf)] in CATALOG:
+                        aid = aid[:-len(suf)]
+                if aid not in CATALOG or pid <= 0:
+                    continue
+                g = groups.setdefault(aid, {'name': CATALOG[aid]['name'], 'cgs': [], 'net': None, 'dir': data_dir(aid), 'kind': 'app'})
+                g['cgs'].append(pid_cg(pid))
+                if g['net'] is None:
+                    g['net'] = pid_net(pid)        # one pod shares one network
+    for nid, nname, u, user, ddir in NATIVE:
+        if nid in groups:
+            continue
+        code, o = cmd(['systemctl'] + (['--user'] if user else []) + ['show', u, '-p', 'ActiveState,ControlGroup,IPIngressBytes,IPEgressBytes'], 10)
+        kv = dict(l.split('=', 1) for l in o.splitlines() if '=' in l) if code == 0 else {}
+        if kv.get('ActiveState') != 'active' or not kv.get('ControlGroup'):
+            continue
+        try:
+            net = (int(kv['IPIngressBytes']), int(kv['IPEgressBytes']))
+        except (KeyError, ValueError):
+            net = None
+        groups[nid] = {'name': nname, 'cgs': [kv['ControlGroup']], 'net': net, 'dir': ddir, 'kind': 'service'}
+    try:
+        prev = json.load(open(USAGE_RT))
+    except (OSError, ValueError):
+        prev = {}
+    sizes = du_sizes([g['dir'] for g in groups.values() if g['dir']], now)
+    rows, keep = [], {'at': now, 'apps': {}}
+    for aid, g in groups.items():
+        cpu = mem = 0
+        any_cpu = any_mem = False
+        for cg in g['cgs']:
+            c, m = cg_read(cg)
+            if c is not None:
+                cpu += c
+                any_cpu = True
+            if m is not None:
+                mem += m
+                any_mem = True
+        p = (prev.get('apps') or {}).get(aid) or {}
+        dt = now - (prev.get('at') or 0)
+        pct = rx = tx = None
+        if any_cpu and p.get('cpu') is not None and 0 < dt < 600:
+            pct = max(0.0, min(100.0, (cpu - p['cpu']) / 1e6 / dt / ncpu * 100))
+        if g['net'] and p.get('net') and 0 < dt < 600:
+            rx = max(0, (g['net'][0] - p['net'][0]) / dt)
+            tx = max(0, (g['net'][1] - p['net'][1]) / dt)
+        keep['apps'][aid] = {'cpu': cpu if any_cpu else None, 'net': list(g['net']) if g['net'] else None}
+        cfg = s['apps'].get(aid) or {}
+        rows.append({'id': aid, 'name': g['name'], 'kind': g['kind'], 'cpu': None if pct is None else round(pct, 1),
+                     'mem': mem if any_mem else None, 'disk': sizes.get(g['dir']), 'rx': rx, 'tx': tx,
+                     'memLimit': cfg.get('memory') or CATALOG.get(aid, {}).get('memory') or '',
+                     'paused': aid in CATALOG and podman_paused(aid)})
+    try:
+        os.makedirs(os.path.dirname(USAGE_RT), mode=0o700, exist_ok=True)
+        with open(USAGE_RT + '.tmp', 'w') as f:
+            json.dump(keep, f)
+        os.replace(USAGE_RT + '.tmp', USAGE_RT)
+    except OSError:
+        pass
+    rows.sort(key=lambda r: -((r['cpu'] or 0) * 1e9 + (r['mem'] or 0) / 1e3))
+    return {'apps': rows, 'cpus': ncpu, 'memTotal': mem_total()}
+
+
+def mem_total():
+    try:
+        for line in open('/proc/meminfo'):
+            if line.startswith('MemTotal:'):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def podman_paused(aid):
+    code, o = cmd(['podman', 'inspect', '--format', '{{.State.Status}}', name(aid)], 10)
+    return code == 0 and o.strip() == 'paused'
+
+
+def app_act(aid, what):
+    """Board 6's "tap an app": restart it, pause it (frozen, keeps its memory) or let it go on."""
+    if aid not in CATALOG:
+        raise Fail('Only server apps can be changed here')
+    if what == 'restart':
+        cmd(['systemctl', '--user', 'reset-failed', unit(aid)], 10)
+        code, o = cmd(['systemctl', '--user', 'restart', unit(aid)], 90)
+    elif what in ('pause', 'unpause'):
+        code, o = cmd(['podman', 'pod' if CATALOG[aid].get('pod') else 'container', what,
+                       name(aid) + ('-pod' if CATALOG[aid].get('pod') else '')], 60)
+    else:
+        raise Fail('restart, pause or unpause')
+    if code != 0:
+        raise Fail('That didn\'t work: ' + o.strip()[-160:])
+    return {'ok': True}
+
+
+def set_memory(aid, value):
+    """How much memory it may use (512m to 64g, or "none"), saved for that app only; it restarts when it's running."""
+    app_or_fail(aid)
+    if value == 'none':
+        value = ''
+    elif not MEM_RE.fullmatch(value or ''):
+        raise Fail('Memory like 512m, 1g or 4g')
+    if (settings()['apps'][aid].get('memory') or '') != value:
+        save_app(aid, 'memory', value)
+        restart_if_on(aid)
+    return {'ok': True, 'memory': value}
 
 
 # ------------------------------------------------------------------ phone notifications (ntfy)
@@ -1355,14 +1934,25 @@ def main(argv):
     if not a:
         raise Fail('list, quick, install, set, opt, password, logs, remove, ntfy …')
     c = a[0]
+    store_merge_once()
     if c == 'list':
         return list_apps()
     if c == 'quick':
         return quick()
+    if c == 'usage':
+        return usage()
+    if c == 'du-count':
+        return du_count(a[1:])
+    if c == 'app' and len(a) == 3:
+        return app_act(a[1], a[2])
+    if c == 'memory' and len(a) == 3:
+        return set_memory(a[1], a[2])
     if c in ('install', 'update') and len(a) == 2:
         return install(a[1], c == 'update')
     if c == 'job' and len(a) >= 2:
-        return job(a[1], a[2:3] == ['update'])
+        return job(a[1], a[2:3] == ['update'], a[2:3] == ['on'])
+    if c == 'get' and len(a) == 2:
+        return get(a[1])
     if c == 'set' and len(a) == 4:
         return set_key(a[1], a[2], a[3])
     if c == 'opt' and len(a) == 4:

@@ -69,7 +69,8 @@ everything again.
   hearth-home-server web-password               your password for Files on the web on stdin (only its hash is kept)
   hearth-home-server ai | ai-pull MODEL | ai-remove MODEL | ai-unload | ai-ask MODEL (question on stdin)
   hearth-home-server files | files-scan | files-search TEXT | files-recycle (JSON list on stdin) | files-putback
-  hearth-home-server link-add (JSON on stdin {path, for, days, password, max}) | link-remove ID
+  hearth-home-server link-add (JSON on stdin {path, for, days, password, max, upload}) | link-remove ID
+  hearth-home-server public-links on|off       links for anyone, anywhere (Tailscale Funnel, links only; off until you ask)
   hearth-home-server dropoff on|off | dropoff-path PATH
   hearth-home-server folder-share games|family  a Games folder for your Hearth devices, or a Family folder for everyone
   hearth-home-server gaming | family | cameras-scan | safety | fix ID | fix-undo ID | guard-reset
@@ -157,7 +158,8 @@ DEFAULTS = {
                                 # chosen yet: on in Server mode (docs/SERVER-MODE.md), off otherwise
     'web': {'on': False, 'reach': 'tailscale'},                   # Files on the web (and where links and drop-off are reachable)
     'dropoff': {'on': False, 'path': ''},                         # friends add files, can't see or delete anything
-    'links': [],                # [{id, path, label, for, at, expires, pw, max, on}]: their secret part is in a 0600 state file
+    'links': [],                # [{id, path, label, for, at, expires, pw, max, on, upload}]: their secret part is in a 0600 state file
+    'publicLinks': False,       # Server mode › Sharing: links work for anyone, anywhere (Tailscale Funnel, links only)
     'guard': {'on': False, 'limit': 1000},                        # the ransomware guard (renames and deletes in 5 minutes)
     # ---- AI pictures and AI voices (off until you turn them on; their install and run state is never here)
     'pictures': {'on': False, 'pause': True},     # ComfyUI on the graphics card: stopped while you play (it holds VRAM)
@@ -2998,6 +3000,9 @@ def link_add(req):
     if not isinstance(mx, int) or not 0 <= mx <= 1000:
         raise Fail('Most downloads: 0 (no limit) to 1000')
     who = re.sub(r'[\x00-\x1f<>"\\]', '', str(req.get('for') or ''))[:40]
+    upload = req.get('upload') is True
+    if upload and not os.path.isdir(path):
+        raise Fail('Only a link to a folder can take files')
     pw = req.get('password') or ''
     if pw and len(pw) < 6:
         raise Fail('A link\'s password needs at least 6 characters')
@@ -3005,7 +3010,7 @@ def link_add(req):
     token = secrets.token_urlsafe(18)
     now = int(time.time() * 1000)
     item = {'id': lid, 'path': path, 'label': os.path.basename(path) or path, 'for': who, 'at': now,
-            'expires': now + days * DAY_MS if days else 0, 'pw': bool(pw), 'max': mx, 'on': True}
+            'expires': now + days * DAY_MS if days else 0, 'pw': bool(pw), 'max': mx, 'on': True, 'upload': upload}
     sec = links_secrets()
     sec[lid] = {'token': token, 'hash': pw_hash(pw) if pw else '', 'count': 0}
     secret_write(LINKS_STATE, sec)
@@ -3048,8 +3053,33 @@ def links_view(data, urls):
         q['expired'] = bool(l.get('expires')) and l['expires'] <= now
         q['used'] = bool(l.get('max')) and q['count'] >= l['max']
         q['urls'] = ['%s/l/%s/' % (u, s['token']) for u in urls] if s.get('token') else []
+        q['today'] = s.get('today', 0) if s.get('day') == time.strftime('%Y-%m-%d') else 0
+        if data.get('publicLinks') is True and s.get('token'):
+            dns, _ = ts_name_ip()
+            q['public'] = 'https://%s/l/%s/' % (dns, s['token']) if dns else ''
         out.append(q)
     return out
+
+
+def public_links(on):
+    """Links for anyone, anywhere: Tailscale Funnel puts this PC's links-only door (127.0.0.1:8098) on the internet at
+    https://<this PC>.<your tailnet>.ts.net; nothing else is on it (Files on the web, the drop-off and your server apps
+    stay home and Tailscale only). Off: Funnel is turned off and the door closes."""
+    data = load()
+    if on:
+        code, out, err = ts(['funnel', '--bg', '--yes', '--https=443', 'http://127.0.0.1:8098'], 30)
+        if code != 0:
+            said = (err or out).strip()
+            if 'not enabled' in said.lower() or 'funnel' in said.lower() and 'policy' in said.lower() or 'https' in said.lower() and 'enable' in said.lower():
+                raise Fail('Tailscale needs Funnel turned on for this PC first: in Tailscale\'s admin page, Access controls › '
+                           'add Funnel for this PC, and DNS › turn on HTTPS. Then press this again')
+            raise Fail('Tailscale didn\'t turn Funnel on: ' + said[-160:])
+    else:
+        ts(['funnel', '--https=443', 'off'], 30)
+    if data.get('publicLinks') is not on:
+        sio.update_json(SETTINGS, lambda d: d.__setitem__('publicLinks', on))
+    web_apply()
+    return {'ok': True, 'publicLinks': on}
 
 
 def dropoff_set(path=None, on=None):
@@ -3096,7 +3126,7 @@ def files_view():
     scan = sio.load_json(FILES_SCAN, {}, repair=False) if os.path.exists(FILES_SCAN) else {}
     sec = links_secrets()
     drop_tok = (sec.get('dropoff') or {}).get('token', '')
-    return {'links': links_view(data, urls), 'dropoff': dict(data['dropoff'], urls=['%s/d/%s' % (u, drop_tok) for u in urls] if drop_tok else []),
+    return {'public': data.get('publicLinks') is True, 'links': links_view(data, urls), 'dropoff': dict(data['dropoff'], urls=['%s/d/%s' % (u, drop_tok) for u in urls] if drop_tok else []),
             'web': dict(data['web'], active=unit_active(WEB_UNIT, user=True)), 'scan': scan, 'scanning': scanning(),
             'urls': urls, 'shares': [{'id': s.get('id'), 'name': s.get('name'), 'path': s.get('path')} for s in data['shares'] if s.get('on', True) is not False],
             'recycled': (sio.load_json(RECYCLED, {}, repair=False) if os.path.exists(RECYCLED) else {}).get('last') or []}
@@ -3857,6 +3887,8 @@ def main(argv):
             res = link_add(json.loads(stdin or '{}'))
         elif len(a) == 2 and a[0] == 'link-remove':
             res = link_remove(a[1])
+        elif len(a) == 2 and a[0] == 'public-links' and a[1] in ('on', 'off'):
+            res = public_links(a[1] == 'on')
         elif len(a) == 2 and a[0] == 'dropoff' and a[1] in ('on', 'off'):
             res = {'changed': dropoff_set(on=a[1] == 'on')}
         elif len(a) == 2 and a[0] == 'dropoff-path':

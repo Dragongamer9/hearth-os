@@ -280,6 +280,16 @@ PanelWindow {
             else if (back || menu) overlay = "";
             return;
         }
+        if (isHome()) {
+            const tab = K === Qt.Key_Tab || K === Qt.Key_Backtab;
+            const n = back ? "b" : enter ? "a" : x ? "x" : y ? "y" : menu ? "menu" : K === Qt.Key_Up ? "up" : K === Qt.Key_Down ? "down"
+                    : K === Qt.Key_Left ? "left" : K === Qt.Key_Right ? "right"
+                    : tab ? ((K === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier)) ? "lb" : "rb")
+                    : K === Qt.Key_PageUp ? "lb" : K === Qt.Key_PageDown ? "rb" : "";
+            if (n === "") { e.accepted = false; return; }
+            homeKey(n);
+            return;
+        }
         if (overlay === "detail" && cur && cur.id === "ithil") {
             // Ithil opened: A talk, X restart her app, Y sleep (twice), B back; LB / RB (Alt+Tab from the pad) or the
             // arrows move through time, ▲ ▼ the window, V X-ray.
@@ -339,6 +349,10 @@ PanelWindow {
         else if (K === Qt.Key_Up) sel = sel === 0 ? 0 : vertical(sel, -1);
         else e.accepted = false;
     }
+    // The home-server pages (board 1's tiles): full screen, their own keys (homeKey).
+    readonly property var homeIds: ["apps", "drives", "photos", "sharing", "away"]
+    function isHome() { return overlay === "detail" && !!cur && homeIds.indexOf(cur.id) >= 0 && !remote; }
+    function homeKey(n) { const p = homeL.item; if (!p || !p.key(n)) { if (n === "b") overlay = ""; } }
     // 1.13: the opened cache, ad blocker or rules page, and what X, Y and ☰ do there.
     function featureView() { return !cur ? null : cur.id === "cache" ? cacheDet : cur.id === "ads" ? adsDet : cur.id === "rules" ? rulesDet : null; }
     function featureKey(k) {
@@ -363,6 +377,7 @@ PanelWindow {
         const wasAsleep = screenState !== "on";
         wake();
         if (wasAsleep) return;
+        if (isHome() && (ev === "menu" || ev === "y")) return homeKey(ev);
         if (overlay === "detail" && featureView() && (ev === "menu" || ev === "y")) return featureKey(ev);
         if (away && (ev === "guide" || ev === "menu")) { away = false; return; }   // back from her app's window
         if (overlay === "detail" && cur && cur.id === "ithil") {
@@ -802,7 +817,7 @@ PanelWindow {
 
         // A tile opened: its details and what you can do.
         Rectangle {
-            visible: dash.overlay === "detail" && !!dash.cur && !dash.remote
+            visible: dash.overlay === "detail" && !!dash.cur && !dash.remote && !dash.isHome()
             anchors.centerIn: parent
             width: 1620 * dash.k; height: 860 * dash.k
             radius: 22 * dash.k; color: dash.gPanel; border.color: dash.gLine
@@ -834,7 +849,7 @@ PanelWindow {
                 sourceComponent: Component { RulesDetail { t: dash.cur; k: dash.k
                     onAction: a => dash.featureAct(a)
                     onClose: dash.overlay = "" } } }
-            ServerDetail { anchors.fill: parent; visible: !dash.cur || ["team", "ithil", "cache", "ads", "rules"].indexOf(dash.cur.id) < 0; t: dash.cur; d: dash.d; k: dash.k
+            ServerDetail { anchors.fill: parent; visible: !dash.cur || ["team", "ithil", "cache", "ads", "rules"].concat(dash.homeIds).indexOf(dash.cur.id) < 0; t: dash.cur; d: dash.d; k: dash.k
                 onAction: a => a === "unload" ? dash.act(["ai-unload"], "Model unloaded") : dash.serviceAct(dash.cur, a)
                 onClose: dash.overlay = "" }
         }
@@ -875,6 +890,34 @@ PanelWindow {
             width: 436 * dash.k
             k: dash.k; info: dash.backInfo; d: dash.d
         }
+    }
+
+    // ---------------------------------------------------------------- the home-server pages (docs/mockups/home-server)
+    // Server apps, Drives, Photo backup, Sharing and Away from home open full screen, as on their boards; made only
+    // while open (like 1.13's pages). Their keys come through dash.key / dash.pad (homeKey).
+    Loader {
+        id: homeL
+        anchors.fill: parent
+        active: dash.isHome()
+        sourceComponent: !dash.cur ? null : dash.cur.id === "apps" ? homeApps : dash.cur.id === "drives" ? homeDrives
+                       : dash.cur.id === "photos" ? homePhotos : dash.cur.id === "sharing" ? homeSharing : homeAway
+        onLoaded: keys.forceActiveFocus()
+    }
+    Component { id: homeApps; HomeAppsDetail { k: dash.k; host: dash.d ? dash.d.host : ""; tiles: dash.tiles
+        onClose: dash.overlay = ""; onSaid: (t, b) => dash.say(t); onDashAct: (args, ok) => dash.featureAct(args.slice(1))
+        onSearchingChanged: if (!searching) keys.forceActiveFocus() } }
+    Component { id: homeDrives; HomeDrivesDetail { k: dash.k; host: dash.d ? dash.d.host : ""; onClose: dash.overlay = ""; onSaid: (t, b) => dash.say(t) } }
+    Component { id: homePhotos; HomePhotosDetail { k: dash.k; host: dash.d ? dash.d.host : ""; onClose: dash.overlay = ""; onSaid: (t, b) => dash.say(t) } }
+    Component { id: homeSharing; HomeSharingDetail { k: dash.k; host: dash.d ? dash.d.host : ""; onClose: dash.overlay = ""; onSaid: (t, b) => dash.say(t)
+        onTypingChanged: if (typing === "") keys.forceActiveFocus() } }
+    Component { id: homeAway; HomeAwayDetail { k: dash.k; host: dash.d ? dash.d.host : ""; who: dash.d ? dash.d.who || [] : []; onClose: dash.overlay = ""; onSaid: (t, b) => dash.say(t) } }
+    // What a page said, over it
+    Rectangle {
+        visible: dash.isHome() && dash.toast !== ""
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 84 * dash.k }
+        width: ht.implicitWidth + 48 * dash.k; height: ht.implicitHeight + 24 * dash.k; radius: 12 * dash.k
+        color: "#2c2826"; border.color: "#ff8a3d"; border.width: 1
+        Text { id: ht; anchors.centerIn: parent; text: dash.toast; color: "#f1ece6"; font.family: Theme.font; font.pixelSize: 18 * dash.k; width: Math.min(implicitWidth, 1400 * dash.k); wrapMode: Text.WordWrap }
     }
 
     // ---------------------------------------------------------------- the idle screen (dim), then black

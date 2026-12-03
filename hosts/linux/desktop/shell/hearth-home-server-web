@@ -103,12 +103,17 @@ def link_of(token, d, sec, now_ms):
     return None, 'gone'
 
 
-def count_download(lid):
+def count_download(lid, opened=False):
+    """A download (counted against the most allowed), or the link's page opened (Server mode's "opened N times today")."""
+    day = time.strftime('%Y-%m-%d')
     with LOCK:
         def change(st):
             v = st.get(lid)
             if isinstance(v, dict):
-                v['count'] = int(v.get('count', 0)) + 1
+                if not opened:
+                    v['count'] = int(v.get('count', 0)) + 1
+                v['today'] = (int(v.get('today', 0)) if v.get('day') == day else 0) + 1
+                v['day'] = day
         sio.update_json(LINKS_STATE, change)
         try:
             os.chmod(LINKS_STATE, 0o600)
@@ -169,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         return u, p
 
-    def listing(self, title, real, prefix):
+    def listing(self, title, real, prefix, upload=False):
         try:
             names = sorted(os.listdir(real), key=str.lower)
         except OSError:
@@ -186,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             rows.append('<li><a href="%s%s">%s%s</a> <span class="m">%s</span></li>'
                         % (prefix, urllib.parse.quote(n + ('/' if isdir else '')), html.escape(n), '/' if isdir else '', size))
-        self.page(200, title, '<ul>%s</ul>' % (''.join(rows) or '<li class="m">Empty</li>'))
+        self.page(200, title, (DROP_FORM if upload else '') + '<ul>%s</ul>' % (''.join(rows) or '<li class="m">Empty</li>'))
 
     def send_file(self, real):
         try:
@@ -232,7 +237,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not real:
                     return self.page(404, 'Not found', '')
                 if os.path.isdir(real):
-                    return self.listing(link.get('label') or 'Shared with you', real, '/l/%s/%s' % (token, urllib.parse.quote(rel.rstrip('/') + '/')) if rel.strip('/') else '/l/%s/' % token)
+                    if not rel.strip('/') and self.command == 'GET':
+                        count_download(link['id'], opened=True)
+                    return self.listing(link.get('label') or 'Shared with you', real, '/l/%s/%s' % (token, urllib.parse.quote(rel.rstrip('/') + '/')) if rel.strip('/') else '/l/%s/' % token,
+                                        upload=bool(link.get('upload')) and not rel.strip('/'))
             elif rel:
                 return self.page(404, 'Not found', '')
             else:
@@ -274,15 +282,33 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_file(real)
 
     def do_POST(self):
-        """The drop-off: one file per request, its name in ?name=. Saved under a new name if one's taken; never listed."""
+        """The drop-off, or a link made with "can upload too" (into its own folder, never a folder inside it): one file
+        per request, its name in ?name=. Saved under a new name if one's taken; never listed for the drop-off."""
         d = settings()
         u = urllib.parse.urlsplit(self.path)
-        tok = urllib.parse.unquote(u.path)[3:].strip('/') if u.path.startswith('/d/') else ''
+        path = urllib.parse.unquote(u.path)
+        if path.startswith('/l/'):
+            token, _, rel = path[3:].partition('/')
+            link, s = link_of(token, d, state(LINKS_STATE), int(time.time() * 1000))
+            if not link or not link.get('upload') or rel.strip('/'):
+                return self.page(410, 'This link doesn\'t take files', '')
+            if s.get('hash'):
+                _, p = self.creds()
+                if not pw_check(p, s['hash']):
+                    return self.ask_password('Hearth share link')
+            folder = os.path.realpath(link.get('path') or '')
+            if not os.path.isdir(folder) or not any(folder == os.path.realpath(x['path']) or folder.startswith(os.path.realpath(x['path']) + os.sep) for x in shares(d)):
+                return self.page(410, 'This link doesn\'t take files', '')
+            return self.receive(folder, u)
+        tok = path[3:].strip('/') if path.startswith('/d/') else ''
         drop = state(LINKS_STATE).get('dropoff') or {}
         folder = (d.get('dropoff') or {}).get('path') or ''
         if not (d.get('dropoff') or {}).get('on') or not drop.get('token') or not TOKEN_RE.fullmatch(tok or '') \
                 or not secrets.compare_digest(drop['token'], tok) or not os.path.isdir(folder):
             return self.page(410, 'This drop-off doesn\'t work anymore', '')
+        return self.receive(folder, u)
+
+    def receive(self, folder, u):
         try:
             n = int(self.headers.get('Content-Length') or -1)
         except ValueError:
@@ -325,6 +351,23 @@ const r=await fetch(location.pathname+'?name='+encodeURIComponent(f.name),{metho
 s.textContent=r.ok?'Sent '+f.name:'Couldn\\'t send '+f.name;}}</script>"""
 
 
+class LinksOnly(Handler):
+    """The public door (Sharing › Links for anyone, anywhere; Tailscale Funnel sends the internet's requests here, to
+    127.0.0.1:8098 only): share links and nothing else. Files on the web and the drop-off stay home and Tailscale only."""
+    def do_GET(self):
+        if not urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).startswith('/l/'):
+            return self.page(404, 'Not found', '')
+        return Handler.do_GET(self)
+
+    def do_POST(self):
+        if not urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).startswith('/l/'):
+            return self.page(404, 'Not found', '')
+        return Handler.do_POST(self)
+
+
+PUBLIC_PORT = int(os.environ.get('HEARTH_WEB_PUBLIC_PORT', '8098'))
+
+
 def addresses(d):
     """Where to listen: every address (home network), or this PC and its Tailscale address (the default)."""
     reach = (d.get('web') or {}).get('reach', 'tailscale')
@@ -354,6 +397,14 @@ def main():
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         servers.append(srv)
+    if d.get('publicLinks') is True:
+        try:
+            srv = ThreadingHTTPServer(('127.0.0.1', PUBLIC_PORT), LinksOnly)
+            srv.daemon_threads = True
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            servers.append(srv)
+        except OSError as e:
+            print('hearth-home-server-web: can\'t listen for public links (%s)' % e, file=sys.stderr)
     if not servers:
         return 1
     want_ts = (d.get('web') or {}).get('reach', 'tailscale') != 'home' or d.get('tsOnly')

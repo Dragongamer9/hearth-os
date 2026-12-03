@@ -1,0 +1,614 @@
+{
+ "apps": {
+  "apps": [
+   {
+    "id": "immich",
+    "name": "Immich",
+    "cat": "photos",
+    "card": "Your phone photos, backed up and searchable",
+    "color": "#2f7bd8",
+    "installed": true,
+    "on": true,
+    "running": true,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Your phone photos, backed up and searchable",
+    "addresses": [
+     "http://chris-hearth:8000"
+    ],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "nextcloud",
+    "name": "Nextcloud",
+    "cat": "files",
+    "card": "Files, calendar and contacts, like your own cloud",
+    "color": "#1f6fb0",
+    "installed": true,
+    "on": true,
+    "running": true,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Files, calendar and contacts, like your own cloud",
+    "addresses": [
+     "http://chris-hearth:8001"
+    ],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "homeassistant",
+    "name": "Home Assistant",
+    "cat": "smarthome",
+    "card": "Lights, plugs and sensors in one place",
+    "color": "#33a0c8",
+    "installed": true,
+    "on": true,
+    "running": true,
+    "update": true,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Lights, plugs and sensors in one place",
+    "addresses": [
+     "http://chris-hearth:8002"
+    ],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "paperless",
+    "name": "Paperless",
+    "cat": "files",
+    "card": "Scan letters, find them by what they say",
+    "color": "#d0a040",
+    "installed": false,
+    "on": false,
+    "running": false,
+    "update": false,
+    "size": "about 600 MB",
+    "memory": "1g",
+    "images": [
+     "ghcr.io/paperless-ngx/paperless-ngx:latest"
+    ],
+    "will": "Hearth will: make <b>Documents/Scans</b> on your Drives pool, open it on Tailscale only (not the internet), make its account with your name and a password it shows you, and back up its settings every night with the rest.",
+    "desc": "Scan letters, find them by what they say",
+    "addresses": [],
+    "autoPassword": true,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "vaultwarden",
+    "name": "Vaultwarden",
+    "cat": "tools",
+    "card": "Your passwords, on your own server",
+    "color": "#a8323e",
+    "installed": false,
+    "on": false,
+    "running": false,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Your passwords, on your own server",
+    "addresses": [],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "minecraft",
+    "name": "Minecraft server",
+    "cat": "games",
+    "card": "A world for you and your friends",
+    "color": "#4e8a3a",
+    "installed": false,
+    "on": false,
+    "running": false,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "A world for you and your friends",
+    "addresses": [],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "qbittorrent",
+    "name": "qBittorrent",
+    "cat": "downloads",
+    "card": "Downloads, into your Media folders",
+    "color": "#3a5aa8",
+    "installed": true,
+    "on": true,
+    "running": true,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Downloads, into your Media folders",
+    "addresses": [
+     "http://chris-hearth:8006"
+    ],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "navidrome",
+    "name": "Navidrome",
+    "cat": "media",
+    "card": "Your music library, streamed",
+    "color": "#7c3aa8",
+    "installed": false,
+    "on": false,
+    "running": false,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Your music library, streamed",
+    "addresses": [],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   },
+   {
+    "id": "uptimekuma",
+    "name": "Uptime Kuma",
+    "cat": "tools",
+    "card": "Tells you when a site or device goes down",
+    "color": "#6e6e6e",
+    "installed": false,
+    "on": false,
+    "running": false,
+    "update": false,
+    "size": "",
+    "memory": "",
+    "images": [],
+    "will": "",
+    "desc": "Tells you when a site or device goes down",
+    "addresses": [],
+    "autoPassword": false,
+    "installing": false,
+    "progress": 0,
+    "error": ""
+   }
+  ],
+  "kinds": [
+   {
+    "id": "media",
+    "name": "Media"
+   },
+   {
+    "id": "photos",
+    "name": "Photos"
+   },
+   {
+    "id": "files",
+    "name": "Files"
+   },
+   {
+    "id": "smarthome",
+    "name": "Smart home"
+   },
+   {
+    "id": "games",
+    "name": "Games"
+   },
+   {
+    "id": "downloads",
+    "name": "Downloads"
+   },
+   {
+    "id": "tools",
+    "name": "Tools"
+   }
+  ],
+  "podman": true,
+  "tailscale": true,
+  "running": 4,
+  "installed": 4,
+  "updates": [
+   "Home Assistant"
+  ]
+ },
+ "drives": {
+  "pool": {
+   "label": "Everything",
+   "mount": "/var/mnt/Everything",
+   "devices": [
+    "sda1",
+    "sdb1",
+    "sdc1",
+    "sdd1"
+   ],
+   "mirrored": true,
+   "count": 4,
+   "kindText": "mirrored in pairs (safe if one drive in a pair dies)",
+   "total": 8000000000000.0,
+   "used": 2900000000000.0,
+   "free": 5100000000000.0
+  },
+  "pools": [
+   {}
+  ],
+  "drives": [
+   {
+    "title": "Drive 1",
+    "name": "Seagate IronWolf",
+    "sizeText": "4 TB",
+    "level": "ok",
+    "chip": "Healthy",
+    "temp": 41
+   },
+   {
+    "title": "Drive 2",
+    "name": "Seagate IronWolf",
+    "sizeText": "4 TB",
+    "level": "ok",
+    "chip": "Healthy",
+    "temp": 40
+   },
+   {
+    "title": "Drive 3",
+    "name": "WD Red",
+    "sizeText": "4 TB",
+    "level": "watch",
+    "chip": "Watch it",
+    "temp": 46,
+    "movedMonth": 8
+   },
+   {
+    "title": "Drive 4",
+    "name": "WD Red",
+    "sizeText": "4 TB",
+    "level": "ok",
+    "chip": "Healthy",
+    "temp": 39
+   }
+  ],
+  "warnings": [
+   "Drive 3 moved 8 worn spots to spare ones this month. Still fine, but it may wear out sooner: Hearth checks it every night and tells you first."
+  ],
+  "checked": 0,
+  "checkedText": "3:00 AM",
+  "level": "ok",
+  "new": {
+   "device": "/dev/sde",
+   "name": "Samsung 870 EVO",
+   "sizeText": "2 TB",
+   "port": "SATA 5",
+   "kind": "SSD"
+  },
+  "usage": [
+   {
+    "name": "Media",
+    "text": "1.8 TB"
+   },
+   {
+    "name": "Photos",
+    "text": "640 GB"
+   },
+   {
+    "name": "Games",
+    "text": "310 GB"
+   },
+   {
+    "name": "Server apps",
+    "text": "120 GB"
+   }
+  ]
+ },
+ "photos": {
+  "installed": true,
+  "running": true,
+  "photos": 18402,
+  "videos": 1210,
+  "todayCount": 312,
+  "bytesText": "640 GB",
+  "secondCopy": true,
+  "phones": [
+   {
+    "name": "Pixel 8 (Chris)",
+    "lastText": "11:41 AM",
+    "today": 214,
+    "backing": true
+   },
+   {
+    "name": "iPhone (Dad)",
+    "lastText": "9:02 AM",
+    "today": 98,
+    "backing": true
+   }
+  ],
+  "today": [],
+  "icloud": {
+   "copied": 11240,
+   "total": 18100,
+   "left": "2 h"
+  },
+  "phoneSettings": {
+   "freeUp": false,
+   "videos": true
+  }
+ },
+ "sharing": {
+  "shares": [
+   {
+    "id": "a1",
+    "name": "Media",
+    "path": "/tmp/home/Media",
+    "line": "Everyone at home can read · \\\\chris-hearth\\Media",
+    "chip": "Read",
+    "on": true
+   },
+   {
+    "id": "a2",
+    "name": "Games",
+    "path": "/tmp/home/Games",
+    "line": "You and Dad · read and write",
+    "chip": "Read and write",
+    "on": true
+   },
+   {
+    "id": "a3",
+    "name": "Work",
+    "path": "/tmp/home/Work",
+    "line": "Only you",
+    "chip": "Only you",
+    "on": true
+   },
+   {
+    "id": "a4",
+    "name": "Scans",
+    "path": "/tmp/home/Scans",
+    "line": "Paperless puts letters here",
+    "chip": "Read",
+    "on": true
+   }
+  ],
+  "links": [
+   {
+    "id": "l1",
+    "name": "Trip photos",
+    "url": "https://chris-hearth.tail1234.ts.net/l/8f2k/",
+    "urlText": "chris-hearth.tail1234.ts.net/l/8f2k",
+    "line": "ends Dec 10 · password · opened 2 times today",
+    "chip": "Ends in 7 days",
+    "today": 2
+   },
+   {
+    "id": "l2",
+    "name": "Build files for Dad",
+    "url": "https://chris-hearth.tail1234.ts.net/l/q91x/",
+    "urlText": "chris-hearth.tail1234.ts.net/l/q91x",
+    "line": "can upload too · no end date",
+    "chip": "Upload on",
+    "today": 0
+   },
+   {
+    "id": "l3",
+    "name": "Video for Discord",
+    "url": "https://chris-hearth.tail1234.ts.net/l/m3zp/",
+    "urlText": "chris-hearth.tail1234.ts.net/l/m3zp",
+    "line": "ends after 20 downloads · 6 so far",
+    "chip": "6 of 20",
+    "today": 0
+   }
+  ],
+  "dropoff": {},
+  "locked": {
+   "name": "Private",
+   "made": true,
+   "open": false,
+   "minutes": 15
+  },
+  "public": true,
+  "tailscale": true,
+  "counts": {
+   "shares": 4,
+   "links": 3,
+   "locked": 1
+  }
+ },
+ "away": {
+  "tailscale": true,
+  "installed": true,
+  "name": "chris-hearth.tail1234.ts.net",
+  "devices": [
+   {
+    "name": "ROG Ally",
+    "os": "At work",
+    "online": true,
+    "ms": 18
+   },
+   {
+    "name": "Pixel 8",
+    "os": "On 5G",
+    "online": true,
+    "ms": 41
+   },
+   {
+    "name": "Work laptop",
+    "os": "windows",
+    "online": false,
+    "lastSeen": "2026-12-01T12:00:00Z"
+   }
+  ],
+  "usage": {
+   "memTotal": 32000000000.0,
+   "cpus": 16,
+   "apps": [
+    {
+     "id": "jellyfin",
+     "name": "Jellyfin",
+     "kind": "service",
+     "cpu": 38,
+     "mem": 1200000000.0,
+     "disk": 1800000000000.0,
+     "rx": 400000.0,
+     "tx": 12000000.0
+    },
+    {
+     "id": "immich",
+     "name": "Immich",
+     "kind": "app",
+     "cpu": 22,
+     "mem": 2400000000.0,
+     "disk": 640000000000.0,
+     "rx": 4000000.0,
+     "tx": 200000.0
+    },
+    {
+     "id": "nextcloud",
+     "name": "Nextcloud",
+     "kind": "app",
+     "cpu": 4,
+     "mem": 600000000.0,
+     "disk": 90000000000.0,
+     "rx": 0,
+     "tx": 0
+    },
+    {
+     "id": "homeassistant",
+     "name": "Home Assistant",
+     "kind": "app",
+     "cpu": 2,
+     "mem": 420000000.0,
+     "disk": 3000000000.0,
+     "rx": 0,
+     "tx": 0
+    },
+    {
+     "id": "adguard",
+     "name": "AdGuard Home",
+     "kind": "service",
+     "cpu": 1,
+     "mem": 90000000.0,
+     "disk": 1000000000.0,
+     "rx": 0,
+     "tx": 0
+    },
+    {
+     "id": "qbittorrent",
+     "name": "qBittorrent",
+     "kind": "app",
+     "cpu": 6,
+     "mem": 300000000.0,
+     "disk": null,
+     "rx": 8000000.0,
+     "tx": 100000.0
+    },
+    {
+     "id": "sunshine",
+     "name": "Sunshine",
+     "kind": "service",
+     "cpu": 0,
+     "mem": 60000000.0,
+     "disk": null,
+     "rx": null,
+     "tx": null
+    }
+   ]
+  }
+ },
+ "tiles": [
+  {
+   "id": "apps",
+   "title": "Server apps",
+   "icon": "grid",
+   "engine": "Jellyfin, Immich, Nextcloud and 4 more",
+   "state": "running",
+   "chip": "7 running",
+   "big": "7",
+   "unit": "apps running",
+   "sub": "Home Assistant has an update",
+   "rows": [],
+   "actions": []
+  },
+  {
+   "id": "drives",
+   "title": "Drives",
+   "icon": "drive",
+   "engine": "Pool “Everything” · mirrored",
+   "state": "running",
+   "chip": "Healthy",
+   "big": "2.9 TB",
+   "unit": "of 8 TB used",
+   "sub": "4 drives · all healthy · checked 3:00 AM",
+   "rows": [],
+   "actions": []
+  },
+  {
+   "id": "photos",
+   "title": "Photo backup",
+   "icon": "image",
+   "engine": "Immich · 2 phones",
+   "state": "running",
+   "chip": "Up to date",
+   "big": "312",
+   "unit": "new today",
+   "sub": "Pixel 8 · iPhone (Dad) · last at 11:41 AM",
+   "rows": [],
+   "actions": []
+  },
+  {
+   "id": "sharing",
+   "title": "Sharing",
+   "icon": "share",
+   "engine": "Folders and links",
+   "state": "running",
+   "chip": "3 links",
+   "big": "3",
+   "unit": "links shared",
+   "sub": "“Trip photos” opened 2 times today",
+   "rows": [],
+   "actions": []
+  },
+  {
+   "id": "away",
+   "title": "Away from home",
+   "icon": "globe",
+   "engine": "Hearth Link · Tailscale",
+   "state": "running",
+   "chip": "On",
+   "big": "2",
+   "unit": "devices away",
+   "sub": "ROG Ally at work · Pixel 8 on 5G",
+   "rows": [],
+   "actions": []
+  }
+ ],
+ "codes": {
+  "phone-code": "http://100.84.12.7:2283",
+  "device-code": "https://tailscale.com/download",
+  "app-code": "http://100.84.12.7:8000"
+ }
+}

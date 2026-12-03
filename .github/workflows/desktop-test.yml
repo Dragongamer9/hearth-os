@@ -2410,6 +2410,26 @@ jobs:
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           cp hosts/linux/test/fixtures/server-dash.json /tmp/server-dash.json   # (a copy: 1.13 adds Ithil to it later in this step)
           export HEARTH_SERVER_DASH_FIXTURE=/tmp/server-dash.json HEARTH_SERVER_NO_PAD=1 HEARTH_NIMBUS_MODE=/bin/true
+          # The home-server pages (docs/mockups/home-server): their data from a fixture with the boards' numbers, and
+          # today's photos as small pictures; qrencode draws the codes (Add phone, Add a device).
+          dnf -y -q install qrencode >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import json, os
+          h = json.load(open('hosts/linux/test/fixtures/server-home.json'))
+          os.makedirs('/tmp/home-photos', exist_ok=True)
+          cols = [(75, 93, 138), (62, 106, 74), (122, 75, 122), (138, 106, 62), (62, 90, 138), (138, 75, 75), (90, 122, 62), (75, 75, 138)]
+          for i, (r, g, b) in enumerate(cols):
+              w, hh = 160, 120
+              px = bytearray()
+              for y in range(hh):
+                  for x in range(w):
+                      t = (x + y) / (w + hh)
+                      px += bytes([min(255, int(r + 120 * t)), min(255, int(g + 90 * t)), min(255, int(b + 60 * t))])
+              open('/tmp/home-photos/%d.ppm' % i, 'wb').write(b'P6 %d %d 255\n' % (w, hh) + bytes(px))
+          h['photos']['today'] = ['/tmp/home-photos/%d.ppm' % i for i in range(8)]
+          json.dump(h, open('/tmp/server-home.json', 'w'))
+          PY
+          export HEARTH_SERVER_HOME_FIXTURE=/tmp/server-home.json
           QML="$PWD/hosts/linux/desktop/shell/server-mode.qml"
           H=hosts/linux/desktop/shell/hearth-server-mode
           rm -f "$XDG_RUNTIME_DIR"/wayland-* "$XDG_RUNTIME_DIR/hearth-server-dash-up"
@@ -2540,6 +2560,31 @@ jobs:
           ipc server press new; timeout 15 grim shots/server-mode/16b-rules-new-rule.png || true
           timeout 10 wtype -k Escape; sleep 1
           ipc server close
+          # Home server (docs/mockups/home-server, checklist home-server.md): board 1's tiles first on the dashboard, then
+          # each page opened as on its board (Server apps with Paperless picked).
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/server-dash.json'))
+          h = json.load(open('/tmp/server-home.json'))
+          ids = {t['id'] for t in h['tiles']}
+          for t in h['tiles']:
+              t['home'] = True
+          d['tiles'] = h['tiles'] + [t for t in d['tiles'] if t['id'] not in ids]
+          json.dump(d, open('/tmp/server-dash.json', 'w'))
+          PY
+          sleep 9
+          ipc server pick 1; timeout 15 grim shots/server-mode/17-home-dashboard.png || true
+          for p in "1 18-server-apps" "2 19-drives" "3 20-photo-backup" "4 21-sharing" "5 22-away-from-home"; do
+            set -- $p
+            ipc server detail $1; sleep 4
+            if [ "$1" = 1 ]; then for i in 1 2 3 4 5 6; do ipc server press right; done; fi
+            timeout 15 grim shots/server-mode/$2.png || true
+            stuck "the home page $2"
+            ipc server press b
+            ipc server close
+          done
+          hbad=$(grep -E "Home[A-Za-z]*\.qml.*(rror|TypeError|ReferenceError|is not defined|is not a type|Cannot|non-existent|Unable to assign)" "$HOME/.local/share/nimbus/server-dash.log" 2>/dev/null | head -8 | cut -c1-240 | tr '\n' '|' || true)
+          [ -z "$hbad" ] && echo "::notice title=Home server pages::no QML errors" || { echo "::error title=Home server pages::$hbad"; touch shots/FAILED; }
           echo "state: $(timeout 20 quickshell ipc -p "$QML" call server state)"
           # The dashboard's own log and Quickshell's (what it said if it stopped answering)
           find "$XDG_RUNTIME_DIR/quickshell" -name '*.log' -newer shots/server-mode/labwc.log -exec tail -c 20000 {} \; > shots/server-mode/quickshell.log 2>/dev/null || true

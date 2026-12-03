@@ -904,6 +904,40 @@ def colibri_tile(co, st, pauses):
             'model': co['model'], 'tokensPerSecond': tps, 'actions': ['restart', 'pause']}
 
 
+HOME_HELPER = os.path.join(HERE, 'hearth-server-home')
+
+
+def home_tiles(tiles, now=None):
+    """The home-server tiles (docs/mockups/checklists/home-server.md, board 1): Server apps, Drives, Photo backup, Sharing
+    and Away from home first, in that order; they take the place of the older Server apps and Drive health tiles. They
+    come from hearth-server-home's last answer (kept in the runtime folder); a newer one is asked for in the background
+    every 15 seconds, so the dashboard never waits for it. No answer yet: the tiles as they were."""
+    now = now or time.time()
+    f = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-server-home', 'tiles.json')
+    try:
+        age = now - os.stat(f).st_mtime
+        with open(f) as fh:
+            home = json.load(fh)
+    except (OSError, ValueError):
+        age, home = None, None
+    if (age is None or age > 15) and os.path.exists(HOME_HELPER):
+        try:
+            subprocess.Popen([sys.executable, HOME_HELPER, 'tiles'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError:
+            pass
+    if not isinstance(home, list) or (age is not None and age > 600):
+        return tiles
+    home = [t for t in home if isinstance(t, dict) and t.get('id') in ('apps', 'drives', 'photos', 'sharing', 'away')]
+    ids = {t['id'] for t in home}
+    for t in home:
+        t['home'] = True
+        old = next((x for x in tiles if x.get('id') == t['id']), None)
+        if old and old.get('rows') and not t.get('rows'):
+            t['rows'] = old['rows']
+    return home + [t for t in tiles if t.get('id') not in ids]
+
+
 def dash():
     if FIXTURE:
         d = rjson(FIXTURE, {})
@@ -1158,6 +1192,7 @@ def dash():
     problems = [t for t in tiles if t['state'] in ('warn', 'stopped')]
     level = 'warn' if problems or alerts_hs else 'ok'
     title = 'All good' if level == 'ok' else 'Needs a look'
+    tiles = home_tiles(tiles)
     return {'host': socket.gethostname().split('.')[0], 'gpuName': (g or {}).get('name') or '', 'memTotalGb': round(mem_total / 1e9),
             'uptime': int(up), 'since': int(since), 'sinceText': clock(since), 'mode': mode_now() or 'server',
             'status': {'level': level, 'title': title,
