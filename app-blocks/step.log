@@ -1,0 +1,366 @@
+::notice title=App blocks::unit tests pass: Ran 14 tests in 1.462s  OK 
++ pkill -f labwc/autostart
++ true
++ pkill -x labwc
++ pkill -f quickshell
++ sleep 2
++ export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home PATH=/tmp/fakebin:/usr/local/bin:/usr/bin
++ XDG_RUNTIME_DIR=/tmp/xdg
++ HOME=/tmp/home
++ PATH=/tmp/fakebin:/usr/local/bin:/usr/bin
++ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
++ WLR_BACKENDS=headless
++ WLR_RENDERER=pixman
++ WLR_LIBINPUT_NO_DEVICES=1
++ WLR_HEADLESS_OUTPUTS=1
++ export QT_QUICK_BACKEND=software NIMBUS_SHARE=/__w/hearth-os/hearth-os/hosts/linux
++ QT_QUICK_BACKEND=software
++ NIMBUS_SHARE=/__w/hearth-os/hearth-os/hosts/linux
++ '[' -S /tmp/xdg/bus ']'
++ unset XDG_DATA_DIRS
+++ sed -n '/^# >>> data dirs/,/^# <<< data dirs/p' hosts/linux/session/nimbus-session
++ eval $'# >>> data dirs\ndata_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"\nfor d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"; do\n  case ":$data_dirs:" in *":$d:"*|*":$d/:"*) ;; *) data_dirs="$d:$data_dirs" ;; esac\ndone\ncase ":$data_dirs:" in *":/usr/share:"*|*":/usr/share/:"*) ;; *) data_dirs="$data_dirs:/usr/local/share:/usr/share" ;; esac\n# One app of each kind per desktop (docs/APP-KINDS.md): hearth-app-kinds\' copies of the menu entries, with the\n# OnlyShowIn/NotShowIn that say which desktop shows them, come before the packages\' own (same ids).\nif [ -d /usr/share/hearth/app-kinds/applications ]; then\n  case ":$data_dirs:" in *":/usr/share/hearth/app-kinds:"*) ;; *) data_dirs="/usr/share/hearth/app-kinds:$data_dirs" ;; esac\nfi\n# Apps for hardware this PC doesn\'t have (NVIDIA Settings without an Nvidia card) are hidden from every menu: NoDisplay\n# copies in this sign-in\'s runtime folder, worked out again at every sign-in (a new card shows them at once). Never\n# holds the session up: 5 seconds at most, and nothing changes when it fails.\nhw_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hearth-hw-apps"\nif [ -x /usr/libexec/hearth-app-kinds ] && XDG_DATA_DIRS="$data_dirs" timeout 5 python3 /usr/libexec/hearth-app-kinds hardware --out "$hw_dir" >/dev/null 2>&1 && [ -d "$hw_dir/applications" ]; then\n  case ":$data_dirs:" in *":$hw_dir:"*) ;; *) data_dirs="$hw_dir:$data_dirs" ;; esac\nfi\nexport XDG_DATA_DIRS="$data_dirs"\nunset data_dirs d hw_dir\n# <<< data dirs'
+++ data_dirs=/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ for d in /var/lib/snapd/desktop /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+++ case ":$data_dirs:" in
+++ data_dirs=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ case ":$data_dirs:" in
+++ '[' -d /usr/share/hearth/app-kinds/applications ']'
+++ hw_dir=/tmp/xdg/hearth-hw-apps
+++ '[' -x /usr/libexec/hearth-app-kinds ']'
+++ export XDG_DATA_DIRS=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ XDG_DATA_DIRS=/tmp/home/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/var/lib/snapd/desktop:/usr/local/share:/usr/share
+++ unset data_dirs d hw_dir
++ SH=/__w/hearth-os/hearth-os/hosts/linux/desktop/shell
++ A=/tmp/home/.config/nimbus/apps
++ rm -rf /tmp/home/.config/nimbus/apps
++ L=/tmp/home/.config/nimbus/app-looks
++ rm -rf /tmp/home/.config/nimbus/app-looks
++ rm -f '/tmp/xdg/wayland-*'
+++ python3 /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/hearth-system labwc-config
++ CONF=/tmp/xdg/hearth-labwc
++ labwc -C /tmp/xdg/hearth-labwc
+++ seq 1 30
++ for i in $(seq 1 30)
++ ls '/tmp/xdg/wayland-?'
++ sleep 1
++ for i in $(seq 1 30)
++ ls /tmp/xdg/wayland-0
++ break
++++ ls /tmp/xdg/wayland-0
++++ head -1
+++ basename /tmp/xdg/wayland-0
++ export WAYLAND_DISPLAY=wayland-0
++ WAYLAND_DISPLAY=wayland-0
++ wlr-randr --output HEADLESS-1 --custom-mode 1920x1080
++ sleep 15
++ LOG=/tmp/xdg/nimbus-shell.log
++ mkdir -p /tmp/home/Documents/Reports
++ printf 'a,b\n1,2\n'
++ shoot files files ipc files open /tmp/home/Documents
++ local app=files name=files
++ shift 2
++ ipc files open /tmp/home/Documents
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files open /tmp/home/Documents
++ tail -n1
+for more information.
++ sleep 5
++ grim shots/app-blocks/files-1-as-it-is.png
++ want files 'nothing kept: as it is' '"mode":"own"'
++ local s
+++ st files
+++ ipc appblocks state files
+++ tail -n1
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
++ s=$'{"open":true,"page":"mantel-window","mode":"own","editing":false,"trying":false,"picked":"","unreadable":false,"editor":false,"customize":"","added":[],"looks":[],"lib":0,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: nothing kept: as it is'
++ echo '::notice title=App blocks::files: nothing kept: as it is'
+::notice title=App blocks::files: nothing kept: as it is
++ ipc appblocks edit files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks edit files
++ tail -n1
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-2-edit-layout.png
++ want files 'Edit layout opens in place' '"editing":true'
++ local s
+++ st files
+++ ipc appblocks state files
+++ tail -n1
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
++ s=$'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: Edit layout opens in place'
++ echo '::notice title=App blocks::files: Edit layout opens in place'
+::notice title=App blocks::files: Edit layout opens in place
++ want files 'board 3: the editor (outlines, its blocks window, the toolbar) is loaded' '"editor":true'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: board 3: the editor (outlines, its blocks window, the toolbar) is loaded'
++ echo '::notice title=App blocks::files: board 3: the editor (outlines, its blocks window, the toolbar) is loaded'
+::notice title=App blocks::files: board 3: the editor (outlines, its blocks window, the toolbar) is loaded
++ local js bar act first hx hy h
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ js=$'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
+++ python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("bars") or [""])[0])'
+++ echo $'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ bar=tabs
+++ echo $'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
+++ python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("actions") or [""])[0])'
++ act=sortdl
+++ echo $'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"tabs","unreadable":false,"editor":true,"customize":"","added":[],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
+++ python3 -c 'import json,sys; d=json.load(sys.stdin); b=d.get("blocks") or [""]; print(b[min(1, len(b)-1)])'
++ first=address
++ '[' -n tabs ']'
++ '[' -n sortdl ']'
++ read -r hx hy
+++ ipc appblocks draft files
+++ python3 -c 'import json,sys; d=json.load(sys.stdin); p=[q for q in d["parts"] if q["id"]==sys.argv[1]][0]; print(int(p["x"]+p["w"]*0.45), int(p["y"]+p["h"]/2))' tabs
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks draft files
+++ tail -n1
+++ ipc appblocks hold files action:sortdl 531 23
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks hold files action:sortdl 531 23
+++ tail -n1
++ h='{"target":{"kind":"bar","bar":"tabs","at":2,"before":""},"note":"Drop: tabs, after +","line":true}'
++ sleep 1
++ grim shots/app-blocks/files-2b-block-held-in-a-bar.png
++ case "$h" in
+++ echo '{"target":{"kind":"bar","bar":"tabs","at":2,"before":""},"note":"Drop: tabs, after +","line":true}'
+++ cut -c1-220
++ say 'files: one of its buttons held over tabs: {"target":{"kind":"bar","bar":"tabs","at":2,"before":""},"note":"Drop: tabs, after +","line":true}'
++ echo '::notice title=App blocks::files: one of its buttons held over tabs: {"target":{"kind":"bar","bar":"tabs","at":2,"before":""},"note":"Drop: tabs, after +","line":true}'
+::notice title=App blocks::files: one of its buttons held over tabs: {"target":{"kind":"bar","bar":"tabs","at":2,"before":""},"note":"Drop: tabs, after +","line":true}
++ ipc appblocks letGo files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks letGo files
++ tail -n1
+for more information.
++ sleep 1
++ want files 'let go: the button is in tabs' :action:tabs
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"b-mx7xnjeohx","unreadable":false,"editor":true,"customize":"","added":["b-mx7xnjeohx:action:tabs"],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: let go: the button is in tabs'
++ echo '::notice title=App blocks::files: let go: the button is in tabs'
+::notice title=App blocks::files: let go: the button is in tabs
++ grim shots/app-blocks/files-2c-block-in-the-bar.png
++ ipc appblocks customize files address look
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks customize files address look
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-2d-customize.png
++ want files $'Right-click \342\200\272 Customize opens the side panel for address' '"customize":"address"'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"grid","editing":true,"trying":false,"picked":"address","unreadable":false,"editor":true,"customize":"address","added":["b-mx7xnjeohx:action:tabs"],"looks":[],"lib":43,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say $'files: Right-click \342\200\272 Customize opens the side panel for address'
++ echo $'::notice title=App blocks::files: Right-click \342\200\272 Customize opens the side panel for address'
+::notice title=App blocks::files: Right-click › Customize opens the side panel for address
++ ipc appblocks cancel files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks cancel files
++ tail -n1
+for more information.
++ sleep 1
++ want files 'Cancel: back as it was' '"editing":false'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"own","editing":false,"trying":false,"picked":"","unreadable":false,"editor":false,"customize":"","added":[],"looks":[],"lib":0,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: Cancel: back as it was'
++ echo '::notice title=App blocks::files: Cancel: back as it was'
+::notice title=App blocks::files: Cancel: back as it was
++ '[' -e /tmp/home/.config/nimbus/app-looks/files.json ']'
++ say 'files: Cancel wrote nothing'
++ echo '::notice title=App blocks::files: Cancel wrote nothing'
+::notice title=App blocks::files: Cancel wrote nothing
++ ipc appblocks done files
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks done files
+for more information.
++ sleep 1
++ ipc appblocks partMenu files ''
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks partMenu files ''
++ tail -n1
+for more information.
++ sleep 1
++ grim shots/app-blocks/files-3-right-click-a-part.png
++ ipc appblocks done files
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks done files
+for more information.
++ sleep 1
++ '[' -e /tmp/home/.config/nimbus/apps/files.json ']'
++ say 'files: nothing written'
++ echo '::notice title=App blocks::files: nothing written'
+::notice title=App blocks::files: nothing written
++ ipc filemanager viewmenu
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call filemanager viewmenu
++ tail -n1
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-4-view-menu-layout.png
++ ipc filemanager close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call filemanager close
++ tail -n1
+for more information.
++ sleep 1
++ ipc filemanager foldermenu
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call filemanager foldermenu
++ tail -n1
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-5-empty-space-menu-layout.png
++ ipc filemanager close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call filemanager close
++ tail -n1
+for more information.
++ sleep 1
++ ipc appblocks edit files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks edit files
++ tail -n1
+for more information.
++ sleep 1
++ ipc appblocks pick files sidebar
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks pick files sidebar
++ tail -n1
+for more information.
++ ipc appblocks menus files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks menus files
++ tail -n1
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-6-edit-layout-menus.png
++ ipc appblocks done files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks done files
++ tail -n1
+for more information.
++ sleep 1
++ ipc appblocks describe files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks describe files
++ tail -n1
+for more information.
++ sleep 3
++ grim shots/app-blocks/files-7-describe-it.png
++ ipc describe close
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call describe close
+for more information.
++ sleep 1
++ ipc files close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files close
++ tail -n1
+for more information.
++ sleep 2
++ mkdir -p /tmp/home/.config/nimbus/apps
++ printf %s '{"format":1,"layout":{"blocks":{"mantel-window":{"tabs":{"x":0,"y":0,"w":24,"h":2},"address":{"x":0,"y":2,"w":24,"h":2},"toolbar":{"x":0,"y":22,"w":24,"h":2},"sidebar":{"x":18,"y":4,"w":6,"h":18,"corners":16,"accent":"#5b8cff"},"folder":{"x":0,"y":4,"w":12,"h":16},"status":{"x":0,"y":20,"w":12,"h":2},"split":{"x":12,"y":4,"w":6,"h":18},"preview":{"x":12,"y":4,"w":6,"h":18,"hidden":true}}}},"features":[]}'
++ ipc files open /tmp/home/Documents
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files open /tmp/home/Documents
+for more information.
++ sleep 5
++ grim shots/app-blocks/files-8-kept-on-the-grid.png
++ want files 'a kept layout is laid out on the grid' '"mode":"grid"'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"grid","editing":false,"trying":false,"picked":"","unreadable":false,"editor":false,"customize":"","added":[],"looks":[],"lib":0,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":["preview"],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246","Back to the original"]}'
++ case "$s" in
++ say 'files: a kept layout is laid out on the grid'
++ echo '::notice title=App blocks::files: a kept layout is laid out on the grid'
+::notice title=App blocks::files: a kept layout is laid out on the grid
++ ipc appblocks edit files
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks edit files
++ tail -n1
+for more information.
++ sleep 2
++ grim shots/app-blocks/files-9-kept-edit-layout.png
++ ipc appblocks done files
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks done files
+for more information.
++ ipc files close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files close
++ tail -n1
+for more information.
++ sleep 2
++ printf %s '{"format":1,"layout":{"blocks":{"mantel-window":{"status":{"hidden":true}}}},"features":[]}'
++ ipc files open /tmp/home/Documents
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files open /tmp/home/Documents
+for more information.
++ sleep 5
++ grim shots/app-blocks/files-10-status-bar-hidden.png
++ want files 'only a part hidden: Files'\'' own layout without it' '"mode":"natural"'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"natural","editing":false,"trying":false,"picked":"","unreadable":false,"editor":false,"customize":"","added":[],"looks":[],"lib":0,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":["status"],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246","Back to the original"]}'
++ case "$s" in
++ say 'files: only a part hidden: Files'\'' own layout without it'
++ echo '::notice title=App blocks::files: only a part hidden: Files'\'' own layout without it'
+::notice title=App blocks::files: only a part hidden: Files' own layout without it
++ ipc files close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files close
++ tail -n1
+for more information.
++ sleep 2
++ printf %s '{"layout":'
++ ipc files open /tmp/home/Documents
++ tail -n1
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files open /tmp/home/Documents
+for more information.
++ sleep 4
++ want files 'a file that can'\''t be read: Files as it is, and it says so' '"unreadable":true'
++ local s
+++ st files
+++ ipc appblocks state files
+++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call appblocks state files
+++ tail -n1
++ s=$'{"open":true,"page":"mantel-window","mode":"own","editing":false,"trying":false,"picked":"","unreadable":true,"editor":false,"customize":"","added":[],"looks":[],"lib":0,"bars":["tabs","address","toolbar","status"],"actions":["sortdl","share","terminal","compress","new","newfolder","newfile","cut","copy","paste","rename","copypath","delete","sort","view","hidden","undo","redo","details","refresh","back","forward","up","home","newtab","markall","invert","props","termpanel","splitview"],"blocks":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"parts":["tabs","address","toolbar","sidebar","folder","status","split","preview"],"hidden":[],"menus":["view","context"],"layoutItems":["Edit layout","Describe it\342\200\246"]}'
++ case "$s" in
++ say 'files: a file that can'\''t be read: Files as it is, and it says so'
++ echo '::notice title=App blocks::files: a file that can'\''t be read: Files as it is, and it says so'
+::notice title=App blocks::files: a file that can't be read: Files as it is, and it says so
+++ cat /tmp/home/.config/nimbus/apps/files.json
++ '[' '{"layout":' = '{"layout":' ']'
++ say 'files: the unreadable file was left as it was'
++ echo '::notice title=App blocks::files: the unreadable file was left as it was'
+::notice title=App blocks::files: the unreadable file was left as it was
++ ipc files close
++ quickshell ipc -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell call files close
++ tail -n1
+for more information.
++ sleep 2
++ rm -rf /tmp/home/.config/nimbus/apps
++ cat
+/__w/_temp/a548edde-15a1-4106-aff1-c8430665d04e.sh: line 104: /tmp/fakebin/hearth-layout: No such file or directory
