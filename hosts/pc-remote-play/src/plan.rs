@@ -1,0 +1,89 @@
+//! What a stream asks a PC for (board 5's choices, and board 1's "Right now"): picture size, frame rate, bitrate,
+//! video formats and sound, from your choices, this screen and whether you're home or away. Away from home with
+//! "Lower it by itself" on: 1080p at 60 and up to 30 Mbps; Play at full quality skips that.
+
+use crate::prefs::Prefs;
+
+/// What the stream asks for: picture size, frame rate, bitrate (kbps), formats and sound.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Want {
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub kbps: u32,
+    pub hdr: bool,
+    /// "av1", "hevc", "h264" in the order we'd like them.
+    pub codecs: Vec<&'static str>,
+    pub channels: u8,
+    pub mic: bool,
+    pub away: bool,
+}
+
+/// From your choices, this screen and where you are. Away from home with "lower it by itself" on: 1080p at 60, up to
+/// 30 Mbps. Auto quality: about what Moonlight picks for the size and rate; Sharper doubles it, Smoother halves it.
+pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want {
+    let (sw, sh, shz) = screen;
+    let (mut w, mut h) = match p.size.as_str() {
+        "720p" => (1280, 720),
+        "1080p" => (1920, 1080),
+        "1440p" => (2560, 1440),
+        "4k" => (3840, 2160),
+        _ => (sw.max(640), sh.max(360)),
+    };
+    let mut fps = if p.fps == 0 { shz.clamp(30, 240) } else { p.fps };
+    let lower = away && p.away_lower && !full;
+    if lower {
+        if h > 1080 { w = w * 1080 / h; h = 1080; }
+        fps = fps.min(60);
+    }
+    let base = (w as u64 * h as u64 * fps as u64 / 100_000) as u32; // 1080p60 ≈ 12 Mbps, 4K60 ≈ 50
+    let mut kbps = match p.quality.as_str() {
+        "sharper" => base * 2,
+        "smoother" => base / 2,
+        _ => base,
+    }
+    .clamp(2_000, 150_000);
+    if full { kbps = (kbps * 3 / 2).min(150_000); }
+    if lower { kbps = kbps.min(30_000); }
+    let codecs = match p.codec.as_str() {
+        "av1" => vec!["av1"],
+        "hevc" => vec!["hevc"],
+        "h264" => vec!["h264"],
+        _ => vec!["av1", "hevc", "h264"],
+    };
+    let channels = match p.sound.as_str() { "stereo" => 2, "surround" => 6, _ => 2 };
+    Want { width: w & !1, height: h & !1, fps, kbps, hdr: p.hdr, codecs, channels, mic: p.mic, away }
+}
+
+/// "1080p", "1440p", "4K" (or width×height).
+pub fn size_words(w: u32, h: u32) -> String {
+    match h {
+        720 => "720p".into(),
+        1080 => "1080p".into(),
+        1440 => "1440p".into(),
+        2160 => "4K".into(),
+        _ => format!("{w}×{h}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_stream_asks_for() {
+        let p = Prefs::default();
+        let home = want(&p, (2560, 1440, 144), false, false);
+        assert_eq!((home.width, home.height, home.fps), (2560, 1440, 144));
+        let away = want(&p, (2560, 1440, 144), true, false);
+        assert_eq!((away.width, away.height, away.fps), (1920, 1080, 60));
+        assert!(away.kbps <= 30_000);
+        let full = want(&p, (2560, 1440, 144), true, true);
+        assert_eq!(full.height, 1440, "Play at full quality skips lowering it");
+        let p2 = Prefs { size: "4k".into(), fps: 60, quality: "smoother".into(), codec: "hevc".into(), ..Prefs::default() };
+        let s = want(&p2, (1920, 1080, 60), false, false);
+        assert_eq!((s.width, s.height, s.codecs.clone()), (3840, 2160, vec!["hevc"]));
+        assert!(s.kbps < want(&Prefs { quality: "sharper".into(), ..p2.clone() }, (1920, 1080, 60), false, false).kbps);
+        assert_eq!(size_words(3840, 2160), "4K");
+    }
+}

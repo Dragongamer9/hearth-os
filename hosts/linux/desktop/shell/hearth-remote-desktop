@@ -75,7 +75,7 @@ AWAKE_UNIT = 'hearth-remote-desktop-awake'
 DROPIN_NAME = 'hearth-remote-desktop.conf'
 UNITS = ('app-dev.lizardbyte.app.Sunshine.service', 'sunshine.service')
 SUNSHINE_PORT = 47989
-DEFAULTS = {'on': False, 'reach': 'tailscale', 'keepAwake': True}
+DEFAULTS = {'on': False, 'reach': 'tailscale', 'keepAwake': True, 'screenOff': False}
 # Family and friends with Moonlight: its switch is Hearth Link's (hosts/hearth-link/src/moonlight.rs), read here only.
 FAMILY = os.environ.get('HEARTH_FAMILY_MOONLIGHT') or os.path.join(CONFIG_HOME, 'nimbus', 'family-moonlight.json')
 # Who is connected through it now, and what they get (written by Hearth Link, read by the prep command).
@@ -128,7 +128,7 @@ def load():
 
 def set_key(key, raw):
     """Saves one setting, only when it differs from what you have now (a default counts as what you have)."""
-    if key in ('on', 'keepAwake'):
+    if key in ('on', 'keepAwake', 'screenOff'):
         if raw not in ('on', 'off'):
             raise Fail('on or off')
         v = raw == 'on'
@@ -230,6 +230,53 @@ def sunshine_port(text=None):
     if v and re.fullmatch(r'\d{4,5}', v) and 1029 <= int(v) <= 65514:
         return int(v)
     return SUNSHINE_PORT
+
+
+def gpu_name():
+    """The graphics card's name as people know it ("RTX 5070", "Radeon RX 7800 XT"), from lspci; '' when it can't tell."""
+    if not which('lspci'):
+        return ''
+    rc, out = run(['lspci', '-mm'], 5)
+    best = ''
+    for line in out.splitlines():
+        if not re.search(r'"(VGA compatible controller|3D controller|Display controller)"', line):
+            continue
+        m = re.search(r'\[([^\]]*(GeForce|Radeon|Arc|Iris|UHD|RTX|GTX)[^\]]*)\]', line)
+        name = m.group(1) if m else ''
+        name = re.sub(r'^GeForce\s+', '', name).split('/')[0].strip()
+        if name and ('nvidia' in line.lower() or 'amd' in line.lower() or not best):
+            best = name
+    return best[:40]
+
+
+# ------------------------------------------------------------------ the PC's screen dark while you play from away
+# Hearth PC Remote Play's "Turn its screen off while I play" (so nobody at home sees your game): the screens are put to
+# standby the screen's own way (DDC/CI's power mode for monitors, HDMI-CEC standby for a TV) while the graphics card
+# keeps sending the picture Sunshine streams; at the end each comes back. Only for your own devices' streams.
+
+def screens_dark(on):
+    state = runtime_read('screen-off.json') or {}
+    if on:
+        done = {'ddc': [], 'cec': False}
+        if which('ddcutil'):
+            rc, out = run(['ddcutil', 'detect', '--brief'], 20)
+            for m in re.finditer(r'^Display (\d+)', out, re.M):
+                if run(['ddcutil', '--display', m.group(1), 'setvcp', 'D6', '04'], 10)[0] == 0:
+                    done['ddc'].append(m.group(1))
+        if which('cec-ctl') and run(['cec-ctl', '--playback', '--to', '0', '--standby'], 10)[0] == 0:
+            done['cec'] = True
+        runtime_write('screen-off.json', done)
+        return done
+    for d in state.get('ddc') or []:
+        if str(d).isdigit():
+            run(['ddcutil', '--display', str(d), 'setvcp', 'D6', '01'], 10)
+    if state.get('cec'):
+        run(['cec-ctl', '--playback', '--to', '0', '--image-view-on'], 10)
+    try:
+        os.remove(os.path.join(RUNTIME, 'screen-off.json'))
+    except OSError:
+        pass
+    return {}
 
 
 def gpu():
@@ -519,6 +566,8 @@ def session(what):
             if load().get('keepAwake') and run(['systemctl', '--user', 'is-active', '--quiet', AWAKE_UNIT + '.service'], 5)[0] != 0:
                 run(['systemd-run', '--user', '--unit=' + AWAKE_UNIT, '--collect', '--property=RuntimeMaxSec=86400',
                      '/usr/bin/python3', SELF, 'awake'], 10)
+            if load().get('screenOff') and not fam:
+                screens_dark(True)
             if which('notify-send') and not fam:
                 run(['notify-send', '-a', 'Hearth', 'Using this PC from anywhere',
                      '%s is using this PC through Moonlight' % (who or 'A device')], 5)
@@ -528,6 +577,8 @@ def session(what):
             except OSError:
                 pass
             run(['systemctl', '--user', 'stop', AWAKE_UNIT + '.service'], 10)
+            if runtime_read('screen-off.json'):
+                screens_dark(False)
     except Exception as e:  # noqa: BLE001 - never stop Sunshine's stream
         sio.log_event('hearth-remote-desktop session %s: %s' % (what, e))
     return {'ok': True}
@@ -1021,7 +1072,7 @@ def status():
     stream = stream_view(ls, ts, sess)
     addr = {'name': ts.get('name') or '', 'dns': ts.get('dns') or '', 'ip': ts.get('ip') or ''}
     return {'installed': bool(unit), 'unit': unit or '', 'on': cfg['on'], 'reach': cfg['reach'], 'keepAwake': cfg['keepAwake'],
-            'running': running, 'firewall': fw_state(), 'gpu': gpu(),
+            'screenOff': cfg['screenOff'], 'running': running, 'firewall': fw_state(), 'gpu': gpu(), 'gpuName': gpu_name(),
             'port': sunshine_port(), 'desktopApp': desktop_app_present(),
             'tailscale': {k: ts.get(k) for k in ('installed', 'running', 'state', 'name', 'dns', 'ip')},
             'address': addr, 'clients': cl, 'needsLogin': needs_login, 'stream': stream,

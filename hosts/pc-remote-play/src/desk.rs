@@ -1,0 +1,459 @@
+//! The desktop and laptop pages (boards 1 to 6): the title bar, the sidebar (My PCs with its count, Games, Settings;
+//! your Tailscale account, the PC and its state; "From the Hearth Store · open source (GPL-3.0), built on Moonlight's
+//! streaming core"), each page, and the controller hints along the bottom.
+
+use crate::look::*;
+use crate::{App, Load, Msg, Page, Power, SEARCH_ID};
+use iced::widget::{column, container, image, mouse_area, row, scrollable, stack, text_input, Column, Row, Space};
+use iced::{Color, Length};
+use prp::link::Device;
+use prp::stream::What;
+use serde_json::json;
+
+pub fn power_color(p: Power) -> Color {
+    match p {
+        Power::On => OK,
+        Power::Sleeping => SLEEP,
+        Power::Off => OFF,
+    }
+}
+
+pub fn power_chip<'a>(p: Power, size: f32) -> E<'a, Msg> {
+    match p {
+        Power::On => chip("On", Ch::Ok, Some(OK), size),
+        Power::Sleeping => chip("Sleeping", Ch::Sleep, Some(SLEEP), size),
+        Power::Off => chip("Offline", Ch::Plain, Some(OFF), size),
+    }
+}
+
+/// "Nvidia PC · RTX 5070", "Laptop · Intel graphics", "Family device · he lets you play on it".
+pub fn what_it_is(a: &App, d: &Device) -> String {
+    let kind = match d.kind.as_str() {
+        "laptop" => "Laptop",
+        "handheld" => "Handheld",
+        "server" => "Server",
+        _ => "PC",
+    };
+    let gpu = a.remote.get(&d.id).map(|r| r.gpu.clone()).unwrap_or_default();
+    let mut s = if d.relation == "family" { "Family device · they let you play on it".to_string() } else if gpu.is_empty() { kind.to_string() } else { format!("{kind} · {gpu}") };
+    if !d.online && d.last_seen > 0 {
+        s.push_str(&format!(" · last seen {}", prp::ago(d.last_seen, prp::now())));
+    }
+    s
+}
+
+// ------------------------------------------------------------------ the frame
+fn title_bar<'a>() -> E<'a, Msg> {
+    let wb = |g: G, m: Msg| -> E<'a, Msg> { click(container(glyph(g, MUT, 14.0)).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(52.0)), Some(m)) };
+    let name = row![app_icon(28.0, 18.0, 8.0), gap(12.0, 1.0), one(t6("Hearth PC Remote Play", 17.0, TX)), gap(8.0, 1.0), one(t("· Hearth", 15.0, MUT))].align_y(iced::Center);
+    let drag = mouse_area(container(row![name, fill()].align_y(iced::Center)).height(Length::Fixed(52.0)).width(Length::Fill)).on_press(Msg::Drag).on_double_click(Msg::Max);
+    let r = row![gap(20.0, 1.0), drag, wb(G::Min, Msg::Min), gap(24.0, 1.0), wb(G::Max, Msg::Max), gap(24.0, 1.0), wb(G::X, Msg::Close), gap(20.0, 1.0)].align_y(iced::Center);
+    column![container(r).height(Length::Fixed(51.0)).width(Length::Fill).style(bx(SIDE, 0.0, None)), hline(LINE)].into()
+}
+
+fn nav_item<'a>(g: G, label: &str, on: bool, right: E<'a, Msg>, m: Msg) -> E<'a, Msg> {
+    let col = if on { Color::WHITE } else { Color::from_rgb8(0xd5, 0xd8, 0xde) };
+    let bar: E<'a, Msg> = if on { container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(24.0)).style(bx(ACC, 2.0, None)).into() } else { gap(3.0, 24.0) };
+    let r = row![bar, gap(11.0, 1.0), glyph(g, if on { ACC2 } else { MUT }, 20.0), gap(12.0, 1.0), one(t(label.to_string(), 16.0, col)), fill(), right, gap(14.0, 1.0)].align_y(iced::Center);
+    click(container(r).height(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).width(Length::Fill).style(bx(if on { CARD2 } else { Color::TRANSPARENT }, 9.0, None)), Some(m))
+}
+
+fn sidebar<'a>(a: &'a App) -> E<'a, Msg> {
+    let n = match &a.devices {
+        Load::Ready(_) => a.pcs().len().to_string(),
+        _ => String::new(),
+    };
+    let cur = match a.page {
+        Page::Games => 1,
+        Page::Settings => 2,
+        _ => 0,
+    };
+    let items = column![
+        nav_item(G::Pc, "My PCs", cur == 0, one(t(n, 13.0, OFF)).into(), Msg::Go(Page::Pcs)),
+        nav_item(G::Pad, "Games", cur == 1, gap(1.0, 1.0), Msg::Go(Page::Games)),
+        nav_item(G::Gear, "Settings", cur == 2, gap(1.0, 1.0), Msg::Go(Page::Settings)),
+    ]
+    .spacing(4.0);
+    let acct = if a.ts.on { format!("{} · Tailscale", if a.ts.account.is_empty() { "Signed in" } else { &a.ts.account }) } else { "Tailscale is off here".into() };
+    let mut foot = Column::new().spacing(6.0).push(one(t6(acct, 14.0, SOFT2)));
+    if let Some(d) = a.picked() {
+        let p = a.power(d);
+        let w = match p { Power::On => "On", Power::Sleeping => "Sleeping", Power::Off => "Offline" };
+        foot = foot.push(row![dotted(power_color(p), 9.0), gap(7.0, 1.0), one(t(format!("{} · {w}", d.name), 14.0, MUT))].align_y(iced::Center));
+    }
+    foot = foot.push(t("From the Hearth Store · open source (GPL-3.0), built on Moonlight's streaming core", 13.0, MUT).line_height(1.4));
+    let col = column![items, vfill(), hline(LINE), container(foot).padding(pad(14.0, 8.0, 0.0, 8.0))];
+    row![container(col).padding(pad(18.0, 14.0, 18.0, 14.0)).width(Length::Fixed(329.0)).height(Length::Fill).style(bx(SIDE, 0.0, None)), container(Space::new()).width(Length::Fixed(1.0)).height(Length::Fill).style(bx(LINE, 0.0, None))].into()
+}
+
+fn lbrb<'a>() -> E<'a, Msg> {
+    hint(&["LB", "RB"], "PCs / Games / Settings", 16.0)
+}
+
+fn frame<'a>(a: &'a App, nav: bool, page: E<'a, Msg>, left: Vec<E<'a, Msg>>, right: Vec<E<'a, Msg>>) -> E<'a, Msg> {
+    let body: E<'a, Msg> = if nav { row![sidebar(a), page].height(Length::Fill).into() } else { container(page).width(Length::Fill).height(Length::Fill).into() };
+    let all: E<'a, Msg> = column![title_bar(), body, hints(left, right, 54.0, 28.0, 28.0, BG)].into();
+    let all = container(all).style(bx(BG, 0.0, None)).width(Length::Fill).height(Length::Fill);
+    hearth_ui::ui::edges(all.into(), Msg::Resize)
+}
+
+fn h1<'a>(s: &str) -> E<'a, Msg> {
+    one(t6(s.to_string(), 34.0, TX)).into()
+}
+
+fn sub<'a>(s: &str) -> E<'a, Msg> {
+    container(t(s.to_string(), 15.5, MUT).line_height(1.45)).padding(pad(8.0, 0.0, 20.0, 0.0)).into()
+}
+
+fn note<'a>(a: &'a App) -> Option<E<'a, Msg>> {
+    a.note.as_ref().map(|n| container(row![glyph(G::Data, WARN, 18.0), gap(10.0, 1.0), t(n.clone(), 14.5, Color::from_rgb8(0xff, 0xe0, 0x8a))].align_y(iced::Center)).padding(pad(10.0, 16.0, 10.0, 16.0)).style(bx(QUIET, 10.0, Some((Color::from_rgb8(0x7a, 0x66, 0x33), 1.0)))).into())
+}
+
+fn page_pad<'a>(inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
+    scrollable(container(inner).padding(pad(30.0, 40.0, 30.0, 40.0)).width(Length::Fill)).height(Length::Fill).into()
+}
+
+/// A game's art: Steam's picture when there is one, else a tile drawn from its name (never a made-up logo).
+pub fn art<'a>(a: &'a App, g: &prp::link::PcGame, w: f32, h: f32, r: f32) -> E<'a, Msg> {
+    if let Some(hd) = g.steam_app().and_then(|s| a.art.get(s)) {
+        return container(image(hd.clone()).width(Length::Fixed(w)).height(Length::Fixed(h)).content_fit(iced::ContentFit::Cover)).clip(true).style(bx(Color::BLACK, r, None)).into();
+    }
+    let hue = g.title.bytes().fold(0u32, |x, b| x.wrapping_mul(31).wrapping_add(b as u32)) % 6;
+    let (c1, c2) = [((0x2b, 0x1a, 0x3a), (0xd9, 0x78, 0x4a)), ((0x3a, 0x12, 0x12), (0xff, 0x9a, 0x52)), ((0x0d, 0x2a, 0x3a), (0x4f, 0xc0, 0xc8)), ((0x1a, 0x2a, 0x14), (0x9a, 0xd0, 0x6a)), ((0x22, 0x1d, 0x33), (0x9a, 0x8a, 0xff)), ((0x30, 0x24, 0x10), (0xf2, 0xc1, 0x4e))][hue as usize];
+    let col = |c: (u8, u8, u8)| Color::from_rgb8(c.0, c.1, c.2);
+    let initial: String = g.title.chars().filter(|c| c.is_alphanumeric()).take(1).collect();
+    container(one(t7(initial, h * 0.38, Color { a: 0.85, ..col(c2) }))).center_x(Length::Fixed(w)).center_y(Length::Fixed(h)).style(grad(135.0, col(c1), col(c2), r)).into()
+}
+
+// ------------------------------------------------------------------ the pages
+pub fn view(a: &App) -> E<'_, Msg> {
+    match a.page {
+        Page::Pcs => pcs(a),
+        Page::Games => games(a),
+        Page::Connecting => connecting(a),
+        Page::Stream => stream_view(a),
+        Page::Settings => settings(a),
+        Page::Trouble => trouble(a),
+    }
+}
+
+fn pcs(a: &App) -> E<'_, Msg> {
+    let away = a.picked().map(|d| !d.lan).unwrap_or(true);
+    let head = row![h1("My PCs"), gap(16.0, 1.0), chip(&format!("Tailscale {} · {}", if a.ts.on { "on" } else { "off" }, if away { "away from home" } else { "at home" }), if a.ts.on { Ch::Ok } else { Ch::Warn }, None, 14.0), fill(), btn("Refresh", Some(G::Refresh), B::Normal, false, 14.5, false, Some(Msg::Refresh))].align_y(iced::Center);
+    let mut col = Column::new().push(head).push(sub("Your Hearth PCs on your Tailscale account, paired by themselves (Hearth Link). No PIN, no router settings: the same at home or away."));
+    if let Some(n) = note(a) {
+        col = col.push(n).push(gap(1.0, 16.0));
+    }
+    match &a.devices {
+        Load::Loading | Load::Idle => return frame(a, true, page_pad(col.push(t("Looking for your PCs…", 16.0, MUT))), vec![], vec![lbrb()]),
+        Load::Failed(e) => return frame(a, true, page_pad(col.push(t(e.clone(), 16.0, WARN))), vec![], vec![lbrb()]),
+        _ => {}
+    }
+    let Some(d) = a.picked() else {
+        return frame(a, true, page_pad(col.push(t("None of your PCs is on Tailscale yet. Turn on Settings › Remote play › Use this PC from anywhere on one.", 16.0, MUT))), vec![], vec![lbrb()]);
+    };
+    let p = a.power(d);
+    let r = a.remote.get(&d.id);
+    let n_games = a.games_of(&d.id).map(|g| g.len());
+    let home = a.want(false, false);
+    let mut chips = Row::new().spacing(8.0).push(power_chip(p, 13.5));
+    if p == Power::On {
+        let ms = if d.lan { "Home network" } else { "Direct" };
+        chips = chips.push(chip(ms, Ch::Plain, None, 13.5));
+        chips = chips.push(chip(&format!("{} {} Hz{}", prp::plan::size_words(home.width, home.height), home.fps, if home.hdr { " · HDR" } else { "" }), Ch::Plain, None, 13.5));
+        if let Some(n) = n_games {
+            chips = chips.push(chip(&format!("{n} games"), Ch::Plain, None, 13.5));
+        }
+    }
+    let f = |i: usize| a.ring && a.focus == i;
+    let buttons = row![
+        btn("Play", Some(G::Play), B::Primary, true, 17.0, f(0), Some(Msg::PlayLast)),
+        btn("Desktop", Some(G::Desktop), B::Normal, true, 17.0, f(1), Some(Msg::Play(What::Desktop, false))),
+        btn("Steam Big Picture", Some(G::Pad), B::Normal, true, 17.0, f(2), Some(Msg::Play(What::BigPicture, false))),
+    ]
+    .spacing(12.0);
+    let last: E<'_, Msg> = match a.last_played() {
+        Some(g) => rich1(&format!("Last played: **{}**, {}. Play picks up where you left off.", g.title, prp::ago(g.last_played, prp::now())), 14.5, MUT, SOFT),
+        None => t("Play opens the desktop; pick a game in Games.", 14.5, MUT).into(),
+    };
+    let mut card_col = Column::new().spacing(10.0).push(one(t7(d.name.clone(), 28.0, TX))).push(t(what_it_is(a, d), 15.0, MUT)).push(chips).push(gap(1.0, 6.0));
+    if p == Power::On {
+        card_col = card_col.push(buttons).push(last);
+    } else if p == Power::Sleeping {
+        card_col = card_col.push(btn("Wake", Some(G::Power), B::Primary, true, 17.0, f(0), Some(Msg::Wake(d.id.clone()))));
+    }
+    if r.map(|r| !r.on).unwrap_or(false) {
+        card_col = card_col.push(t(format!("Turn on Settings › Remote play › Let my devices play on this PC on {} first.", d.name), 14.5, WARN));
+    }
+    let card = container(row![console_box(190.0, 150.0, 14.0, power_color(p)), gap(28.0, 1.0), card_col.width(Length::Fill)].align_y(iced::Center)).padding(26.0).width(Length::Fill).style(bx(CARD, 16.0, None));
+    // Your other PCs, and this device.
+    let mut others = Column::new().spacing(8.0);
+    if !a.me.is_empty() {
+        others = others.push(srow(Some(ri(G::Pc, 40.0)), &a.me, Some(t(format!("{} · this device", if a.ally { "Handheld" } else { "Laptop" }), 14.0, MUT).into()), Some(chip("You're on it", Ch::On, None, 13.0)), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false));
+    }
+    for (i, o) in a.pcs().iter().enumerate().filter(|(_, o)| o.id != d.id) {
+        let op = a.power(o);
+        let end: E<'_, Msg> = match op {
+            Power::Sleeping => row![power_chip(op, 13.0), gap(10.0, 1.0), btn("Wake", None, B::Normal, false, 14.0, false, Some(Msg::Wake(o.id.clone())))].align_y(iced::Center).into(),
+            Power::Off => power_chip(op, 13.0),
+            Power::On => power_chip(op, 13.0),
+        };
+        let line = if op == Power::Off { "Off at the wall, or not on the internet".to_string() } else { what_it_is(a, o) };
+        others = others.push(click(srow(Some(ri(G::Pc, 40.0)), &o.name, Some(t(line, 14.0, MUT).into()), Some(end), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), f(3 + i.saturating_sub(1))), Some(Msg::Pick(o.id.clone()))));
+    }
+    // Right now.
+    let w = a.want(away, false);
+    let net = if a.net.name.is_empty() { a.net.kind.clone() } else { a.net.name.clone() };
+    let right_now = column![
+        sec("Right now", 0.0),
+        t("Picked by itself for this connection: change it in Settings.", 14.0, MUT),
+        gap(1.0, 10.0),
+        srow(Some(ri(if away { G::Building } else { G::Wifi }, 40.0)), if away { "Away from home" } else { "At home" }, Some(t(if net.is_empty() { "Not on a network".to_string() } else { format!("{net}{}", if a.net.metered { " · a metered connection" } else { "" }) }, 14.0, MUT).into()), None, 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false),
+        srow(Some(ri(G::Stats, 40.0)), &format!("{} · {} fps · up to {} Mbps", prp::plan::size_words(w.width, w.height), w.fps, w.kbps / 1000), Some(t(format!("At home it would be {} {} · {} Mbps{}", prp::plan::size_words(home.width, home.height), home.fps, home.kbps / 1000, if home.hdr { " · HDR" } else { "" }), 14.0, MUT).into()), None, 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false),
+        srow(Some(ri(G::Shield, 40.0)), "Only your own devices", Some(t("Encrypted end to end; nothing is open to the internet", 14.0, MUT).into()), None, 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false),
+    ]
+    .spacing(8.0)
+    .width(Length::Fixed(460.0));
+    let body = row![column![card, sec("Your other PCs", 22.0), others].width(Length::Fill), gap(28.0, 1.0), right_now];
+    col = col.push(body);
+    frame(a, true, page_pad(col), vec![hint(&["A"], "Play", 16.0), hint(&["X"], "Desktop", 16.0), hint(&["Y"], "Games", 16.0), hint(&["☰"], "Settings", 16.0)], vec![lbrb()])
+}
+
+fn games(a: &App) -> E<'_, Msg> {
+    let Some(d) = a.picked() else { return pcs(a) };
+    let all = a.games_of(&d.id);
+    let count = |s: &str| -> usize {
+        let week = prp::now().saturating_sub(7 * 86_400);
+        all.map(|l| l.iter().filter(|g| match s { "all" => true, "week" => g.last_played >= week, "retro" => g.store == "retro" || g.store == "beacon", x => g.store == x }).count()).unwrap_or(0)
+    };
+    let search: E<'_, Msg> = if a.searching || !a.search.is_empty() {
+        text_input("Search", &a.search).id(SEARCH_ID).on_input(Msg::Search).width(Length::Fixed(240.0)).padding(8.0).size(15.0).into()
+    } else {
+        btn("Search", Some(G::Search), B::Normal, false, 14.5, false, Some(Msg::SearchToggle))
+    };
+    let head = row![h1(&format!("{}'s games", d.name)), fill(), btn(&format!("Sort: {}", if a.sort == "last" { "Last played" } else { "Name" }), None, B::Normal, false, 14.5, false, Some(Msg::Sort)), gap(10.0, 1.0), search].align_y(iced::Center);
+    let mut chips = Row::new().spacing(8.0);
+    for (k, l) in [("all", "All"), ("steam", "Steam"), ("epic", "Epic"), ("gog", "GOG"), ("retro", "Retro"), ("week", "Played this week")] {
+        let n = count(k);
+        if k != "all" && k != "week" && n == 0 {
+            continue;
+        }
+        chips = chips.push(click(chip(&format!("{l} · {n}"), if a.chip == k { Ch::On } else { Ch::Plain }, None, 14.0), Some(Msg::Chip(k.to_string()))));
+    }
+    let list = a.shown_games();
+    let mut grid = Column::new().spacing(14.0);
+    let mut r = Row::new().spacing(14.0);
+    for (i, g) in list.iter().enumerate() {
+        let tile = column![art(a, g, 236.0, 110.0, 10.0), one(t6(g.title.clone(), 15.0, TX)), one(t(format!("{} · {}", g.store_name(), if g.last_played > 0 { format!("played {}", prp::ago(g.last_played, prp::now())) } else { "not played yet".into() }), 13.0, MUT))].spacing(6.0).width(Length::Fixed(236.0));
+        r = r.push(click(ring(a.ring && a.focus == i, 12.0, tile), Some(Msg::Focus(i))));
+        if (i + 1) % 4 == 0 {
+            grid = grid.push(r);
+            r = Row::new().spacing(14.0);
+        }
+    }
+    grid = grid.push(r);
+    let left: E<'_, Msg> = match a.games.get(&d.id) {
+        Some(Load::Loading) | None => t("Asking the PC for its games…", 16.0, MUT).into(),
+        Some(Load::Failed(e)) => t(e.clone(), 16.0, WARN).into(),
+        _ if list.is_empty() => t("No games here.", 16.0, MUT).into(),
+        _ => grid.into(),
+    };
+    // The panel for the picked game.
+    let panel: E<'_, Msg> = match list.get(a.focus.min(list.len().saturating_sub(1))) {
+        Some(g) => {
+            let w = a.want(!d.lan, false);
+            let hours = if g.minutes >= 60 { format!("{} h played", g.minutes / 60) } else if g.minutes > 0 { format!("{} min played", g.minutes) } else { "not played yet".into() };
+            column![
+                art(a, g, 420.0, 196.0, 12.0),
+                one(t7(g.title.clone(), 26.0, TX)),
+                t(format!("{} · {hours}{}", g.store_name(), if g.last_played > 0 { format!(" · last played {}", prp::ago(g.last_played, prp::now())) } else { String::new() }), 14.5, MUT),
+                sec("How it plays from here", 12.0),
+                srow(Some(ri(G::Stats, 40.0)), &format!("{} · {} fps", prp::plan::size_words(w.width, w.height), w.fps), Some(t(if d.lan { "Picked for your connection at home" } else { "Picked for your connection away from home" }, 14.0, MUT).into()), None, 16.0, CARD, pad(10.0, 16.0, 10.0, 16.0), false),
+                srow(Some(ri(G::Pad, 40.0)), "Your controller, as on the PC", Some(t("Rumble and motion go both ways", 14.0, MUT).into()), None, 16.0, CARD, pad(10.0, 16.0, 10.0, 16.0), false),
+                srow(Some(ri(G::Moon, 40.0)), "The PC's screen stays dark", Some(t(if a.remote.get(&d.id).map(|r| r.screen_off).unwrap_or(false) { "The PC's screen turns off while you play" } else { "Off: turn on Turn its screen off while I play in Settings on that PC" }, 14.0, MUT).into()), None, 16.0, CARD, pad(10.0, 16.0, 10.0, 16.0), false),
+                gap(1.0, 6.0),
+                row![btn("Play", Some(G::Play), B::Primary, true, 17.0, false, Some(Msg::Play(What::Game(g.id.clone()), false))), btn("Play at full quality", None, B::Normal, true, 17.0, false, Some(Msg::Play(What::Game(g.id.clone()), true)))].spacing(12.0),
+            ]
+            .spacing(10.0)
+            .width(Length::Fixed(420.0))
+            .into()
+        }
+        None => gap(420.0, 1.0),
+    };
+    let body = row![scrollable(column![chips, gap(1.0, 12.0), left]).width(Length::Fill).height(Length::Fill), gap(28.0, 1.0), container(panel).padding(20.0).style(bx(SIDE, 14.0, None))];
+    let page = container(column![head, gap(1.0, 14.0), body]).padding(pad(30.0, 40.0, 24.0, 40.0)).width(Length::Fill).height(Length::Fill);
+    frame(a, true, page.into(), vec![hint(&["A"], "Play", 16.0), hint(&["X"], "Full quality", 16.0), hint(&["Y"], "Search", 16.0), hint(&["B"], "Back", 16.0)], vec![lbrb()])
+}
+
+/// One step of board 3: done (✓), going (its number in the accent), or waiting.
+fn step<'a>(n: u8, state: u8, title: String, line: String, extra: Option<E<'a, Msg>>) -> E<'a, Msg> {
+    let mark: E<'a, Msg> = match state {
+        0 => container(glyph(G::Check, INK, 16.0)).center_x(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).style(bx(OK, 17.0, None)).into(),
+        1 => container(one(t7(n.to_string(), 15.0, INK))).center_x(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).style(bx(ACC, 17.0, None)).into(),
+        _ => container(one(t7(n.to_string(), 15.0, MUT))).center_x(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).style(bx(Color::TRANSPARENT, 17.0, Some((EDGE, 2.0)))).into(),
+    };
+    let mut c = Column::new().spacing(3.0).push(t(title, 17.0, if state == 2 { MUT } else { TX })).push(t(line, 14.5, MUT));
+    if let Some(e) = extra {
+        c = c.push(gap(1.0, 6.0)).push(e);
+    }
+    row![mark, gap(16.0, 1.0), c.width(Length::Fill)].align_y(iced::Top).into()
+}
+
+fn progress<'a>(p: u8) -> E<'a, Msg> {
+    let w = 420.0;
+    stack![
+        container(Space::new()).width(Length::Fixed(w)).height(Length::Fixed(6.0)).style(bx(LINE, 3.0, None)),
+        container(Space::new()).width(Length::Fixed(w * p as f32 / 100.0)).height(Length::Fixed(6.0)).style(bx(ACC, 3.0, None)),
+    ]
+    .into()
+}
+
+fn connecting(a: &App) -> E<'_, Msg> {
+    let Some(c) = &a.conn else { return pcs(a) };
+    let path = if c.lan { "At home · on your home network, straight to the PC" } else { "Away from home · over Tailscale, straight to the PC" };
+    let mut steps = Column::new().spacing(22.0);
+    let found_state = if c.found.is_some() { 0 } else { 1 };
+    let found_line = match c.found {
+        Some((lan, ms)) => if lan { format!("On your home network, {ms} ms") } else { format!("Direct connection, {ms} ms (not through a relay)") },
+        None if c.waking => "Waking it first (about 15 seconds)".into(),
+        None => "Looking for it".into(),
+    };
+    steps = steps.push(step(1, found_state, format!("{} {}", if c.found.is_some() { "Found" } else { "Finding" }, c.pc), found_line, None));
+    steps = steps.push(step(2, if c.paired.is_some() { 0 } else if c.found.is_some() { 1 } else { 2 }, "Your own device: no PIN".into(), "Hearth Link knows it's yours (same Tailscale account) and paired the stream by itself".into(), None));
+    let starting = if c.picture.is_some() { 0 } else if c.paired.is_some() { 1 } else { 2 };
+    steps = steps.push(step(3, starting, "Starting the game".into(), if c.game == "Desktop" { "Opening the PC's desktop".into() } else { format!("{} is opening on the PC", c.game) }, if starting == 1 { Some(progress(c.starting)) } else { None }));
+    let pic = c.picture.map(|(w, h, f, codec)| format!("{} · {f} fps · {codec}", prp::plan::size_words(w, h))).unwrap_or_else(|| {
+        let w = a.ask.as_ref().map(|k| k.want.clone());
+        w.map(|w| format!("{} · {} fps", prp::plan::size_words(w.width, w.height), w.fps)).unwrap_or_default()
+    });
+    steps = steps.push(step(4, if c.picture.is_some() { 0 } else { 2 }, "Picture on".into(), pic, None));
+    let col = column![
+        one(t7(format!("Starting {} on {}", c.game, c.pc), 34.0, TX)),
+        t(path, 16.0, MUT),
+        gap(1.0, 30.0),
+        container(steps).padding(30.0).width(Length::Fixed(760.0)).style(bx(CARD, 16.0, None)),
+        gap(1.0, 24.0),
+        row![btn("Cancel", None, B::Normal, true, 16.0, a.ring, Some(Msg::Cancel)), gap(16.0, 1.0), t("If the PC was asleep, Hearth wakes it first (about 15 seconds).", 14.5, MUT)].align_y(iced::Center),
+    ]
+    .align_x(iced::Center)
+    .width(Length::Fill);
+    frame(a, false, container(col).center_x(Length::Fill).center_y(Length::Fill).into(), vec![hint(&["B"], "Cancel", 16.0)], vec![])
+}
+
+fn stream_view(a: &App) -> E<'_, Msg> {
+    let pic: E<'_, Msg> = match a.frame.as_ref().or(a.still.as_ref()) {
+        Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
+        None => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
+    };
+    let mut layers: Vec<E<'_, Msg>> = vec![container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into()];
+    let s = &a.stats;
+    if a.bar || a.shows("bar") || a.shows("stats") {
+        let c = a.conn.as_ref();
+        let pcg = c.map(|c| format!("{} · {}", c.pc, c.game)).unwrap_or_default();
+        let place = if s.lan { "At home".to_string() } else { format!("Away from home · {}", s.path().to_lowercase()) };
+        let left = column![one(t6(pcg, 16.0, TX)), one(t(place, 13.5, MUT))].spacing(2.0);
+        let sig = row![bars(s.bars(), OK), gap(8.0, 1.0), one(t(format!("{} ms", s.rtt_ms.unwrap_or(0)), 14.0, SOFT))].align_y(iced::Center);
+        let info = one(t(format!("{} {} · {} Mbps · {}", s.size(), s.fps, s.kbps / 1000, s.codec), 14.0, SOFT));
+        let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother"))], 13.5, 5.0, 12.0, false);
+        let tb = |g: G, l: &str, on: bool, m: Msg| btn(l, Some(g), if on { B::Primary } else { B::Normal }, false, 13.5, false, Some(m));
+        let bar = row![
+            left, gap(24.0, 1.0), sig, gap(18.0, 1.0), info, fill(), q, gap(14.0, 1.0),
+            tb(G::Keyboard, "Keyboard", false, Msg::Keyboard),
+            tb(G::Mouse, "Mouse", a.mouse_on, Msg::MouseToggle),
+            tb(G::Mic, "Mic", a.prefs.mic, Msg::MicToggle),
+            tb(G::Stats, "Stats", a.stats_on || a.shows("stats"), Msg::StatsToggle),
+            click(container(glyph(if a.full { G::Unfull } else { G::Full }, SOFT, 18.0)).padding(8.0), Some(Msg::FullScreen)),
+            btn("End", Some(G::Power), B::Danger, false, 13.5, false, Some(Msg::End)),
+        ]
+        .spacing(8.0)
+        .align_y(iced::Center);
+        let foot = row![one(t("Hold Guide or press Ctrl+Alt+Shift+Q for this bar", 13.0, MUT)), fill(), one(t("The bar hides by itself in 3 seconds", 13.0, MUT))];
+        let barbox = container(column![bar, gap(1.0, 8.0), foot]).padding(pad(14.0, 20.0, 10.0, 20.0)).width(Length::Fill).style(bx(Color { a: 0.92, ..SIDE }, 0.0, None));
+        layers.push(column![barbox, vfill()].into());
+    }
+    if a.stats_on || a.shows("stats") {
+        let line = |k: &str, v: String| -> E<'_, Msg> { row![one(t(k.to_string(), 14.0, MUT)), fill(), one(t(v, 14.0, TX))].into() };
+        let total = a.ask.as_ref().map(|k| k.want.kbps / 1000).unwrap_or(0);
+        let fps_now = s.fps.max(1);
+        let st = column![
+            one(t6("Stats", 16.0, TX)),
+            line("Round trip", format!("{} ms", s.rtt_ms.unwrap_or(0))),
+            line("Picture", format!("{} × {} · {} fps", s.w, s.h, s.fps)),
+            line("Bitrate", format!("{} of {} Mbps", s.kbps / 1000, total)),
+            line("Dropped frames", format!("{:.1} %", s.dropped as f32 * 100.0 / (fps_now as f32 * 60.0).max(1.0))),
+            line("Decoding", if s.gpu { "Graphics card".to_string() } else { "Processor".to_string() }),
+            line("Path", format!("{} (Tailscale)", s.path())),
+        ]
+        .spacing(8.0)
+        .width(Length::Fixed(320.0));
+        layers.push(container(container(st).padding(18.0).style(bx(Color { a: 0.92, ..SIDE }, 12.0, Some((LINE, 1.0))))).padding(pad(130.0, 20.0, 0.0, 0.0)).align_right(Length::Fill).into());
+    }
+    stack(layers).width(Length::Fill).height(Length::Fill).into()
+}
+
+/// A setting's row with its control on the right (board 5).
+fn set_row<'a>(a: &'a App, i: usize, g: G, title: &str, line: &str, end: E<'a, Msg>) -> E<'a, Msg> {
+    srow(Some(ri(g, 40.0)), title, Some(t(line.to_string(), 14.0, MUT).into()), Some(end), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), a.ring && a.focus == i)
+}
+
+fn settings(a: &App) -> E<'_, Msg> {
+    let p = &a.prefs;
+    let segm = |items: &[(&str, &str)], cur: &str, key: &'static str| -> E<'_, Msg> { seg(items.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Set(key, json!(v)))).collect(), 13.5, 5.0, 12.0, false) };
+    let tog = |on: bool, key: &'static str| toggle(on, 1.0, false, Some(Msg::Set(key, json!(!on))));
+    let size_l = match p.size.as_str() { "720p" => "720p", "1080p" => "1080p", "1440p" => "1440p", "4k" => "4K", _ => "Match this screen" };
+    let codec_l = match p.codec.as_str() { "av1" => "AV1", "hevc" => "HEVC", "h264" => "H.264", _ => "Best both can do" };
+    let sound_l = match p.sound.as_str() { "stereo" => "Stereo", "surround" => "Surround", _ => "This device's" };
+    let fps = p.fps.to_string();
+    let mut col = Column::new().spacing(8.0).push(h1("Settings")).push(gap(1.0, 10.0));
+    if let Some(n) = note(a) {
+        col = col.push(n);
+    }
+    col = col.push(sec("Picture", 6.0));
+    col = col.push(set_row(a, 0, G::Desktop, "Picture size", "Match this screen: 1920 × 1080 on the laptop, 1280 × 800 on the Ally", dd(size_l, 220.0, false, Msg::Focus(0))));
+    col = col.push(set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")));
+    col = col.push(set_row(a, 2, G::Sun, "Quality", "Auto watches the connection and changes it as it goes", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother")], &p.quality, "quality")));
+    col = col.push(set_row(a, 3, G::Sun, "HDR", "When both screens can", tog(p.hdr, "hdr")));
+    col = col.push(set_row(a, 4, G::Desktop, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 220.0, false, Msg::Focus(4))));
+    col = col.push(sec("Away from home", 16.0));
+    col = col.push(set_row(a, 5, G::Building, "Lower it by itself away from home", "1080p 60 up to 30 Mbps; at home it goes back up", tog(p.away_lower, "awayLower")));
+    col = col.push(set_row(a, 6, G::Wifi, "Ask first on a phone's hotspot", "An hour can use about 10 GB", tog(p.hotspot_ask, "hotspotAsk")));
+    col = col.push(sec("Controls and sound", 16.0));
+    col = col.push(set_row(a, 7, G::Pad, "Controller", "Sent as an Xbox controller; rumble and motion both ways", tog(p.controller, "controller")));
+    col = col.push(set_row(a, 8, G::Mouse, "Mouse for the desktop", "The pointer moves as on the PC (off for games)", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")));
+    col = col.push(set_row(a, 9, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 220.0, false, Msg::Focus(9))));
+    col = col.push(set_row(a, 10, G::Mic, "Send my microphone", "For voice chat in games on the PC", tog(p.mic, "mic")));
+    col = col.push(sec("This PC", 16.0));
+    let tp = &a.this_pc;
+    col = col.push(set_row(a, 11, G::Remote, "Let my devices play on this PC", &format!("Sunshine, only for your own devices · {}", if !tp.known { "checking" } else if tp.on { "on" } else { "off" }), toggle(tp.on, 1.0, false, Some(Msg::ThisPcSet("on", !tp.on)))));
+    col = col.push(set_row(a, 12, G::Moon, "Turn its screen off while I play", "So nobody at home sees your game", toggle(tp.screen_off, 1.0, false, Some(Msg::ThisPcSet("screenOff", !tp.screen_off)))));
+    col = col.push(gap(1.0, 12.0)).push(row![glyph(G::Check, OK, 16.0), gap(8.0, 1.0), t("Saved as you change them. Hearth never changes these by itself.", 14.0, MUT)].align_y(iced::Center));
+    frame(a, true, page_pad(col.max_width(1100.0)), vec![hint(&["A"], "Change", 16.0), hint(&["B"], "Back", 16.0)], vec![lbrb()])
+}
+
+fn trouble(a: &App) -> E<'_, Msg> {
+    let Some((name, checks, id)) = &a.trouble else { return pcs(a) };
+    let mut steps = Column::new().spacing(22.0);
+    let mut first_need = true;
+    for (i, c) in checks.iter().enumerate() {
+        let n = (i + 1) as u8;
+        let extra: Option<E<'_, Msg>> = if c.state == 1 && first_need && c.title.starts_with("It's asleep") {
+            first_need = false;
+            Some(btn("Try waking it", Some(G::Power), B::Primary, false, 14.5, a.ring && a.focus == 0, Some(Msg::Wake(id.clone()))))
+        } else {
+            None
+        };
+        let mark_state = match c.state { 0 => 0, 1 => 1, _ => 2 };
+        let title = if c.state == 1 { format!("! {}", c.title) } else { c.title.clone() };
+        steps = steps.push(step(n, mark_state, title, c.line.clone(), extra));
+    }
+    let family = a.pcs().iter().any(|d| &d.id == id && d.relation == "family");
+    let mut buttons = Row::new().spacing(12.0).push(btn("Check again", Some(G::Refresh), B::Normal, true, 16.0, a.ring && a.focus == 1, Some(Msg::CheckAgain))).push(btn("Send logs", None, B::Normal, true, 16.0, a.ring && a.focus == 2, Some(Msg::SendLogs)));
+    if family {
+        buttons = buttons.push(btn(&format!("Message {}", name.split('\'').next().unwrap_or(name)), None, B::Normal, true, 16.0, false, Some(Msg::Message)));
+    }
+    let mut col = column![one(t7(format!("Can't reach {name}"), 34.0, TX)), t("Hearth checked each step. One needs you; the rest are fine.", 16.0, MUT), gap(1.0, 24.0), container(steps).padding(30.0).width(Length::Fixed(820.0)).style(bx(CARD, 16.0, None)), gap(1.0, 20.0), buttons].align_x(iced::Center);
+    if let Some(n) = note(a) {
+        col = col.push(gap(1.0, 14.0)).push(n);
+    }
+    frame(a, false, container(col).center_x(Length::Fill).center_y(Length::Fill).into(), vec![hint(&["A"], "Try", 16.0), hint(&["Y"], "Check again", 16.0), hint(&["X"], "Send logs", 16.0), hint(&["B"], "Back", 16.0)], vec![])
+}

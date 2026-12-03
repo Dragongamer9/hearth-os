@@ -2,12 +2,15 @@
 # Builds one Hearth program for a Hearth Store part (quick-update.yml, 1.18: every Hearth part from the Store) inside the
 # image's own base (Debian trixie), as base-peppermint.yml builds it, with its version set to the Hearth OS one as in the
 # image. Usage: cargo-part-build.sh <crate folder under hosts/> <program> [webkit]; source /src (read only); out:
-# /out/<program>. "webkit": the Tauri apps' libraries (Hearth's gaming apps).
+# /out/<program>. "webkit": the Tauri apps' libraries (Hearth's gaming apps); "moonlight": PC Remote Play's.
 set -eu
 crate="${1:?crate}" prog="${2:?program}"
 . "$(dirname "$0")/part-build-tools.sh"
 if [ "${3:-}" = webkit ]; then
   part_tools libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev libxdo-dev file
+elif [ "${3:-}" = moonlight ]; then
+  # Hearth PC Remote Play: Moonlight's C core (cmake, bindgen's clang, OpenSSL built from source: perl, make) and GStreamer.
+  part_tools g++ make cmake perl clang libclang-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 else
   part_tools
 fi

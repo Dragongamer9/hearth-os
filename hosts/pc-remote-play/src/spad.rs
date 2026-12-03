@@ -1,7 +1,7 @@
 //! The controller while streaming: every button, stick and trigger of one controller, read from /dev/input and sent
-//! to the Xbox the moment it changes (input.rs's packets), with no polling: the thread sleeps in poll() until the
-//! controller sends something. Hold View + Menu for 1 s (input::Combo) and the Console Remote Play menu opens; while
-//! it's open the Xbox gets nothing and the buttons move the menu (they come back as `Nav`). Rumble the game asks for
+//! to the PC the moment it changes (input.rs's form), with no polling: the thread sleeps in poll() until the
+//! controller sends something. Hold Guide (or View + Menu) for 1 s (input::Combo) and the quick menu opens; while
+//! it's open the PC gets nothing and the buttons move the menu (they come back as `Nav`). Rumble the game asks for
 //! plays on the controller (force feedback) when Vibration is on. It starts with the stream and stops with it.
 //!
 //! Which controller (Settings › Play with): "builtin" prefers the handheld's own controls (the ROG Ally's, through
@@ -232,7 +232,7 @@ fn now_ms(t0: Instant) -> u64 {
 /// Runs until `flags.stop`: `send` gets every change while the menu is closed; `nav` the combo and the menu's buttons.
 /// `rumbles` brings (strong, weak, ms) from the stream.
 pub fn run(prefer_builtin: bool, flags: Arc<Flags>, mut send: impl FnMut(Pad) + Send + 'static, nav: Sender<Nav>, rumbles: Receiver<(f32, f32, u16)>) {
-    let _ = std::thread::Builder::new().name("crp-stream-pad".into()).stack_size(256 * 1024).spawn(move || {
+    let _ = std::thread::Builder::new().name("prp-stream-pad".into()).stack_size(256 * 1024).spawn(move || {
         let t0 = Instant::now();
         let mut devs: Vec<Dev> = Vec::new();
         if let Ok(dir) = std::fs::read_dir("/dev/input") {

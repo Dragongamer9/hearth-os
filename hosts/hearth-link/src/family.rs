@@ -51,7 +51,7 @@ pub const FRIEND_OPS: &[&str] = &["hello", "ping", "unpair", "games", "manifest"
 /// device turns on for you (family.shares), the names of your devices (family.intro), whose it is (family.relation),
 /// its status (status.get, per its switch) and its desktop (family.remote). Each is checked again in its handler for
 /// which side may make it.
-pub const FAMILY_OPS: &[&str] = &["family.intro", "family.shares", "family.relation", "family.remote", "family.remote.pin", "status.get"];
+pub const FAMILY_OPS: &[&str] = &["family.intro", "family.shares", "family.relation", "family.remote", "family.remote.pin", "family.launch", "family.note", "status.get"];
 /// The family member's switches and the requests each one lets through (on the family member's device and on yours).
 pub const SWITCHES: &[&str] = &["library", "saves", "storage", "backup"];
 
@@ -89,8 +89,8 @@ pub fn allowed(p: &Peer, op: &str) -> bool {
             match op {
                 "status.get" => p.status_shared(),
                 // Only toward the family member's device, from the people who help on it.
-                "family.intro" | "family.remote" | "family.remote.pin" => p.helps_me(),
-                "family.shares" | "family.relation" => true,
+                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" => p.helps_me(),
+                "family.shares" | "family.relation" | "family.note" => true,
                 _ => switch_of(op).iter().any(|w| p.lets(w)),
             }
         }
@@ -107,8 +107,8 @@ pub fn may_ask(p: &Peer, op: &str) -> bool {
         Rel::Family => {
             if friend_may(op) { return true; }
             match op {
-                "status.get" | "family.shares" | "family.relation" => true,
-                "family.intro" | "family.remote" | "family.remote.pin" => p.i_help(),
+                "status.get" | "family.shares" | "family.relation" | "family.note" => true,
+                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" => p.i_help(),
                 _ => switch_of(op).iter().any(|w| p.lets(w)),
             }
         }
@@ -422,6 +422,25 @@ impl Node {
                 eprintln!("hearth-link: family: {name}: Moonlight PIN sent to this PC's remote desktop");
                 tokio::task::spawn_blocking(move || run_timed(&remote_helper(), &["pin", pin.as_str(), name.as_str()], 20)).await.map_err(|e| e.to_string())?
             }
+            "family.note" => {
+                // A short note from someone in the family (Hearth PC Remote Play's "Message Dad"): shown as a notification.
+                let from = crate::lock(&self.peers).get(peer).map(|p| p.name.clone()).unwrap_or_default();
+                let text: String = req["text"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
+                if text.trim().is_empty() { return Err("An empty note".into()); }
+                let _ = std::process::Command::new("notify-send").args(["-a", "Hearth", &format!("From {from}"), &text])
+                    .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+                Ok(json!({"ok": true}))
+            }
+            "family.launch" => {
+                // Hearth PC Remote Play's Play: start this game here while the stream shows it (Steam, Epic or GOG,
+                // as this PC's own library starts it). Only a game this PC has installed.
+                let game = req["game"].as_str().unwrap_or("").to_string();
+                let home = self.home.clone();
+                let from = crate::lock(&self.peers).get(peer).map(|p| p.name.clone()).unwrap_or_default();
+                eprintln!("hearth-link: {from} is starting {game} here to play it from there");
+                tokio::task::spawn_blocking(move || launch_here(&home, &game)).await.map_err(|e| e.to_string())??;
+                Ok(json!({"ok": true}))
+            }
             _ => Err(format!("Unknown request: {op}")),
         }
     }
@@ -441,6 +460,30 @@ impl Node {
             "peer.remote" => {
                 if !may_ask(&p, "family.remote") { return Err("Remote desktop is for your own devices and the family members' devices you help on".into()); }
                 match tokio::time::timeout(Duration::from_secs(20), self.request(&id, &json!({"op": "family.remote"}))).await {
+                    Ok(Ok(v)) => { if let Some(e) = v["error"].as_str() { return Err(remote_error(e)); } Ok(v) }
+                    Ok(Err(e)) => Err(remote_error(&e)),
+                    Err(_) => Err(format!("{} didn't answer", p.name)),
+                }
+            }
+            "peer.note" => {
+                // To that device, and to the family's other devices that are on (a sleeping PC can't show it).
+                let text = a["text"].as_str().unwrap_or("").to_string();
+                let mut to: Vec<String> = vec![id.clone()];
+                if p.family() {
+                    to.extend(crate::lock(&self.peers).list.iter().filter(|q| q.family() && q.id != id).map(|q| q.id.clone()));
+                }
+                let mut got = 0;
+                for t in to {
+                    let req = json!({"op": "family.note", "text": text});
+                    if let Ok(Ok(v)) = tokio::time::timeout(Duration::from_secs(6), self.request(&t, &req)).await { if v["error"].is_null() { got += 1; } }
+                }
+                if got == 0 { return Err(format!("None of {}'s devices are on right now", p.name)); }
+                Ok(json!({"sent": got}))
+            }
+            "peer.launch" => {
+                if !may_ask(&p, "family.launch") { return Err("Starting a game there is for your own devices and the family members' devices you help on".into()); }
+                let req = json!({"op": "family.launch", "game": a["game"]});
+                match tokio::time::timeout(Duration::from_secs(60), self.request(&id, &req)).await {
                     Ok(Ok(v)) => { if let Some(e) = v["error"].as_str() { return Err(remote_error(e)); } Ok(v) }
                     Ok(Err(e)) => Err(remote_error(&e)),
                     Err(_) => Err(format!("{} didn't answer", p.name)),
@@ -577,12 +620,34 @@ pub fn run_timed(path: &str, args: &[&str], secs: u64) -> Result<Value, String> 
 
 /// What another device needs of this PC's remote desktop: on, running, its name and address for Moonlight. No
 /// logins, no paired devices, no other Tailscale devices.
+/// Starts one of this PC's installed games by its id ("steam:620", "epic:<app>", "gog:<id>"), detached.
+pub fn launch_here(home: &std::path::Path, game: &str) -> Result<(), String> {
+    let installed = crate::games::list(home);
+    let g = installed.iter().find(|g| g.id == game).ok_or("That game isn't installed on this PC")?;
+    match g.store {
+        "steam" => {
+            let appid = g.id.trim_start_matches("steam:");
+            if !appid.chars().all(|c| c.is_ascii_digit()) { return Err("Not a Steam game".into()); }
+            std::process::Command::new("steam").arg(format!("steam://rungameid/{appid}"))
+                .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+                .spawn().map(|_| ()).map_err(|e| format!("Steam couldn't start: {e}"))
+        }
+        "epic" => hearth_core::stores::epic::launch(g.id.trim_start_matches("epic:"), &json!({}), 0).map(|_| ()),
+        "gog" => {
+            let lib = std::fs::read(hearth_core::paths::data_dir().join("library.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or(Value::Null);
+            let lg = hearth_core::stores::gog::installed(&lib["gogInstalls"], &hearth_core::owned::Owned::default()).into_iter().find(|x| x.id == game).ok_or("That game isn't installed on this PC")?;
+            hearth_core::stores::gog::launch(&lg, &json!({}), 0).map(|_| ())
+        }
+        s => Err(format!("Games from {s} start from the PC's own library")),
+    }
+}
+
 pub fn remote_view(v: &Value) -> Value {
     let a = &v["address"];
     let host = [&a["name"], &a["dns"], &a["ip"]].iter().filter_map(|x| x.as_str()).find(|x| !x.is_empty()).unwrap_or("").to_string();
     json!({"on": v["on"] == true, "running": v["running"] == true, "installed": v["installed"] != false,
            "tailscale": v["tailscale"]["running"] == true, "name": a["name"], "ip": a["ip"], "host": host,
-           "streaming": v["stream"]["connected"] == true})
+           "streaming": v["stream"]["connected"] == true, "gpu": v["gpuName"].as_str().unwrap_or(""), "screenOff": v["screenOff"] == true})
 }
 
 fn remote_error(e: &str) -> String {
@@ -592,6 +657,14 @@ fn remote_error(e: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_is_only_for_installed_games() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(launch_here(d.path(), "steam:620").unwrap_err().contains("isn't installed"));
+        assert!(launch_here(d.path(), "steam:1; rm -rf ~").is_err());
+        assert!(FAMILY_OPS.contains(&"family.launch"));
+    }
     fn id(c: char) -> String { std::iter::repeat(c).take(64).collect() }
     fn peers(d: &std::path::Path) -> Peers { Peers::load(d) }
 

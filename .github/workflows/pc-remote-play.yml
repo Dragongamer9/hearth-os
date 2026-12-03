@@ -1,0 +1,104 @@
+# Hearth PC Remote Play (hosts/pc-remote-play; approved mockups docs/mockups/pc-remote-play, checklist
+# docs/mockups/checklists/pc-remote-play.md): a Hearth Store app. Built and tested only here, in Debian trixie as Hearth
+# OS is (it can't reach a real PC: Hearth Link's answers and the PC's games are CI's stand-in, tests/fixtures/prp.json):
+#   build     cargo build --release (Moonlight's C core with it) and cargo test, errors as annotations
+#   run       every page on a headless screen (sway): the desktop pages at 1920 x 1080, the Ally's Game Mode pages at
+#             1280 x 800; opening writes no settings; frames keep coming on the stand-in stream
+# Its Store releases go through quick-update.yml (hearth-pc-remote-play), only on the owner's word.
+name: Hearth PC Remote Play
+
+on:
+  push:
+    branches: ['feature/pc-remote-play', 'bughunt']
+    paths: ['hosts/pc-remote-play/**', 'hosts/hearth-ui/src/**', 'hosts/hearth-link/src/family.rs', 'hosts/hearth-link/src/games.rs',
+            '.github/workflows/pc-remote-play.yml', '.github/scripts/pc-remote-play-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-remote-play-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: debian:trixie
+    steps:
+      - name: Rust, the libraries iced uses, GStreamer's, and what Moonlight's C core needs
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc g++ make cmake perl libc6-dev pkg-config clang libclang-dev \
+            libxkbcommon-dev libwayland-dev libfontconfig-dev libfreetype-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev python3 >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/pc-remote-play/target
+          key: prp-trixie-${{ hashFiles('hosts/pc-remote-play/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: prp-trixie-${{ hashFiles('hosts/pc-remote-play/Cargo.toml') }}-
+      - name: Build
+        run: |
+          set -o pipefail
+          cd hosts/pc-remote-play
+          echo "::notice title=toolchain::$(rustc --version) · GStreamer $(pkg-config --modversion gstreamer-1.0)"
+          if ! cargo build --release 2>&1 | tee ../../build.log; then
+            grep -E '^error' -A14 ../../build.log | grep -v '^--$' | head -800 > ../../errs.txt
+            awk '/^error/{if (b) print b; b=$0; next} {b=b "|" $0} END{print b}' ../../errs.txt | head -45 | while read -r l; do
+              echo "::error title=cargo build::$(echo "$l" | cut -c1-3800)"
+            done
+            exit 1
+          fi
+          echo "::notice title=size::$(du -h target/release/hearth-pc-remote-play | cut -f1)"
+      - name: Tests
+        run: |
+          cd hosts/pc-remote-play
+          cargo test --release -- --test-threads=1 2>&1 | tee ../../test.log || { grep -E "panicked|FAILED|^error" -A4 ../../test.log | head -40 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
+          echo "::notice title=cargo test::$(grep -E '^test result' ../../test.log | tr '\n' ' ' | cut -c1-500)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-remote-play
+          path: hosts/pc-remote-play/target/release/hearth-pc-remote-play
+          retention-days: 7
+
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:trixie
+    steps:
+      - name: A screen in memory (sway), grim, fonts, GStreamer
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates sway grim procps python3 fonts-inter fonts-dejavu-core fonts-noto-core \
+            libxkbcommon0 libwayland-client0 libwayland-cursor0 mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri libfontconfig1 \
+            libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good passwd >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/pc-remote-play/tests
+            .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-remote-play
+          path: bin
+      - name: Every page, pictured
+        timeout-minutes: 20
+        run: bash .github/scripts/pc-remote-play-shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pc-remote-play-shots
+          path: shots
+          retention-days: 14

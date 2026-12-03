@@ -27,7 +27,7 @@ pub enum Button {
 /// The controller's presses, for as long as the app runs (Subscription::run).
 pub fn presses() -> impl Stream<Item = Button> {
     let (tx, rx) = unbounded();
-    let _ = std::thread::Builder::new().name("crp-pad".into()).stack_size(128 * 1024).spawn(move || reader(tx));
+    let _ = std::thread::Builder::new().name("prp-pad".into()).stack_size(128 * 1024).spawn(move || reader(tx));
     rx
 }
 

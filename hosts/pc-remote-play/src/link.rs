@@ -21,10 +21,23 @@ fn fixture() -> Option<Value> {
     serde_json::from_slice(&std::fs::read(p).ok()?).ok()
 }
 
+/// A time in seconds since 1970; CI's fixture says "so long ago" as a negative number.
+fn when(v: &Value) -> u64 {
+    match v.as_i64() {
+        Some(n) if n < 0 => crate::now().saturating_sub(n.unsigned_abs()),
+        Some(n) => n as u64,
+        None => 0,
+    }
+}
+
 /// One request to the running service and its answer.
 pub fn call(cmd: &str, args: Value, timeout_s: u64) -> Result<Value, String> {
     if let Some(f) = fixture() {
-        let key = match cmd { "peer.remote" => format!("remote:{}", args["id"].as_str().unwrap_or("")), c => c.to_string() };
+        let id = args["id"].as_str().or(args["peer"].as_str()).unwrap_or("");
+        let key = match cmd { "peer.remote" => format!("remote:{id}"), "games" => format!("games:{id}"), c => c.to_string() };
+        if matches!(cmd, "peer.wake" | "peer.launch" | "peer.remote.pin" | "peer.note") {
+            return Ok(json!({"ok": true}));
+        }
         return f.get("link").and_then(|l| l.get(&key)).cloned().ok_or_else(|| format!("{cmd} isn't in the fixture"));
     }
     let mut s = std::os::unix::net::UnixStream::connect(socket()).map_err(|_| "Hearth Link isn't running on this device".to_string())?;
@@ -75,7 +88,7 @@ pub fn parse_status(v: &Value) -> Status {
             relation: rel,
             kind: p["kind"].as_str().unwrap_or("").to_string(),
             can_wake: p["canWake"] == true,
-            last_seen: p["lastSeen"].as_u64().unwrap_or(0),
+            last_seen: when(&p["lastSeen"]),
         })
     }).collect()).unwrap_or_default();
     Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), devices }
@@ -88,6 +101,10 @@ pub struct Remote {
     pub running: bool,
     pub host: String,
     pub tailscale: bool,
+    /// Tailscale couldn't connect the two directly (it goes through a relay: slower).
+    pub relay: bool,
+    /// The PC's own name for itself and its graphics card, when it says ("RTX 5070").
+    pub gpu: String,
 }
 
 pub fn remote(id: &str) -> Result<Remote, String> {
@@ -96,12 +113,75 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     if !host.is_empty() && !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)) {
         return Err("That PC gave an address that isn't one".into());
     }
-    Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true })
+    Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string() })
 }
 
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
 pub fn send_pin(id: &str, pin: &str, from: &str) -> Result<(), String> {
     call("peer.remote.pin", json!({"id": id, "pin": pin, "name": from}), 35).map(|_| ())
+}
+
+/// One of a PC's installed games (Hearth Link's list: Steam, Epic, GOG, Beacon…), with its play time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PcGame {
+    /// "steam:620", "epic:…", "gog:…".
+    pub id: String,
+    pub title: String,
+    /// "steam", "epic", "gog", "beacon", "xodus".
+    pub store: String,
+    pub minutes: u64,
+    pub last_played: u64,
+}
+
+impl PcGame {
+    /// Steam's app id, for its art.
+    pub fn steam_app(&self) -> Option<&str> {
+        self.id.strip_prefix("steam:").filter(|a| !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()))
+    }
+    /// "Steam", "Epic", "GOG", "Retro"…
+    pub fn store_name(&self) -> &'static str {
+        store_name(&self.store)
+    }
+}
+
+pub fn store_name(s: &str) -> &'static str {
+    match s {
+        "steam" => "Steam",
+        "epic" => "Epic",
+        "gog" => "GOG",
+        "beacon" => "Beacon",
+        "xodus" => "Xbox",
+        "retro" | "emulator" => "Retro",
+        _ => "Other",
+    }
+}
+
+/// A PC's installed games, most recently played first (its own devices only: Hearth Link says no otherwise).
+pub fn games(id: &str, refresh: bool) -> Result<Vec<PcGame>, String> {
+    let v = call("games", json!({"peer": id, "refresh": refresh}), 45)?;
+    Ok(parse_games(&v))
+}
+
+pub fn parse_games(v: &Value) -> Vec<PcGame> {
+    let mut l: Vec<PcGame> = v["games"].as_array().map(|a| a.iter().filter_map(|g| Some(PcGame {
+        id: g["id"].as_str()?.to_string(),
+        title: g["title"].as_str().unwrap_or("A game").to_string(),
+        store: g["store"].as_str().unwrap_or("").to_string(),
+        minutes: g["minutes"].as_u64().unwrap_or(0),
+        last_played: when(&g["lastPlayed"]),
+    })).collect()).unwrap_or_default();
+    l.sort_by(|a, b| b.last_played.cmp(&a.last_played).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
+    l
+}
+
+/// Starts one of that PC's games there (the stream then shows it).
+pub fn launch(id: &str, game: &str) -> Result<(), String> {
+    call("peer.launch", json!({"id": id, "game": game}), 65).map(|_| ())
+}
+
+/// A short note to a family member's devices ("Message Dad").
+pub fn note(id: &str, text: &str) -> Result<(), String> {
+    call("peer.note", json!({"id": id, "text": text}), 30).map(|_| ())
 }
 
 pub fn wake(id: &str) -> Result<(), String> {
@@ -123,5 +203,19 @@ mod tests {
         assert_eq!(s.devices.len(), 2);
         assert!(s.devices[0].online && s.devices[0].can_wake && s.devices[0].relation == "mine");
         assert_eq!(s.devices[1].relation, "family");
+    }
+
+    #[test]
+    fn a_pcs_games_newest_first() {
+        let v = json!({"games": [
+            {"id": "steam:620", "title": "Portal 2", "store": "steam", "minutes": 600, "lastPlayed": 100},
+            {"id": "epic:abc", "title": "Tidewatch", "store": "epic"},
+            {"id": "steam:440", "title": "Lanternfall", "store": "steam", "minutes": 1860, "lastPlayed": 900},
+            {"title": "no id"}]});
+        let g = parse_games(&v);
+        assert_eq!(g.iter().map(|x| x.title.as_str()).collect::<Vec<_>>(), ["Lanternfall", "Portal 2", "Tidewatch"]);
+        assert_eq!(g[0].steam_app(), Some("440"));
+        assert_eq!(g[2].store_name(), "Epic");
+        assert_eq!(g[2].steam_app(), None);
     }
 }
