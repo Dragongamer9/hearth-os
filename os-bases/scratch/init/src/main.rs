@@ -166,7 +166,15 @@ fn checks(manager: &mut services::Manager, kept: &layout::Kept) -> bool {
     if read("/proc/cmdline").contains("hearth.test.drivers=1") {
         let want = ["snd_hda_intel", "e1000e"];
         let have: Vec<&str> = want.iter().copied().filter(|m| modules::loaded(m)).collect();
-        let sound = std::path::Path::new("/sys/class/sound/card0").exists();
+        // the sound driver sets its card up in the background: up to 10 s for it to appear
+        let mut sound = false;
+        for _ in 0..50 {
+            sound = std::path::Path::new("/sys/class/sound/card0").exists();
+            if sound {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
         say(&format!("drivers loaded by Hearth: {} of {} ({}), a sound card {}", have.len(), want.len(), have.join(", "), if sound { "is there" } else { "isn't there" }));
         if have.len() == want.len() && sound {
             say("DRIVERS-OK");
