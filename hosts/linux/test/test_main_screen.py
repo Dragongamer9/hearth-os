@@ -132,7 +132,8 @@ class GameMode(unittest.TestCase):
         conns = [('DP-3', 'Nautilus LCD', '0001', 'connected'), ('HDMI-A-1', 'TCL 55S455', 'ABC123', 'connected')]
         self.assertEqual(self.run_pick(conns), 'HDMI-A-1')
         self.assertEqual(self.run_pick(conns + [('DP-1', 'DELL U2723QE', 'X9', 'connected')], {'name': 'HDMI-A-2', 'model': 'TCL 55S455', 'serial': 'ABC123'}), 'HDMI-A-1')
-        self.assertEqual(self.run_pick([('DP-1', 'DELL U2723QE', 'X9', 'connected'), ('HDMI-A-1', 'TCL 55S455', 'ABC123', 'disconnected')]), 'DP-1')
+        # One screen connected: gamescope picks it by itself, so nothing is asked for (and nothing to retry).
+        self.assertEqual(self.run_pick([('DP-1', 'DELL U2723QE', 'X9', 'connected'), ('HDMI-A-1', 'TCL 55S455', 'ABC123', 'disconnected')]), '')
 
     def test_the_same_cooler_names_everywhere(self):
         qml = (SHELL / 'MainScreen.qml').read_text()

@@ -368,6 +368,9 @@ for st in sorted(glob.glob(os.path.join(os.environ.get('HEARTH_SYS_DRM', '/sys/c
     n = os.path.basename(d).split('-', 1)[1]
     conns.append({'name': n, 'model': desc(raw, 0xFC), 'serial': desc(raw, 0xFF), 'internal': n.startswith(('eDP', 'LVDS', 'DSI'))})
 usable = [c for c in conns if not COOLER.search(c['model'])]
+# One screen (and no cooler's beside it): gamescope picks it by itself; nothing to ask for.
+if len(conns) < 2:
+    sys.exit(0)
 try:
     m = json.load(open(sys.argv[1])).get('main') or {}
 except (OSError, ValueError, AttributeError):
