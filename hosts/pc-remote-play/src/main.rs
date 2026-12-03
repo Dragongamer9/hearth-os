@@ -133,6 +133,8 @@ pub struct App {
     pub next_frame: Option<image::Handle>,
     shown: Option<Alloc>,
     pub show: Vec<String>,
+    /// CI's pictures: Play once the PC's games are known (so it starts the last-played game).
+    autoplay: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -394,6 +396,7 @@ impl App {
             next_frame: None,
             shown: None,
             show,
+            autoplay: false,
         };
         (a, work(boot, |(s, t, n, p)| Msg::Booted(s, t, n, p)))
     }
@@ -1030,8 +1033,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                         return trouble(a, &d);
                     }
                 }
-                let what = a.last_played().map(|g| What::Game(g.id.clone())).unwrap_or(What::Desktop);
-                t.push(play(a, what, false));
+                a.autoplay = true;
             }
             Task::batch(t)
         }
@@ -1058,6 +1060,11 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Err(_) => Vec::new(),
             };
             a.games.insert(id, match r { Ok(l) => Load::Ready(l), Err(e) => Load::Failed(e) });
+            if a.autoplay {
+                a.autoplay = false;
+                let what = a.last_played().map(|g| What::Game(g.id.clone())).unwrap_or(What::Desktop);
+                return Task::batch([Task::batch(t), play(a, what, false)]);
+            }
             Task::batch(t)
         }
         Msg::Art(app, b) => {

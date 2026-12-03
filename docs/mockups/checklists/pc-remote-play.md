@@ -5,9 +5,7 @@ Hearth PCs and the Ally); on the boards: "looks amazing lets do it". Sources: he
 `hearth/mockups/2026-12-03-pc-remote-play`. A Hearth Store app (hosts/pc-remote-play, Rust, GPL-3.0: Moonlight's
 streaming core through moonlight-common-rust), never built in (red flag 15).
 
-Mockups: pc-remote-play/1-my-pcs.png, pc-remote-play/2-games.png, pc-remote-play/3-connecting.png,
-pc-remote-play/4-streaming.png, pc-remote-play/5-settings.png, pc-remote-play/6-cant-reach.png,
-pc-remote-play/g1-ally-pcs.png, pc-remote-play/g2-ally-games.png, pc-remote-play/g3-ally-quick-menu.png
+Mockups: pc-remote-play/1-my-pcs.png, pc-remote-play/2-games.png, pc-remote-play/3-connecting.png, pc-remote-play/4-streaming.png, pc-remote-play/5-settings.png, pc-remote-play/6-cant-reach.png, pc-remote-play/g1-ally-pcs.png, pc-remote-play/g2-ally-games.png, pc-remote-play/g3-ally-quick-menu.png
 Release: next
 
 ## Everywhere

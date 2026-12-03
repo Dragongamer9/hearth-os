@@ -36,7 +36,7 @@ pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want 
         if h > 1080 { w = w * 1080 / h; h = 1080; }
         fps = fps.min(60);
     }
-    let base = (w as u64 * h as u64 * fps as u64 / 100_000) as u32; // 1080p60 ≈ 12 Mbps, 4K60 ≈ 50
+    let base = (w as u64 * h as u64 * fps as u64 / 10_000) as u32; // kbps: 1080p60 ≈ 12 Mbps, 4K60 ≈ 50, 4K120 ≈ 100
     let mut kbps = match p.quality.as_str() {
         "sharper" => base * 2,
         "smoother" => base / 2,
@@ -77,7 +77,7 @@ mod tests {
         assert_eq!((home.width, home.height, home.fps), (2560, 1440, 144));
         let away = want(&p, (2560, 1440, 144), true, false);
         assert_eq!((away.width, away.height, away.fps), (1920, 1080, 60));
-        assert!(away.kbps <= 30_000);
+        assert!(away.kbps <= 30_000 && away.kbps >= 10_000, "away: 1080p 60 at about 12 Mbps");
         let full = want(&p, (2560, 1440, 144), true, true);
         assert_eq!(full.height, 1440, "Play at full quality skips lowering it");
         let p2 = Prefs { size: "4k".into(), fps: 60, quality: "smoother".into(), codec: "hevc".into(), ..Prefs::default() };
