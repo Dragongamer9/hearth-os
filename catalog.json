@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 111,
+  "serial": 112,
   "apps": [
     {
       "id": "command-center",
@@ -1585,18 +1585,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.1/hearth-pc-remote-play-1.18.1.tar.gz",
-        "sha256": "86406e971c2ec2cc195247891f868374c23584daddf401312bc9e0f64a67c47f",
-        "size": 9567024,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.2/hearth-pc-remote-play-1.18.2.tar.gz",
+        "sha256": "388d98dd2bacb33ad103d174423a7820797c08fbdd4fddcb34400b1b8938b5ae",
+        "size": 9592536,
         "notes": [
-          "Play your own PCs from anywhere, at home or away",
-          "No PIN between your own devices: Hearth Link pairs them",
-          "Games: your PC's Steam, Epic and GOG games, started for you",
-          "Moonlight's streaming core, the picture decoded on the graphics card",
-          "The Ally's pages and the hold-Guide quick menu"
+          "PCs that are on show as on (no more \"asleep\"), your other Tailscale devices show up, the sound and other Settings drop-downs open, smoother animations, and the window fits your screen at any scale"
         ]
       },
       "group": "apps",
