@@ -78,6 +78,9 @@ pub enum Message {
     CouchMedia(String),
     CouchOpt(usize),
     CouchOptClose,
+    CouchFilter(String),
+    CouchLib(usize),
+    CouchSearch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -332,6 +335,8 @@ fn open_couch(s: &mut Shell) -> Task<Message> {
     s.couch.options = None;
     s.couch.confirm = false;
     s.couch.loaded = false;
+    s.couch.lib_cur = None;
+    s.couch.searching = false;
     let all = Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right;
     let before = s.couch.data.clone();
     Task::batch([
@@ -659,6 +664,16 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
                 return couch_act(s, a);
             }
         }
+        Message::CouchFilter(f) => {
+            s.couch.lib_filter = f;
+            s.couch.lib_cur = None;
+        }
+        Message::CouchLib(i) => {
+            s.couch.lib_cur = Some(i);
+            let a = couch::press(&mut s.couch, "a");
+            return couch_act(s, a);
+        }
+        Message::CouchSearch => s.couch.searching = true,
         Message::CouchOptClose => {
             s.couch.options = None;
             s.couch.confirm = false;
@@ -677,6 +692,21 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
         Message::Key(k) => {
             if s.couch_open() {
                 use keyboard::key::Named;
+                // the Library's search takes the typing while it's on
+                if s.couch.searching {
+                    if let keyboard::Event::KeyPressed { key, text, .. } = &k {
+                        match key.as_ref() {
+                            keyboard::Key::Named(Named::Backspace) => couch::lib_type(&mut s.couch, "\u{8}"),
+                            keyboard::Key::Named(Named::Enter) | keyboard::Key::Named(Named::Escape) => couch::lib_type(&mut s.couch, "\n"),
+                            _ => {
+                                if let Some(t) = text {
+                                    couch::lib_type(&mut s.couch, t);
+                                }
+                            }
+                        }
+                    }
+                    return Task::none();
+                }
                 if let keyboard::Event::KeyPressed { key, .. } = &k {
                     let name = match key.as_ref() {
                         keyboard::Key::Named(Named::ArrowUp) => "up",

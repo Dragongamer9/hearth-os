@@ -89,6 +89,8 @@ pub struct Game {
     pub size: String,
     /// the tile's own label when Hearth gives one ("Beacon · Other games")
     pub tag: String,
+    /// its filter chip (steam, gog, epic, winapp, emu, yours, other)
+    pub kind: String,
 }
 
 /// A media app on this PC for Watch and listen (fhp.js MEDIA, in the mockup's order).
@@ -125,6 +127,8 @@ pub struct Data {
     pub play_on: Map<String, Value>,
     /// the screens (name, "TV" or "Monitor", "Couch" or "Desk")
     pub screens: Vec<(String, String, String)>,
+    /// how many games Hearth knows of in all (the library's own count; more than it lists)
+    pub all_count: usize,
     pub me: String,
     pub initial: String,
     pub net: String,
@@ -142,6 +146,11 @@ pub struct State {
     pub options: Option<Game>,
     pub opt_row: usize,
     pub confirm: bool,
+    /// Library: its filter chip, the tile the controller is on (None: on the chips), what's typed in its search
+    pub lib_filter: String,
+    pub lib_cur: Option<usize>,
+    pub query: String,
+    pub searching: bool,
 }
 
 pub const TABS: [&str; 5] = ["Home", "Library", "Apps", "Media", "Store"];
@@ -611,6 +620,7 @@ pub fn games_from(v: &Value) -> Vec<Game> {
                 minutes: g.get("minutes").and_then(Value::as_i64).unwrap_or(0),
                 size: s(g, "size").into(),
                 tag: s(g, "tag").into(),
+                kind: s(g, "kind").into(),
             }
         })
         .collect()
@@ -627,6 +637,7 @@ pub fn load(fast: bool, before: &Data) -> Data {
     if !fast || d.games.is_empty() {
         let lib = last_json(&helper("hearth-firehold", &["cached"]));
         d.games = games_from(&lib);
+        d.all_count = lib.get("counts").and_then(|c| c.get("all")).and_then(Value::as_u64).map(|n| n as usize).unwrap_or(d.games.len());
         for g in d.games.iter().take(24) {
             if !g.art.is_empty() {
                 look::preload_image(Path::new(&g.art), 960);
@@ -1073,6 +1084,119 @@ pub fn row_game(st: &State, row: usize, col: usize) -> Option<Game> {
     }
 }
 
+// ---------------------------------------------------------------- Library (board 3's page)
+
+fn heroic(g: &Game) -> bool {
+    ["gog", "epic", "amazon"].contains(&g.source.as_str())
+}
+
+/// The filter chips with their counts (Library.qml): All, Installed always; the others when they have games.
+pub fn lib_chips(d: &Data) -> Vec<(String, String, usize)> {
+    let l = &d.games;
+    let c = |f: &dyn Fn(&Game) -> bool| l.iter().filter(|g| f(g)).count();
+    let v = vec![
+        ("all".to_string(), "All".to_string(), d.all_count.max(l.len())),
+        ("installed".into(), "Installed".into(), c(&|g| g.installed)),
+        ("steam".into(), "Steam".into(), c(&|g| g.source == "steam")),
+        ("beacon".into(), "Beacon".into(), c(&|g| g.source == "beacon")),
+        ("heroic".into(), "Heroic".into(), c(&heroic)),
+        ("winapp".into(), "Windows apps".into(), c(&|g| g.kind == "winapp")),
+        ("yours".into(), "Your games".into(), c(&|g| g.kind == "yours")),
+        ("emu".into(), "Emulators".into(), c(&|g| g.kind == "emu")),
+    ];
+    v.into_iter().filter(|x| x.0 == "all" || x.0 == "installed" || x.2 > 0).collect()
+}
+
+/// The games under a chip (firehold.js libraryOrder and filterGames): installed first, played last first, then A-Z.
+pub fn lib_games<'a>(d: &'a Data, filter: &str, query: &str) -> Vec<&'a Game> {
+    let q = query.to_lowercase();
+    let mut v: Vec<&Game> = d
+        .games
+        .iter()
+        .filter(|g| match filter {
+            "" | "all" => true,
+            "installed" => g.installed,
+            "beacon" => g.source == "beacon",
+            "heroic" => heroic(g),
+            k => g.kind == k,
+        })
+        .filter(|g| q.is_empty() || g.title.to_lowercase().contains(&q))
+        .collect();
+    v.sort_by(|a, b| {
+        let rank = |g: &Game| if g.installed { 0 } else { 1 };
+        rank(a).cmp(&rank(b)).then_with(|| if a.installed && b.installed { b.last_played.cmp(&a.last_played) } else { std::cmp::Ordering::Equal }).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+    });
+    v
+}
+
+fn lib_tag(g: &Game) -> String {
+    if heroic(g) {
+        format!("{} · Heroic", g.store)
+    } else if g.dev_build {
+        format!("{} · dev build", g.store)
+    } else if !g.tag.is_empty() && g.tag.starts_with("Beacon") {
+        g.tag.clone()
+    } else {
+        g.store.clone()
+    }
+}
+
+const LIB_COLS: usize = 6;
+
+/// A press on the Library: the tiles six a row; up from the first row onto the chips, where left and right pick one.
+fn lib_press(st: &mut State, k: &str) -> Act {
+    let chips = lib_chips(&st.data);
+    let filter = if st.lib_filter.is_empty() { "all".to_string() } else { st.lib_filter.clone() };
+    let n = lib_games(&st.data, &filter, &st.query).len();
+    match (st.lib_cur, k) {
+        (None, "left") | (None, "right") => {
+            let i = chips.iter().position(|c| c.0 == filter).unwrap_or(0) as i32 + if k == "left" { -1 } else { 1 };
+            st.lib_filter = chips[i.clamp(0, chips.len() as i32 - 1) as usize].0.clone();
+        }
+        (None, "down") | (None, "a") if n > 0 => st.lib_cur = Some(0),
+        (Some(c), "left") => st.lib_cur = Some(c.saturating_sub(1)),
+        (Some(c), "right") => st.lib_cur = Some((c + 1).min(n.saturating_sub(1))),
+        (Some(c), "up") => st.lib_cur = if c < LIB_COLS { None } else { Some(c - LIB_COLS) },
+        (Some(c), "down") => st.lib_cur = Some((c + LIB_COLS).min(n.saturating_sub(1))),
+        (Some(c), "a") => return lib_games(&st.data, &filter, &st.query).get(c).map(|g| Act::Play(g.id.clone())).unwrap_or(Act::None),
+        (Some(c), "x") => {
+            if let Some(g) = lib_games(&st.data, &filter, &st.query).get(c).map(|g| (*g).clone()) {
+                st.options = Some(g);
+                st.opt_row = 0;
+                st.confirm = false;
+            }
+        }
+        (_, "y") => st.searching = true,
+        (_, "lb") => st.tab = st.tab.saturating_sub(1),
+        (_, "rb") => st.tab = (st.tab + 1).min(TABS.len() - 1),
+        (_, "b") => {
+            if st.searching {
+                st.searching = false;
+            } else {
+                st.tab = 0;
+            }
+        }
+        _ => {}
+    }
+    Act::None
+}
+
+/// Typing in the Library's search (Y): letters and digits, Backspace; Enter or Esc ends it.
+pub fn lib_type(st: &mut State, t: &str) {
+    match t {
+        "\u{8}" => {
+            st.query.pop();
+        }
+        "\n" | "\u{1b}" => st.searching = false,
+        _ => {
+            if t.chars().all(|c| !c.is_control()) && st.query.chars().count() < 40 {
+                st.query.push_str(t);
+            }
+        }
+    }
+    st.lib_cur = None;
+}
+
 // ---------------------------------------------------------------- Game options (board 3)
 
 pub const OPTS: [&str; 9] = ["play", "playOn", "window", "layout", "pin", "saves", "who", "page", "uninstall"];
@@ -1284,6 +1408,9 @@ pub fn uninstall(id: &str) {
 pub fn press(st: &mut State, k: &str) -> Act {
     if st.options.is_some() {
         return options_press(st, k);
+    }
+    if st.tab == 1 {
+        return lib_press(st, k);
     }
     let r = rows(st);
     match k {
@@ -1734,7 +1861,9 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
     } else {
         column![top, Space::new().height(22.0 * k), hero, Space::new().height(26.0 * k), body, Space::new().height(Length::Fill), foot].padding(pad_)
     };
-    if st.tab != 0 {
+    if st.tab == 1 {
+        page = column![top, Space::new().height(24.0 * k), library_view(s0, k), Space::new().height(Length::Fill), lib_hints(s0, k)].padding(pad_);
+    } else if st.tab != 0 {
         page = column![top_only(s0, k), Space::new().height(80.0 * k), container(text(format!("{} opens here next: for now its games are on Home", TABS[st.tab])).size(24.0 * k).color(P::mut_()).font(l.font)).center_x(Length::Fill)].padding(pad_);
     }
     let _ = &st.said;
@@ -1806,6 +1935,65 @@ fn options_view<'a>(s0: &'a Shell, g: &Game, k: f32) -> Element<'a, Message> {
     let panel = container(panel_col).width(Length::Fixed(700.0 * k)).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#1a1513").into()), border: Border { color: hex("#12ffffff"), width: 1.0, radius: 0.0.into() }, ..Default::default() });
     let dim = mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#8c080605").into()), ..Default::default() })).on_press(Message::CouchOptClose);
     Stack::with_children(vec![dim.into(), row![Space::new().width(Length::Fill), mouse_area(panel).on_press(Message::Nothing)].into()]).into()
+}
+
+/// The Library: the chips with their counts, the search, the tiles six a row (Library.qml, board 3's page).
+fn library_view(s0: &Shell, k: f32) -> Element<'_, Message> {
+    let st = &s0.couch;
+    let l = &s0.look;
+    let d = &st.data;
+    let filter = if st.lib_filter.is_empty() { "all".to_string() } else { st.lib_filter.clone() };
+    let mut chips = Row::new().spacing(10.0 * k).align_y(Alignment::Center);
+    for (key, label, n_) in lib_chips(d) {
+        let on = key == filter;
+        let face = boxed(text(format!("{label} · {n_}")).size(17.0 * k).color(if on { P::ink() } else { P::tx() }).font(w(l.font, font::Weight::Semibold)), if on { P::ac() } else { P::pill() }, 22.0 * k, None).padding(Padding { top: 9.0 * k, bottom: 9.0 * k, left: 18.0 * k, right: 18.0 * k });
+        let face: Element<'_, Message> = if on && st.lib_cur.is_none() { ring(face.into(), true, 22.0 * k, k) } else { face.into() };
+        chips = chips.push(mouse_area(face).on_press(Message::CouchFilter(key)));
+    }
+    let search_text = if st.query.is_empty() && !st.searching { format!("Search {} games", d.all_count.max(d.games.len())) } else { format!("{}{}", st.query, if st.searching { "|" } else { "" }) };
+    let search = boxed(row![container(Space::new()).width(Length::Fixed(14.0 * k)).height(Length::Fixed(14.0 * k)).style(move |_| container::Style { border: Border { color: P::dim(), width: 2.0 * k, radius: (7.0 * k).into() }, ..Default::default() }), text(search_text).size(17.0 * k).color(if st.query.is_empty() { P::dim() } else { P::tx() }).font(l.font)].spacing(14.0 * k).align_y(Alignment::Center), hex("#1f1714"), 22.0 * k, Some(if st.searching { P::ac() } else { P::line() }))
+        .padding(Padding { top: 0.0, bottom: 0.0, left: 26.0 * k, right: 26.0 * k })
+        .center_y(Length::Fixed(44.0 * k))
+        .width(Length::Fixed(380.0 * k));
+    let mut headrow = Row::new().align_y(Alignment::Center).push(chips).push(Space::new().width(Length::Fill));
+    if st.options.is_none() {
+        headrow = headrow.push(mouse_area(search).on_press(Message::CouchSearch));
+    }
+    let games = lib_games(d, &filter, &st.query);
+    let mut grid = Column::new().spacing(18.0 * k);
+    let cur_row = st.lib_cur.unwrap_or(0) / LIB_COLS;
+    let first_row = cur_row.saturating_sub(3);
+    for (ri, chunk) in games.chunks(LIB_COLS).enumerate().skip(first_row).take(4) {
+        let mut r = Row::new().spacing(18.0 * k);
+        for (ci, g) in chunk.iter().enumerate() {
+            let i = ri * LIB_COLS + ci;
+            let mut layers: Vec<Element<'_, Message>> = vec![art(g, Length::Fixed(248.0 * k), Length::Fixed(140.0 * k), 14.0 * k)];
+            layers.push(container(chip(l, lib_tag(g), 12.0 * k, hex("#d9ffffff"), hex("#59000000"), k)).padding(Padding { left: 10.0 * k, bottom: 9.0 * k, ..Padding::ZERO }).align_bottom(Length::Fill).into());
+            let status = if g.installed && g.update { "UPDATE READY" } else if !g.installed && !(g.saves_backed_up || g.cloud_saves) { "NOT INSTALLED" } else { "" };
+            if !status.is_empty() {
+                let c = if status == "NOT INSTALLED" { hex("#cccccc") } else { P::ac2() };
+                layers.push(container(chip(l, status.into(), 11.0 * k, c, hex("#73000000"), k)).padding(9.0 * k).align_right(Length::Fill).into());
+            }
+            let pic = container(Stack::with_children(layers)).width(Length::Fixed(248.0 * k)).height(Length::Fixed(140.0 * k)).clip(true).style(move |_| container::Style { border: border::rounded(14.0 * k), ..Default::default() });
+            r = r.push(mouse_area(ring(pic.into(), st.lib_cur == Some(i), 14.0 * k, k)).on_press(Message::CouchLib(i)));
+        }
+        grid = grid.push(r);
+    }
+    let mut col = column![headrow, Space::new().height(26.0 * k)];
+    if games.is_empty() {
+        col = col.push(text(if st.loaded { "No games here" } else { "Reading your games…" }).size(22.0 * k).color(P::dim()).font(l.font));
+    } else {
+        col = col.push(grid);
+    }
+    col.into()
+}
+
+fn lib_hints(s0: &Shell, k: f32) -> Element<'_, Message> {
+    let l = &s0.look;
+    if s0.couch.options.is_some() {
+        return Space::new().into();
+    }
+    row![Space::new().width(Length::Fill), hint(l, "A", "Play", k), hint(l, "X", "Game options", k), hint(l, "Y", "Search", k), hint(l, "▲", "Filters", k), hint(l, "LB RB", "Tabs", k)].spacing(30.0 * k).align_y(Alignment::Center).into()
 }
 
 /// Board 2: the rows further down the home: Watch and listen, Beacon, Steam, From your Hearth.
@@ -1991,6 +2179,28 @@ mod tests {
         assert_eq!(opt_sub(&st, &st.options.clone().unwrap(), "who"), "Dad's profile · his own saves and layout");
         press(&mut st, "b");
         assert!(st.options.is_none());
+    }
+
+    #[test]
+    fn library_chips_count_and_filter_like_firehold() {
+        let now = 1_800_000_000_000;
+        let mut d = Data::default();
+        let mut w_ = g("winapp:t", "Trains 2010", now - DAY, true);
+        w_.kind = "winapp".into();
+        w_.source = "winapp".into();
+        let mut b = g("beacon:r", "Rise of the Witch-king", now - 41 * M, true);
+        b.source = "beacon".into();
+        let mut e = g("epic:aw2", "Alan Wake 2", 0, false);
+        e.source = "epic".into();
+        e.store = "Epic".into();
+        d.games = vec![w_, b, e];
+        d.all_count = 412;
+        let chips = lib_chips(&d);
+        assert_eq!(chips.iter().map(|c| format!("{} · {}", c.1, c.2)).collect::<Vec<_>>(), vec!["All · 412", "Installed · 2", "Beacon · 1", "Heroic · 1", "Windows apps · 1"]);
+        assert_eq!(lib_games(&d, "all", "").iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), vec!["beacon:r", "winapp:t", "epic:aw2"]);
+        assert_eq!(lib_games(&d, "heroic", "").len(), 1);
+        assert_eq!(lib_games(&d, "all", "trains").len(), 1);
+        assert_eq!(lib_tag(&d.games[2]), "Epic · Heroic");
     }
 
     #[test]

@@ -105,9 +105,12 @@ XML
     hearth-mantel couch-key b; hearth-mantel couch-key b; sleep 1; hearth-mantel desk; sleep 1; hearth-mantel couch; sleep 5
     for k in down down down down left left left right; do hearth-mantel couch-key $k; sleep 0.3; done; sleep 2
     shot "$which-$tag-6-couch-board2"
-    # board 3: back to the top, Continue playing's first tile (Trains 2010), X, down to Play on
-    hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key down; sleep 0.5; hearth-mantel couch-key x; sleep 1; hearth-mantel couch-key down; sleep 2
+    # board 3: the Library (RB), its second tile (Trains 2010), X, down to Play on; and the Library alone before
+    hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key rb; sleep 1; hearth-mantel couch-key down; hearth-mantel couch-key right; sleep 2
+    shot "$which-$tag-8-couch-library"
+    hearth-mantel couch-key x; sleep 1; hearth-mantel couch-key down; sleep 2
     shot "$which-$tag-7-couch-options"
+    hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key lb; sleep 1
     hearth-mantel couch-key b; sleep 1
     [ -f "$HOME/.config/nimbus/firehold.json.bak" ] && note "Game options wrote firehold.json just by opening (it mustn't)"
     hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key b; sleep 2
