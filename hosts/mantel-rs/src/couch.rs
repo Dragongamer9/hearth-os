@@ -105,6 +105,11 @@ pub struct Data {
     pub media: Option<Media>,
     pub pins: Vec<String>,
     pub apps: Vec<MediaApp>,
+    /// Firehold's own choices (firehold.json): who plays each game, where each one starts
+    pub players: Map<String, Value>,
+    pub play_on: Map<String, Value>,
+    /// the screens (name, "TV" or "Monitor", "Couch" or "Desk")
+    pub screens: Vec<(String, String, String)>,
     pub me: String,
     pub initial: String,
     pub net: String,
@@ -118,6 +123,10 @@ pub struct State {
     pub tab: usize,
     pub loaded: bool,
     pub said: String,
+    /// Game options (board 3): the game it's open for, the row the controller is on, Uninstall asking first
+    pub options: Option<Game>,
+    pub opt_row: usize,
+    pub confirm: bool,
 }
 
 pub const TABS: [&str; 5] = ["Home", "Library", "Apps", "Media", "Store"];
@@ -609,8 +618,12 @@ pub fn load(fast: bool, before: &Data) -> Data {
             }
         }
         d.apps = media_apps(&crate::apps::all());
-        let cfg = read_json(&config_home().join("nimbus/firehold.json"));
+        // Firehold's choices: only read here; written only when you change one in Game options
+        let cfg = hearth_ui::settings_file::read_json(&cfg_file());
         d.pins = cfg.get("pins").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+        d.players = cfg.get("players").and_then(Value::as_object).cloned().unwrap_or_default();
+        d.play_on = cfg.get("playOn").and_then(Value::as_object).cloned().unwrap_or_default();
+        d.screens = screens();
     }
     d.cards = cards(fast, &d.cards);
     let profiles = d.cards.get("profiles").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -1022,12 +1035,241 @@ pub enum Act {
     Page(String),
     /// a media app (its .desktop id)
     App(String),
+    /// in a window on the Desk (Game options' Open in a window)
+    Window(String),
+    Uninstall(String),
     /// a device's Help or Wake (hearth-device-status, hearth-link-settings)
     Device(String, String),
 }
 
+/// The game a tile stands for (rows 0-2, 4 and 5).
+pub fn row_game(st: &State, row: usize, col: usize) -> Option<Game> {
+    let now = now_ms();
+    let g = continue_game(&st.data.games).cloned();
+    let skip = g.as_ref().map(|g| g.id.clone()).unwrap_or_default();
+    let added = st.data.cards.get("added").cloned().unwrap_or(Value::Null);
+    match row {
+        0 => g,
+        1 => continue_row(&st.data.games, &st.data.pins, &skip, 5).get(col).map(|g| (*g).clone()),
+        2 => added_row(&st.data.games, &added, now, 5).get(col).map(|(g, _)| (*g).clone()),
+        4 => launcher_row(&st.data.games, &added).get(col).map(|g| (*g).clone()),
+        5 => steam_row(&st.data.games).get(col).map(|g| (*g).clone()),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------- Game options (board 3)
+
+pub const OPTS: [&str; 9] = ["play", "playOn", "window", "layout", "pin", "saves", "who", "page", "uninstall"];
+
+fn cfg_file() -> PathBuf {
+    config_home().join("nimbus/firehold.json")
+}
+
+
+
+/// One of Firehold's choices, as you just changed it: merged into firehold.json (atomic, a .bak; red flag 9).
+fn set_cfg(key: &str, value: Value) {
+    let path = cfg_file();
+    let key = key.to_string();
+    let _ = std::thread::Builder::new().name("couch-setting".into()).spawn(move || {
+        let _ = hearth_ui::settings_file::update_json(&path, |m| {
+            if m.get(&key) != Some(&value) {
+                m.insert(key, value);
+            }
+        });
+    });
+}
+
+/// The screens and their modes: labwc's outputs (wlr-randr); a TV is one Hearth was told is a TV
+/// (HEARTH_FIREHOLD_TV_SCREENS) or whose name says so; the rest are monitors on the Desk.
+pub fn screens() -> Vec<(String, String, String)> {
+    let tv_names = std::env::var("HEARTH_FIREHOLD_TV_SCREENS").unwrap_or_default();
+    let mut out = Vec::new();
+    if let Some(list) = std::env::var("HEARTH_FIREHOLD_SCREENS").ok().filter(|v| !v.is_empty()) {
+        for n in list.split(',') {
+            out.push(n.trim().to_string());
+        }
+    } else if let Ok(o) = std::process::Command::new("wlr-randr").arg("--json").output() {
+        let v: Value = serde_json::from_slice(&o.stdout).unwrap_or(Value::Null);
+        for x in v.as_array().cloned().unwrap_or_default() {
+            if x.get("enabled") != Some(&json!(false)) {
+                out.push(format!("{}\t{} {}", s(&x, "name"), s(&x, "make"), s(&x, "model")));
+            }
+        }
+    }
+    let mut v: Vec<(String, String, String)> = out
+        .into_iter()
+        .map(|e| {
+            let (name, model) = e.split_once('\t').map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((e.clone(), String::new()));
+            let tv = tv_names.split(',').any(|t| !t.is_empty() && t.trim() == name) || model.to_lowercase().contains(" tv");
+            (name, if tv { "TV".to_string() } else { "Monitor".to_string() }, if tv { "Couch".to_string() } else { "Desk".to_string() })
+        })
+        .collect();
+    // the TV first, as the mockup has it
+    v.sort_by_key(|x| if x.1 == "TV" { 0 } else { 1 });
+    v
+}
+
+fn profiles_of(st: &State) -> Vec<(String, String)> {
+    st.data.cards.get("profiles").and_then(Value::as_array).map(|a| a.iter().map(|p| (s(p, "id").to_string(), s(p, "name").to_string())).collect()).unwrap_or_default()
+}
+
+fn who_index(st: &State, g: &Game) -> usize {
+    let ps = profiles_of(st);
+    let who = st.data.players.get(&g.id).and_then(Value::as_str).map(str::to_string).or_else(|| ps.first().map(|p| p.0.clone())).unwrap_or_default();
+    ps.iter().position(|p| p.0 == who).unwrap_or(0)
+}
+
+fn play_on_index(st: &State, g: &Game) -> usize {
+    let on = st.data.play_on.get(&g.id).and_then(Value::as_str).unwrap_or("");
+    st.data.screens.iter().position(|x| x.0 == on).unwrap_or(0)
+}
+
+/// A row's line in Game options (GameOptions.qml sub).
+pub fn opt_sub(st: &State, g: &Game, what: &str) -> String {
+    let p = st.data.cards.get("progress").and_then(|x| x.get(&g.id)).cloned().unwrap_or(Value::Null);
+    match what {
+        "play" => "On the screen you're looking at".into(),
+        "playOn" => "Starts there in that screen's mode".into(),
+        "window" => "On the Desk, next to your other apps".into(),
+        "layout" => if !s(&p, "layout").is_empty() { s(&p, "layout").into() } else if g.source == "winapp" { "The game wants a mouse · Hearth's layout for it".into() } else { "Steam Input or Hearth's layout for this game".into() },
+        "pin" => "Keeps it at the front of Continue playing".into(),
+        "saves" => if !s(&p, "saves").is_empty() { s(&p, "saves").into() } else if g.saves_backed_up { "Backed up by Saved Games".into() } else if g.cloud_saves { "Kept by Steam Cloud".into() } else { "Not backed up yet".into() },
+        "who" => {
+            let ps = profiles_of(st);
+            let i = who_index(st, g);
+            match ps.get(i) {
+                Some(_) if i == 0 => "Your profile · your own saves and layout".to_string(),
+                Some(x) => format!("{}'s profile · {} own saves and layout", x.1, if x.1.to_lowercase() == "dad" { "his" } else if x.1.to_lowercase() == "mom" || x.1.to_lowercase() == "mum" { "her" } else { "their" }),
+                None => String::new(),
+            }
+        }
+        "page" => "Saves, screenshots, add-ons, Proton version, files".into(),
+        "uninstall" => "Asks first · saves stay on Hearth Storage".into(),
+        _ => String::new(),
+    }
+}
+
+fn opt_title(what: &str) -> &'static str {
+    match what {
+        "play" => "Play",
+        "playOn" => "Play on",
+        "window" => "Open in a window",
+        "layout" => "Controller layout",
+        "pin" => "Pin to Home",
+        "saves" => "Saves",
+        "who" => "Who's playing",
+        "page" => "Game page",
+        _ => "Uninstall…",
+    }
+}
+
+fn set_pin(st: &mut State, g: &Game, on: bool) {
+    let mut l: Vec<String> = st.data.pins.iter().filter(|x| **x != g.id).cloned().collect();
+    if on {
+        l.insert(0, g.id.clone());
+    }
+    l.truncate(12);
+    if l != st.data.pins {
+        st.data.pins = l.clone();
+        set_cfg("pins", json!(l));
+    }
+}
+
+fn change(st: &mut State, g: &Game, what: &str, d: i32) {
+    match what {
+        "playOn" if st.data.screens.len() > 1 => {
+            let n = st.data.screens.len() as i32;
+            let i = ((play_on_index(st, g) as i32 + d + n) % n) as usize;
+            st.data.play_on.insert(g.id.clone(), json!(st.data.screens[i].0));
+            set_cfg("playOn", Value::Object(st.data.play_on.clone()));
+        }
+        "who" => {
+            let ps = profiles_of(st);
+            if ps.len() > 1 {
+                let n = ps.len() as i32;
+                let i = ((who_index(st, g) as i32 + d + n) % n) as usize;
+                st.data.players.insert(g.id.clone(), json!(ps[i].0));
+                set_cfg("players", Value::Object(st.data.players.clone()));
+            }
+        }
+        "pin" => set_pin(st, g, d > 0),
+        _ => {}
+    }
+}
+
+/// A press while Game options is open: it has the controller.
+fn options_press(st: &mut State, k: &str) -> Act {
+    let Some(g) = st.options.clone() else { return Act::None };
+    if st.confirm {
+        match k {
+            "a" => {
+                st.confirm = false;
+                st.options = None;
+                return Act::Uninstall(g.id);
+            }
+            "b" => st.confirm = false,
+            _ => {}
+        }
+        return Act::None;
+    }
+    let what = OPTS[st.opt_row.min(OPTS.len() - 1)];
+    match k {
+        "up" => st.opt_row = st.opt_row.saturating_sub(1),
+        "down" => st.opt_row = (st.opt_row + 1).min(OPTS.len() - 1),
+        "left" | "right" => change(st, &g, what, if k == "left" { -1 } else { 1 }),
+        "b" | "x" => st.options = None,
+        "a" => return options_pick(st, &g, what),
+        _ => {}
+    }
+    Act::None
+}
+
+pub fn options_pick(st: &mut State, g: &Game, what: &str) -> Act {
+    match what {
+        "play" | "playOn" => {
+            st.options = None;
+            Act::Play(g.id.clone())
+        }
+        "window" => {
+            st.options = None;
+            Act::Window(g.id.clone())
+        }
+        "pin" => {
+            let on = !st.data.pins.contains(&g.id);
+            set_pin(st, g, on);
+            Act::None
+        }
+        "who" => {
+            change(st, g, "who", 1);
+            Act::None
+        }
+        "uninstall" => {
+            st.confirm = true;
+            Act::None
+        }
+        _ => {
+            st.options = None;
+            Act::Page(g.id.clone())
+        }
+    }
+}
+
+/// Uninstall: Steam asks first itself; anything else opens Hearth's game page, where Uninstall asks first.
+pub fn uninstall(id: &str) {
+    if let Some(app) = id.strip_prefix("steam:").filter(|a| a.chars().all(|c| c.is_ascii_digit())) {
+        let _ = std::process::Command::new("steam").arg(format!("steam://uninstall/{app}")).stdin(std::process::Stdio::null()).spawn();
+    } else {
+        game_do("page", id);
+    }
+}
+
 /// One press: "up", "down", "left", "right", "a", "b", "x", "y", "lb", "rb".
 pub fn press(st: &mut State, k: &str) -> Act {
+    if st.options.is_some() {
+        return options_press(st, k);
+    }
     let r = rows(st);
     match k {
         "up" | "down" => {
@@ -1056,6 +1298,13 @@ pub fn press(st: &mut State, k: &str) -> Act {
             }
         }
         "a" => return activate(st, st.row, st.col),
+        "x" => {
+            if let Some(g) = row_game(st, st.row, st.col) {
+                st.options = Some(g);
+                st.opt_row = 0;
+                st.confirm = false;
+            }
+        }
         _ => {}
     }
     Act::None
@@ -1069,9 +1318,15 @@ pub fn activate(st: &mut State, row: usize, col: usize) -> Act {
     let skip = g.as_ref().map(|g| g.id.clone()).unwrap_or_default();
     match row {
         0 => match (&g, col) {
-            (Some(g), 0) | (Some(g), 1) => Act::Play(g.id.clone()),
+            (Some(g), 0) => Act::Play(g.id.clone()),
+            (Some(g), 1) => Act::Window(g.id.clone()),
             (Some(g), 2) => Act::Page(g.id.clone()),
-            (Some(_), _) => Act::None,
+            (Some(g), _) => {
+                st.options = Some(g.clone());
+                st.opt_row = 0;
+                st.confirm = false;
+                Act::None
+            }
             (None, _) => {
                 st.tab = 1;
                 Act::None
@@ -1453,11 +1708,73 @@ pub fn view(s0: &Shell) -> Element<'_, Message> {
         page = column![top_only(s0, k), Space::new().height(80.0 * k), container(text(format!("{} opens here next: for now its games are on Home", TABS[st.tab])).size(24.0 * k).color(P::mut_()).font(l.font)).center_x(Length::Fill)].padding(pad_);
     }
     let _ = &st.said;
-    container(page)
+    let base: Element<'_, Message> = container(page)
         .width(Length::Fill)
         .height(Length::Fill)
         .style(move |_| container::Style { background: Some(Background::Gradient(iced::Gradient::Linear(iced::gradient::Linear::new(iced::Radians(std::f32::consts::PI)).add_stop(0.0, hex("#1c120d")).add_stop(1.0, hex("#120c0a"))))), ..Default::default() })
-        .into()
+        .into();
+    match &st.options {
+        Some(g) => Stack::with_children(vec![base, options_view(s0, g, k)]).into(),
+        None => base,
+    }
+}
+
+/// Board 3: Game options, a panel on the right over the dimmed Couch.
+fn options_view<'a>(s0: &'a Shell, g: &Game, k: f32) -> Element<'a, Message> {
+    let st = &s0.couch;
+    let l = &s0.look;
+    let now = now_ms();
+    let p = st.data.cards.get("progress").and_then(|x| x.get(&g.id)).cloned().unwrap_or(Value::Null);
+    let store = if !g.tag.is_empty() { g.tag.clone() } else { g.store.clone() };
+    let runs = if !s(&p, "runner").is_empty() { format!(" · runs with {}", s(&p, "runner")) } else if g.source == "winapp" { " · runs with Proton".into() } else if g.source == "beacon" { " · through Beacon".into() } else { String::new() };
+    let who = s(&p, "who");
+    let by = if !who.is_empty() && who != st.data.me { format!(" by {who}") } else { String::new() };
+    let last = if g.last_played > 0 { format!("Last played{by} · {} on this PC", ago_short(g.last_played, now).to_lowercase()) } else { "Not played on this PC yet".into() };
+    let pic = container(Stack::with_children(vec![art(g, Length::Fixed(220.0 * k), Length::Fixed(124.0 * k), 12.0 * k), container(chip(l, store.clone(), 12.0 * k, Color::WHITE, hex("#99000000"), k)).padding(10.0 * k).align_bottom(Length::Fill).into()])).width(Length::Fixed(220.0 * k)).height(Length::Fixed(124.0 * k)).clip(true).style(move |_| container::Style { border: border::rounded(12.0 * k), ..Default::default() });
+    let head = row![pic, column![text(g.title.clone()).size(34.0 * k).color(P::tx()).font(w(l.font, font::Weight::ExtraBold)), text(format!("{store}{runs}")).size(17.0 * k).color(hex("#cdbfb2")).font(l.font), text(last).size(17.0 * k).color(hex("#cdbfb2")).font(l.font)].spacing(2.0 * k)].spacing(20.0 * k).align_y(Alignment::Center);
+    let mut list = Column::new().spacing(10.0 * k);
+    for (i, what) in OPTS.iter().enumerate() {
+        let on = st.opt_row == i;
+        let title_c = if *what == "uninstall" { hex("#ff9b9b") } else { P::tx() };
+        let words = column![text(opt_title(what)).size(18.0 * k).color(title_c).font(w(l.font, font::Weight::Semibold)), text(opt_sub(st, g, what)).size(15.0 * k).color(P::mut_()).font(l.font)].spacing(3.0 * k).width(Length::Fill);
+        let mut r = Row::new().spacing(12.0 * k).align_y(Alignment::Center).push(words);
+        let seg = |opts: Vec<String>, at: usize| -> Element<'static, Message> {
+            let mut sr = Row::new().spacing(0);
+            for (j, o) in opts.into_iter().enumerate() {
+                let sel_ = j == at;
+                sr = sr.push(boxed(text(o).size(16.0 * k).color(if sel_ { P::ink() } else { hex("#cdbfb2") }).font(w(l.font, font::Weight::Semibold)), if sel_ { P::ac() } else { Color::TRANSPARENT }, 8.0 * k, None).padding(Padding { top: 8.0 * k, bottom: 8.0 * k, left: 16.0 * k, right: 16.0 * k }));
+            }
+            boxed(sr, hex("#0fffffff"), 10.0 * k, None).padding(4.0 * k).into()
+        };
+        match *what {
+            "play" => r = r.push(container(text("A").size(14.0 * k).color(hex("#111111")).font(w(l.font, font::Weight::ExtraBold))).center_x(Length::Fixed(32.0 * k)).center_y(Length::Fixed(32.0 * k)).style(move |_| container::Style { background: Some(hex("#5fd38d").into()), border: border::rounded(16.0 * k), ..Default::default() })),
+            "playOn" if !st.data.screens.is_empty() => r = r.push(seg(st.data.screens.iter().map(|x| format!("{} · {}", x.1, x.2)).collect(), play_on_index(st, g))),
+            "who" => {
+                let ps = profiles_of(st);
+                if !ps.is_empty() {
+                    r = r.push(seg(ps.iter().map(|x| x.1.clone()).collect(), who_index(st, g)));
+                }
+            }
+            "pin" => {
+                let pinned = st.data.pins.contains(&g.id);
+                let knob = container(Space::new()).width(Length::Fixed(22.0 * k)).height(Length::Fixed(22.0 * k)).style(move |_| container::Style { background: Some(Color::WHITE.into()), border: border::rounded(11.0 * k), ..Default::default() });
+                let track = if pinned { row![Space::new().width(Length::Fill), knob] } else { row![knob, Space::new().width(Length::Fill)] };
+                r = r.push(boxed(track, if pinned { P::ac() } else { hex("#33ffffff") }, 15.0 * k, None).padding(4.0 * k).width(Length::Fixed(52.0 * k)).height(Length::Fixed(30.0 * k)));
+            }
+            "layout" | "saves" | "page" => r = r.push(text("›").size(22.0 * k).color(P::mut_()).font(l.font)),
+            _ => {}
+        }
+        let card = boxed(r, hex("#0fffffff"), 14.0 * k, None).padding(Padding { top: 14.0 * k, bottom: 14.0 * k, left: 22.0 * k, right: 22.0 * k }).width(Length::Fill);
+        list = list.push(mouse_area(ring(card.into(), on, 14.0 * k, k)).on_press(Message::CouchOpt(i)));
+    }
+    let hints = row![Space::new().width(Length::Fill), hint(l, "A", "Select", k), hint(l, "◀▶", "Change", k), hint(l, "B", "Back", k)].spacing(30.0 * k).align_y(Alignment::Center);
+    let mut panel_col = column![head, Space::new().height(26.0 * k), list, Space::new().height(Length::Fill), hints].padding(Padding { top: 44.0 * k, bottom: 26.0 * k, left: 44.0 * k, right: 44.0 * k });
+    if st.confirm {
+        panel_col = column![head, Space::new().height(Length::Fill), container(column![text(format!("Uninstall {}?", g.title)).size(22.0 * k).color(P::tx()).font(w(l.font, font::Weight::Bold)), text("Its saves stay on Hearth Storage. A: Uninstall · B: Keep it").size(16.0 * k).color(P::mut_()).font(l.font)].spacing(8.0 * k).align_x(Alignment::Center)).center_x(Length::Fill), Space::new().height(Length::Fill)].padding(44.0 * k);
+    }
+    let panel = container(panel_col).width(Length::Fixed(700.0 * k)).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#1a1513").into()), border: Border { color: hex("#12ffffff"), width: 1.0, radius: 0.0.into() }, ..Default::default() });
+    let dim = mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_| container::Style { background: Some(hex("#8c080605").into()), ..Default::default() })).on_press(Message::CouchOptClose);
+    Stack::with_children(vec![dim.into(), row![Space::new().width(Length::Fill), mouse_area(panel).on_press(Message::Nothing)].into()]).into()
 }
 
 /// Board 2: the rows further down the home: Watch and listen, Beacon, Steam, From your Hearth.
@@ -1614,6 +1931,27 @@ mod tests {
         let m = MediaApp { key: "jellyfin".into(), name: "Jellyfin".into(), ..Default::default() };
         let p = Media { app: "Jellyfin".into(), album: "Band of Brothers".into(), title: "S1 E3 “Carentan”".into(), playing: true, ..Default::default() };
         assert_eq!(media_sub(&m, Some(&p), &Value::Null), "Band of Brothers · E3");
+    }
+
+    #[test]
+    fn game_options_open_with_x_and_change_with_left_and_right() {
+        let now = now_ms();
+        let mut st = State::default();
+        st.data.games = vec![g("a", "A", now - 41 * M, true), g("t", "Trains 2010", now - DAY, true)];
+        st.data.cards = json!({"profiles": [{"id": "main", "name": "Chris"}, {"id": "dad", "name": "Dad"}]});
+        st.data.screens = vec![("HDMI-A-1".into(), "TV".into(), "Couch".into()), ("DP-1".into(), "Monitor".into(), "Desk".into())];
+        press(&mut st, "down");
+        press(&mut st, "x");
+        assert_eq!(st.options.as_ref().map(|g| g.id.as_str()), Some("t"));
+        assert_eq!(opt_sub(&st, &st.options.clone().unwrap(), "who"), "Your profile · your own saves and layout");
+        for _ in 0..6 {
+            press(&mut st, "down");
+        }
+        assert_eq!(OPTS[st.opt_row], "who");
+        st.data.players.insert("t".into(), json!("dad"));
+        assert_eq!(opt_sub(&st, &st.options.clone().unwrap(), "who"), "Dad's profile · his own saves and layout");
+        press(&mut st, "b");
+        assert!(st.options.is_none());
     }
 
     #[test]

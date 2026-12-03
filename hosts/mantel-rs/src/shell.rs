@@ -76,6 +76,8 @@ pub enum Message {
     CouchAt(usize, usize),
     CouchTab(usize),
     CouchMedia(String),
+    CouchOpt(usize),
+    CouchOptClose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -327,6 +329,9 @@ fn open_couch(s: &mut Shell) -> Task<Message> {
     s.couch.row = 0;
     s.couch.col = 0;
     s.couch.tab = 0;
+    s.couch.options = None;
+    s.couch.confirm = false;
+    s.couch.loaded = false;
     let all = Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right;
     let before = s.couch.data.clone();
     Task::batch([
@@ -354,6 +359,15 @@ fn couch_act(s: &mut Shell, a: couch::Act) -> Task<Message> {
         couch::Act::Page(id) => {
             couch::game_do("page", &id);
             close_couch(s)
+        }
+        couch::Act::Window(id) => {
+            // the Desk is what's under the Couch: the game opens there in a window
+            couch::game_do("play", &id);
+            close_couch(s)
+        }
+        couch::Act::Uninstall(id) => {
+            couch::uninstall(&id);
+            Task::none()
         }
         couch::Act::App(id) => {
             if let Some(a) = s.apps.iter().find(|a| a.id == id).cloned() {
@@ -597,7 +611,14 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
         Message::CouchOpen => return open_couch(s),
         Message::CouchClose => return close_couch(s),
         Message::CouchData(d) => {
-            s.couch.data = *d;
+            // what you changed in Game options while it was reading stays as you set it
+            let mut d = *d;
+            if s.couch.loaded {
+                d.pins = std::mem::take(&mut s.couch.data.pins);
+                d.players = std::mem::take(&mut s.couch.data.players);
+                d.play_on = std::mem::take(&mut s.couch.data.play_on);
+            }
+            s.couch.data = d;
             s.couch.loaded = true;
         }
         Message::CouchTick => {
@@ -629,6 +650,17 @@ fn update(s: &mut Shell, m: Message) -> Task<Message> {
         Message::CouchAt(r, c) => {
             let a = couch::activate(&mut s.couch, r, c);
             return couch_act(s, a);
+        }
+        Message::CouchOpt(i) => {
+            if let Some(g) = s.couch.options.clone() {
+                s.couch.opt_row = i.min(couch::OPTS.len() - 1);
+                let a = couch::options_pick(&mut s.couch, &g, couch::OPTS[s.couch.opt_row]);
+                return couch_act(s, a);
+            }
+        }
+        Message::CouchOptClose => {
+            s.couch.options = None;
+            s.couch.confirm = false;
         }
         Message::CouchTab(i) => s.couch.tab = i.min(couch::TABS.len() - 1),
         Message::CouchMedia(m) => {

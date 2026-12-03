@@ -58,8 +58,10 @@ run_one() {
     FX=/tmp/couch-fixtures
     python3 "$(dirname "$0")/firehold-plasma-fixtures.py" "$HOME" "$FX" || err "the Couch's stand-ins couldn't be written"
     export HEARTH_FIREHOLD_HOME_FIXTURE="$FX/home.json" HEARTH_FIREHOLD_SYS_FIXTURE="$FX/sys.json"
+    # two screens, the TV and a monitor (board 3's Play on), as the mockup has them
+    export HEARTH_FIREHOLD_SCREENS=HDMI-A-1,DP-1 HEARTH_FIREHOLD_TV_SCREENS=HDMI-A-1
   else
-    unset HEARTH_FIREHOLD_HOME_FIXTURE HEARTH_FIREHOLD_SYS_FIXTURE
+    unset HEARTH_FIREHOLD_HOME_FIXTURE HEARTH_FIREHOLD_SYS_FIXTURE HEARTH_FIREHOLD_SCREENS HEARTH_FIREHOLD_TV_SCREENS
   fi
   printf '{"pins":["hearth-test-files","hearth-test-web","foot"]}\n' >"$HOME/.config/nimbus/desk.json"
   printf '[Desktop Entry]\nType=Application\nName=Hearth Files\nExec=foot\nIcon=system-file-manager\n' >"$HOME/.local/share/applications/hearth-test-files.desktop"
@@ -103,6 +105,11 @@ XML
     hearth-mantel couch-key b; hearth-mantel couch-key b; sleep 1; hearth-mantel desk; sleep 1; hearth-mantel couch; sleep 5
     for k in down down down down left left left right; do hearth-mantel couch-key $k; sleep 0.3; done; sleep 2
     shot "$which-$tag-6-couch-board2"
+    # board 3: back to the top, Continue playing's first tile (Trains 2010), X, down to Play on
+    hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key down; sleep 0.5; hearth-mantel couch-key x; sleep 1; hearth-mantel couch-key down; sleep 2
+    shot "$which-$tag-7-couch-options"
+    hearth-mantel couch-key b; sleep 1
+    [ -f "$HOME/.config/nimbus/firehold.json.bak" ] && note "Game options wrote firehold.json just by opening (it mustn't)"
     hearth-mantel couch-key b; sleep 1; hearth-mantel couch-key b; sleep 2
     shot "$which-$tag-5-back-to-desk"
   fi
