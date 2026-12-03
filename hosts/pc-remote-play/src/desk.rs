@@ -170,8 +170,9 @@ fn pcs(a: &App) -> E<'_, Msg> {
     let home = a.want(false, false);
     let mut chips = Row::new().spacing(8.0).align_y(iced::Center).push(power_chip(p, 13.5));
     if p == Power::On {
-        let ms = if d.lan { "Home network" } else { "Direct" };
-        chips = chips.push(chip(ms, Ch::Plain, None, 13.5));
+        let path = if d.lan { "Home network" } else if r.map(|r| r.relay).unwrap_or(false) { "Relay" } else { "Direct" };
+        let ms = match a.rtt.get(&d.id) { Some(ms) => format!("{path} · {ms} ms"), None => path.to_string() };
+        chips = chips.push(chip(&ms, Ch::Plain, None, 13.5));
         chips = chips.push(chip(&format!("{} {} Hz{}", prp::plan::size_words(home.width, home.height), home.fps, if home.hdr { " · HDR" } else { "" }), Ch::On, None, 13.5));
         if let Some(n) = n_games {
             chips = chips.push(container(one(t(format!("{n} games"), 14.0, MUT))).padding(pad(4.0, 4.0, 4.0, 4.0)));

@@ -24,7 +24,7 @@ fn top<'a>(a: &'a App, on: Option<usize>) -> E<'a, Msg> {
     }
     r = r.push(fill());
     if let Some(d) = a.picked() {
-        let ms = a.stats.rtt_ms.map(|m| format!(" · {m} ms")).unwrap_or_default();
+        let ms = a.stats.rtt_ms.or(a.rtt.get(&d.id).copied()).map(|m| format!(" · {m} ms")).unwrap_or_default();
         r = r.push(one(t(format!("{}{ms}", d.name), 16.0, MUT)));
     }
     container(r).padding(pad(0.0, 26.0, 0.0, 26.0)).center_y(Length::Fixed(64.0)).width(Length::Fill).style(bx(SIDE, 0.0, None)).into()
@@ -53,7 +53,9 @@ fn pcs(a: &App) -> E<'_, Msg> {
             let w = a.want(!d.lan, false);
             let mut chips = Row::new().spacing(8.0).align_y(iced::Center).push(power_chip(p, 14.0));
             if p == Power::On {
-                chips = chips.push(chip(if d.lan { "Home network" } else { "Direct" }, Ch::Plain, None, 14.0)).push(chip(&format!("{} · {} fps", prp::plan::size_words(w.width, w.height), w.fps), Ch::On, None, 14.0));
+                let path = if d.lan { "Home network" } else { "Direct" };
+                let ms = match a.rtt.get(&d.id) { Some(ms) => format!("{path} · {ms} ms"), None => path.to_string() };
+                chips = chips.push(chip(&ms, Ch::Plain, None, 14.0)).push(chip(&format!("{} · {} fps", prp::plan::size_words(w.width, w.height), w.fps), Ch::On, None, 14.0));
             }
             let mut c = Column::new().spacing(9.0).push(one(t7(d.name.clone(), 30.0, TX))).push(t(format!("{}{last}", pc_kind(&gpu)), 16.0, MUT)).push(chips).push(gap(1.0, 4.0));
             if p == Power::On {

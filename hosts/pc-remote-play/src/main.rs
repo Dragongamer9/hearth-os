@@ -101,6 +101,8 @@ pub struct App {
     /// The picked PC (its Hearth Link id).
     pub pick: String,
     pub remote: HashMap<String, Remote>,
+    /// Each PC's round trip (ms) from here, by Tailscale's own ping, asked when its card shows.
+    pub rtt: HashMap<String, u32>,
     pub games: HashMap<String, Load<Vec<PcGame>>>,
     pub art: HashMap<String, image::Handle>,
     /// Games' store chip: "all", "steam", "epic", "gog", "retro", "week".
@@ -155,6 +157,7 @@ pub enum Msg {
     Refresh,
     Pick(String),
     Remote(String, Result<Remote, String>),
+    Rtt(String, Option<u32>),
     Games(String, Result<Vec<PcGame>, String>),
     Art(String, Option<Vec<u8>>),
     Play(What, bool),
@@ -366,6 +369,7 @@ impl App {
             devices: Load::Loading,
             pick: String::new(),
             remote: HashMap::new(),
+            rtt: HashMap::new(),
             games: HashMap::new(),
             art: HashMap::new(),
             chip: "all".into(),
@@ -468,6 +472,27 @@ impl App {
         let d = self.picked()?;
         self.games_of(&d.id)?.iter().filter(|g| g.last_played > 0).max_by_key(|g| g.last_played)
     }
+}
+
+/// The round trip to a PC through Tailscale (`tailscale ping`, which also says whether it went through a relay).
+fn ping(host: &str) -> Option<u32> {
+    if let Some(f) = fixture() {
+        return f["rtt"].as_u64().map(|v| v as u32);
+    }
+    let h = host.split(':').next().unwrap_or(host);
+    if !h.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)) {
+        return None;
+    }
+    let out = output(&["tailscale", "ping", "-c", "1", "--timeout", "3s", h], 6);
+    parse_ping(&out)
+}
+
+/// "pong from pc (100.64.1.2) via 192.168.1.20:41641 in 18ms" → 18.
+pub fn parse_ping(out: &str) -> Option<u32> {
+    let i = out.rfind(" in ")?;
+    let rest = &out[i + 4..];
+    let ms: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    ms.parse::<f32>().ok().map(|v| v.round() as u32)
 }
 
 /// This screen's size and rate (the window's monitor; wlr-randr on labwc, else none: the window's size is used).
@@ -1055,7 +1080,17 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Remote(id, r) => {
             if let Ok(r) = r {
-                a.remote.insert(id, r);
+                let host = r.host.clone();
+                a.remote.insert(id.clone(), r);
+                if !host.is_empty() && !a.rtt.contains_key(&id) {
+                    return work(move || (id.clone(), ping(&host)), |(i, ms)| Msg::Rtt(i, ms));
+                }
+            }
+            Task::none()
+        }
+        Msg::Rtt(id, ms) => {
+            if let Some(ms) = ms {
+                a.rtt.insert(id, ms);
             }
             Task::none()
         }
@@ -1319,4 +1354,14 @@ fn main() -> iced::Result {
         .window(w)
         .default_font(app::INTER)
         .run()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tailscale_ping_in_ms() {
+        assert_eq!(super::parse_ping("pong from chris-hearth (100.64.1.2) via 203.0.113.9:41641 in 18ms\n"), Some(18));
+        assert_eq!(super::parse_ping("pong from pc (100.64.1.2) via DERP(dfw) in 42.6ms"), Some(43));
+        assert_eq!(super::parse_ping("timeout waiting for ping reply"), None);
+    }
 }
