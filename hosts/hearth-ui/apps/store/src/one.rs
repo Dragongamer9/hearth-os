@@ -143,6 +143,7 @@ pub enum M {
     OpenHub(String),
     HubNewest(String, Option<Pick>),
     HubGet(String),
+    HubGetTest(String),
     HubRemove(String),
     HubHave(Vec<(String, String)>),
     Find(String),
@@ -344,8 +345,9 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.one.flat_loading = false;
             a.one.flat_tried = true;
             let urls = l.iter().map(|x| x.icon.clone()).collect();
+            let first = l.first().map(|x| x.id.clone());
             a.one.flat_pop = l;
-            return icons(urls);
+            return Task::batch([icons(urls), first.map(|id| flat_info(id)).unwrap_or_else(Task::none)]);
         }
         M::FlatCat(c) => {
             a.one.flat_cat = c.clone();
@@ -356,8 +358,9 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::FlatCatLoaded(c, l) => {
             let urls = l.iter().map(|x| x.icon.clone()).collect();
+            let first = l.first().map(|x| x.id.clone()).filter(|id| !a.one.flat_details.contains_key(id));
             a.one.flat_cats.insert(c, l);
-            return icons(urls);
+            return Task::batch([icons(urls), first.map(flat_info).unwrap_or_else(Task::none)]);
         }
         M::Verified(v) => a.one.verified_only = v,
         M::Sort => a.one.flat_sort = if a.one.flat_sort == "Name" { String::new() } else { "Name".into() },
@@ -463,7 +466,18 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             let urls: Vec<String> = hub::search(&a.one.hub, &a.one.hub_q).iter().take(30).map(|x| x.icon.clone()).filter(|u| !a.pics.contains_key(u)).collect();
             return icons(urls);
         }
-        M::HubFilter(f) => a.one.hub_filter = f,
+        M::HubFilter(f) => {
+            let look = f == "self" || f == "test";
+            a.one.hub_filter = f;
+            if look {
+                let want: Vec<HubApp> = hub::search(&a.one.hub, &a.one.hub_q).into_iter().filter(|x| !x.github.is_empty() && !a.one.hub_new.contains_key(&x.slug())).take(20).cloned().collect();
+                let tasks: Vec<Task<Msg>> = want.into_iter().map(|app| {
+                    let slug = app.slug();
+                    Task::perform(hearth_store::net::off(move || hub::newest(&app)), move |r| Msg::One(M::HubNewest(slug.clone(), r.flatten())))
+                }).collect();
+                return Task::batch(tasks);
+            }
+        }
         M::OpenHub(slug) => {
             go(a, Page::HubApp(slug.clone()));
             if let Some(app) = a.one.hub.iter().find(|x| x.slug() == slug).cloned() {
@@ -476,6 +490,15 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::HubNewest(s, p) => {
             a.one.hub_new.insert(s, p);
+        }
+        M::HubGetTest(slug) => {
+            // its test version: the same steps, the pre-release's AppImage (its newest stable one stays the update)
+            let Some(Some(mut pick)) = a.one.hub_new.get(&slug).cloned() else { return Task::none() };
+            let Some(t) = pick.test.take() else { return Task::none() };
+            a.one.hub_new.insert(slug.clone(), Some(Pick { test: None, ..*t }));
+            let r = update(a, M::HubGet(slug.clone()));
+            a.one.hub_new.insert(slug, Some(pick));
+            return r;
         }
         M::HubGet(slug) => {
             let (Some(app), Some(Some(pick))) = (a.one.hub.iter().find(|x| x.slug() == slug).cloned(), a.one.hub_new.get(&slug).cloned()) else { return Task::none() };
@@ -643,6 +666,15 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
     }
     Task::none()
+}
+
+/// An app's details and what it can reach, looked up without opening its page (the pick of the week's size and pictures).
+fn flat_info(id: String) -> Task<Msg> {
+    let i2 = id.clone();
+    Task::perform(hearth_store::net::off(move || (fh::details(&i2), fh::reach_before(&i2))), move |r| {
+        let (d, re) = r.unwrap_or_default();
+        Msg::One(M::FlatDetails(id.clone(), d, re))
+    })
 }
 
 /// Opens what a file or link points at.
@@ -1185,7 +1217,8 @@ fn pick_card<'a>(a: &'a App, x: &'a FlatApp) -> E<'a, Msg> {
     if x.verified {
         nm = nm.push(tick());
     }
-    let size_line = format!("{}{}", if x.free { "Free and open source" } else { "Free" }, if x.categories.iter().any(|c| c == "Game") { ". Plays with a controller in Game Mode." } else { "." });
+    let dl = a.one.flat_details.get(&x.id).map(|d| d.download_size).unwrap_or(0);
+    let size_line = format!("{}{}{}", if x.free { "Free and open source" } else { "Free" }, if dl > 0 { format!(", {}", size_words(dl)) } else { String::new() }, if x.categories.iter().any(|c| c == "Game") { ". Plays with a controller in Game Mode." } else { "." });
     let c = column![
         t("The pick this week", f(17.0), tn.muted),
         row![icon(a, &x.icon, &x.name, COBALT, z(114.0)), column![nm, t(x.summary.clone(), f(19.0), tn.muted)].spacing(z(10.0))].spacing(z(26.0)).align_y(iced::Center),
@@ -1296,7 +1329,8 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
     if let Some(Err(e)) = a.one.done.get(&format!("flat:{id}")) {
         get_col = get_col.push(row![t(e.clone(), f(15.0), look::BAD).width(Length::Fill), look::btn(&p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::FlatGet(id.to_string()))))].spacing(z(10.0)).align_y(iced::Center));
     }
-    get_col = get_col.push(t(if installed.is_some() { "It updates here, in Library, with everything else.".to_string() } else { "The parts it shares with other apps are downloaded once, and only if they aren't on this PC already.".to_string() }, f(16.0), tn.muted));
+    let sizes = d.filter(|d| d.download_size > 0).map(|d| format!("{} to download{}. ", size_words(d.download_size), if d.installed_size > 0 { format!(", {} on disk", size_words(d.installed_size)) } else { String::new() })).unwrap_or_default();
+    get_col = get_col.push(t(if installed.is_some() { "It updates here, in Library, with everything else.".to_string() } else { format!("{sizes}The parts it shares with other apps are downloaded once, and only if they aren't on this PC already.") }, f(16.0), tn.muted));
     // what it can reach
     let reach = a.one.flat_reach.get(id).cloned().unwrap_or_default();
     let off = a.one.flat_off.get(id).cloned().unwrap_or_default();
@@ -1349,12 +1383,29 @@ pub fn size_words(n: u64) -> String {
 
 // ------------------------------------------------------------------ 4. AppImage
 
+/// What's known of an AppImage's newest release (looked up on GitHub, kept 12 hours).
+fn hub_pick<'a>(a: &'a App, x: &HubApp) -> Option<&'a Pick> {
+    a.one.hub_new.get(&x.slug()).and_then(|p| p.as_ref())
+}
+
 fn hub_filtered(a: &App) -> Vec<&HubApp> {
     let found = hub::search(&a.one.hub, &a.one.hub_q);
     match a.one.hub_filter.as_str() {
         "github" => found.into_iter().filter(|x| !x.github.is_empty()).collect(),
-        "site" => found.into_iter().filter(|x| x.github.is_empty()).collect(),
+        "self" => found.into_iter().filter(|x| hub_pick(a, x).map(|p| p.self_updates).unwrap_or(false)).collect(),
+        "test" => found.into_iter().filter(|x| hub_pick(a, x).map(|p| p.test.is_some()).unwrap_or(false)).collect(),
         _ => found,
+    }
+}
+
+/// How it updates, in words: by itself (its maker's .zsync), Hearth checks its releases, or from its website.
+fn hub_how(a: &App, x: &HubApp) -> &'static str {
+    if x.github.is_empty() {
+        "From its website"
+    } else if hub_pick(a, x).map(|p| p.self_updates).unwrap_or(false) {
+        "Updates itself"
+    } else {
+        "Hearth checks for updates"
     }
 }
 
@@ -1381,10 +1432,15 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         .padding(look::pad(z(20.0), z(26.0), z(20.0), z(26.0)))
         .style(look::bx(Pal::a(JADE, 0.06), z(16.0), Some((Pal::a(JADE, 0.45), 1.0))));
     let gh = all.iter().filter(|x| !x.github.is_empty()).count();
+    // "Updates itself" and "Test versions" are known once their releases are looked up (picking the filter looks up
+    // the first results); the count is of the ones known so far
+    let selfu = all.iter().filter(|x| hub_pick(a, x).map(|p| p.self_updates).unwrap_or(false)).count();
+    let tests = all.iter().filter(|x| hub_pick(a, x).map(|p| p.test.is_some()).unwrap_or(false)).count();
     let filters = row![
         pill(&p, "All", Some(all.len()), a.one.hub_filter.is_empty(), Msg::One(M::HubFilter(String::new()))),
+        pill(&p, "Updates itself", Some(selfu), a.one.hub_filter == "self", Msg::One(M::HubFilter("self".into()))),
         pill(&p, "Hearth checks for updates", Some(gh), a.one.hub_filter == "github", Msg::One(M::HubFilter("github".into()))),
-        pill(&p, "From the maker's website", Some(all.len() - gh), a.one.hub_filter == "site", Msg::One(M::HubFilter("site".into()))),
+        pill(&p, "Test versions", Some(tests), a.one.hub_filter == "test", Msg::One(M::HubFilter("test".into()))),
     ]
     .spacing(z(10.0));
     let list = hub_filtered(a);
@@ -1397,9 +1453,10 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         });
     }
     for x in list.iter().take(30) {
-        let how = if x.github.is_empty() { "From its website".to_string() } else { "Hearth checks for updates".to_string() };
+        let how = hub_how(a, x).to_string();
         let maker = x.authors.first().cloned().unwrap_or_default();
-        let line = [maker, x.summary.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let ver = hub_pick(a, x).map(|p| format!("{}, {}", p.version, size_words(p.size))).unwrap_or_default();
+        let line = [maker, ver, x.summary.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let end = row![t(how, f(14.0), tn.muted), hub_action(a, x)].spacing(z(16.0)).align_y(iced::Center);
         rows = rows.push(fring(a, &format!("i:{}", x.slug()), z(14.0), app_row(a, icon(a, &x.icon, &x.name, JADE, z(56.0)), x.name.clone(), false, line, end.into(), Msg::One(M::OpenHub(x.slug())), None, false)));
     }
@@ -1448,7 +1505,7 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
         return column![back(a, "Back to the results".into()), t("That AppImage isn't in AppImageHub's list any more.", f(18.0), tn.muted)].spacing(z(20.0)).into();
     };
     let pick = a.one.hub_new.get(slug);
-    let how = if x.github.is_empty() { "From its website" } else { "Hearth checks for updates" };
+    let how = hub_how(a, x);
     let mut chips = Row::new().spacing(z(10.0)).align_y(iced::Center).push(from_badge(Src::Image));
     if !x.license.is_empty() {
         chips = chips.push(look::chip(&p, x.license.clone(), Chip::Built));
@@ -1492,7 +1549,11 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
                     (Some(_), true) => upd_btn(Some(Msg::One(M::HubGet(slug.to_string())))),
                     _ => get_btn(JADE, "Get", true, Some(Msg::One(M::HubGet(slug.to_string())))),
                 };
-                row![btn, t(format!("{}, nothing else to install.", size_words(pk.size)), f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center).into()
+                let mut c = column![row![btn, t(format!("{}, nothing else to install.", size_words(pk.size)), f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center)].spacing(z(10.0));
+                if let Some(tv) = &pk.test {
+                    c = c.push(look::btn(&p, format!("Get the test version ({})", tv.version), look::B::Normal, false, false, Some(Msg::One(M::HubGetTest(slug.to_string())))));
+                }
+                c.into()
             }
         }
     } else {

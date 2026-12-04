@@ -97,6 +97,9 @@ pub struct Details {
     pub version: String,
     pub released: u64,
     pub homepage: String,
+    /// Flathub's own sizes (its summary): the download and what it takes on disk, 0 when it didn't say.
+    pub download_size: u64,
+    pub installed_size: u64,
 }
 
 pub fn parse_details(v: &Value) -> Details {
@@ -364,7 +367,12 @@ pub fn category(name: &str) -> Vec<FlatApp> {
     all
 }
 pub fn details(id: &str) -> Option<Details> {
-    valid_id(id).then(|| get(&format!("/appstream/{id}")).map(|v| parse_details(&v))).flatten()
+    let mut d = valid_id(id).then(|| get(&format!("/appstream/{id}")).map(|v| parse_details(&v))).flatten()?;
+    if let Some(sm) = get(&format!("/summary/{id}")) {
+        d.download_size = sm["download_size"].as_u64().unwrap_or(0);
+        d.installed_size = sm["installed_size"].as_u64().unwrap_or(0);
+    }
+    Some(d)
 }
 /// What it will be able to reach (Flathub's copy of its metadata, before it's installed).
 pub fn reach_before(id: &str) -> Vec<Reach> {

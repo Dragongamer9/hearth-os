@@ -70,7 +70,12 @@ json.dump(feed, open(os.path.join(w, "appimagehub-feed.json"), "w"))
 rel = lambda slug, tag, name: json.dump([{"tag_name": tag, "assets": [
     {"name": name, "browser_download_url": "https://github.invalid/" + name, "size": 190000000},
     {"name": "SHA256SUMS", "browser_download_url": "https://github.invalid/SHA256SUMS", "size": 300}]}], open(os.path.join(w, "appimage-releases-%s.json" % slug), "w"))
-rel("kdenlive", "v24.12.3", "kdenlive-24.12.3-x86_64.AppImage")
+json.dump([{"tag_name": "v25.04.0-beta1", "prerelease": True, "assets": [{"name": "kdenlive-25.04.0-beta1-x86_64.AppImage", "browser_download_url": "https://github.invalid/b.AppImage", "size": 195000000}]},
+           {"tag_name": "v24.12.3", "assets": [
+    {"name": "kdenlive-24.12.3-x86_64.AppImage", "browser_download_url": "https://github.invalid/k.AppImage", "size": 190000000},
+    {"name": "kdenlive-24.12.3-x86_64.AppImage.zsync", "browser_download_url": "https://github.invalid/k.zsync", "size": 900},
+    {"name": "SHA256SUMS", "browser_download_url": "https://github.invalid/SHA256SUMS", "size": 300}]}], open(os.path.join(w, "appimage-releases-kdenlive.json"), "w"))
+json.dump({"download_size": 168000000, "installed_size": 520000000}, open(os.path.join(w, "flathub-summary-com.heroicgameslauncher.hgl.json"), "w"))
 rel("ultimaker-cura", "5.9.1", "UltiMaker-Cura-5.9.1-linux-X64.AppImage")
 rel("heroic-games-launcher", "v2.15.2", "Heroic-2.15.2-linux-x86_64.AppImage")
 # an AppImage from here, one version behind

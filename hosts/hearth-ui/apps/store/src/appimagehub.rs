@@ -146,6 +146,10 @@ pub struct Pick {
     pub size: u64,
     /// The release's sums file, when it has one (SHA256SUMS, *.sha256sum, checksums.txt...).
     pub sums_url: String,
+    /// It updates itself: its maker publishes the .zsync beside it (AppImageUpdate fetches only the changed parts).
+    pub self_updates: bool,
+    /// A newer test version (a pre-release with an AppImage for this PC), when there is one.
+    pub test: Option<Box<Pick>>,
 }
 
 /// From a GitHub release's JSON: its .AppImage for this PC (x86_64 / amd64, or one with no processor named; never
@@ -166,7 +170,10 @@ pub fn pick_asset(rel: &Value) -> Option<Pick> {
         let n = name(x).to_lowercase();
         n.contains("sha256") || n == "checksums.txt" || n.ends_with("sums.txt")
     });
+    let zsync = format!("{}.zsync", name(a)).to_lowercase();
     Some(Pick {
+        self_updates: assets.iter().any(|x| name(x).to_lowercase() == zsync),
+        test: None,
         version: s(rel, "tag_name").trim_start_matches('v').to_string(),
         name: name(a),
         url: s(a, "browser_download_url"),
@@ -177,7 +184,12 @@ pub fn pick_asset(rel: &Value) -> Option<Pick> {
 
 /// Newest first, test versions left out; the first release with an AppImage for this PC.
 pub fn pick_from_list(list: &Value) -> Option<Pick> {
-    list.as_array()?.iter().filter(|r| r["prerelease"] != true).find_map(pick_asset)
+    let all = list.as_array()?;
+    let stable_at = all.iter().position(|r| r["prerelease"] != true && pick_asset(r).is_some())?;
+    let mut p = pick_asset(&all[stable_at])?;
+    // a test version newer than it (GitHub lists the newest first)
+    p.test = all[..stable_at].iter().filter(|r| r["prerelease"] == true).find_map(pick_asset).map(Box::new);
+    Some(p)
 }
 
 pub fn releases_url(repo: &str) -> Option<String> {
@@ -375,7 +387,18 @@ pub fn newest(app: &HubApp) -> Option<Pick> {
         return std::fs::read(f.join(format!("appimage-releases-{}.json", app.slug()))).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| pick_from_list(&v));
     }
     let url = releases_url(&app.github)?;
-    crate::net::fetch(&url, 4_000_000, 25).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| pick_from_list(&v))
+    // kept 12 hours in the Store's cache: GitHub answers 60 lookups an hour without an account
+    let cache = crate::paths::cache().join("appimage-releases").join(format!("{}.json", app.slug()));
+    let fresh = std::fs::metadata(&cache).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|d| d.as_secs() < 12 * 3600).unwrap_or(false);
+    if !fresh {
+        if let Ok(b) = crate::net::fetch(&url, 4_000_000, 25) {
+            if serde_json::from_slice::<Value>(&b).map(|v| v.is_array()).unwrap_or(false) {
+                let _ = std::fs::create_dir_all(cache.parent().unwrap_or(Path::new("/")));
+                let _ = crate::files::write_atomic(&cache, &b);
+            }
+        }
+    }
+    std::fs::read(&cache).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| pick_from_list(&v))
 }
 
 #[cfg(test)]
@@ -425,6 +448,10 @@ mod tests {
         let list = json!([{"tag_name": "v25.0-beta", "prerelease": true, "assets": [{"name": "k.AppImage", "browser_download_url": "https://github.com/b"}]}, rel]);
         assert_eq!(pick_from_list(&list).unwrap().version, "24.12.0", "test versions are left out");
         assert!(pick_asset(&json!({"tag_name": "1", "assets": [{"name": "k-arm64.AppImage", "browser_download_url": "https://github.com/a"}]})).is_none());
+        // the .zsync beside it: it updates itself; a newer pre-release: its test version
+        let p = pick_from_list(&list).unwrap();
+        assert!(p.self_updates, "kdenlive publishes its .zsync");
+        assert_eq!(p.test.as_ref().map(|t| t.version.as_str()), Some("25.0-beta"));
     }
 
     #[test]
