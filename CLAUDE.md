@@ -72,6 +72,47 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
    the Hearth OS image, never "kind": "builtin" in the Store lists, never installed by itself. Only what the image
    already had stays built in.
 
+16. **RED FLAG: Every app fits every screen at any scale** (the owner, Dec 3, 2026: "Scaling for our Apps That neeeeds
+   to be fixed"). Nothing opens bigger than the screen or gets cut off, and text stays sharp at 100, 125, 150 and 200 %
+   on a TV, a laptop and a handheld. Windows go through `app::window` (it fits them to the screen); apps follow
+   Settings › Display › Scale and Accessibility › Text size. `hearth-apps-rust-shots.d/zz-scale.sh` fails a window
+   bigger than the screen at 150 % and 200 %.
+17. **RED FLAG: Every control does something.** No button, drop-down, switch or menu item that does nothing; one that
+   can't work right now looks disabled and says why (never a dead control, never a placeholder action). After the Remote
+   Play sound drop-downs that didn't open (Dec 3).
+18. **RED FLAG: What an app shows is the real state, never a saved guess.** "Unlocked", "On", "Asleep", "Connected",
+   "Installed" are checked live; if it can't tell, it says so. After Settings said unlocked while the system was
+   read-only, and a PC that was on showed as asleep (Dec 3).
+19. **RED FLAG: Smooth and light.** Every app uses the shared motion (`hearth_ui::motion`, Mantel's same timings and
+   OutCubic), follows Reduce motion, opens in about a second, uses no CPU at rest and asks for frames only while
+   something moves (red flag 2's never freeze or lag). CI measures first frame, CPU at rest and memory.
+20. **RED FLAG: No dead ends.** Every error says in plain words what went wrong and has a button to fix it or try again.
+   No empty pages, no spinner that never stops, no raw error codes, no step that needs a terminal.
+21. **RED FLAG: Controller, mouse, keyboard and touch all work everywhere.** Every page can be reached and used with
+   a controller alone (handhelds, the TV) and with a mouse or touch alone; focus is always visible.
+22. **RED FLAG: Nothing missing makes an app fail.** No network, no Tailscale, a helper or package missing, a broken
+   or old file: the app still opens, keeps the person's data, and says what's missing (red flag 9's never save over a
+   file that failed to read).
+23. **RED FLAG: Every bug the owner finds gets a test** in the same fix, so it can't come back.
+24. **RED FLAG: Everything Hearth adds has its own section in Settings** (the owner, Dec 3, 2026: "ANYthing we add
+   dosnt need to be mixed into other setting menus, It Needs Dedicated own section"). The standard sections are
+   Windows 11's (System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language,
+   Gaming, Accessibility, Privacy & security, Updates) and hold only standard PC settings; each Hearth feature (Game
+   Mode, Remote play & desktop, Your devices (Hearth Link and Tailscale as one list), AI, Home server, Couch Desk and Away, Memory, Hearth Store,
+   G15, Help & logs, and every new one) gets its own section under "Hearth" in both Settings apps, findable by search.
+
+## Quality (how every app is made; the owner, Dec 3, 2026: "EVERYTHING must work and look nice")
+
+- **Shared first**: a look or behaviour more than one app needs (buttons, drop-downs, motion, window size, text size,
+  errors) lives once in `hosts/hearth-ui` (or one QML component for Mantel), never copied per app.
+- **Every app follows the person's settings**: look and accent, light/dark, scale, text size, Reduce motion, controller
+  or mouse mode.
+- **Pictures before done**: each page has a CI picture beside its mockup, at 100 % and at 150 %, looked at before it's
+  called done. Show the owner the pictures.
+- **Units and names are tested where parts meet** (seconds or milliseconds, points or pixels, ids): the "asleep" PC
+  was Hearth Link's milliseconds read as seconds.
+- **Ticked "needs testing on a device"** until the owner tries it; one batch of fixes per CI run.
+
 ## Branches and releasing
 
 - Work lands on `bughunt` (feature work on `feature/*` branches, merged into bughunt when green). `main` is releases.

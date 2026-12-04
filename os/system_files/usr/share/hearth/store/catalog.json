@@ -997,6 +997,24 @@
       "about": "Make real 3D models from a photo or a few words on your own Nvidia PC with 22 open models (Hunyuan3D, TRELLIS, TripoSR and more), or online with Tripo3D and your own key. Ready them for a game or for printing and send them to Hearth 3D, Godot, O3DE or Hearth CAD. Get it from the Hearth Store, which keeps it up to date."
     },
     {
+      "id": "pc-remote-play",
+      "name": "Hearth PC Remote Play",
+      "short": "PC Remote Play",
+      "card": "Play your own PCs from anywhere",
+      "icon": "PR",
+      "from": "#ff9a52",
+      "to": "#d9531e",
+      "partId": "hearth-pc-remote-play",
+      "open": "hearth-pc-remote-play",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "builtOn": "Moonlight's streaming core",
+      "licence": "GPL-3.0",
+      "tagline": "Play your own PCs from anywhere",
+      "about": "Play the games on your own Hearth PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Hearth Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
       "id": "cleanup",
       "name": "Hearth Cleanup",
       "short": "Cleanup",

@@ -33,7 +33,22 @@ pub fn with_face<R>(face: Option<&'static str>, scale: f32, f: impl FnOnce() -> 
     r
 }
 fn scaled(size: f32) -> f32 {
-    size * SCALE.with(|x| x.get())
+    size * SCALE.with(|x| x.get()) * text_size()
+}
+
+/// Settings › Accessibility › Text size (accessibility.json `textScale`: 1, 1.15, 1.3 or 1.5), read once when the app
+/// starts, as that setting says ("Apps open now use it after you sign out and in again"). Only ever read: never
+/// written here. HEARTH_TEXT_SCALE for tests.
+pub fn text_size() -> f32 {
+    static K: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *K.get_or_init(|| {
+        let v = std::env::var("HEARTH_TEXT_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).or_else(|| {
+            let dir = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+            let b = std::fs::read(dir.join("nimbus/accessibility.json")).ok()?;
+            serde_json::from_slice::<serde_json::Value>(&b).ok()?["textScale"].as_f64().map(|f| f as f32)
+        });
+        v.filter(|k| k.is_finite()).unwrap_or(1.0).clamp(1.0, 1.5)
+    })
 }
 
 pub fn weight(w: font::Weight) -> Font {
@@ -129,12 +144,14 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
         .padding(Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } })
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| {
-            let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
+            let hover = matches!(st, button::Status::Hovered);
+            // Pressed: a little darker than at rest, so a press is felt (motion.rs's press does the same).
+            let down = matches!(st, button::Status::Pressed) && enabled;
             let bg = match kind {
-                Kind::Primary if enabled => if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent },
+                Kind::Primary if enabled => if down { Pal::mix(p.accent, Color::BLACK, 0.14) } else if hover { Pal::mix(p.accent, Color::WHITE, 0.12) } else { p.accent },
                 Kind::Primary => p.line,
-                Kind::Danger => if hover { Pal::mix(p.danger, Color::WHITE, 0.12) } else { p.danger },
-                Kind::Normal => if hover && enabled { p.hover() } else { Color::TRANSPARENT },
+                Kind::Danger => if down { Pal::mix(p.danger, Color::BLACK, 0.14) } else if hover { Pal::mix(p.danger, Color::WHITE, 0.12) } else { p.danger },
+                Kind::Normal => if down { Pal::mix(p.hover(), Color::BLACK, 0.2) } else if hover && enabled { p.hover() } else { Color::TRANSPARENT },
             };
             button::Style {
                 background: Some(Background::Color(bg)),

@@ -10,15 +10,66 @@ pub const INTER: Font = Font::with_name("Inter");
 
 /// The window: its app id (the .desktop file's name, so the taskbar shows the right icon), size and smallest size.
 /// Also picks how the app draws (renderer), before iced starts: every app's builder calls this before `.run()`.
+/// The window always fits the screen it opens on, whatever its scale (the owner, Dec 3, 2026: "Scaling for our Apps
+/// That neeeeds to be fixed"): sizes are in the screen's points, so 1840 x 970 is bigger than a 1080p screen at 150 %
+/// (1280 x 720 points) and a smallest size of 1100 x 700 could never be shrunk to fit it. See [`fit`].
 pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settings {
     renderer(app_id);
+    let scr = screen_points();
+    let (size, min, maximized) = fit(size, min, scr);
+    eprintln!("hearth-ui: window {} x {}, smallest {} x {}, maximized {}, screen {}", size.0, size.1, min.0, min.1, maximized, scr.map(|s| format!("{} x {} points", s.0, s.1)).unwrap_or("not known".into()));
     window::Settings {
         size: Size::new(size.0, size.1),
         min_size: Some(Size::new(min.0, min.1)),
+        maximized,
         decorations: false,
         platform_specific: window::settings::PlatformSpecific { application_id: app_id.to_string(), override_redirect: false },
         ..window::Settings::default()
     }
+}
+
+/// The window's size, smallest size and whether it opens maximized, for a screen of `screen` points (None: not known,
+/// as asked). It opens at most 92 % of the screen; the smallest size is never more than the screen (the app's own
+/// layout scrolls or wraps below its usual smallest); on a screen smaller than the app's usual smallest it opens
+/// maximized.
+pub fn fit(size: (f32, f32), min: (f32, f32), screen: Option<(f32, f32)>) -> ((f32, f32), (f32, f32), bool) {
+    let Some((sw, sh)) = screen.filter(|s| s.0 >= 200.0 && s.1 >= 150.0) else { return (size, min, false) };
+    let w = size.0.min((sw * 0.92).floor());
+    let h = size.1.min((sh * 0.92).floor());
+    let small = min.0 > sw || min.1 > sh;
+    let mw = min.0.min(w).min(sw);
+    let mh = min.1.min(h).min(sh);
+    ((w, h), (mw, mh), small)
+}
+
+/// The smallest screen in use, in points (its pixels over its scale, turned with it), from wlr-randr (labwc and
+/// sway); HEARTH_SCREEN_POINTS=WxH for tests. None when it can't tell (the window is as asked).
+pub fn screen_points() -> Option<(f32, f32)> {
+    if let Ok(v) = std::env::var("HEARTH_SCREEN_POINTS") {
+        let p: Vec<f32> = v.split('x').filter_map(|x| x.trim().parse().ok()).collect();
+        return (p.len() == 2).then(|| (p[0], p[1]));
+    }
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return None;
+    }
+    let out = std::process::Command::new("wlr-randr").arg("--json").stderr(std::process::Stdio::null()).output().ok()?;
+    points_of(&serde_json::from_slice(&out.stdout).ok()?)
+}
+
+/// wlr-randr --json's screens to the smallest one's size in points.
+pub fn points_of(v: &serde_json::Value) -> Option<(f32, f32)> {
+    v.as_array()?
+        .iter()
+        .filter(|o| o["enabled"] == true)
+        .filter_map(|o| {
+            let m = o["modes"].as_array()?.iter().find(|m| m["current"] == true)?;
+            let (w, h) = (m["width"].as_f64()? as f32, m["height"].as_f64()? as f32);
+            let sc = o["scale"].as_f64().filter(|s| *s > 0.1).unwrap_or(1.0) as f32;
+            let turned = matches!(o["transform"].as_str(), Some("90" | "270" | "flipped-90" | "flipped-270"));
+            let (w, h) = if turned { (h, w) } else { (w, h) };
+            Some((w / sc, h / sc))
+        })
+        .min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
 }
 
 /// `--page NAME` (and `--show NAME`) on the command line: which page or dialog opens first. Used by the menu's
@@ -256,5 +307,36 @@ pub fn frame_tick() {
     if let Some(p) = bench() {
         let n = FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
         let _ = std::fs::write(p, n.to_string());
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn windows_fit_every_scale() {
+        // 1080p at 150 %: 1280 x 720 points
+        let (s, m, max) = fit((1840.0, 970.0), (1100.0, 700.0), Some((1280.0, 720.0)));
+        assert_eq!(s, (1177.0, 662.0));
+        assert!(m.0 <= s.0 && m.1 <= s.1, "smallest never bigger than the window");
+        assert!(!max);
+        // a handheld's 1280 x 800 at 200 %: 640 x 400 points, smaller than the app's smallest: maximized
+        let (s, m, max) = fit((1840.0, 970.0), (1100.0, 700.0), Some((640.0, 400.0)));
+        assert!(max && s.0 <= 640.0 && m.0 <= 640.0 && m.1 <= 400.0);
+        // a 4K screen at 100 %: as asked
+        assert_eq!(fit((1840.0, 970.0), (1100.0, 700.0), Some((3840.0, 2160.0))), ((1840.0, 970.0), (1100.0, 700.0), false));
+        // not known: as asked
+        assert_eq!(fit((1280.0, 800.0), (960.0, 620.0), None), ((1280.0, 800.0), (960.0, 620.0), false));
+    }
+
+    #[test]
+    fn points_from_wlr_randr() {
+        let v = serde_json::json!([
+            {"name": "HDMI-A-1", "enabled": true, "scale": 1.0, "transform": "normal", "modes": [{"width": 3840, "height": 2160, "current": true}]},
+            {"name": "eDP-1", "enabled": true, "scale": 1.5, "transform": "90", "modes": [{"width": 1920, "height": 1200, "current": true}]},
+            {"name": "DP-2", "enabled": false, "scale": 1.0, "modes": [{"width": 800, "height": 600, "current": true}]}
+        ]);
+        assert_eq!(points_of(&v), Some((800.0, 1280.0)));
     }
 }

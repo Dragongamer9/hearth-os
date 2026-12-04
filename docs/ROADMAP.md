@@ -15,6 +15,19 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   starts again without it if gamescope closes at once); a cooler's or case's little screen is never the main screen, a
   desktop or Game Mode's, and Desktop Mode turns it off until the cooler screen app uses it. Ships as Store updates of
   Mantel and the session (needs testing on a device).
+- [ ] Kernel updates through the Hearth Store (the owner, Dec 3: "Yes put kernal updates through the store"; like other
+  OSes, they come through the store and need a restart): CI builds a twin of the released image with only the kernel
+  changed, on top of the release (minutes, not a full build); a Store item switches the PC to it (bootc), saying a
+  restart is needed before and after and never restarting by itself; the previous kernel stays in the boot menu and
+  Hearth's automatic fallback goes back to it (red flag 2); later kernels rebuild only the twin; "Go back to the normal
+  kernel" switches back the same way. First use: Ubuntu's Canonical-signed kernel with its signed Nvidia driver for
+  Nvidia PCs, ready for Fortnite's Linux anti-cheat (Secure Boot, signed kernel and modules) when Epic ships it. Each
+  kernel twin goes up only with the owner's go-ahead; tried on the Nvidia PC first, then a handheld.
+- [ ] Hearth PC Remote Play (the owner, Dec 3: "make our own version then, that fits our needs", about Moonlight;
+  approved; checklist docs/mockups/checklists/pc-remote-play.md): a Store app that plays your own PCs from anywhere:
+  your PCs paired by themselves (no PIN), their games with art, Wake, quality picked for home or away, the streaming
+  bar and stats, a trouble page, and an Ally layout. Rust, GPL-3.0 (Moonlight's streaming core through
+  moonlight-common-rust), with Sunshine on the PCs.
 - [x] The keyboard under the text (the owner, Dec 1: "it should appear below were the typing is taking place"; approved;
   checklist docs/mockups/checklists/keyboard-under-the-text.md): on Mantel (labwc) Hearth's input method (hearth-labwc-im)
   knows where the text cursor is and types straight in (accents, emoji); the keyboard opens right under the text with a

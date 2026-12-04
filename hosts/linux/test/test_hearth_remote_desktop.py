@@ -204,7 +204,7 @@ class Helper(Patch):
 
     # ---- settings
     def test_off_by_default_and_saved_only_when_changed(self):
-        self.assertEqual(rd.load(), {'on': False, 'reach': 'tailscale', 'keepAwake': True})
+        self.assertEqual(rd.load(), {'on': False, 'reach': 'tailscale', 'keepAwake': True, 'screenOff': False})
         self.assertFalse(os.path.exists(rd.SETTINGS), 'reading never writes defaults')
         self.assertFalse(rd.set_key('reach', 'tailscale'), 'the default is what you have')
         self.assertFalse(os.path.exists(rd.SETTINGS))
@@ -572,3 +572,36 @@ class Wiring(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ScreenDark(Patch):
+    """Hearth PC Remote Play's "Turn its screen off while I play": standby the screen's own way, back at the end."""
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.calls = []
+
+        def run(cmd, timeout=15, env=None):
+            self.calls.append(list(cmd))
+            if cmd[:2] == ['ddcutil', 'detect']:
+                return 0, 'Display 1\n   I2C bus: /dev/i2c-4\nDisplay 2\n   I2C bus: /dev/i2c-5\n'
+            return 0, ''
+        self.patch(rd, 'run', run)
+        self.patch(rd, 'which', lambda n: '/usr/bin/' + n)
+        self.patch(rd, 'RUNTIME', self.d)
+
+    def test_dark_then_back(self):
+        done = rd.screens_dark(True)
+        self.assertEqual(done, {'ddc': ['1', '2'], 'cec': True})
+        self.assertIn(['ddcutil', '--display', '2', 'setvcp', 'D6', '04'], self.calls)
+        self.calls.clear()
+        rd.screens_dark(False)
+        self.assertIn(['ddcutil', '--display', '1', 'setvcp', 'D6', '01'], self.calls)
+        self.assertIn(['cec-ctl', '--playback', '--to', '0', '--image-view-on'], self.calls)
+        self.assertFalse(os.path.exists(os.path.join(self.d, 'screen-off.json')))
+
+    def test_its_switch_is_off_until_you_turn_it_on(self):
+        self.assertIs(rd.DEFAULTS['screenOff'], False)
+
+    def test_the_cards_name(self):
+        self.patch(rd, 'run', lambda cmd, timeout=15, env=None: (0, '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GB205 [GeForce RTX 5070]" -r00 "Gigabyte" "Device 4190"\n'))
+        self.assertEqual(rd.gpu_name(), 'RTX 5070')

@@ -41,7 +41,9 @@ pub struct LocalGame {
 impl LocalGame {
     pub fn to_json(&self) -> Value {
         json!({"id": self.id, "title": self.title, "store": self.store, "size": self.size,
-               "hasPrefix": self.roots.iter().any(|r| r.kind == "prefix" && r.path.is_dir())})
+               "hasPrefix": self.roots.iter().any(|r| r.kind == "prefix" && r.path.is_dir()),
+               // Hearth PC Remote Play's Games page: hours played and when (Steam says; 0 where a store doesn't).
+               "minutes": self.meta["minutes"].as_u64().unwrap_or(0), "lastPlayed": self.meta["lastPlayed"].as_u64().unwrap_or(0)})
     }
 }
 
@@ -80,7 +82,10 @@ pub fn steam_installed(home: &Path) -> Vec<(PathBuf, String, String, String, u64
 /// Every game this device can send.
 pub fn list(home: &Path) -> Vec<LocalGame> {
     let mut out = Vec::new();
+    // Play time and when it was last played, from Steam's own records (every profile on this PC).
+    let played: std::collections::HashMap<String, (u64, u64)> = hearth_core::steam::scan(home).into_iter().map(|g| (g.app_id, (g.minutes, g.last_played))).collect();
     for (lib, appid, name, dir, size, acf) in steam_installed(home) {
+        let (minutes, last) = played.get(&appid).copied().unwrap_or((0, 0));
         let acf_text = std::fs::read_to_string(&acf).unwrap_or_default();
         out.push(LocalGame {
             id: format!("steam:{appid}"), title: if name.is_empty() { dir.clone() } else { name }, store: "steam", size,
@@ -88,7 +93,7 @@ pub fn list(home: &Path) -> Vec<LocalGame> {
                 Root { kind: "install", path: lib.join("steamapps/common").join(&dir), skip: vec![] },
                 Root { kind: "prefix", path: lib.join("steamapps/compatdata").join(&appid), skip: vec![] },
             ],
-            meta: json!({"appid": appid, "installdir": dir, "acf": acf_text}),
+            meta: json!({"appid": appid, "installdir": dir, "acf": acf_text, "minutes": minutes, "lastPlayed": last}),
         });
     }
     for g in hearth_core::stores::epic::installed(&hearth_core::owned::Owned::default()) {
