@@ -150,6 +150,8 @@ pub struct Pick {
     pub self_updates: bool,
     /// A newer test version (a pre-release with an AppImage for this PC), when there is one.
     pub test: Option<Box<Pick>>,
+    /// When it was published (GitHub's date, 2026-11-30).
+    pub released: String,
 }
 
 /// From a GitHub release's JSON: its .AppImage for this PC (x86_64 / amd64, or one with no processor named; never
@@ -174,6 +176,7 @@ pub fn pick_asset(rel: &Value) -> Option<Pick> {
     Some(Pick {
         self_updates: assets.iter().any(|x| name(x).to_lowercase() == zsync),
         test: None,
+        released: s(rel, "published_at").chars().take(10).collect(),
         version: s(rel, "tag_name").trim_start_matches('v').to_string(),
         name: name(a),
         url: s(a, "browser_download_url"),

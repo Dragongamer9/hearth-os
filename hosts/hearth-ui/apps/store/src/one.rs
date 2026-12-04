@@ -70,6 +70,8 @@ pub struct Work {
     pub src: Src,
     pub prog: Arc<Mutex<f32>>,
     pub steps: u8,
+    /// The command doing it now (Pause stops it; Update carries on from what's downloaded).
+    pub pid: Arc<Mutex<Option<u32>>>,
 }
 
 #[derive(Debug, Default)]
@@ -114,6 +116,8 @@ pub struct One {
     pub ask: Option<String>,
     /// What happened with Game Mode for each AppImage got here ("In Game Mode", "…the next time Steam is closed").
     pub game_mode: BTreeMap<String, String>,
+    /// Work paused (Library's Pause): said as paused, not as failed.
+    pub paused: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -168,6 +172,7 @@ pub enum M {
     LocalNo,
     HubGetAnyway(String),
     Hourly,
+    Pause(String),
 }
 
 fn go(a: &mut App, p: Page) {
@@ -241,13 +246,14 @@ fn run_steps(a: &mut App, key: String, label: String, src: Src, cmds: Vec<Vec<St
         return Task::none();
     }
     let prog = Arc::new(Mutex::new(-1.0f32));
-    a.one.work.insert(key.clone(), Work { label, src, prog: prog.clone(), steps: 0 });
+    let pid = Arc::new(Mutex::new(None));
+    a.one.work.insert(key.clone(), Work { label, src, prog: prog.clone(), steps: 0, pid: pid.clone() });
     a.one.done.remove(&key);
     let k2 = key.clone();
     Task::perform(
         hearth_store::net::off(move || -> Result<String, String> {
             for cmd in cmds {
-                one_cmd(&cmd, &prog)?;
+                one_cmd(&cmd, &prog, &pid)?;
             }
             Ok(String::new())
         }),
@@ -255,12 +261,15 @@ fn run_steps(a: &mut App, key: String, label: String, src: Src, cmds: Vec<Vec<St
     )
 }
 
-fn one_cmd(cmd: &[String], prog: &Arc<Mutex<f32>>) -> Result<(), String> {
+fn one_cmd(cmd: &[String], prog: &Arc<Mutex<f32>>, pid: &Arc<Mutex<Option<u32>>>) -> Result<(), String> {
             use std::io::Read;
             let mut child = match std::process::Command::new(&cmd[0]).args(&cmd[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn() {
                 Ok(c) => c,
                 Err(e) => return Err(format!("{} couldn't start ({e}).", cmd[0])),
             };
+            if let Ok(mut g) = pid.lock() {
+                *g = Some(child.id());
+            }
             let mut err = String::new();
             let stderr = child.stderr.take();
             let errs = std::thread::spawn(move || {
@@ -330,7 +339,10 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.trail.clear();
             a.page = p;
             if s == Src::Flat && a.one.flat_pop.is_empty() && !a.one.flat_loading {
-                return update(a, M::Load);
+                return Task::batch([update(a, M::Load), all_cats(a)]);
+            }
+            if s == Src::Flat {
+                return all_cats(a);
             }
             if s == Src::Image && a.one.hub.is_empty() && !a.one.hub_loading {
                 return update(a, M::Load);
@@ -339,7 +351,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         M::Load => {
             a.one.flat_loading = a.one.prefs.flathub;
             a.one.hub_loading = a.one.prefs.appimagehub;
-            return start(a);
+            return Task::batch([start(a), if a.page == Page::Flatpak { all_cats(a) } else { Task::none() }]);
         }
         M::FlatPopular(l) => {
             a.one.flat_loading = false;
@@ -512,7 +524,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 return Task::none();
             }
             let prog = Arc::new(Mutex::new(-1.0f32));
-            a.one.work.insert(key.clone(), Work { label: format!("Getting {}", app.name), src: Src::Image, prog: prog.clone(), steps: 1 });
+            a.one.work.insert(key.clone(), Work { label: format!("Getting {}", app.name), src: Src::Image, prog: prog.clone(), steps: 1, pid: Arc::new(Mutex::new(None)) });
             return Task::perform(
                 hearth_store::net::off(move || hub::install(&app, &pick, &hearth_store::net::Cancel::default()).map(|p| hearth_store::paths::tilde(&p))),
                 move |r| Msg::One(M::Done(key.clone(), r.unwrap_or_else(|| Err("It stopped.".into())))),
@@ -567,6 +579,11 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::Done(key, r) => {
             a.one.work.remove(&key);
+            if a.one.paused.remove(&key) {
+                a.note = "Paused. Press Update to carry on from what's downloaded.".into();
+                a.note_bad = false;
+                return have();
+            }
             if let (Some(slug), Ok(_)) = (key.strip_prefix("hub:"), &r) {
                 let gm = if a.one.prefs.appimage_game_mode { if hearth_store::appimagehub::waiting().iter().any(|s| s == slug) { "Goes into Game Mode the next time Steam is closed" } else { "In Game Mode" } } else { "In your apps" };
                 a.one.game_mode.insert(slug.to_string(), gm.to_string());
@@ -655,6 +672,14 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.one.ask = Some(slug.clone());
             return update(a, M::HubGet(slug));
         }
+        M::Pause(key) => {
+            if let Some(w) = a.one.work.get(&key) {
+                if let Some(pid) = w.pid.lock().ok().and_then(|g| *g) {
+                    let _ = std::process::Command::new("kill").arg("-TERM").arg(pid.to_string()).status();
+                }
+                a.one.paused.insert(key);
+            }
+        }
         M::Hourly => {
             // Look for updates every N hours while the Store is open (Store settings)
             return Task::batch([Task::done(Msg::TryAgain), have()]);
@@ -666,6 +691,18 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
     }
     Task::none()
+}
+
+/// Every Flathub category's apps, for the counts on the Flatpak page's pills (each looked up once).
+fn all_cats(a: &App) -> Task<Msg> {
+    if !a.one.prefs.flathub {
+        return Task::none();
+    }
+    Task::batch(fh::CATEGORIES.iter().filter(|(n, _)| !a.one.flat_cats.contains_key(*n)).map(|(n, _)| {
+        let c = n.to_string();
+        let c2 = c.clone();
+        Task::perform(hearth_store::net::off(move || fh::category(&c2)), move |r| Msg::One(M::FlatCatLoaded(c.clone(), r.unwrap_or_default())))
+    }))
 }
 
 /// An app's details and what it can reach, looked up without opening its page (the pick of the week's size and pictures).
@@ -1581,7 +1618,7 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
         step(4, &a.one.game_mode.get(slug).map(|g| format!("Added to your apps and the menu; {}", g.to_lowercase())).unwrap_or_else(|| if a.one.prefs.appimage_game_mode { "Added to your apps, the menu and Game Mode".to_string() } else { "Added to your apps and the menu".to_string() })),
     ]
     .spacing(z(12.0));
-    let ver = pick.and_then(|p| p.as_ref()).map(|p| p.version.clone()).unwrap_or_else(|| "—".into());
+    let ver = pick.and_then(|p| p.as_ref()).map(|p| if p.released.is_empty() { p.version.clone() } else { format!("{}, {}", p.version, view::released(&p.released)) }).unwrap_or_else(|| "—".into());
     let facts = column![
         look::kv(&p, "Version", ver, None, false),
         look::kv(&p, "Updates", if x.github.is_empty() { "From its website" } else { "In Library, with everything else" }, None, false),
@@ -1740,8 +1777,9 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let mut side = Column::new().spacing(z(18.0));
     if !a.one.work.is_empty() || a.job.is_some() {
         let mut c = Column::new().spacing(z(12.0)).push(title2("Updating now", f(22.0), tn.text));
-        for w in a.one.work.values().filter(|w| !w.label.is_empty()) {
-            c = c.push(row![t(w.label.clone(), f(16.0), tn.text).width(Length::Fill), working(&p, w)].align_y(iced::Center));
+        for (k, w) in a.one.work.iter().filter(|(_, w)| !w.label.is_empty()) {
+            let pause: E<Msg> = if w.src == Src::Flat { look::btn(&p, "Pause", look::B::Normal, false, false, Some(Msg::One(M::Pause(k.clone())))) } else { Space::new().into() };
+            c = c.push(row![t(w.label.clone(), f(16.0), tn.text).width(Length::Fill), working(&p, w), pause].spacing(z(12.0)).align_y(iced::Center));
         }
         if let Some(j) = &a.job {
             c = c.push(row![t(a.entry(&j.id).map(|e| e.name.clone()).unwrap_or_else(|| j.id.clone()), f(16.0), tn.text).width(Length::Fill), look::btn(&p, "Pause", look::B::Normal, false, false, Some(Msg::Cancel))].align_y(iced::Center));

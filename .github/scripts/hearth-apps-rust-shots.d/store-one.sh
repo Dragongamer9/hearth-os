@@ -43,6 +43,10 @@ popular = [games[1], hit("com.obsproject.Studio", "OBS Studio", "Record and stre
            hit("org.blender.Blender", "Blender", "3D modelling and animation", "Blender Foundation", True, 1500000, "Graphics")] + games[2:]
 json.dump({"hits": popular}, open(os.path.join(w, "flathub-collection-popular-page-1-per_page-48.json"), "w"))
 json.dump({"hits": games}, open(os.path.join(w, "flathub-collection-category-Game-page-1-per_page-48.json"), "w"))
+# the other categories (their counts on the pills)
+for cat, n in (("Graphics", 3), ("Office", 2), ("Network", 4), ("AudioVideo", 5), ("Education", 2), ("Science", 1), ("Development", 6), ("Utility", 4), ("System", 3)):
+    json.dump({"hits": [hit("org.example.%s%d" % (cat, i), "%s app %d" % (cat, i), "An app", "Someone", i % 2 == 0, 1000 * (10 - i), cat) for i in range(n)]},
+              open(os.path.join(w, "flathub-collection-category-%s-page-1-per_page-48.json" % cat), "w"))
 json.dump({"hits": [games[1], hit("com.heroicgameslauncher.hgl.Extra", "Heroic Extras", "Themes for Heroic", "someone", False, 900, "Game")]}, open(os.path.join(w, "flathub-search.json"), "w"))
 json.dump({"description": "<p>Play your Epic, GOG and Amazon Prime games. Heroic installs and updates them, runs them with Proton or Wine, syncs your cloud saves, and can add them to Steam so they show up in Game Mode.</p>",
            "screenshots": [], "releases": [{"version": "2.15.2", "timestamp": "1764600000"}], "urls": {"homepage": "https://heroicgameslauncher.com"}},
@@ -71,7 +75,7 @@ rel = lambda slug, tag, name: json.dump([{"tag_name": tag, "assets": [
     {"name": name, "browser_download_url": "https://github.invalid/" + name, "size": 190000000},
     {"name": "SHA256SUMS", "browser_download_url": "https://github.invalid/SHA256SUMS", "size": 300}]}], open(os.path.join(w, "appimage-releases-%s.json" % slug), "w"))
 json.dump([{"tag_name": "v25.04.0-beta1", "prerelease": True, "assets": [{"name": "kdenlive-25.04.0-beta1-x86_64.AppImage", "browser_download_url": "https://github.invalid/b.AppImage", "size": 195000000}]},
-           {"tag_name": "v24.12.3", "assets": [
+           {"tag_name": "v24.12.3", "published_at": "2026-11-28T10:00:00Z", "assets": [
     {"name": "kdenlive-24.12.3-x86_64.AppImage", "browser_download_url": "https://github.invalid/k.AppImage", "size": 190000000},
     {"name": "kdenlive-24.12.3-x86_64.AppImage.zsync", "browser_download_url": "https://github.invalid/k.zsync", "size": 900},
     {"name": "SHA256SUMS", "browser_download_url": "https://github.invalid/SHA256SUMS", "size": 300}]}], open(os.path.join(w, "appimage-releases-kdenlive.json"), "w"))
