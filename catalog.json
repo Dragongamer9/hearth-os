@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 120,
+  "serial": 121,
   "apps": [
     {
       "id": "command-center",
@@ -209,14 +209,14 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.9/mantel-1.18.9.tar.gz",
-        "sha256": "a7e35c761e0d0f8389cfb244de159a4f0e89a31a38cfa42eb1ad7c217eb90fe3",
-        "size": 10701746,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.10/mantel-1.18.10.tar.gz",
+        "sha256": "3616cb9b2140c4a65a7404f461d007bfaf344f04d52687252ecec1115d12f82a",
+        "size": 10708354,
         "notes": [
-          "Your TV as the main screen: Settings › Display › Make this the main screen works on Mantel and is kept by the screen's model, so it's found again on another port; the bar, menus, notifications and desktops go there; a cooler's or case's little screen is never the main screen. \"(Recommended)\" marks the screen's own resolution. Unlocked system: says when it's locked right now, with Unlock again."
+          "Settings: every Hearth feature in its own section (Game Mode, Remote play & desktop, Your devices, Help & logs) with live status cards; file search no longer stops on a file name that isn't UTF-8; app blocks steadier when pages close"
         ]
       },
       "group": "desktop"
