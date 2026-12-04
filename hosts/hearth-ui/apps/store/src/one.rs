@@ -798,7 +798,13 @@ fn hearth_icon<'a>(e: &hearth_store::catalog::Entry, size: f32) -> E<'a, Msg> {
 /// The from-badge: a glowing dot and where it's from.
 fn from_badge<'a>(src: Src) -> E<'a, Msg> {
     let c = src.colour();
-    let dot = container(Space::new()).width(Length::Fixed(z(9.0))).height(Length::Fixed(z(9.0))).style(glow_box(c, z(5.0), None, Some((Pal::a(c, 0.8), z(8.0)))));
+    // its glow all round (no drop), so the dot sits level with the word
+    let dot = container(Space::new()).width(Length::Fixed(z(9.0))).height(Length::Fixed(z(9.0))).style(move |_: &Theme| container::Style {
+        background: Some(Background::Color(c)),
+        border: iced::border::rounded(z(5.0)),
+        shadow: Shadow { color: Pal::a(c, 0.8), offset: Vector::new(0.0, 0.0), blur_radius: z(8.0) },
+        ..container::Style::default()
+    });
     container(row![dot, tm(src.word(), f(14.0), c)].spacing(z(7.0)).align_y(iced::Center)).padding(look::pad(z(3.0), z(4.0), z(3.0), 0.0)).into()
 }
 
