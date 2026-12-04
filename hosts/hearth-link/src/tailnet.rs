@@ -43,17 +43,20 @@ fn run_json(args: &[&str]) -> Option<Value> {
     let ts = tailscale()?;
     let mut child = std::process::Command::new(ts).args(args).stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
+    // Read while it runs: `tailscale status --json` can be bigger than a pipe holds, and waiting for it to finish
+    // first left both waiting until the time ran out (so your devices were never paired again by themselves).
+    let mut out = child.stdout.take()?;
+    let reader = std::thread::spawn(move || { use std::io::Read; let mut b = Vec::new(); let _ = out.read_to_end(&mut b); b });
     let t = std::time::Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if t.elapsed() > WAIT => { let _ = child.kill(); let _ = child.wait(); return None; }
+            Ok(None) if t.elapsed() > WAIT => { let _ = child.kill(); let _ = child.wait(); let _ = reader.join(); return None; }
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-            Err(_) => return None,
+            Err(_) => { let _ = child.kill(); let _ = child.wait(); let _ = reader.join(); return None; }
         }
     }
-    let out = child.wait_with_output().ok()?;
-    serde_json::from_slice(&out.stdout).ok()
+    serde_json::from_slice(&reader.join().ok()?).ok()
 }
 
 /// A Tailscale address (100.64.0.0/10, fd7a:115c:a1e0::/48).
@@ -139,10 +142,32 @@ pub fn may_add(n: &Node, v: &Value) -> Option<(String, String)> {
 
 fn on(n: &Node) -> bool { crate::lock(&n.cfg).tailscale }
 
+/// How long one of your devices has to be unheard from before a new identity at its Tailscale address is taken as
+/// that device come back (a reinstall, a lost identity file), not a second device.
+pub const STALE_MS: u64 = 10 * 60 * 1000;
+
+/// One of your own devices that has gone quiet at this Tailscale address (or with this name) while a device with a new
+/// identity answers there, proven by Tailscale to be on your account: that device came back with a new identity
+/// (the owner, Dec 3, 2026: "that should not happen"). Its old pairing is the one to replace; only yours, never a
+/// family member's or a friend's, and never one heard from in the last ten minutes.
+pub fn came_back(list: &[crate::state::Peer], new_id: &str, ip: IpAddr, name: &str, now: u64) -> Option<String> {
+    let norm = |s: &str| s.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>();
+    list.iter()
+        .filter(|p| p.id != new_id && p.mine() && now.saturating_sub(p.last_seen) > STALE_MS)
+        .find(|p| p.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok()).any(|a| a.ip() == ip) || (!name.is_empty() && norm(&p.name) == norm(name)))
+        .map(|p| p.id.clone())
+}
+
 impl Node {
     /// Adds a device Tailscale proved is on your account, as one of yours (its Tailscale address remembered so Hearth
     /// Link reaches it straight over Tailscale), and tells the person.
     fn tailnet_add(self: &Arc<Self>, id: &str, name: &str, ip: IpAddr, v: &Value) {
+        // The same device with a new identity: its old, dead pairing goes (not as "removed": it's the same device).
+        let old = { let ps = crate::lock(&self.peers); came_back(&ps.list, id, ip, name, crate::now_ms()) };
+        if let Some(old) = &old {
+            crate::lock(&self.peers).remove(old);
+            eprintln!("hearth-link: tailscale: {name} came back with a new identity: its old pairing ({old}) replaced");
+        }
         let relay = v["relay"].as_str().filter(|r| crate::state::valid_relay_url(r)).map(str::to_string);
         self.add_peer(id, name, relay, crate::state::Rel::Mine, "");
         {
@@ -156,7 +181,11 @@ impl Node {
             let _ = ps.save();
         }
         eprintln!("hearth-link: tailscale: paired with {name} (signed in to Tailscale with your account)");
-        notify(&format!("Paired with {name}"), "It's signed in to Tailscale with your account, so Hearth paired it with this device by itself. Settings › Hearth Link can remove it.");
+        if old.is_some() {
+            notify(&format!("{name} is connected again"), "It came back with a new identity, so Hearth paired it again by itself (it's signed in to Tailscale with your account).");
+        } else {
+            notify(&format!("Paired with {name}"), "It's signed in to Tailscale with your account, so Hearth paired it with this device by itself. Settings › Hearth Link can remove it.");
+        }
         self.family_after_pairing(id);
         let (n, id) = (self.clone(), id.to_string());
         tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(1)).await; let _ = n.sync_with(&id).await; });
@@ -212,7 +241,10 @@ impl Node {
     /// Asks each online device of your account that isn't paired yet.
     async fn tailnet_round(self: &Arc<Self>, me: &Me, mates: &[Mate]) {
         // addresses of devices already paired, so they aren't asked every minute
-        let known: Vec<IpAddr> = crate::lock(&self.peers).list.iter().flat_map(|p| p.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok().map(|s| s.ip()))).collect();
+        // (a device gone quiet for ten minutes is asked again: it may have come back with a new identity)
+        let now = crate::now_ms();
+        let known: Vec<IpAddr> = crate::lock(&self.peers).list.iter().filter(|p| now.saturating_sub(p.last_seen) <= STALE_MS)
+            .flat_map(|p| p.addrs.iter().filter_map(|a| a.parse::<SocketAddr>().ok().map(|s| s.ip()))).collect();
         for m in mates {
             let Some(ip) = m.ips.iter().find(|ip| ip.is_ipv4()).or(m.ips.first()).copied() else { continue };
             if known.contains(&ip) || me.ips.contains(&ip) { continue; }
@@ -279,6 +311,42 @@ mod tests {
     fn whois_user_and_tagged() {
         assert_eq!(user_of_whois(&json!({"UserProfile": {"ID": 111}, "Node": {}})), "111");
         assert_eq!(user_of_whois(&json!({"UserProfile": {"ID": 111}, "Node": {"Tags": ["tag:a"]}})), "");
+    }
+
+    #[test]
+    fn a_big_tailscale_answer_is_read_whole() {
+        // bigger than a pipe holds (64 KB): came back as nothing before
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("tailscale");
+        std::fs::write(&f, "#!/bin/sh\nprintf '{\"BackendState\":\"Running\",\"Pad\":\"'\nyes x | head -c 300000 | tr -d '\\n'\nprintf '\"}'\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::env::set_var("HEARTH_TAILSCALE", &f);
+        let v = run_json(&["status", "--json"]).expect("read whole");
+        assert_eq!(v["BackendState"], "Running");
+        assert!(v["Pad"].as_str().unwrap().len() > 100_000);
+        std::env::remove_var("HEARTH_TAILSCALE");
+    }
+
+    #[test]
+    fn a_device_that_came_back_with_a_new_identity_replaces_its_dead_pairing() {
+        use crate::state::{Peer, Rel};
+        let now = 100 * 60 * 1000;
+        let ip: IpAddr = "100.72.99.97".parse().unwrap();
+        let mut old = Peer { id: "old".into(), name: "chris-hearth".into(), last_seen: 1, addrs: vec!["100.72.99.97:47740".into()], ..Default::default() };
+        old.set_rel(Rel::Mine, "");
+        // quiet for a long time, same address: replaced
+        assert_eq!(came_back(&[old.clone()], "new", ip, "chris-hearth", now).as_deref(), Some("old"));
+        // same name, different address: replaced too
+        assert_eq!(came_back(&[old.clone()], "new", "100.1.2.3".parse().unwrap(), "Chris-Hearth", now).as_deref(), Some("old"));
+        // heard from a minute ago: a second device, not the same one
+        let mut live = old.clone(); live.last_seen = now - 60_000;
+        assert_eq!(came_back(&[live], "new", ip, "chris-hearth", now), None);
+        // a family member's or a friend's device is never replaced
+        let mut fam = old.clone(); fam.set_rel(Rel::Family, "theirs");
+        assert_eq!(came_back(&[fam], "new", ip, "chris-hearth", now), None);
+        // the device itself (same id): nothing to replace
+        assert_eq!(came_back(&[old], "old", ip, "chris-hearth", now), None);
     }
 
     #[test]
