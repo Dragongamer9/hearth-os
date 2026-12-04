@@ -58,6 +58,34 @@ SetPage {
         }
     }
 
+    // Remote play & desktop and Help & logs (settings-sections-w11 boards 2 and 5): their card on top, read once when the
+    // page opens from hearth-settings-values (live, never a saved guess); its button does what the board's does.
+    property var vals: ({})
+    readonly property bool hasCard: category === "remote" || category === "help"
+    Process {
+        id: valsRead
+        running: page.hasCard
+        command: ["python3", Quickshell.shellDir + "/hearth-settings-values", page.category]
+        stdout: StdioCollector { onStreamFinished: { try { page.vals = JSON.parse(text) || {}; } catch (e) { page.vals = {}; } } }
+    }
+    Process {
+        id: cardRun
+        stdout: StdioCollector { onStreamFinished: { valsRead.running = true; } }
+    }
+    SetBanner {
+        visible: page.hasCard
+        kind: page.category === "remote" ? (page.vals.remote_ok === "on" ? "info" : "warn") : (page.vals.help_ok === "off" ? "warn" : "info")
+        icon: page.category === "remote" ? "remote" : "info"
+        title: page.category === "remote" ? (page.vals.remote_ok === "on" ? "This PC can be played from your devices" : "Remote play is off")
+             : (page.vals.help_title || "Checking…")
+        sub: page.category === "remote" ? (page.vals.remote_line || "")
+             : [page.vals.help_problems || "", page.vals.help_sent || ""].filter(x => x).join(" · ")
+        action: page.category === "remote" ? "Open PC Remote Play" : "Send logs"
+        onActivated: {
+            if (page.category === "remote") Quickshell.execDetached(["hearth-pc-remote-play"]);
+            else { cardRun.command = ["python3", valsRead.command[1], "send-logs", "Sent from Settings › Help & logs"]; cardRun.running = true; SettingsNav.toast("Sending logs…"); }
+        }
+    }
     Text {
         visible: (page.leads[page.category] || "") !== ""
         Layout.fillWidth: true
