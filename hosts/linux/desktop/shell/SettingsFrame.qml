@@ -110,6 +110,11 @@ Item {
     property bool showAll: false
     function words(q) { return q.toLowerCase().split(/\s+/).filter(w => w); }
     function hit(text, ws) { const t = text.toLowerCase(); return ws.every(w => t.indexOf(w) >= 0); }
+    function placeOf(id) {
+        const pg = Reg.page(id) || {};
+        const c = Reg.category(pg.cat || "") || {};
+        return c.label ? (c.group === "hearth" ? "Hearth › " + c.label : c.label) : "";
+    }
     readonly property var results: {
         const ws = words(query);
         if (!ws.length) return { settings: [], pages: [] };
@@ -492,6 +497,8 @@ Item {
                             Text { Layout.fillWidth: true; textFormat: Text.StyledText; text: frame.highlight(res.modelData.title); color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight }
                             Text { Layout.fillWidth: true; text: (res.modelData.isPage ? "Page · " : "") + res.modelData.path + (res.modelData.old ? " · was “" + res.modelData.old + "”" : ""); color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideRight }
                         }
+                        // where it lives (board 6): "Hearth › its section" for Hearth's own, else the standard section
+                        Text { text: frame.placeOf(res.modelData.page); color: Theme.accent; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideLeft; Layout.maximumWidth: 260 }
                         Icon { name: "chev"; size: 18; color: Theme.muted }
                     }
                     MouseArea { id: resMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: frame.openResult(res.modelData) }
