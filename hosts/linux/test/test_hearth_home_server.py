@@ -675,7 +675,7 @@ class Wiring(unittest.TestCase):
         for pid, f in (('hs-overview', 'SetHomeServer.qml'), ('hs-shares', 'SetHomeShares.qml'), ('hs-drives', 'SetHomeDrives.qml'),
                        ('hs-tailscale', 'SetHomeTailscale.qml'), ('hs-setup', 'SetHomeSetup.qml')):
             # Home server is its own category; Tailscale's one home is Network & internet, with a link card in Home server.
-            self.assertIn('{ id: "%s", file: "%s", cat: "%s"' % (pid, f, 'net' if pid == 'hs-tailscale' else 'hs'), s)
+            self.assertIn('{ id: "%s", file: "%s", cat: "%s"' % (pid, f, 'link' if pid == 'hs-tailscale' else 'hs'), s)  # Tailscale lives in Your devices (red flag 24)
             self.assertTrue((SHELL / f).exists(), f)
             qml = (SHELL / f).read_text()
             self.assertIn('helper: "hearth-home-server"', qml)

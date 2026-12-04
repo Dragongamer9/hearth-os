@@ -158,6 +158,41 @@ SetPage {
         icon: "close"; title: "Stop pairing"; chevron: false
         onActivated: page.run(["pair-close"])
     }
+    // Your Tailscale devices, one list with Hearth Link's (the owner, Dec 3: "Both link and Tail scale need to be
+    // connected", "need to be able to move them to the friends or family", "even if im signed into thiers"; checklist
+    // settings-sections-w11.md, board 3). Your choice wins whatever account it's signed in to; nothing changes by itself.
+    readonly property var tailnet: page.st && page.st.tailnet ? page.st.tailnet : null
+    function osWord(o) { return ({ linux: "Linux", windows: "Windows", android: "Android", ios: "iPhone or iPad", macos: "Mac" })[(o || "").toLowerCase()] || "Device"; }
+    SetHeader { text: "Your Tailscale devices"; visible: !!page.st && !!page.st.me && !!page.tailnet }
+    SetRow {
+        visible: !!page.st && !!page.st.me && !!page.tailnet
+        icon: "wifi"; chevron: true
+        title: (page.st && page.st.tailscaleAccount ? "Tailscale signed in as " + page.st.tailscaleAccount : "Tailscale") + ": "
+               + (page.tailnet && page.tailnet.length ? page.tailnet.length + " devices, " + page.tailnet.filter(d => !!d.paired).length + " with Hearth paired" : "no other devices on your account")
+        sub: "Each Hearth device on it pairs by itself. Your choice of yours, a family member's or a friend's wins, whatever account it's signed in to, and never changes by itself"
+        onActivated: SettingsNav.openPage("hs-tailscale")
+    }
+    Repeater {
+        model: page.st && page.st.me && page.tailnet ? page.tailnet : []
+        delegate: SetChoice {
+            required property var modelData
+            readonly property bool hearth: !!modelData.paired
+            readonly property string name: hearth && modelData.paired.name ? modelData.paired.name : modelData.host
+            icon: ["android", "ios"].indexOf((modelData.os || "").toLowerCase()) >= 0 ? "pad" : "display"
+            title: name
+            sub: page.osWord(modelData.os) + (hearth ? " with Hearth · paired, " + (modelData.paired.relation === "family" ? "a family member's" : modelData.paired.relation === "friend" ? "a friend's" : "yours")
+                 : modelData.online ? " · no Hearth on it, so nothing to pair" : " · not paired") + " · " + (modelData.online ? "On" : "Off")
+            enabled: hearth || modelData.online
+            options: hearth || modelData.online ? [{ value: "mine", label: "Mine" }, { value: "family", label: "Family" }, { value: "friend", label: "Friend" }] : []
+            current: modelData.kind || (hearth ? (modelData.paired.relation || "mine") : "")
+            onChosen: v => page.run(["tailnet-kind", modelData.host, v])
+        }
+    }
+    SetRow {
+        visible: !!page.st && !!page.st.me && !!page.tailnet
+        icon: "update"; chevron: false; title: "Look for them now"; sub: "Asks Tailscale again and pairs any Hearth device of yours that's on"
+        onActivated: page.run(["tailnet-now"])
+    }
     SetHeader { text: "Pair with a device"; visible: !!page.st && !!page.st.me }
     SetRow {
         visible: page.pairingBusy

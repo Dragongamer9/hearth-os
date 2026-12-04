@@ -12,5 +12,39 @@ for s in system net bt link pers apps gaming ai accounts hs privacy a11y updates
   n=$((n + 1))
 done
 
+# Every Hearth feature in its own section (red flag 24, docs/mockups/settings-sections-w11): the new sections' front
+# pages and the single-page ones (Couch, Desk and Away, Memory, Hearth Store, Logitech G15), side list and all.
+n=20
+for s in sec-time sec-gamemode sec-remote sec-help couch-desk-away memory store g15; do
+  run "settings-sections-$n-hearth-${s#sec-}" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "$s"
+  n=$((n + 1))
+done
+# Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
+FAKE_SHELL=/tmp/sec-shell
+rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"
+for f in "$ROOT"/hosts/linux/desktop/shell/*; do ln -s "$f" "$FAKE_SHELL/$(basename "$f")"; done
+rm -f "$FAKE_SHELL/hearth-link-settings"
+cat > "$FAKE_SHELL/hearth-link-settings" <<'PY'
+#!/usr/bin/python3
+# Settings runs its helpers with python3, so the pretend one is Python too.
+import sys
+STATUS = r'''{"me": {"id": "aaaa1111aaaa1111", "name": "Living room PC", "kind": "desktop", "ticket": "hearth1..."},
+ "peers": [{"id": "bbbb2222bbbb2222", "name": "Ally", "relation": "mine", "online": true},
+           {"id": "cccc3333cccc3333", "name": "Dad's PC", "relation": "family", "familySide": "member", "online": false, "lastSeen": 1}],
+ "nearby": [], "settings": {"tailscale": true, "sync": true},
+ "tailnet": [{"host": "ally", "os": "linux", "online": true, "ips": ["100.64.0.2"], "paired": {"id": "bbbb2222bbbb2222", "name": "Ally", "relation": "mine"}, "kind": null},
+             {"host": "dads-pc", "os": "linux", "online": false, "ips": ["100.64.0.3"], "paired": {"id": "cccc3333cccc3333", "name": "Dad's PC", "relation": "family", "familySide": "member"}, "kind": "family"},
+             {"host": "pixel-8", "os": "android", "online": true, "ips": ["100.64.0.4"], "paired": null, "kind": null},
+             {"host": "work-laptop", "os": "windows", "online": false, "ips": ["100.64.0.5"], "paired": null, "kind": null}]}'''
+print(STATUS if sys.argv[1:2] == ['status'] else '{}')
+PY
+chmod +x "$FAKE_SHELL/hearth-link-settings"
+run settings-sections-28-your-devices hearth-settings 0 env HEARTH_SHELL_DIR="$FAKE_SHELL" "$BIN/hearth-settings-app" --page link
+# the same at 150 % (red flag 16)
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run settings-sections-30-system-150 hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page sec-system
+run settings-sections-31-remote-150 hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page sec-remote
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
+
 # Settings › Keyboard (the keyboard under the text, board 4): Where it opens, Bigger with a controller, Look, Open by itself
 run settings-sections-15-keyboard-osk hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page keyboard:osk

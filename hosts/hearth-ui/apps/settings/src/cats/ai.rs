@@ -28,7 +28,8 @@ use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Subscription, Task};
 use serde_json::Value;
 
-pub const PAGES: &[&str] = &["sec-ai"];
+/// The AI section's front page, and Describe it (Mantel's SetAIDescribe.qml: where it asks first, the devices it can use).
+pub const PAGES: &[&str] = &["sec-ai", "ai-describe"];
 
 #[derive(Debug, Default)]
 pub struct State {
@@ -774,6 +775,15 @@ fn checked_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
 }
 
 pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
+    if page == "ai-describe" {
+        let p = a.sh.p;
+        let st = &a.ai;
+        let mut c = Column::new().spacing(18.0);
+        if !st.msg.is_empty() {
+            c = c.push(note(&p, st.msg.clone(), true));
+        }
+        return Some(c.push(describe_card(&p, st)).push(shared_card(&p, st)).into());
+    }
     if page != "sec-ai" {
         return None;
     }

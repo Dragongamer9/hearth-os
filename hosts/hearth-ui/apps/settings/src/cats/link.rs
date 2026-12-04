@@ -341,6 +341,59 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
             rs.add(r("lock", "Pair a device").sub(sub).on(act_v(H::Link, pair_args(vec!["pair-open".into()], &pk)).msg()).el(&p));
         }
     }
+    // Your devices: every device on your Tailscale account in one list with Hearth Link's (the owner, Dec 3: "Both link
+    // and Tail scale need to be connected cant have them 2 diffrent things", "need to be able to move them to the
+    // friends or family", "even if im signed into thiers"; checklist settings-sections-w11.md, board 3).
+    let tn = arr(v, "tailnet");
+    if has_me && has(v, "tailnet") {
+        let paired_n = tn.iter().filter(|d| at(d, "paired").is_object()).count();
+        rs.add(h(&p, "Your Tailscale devices"));
+        let acct = s(v, "tailscaleAccount");
+        let head = if acct.is_empty() { "Tailscale".to_string() } else { format!("Tailscale signed in as {acct}") };
+        rs.add(r("wifi", if tn.is_empty() { format!("{head}: no other devices on your account") } else { format!("{head}: {} devices, {} with Hearth paired", tn.len(), paired_n) })
+            .sub("Each Hearth device on it pairs by itself. Your choice of yours, a family member's or a friend's wins, whatever account it's signed in to, and never changes by itself")
+            .chev().on(Msg::Go("hs-tailscale")).el(&p));
+        rs.add(r("close", "Sign out of Tailscale").inset(true).sub("On Tailscale's page: this PC leaves your Tailscale network").chev().on(Msg::Go("hs-tailscale")).el(&p));
+        for d in tn {
+            let host = s(d, "host");
+            let os = s(d, "os");
+            let online = b(d, "online");
+            let pd = at(d, "paired");
+            let ic = match os.to_lowercase().as_str() { "android" | "ios" => "pad", _ => "display" };
+            let name = if pd.is_object() && !s(pd, "name").is_empty() { s(pd, "name") } else { host.clone() };
+            let os_word = match os.to_lowercase().as_str() { "linux" => "Linux", "windows" => "Windows", "android" => "Android", "ios" => "iPhone or iPad", "macos" => "Mac", "" => "Device", _ => "Device" };
+            let state = if online { "On" } else { "Off" };
+            if pd.is_object() {
+                let rel = s(pd, "relation");
+                let pick = { let k = s(d, "kind"); if k.is_empty() { if rel.is_empty() { "mine".to_string() } else { rel.clone() } } else { k } };
+                let is_word = match rel.as_str() { "family" => "a family member's", "friend" => "a friend's", _ => "yours" };
+                let sub = format!("{os_word} with Hearth · paired, {is_word} · {state}");
+                let opts = [("mine", "Mine"), ("family", "Family"), ("friend", "Friend")].iter().map(|(k, l)| {
+                    let msg = act_v(H::Link, vec!["tailnet-kind".into(), host.clone(), k.to_string()]).ok(format!("{name}: {}", match *k { "family" => "a family member's device", "friend" => "a friend's device", _ => "one of your devices (if it was a family member's or a friend's, pair again on both to make it yours)" })).msg();
+                    (l.to_string(), pick == *k, Some(msg))
+                }).collect();
+                rs.add(choice(&p, ic, name.clone(), sub, opts));
+                if !online {
+                    let id = s(pd, "id");
+                    rs.add(r("power", "Wake it").inset(true).sub("Wake-on-LAN (it has to be set to wake from the network)").on(act_v(H::Link, vec!["wake".into(), id]).ok(format!("Waking {name}…")).msg()).el(&p));
+                }
+            } else if online {
+                // On, on your account, and not paired: no Hearth on it (a Hearth device on it pairs by itself)
+                let pick = s(d, "kind");
+                let opts = [("mine", "Mine"), ("family", "Family"), ("friend", "Friend")].iter().map(|(k, l)| {
+                    (l.to_string(), pick == *k, Some(act_v(H::Link, vec!["tailnet-kind".into(), host.clone(), k.to_string()]).ok(format!("{name}: kept for when Hearth is on it")).msg()))
+                }).collect::<Vec<_>>();
+                if pick.is_empty() {
+                    rs.add(r(ic, name.clone()).sub(format!("{os_word} · no Hearth on it, so nothing to pair · {state}")).el(&p));
+                } else {
+                    rs.add(choice(&p, ic, name.clone(), format!("{os_word} · no Hearth on it yet · {state}"), opts));
+                }
+            } else {
+                rs.add(r(ic, name.clone()).sub(format!("{os_word} · not paired · {state}")).el(&p));
+            }
+        }
+        rs.add(r("update", "Look for them now").sub("Asks Tailscale again and pairs any Hearth device of yours that's on").on(act(H::Link, &["tailnet-now"]).ok("Looked").msg()).el(&p));
+    }
     if pairing.is_object() {
         let code = s(pairing, "code");
         if !code.is_empty() {

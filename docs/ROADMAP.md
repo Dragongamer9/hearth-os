@@ -8,6 +8,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Settings: every Hearth feature in its own section, Windows 11 style (the owner, Dec 3: "ANYthing we add dosnt
+  need to be mixed into other setting menus, It Needs Dedicated own section", "make sure it in the windows 11 style",
+  mockups "looks good"; red flag 24; checklist docs/mockups/checklists/settings-sections-w11.md): Windows 11's sections
+  for standard settings, then "Hearth" with Game Mode, Remote play & desktop, Your devices (Tailscale and Hearth Link
+  as one list, Mine / Family / Friend), AI, Home server, Couch Desk and Away, Memory, Hearth Store, Logitech G15, Help &
+  logs; in both Settings apps; ships as Store updates of the Settings app and Mantel.
 - [x] Your TV as the main screen, never the cooler's (the owner, Dec 3: "I need my tv as my main monitor", after a
   Corsair Nautilus LCD's little DisplayPort screen took the desktop): Settings › Display › Make this the main screen
   works on Mantel (kept by the screen's model and serial, so it's found again on another port); Mantel's bar, menus,

@@ -238,9 +238,16 @@ Item {
     onPartsChanged: schedule()
     onEffBarBlocksChanged: schedule()
     onPanelShownChanged: schedule()
-    function schedule() { Qt.callLater(ab.applyNow); }
+    // Applied on the next turn of the event loop by a Timer of its own, not Qt.callLater: a page closed meanwhile
+    // (Settings' pages come and go) takes its timer with it, so nothing runs on a half-destroyed AppBlocks (the
+    // "Property 'alive' … is not a function" warnings in the desktop test).
+    // "gone" from the moment the page starts closing: nothing is made or moved after that ("Cannot create a component in
+    // an invalid context" in the desktop test came from a last apply on a closing page).
+    property bool gone: false
+    function schedule() { if (!gone) applyTimer.restart(); }
+    Timer { id: applyTimer; interval: 0; repeat: false; onTriggered: if (!ab.gone) ab.applyNow() }
     Component.onCompleted: { if (app !== "") AppBlocksHub.add(app, ab); schedule(); }
-    Component.onDestruction: AppBlocksHub.remove(app, ab)
+    Component.onDestruction: { gone = true; applyTimer.stop(); AppBlocksHub.remove(app, ab); }
 
     // Each part's own place (its parent and the next sibling that isn't a part), noted once, before it first moves.
     property var homes: []
@@ -304,6 +311,7 @@ Item {
         h.at = where;
     }
     function applyNow() {
+        if (gone) return;
         homes = homes.filter(h => alive(h.item));
         const ids = defs.map(d => d.id);
         for (const id of ids) if (alive(parts[id])) { remember(parts[id]); addCatcher(parts[id], id); }

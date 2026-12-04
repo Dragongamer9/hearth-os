@@ -42,7 +42,7 @@ pub fn sz(s: f32) -> f32 {
     if big() { (s * 1.2).round() } else { s }
 }
 
-fn act<M: Send + 'static>(m: M) -> nav::Act {
+pub fn act<M: Send + 'static>(m: M) -> nav::Act {
     Box::new(m)
 }
 

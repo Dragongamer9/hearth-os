@@ -75,7 +75,7 @@ def session_conf():
         for line in (HOME / '.config/nimbus/session.conf').read_text().splitlines():
             if '=' in line and not line.lstrip().startswith('#'):
                 k, v = line.split('=', 1)
-                out[k.strip()] = v.strip().strip('"')
+                out[k.strip().removeprefix('export').strip()] = v.strip().strip('"').strip("'")
     except OSError:
         pass
     return out
@@ -293,7 +293,8 @@ def r_desktop():
     sc = session_conf()
     mantel = sc.get('HEARTH_MANTEL', '')
     put(your_desktop='Mantel in Rust · labwc' if mantel == 'rust' else 'Mantel · labwc')
-    start = sc.get('HEARTH_START', sc.get('START', ''))
+    # what the PC starts in: session.conf's NIMBUS_START_MODE (hearth-server-mode start-in and Settings › Home write it); game when unset
+    start = sc.get('NIMBUS_START_MODE') or 'game'
     put(startup={'desktop': 'Desktop Mode', 'game': 'Game Mode', 'server': 'Server mode'}.get(start, ''))
     rc, o, _ = run(['plymouth-set-default-theme'])
     if rc == 0 and o.strip():
@@ -559,6 +560,127 @@ def r_gaming():
     j = helper('hearth-remote-desktop', 'status')
     if isinstance(j, dict):
         put(remote='Moonlight on' if j.get('on') else 'off')
+
+
+def r_remote_card():
+    """Remote play & desktop (board 2): its card and rows, checked now, never a saved guess (red flag 18)."""
+    j = helper('hearth-remote-desktop', 'status', timeout=8)
+    if isinstance(j, dict):
+        on = j.get('on') is True
+        reach = 'Tailscale only' if j.get('reach', 'tailscale') == 'tailscale' else 'Tailscale and your home network'
+        who = [c.get('name') or c.get('who') or '' for c in (j.get('clients') or []) if isinstance(c, dict)]
+        who = [w for w in who if w]
+        if isinstance(j.get('stream'), dict) and j['stream'].get('who') and j['stream']['who'] not in who:
+            who.append(j['stream']['who'])
+        bits = []
+        if on:
+            bits.append('Through Tailscale only' if reach == 'Tailscale only' else 'On Tailscale and your home network')
+        bits.append('Sunshine running' if j.get('running') else 'Sunshine not running')
+        gpu = (j.get('gpuName') or j.get('gpu') or '').strip()
+        if gpu:
+            low = gpu.lower()
+            bits.append("Nvidia's encoder" if 'nvidia' in low else "AMD's encoder" if 'amd' in low or 'radeon' in low else "Intel's encoder" if 'intel' in low else gpu[:30])
+        if on:
+            bits.append(', '.join(who) + ' connected' if who else 'nobody connected')
+        put(remote_ok='on' if on else 'off', remote_line=' · '.join(bits), remote_on='on' if on else 'off', remote_reach=reach,
+            remote_screen='on' if j.get('screenOff') else 'off', remote_who=', '.join(who) if who else 'nobody')
+    v = helper('hearth-vnc', 'status')
+    if isinstance(v, dict):
+        cl = [c.get('name') or c.get('ip') or '' for c in (v.get('clients') or []) if isinstance(c, dict)]
+        put(vnc_on='on' if v.get('on') else 'off', vnc_who=', '.join(x for x in cl if x) or 'nobody')
+    l = helper('hearth-link-settings', 'status', timeout=8)
+    if isinstance(l, dict):
+        pcs = [x for x in (l.get('peers') or []) if isinstance(x, dict) and x.get('kind', 'desktop') not in ('handheld', 'tablet', 'phone')]
+        if pcs:
+            put(prp='%d PC%s · %d on' % (len(pcs), '' if len(pcs) == 1 else 's', len([x for x in pcs if x.get('online')])))
+
+
+SENT = HOME / '.local/share/hearth/logs-sent.json'
+
+
+def r_help_card():
+    """Help & logs' card (board 5): services that stopped since this PC started, and when logs were last sent."""
+    failed = 0
+    for scope in ([], ['--user']):
+        rc, o, _ = run(['systemctl'] + scope + ['--failed', '--no-legend', '--plain'], 4)
+        if rc == 0:
+            failed += len([l for l in o.splitlines() if l.strip()])
+    put(help_ok='on' if failed == 0 else 'off',
+        help_title='Everything is working' if failed == 0 else '%d part%s stopped' % (failed, '' if failed == 1 else 's'),
+        help_problems='No problems found since this PC started' if failed == 0 else 'Send logs so they can be looked at')
+    try:
+        last = json.loads(SENT.read_text())
+        at = int(last.get('at') or 0)
+    except Exception:
+        at = 0
+    if at:
+        import time as _t
+        d = _t.localtime(at)
+        day = 'today' if _t.strftime('%Y-%m-%d', d) == _t.strftime('%Y-%m-%d') else _t.strftime('%b %-d', d)
+        put(help_sent='last log sent %s at %s' % (day, _t.strftime('%-I:%M %p', d).lower()), help_code=str(last.get('code') or ''))
+    else:
+        put(help_sent='no logs sent from this PC yet')
+
+
+def send_logs(note):
+    """Send logs (Help & logs' card): nimbus sends them; the time and code are kept so the card can say when."""
+    rc, o, e = run(['nimbus', '--send-logs', note], 120)
+    m = re.search(r'code:\s*(\S+)', o or '')
+    if rc != 0 or not m:
+        return {'ok': False, 'error': (e or o or "The logs couldn't be sent.").strip()[-200:]}
+    try:
+        sys.path.insert(0, str(HERE))
+        import hearth_settings_io as sio
+        import time as _t
+        os.makedirs(SENT.parent, exist_ok=True)
+        sio.merge_json(str(SENT), {'at': int(_t.time()), 'code': m.group(1)}, who='you')
+    except Exception:
+        pass
+    return {'ok': True, 'error': '', 'code': m.group(1)}
+
+
+def r_nonsteam():
+    """Add non-Steam games by themselves (Game Mode, board 4): Hearth Sync's own store switches (every store on unless
+    turned off), read from its settings; Steam not running or no Decky says so."""
+    if not (HOME / 'homebrew/plugins').exists():
+        put(nonsteam='needs Decky')
+        return
+    f = HOME / 'homebrew/settings/decky-hearth-sync/settings.json'
+    try:
+        stores = (json.loads(f.read_text()).get('stores') or {})
+    except Exception:
+        stores = {}
+    off = [k for k, v in stores.items() if v is False]
+    every = len(off) >= len(SYNC_STORES)
+    put(nonsteam='on' if not off else ('off' if every else 'on, %d store%s off' % (len(off), '' if len(off) == 1 else 's')),
+        nonsteam_on='off' if every else 'on')
+
+
+# Hearth Sync's store switches (hosts/decky-hearth-sync main.py STORES' switches and its "other")
+SYNC_STORES = ('epic', 'gog', 'battlenet', 'xbox', 'emu', 'recomps', 'beacon', 'manual', 'ea', 'ubisoft', 'amazon', 'itch',
+               'heroic', 'lutris', 'mods', 'winapps', 'other')
+
+
+def set_nonsteam(on):
+    """Add non-Steam games by themselves (Game Mode, board 4): every Hearth Sync store on, or every one off. Hearth
+    Sync's own settings file, merged (its other settings kept), atomic with a .bak."""
+    f = HOME / 'homebrew/settings/decky-hearth-sync/settings.json'
+    if not (HOME / 'homebrew/plugins').exists():
+        return {'ok': False, 'error': 'Decky Loader isn\'t on this PC: Settings › Game Mode › Steam Game Mode and Decky sets it up.'}
+    try:
+        cur = json.loads(f.read_text()) if f.exists() else {}
+        if not isinstance(cur, dict):
+            raise ValueError
+    except Exception:
+        return {'ok': False, 'error': 'Hearth Sync\'s settings file couldn\'t be read, so nothing was written over it.'}
+    try:
+        sys.path.insert(0, str(HERE))
+        import hearth_settings_io as sio
+        os.makedirs(f.parent, exist_ok=True)
+        sio.merge_json(str(f), {'stores': {} if on else {k: False for k in SYNC_STORES}}, who='you')
+        return {'ok': True, 'error': ''}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)[:200]}
 
 
 def r_accounts():
@@ -832,7 +954,7 @@ READERS = {
     'system': [r_pc, r_display, r_sound, r_memory, r_storage, r_desktop, r_time, r_system_more, r_updates],
     'net': [r_wifi, r_tailscale, r_net_more],
     'bt': [r_bt, r_devices],
-    'link': [r_link, r_ai],
+    'link': [r_link, r_ai, r_tailscale],
     'pers': [r_desktop, r_look],
     'apps': [r_apps, r_apps_more, r_parts],
     'gaming': [r_bt, r_gaming],
@@ -841,7 +963,12 @@ READERS = {
     'hs': [r_server, r_hs_more],
     'privacy': [r_privacy, r_privacy_more, r_system_more],
     'a11y': [r_access, r_access_more, r_look],
-    'updates': [r_updates, r_apps_more],
+    'updates': [r_updates, r_apps_more, r_parts],
+    # Hearth's own sections (red flag 24)
+    'time': [r_time, r_system_more],
+    'gamemode': [r_gaming, r_bt, r_memory, r_desktop, r_nonsteam],
+    'remote': [r_gaming, r_system_more, r_tailscale, r_remote_card],
+    'help': [r_updates, r_privacy, r_privacy_more, r_system_more, r_help_card],
 }
 
 
@@ -867,13 +994,19 @@ def read(section):
 SWITCHES = {
     'wifi': lambda on: ['nmcli', 'radio', 'wifi', 'on' if on else 'off'],
     'bt': lambda on: ['bluetoothctl', 'power', 'on' if on else 'off'],
+    # Remote play & desktop (board 2): Mantel's own helpers do the work
+    'remote_play': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'on', 'on' if on else 'off'],
+    'remote_screen_off': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'screenOff', 'on' if on else 'off'],
+    'vnc': lambda on: [sys.executable, str(HERE / 'hearth-vnc'), 'set', 'on', 'on' if on else 'off'],
 }
 
 
 def set_switch(key, on):
     if key in SWITCHES:
-        rc, o, e = run(SWITCHES[key](on), 10)
+        rc, o, e = run(SWITCHES[key](on), 60 if key in ('remote_play', 'vnc') else 10)
         return {'ok': rc == 0, 'error': '' if rc == 0 else (e or o).strip()[:200]}
+    if key == 'nonsteam':
+        return set_nonsteam(on)
     if key == 'zoom':
         r = helper('hearth-access', 'magnifier', 'in' if on else 'off', timeout=6)
         return {'ok': r is not None, 'error': '' if r is not None else 'The magnifier didn\'t start.'}
@@ -936,6 +1069,9 @@ def set_switch(key, on):
 def main(argv):
     if len(argv) == 3 and argv[1] == 'opened':
         print(json.dumps(opened(argv[2])))
+        return 0
+    if len(argv) >= 2 and argv[1] == 'send-logs':
+        print(json.dumps(send_logs(' '.join(argv[2:])[:500] or 'Sent from Settings')))
         return 0
     if len(argv) >= 4 and argv[1] == 'set':
         print(json.dumps(set_switch(argv[2], argv[3] == 'on')))

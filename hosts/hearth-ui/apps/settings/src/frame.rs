@@ -34,6 +34,15 @@ pub fn cat_glyph(id: &str) -> G {
         "hs" => G::Server,
         "privacy" => G::Shield,
         "a11y" => G::Access,
+        "time" => G::Clock,
+        "gamemode" => G::Play,
+        "remote" => G::Display,
+        "ai" => G::Asterisk,
+        "couch" => G::Pad,
+        "memory" => G::Drive,
+        "store" => G::Store,
+        "g15" => G::Keyboard,
+        "help" => G::Help,
         _ => G::Update,
     }
 }
@@ -261,6 +270,15 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     let ring = nav::shown() && !nav::in_page();
     let mut cats = Column::new().spacing(2.0);
     for (i, (id, label, _)) in CATEGORIES.iter().enumerate() {
+        // The "Hearth" divider over the first of Hearth's own sections (red flag 24).
+        if registry::HEARTH_CATS.first() == Some(id) {
+            cats = cats.push(
+                row![t1("Hearth", 12.0, p.muted), container(Space::new()).width(Length::Fill).height(Length::Fixed(1.0)).style(ui::boxed(Pal::a(p.text, 0.12), 0.0, None))]
+                    .spacing(10.0)
+                    .align_y(iced::Center)
+                    .padding(Padding { top: 10.0, right: 8.0, bottom: 4.0, left: 14.0 }),
+            );
+        }
         let on = i == a.cat && a.query.is_empty();
         let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 2.0, None));
         let line = row![mark, glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);
@@ -410,17 +428,21 @@ fn hints(a: &App) -> Element<'_, Msg> {
 fn search_page(a: &App) -> Element<'_, Msg> {
     let p = a.sh.p;
     let q = a.query.to_lowercase();
-    let mut c = Column::new().spacing(8.0);
+    // board 6: "Results for", each result's mark, title with the word marked, its line, and where it lives
+    let mut c = Column::new().spacing(8.0).push(container(ts(format!("Results for \"{}\"", a.query.trim()), 26.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 2.0 }));
     let mut n = 0;
     let kw = crate::shared::kwin_desktop();
+    let first = q.split_whitespace().next().unwrap_or("").to_string();
     for pg in PAGES.iter().filter(|x| (!x.desc.is_empty() || x.landing) && !x.live && (kw || !crate::shared::kwin_page(x.id))) {
         let hay = format!("{} {} {}", pg.label, pg.desc, pg.words).to_lowercase();
         if !q.split_whitespace().all(|w| hay.contains(w)) {
             continue;
         }
         let cat = CATEGORIES.iter().find(|c| c.0 == pg.cat).map(|c| c.1).unwrap_or("");
-        let sub = if registry::built(pg.id) { format!("{cat} › {}", pg.desc) } else { format!("{cat} · coming next") };
-        c = c.push(link_row(&p, page_glyph(pg.id), pg.label, sub, Msg::Go(pg.id)));
+        let hearth = registry::HEARTH_CATS.contains(&pg.cat);
+        let place = if hearth { format!("Hearth › {cat}") } else { cat.to_string() };
+        let sub = if registry::built(pg.id) { pg.desc.to_string() } else { "coming next".to_string() };
+        c = c.push(result_row(&p, page_glyph(pg.id), pg.label, sub, place, &first, Msg::Go(pg.id)));
         n += 1;
         if n >= if a.sh.big { 6 } else { 40 } {
             break;
@@ -430,6 +452,29 @@ fn search_page(a: &App) -> Element<'_, Msg> {
         c = c.push(note(&p, format!("Nothing in Settings matches \"{}\".", a.query), false));
     }
     c.into()
+}
+
+/// Text with the searched word marked (a tinted box behind it), the rest as it is.
+fn marked<'a>(p: &Pal, s: &str, word: &str, size: f32, c: Color) -> Element<'a, Msg> {
+    let low = s.to_lowercase();
+    match (!word.is_empty()).then(|| low.find(word)).flatten() {
+        Some(i) if s.is_char_boundary(i) && s.is_char_boundary(i + word.len()) => {
+            let (a, rest) = s.split_at(i);
+            let (m, b) = rest.split_at(word.len());
+            let hl = container(t(m.to_string(), size, c)).padding(Padding { top: 0.0, right: 3.0, bottom: 0.0, left: 3.0 }).style(ui::boxed(Pal::a(p.accent, 0.28), 4.0, None));
+            row![t(a.to_string(), size, c), hl, t(b.to_string(), size, c)].align_y(iced::Center).into()
+        }
+        _ => t(s.to_string(), size, c).into(),
+    }
+}
+
+fn result_row<'a>(p: &Pal, g: G, title: &str, sub: String, place: String, word: &str, msg: Msg) -> Element<'a, Msg> {
+    nav::control(Kind::Open, vec![act(msg.clone())], Vec::new(), Vec::new(), String::new(), String::new());
+    let icon = container(glyph(g, p.text, 18.0, 1.8)).center_x(Length::Fixed(40.0)).center_y(Length::Fixed(40.0));
+    let text = column![marked(p, title, word, 16.0, p.text), marked(p, &sub, word, 13.0, p.muted)].spacing(3.0).width(Length::Fill);
+    let r = row![icon, text, t(place, 13.5, p.accent), glyph(G::Chevron, p.muted, 14.0, 2.0)].spacing(16.0).align_y(iced::Center);
+    let card = container(r).padding(Padding { top: 14.0, right: 18.0, bottom: 14.0, left: 14.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(8.0), None));
+    mouse_area(card).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
 /// A category's own page: its pages as rows (the ones under another page, and hidden ones, aren't listed). Pages

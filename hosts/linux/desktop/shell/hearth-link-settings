@@ -90,6 +90,13 @@ def request(argv, stdin=''):
         if not re.fullmatch(r'[0-9a-f]{16,64}', x):
             raise Fail("That isn't a Hearth device")
         return x
+    # Your Tailscale devices (one list with Hearth Link's): yours, a family member's or a friend's, by its Tailscale name
+    if cmd == 'tailnet-kind' and len(rest) == 2 and rest[1] in ('mine', 'family', 'friend'):
+        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', rest[0].lower()):
+            raise Fail("That isn't a Tailscale device")
+        return 'tailnet.kind', {'host': rest[0].lower(), 'relation': rest[1]}
+    if cmd == 'tailnet-now' and not rest:
+        return 'tailnet.now', {}
     if cmd == 'make-friend' and len(rest) == 1:
         return 'peer.set', {'id': device(rest[0]), 'friend': True}
     if cmd in ('make-family', 'make-mine') and len(rest) == 1:
@@ -160,17 +167,35 @@ def request(argv, stdin=''):
     raise Fail('Unknown command')
 
 
+def tailscale_account():
+    """Who this PC is signed in to Tailscale as (Your devices' first line), or '' when it isn't / has no Tailscale."""
+    try:
+        r = subprocess.run(['tailscale', 'status', '--json'], capture_output=True, text=True, timeout=5)
+        j = json.loads(r.stdout or '{}')
+        if j.get('BackendState') != 'Running':
+            return ''
+        uid = str((j.get('Self') or {}).get('UserID') or '')
+        u = (j.get('User') or {}).get(uid) or {}
+        return str(u.get('LoginName') or u.get('DisplayName') or '')[:120]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ''
+
+
 def main(argv):
     try:
         cmd, args = request(argv[1:], os.environ.get('HEARTH_INPUT', ''))
         if not os.path.exists(BIN):
             raise Fail('Hearth Link comes with the next Hearth OS update')
+        # who this PC is on Tailscale as (Your devices' first line), asked before Hearth Link
+        account = tailscale_account() if cmd == 'status' else ''
         # Pairing from a short code looks it up, connects and checks the code: up to about 70 seconds.
         r = subprocess.run([BIN, 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=120)
         lines = (r.stdout or '').strip().splitlines()
         v = json.loads(lines[-1]) if lines else {'error': 'Hearth Link didn\'t answer'}
         if r.returncode != 0 or (isinstance(v, dict) and set(v) == {'error'}):
             raise Fail(v.get('error') if isinstance(v, dict) else 'That didn\'t work')
+        if cmd == 'status' and isinstance(v, dict):
+            v['tailscaleAccount'] = account
         print(json.dumps(v if isinstance(v, dict) else {'value': v}))
         return 0
     except Fail as e:
