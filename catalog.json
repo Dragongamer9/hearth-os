@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 113,
+  "serial": 114,
   "apps": [
     {
       "id": "command-center",
@@ -990,15 +990,14 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.3/hearth-link-1.18.3.tar.gz",
-        "sha256": "92ea1fcd06aaff24c1ba291aa354afb3d36d011c6727623f7098999b59ce636c",
-        "size": 9862066,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.4/hearth-link-1.18.4.tar.gz",
+        "sha256": "98c56dd44e17319e36d10636ed0b01596fc562d2e4dd1ed59b2b3682adde78d4",
+        "size": 10186410,
         "notes": [
-          "PC Remote Play: a PC's games with play time, starting a game on your own PC, Message a family member",
-          "Uses the Hearth Store's newer remote desktop helper"
+          "Your devices: Hearth Link and Tailscale are one list. Every device on your Tailscale account shows, and you choose Mine, Family or Friend for each, whatever account it's signed in to. A PC that comes back with a new identity (after a power cut) replaces its old pairing by itself, and the identity and paired devices are kept with a backup so they're never lost. Unpairing is instant."
         ]
       }
     },
