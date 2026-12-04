@@ -186,6 +186,8 @@ def main(argv):
         cmd, args = request(argv[1:], os.environ.get('HEARTH_INPUT', ''))
         if not os.path.exists(BIN):
             raise Fail('Hearth Link comes with the next Hearth OS update')
+        # who this PC is on Tailscale as (Your devices' first line), asked before Hearth Link
+        account = tailscale_account() if cmd == 'status' else ''
         # Pairing from a short code looks it up, connects and checks the code: up to about 70 seconds.
         r = subprocess.run([BIN, 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=120)
         lines = (r.stdout or '').strip().splitlines()
@@ -193,7 +195,7 @@ def main(argv):
         if r.returncode != 0 or (isinstance(v, dict) and set(v) == {'error'}):
             raise Fail(v.get('error') if isinstance(v, dict) else 'That didn\'t work')
         if cmd == 'status' and isinstance(v, dict):
-            v['tailscaleAccount'] = tailscale_account()
+            v['tailscaleAccount'] = account
         print(json.dumps(v if isinstance(v, dict) else {'value': v}))
         return 0
     except Fail as e:

@@ -22,7 +22,7 @@ TV row). Source and its pictures: hearth-workspace hearth/mockups/2026-11-28-set
 
 ## A section (system.png)
 - [x] the title is the section's own name ("System") — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "Some(tb(sec.0, 34.0, p.text).into())"
-- [x] its pages in one column of big rows, each its own card: icon, name, the line under it, › — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "wrow(p, Some(crate::frame::page_glyph(go)), title, sub, right, open)"
+- [x] its pages in one column of big rows, each its own card: icon, name, the line under it, › — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "wrow(p, Some(row_glyph(go, title)), title, sub, right, open)"
 
 ## System › Display (display.png)
 - [x] the title "System › Display" — hosts/hearth-ui/apps/settings/src/frame.rs: "let mut parts: Vec<(&'static str, Msg)> = vec![(cat.1, Msg::Cat(a.cat))];"
