@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 116,
+  "serial": 117,
   "apps": [
     {
       "id": "command-center",
@@ -1603,6 +1603,25 @@
       "licence": "GPL-3.0",
       "tagline": "Play your own PCs from anywhere",
       "about": "Play the games on your own Hearth PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Hearth Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "part-hearth-session",
+      "name": "Session (Game Mode and Desktop Mode)",
+      "kind": "builtin",
+      "part": {
+        "id": "hearth-session",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "nimbus-session",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.1/hearth-session-1.18.1.tar.gz",
+        "sha256": "9cb26ba8ce4dc30959561fd850aa26a2313c6822ba797ebc6d240eb9d7380659",
+        "size": 47863,
+        "notes": [
+          "Game Mode opens on your main screen (your TV, never a cooler's or case's little screen), and starts again without that if gamescope closes at once. Used from your next sign-in; if it can't bring Game Mode or Desktop Mode up, the built-in session takes over."
+        ]
+      },
+      "group": "gamemode",
+      "open": "hearth-session"
     }
   ],
   "tests": [
