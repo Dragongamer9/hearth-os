@@ -23,7 +23,7 @@ Scope {
                                               "org.freedesktop.login1.Session", "SetLockedHint", "b", locked ? "true" : "false"]);
         // 1.14: vaults set to lock with the screen are locked (hearth-vaults), and the fingerprint (if you turned it on)
         // is asked for next to the password. Leaving the lock screen stops the fingerprint.
-        if (locked) { keysShown = false; vaultLock.running = false; vaultLock.running = true; fpTries = 0; fpInfo = ""; if (!onKwin) { fpCheck.running = false; fpCheck.running = true; } }
+        if (locked) { noPassCheck.running = false; noPassCheck.running = true; keysShown = false; vaultLock.running = false; vaultLock.running = true; fpTries = 0; fpInfo = ""; if (!onKwin) { fpCheck.running = false; fpCheck.running = true; } }
         else {
             if (fpPam.active) fpPam.abort();
             // A vault that couldn't lock with the screen (files open in it): said once you're back, so it's not a surprise.
@@ -137,10 +137,36 @@ Scope {
             }
         }
     }
+    // Dec 4, 2026 (the owner locked his laptop by accident and, with no password on his account, couldn't get back
+    // in): the password is checked first the way every other Hearth password check is (hearth-admin, hearth-core,
+    // Firehold's lock): pam_unix's own helper with nullok, so an account with no password unlocks with nothing typed,
+    // whatever PAM's "login" stack says about empty passwords. Only if that says no does PAM get asked (so anything
+    // else PAM allows still unlocks). Never a lock that can't be unlocked.
     function tryUnlock() {
         if (busy) return;
         busy = true; message = "";
-        pam.start();
+        chk.payload = typed;
+        chk.stdinEnabled = true;
+        chk.running = true;
+    }
+    readonly property string me: Quickshell.env("USER") || ""
+    Process {
+        id: chk
+        property string payload: ""
+        command: ["sh", "-c", "for c in /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/libexec/unix_chkpwd; do [ -x \"$c\" ] && exec \"$c\" \"$0\" nullok; done; cat >/dev/null; exit 9", root.me]
+        onStarted: { chk.write(chk.payload + "\u0000"); chk.payload = ""; chk.stdinEnabled = false; }
+        onExited: (code, status) => {
+            if (code === 0 && root.me !== "") { root.busy = false; root.locked = false; root.typed = ""; }
+            else pam.start();
+        }
+    }
+    // Whether this account has a password at all (an empty one passes the helper): when it doesn't, the lock screen
+    // says "No password: press Enter" instead of asking for one.
+    property bool noPassword: false
+    Process {
+        id: noPassCheck
+        command: ["sh", "-c", "for c in /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/libexec/unix_chkpwd; do [ -x \"$c\" ] && { printf '\\0' | \"$c\" \"$0\" nullok && echo none; exit 0; }; done", root.me]
+        stdout: StdioCollector { onStreamFinished: root.noPassword = text.trim() === "none" }
     }
 
     PamContext {
@@ -166,7 +192,9 @@ Scope {
     Process {
         running: true
         command: ["sh", "-c", "p=$(busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager GetSession s \"${XDG_SESSION_ID:-auto}\" 2>/dev/null | cut -d' ' -f2 | tr -d '\"'); [ -n \"$p\" ] && exec gdbus monitor --system --dest org.freedesktop.login1 --object-path \"$p\""]
-        stdout: SplitParser { onRead: l => { if (l.indexOf(".Session.Lock (") >= 0) root.lock(); } }
+        // Unlock too (`loginctl unlock-session`, what logind sends when the session is unlocked from elsewhere, like
+        // another sign-in on a text screen with Ctrl+Alt+F3): a way back in that doesn't depend on this screen.
+        stdout: SplitParser { onRead: l => { if (l.indexOf(".Session.Lock (") >= 0) root.lock(); else if (l.indexOf(".Session.Unlock (") >= 0 && !root.onKwin) { root.locked = false; root.typed = ""; root.busy = false; } } }
     }
 
     WlSessionLock {
@@ -213,7 +241,7 @@ Scope {
                     item.typed = Qt.binding(() => root.typed);
                     item.busy = Qt.binding(() => root.busy);
                     item.message = Qt.binding(() => root.message);
-                    item.hint = Qt.binding(() => root.fpInfo || (root.fpOn ? "Fingerprint, or your password" : "Your password"));
+                    item.hint = Qt.binding(() => root.fpInfo || (root.noPassword ? "No password on this account: press Enter" : root.fpOn ? "Fingerprint, or your password" : "Your password"));
                     item.retro = Qt.binding(() => surface.blocksReady && blocksLoader.item.pwRetro);
                     item.st = Qt.binding(() => surface.blocksReady ? blocksLoader.item.pwBlock.style : ({}));
                     item.unlock.connect(() => root.tryUnlock());
@@ -363,7 +391,7 @@ Scope {
                 Text {
                     visible: !surface.blocksOn || root.keysShown
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Type your password, or pick keys with the D-pad / right stick and A"
+                    text: root.noPassword ? "No password on this account: press Enter (or pick Unlock with the D-pad and A)" : "Type your password, or pick keys with the D-pad / right stick and A"
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 }
             }
