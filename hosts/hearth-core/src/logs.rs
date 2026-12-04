@@ -90,6 +90,26 @@ fn sh(cmd: &str) -> String {
     crate::system::run_timeout("sh", &["-c", &format!("{cmd} 2>&1")], Duration::from_secs(15)).unwrap_or_else(|e| format!("({e})"))
 }
 
+/// Each Hearth Store part on this PC and the version it runs (part.json), else "built-in".
+const STORE_PARTS_SH: &str = r##"
+d="${HEARTH_PARTS:-$HOME/.local/share/hearth/parts}"
+[ -d "$d" ] || { echo "No Store updates installed: every part runs its built-in copy"; exit 0; }
+for f in "$d"/*/part.json; do
+  [ -f "$f" ] || continue
+  python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); print("%-32s %s (for Hearth OS %s)" % (j.get("id","?"), j.get("version","?"), j.get("os","?")))' "$f" 2>/dev/null || echo "$f: can't be read"
+done
+"##;
+
+/// Hearth Link's status (each PC it knows, reachable or not, and why), Tailscale's peers (names only, no addresses),
+/// and Hearth Link's and PC Remote Play's lines in this start's journal.
+const LINK_SH: &str = r##"
+if command -v hearth-link >/dev/null 2>&1; then timeout 6 hearth-link status | head -c 20000; else echo "Hearth Link isn't installed"; fi
+echo; echo "--- Tailscale"
+if command -v tailscale >/dev/null 2>&1; then timeout 4 tailscale status 2>&1 | awk '{ $1=""; print }' | head -40; else echo "Tailscale isn't installed"; fi
+echo; echo "--- Hearth Link and PC Remote Play (this start)"
+journalctl --user -b --no-pager -n 150 -t hearth-link -t hearth-pc-remote-play 2>/dev/null | tail -n 150
+"##;
+
 /// The screen: gamescope's whole mode list (and the fastest rate at each size), the mode Hearth asked gamescope
 /// for, and per kernel connector its status, modes and decoded EDID (the TV's own list: its fastest link, HDMI 2.1
 /// FRL rate, 4K rates, VRR range). Serial numbers are left out.
@@ -312,6 +332,12 @@ pub fn report(version: &str) -> String {
     // Hearth app updates (appchannel.rs): which Hearth runs (an update or the built-in one), its marks, the last check
     // and why Hearth last went back to the built-in version.
     section("Hearth app updates", crate::appchannel::report());
+    // 1.18: every Hearth part updates from the Hearth Store into ~/.local/share/hearth/parts/<id>/<version>; which
+    // Store copy each one runs (the owner's Remote Play log, Dec 4, showed only the built-in Hearth version).
+    section("Hearth Store updates in use", sh(STORE_PARTS_SH));
+    // Hearth Link and PC Remote Play (the owner's "couldn't reach" logs, Dec 4): Hearth Link's own view of each PC,
+    // Tailscale's, and Hearth Link's journal this start.
+    section("Hearth Link, Tailscale and PC Remote Play", cap(&sh(LINK_SH), 60_000));
     // Decky plugin updates (hearth-decky plugins-*, docs/PLUGIN-UPDATES.md): installed versions, built-in or downloaded,
     // the last check, the last error and any plugin that was put back because it didn't load.
     section("Decky plugin updates", decky_plugin_updates());
@@ -793,6 +819,18 @@ mod tests {
         let out = fit(&text, 100_000);
         assert!(out.len() <= 100_000 + 200, "{}", out.len());
         assert!(out.contains("newest hearth line") && out.contains("===== System journal: errors") && out.contains("===== Your session's journal"));
+    }
+
+    /// The owner's Remote Play log (Dec 4) didn't say which Store copies were running: now each part and its version.
+    #[test]
+    fn logs_name_the_store_copies_in_use() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("hearth-link")).unwrap();
+        std::fs::write(d.path().join("hearth-link/part.json"), r#"{"id": "hearth-link", "version": "1.18.4", "os": "1.18"}"#).unwrap();
+        let out = sh(&format!("HEARTH_PARTS='{}'; {STORE_PARTS_SH}", d.path().display()));
+        assert!(out.contains("hearth-link") && out.contains("1.18.4"), "{out}");
+        let out = sh(&format!("HEARTH_PARTS='{}/none'; {STORE_PARTS_SH}", d.path().display()));
+        assert!(out.contains("built-in"), "{out}");
     }
 }
 
