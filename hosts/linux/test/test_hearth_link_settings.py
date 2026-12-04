@@ -31,6 +31,15 @@ class Requests(unittest.TestCase):
         self.assertEqual(hls.request(['pair-open']), ('pair.open', {}))
         self.assertEqual(hls.request(['sync']), ('sync.now', {}))
 
+    def test_tailscale_devices_are_yours_family_or_friend(self):
+        # one list with Tailscale (the owner, Dec 3): a device's kind by its Tailscale name, nothing else accepted
+        self.assertEqual(hls.request(['tailnet-kind', 'Dads-PC', 'family']), ('tailnet.kind', {'host': 'dads-pc', 'relation': 'family'}))
+        self.assertEqual(hls.request(['tailnet-now']), ('tailnet.now', {}))
+        with self.assertRaises(hls.Fail):
+            hls.request(['tailnet-kind', 'dads-pc', 'boss'])
+        with self.assertRaises(hls.Fail):
+            hls.request(['tailnet-kind', '; rm -rf /', 'mine'])
+
     def test_join_takes_the_code_from_stdin(self):
         self.assertEqual(hls.request(['join', ID], '123 456\n'), ('pair.join', {'id': ID, 'code': '123456'}))
         self.assertEqual(hls.request(['join', ID + '@https://relay.example.com'], '123456')[1]['id'], ID + '@https://relay.example.com')

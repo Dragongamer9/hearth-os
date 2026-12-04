@@ -19,6 +19,30 @@ for s in sec-time sec-gamemode sec-remote sec-help couch-desk-away memory store 
   run "settings-sections-$n-hearth-${s#sec-}" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "$s"
   n=$((n + 1))
 done
+# Your devices with Tailscale and Hearth Link as one list (board 3): a pretend Hearth Link answering for this CI PC
+FAKE_SHELL=/tmp/sec-shell
+rm -rf "$FAKE_SHELL" && mkdir -p "$FAKE_SHELL"
+for f in "$ROOT"/hosts/linux/desktop/shell/*; do ln -s "$f" "$FAKE_SHELL/$(basename "$f")"; done
+rm -f "$FAKE_SHELL/hearth-link-settings"
+cat > "$FAKE_SHELL/hearth-link-settings" <<'SH'
+#!/bin/sh
+case "$1" in
+  status) cat <<'J'
+{"me": {"id": "aaaa1111aaaa1111", "name": "Living room PC", "kind": "desktop", "ticket": "hearth1..."},
+ "peers": [{"id": "bbbb2222bbbb2222", "name": "Ally", "relation": "mine", "online": true},
+           {"id": "cccc3333cccc3333", "name": "Dad's PC", "relation": "family", "familySide": "member", "online": false, "lastSeen": 1}],
+ "nearby": [], "settings": {"tailscale": true, "sync": true},
+ "tailnet": [{"host": "ally", "os": "linux", "online": true, "ips": ["100.64.0.2"], "paired": {"id": "bbbb2222bbbb2222", "name": "Ally", "relation": "mine"}, "kind": null},
+             {"host": "dads-pc", "os": "linux", "online": false, "ips": ["100.64.0.3"], "paired": {"id": "cccc3333cccc3333", "name": "Dad's PC", "relation": "family", "familySide": "member"}, "kind": "family"},
+             {"host": "pixel-8", "os": "android", "online": true, "ips": ["100.64.0.4"], "paired": null, "kind": null},
+             {"host": "work-laptop", "os": "windows", "online": false, "ips": ["100.64.0.5"], "paired": null, "kind": null}]}
+J
+  ;;
+  *) echo '{}';;
+esac
+SH
+chmod +x "$FAKE_SHELL/hearth-link-settings"
+run settings-sections-28-your-devices hearth-settings 0 env HEARTH_SHELL_DIR="$FAKE_SHELL" "$BIN/hearth-settings-app" --page link
 # the same at 150 % (red flag 16)
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
 run settings-sections-30-system-150 hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page sec-system

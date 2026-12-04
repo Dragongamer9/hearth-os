@@ -3504,6 +3504,12 @@ var ENTRIES = [
 "i": "close"
 },
 {
+"t": "Look for them now",
+"p": "link",
+"d": "Asks Tailscale again and pairs any Hearth device of yours that's on",
+"i": "update"
+},
+{
 "t": "Other ways: this device's long link",
 "p": "link",
 "i": "info"

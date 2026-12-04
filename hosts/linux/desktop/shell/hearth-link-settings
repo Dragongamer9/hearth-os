@@ -90,6 +90,13 @@ def request(argv, stdin=''):
         if not re.fullmatch(r'[0-9a-f]{16,64}', x):
             raise Fail("That isn't a Hearth device")
         return x
+    # Your Tailscale devices (one list with Hearth Link's): yours, a family member's or a friend's, by its Tailscale name
+    if cmd == 'tailnet-kind' and len(rest) == 2 and rest[1] in ('mine', 'family', 'friend'):
+        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', rest[0].lower()):
+            raise Fail("That isn't a Tailscale device")
+        return 'tailnet.kind', {'host': rest[0].lower(), 'relation': rest[1]}
+    if cmd == 'tailnet-now' and not rest:
+        return 'tailnet.now', {}
     if cmd == 'make-friend' and len(rest) == 1:
         return 'peer.set', {'id': device(rest[0]), 'friend': True}
     if cmd in ('make-family', 'make-mine') and len(rest) == 1:
