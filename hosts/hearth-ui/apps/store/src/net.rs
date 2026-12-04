@@ -58,6 +58,35 @@ pub fn fetch(url: &str, max: u64, secs: u64) -> Result<Vec<u8>, Fail> {
     }
 }
 
+/// A small JSON answer to a JSON POST (Flathub's search): the body goes on curl's stdin, never on its command line.
+pub fn post_json(url: &str, body: &str, max: u64, secs: u64) -> Result<Vec<u8>, Fail> {
+    if !url.starts_with("https://") {
+        return Err(Fail::Other("only https links are used".into()));
+    }
+    use std::io::Write;
+    let child = Command::new("curl")
+        .args(["-sS", "-L", "--fail", "--proto", "=https", "--connect-timeout", "10"])
+        .args(["--max-time", &secs.to_string(), "--max-filesize", &max.to_string()])
+        .args(["-H", "Content-Type: application/json", "-H", "Accept: application/json", "-A", "Hearth-Store", "--data-binary", "@-"])
+        .arg(url)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => return Err(Fail::Other(format!("curl: {e}"))),
+    };
+    if let Some(mut i) = child.stdin.take() {
+        let _ = i.write_all(body.as_bytes());
+    }
+    match child.wait_with_output() {
+        Ok(o) if o.status.success() => Ok(o.stdout),
+        Ok(o) => Err(fail_of(o.status.code().unwrap_or(-1), &String::from_utf8_lossy(&o.stderr))),
+        Err(e) => Err(Fail::Other(format!("curl: {e}"))),
+    }
+}
+
 /// A download that's running: Cancel stops it.
 #[derive(Clone, Default)]
 pub struct Cancel {
