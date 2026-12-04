@@ -258,14 +258,18 @@ impl Node {
         }
     }
 
-    /// Unpairs a device: it's told (if it answers within 15 seconds), then forgotten here.
+    /// Unpairs a device: forgotten here at once (Remove always works, even for a device that can never answer again:
+    /// the owner, Dec 3, "not letting me remove it"), then told in the background if it answers within 15 seconds.
     pub async fn unpair_device(self: &Arc<Self>, id: &str) {
-        let _ = tokio::time::timeout(Duration::from_secs(15), self.request(id, &json!({"op": "unpair"}))).await;
-        self.drop_conn(id).await;
         // One of yours: remembered, so your other devices drop it too (family.rs).
         crate::lock(&self.peers).remove_and_remember(id);
-        let n = self.clone();
-        tokio::spawn(async move { n.family_round(None).await; });
+        let (n, id) = (self.clone(), id.to_string());
+        tokio::spawn(async move {
+            // it's no longer paired here, so the request goes over the connection we may still hold, if any
+            let _ = tokio::time::timeout(Duration::from_secs(15), n.request(&id, &json!({"op": "unpair"}))).await;
+            n.drop_conn(&id).await;
+            n.family_round(None).await;
+        });
     }
 
     pub async fn drop_conn(&self, id: &str) {
