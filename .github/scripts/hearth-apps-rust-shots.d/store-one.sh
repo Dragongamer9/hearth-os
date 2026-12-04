@@ -87,4 +87,12 @@ run store-one-4-appimage hearth-store 3 "$BIN/hearth-store-app" --page appimage
 run store-one-5-appimage-app hearth-store 3 "$BIN/hearth-store-app" --page appimage:kdenlive
 run store-one-6-search hearth-store 3 "$BIN/hearth-store-app" --page find:heroic
 run store-one-7-library hearth-store 3 "$BIN/hearth-store-app" --page store-library
+run store-one-8-settings hearth-store 3 "$BIN/hearth-store-app" --page settings
+run store-one-9-controller hearth-store 3 "$BIN/hearth-store-app" --controller --page flatpak --focus fp:com.heroicgameslauncher.hgl
+run store-one-10-category hearth-store 3 "$BIN/hearth-store-app" --page flatpak --controller --focus cat:Games
+# An AppImage file opened in the Store (the only store on this PC): offered a place in Applications
+printf 'AI' > "$SF/home-a/Downloads-test.AppImage" 2>/dev/null || true
+run store-one-11-open-file hearth-store 3 "$BIN/hearth-store-app" --open "$SF/home-a/Downloads-test.AppImage"
+# Opening it wrote none of your settings (red flag 9)
+[ -e "$XDG_CONFIG_HOME/nimbus/hearth-store.json" ] && echo "::error title=store-one::opening the Store wrote hearth-store.json: $(cat "$XDG_CONFIG_HOME/nimbus/hearth-store.json")"
 store_done

@@ -422,9 +422,24 @@ impl App {
         a.read_installed();
         let mut tasks = vec![a.reconcile(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
         // Flathub's and AppImageHub's lists and what's installed from them, in the background (one.rs)
-        a.one.flat_loading = true;
-        a.one.hub_loading = true;
-        tasks.push(one::start());
+        a.one.prefs = prefs::sources();
+        a.one.verified_only = a.one.prefs.verified_only;
+        a.one.scope = Some(if a.one.prefs.everyone { hearth_store::flathub::Scope::Everyone } else { hearth_store::flathub::Scope::Me });
+        a.one.flat_loading = a.one.prefs.flathub;
+        a.one.hub_loading = a.one.prefs.appimagehub;
+        tasks.push(one::start(&a));
+        // The only store on this PC: Flatpak and AppImage files open here; AppImages waiting for Game Mode go in now
+        // if Steam is closed (not in CI's pretend world).
+        if paths::fixture().is_none() {
+            let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "hearth-store-app".into());
+            tasks.push(Task::perform(net::off(move || {
+                let _ = hearth_store::opens::register(&exe);
+                hearth_store::appimagehub::add_waiting();
+            }), |_| Msg::Clock));
+        }
+        if let Some(o) = app::arg("--open") {
+            tasks.push(one::update(&mut a, one::M::Open(o)));
+        }
         // CI's pictures of updating (only with the pretend world): a system download under way, parts just done.
         if paths::fixture().is_some() {
             if let Some(x) = app::arg("--demo-system") {
@@ -1582,7 +1597,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.clear();
             }
         }
-        Msg::SearchFocus => return operation::focus(SEARCH_ID),
+        Msg::SearchFocus => return operation::focus(one::FIND_ID),
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
         Msg::OpenFlathub => {
@@ -1891,11 +1906,15 @@ fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
         P::X => {
             if a.dlg.is_some() {
                 update(a, Msg::DlgUninstall)
+            } else if let Some(m) = one::x_action(a) {
+                update(a, m)
             } else {
                 update(a, Msg::UpdateAll)
             }
         }
         P::Y => y_action(a),
+        P::Lb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, -1); update(a, m) }
+        P::Rb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, 1); update(a, m) }
         P::Lb => page_step(a, -1),
         P::Rb => page_step(a, 1),
         P::Menu => {

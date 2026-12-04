@@ -105,6 +105,15 @@ pub struct One {
     pub work: BTreeMap<String, Work>,
     pub done: BTreeMap<String, Result<String, String>>,
     pub last_check: i64,
+    /// Store settings' one-store part (prefs::Sources), read when the Store opens and after each change.
+    pub prefs: hearth_store::prefs::Sources,
+    /// An AppImage file opened in the Store (--open): offered a place in the Applications folder.
+    pub local: Option<std::path::PathBuf>,
+    /// An AppImage whose maker published no checksum, waiting for "Get it anyway" (Ask before running one that isn't
+    /// signed: asked before it's ever got, so before it can run).
+    pub ask: Option<String>,
+    /// What happened with Game Mode for each AppImage got here ("In Game Mode", "…the next time Steam is closed").
+    pub game_mode: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -122,6 +131,7 @@ pub enum M {
     Scope(Scope),
     ScopeMenu,
     FlatGet(String),
+    FlatGetTest(String),
     FlatUpdate(Option<String>),
     FlatRemove(String),
     Unused,
@@ -148,6 +158,15 @@ pub enum M {
     FlatOpen(String),
     Tick,
     OpenUrl(String),
+    SetSource(&'static str, serde_json::Value),
+    CheckEvery,
+    HubDir,
+    HubDirPicked(Option<std::path::PathBuf>),
+    Open(String),
+    LocalKeep,
+    LocalNo,
+    HubGetAnyway(String),
+    Hourly,
 }
 
 fn go(a: &mut App, p: Page) {
@@ -158,12 +177,16 @@ fn go(a: &mut App, p: Page) {
 }
 
 /// Everything this window looks at, in the background: Flathub's popular list, AppImageHub's list, what's installed.
-pub fn start() -> Task<Msg> {
-    Task::batch([
-        Task::perform(hearth_store::net::off(fh::popular), |r| Msg::One(M::FlatPopular(r.unwrap_or_default()))),
-        Task::perform(hearth_store::net::off(hub::load), |r| Msg::One(M::HubLoaded(r.unwrap_or_default()))),
-        have(),
-    ])
+pub fn start(a: &App) -> Task<Msg> {
+    let mut t = vec![have()];
+    // a source turned off in Store settings isn't looked up at all
+    if a.one.prefs.flathub {
+        t.push(Task::perform(hearth_store::net::off(fh::popular), |r| Msg::One(M::FlatPopular(r.unwrap_or_default()))));
+    }
+    if a.one.prefs.appimagehub {
+        t.push(Task::perform(hearth_store::net::off(hub::load), |r| Msg::One(M::HubLoaded(r.unwrap_or_default()))));
+    }
+    Task::batch(t)
 }
 
 fn have() -> Task<Msg> {
@@ -313,9 +336,9 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             }
         }
         M::Load => {
-            a.one.flat_loading = true;
-            a.one.hub_loading = true;
-            return start();
+            a.one.flat_loading = a.one.prefs.flathub;
+            a.one.hub_loading = a.one.prefs.appimagehub;
+            return start(a);
         }
         M::FlatPopular(l) => {
             a.one.flat_loading = false;
@@ -360,6 +383,10 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.one.flat_have = i;
             a.one.flat_ups = u;
             a.one.last_check = hearth_store::files::now();
+            // Update Flatpaks by themselves (Store settings; off unless the person turns it on), never while a game runs
+            if a.one.prefs.auto_flatpak && !a.one.flat_ups.is_empty() && !a.one.work.keys().any(|k| k.starts_with("flat-up:")) && !hearth_store::net::game_running() {
+                return update(a, M::FlatUpdate(None));
+            }
         }
         M::Scope(s) => {
             a.one.scope = Some(s);
@@ -374,6 +401,12 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             let mut steps = vec![fh::add_remote_cmd(scope)];
             steps.push(cmd);
             return run_steps(a, format!("flat:{id}"), format!("Getting {name}"), Src::Flat, steps);
+        }
+        M::FlatGetTest(id) => {
+            let scope = a.one.scope.unwrap_or(Scope::Me);
+            let name = flat_name(a, &id);
+            let Some(cmd) = fh::install_beta_cmd(&id, scope) else { return Task::none() };
+            return run_steps(a, format!("flat:{id}"), format!("Getting {name}'s test version"), Src::Flat, vec![fh::add_beta_cmd(scope), cmd]);
         }
         M::FlatUpdate(id) => {
             let installs: BTreeSet<String> = match &id {
@@ -415,14 +448,15 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.one.hub_tried = true;
             let urls = l.iter().take(40).map(|x| x.icon.clone()).collect();
             a.one.hub = l;
+            let looks = look_hub_updates(a);
             // an AppImage's page opened before the list was here (--page appimage:SLUG): look up its newest now
             if let Page::HubApp(slug) = a.page.clone() {
                 a.trail.pop();
                 let back = std::mem::replace(&mut a.page, Page::AppImage);
                 let _ = back;
-                return Task::batch([icons(urls), update(a, M::OpenHub(slug))]);
+                return Task::batch([icons(urls), looks, update(a, M::OpenHub(slug))]);
             }
-            return icons(urls);
+            return Task::batch([icons(urls), looks]);
         }
         M::HubQuery(q) => {
             a.one.hub_q = q;
@@ -445,6 +479,11 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::HubGet(slug) => {
             let (Some(app), Some(Some(pick))) = (a.one.hub.iter().find(|x| x.slug() == slug).cloned(), a.one.hub_new.get(&slug).cloned()) else { return Task::none() };
+            if pick.sums_url.is_empty() && a.one.prefs.ask_unchecked && a.one.ask.as_deref() != Some(slug.as_str()) {
+                a.one.ask = Some(slug);
+                return Task::none();
+            }
+            a.one.ask = None;
             let key = format!("hub:{slug}");
             if a.one.work.contains_key(&key) {
                 return Task::none();
@@ -461,7 +500,10 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.one.done.insert(format!("hub-rm:{slug}"), r);
             return have();
         }
-        M::HubHave(h) => a.one.hub_have = h,
+        M::HubHave(h) => {
+            a.one.hub_have = h;
+            return look_hub_updates(a);
+        }
         M::Find(s) => {
             a.one.find = s;
         }
@@ -470,10 +512,17 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             if w.is_empty() {
                 return Task::none();
             }
+            if let Some(tg) = hearth_store::opens::target(&w) {
+                a.one.find.clear();
+                return open_target(a, tg);
+            }
             go(a, Page::Find(w.clone()));
             a.one.find_filter.clear();
             a.search = w.clone();
             let hub_urls: Vec<String> = hub::search(&a.one.hub, &w).iter().take(12).map(|x| x.icon.clone()).collect();
+            if !a.one.prefs.flathub {
+                return icons(hub_urls);
+            }
             return Task::batch([
                 icons(hub_urls),
                 Task::perform(hearth_store::net::off(move || fh::search(&w)), |r| Msg::One(M::FindFlat(r.unwrap_or_default()))),
@@ -495,11 +544,20 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::Done(key, r) => {
             a.one.work.remove(&key);
+            if let (Some(slug), Ok(_)) = (key.strip_prefix("hub:"), &r) {
+                let gm = if a.one.prefs.appimage_game_mode { if hearth_store::appimagehub::waiting().iter().any(|s| s == slug) { "Goes into Game Mode the next time Steam is closed" } else { "In Game Mode" } } else { "In your apps" };
+                a.one.game_mode.insert(slug.to_string(), gm.to_string());
+            }
+            // Clear out unused shared parts after each update (Store settings; off unless turned on)
+            let clear = key.starts_with("flat-up:") && r.is_ok() && a.one.prefs.clear_unused;
             if !key.starts_with("reach:") {
                 a.one.done.insert(key, r);
             } else if let Err(e) = r {
                 a.note = e;
                 a.note_bad = true;
+            }
+            if clear {
+                return Task::batch([have(), update(a, M::Unused)]);
             }
             return have();
         }
@@ -520,6 +578,64 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 a.note_bad = true;
             }
         }
+        M::SetSource(k, v) => match hearth_store::prefs::set_source(k, v) {
+            Ok(p) => {
+                let flathub_back = p.flathub && !a.one.prefs.flathub;
+                let hub_back = p.appimagehub && !a.one.prefs.appimagehub;
+                a.one.verified_only = p.verified_only;
+                a.one.scope = Some(if p.everyone { Scope::Everyone } else { Scope::Me });
+                a.one.prefs = p;
+                if flathub_back || hub_back {
+                    return update(a, M::Load);
+                }
+            }
+            Err(e) => {
+                a.note = e;
+                a.note_bad = true;
+            }
+        },
+        M::CheckEvery => {
+            let next = match a.one.prefs.check_hours { 0 => 1, 1 => 6, 6 => 24, _ => 0 };
+            return update(a, M::SetSource("checkHours", serde_json::json!(next)));
+        }
+        M::HubDir => return Task::perform(hearth_store::net::off(hearth_store::files::pick_folder), |r| Msg::One(M::HubDirPicked(r.flatten()))),
+        M::HubDirPicked(Some(d)) => {
+            if d.starts_with(hearth_ui::paths::home()) {
+                return update(a, M::SetSource("appimageDir", serde_json::json!(d.display().to_string())));
+            }
+            a.note = "Pick a folder in your home folder (no password, nothing system-wide).".into();
+            a.note_bad = true;
+        }
+        M::HubDirPicked(None) => {}
+        M::Open(s) => {
+            if let Some(tg) = hearth_store::opens::target(&s) {
+                return open_target(a, tg);
+            }
+            a.note = format!("The Hearth Store can't open {s}.");
+            a.note_bad = true;
+        }
+        M::LocalKeep => {
+            if let Some(f) = a.one.local.take() {
+                let r = keep_local(&f, a.one.prefs.appimage_game_mode);
+                match r {
+                    Ok(words) => a.note = words,
+                    Err(e) => {
+                        a.note = e;
+                        a.note_bad = true;
+                    }
+                }
+                return have();
+            }
+        }
+        M::LocalNo => a.one.local = None,
+        M::HubGetAnyway(slug) => {
+            a.one.ask = Some(slug.clone());
+            return update(a, M::HubGet(slug));
+        }
+        M::Hourly => {
+            // Look for updates every N hours while the Store is open (Store settings)
+            return Task::batch([Task::done(Msg::TryAgain), have()]);
+        }
         M::FindFlat(l) => {
             let urls = l.iter().take(12).map(|x| x.icon.clone()).collect();
             a.one.flat_found = l;
@@ -527,6 +643,64 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
     }
     Task::none()
+}
+
+/// Opens what a file or link points at.
+fn open_target(a: &mut App, tg: hearth_store::opens::Target) -> Task<Msg> {
+    use hearth_store::opens::Target;
+    match tg {
+        Target::Flat(id) => update(a, M::OpenFlat(id)),
+        Target::Hub(name) => {
+            let slug = hub::slug(&name);
+            a.page = Page::AppImage;
+            update(a, M::OpenHub(slug))
+        }
+        Target::File(f) => {
+            a.one.local = Some(f);
+            a.trail.clear();
+            a.page = Page::AppImage;
+            Task::none()
+        }
+    }
+}
+
+/// An AppImage file from this PC kept in the Applications folder: copied there (the original stays), made runnable,
+/// given a menu entry, and put in Game Mode when that's on.
+fn keep_local(f: &std::path::Path, game_mode: bool) -> Result<String, String> {
+    let stem = f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let name: String = stem.split(['-', '_']).take_while(|w| !w.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) && !w.eq_ignore_ascii_case("x86") && !w.eq_ignore_ascii_case("linux")).collect::<Vec<_>>().join(" ");
+    let name = if name.trim().is_empty() { stem.clone() } else { name };
+    let app = HubApp { name: name.clone(), ..Default::default() };
+    let slug = app.slug();
+    if slug.is_empty() {
+        return Err("That file's name can't be used.".into());
+    }
+    std::fs::create_dir_all(hub::folder()).map_err(|e| e.to_string())?;
+    let dest = hub::file_for(&slug);
+    let tmp = hub::folder().join(format!(".{slug}.AppImage.part"));
+    std::fs::copy(f, &tmp).map_err(|e| format!("Couldn't copy it: {e}"))?;
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
+    let entry = hub::desktop_path(&slug);
+    let _ = std::fs::create_dir_all(entry.parent().unwrap_or(std::path::Path::new("/")));
+    hearth_store::files::write_atomic(&entry, hub::desktop_entry(&app, &dest, std::path::Path::new(""), "").as_bytes()).map_err(|e| e.to_string())?;
+    let gm = if game_mode { format!(" {}.", hub::to_game_mode(&name, &slug, &dest, std::path::Path::new(""))) } else { String::new() };
+    Ok(format!("{name} is in {} and your apps.{gm}", hearth_store::paths::tilde(&hub::folder())))
+}
+
+/// Looks up the newest version of each AppImage from here (so Library shows its update), once each.
+fn look_hub_updates(a: &mut App) -> Task<Msg> {
+    let mut tasks = Vec::new();
+    for (slug, _) in a.one.hub_have.clone() {
+        if a.one.hub_new.contains_key(&slug) {
+            continue;
+        }
+        if let Some(app) = a.one.hub.iter().find(|x| x.slug() == slug && !x.github.is_empty()).cloned() {
+            tasks.push(Task::perform(hearth_store::net::off(move || hub::newest(&app)), move |r| Msg::One(M::HubNewest(slug.clone(), r.flatten()))));
+        }
+    }
+    Task::batch(tasks)
 }
 
 fn flat_name(a: &App, id: &str) -> String {
@@ -554,11 +728,14 @@ pub fn updates_count(a: &App) -> usize {
 }
 
 pub fn subscription(a: &App) -> iced::Subscription<Msg> {
-    if a.one.work.is_empty() {
-        iced::Subscription::none()
-    } else {
-        iced::time::every(std::time::Duration::from_millis(300)).map(|_| Msg::One(M::Tick))
+    let mut s = Vec::new();
+    if !a.one.work.is_empty() {
+        s.push(iced::time::every(std::time::Duration::from_millis(300)).map(|_| Msg::One(M::Tick)));
     }
+    if a.one.prefs.check_hours > 0 {
+        s.push(iced::time::every(std::time::Duration::from_secs(a.one.prefs.check_hours as u64 * 3600)).map(|_| Msg::One(M::Hourly)));
+    }
+    iced::Subscription::batch(s)
 }
 
 // ------------------------------------------------------------------ the look's pieces
@@ -836,10 +1013,10 @@ pub fn home(a: &App) -> E<'_, Msg> {
         .size(f(24.0))
         .padding(0.0)
         .style(move |_t: &Theme, _s| text_input::Style { background: Background::Color(Color::TRANSPARENT), border: Border::default(), icon: tn.muted, placeholder: tn.muted, value: tn.text, selection: Pal::a(ORANGE, 0.35) });
-    let big = container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(EMBER, "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
+    let big = fring(a, "big-search", z(24.0), container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(EMBER, "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(12.0), z(12.0), z(12.0), z(32.0)))
         .width(Length::Fixed(z(1024.0)))
-        .style(look::bx(Pal::a(Color::WHITE, 0.05), z(24.0), Some((Pal::mix(tn.line, tn.text, 0.1), 1.0))));
+        .style(look::bx(Pal::a(Color::WHITE, 0.05), z(24.0), Some((Pal::mix(tn.line, tn.text, 0.1), 1.0)))).into());
     let mut sug = Row::new().spacing(z(10.0)).align_y(iced::Center).push(t("People here look for", f(16.0), tn.muted));
     for s in SUGGEST {
         let w = s.to_string();
@@ -869,43 +1046,56 @@ fn lane<'a>(a: &App, src: Src, count: String, line: &str, rows: Vec<E<'a, Msg>>)
         .into()
 }
 
+/// Home's Hearth lane: updates first, then ones to get, then installed ones.
+fn home_hearth(a: &App) -> Vec<&hearth_store::catalog::Entry> {
+    let mut v: Vec<_> = a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::Ready(..))).collect();
+    v.extend(a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::Get(_))));
+    v.extend(a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::UpToDate(_))));
+    v.into_iter().take(3).collect()
+}
+
+/// Home's AppImage lane: the mockup's three when AppImageHub has them, else the first ones from GitHub.
+fn home_hub(a: &App) -> Vec<&HubApp> {
+    let picks = ["Kdenlive", "UltiMaker Cura", "LM Studio"];
+    let mut list: Vec<&HubApp> = picks.iter().filter_map(|n| a.one.hub.iter().find(|x| x.name.eq_ignore_ascii_case(n))).collect();
+    if list.len() < 3 {
+        let more: Vec<&HubApp> = a.one.hub.iter().filter(|x| !x.github.is_empty() && !list.iter().any(|y| y.name == x.name)).take(3 - list.len()).collect();
+        list.extend(more);
+    }
+    list
+}
+
 fn lane_hearth(a: &App) -> E<'_, Msg> {
     let n = a.cat.apps.len();
-    let picks: Vec<&hearth_store::catalog::Entry> = {
-        let mut v: Vec<_> = a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::Ready(..))).collect();
-        v.extend(a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::Get(_))));
-        v.extend(a.cat.apps.iter().filter(|e| !e.test && e.part.is_none() && matches!(a.state(e), State::UpToDate(_))));
-        v.into_iter().take(3).collect()
-    };
-    let rows = picks.into_iter().map(|e| {
+    let rows = home_hearth(a).into_iter().map(|e| {
         let ic = hearth_icon(e, z(56.0));
-        app_row(a, ic, e.name.clone(), false, e.card.clone(), hearth_action(a, e), Msg::OpenApp(e.id.clone()), None, false)
+        fring(a, &format!("h:{}", e.id), z(14.0), app_row(a, ic, e.name.clone(), false, e.card.clone(), hearth_action(a, e), Msg::OpenApp(e.id.clone()), None, false))
     }).collect();
     lane(a, Src::Hearth, format!("{n} apps and parts"), "Made for Hearth by Dragongamer9. Fixes arrive the day they're made.", rows)
 }
 
 fn lane_flat(a: &App) -> E<'_, Msg> {
-    let rows = a.one.flat_pop.iter().filter(|x| x.categories.iter().any(|c| c == "Game") || true).take(3).map(|x| {
-        app_row(a, icon(a, &x.icon, &x.name, COBALT, z(56.0)), x.name.clone(), false, x.summary.clone(), flat_action(a, &x.id), Msg::One(M::OpenFlat(x.id.clone())), None, false)
+    let rows = a.one.flat_pop.iter().take(3).map(|x| {
+        fring(a, &format!("f:{}", x.id), z(14.0), app_row(a, icon(a, &x.icon, &x.name, COBALT, z(56.0)), x.name.clone(), false, x.summary.clone(), flat_action(a, &x.id), Msg::One(M::OpenFlat(x.id.clone())), None, false))
     }).collect::<Vec<_>>();
-    let rows = if rows.is_empty() && a.one.flat_tried { vec![offline_row(a, "Flathub couldn't be reached.")] } else { rows };
+    let rows = if !a.one.prefs.flathub { vec![offline_row_set(a, "Flathub is off in Store settings.")] } else if rows.is_empty() && a.one.flat_tried { vec![offline_row(a, "Flathub couldn't be reached.")] } else { rows };
     lane(a, Src::Flat, "3,000+ on Flathub".into(), "Sandboxed apps from Flathub. They only reach what you allow.", rows)
 }
 
 fn lane_hub(a: &App) -> E<'_, Msg> {
-    let picks = ["Kdenlive", "UltiMaker Cura", "LM Studio"];
-    let mut list: Vec<&HubApp> = picks.iter().filter_map(|n| a.one.hub.iter().find(|x| x.name.eq_ignore_ascii_case(n))).collect();
-    if list.len() < 3 {
-        list.extend(a.one.hub.iter().filter(|x| !x.github.is_empty()).take(3 - list.len()));
-    }
-    let rows = list.into_iter().map(|x| app_row(a, icon(a, &x.icon, &x.name, JADE, z(56.0)), x.name.clone(), false, x.summary.clone(), hub_action(a, x), Msg::One(M::OpenHub(x.slug())), None, false)).collect::<Vec<_>>();
-    let rows = if rows.is_empty() && a.one.hub_tried { vec![offline_row(a, "AppImageHub couldn't be reached.")] } else { rows };
+    let rows = home_hub(a).into_iter().map(|x| fring(a, &format!("i:{}", x.slug()), z(14.0), app_row(a, icon(a, &x.icon, &x.name, JADE, z(56.0)), x.name.clone(), false, x.summary.clone(), hub_action(a, x), Msg::One(M::OpenHub(x.slug())), None, false))).collect::<Vec<_>>();
+    let rows = if !a.one.prefs.appimagehub { vec![offline_row_set(a, "AppImageHub is off in Store settings.")] } else if rows.is_empty() && a.one.hub_tried { vec![offline_row(a, "AppImageHub couldn't be reached.")] } else { rows };
     lane(a, Src::Image, "Searched online".into(), "One file straight from the people who make it. Runs without installing.", rows)
 }
 
 fn offline_row<'a>(a: &App, why: &str) -> E<'a, Msg> {
     let tn = tone(&a.p);
     row![t(why.to_string(), f(15.0), tn.muted), Space::new().width(Length::Fill), look::btn(&a.p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::Load)))].align_y(iced::Center).into()
+}
+
+fn offline_row_set<'a>(a: &App, why: &str) -> E<'a, Msg> {
+    let tn = tone(&a.p);
+    row![t(why.to_string(), f(15.0), tn.muted), Space::new().width(Length::Fill), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].align_y(iced::Center).into()
 }
 
 // ------------------------------------------------------------------ 2. Flatpak
@@ -922,6 +1112,9 @@ fn flat_list(a: &App) -> Vec<&FlatApp> {
 pub fn flatpak(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
+    if !a.one.prefs.flathub {
+        return source_off(a, "Flatpak", "Flathub is off in Store settings, so no Flatpaks are shown or looked up.", "flathub");
+    }
     let sort = click(container(row![tb(if a.one.flat_sort == "Name" { "By name" } else { "Most installed" }, f(16.0), tn.text), t("▾", f(14.0), tn.text)].spacing(z(6.0))).padding(look::pad(z(9.0), z(16.0), z(9.0), z(16.0))).style(look::bx(Pal::a(Color::WHITE, 0.05), z(8.0), Some((tn.line, 1.0)))), Some(Msg::One(M::Sort)));
     let head = row![
         column![title("Flatpak", f(80.0), tn.text), t("Apps from Flathub, each in a sandbox that only reaches what you allow. They update here with everything else, and parts they share are downloaded once.", f(19.0), tn.muted).width(Length::Fixed(z(960.0)))].spacing(z(14.0)),
@@ -1081,7 +1274,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
             .into(),
         None => {
             let menu = click(container(row![tb(scope_word, f(19.0), tn.text), t("▾", f(15.0), tn.text)].spacing(z(6.0))).padding(look::pad(z(14.0), z(20.0), z(14.0), z(20.0))).style(look::bx(Pal::a(Color::WHITE, 0.05), z(9.0), Some((tn.line, 1.0)))), Some(Msg::One(M::ScopeMenu)));
-            row![flat_action_big(a, id), menu].spacing(z(12.0)).align_y(iced::Center).into()
+            row![fring(a, "get", z(9.0), flat_action_big(a, id)), fring(a, "scope", z(9.0), menu)].spacing(z(12.0)).align_y(iced::Center).into()
         }
     };
     let mut get_col = column![get].spacing(z(14.0));
@@ -1090,6 +1283,9 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
             click(container(column![tm(l.to_string(), f(17.0), tn.text), t(sub.to_string(), f(14.0), tn.muted)].spacing(2.0)).padding(z(12.0)).width(Length::Fill).style(look::bx(if scope == s { Pal::a(COBALT, 0.18) } else { Color::TRANSPARENT }, z(8.0), None)), Some(Msg::One(M::Scope(s))))
         };
         get_col = get_col.push(container(column![opt(Scope::Me, "For me", "Only your account; no password"), opt(Scope::Everyone, "For everyone on this PC", "Every account; asks for the admin password")].spacing(z(4.0))).padding(z(6.0)).style(look::bx(tn.card, z(10.0), Some((tn.line, 1.0)))));
+    }
+    if a.one.prefs.flathub_test && installed.is_none() {
+        get_col = get_col.push(look::btn(&p, "Get the test version", look::B::Normal, false, false, Some(Msg::One(M::FlatGetTest(id.to_string())))));
     }
     if let Some(Err(e)) = a.one.done.get(&format!("flat:{id}")) {
         get_col = get_col.push(row![t(e.clone(), f(15.0), look::BAD).width(Length::Fill), look::btn(&p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::FlatGet(id.to_string()))))].spacing(z(10.0)).align_y(iced::Center));
@@ -1120,7 +1316,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
         );
     }
     let change: E<Msg> = if installed.is_some() {
-        look::btn(&p, if a.one.reach_edit { "Done" } else { "Change what it can reach" }, look::B::Normal, false, false, Some(Msg::One(M::ReachEdit)))
+        fring(a, "reach", z(6.0), look::btn(&p, if a.one.reach_edit { "Done" } else { "Change what it can reach" }, look::B::Normal, false, false, Some(Msg::One(M::ReachEdit))))
     } else {
         t("Once it's here you can change what it can reach.", f(15.0), tn.muted).into()
     };
@@ -1159,6 +1355,9 @@ fn hub_filtered(a: &App) -> Vec<&HubApp> {
 pub fn appimage(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
+    if !a.one.prefs.appimagehub {
+        return source_off(a, "AppImage", "AppImageHub is off in Store settings, so it isn't searched.", "appimagehub");
+    }
     let head = column![
         title("AppImage", f(80.0), tn.text),
         t("One file that runs without installing, searched online on AppImageHub. Each is checked against what its maker published, saved in your Applications folder, and added to your apps and Game Mode.", f(19.0), tn.muted).width(Length::Fixed(z(1100.0))),
@@ -1196,7 +1395,7 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         let maker = x.authors.first().cloned().unwrap_or_default();
         let line = [maker, x.summary.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let end = row![t(how, f(14.0), tn.muted), hub_action(a, x)].spacing(z(16.0)).align_y(iced::Center);
-        rows = rows.push(app_row(a, icon(a, &x.icon, &x.name, JADE, z(56.0)), x.name.clone(), false, line, end.into(), Msg::One(M::OpenHub(x.slug())), None, false));
+        rows = rows.push(fring(a, &format!("i:{}", x.slug()), z(14.0), app_row(a, icon(a, &x.icon, &x.name, JADE, z(56.0)), x.name.clone(), false, line, end.into(), Msg::One(M::OpenHub(x.slug())), None, false)));
     }
     // the ones that are Flatpaks too
     let both: Vec<&FlatApp> = list.iter().take(30).filter_map(|h| a.one.flat_pop.iter().find(|f| f.name.eq_ignore_ascii_case(&h.name))).take(3).collect();
@@ -1211,7 +1410,27 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         t("• It's checked against what its maker published (their checksum) before it's saved.", f(16.0), tn.muted),
         t("• It comes straight from its maker; Hearth doesn't change it.", f(16.0), tn.muted),
     ].spacing(z(10.0)).into()));
-    column![head, gap(1.0, z(26.0)), bx, gap(1.0, z(18.0)), filters, gap(1.0, z(22.0)), row![container(rows).width(Length::FillPortion(17)), container(side).width(Length::FillPortion(7))].spacing(z(30.0))].into()
+    let mut top = column![head].spacing(z(18.0));
+    if let Some(f) = &a.one.local {
+        let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        top = top.push(
+            container(row![ui::glyph(G::Folder, JADE, z(22.0), 1.8), column![tm(format!("Keep {name} in your Applications folder?"), f(18.0), tn.text), t("It's copied there (the file you opened stays), added to your apps and, if that's on, to Game Mode. It isn't sandboxed.", f(15.0), tn.muted)].spacing(2.0).width(Length::Fill), get_btn(JADE, "Keep it", false, Some(Msg::One(M::LocalKeep))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::One(M::LocalNo)))].spacing(z(16.0)).align_y(iced::Center))
+                .padding(z(22.0))
+                .style(look::bx(Pal::a(JADE, 0.08), z(16.0), Some((Pal::a(JADE, 0.45), 1.0)))),
+        );
+    }
+    column![top, gap(1.0, z(26.0)), bx, gap(1.0, z(18.0)), filters, gap(1.0, z(22.0)), row![container(rows).width(Length::FillPortion(17)), container(side).width(Length::FillPortion(7))].spacing(z(30.0))].into()
+}
+
+fn source_off<'a>(a: &App, title_: &'static str, why: &'static str, key: &'static str) -> E<'a, Msg> {
+    let tn = tone(&a.p);
+    column![
+        title(title_, f(80.0), tn.text),
+        t(why, f(19.0), tn.muted),
+        row![get_btn(EMBER, "Turn it on", false, Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(true))))), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].spacing(z(12.0)),
+    ]
+    .spacing(z(18.0))
+    .into()
 }
 
 // ------------------------------------------------------------------ 5. An AppImage's page
@@ -1273,7 +1492,10 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
     } else {
         column![t("It's downloaded from its maker's website.", f(16.0), tn.muted), get_btn(JADE, "Open its website", false, Some(Msg::One(M::OpenUrl(x.download.clone()))))].spacing(z(10.0)).into()
     };
-    let mut gc = column![get].spacing(z(12.0));
+    let mut gc = column![fring(a, "get", z(9.0), get)].spacing(z(12.0));
+    if a.one.ask.as_deref() == Some(slug) {
+        gc = gc.push(column![t("Its maker didn't publish a checksum, so Hearth can't check this download against what they made. Get it anyway?", f(15.0), look::WARN), row![get_btn(JADE, "Get it anyway", false, Some(Msg::One(M::HubGetAnyway(slug.to_string())))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::Back))].spacing(z(10.0))].spacing(z(10.0)));
+    }
     if let Some(Err(e)) = a.one.done.get(&key) {
         gc = gc.push(row![t(e.clone(), f(15.0), look::BAD).width(Length::Fill), look::btn(&p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::HubGet(slug.to_string()))))].spacing(z(10.0)).align_y(iced::Center));
     }
@@ -1289,7 +1511,7 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
         step(1, "Downloaded from its maker"),
         step(2, "Checked against its maker's checksum"),
         step(3, "Saved in your Applications folder"),
-        step(4, "Added to your apps, the menu and Game Mode"),
+        step(4, &a.one.game_mode.get(slug).map(|g| format!("Added to your apps and the menu; {}", g.to_lowercase())).unwrap_or_else(|| if a.one.prefs.appimage_game_mode { "Added to your apps, the menu and Game Mode".to_string() } else { "Added to your apps and the menu".to_string() })),
     ]
     .spacing(z(12.0));
     let ver = pick.and_then(|p| p.as_ref()).map(|p| p.version.clone()).unwrap_or_else(|| "—".into());
@@ -1347,8 +1569,8 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
         container(c).width(Length::FillPortion(1)).into()
     };
     let hs: Vec<E<Msg>> = hearth.iter().take(8).map(|e| app_row(a, hearth_icon(e, z(48.0)), e.name.clone(), false, e.card.clone(), hearth_action(a, e), Msg::OpenApp(e.id.clone()), None, false)).collect();
-    let fs: Vec<E<Msg>> = flat.iter().take(8).map(|x| app_row(a, icon(a, &x.icon, &x.name, COBALT, z(48.0)), x.name.clone(), x.verified, x.summary.clone(), flat_action(a, &x.id), Msg::One(M::OpenFlat(x.id.clone())), None, false)).collect();
-    let is: Vec<E<Msg>> = hubs.iter().take(8).map(|x| app_row(a, icon(a, &x.icon, &x.name, JADE, z(48.0)), x.name.clone(), false, x.summary.clone(), hub_action(a, x), Msg::One(M::OpenHub(x.slug())), None, false)).collect();
+    let fs: Vec<E<Msg>> = flat.iter().take(8).map(|x| fring(a, &format!("f:{}", x.id), z(14.0), app_row(a, icon(a, &x.icon, &x.name, COBALT, z(48.0)), x.name.clone(), x.verified, x.summary.clone(), flat_action(a, &x.id), Msg::One(M::OpenFlat(x.id.clone())), None, false))).collect();
+    let is: Vec<E<Msg>> = hubs.iter().take(8).map(|x| fring(a, &format!("i:{}", x.slug()), z(14.0), app_row(a, icon(a, &x.icon, &x.name, JADE, z(48.0)), x.name.clone(), false, x.summary.clone(), hub_action(a, x), Msg::One(M::OpenHub(x.slug())), None, false))).collect();
     let cols: E<Msg> = match f_ {
         "hearth" => colm(Src::Hearth, hearth.len(), hs, "Nothing else from Hearth matches"),
         "flat" => colm(Src::Flat, flat.len(), fs, "Nothing on Flathub matches"),
@@ -1383,7 +1605,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         Space::new().width(Length::Fill),
         look::btn(&p, "Check now", look::B::Normal, false, false, Some(Msg::One(M::CheckNow))),
         gap(z(12.0), 1.0),
-        get_btn(EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything))),
+        fring(a, "update-all", z(9.0), get_btn(EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
     ]
     .align_y(iced::Center);
     let lf = a.one.lib_filter.as_str();
@@ -1411,7 +1633,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
             rows = rows.push(line(Src::Hearth, e.name.clone(), format!("Hearth part, {}", part.version), upd_btn(Some(Msg::PartUpdate(e.id.clone())))));
         }
         for u in &flat_apps {
-            let end = flat_action(a, &u.id);
+            let end = fring(a, &format!("up:{}", u.id), z(14.0), flat_action(a, &u.id));
             rows = rows.push(line(Src::Flat, flat_name(a, &u.id), format!("to {}{}", if u.version.is_empty() { "the newest" } else { u.version.as_str() }, if u.size.is_empty() { String::new() } else { format!(", {}", u.size) }), end));
         }
         if !flat_shared.is_empty() {
@@ -1517,4 +1739,285 @@ mod tests {
         assert!(plain_error("error: Not authorized").contains("admin password"));
         assert!(plain_error("Could not resolve host: dl.flathub.org").contains("couldn't reach Flathub"));
     }
+}
+
+// ------------------------------------------------------------------ 8. Store settings
+
+fn set_row<'a>(a: &App, g: G, title_: &str, sub: String, end: E<'a, Msg>, last: bool) -> E<'a, Msg> {
+    let tn = tone(&a.p);
+    let r = container(row![container(ui::glyph(g, tn.text, z(20.0), 1.6)).center_x(Length::Fixed(z(34.0))), column![tm(title_.to_string(), f(19.0), tn.text), t(sub, f(16.0), tn.muted)].spacing(z(3.0)).width(Length::Fill), end].spacing(z(18.0)).align_y(iced::Center))
+        .padding(look::pad(z(16.0), z(24.0), z(16.0), z(22.0)));
+    if last { r.into() } else { column![r, ui::hline(tn.line)].into() }
+}
+
+fn set_group<'a>(a: &App, title_: &str, rows: Vec<E<'a, Msg>>) -> E<'a, Msg> {
+    let tn = tone(&a.p);
+    let mut c = Column::new();
+    for r in rows {
+        c = c.push(r);
+    }
+    column![container(tm(title_.to_string(), f(17.0), Pal::mix(tn.text, tn.muted, 0.35))).padding(look::pad(0.0, 0.0, 0.0, z(4.0))), container(c).width(Length::Fill).style(look::bx(Pal::a(Color::WHITE, 0.03), z(18.0), Some((tn.line, 1.0))))].spacing(z(12.0)).into()
+}
+
+fn sw<'a>(a: &App, on: bool, col: Color, key: &'static str) -> E<'a, Msg> {
+    let k = z(22.0);
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(look::bx(if on { Color::from_rgb8(0x14, 0x16, 0x1c) } else { Color::from_rgb8(0xd9, 0xdb, 0xdf) }, k / 2.0, None));
+    let inner: E<'a, Msg> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
+    fring(a, &format!("set:{key}"), z(16.0), click(container(inner).padding(z(5.0)).width(Length::Fixed(z(56.0))).height(Length::Fixed(z(32.0))).style(look::bx(if on { col } else { Color::from_rgb8(0x3a, 0x3f, 0x4a) }, z(16.0), None)), Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(!on))))))
+}
+
+fn chooser<'a>(a: &App, label: String, m: Msg) -> E<'a, Msg> {
+    let tn = tone(&a.p);
+    click(container(row![tb(label, f(17.0), tn.text), t("▾", f(14.0), tn.text)].spacing(z(6.0))).padding(look::pad(z(8.0), z(16.0), z(8.0), z(16.0))).style(look::bx(Pal::a(Color::WHITE, 0.05), z(8.0), Some((tn.line, 1.0)))), Some(m))
+}
+
+fn link_chip<'a>(label: &str) -> E<'a, Msg> {
+    container(row![ui::glyph(G::Link, JADE, z(14.0), 1.6), tm(label.to_string(), f(16.0), JADE)].spacing(z(8.0)).align_y(iced::Center)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(look::bx(Pal::a(JADE, 0.08), z(14.0), None)).into()
+}
+
+pub fn settings(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    let s = &a.one.prefs;
+    let sources = set_group(a, "Where apps come from", vec![
+        set_row(a, G::Store, "Hearth", "Hearth itself updates from here, so it's always on".into(), look::chip(&p, "Always on", Chip::Ok), false),
+        set_row(a, G::Store, "Flathub", if a.one.flat_pop.is_empty() { "Over 3,000 Flatpaks".into() } else { "Over 3,000 Flatpaks".into() }, sw(a, s.flathub, COBALT, "flathub"), false),
+        set_row(a, G::Store, "Flathub test versions", "An app's next version, when you pick it on its page".into(), sw(a, s.flathub_test, COBALT, "flathubTest"), false),
+        set_row(a, G::Search, "AppImageHub", "Searched online when you look for an AppImage".into(), sw(a, s.appimagehub, JADE, "appimagehub"), false),
+        set_row(a, G::Shield, "Only show verified Flatpaks", "Apps whose makers Flathub has checked".into(), sw(a, s.verified_only, COBALT, "verifiedOnly"), true),
+    ]);
+    let only = column![
+        container(tm("The only store on this PC", f(17.0), Pal::mix(tn.text, tn.muted, 0.35))).padding(look::pad(0.0, 0.0, 0.0, z(4.0))),
+        container(column![
+            t("Everything you install and update goes through here. Other app stores aren't on Hearth, and these open in the Hearth Store:", f(18.0), Pal::mix(tn.text, tn.muted, 0.2)),
+            row![link_chip("flathub.org links"), link_chip(".flatpakref files"), link_chip(".AppImage files"), link_chip("appimage.github.io links")].spacing(z(10.0)),
+            t("A link pasted into the search at the top opens its app here too.", f(14.0), tn.muted),
+        ].spacing(z(18.0)))
+        .padding(z(28.0))
+        .width(Length::Fill)
+        .style(look::bx(Pal::a(Color::WHITE, 0.03), z(18.0), Some((tn.line, 1.0)))),
+    ]
+    .spacing(z(12.0));
+    let every = match s.check_hours { 0 => "Only when it opens".to_string(), 1 => "Every hour".into(), 24 => "Once a day".into(), h => format!("Every {h} hours") };
+    let updates = set_group(a, "Updates", vec![
+        set_row(a, G::Update, "Look for updates", "When the Store opens, and then".into(), chooser(a, every, Msg::One(M::CheckEvery)), false),
+        set_row(a, G::Down, "Update Flatpaks by themselves", if s.auto_flatpak { "On: never while you play".into() } else { "Off: they wait for you to press Update".into() }, sw(a, s.auto_flatpak, COBALT, "autoFlatpak"), false),
+        set_row(a, G::Down, "Update AppImages by themselves", if s.auto_appimage { "On: never while you play".into() } else { "Off: they wait for you to press Update".into() }, sw(a, s.auto_appimage, JADE, "autoAppImage"), false),
+        set_row(a, G::Close, "Clear out unused shared parts", "After each update".into(), sw(a, s.clear_unused, COBALT, "clearUnused"), true),
+    ]);
+    let dir = if s.appimage_dir.is_empty() { "Applications, in your home folder".to_string() } else { hearth_store::paths::tilde(std::path::Path::new(&s.appimage_dir)) };
+    let images = set_group(a, "AppImages", vec![
+        set_row(a, G::Folder, "Keep them in", dir, look::btn(&p, "Change", look::B::Normal, false, false, Some(Msg::One(M::HubDir))), false),
+        set_row(a, G::Pad, "Put them in Game Mode", "As non-Steam games, with their icon".into(), sw(a, s.appimage_game_mode, JADE, "appimageGameMode"), false),
+        set_row(a, G::Shield, "Ask before running one that isn't signed", "You choose each time (asked before it's got, when its maker published no checksum)".into(), sw(a, s.ask_unchecked, JADE, "askUnchecked"), true),
+    ]);
+    let flats = set_group(a, "Flatpaks", vec![set_row(a, G::Cog, "Install for", "Just you, or everyone on this PC (asks for the admin password)".into(), fring(a, "set:installForEveryone", z(8.0), chooser(a, if s.everyone { "Everyone".into() } else { "Just me".into() }, Msg::One(M::SetSource("installForEveryone", serde_json::Value::Bool(!s.everyone))))), true)]);
+    // Hearth's own apps' settings, as they were (nothing lost)
+    let hearth = set_group(a, "Hearth apps", vec![
+        set_row(a, G::Clock, "Look for updates every day", "Once a day in the background, and tells you when some are ready".into(), look::switch(&p, a.prefs.daily, false, Some(Msg::SetDaily(!a.prefs.daily))), false),
+        set_row(a, G::Grid, "Install updates by themselves", "Only Hearth parts and apps that update themselves anyway; never while you play".into(), look::switch(&p, a.prefs.auto, false, Some(Msg::SetFlag("auto", !a.prefs.auto))), false),
+        set_row(a, G::Pulse, "Get test versions", "Test versions (marked TEST) with Get and Remove; your usual version always stays".into(), look::switch(&p, a.prefs.test, false, Some(Msg::SetFlag("test", !a.prefs.test))), false),
+        set_row(a, G::Folder, "Where Hearth apps go", hearth_store::paths::tilde(&hearth_store::paths::apps()), look::btn(&p, if a.moving { "Moving…" } else { "Change…" }, look::B::Normal, false, false, (!a.moving).then_some(Msg::AppsDir)), true),
+    ]);
+    let mut left = column![sources, gap(1.0, z(14.0)), only, gap(1.0, z(14.0)), hearth].spacing(z(14.0));
+    if s.unreadable || a.prefs.unreadable {
+        left = left.push(t("The Store's settings file couldn't be read, so nothing is written over it (it's left for you to look at).", f(15.0), look::BAD));
+    }
+    let right = column![updates, gap(1.0, z(14.0)), images, gap(1.0, z(14.0)), flats].spacing(z(14.0));
+    column![title("Store settings", f(72.0), tn.text), gap(1.0, z(26.0)), row![container(left).width(Length::FillPortion(1)), container(right).width(Length::FillPortion(1))].spacing(z(30.0))].into()
+}
+
+// ------------------------------------------------------------------ 9. With a controller
+
+/// The focus ring in the colour of where you are (mockup store-9), with a margin kept so nothing moves.
+fn fring<'a>(a: &App, id: &str, r: f32, inner: E<'a, Msg>) -> E<'a, Msg> {
+    let on = a.pad && a.focus == id;
+    let col = here_src(a).colour();
+    let e: E<'a, Msg> = container(inner)
+        .padding(z(5.0))
+        .style(move |_: &Theme| container::Style { border: Border { color: if on { col } else { Color::TRANSPARENT }, width: 3.0, radius: (r + z(5.0)).into() }, ..container::Style::default() })
+        .into();
+    if on { hearth_ui::follow::focused(e) } else { e }
+}
+
+fn tg(id: String, row: u16, enter: Option<Msg>) -> view::Target {
+    view::Target { id, row, enter }
+}
+
+/// What the controller moves between on the new pages, row by row, and what A does on each.
+pub fn targets(a: &App) -> Vec<view::Target> {
+    let mut v = Vec::new();
+    match &a.page {
+        Page::Home => {
+            v.push(tg("big-search".into(), 0, Some(Msg::One(M::FindGo))));
+            let hs = home_hearth(a);
+            let hubs = home_hub(a);
+            for i in 0..3 {
+                if let Some(e) = hs.get(i) {
+                    v.push(tg(format!("h:{}", e.id), 1 + i as u16, Some(Msg::OpenApp(e.id.clone()))));
+                }
+                if let Some(x) = a.one.flat_pop.get(i) {
+                    v.push(tg(format!("f:{}", x.id), 1 + i as u16, Some(Msg::One(M::OpenFlat(x.id.clone())))));
+                }
+                if let Some(x) = hubs.get(i) {
+                    v.push(tg(format!("i:{}", x.slug()), 1 + i as u16, Some(Msg::One(M::OpenHub(x.slug())))));
+                }
+            }
+        }
+        Page::Flatpak => {
+            v.push(tg("cat:Everything".into(), 0, Some(Msg::One(M::FlatCat("Everything".into())))));
+            for (n, _) in fh::CATEGORIES {
+                v.push(tg(format!("cat:{n}"), 0, Some(Msg::One(M::FlatCat(n.to_string())))));
+            }
+            for (i, x) in flat_list(a).iter().take(12).enumerate() {
+                let enter = if a.one.flat_have.iter().any(|h| h.id == x.id) && !a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::OpenFlat(x.id.clone())) } else if a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::FlatUpdate(Some(x.id.clone()))) } else { Msg::One(M::FlatGet(x.id.clone())) };
+                v.push(tg(format!("fp:{}", x.id), 1 + (i / 4) as u16, Some(enter)));
+            }
+        }
+        Page::FlatApp(id) => {
+            v.push(tg("get".into(), 0, Some(if a.one.flat_have.iter().any(|h| h.id == *id) { Msg::One(M::FlatOpen(id.clone())) } else { Msg::One(M::FlatGet(id.clone())) })));
+            v.push(tg("scope".into(), 0, Some(Msg::One(M::ScopeMenu))));
+            v.push(tg("reach".into(), 1, Some(Msg::One(M::ReachEdit))));
+        }
+        Page::AppImage => {
+            for (i, x) in hub_filtered(a).iter().take(30).enumerate() {
+                v.push(tg(format!("i:{}", x.slug()), i as u16, Some(Msg::One(M::OpenHub(x.slug())))));
+            }
+        }
+        Page::HubApp(slug) => v.push(tg("get".into(), 0, Some(Msg::One(M::HubGet(slug.clone()))))),
+        Page::Find(w) => {
+            for (i, x) in a.one.flat_found.iter().take(8).enumerate() {
+                v.push(tg(format!("f:{}", x.id), i as u16, Some(Msg::One(M::OpenFlat(x.id.clone())))));
+            }
+            for (i, x) in hub::search(&a.one.hub, w).iter().take(8).enumerate() {
+                v.push(tg(format!("i:{}", x.slug()), i as u16, Some(Msg::One(M::OpenHub(x.slug())))));
+            }
+        }
+        Page::Library => {
+            v.push(tg("update-all".into(), 0, Some(Msg::One(M::UpdateEverything))));
+            for (i, u) in a.one.flat_ups.iter().filter(|u| !u.shared).enumerate() {
+                v.push(tg(format!("up:{}", u.id), 1 + i as u16, Some(Msg::One(M::FlatUpdate(Some(u.id.clone()))))));
+            }
+        }
+        Page::Settings => {
+            for (i, k) in ["flathub", "flathubTest", "appimagehub", "verifiedOnly", "autoFlatpak", "autoAppImage", "clearUnused", "appimageGameMode", "askUnchecked", "installForEveryone"].iter().enumerate() {
+                let on = setting_on(&a.one.prefs, k);
+                v.push(tg(format!("set:{k}"), i as u16, Some(Msg::One(M::SetSource(k, serde_json::Value::Bool(!on))))));
+            }
+        }
+        _ => {}
+    }
+    v
+}
+
+fn setting_on(s: &hearth_store::prefs::Sources, k: &str) -> bool {
+    match k {
+        "flathub" => s.flathub,
+        "flathubTest" => s.flathub_test,
+        "appimagehub" => s.appimagehub,
+        "verifiedOnly" => s.verified_only,
+        "autoFlatpak" => s.auto_flatpak,
+        "autoAppImage" => s.auto_appimage,
+        "clearUnused" => s.clear_unused,
+        "appimageGameMode" => s.appimage_game_mode,
+        "askUnchecked" => s.ask_unchecked,
+        "installForEveryone" => s.everyone,
+        _ => false,
+    }
+}
+
+/// Is this one of the new window's pages (the controller view draws them its own way)?
+pub fn is_one_page(p: &Page) -> bool {
+    matches!(p, Page::Home | Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Library | Page::Settings)
+}
+
+/// X on a card: its page (About it); elsewhere Update all.
+pub fn x_action(a: &App) -> Option<Msg> {
+    if let Some(id) = a.focus.strip_prefix("fp:").or_else(|| a.focus.strip_prefix("f:")) {
+        return Some(Msg::One(M::OpenFlat(id.to_string())));
+    }
+    if let Some(s) = a.focus.strip_prefix("i:") {
+        return Some(Msg::One(M::OpenHub(s.to_string())));
+    }
+    None
+}
+
+/// LB / RB: Everything, Hearth, Flatpak, AppImage.
+pub fn src_step(a: &App, d: i32) -> Msg {
+    let all = [Src::All, Src::Hearth, Src::Flat, Src::Image];
+    let i = all.iter().position(|s| *s == here_src(a)).unwrap_or(0) as i32;
+    Msg::One(M::Src(all[((i + d).rem_euclid(4)) as usize]))
+}
+
+/// The controller view: the same top bar, the page drawn for a TV (the Flatpak page as big cards, four to a row),
+/// and the buttons along the bottom.
+pub fn pad_frame(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    let body: E<Msg> = match &a.page {
+        Page::Flatpak => flatpak_pad(a),
+        Page::Settings => settings(a),
+        Page::Library => library(a),
+        Page::FlatApp(id) => flat_app(a, id),
+        Page::AppImage => appimage(a),
+        Page::HubApp(s) => hub_app(a, s),
+        Page::Find(w) => find(a, w),
+        _ => home(a),
+    };
+    let first = match &a.page {
+        Page::Flatpak | Page::Home => "Get",
+        Page::Settings => "Toggle",
+        Page::Library => "Update",
+        _ => "Select",
+    };
+    let hints = look::hints(&p, vec![look::hint(&p, "A", first), look::hint(&p, "B", "Back"), look::hint(&p, "X", "About it"), look::hint(&p, "Y", "Search")], vec![look::hint2(&p, "LB", "RB", "Everything, Hearth, Flatpak, AppImage")]);
+    let col = here_src(a).colour();
+    let page = scrollable(container(body).padding(look::pad(z(20.0), z(56.0), z(40.0), z(56.0))).width(Length::Fill)).height(Length::Fill);
+    container(with_glow(col, column![top_bar(a), page, hints].into())).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
+}
+
+fn flatpak_pad(a: &App) -> E<'_, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    if !a.one.prefs.flathub {
+        return source_off(a, "Flatpak", "Flathub is off in Store settings, so no Flatpaks are shown or looked up.", "flathub");
+    }
+    let cur = if a.one.flat_cat.is_empty() { "Everything" } else { a.one.flat_cat.as_str() };
+    let mut head = Row::new().spacing(z(12.0)).align_y(iced::Center).push(title("Flatpak", f(72.0), tn.text)).push(gap(z(30.0), 1.0));
+    for n in std::iter::once("Everything").chain(fh::CATEGORIES.iter().map(|(n, _)| *n)) {
+        let on = cur == n;
+        let c = container(tm(n.to_string(), f(20.0), if on { INK } else { Pal::mix(tn.text, tn.muted, 0.2) })).padding(look::pad(z(12.0), z(24.0), z(12.0), z(24.0))).style(look::bx(if on { Color::from_rgb8(0xf2, 0xee, 0xe8) } else { Pal::a(Color::WHITE, 0.04) }, z(26.0), Some((tn.line, 1.0))));
+        head = head.push(fring(a, &format!("cat:{n}"), z(26.0), click(c, Some(Msg::One(M::FlatCat(n.to_string()))))));
+    }
+    let list = flat_list(a);
+    let mut grid = Column::new().spacing(z(22.0));
+    for chunk in list.iter().take(12).collect::<Vec<_>>().chunks(4) {
+        let mut r = Row::new().spacing(z(22.0));
+        for x in chunk {
+            let action: E<Msg> = if let Some(w) = a.one.work.iter().find(|(k, _)| k.ends_with(&format!(":{}", x.id))).map(|(_, w)| w) {
+                working(&p, w)
+            } else if a.one.flat_ups.iter().any(|u| u.id == x.id) {
+                container(tb("Update ready", f(16.0), INK)).padding(look::pad(z(8.0), z(18.0), z(8.0), z(18.0))).style(look::bx(EMBER, z(8.0), None)).into()
+            } else if a.one.flat_have.iter().any(|h| h.id == x.id) {
+                installed_chip(&p)
+            } else if a.focus == format!("fp:{}", x.id) {
+                get_btn(COBALT, "Get", false, Some(Msg::One(M::FlatGet(x.id.clone()))))
+            } else {
+                look::btn(&p, "Get", look::B::Normal, false, false, Some(Msg::One(M::FlatGet(x.id.clone()))))
+            };
+            let card = container(column![icon(a, &x.icon, &x.name, COBALT, z(116.0)), gap(1.0, z(14.0)), title2(x.name.clone(), f(30.0), tn.text), t1(x.summary.clone(), f(17.0), tn.muted), gap(1.0, z(8.0)), action].spacing(z(4.0)))
+                .padding(z(30.0))
+                .width(Length::Fill)
+                .style(look::bx(if a.focus == format!("fp:{}", x.id) { Pal::mix(tn.card, COBALT, 0.12) } else { tn.card }, z(22.0), Some((tn.line, 1.0))));
+            r = r.push(container(fring(a, &format!("fp:{}", x.id), z(22.0), click(card, Some(Msg::One(M::OpenFlat(x.id.clone())))))).width(Length::FillPortion(1)));
+        }
+        for _ in chunk.len()..4 {
+            r = r.push(Space::new().width(Length::FillPortion(1)));
+        }
+        grid = grid.push(r);
+    }
+    if list.is_empty() {
+        grid = grid.push(t(if a.one.flat_tried { "Flathub couldn't be reached, or nothing matches." } else { "Looking it up on Flathub…" }, f(18.0), tn.muted));
+    }
+    column![head, gap(1.0, z(30.0)), grid].into()
 }

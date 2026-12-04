@@ -274,6 +274,15 @@ pub fn add_remote_cmd(scope: Scope) -> Vec<String> {
 pub fn install_cmd(id: &str, scope: Scope) -> Option<Vec<String>> {
     valid_id(id).then(|| v(&["flatpak", "install", scope.flag(), "-y", "--noninteractive", "flathub", id]))
 }
+/// Flathub's test versions (flathub-beta), only when Store settings › Flathub test versions is on and the person picks
+/// one on its page.
+pub const BETA_REPO: &str = "https://flathub.org/beta-repo/flathub-beta.flatpakrepo";
+pub fn add_beta_cmd(scope: Scope) -> Vec<String> {
+    v(&["flatpak", "remote-add", scope.flag(), "--if-not-exists", "flathub-beta", BETA_REPO])
+}
+pub fn install_beta_cmd(id: &str, scope: Scope) -> Option<Vec<String>> {
+    valid_id(id).then(|| v(&["flatpak", "install", scope.flag(), "-y", "--noninteractive", "flathub-beta", id]))
+}
 pub fn update_cmd(id: Option<&str>, scope: Scope) -> Option<Vec<String>> {
     match id {
         Some(id) if valid_id(id) => Some(v(&["flatpak", "update", scope.flag(), "-y", "--noninteractive", id])),

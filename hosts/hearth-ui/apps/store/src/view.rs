@@ -101,6 +101,10 @@ fn pad_rows(a: &App) -> (Option<(Entry, State)>, Vec<Entry>, Vec<Entry>) {
 
 pub fn targets(a: &App) -> Vec<Target> {
     let mut v = Vec::new();
+    // the new window's Home and Store settings (hearth-store-one-store): their own targets
+    if matches!(a.page, Page::Home | Page::Settings) {
+        return crate::one::targets(a);
+    }
     match &a.page {
         Page::Home if a.pad => {
             let (hero, top, more) = pad_rows(a);
@@ -200,7 +204,7 @@ pub fn targets(a: &App) -> Vec<Target> {
             }
         }
         Page::Apps | Page::Tests | Page::System => {}
-        Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Library => {}
+        Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Library => v.extend(crate::one::targets(a)),
         Page::Repair(_) => {
             v.push(tg("repair-now", 0, Some(Msg::RepairNow)));
             v.push(tg("not-now", 0, Some(Msg::Back)));
@@ -419,6 +423,10 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let tn = tone(&p);
     if a.pad {
+        // the new window's pages have a controller view of their own (hearth-store-one-store/store-9)
+        if crate::one::is_one_page(&a.page) {
+            return ui::edges(overlays(a, crate::one::pad_frame(a)), Msg::Resize);
+        }
         return ui::edges(pad_frame(a), Msg::Resize);
     }
     // The Windows 11 Store's frame (store-win11): the title bar with the search, the rail, the page on its layer
@@ -429,7 +437,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         Page::BuiltIn => w11::parts(a),
         Page::System => w11::system(a),
         Page::Tests => w11::tests(a),
-        Page::Settings => w11::settings(a),
+        Page::Settings => crate::one::settings(a),
         Page::App(id) if a.dlg.is_none() => match a.entry(id) {
             Some(e) if e.test => w11::test_page(a, e),
             Some(e) if e.part.is_none() || e.kind == Kind::Store => w11::app_page(a, e),

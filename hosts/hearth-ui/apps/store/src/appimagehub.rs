@@ -186,9 +186,71 @@ pub fn releases_url(repo: &str) -> Option<String> {
 
 // ------------------------------------------------------------------ on this PC
 
-/// ~/Applications (where AppImages live by custom; Gear Lever and AppImageLauncher use it too).
+/// ~/Applications (where AppImages live by custom; Gear Lever and AppImageLauncher use it too), or the folder picked in
+/// Store settings › AppImages › Keep them in.
 pub fn folder() -> PathBuf {
-    hearth_ui::paths::home().join("Applications")
+    let d = crate::prefs::sources().appimage_dir;
+    if d.is_empty() { hearth_ui::paths::home().join("Applications") } else { PathBuf::from(d) }
+}
+
+/// Where an installed one is (its menu entry says; else the folder it would be in now).
+pub fn installed_file(slug: &str) -> PathBuf {
+    std::fs::read_to_string(desktop_path(slug)).ok()
+        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("Exec=").map(|x| x.trim_end_matches(" %U").trim_matches('"').to_string())))
+        .map(PathBuf::from)
+        .filter(|p| p.extension().map(|e| e == "AppImage").unwrap_or(false))
+        .unwrap_or_else(|| file_for(slug))
+}
+
+/// AppImages waiting to go into Game Mode (Steam was open when they were got): added when the Store next sees Steam
+/// closed. Kept in the Store's own data folder.
+fn waiting_path() -> PathBuf {
+    crate::paths::data().join("hearth/store/appimage-game-mode-waiting.json")
+}
+
+pub fn waiting() -> Vec<String> {
+    std::fs::read(waiting_path()).ok().and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok()).unwrap_or_default()
+}
+
+fn set_waiting(v: &[String]) {
+    let p = waiting_path();
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let _ = crate::files::write_atomic(&p, serde_json::to_string(v).unwrap_or_else(|_| "[]".into()).as_bytes());
+}
+
+/// Puts one in Game Mode now, or keeps it waiting while Steam is open. What happened, in words.
+pub fn to_game_mode(name: &str, slug: &str, file: &Path, icon: &Path) -> String {
+    match hearth_ui::steam_games::add(name, &file.display().to_string(), &icon.display().to_string()) {
+        Ok(hearth_ui::steam_games::Added::Done(_)) => {
+            let mut w = waiting();
+            w.retain(|s| s != slug);
+            set_waiting(&w);
+            "In Game Mode".into()
+        }
+        Ok(hearth_ui::steam_games::Added::Waiting) => {
+            let mut w = waiting();
+            if !w.iter().any(|s| s == slug) {
+                w.push(slug.to_string());
+            }
+            set_waiting(&w);
+            "Goes into Game Mode the next time Steam is closed".into()
+        }
+        Ok(hearth_ui::steam_games::Added::NoSteam) => "Steam isn't on this PC, so it's in your apps only".into(),
+        Err(e) => e,
+    }
+}
+
+/// The ones waiting, now that Steam may be closed (when the Store opens).
+pub fn add_waiting() {
+    for slug in waiting() {
+        let entry = desktop_path(&slug);
+        let Ok(t) = std::fs::read_to_string(&entry) else { continue };
+        let name = t.lines().find_map(|l| l.strip_prefix("Name=")).unwrap_or(&slug).to_string();
+        let icon = t.lines().find_map(|l| l.strip_prefix("Icon=")).unwrap_or("").to_string();
+        let _ = to_game_mode(&name, &slug, &installed_file(&slug), Path::new(&icon));
+    }
 }
 
 pub fn file_for(slug: &str) -> PathBuf {
@@ -259,6 +321,9 @@ pub fn install(app: &HubApp, pick: &Pick, c: &crate::net::Cancel) -> Result<Path
     let _ = std::fs::create_dir_all(entry.parent().unwrap_or(Path::new("/")));
     let tmp = entry.with_extension("desktop.tmp");
     std::fs::write(&tmp, desktop_entry(app, &dest, &icon, &pick.version)).and_then(|_| std::fs::rename(&tmp, &entry)).map_err(|e| e.to_string())?;
+    if crate::prefs::sources().appimage_game_mode {
+        let _ = to_game_mode(&app.name, &slug, &dest, &icon);
+    }
     Ok(dest)
 }
 
@@ -267,8 +332,16 @@ pub fn remove(slug: &str) -> Result<(), String> {
     if slug.is_empty() || slug.contains('/') || slug.contains("..") {
         return Err("Not an app from here".into());
     }
+    let file = installed_file(slug);
+    let name = std::fs::read_to_string(desktop_path(slug)).ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("Name=").map(str::to_string)));
+    if let Some(n) = name {
+        let _ = hearth_ui::steam_games::remove(&n, &file.display().to_string());
+    }
+    let mut w = waiting();
+    w.retain(|s| s != slug);
+    set_waiting(&w);
     let _ = std::fs::remove_file(desktop_path(slug));
-    match std::fs::remove_file(file_for(slug)) {
+    match std::fs::remove_file(file) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),
