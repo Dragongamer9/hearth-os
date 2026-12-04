@@ -77,6 +77,19 @@ class Index(unittest.TestCase):
         db = self.home / '.local/share/hearth/search/index.db'
         self.assertEqual(oct(db.stat().st_mode & 0o777), '0o600')
 
+    def test_a_name_that_isnt_utf8_doesnt_stop_the_index(self):
+        # The owner's PC, Dec 3: one file named with bytes that aren't UTF-8 stopped the whole index (UnicodeEncodeError).
+        odd = os.fsencode(str(self.home / 'Documents')) + b'/budget-\xff\xfe.txt'
+        try:
+            with open(odd, 'wb') as f:
+                f.write(b'x')
+        except OSError:
+            self.skipTest('this file system takes only UTF-8 names')
+        code, res = self.run_h('index')
+        self.assertEqual(code, 0, res)
+        _, hits = self.run_h('query', 'budget')
+        self.assertIn('Budget-2026.ods', self.names(hits))           # the rest is still found
+
     def test_contents_and_gone_files(self):
         self.run_h('prefs-set', stdin='{"contents": true}')
         self.run_h('index')

@@ -354,8 +354,20 @@ def walk(root, skip, skipped=None):
             yield e.path, e.name, d, isdir, st
 
 
+def utf8_ok(s):
+    try:
+        s.encode('utf-8')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def put(db, old, path, name, parent, isdir, st, contents):
-    """One file or folder into the index (new, or changed since it was last seen). Returns 'added' / 'changed'."""
+    """One file or folder into the index (new, or changed since it was last seen). Returns 'added' / 'changed', or
+    'skipped' for a name that isn't UTF-8 (bytes from another system: the index can't hold it, and one such file
+    stopped the whole index on the owner's PC, Dec 3)."""
+    if not utf8_ok(path) or not utf8_ok(name):
+        return 'skipped'
     want_body = contents and not isdir
     body = body_of(path, st.st_size) if want_body else ''
     if old:
@@ -471,10 +483,9 @@ def index(full=False, db_path=DB, pr=None, stop=None, budget=None):
             seen.add(path)
             old = known.get(path)
             if full or not unchanged(old, st, isdir, contents):
-                if put(db, old, path, name, parent, isdir, st, contents) == 'added':
-                    added += 1
-                else:
-                    changed += 1
+                res = put(db, old, path, name, parent, isdir, st, contents)
+                added += res == 'added'
+                changed += res == 'changed'
             if n % 500 == 0:
                 db.commit()
                 time.sleep(0.01)                   # be gentle
