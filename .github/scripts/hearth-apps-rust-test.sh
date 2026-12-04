@@ -196,7 +196,10 @@ for f in "$ROOT"/.github/scripts/hearth-apps-rust-shots.d/*.sh; do
   [ -f "$f" ] || continue
   if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",$(basename "$f" .sh),"; then continue; fi
   echo "$(basename "$f" .sh)" > /tmp/shots-now; t0=$SECONDS
+  ls "$ROOT"/shots/*.png 2>/dev/null | sort > /tmp/shots-before
   . "$f"
+  # an "only" run posts exactly the pictures these files took (their names needn't start with the file's name)
+  [ -n "$ONLY" ] && { ls "$ROOT"/shots/*.png 2>/dev/null | sort | comm -13 /tmp/shots-before - | xargs -r -n1 basename | sed 's/\.png$//' >> "$ROOT/shots/only-list.txt"; }
   echo "$(basename "$f" .sh) $((SECONDS - t0))s" >> /tmp/shots-times
 done
 # How long each pictures file took, in one note (the step has a time limit; a file that hangs shows below).

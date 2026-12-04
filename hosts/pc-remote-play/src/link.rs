@@ -234,6 +234,21 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string(), screen_off: v["screenOff"] == true })
 }
 
+/// Asks Hearth Link to pair your Tailscale devices now (tailnet.now) and gives the Hearth Link id of the one at `addr`
+/// (its MagicDNS name or Tailscale address), when it's a Hearth device and is paired: then remote play needs no PIN.
+pub fn pair_now(addr: &str) -> Option<String> {
+    let v = call("tailnet.now", json!({}), 30).ok()?;
+    paired_id(&v, addr)
+}
+
+/// tailnet.now's answer: the paired id of the device at `addr`.
+pub fn paired_id(v: &Value, addr: &str) -> Option<String> {
+    let host = addr.split('.').next().unwrap_or("").to_lowercase();
+    v["tailnet"].as_array()?.iter()
+        .find(|d| d["host"].as_str() == Some(host.as_str()) || d["ips"].as_array().map(|a| a.iter().any(|x| x.as_str() == Some(addr))).unwrap_or(false))
+        .and_then(|d| d["paired"]["id"].as_str().map(str::to_string))
+}
+
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
 pub fn send_pin(id: &str, pin: &str, from: &str) -> Result<(), String> {
     call("peer.remote.pin", json!({"id": id, "pin": pin, "name": from}), 35).map(|_| ())
@@ -324,6 +339,18 @@ mod tests {
         assert_eq!(s.devices.len(), 2);
         assert!(s.devices[0].online && s.devices[0].can_wake && s.devices[0].relation == "mine");
         assert_eq!(s.devices[1].relation, "family");
+    }
+
+    #[test]
+    fn a_tailscale_only_pc_is_paired_first_not_asked_for_a_pin() {
+        // The owner, Dec 3: "the entire goal is not to type any pins"
+        let v = json!({"tailnet": [
+            {"host": "chris-hearth", "ips": ["100.72.99.97"], "paired": {"id": "nv"}},
+            {"host": "dad-hearth", "ips": ["100.76.68.83"], "paired": {"id": "dad", "relation": "family"}},
+            {"host": "iphone172", "ips": ["100.78.75.63"], "paired": null}]});
+        assert_eq!(paired_id(&v, "dad-hearth.tail1234.ts.net").as_deref(), Some("dad"));
+        assert_eq!(paired_id(&v, "100.72.99.97").as_deref(), Some("nv"));
+        assert_eq!(paired_id(&v, "iphone172.tail1234.ts.net"), None, "no Hearth on it: nothing to pair");
     }
 
     #[test]

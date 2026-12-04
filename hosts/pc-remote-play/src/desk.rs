@@ -377,7 +377,11 @@ fn connecting(a: &App) -> E<'_, Msg> {
         heading(format!("Starting {} on {}", c.game, c.pc), path.to_string()),
         gap(1.0, 28.0),
         step(1, if c.found.is_some() { 0 } else { 1 }, format!("{} {}", if c.found.is_some() { "Found" } else { "Finding" }, c.pc), found_line, None, None),
-        step(2, if c.paired.is_some() { 0 } else if c.found.is_some() { 1 } else { 2 }, "Your own device: no PIN".into(), "Hearth Link knows it's yours (same Tailscale account) and paired the stream by itself".into(), None, None),
+        match &c.pin {
+            // Hearth Link couldn't hand the PIN over (a PC it isn't paired with yet): type it there, once.
+            Some(pin) => step(2, 1, format!("Type {pin} on {}", c.pc), format!("On {}: Settings › Remote play › Type Moonlight's PIN. Once, then never again", c.pc), None, None),
+            None => step(2, if c.paired.is_some() { 0 } else if c.found.is_some() { 1 } else { 2 }, "Your own device: no PIN".into(), "Hearth Link knows it's yours (same Tailscale account) and paired the stream by itself".into(), None, None),
+        },
         step(3, starting, "Starting the game".into(), if c.game == "Desktop" { "Opening the PC's desktop".into() } else { format!("Steam is opening {} on the PC", c.game) }, None, if starting == 1 { Some(progress(c.starting)) } else { None }),
         step(4, if c.picture.is_some() { 0 } else { 2 }, "Picture on".into(), pic, None, None),
         gap(1.0, 14.0),

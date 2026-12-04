@@ -584,6 +584,19 @@
   }
  ],
  "skipped": [
+  {"labwc": "W-A-p", "why": "not needed under KWin: KWin is retired (1.18); labwc's key fills a password (Hearth Passwords)"},
+  {"labwc": "W-C-A-F13", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F14", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F15", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F16", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F17", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F18", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F19", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F20", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F21", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F22", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F23", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
+  {"labwc": "W-C-A-F24", "why": "not needed under KWin: KWin is retired (1.18); labwc's key runs a Hearth Remap step"},
   {"labwc": "W-A-t", "why": "not needed under KWin: keep above others is in KWin's own window menu (Alt+F3) and Firehold on Plasma's Desk bar › Window; labwc's key is for Firehold on labwc's Desk bar (1.16)"},
   {
    "labwc": "W-C-S-F1",
