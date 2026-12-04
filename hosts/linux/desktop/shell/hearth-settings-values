@@ -651,7 +651,36 @@ def r_nonsteam():
     except Exception:
         stores = {}
     off = [k for k, v in stores.items() if v is False]
-    put(nonsteam='on' if not off else ('off' if stores and len(off) == len(stores) else 'on, %d store%s off' % (len(off), '' if len(off) == 1 else 's')))
+    every = len(off) >= len(SYNC_STORES)
+    put(nonsteam='on' if not off else ('off' if every else 'on, %d store%s off' % (len(off), '' if len(off) == 1 else 's')),
+        nonsteam_on='off' if every else 'on')
+
+
+# Hearth Sync's store switches (hosts/decky-hearth-sync main.py STORES' switches and its "other")
+SYNC_STORES = ('epic', 'gog', 'battlenet', 'xbox', 'emu', 'recomps', 'beacon', 'manual', 'ea', 'ubisoft', 'amazon', 'itch',
+               'heroic', 'lutris', 'mods', 'winapps', 'other')
+
+
+def set_nonsteam(on):
+    """Add non-Steam games by themselves (Game Mode, board 4): every Hearth Sync store on, or every one off. Hearth
+    Sync's own settings file, merged (its other settings kept), atomic with a .bak."""
+    f = HOME / 'homebrew/settings/decky-hearth-sync/settings.json'
+    if not (HOME / 'homebrew/plugins').exists():
+        return {'ok': False, 'error': 'Decky Loader isn\'t on this PC: Settings › Game Mode › Steam Game Mode and Decky sets it up.'}
+    try:
+        cur = json.loads(f.read_text()) if f.exists() else {}
+        if not isinstance(cur, dict):
+            raise ValueError
+    except Exception:
+        return {'ok': False, 'error': 'Hearth Sync\'s settings file couldn\'t be read, so nothing was written over it.'}
+    try:
+        sys.path.insert(0, str(HERE))
+        import hearth_settings_io as sio
+        os.makedirs(f.parent, exist_ok=True)
+        sio.merge_json(str(f), {'stores': {} if on else {k: False for k in SYNC_STORES}}, who='you')
+        return {'ok': True, 'error': ''}
+    except Exception as e:
+        return {'ok': False, 'error': str(e)[:200]}
 
 
 def r_accounts():
@@ -976,6 +1005,8 @@ def set_switch(key, on):
     if key in SWITCHES:
         rc, o, e = run(SWITCHES[key](on), 60 if key in ('remote_play', 'vnc') else 10)
         return {'ok': rc == 0, 'error': '' if rc == 0 else (e or o).strip()[:200]}
+    if key == 'nonsteam':
+        return set_nonsteam(on)
     if key == 'zoom':
         r = helper('hearth-access', 'magnifier', 'in' if on else 'off', timeout=6)
         return {'ok': r is not None, 'error': '' if r is not None else 'The magnifier didn\'t start.'}

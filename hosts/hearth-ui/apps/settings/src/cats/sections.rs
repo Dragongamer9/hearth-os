@@ -391,7 +391,7 @@ const SECS: &[Sec] = &[
             ("Steam and Decky", &[
                 r("steam", "Steam Game Mode and Decky", "Plugins, Hearth Sync, Hearth Link in Game Mode", V::K("decky")),
                 // Hearth Sync's own choice per store (Epic, GOG, AppImages...), changed on its page
-                r("steam", "Add non-Steam games by themselves", "Epic, GOG and AppImages show in Steam", V::K("nonsteam")),
+                r("steam", "Add non-Steam games by themselves", "Epic, GOG and AppImages show in Steam", V::S("nonsteam_on", "nonsteam")),
             ]),
             ("How games run", &[
                 r("gameperf", "Performance", "Frame limit, power, VRR, tearing", V::K("perf")),
