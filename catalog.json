@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 114,
+  "serial": 115,
   "apps": [
     {
       "id": "command-center",
@@ -1584,14 +1584,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.3/hearth-pc-remote-play-1.18.3.tar.gz",
-        "sha256": "a3a9f809faf4fd8bc4db5b60377b69456be9901eafa1a3ee7c9ec3ae0d17717b",
-        "size": 9601632,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.4/hearth-pc-remote-play-1.18.4.tar.gz",
+        "sha256": "28dab3c4c5ad11f2f4569ef015e42a90312373b294a25180f6b970a254a6b7a5",
+        "size": 9609841,
         "notes": [
-          "A PC that's on shows as on even when its name on Tailscale is different, and it's listed once"
+          "No more PINs for Hearth PCs: a Hearth PC that's only on your Tailscale is paired through Hearth Link first, so its PIN is passed for you. The on-screen PIN is only for a PC with no Hearth on it."
         ]
       },
       "group": "apps",
