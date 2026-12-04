@@ -832,7 +832,7 @@ READERS = {
     'system': [r_pc, r_display, r_sound, r_memory, r_storage, r_desktop, r_time, r_system_more, r_updates],
     'net': [r_wifi, r_tailscale, r_net_more],
     'bt': [r_bt, r_devices],
-    'link': [r_link, r_ai],
+    'link': [r_link, r_ai, r_tailscale],
     'pers': [r_desktop, r_look],
     'apps': [r_apps, r_apps_more, r_parts],
     'gaming': [r_bt, r_gaming],
@@ -841,7 +841,12 @@ READERS = {
     'hs': [r_server, r_hs_more],
     'privacy': [r_privacy, r_privacy_more, r_system_more],
     'a11y': [r_access, r_access_more, r_look],
-    'updates': [r_updates, r_apps_more],
+    'updates': [r_updates, r_apps_more, r_parts],
+    # Hearth's own sections (red flag 24)
+    'time': [r_time, r_system_more],
+    'gamemode': [r_gaming, r_bt, r_memory, r_desktop],
+    'remote': [r_gaming, r_system_more, r_tailscale],
+    'help': [r_updates, r_privacy, r_privacy_more, r_system_more],
 }
 
 

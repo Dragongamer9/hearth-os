@@ -528,7 +528,7 @@ class MantelHandheldPage(unittest.TestCase):
 
     def test_page_is_in_settings_and_quick_access(self):
         app = (SHELL / 'settings-pages.js').read_text()   # Hearth Settings' page registry: Gaming › Handheld
-        self.assertIn('{ id: "handheld", file: "SetHandheld.qml", cat: "gaming"', app)
+        self.assertIn('{ id: "handheld", file: "SetHandheld.qml", cat: "gamemode"', app)  # Game Mode, its own section (red flag 24)
         qml = (SHELL / 'SetHandheld.qml').read_text()
         for w in ('helper: "hearth-hhd"', 'job.run(["page"]', '"apply", key, JSON.stringify(value)', "Handheld Daemon isn't running", 'steamNote'):
             self.assertIn(w, qml)

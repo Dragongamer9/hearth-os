@@ -263,10 +263,20 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool lit: frame.cat.id === modelData.id
+                            // The first of Hearth's own sections has the "Hearth" divider above it (red flag 24).
+                            readonly property bool firstHearth: modelData.group === "hearth" && (index === 0 || Reg.CATEGORIES[index - 1].group !== "hearth")
+                            readonly property int divider: firstHearth ? 30 : 0
                             width: ListView.view.width
-                            height: frame.compact ? 38 : 42
+                            height: (frame.compact ? 38 : 42) + divider
+                            RowLayout {
+                                visible: navItem.firstHearth
+                                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 8; topMargin: 8 }
+                                spacing: 10
+                                Text { text: "Hearth"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                                Rectangle { Layout.fillWidth: true; height: 1; color: SetStyle.tint(Theme.text, 0.12) }
+                            }
                             Rectangle {
-                                anchors.fill: parent
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; top: parent.top; topMargin: navItem.divider }
                                 radius: SetStyle.radius
                                 color: navItem.lit ? SetStyle.card2 : navMouse.containsMouse ? SetStyle.tint(Theme.text, 0.04) : "transparent"
                                 Rectangle { visible: navItem.lit; x: 0; y: 11; width: 3; height: parent.height - 22; radius: 2; color: Theme.accent }

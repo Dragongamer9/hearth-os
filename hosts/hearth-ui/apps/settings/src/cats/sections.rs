@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 /// Not a Settings page: the Hearth Store app (hearth-store-app), Hearth's own apps and parts with their updates.
 pub const STORE: &str = "@store";
 
-pub const PAGES: &[&str] = &["sec-system", "sec-net", "sec-bt", "sec-link", "sec-pers", "sec-apps", "sec-gaming", "sec-accounts", "sec-hs", "sec-privacy", "sec-a11y", "sec-updates"];
+pub const PAGES: &[&str] = &["sec-system", "sec-net", "sec-bt", "sec-link", "sec-pers", "sec-apps", "sec-gaming", "sec-accounts", "sec-hs", "sec-privacy", "sec-a11y", "sec-updates", "sec-time", "sec-gamemode", "sec-remote", "sec-help"];
 
 /// The section page for a category (its id in registry::CATEGORIES), if it has one here.
 pub fn page_for(cat: &str) -> Option<&'static str> {
@@ -82,11 +82,9 @@ const SECS: &[Sec] = &[
                 r("display", "Display", "Brightness, night light, scale, resolution", V::K("display")),
                 r("sound", "Sound", "Speakers, headphones, microphone", V::K("sound")),
                 r("notifications", "Notifications", "Do not disturb, each app, history", V::K("notifications")),
-                r("couch-desk-away", "Couch, Desk and Away", "Each screen's mode", V::K("couch")),
             ]),
             ("Power and storage", &[
                 r("power", "Power & battery", "Screen off, sleep, power button", V::K("power")),
-                r("memory", "Memory", "zram, swap, what closes first", V::K("memory")),
                 r("storage", "Storage", "Space on your drives, clean up", V::K("storage_free")),
                 r("drives", "Drives & folders", "Hearth (C:), drive letters", V::K("drives")),
             ]),
@@ -94,18 +92,10 @@ const SECS: &[Sec] = &[
                 r("startup", "Startup", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
                 r("your-desktop", "Your desktop", "Mantel or Mantel in Rust", V::K("your_desktop")),
                 r("boot", "Boot splash", "While Hearth OS starts", V::K("boot_splash")),
-                // Only on the live USB (the owner, Nov 24: "remove the annouying install hearth os in the settings").
-                r("install", "Install Hearth", "Next to Windows or on its own", V::N),
             ]),
-            ("Language and time", &[
-                r("datetime", "Date & time", "Time zone, 24-hour clock", V::K("datetime")),
-                r("region", "Region & language", "Language, dates, money", V::K("region")),
+            ("Clipboard and search", &[
                 r("clipboard", "Clipboard", "History (Super+V)", V::K("clipboard")),
                 r("search", "Search", "File index, inside documents", V::K("search")),
-            ]),
-            ("Reaching this PC", &[
-                r("remote-desktop", "Remote desktop", "VNC through Tailscale", V::K("vnc")),
-                k("kde-krdp", "Remote desktop (RDP)", "For Windows' Remote Desktop app", V::K("rdp")),
             ]),
             ("About", &[
                 r("about", "About", "Version, parts and name", V::K("hearth_os")),
@@ -121,8 +111,7 @@ const SECS: &[Sec] = &[
         cols: 2,
         cards: &[
             ("Wi-Fi", &[]),
-            ("Private and away", &[
-                r("hs-tailscale", "Tailscale", "Your devices from anywhere, privately", V::K("tailscale")),
+            ("Private", &[
                 r("vpn", "VPN", "WireGuard, OpenVPN, IPsec and more", V::K("vpn")),
                 r("hotspot", "Mobile hotspot", "Share this PC's internet", V::K("hotspot")),
                 r("proxy", "Proxy", "For apps and browsers", V::K("proxy")),
@@ -155,7 +144,6 @@ const SECS: &[Sec] = &[
             ("Typing and pointing", &[
                 r("keyboard", "Keyboard", "Layouts, on-screen keyboard, shortcuts", V::K("kbd_layout")),
                 r("mouse", "Mouse & touchpad", "Speed, scrolling, tapping", V::K("mouse")),
-                r("g15", "Logitech G15", "G-keys, its screen, lights", V::K("g15")),
                 k("kde-shortcuts", "Shortcuts", "Every shortcut, Hearth's and KDE's", V::N),
             ]),
             ("Plugged in", &[
@@ -169,10 +157,13 @@ const SECS: &[Sec] = &[
     },
     Sec {
         id: "link",
-        title: "Hearth Link",
-        line: "Your Hearth devices together: files, AI, games and help, encrypted between them",
+        title: "Your devices",
+        line: "Every device on your Tailscale account, paired with Hearth Link: yours, your family's or a friend's",
         cols: 2,
         cards: &[
+            ("Tailscale", &[
+                r("hs-tailscale", "Tailscale", "Signed in, your devices, pair them by themselves", V::K("tailscale")),
+            ]),
             ("Share between them", &[
                 r("link", "Files", "Drop files on any device", V::K("link_files")),
                 r("ai", "AI", "Share this PC's AI · use another's", V::K("ai_share")),
@@ -224,8 +215,6 @@ const SECS: &[Sec] = &[
         cards: &[
             ("Your apps", &[
                 r("apps", "Installed apps", "Uninstall, move, repair", V::K("apps_n")),
-                r(STORE, "Hearth Store", "Hearth's apps and parts, updates", V::K("parts_ready")),
-                r("store", "App store (Flathub)", "Find and install apps", V::N),
                 r("winapps", "Windows apps", "Programs with Proton", V::K("winapps")),
             ]),
             ("What opens what", &[
@@ -239,7 +228,6 @@ const SECS: &[Sec] = &[
                 r("services", "Background services", "Run in the background for you", V::K("services")),
                 r("app-permissions", "App permissions", "What Flathub apps may reach", V::N),
                 r("kwin-rules", "Window rules", "Where and how windows open", V::K("rules")),
-                r("claude", "Claude", "Claude on this PC", V::N),
             ]),
         ],
         kde: Some(("kde-cddb", "Music CDs (album names, ripping quality)")),
@@ -247,24 +235,15 @@ const SECS: &[Sec] = &[
     Sec {
         id: "gaming",
         title: "Gaming",
-        line: "Game Mode, your stores, controllers and streaming",
-        cols: 3,
+        line: "Your games, their stores and saves",
+        cols: 2,
         cards: &[
-            ("Game Mode", &[
-                r("steam", "Steam Game Mode and Decky", "Big-screen mode, plugins, Hearth Sync", V::K("decky")),
-                r("gameperf", "Performance", "Resolution, refresh, frame limit, HDR", V::K("perf")),
-                r("startup-animation", "Startup animation", "While Game Mode starts", V::K("anim")),
-                r("kwin-games", "Full-screen games & X11 apps", "Tearing, X11 keys, scaling", V::K("tearing")),
-            ]),
             ("Your games", &[
                 r("games", "Games & stores", "Epic, GOG, Xbox, mods", V::K("stores")),
                 r("savedgames", "Saved games", "Backed up and put back (Ludusavi)", V::K("saves")),
                 r("discord", "Discord", "Rich presence, friends joining", V::K("discord")),
             ]),
-            ("Playing", &[
-                r("controller", "Controller", "Mouse, layout, remapping", V::K("controller")),
-                r("remote", "Remote play", "Stream to phone or TV, play another PC", V::K("remote")),
-                r("handheld", "Handheld", "Power limit, fans, lights", V::K("handheld")),
+            ("Controllers", &[
                 k("kde-gamecontroller", "Controllers in KDE", "As a mouse and keyboard", V::N),
             ]),
         ],
@@ -337,8 +316,6 @@ const SECS: &[Sec] = &[
                 r("search", "Search index", "Files Hearth can find", V::K("search")),
             ]),
             ("What leaves this PC", &[
-                r("player-count", "Player count", "Hearth OS's anonymous count", V::S("player_count", "player_count")),
-                r("updates", "Send logs", "Only when you press it", V::N),
                 k("kde-feedback", "KDE user feedback", "Anonymous facts to KDE", V::S("kde_feedback", "kde_feedback")),
             ]),
         ],
@@ -368,8 +345,8 @@ const SECS: &[Sec] = &[
     },
     Sec {
         id: "updates",
-        title: "Updates & recovery",
-        line: "Hearth OS, Debian underneath, Hearth's parts and your apps — and getting back if something goes wrong",
+        title: "Updates",
+        line: "Hearth OS, Debian underneath, Hearth's parts and your apps",
         cols: 3,
         cards: &[
             ("Updates", &[
@@ -384,11 +361,83 @@ const SECS: &[Sec] = &[
                 r(STORE, "Get test versions", "Try new parts before everyone", V::S("test_versions", "test_versions")),
                 k("kde-updates", "App updates (Discover)", "KDE's own reminders", V::K("discover")),
             ]),
-            ("Recovery and help", &[
+        ],
+        kde: None,
+    },
+    // ---- Hearth's own sections (red flag 24; mockups settings-sections-w11)
+    Sec {
+        id: "time",
+        title: "Time & language",
+        line: "The clock, your language, dates and money",
+        cols: 1,
+        cards: &[
+            ("Time & language", &[
+                r("datetime", "Date & time", "Time zone, 24-hour clock", V::K("datetime")),
+                r("region", "Region & language", "Language, dates, money", V::K("region")),
+            ]),
+        ],
+        kde: None,
+    },
+    Sec {
+        id: "gamemode",
+        title: "Game Mode",
+        line: "Steam's Game Mode on this PC: how it starts, its plugins and how games run",
+        cols: 1,
+        cards: &[
+            ("Starting", &[
+                r("startup", "Start this PC in", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
+                r("startup-animation", "Startup animation", "What plays when Game Mode opens", V::K("anim")),
+            ]),
+            ("Steam and Decky", &[
+                r("steam", "Steam Game Mode and Decky", "Plugins, Hearth Sync, Hearth Link in Game Mode", V::K("decky")),
+            ]),
+            ("How games run", &[
+                r("gameperf", "Performance", "Frame limit, power, VRR, tearing", V::K("perf")),
+                r("kwin-games", "Full-screen games & X11 apps", "Tearing, X11 keys, scaling", V::K("tearing")),
+                r("memory", "Graphics memory", "Shared memory for games (Hearth Memory)", V::K("memory")),
+                r("controller", "Controller", "Layout, Steam Input, rumble", V::K("controller")),
+                r("handheld", "Handheld", "Power limit, fans, gyro, lights", V::K("handheld")),
+            ]),
+        ],
+        kde: None,
+    },
+    Sec {
+        id: "remote",
+        title: "Remote play & desktop",
+        line: "Play this PC's games and use its desktop from your other devices, and play theirs from here",
+        cols: 1,
+        cards: &[
+            ("Play this PC from elsewhere", &[
+                r("remote", "Remote play", "Your devices play this PC's games", V::K("remote")),
+            ]),
+            ("Use this PC's desktop", &[
+                r("remote-desktop", "Remote desktop", "See and use this desktop from another PC (VNC through Tailscale)", V::K("vnc")),
+                k("kde-krdp", "Remote desktop (RDP)", "For Windows' Remote Desktop app", V::K("rdp")),
+            ]),
+            ("Play your other PCs from here", &[
+                r("remote", "PC Remote Play", "Your PCs, their games, Wake, quality for home or away", V::K("remote")),
+            ]),
+        ],
+        kde: None,
+    },
+    Sec {
+        id: "help",
+        title: "Help & logs",
+        line: "When something isn't right: send logs, start safely, get Hearth back",
+        cols: 1,
+        cards: &[
+            ("Logs", &[
+                r("backup", "Send logs", "To Dragongamer9, with a note of what happened", V::B("Send", Act::Run(&["nimbus", "--send-logs", "Sent from Settings › Help & logs"]))),
+            ]),
+            ("Getting Hearth back", &[
                 r("updates", "Previous version", "@os_prev_line", V::B("Use it", Act::Go("updates"))),
                 r("backup", "Backup and restore Hearth", "Your settings and looks", V::N),
-                r("backup", "Send logs", "To Dragongamer9 in one press", V::B("Send", Act::Run(&["nimbus", "--send-logs", "Sent from Settings › Updates & recovery"]))),
                 r("backup", "Recovery USB", "Make one for this PC", V::N),
+                // Only on the live USB (the owner, Nov 24: "remove the annouying install hearth os in the settings").
+                r("install", "Install Hearth", "Next to Windows or on its own", V::N),
+            ]),
+            ("Counting players", &[
+                r("player-count", "Player count", "Sends \"one more Hearth PC\", nothing else", V::S("player_count", "player_count")),
             ]),
         ],
         kde: None,

@@ -19,7 +19,9 @@ lines = ['// Written by tools/settings-registry-rs.py from hosts/linux/desktop/s
          'use crate::registry::Page;', '', '#[rustfmt::skip]', 'pub const CATEGORIES: &[(&str, &str, &str)] = &[']
 for c in data['c']:
     lines.append('    (%s, %s, %s),' % (lit(c['id']), lit(c['label']), lit(c['landing'])))
-lines += ['];', '', '#[rustfmt::skip]', 'pub const PAGES: &[Page] = &[']
+lines += ['];', '', '/// The sections under the side list\'s "Hearth" divider (red flag 24): every Hearth feature in its own section.',
+          'pub const HEARTH_CATS: &[&str] = &[%s];' % ', '.join(lit(c['id']) for c in data['c'] if c.get('group') == 'hearth')]
+lines += ['', '#[rustfmt::skip]', 'pub const PAGES: &[Page] = &[']
 # The Rust app's own pages for KDE's System Settings modules (cats/kde.rs; not Mantel's): after Mantel's.
 kde = os.path.join(ROOT, 'hosts/linux/desktop/shell/kde-settings.json')
 if os.path.exists(kde):

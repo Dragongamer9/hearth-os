@@ -4,7 +4,7 @@
 //! its category as "Coming next" and open nothing until it's built. The controller look (layout B) groups the
 //! categories in 8 tabs (TABS, as settings-pages.js), each listing its pages on the left.
 
-pub use crate::pages_list::{CATEGORIES, PAGES};
+pub use crate::pages_list::{CATEGORIES, HEARTH_CATS, PAGES};
 
 #[derive(Debug)]
 pub struct Page {
@@ -43,12 +43,14 @@ pub fn built(id: &str) -> bool {
 /// categories in each (settings-pages.js TABS).
 pub const TABS: &[(&str, &str, &[&str])] = &[
     ("quick", "Quick", &[]),
-    ("system", "System", &["system", "home", "apps", "ai", "updates", "a11y"]),
+    ("system", "System", &["system", "home", "apps", "time", "updates", "a11y"]),
     ("network", "Network", &["net"]),
-    ("devices", "Devices", &["bt", "link"]),
+    ("devices", "Devices", &["bt"]),
     ("gaming", "Gaming", &["gaming"]),
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
+    // Hearth's own sections (red flag 24), and the home server
+    ("hearth", "Hearth", &["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"]),
     ("server", "Server", &["hs"]),
 ];
 
@@ -123,7 +125,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_category_and_page_is_there() {
-        assert_eq!(CATEGORIES.len(), 14);
+        assert_eq!(CATEGORIES.len(), 22);
         for c in CATEGORIES {
             assert!(page(c.2).is_some(), "{} has no landing page {}", c.0, c.2);
         }
@@ -133,6 +135,17 @@ mod tests {
         }
         assert_eq!(resolve("keyboard:osk").map(|r| r.0), Some("keyboard"));
         assert_eq!(chain("sound-apps").iter().map(|p| p.id).collect::<Vec<_>>(), vec!["sound", "sound-apps"]);
+    }
+
+    #[test]
+    fn hearth_features_are_in_their_own_sections() {
+        // Red flag 24 (the owner, Dec 3, 2026): nothing Hearth adds sits inside a standard Windows 11 section.
+        for id in ["memory", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "g15", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
+            let p = page(id).unwrap_or_else(|| panic!("{id} isn't a page"));
+            assert!(HEARTH_CATS.contains(&p.cat), "{id} is in {} (a standard section): it needs its own Hearth section", p.cat);
+        }
+        assert_eq!(&CATEGORIES[..12].iter().map(|c| c.1).collect::<Vec<_>>(), &["Home", "System", "Bluetooth & devices", "Network & internet", "Personalization", "Apps", "Accounts", "Time & language", "Gaming", "Accessibility", "Privacy & security", "Updates"]);
+        assert!(CATEGORIES[12..].iter().all(|c| HEARTH_CATS.contains(&c.0)), "the Hearth sections come after Windows 11's");
     }
 
     #[test]
@@ -146,7 +159,7 @@ mod tests {
 
     #[test]
     fn the_controller_looks_tabs() {
-        assert_eq!(TABS.len(), 8);
+        assert_eq!(TABS.len(), 9);
         // Every category is in one tab.
         for c in CATEGORIES {
             assert_eq!(TABS.iter().filter(|t| t.2.contains(&c.0)).count(), 1, "{}", c.0);

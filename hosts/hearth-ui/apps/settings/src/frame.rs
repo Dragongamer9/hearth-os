@@ -34,6 +34,15 @@ pub fn cat_glyph(id: &str) -> G {
         "hs" => G::Server,
         "privacy" => G::Shield,
         "a11y" => G::Access,
+        "time" => G::Clock,
+        "gamemode" => G::Play,
+        "remote" => G::Display,
+        "ai" => G::Asterisk,
+        "couch" => G::Pad,
+        "memory" => G::Drive,
+        "store" => G::Store,
+        "g15" => G::Keyboard,
+        "help" => G::Help,
         _ => G::Update,
     }
 }
@@ -261,6 +270,15 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     let ring = nav::shown() && !nav::in_page();
     let mut cats = Column::new().spacing(2.0);
     for (i, (id, label, _)) in CATEGORIES.iter().enumerate() {
+        // The "Hearth" divider over the first of Hearth's own sections (red flag 24).
+        if registry::HEARTH_CATS.first() == Some(id) {
+            cats = cats.push(
+                row![t1("Hearth", 12.0, p.muted), container(Space::new()).width(Length::Fill).height(Length::Fixed(1.0)).style(ui::boxed(Pal::a(p.text, 0.12), 0.0, None))]
+                    .spacing(10.0)
+                    .align_y(iced::Center)
+                    .padding(Padding { top: 10.0, right: 8.0, bottom: 4.0, left: 14.0 }),
+            );
+        }
         let on = i == a.cat && a.query.is_empty();
         let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 2.0, None));
         let line = row![mark, glyph(cat_glyph(id), if on { p.accent } else { p.muted }, 18.0, 1.8), t1(*label, 15.0, p.text)].spacing(14.0).align_y(iced::Center);

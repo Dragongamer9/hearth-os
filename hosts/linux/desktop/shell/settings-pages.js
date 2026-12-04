@@ -11,23 +11,40 @@
 // make settings-index.js (the search); hosts/linux/test/test_settings_redesign.py checks both.
 
 var CATEGORIES = [
+    // Windows 11's sections: standard PC settings only (red flag 24, the owner, Dec 3, 2026: "ANYthing we add dosnt
+    // need to be mixed into other setting menus, It Needs Dedicated own section"; mockups settings-sections-w11).
     { id: "home", icon: "home", label: "Home", landing: "home" },
     { id: "system", icon: "display", label: "System", landing: "system" },
-    { id: "net", icon: "wifi", label: "Network & internet", landing: "wifi" },
     { id: "bt", icon: "bt", label: "Bluetooth & devices", landing: "bt" },
-    { id: "link", icon: "desktops", label: "Hearth Link", landing: "link" },
+    { id: "net", icon: "wifi", label: "Network & internet", landing: "wifi" },
     { id: "pers", icon: "palette", label: "Personalization", landing: "appearance" },
     { id: "apps", icon: "store", label: "Apps", landing: "apps-home" },
-    { id: "gaming", icon: "pad", label: "Gaming", landing: "gaming" },
-    { id: "ai", icon: "ai", label: "AI", landing: "ai" },
     { id: "accounts", icon: "user", label: "Accounts", landing: "accounts" },
-    { id: "hs", icon: "server", label: "Home server", landing: "hs-overview" },
-    { id: "privacy", icon: "shield", label: "Privacy & security", landing: "privacy" },
+    { id: "time", icon: "clock", label: "Time & language", landing: "time-language" },
+    { id: "gaming", icon: "pad", label: "Gaming", landing: "gaming" },
     { id: "a11y", icon: "access", label: "Accessibility", landing: "accessibility" },
-    { id: "updates", icon: "update", label: "Updates & recovery", landing: "updates" }
+    { id: "privacy", icon: "shield", label: "Privacy & security", landing: "privacy" },
+    { id: "updates", icon: "update", label: "Updates", landing: "updates" },
+    // Hearth: each Hearth feature in its own section (group "hearth": the side list shows them under a Hearth divider).
+    { id: "gamemode", icon: "gaming", label: "Game Mode", landing: "game-mode", group: "hearth" },
+    { id: "remote", icon: "desktops", label: "Remote play & desktop", landing: "remote-play-desktop", group: "hearth" },
+    { id: "link", icon: "link", label: "Your devices", landing: "link", group: "hearth" },
+    { id: "ai", icon: "ai", label: "AI", landing: "ai", group: "hearth" },
+    { id: "hs", icon: "server", label: "Home server", landing: "hs-overview", group: "hearth" },
+    { id: "couch", icon: "gaming", label: "Couch, Desk and Away", landing: "couch-desk-away", group: "hearth" },
+    { id: "memory", icon: "cpu", label: "Memory", landing: "memory", group: "hearth" },
+    { id: "store", icon: "store", label: "Hearth Store", landing: "store", group: "hearth" },
+    { id: "g15", icon: "kbd", label: "Logitech G15", landing: "g15", group: "hearth" },
+    { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" }
 ];
 
 var PAGES = [
+    // ---- Section front pages for Time & language, Game Mode, Remote play & desktop, Help & logs (red flag 24)
+    { id: "time-language", file: "SetCategory.qml", cat: "time", label: "Time & language", icon: "clock", landing: true },
+    { id: "game-mode", file: "SetCategory.qml", cat: "gamemode", label: "Game Mode", icon: "gaming", landing: true },
+    { id: "remote-play-desktop", file: "SetCategory.qml", cat: "remote", label: "Remote play & desktop", icon: "desktops", landing: true },
+    { id: "help", file: "SetCategory.qml", cat: "help", label: "Help & logs", icon: "info", landing: true },
+
     // ---- Home
     { id: "home", file: "SetHome.qml", cat: "home", label: "Home", icon: "home", words: "device name rename status recommended start", landing: true },
     { id: "quick", file: "SetQuick.qml", cat: "home", parent: "home", label: "Quick", icon: "bolt", desc: "Big tiles for the settings you change most; X picks which", words: "quick tiles pin brightness volume wifi" },
@@ -35,7 +52,7 @@ var PAGES = [
 
     // ---- System
     { id: "system", file: "SetCategory.qml", cat: "system", label: "System", icon: "display", landing: true },
-    { id: "install", file: "SetInstall.qml", cat: "system", label: "Install Hearth", icon: "update", desc: "Put Hearth OS on this PC, next to Windows or on its own", words: "install live usb windows dual boot", old: "Install Hearth", live: true },
+    { id: "install", file: "SetInstall.qml", cat: "help", label: "Install Hearth", icon: "update", desc: "Put Hearth OS on this PC, next to Windows or on its own", words: "install live usb windows dual boot", old: "Install Hearth", live: true },
     { id: "display", file: "SetDisplay.qml", cat: "system", label: "Display", icon: "display", desc: "Brightness, night light, scale, resolution and refresh rate", words: "screen resolution refresh scale monitor brightness night light", old: "Display", status: "display" },
     { id: "sound", file: "SetSound.qml", cat: "system", label: "Sound", icon: "vol", desc: "Volume, speakers and headphones, microphone", words: "volume audio speakers output microphone", old: "Sound" },
     // 1.14, more of KDE's Sound (docs/SETTINGS-MORE-1.14.md)
@@ -48,22 +65,22 @@ var PAGES = [
     { id: "power-profiles", file: "SetPowerProfiles.qml", cat: "system", parent: "power", label: "Plugged in, battery & lid", icon: "batt", desc: "Different times and power mode on battery, and what closing the lid does", words: "ac battery profile lid close laptop docked on battery plugged in power mode" },
     { id: "power-awake", file: "SetPowerAwake.qml", cat: "system", parent: "power", label: "Apps keeping it awake", icon: "sleep", desc: "What's holding the screen on or the PC awake right now", words: "inhibit inhibitors blocking sleep awake screen on caffeine" },
     { id: "battery", file: "SetBattery.qml", cat: "system", parent: "power", label: "Battery health & history", icon: "bolt", desc: "Charge cycles, how much it holds, graphs, your devices' batteries", words: "battery health cycles cycle count capacity wear history graph energy bluetooth mouse controller headphones battery" },
-    { id: "memory", file: "SetMemory.qml", cat: "system", label: "Memory", icon: "cpu", desc: "Compressed memory (zram), keep memory free, the swap file, what closes when memory runs out", words: "ram memory swap zram swappiness swap file pagefile virtual memory oom out of memory freeze compress keep free" },
+    { id: "memory", file: "SetMemory.qml", cat: "memory", label: "Memory", icon: "cpu", desc: "Compressed memory (zram), keep memory free, the swap file, what closes when memory runs out", words: "ram memory swap zram swappiness swap file pagefile virtual memory oom out of memory freeze compress keep free", landing: true },
     { id: "storage", file: "SetStorage.qml", cat: "system", label: "Storage", icon: "drive", desc: "Space on your drives, games by size, clean up", words: "disk space clean games by size move games low space", old: "Storage" },
     { id: "drives", file: "SetDrives.qml", cat: "system", label: "Drives & folders", icon: "drive", desc: "Hearth (C:) with Windows folder names, the address bar, Copy path, drive letters", words: "c: drive letter program files users windows appdata linux folders address bar copy path hearth files explorer" },
     { id: "your-desktop", file: "SetYourDesktop.qml", cat: "system", label: "Your desktop", icon: "desktops", desc: "Mantel or a desktop of your own (console dashboard, icon row and more), and its window manager", words: "build your own desktop console dashboard icon row cockpit cabin notebook 1995 blocks desktop mantel hearth classic kwin labwc window manager kde plasma gnome retired safe start", old: "Desktop" },
     { id: "startup", file: "SetStartup.qml", cat: "system", label: "Startup", icon: "power", desc: "Start in Game Mode, Desktop Mode or Server mode, an optional schedule, and Game Mode on this PC (on or off)", words: "start in boot mode schedule server mode game mode desktop mode turn on turn off game modes off disable game mode" },
     // Firehold on Plasma (the Fedora edition, 1.16, mockup firehold-plasma/05): drawn by the Rust Settings app only.
-    { id: "couch-desk-away", file: "SetCouchDeskAway.qml", cat: "system", label: "Couch, Desk and Away", icon: "gaming", desc: "Each screen's mode: Couch for the controller and the TV, Desk for the mouse, Away when nobody's here", words: "firehold couch desk away mode modes screen tv monitor automatic controller mouse keyboard switch per screen idle" },
-    { id: "couch-away", file: "SetCouchDeskAway.qml", cat: "system", parent: "couch-desk-away", label: "While Away", icon: "moon", desc: "Screens off and the lock while Away, and what keeps going", words: "away screens off lock pin downloads keep going" },
+    { id: "couch-desk-away", file: "SetCouchDeskAway.qml", cat: "couch", label: "Couch, Desk and Away", icon: "gaming", desc: "Each screen's mode: Couch for the controller and the TV, Desk for the mouse, Away when nobody's here", words: "firehold couch desk away mode modes screen tv monitor automatic controller mouse keyboard switch per screen idle", landing: true },
+    { id: "couch-away", file: "SetCouchDeskAway.qml", cat: "couch", parent: "couch-desk-away", label: "While Away", icon: "moon", desc: "Screens off and the lock while Away, and what keeps going", words: "away screens off lock pin downloads keep going" },
     { id: "boot", file: "SetBoot.qml", cat: "system", label: "Boot splash", icon: "sparkle", desc: "The boot splash Hearth OS shows while it starts", words: "boot splash startup plymouth", old: "Boot & startup", props: { part: "splash" } },
-    { id: "remote-desktop", file: "SetRemoteDesktop.qml", cat: "system", label: "Remote desktop", icon: "desktops", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password" },
-    { id: "datetime", file: "SetDateTime.qml", cat: "system", label: "Date & time", icon: "clock", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", old: "Date & time" },
-    { id: "region", file: "SetRegion.qml", cat: "system", label: "Region & language", icon: "globe", desc: "Language, and how dates, numbers, money and measurements are written", words: "language locale formats region country numbers currency money date format measurement metric imperial paper a4 letter translation" },
-    { id: "languages", file: "SetLanguages.qml", cat: "system", parent: "region", label: "Languages in order", icon: "globe", desc: "More than one language: apps try them one after another", words: "languages several order fallback LANGUAGE translations" },
-    { id: "spellcheck", file: "SetSpellcheck.qml", cat: "system", parent: "region", label: "Spell check", icon: "check", desc: "Dictionary, checking as you type, words to leave alone", words: "spell check spelling dictionary hunspell sonnet typo ignore words" },
-    { id: "language-packs", file: "SetLanguagePacks.qml", cat: "system", parent: "region", label: "Translations & dictionaries", icon: "globe", desc: "Download translations and spell check dictionaries for your languages", words: "download translations language pack packs dictionary dictionaries flatpak locale extra languages" },
-    { id: "input-methods", file: "SetInputMethods.qml", cat: "system", parent: "region", label: "Chinese, Japanese & Korean typing", icon: "kbd", desc: "Input methods (fcitx5), off unless you turn them on", words: "fcitx fcitx5 input method ime cjk chinese japanese korean pinyin mozc hangul" },
+    { id: "remote-desktop", file: "SetRemoteDesktop.qml", cat: "remote", label: "Remote desktop", icon: "desktops", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password" },
+    { id: "datetime", file: "SetDateTime.qml", cat: "time", label: "Date & time", icon: "clock", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", old: "Date & time" },
+    { id: "region", file: "SetRegion.qml", cat: "time", label: "Region & language", icon: "globe", desc: "Language, and how dates, numbers, money and measurements are written", words: "language locale formats region country numbers currency money date format measurement metric imperial paper a4 letter translation" },
+    { id: "languages", file: "SetLanguages.qml", cat: "time", parent: "region", label: "Languages in order", icon: "globe", desc: "More than one language: apps try them one after another", words: "languages several order fallback LANGUAGE translations" },
+    { id: "spellcheck", file: "SetSpellcheck.qml", cat: "time", parent: "region", label: "Spell check", icon: "check", desc: "Dictionary, checking as you type, words to leave alone", words: "spell check spelling dictionary hunspell sonnet typo ignore words" },
+    { id: "language-packs", file: "SetLanguagePacks.qml", cat: "time", parent: "region", label: "Translations & dictionaries", icon: "globe", desc: "Download translations and spell check dictionaries for your languages", words: "download translations language pack packs dictionary dictionaries flatpak locale extra languages" },
+    { id: "input-methods", file: "SetInputMethods.qml", cat: "time", parent: "region", label: "Chinese, Japanese & Korean typing", icon: "kbd", desc: "Input methods (fcitx5), off unless you turn them on", words: "fcitx fcitx5 input method ime cjk chinese japanese korean pinyin mozc hangul" },
     { id: "clipboard", file: "SetClipboard.qml", cat: "system", label: "Clipboard", icon: "clipboard", desc: "Clipboard history (Super+V)", words: "copy paste history", old: "Clipboard" },
     { id: "search", file: "SetSearch.qml", cat: "system", label: "Search", icon: "search", desc: "The file index, searching inside documents, and what the app menus' search finds", words: "file index indexing baloo krunner find files contents documents calculator units currency web shortcuts emoji commands" },
     { id: "about", file: "SetAbout.qml", cat: "system", label: "About", icon: "info", desc: "Version, this PC's parts and name", words: "system version hardware name", old: "About", props: { part: "about" } },
@@ -81,7 +98,7 @@ var PAGES = [
 
     // ---- Network & internet (Wi-Fi is the landing, as in the mockup; Tailscale follows it under "Reach your devices from anywhere")
     { id: "wifi", file: "SetWifi.qml", cat: "net", label: "Wi-Fi", icon: "wifi", desc: "Connect to wireless networks", words: "wireless network internet hotspot", old: "Wi-Fi", status: "wifi", landing: true },
-    { id: "hs-tailscale", file: "SetHomeTailscale.qml", cat: "net", label: "Tailscale", icon: "tailscale", desc: "Reach your devices from anywhere, privately", words: "vpn remote away taildrop exit node wake", old: "Home server › Tailscale", status: "tailscale" },
+    { id: "hs-tailscale", file: "SetHomeTailscale.qml", cat: "link", label: "Tailscale", icon: "tailscale", desc: "Reach your devices from anywhere, privately", words: "vpn remote away taildrop exit node wake", old: "Home server › Tailscale", status: "tailscale" },
     { id: "vpn", file: "SetVpn.qml", cat: "net", label: "VPN", icon: "shield", desc: "WireGuard and OpenVPN from their file, IPsec, L2TP, PPTP, OpenConnect, SSTP and Fortinet by hand", words: "vpn wireguard openvpn ovpn conf tunnel private network ipsec strongswan libreswan l2tp pptp openconnect anyconnect globalprotect sstp fortinet forticlient" },
     { id: "hotspot", file: "SetHotspot.qml", cat: "net", label: "Mobile hotspot", icon: "share", desc: "Share this PC's internet with your other devices over Wi-Fi", words: "hotspot tethering share internet access point ap" },
     { id: "proxy", file: "SetProxy.qml", cat: "net", label: "Proxy", icon: "globe", desc: "A proxy for apps and browsers, by hand or from a setup script", words: "proxy http https socks pac wpad automatic manual" },
@@ -106,7 +123,7 @@ var PAGES = [
     { id: "scan-pdf", file: "SetScanPdf.qml", cat: "bt", parent: "printers", label: "Scan to PDF", icon: "file", desc: "Scan several pages into one PDF", words: "scan scanner pdf multi page pages document feeder adf flatbed" },
     { id: "ink-levels", file: "SetInkLevels.qml", cat: "bt", parent: "printers", label: "Ink & toner", icon: "printer", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer" },
     // Logitech G15 (docs/G15.md): one row here; everything else is in its own app (hearth-g15-app).
-    { id: "g15", file: "SetG15.qml", cat: "bt", label: "Logitech G15", icon: "kbd", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard" },
+    { id: "g15", file: "SetG15.qml", cat: "g15", label: "Logitech G15", icon: "kbd", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
     { id: "thunderbolt", file: "SetThunderbolt.qml", cat: "bt", label: "Thunderbolt", icon: "link", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security" },
 
@@ -132,7 +149,7 @@ var PAGES = [
     // ---- Apps
     { id: "apps-home", file: "SetCategory.qml", cat: "apps", label: "Apps", icon: "store", landing: true },
     { id: "apps", file: "SetApps.qml", cat: "apps", label: "Installed apps", icon: "store", desc: "Apps from Debian packages, Flathub and AppImages; uninstall", words: "install uninstall packages deb flatpak appimage", old: "Apps" },
-    { id: "store", file: "SetStore.qml", cat: "apps", label: "App store", icon: "store", desc: "Find and install apps from Flathub, updates and sources", words: "discover flathub flatpak install get apps software center store updates sources remotes reviews ratings screenshots" },
+    { id: "store", file: "SetStore.qml", cat: "store", label: "App store", icon: "store", desc: "Find and install apps from Flathub, updates and sources", words: "discover flathub flatpak install get apps software center store updates sources remotes reviews ratings screenshots", landing: true },
     { id: "winapps", file: "SetWinApps.qml", cat: "apps", label: "Windows apps", icon: "window", desc: "Windows programs (.exe, .msi) with the Proton built into Hearth OS: open, Proton, remove", words: "windows exe msi proton wine dxvk vkd3d ge-proton program installer" },
     { id: "defaults", file: "SetDefaults.qml", cat: "apps", label: "Default apps", icon: "grid", desc: "Which app opens web links, pictures, music and more", words: "default apps browser terminal", old: "Default apps" },
     { id: "file-types", file: "SetFileTypes.qml", cat: "apps", label: "File types", icon: "doc", desc: "Every kind of file, the app it opens in, and its endings", words: "file associations mime types open with extension endings default app" },
@@ -142,21 +159,21 @@ var PAGES = [
     { id: "services", file: "SetServices.qml", cat: "apps", label: "Background services", icon: "gear", desc: "Programs that run in the background for you, and whether they start when you sign in", words: "background services systemd daemons startup autostart user services" },
     { id: "kwin-rules", file: "SetKwinRules.qml", cat: "apps", label: "Window rules", icon: "window", desc: "Make an app's windows open where, how big and how you want", words: "kwin window rules position size desktop keep above no border opacity tearing app class" },
     { id: "browser", file: "SetBrowser.qml", cat: "apps", label: "Web browser", icon: "globe", desc: "Hearth's browser and its settings", words: "web firefox", old: "Web browser" },
-    { id: "claude", file: "SetClaude.qml", cat: "apps", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
+    { id: "claude", file: "SetClaude.qml", cat: "ai", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
 
     // ---- Gaming
     { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "game mode start in steam", landing: true, ownList: true },
     { id: "savedgames", file: "SetSavedGames.qml", cat: "gaming", label: "Saved games", icon: "sync", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games" },
-    { id: "gameperf", file: "SetGamePerf.qml", cat: "gaming", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope" },
-    { id: "steam", file: "SetSteam.qml", cat: "gaming", label: "Steam Game Mode and Decky", icon: "steam", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", old: "Steam Game Mode" },
-    { id: "startup-animation", file: "SetBoot.qml", cat: "gaming", label: "Startup animation", icon: "film", desc: "What Steam Game Mode plays while it starts", words: "boot startup movie animation", old: "Boot & startup", props: { part: "animation" } },
+    { id: "gameperf", file: "SetGamePerf.qml", cat: "gamemode", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope" },
+    { id: "steam", file: "SetSteam.qml", cat: "gamemode", label: "Steam Game Mode and Decky", icon: "steam", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", old: "Steam Game Mode" },
+    { id: "startup-animation", file: "SetBoot.qml", cat: "gamemode", label: "Startup animation", icon: "film", desc: "What Steam Game Mode plays while it starts", words: "boot startup movie animation", old: "Boot & startup", props: { part: "animation" } },
     { id: "games", file: "SetGames.qml", cat: "gaming", label: "Games & stores", icon: "store", desc: "Epic Games, GOG and Xbox accounts, library sources, mods and saves", words: "steam stores library epic gog xbox", old: "Games & stores" },
     // Discord (1.6): replaced Hearth Friends (Matrix); "friends" is its old id
     { id: "discord", file: "SetDiscord.qml", cat: "gaming", label: "Discord", icon: "chat", desc: "Which Discord the bar opens, what you're playing on Discord, friends joining", words: "friends chat invite rich presence playing join dorion matrix", old: "Friends" },
-    { id: "remote", file: "SetRemote.qml", cat: "gaming", label: "Remote play", icon: "play", desc: "Stream this PC's games to your phone or TV, play another PC here, or use this PC from anywhere", words: "moonlight sunshine stream anywhere remote desktop work tailscale", old: "Remote play" },
-    { id: "controller", file: "SetController.qml", cat: "gaming", label: "Controller", icon: "pad", desc: "Controller mouse, button layout, what games see, remapping", words: "gamepad buttons pad", old: "Controller" },
-    { id: "kwin-games", file: "SetKwinGames.qml", cat: "gaming", label: "Full-screen games & X11 apps", icon: "pad", desc: "Tearing in full-screen games, keys X11 apps can see, scaling X11 apps", words: "kwin tearing vsync latency xwayland x11 push to talk eavesdrop scaling blurry" },
-    { id: "handheld", file: "SetHandheld.qml", cat: "gaming", label: "Handheld", icon: "bolt", desc: "Power limit, fans, lights and back buttons (Handheld Daemon)", words: "hhd tdp rgb lights fans", old: "Handheld" },
+    { id: "remote", file: "SetRemote.qml", cat: "remote", label: "Remote play", icon: "play", desc: "Stream this PC's games to your phone or TV, play another PC here, or use this PC from anywhere", words: "moonlight sunshine stream anywhere remote desktop work tailscale", old: "Remote play" },
+    { id: "controller", file: "SetController.qml", cat: "gamemode", label: "Controller", icon: "pad", desc: "Controller mouse, button layout, what games see, remapping", words: "gamepad buttons pad", old: "Controller" },
+    { id: "kwin-games", file: "SetKwinGames.qml", cat: "gamemode", label: "Full-screen games & X11 apps", icon: "pad", desc: "Tearing in full-screen games, keys X11 apps can see, scaling X11 apps", words: "kwin tearing vsync latency xwayland x11 push to talk eavesdrop scaling blurry" },
+    { id: "handheld", file: "SetHandheld.qml", cat: "gamemode", label: "Handheld", icon: "bolt", desc: "Power limit, fans, lights and back buttons (Handheld Daemon)", words: "hhd tdp rgb lights fans", old: "Handheld" },
 
     // ---- Accounts
     // ---- AI (1.18, the owner's approved mockups settings-cleanup ai-1 to ai-4: everything AI in one place; the Rust
@@ -191,7 +208,7 @@ var PAGES = [
 
     // ---- Privacy & security
     { id: "privacy", file: "SetCategory.qml", cat: "privacy", label: "Privacy & security", icon: "shield", landing: true },
-    { id: "player-count", file: "SetAbout.qml", cat: "privacy", label: "Player count", icon: "users", desc: "Hearth OS's anonymous count of running devices", words: "privacy counter telemetry anonymous", old: "About › Privacy", props: { part: "privacy" }, status: "countMe" },
+    { id: "player-count", file: "SetAbout.qml", cat: "help", label: "Player count", icon: "users", desc: "Hearth OS's anonymous count of running devices", words: "privacy counter telemetry anonymous", old: "About › Privacy", props: { part: "privacy" }, status: "countMe" },
     { id: "firewall", file: "SetFirewall.qml", cat: "privacy", label: "Firewall", icon: "firewall", desc: "firewalld or ufw: on or off, and the ports other devices can connect to", words: "firewall firewalld ufw ports open block incoming allow security network" },
     { id: "vaults", file: "SetVaults.qml", cat: "privacy", label: "Vaults", icon: "vault", desc: "Encrypted folders only your password opens, locked by themselves", words: "vault vaults encrypted folder encryption gocryptfs cryfs plasma vaults private lock" },
     { id: "recent-files", file: "SetRecentFiles.qml", cat: "privacy", label: "Recent files", icon: "clock", desc: "Remember the files you open, for how long, forget them, folders and apps left out", words: "recent files history recently used forget privacy activities jump list recommended" },
@@ -212,12 +229,14 @@ var PAGES = [
 // them. Each tab holds whole categories, so every page is in one tab: Quick is its own page.
 var TABS = [
     { id: "quick", label: "Quick", cats: [] },
-    { id: "system", label: "System", cats: ["system", "home", "apps", "ai", "updates", "a11y"] },
+    { id: "system", label: "System", cats: ["system", "home", "apps", "time", "updates", "a11y"] },
     { id: "network", label: "Network", cats: ["net"] },
-    { id: "devices", label: "Devices", cats: ["bt", "link"] },
+    { id: "devices", label: "Devices", cats: ["bt"] },
     { id: "gaming", label: "Gaming", cats: ["gaming"] },
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
+    // Hearth's own sections (red flag 24), and the home server
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

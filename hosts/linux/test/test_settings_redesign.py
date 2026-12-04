@@ -27,7 +27,8 @@ OLD_IDS = ['install', 'wifi', 'bluetooth', 'link', 'remote', 'hs-overview', 'hs-
            'datetime', 'accessibility', 'defaults', 'apps', 'games', 'storage', 'steam', 'clipboard', 'users', 'signin', 'browser',
            'claude', 'updates', 'about']
 # AI between Gaming and Accounts: the approved Settings cleanup (docs/mockups/settings-cleanup, Nov 23, 2026).
-CATEGORIES = ['home', 'system', 'net', 'bt', 'link', 'pers', 'apps', 'gaming', 'ai', 'accounts', 'hs', 'privacy', 'a11y', 'updates']
+CATEGORIES = ['home', 'system', 'bt', 'net', 'pers', 'apps', 'accounts', 'time', 'gaming', 'a11y', 'privacy', 'updates',
+              'gamemode', 'remote', 'link', 'ai', 'hs', 'couch', 'memory', 'store', 'g15', 'help']
 
 
 def pages():
@@ -48,8 +49,8 @@ def pages():
 
 def categories():
     body = REG[REG.index('var CATEGORIES = ['):REG.index('];', REG.index('var CATEGORIES = ['))]
-    return [dict(zip(('id', 'icon', 'label', 'landing'), m)) for m in
-            re.findall(r'\{ id: "(\w+)", icon: "([\w-]+)", label: "([^"]+)", landing: "([\w-]+)" \}', body)]
+    return [dict(zip(('id', 'icon', 'label', 'landing', 'group'), m)) for m in
+            re.findall(r'\{ id: "(\w+)", icon: "([\w-]+)", label: "([^"]+)", landing: "([\w-]+)"(?:, group: "(\w+)")? \}', body)]
 
 
 def code(text):
@@ -60,9 +61,13 @@ class Registry(unittest.TestCase):
     def test_twelve_categories_plus_home(self):
         cats = categories()
         self.assertEqual([c['id'] for c in cats], CATEGORIES)
-        self.assertEqual([c['label'] for c in cats], ['Home', 'System', 'Network & internet', 'Bluetooth & devices', 'Hearth Link',
-                                                       'Personalization', 'Apps', 'Gaming', 'AI', 'Accounts', 'Home server',
-                                                       'Privacy & security', 'Accessibility', 'Updates & recovery'])
+        # Windows 11's sections, then each Hearth feature in its own section (red flag 24, the owner, Dec 3, 2026)
+        self.assertEqual([c['label'] for c in cats], ['Home', 'System', 'Bluetooth & devices', 'Network & internet', 'Personalization',
+                                                       'Apps', 'Accounts', 'Time & language', 'Gaming', 'Accessibility',
+                                                       'Privacy & security', 'Updates',
+                                                       'Game Mode', 'Remote play & desktop', 'Your devices', 'AI', 'Home server',
+                                                       'Couch, Desk and Away', 'Memory', 'Hearth Store', 'Logitech G15', 'Help & logs'])
+        self.assertEqual([c['id'] for c in cats if c['group'] == 'hearth'], CATEGORIES[12:])
         ps = pages()
         for c in cats:
             self.assertIn(c['landing'], ps, c)
@@ -101,18 +106,19 @@ class Registry(unittest.TestCase):
     def test_the_owners_ia(self):
         ps = pages()
         where = {pid: ps[pid]['cat'] for pid in ps}
-        want = {'wifi': 'net', 'hs-tailscale': 'net', 'bluetooth': 'bt', 'keyboard': 'bt', 'mouse': 'bt', 'printers': 'bt',
+        want = {'wifi': 'net', 'hs-tailscale': 'link', 'bluetooth': 'bt', 'keyboard': 'bt', 'mouse': 'bt', 'printers': 'bt',
                 'link': 'link', 'appearance': 'pers', 'bar-dock': 'pers', 'apps': 'apps', 'defaults': 'apps', 'browser': 'apps',
-                'claude': 'apps', 'steam': 'gaming', 'games': 'gaming', 'remote': 'gaming', 'controller': 'gaming',
-                'handheld': 'gaming', 'startup-animation': 'gaming', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
+                'claude': 'ai', 'steam': 'gamemode', 'games': 'gaming', 'remote': 'remote', 'controller': 'gamemode',
+                'handheld': 'gamemode', 'startup-animation': 'gamemode', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
                 'sound': 'system', 'notifications': 'system', 'power': 'system', 'storage': 'system', 'boot': 'system',
-                'datetime': 'system', 'clipboard': 'system', 'about': 'system', 'install': 'system', 'accessibility': 'a11y',
-                'updates': 'updates', 'backup': 'updates', 'player-count': 'privacy'}
+                'datetime': 'time', 'region': 'time', 'clipboard': 'system', 'about': 'system', 'install': 'help', 'accessibility': 'a11y',
+                'updates': 'updates', 'backup': 'updates', 'player-count': 'help', 'memory': 'memory', 'couch-desk-away': 'couch',
+                'remote-desktop': 'remote', 'g15': 'g15', 'store': 'store'}
         for pid, cat in want.items():
             self.assertEqual(where[pid], cat, pid)
         # Home server is always its own category, with every hs- page but Tailscale; AI chat sits under Services.
         for pid in ps:
-            if pid.startswith('hs-') and pid != 'hs-tailscale':
+            if pid.startswith('hs-') and pid != 'hs-tailscale' and pid != 'hs-thing':
                 self.assertEqual(where[pid], 'hs', pid)
         self.assertEqual(ps['hs-ai']['parent'], 'hs-services')
         self.assertEqual(ps['hs-ai']['label'], 'AI chat')

@@ -12,5 +12,18 @@ for s in system net bt link pers apps gaming ai accounts hs privacy a11y updates
   n=$((n + 1))
 done
 
+# Every Hearth feature in its own section (red flag 24, docs/mockups/settings-sections-w11): the new sections' front
+# pages and the single-page ones (Couch, Desk and Away, Memory, Hearth Store, Logitech G15), side list and all.
+n=20
+for s in sec-time sec-gamemode sec-remote sec-help couch-desk-away memory store g15; do
+  run "settings-sections-$n-hearth-${s#sec-}" hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page "$s"
+  n=$((n + 1))
+done
+# the same at 150 % (red flag 16)
+swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run settings-sections-30-system-150 hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page sec-system
+run settings-sections-31-remote-150 hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page sec-remote
+swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5
+
 # Settings › Keyboard (the keyboard under the text, board 4): Where it opens, Bigger with a controller, Look, Open by itself
 run settings-sections-15-keyboard-osk hearth-settings 0 env "$SEC_ENV" "$BIN/hearth-settings-app" --page keyboard:osk
