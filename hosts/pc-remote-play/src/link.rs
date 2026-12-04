@@ -192,6 +192,20 @@ pub fn merge_tailscale(mut devices: Vec<Device>, ts: &[TsPeer], me: &str) -> Vec
     devices
 }
 
+/// A PC answered (its remote play status or a Tailscale ping): it's on, seen now; and when Hearth Link's name for it
+/// didn't match its Tailscale name, the Tailscale-only copy of it (id "ts:<its address>") is folded into it.
+pub fn answered(mut devices: Vec<Device>, id: &str, host: &str, now: u64) -> Vec<Device> {
+    if let Some(d) = devices.iter_mut().find(|d| d.id == id) {
+        d.online = true;
+        d.last_seen = now;
+    }
+    let h = host.split(':').next().unwrap_or("").trim_end_matches('.').to_lowercase();
+    if !h.is_empty() && !id.starts_with("ts:") {
+        devices.retain(|d| d.id.strip_prefix("ts:").map(|a| a.trim_end_matches('.').to_lowercase() != h).unwrap_or(true));
+    }
+    devices
+}
+
 /// A PC's remote play (its Sunshine): on, running, and the address to reach it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Remote {
@@ -310,6 +324,22 @@ mod tests {
         assert_eq!(s.devices.len(), 2);
         assert!(s.devices[0].online && s.devices[0].can_wake && s.devices[0].relation == "mine");
         assert_eq!(s.devices[1].relation, "family");
+    }
+
+    #[test]
+    fn a_pc_that_answers_is_on_and_not_listed_twice() {
+        // The owner, Dec 3: "on my nvidia pc its still showing its sleeping": Hearth Link calls it "Nvidia PC",
+        // Tailscale "chris-hearth", so the names never matched and it showed asleep (and a second time, on).
+        let hl = Device { id: "pc1".into(), name: "Nvidia PC".into(), online: false, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: true, last_seen: 5 };
+        let ts = vec![TsPeer { host: "chris-hearth".into(), addr: "chris-hearth.tail1234.ts.net".into(), online: true, os: "linux".into(), last_seen: 0 }];
+        let all = merge_tailscale(vec![hl], &ts, "laptop");
+        assert_eq!(all.len(), 2, "before it answers: two entries");
+        let all = answered(all, "pc1", "chris-hearth.tail1234.ts.net:47989", 1000);
+        assert_eq!(all.len(), 1, "the Tailscale copy is folded into it");
+        assert!(all[0].online && all[0].last_seen == 1000 && all[0].name == "Nvidia PC");
+        // no address: only marked on
+        let one = vec![Device { id: "pc2".into(), name: "Ally".into(), online: false, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: false, last_seen: 0 }];
+        assert!(answered(one, "pc2", "", 7)[0].online);
     }
 
     #[test]
