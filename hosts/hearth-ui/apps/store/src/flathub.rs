@@ -117,6 +117,8 @@ pub fn parse_details(v: &Value) -> Details {
         version: rel.map(|r| s(r, "version")).unwrap_or_default(),
         released: rel.and_then(|r| r["timestamp"].as_str().and_then(|t| t.parse().ok()).or_else(|| r["timestamp"].as_u64())).unwrap_or(0),
         homepage: v["urls"]["homepage"].as_str().unwrap_or("").to_string(),
+        download_size: 0,
+        installed_size: 0,
     }
 }
 
