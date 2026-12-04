@@ -200,6 +200,7 @@ pub fn targets(a: &App) -> Vec<Target> {
             }
         }
         Page::Apps | Page::Tests | Page::System => {}
+        Page::Flatpak | Page::FlatApp(_) | Page::AppImage | Page::HubApp(_) | Page::Find(_) | Page::Library => {}
         Page::Repair(_) => {
             v.push(tg("repair-now", 0, Some(Msg::RepairNow)));
             v.push(tg("not-now", 0, Some(Msg::Back)));
@@ -295,6 +296,10 @@ fn page_name(pg: &Page, a: &App) -> String {
         Page::App(id) => a.entry(id).map(|e| e.name.clone()).unwrap_or_default(),
         Page::Work => "Installing".into(),
         Page::Repair(_) => "Check and repair".into(),
+        Page::Flatpak | Page::FlatApp(_) => "Flatpak".into(),
+        Page::AppImage | Page::HubApp(_) => "AppImage".into(),
+        Page::Find(w) => format!("“{w}”"),
+        Page::Library => "Library".into(),
     }
 }
 
@@ -418,7 +423,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     }
     // The Windows 11 Store's frame (store-win11): the title bar with the search, the rail, the page on its layer
     let body: E<Msg> = match &a.page {
-        Page::Home => w11::home(a),
+        Page::Home => crate::one::home(a),
         Page::Apps => w11::apps(a),
         Page::Updates | Page::Yours => w11::library(a),
         Page::BuiltIn => w11::parts(a),
@@ -440,7 +445,8 @@ pub fn view(a: &App) -> E<'_, Msg> {
     };
     let _ = (tn, sidebar as fn(&App) -> E<'_, Msg>, title_bar as fn(&App) -> E<'_, Msg>, bottom as fn(&App) -> E<'_, Msg>);
     // Every Hearth app made of blocks (hearth_ui::blocks): the window's are w11::frame's, each page's its own.
-    ui::edges(overlays(a, w11::frame(a, body)), Msg::Resize)
+    // The Store as the only store on the PC (hearth-store-one-store): the new top bar and its glow over every page.
+    ui::edges(overlays(a, crate::one::frame(a, body)), Msg::Resize)
 }
 
 /// The ⋯ menu and the uninstall dialog, over the page (the sidebar stays as it is, as in store-2 and store-6).
@@ -471,6 +477,12 @@ fn page_body(a: &App) -> E<'_, Msg> {
             Some(e) => repair(a, e),
             None => gap(1.0, 1.0),
         },
+        Page::Flatpak => crate::one::flatpak(a),
+        Page::FlatApp(id) => crate::one::flat_app(a, id),
+        Page::AppImage => crate::one::appimage(a),
+        Page::HubApp(s) => crate::one::hub_app(a, s),
+        Page::Find(w) => crate::one::find(a, w),
+        Page::Library => crate::one::library(a),
     };
     if a.note.is_empty() {
         content
@@ -564,6 +576,7 @@ fn bottom(a: &App) -> E<'_, Msg> {
             Page::App(_) => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back"), hint(&p, "≡", "More")], vec![hint2(&p, "LB", "RB", "Previous / next app")]),
             Page::Work => (vec![hint(&p, "B", "Back (it carries on)")], vec![hint(&p, "≡", "Show details")]),
             Page::Repair(_) => (vec![hint(&p, "A", "Repair now"), hint(&p, "B", "Back")], vec![hint(&p, "Y", "Show every file")]),
+            _ => (vec![hint(&p, "A", "Select"), hint(&p, "B", "Back"), hint(&p, "Y", "Search")], vec![pages(), hint(&p, "⧉", "Close")]),
         }
     };
     look::hints(&p, l, r)
