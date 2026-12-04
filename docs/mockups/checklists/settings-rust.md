@@ -9,7 +9,7 @@ Manager (hosts/hearth-ui/apps/settings). It follows the Global Theme picked in K
 ## The frame
 - [x] left list: you (picture, name, Administrator · PC name) — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Administrator\" } else { \"Standard account\" }"
 - [x] Search settings, finding pages by name and words — hosts/hearth-ui/apps/settings/src/frame.rs: "text_input(\"Search settings\", &a.query).id(nav::SEARCH)"
-- [x] the 13 categories with the picked one marked (14 since the approved Settings cleanup added AI, Nov 23) — hosts/hearth-ui/apps/settings/src/registry.rs: "assert_eq!(CATEGORIES.len(), 14);"
+- [x] the 13 categories with the picked one marked (14 since the approved Settings cleanup added AI, Nov 23; 22 since every Hearth feature got its own section, Dec 3) — hosts/hearth-ui/apps/settings/src/registry.rs: "assert_eq!(CATEGORIES.len(), 22);"
 - [x] the page's path as its title (System › Display) — hosts/hearth-ui/apps/settings/src/frame.rs: "fn crumbs(a: &App)"
 - [x] button hints: A Select, B Back, Y Search, LB/RB categories, Close (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28) — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Previous / next section\""
 - [x] follows the Global Theme picked in KDE's System Settings, Hearth's looks or any other — hosts/hearth-ui/src/theme.rs: "fn from_plasma() -> Option<Pal>"

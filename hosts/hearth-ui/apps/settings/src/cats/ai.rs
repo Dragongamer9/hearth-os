@@ -778,7 +778,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if page == "ai-describe" {
         let p = a.sh.p;
         let st = &a.ai;
-        let mut c = crate::secs::Plain::new(0).spacing(18.0);
+        let mut c = Column::new().spacing(18.0);
         if !st.msg.is_empty() {
             c = c.push(note(&p, st.msg.clone(), true));
         }

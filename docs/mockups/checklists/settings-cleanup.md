@@ -26,7 +26,7 @@ Release: 1.18
 - [x] This PC: Name with Rename, Hearth OS, Graphics, Memory in use, Send logs with Send (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28) — hosts/hearth-ui/apps/settings/src/cats/home.rs: "btn(&p, \"About this PC\""
 
 ## 02. System
-- [x] Screen and sound: Display, Sound, Notifications, Couch Desk and Away (each with its value) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"couch-desk-away\", \"Couch, Desk and Away\", \"Each screen's mode\", V::K(\"couch\"))"
+- [x] Screen and sound: Display, Sound, Notifications, Couch Desk and Away (each with its value) (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"couch\", icon:"
 - [x] Power and storage: Power & battery, Memory, Storage, Drives & folders — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"drives\", \"Drives & folders\", \"Hearth (C:), drive letters\", V::K(\"drives\"))"
 - [x] Starting and the desktop: Startup, Your desktop, Boot splash (Install Hearth only on the live USB: the owner, Nov 24, "remove the annouying install hearth os in the settings") — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(x.go != \"install\" || live)"
 - [x] Language and time: Date & time, Region & language, Clipboard, Search — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"search\", \"Search\", \"File index, inside documents\", V::K(\"search\"))"
@@ -64,14 +64,14 @@ Release: 1.18
 
 ## 07. Apps
 - [x] Four tiles: Installed (count by source), Windows apps, Starting with you, Updates (in the Hearth Store) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(\"Starting with you\", g(\"autostart_line\")"
-- [x] Your apps: Installed apps, Hearth Store, App store (Flathub), Windows apps — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(STORE, \"Hearth Store\", \"Hearth's apps and parts, updates\", V::K(\"parts_ready\"))"
+- [x] Your apps: Installed apps, Hearth Store, App store (Flathub), Windows apps (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"store\", "
 - [x] What opens what: Default apps, File types, App menu editor, Web browser — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"browser\", \"Web browser\""
-- [x] Running and allowed: Autostart, Background services, App permissions, Window rules, Claude — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"claude\", \"Claude\", \"Claude on this PC\""
+- [x] Running and allowed: Autostart, Background services, App permissions, Window rules, Claude (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "id: \"claude\", "
 - [x] More KDE settings: Music CDs (only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "kde: Some((\"kde-cddb\""
 
 ## 08. Gaming
 - [x] Banner: Steam Game Mode with Hearth Sync, Decky and its plugins, games across stores; Switch to Game Mode — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "b(0, \"Switch to Game Mode\", false)"
-- [x] Game Mode: Steam Game Mode and Decky, Performance, Startup animation, Full-screen games & X11 apps — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"kwin-games\", \"Full-screen games & X11 apps\""
+- [x] Game Mode: Steam Game Mode and Decky, Performance, Startup animation, Full-screen games & X11 apps (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"steam\", \"Steam Game Mode and Decky\""
 - [x] Your games: Games & stores, Saved games, Discord — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"discord\", \"Discord\""
 - [x] Playing: Controller, Remote play, Handheld, Controllers in KDE (KDE-only rows show only where KDE is installed; Hearth OS on Debian has none) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "k(\"kde-gamecontroller\", \"Controllers in KDE\""
 
@@ -108,7 +108,7 @@ Release: 1.18
 - [x] Banner: Fedora updates · <date> are ready to get, the packages, the one before stays in the boot menu, a Hearth part to install; Later, Get it now (on Debian: Hearth OS <version> is ready to get, Debian's updates come with it) — hosts/linux/desktop/shell/hearth-settings-values: "bits.append('the one before stays in the boot menu')"
 - [x] Updates: Hearth OS (version, "when Dragongamer9 releases one"), Fedora updates (by date), Hearth parts (no restart), Apps (Flathub) (on Debian: Debian updates come with each Hearth OS update) — hosts/linux/desktop/shell/hearth-settings-values: "'%s · when Dragongamer9 releases one'"
 - [x] How they come: Fedora updates by themselves (starts off), Hearth parts by themselves (starts off), Get test versions, App updates (Discover) (on Debian: Hearth OS updates by themselves, hearth-admin auto-update; Hearth parts by themselves and Get test versions are the Hearth Store's own settings; App updates (Discover) shows only where KDE is installed) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(STORE, \"Hearth parts by themselves\""
-- [x] Recovery and help: Previous version with Use it, Backup and restore Hearth, Send logs with Send, Recovery USB — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"backup\", \"Recovery USB\""
+- [x] Recovery and help: Previous version with Use it, Backup and restore Hearth, Send logs with Send, Recovery USB (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"install\", \"Install Hearth or make a Recovery USB\""
 
 ## AI 1. Settings › AI on the PC
 - [x] "Everything AI on this PC in one place" line — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "\"Everything AI on this PC in one place\""
