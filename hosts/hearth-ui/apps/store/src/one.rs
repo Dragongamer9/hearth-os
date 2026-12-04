@@ -1411,8 +1411,8 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         t("• It comes straight from its maker; Hearth doesn't change it.", f(16.0), tn.muted),
     ].spacing(z(10.0)).into()));
     let mut top = column![head].spacing(z(18.0));
-    if let Some(f) = &a.one.local {
-        let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    if let Some(file) = &a.one.local {
+        let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         top = top.push(
             container(row![ui::glyph(G::Folder, JADE, z(22.0), 1.8), column![tm(format!("Keep {name} in your Applications folder?"), f(18.0), tn.text), t("It's copied there (the file you opened stays), added to your apps and, if that's on, to Game Mode. It isn't sandboxed.", f(15.0), tn.muted)].spacing(2.0).width(Length::Fill), get_btn(JADE, "Keep it", false, Some(Msg::One(M::LocalKeep))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::One(M::LocalNo)))].spacing(z(16.0)).align_y(iced::Center))
                 .padding(z(22.0))
