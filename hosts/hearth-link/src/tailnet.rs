@@ -69,7 +69,7 @@ pub fn is_tailnet(ip: IpAddr) -> bool {
 
 /// This device on Tailscale: its user's id and its addresses (Tailscale running and signed in).
 #[derive(Debug, Clone, PartialEq)]
-pub struct Me { pub user: String, pub ips: Vec<IpAddr> }
+pub struct Me { pub user: String, pub ips: Vec<IpAddr>, pub host: String }
 
 /// Another device of the same user that Tailscale says is online: its name and addresses.
 #[derive(Debug, Clone, PartialEq)]
@@ -105,7 +105,37 @@ pub fn from_status(st: &Value) -> Option<(Me, Vec<Mate>)> {
             mates.push(Mate { host: p["HostName"].as_str().unwrap_or("").to_string(), ips: a });
         }
     }
-    Some((Me { user, ips: my_ips }, mates))
+    Some((Me { user, ips: my_ips, host: me["HostName"].as_str().unwrap_or("").to_lowercase() }, mates))
+}
+
+/// Every device on your Tailscale account but this one, online or not, for the one list of your devices (the owner,
+/// Dec 3, 2026: "Both link and Tail scale need to be connected cant have them 2 diffrent things"): its Tailscale name,
+/// addresses, system and whether it's on.
+pub fn everyone(st: &Value) -> Vec<Value> {
+    let user = user_id(&st["Self"]["UserID"]);
+    let mut v: Vec<Value> = st["Peer"].as_object().map(|m| m.values()
+        .filter(|p| !user.is_empty() && user_id(&p["UserID"]) == user && !p["Tags"].as_array().map(|t| !t.is_empty()).unwrap_or(false) && p["ShareeNode"] != true)
+        .map(|p| json!({"host": p["HostName"].as_str().unwrap_or("").to_lowercase(), "os": p["OS"].as_str().unwrap_or(""),
+                        "online": p["Online"] == true, "ips": ips(&p["TailscaleIPs"]).iter().map(|i| i.to_string()).collect::<Vec<_>>()}))
+        .collect()).unwrap_or_default();
+    v.sort_by(|a, b| a["host"].as_str().cmp(&b["host"].as_str()));
+    v
+}
+
+/// What a device is to this one when pairing by itself: this device's own choice for it first ("mine", "family",
+/// "friend"); else what the other device chose for this one (it marked this one family: this one is the family member's
+/// device, the other helps on it, so here the other is a "helper"; friend: friend); else yours. Returns the relation and
+/// the family side ("member": it's a family member's device, this one helps on it; "helper": it helps on this one).
+pub fn pick(mine: Option<&str>, theirs_for_me: Option<&str>) -> (crate::state::Rel, &'static str) {
+    use crate::state::Rel;
+    match (mine, theirs_for_me) {
+        (Some("family"), _) => (Rel::Family, "member"),
+        (Some("friend"), _) => (Rel::Friend, ""),
+        (Some("mine"), _) => (Rel::Mine, ""),
+        (_, Some("family")) => (Rel::Family, "helper"),
+        (_, Some("friend")) => (Rel::Friend, ""),
+        _ => (Rel::Mine, ""),
+    }
 }
 
 /// From `tailscale whois --json IP`: the user that address belongs to (empty for a tagged device).
@@ -114,8 +144,8 @@ pub fn user_of_whois(v: &Value) -> String {
     user_id(&v["UserProfile"]["ID"])
 }
 
-async fn status() -> Option<(Me, Vec<Mate>)> {
-    tokio::task::spawn_blocking(|| run_json(&["status", "--json"]).and_then(|v| from_status(&v))).await.ok().flatten()
+async fn status() -> Option<(Me, Vec<Mate>, Vec<Value>)> {
+    tokio::task::spawn_blocking(|| run_json(&["status", "--json"]).and_then(|v| from_status(&v).map(|(m, ms)| (m, ms, everyone(&v))))).await.ok().flatten()
 }
 
 async fn whois(ip: IpAddr) -> String {
@@ -123,9 +153,11 @@ async fn whois(ip: IpAddr) -> String {
 }
 
 /// What one side says about itself.
-pub fn hello(n: &Node) -> Value {
+pub fn hello(n: &Node, host: &str) -> Value {
     let relay = n.ep.addr().relay_urls().next().map(|r| r.to_string());
-    json!({"v": 1, "hearth": "tailnet", "id": n.me, "name": n.name(), "kind": n.kind, "edition": n.edition, "port": n.port, "relay": relay})
+    let kinds: serde_json::Map<String, Value> = crate::lock(&n.cfg).kinds.iter().filter(|(_, r)| *r != "mine").map(|(h, r)| (h.clone(), json!(r))).collect();
+    json!({"v": 1, "hearth": "tailnet", "id": n.me, "name": n.name(), "kind": n.kind, "edition": n.edition, "port": n.port, "relay": relay,
+           "host": host, "kinds": kinds})
 }
 
 /// Whether the other side's hello is a Hearth device's we may add: a valid id that isn't this device's, not removed,
@@ -161,7 +193,7 @@ pub fn came_back(list: &[crate::state::Peer], new_id: &str, ip: IpAddr, name: &s
 impl Node {
     /// Adds a device Tailscale proved is on your account, as one of yours (its Tailscale address remembered so Hearth
     /// Link reaches it straight over Tailscale), and tells the person.
-    fn tailnet_add(self: &Arc<Self>, id: &str, name: &str, ip: IpAddr, v: &Value) {
+    fn tailnet_add(self: &Arc<Self>, id: &str, name: &str, ip: IpAddr, v: &Value, my_host: &str) {
         // The same device with a new identity: its old, dead pairing goes (not as "removed": it's the same device).
         let old = { let ps = crate::lock(&self.peers); came_back(&ps.list, id, ip, name, crate::now_ms()) };
         if let Some(old) = &old {
@@ -169,7 +201,12 @@ impl Node {
             eprintln!("hearth-link: tailscale: {name} came back with a new identity: its old pairing ({old}) replaced");
         }
         let relay = v["relay"].as_str().filter(|r| crate::state::valid_relay_url(r)).map(str::to_string);
-        self.add_peer(id, name, relay, crate::state::Rel::Mine, "");
+        // Yours, a family member's or a friend's: the person's choice here, else the other device's choice for this one.
+        let their_host = v["host"].as_str().map(str::to_lowercase).unwrap_or_default();
+        let mine = { let c = crate::lock(&self.cfg); c.kinds.get(&their_host).or_else(|| c.kinds.get(&name.to_lowercase())).cloned() };
+        let theirs = v["kinds"][my_host].as_str().map(str::to_string);
+        let (rel, side) = pick(mine.as_deref(), theirs.as_deref());
+        self.add_peer(id, name, relay, rel, side);
         {
             let mut ps = crate::lock(&self.peers);
             if let Some(p) = ps.get_mut(id) {
@@ -181,10 +218,16 @@ impl Node {
             let _ = ps.save();
         }
         eprintln!("hearth-link: tailscale: paired with {name} (signed in to Tailscale with your account)");
+        let what = match (rel, side) {
+            (crate::state::Rel::Family, "member") => "as a family member's device: you can help on it, nothing of yours goes onto it",
+            (crate::state::Rel::Family, _) => "as a family member's device that helps on this one",
+            (crate::state::Rel::Friend, _) => "as a friend's device, for copying games only",
+            _ => "as one of your devices",
+        };
         if old.is_some() {
-            notify(&format!("{name} is connected again"), "It came back with a new identity, so Hearth paired it again by itself (it's signed in to Tailscale with your account).");
+            notify(&format!("{name} is connected again"), &format!("It came back with a new identity, so Hearth paired it again by itself, {what}."));
         } else {
-            notify(&format!("Paired with {name}"), "It's signed in to Tailscale with your account, so Hearth paired it with this device by itself. Settings › Hearth Link can remove it.");
+            notify(&format!("Paired with {name}"), &format!("It's on your Tailscale account, so Hearth paired it by itself, {what}. Settings › Your devices can change that."));
         }
         self.family_after_pairing(id);
         let (n, id) = (self.clone(), id.to_string());
@@ -198,13 +241,14 @@ impl Node {
             let mut bound: Vec<(IpAddr, tokio::task::JoinHandle<()>)> = Vec::new();
             loop {
                 if on(&n) && !crate::game_running() {
-                    if let Some((me, mates)) = status().await {
+                    if let Some((me, mates, all)) = status().await {
+                        *crate::lock(&n.tailnet_seen) = all;
                         // listen on each of this device's Tailscale addresses (again when they change)
                         bound.retain(|(ip, h)| me.ips.contains(ip) && !h.is_finished());
                         for ip in &me.ips {
                             if bound.iter().any(|(b, _)| b == ip) { continue; }
                             match tokio::net::TcpListener::bind(SocketAddr::new(*ip, PORT)).await {
-                                Ok(l) => { let n2 = n.clone(); let u = me.user.clone(); bound.push((*ip, tokio::spawn(async move { n2.tailnet_listen(l, u).await }))); }
+                                Ok(l) => { let n2 = n.clone(); let (u, h) = (me.user.clone(), me.host.clone()); bound.push((*ip, tokio::spawn(async move { n2.tailnet_listen(l, u, h).await }))); }
                                 Err(e) => eprintln!("hearth-link: tailscale: can't listen on {ip}:{PORT}: {e}"),
                             }
                         }
@@ -216,26 +260,26 @@ impl Node {
         });
     }
 
-    async fn tailnet_listen(self: Arc<Self>, l: tokio::net::TcpListener, user: String) {
+    async fn tailnet_listen(self: Arc<Self>, l: tokio::net::TcpListener, user: String, host: String) {
         loop {
             let Ok((s, from)) = l.accept().await else { return };
-            let (n, u) = (self.clone(), user.clone());
-            tokio::spawn(async move { let _ = tokio::time::timeout(WAIT * 2, n.tailnet_answer(s, from, u)).await; });
+            let (n, u, h) = (self.clone(), user.clone(), host.clone());
+            tokio::spawn(async move { let _ = tokio::time::timeout(WAIT * 2, n.tailnet_answer(s, from, u, h)).await; });
         }
     }
 
     /// A device asked: only when this device's switch is on and Tailscale says it's on the same account.
-    async fn tailnet_answer(self: Arc<Self>, s: tokio::net::TcpStream, from: SocketAddr, user: String) {
+    async fn tailnet_answer(self: Arc<Self>, s: tokio::net::TcpStream, from: SocketAddr, user: String, host: String) {
         if !on(&self) || !is_tailnet(from.ip()) { return; }
         if whois(from.ip()).await != user { eprintln!("hearth-link: tailscale: {} isn't on your Tailscale account: not paired", from.ip()); return; }
         let (r, mut w) = s.into_split();
         let mut line = String::new();
         if BufReader::new(r.take(4096)).read_line(&mut line).await.is_err() { return; }
         let Ok(v) = serde_json::from_str::<Value>(&line) else { return };
-        let mut out = serde_json::to_vec(&hello(&self)).unwrap_or_default();
+        let mut out = serde_json::to_vec(&hello(&self, &host)).unwrap_or_default();
         out.push(b'\n');
         if w.write_all(&out).await.is_err() { return; }
-        if let Some((id, name)) = may_add(&self, &v) { self.tailnet_add(&id, &name, from.ip(), &v); }
+        if let Some((id, name)) = may_add(&self, &v) { self.tailnet_add(&id, &name, from.ip(), &v, &host); }
     }
 
     /// Asks each online device of your account that isn't paired yet.
@@ -249,18 +293,18 @@ impl Node {
             let Some(ip) = m.ips.iter().find(|ip| ip.is_ipv4()).or(m.ips.first()).copied() else { continue };
             if known.contains(&ip) || me.ips.contains(&ip) { continue; }
             let n = self.clone();
-            let user = me.user.clone();
+            let (user, host) = (me.user.clone(), me.host.clone());
             let _ = tokio::time::timeout(WAIT * 2, async move {
                 let Ok(Ok(s)) = tokio::time::timeout(WAIT, tokio::net::TcpStream::connect(SocketAddr::new(ip, PORT))).await else { return };
                 if whois(ip).await != user { return; }
                 let (r, mut w) = s.into_split();
-                let mut out = serde_json::to_vec(&hello(&n)).unwrap_or_default();
+                let mut out = serde_json::to_vec(&hello(&n, &host)).unwrap_or_default();
                 out.push(b'\n');
                 if w.write_all(&out).await.is_err() { return; }
                 let mut line = String::new();
                 if BufReader::new(r.take(4096)).read_line(&mut line).await.is_err() { return; }
                 let Ok(v) = serde_json::from_str::<Value>(&line) else { return };
-                if let Some((id, name)) = may_add(&n, &v) { n.tailnet_add(&id, &name, ip, &v); }
+                if let Some((id, name)) = may_add(&n, &v) { n.tailnet_add(&id, &name, ip, &v, &host); }
             }).await;
         }
     }
@@ -311,6 +355,37 @@ mod tests {
     fn whois_user_and_tagged() {
         assert_eq!(user_of_whois(&json!({"UserProfile": {"ID": 111}, "Node": {}})), "111");
         assert_eq!(user_of_whois(&json!({"UserProfile": {"ID": 111}, "Node": {"Tags": ["tag:a"]}})), "");
+    }
+
+    #[test]
+    fn your_choice_for_a_device_wins_whatever_account_it_is_on() {
+        use crate::state::Rel;
+        // Dad's PC on your Tailscale account, marked family here: a family member's device you help on
+        assert_eq!(pick(Some("family"), None), (Rel::Family, "member"));
+        // on Dad's PC: you marked it family, so your device is the family member who helps there, never "his"
+        assert_eq!(pick(None, Some("family")), (Rel::Family, "helper"));
+        // a friend's device stays a friend's, both ways
+        assert_eq!(pick(Some("friend"), None), (Rel::Friend, ""));
+        assert_eq!(pick(None, Some("friend")), (Rel::Friend, ""));
+        // this device's own choice beats the other's
+        assert_eq!(pick(Some("mine"), Some("family")), (Rel::Mine, ""));
+        // nothing chosen: yours, as before
+        assert_eq!(pick(None, None), (Rel::Mine, ""));
+    }
+
+    #[test]
+    fn every_device_on_the_account_is_listed() {
+        let st = json!({"BackendState": "Running", "Self": {"UserID": 7, "HostName": "chris-hearth-laptop", "TailscaleIPs": ["100.81.119.69"]},
+            "Peer": {"a": {"UserID": 7, "HostName": "chris-hearth", "OS": "linux", "Online": true, "TailscaleIPs": ["100.72.99.97"]},
+                     "b": {"UserID": 7, "HostName": "chris-hearth-legiongo", "OS": "linux", "Online": false, "TailscaleIPs": ["100.86.100.89"]},
+                     "c": {"UserID": 7, "HostName": "iPhone172", "OS": "iOS", "Online": true, "TailscaleIPs": ["100.78.75.63"]},
+                     "d": {"UserID": 9, "HostName": "someone-else", "Online": true, "TailscaleIPs": ["100.1.1.1"]}}});
+        let all = everyone(&st);
+        assert_eq!(all.len(), 3, "offline ones too, not another account's");
+        assert_eq!(all[0]["host"], "chris-hearth");
+        assert_eq!(all[1]["online"], false);
+        assert_eq!(all[2]["host"], "iphone172");
+        assert_eq!(from_status(&st).unwrap().0.host, "chris-hearth-laptop");
     }
 
     #[test]

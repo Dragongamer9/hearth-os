@@ -101,6 +101,11 @@ pub struct Config {
     /// Pair this device's Tailscale devices by themselves: the ones signed in with the same Tailscale account
     /// (tailnet.rs). On unless turned off; turning it off pairs nothing more (what's paired stays).
     pub tailscale: bool,
+    /// What each of your Tailscale devices is to this one, chosen by the person, by its Tailscale name (lowercase):
+    /// "mine", "family" (a family member's device: this one helps on it, nothing of yours goes onto it) or "friend".
+    /// Pairing by itself uses it, whatever Tailscale account the device is signed in to (the owner, Dec 3, 2026:
+    /// "need to be able to move them to the friends or family", "even if im signed into thiers"); never changed by itself.
+    pub kinds: std::collections::BTreeMap<String, String>,
     /// config.json was there but couldn't be read (and had no good .bak): these are defaults, so saving writes only
     /// what the person changes and never defaults over their file (red flag 9; settings_file.rs keeps it aside).
     #[serde(skip)]
@@ -109,7 +114,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), unreadable: false }
     }
 }
 
@@ -170,6 +175,14 @@ impl Config {
         if let Some(b) = a.get("sync").and_then(Value::as_bool) { self.sync = b; }
         if let Some(b) = a.get("clipboard").and_then(Value::as_bool) { self.clipboard = b; }
         if let Some(b) = a.get("tailscale").and_then(Value::as_bool) { self.tailscale = b; }
+        if let Some(k) = a.get("tailscaleKind") {
+            let host = k["host"].as_str().map(|h| h.trim().to_lowercase()).filter(|h| !h.is_empty() && h.len() <= 63 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                .ok_or("That isn't a Tailscale device's name")?;
+            match k["relation"].as_str() {
+                Some(r @ ("mine" | "family" | "friend")) => { self.kinds.insert(host, r.to_string()); }
+                _ => return Err("A device is yours, a family member's or a friend's".into()),
+            }
+        }
         if let Some(c) = a.get("compress").and_then(Value::as_str) {
             if c != "auto" && c != "off" { return Err("Compression is auto or off".into()); }
             self.compress = c.into();
@@ -179,7 +192,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds})
     }
 }
 

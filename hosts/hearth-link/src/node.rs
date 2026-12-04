@@ -73,6 +73,8 @@ pub struct Node {
     pub game_cache: Mutex<HashMap<String, (Instant, Arc<crate::games::LocalGame>)>>,
     pub sync: Mutex<SyncState>,
     pub sync_info: Mutex<HashMap<String, Value>>,
+    /// Every device on this device's Tailscale account, as Tailscale last listed them (tailnet.rs, each minute).
+    pub tailnet_seen: Mutex<Vec<Value>>,
     pub src: Sources,
     pub sending: Mutex<HashMap<String, Sending>>,
     pub sent_bytes: AtomicU64,
@@ -162,7 +164,7 @@ impl Node {
             joining: Mutex::new(None), net_gen: AtomicU64::new(0), kind: crate::discovery::device_kind(), edition: crate::discovery::edition(),
             jobs: Mutex::new(jobs), offers: Mutex::new(Vec::new()),
             conns: tokio::sync::Mutex::new(HashMap::new()), remote_games: Mutex::new(HashMap::new()), game_cache: Mutex::new(HashMap::new()),
-            sync: Mutex::new(SyncState::load(&dir)), sync_info: Mutex::new(HashMap::new()), src: Sources::here(),
+            sync: Mutex::new(SyncState::load(&dir)), sync_info: Mutex::new(HashMap::new()), tailnet_seen: Mutex::new(Vec::new()), src: Sources::here(),
             sending: Mutex::new(HashMap::new()), sent_bytes: AtomicU64::new(0), announce_now: tokio::sync::Notify::new(),
             storage: crate::storage::Storage::load(&dir), moon: Default::default(), dir,
         });
@@ -256,6 +258,25 @@ impl Node {
             }
             r => r,
         }
+    }
+
+    /// The one list of your devices (the owner, Dec 3, 2026: "Both link and Tail scale need to be connected"): every
+    /// device on your Tailscale account, each with its Hearth Link pairing when it has one (by its Tailscale address or
+    /// its name) and what you chose it to be (mine, family, friend); a device with no Hearth on it shows as just that.
+    pub fn tailnet_list(&self) -> Vec<Value> {
+        let seen = crate::lock(&self.tailnet_seen).clone();
+        let kinds = crate::lock(&self.cfg).kinds.clone();
+        let ps = crate::lock(&self.peers);
+        let norm = |s: &str| s.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>();
+        seen.into_iter().map(|mut d| {
+            let host = d["host"].as_str().unwrap_or("").to_string();
+            let ips: Vec<String> = d["ips"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let peer = ps.list.iter().find(|p| p.addrs.iter().any(|a| ips.iter().any(|ip| a.starts_with(&format!("{ip}:")) || a.starts_with(&format!("[{ip}]:")))))
+                .or_else(|| ps.list.iter().find(|p| norm(&p.name) == norm(&host)));
+            d["paired"] = match peer { Some(p) => json!({"id": p.id, "name": p.name, "relation": p.rel().as_str(), "familySide": p.family_side}), None => Value::Null };
+            d["kind"] = kinds.get(&host).map(|k| json!(k)).unwrap_or(Value::Null);
+            d
+        }).collect()
     }
 
     /// Unpairs a device: forgotten here at once (Remove always works, even for a device that can never answer again:
@@ -851,6 +872,7 @@ impl Node {
         json!({
             "me": {"id": self.me, "name": self.name(), "port": self.port, "relay": relay, "ticket": self.ticket(), "kind": self.kind, "edition": self.edition},
             "settings": crate::lock(&self.cfg).to_json(),
+            "tailnet": self.tailnet_list(),
             "pairing": crate::pair::status_json(&crate::lock(&self.pairing)),
             "pairEvent": event, "joining": crate::lock(&self.joining).clone(), "shortCodes": !crate::lookup::relays().is_empty(),
             "peers": peers, "nearby": nearby, "transfers": jobs, "offers": offers, "sending": sending,
@@ -1090,6 +1112,28 @@ impl Node {
                 }
                 if shares_changed { self.family_tell_shares(&id); }
                 Ok(Value::Null)
+            }
+            "tailnet.kind" => {
+                // One of your Tailscale devices is yours, a family member's or a friend's: remembered for pairing by
+                // itself, and a paired one of yours is made a family member's or a friend's at once (going up to yours
+                // needs pairing again on both devices, as before).
+                let host = s("host")?.to_lowercase();
+                let rel = s("relation")?;
+                {
+                    let mut c = crate::lock(&self.cfg);
+                    c.apply(&json!({"tailscaleKind": {"host": host, "relation": rel}}))?;
+                    c.save(&self.dir)?;
+                }
+                let paired = self.tailnet_list().into_iter().find(|d| d["host"] == host.as_str()).and_then(|d| d["paired"]["id"].as_str().map(str::to_string));
+                if let Some(id) = paired {
+                    let cur = crate::lock(&self.peers).get(&id).map(|p| p.rel().as_str().to_string()).unwrap_or_default();
+                    // the same path as Settings' "Make it a family member's / friend's device": the device is told and
+                    // your other devices follow; up to yours stays a choice for pairing again
+                    if cur != rel && rel != "mine" {
+                        Box::pin(self.command("peer.set", &json!({"id": id, "relation": rel}))).await?;
+                    }
+                }
+                Ok(json!({"tailnet": self.tailnet_list()}))
             }
             "settings.set" => {
                 let before = { let c = crate::lock(&self.cfg); (c.relay.clone(), c.relay_url.clone()) };
