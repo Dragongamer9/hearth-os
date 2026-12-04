@@ -75,7 +75,7 @@ def session_conf():
         for line in (HOME / '.config/nimbus/session.conf').read_text().splitlines():
             if '=' in line and not line.lstrip().startswith('#'):
                 k, v = line.split('=', 1)
-                out[k.strip()] = v.strip().strip('"')
+                out[k.strip().removeprefix('export').strip()] = v.strip().strip('"').strip("'")
     except OSError:
         pass
     return out
@@ -293,7 +293,8 @@ def r_desktop():
     sc = session_conf()
     mantel = sc.get('HEARTH_MANTEL', '')
     put(your_desktop='Mantel in Rust · labwc' if mantel == 'rust' else 'Mantel · labwc')
-    start = sc.get('HEARTH_START', sc.get('START', ''))
+    # what the PC starts in: session.conf's NIMBUS_START_MODE (hearth-server-mode start-in and Settings › Home write it); game when unset
+    start = sc.get('NIMBUS_START_MODE') or 'game'
     put(startup={'desktop': 'Desktop Mode', 'game': 'Game Mode', 'server': 'Server mode'}.get(start, ''))
     rc, o, _ = run(['plymouth-set-default-theme'])
     if rc == 0 and o.strip():

@@ -472,6 +472,8 @@ pub struct State {
     pub of: String,
     pub later: bool,
     pub msg: String,
+    /// Game Mode's "Start this PC in" list, open (board 4's drop-down)
+    pub start_open: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -488,6 +490,9 @@ pub enum Msg {
     Saved(run::Output),
     TextSize(f32),
     TextSizeDone,
+    /// "Start this PC in": its list opened or closed, then a mode picked (hearth-server-mode start-in, Mantel's same)
+    StartList,
+    StartIn(&'static str),
 }
 
 impl From<hearth_ui::describe::DMsg> for Msg {
@@ -528,6 +533,12 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Go(id) if id == STORE => run::detached(&["hearth-store-app"]),
         Msg::Go(id) => sh.go(id),
         Msg::Run(cmd) => return act(sh, st, Act::Run(cmd)),
+        Msg::StartList => st.start_open = !st.start_open,
+        Msg::StartIn(m) => {
+            st.start_open = false;
+            st.vals.insert("startup".into(), Value::String(start_word(m).into()));
+            return Task::perform(run::spawn(vec!["python3".into(), run::shell_helper("hearth-server-mode"), "start-in".into(), m.into()]), Msg::Done);
+        }
         Msg::Banner(i) => return banner_act(sh, st, i),
         Msg::Switch(val, key, on) => {
             st.vals.insert(val.to_string(), Value::String(if on { "on" } else { "off" }.into()));
@@ -851,6 +862,14 @@ fn link_card<'a>(p: &Pal, d: &Value) -> Element<'a, Msg> {
     container(body).padding(Padding { top: 22.0, right: 20.0, bottom: 18.0, left: 20.0 }).width(Length::Fill).style(hearth_ui::ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
 }
 
+fn start_word(m: &str) -> &'static str {
+    match m {
+        "desktop" => "Desktop Mode",
+        "server" => "Server mode",
+        _ => "Game Mode",
+    }
+}
+
 fn or(s: String, d: &str) -> String {
     if s.is_empty() { d.to_string() } else { s }
 }
@@ -928,6 +947,14 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 }
                 let o = on(v, "wifi_on");
                 l.push(vrow(&p, "Wi-Fi", "", switch(&p, o, Some(Msg::Switch("wifi_on", "wifi", !o))), None, true));
+            }
+            ("gamemode", "Starting") => {
+                // board 4: "Start this PC in" as a drop-down with the three modes
+                let cur = s(v, "startup");
+                let opts: Vec<(String, bool, Msg)> = ["game", "desktop", "server"].iter().map(|m| (start_word(m).to_string(), cur == start_word(m), Msg::StartIn(m))).collect();
+                if !l.is_empty() {
+                    l[0] = crate::cats::net::kit::dropdown(p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);
+                }
             }
             ("accounts", "Online accounts") => {
                 for acc in v.get("online").and_then(Value::as_array).cloned().unwrap_or_default() {
