@@ -408,14 +408,17 @@ const SECS: &[Sec] = &[
         cols: 1,
         cards: &[
             ("Play this PC from elsewhere", &[
-                r("remote", "Remote play", "Your devices play this PC's games", V::K("remote")),
+                r("remote", "Remote play", "Your devices play this PC's games", V::S("remote_on", "remote_play")),
+                r("remote", "Who can connect", "Your Tailscale devices only, or your home network too", V::K("remote_reach")),
+                r("remote", "Turn the screen off while I play", "The TV here goes dark while you play from another room", V::S("remote_screen", "remote_screen_off")),
             ]),
             ("Use this PC's desktop", &[
-                r("remote-desktop", "Remote desktop", "See and use this desktop from another PC (VNC through Tailscale)", V::K("vnc")),
+                r("remote-desktop", "Remote desktop", "See and use this desktop from another PC (VNC through Tailscale)", V::S("vnc_on", "vnc")),
+                r("remote-desktop", "Who's connected", "See and disconnect anyone using this PC", V::K("vnc_who")),
                 k("kde-krdp", "Remote desktop (RDP)", "For Windows' Remote Desktop app", V::K("rdp")),
             ]),
             ("Play your other PCs from here", &[
-                r("remote", "PC Remote Play", "Your PCs, their games, Wake, quality for home or away", V::K("remote")),
+                r("remote", "PC Remote Play", "Your PCs, their games, Wake, quality for home or away", V::B("Open", Act::Run(&["hearth-pc-remote-play"]))),
             ]),
         ],
         kde: None,
@@ -427,14 +430,15 @@ const SECS: &[Sec] = &[
         cols: 1,
         cards: &[
             ("Logs", &[
-                r("backup", "Send logs", "To Dragongamer9, with a note of what happened", V::B("Send", Act::Run(&["nimbus", "--send-logs", "Sent from Settings › Help & logs"]))),
+                r("backup", "Send logs", "To Dragongamer9, with a note of what happened", V::B("Send", Act::Run(&["@values", "send-logs", "Sent from Settings › Help & logs"]))),
+                r("backup", "Logs app", "Read this PC's logs yourself", V::B("Open", Act::Run(&["hearth-tools", "--app", "logs"]))),
+                r("backup", "Problem history", "What went wrong and when", V::B("Open", Act::Run(&["hearth-reliability"]))),
             ]),
             ("Getting Hearth back", &[
                 r("updates", "Previous version", "@os_prev_line", V::B("Use it", Act::Go("updates"))),
+                r("updates", "Restart without your system changes", "One start without what you installed: pick it in Hearth Recovery at the next start", V::B("Next start", Act::Run(&["pkexec", "/usr/libexec/nimbus/hearth-admin", "recovery-next-start"]))),
                 r("backup", "Backup and restore Hearth", "Your settings and looks", V::N),
-                r("backup", "Recovery USB", "Make one for this PC", V::N),
-                // Only on the live USB (the owner, Nov 24: "remove the annouying install hearth os in the settings").
-                r("install", "Install Hearth", "Next to Windows or on its own", V::N),
+                r("install", "Install Hearth or make a Recovery USB", "Next to Windows, on its own, or on a USB stick", V::N),
             ]),
             ("Counting players", &[
                 r("player-count", "Player count", "Sends \"one more Hearth PC\", nothing else", V::S("player_count", "player_count")),
@@ -563,6 +567,15 @@ fn act(sh: &mut Shared, st: &mut State, a: Act) -> Task<Msg> {
     match a {
         Act::Go(id) if id == STORE => run::detached(&["hearth-store-app"]),
         Act::Go(id) => sh.go(id),
+        // "@values …": one of hearth-settings-values' own commands (Send logs keeps when and the code for the card)
+        Act::Run(cmd) if cmd.first() == Some(&"@values") => {
+            let mut v = vec!["python3".to_string(), helper()];
+            v.extend(cmd[1..].iter().map(|s| s.to_string()));
+            st.msg = "Sending…".into();
+            return Task::perform(run::spawn(v), Msg::Done);
+        }
+        // a window of its own (PC Remote Play, Logs, Problem history): opened, not waited for
+        Act::Run(cmd) if cmd.len() <= 3 && !cmd.contains(&"pkexec") && !cmd.contains(&"nimbus-mode") => run::detached(cmd),
         Act::Run(cmd) => {
             let v: Vec<String> = cmd.iter().map(|s| s.to_string()).collect();
             return Task::perform(run::spawn(v), Msg::Done);
@@ -589,6 +602,8 @@ fn banner_acts(sec: &str) -> Vec<Act> {
         "gaming" => vec![Act::Run(&["nimbus-mode", "game"])],
         "accounts" => vec![Act::Go("users")],
         "hs" => vec![Act::Go("hs-overview"), Act::Go("hs-server")],
+        "remote" => vec![Act::Run(&["hearth-pc-remote-play"])],
+        "help" => vec![Act::Run(&["@values", "send-logs", "Sent from Settings › Help & logs"])],
         "updates" => vec![Act::Later, Act::Go("updates")],
         "home" => vec![Act::Later, Act::Go(STORE)],
         _ => vec![],
@@ -747,6 +762,16 @@ fn top<'a>(p: &Pal, st: &'a State, sec: &str) -> Option<Element<'a, Msg>> {
             ("Phone", or(g("phone"), "none"), g("phone_line"), "phone"),
             ("Printer", or(g("printer"), "none"), g("printers"), "printers"),
         ]),
+        // Remote play & desktop and Help & logs (board 2 and 5): checked when the page opens (hearth-settings-values)
+        "remote" => {
+            let on = g("remote_ok") == "on";
+            sec_banner(p, sec_dot(if on { p.good } else { p.muted }), if on { "This PC can be played from your devices".into() } else { "Remote play is off".into() }, g("remote_line"), vec![b(0, "Open PC Remote Play", true)])
+        }
+        "help" => {
+            let ok = g("help_ok") != "off";
+            let line = [g("help_problems"), g("help_sent")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+            sec_banner(p, sec_dot(if ok { p.good } else { p.warn }), or(g("help_title"), "Checking…"), line, vec![b(0, "Send logs", true)])
+        }
         "link" => sec_banner(p, sec_dot(p.good), format!("{} paired", or(g("link_count"), "No devices")), "Encrypted over your home network and Tailscale · nothing opened to the internet".into(), vec![b(0, "Pair a device", true)]),
         "pers" => {
             let sw = container(Space::new()).width(Length::Fixed(42.0)).height(Length::Fixed(42.0)).style(hearth_ui::ui::boxed(p.accent, 10.0, None));

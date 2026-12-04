@@ -561,6 +561,83 @@ def r_gaming():
         put(remote='Moonlight on' if j.get('on') else 'off')
 
 
+def r_remote_card():
+    """Remote play & desktop (board 2): its card and rows, checked now, never a saved guess (red flag 18)."""
+    j = helper('hearth-remote-desktop', 'status', timeout=8)
+    if isinstance(j, dict):
+        on = j.get('on') is True
+        reach = 'Tailscale only' if j.get('reach', 'tailscale') == 'tailscale' else 'Tailscale and your home network'
+        who = [c.get('name') or c.get('who') or '' for c in (j.get('clients') or []) if isinstance(c, dict)]
+        who = [w for w in who if w]
+        if isinstance(j.get('stream'), dict) and j['stream'].get('who') and j['stream']['who'] not in who:
+            who.append(j['stream']['who'])
+        bits = []
+        if on:
+            bits.append('Through Tailscale only' if reach == 'Tailscale only' else 'On Tailscale and your home network')
+        bits.append('Sunshine running' if j.get('running') else 'Sunshine not running')
+        gpu = (j.get('gpuName') or j.get('gpu') or '').strip()
+        if gpu:
+            low = gpu.lower()
+            bits.append("Nvidia's encoder" if 'nvidia' in low else "AMD's encoder" if 'amd' in low or 'radeon' in low else "Intel's encoder" if 'intel' in low else gpu[:30])
+        if on:
+            bits.append(', '.join(who) + ' connected' if who else 'nobody connected')
+        put(remote_ok='on' if on else 'off', remote_line=' · '.join(bits), remote_on='on' if on else 'off', remote_reach=reach,
+            remote_screen='on' if j.get('screenOff') else 'off', remote_who=', '.join(who) if who else 'nobody')
+    v = helper('hearth-vnc', 'status')
+    if isinstance(v, dict):
+        cl = [c.get('name') or c.get('ip') or '' for c in (v.get('clients') or []) if isinstance(c, dict)]
+        put(vnc_on='on' if v.get('on') else 'off', vnc_who=', '.join(x for x in cl if x) or 'nobody')
+    l = helper('hearth-link-settings', 'status', timeout=8)
+    if isinstance(l, dict):
+        pcs = [x for x in (l.get('peers') or []) if isinstance(x, dict) and x.get('kind', 'desktop') not in ('handheld', 'tablet', 'phone')]
+        if pcs:
+            put(prp='%d PC%s · %d on' % (len(pcs), '' if len(pcs) == 1 else 's', len([x for x in pcs if x.get('online')])))
+
+
+SENT = HOME / '.local/share/hearth/logs-sent.json'
+
+
+def r_help_card():
+    """Help & logs' card (board 5): services that stopped since this PC started, and when logs were last sent."""
+    failed = 0
+    for scope in ([], ['--user']):
+        rc, o, _ = run(['systemctl'] + scope + ['--failed', '--no-legend', '--plain'], 4)
+        if rc == 0:
+            failed += len([l for l in o.splitlines() if l.strip()])
+    put(help_ok='on' if failed == 0 else 'off',
+        help_title='Everything is working' if failed == 0 else '%d part%s stopped' % (failed, '' if failed == 1 else 's'),
+        help_problems='No problems found since this PC started' if failed == 0 else 'Send logs so they can be looked at')
+    try:
+        last = json.loads(SENT.read_text())
+        at = int(last.get('at') or 0)
+    except Exception:
+        at = 0
+    if at:
+        import time as _t
+        d = _t.localtime(at)
+        day = 'today' if _t.strftime('%Y-%m-%d', d) == _t.strftime('%Y-%m-%d') else _t.strftime('%b %-d', d)
+        put(help_sent='last log sent %s at %s' % (day, _t.strftime('%-I:%M %p', d).lower()), help_code=str(last.get('code') or ''))
+    else:
+        put(help_sent='no logs sent from this PC yet')
+
+
+def send_logs(note):
+    """Send logs (Help & logs' card): nimbus sends them; the time and code are kept so the card can say when."""
+    rc, o, e = run(['nimbus', '--send-logs', note], 120)
+    m = re.search(r'code:\s*(\S+)', o or '')
+    if rc != 0 or not m:
+        return {'ok': False, 'error': (e or o or "The logs couldn't be sent.").strip()[-200:]}
+    try:
+        sys.path.insert(0, str(HERE))
+        import hearth_settings_io as sio
+        import time as _t
+        os.makedirs(SENT.parent, exist_ok=True)
+        sio.merge_json(str(SENT), {'at': int(_t.time()), 'code': m.group(1)}, who='you')
+    except Exception:
+        pass
+    return {'ok': True, 'error': '', 'code': m.group(1)}
+
+
 def r_accounts():
     import pwd
     try:
@@ -845,8 +922,8 @@ READERS = {
     # Hearth's own sections (red flag 24)
     'time': [r_time, r_system_more],
     'gamemode': [r_gaming, r_bt, r_memory, r_desktop],
-    'remote': [r_gaming, r_system_more, r_tailscale],
-    'help': [r_updates, r_privacy, r_privacy_more, r_system_more],
+    'remote': [r_gaming, r_system_more, r_tailscale, r_remote_card],
+    'help': [r_updates, r_privacy, r_privacy_more, r_system_more, r_help_card],
 }
 
 
@@ -872,12 +949,16 @@ def read(section):
 SWITCHES = {
     'wifi': lambda on: ['nmcli', 'radio', 'wifi', 'on' if on else 'off'],
     'bt': lambda on: ['bluetoothctl', 'power', 'on' if on else 'off'],
+    # Remote play & desktop (board 2): Mantel's own helpers do the work
+    'remote_play': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'on', 'on' if on else 'off'],
+    'remote_screen_off': lambda on: [sys.executable, str(HERE / 'hearth-remote-desktop'), 'set', 'screenOff', 'on' if on else 'off'],
+    'vnc': lambda on: [sys.executable, str(HERE / 'hearth-vnc'), 'set', 'on', 'on' if on else 'off'],
 }
 
 
 def set_switch(key, on):
     if key in SWITCHES:
-        rc, o, e = run(SWITCHES[key](on), 10)
+        rc, o, e = run(SWITCHES[key](on), 60 if key in ('remote_play', 'vnc') else 10)
         return {'ok': rc == 0, 'error': '' if rc == 0 else (e or o).strip()[:200]}
     if key == 'zoom':
         r = helper('hearth-access', 'magnifier', 'in' if on else 'off', timeout=6)
@@ -941,6 +1022,9 @@ def set_switch(key, on):
 def main(argv):
     if len(argv) == 3 and argv[1] == 'opened':
         print(json.dumps(opened(argv[2])))
+        return 0
+    if len(argv) >= 2 and argv[1] == 'send-logs':
+        print(json.dumps(send_logs(' '.join(argv[2:])[:500] or 'Sent from Settings')))
         return 0
     if len(argv) >= 4 and argv[1] == 'set':
         print(json.dumps(set_switch(argv[2], argv[3] == 'on')))
