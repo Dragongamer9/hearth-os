@@ -70,6 +70,8 @@ pub struct Conn {
     pub waking: bool,
     pub found: Option<(bool, u32)>,
     pub paired: Option<bool>,
+    /// The PIN to type on that PC, when Hearth Link couldn't hand it over.
+    pub pin: Option<String>,
     pub starting: u8,
     pub picture: Option<(u32, u32, u32, &'static str)>,
     pub since: Instant,
@@ -655,7 +657,7 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
         controller: a.prefs.controller,
         prefer_builtin: a.ally,
     };
-    a.conn = Some(Conn { pc: d.name.clone(), game, lan: d.lan, waking: asleep, found: None, paired: None, starting: 0, picture: None, since: Instant::now() });
+    a.conn = Some(Conn { pc: d.name.clone(), game, lan: d.lan, waking: asleep, found: None, paired: None, pin: None, starting: 0, picture: None, since: Instant::now() });
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
@@ -702,7 +704,8 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                         c.found = Some((lan, ms));
                         c.lan = lan;
                     }
-                    Step::Paired { now } => c.paired = Some(now),
+                    Step::Paired { now } => { c.paired = Some(now); c.pin = None; }
+                    Step::Pin(p) => c.pin = Some(p),
                     Step::Starting(p) => c.starting = p,
                     Step::Picture { w, h, fps, codec } => c.picture = Some((w, h, fps, codec)),
                 }

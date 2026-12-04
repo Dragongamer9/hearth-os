@@ -23,6 +23,9 @@ pub enum Step {
     Found { lan: bool, relay: bool, ms: u32 },
     /// Your own device: no PIN (paired by Hearth Link, now or before).
     Paired { now: bool },
+    /// The PIN couldn't be handed over through Hearth Link (a PC it isn't paired with yet, like a family member's on
+    /// your Tailscale): it's shown here to be typed on that PC (Settings › Remote play › Type Moonlight's PIN).
+    Pin(String),
     /// Starting the game (0..100).
     Starting(u8),
     /// The picture's on: its size, rate and format.
@@ -458,7 +461,8 @@ mod real {
         let ping = std::time::Instant::now();
         // 2. Your own device: no PIN (Hearth Link hands it over if this device is new to that PC).
         let had = host::load_identity(&host::dir_for(&ask.id)).is_some();
-        let h = host::connect(&ask.id, &r.host, &ask.me).map_err(|e| (e, 2))?;
+        let txp = tx.clone();
+        let h = host::connect(&ask.id, &r.host, &ask.me, move |pin| { txp.send(Event::Step(Step::Pin(pin))); }).map_err(|e| (e, 2))?;
         let ms = (ping.elapsed().as_millis() as u32 / 8).max(1); // a few round trips; replaced by the stream's own
         tx.send(Event::Step(Step::Found { lan: ask.lan, relay: r.relay, ms }));
         tx.send(Event::Step(Step::Paired { now: !had }));
