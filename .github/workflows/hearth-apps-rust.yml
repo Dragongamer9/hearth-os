@@ -208,7 +208,8 @@ jobs:
           # A matrix holds at most 256 jobs, so the pictures go out in three of them (250 each; any beyond 750 are said).
           ls shots/*.png 2>/dev/null | xargs -r -n1 basename | sed 's/\.png$//' > /tmp/shots.txt || true
           ONLY=$(printf '%s' "${{ inputs.only }}" | tr -d ' ' | tr ',' '|')
-          if [ -n "$ONLY" ]; then grep -E "$ONLY" /tmp/shots.txt > /tmp/shots-only.txt || true; mv /tmp/shots-only.txt /tmp/shots.txt; fi
+          if [ -n "$ONLY" ] && [ -s shots/only-list.txt ]; then sort -u shots/only-list.txt > /tmp/shots.txt
+          elif [ -n "$ONLY" ]; then grep -E "$ONLY" /tmp/shots.txt > /tmp/shots-only.txt || true; mv /tmp/shots-only.txt /tmp/shots.txt; fi
           echo "shots=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][:250]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
           echo "shots2=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][250:500]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
           echo "shots3=$(python3 -c 'import json,sys; print(json.dumps([l.strip() for l in open(sys.argv[1]) if l.strip()][500:750]))' /tmp/shots.txt)" >> "$GITHUB_OUTPUT"
