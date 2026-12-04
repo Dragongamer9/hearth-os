@@ -8,6 +8,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
+  accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
+  it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl
+  unlock-session` unlocks it too; it says "No password on this account: press Enter". Test
+  `test_lock_no_password.py`, run in Debian by lock-no-password.yml. Ships as a Mantel Store update (needs testing
+  on a device).
 - [ ] Settings: every Hearth feature in its own section, Windows 11 style (the owner, Dec 3: "ANYthing we add dosnt
   need to be mixed into other setting menus, It Needs Dedicated own section", "make sure it in the windows 11 style",
   mockups "looks good"; red flag 24; checklist docs/mockups/checklists/settings-sections-w11.md): Windows 11's sections
