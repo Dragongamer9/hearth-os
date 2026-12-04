@@ -118,7 +118,7 @@ class Repair(unittest.TestCase):
         body = wj.split('pub fn repair(', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('std::thread::spawn', body)
         self.assertIn('j.repair == "running"', body)
-        mods = (GAMING / 'apps' / 'mods.rs').read_text()
+        mods = (GAMING / 'mods_app.rs').read_text()  # the shared Mods logic since the pure-Rust Mod Manager (Nov 26)
         self.assertIn('j["repair"] == "running"', mods.split('fn busy()', 1)[1].split('\n}', 1)[0], 'the worker stays while it runs')
         js = (ROOT / 'hosts' / 'hearth-gaming' / 'ui' / 'mods.js').read_text()
         self.assertIn("j.repair === 'running'", js)
