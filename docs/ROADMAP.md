@@ -8,6 +8,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Settings: every Hearth feature in its own section, Windows 11 style (the owner, Dec 3: "ANYthing we add dosnt
+  need to be mixed into other setting menus, It Needs Dedicated own section", "make sure it in the windows 11 style",
+  mockups "looks good"; red flag 24; checklist docs/mockups/checklists/settings-sections-w11.md): Windows 11's sections
+  for standard settings, then "Hearth" with Game Mode, Remote play & desktop, Your devices (Tailscale and Hearth Link
+  as one list, Mine / Family / Friend), AI, Home server, Couch Desk and Away, Memory, Hearth Store, Logitech G15, Help &
+  logs; in both Settings apps; ships as Store updates of the Settings app and Mantel.
 - [ ] Kernel updates through the Hearth Store (the owner, Dec 3: "Yes put kernal updates through the store"; like other
   OSes, they come through the store and need a restart): CI builds a twin of the released image with only the kernel
   changed, on top of the release (minutes, not a full build); a Store item switches the PC to it (bootc), saying a
