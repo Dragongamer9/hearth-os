@@ -75,7 +75,7 @@ SetPage {
     SetBanner {
         visible: page.hasCard
         kind: page.category === "remote" ? (page.vals.remote_ok === "on" ? "info" : "warn") : (page.vals.help_ok === "off" ? "warn" : "info")
-        icon: page.category === "remote" ? "remote" : "info"
+        icon: page.category === "remote" ? "desktops" : "info"
         title: page.category === "remote" ? (page.vals.remote_ok === "on" ? "This PC can be played from your devices" : "Remote play is off")
              : (page.vals.help_title || "Checking…")
         sub: page.category === "remote" ? (page.vals.remote_line || "")
