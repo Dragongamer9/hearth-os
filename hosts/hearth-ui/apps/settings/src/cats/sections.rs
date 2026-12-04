@@ -9,7 +9,7 @@ use crate::shared::Shared;
 use crate::widgets::*;
 use crate::App;
 use hearth_ui::run;
-use hearth_ui::ui::{t, tb, Kind as BtnKind};
+use hearth_ui::ui::{t, tb, Kind as BtnKind, G};
 use hearth_ui::Pal;
 use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Subscription, Task};
@@ -654,7 +654,34 @@ pub fn title<'a, M: 'a>(p: &Pal, page: &str) -> Option<Element<'a, M>> {
 
 /// A front-page row in Windows 11's look: its own card with the page's icon (settings-windows-11 system.png).
 fn grow<'a>(p: &Pal, go: &str, title: &str, sub: &str, right: Element<'a, Msg>, open: Option<Msg>, _last: bool) -> Element<'a, Msg> {
-    wrow(p, Some(crate::frame::page_glyph(go)), title, sub, right, open)
+    wrow(p, Some(row_glyph(go, title)), title, sub, right, open)
+}
+
+/// A row's own mark, as the boards draw them (Hearth's sections have several rows on one page: each its own mark).
+fn row_glyph(go: &str, title: &str) -> G {
+    match title {
+        "Start this PC in" => G::Play,
+        "Startup animation" => G::Asterisk,
+        "Steam Game Mode and Decky" => G::Grid,
+        "Add non-Steam games by themselves" => G::Plus,
+        "Performance" => G::Rocket,
+        "Graphics memory" => G::Drive,
+        "Controller and handheld" | "PC Remote Play" => G::Pad,
+        "Remote play" => G::Wifi,
+        "Who can connect" => G::Shield,
+        "Turn the screen off while I play" => G::Moon,
+        "Remote desktop" | "Remote desktop (RDP)" => G::Display,
+        "Who's connected" => G::Users,
+        "Send logs" => G::Update,
+        "Logs app" => G::Doc,
+        "Problem history" => G::Reliability,
+        "Previous version" => G::Restore,
+        "Restart without your system changes" => G::Power,
+        "Backup and restore Hearth" => G::Drive,
+        "Install Hearth or make a Recovery USB" => G::Down,
+        "Player count" => G::Users,
+        _ => crate::frame::page_glyph(go),
+    }
 }
 
 /// The other rows (Wi-Fi's networks, online accounts...): the same cards, without an icon.
@@ -932,8 +959,11 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         items.push((String::new(), c.into()));
     }
     let n_cards = heads.len();
+    // each group of rows under its title (the boards' "Starting", "Steam and Decky"…)
     for (l, h) in lists.into_iter().zip(heads) {
-        items.push((h.to_string(), Column::with_children(l).spacing(4.0).into()));
+        let rows = Column::with_children(l).spacing(4.0);
+        let el: Element<'a, Msg> = if h.is_empty() { rows.into() } else { column![container(tb(h, 15.5, p.text)).padding(Padding { top: 14.0, right: 0.0, bottom: 6.0, left: 2.0 }), rows].into() };
+        items.push((h.to_string(), el));
     }
     let mut has_kde = false;
     if let Some((go, list)) = sec.kde {
