@@ -553,6 +553,27 @@ pub enum Power {
     Off,
 }
 
+/// A PC that answers is on (the real state, red flag 18): Hearth Link and Tailscale's names don't always match.
+fn mark_on(a: &mut App, id: &str) {
+    let host = a.remote.get(id).map(|r| r.host.clone()).unwrap_or_default();
+    if let Load::Ready(v) = &mut a.devices {
+        *v = link::answered(std::mem::take(v), id, &host, prp::now());
+    }
+}
+
+/// Your own PCs that look off or asleep are asked once whether they answer (in the background; an answer marks
+/// them on, no answer leaves them as they are).
+fn ask_quiet(a: &App) -> Vec<Task<Msg>> {
+    a.pcs()
+        .into_iter()
+        .filter(|d| !d.online && d.relation == "mine" && !d.id.starts_with("ts:") && !a.remote.contains_key(&d.id))
+        .map(|d| {
+            let id = d.id.clone();
+            work(move || (id.clone(), link::remote(&id)), |(i, r)| Msg::Remote(i, r))
+        })
+        .collect()
+}
+
 fn go(a: &mut App, p: Page) -> Task<Msg> {
     if a.page != p {
         a.motion.restart("page", 0.0, 1.0, hearth_ui::motion::NORMAL);
@@ -1105,6 +1126,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
             let p = a.page;
             let mut t = vec![go(a, p)];
+            t.extend(ask_quiet(a));
             // CI's pictures of the stream pages: the stand-in starts by itself.
             if prp::fixture().is_some() && matches!(p, Page::Connecting | Page::Stream | Page::Trouble) {
                 if p == Page::Trouble {
@@ -1136,8 +1158,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Remote(id, r) => {
             if let Ok(r) = r {
+                // It answered: it's on, whatever its name on Tailscale (the owner, Dec 3: "still showing its sleeping").
                 let host = r.host.clone();
                 a.remote.insert(id.clone(), r);
+                mark_on(a, &id);
                 if !host.is_empty() && !a.rtt.contains_key(&id) {
                     return work(move || (id.clone(), ping(&host)), |(i, ms)| Msg::Rtt(i, ms));
                 }
@@ -1146,6 +1170,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Rtt(id, ms) => {
             if let Some(ms) = ms {
+                mark_on(a, &id);
                 a.rtt.insert(id, ms);
             }
             Task::none()
