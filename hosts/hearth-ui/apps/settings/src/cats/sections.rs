@@ -948,6 +948,20 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 let o = on(v, "wifi_on");
                 l.push(vrow(&p, "Wi-Fi", "", switch(&p, o, Some(Msg::Switch("wifi_on", "wifi", !o))), None, true));
             }
+            ("system", _) if heads.len() + 1 == sec.cards.len() => {
+                // board 1: where the Hearth items went (red flag 24), each a link to its section
+                let link = |label: &'static str, go: &'static str| -> Element<'a, Msg> {
+                    mouse_area(t(label, 13.5, p.accent)).on_press(Msg::Go(go)).interaction(mouse::Interaction::Pointer).into()
+                };
+                let mut r = Row::new().spacing(6.0).align_y(iced::Center).push(t("Moved to their own sections under Hearth:", 13.5, p.muted));
+                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Couch, Desk and Away", "Couch, Desk and Away", "couch-desk-away"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
+                    if i > 0 {
+                        r = r.push(t("·", 13.5, p.muted));
+                    }
+                    r = r.push(t(format!("{what} ›"), 13.5, p.muted)).push(link(label, go));
+                }
+                l.push(container(r.wrap()).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(hearth_ui::ui::boxed(p.panel, 8.0, None)).into());
+            }
             ("gamemode", "Starting") => {
                 // board 4: "Start this PC in" as a drop-down with the three modes
                 let cur = s(v, "startup");
