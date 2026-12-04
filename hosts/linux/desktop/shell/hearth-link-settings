@@ -167,6 +167,20 @@ def request(argv, stdin=''):
     raise Fail('Unknown command')
 
 
+def tailscale_account():
+    """Who this PC is signed in to Tailscale as (Your devices' first line), or '' when it isn't / has no Tailscale."""
+    try:
+        r = subprocess.run(['tailscale', 'status', '--json'], capture_output=True, text=True, timeout=5)
+        j = json.loads(r.stdout or '{}')
+        if j.get('BackendState') != 'Running':
+            return ''
+        uid = str((j.get('Self') or {}).get('UserID') or '')
+        u = (j.get('User') or {}).get(uid) or {}
+        return str(u.get('LoginName') or u.get('DisplayName') or '')[:120]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ''
+
+
 def main(argv):
     try:
         cmd, args = request(argv[1:], os.environ.get('HEARTH_INPUT', ''))
@@ -178,6 +192,8 @@ def main(argv):
         v = json.loads(lines[-1]) if lines else {'error': 'Hearth Link didn\'t answer'}
         if r.returncode != 0 or (isinstance(v, dict) and set(v) == {'error'}):
             raise Fail(v.get('error') if isinstance(v, dict) else 'That didn\'t work')
+        if cmd == 'status' and isinstance(v, dict):
+            v['tailscaleAccount'] = tailscale_account()
         print(json.dumps(v if isinstance(v, dict) else {'value': v}))
         return 0
     except Fail as e:

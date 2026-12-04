@@ -167,7 +167,8 @@ SetPage {
     SetRow {
         visible: !!page.st && !!page.st.me && !!page.tailnet
         icon: "wifi"; chevron: true
-        title: page.tailnet && page.tailnet.length ? page.tailnet.length + " on your Tailscale account, " + page.tailnet.filter(d => !!d.paired).length + " with Hearth paired" : "No other devices on your Tailscale account"
+        title: (page.st && page.st.tailscaleAccount ? "Tailscale signed in as " + page.st.tailscaleAccount : "Tailscale") + ": "
+               + (page.tailnet && page.tailnet.length ? page.tailnet.length + " devices, " + page.tailnet.filter(d => !!d.paired).length + " with Hearth paired" : "no other devices on your account")
         sub: "Each Hearth device on it pairs by itself. Your choice of yours, a family member's or a friend's wins, whatever account it's signed in to, and never changes by itself"
         onActivated: SettingsNav.openPage("hs-tailscale")
     }

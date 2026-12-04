@@ -348,9 +348,12 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
     if has_me && has(v, "tailnet") {
         let paired_n = tn.iter().filter(|d| at(d, "paired").is_object()).count();
         rs.add(h(&p, "Your Tailscale devices"));
-        rs.add(r("wifi", if tn.is_empty() { "No other devices on your Tailscale account".to_string() } else { format!("{} on your Tailscale account, {} with Hearth paired", tn.len(), paired_n) })
+        let acct = s(v, "tailscaleAccount");
+        let head = if acct.is_empty() { "Tailscale".to_string() } else { format!("Tailscale signed in as {acct}") };
+        rs.add(r("wifi", if tn.is_empty() { format!("{head}: no other devices on your account") } else { format!("{head}: {} devices, {} with Hearth paired", tn.len(), paired_n) })
             .sub("Each Hearth device on it pairs by itself. Your choice of yours, a family member's or a friend's wins, whatever account it's signed in to, and never changes by itself")
             .chev().on(Msg::Go("hs-tailscale")).el(&p));
+        rs.add(r("close", "Sign out of Tailscale").inset(true).sub("On Tailscale's page: this PC leaves your Tailscale network").chev().on(Msg::Go("hs-tailscale")).el(&p));
         for d in tn {
             let host = s(d, "host");
             let os = s(d, "os");
