@@ -67,6 +67,18 @@ fn sizes(o: &Value) -> Vec<(i64, i64)> {
     v.sort_by(|a, b| (b.0 * b.1).cmp(&(a.0 * a.1)));
     v
 }
+/// The resolution to recommend: the screen's own (its preferred mode, what it says it is), else the biggest 16:9 one,
+/// never a bigger cinema size it also takes. After a TV that lists 4096 × 2160 as well as its own 3840 × 2160 was left
+/// on 4096 × 2160 (the owner's TCL, Dec 3: a scrambled picture above 1080p).
+fn recommended(o: &Value) -> Option<(i64, i64)> {
+    let ms = va(o, "modes");
+    if let Some(m) = ms.iter().find(|m| vb(m, "preferred")) {
+        return Some((vf(m, "width", 0.0) as i64, vf(m, "height", 0.0) as i64));
+    }
+    let all = sizes(o);
+    all.iter().find(|(w, h)| w * 9 == h * 16).or_else(|| all.first()).copied()
+}
+
 /// The refresh rates at its current resolution, highest first (whole Hz, each once).
 fn rates(o: &Value) -> Vec<i64> {
     let Some(c) = mode_now(o) else { return vec![] };
@@ -464,10 +476,11 @@ pub fn view(a: &App) -> El<'_> {
             ch.insert(name.clone(), json!({"mode": {"w": w, "h": h, "r": best}}));
             pick_then(DD_RES, Msg::Try(Value::Object(ch)))
         };
-        // Every resolution the screen offers, its own first, marked "(Recommended)" as Windows does.
-        let res_label = |i: usize, w: i64, h: i64| format!("{w} × {h}{}", if i == 0 { " (Recommended)" } else { "" });
-        let opts: Vec<(String, bool, Msg)> = all.iter().enumerate().map(|(i, (w, h))| (res_label(i, *w, *h), now_s == Some((*w, *h)), mode_msg(*w, *h))).collect();
-        let shown = now_s.map(|(w, h)| res_label(all.iter().position(|x| *x == (w, h)).unwrap_or(usize::MAX), w, h)).unwrap_or_default();
+        // Every resolution the screen offers, biggest first, the screen's own marked "(Recommended)" as Windows does.
+        let rec = recommended(o);
+        let res_label = |w: i64, h: i64| format!("{w} × {h}{}", if rec == Some((w, h)) { " (Recommended)" } else { "" });
+        let opts: Vec<(String, bool, Msg)> = all.iter().map(|(w, h)| (res_label(*w, *h), now_s == Some((*w, *h)), mode_msg(*w, *h))).collect();
+        let shown = now_s.map(|(w, h)| res_label(w, h)).unwrap_or_default();
         c = c.push(dd(&p, st, G::Display, "Display resolution", "Adjust the resolution to fit your connected display", shown, DD_RES, opts));
     }
     if outs(st).len() > 1 {
@@ -590,7 +603,12 @@ pub fn view(a: &App) -> El<'_> {
     }
     let all = sizes(o);
     if !all.is_empty() {
-        let top: Vec<(i64, i64)> = all.iter().take(2).copied().collect();
+        let rec = recommended(o).unwrap_or(all[0]);
+        // the recommended one and the next biggest
+        let mut top: Vec<(i64, i64)> = vec![rec];
+        if let Some(x) = all.iter().find(|x| **x != rec) {
+            top.push(*x);
+        }
         let now_s = m.map(|m| (vf(m, "width", 0.0) as i64, vf(m, "height", 0.0) as i64));
         let mode_msg = |w: i64, h: i64| -> Msg {
             let best = va(o, "modes").iter().filter(|x| vf(x, "width", 0.0) as i64 == w && vf(x, "height", 0.0) as i64 == h).map(|x| vf(x, "refresh", 0.0)).fold(0.0f64, f64::max);
@@ -607,11 +625,11 @@ pub fn view(a: &App) -> El<'_> {
         if all.len() > opts.len() {
             opts.push(("Other…".into(), st.on("otherres"), Msg::Flag("otherres", !st.on("otherres"))));
         }
-        c = c.push(srow(&p, G::Display, "Resolution", format!("Recommended: {} × {}", all[0].0, all[0].1), choice(&p, opts)));
+        c = c.push(srow(&p, G::Display, "Resolution", format!("Recommended: {} × {}", rec.0, rec.1), choice(&p, opts)));
         if st.on("otherres") {
-            for (i, (w, h)) in all.iter().take(10).enumerate() {
+            for (w, h) in all.iter().take(10) {
                 let in_use = now_s == Some((*w, *h));
-                c = c.push(pick_row(&p, format!("{w} × {h}{}{}", if i == 0 { "  (native)" } else { "" }, if in_use { "  · In use" } else { "" }), mode_msg(*w, *h)));
+                c = c.push(pick_row(&p, format!("{w} × {h}{}{}", if (*w, *h) == rec { "  (native)" } else { "" }, if in_use { "  · In use" } else { "" }), mode_msg(*w, *h)));
             }
         }
     }

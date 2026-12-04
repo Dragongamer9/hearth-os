@@ -665,7 +665,15 @@ SetPage {
         onChosen: v => page.apply(0, 0, 0, v)
     }
     // Every resolution the screen offers, biggest (the screen's own) first.
-    readonly property var resChoices: resolutions.map((r, i) => ({ value: r.w + "x" + r.h, label: r.w + " × " + r.h + (i === 0 ? " (Recommended)" : "") }))
+    // The screen's own resolution (its preferred mode, else the biggest 16:9) is the one marked "(Recommended)"; every
+    // other one, a bigger cinema size included, can still be picked.
+    readonly property var recRes: {
+        if (!out || !out.modes) return null;
+        const p = out.modes.find(m => m.preferred);
+        if (p) return { w: p.width, h: p.height };
+        return resolutions.find(r => r.w * 9 === r.h * 16) || resolutions[0] || null;
+    }
+    readonly property var resChoices: resolutions.map(r => ({ value: r.w + "x" + r.h, label: r.w + " × " + r.h + (page.recRes && r.w === page.recRes.w && r.h === page.recRes.h ? " (Recommended)" : "") }))
     SetDropdown {
         visible: page.resolutions.length > 0
         icon: "window"; title: "Display resolution"; sub: "Adjust the resolution to fit your connected display"
