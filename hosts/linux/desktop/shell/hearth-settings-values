@@ -638,6 +638,21 @@ def send_logs(note):
     return {'ok': True, 'error': '', 'code': m.group(1)}
 
 
+def r_nonsteam():
+    """Add non-Steam games by themselves (Game Mode, board 4): Hearth Sync's own store switches (every store on unless
+    turned off), read from its settings; Steam not running or no Decky says so."""
+    if not (HOME / 'homebrew/plugins').exists():
+        put(nonsteam='needs Decky')
+        return
+    f = HOME / 'homebrew/settings/decky-hearth-sync/settings.json'
+    try:
+        stores = (json.loads(f.read_text()).get('stores') or {})
+    except Exception:
+        stores = {}
+    off = [k for k, v in stores.items() if v is False]
+    put(nonsteam='on' if not off else ('off' if stores and len(off) == len(stores) else 'on, %d store%s off' % (len(off), '' if len(off) == 1 else 's')))
+
+
 def r_accounts():
     import pwd
     try:
@@ -921,7 +936,7 @@ READERS = {
     'updates': [r_updates, r_apps_more, r_parts],
     # Hearth's own sections (red flag 24)
     'time': [r_time, r_system_more],
-    'gamemode': [r_gaming, r_bt, r_memory, r_desktop],
+    'gamemode': [r_gaming, r_bt, r_memory, r_desktop, r_nonsteam],
     'remote': [r_gaming, r_system_more, r_tailscale, r_remote_card],
     'help': [r_updates, r_privacy, r_privacy_more, r_system_more, r_help_card],
 }
