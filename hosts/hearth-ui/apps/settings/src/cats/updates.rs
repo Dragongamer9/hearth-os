@@ -315,17 +315,23 @@ fn updates_page<'a>(a: &'a App) -> E<'a, Msg> {
             rs.add(r("info", s(un, "notice.title")).sub(s(un, "notice.text")).el(&p));
             rs.add(r("check", "OK, hide this").on(unlock_set("dismiss").msg()).el(&p));
         }
-        let unlocked = b(un, "unlocked");
-        let sub = match s(un, "state").as_str() {
+        // Never "unlocked" while the system is read-only right now (lockedNow: a safe start, a repair or a failed
+        // mount; the owner, Dec 3: "Settings must never show unlocked when the system is actually read-only").
+        let locked_now = b(un, "lockedNow");
+        let unlocked = b(un, "unlocked") && !locked_now;
+        let sub = if locked_now { "Locked right now: apt can't install and the packages you added aren't here. Unlock again fixes it now." } else { match s(un, "state").as_str() {
             "unlocked" => "apt and .deb files install anywhere, kept across restarts. What you add comes back by itself after an update.",
             "locks-at-restart" => "Locked from the next restart: the system as the image made it. Your packages stay saved.",
             "unlocks-at-restart" => "Writable from the next restart.",
             "suspended" => "This start is without your changes (safe start).",
             "repairing" => "This start is without your changes while an install that was cut off is finished.",
             _ => "The system is as the image made it. Unlock to install with apt again; your saved packages come back.",
-        };
+        } };
         rs.add(r("lock", "Unlocked system").sub(sub).switch(&p, unlocked, Some(unlock_set(if unlocked { "off" } else { "on" }).msg())).el(&p));
-        if b(un, "suspended") && unlocked {
+        if locked_now && !b(un, "suspended") {
+            rs.add(r("lock", "Unlock again").sub("Makes the system writable now and puts the packages you added back. Your admin password is asked once.").on(unlock_set("on").msg()).el(&p));
+        }
+        if b(un, "suspended") && b(un, "unlocked") {
             rs.add(r("restart", "Turn my changes back on").sub("Uses the packages you added again, now. If Hearth then doesn't start, it starts without them again by itself.").on(unlock_set("resume").msg()).el(&p));
         }
         let pk: Vec<String> = arr(un, "packages").iter().map(vs).collect();

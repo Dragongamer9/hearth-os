@@ -55,6 +55,8 @@ jobs:
           python3 -m unittest discover -s hosts/linux/test -p 'test_kwin_settings.py' -v
           # Screens on labwc and KWin (hearth-screens, docs/SCREENS.md): parse/build, saved settings never lost.
           python3 -m unittest discover -s hosts/linux/test -p 'test_hearth_screens.py' -v
+          # The main screen (your pick, never a cooler's little screen) for Mantel, Settings › Display and Game Mode.
+          python3 -m unittest discover -s hosts/linux/test -p 'test_main_screen.py' -v
           # Mantel 2026: the eight looks, settings that never change by themselves, Sunset off, Game Mode in every look.
           python3 -m unittest discover -s hosts/linux/test -p 'test_mantel_2026.py' -v
           # Sub themes (1.10): every one there, readable (WCAG AA) in dark and light, nothing changes after updating, a broken

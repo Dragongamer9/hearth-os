@@ -17,9 +17,9 @@ import "activities.js" as A
 Scope {
     id: root
     property string galleryOn: ""          // the screen the gallery is open on
-    readonly property string primaryName: Quickshell.screens.length ? Quickshell.screens[0].name : ""
+    readonly property string primaryName: MainScreen.name
     readonly property var screenNames: Quickshell.screens.map(s => s.name)
-    function screenNamed(n) { return Quickshell.screens.find(s => s.name === n) || Quickshell.screens[0] || null; }
+    function screenNamed(n) { return Quickshell.screens.find(s => s.name === n) || MainScreen.screen || null; }
     // The screen you're most likely looking at: the one with the window in front, else the main one.
     function hereName() { return primaryName; }
 
@@ -77,7 +77,7 @@ Scope {
 
     // ---- the widgets, the gallery and Arrange on every screen
     Variants {
-        model: Quickshell.screens
+        model: MainScreen.desktops
         delegate: Component {
             Scope {
                 id: per

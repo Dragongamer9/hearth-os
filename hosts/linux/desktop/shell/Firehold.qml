@@ -112,7 +112,7 @@ Scope {
     readonly property bool anyCouch: unlocked && (posture === "couch" || Object.keys(perScreen).some(k => perScreen[k] === "couch")
                                                   || (sharedCouch && liveModes.read && liveModes.modes.screens.some(s => s.mode !== "desk")))
     // The Desk's bar and dock go on the first screen that's Desk (the TV can be Couch while the monitor is Desk).
-    readonly property var deskScreen: Quickshell.screens.find(s => postureOfName(s.name) === "desk") || Quickshell.screens[0] || null
+    readonly property var deskScreen: Quickshell.screens.find(s => postureOfName(s.name) === "desk") || MainScreen.screen || null
     // The modes changed (the Modes card, Away, the helper): Mantel's posture follows, nothing is written back.
     property bool following: false
     function followModes(p) { if (p === posture) return; following = true; switchTo(p, ""); following = false; }
@@ -353,7 +353,7 @@ Scope {
     // on the screen you're using (the TV's Couch, or the Desk's screen); elsewhere Mantel's Quick Access as before.
     readonly property var panelScreen: {
         const n = anyCouch && posture === "couch" ? padScreen : (deskScreen ? deskScreen.name : padScreen);
-        return Quickshell.screens.find(s => s.name === n) || Quickshell.screens[0] || null;
+        return Quickshell.screens.find(s => s.name === n) || MainScreen.screen || null;
     }
     Binding { target: Hearth; property: "screen"; when: fhs.sharedCouch && !!fhs.panelScreen; value: fhs.panelScreen ? { name: fhs.panelScreen.name, width: fhs.panelScreen.width, height: fhs.panelScreen.height } : ({}) }
     Binding { target: Hearth; property: "panelSize"; when: fhs.sharedCouch; value: fhs.posture === "desk" && fhs.panelScreen === fhs.deskScreen ? Math.round(44 * Math.min(fhs.panelScreen.width / 1920, fhs.panelScreen.height / 1080)) : 0 }
@@ -387,7 +387,7 @@ Scope {
     property var couches: []
     readonly property string padScreen: {
         const tv = sharedCouch && liveModes.read ? liveModes.modes.screens.find(s => s.tv && s.mode !== "desk") : null;
-        return tv ? tv.name : (Quickshell.screens.length ? Quickshell.screens[0].name : "");
+        return tv ? tv.name : (MainScreen.name);
     }
     property var guidePanel: null
     property var settingsPanel: null

@@ -16,7 +16,7 @@ PanelWindow {
     readonly property var pal: F.C
     readonly property var game: fh.guideWin
     readonly property var info: game ? (F.gameFor(game, fh.library) || { title: game.title || "Game", store: "Game" }) : { title: "", store: "" }
-    readonly property var gameScreen: game && game.screens && game.screens.length ? game.screens[0] : Quickshell.screens[0]
+    readonly property var gameScreen: game && game.screens && game.screens.length ? game.screens[0] : MainScreen.screen
     screen: gameScreen
     readonly property real k: Math.min((screen ? screen.height : 1080) / 1080, (screen ? screen.width : 1920) / 1920) || 1
     readonly property string font: F.font(Theme.font)

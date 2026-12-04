@@ -62,7 +62,7 @@ Scope {
 
     PanelWindow {
         visible: ci.shown
-        screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+        screen: MainScreen.screen
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-capture"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

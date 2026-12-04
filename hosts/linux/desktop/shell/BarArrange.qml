@@ -16,7 +16,7 @@ PanelWindow {
     id: root
     readonly property bool shown: BarLayout.arranging
     visible: shown
-    screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+    screen: MainScreen.screen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-bar-arrange"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

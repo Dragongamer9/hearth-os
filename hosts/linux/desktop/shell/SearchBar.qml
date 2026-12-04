@@ -90,7 +90,7 @@ Scope {
         active: sb.shown
         PanelWindow {
             id: win
-            screen: Quickshell.screens[0]
+            screen: MainScreen.screen
             visible: true
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay

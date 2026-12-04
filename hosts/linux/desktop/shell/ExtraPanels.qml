@@ -26,7 +26,7 @@ import "block-look.js" as BL
 
 Scope {
     id: root
-    readonly property string mainScreen: Quickshell.screens.length ? Quickshell.screens[0].name : ""
+    readonly property string mainScreen: MainScreen.name
     function ipc(target, fn) { Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", target, fn]); }
     function screenFor(n) { return Quickshell.screens.find(s => s.name === n) || null; }
     function add(screen, edge, items) {

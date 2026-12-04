@@ -23,18 +23,18 @@ ShellRoot {
     // shell: if one can't load, or the screen is upright, the classic taskbar (Bar.qml: launcher, every app, the Game
     // Mode button) comes up instead, so Desktop Mode always has a working bar, launcher and Game Mode button.
     Variants {
-        model: Quickshell.screens
+        model: MainScreen.desktops
         delegate: Component {
             Scope {
                 id: perScreen
                 required property ShellScreen modelData
-                readonly property bool primary: modelData === Quickshell.screens[0]
+                readonly property bool primary: MainScreen.isMain(modelData)
                 readonly property bool portrait: modelData.height > modelData.width
                 Wallpaper { screen: perScreen.modelData; primary: perScreen.primary }
                 // Desktop icons (main screen) and the desktop's right-click menu.
                 Desktop {
                     screen: modelData
-                    primary: modelData === Quickshell.screens[0]
+                    primary: MainScreen.isMain(modelData)
                     menu: popMenu
                     dialog: deskDialog
                     settingsApp: settings
@@ -832,8 +832,8 @@ ShellRoot {
     // ---- taskbar & desktop
     IpcHandler {
         target: "calendar"
-        function toggle(): void { calendar.toggle(Quickshell.screens[0], false); }
-        function open(): void { calendar.open(Quickshell.screens[0], false); }
+        function toggle(): void { calendar.toggle(MainScreen.screen, false); }
+        function open(): void { calendar.open(MainScreen.screen, false); }
         function close(): void { calendar.close(); }
     }
     IpcHandler {

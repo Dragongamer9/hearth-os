@@ -124,7 +124,7 @@ Scope {
     LazyLoader {
         active: rp.popupShown
         PanelWindow {
-            screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+            screen: MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-recording-popup"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -175,7 +175,7 @@ Scope {
     PanelWindow {
         id: win
         visible: rp.shown
-        screen: Quickshell.screens.length ? Quickshell.screens[0] : null
+        screen: MainScreen.screen
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-recorder"
         WlrLayershell.keyboardFocus: rp.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

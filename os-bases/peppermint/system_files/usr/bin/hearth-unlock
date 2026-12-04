@@ -71,6 +71,8 @@ STOP_FLAG = E('HEARTH_UNLOCK_STOP', '/run/hearth/unlock-stop')
 UP_PROCS = ('gamescope', 'gamescope-wl', 'labwc', 'sddm-greeter', 'sddm-greeter-qt6', 'plasmashell',
             'kwin_wayland', 'cinnamon', 'gnome-shell', 'xfce4-session')
 UP_SECONDS = 45
+# Starts in a row with your changes that never reached Hearth before the next one goes without them (safe start).
+SAFE_AFTER = 2
 PKG = re.compile(r'[a-z0-9][a-z0-9+.-]{0,99}(:[a-z0-9-]+)?')     # always re.fullmatch
 # The boot chain stays the image's (red flag 2): apt's pin for it, and what an install from here may never bring.
 BOOT_PIN = E('HEARTH_UNLOCK_BOOT_PIN', '/etc/apt/preferences.d/hearth-boot-chain')
@@ -489,7 +491,9 @@ def boot_decision(lid_known, is_locked, clean, suspended, changes, pending, inte
         return 'suspended'
     if interrupted:
         return 'repair'
-    if changes and pending >= 1:
+    # Two starts in a row with your changes that never reached Hearth (Dec 3, 2026: one power cut while starting
+    # turned the owner's packages off with Settings still saying unlocked; one cut start is no sign of a bad package).
+    if changes and pending >= SAFE_AFTER:
         return 'safe-start'
     return 'mount'
 
@@ -596,6 +600,7 @@ def cmd_watch(limit=1200):
         if up_now():
             since = since or time.monotonic()
             if time.monotonic() - since >= UP_SECONDS:
+                heal(lid)
                 if load_layer(lid).get('pending') and mounted():
                     update_layer(lid, pending=0)
                 # 1.14: a start with your changes in use reached Hearth, so an old "Started without your system
@@ -610,6 +615,39 @@ def cmd_watch(limit=1200):
             since = None
         time.sleep(5)
     return 0
+
+
+def heal(lid):
+    """Hearth is up: the system should be writable (unlocked, no safe start, no repair waiting) but isn't (the layer's
+    mount failed at the start): it's mounted now. Still not: the notice says so plainly, with Unlock again, and a
+    notification tells you (Settings never says unlocked while it isn't)."""
+    try:
+        layer = load_layer(lid)
+        if locked() or clean_asked() or mounted() or layer.get('suspended') or layer.get('repair'):
+            return
+        if mount_layer(lid):
+            cmd_start_units()
+            log('the system wasn\'t writable after the start: it is now')
+            return
+        set_notice('not-writable', 'Your system is locked right now',
+                   'It\'s set to unlocked, but this start couldn\'t make it writable, so apt can\'t install and the '
+                   'packages you added aren\'t here. Press Unlock again in Settings › Updates & Recovery.')
+        notify_user('Your system is locked right now', 'Hearth couldn\'t make it writable at this start. Open Settings › Updates & Recovery and press Unlock again.')
+    except Exception as e:
+        log(f'heal: {e}')
+
+
+def notify_user(title, text):
+    """A notification for whoever is signed in (this runs as root)."""
+    code, out = run(['loginctl', 'list-sessions', '--no-legend'], timeout=10)
+    seen = set()
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) < 3 or not f[1].isdigit() or f[1] in seen or f[1] == '0':
+            continue
+        seen.add(f[1])
+        bus = f'unix:path=/run/user/{f[1]}/bus'
+        run(['runuser', '-u', f[2], '--', 'env', f'DBUS_SESSION_BUS_ADDRESS={bus}', 'notify-send', '-a', 'Hearth', '-u', 'critical', title, text], timeout=10)
 
 
 def prune_layers(deployed, booted=None, current=None):
@@ -843,7 +881,11 @@ def status():
         state = 'unlocks-at-restart' if lid else 'unavailable'
     else:
         state = 'locked'
+    # Set to unlocked but read-only right now (a safe start, a repair, or a mount that failed): Settings says so
+    # plainly with Unlock again, never "unlocked".
+    locked_now = not is_locked and not is_mounted and bool(lid)
     return {'available': True, 'state': state, 'unlocked': not is_locked, 'writable': is_mounted, 'locked': is_locked,
+            'lockedNow': locked_now,
             'suspended': bool(layer.get('suspended')), 'repair': bool(layer.get('repair')), 'version': (lid or '')[:12],
             'packages': rec['manual'], 'removed': rec['removed'], 'debs': sorted(rec['debs']),
             'reapply': layer.get('reapply') or {}, 'notice': read_json(notice_path(), {}) or None}
@@ -869,7 +911,7 @@ def cmd_unlock():
         new_layer(lid)
     layer = update_layer(lid, suspended=False, pending=0)   # asked for on a running system: this start is a good one
     n = read_json(notice_path(), {})
-    if n.get('kind') == 'safe-start':
+    if n.get('kind') in ('safe-start', 'not-writable'):
         os.remove(notice_path())
     if layer.get('repair'):
         repair(lid)

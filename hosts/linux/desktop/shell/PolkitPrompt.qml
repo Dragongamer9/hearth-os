@@ -50,7 +50,7 @@ Scope {
     function screenInUse() {
         const t = WinList.activeToplevel;     // labwc's or KWin's window in front (WinList.qml)
         const s = t && t.screens && t.screens.length ? t.screens[0] : null;
-        return s || Quickshell.screens[0];
+        return s || MainScreen.screen;
     }
     onActiveChanged: {
         if (active) promptScreen = screenInUse();
@@ -144,7 +144,7 @@ Scope {
         active: pk.active
         PanelWindow {
             id: win
-            screen: pk.promptScreen || Quickshell.screens[0]
+            screen: pk.promptScreen || MainScreen.screen
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "hearth-password"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive

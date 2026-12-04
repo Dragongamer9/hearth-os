@@ -21,7 +21,7 @@ ShellRoot {
 
     // Behind everything (Settings is a window above it while the dashboard steps aside).
     Variants {
-        model: Quickshell.screens
+        model: MainScreen.desktops
         delegate: Component {
             PanelWindow {
                 required property ShellScreen modelData
@@ -39,7 +39,7 @@ ShellRoot {
     // monitor claude works"): a virtual monitor labwc adds as Server mode starts (desktop/server/labwc/autostart,
     // HEARTH-CLAUDE). Every app window opens there; the dashboard stays on the real screen.
     readonly property string claudeName: "HEARTH-CLAUDE"
-    function realScreen() { for (let i = 0; i < Quickshell.screens.length; i++) if (Quickshell.screens[i].name !== root.claudeName) return Quickshell.screens[i]; return Quickshell.screens.length ? Quickshell.screens[0] : null; }
+    function realScreen() { const m = MainScreen.screen; if (m && m.name !== root.claudeName) return m; for (let i = 0; i < Quickshell.screens.length; i++) if (Quickshell.screens[i].name !== root.claudeName && !MainScreen.isCooler(Quickshell.screens[i])) return Quickshell.screens[i]; return MainScreen.screen; }
     function claudeScreen() { for (let i = 0; i < Quickshell.screens.length; i++) if (Quickshell.screens[i].name === root.claudeName) return Quickshell.screens[i]; return null; }
     property bool claudeOpen: false
 

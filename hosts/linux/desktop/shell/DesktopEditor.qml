@@ -93,7 +93,7 @@ PanelWindow {
     }
     function mineNow() {
         const out = {};
-        for (const w of L.forScreen(WidgetStore.widgets, scrName, Quickshell.screens.map(s => s.name), Quickshell.screens.length ? Quickshell.screens[0].name : "", Activities.current))
+        for (const w of L.forScreen(WidgetStore.widgets, scrName, Quickshell.screens.map(s => s.name), MainScreen.name, Activities.current))
             out[w.id] = { type: w.type, x: w.x, y: w.y, w: w.w, h: w.h };
         return out;
     }

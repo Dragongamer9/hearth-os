@@ -87,7 +87,7 @@ Scope {
         FloatingWindow {
             id: win
             title: "Hearth Settings"
-            readonly property var scr: Quickshell.screens.length ? Quickshell.screens[0] : null
+            readonly property var scr: MainScreen.screen
             implicitWidth: Math.max(900, Math.min(1600, (scr ? scr.width : 1920) - 64))
             implicitHeight: Math.max(600, Math.min(990, (scr ? scr.height : 1080) - 90))
             color: Theme.bg

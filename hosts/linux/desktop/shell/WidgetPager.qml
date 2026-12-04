@@ -28,8 +28,8 @@ WidgetBase {
         if (WinList.wmDesktops) return wins.filter(t => t.allDesktops || (t.desktops || []).indexOf(i + 1) >= 0);
         return active ? wins : [];
     }
-    readonly property real sw: Quickshell.screens.length ? Quickshell.screens[0].width : 1920
-    readonly property real sh: Quickshell.screens.length ? Quickshell.screens[0].height : 1080
+    readonly property real sw: Quickshell.screens.length ? MainScreen.screen.width : 1920
+    readonly property real sh: Quickshell.screens.length ? MainScreen.screen.height : 1080
     implicitWidth: compact ? barRow.implicitWidth : 420
     implicitHeight: compact ? 24 : 170
 

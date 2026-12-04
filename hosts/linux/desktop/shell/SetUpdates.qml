@@ -400,14 +400,22 @@ SetPage {
     SetSwitch {
         visible: !!(page.unlock && page.unlock.available)
         icon: "lock"; title: "Unlocked system"
-        checked: !!(page.unlock && page.unlock.unlocked)
-        sub: !page.unlock ? "" : page.unlock.state === "unlocked" ? "apt and .deb files install anywhere, kept across restarts. What you add comes back by itself after an update."
+        // Never "unlocked" while the system is read-only right now (lockedNow: a safe start, a repair or a failed mount).
+        checked: !!(page.unlock && page.unlock.unlocked && !page.unlock.lockedNow)
+        sub: !page.unlock ? "" : page.unlock.lockedNow ? "Locked right now: apt can't install and the packages you added aren't here. Unlock again fixes it now."
+            : page.unlock.state === "unlocked" ? "apt and .deb files install anywhere, kept across restarts. What you add comes back by itself after an update."
             : page.unlock.state === "locks-at-restart" ? "Locked from the next restart: the system as the image made it. Your packages stay saved."
             : page.unlock.state === "unlocks-at-restart" ? "Writable from the next restart."
             : page.unlock.state === "suspended" ? "This start is without your changes (safe start)."
             : page.unlock.state === "repairing" ? "This start is without your changes while an install that was cut off is finished."
             : "The system is as the image made it. Unlock to install with apt again; your saved packages come back."
         onToggled: on => page.unlockSet(on ? "on" : "off")
+    }
+    SetRow {
+        visible: !!(page.unlock && page.unlock.available && page.unlock.lockedNow && !page.unlock.suspended)
+        icon: "lock"; title: "Unlock again"
+        sub: "Makes the system writable now and puts the packages you added back. Your admin password is asked once."
+        onActivated: page.unlockSet("on")
     }
     SetRow {
         visible: !!(page.unlock && page.unlock.available && page.unlock.suspended && page.unlock.unlocked)

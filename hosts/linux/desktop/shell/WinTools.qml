@@ -260,14 +260,14 @@ Scope {
     ].concat(Settings.gameModeOff ? [] : [{ label: "Game Mode", key: "G", cmd: ["nimbus-mode", "game"] }])
     // From Super+X: the corner the Start button is in (Settings › Personalization › Bar and dock).
     function openWinx() {
-        winxScreen = Quickshell.screens[0];
+        winxScreen = MainScreen.screen;
         winxEdge = Theme.dockFloats ? "bottom" : Theme.barEdge;
         winxX = -1; winxY = -1;
         showWinx();
     }
     // From a right-click on the Start button: next to that button (item: the button, edge: the bar's edge).
     function winxFrom(scr, item, edge) {
-        winxScreen = scr || Quickshell.screens[0];
+        winxScreen = scr || MainScreen.screen;
         winxEdge = edge || "bottom";
         winxX = -1; winxY = -1;
         if (item) {

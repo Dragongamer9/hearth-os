@@ -33,7 +33,7 @@ Scope {
 
     function screenOf(t) {
         try { if (t && t.screens && t.screens.length) return t.screens[0]; } catch (e) {}
-        return Quickshell.screens.length ? Quickshell.screens[0] : null;
+        return MainScreen.screen;
     }
     function open() {
         if (shown && !hoverMode) return;
@@ -99,7 +99,7 @@ Scope {
     PanelWindow {
         id: panel
         visible: sn.shown
-        screen: sn.atScreen || (Quickshell.screens.length ? Quickshell.screens[0] : null)
+        screen: sn.atScreen || (MainScreen.screen)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hearth-snap"
         WlrLayershell.keyboardFocus: sn.shown && !sn.hoverMode ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

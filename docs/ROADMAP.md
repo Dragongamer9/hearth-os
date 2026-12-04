@@ -14,6 +14,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   for standard settings, then "Hearth" with Game Mode, Remote play & desktop, Your devices (Tailscale and Hearth Link
   as one list, Mine / Family / Friend), AI, Home server, Couch Desk and Away, Memory, Hearth Store, Logitech G15, Help &
   logs; in both Settings apps; ships as Store updates of the Settings app and Mantel.
+- [x] Your TV as the main screen, never the cooler's (the owner, Dec 3: "I need my tv as my main monitor", after a
+  Corsair Nautilus LCD's little DisplayPort screen took the desktop): Settings › Display › Make this the main screen
+  works on Mantel (kept by the screen's model and serial, so it's found again on another port); Mantel's bar, menus,
+  notifications and desktops go there (MainScreen.qml); Game Mode tells gamescope the main screen (--prefer-output, and
+  starts again without it if gamescope closes at once); a cooler's or case's little screen is never the main screen, a
+  desktop or Game Mode's, and Desktop Mode turns it off until the cooler screen app uses it. Ships as Store updates of
+  Mantel and the session (needs testing on a device).
 - [ ] Kernel updates through the Hearth Store (the owner, Dec 3: "Yes put kernal updates through the store"; like other
   OSes, they come through the store and need a restart): CI builds a twin of the released image with only the kernel
   changed, on top of the release (minutes, not a full build); a Store item switches the PC to it (bootc), saying a

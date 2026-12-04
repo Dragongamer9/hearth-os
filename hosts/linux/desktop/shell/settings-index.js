@@ -1032,25 +1032,25 @@ var ENTRIES = [
 {
 "t": "Scale",
 "p": "display",
-"d": "Makes text, apps and the bar bigger or smaller",
+"d": "Change the size of text, apps, and other items",
 "i": "display"
 },
 {
-"t": "Resolution",
+"t": "Display resolution",
 "p": "display",
+"d": "Adjust the resolution to fit your connected display",
 "i": "window"
+},
+{
+"t": "Display orientation",
+"p": "display",
+"i": "restart"
 },
 {
 "t": "Refresh rate",
 "p": "display",
-"d": "Higher is smoother; lower saves battery",
+"d": "A higher rate gives smoother motion, but also uses more power",
 "i": "bolt"
-},
-{
-"t": "Rotation",
-"p": "display",
-"d": "Turn the picture for a screen that's on its side or upside down",
-"i": "restart"
 },
 {
 "t": "Where this screen is",
@@ -1058,7 +1058,7 @@ var ENTRIES = [
 "i": "desktops"
 },
 {
-"t": "Make this the main screen",
+"t": "Make this my main display",
 "p": "display",
 "i": "display"
 },
@@ -1086,12 +1086,6 @@ var ENTRIES = [
 "t": "Show the same thing on both screens (mirror)",
 "p": "display",
 "i": "desktops"
-},
-{
-"t": "Other resolutions",
-"p": "display",
-"d": "Sharper with more pixels",
-"i": "window"
 },
 {
 "t": "Screen power saving",
@@ -5249,6 +5243,12 @@ var ENTRIES = [
 {
 "t": "Unlocked system",
 "p": "updates",
+"i": "lock"
+},
+{
+"t": "Unlock again",
+"p": "updates",
+"d": "Makes the system writable now and puts the packages you added back. Your admin password is asked once.",
 "i": "lock"
 },
 {
