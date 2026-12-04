@@ -716,7 +716,7 @@ class Screens114(Base):
 
     def test_page_and_switcher(self):
         t = (SHELL / 'SetDisplay.qml').read_text()
-        for part in ('title: "Make this the main screen"', 'title: "Colour intensity"', 'title: "Colour accuracy"', 'title: "Calibrate HDR"',
+        for part in ('title: "Make this my main display"', 'title: "Colour intensity"', 'title: "Colour accuracy"', 'title: "Calibrate HDR"',
                      'title: "Extended Dynamic Range"', 'title: "Overscan"', 'title: "RGB range"', 'title: "Scaling X11 apps"',
                      'title: "Sticky edge between screens"', 'title: "Sticky corners"', 'title: "Virtual desktops"', 'title: "Auto-brightness"',
                      '"Brightness · " + modelData.label', 'label: "Sunset to sunrise"', 'title: "Fade"', 'HdrCalibrate { id: cal; page: page }'):
@@ -815,7 +815,7 @@ class Wiring(unittest.TestCase):
                   'checked: Settings.nightLight; onToggled: v => Settings.nightLight = v',
                   'helper: "hearth-screens"', 'readonly property string needsKwin: "Needs Mantel on KWin"',
                   'title: "HDR on the desktop"', 'title: "Variable refresh rate (VRR / FreeSync)"', 'title: "Allow tearing in full-screen games"',
-                  'title: "Rotation"', 'title: "Colour profile"', 'title: "Show the same thing on both screens (mirror)"', 'title: "How warm"',
+                  'title: "Display orientation"', 'title: "Colour profile"', 'title: "Show the same thing on both screens (mirror)"', 'title: "How warm"',
                   'page.revert(true)', "the new ones weren't kept within 15 seconds"):
             self.assertIn(s, t)
 

@@ -967,7 +967,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                 let cur = s(v, "startup");
                 let opts: Vec<(String, bool, Msg)> = ["game", "desktop", "server"].iter().map(|m| (start_word(m).to_string(), cur == start_word(m), Msg::StartIn(m))).collect();
                 if !l.is_empty() {
-                    l[0] = crate::cats::net::kit::dropdown(p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);
+                    l[0] = crate::cats::net::kit::dropdown(&p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);
                 }
             }
             ("accounts", "Online accounts") => {

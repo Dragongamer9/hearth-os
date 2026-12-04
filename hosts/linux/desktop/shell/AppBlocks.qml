@@ -238,7 +238,11 @@ Item {
     onPartsChanged: schedule()
     onEffBarBlocksChanged: schedule()
     onPanelShownChanged: schedule()
-    function schedule() { Qt.callLater(ab.applyNow); }
+    // Applied on the next turn of the event loop by a Timer of its own, not Qt.callLater: a page closed meanwhile
+    // (Settings' pages come and go) takes its timer with it, so nothing runs on a half-destroyed AppBlocks (the
+    // "Property 'alive' … is not a function" warnings in the desktop test).
+    function schedule() { applyTimer.restart(); }
+    Timer { id: applyTimer; interval: 0; repeat: false; onTriggered: ab.applyNow() }
     Component.onCompleted: { if (app !== "") AppBlocksHub.add(app, ab); schedule(); }
     Component.onDestruction: AppBlocksHub.remove(app, ab)
 
