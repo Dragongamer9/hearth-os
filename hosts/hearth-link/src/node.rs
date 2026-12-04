@@ -1113,6 +1113,7 @@ impl Node {
                 if shares_changed { self.family_tell_shares(&id); }
                 Ok(Value::Null)
             }
+            "tailnet.now" => Ok(json!({"tailnet": self.tailnet_now().await})),
             "tailnet.kind" => {
                 // One of your Tailscale devices is yours, a family member's or a friend's: remembered for pairing by
                 // itself, and a paired one of yours is made a family member's or a friend's at once (going up to yours

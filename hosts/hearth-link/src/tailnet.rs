@@ -234,6 +234,19 @@ impl Node {
         tokio::spawn(async move { tokio::time::sleep(Duration::from_secs(1)).await; let _ = n.sync_with(&id).await; });
     }
 
+    /// Pairs your Tailscale devices now, not at the next minute (PC Remote Play asks before playing a PC Hearth Link
+    /// hasn't paired yet, so nobody types a PIN: the owner, Dec 3, 2026, "the entire goal is not to type any pins").
+    /// The same checks as the round: your account (proven by Tailscale), your Mine / Family / Friend choice.
+    pub async fn tailnet_now(self: &Arc<Self>) -> Vec<Value> {
+        if on(self) {
+            if let Some((me, mates, all)) = status().await {
+                *crate::lock(&self.tailnet_seen) = all;
+                self.tailnet_round(&me, &mates).await;
+            }
+        }
+        self.tailnet_list()
+    }
+
     /// The listener (on this device's Tailscale addresses only) and the minute-by-minute round.
     pub fn tailnet_start(self: &Arc<Self>) {
         let n = self.clone();
