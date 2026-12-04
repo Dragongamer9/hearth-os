@@ -94,9 +94,9 @@ pub fn split_addr(a: &str) -> (String, u16) {
 
 /// Reaches a PC's Sunshine and signs in with this device's identity for it, pairing first if there is none (or the
 /// PC forgot it). `me` is this device's name, the one Sunshine shows under its paired devices.
-pub fn connect(id: &str, addr: &str, me: &str) -> Result<Host, String> {
+pub fn connect(id: &str, addr: &str, me: &str, on_pin: impl Fn(String) + Send + 'static) -> Result<Host, String> {
     let (address, port) = split_addr(addr);
-    let host = Host::new(address, port, Some(unique_id())).map_err(|e| format!("Couldn't reach its remote play: {e:?}"))?;
+    let host = Host::new(address.clone(), port, Some(unique_id())).map_err(|e| format!("Couldn't reach its remote play: {e:?}"))?;
     let dir = dir_for(id);
     if let Some((c, k, s)) = load_identity(&dir) {
         if host.set_identity(c, k, s).is_ok() && host.is_paired().unwrap_or(false) && host.app_list().is_ok() {
@@ -104,37 +104,64 @@ pub fn connect(id: &str, addr: &str, me: &str) -> Result<Host, String> {
         }
         crate::log("that PC doesn't know this device any more; pairing again");
     }
-    pair(&host, id, &dir, me)?;
+    pair((address.to_string(), port), id, &dir, me, on_pin)?;
+    let (c, k, s) = load_identity(&dir).ok_or("Couldn't keep this device's pairing")?;
+    host.set_identity(c, k, s).map_err(|e| format!("Couldn't use this device's pairing: {e:?}"))?;
     Ok(host)
 }
 
-fn pair(host: &Host, id: &str, dir: &Path, me: &str) -> Result<(), String> {
+/// How long a PIN shown on screen waits to be typed on the PC before it gives up (never waiting forever).
+pub const PIN_WAIT: Duration = Duration::from_secs(150);
+
+fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(String) + Send + 'static) -> Result<(), String> {
     let crypto = RustCryptoBackend;
     let (c, k) = crypto.generate_client_identity().map_err(|e| format!("Couldn't make this device's key: {e:?}"))?;
     let (d, pin_text) = random_pin();
     let pin = PairPin::new(d[0], d[1], d[2], d[3]).ok_or("Couldn't make a PIN")?;
     // Sunshine takes the PIN only while our request waits there, so it goes over Hearth Link a moment after we ask.
+    // A PC Hearth Link isn't paired with (a "ts:" one, or one that won't take the PIN over Hearth Link) gets the PIN
+    // shown on screen instead, to type on it (the owner, Dec 3: remote play to his dad's PC sat "waiting" forever).
     let (id2, me2) = (id.to_string(), me.to_string());
     let sender = std::thread::spawn(move || {
         let mut last = String::new();
-        for _ in 0..6 {
-            std::thread::sleep(Duration::from_millis(1500));
-            match link::send_pin(&id2, &pin_text, &me2) {
-                Ok(()) => return Ok(()),
-                Err(e) => last = e,
+        if !id2.starts_with("ts:") {
+            for _ in 0..4 {
+                std::thread::sleep(Duration::from_millis(1500));
+                match link::send_pin(&id2, &pin_text, &me2) {
+                    Ok(()) => return Ok(()),
+                    Err(e) => last = e,
+                }
             }
         }
-        Err(last)
+        on_pin(pin_text);
+        Err(if last.is_empty() { "the PIN was shown here to type on it".to_string() } else { last })
     });
-    let paired = host.pair(&c, &k, me.to_string(), pin, crypto);
+    // The pairing waits on the PC (for the PIN): at most PIN_WAIT, never forever.
+    // (on its own connection, in its own thread, so it can be given up on)
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let me3 = me.to_string();
+    std::thread::spawn(move || {
+        let r = match Host::new(at.0, at.1, Some(unique_id())) {
+            Ok(h) => match h.pair(&c, &k, me3, pin, crypto) {
+                Ok(_) => h.identity().map(|(_, _, s)| (c, k, s)).ok_or_else(|| "That PC didn't say who it is".to_string()),
+                Err(e) => Err(format!("{e:?}")),
+            },
+            Err(e) => Err(format!("{e:?}")),
+        };
+        let _ = done_tx.send(r);
+    });
+    let paired = done_rx.recv_timeout(PIN_WAIT).unwrap_or_else(|_| Err("timeout".into()));
     let sent = sender.join().unwrap_or_else(|_| Err("stopped".into()));
-    if let Err(e) = paired {
-        return Err(match sent {
-            Err(why) => format!("That PC didn't take this device ({why})"),
-            Ok(()) => format!("That PC didn't take this device ({e:?})"),
-        });
-    }
-    let (_, _, s) = host.identity().ok_or("That PC didn't say who it is")?;
+    let (c, k, s) = match paired {
+        Ok(x) => x,
+        Err(e) => {
+            return Err(match (e.as_str(), sent) {
+                ("timeout", _) => "Nobody typed the PIN on that PC in time. Try again and type the 4 numbers there: Settings › Remote play › Type Moonlight's PIN".to_string(),
+                (_, Err(why)) => format!("That PC didn't take this device ({why})"),
+                (_, Ok(())) => format!("That PC didn't take this device ({e})"),
+            })
+        }
+    };
     save_identity(dir, &c, &k, &s).map_err(|e| format!("Couldn't keep this device's pairing: {e}"))
 }
 

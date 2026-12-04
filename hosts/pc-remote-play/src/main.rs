@@ -70,6 +70,8 @@ pub struct Conn {
     pub waking: bool,
     pub found: Option<(bool, u32)>,
     pub paired: Option<bool>,
+    /// The PIN to type on that PC, when Hearth Link couldn't hand it over.
+    pub pin: Option<String>,
     pub starting: u8,
     pub picture: Option<(u32, u32, u32, &'static str)>,
     pub since: Instant,
@@ -245,24 +247,29 @@ fn game_mode() -> bool {
 
 /// Runs a program with a time limit (seconds); its stdout, or "" when it failed.
 fn output(cmd: &[&str], secs: u64) -> String {
+    use std::io::Read;
     use std::process::{Command, Stdio};
     let Some((p, args)) = cmd.split_first() else { return String::new() };
     let Ok(mut child) = Command::new(p).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return String::new() };
+    // Read while it runs (the owner, Dec 3: a PC that was on showed as asleep): `tailscale status --json` can be bigger
+    // than a pipe holds, and waiting for it to finish before reading left both waiting until the time ran out.
+    let mut out = child.stdout.take();
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        if let Some(o) = out.as_mut() {
+            let _ = o.read_to_string(&mut s);
+        }
+        s
+    });
     let start = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => {
-                let mut s = String::new();
-                if let Some(mut o) = child.stdout.take() {
-                    use std::io::Read;
-                    let _ = o.read_to_string(&mut s);
-                }
-                return s;
-            }
+            Ok(Some(_)) => return reader.join().unwrap_or_default(),
             Ok(None) if start.elapsed() < Duration::from_secs(secs) => std::thread::sleep(Duration::from_millis(20)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = reader.join();
                 return String::new();
             }
         }
@@ -650,7 +657,7 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
         controller: a.prefs.controller,
         prefer_builtin: a.ally,
     };
-    a.conn = Some(Conn { pc: d.name.clone(), game, lan: d.lan, waking: asleep, found: None, paired: None, starting: 0, picture: None, since: Instant::now() });
+    a.conn = Some(Conn { pc: d.name.clone(), game, lan: d.lan, waking: asleep, found: None, paired: None, pin: None, starting: 0, picture: None, since: Instant::now() });
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
@@ -697,7 +704,8 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                         c.found = Some((lan, ms));
                         c.lan = lan;
                     }
-                    Step::Paired { now } => c.paired = Some(now),
+                    Step::Paired { now } => { c.paired = Some(now); c.pin = None; }
+                    Step::Pin(p) => c.pin = Some(p),
                     Step::Starting(p) => c.starting = p,
                     Step::Picture { w, h, fps, codec } => c.picture = Some((w, h, fps, codec)),
                 }
@@ -1452,6 +1460,13 @@ fn main() -> iced::Result {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_big_answer_is_read_whole() {
+        // tailscale status --json bigger than a pipe holds (64 KB) came back empty: every PC looked asleep.
+        let s = super::output(&["sh", "-c", "yes x | head -c 300000"], 5);
+        assert_eq!(s.len(), 300000);
+    }
+
     #[test]
     fn tailscale_ping_in_ms() {
         assert_eq!(super::parse_ping("pong from chris-hearth (100.64.1.2) via 203.0.113.9:41641 in 18ms\n"), Some(18));

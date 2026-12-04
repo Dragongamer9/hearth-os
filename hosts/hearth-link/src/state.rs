@@ -6,30 +6,73 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// The device's secret key: made once, kept readable only by this user.
+/// The device's secret key: made once, kept readable only by this user, never replaced by itself (the owner, Dec 3,
+/// 2026: a PC came back with a new identity after power cuts and its pairings went dead, "that should not happen").
+/// * a file that can't be read right now (an error other than "not there") is left alone: Err, and the service tries
+///   again, so a slow or briefly unreadable disk never costs the device its identity;
+/// * a broken file (cut short by a power cut) comes back from its copy, identity.key.bak;
+/// * only when neither is there (a new device), or both are broken, is a new key made; a broken file is kept aside
+///   (identity.key.broken-<time>) and a new identity on a device that had pairings is logged.
 pub fn load_or_make_key(dir: &Path) -> Result<iroh::SecretKey, String> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let f = dir.join("identity.key");
-    if let Ok(b) = std::fs::read(&f) {
-        if b.len() == 32 {
-            let mut k = [0u8; 32];
-            k.copy_from_slice(&b);
+    let bak = dir.join("identity.key.bak");
+    match read_key(&f) {
+        Ok(Some(k)) => {
+            if !matches!(read_key(&bak), Ok(Some(b)) if b == k) {
+                let _ = write_key(dir, &bak, &k);
+            }
             return Ok(iroh::SecretKey::from_bytes(&k));
         }
+        Ok(None) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("{}: {e} (this device's identity is kept; Hearth Link tries again)", f.display())),
     }
+    if let Ok(Some(k)) = read_key(&bak) {
+        eprintln!("hearth-link: identity.key was broken: put back from its copy (this device keeps its identity)");
+        write_key(dir, &f, &k)?;
+        return Ok(iroh::SecretKey::from_bytes(&k));
+    }
+    if f.exists() {
+        let _ = std::fs::rename(&f, dir.join(format!("identity.key.broken-{}", crate::now_ms())));
+    }
+    if Peers::load(dir).list.iter().any(|_| true) {
+        eprintln!("hearth-link: this device's identity was lost (no readable identity.key or copy): a new one is made; your Tailscale devices pair again by themselves, others need pairing again");
+    }
+    let k = crate::random_bytes::<32>();
+    write_key(dir, &f, &k)?;
+    let _ = write_key(dir, &bak, &k);
+    Ok(iroh::SecretKey::from_bytes(&k))
+}
+
+/// The key in `f`: Some (32 bytes), None (there but the wrong size), or the read error.
+fn read_key(f: &Path) -> std::io::Result<Option<[u8; 32]>> {
+    let b = std::fs::read(f)?;
+    if b.len() != 32 {
+        return Ok(None);
+    }
+    let mut k = [0u8; 32];
+    k.copy_from_slice(&b);
+    Ok(Some(k))
+}
+
+/// Writes a key file all at once (0600, written out to the disk, then renamed into place and the folder synced).
+fn write_key(dir: &Path, f: &Path, k: &[u8; 32]) -> Result<(), String> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    let key = iroh::SecretKey::from_bytes(&crate::random_bytes::<32>());
-    let tmp = dir.join(".identity.key.tmp");
+    let tmp = dir.join(format!(".{}.tmp", f.file_name().and_then(|n| n.to_str()).unwrap_or("key")));
     let _ = std::fs::remove_file(&tmp);
     {
         use std::io::Write;
         let mut o = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp).map_err(|e| e.to_string())?;
-        o.write_all(&key.to_bytes()).map_err(|e| e.to_string())?;
+        o.write_all(k).map_err(|e| e.to_string())?;
         o.sync_all().map_err(|e| e.to_string())?;
     }
-    std::fs::rename(&tmp, &f).map_err(|e| e.to_string())?;
-    Ok(key)
+    std::fs::rename(&tmp, f).map_err(|e| e.to_string())?;
+    if let Ok(d) = std::fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
+    Ok(())
 }
 
 /// The relay setting: n0's public relays (default), your own, or none (same network only).
@@ -58,6 +101,11 @@ pub struct Config {
     /// Pair this device's Tailscale devices by themselves: the ones signed in with the same Tailscale account
     /// (tailnet.rs). On unless turned off; turning it off pairs nothing more (what's paired stays).
     pub tailscale: bool,
+    /// What each of your Tailscale devices is to this one, chosen by the person, by its Tailscale name (lowercase):
+    /// "mine", "family" (a family member's device: this one helps on it, nothing of yours goes onto it) or "friend".
+    /// Pairing by itself uses it, whatever Tailscale account the device is signed in to (the owner, Dec 3, 2026:
+    /// "need to be able to move them to the friends or family", "even if im signed into thiers"); never changed by itself.
+    pub kinds: std::collections::BTreeMap<String, String>,
     /// config.json was there but couldn't be read (and had no good .bak): these are defaults, so saving writes only
     /// what the person changes and never defaults over their file (red flag 9; settings_file.rs keeps it aside).
     #[serde(skip)]
@@ -66,7 +114,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), unreadable: false }
     }
 }
 
@@ -127,6 +175,14 @@ impl Config {
         if let Some(b) = a.get("sync").and_then(Value::as_bool) { self.sync = b; }
         if let Some(b) = a.get("clipboard").and_then(Value::as_bool) { self.clipboard = b; }
         if let Some(b) = a.get("tailscale").and_then(Value::as_bool) { self.tailscale = b; }
+        if let Some(k) = a.get("tailscaleKind") {
+            let host = k["host"].as_str().map(|h| h.trim().to_lowercase()).filter(|h| !h.is_empty() && h.len() <= 63 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+                .ok_or("That isn't a Tailscale device's name")?;
+            match k["relation"].as_str() {
+                Some(r @ ("mine" | "family" | "friend")) => { self.kinds.insert(host, r.to_string()); }
+                _ => return Err("A device is yours, a family member's or a friend's".into()),
+            }
+        }
         if let Some(c) = a.get("compress").and_then(Value::as_str) {
             if c != "auto" && c != "off" { return Err("Compression is auto or off".into()); }
             self.compress = c.into();
@@ -136,7 +192,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds})
     }
 }
 
@@ -270,14 +326,27 @@ pub struct Removed { pub id: String, pub at: u64 }
 pub struct Peers { pub file: PathBuf, pub list: Vec<Peer>, pub removed: Vec<Removed> }
 
 impl Peers {
+    /// Your paired devices. A peers.json that's there but can't be read comes back from its copy (peers.json.bak);
+    /// if neither reads, the broken file is kept aside (peers.json.broken-<time>) before anything is saved over it
+    /// (red flag 9: never save an empty list over a file that failed to read).
     pub fn load(dir: &Path) -> Peers {
         let file = dir.join("peers.json");
-        let list = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Vec<Peer>>(&b).ok()).unwrap_or_default();
+        let parse = |p: &Path| std::fs::read(p).ok().and_then(|b| serde_json::from_slice::<Vec<Peer>>(&b).ok());
+        let list = match parse(&file) {
+            Some(l) => l,
+            None if file.exists() => match parse(&file.with_file_name("peers.json.bak")) {
+                Some(l) => { eprintln!("hearth-link: peers.json couldn't be read: your paired devices came back from its copy"); l }
+                None => { let _ = std::fs::rename(&file, dir.join(format!("peers.json.broken-{}", crate::now_ms()))); Vec::new() }
+            },
+            None => Vec::new(),
+        };
         let removed = std::fs::read(dir.join("removed-devices.json")).ok().and_then(|b| serde_json::from_slice::<Vec<Removed>>(&b).ok()).unwrap_or_default();
         Peers { file, list, removed }
     }
     pub fn save(&self) -> Result<(), String> {
-        crate::write_atomic(&self.file, serde_json::to_string_pretty(&self.list).unwrap().as_bytes())?;
+        let b = serde_json::to_string_pretty(&self.list).unwrap();
+        crate::write_atomic(&self.file, b.as_bytes())?;
+        let _ = crate::write_atomic(&self.file.with_file_name("peers.json.bak"), b.as_bytes());
         let rf = self.file.with_file_name("removed-devices.json");
         if !self.removed.is_empty() || rf.exists() { crate::write_atomic(&rf, serde_json::to_string_pretty(&self.removed).unwrap().as_bytes())?; }
         Ok(())
@@ -400,6 +469,39 @@ mod tests {
         assert_eq!(a.public(), b.public());
         let mode = std::fs::metadata(d.path().join("identity.key")).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
+    }
+    #[test]
+    fn the_identity_is_never_lost_by_itself() {
+        // The owner, Dec 3: the PC came back with a new identity and its pairings went dead.
+        let d = tempfile::tempdir().unwrap();
+        let a = load_or_make_key(d.path()).unwrap();
+        assert!(d.path().join("identity.key.bak").exists(), "a copy is kept");
+        // cut short by a power cut: back from its copy
+        std::fs::write(d.path().join("identity.key"), b"").unwrap();
+        assert_eq!(load_or_make_key(d.path()).unwrap().public(), a.public());
+        // the copy itself missing: made again from the key
+        std::fs::remove_file(d.path().join("identity.key.bak")).unwrap();
+        assert_eq!(load_or_make_key(d.path()).unwrap().public(), a.public());
+        assert!(d.path().join("identity.key.bak").exists());
+        // unreadable right now (here: a folder in its place): an error, and nothing is written over it
+        let e = tempfile::tempdir().unwrap();
+        std::fs::create_dir(e.path().join("identity.key")).unwrap();
+        assert!(load_or_make_key(e.path()).is_err());
+        assert!(e.path().join("identity.key").is_dir(), "left alone");
+    }
+    #[test]
+    fn paired_devices_are_never_saved_over_by_an_empty_list() {
+        let d = tempfile::tempdir().unwrap();
+        let mut p = Peers::load(d.path());
+        p.add("ab", "Deck");
+        std::fs::write(d.path().join("peers.json"), b"{not json").unwrap();
+        let q = Peers::load(d.path());
+        assert_eq!(q.list.len(), 1, "back from peers.json.bak");
+        std::fs::write(d.path().join("peers.json"), b"{not json").unwrap();
+        std::fs::write(d.path().join("peers.json.bak"), b"also broken").unwrap();
+        let r = Peers::load(d.path());
+        assert!(r.list.is_empty());
+        assert!(std::fs::read_dir(d.path()).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with("peers.json.broken-")), "kept aside");
     }
     #[test]
     fn settings_are_checked() {
