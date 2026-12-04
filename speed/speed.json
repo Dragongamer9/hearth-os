@@ -1,0 +1,126 @@
+{
+ "idle": {
+  "quickshell shell": {
+   "cpu": 2.73,
+   "mb": 433.4,
+   "n": 9
+  },
+  "labwc": {
+   "cpu": 0.97,
+   "mb": 115.3,
+   "n": 1
+  },
+  "hearth-notifyd": {
+   "cpu": 0.23,
+   "mb": 35.4,
+   "n": 1
+  },
+  "perf-measure.py": {
+   "cpu": 0.03,
+   "mb": 16.7,
+   "n": 1
+  },
+  "python3": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 195
+  },
+  "hearth-buttons": {
+   "cpu": 0.0,
+   "mb": 23.0,
+   "n": 1
+  },
+  "nimbus": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-disks": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-text": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-portal": {
+   "cpu": 0.0,
+   "mb": 77.4,
+   "n": 2
+  }
+ },
+ "Settings (cold)": {
+  "first": 0.33,
+  "ready": null,
+  "mbBefore": 433.4,
+  "mbAfter": 445.8
+ },
+ "Settings \u203a Display (cold)": {
+  "first": 0.11,
+  "ready": null,
+  "mbBefore": 438.9,
+  "mbAfter": 449.5
+ },
+ "Hearth Files (cold)": {
+  "first": 0.22,
+  "ready": null,
+  "mbBefore": 441.3,
+  "mbAfter": 437.0
+ },
+ "Task Manager (cold)": {
+  "first": 0.21,
+  "ready": null,
+  "mbBefore": 436.8,
+  "mbAfter": 462.6
+ },
+ "App menu (cold)": {
+  "first": 0.12,
+  "ready": null,
+  "mbBefore": 457.1,
+  "mbAfter": 468.8
+ },
+ "Quick Access (cold)": {
+  "first": 0.09,
+  "ready": null,
+  "mbBefore": 468.6,
+  "mbAfter": 423.5
+ },
+ "Settings (warm)": {
+  "first": 0.3,
+  "ready": null,
+  "mbBefore": 443.3,
+  "mbAfter": 454.9
+ },
+ "Settings \u203a Display (warm)": {
+  "first": 0.19,
+  "ready": null,
+  "mbBefore": 448.1,
+  "mbAfter": 457.7
+ },
+ "Hearth Files (warm)": {
+  "first": 0.13,
+  "ready": null,
+  "mbBefore": 450.8,
+  "mbAfter": 446.9
+ },
+ "Task Manager (warm)": {
+  "first": 0.21,
+  "ready": null,
+  "mbBefore": 446.9,
+  "mbAfter": 470.1
+ },
+ "App menu (warm)": {
+  "first": 0.15,
+  "ready": null,
+  "mbBefore": 462.0,
+  "mbAfter": 475.9
+ },
+ "Quick Access (warm)": {
+  "first": 0.1,
+  "ready": null,
+  "mbBefore": 471.6,
+  "mbAfter": 431.3
+ }
+}

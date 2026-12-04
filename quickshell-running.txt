@@ -1,0 +1,9 @@
+1401 quickshell -p /__w/hearth-os/hearth-os/hosts/linux/desktop/shell
+21210 [quickshell] <defunct>
+21220 [quickshell] <defunct>
+21265 [quickshell] <defunct>
+21747 [quickshell] <defunct>
+22177 [quickshell] <defunct>
+22207 [quickshell] <defunct>
+22223 [quickshell] <defunct>
+22264 [quickshell] <defunct>
