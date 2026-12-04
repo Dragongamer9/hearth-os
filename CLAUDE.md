@@ -94,6 +94,12 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
    or old file: the app still opens, keeps the person's data, and says what's missing (red flag 9's never save over a
    file that failed to read).
 23. **RED FLAG: Every bug the owner finds gets a test** in the same fix, so it can't come back.
+24. **RED FLAG: Everything Hearth adds has its own section in Settings** (the owner, Dec 3, 2026: "ANYthing we add
+   dosnt need to be mixed into other setting menus, It Needs Dedicated own section"). The standard sections are
+   Windows 11's (System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language,
+   Gaming, Accessibility, Privacy & security, Updates) and hold only standard PC settings; each Hearth feature (Game
+   Mode, Remote play & desktop, Your devices, Tailscale, AI, Home server, Couch Desk and Away, Memory, Hearth Store,
+   G15, Help & logs, and every new one) gets its own section under "Hearth" in both Settings apps, findable by search.
 
 ## Quality (how every app is made; the owner, Dec 3, 2026: "EVERYTHING must work and look nice")
 
