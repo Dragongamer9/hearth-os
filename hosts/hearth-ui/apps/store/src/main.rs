@@ -12,6 +12,7 @@
 //! an app's ⋯ menu.
 
 mod look;
+mod one;
 mod pad;
 mod view;
 mod w11;
@@ -52,6 +53,14 @@ pub enum Page {
     App(String),
     Work,
     Repair(String),
+    /// The Store as the only store on the PC (hearth-store-one-store): Flathub's apps, one of them, AppImageHub's,
+    /// one of them, one search across the three stores, and the Library with every store's updates.
+    Flatpak,
+    FlatApp(String),
+    AppImage,
+    HubApp(String),
+    Find(String),
+    Library,
 }
 
 /// The pages in the sidebar (and LB / RB's order).
@@ -119,6 +128,8 @@ pub struct Uninst {
 pub enum Msg {
     /// Describe it and its blocks (hearth_ui::describe, hearth_ui::blocks; every Hearth app has them)
     Describe(hearth_ui::describe::DMsg),
+    /// The new window's pages and their work (one.rs).
+    One(one::M),
     /// Edit layout right there (a right-click on a part, Store settings' Edit layout): Arrange on this block page, with
     /// this part picked
     EditAt(&'static str, Option<&'static str>),
@@ -284,6 +295,8 @@ pub struct App {
     pub decky: BTreeMap<String, (String, String)>,
     pub decky_busy: bool,
     pub sys_parts: BTreeMap<String, parts::Have>,
+    /// Flatpak and AppImage: what's on Flathub and AppImageHub, what's here, what's being done (one.rs).
+    pub one: one::One,
 }
 
 /// Where an app is: what its buttons say and do.
@@ -342,6 +355,12 @@ fn page_of(s: &str) -> Page {
         "work" | "updating" => Page::Work,
         x if x.starts_with("app:") => Page::App(x[4..].to_string()),
         x if x.starts_with("repair:") => Page::Repair(x[7..].to_string()),
+        "flatpak" => Page::Flatpak,
+        "appimage" => Page::AppImage,
+        "store-library" => Page::Library,
+        x if x.starts_with("flatpak:") => Page::FlatApp(x[8..].to_string()),
+        x if x.starts_with("appimage:") => Page::HubApp(x[9..].to_string()),
+        x if x.starts_with("find:") => Page::Find(x[5..].to_string()),
         _ => Page::Home,
     }
 }
@@ -396,11 +415,31 @@ impl App {
             decky: BTreeMap::new(),
             decky_busy: false,
             sys_parts: parts::system_status(),
+            one: one::One::default(),
             cat,
         };
         pad::PAD_LOOK.store(a.pad, std::sync::atomic::Ordering::Relaxed);
         a.read_installed();
         let mut tasks = vec![a.reconcile(), Task::done(Msg::SysLook(false)), Task::perform(net::off(parts::decky_status), |m| Msg::DeckySeen(m.unwrap_or_default()))];
+        // Flathub's and AppImageHub's lists and what's installed from them, in the background (one.rs)
+        a.one.prefs = prefs::sources();
+        a.one.verified_only = a.one.prefs.verified_only;
+        a.one.scope = Some(if a.one.prefs.everyone { hearth_store::flathub::Scope::Everyone } else { hearth_store::flathub::Scope::Me });
+        a.one.flat_loading = a.one.prefs.flathub;
+        a.one.hub_loading = a.one.prefs.appimagehub;
+        tasks.push(one::start(&a));
+        // The only store on this PC: Flatpak and AppImage files open here; AppImages waiting for Game Mode go in now
+        // if Steam is closed (not in CI's pretend world).
+        if paths::fixture().is_none() {
+            let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "hearth-store-app".into());
+            tasks.push(Task::perform(net::off(move || {
+                let _ = hearth_store::opens::register(&exe);
+                hearth_store::appimagehub::add_waiting();
+            }), |_| Msg::Clock));
+        }
+        if let Some(o) = app::arg("--open") {
+            tasks.push(one::update(&mut a, one::M::Open(o)));
+        }
         // CI's pictures of updating (only with the pretend world): a system download under way, parts just done.
         if paths::fixture().is_some() {
             if let Some(x) = app::arg("--demo-system") {
@@ -419,6 +458,12 @@ impl App {
         }
         if let Some(pg) = app::arg("--page") {
             let pg = page_of(&pg);
+            match pg.clone() {
+                Page::FlatApp(id) => tasks.push(one::update(&mut a, one::M::OpenFlat(id))),
+                Page::Find(w) => tasks.push(one::update(&mut a, one::M::FindWord(w))),
+                Page::Library => tasks.push(one::update(&mut a, one::M::Library)),
+                _ => {}
+            }
             tasks.push(a.go(pg));
         } else {
             a.focus = view::first_target(&a);
@@ -887,6 +932,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::EditAt(page, pick) => return hearth_ui::arrange::edit_at(&mut a.describe, page, pick).map(Msg::Describe),
         Msg::Theme => a.p = hearth_ui::theme::load(),
+        Msg::One(m) => return one::update(a, m),
         Msg::Key(ev) => return key(a, ev),
         Msg::Pad(b) => return pad_press(a, b),
         Msg::Drag => return win::drag(),
@@ -1551,7 +1597,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.trail.clear();
             }
         }
-        Msg::SearchFocus => return operation::focus(SEARCH_ID),
+        Msg::SearchFocus => return operation::focus(one::FIND_ID),
         Msg::SetDaily(on) => return set_pref(a, "daily", on),
         Msg::SetFlag(k, on) => return set_pref(a, k, on),
         Msg::OpenFlathub => {
@@ -1860,11 +1906,15 @@ fn pad_press(a: &mut App, b: pad::Button) -> Task<Msg> {
         P::X => {
             if a.dlg.is_some() {
                 update(a, Msg::DlgUninstall)
+            } else if let Some(m) = one::x_action(a) {
+                update(a, m)
             } else {
                 update(a, Msg::UpdateAll)
             }
         }
         P::Y => y_action(a),
+        P::Lb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, -1); update(a, m) }
+        P::Rb if one::is_one_page(&a.page) || matches!(a.page, Page::Apps) => { let m = one::src_step(a, 1); update(a, m) }
         P::Lb => page_step(a, -1),
         P::Rb => page_step(a, 1),
         P::Menu => {
@@ -1897,6 +1947,7 @@ fn subscription(_a: &App) -> Subscription<Msg> {
         iced::keyboard::listen().map(Msg::Key),
         Subscription::run(pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
+        one::subscription(_a),
     ])
 }
 
@@ -1916,6 +1967,8 @@ fn main() -> iced::Result {
         .theme(|a: &App| app::iced_theme(&a.p))
         .window(app::window("hearth-store", (1280.0, 800.0), (960.0, 620.0)))
         .default_font(app::INTER)
+        .font(one::FONT_XB)
+        .font(one::FONT_B)
         .run()
 }
 

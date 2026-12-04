@@ -7,12 +7,18 @@
 //! * [`files`]: installing, updating (one swap), checking and repairing, uninstalling (settings kept, or to the Trash);
 //! * [`net`]: downloads through curl, with time limits, that can be cancelled;
 //! * [`parts`]: quick updates for Hearth's own apps and Mantel (hearth-part does the work);
+//! * [`flathub`]: Flatpak apps: Flathub's list and the flatpak command (install, updates, permissions);
+//! * [`appimagehub`]: AppImages: AppImageHub's list, the newest AppImage on GitHub, ~/Applications;
+//! * [`opens`]: Flatpak and AppImage files and Flathub / AppImageHub links opening in the Store;
 //! * [`prefs`]: the Store's own settings (settings_file.rs: atomic, .bak, merged, never written by opening it).
 
+pub mod appimagehub;
 pub mod catalog;
 pub mod check;
 pub mod files;
+pub mod flathub;
 pub mod net;
+pub mod opens;
 pub mod parts;
 pub mod paths;
 pub mod prefs;

@@ -27,6 +27,8 @@ pub mod ui;
 #[path = "../../hearth-core/src/settings_file.rs"]
 #[allow(dead_code)]
 pub mod settings_file;
+pub mod steam_vdf;
+pub mod steam_games;
 
 /// The home folder (settings_file.rs asks for it).
 pub mod paths {
