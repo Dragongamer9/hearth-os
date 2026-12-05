@@ -56,7 +56,7 @@ android {
     ndkVersion = "27.2.12479018"
     externalNativeBuild { ndkBuild { path = file("moonlight/jni/Android.mk") } }
     defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
-    packaging { resources { excludes += "/META-INF/*.md" } }
+    packaging { resources { excludes += listOf("/META-INF/*.md", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF") } }
 
     buildFeatures {
         buildConfig = true
