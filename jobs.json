@@ -1,40 +1,35 @@
 {
  "jobs": [
   {
-   "id": "s6",
+   "id": "s7",
    "do": "say",
-   "text": "Yes. While test 25 builds, I'm opening the stereo's own dashboard app for a few seconds to see what truck data it shows, then I'll come back to Hearth Truck."
+   "text": "Engine running, good. Test 25 is still building; meanwhile I'm opening the stock dashboard again for a few seconds to see live numbers."
   },
   {
-   "id": "g1",
+   "id": "h1",
    "do": "open",
    "package": "com.szchoiceway.zxw_dashboard"
   },
   {
-   "id": "g2",
+   "id": "h2",
    "do": "wait",
-   "ms": 4000
+   "ms": 3000
   },
   {
-   "id": "g3",
+   "id": "h3",
    "do": "screen"
   },
   {
-   "id": "g4",
-   "do": "open",
-   "package": "com.szchoiceway.canbus"
-  },
-  {
-   "id": "g5",
+   "id": "h4",
    "do": "wait",
-   "ms": 4000
+   "ms": 3000
   },
   {
-   "id": "g6",
+   "id": "h5",
    "do": "screen"
   },
   {
-   "id": "g7",
+   "id": "h6",
    "do": "open",
    "package": "dev.hearthos.truck"
   }
