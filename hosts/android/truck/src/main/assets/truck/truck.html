@@ -1,0 +1,221 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Truck 3D</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three/three.module.js","three/addons/":"./three/addons/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 900), H = +(q.get('h') || 600);
+const paint = q.get('paint') || '#f2f2ee';
+const accent = q.get('accent') || '#ff8a3d';
+const bg = q.get('bg') || 'transparent';
+const view = q.get('view') || 'front3q';
+const open = { fl: +(q.get('fl')||0), fr: +(q.get('fr')||0), rl: +(q.get('rl')||0), rr: +(q.get('rr')||0), tail: +(q.get('tail')||0), hood: +(q.get('hood')||0) };
+const lights = q.get('lights') !== '0';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(+(q.get('dpr')||1));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+if (bg !== 'transparent') renderer.setClearColor(bg, 1); else renderer.setClearColor(0x000000, 0);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Materials
+const body = new THREE.MeshPhysicalMaterial({ color: paint, metalness: 0.55, roughness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.08 });
+const trim = new THREE.MeshStandardMaterial({ color: '#141518', metalness: 0.3, roughness: 0.6 });
+const chrome = new THREE.MeshStandardMaterial({ color: '#c8ccd2', metalness: 1.0, roughness: 0.18 });
+const glass = new THREE.MeshPhysicalMaterial({ color: '#0b0e12', metalness: 0.2, roughness: 0.05, transmission: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
+const rubber = new THREE.MeshStandardMaterial({ color: '#121212', roughness: 0.92, metalness: 0.0 });
+const rim = new THREE.MeshStandardMaterial({ color: '#b9bdc2', metalness: 0.85, roughness: 0.35 });
+const dark = new THREE.MeshStandardMaterial({ color: '#0a0a0b', roughness: 0.95 });
+const interior = new THREE.MeshStandardMaterial({ color: '#2a2724', roughness: 0.9 });
+const head = new THREE.MeshStandardMaterial({ color: '#f4f1e8', emissive: lights ? '#fff3d6' : '#000', emissiveIntensity: lights ? 1.6 : 0, roughness: 0.2, metalness: 0.2 });
+const tail = new THREE.MeshStandardMaterial({ color: '#5a0a0a', emissive: lights ? '#ff2a1a' : '#300', emissiveIntensity: lights ? 1.4 : 0.2, roughness: 0.3 });
+const amber = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.9, roughness: 0.4, transparent: true, opacity: 0.85 });
+
+const truck = new THREE.Group();
+scene.add(truck);
+
+// Dimensions (metres): x forward, y up, z to the truck's left.
+const L = 6.76, WD = 2.08, front = 3.3, rear = -3.46; // about 266 in long, 82 in wide
+const wheelR = 0.47, frontAxle = 2.25, rearAxle = -2.12; // 172 in wheelbase (4.37 m), long bed
+const sill = 0.66, belt = 1.5, roof = 2.08;
+
+function extrudeProfile(points, depth, mat, bevel = 0.04, holes = []) {
+  const s = new THREE.Shape(points.map(p => new THREE.Vector2(p[0], p[1])));
+  holes.forEach(h => s.holes.push(h));
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 24 });
+  g.translate(0, 0, -depth / 2);
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+// Lower body with wheel arches: rear to front along the bottom, then the top line back.
+const arch = (cx, r) => { const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI - (i / 24) * Math.PI; pts.push([cx + Math.cos(a) * r, sill + Math.sin(a) * r * 0.98]); } return pts; };
+const bodyPts = [
+  [rear, sill + 0.02], ...arch(rearAxle, 0.58), ...arch(frontAxle, 0.58), [front - 0.05, sill - 0.04],
+  [front + 0.04, sill + 0.25], [front + 0.04, belt + 0.02], [front - 0.04, belt + 0.11], [front - 0.3, belt + 0.15], [1.5, belt + 0.17], [1.3, belt + 0.12], [1.25, belt],
+  [rear + 0.02, belt], [rear, belt - 0.03]
+];
+const lower = extrudeProfile(bodyPts, WD - 0.16, body, 0.08);
+truck.add(lower);
+
+// The cab's glasshouse (narrower), its roof painted.
+const cabPts = [[1.24, belt], [0.46, roof - 0.06], [0.3, roof], [-1.26, roof], [-1.36, roof - 0.06], [-1.4, belt]];
+const cab = extrudeProfile(cabPts, WD - 0.34, body, 0.1);
+truck.add(cab);
+// Windshield and back glass.
+const ws = new THREE.Mesh(new THREE.PlaneGeometry(1.06, WD - 0.36), glass);
+ws.position.set(0.86, (belt + roof) / 2 + 0.02, 0); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateX(-Math.atan2(1.28 - 0.42, roof - belt) );
+ws.rotation.set(0, 0, 0);
+{
+  // Built as a quad between the windshield's corners, just outside the cab.
+  const zz = (WD - 0.36) / 2;
+  const g = new THREE.BufferGeometry();
+  const a = [1.30, belt + 0.03], b = [0.40, roof - 0.01];
+  const v = new Float32Array([a[0], a[1], -zz, a[0], a[1], zz, b[0], b[1], zz, b[0], b[1], -zz]);
+  g.setAttribute('position', new THREE.BufferAttribute(v, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, glass); truck.add(m);
+  const g2 = g.clone(); const v2 = new Float32Array([-1.445, belt + 0.06, zz, -1.445, belt + 0.06, -zz, -1.33, roof - 0.05, -zz, -1.33, roof - 0.05, zz]);
+  g2.setAttribute('position', new THREE.BufferAttribute(v2, 3)); g2.computeVertexNormals(); truck.add(new THREE.Mesh(g2, glass));
+}
+
+// Bed: a dark well, rails on top, and the tailgate on a hinge at its bottom.
+const bedWell = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.05, WD - 0.26), dark);
+bedWell.position.set(-2.4, belt + 0.005, 0); truck.add(bedWell);
+for (const s of [-1, 1]) { const r = new THREE.Mesh(new RoundedBoxGeometry(1.95, 0.06, 0.12, 3, 0.02), trim); r.position.set(-2.4, belt + 0.03, s * (WD / 2 - 0.08)); r.castShadow = true; truck.add(r); }
+const tailHinge = new THREE.Group(); tailHinge.position.set(rear - 0.04, sill + 0.06, 0); truck.add(tailHinge);
+const gate = new THREE.Mesh(new RoundedBoxGeometry(0.06, belt - sill - 0.08, WD - 0.14, 4, 0.025), body);
+gate.position.set(0, (belt - sill - 0.08) / 2, 0); gate.castShadow = true; tailHinge.add(gate);
+tailHinge.rotation.z = THREE.MathUtils.degToRad(90 * open.tail);
+// Behind the tailgate when it's down: the bed's opening.
+const bedBack = new THREE.Mesh(new THREE.PlaneGeometry(WD - 0.3, belt - sill - 0.2), dark); bedBack.position.set(rear - 0.03, (sill + belt) / 2 + 0.04, 0); bedBack.rotation.y = -Math.PI / 2; truck.add(bedBack);
+
+// Front: grille (plain, no badge), headlights, bumper.
+const grille = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.62, WD - 0.18, 4, 0.05), trim); grille.position.set(front + 0.06, belt - 0.24, 0); truck.add(grille);
+for (let i = 0; i < 5; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, WD - 0.95), dark); bar.position.set(front + 0.115, belt - 0.46 + i * 0.09, 0); truck.add(bar); }
+const bar2 = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.07, WD - 0.2, 3, 0.02), body); bar2.position.set(front + 0.11, belt - 0.02, 0); truck.add(bar2);
+for (const s of [-1, 1]) {
+  const hl = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.16, 0.36, 3, 0.04), head); hl.position.set(front + 0.1, belt - 0.13, s * (WD / 2 - 0.3)); truck.add(hl);
+  const drl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.34), head); drl.position.set(front + 0.115, belt - 0.03, s * (WD / 2 - 0.3)); truck.add(drl);
+  const tl = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.42, 0.09, 3, 0.02), tail); tl.position.set(rear - 0.02, belt - 0.26, s * (WD / 2 - 0.06)); truck.add(tl);
+}
+const fbump = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.3, WD + 0.02, 5, 0.08), trim); fbump.position.set(front + 0.12, sill + 0.06, 0); fbump.castShadow = true; truck.add(fbump);
+const rbump = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.2, WD + 0.0, 4, 0.06), trim); rbump.position.set(rear - 0.09, sill + 0.02, 0); rbump.castShadow = true; truck.add(rbump);
+// Hood on a hinge at its back edge.
+const hoodHinge = new THREE.Group(); hoodHinge.position.set(1.42, belt + 0.21, 0); truck.add(hoodHinge);
+const hood = new THREE.Mesh(new RoundedBoxGeometry(1.86, 0.05, WD - 0.3, 3, 0.025), body); hood.position.set(0.93, -0.02, 0); hood.rotation.z = -0.05; hood.castShadow = true; hoodHinge.add(hood);
+hoodHinge.rotation.z = THREE.MathUtils.degToRad(-55 * open.hood);
+const bay = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, WD - 0.3), dark); bay.position.set(2.25, belt + 0.12, 0); bay.visible = open.hood > 0; truck.add(bay);
+
+// Doors: each on a hinge at its front edge, its window above. Behind each, the opening and a seat, seen when open.
+const doors = {};
+function door(key, side, x0, x1, topFront, topRear) {
+  const z = side * (WD / 2 - 0.02);
+  const hinge = new THREE.Group(); hinge.position.set(x0, 0, z); truck.add(hinge);
+  const w = x0 - x1;
+  const panel = extrudeProfile([[0, sill + 0.04], [-w + 0.02, sill + 0.04], [-w + 0.02, belt - 0.02], [0, belt - 0.02]], 0.05, body, 0.015);
+  panel.position.z = side * 0.03; hinge.add(panel);
+  const winPts = [[-0.02, belt + 0.02], [-w + 0.04, belt + 0.02], [-w + 0.04, topRear], [-0.02 - (topFront.dx || 0), topFront.y]];
+  const frame = extrudeProfile(winPts, 0.03, trim, 0.01); frame.position.z = side * 0.02; hinge.add(frame);
+  const g = extrudeProfile(winPts.map(p => [p[0] + (p[0] < -0.1 ? 0.04 : -0.04), p[1] + (p[1] > belt + 0.1 ? -0.04 : 0.04)]), 0.012, glass, 0.004); g.position.z = side * 0.045; hinge.add(g);
+  const handle = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.04, 0.03, 2, 0.01), trim); handle.position.set(-w + 0.24, belt - 0.12, side * 0.065); hinge.add(handle);
+  // The opening behind it.
+  const op = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.04, belt - sill - 0.06), interior); op.position.set(x0 - w / 2, (sill + belt) / 2 + 0.02, side * (WD / 2 - 0.035)); if (side < 0) op.rotation.y = Math.PI; truck.add(op);
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(w * 0.7, 0.5, 0.06, 3, 0.03), interior); seat.position.set(x0 - w / 2 - 0.05, belt - 0.05, side * (WD / 2 - 0.04)); seat.visible = open[key] > 0; truck.add(seat);
+  hinge.rotation.y = side * THREE.MathUtils.degToRad(68 * open[key]);
+  doors[key] = { hinge, panel, w, side, seat, glow: [] };
+  return hinge;
+}
+door('fl', 1, 1.2, 0.0, { y: roof - 0.08, dx: 0.62 }, roof - 0.06);
+door('rl', 1, -0.02, -1.36, { y: roof - 0.06 }, roof - 0.08);
+door('fr', -1, 1.2, 0.0, { y: roof - 0.08, dx: 0.62 }, roof - 0.06);
+door('rr', -1, -0.02, -1.36, { y: roof - 0.06 }, roof - 0.08);
+// Mirrors on the front doors.
+for (const k of ['fl', 'fr']) { const d = doors[k]; const m = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.3, 0.26, 3, 0.04), trim); m.position.set(-0.12, belt + 0.18, d.side * 0.2); m.castShadow = true; d.hinge.add(m); }
+
+// Glow on what's open (the app's highlight).
+for (const k of ['fl', 'fr', 'rl', 'rr']) { const d = doors[k]; const glow = new THREE.Mesh(new THREE.BoxGeometry(d.w - 0.02, 0.02, 0.07), amber); glow.position.set(-d.w / 2, sill + 0.03, d.side * 0.03); d.hinge.add(glow); const e = new THREE.Mesh(new THREE.BoxGeometry(0.02, belt - sill - 0.06, 0.07), amber); e.position.set(-d.w + 0.01, (sill + belt) / 2, d.side * 0.03); d.hinge.add(e); d.glow = [glow, e]; glow.visible = e.visible = open[k] > 0; }
+
+// Wheels.
+function wheel(x, side) {
+  const g = new THREE.Group(); g.position.set(x, wheelR, side * (WD / 2 - 0.13)); truck.add(g);
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.32, 64, 1), rubber); tire.rotation.x = Math.PI / 2; tire.castShadow = true; g.add(tire);
+  const side1 = new THREE.Mesh(new THREE.TorusGeometry(wheelR - 0.06, 0.07, 16, 48), rubber); side1.position.z = side * 0.13; g.add(side1);
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 48), rim); r.rotation.x = Math.PI / 2; r.position.z = side * 0.135; g.add(r);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 24), chrome); hub.rotation.x = Math.PI / 2; hub.position.z = side * 0.17; g.add(hub);
+  for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.03), rim); sp.position.set(Math.cos(i * Math.PI / 4) * 0.15, Math.sin(i * Math.PI / 4) * 0.15, side * 0.165); sp.rotation.z = i * Math.PI / 4 + Math.PI / 2; g.add(sp); }
+  // The wheel well's dark inside.
+  const well = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, WD - 0.3, 32, 1, true, 0, Math.PI), dark); well.rotation.x = Math.PI / 2; well.rotation.z = 0; well.position.set(x, sill, 0); well.material.side = THREE.BackSide; truck.add(well);
+}
+for (const s of [-1, 1]) { wheel(frontAxle, s); wheel(rearAxle, s); }
+for (const s of [-1, 1]) for (const x of [frontAxle, rearAxle]) { const lip = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.045, 12, 40, Math.PI), body); lip.position.set(x, sill + 0.01, s * (WD / 2 - 0.05)); lip.scale.set(1, 0.98, 1.6); lip.castShadow = true; truck.add(lip); }
+// A body line along the sides.
+for (const s of [-1, 1]) { const ln = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.012, 0.012), new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.6, transparent: true, opacity: 0.35 })); ln.position.set(-0.05, belt - 0.2, s * (WD / 2 - 0.0)); truck.add(ln); }
+// Running boards.
+for (const s of [-1, 1]) { const rb = new THREE.Mesh(new RoundedBoxGeometry(2.7, 0.05, 0.22, 3, 0.02), trim); rb.position.set(-0.1, sill - 0.12, s * (WD / 2 + 0.06)); rb.castShadow = true; truck.add(rb); }
+
+// Ground and light.
+const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 256, 20, 256, 256, 256); g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512); return new THREE.CanvasTexture(c); })();
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; scene.add(floor);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.6 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(4, 9, 5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -6; key.shadow.camera.right = 6; key.shadow.camera.top = 6; key.shadow.camera.bottom = -6; key.shadow.radius = 6; scene.add(key);
+const rimL = new THREE.DirectionalLight(accent, 0.8); rimL.position.set(-6, 3, -4); scene.add(rimL);
+scene.add(new THREE.HemisphereLight('#ffffff', '#1a1410', 0.35));
+// Headlight glow on the ground in front.
+if (lights) { const spot = new THREE.SpotLight('#fff1d0', 18, 12, 0.5, 0.6); spot.position.set(front + 0.1, belt - 0.1, 0); spot.target.position.set(front + 6, 0, 0); scene.add(spot, spot.target); }
+
+const camera = new THREE.PerspectiveCamera(+(q.get('fov') || 28), W / H, 0.1, 100);
+const views = {
+  front3q: [[8.6, 4.2, 9.4], [0.1, 1.0, 0]],
+  left: [[-0.3, 3.6, 12.6], [-0.3, 1.0, 0]],
+  rear3q: [[-9.2, 4.4, 8.4], [-0.4, 1.0, 0]],
+  top: [[0.01, 15.5, 0.0], [0, 0, 0]],
+  leftdoor: [[4.6, 3.4, 11.6], [-0.5, 1.1, 0]],
+};
+const [cp, ct] = views[view] || views.front3q;
+camera.position.set(...cp); camera.lookAt(...ct);
+if (view === 'top') camera.up.set(1, 0, 0), camera.lookAt(0, 0, 0);
+
+renderer.render(scene, camera);
+window.__done = true;
+
+// Live (in the app): the app tells it what's open; doors swing there smoothly, and a drag turns the truck.
+const now = { ...open };
+const want = { ...open };
+window.setTruck = (state) => { for (const k of Object.keys(want)) if (k in state) want[k] = state[k] ? 1 : 0; };
+let yaw = 0, dragging = false, lastX = 0;
+renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
+window.addEventListener('pointerup', () => dragging = false);
+window.addEventListener('pointermove', e => { if (dragging) { yaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
+if (q.get('live') === '1') {
+  const tick = () => {
+    let moving = dragging;
+    for (const k of Object.keys(now)) {
+      const d = want[k] - now[k];
+      if (Math.abs(d) > 0.001) { now[k] += d * 0.12; moving = true; } else now[k] = want[k];
+    }
+    for (const k of ['fl', 'fr', 'rl', 'rr']) { const d = doors[k]; d.hinge.rotation.y = d.side * THREE.MathUtils.degToRad(68 * now[k]); d.seat.visible = now[k] > 0.02; d.glow.forEach(g => g.visible = want[k] > 0); }
+    tailHinge.rotation.z = THREE.MathUtils.degToRad(90 * now.tail);
+    hoodHinge.rotation.z = THREE.MathUtils.degToRad(-55 * now.hood);
+    bay.visible = now.hood > 0.02;
+    truck.rotation.y = yaw;
+    // Only draws while something moves (no work at rest).
+    if (moving) renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+</script></body></html>

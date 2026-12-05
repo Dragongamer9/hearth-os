@@ -1,0 +1,150 @@
+package dev.hearthos.truck.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** A drive: when, how far, the fuel it burned, whether it towed, and its path (lat, lon) for the map. */
+data class Trip(
+    val start: Long,
+    val end: Long,
+    val miles: Double,
+    val gallons: Double,
+    val trailer: String = "",
+    val name: String = "",
+    val path: List<Pair<Double, Double>> = emptyList(),
+) {
+    val mpg: Double? get() = if (gallons > 0.05) miles / gallons else null
+    val minutes: Long get() = (end - start) / 60_000
+}
+
+data class FillUp(val at: Long, val gallons: Double, val dollars: Double, val odometerMi: Double?)
+
+/** A reminder by miles (oil, rotation, filters…) and when it was last done. */
+data class Upkeep(val name: String, val everyMi: Double, val lastMi: Double?, val lastAt: Long? = null, val note: String = "")
+
+data class Trailer(val name: String, val pounds: Int, val feet: Int, val warnTransF: Double = 220.0, val lastUsed: Long? = null)
+
+/** How far through a reminder: (share used 0..1+, miles left, negative when overdue); null without an odometer. */
+fun Upkeep.due(odometerMi: Double?): Pair<Double, Double>? {
+    val last = lastMi ?: return null
+    val now = odometerMi ?: return null
+    val used = now - last
+    return (used / everyMi) to (everyMi - used)
+}
+
+/** The things the app keeps: trips, fill-ups, reminders, trailers. Each in its own file, the safe way. */
+class Logbook(dir: File) {
+    private val tripsFile = SafeFile(File(dir, "trips.json"))
+    private val fillFile = SafeFile(File(dir, "fillups.json"))
+    private val upkeepFile = SafeFile(File(dir, "upkeep.json"))
+    private val trailerFile = SafeFile(File(dir, "trailers.json"))
+
+    val trips = MutableStateFlow<List<Trip>>(emptyList())
+    val fillUps = MutableStateFlow<List<FillUp>>(emptyList())
+    val upkeep = MutableStateFlow(DEFAULT_UPKEEP)
+    val trailers = MutableStateFlow<List<Trailer>>(emptyList())
+    val activeTrailer = MutableStateFlow("")
+    private val _problems = MutableStateFlow<List<String>>(emptyList())
+    val problems: StateFlow<List<String>> = _problems
+
+    init {
+        load(tripsFile, "trips") { a -> trips.value = (0 until a.length()).map { tripFrom(a.getJSONObject(it)) } }
+        load(fillFile, "fillups") { a -> fillUps.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> FillUp(j.getLong("at"), j.getDouble("gallons"), j.getDouble("dollars"), j.optDouble("odometerMi").takeIf { d -> !d.isNaN() }) } } }
+        load(upkeepFile, "upkeep") { a -> upkeep.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> Upkeep(j.getString("name"), j.getDouble("everyMi"), j.optDouble("lastMi").takeIf { d -> !d.isNaN() }, j.optLong("lastAt").takeIf { t -> t > 0 }, j.optString("note")) } } }
+        load(trailerFile, "trailers") { a -> trailers.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> Trailer(j.getString("name"), j.getInt("pounds"), j.getInt("feet"), j.optDouble("warnTransF", 220.0), j.optLong("lastUsed").takeIf { t -> t > 0 }) } } }
+        (trailerFile.load() as? SafeFile.Loaded.Good)?.json?.optString("active")?.let { activeTrailer.value = it }
+    }
+
+    private fun load(f: SafeFile, key: String, put: (JSONArray) -> Unit) {
+        when (val l = f.load()) {
+            SafeFile.Loaded.Missing -> {}
+            is SafeFile.Loaded.Good -> runCatching { put(l.json.optJSONArray(key) ?: JSONArray()) }.onFailure { _problems.value += "${f.file.name} has something unexpected in it; it's left alone" }
+            is SafeFile.Loaded.Broken -> _problems.value += "${l.why}; it's left alone and nothing is saved over it"
+        }
+    }
+
+    private fun tripFrom(j: JSONObject): Trip {
+        val p = j.optJSONArray("path") ?: JSONArray()
+        return Trip(j.getLong("start"), j.getLong("end"), j.getDouble("miles"), j.getDouble("gallons"), j.optString("trailer"), j.optString("name"),
+            (0 until p.length()).map { p.getJSONArray(it).let { q -> q.getDouble(0) to q.getDouble(1) } })
+    }
+
+    fun addTrip(t: Trip): Result<Unit> {
+        val list = (trips.value + t).takeLast(500)
+        val a = JSONArray()
+        list.forEach { x ->
+            a.put(JSONObject().put("start", x.start).put("end", x.end).put("miles", x.miles).put("gallons", x.gallons).put("trailer", x.trailer).put("name", x.name)
+                .put("path", JSONArray().apply { x.path.takeLast(2000).forEach { (la, lo) -> put(JSONArray().put(la).put(lo)) } }))
+        }
+        return tripsFile.save(JSONObject().put("trips", a)).onSuccess { trips.value = list }
+    }
+
+    fun addFillUp(f: FillUp): Result<Unit> {
+        val list = fillUps.value + f
+        val a = JSONArray(); list.forEach { x -> a.put(JSONObject().put("at", x.at).put("gallons", x.gallons).put("dollars", x.dollars).apply { x.odometerMi?.let { put("odometerMi", it) } }) }
+        return fillFile.save(JSONObject().put("fillups", a)).onSuccess { fillUps.value = list }
+    }
+
+    fun setUpkeep(list: List<Upkeep>): Result<Unit> {
+        val a = JSONArray(); list.forEach { x -> a.put(JSONObject().put("name", x.name).put("everyMi", x.everyMi).put("note", x.note).apply { x.lastMi?.let { put("lastMi", it) }; x.lastAt?.let { put("lastAt", it) } }) }
+        return upkeepFile.save(JSONObject().put("upkeep", a)).onSuccess { upkeep.value = list }
+    }
+
+    /** "I did one": marks a reminder done at these miles. */
+    fun done(name: String, odometerMi: Double): Result<Unit> = setUpkeep(upkeep.value.map { if (it.name == name) it.copy(lastMi = odometerMi, lastAt = System.currentTimeMillis()) else it })
+
+    fun setTrailers(list: List<Trailer>, active: String): Result<Unit> {
+        val a = JSONArray(); list.forEach { x -> a.put(JSONObject().put("name", x.name).put("pounds", x.pounds).put("feet", x.feet).put("warnTransF", x.warnTransF).apply { x.lastUsed?.let { put("lastUsed", it) } }) }
+        return trailerFile.save(JSONObject().put("trailers", a).put("active", active)).onSuccess { trailers.value = list; activeTrailer.value = active }
+    }
+
+    companion object {
+        /** GM's usual intervals for a gas 2500 HD (heavy use where it matters); the person can change them. */
+        val DEFAULT_UPKEEP = listOf(
+            Upkeep("Oil change", 7500.0, null, note = "Or when oil life gets low"),
+            Upkeep("Tire rotation", 7500.0, null),
+            Upkeep("Engine air filter", 22500.0, null),
+            Upkeep("Transmission fluid", 45000.0, null, note = "Towing schedule"),
+            Upkeep("Brake fluid", 45000.0, null),
+        )
+    }
+}
+
+/**
+ * Adds up a drive as readings come in: distance from speed, fuel from the burn rate. A trip ends after five
+ * minutes with nothing coming in (the truck switched off).
+ */
+class TripMeter {
+    var miles = 0.0; private set
+    var gallons = 0.0; private set
+    var start = 0L; private set
+    var last = 0L; private set
+    val path = mutableListOf<Pair<Double, Double>>()
+
+    /** One reading at time `at` (ms). Gives back the trip just finished, if the gap says the last one ended. */
+    fun step(at: Long, speedMph: Double?, gph: Double?, place: Pair<Double, Double>? = null): Trip? {
+        var finished: Trip? = null
+        if (last > 0 && at - last > 5 * 60_000) {
+            finished = current()
+            reset()
+        }
+        if (start == 0L) start = at
+        if (last > 0) {
+            val hours = ((at - last).coerceIn(0, 10_000)) / 3_600_000.0
+            miles += (speedMph ?: 0.0) * hours
+            gallons += (gph ?: 0.0) * hours
+        }
+        place?.let { p -> if (path.isEmpty() || path.last() != p) path += p }
+        last = at
+        return finished?.takeIf { it.miles > 0.1 }
+    }
+
+    fun current(): Trip = Trip(start, last, miles, gallons, path = path.toList())
+
+    private fun reset() {
+        miles = 0.0; gallons = 0.0; start = 0; last = 0; path.clear()
+    }
+}

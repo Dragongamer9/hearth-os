@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "hearth-android"
 include(":app")
+// Hearth Truck: the head unit app for the truck (truck/README.md), its own app beside Hearth for Android.
+include(":truck")

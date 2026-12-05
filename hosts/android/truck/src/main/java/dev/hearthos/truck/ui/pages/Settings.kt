@@ -1,0 +1,181 @@
+package dev.hearthos.truck.ui.pages
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.hearthos.truck.BuildConfig
+import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.TruckSettings
+import dev.hearthos.truck.ui.Card
+import dev.hearthos.truck.ui.Cols
+import dev.hearthos.truck.ui.LOOKS
+import dev.hearthos.truck.ui.Label
+import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.Page
+import dev.hearthos.truck.ui.Pair2
+import dev.hearthos.truck.ui.Pill
+import dev.hearthos.truck.ui.Row2
+import dev.hearthos.truck.ui.Toggle
+import dev.hearthos.truck.ui.Words
+import dev.hearthos.truck.update.UpdateState
+import kotlinx.coroutines.launch
+
+/** Paint colours GM offered on the 2020 2500 HD (the owner's is Summit White). */
+val PAINTS = listOf(
+    "Summit White" to "#F2F2EE", "Black" to "#0E0F11", "Silver Ice" to "#A9ADB1", "Satin Steel" to "#6C6F72",
+    "Red Hot" to "#B3151B", "Northsky Blue" to "#1F3355", "Shadow Gray" to "#45474A", "Oakwood" to "#5A4A3A",
+)
+
+/** Turns the "use as the home screen" entry on or off (the HOME alias in the manifest). */
+fun setHomeAlias(context: Context, on: Boolean): Boolean = runCatching {
+    context.packageManager.setComponentEnabledSetting(
+        ComponentName(context, "dev.hearthos.truck.HomeScreen"),
+        if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        PackageManager.DONT_KILL_APP,
+    )
+}.isSuccess
+
+/** Whether the home-screen entry is on, checked live (never the saved guess). */
+fun homeAliasOn(context: Context): Boolean = runCatching {
+    context.packageManager.getComponentEnabledSetting(ComponentName(context, "dev.hearthos.truck.HomeScreen")) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+}.getOrDefault(false)
+
+@Composable
+fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
+    val l = LocalLook.current
+    val s by app.settings.value.collectAsState()
+    val up by app.updater.state.collectAsState()
+    val found by app.canFound.collectAsState()
+    val link by app.obd.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf<String?>(null) }
+    var home by remember { mutableStateOf(homeAliasOn(context)) }
+    fun set(f: TruckSettings.() -> TruckSettings) { failed = if (app.settings.change(f)) null else "Not saved: ${app.settings.problem ?: "the settings file couldn't be written"}. Your earlier settings are kept." }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        (failed ?: app.settings.problem)?.let { Card(Modifier.fillMaxWidth(), border = l.warn) { Label(it, l.warn, 13.sp) } }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Your truck")
+            Pair2("Truck", s.truck)
+            Pair2("Cab and bed", s.cabBed)
+            Pair2("Engine", s.engine)
+            Pair2("Tank", "${s.tankGal.toInt()} gal")
+            Row2("Paint", PAINTS.firstOrNull { it.second.equals(s.paint, true) }?.first ?: s.paint) {}
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PAINTS.forEach { (name, hex) ->
+                    val on = hex.equals(s.paint, true)
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(99.dp)).background(Color(android.graphics.Color.parseColor(hex)))
+                        .border(if (on) 3.dp else 1.dp, if (on) l.ember else l.line, RoundedCornerShape(99.dp)).clickable { set { copy(paint = hex) } })
+                }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Truck data")
+            Row2("Where readings come from", found?.words?.let { "CAN box: $it · OBD-II: ${link.words}" } ?: "Looking for the CAN box…") { Pill("Find truck data") { go(Page.FindData) } }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Look")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                LOOKS.chunked(4).forEach { row ->
+                    Cols(8) {
+                        row.forEach { lk ->
+                            val on = lk.id == s.look
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(lk.panel).border(if (on) 2.dp else 1.dp, if (on) lk.ember else lk.line, RoundedCornerShape(10.dp)).clickable { set { copy(look = lk.id) } }.padding(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf(lk.bg, lk.panel3, lk.ember, lk.flame).forEach { c -> Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(c)) }
+                                }
+                                Words(lk.label, 12.sp, lk.text, modifier = Modifier.padding(top = 6.dp))
+                            }
+                        }
+                        repeat(4 - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+            }
+            Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Warnings")
+            Pair2("Engine hotter than", "${s.warnCoolantF.toInt()} °F")
+            Pair2("Transmission hotter than", "${s.warnTransF.toInt()} °F")
+            Pair2("Oil pressure under", "${s.warnOilPsi.toInt()} psi")
+            Pair2("Tire low by", "${s.warnTireLowPsi.toInt()} psi (wanted ${s.tireFrontPsi.toInt()} front, ${s.tireRearPsi.toInt()} rear)")
+            Row2("Say warnings out loud") { Toggle(s.speakWarnings) { v -> set { copy(speakWarnings = v) } } }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Starting")
+            Row2("Open when the truck starts", "When the head unit turns on") { Toggle(s.openOnStart) { v -> set { copy(openOnStart = v) } } }
+            Row2("Use as the home screen", if (home) "Press Home and pick Hearth Truck, Always" else "Off: the head unit's own home screen stays") {
+                Toggle(home) { v ->
+                    if (setHomeAlias(context, v)) { home = homeAliasOn(context); set { copy(homeScreen = home) } }
+                    else failed = "Couldn't change the home screen entry on this head unit."
+                }
+            }
+            Row2("Home screen layout") { Pill("Open") { go(Page.Home) } }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Updates")
+            Row2("Version", BuildConfig.VERSION_NAME) {}
+            Row2("Channel", if (s.updates == "test") "Test: newest builds first, may have bugs" else "Main: finished releases") {
+                Pill("Main", ember = s.updates != "test") { set { copy(updates = "main") } }
+                Pill("Test", ember = s.updates == "test") { set { copy(updates = "test") } }
+            }
+            Row2("Only on Wi-Fi", "Don't download over the truck's hotspot") { Toggle(s.updateOnWifiOnly) { v -> set { copy(updateOnWifiOnly = v) } } }
+            val busy = up is UpdateState.Checking || up is UpdateState.Downloading || up is UpdateState.Installing
+            Row2(if (up is UpdateState.Idle) "From GitHub releases" else up.words) {
+                when (val u = up) {
+                    is UpdateState.Available -> Pill("Install ${u.release.version}", ember = true, enabled = !busy) { scope.launch { app.updater.install(u.release) } }
+                    is UpdateState.Failed -> Pill("Try again") { scope.launch { app.updater.check(s.updates) } }
+                    else -> Pill("Check now", enabled = !busy) { scope.launch { app.updater.check(s.updates) } }
+                }
+            }
+            (up as? UpdateState.Available)?.release?.notes?.takeIf { it.isNotBlank() }?.let { Label(it.take(600), l.soft, 13.sp) }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("More")
+            Row2("Remote start", "Needs a remote start module in the truck") { Pill("Open") { go(Page.RemoteStart) } }
+            Row2("Laptop", "Your laptop's screen on this one") { Pill("Open") { go(Page.Laptop) } }
+            Row2("Xbox", "Through the Elgato, from the laptop") { Pill("Open") { go(Page.Xbox) } }
+            Row2("Run first start again") { Pill("Start") { go(Page.FirstStart) } }
+        }
+        Words("Hearth Truck ${BuildConfig.VERSION_NAME}", 12.sp, l.muted, FontWeight.Normal, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        Box(Modifier.height(4.dp))
+    }
+}

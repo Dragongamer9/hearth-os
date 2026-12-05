@@ -1,0 +1,100 @@
+package dev.hearthos.truck.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+import java.io.File
+
+/** The person's settings (Settings): their truck, when to warn them, the screen, the look, updates. */
+data class TruckSettings(
+    val truck: String = "2020 Silverado 2500 HD",
+    val cabBed: String = "Crew Cab · 8 ft long bed · 172 in wheelbase",
+    val engine: String = "6.6 L gas V8",
+    val tankGal: Double = 36.0,
+    val paint: String = "#F2F2EE",
+    val tireFrontPsi: Double = 65.0,
+    val tireRearPsi: Double = 75.0,
+    val warnCoolantF: Double = 230.0,
+    val warnTransF: Double = 220.0,
+    val warnOilPsi: Double = 15.0,
+    val warnTireLowPsi: Double = 5.0,
+    val speakWarnings: Boolean = true,
+    val openOnStart: Boolean = true,
+    val darkerAtNight: Boolean = true,
+    val look: String = "hearth",
+    val homeScreen: Boolean = false,
+    /** "main" or "test". */
+    val updates: String = "main",
+    val updateOnWifiOnly: Boolean = true,
+    val setupDone: Boolean = false,
+    val obdAddress: String = "",
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
+        put("tireFrontPsi", tireFrontPsi); put("tireRearPsi", tireRearPsi)
+        put("warnCoolantF", warnCoolantF); put("warnTransF", warnTransF); put("warnOilPsi", warnOilPsi); put("warnTireLowPsi", warnTireLowPsi)
+        put("speakWarnings", speakWarnings); put("openOnStart", openOnStart); put("darkerAtNight", darkerAtNight); put("look", look)
+        put("homeScreen", homeScreen); put("updates", updates); put("updateOnWifiOnly", updateOnWifiOnly); put("setupDone", setupDone)
+        put("obdAddress", obdAddress)
+    }
+
+    companion object {
+        /** From a saved file, the defaults for anything it doesn't say (a newer app's keys are kept in the file). */
+        fun from(j: JSONObject): TruckSettings {
+            val d = TruckSettings()
+            return TruckSettings(
+                truck = j.optString("truck", d.truck), cabBed = j.optString("cabBed", d.cabBed), engine = j.optString("engine", d.engine),
+                tankGal = j.optDouble("tankGal", d.tankGal), paint = j.optString("paint", d.paint),
+                tireFrontPsi = j.optDouble("tireFrontPsi", d.tireFrontPsi), tireRearPsi = j.optDouble("tireRearPsi", d.tireRearPsi),
+                warnCoolantF = j.optDouble("warnCoolantF", d.warnCoolantF), warnTransF = j.optDouble("warnTransF", d.warnTransF),
+                warnOilPsi = j.optDouble("warnOilPsi", d.warnOilPsi), warnTireLowPsi = j.optDouble("warnTireLowPsi", d.warnTireLowPsi),
+                speakWarnings = j.optBoolean("speakWarnings", d.speakWarnings), openOnStart = j.optBoolean("openOnStart", d.openOnStart),
+                darkerAtNight = j.optBoolean("darkerAtNight", d.darkerAtNight), look = j.optString("look", d.look),
+                homeScreen = j.optBoolean("homeScreen", d.homeScreen), updates = j.optString("updates", d.updates),
+                updateOnWifiOnly = j.optBoolean("updateOnWifiOnly", d.updateOnWifiOnly), setupDone = j.optBoolean("setupDone", d.setupDone),
+                obdAddress = j.optString("obdAddress", d.obdAddress),
+            )
+        }
+    }
+}
+
+/** The settings, kept in `settings.json` the safe way (see [SafeFile]). */
+class SettingsStore(dir: File) {
+    private val safe = SafeFile(File(dir, "settings.json"))
+    private val _value = MutableStateFlow(TruckSettings())
+    val value: StateFlow<TruckSettings> = _value
+
+    /** Why the settings file couldn't be read (shown in Settings; nothing is saved over it until it's fixed). */
+    var problem: String? = null
+        private set
+
+    init {
+        when (val l = safe.load()) {
+            SafeFile.Loaded.Missing -> {}
+            is SafeFile.Loaded.Good -> {
+                _value.value = TruckSettings.from(l.json)
+                if (l.fromBackup) problem = "Your settings file was damaged; the backup was used."
+            }
+            is SafeFile.Loaded.Broken -> problem = "${l.why}. The usual settings are shown and the file is left alone."
+        }
+    }
+
+    /** Changes settings: only what differs is written. False (and [problem] says why) when it couldn't be saved. */
+    fun change(f: TruckSettings.() -> TruckSettings): Boolean {
+        val before = _value.value
+        val after = before.f()
+        if (after == before) return true
+        val a = after.toJson()
+        val b = before.toJson()
+        val changes = JSONObject()
+        for (k in a.keys()) if (a.get(k) != b.opt(k)) changes.put(k, a.get(k))
+        val r = safe.save(changes)
+        return if (r.isSuccess) {
+            _value.value = after
+            true
+        } else {
+            problem = r.exceptionOrNull()?.message
+            false
+        }
+    }
+}

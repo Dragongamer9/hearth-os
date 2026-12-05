@@ -1,0 +1,150 @@
+package dev.hearthos.truck.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** The card shape of the look (cut corners for Gaming). */
+@Composable
+fun cardShape(): Shape {
+    val l = LocalLook.current
+    return if (l.chamfer) CutCornerShape(12.dp) else RoundedCornerShape(l.radius.dp)
+}
+
+/** A card: the look's panel, its line, its corners. */
+@Composable
+fun Card(modifier: Modifier = Modifier, border: Color? = null, fill: Color? = null, pad: Int = 14, content: @Composable ColumnScope.() -> Unit) {
+    val l = LocalLook.current
+    val shape = cardShape()
+    Column(
+        modifier.clip(shape).background(fill ?: l.panel).border(1.dp, border ?: l.line.copy(alpha = 0.6f), shape).padding(pad.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Label(text: String, color: Color? = null, size: TextUnit = 12.sp, modifier: Modifier = Modifier) {
+    Text(text, color = color ?: LocalLook.current.muted, fontSize = size, modifier = modifier)
+}
+
+@Composable
+fun Words(text: String, size: TextUnit = 15.sp, color: Color? = null, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
+    Text(text, color = color ?: LocalLook.current.text, fontSize = size, fontWeight = weight, modifier = modifier)
+}
+
+@Composable
+fun Mono(text: String, size: TextUnit = 13.sp, color: Color? = null) {
+    Text(text, color = color ?: LocalLook.current.soft, fontSize = size, fontFamily = FontFamily.Monospace)
+}
+
+/** A big number with its unit after it ("196 °F"); "—" when it hasn't been read. */
+@Composable
+fun BigValue(value: String?, unit: String, size: TextUnit = 26.sp, color: Color? = null) {
+    val l = LocalLook.current
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value ?: "—", color = color ?: l.text, fontSize = size, fontWeight = FontWeight.Medium)
+        if (value != null && unit.isNotEmpty()) {
+            Spacer(Modifier.width(5.dp))
+            Text(unit, color = l.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
+        }
+    }
+}
+
+/** A pill button; greyed (and saying why, in `whyNot`) when it can't be used right now. */
+@Composable
+fun Pill(text: String, ember: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val l = LocalLook.current
+    val fill = when {
+        !enabled -> l.panel2.copy(alpha = 0.6f)
+        ember -> l.ember
+        else -> l.panel2
+    }
+    val color = when {
+        !enabled -> l.muted.copy(alpha = 0.7f)
+        ember -> l.ink
+        else -> l.text
+    }
+    Box(
+        modifier.clip(RoundedCornerShape(99.dp)).background(fill).border(1.dp, if (ember && enabled) fill else l.line.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+}
+
+/** A small coloured state ("Normal", "Open", "Found · decoding"). */
+@Composable
+fun Chip(text: String, color: Color) {
+    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Text(text, color = color, fontSize = 12.sp)
+    }
+}
+
+/** A switch like Hearth's (ember when on). */
+@Composable
+fun Toggle(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val l = LocalLook.current
+    Box(
+        Modifier.size(40.dp, 23.dp).clip(RoundedCornerShape(99.dp)).background(if (on) l.ember else l.panel3).clickable(enabled = enabled) { onChange(!on) }.padding(3.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(17.dp).clip(RoundedCornerShape(99.dp)).background(if (on) Color.White else l.muted)) }
+}
+
+/** A thin bar filled to `share` (0..1). */
+@Composable
+fun Bar(share: Float?, color: Color? = null) {
+    val l = LocalLook.current
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(l.panel3)) {
+        if (share != null) Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color ?: l.ember))
+    }
+}
+
+/** A setting's row: its name (and a line under it), and its control on the right. */
+@Composable
+fun Row2(name: String, about: String = "", control: @Composable RowScope.() -> Unit) {
+    val l = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Words(name, 15.sp)
+            if (about.isNotEmpty()) Label(about)
+        }
+        Spacer(Modifier.width(10.dp))
+        control()
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(l.line.copy(alpha = 0.5f)))
+}
+
+/** A row of a name and its value on the right. */
+@Composable
+fun Pair2(name: String, value: String, color: Color? = null) = Row2(name) { Text(value, color = color ?: LocalLook.current.soft, fontSize = 14.sp) }
+
+@Composable
+fun Gap(h: Int = 12) = Spacer(Modifier.height(h.dp))
+
+@Composable
+fun Cols(gap: Int = 12, content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap.dp), content = content)

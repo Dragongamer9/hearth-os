@@ -1,0 +1,76 @@
+package dev.hearthos.truck.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Where a reading came from. */
+enum class Source(val words: String) { None("Not read yet"), CanBox("CAN box"), Obd("OBD-II adapter"), Gps("GPS") }
+
+enum class Wheel(val words: String) { FrontLeft("Front left"), FrontRight("Front right"), RearLeft("Rear left"), RearRight("Rear right") }
+enum class Door(val words: String) { FrontLeft("Front left door"), FrontRight("Front right door"), RearLeft("Rear left door"), RearRight("Rear right door") }
+
+data class Tire(val psi: Double, val tempF: Double? = null)
+
+/**
+ * Everything the app knows about the truck right now. Null means it hasn't been read (never a guess: the screens
+ * say "not read yet" for it). All in US units: mph, °F, psi, gallons, miles.
+ */
+data class Readings(
+    val speedMph: Double? = null,
+    val gear: String? = null,
+    val rpm: Double? = null,
+    val fuelPct: Double? = null,
+    val coolantF: Double? = null,
+    val transF: Double? = null,
+    val oilPsi: Double? = null,
+    val batteryV: Double? = null,
+    val oilLifePct: Double? = null,
+    val outsideF: Double? = null,
+    val odometerMi: Double? = null,
+    /** Gallons an hour the engine is burning (for mpg). */
+    val fuelGph: Double? = null,
+    val tires: Map<Wheel, Tire> = emptyMap(),
+    val doors: Map<Door, Boolean> = emptyMap(),
+    val tailgateOpen: Boolean? = null,
+    val hoodOpen: Boolean? = null,
+    val lowBeams: Boolean? = null,
+    val parkingBrake: Boolean? = null,
+    val driveMode: String? = null,
+    val towHaul: Boolean? = null,
+    val trailerPlugged: Boolean? = null,
+    val checkEngine: Boolean? = null,
+    /** Where each reading came from (by name), for Find truck data. */
+    val from: Map<String, Source> = emptyMap(),
+    /** When anything last came in (ms since 1970), 0 for never. */
+    val updatedAt: Long = 0,
+) {
+    val anyDoorOpen: Boolean get() = doors.values.any { it } || tailgateOpen == true || hoodOpen == true
+    val hasAnything: Boolean get() = updatedAt > 0
+}
+
+/** The readings as they come in, from whichever source has them (a process-wide resource). */
+object TruckData {
+    private val state = MutableStateFlow(Readings())
+    val readings: StateFlow<Readings> = state.asStateFlow()
+
+    /** A source tells what it read; the rest stays as it was. */
+    fun put(source: Source, change: Readings.() -> Readings, names: List<String>) {
+        state.update { r ->
+            val next = r.change()
+            next.copy(from = r.from + names.associateWith { source }, updatedAt = System.currentTimeMillis())
+        }
+    }
+
+    /** Forgets everything (a source went away and nothing else has it). */
+    fun clear() {
+        state.value = Readings()
+    }
+}
+
+/** The names Find truck data lists, in its order, with how each is said. */
+val READING_NAMES = listOf(
+    "speed" to "Speed", "rpm" to "Engine rpm", "coolant" to "Coolant", "trans" to "Transmission temp",
+    "oil" to "Oil pressure", "battery" to "Battery", "fuel" to "Fuel", "doors" to "Doors", "tires" to "Tires",
+)

@@ -10,9 +10,9 @@ name: Android
 on:
   push:
     # hearth-rs's Cargo.toml: every release changes it (the version), so a release on main always gets its APK.
-    paths: ['hosts/android/**', 'ui/**', 'tools/android-ui-check.js', '.github/workflows/android.yml', 'hosts/hearth-rs/Cargo.toml']
+    paths: ['hosts/android/**', '!hosts/android/truck/**', 'ui/**', 'tools/android-ui-check.js', '.github/workflows/android.yml', 'hosts/hearth-rs/Cargo.toml']
   pull_request:
-    paths: ['hosts/android/**', 'ui/**', 'tools/android-ui-check.js', '.github/workflows/android.yml']
+    paths: ['hosts/android/**', '!hosts/android/truck/**', 'ui/**', 'tools/android-ui-check.js', '.github/workflows/android.yml']
   workflow_dispatch:
 
 concurrency:
@@ -87,7 +87,7 @@ jobs:
       - name: Unit tests
         run: |
           set -o pipefail
-          if ! gradle --no-daemon --stacktrace testDebugUnitTest 2>&1 | tee test.log; then
+          if ! gradle --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee test.log; then
             echo "::error title=Android unit tests::$( (grep -E -A8 '^e: |FAILED|What went wrong|AssertionError|Exception' test.log | head -60; echo ===; tail -25 test.log) | tr '\n' '|' | cut -c1-3900)"
             exit 1
           fi
@@ -99,7 +99,7 @@ jobs:
           HEARTH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          if ! gradle --no-daemon --stacktrace assembleDebug assembleRelease 2>&1 | tee build.log; then
+          if ! gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease 2>&1 | tee build.log; then
             echo "::error title=Android build failed::$( (grep -E -A8 '^e: |error:|FAILED|What went wrong' build.log | head -60; echo ===; tail -25 build.log) | tr '\n' '|' | cut -c1-3900)"
             exit 1
           fi
@@ -141,7 +141,7 @@ jobs:
       - name: Lint (reported, never fails the build)
         continue-on-error: true
         run: |
-          gradle --no-daemon lintDebug > lint.log 2>&1 || echo "::warning title=Android lint::$(tail -15 lint.log | tr '\n' '|' | cut -c1-1500)"
+          gradle --no-daemon :app:lintDebug > lint.log 2>&1 || echo "::warning title=Android lint::$(tail -15 lint.log | tr '\n' '|' | cut -c1-1500)"
           f=app/build/reports/lint-results-debug.txt
           [ -f "$f" ] && echo "::notice title=Android lint::$(tail -1 "$f")" || true
           [ -f "$f" ] && grep -E -A2 ': Error: ' "$f" | head -30 | tr '\n' '|' | cut -c1-3500 | sed 's/^/::notice title=Android lint errors::/' || true

@@ -1,0 +1,131 @@
+package dev.hearthos.truck
+
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import androidx.core.content.ContextCompat
+import dev.hearthos.truck.data.Source
+import dev.hearthos.truck.data.CanProbe
+import dev.hearthos.truck.data.Logbook
+import dev.hearthos.truck.data.ObdLink
+import dev.hearthos.truck.data.Readings
+import dev.hearthos.truck.data.Recorder
+import dev.hearthos.truck.data.SettingsStore
+import dev.hearthos.truck.data.TripMeter
+import dev.hearthos.truck.data.TruckData
+import dev.hearthos.truck.data.TruckSettings
+import dev.hearthos.truck.data.Wheel
+import dev.hearthos.truck.update.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+/** A warning the screens show (and say out loud when that's on). */
+data class Warning(val key: String, val title: String, val about: String, val serious: Boolean)
+
+/** Warnings from the readings and the person's limits (Settings › Warn me when). */
+fun warnings(r: Readings, s: TruckSettings, towing: Boolean): List<Warning> = buildList {
+    r.transF?.let { if (it >= s.warnTransF) add(Warning("trans", "Transmission is hot · ${it.toInt()} °F", if (towing) "Towing: ease off, or use Tow/Haul; pull over and idle if it passes ${s.warnTransF.toInt() + 20} °F." else "Ease off; pull over and idle if it keeps rising.", true)) }
+    r.coolantF?.let { if (it >= s.warnCoolantF) add(Warning("coolant", "Engine is hot · ${it.toInt()} °F", "Turn the heat on full to shed heat, ease off, and pull over if it keeps climbing.", true)) }
+    r.oilPsi?.let { if (it < s.warnOilPsi && (r.rpm ?: 0.0) > 400) add(Warning("oil", "Oil pressure low · ${it.toInt()} psi", "Pull over safely and switch the engine off; check the oil level.", true)) }
+    if (r.tires.isNotEmpty()) {
+        r.tires.forEach { (w, t) ->
+            val want = if (w == Wheel.FrontLeft || w == Wheel.FrontRight) s.tireFrontPsi else s.tireRearPsi
+            if (t.psi <= want - s.warnTireLowPsi) add(Warning("tire-$w", "${w.words} tire low · ${t.psi.toInt()} psi", "${(want - t.psi).toInt()} psi below where it should be (${want.toInt()} psi).", false))
+        }
+    }
+    r.batteryV?.let { if (it < 12.0 && (r.rpm ?: 0.0) > 400) add(Warning("battery", "Battery isn't charging · ${"%.1f".format(it)} V", "The alternator may not be charging; get it checked soon.", false)) }
+}
+
+/** The app's parts, kept while it runs: settings, the logbook, the OBD-II link, updates, the trip being driven. */
+class TruckApp : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    lateinit var settings: SettingsStore
+    lateinit var logbook: Logbook
+    lateinit var obd: ObdLink
+    lateinit var updater: Updater
+    lateinit var recorder: Recorder
+    val meter = TripMeter()
+    val canFound = MutableStateFlow<CanProbe.Found?>(null)
+    val codes = MutableStateFlow<List<String>?>(null)
+    val codesReadAt = MutableStateFlow(0L)
+    /** Where the truck is (GPS), null until a fix; and where it was last parked. */
+    val place = MutableStateFlow<Pair<Double, Double>?>(null)
+    val parked = MutableStateFlow<Pair<Double, Double>?>(null)
+    /** Whether the GPS is being listened to, checked when it starts (the map says why when it isn't). */
+    val gpsOn = MutableStateFlow(false)
+    private var gpsListener: LocationListener? = null
+    private var tts: TextToSpeech? = null
+    private val spoken = mutableSetOf<String>()
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = SettingsStore(filesDir)
+        logbook = Logbook(filesDir)
+        obd = ObdLink(scope)
+        recorder = Recorder(java.io.File(filesDir, "recordings"))
+        updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"))
+        // Look for the CAN box once at start (and again from Find truck data).
+        scope.launch(Dispatchers.IO) { canFound.value = runCatching { CanProbe.look() }.getOrNull() }
+        // The trip, and spoken warnings, follow the readings.
+        scope.launch {
+            TruckData.readings.collect { r ->
+                if (!r.hasAnything) return@collect
+                meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value)?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
+                val s = settings.value.value
+                val now = warnings(r, s, logbook.activeTrailer.value.isNotEmpty())
+                if (s.speakWarnings) now.filter { it.key !in spoken }.forEach { say(it.title) }
+                spoken.retainAll(now.map { it.key }.toSet()); spoken.addAll(now.map { it.key })
+            }
+        }
+        startGps()
+        // The OBD-II adapter it was last paired with reconnects by itself.
+        val addr = settings.value.value.obdAddress
+        if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
+    }
+
+    /** Listens to the GPS when location is allowed: the map, parked spot, and speed when nothing else has it. */
+    @SuppressLint("MissingPermission")
+    fun startGps() {
+        if (gpsListener != null) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { gpsOn.value = false; return }
+        val lm = getSystemService(LOCATION_SERVICE) as? LocationManager ?: return
+        val listener = LocationListener { loc: Location ->
+            val p = loc.latitude to loc.longitude
+            place.value = p
+            val mph = if (loc.hasSpeed()) loc.speed * 2.23694 else null
+            if (mph != null && mph < 1.0) parked.value = p
+            val speedFrom = TruckData.readings.value.from["speed"]
+            if (mph != null && (speedFrom == null || speedFrom == Source.Gps || speedFrom == Source.None)) TruckData.put(Source.Gps, { copy(speedMph = mph) }, listOf("speed"))
+        }
+        gpsOn.value = runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, listener, Looper.getMainLooper()) }.isSuccess
+        if (gpsOn.value) gpsListener = listener
+    }
+
+    private fun say(text: String) {
+        val t = tts
+        if (t == null) {
+            tts = TextToSpeech(this) { ok -> if (ok == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, text) }
+        } else t.speak(text, TextToSpeech.QUEUE_ADD, null, text)
+    }
+}
+
+/** Opens Hearth Truck when the head unit starts (the truck starts), when Settings › Open when the truck starts is on. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as? TruckApp ?: return
+        if (!app.settings.value.value.openOnStart) return
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

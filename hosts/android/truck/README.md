@@ -1,0 +1,39 @@
+# Hearth Truck
+
+The head unit app for a 2020 Chevy Silverado 2500 HD (6.6 L gas, Crew Cab, 8 ft long bed) on a 17.2" portrait
+Android 14 screen, in Hearth OS's looks. Part of [Hearth OS](https://hearthos.fun).
+
+- **Gauges**: speed, rpm, coolant, transmission, oil, battery, fuel, with warnings (said out loud if you like).
+- **Your truck**: a 3D truck in your paint colour; doors, tailgate and hood open on it as they open on the truck.
+  Tires, lights, drive mode and trailer.
+- **Trouble codes**: what each code means in plain words, how serious it is, a copy for the shop, and clearing.
+- **Trip & fuel**: trips, mpg (empty and towing), fill-ups, cost per mile; trips on a map; recordings of any readings.
+- **Towing** and **Upkeep** (reminders by miles).
+- **Settings**: 11 Hearth OS looks, warnings, home screen, and updates.
+
+Pages that need hardware that isn't there yet (Laptop, Xbox, Remote start) say so and keep their controls greyed.
+
+## Where the readings come from
+
+1. The CAN box that came with the screen. Settings › Find truck data looks for it and makes a report of what it
+   found (serial lines, the box's settings and raw bytes) so its messages can be decoded.
+2. A Bluetooth OBD-II adapter (ELM327 and the like) as the backup: standard readings, GM's transmission
+   temperature, and trouble codes.
+3. The screen's GPS for the map, where you parked, and speed when nothing else has it.
+
+## Updates
+
+The app updates itself from this repo's GitHub releases tagged `truck-<version>` (never marked as the latest release, so Hearth OS's own updates aren't affected): Settings › Updates, **Main** (finished releases) or **Test**
+(prereleases). Each download is checked against the release's `SHA256SUMS.txt` before Android's installer asks you to
+confirm; a failed check installs nothing.
+
+Versions follow Hearth OS's app numbers, MAJOR.SMALL.N (the Hearth OS version it's for, then this app's update count
+on it), set in `VERSION` by the owner.
+
+## Building
+
+Built and tested in GitHub Actions only (`.github/workflows/hearth-truck.yml`, Gradle project `hosts/android`, module `:truck`): unit tests, the APK, and a picture of every
+page from an emulator. Releases are made by hand from Actions (Run workflow › Main or Test) with the owner's go-ahead,
+and need the signing key secrets (the same `ANDROID_KEYSTORE_*` secrets as Hearth for Android) so every update installs over the last.
+
+three.js (for the 3D truck) is fetched at build time by `truck/tools/fetch-three.sh` and isn't kept in git.

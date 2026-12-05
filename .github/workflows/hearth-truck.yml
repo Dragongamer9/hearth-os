@@ -1,0 +1,152 @@
+# Hearth Truck (hosts/android/truck, its own app beside Hearth for Android): unit tests, the APKs (artifact
+# hearth-truck-<version>), and a picture of every page from an emulator. Releases only when the owner runs it by
+# hand (Actions › Hearth Truck › Run workflow) and picks test or main; tagged truck-<version> and never marked as the
+# latest release, so Hearth OS's updates (releases/latest) aren't touched. The version is truck/VERSION (the owner's).
+name: Hearth Truck
+
+on:
+  push:
+    paths: ['hosts/android/truck/**', 'hosts/android/build.gradle.kts', 'hosts/android/settings.gradle.kts', '.github/workflows/hearth-truck.yml']
+  pull_request:
+    paths: ['hosts/android/truck/**', '.github/workflows/hearth-truck.yml']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Make a release (only with the owner's go-ahead)"
+        type: choice
+        options: [none, test, main]
+        default: none
+
+concurrency:
+  group: truck-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_VERSION: '8.14.3'
+  THREE: '0.169.0'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    defaults:
+      run:
+        working-directory: hosts/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '${{ env.GRADLE_VERSION }}' }
+      - name: Version
+        id: v
+        run: |
+          v=$(tr -d '[:space:]' < truck/VERSION)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Hearth Truck::version $v"
+      - name: three.js for the 3D truck
+        run: truck/tools/fetch-three.sh
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf %s "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/hearth-release.jks" \
+              || { echo "::error title=Signing key::ANDROID_KEYSTORE_B64 isn't valid base64"; exit 1; }
+            echo "HEARTH_KEYSTORE=$RUNNER_TEMP/hearth-release.jks" >> "$GITHUB_ENV"
+            echo "::notice title=Signing::signed with the repository's key"
+          else
+            echo "::notice title=Signing::no ANDROID_KEYSTORE_* secrets: signed with the debug key"
+          fi
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          if ! gradle --no-daemon --stacktrace :truck:testDebugUnitTest 2>&1 | tee test.log; then
+            echo "::error title=Hearth Truck tests::$( (grep -E -A8 '^e: |FAILED|What went wrong|AssertionError|Exception' test.log | head -60; echo ===; tail -25 test.log) | tr '\n' '|' | cut -c1-3900)"
+            python3 truck/tools/test-annotations.py truck/build/test-results/testDebugUnitTest || true
+            exit 1
+          fi
+          echo "::notice title=Hearth Truck tests::$(grep -h -o 'tests="[0-9]*"[^>]*failures="[0-9]*"' truck/build/test-results/testDebugUnitTest/*.xml | sed -E 's/tests="([0-9]+)".*failures="([0-9]+)"/\1 tests, \2 failed/' | tr '\n' ' ')"
+      - name: Build the APKs
+        env:
+          HEARTH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HEARTH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HEARTH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          if ! gradle --no-daemon --stacktrace :truck:assembleDebug :truck:assembleRelease 2>&1 | tee build.log; then
+            echo "::error title=Hearth Truck build failed::$( (grep -E -A8 '^e: |error:|FAILED|What went wrong' build.log | head -60; echo ===; tail -25 build.log) | tr '\n' '|' | cut -c1-3900)"
+            exit 1
+          fi
+          v='${{ steps.v.outputs.version }}'
+          mkdir -p out
+          cp truck/build/outputs/apk/release/truck-release.apk out/hearth-truck.apk
+          cp truck/build/outputs/apk/debug/truck-debug.apk out/hearth-truck-debug.apk
+          unzip -l out/hearth-truck.apk | grep -q 'assets/truck/three/three.module.js' || { echo "::error title=APK::three.js isn't in the APK (the 3D truck would be blank)"; exit 1; }
+          echo "::notice title=Hearth Truck APK::$(du -h out/hearth-truck.apk | cut -f1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-truck-${{ steps.v.outputs.version }}
+          path: hosts/android/out/
+
+  pictures:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'hearth-truck-${{ needs.build.outputs.version }}', path: apk }
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: A picture of every page (portrait, like the 17.2" screen)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 1080x1920
+          disable-animations: true
+          script: bash hosts/android/truck/tools/pictures.sh apk/hearth-truck-debug.apk pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hearth-truck-pictures, path: pictures }
+
+  release:
+    needs: [build, pictures]
+    if: github.event_name == 'workflow_dispatch' && inputs.release != 'none'
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'hearth-truck-${{ needs.build.outputs.version }}', path: apk }
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+          CHANNEL: ${{ inputs.release }}
+          V: ${{ needs.build.outputs.version }}
+        run: |
+          # Updates only install over the same signing key, so a release needs the repository's key.
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::No ANDROID_KEYSTORE_B64 secret: not releasing"; exit 1; fi
+          if [ "$CHANNEL" = main ] && [ "$GITHUB_REF_NAME" != main ]; then echo "::error::Main releases come from main only"; exit 1; fi
+          mkdir out && cp apk/hearth-truck.apk out/
+          (cd out && sha256sum hearth-truck.apk > SHA256SUMS.txt)
+          if [ "$CHANNEL" = test ]; then
+            gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it."
+          else
+            gh release create "truck-$V" out/* --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V" --notes-file <(sed -n "/^## $V/,/^## /p" hosts/android/truck/docs/CHANGES.md | sed '1d;$d')
+          fi

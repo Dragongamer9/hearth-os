@@ -8,6 +8,7 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Hearth Truck, the head unit app for the owner's 2020 Silverado 2500 HD (the owner, Dec 4: "Can we make a head unit app? That shows my truck ect like the built in stuff does?", then "Add it under the android app we did"): its own app beside Hearth for Android (`hosts/android/truck`, Actions › Hearth Truck): gauges, the 3D truck with doors that open, trouble codes, trip and fuel, towing, upkeep, map, recordings, Find truck data (the CAN box report, the OBD-II adapter), 11 Hearth OS looks, a home screen, updates from this repo's `truck-` releases (Main and Test, never marked latest). Laptop, Xbox and Remote start greyed with the reason. Mockups in hearth-workspace `hearth-truck/mockups/2026-12-04-head-unit`, checklist `hosts/android/truck/docs/MOCKUPS.md` (needs testing in the truck)
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl

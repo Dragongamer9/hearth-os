@@ -1,0 +1,180 @@
+package dev.hearthos.truck
+
+import dev.hearthos.truck.data.FillUp
+import dev.hearthos.truck.data.Obd
+import dev.hearthos.truck.data.SafeFile
+import dev.hearthos.truck.data.TripMeter
+import dev.hearthos.truck.data.TruckSettings
+import dev.hearthos.truck.data.Upkeep
+import dev.hearthos.truck.data.csvRow
+import dev.hearthos.truck.data.due
+import dev.hearthos.truck.data.readCsv
+import dev.hearthos.truck.ui.pages.fit
+import dev.hearthos.truck.ui.pages.sum
+import dev.hearthos.truck.update.newer
+import dev.hearthos.truck.update.pick
+import dev.hearthos.truck.update.releasesFrom
+import dev.hearthos.truck.update.sumFor
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class ObdTest {
+    @Test fun bytesCleansAnswers() {
+        assertEquals(listOf(0x41, 0x0D, 0x3C), Obd.bytes("SEARCHING...\r41 0D 3C\r\r>"))
+        assertNull(Obd.bytes("NO DATA"))
+    }
+
+    @Test fun valuesAreUsUnits() {
+        assertEquals(37.28, Obd.value("010D", listOf(0x41, 0x0D, 60))!!, 0.01) // 60 km/h in mph
+        assertEquals(2000.0, Obd.value("010C", listOf(0x41, 0x0C, 0x1F, 0x40))!!, 0.01)
+        assertEquals(212.0, Obd.value("0105", listOf(0x41, 0x05, 140))!!, 0.01) // 100 °C
+        assertEquals(14.2, Obd.value("0142", listOf(0x41, 0x42, 0x37, 0x78))!!, 0.01)
+        assertEquals(194.0, Obd.value(Obd.GM_TRANS, listOf(0x62, 0x19, 0x40, 130))!!, 0.01) // 90 °C
+        assertNull(Obd.value("010D", listOf(0x41, 0x0C, 60))) // another reading's answer
+    }
+
+    @Test fun codesBothLayouts() {
+        assertEquals(listOf("P0128"), Obd.codes(listOf(0x43, 0x01, 0x01, 0x28)))
+        assertEquals(listOf("P0128"), Obd.codes(listOf(0x43, 0x01, 0x28, 0, 0, 0, 0)))
+        assertEquals(listOf("P0420", "C0035"), Obd.codes(listOf(0x43, 0x04, 0x20, 0x40, 0x35)))
+        assertTrue(Obd.codes(listOf(0x43, 0x00)).isEmpty())
+    }
+
+    @Test fun unknownCodeStillExplained() {
+        assertTrue(Obd.meaning("P1234").what.contains("P1234"))
+    }
+}
+
+class UpdateTest {
+    @Test fun versionsCompareByNumber() {
+        assertTrue(newer("1.18.10", "1.18.9"))
+        assertTrue(newer("1.19.1", "1.18.9"))
+        assertFalse(newer("1.18.1", "1.18.1"))
+        assertFalse(newer("1.18.2-test", "1.18.2"))
+    }
+
+    private val json = """[
+      {"tag_name":"truck-1.18.3-test.4","prerelease":true,"draft":false,"body":"test","assets":[{"name":"hearth-truck.apk","browser_download_url":"u3"},{"name":"SHA256SUMS.txt","browser_download_url":"s3"}]},
+      {"tag_name":"truck-1.18.2","prerelease":false,"draft":false,"body":"main","assets":[{"name":"hearth-truck.apk","browser_download_url":"u2"}]},
+      {"tag_name":"truck-1.18.9","prerelease":false,"draft":true,"body":"","assets":[{"name":"hearth-truck.apk","browser_download_url":"u9"}]},
+      {"tag_name":"1.19","prerelease":false,"draft":false,"body":"Hearth OS","assets":[{"name":"Hearth-android.apk","browser_download_url":"os"}]},
+      {"tag_name":"truck-1.18.4","prerelease":false,"draft":false,"body":"no apk","assets":[]}
+    ]"""
+
+    @Test fun channelsPickTheRightRelease() {
+        val rs = releasesFrom(json)
+        assertEquals(2, rs.size) // drafts, Hearth OS releases and releases without an APK are left out
+        assertEquals("1.18.2", pick(rs, "main")!!.version)
+        assertEquals("1.18.3-test.4", pick(rs, "test")!!.version)
+        assertNull(pick(rs, "main")!!.sumsUrl) // and so it won't install
+    }
+
+    @Test fun checksumLookup() {
+        val sums = "ABCDEF  hearth-truck.apk\n123456 *other.apk\n"
+        assertEquals("abcdef", sumFor(sums, "hearth-truck.apk"))
+        assertEquals("123456", sumFor(sums, "other.apk"))
+        assertNull(sumFor(sums, "missing.apk"))
+    }
+}
+
+class SafeFileTest {
+    private fun dir(): File = Files.createTempDirectory("truck").toFile()
+
+    @Test fun mergesAndKeepsBackup() {
+        val f = SafeFile(File(dir(), "s.json"))
+        assertTrue(f.save(JSONObject().put("a", 1).put("b", 2)).isSuccess)
+        assertTrue(f.save(JSONObject().put("b", 3)).isSuccess)
+        val l = f.load() as SafeFile.Loaded.Good
+        assertEquals(1, l.json.getInt("a"))
+        assertEquals(3, l.json.getInt("b"))
+        assertTrue(File(f.file.path + ".bak").exists())
+    }
+
+    @Test fun neverSavesOverABrokenFile() {
+        val d = dir()
+        val file = File(d, "s.json").apply { writeText("{broken") }
+        val f = SafeFile(file)
+        assertTrue(f.load() is SafeFile.Loaded.Broken)
+        assertTrue(f.save(JSONObject().put("a", 1)).isFailure)
+        assertEquals("{broken", file.readText())
+    }
+
+    @Test fun brokenFileKeptAsideWhenBackupUsed() {
+        val d = dir()
+        val file = File(d, "s.json")
+        val f = SafeFile(file)
+        f.save(JSONObject().put("a", 1)); f.save(JSONObject().put("a", 2))
+        file.writeText("{broken")
+        assertTrue((f.load() as SafeFile.Loaded.Good).fromBackup)
+        assertTrue(f.save(JSONObject().put("b", 1)).isSuccess)
+        assertEquals("{broken", File(file.path + ".broken").readText())
+    }
+
+    @Test fun settingsRoundTrip() {
+        val s = TruckSettings(look = "zen", updates = "test", paint = "#0E0F11")
+        assertEquals(s, TruckSettings.from(s.toJson()))
+    }
+}
+
+class TripTest {
+    @Test fun meterAddsMilesAndGallons() {
+        val m = TripMeter()
+        m.step(0, 60.0, 6.0); m.step(10_000, 60.0, 6.0) // 10 s at 60 mph
+        assertEquals(60.0 * 10 / 3600, m.current().miles, 1e-6)
+        assertEquals(6.0 * 10 / 3600, m.current().gallons, 1e-6)
+    }
+
+    @Test fun gapEndsATrip() {
+        val m = TripMeter()
+        var t = 1_000L
+        repeat(400) { m.step(t, 60.0, 6.0); t += 5_000 } // over 5 miles
+        val done = m.step(t + 6 * 60_000, 0.0, 0.0)
+        assertTrue(done != null && done.miles > 5)
+        assertEquals(0.0, m.current().miles, 1e-9)
+    }
+
+    @Test fun tripsSumAndMpg() {
+        val s = sum(listOf(dev.hearthos.truck.data.Trip(0, 60_000, 10.0, 1.0), dev.hearthos.truck.data.Trip(60_000, 120_000, 20.0, 2.0)))
+        assertEquals(30.0, s.miles, 1e-9)
+        assertEquals(10.0, s.mpg!!, 1e-9)
+        assertEquals(2L, s.minutes)
+    }
+
+    @Test fun upkeepDue() {
+        val u = Upkeep("Oil", 7500.0, 40_000.0)
+        assertEquals(0.5, u.due(43_750.0)!!.first, 1e-9)
+        assertEquals(-500.0, u.due(48_000.0)!!.second, 1e-9)
+        assertNull(u.due(null))
+        assertNull(Upkeep("Plugs", 97_500.0, null).due(50_000.0))
+    }
+
+    @Test fun fillUpHoldsUsUnits() {
+        val f = FillUp(0, 30.5, 95.0, 41_000.0)
+        assertEquals(3.11, f.dollars / f.gallons, 0.01)
+    }
+}
+
+class RecordingTest {
+    @Test fun namesHaveNoCommas() { dev.hearthos.truck.data.RECORDABLE.forEach { assertFalse(it.second.contains(',')) } }
+
+
+    @Test fun csvRoundTrip() {
+        val text = "seconds,Speed (mph)\n" + csvRow(0.0, listOf(55.0)) + "\n" + csvRow(1.0, listOf(null)) + "\n"
+        val (head, cols) = readCsv(text)
+        assertEquals(listOf("seconds", "Speed (mph)"), head)
+        assertEquals(55.0, cols[1][0]!!, 1e-9)
+        assertNull(cols[1][1])
+    }
+
+    @Test fun mapFitKeepsPointsInside() {
+        val pts = listOf(35.0 to -97.0, 35.01 to -96.99, 35.02 to -97.02)
+        val at = fit(pts, 400f, 300f)
+        pts.forEach { p -> val o = at(p); assertTrue(o.x in 0f..400f && o.y in 0f..300f) }
+    }
+}
