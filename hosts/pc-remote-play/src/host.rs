@@ -161,6 +161,7 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
     // The pairing waits on the PC (for the PIN): at most PIN_WAIT, never forever.
     // (on its own connection, in its own thread, so it can be given up on)
     let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let at_name = at.0.clone();
     let me3 = me.to_string();
     std::thread::spawn(move || {
         let r = match Host::new(at.0, at.1, Some(unique_id())) {
@@ -201,7 +202,8 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
                 (_, Some(Err(why))) => format!("That PC didn't take this device through Hearth Link ({why}). Check Hearth Link and Remote play are on there, then Try again."),
                 _ => {
                     crate::log(&format!("pairing failed: {e}"));
-                    crate::pairing::failed(&e, id.trim_start_matches("ts:").split('.').next().unwrap_or("That PC"))
+                    let name = link::name_of(id);
+                    crate::pairing::failed(&e, &crate::pairing::pc_word(id, name.as_deref(), &at_name))
                 }
             })
         }

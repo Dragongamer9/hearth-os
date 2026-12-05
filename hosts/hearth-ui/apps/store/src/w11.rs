@@ -165,8 +165,72 @@ fn head<'a>(a: &'a App, title: &str, big_check: bool) -> E<'a, Msg> {
     let tn = tone(&p);
     let n = a.ready().len() + a.parts_ready();
     let checked = if a.checking { "Checking…".to_string() } else if big_check { format!("Last checked: {}", view::day_time_pub(a.seen.checked)) } else { format!("Checked {}{}", view::ago_pub(a, a.seen.checked), if n > 0 { format!(" · {n} update{}", if n == 1 { "" } else { "s" }) } else { String::new() }) };
-    let check = btn(&p, "⟳  Check for updates", if big_check { B::Primary } else { B::Normal }, big_check, false, (!a.checking).then_some(Msg::TryAgain));
-    container(row![ts(title.to_string(), f(30.0), tn.text), Space::new().width(Length::Fill), t(checked, f(13.0), tn.muted), gap(z(14.0), 1.0), check].align_y(iced::Center)).padding(look::pad(0.0, 0.0, z(18.0), 0.0)).width(Length::Fill).into()
+    let check = btn(&p, if a.checking { checking_word(a) } else { "⟳  Check for updates" }, if big_check { B::Primary } else { B::Normal }, big_check, false, (!a.checking).then_some(Msg::TryAgain));
+    let top = row![ts(title.to_string(), f(30.0), tn.text), Space::new().width(Length::Fill), t(checked, f(13.0), tn.muted), gap(z(14.0), 1.0), check].align_y(iced::Center);
+    container(top).padding(look::pad(0.0, 0.0, z(18.0), 0.0)).width(Length::Fill).into()
+}
+
+/// "Checking", with its dots going round while it looks.
+pub fn checking_word(a: &App) -> &'static str {
+    if hearth_ui::motion::reduced() {
+        return "⟳  Checking…";
+    }
+    ["⟳  Checking   ", "⟳  Checking.  ", "⟳  Checking.. ", "⟳  Checking..."][((a.spin * 4.0) as usize).min(3)]
+}
+
+/// One update's bar: its name, the bar going across (sliding while its size isn't known or it's being put in
+/// place), and how far.
+fn update_bar<'a>(a: &'a App, name: String, frac: Option<f32>, what: String) -> E<'a, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    let bar = match frac {
+        Some(fr) => look::progress(&p, fr, z(6.0), Length::Fill),
+        None => look::sweep(&p, a.spin, z(6.0), Length::Fill),
+    };
+    row![
+        container(tb(name, f(13.0), tn.text)).width(Length::Fixed(z(190.0))),
+        container(bar).width(Length::Fill),
+        gap(z(12.0), 1.0),
+        container(t(what, f(12.0), tn.muted)).width(Length::Fixed(z(150.0)))
+    ]
+    .align_y(iced::Center)
+    .into()
+}
+
+/// What's being looked for or updated, under every page's head: a bar sliding while it looks for updates, and a
+/// bar going across for each update under way (Update all stays on the page you're on).
+pub fn updating_strip(a: &App) -> Option<E<'_, Msg>> {
+    let p = a.p;
+    let tn = tone(&p);
+    let mut c = Column::new().spacing(z(8.0));
+    let mut any = false;
+    if a.checking {
+        any = true;
+        c = c.push(update_bar(a, "Looking for updates".into(), None, "for your apps and Hearth parts".into()));
+    }
+    if let Some((j, e)) = a.job_entry().filter(|(j, _)| !j.done() && j.error.is_empty()) {
+        let (frac, what) = match j.step {
+            0 if j.total > 0 => (Some(j.got as f32 / j.total as f32), format!("{:.0} % · {} of {}", 100.0 * j.got as f32 / j.total as f32, hearth_store::mb(j.got, false), hearth_store::mb(j.total, false))),
+            0 => (None, "Downloading".to_string()),
+            1 => (None, "Checking the download".to_string()),
+            _ => (None, "Putting it in place".to_string()),
+        };
+        any = true;
+        c = c.push(update_bar(a, e.name.clone(), frac, what));
+    }
+    for id in &a.part_busy {
+        let Some(e) = a.entry(id) else { continue };
+        let size = a.part_offer(e).or(e.part.clone()).map(|pt| pt.size).unwrap_or(0);
+        let got = a.part_got.get(id).copied();
+        let (frac, what) = match hearth_store::parts::fraction(got, size) {
+            Some(fr) if fr < 0.999 => (Some(fr), format!("{:.0} % · {} of {}", fr * 100.0, hearth_store::mb(got.unwrap_or(0), false), hearth_store::mb(size, false))),
+            Some(_) => (None, "Putting it in place".to_string()),
+            None => (None, "Starting".to_string()),
+        };
+        any = true;
+        c = c.push(update_bar(a, e.name.clone(), frac, what));
+    }
+    any.then(|| container(c).padding(z(14.0)).width(Length::Fill).style(look::bx(tn.card, 8.0, Some((tn.line, 1.0)))).into())
 }
 
 /// The chip at a tile's foot: Up to date, Update, the new version, Built in, Installed, TEST, Coming.
@@ -469,7 +533,13 @@ pub fn library(a: &App) -> E<'_, Msg> {
     for (e, pt) in &parts {
         let from = a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_else(|| a.hearth.clone());
         let what = pt.notes.first().cloned().unwrap_or_default();
-        let right: E<Msg> = if a.part_busy.contains(&e.id) { t("Updating…", f(13.0), tn.muted).into() } else { row![t(hearth_store::mb(pt.size, true), f(13.0), tn.muted), gap(z(14.0), 1.0), btn(&p, "Update", B::Primary, false, false, Some(Msg::PartUpdate(e.id.clone())))].align_y(iced::Center).into() };
+        let right: E<Msg> = if a.part_busy.contains(&e.id) {
+            let got = a.part_got.get(&e.id).copied();
+            match hearth_store::parts::fraction(got, pt.size) {
+                Some(fr) if fr < 0.999 => column![look::progress(&p, fr, z(4.0), Length::Fixed(z(220.0))), t(format!("{:.0} % · {} of {}", fr * 100.0, hearth_store::mb(got.unwrap_or(0), false), hearth_store::mb(pt.size, false)), f(12.0), tn.muted)].spacing(z(5.0)).align_x(iced::Right).into(),
+                _ => column![look::sweep(&p, a.spin, z(4.0), Length::Fixed(z(220.0))), t(if got.is_some() { "Putting it in place" } else { "Starting" }, f(12.0), tn.muted)].spacing(z(5.0)).align_x(iced::Right).into(),
+            }
+        } else { row![t(hearth_store::mb(pt.size, true), f(13.0), tn.muted), gap(z(14.0), 1.0), btn(&p, "Update", B::Primary, false, false, Some(Msg::PartUpdate(e.id.clone())))].align_y(iced::Center).into() };
         box_ = box_.push(line_()).push(lrow(a, e, format!("{from} → {} · Hearth part{}", pt.version, if what.is_empty() { String::new() } else { format!(" · {what}") }), right));
     }
     for (e, i, r) in &ups {

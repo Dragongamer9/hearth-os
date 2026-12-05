@@ -79,6 +79,11 @@ pub fn status() -> Result<Status, String> {
     Ok(parse_status(&v))
 }
 
+/// A device's name in Hearth Link ("Nvidia PC"), if it knows it.
+pub fn name_of(id: &str) -> Option<String> {
+    status().ok()?.devices.into_iter().find(|d| d.id == id).map(|d| d.name)
+}
+
 pub fn parse_status(v: &Value) -> Status {
     let devices = v["peers"].as_array().map(|a| a.iter().filter_map(|p| {
         let rel = p["relation"].as_str().unwrap_or(if p["friend"] == true { "friend" } else { "mine" }).to_string();

@@ -149,6 +149,8 @@ pub enum Msg {
     Start(String, JobKind),
     Metered(String, JobKind, bool),
     UpdateAll,
+    /// A frame of the looking/updating animation, and the quick updates' download sizes.
+    Spin,
     Cancel,
     Downloaded(Result<(), Fail>),
     Tick,
@@ -276,6 +278,10 @@ pub struct App {
     pub here: BTreeSet<String>,
     /// Update all is going through the updates one after another.
     pub all: bool,
+    /// Quick updates being installed: bytes downloaded so far, by the entry's id (the bars in every page's head).
+    pub part_got: BTreeMap<String, u64>,
+    /// The looking-for-updates and putting-in-place animation (0..1, round and round), while there's something to show.
+    pub spin: f32,
     /// Quick updates installed in your home folder (by the entry's id), and the ones being worked on.
     pub parts: BTreeMap<String, parts::Have>,
     pub part_busy: BTreeSet<String>,
@@ -400,6 +406,8 @@ impl App {
             moving: false,
             here,
             all: false,
+            part_got: BTreeMap::new(),
+            spin: 0.0,
             parts: BTreeMap::new(),
             part_busy: BTreeSet::new(),
             filter: String::new(),
@@ -487,6 +495,18 @@ impl App {
         if let (Some(id), Some(pct)) = (app::arg("--demo-progress-app"), app::arg("--demo-progress")) {
             if paths::fixture().is_some() {
                 a.demo_job(&id, pct.parse().unwrap_or(62.0) / 100.0);
+            }
+        }
+        // CI's picture of looking for updates with two quick updates under way (only with the pretend world).
+        if app::flag("--demo-updating") && paths::fixture().is_some() {
+            a.checking = true;
+            a.spin = 0.45;
+            let ids: Vec<(String, u64)> = a.cat.apps.iter().filter_map(|e| e.part.as_ref().map(|p| (e.id.clone(), p.size))).take(2).collect();
+            for (k, (id, size)) in ids.into_iter().enumerate() {
+                a.part_busy.insert(id.clone());
+                if k == 0 {
+                    a.part_got.insert(id, size * 2 / 5);
+                }
             }
         }
         if let Some(fx) = app::arg("--focus") {
@@ -837,11 +857,15 @@ impl App {
             details: false,
             demo: None,
         });
-        if self.page != Page::Work {
-            self.trail.push(self.page.clone());
+        // Update all stays on the page you're on (every update's bar is in the page's head); one app's own Update
+        // opens its progress page.
+        if !self.all {
+            if self.page != Page::Work {
+                self.trail.push(self.page.clone());
+            }
+            self.page = Page::Work;
+            self.focus = "cancel".into();
         }
-        self.page = Page::Work;
-        self.focus = "cancel".into();
         let c = self.job.as_ref().map(|j| j.cancel.clone()).unwrap_or_default();
         let dest = files::part_file(&e);
         let url = rel.url.clone();
@@ -1281,6 +1305,20 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if let Some(r) = a.repair.as_ref() {
                 if r.fixing {
                     r.cancel.cancel();
+                }
+            }
+        }
+        Msg::Spin => {
+            a.spin = (a.spin + 0.033 / 1.4).fract();
+            // The quick updates' downloads, read a few times a second (not every frame).
+            if (a.spin * 100.0) as u32 % 5 == 0 || hearth_ui::motion::reduced() {
+                let busy: Vec<String> = a.part_busy.iter().cloned().collect();
+                a.part_got.retain(|id, _| busy.contains(id));
+                for id in busy {
+                    let pid = a.entry(&id).and_then(|e| e.part.as_ref().map(|p| p.id.clone()));
+                    if let Some(got) = pid.and_then(|pid| parts::downloaded(&pid)) {
+                        a.part_got.insert(id, got);
+                    }
                 }
             }
         }
@@ -1948,6 +1986,12 @@ fn subscription(_a: &App) -> Subscription<Msg> {
         Subscription::run(pad::presses).map(Msg::Pad),
         hearth_ui::focus::watch(),
         one::subscription(_a),
+        // Frames only while it's looking for updates or updating something (no CPU at rest).
+        if _a.checking || !_a.part_busy.is_empty() {
+            iced::time::every(std::time::Duration::from_millis(if hearth_ui::motion::reduced() { 500 } else { 33 })).map(|_| Msg::Spin)
+        } else {
+            Subscription::none()
+        },
     ])
 }
 

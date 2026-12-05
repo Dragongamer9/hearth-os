@@ -159,6 +159,27 @@ fn came_back(t0: std::time::Instant) -> Option<u64> {
     None
 }
 
+/// How much of a quick update hearth-part has downloaded so far (bytes), while it installs: the file it downloads
+/// into (`.download-*` in the part's folder). None: not downloading (not started, or unpacking).
+pub fn downloaded(pid: &str) -> Option<u64> {
+    downloaded_in(&root(), pid)
+}
+
+/// The same, in a folder of parts (for the test).
+pub fn downloaded_in(root: &std::path::Path, pid: &str) -> Option<u64> {
+    let dir = root.join(pid);
+    std::fs::read_dir(dir).ok()?.flatten().filter(|f| f.file_name().to_string_lossy().starts_with(".download-")).filter_map(|f| f.metadata().ok().map(|m| m.len())).max()
+}
+
+/// The fraction done (0..1) of a quick update of `size` bytes from what's downloaded (None: size unknown or not
+/// downloading; the bar then sweeps).
+pub fn fraction(got: Option<u64>, size: u64) -> Option<f32> {
+    match (got, size) {
+        (Some(g), s) if s > 0 => Some((g as f32 / s as f32).clamp(0.0, 1.0)),
+        _ => None,
+    }
+}
+
 /// Back to the built-in one for good (the copy goes to the Trash).
 pub fn remove(id: &str) -> Result<(), String> {
     helper_run(&["remove", id])?;
@@ -522,6 +543,25 @@ fn restart_mantel() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quick_updates_bar_follows_what_hearth_part_has_downloaded() {
+        // The owner, Dec 5: Update all should show a bar going across for each update. hearth-part downloads into
+        // `.download-*` in the part's folder; the bar is its size over the update's.
+        let dir = std::env::temp_dir().join(format!("hearth-store-dl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("hearth-link")).unwrap();
+        assert_eq!(downloaded_in(&dir, "hearth-link"), None, "not downloading yet");
+        assert_eq!(downloaded_in(&dir, "nothing-here"), None);
+        std::fs::write(dir.join("hearth-link/.download-abc.tar.gz"), vec![0u8; 400]).unwrap();
+        std::fs::write(dir.join("hearth-link/part.json"), vec![0u8; 9000]).unwrap();
+        assert_eq!(downloaded_in(&dir, "hearth-link"), Some(400), "only the download counts");
+        assert_eq!(fraction(Some(400), 1000), Some(0.4));
+        assert_eq!(fraction(Some(5000), 1000), Some(1.0), "never past the end");
+        assert_eq!(fraction(None, 1000), None, "not started: the bar slides");
+        assert_eq!(fraction(Some(10), 0), None, "size unknown: the bar slides");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn hearth_links_service_starts_the_stores_copy_and_falls_back_to_the_built_in_one() {

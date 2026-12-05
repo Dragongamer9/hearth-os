@@ -26,6 +26,24 @@ pub fn failed(raw: &str, pc: &str) -> String {
     }
 }
 
+/// The PC's name for a person: its Hearth Link name, else its Tailscale name ("chris-hearth" from
+/// "ts:chris-hearth.tail1234.ts.net"), else its address's name; never Hearth Link's long id (the owner, Dec 5: the
+/// message named his PC "3b96ff9f6306…").
+pub fn pc_word(id: &str, link_name: Option<&str>, addr: &str) -> String {
+    let looks_like_id = |s: &str| s.len() >= 24 && s.chars().all(|c| c.is_ascii_hexdigit());
+    if let Some(n) = link_name.map(str::trim).filter(|n| !n.is_empty() && !looks_like_id(n)) {
+        return n.to_string();
+    }
+    for cand in [id.strip_prefix("ts:").unwrap_or(""), addr] {
+        let first = cand.trim_end_matches('.').split('.').next().unwrap_or("");
+        let is_ip = cand.parse::<std::net::IpAddr>().is_ok() || cand.trim_matches(|c| c == '[' || c == ']').parse::<std::net::IpAddr>().is_ok();
+        if !first.is_empty() && !is_ip && !looks_like_id(first) && !first.chars().all(|c| c.is_ascii_digit()) {
+            return first.to_string();
+        }
+    }
+    "That PC".to_string()
+}
+
 /// True when words for a person still hold a code meant for programs (the test that keeps them out).
 pub fn looks_raw(words: &str) -> bool {
     words.contains("Other(") || words.contains("Err(") || words.contains("Some(") || words.contains("::") || words.contains("NoRootNode") || words.contains("os error")
@@ -58,6 +76,18 @@ mod tests {
             assert!(!looks_raw(&w), "{raw} -> {w}");
             assert!(w.contains("Nvidia PC") && w.contains("Try again"), "{raw} -> {w}");
         }
+    }
+
+    #[test]
+    fn the_pc_is_named_never_by_its_hearth_link_id() {
+        let hex = "3b96ff9f6306fed1323bb6c204cf338381c7c9926a0df317381052e51e2ba3ce";
+        assert_eq!(pc_word(hex, Some("Nvidia PC"), "100.72.99.97"), "Nvidia PC");
+        assert_eq!(pc_word(hex, None, "chris-hearth.tail0e2082.ts.net"), "chris-hearth");
+        assert_eq!(pc_word(hex, None, "100.72.99.97"), "That PC", "an address isn't a name");
+        assert_eq!(pc_word(hex, Some(hex), "fd7a:115c::1"), "That PC");
+        assert_eq!(pc_word("ts:chris-hearth.tail0e2082.ts.net.", None, "100.72.99.97"), "chris-hearth");
+        let w = failed("Other(NoRootNode)", &pc_word(hex, None, "100.72.99.97"));
+        assert!(!w.contains(hex) && w.contains("That PC"), "{w}");
     }
 
     #[test]
