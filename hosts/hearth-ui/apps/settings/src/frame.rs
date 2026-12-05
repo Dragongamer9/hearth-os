@@ -85,7 +85,7 @@ pub fn x_label(a: &App) -> Option<&'static str> {
     } else if a.sh.big {
         Some("Default")
     } else {
-        None
+        Some("Pick a PC")
     }
 }
 
@@ -200,7 +200,18 @@ fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
     let p = a.sh.p;
     // a kit page laid out or being arranged is drawn block by block (secs.rs split)
     let body: Element<Msg> = if search_here && !a.query.is_empty() { search_page(a) } else { crate::secs::split(a).or_else(|| crate::page_view(a)).unwrap_or_else(|| category(a)) };
+    // Your devices and Updates lead with your other PCs (settings-other-pcs boards 1 and 7)
+    let lead = match a.page {
+        "sec-link" if a.query.is_empty() => crate::pcs::devices_rows(a),
+        "sec-updates" if a.query.is_empty() => crate::pcs::updates_rows(a),
+        _ => Vec::new(),
+    };
+    let body: Element<Msg> = if lead.is_empty() { body } else { Column::with_children(lead).spacing(4.0).push(Space::new().height(Length::Fixed(18.0))).push(body).into() };
     let mut main = Column::new();
+    // Another PC picked: whose settings these are (settings-other-pcs)
+    if let Some(b) = crate::pcs::banner(a) {
+        main = main.push(b).push(Space::new().height(Length::Fixed(14.0)));
+    }
     if !a.sh.error.is_empty() {
         main = main.push(note(&p, a.sh.error.clone(), true));
     }
@@ -232,6 +243,11 @@ fn with_dialogs<'a>(a: &'a App, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let d = container(c).padding(18.0).width(Length::Fixed(760.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.accent, 2.0))));
         let d = container(d).padding(Padding { top: 80.0, right: 0.0, bottom: 0.0, left: 0.0 }).center_x(Length::Fill).height(Length::Fill);
         return ui::dialog(base, d.into(), Some(Msg::Find(false)));
+    }
+    if let Some(d) = crate::pcs::popup(a) {
+        nav::set_layer(mark);
+        let d = container(d).padding(Padding { top: 118.0, right: 0.0, bottom: 0.0, left: 18.0 }).width(Length::Fill).height(Length::Fill);
+        return ui::dialog(base, d.into(), Some(Msg::Pcs(crate::pcs::M::Open(false))));
     }
     match crate::dialog_view(a) {
         Some((d, outside)) => {
@@ -318,7 +334,7 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
         "window",
         items,
         move |ps| {
-            let rail = container(column![ps.take("brand"), Space::new().height(Length::Fixed(18.0)), ps.take("search"), Space::new().height(Length::Fixed(14.0)), ps.take("cats")])
+            let rail = container(column![ps.take("brand"), Space::new().height(Length::Fixed(12.0)), crate::pcs::picker(a), Space::new().height(Length::Fixed(10.0)), ps.take("search"), Space::new().height(Length::Fixed(14.0)), ps.take("cats")])
                 .padding(Padding { top: 20.0, right: 18.0, bottom: 12.0, left: 18.0 })
                 .width(Length::Fixed(320.0))
                 .height(Length::Fill)
@@ -335,6 +351,11 @@ fn frame_a<'a>(a: &'a App) -> Element<'a, Msg> {
     // between sections, ☰ Close).
     let page = column![titlebar, body, hints(a)];
     let base: Element<Msg> = container(page).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, 0.0, None)).into();
+    // "Saved on <PC>" with Undo, over the page's bottom right for a few seconds
+    let base: Element<Msg> = match crate::pcs::toast(a) {
+        Some(t) => iced::widget::stack![base, t].into(),
+        None => base,
+    };
     ui::edges(with_dialogs(a, base), Msg::Resize)
 }
 
@@ -345,6 +366,9 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     }
     // A section's front page: "Settings › System" and its line (cats/sections.rs); Home: "Home" and this PC.
     if let Some(t) = crate::cats::sections::title(&p, a.page) {
+        if let Some(sfx) = crate::pcs::crumb_suffix(a) {
+            return row![t, tb(sfx, 34.0, p.muted)].align_y(iced::Center).into();
+        }
         return t;
     }
     if a.page == "home" {
@@ -366,7 +390,11 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
     // keep their own name, as the mockups show "System › Display" and "Home").
     let landing = registry::page(a.page).map(|x| x.id == cat.2).unwrap_or(true);
     if landing {
-        return tb(registry::page(a.page).map(|x| x.label).unwrap_or(cat.1), 34.0, p.text).into();
+        let label = registry::page(a.page).map(|x| x.label).unwrap_or(cat.1);
+        if let Some(sfx) = crate::pcs::crumb_suffix(a) {
+            return row![tb(label, 34.0, p.text), tb(sfx, 34.0, p.muted)].align_y(iced::Center).into();
+        }
+        return tb(label, 34.0, p.text).into();
     }
     chain.retain(|x| x.id != cat.2);
     // The whole path: the category, then the pages down to this one. A long one (Bluetooth & devices › Bluetooth ›

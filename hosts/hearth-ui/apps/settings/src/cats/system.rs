@@ -534,6 +534,11 @@ fn one(cmd: &[String], input: &str, secs: u64) -> run::Output {
     use std::process::Stdio;
     let fail = |e: String| run::Output { ok: false, code: -1, out: String::new(), err: e };
     let Some((prog, _)) = cmd.split_first() else { return fail("nothing to run".into()) };
+    // Another PC picked (its PC picker): through hearth_ui::run, which keeps what it read for when it's asleep and
+    // notes how a change went.
+    if run::target().is_some() && input.is_empty() {
+        return run::blocking(cmd);
+    }
     let child = run::command(cmd, !input.is_empty())
         .env("HEARTH_INPUT", input)
         .stdin(if input.is_empty() { Stdio::null() } else { Stdio::piped() })

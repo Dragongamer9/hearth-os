@@ -27,6 +27,7 @@ mod look;
 mod nav;
 mod pad;
 mod pages_list;
+mod pcs;
 mod pics;
 mod quick;
 mod registry;
@@ -105,6 +106,8 @@ macro_rules! define {
             /// The last press read from the controller and the last key, to do each press once.
             pub last_pad: Option<(Action, Instant)>,
             pub last_key: Option<(Action, Instant)>,
+            /// Your other PCs and the one being changed (pcs.rs).
+            pub pcs: pcs::St,
             $(pub $f: $m::State,)*
         }
 
@@ -138,6 +141,8 @@ macro_rules! define {
             Minimize,
             Close,
             Resize(iced::window::Direction),
+            /// The PC picker, another PC's settings, Update all Hearth apps (pcs.rs)
+            Pcs(pcs::M),
             $($v($m::Msg),)*
         }
 
@@ -157,6 +162,7 @@ macro_rules! define {
                 confirm_acts: Vec::new(),
                 last_pad: None,
                 last_key: None,
+                pcs: pcs::St::default(),
                 $($f: $m::State::default(),)*
             }
         }
@@ -267,6 +273,12 @@ impl App {
         nav::set_fixed(a.fixed.is_some() || !look::auto());
         let b = a.fixed.or(look::fixed(pref)).unwrap_or(false);
         set_layout(&mut a, b);
+        // `--pc ID`: open pointed at another of your PCs (its Hearth Link id; pcs.rs), `--pc-open`: with the PC picker open
+        if let Some(id) = app::arg("--pc").filter(|x| !x.is_empty()) {
+            run::set_target(Some(run::Target { id: id.clone(), name: id }));
+            a.sh.desktop = shared::read_desktop();
+        }
+        a.pcs.open = app::flag("--pc-open");
         let t = open_page(&mut a, first);
         if let Some(f) = app::arg("--focus") {
             nav::want(&f);
@@ -277,7 +289,7 @@ impl App {
             a.finding = a.sh.big;
             nav::set_in_page(true);
         }
-        let mut tasks = vec![info(), history(), t];
+        let mut tasks = vec![info(), history(), t, pcs::read()];
         if let Some(f) = pics::load(vec![(a.sh.face.clone(), pics::ROUND)]) {
             tasks.push(Task::perform(f, |_| Msg::Face));
         }
@@ -451,6 +463,7 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::Tab(i) => open_tab(a, i),
         Msg::X => x_action(a),
+        Msg::Pcs(m) => pcs::update(a, m),
         Msg::Find(on) => {
             a.finding = on;
             if !on {
@@ -610,7 +623,8 @@ fn x_action(a: &mut App) -> Task<Msg> {
         }
     }
     if !a.sh.big {
-        return Task::none();
+        // X: the PC picker (settings-other-pcs: "X Pick a PC")
+        return update(a, Msg::Pcs(pcs::M::Open(!a.pcs.open)));
     }
     let f = if nav::in_page() { nav::focused() } else { None };
     let Some(f) = f else {
@@ -812,6 +826,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
         iced::event::listen_with(window_focus),
     ];
     s.extend(cat_subs(a));
+    s.push(pcs::subscription(a));
     // a page's sections still to become its blocks: looked at again a few times a second (never at rest)
     if secs::pending(a) {
         s.push(iced::time::every(std::time::Duration::from_millis(250)).map(|_| Msg::Blocks));

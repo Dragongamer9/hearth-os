@@ -57,12 +57,158 @@ thread_local! {
     static WHAT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
+/// A change being made on the picked PC now (its words), for "Waiting for …'s OK" on a family member's PC.
+static PENDING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// The last change made on the picked PC: its words, when (ms), whether it worked, whether Undo can put it back (it
+/// went through the change history).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    pub what: String,
+    pub at: u64,
+    pub ok: bool,
+    pub undo: bool,
+    pub why: String,
+}
+static LAST_DONE: std::sync::Mutex<Option<Done>> = std::sync::Mutex::new(None);
+thread_local! {
+    static UNDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FAILED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+pub fn pending() -> Option<String> {
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+/// The last change on the picked PC (taken: shown once).
+pub fn take_done() -> Option<Done> {
+    LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()).take()
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
 /// Runs `f` with `what` as the change being made (programs started on this thread inside it carry it).
 pub fn changing<R>(what: &str, f: impl FnOnce() -> R) -> R {
+    let remote = target().is_some() && !what.is_empty();
     WHAT.with(|w| *w.borrow_mut() = what.to_string());
+    UNDO.with(|u| u.set(false));
+    FAILED.with(|x| x.borrow_mut().clear());
+    if remote {
+        *PENDING.lock().unwrap_or_else(|p| p.into_inner()) = Some(what.to_string());
+    }
     let r = f();
+    if remote {
+        *PENDING.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        let why = FAILED.with(|x| x.borrow().clone());
+        *LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Done { what: what.to_string(), at: now_ms(), ok: why.is_empty(), undo: UNDO.with(|u| u.get()), why });
+    }
     WHAT.with(|w| w.borrow_mut().clear());
     r
+}
+
+/// A program of a change on the picked PC ended (Settings' runners tell it): kept for "Saved on …".
+pub fn note_result(cmd: &[String], o: &Output) {
+    if WHAT.with(|w| w.borrow().is_empty()) {
+        return;
+    }
+    if cmd.iter().any(|w| w == "--history") {
+        UNDO.with(|u| u.set(true));
+    }
+    if !o.ok {
+        FAILED.with(|x| *x.borrow_mut() = o.why());
+    }
+}
+
+/// Runs a program here, on this PC, whatever PC is picked (Hearth Link itself, the PC picker's own reads).
+pub fn blocking_here(cmd: &[String]) -> Output {
+    if cmd.is_empty() {
+        return Output { ok: false, code: -1, out: String::new(), err: "nothing to run".into() };
+    }
+    match Command::new(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).output() {
+        Ok(o) => Output { ok: o.status.success(), code: o.status.code().unwrap_or(-1), out: String::from_utf8_lossy(&o.stdout).to_string(), err: String::from_utf8_lossy(&o.stderr).to_string() },
+        Err(e) => Output { ok: false, code: -1, out: String::new(), err: format!("{}: {e}", cmd[0]) },
+    }
+}
+
+/// `blocking_here` on its own thread.
+pub fn spawn_here(cmd: Vec<String>) -> impl Future<Output = Output> + Send + 'static {
+    let (tx, rx) = futures::channel::oneshot::channel();
+    let _ = std::thread::Builder::new().name("hearth-ui-run".into()).spawn(move || {
+        let _ = tx.send(blocking_here(&cmd));
+    });
+    async move { rx.await.unwrap_or(Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }) }
+}
+
+/// `hearth-link call <command> <json>` here (the Hearth Store's copy when there is one).
+pub fn link_call(command: &str, args: &Value) -> Vec<String> {
+    let mut c = link_cmd();
+    c.push("call".into());
+    c.push(command.into());
+    c.push(args.to_string());
+    c
+}
+
+// What each program read on a picked PC last gave (per PC), so an asleep PC still shows what it had when it was last
+// on (the page says it's asleep and since when). Kept in ~/.cache/hearth/settings-pcs/<id>.json, at most 600 answers.
+static SEEN: std::sync::Mutex<Option<(String, serde_json::Map<String, Value>)>> = std::sync::Mutex::new(None);
+static STALE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn seen_file(id: &str) -> std::path::PathBuf {
+    let base = std::env::var_os("XDG_CACHE_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(home()).join(".cache"));
+    base.join("hearth").join("settings-pcs").join(format!("{}.json", id.chars().filter(|c| c.is_ascii_alphanumeric()).take(80).collect::<String>()))
+}
+
+fn with_seen<R>(id: &str, f: impl FnOnce(&mut serde_json::Map<String, Value>) -> R) -> R {
+    let mut g = SEEN.lock().unwrap_or_else(|p| p.into_inner());
+    if g.as_ref().map(|(i, _)| i != id).unwrap_or(true) {
+        let m = std::fs::read(seen_file(id)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        *g = Some((id.to_string(), m));
+    }
+    f(&mut g.as_mut().expect("seen").1)
+}
+
+/// The picked PC couldn't be reached and what it last said is shown instead: since when (ms; 0: it's answering).
+pub fn stale_since() -> u64 {
+    STALE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Hearth Link's words when the other PC isn't there (asleep, off, no network).
+pub fn unreachable(o: &Output) -> bool {
+    let t = format!("{} {}", o.err, o.out).to_lowercase();
+    ["didn't answer", "couldn't connect", "connection", "timed out", "isn't online", "not reachable", "no route"].iter().any(|w| t.contains(w)) && o.code != 0
+}
+
+/// A program that only reads, run on the picked PC: its answer, kept; when the PC can't be reached, the kept one.
+fn remote_read(cmd: &[String], t: &Target) -> Output {
+    let key = cmd.join("\u{1f}");
+    let o = blocking_here(&wrap(cmd, false));
+    if o.ok {
+        STALE.store(0, std::sync::atomic::Ordering::Relaxed);
+        with_seen(&t.id, |m| {
+            m.insert(key, serde_json::json!({"out": o.out, "at": now_ms()}));
+            if m.len() > 600 {
+                let k = m.keys().next().cloned().unwrap_or_default();
+                m.remove(&k);
+            }
+            let f = seen_file(&t.id);
+            if let Some(d) = f.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let tmp = f.with_extension("json.tmp");
+            if std::fs::write(&tmp, serde_json::to_vec(&Value::Object(m.clone())).unwrap_or_default()).is_ok() {
+                let _ = std::fs::rename(tmp, f);
+            }
+        });
+        return o;
+    }
+    if unreachable(&o) {
+        if let Some((out, at)) = with_seen(&t.id, |m| m.get(&key).map(|v| (v["out"].as_str().unwrap_or("").to_string(), v["at"].as_u64().unwrap_or(0)))) {
+            let _ = STALE.compare_exchange(0, at.max(1), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed);
+            return Output { ok: true, code: 0, out, err: String::new() };
+        }
+        STALE.compare_exchange(0, 1, std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed).ok();
+    }
+    o
 }
 
 fn home() -> String {
@@ -149,6 +295,14 @@ pub fn read_json(path: &std::path::Path) -> Value {
 pub fn blocking(cmd: &[String]) -> Output {
     if cmd.is_empty() {
         return Output { ok: false, code: -1, out: String::new(), err: "nothing to run".into() };
+    }
+    if let Some(t) = target() {
+        if WHAT.with(|w| w.borrow().is_empty()) {
+            return remote_read(cmd, &t);
+        }
+        let o = blocking_here(&wrap(cmd, false));
+        note_result(cmd, &o);
+        return o;
     }
     match command(cmd, false).stdin(Stdio::null()).output() {
         Ok(o) => Output {
@@ -239,5 +393,8 @@ mod target_tests {
         assert_eq!(&w[w.len() - 3..], &["--", "python3", "x"]);
         assert!(!wrap(&c, false).contains(&"--what".to_string()), "a read says nothing is changed");
         set_target(None);
+        // Hearth Link's words when the PC is asleep.
+        assert!(unreachable(&Output { ok: false, code: 1, out: String::new(), err: "chris-hearth didn't answer".into() }));
+        assert!(!unreachable(&Output { ok: false, code: 1, out: String::new(), err: "permission denied".into() }));
     }
 }
