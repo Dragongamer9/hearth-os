@@ -88,10 +88,11 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.webkit:webkit:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // Moonlight's connection code needs these (its pairing certificates and its web requests to Sunshine).
+    // Moonlight's connection code needs these (its pairing certificates and its web requests to Sunshine). OkHttp 4:
+    // 5.x needs a newer compileSdk than Hearth for Android's 35; Moonlight's Java uses only what both have.
     implementation("org.bouncycastle:bcprov-jdk18on:1.85.2")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
-    implementation("com.squareup.okhttp3:okhttp:5.5.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }
