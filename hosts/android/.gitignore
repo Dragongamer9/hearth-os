@@ -19,3 +19,4 @@ app/src/main/assets/ui/novnc/
 # Hearth Truck: its build, and three.js (CI fetches it, truck/tools/fetch-three.sh)
 truck/build/
 truck/src/main/assets/truck/three/
+truck/moonlight/

@@ -120,24 +120,6 @@ private fun NotYet(what: String, why: String, needs: List<Pair<String, String>>,
 }
 
 @Composable
-fun LaptopPage(app: TruckApp, go: (Page) -> Unit) = NotYet(
-    "Not built yet",
-    "Showing your laptop's screen here needs Hearth Remote Play on the laptop sending to this screen over the truck's Wi-Fi. That part of Hearth Truck comes in a later update.",
-    listOf("Laptop on the same Wi-Fi as this screen" to "Not checked yet", "Hearth Remote Play on the laptop" to "Not built for this yet", "This screen receiving the stream" to "Not built yet"),
-    listOf("Connect", "Full screen", "Sound here"),
-    go,
-)
-
-@Composable
-fun XboxPage(app: TruckApp, go: (Page) -> Unit) = NotYet(
-    "Not built yet",
-    "The Xbox plays through the Elgato into the laptop, and the laptop sends it here. It works once the Laptop page works.",
-    listOf("Elgato on the laptop" to "Not checked yet", "Laptop streaming to this screen" to "Not built yet", "Controller" to "Pairs to the Xbox as usual"),
-    listOf("Connect", "Full screen", "Sound here"),
-    go,
-)
-
-@Composable
 fun RemoteStartPage(app: TruckApp, go: (Page) -> Unit) = NotYet(
     "Needs a remote start module",
     "Starting the truck from your phone needs a remote start module wired into the truck (for example a Fortin or iDatalink unit with its phone add-on). Nothing in the truck can do it yet, so nothing here can start it.",

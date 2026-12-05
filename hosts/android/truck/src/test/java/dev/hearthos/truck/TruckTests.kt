@@ -193,3 +193,20 @@ class RecordingTest {
         pts.forEach { p -> val o = at(p); assertTrue(o.x in 0f..400f && o.y in 0f..300f) }
     }
 }
+
+class StreamTest {
+    @Test fun laptopAddresses() {
+        assertEquals("192.168.1.20" to 47989, dev.hearthos.truck.stream.addressOf("192.168.1.20"))
+        assertEquals("laptop.tail1234.ts.net" to 47989, dev.hearthos.truck.stream.addressOf(" http://laptop.tail1234.ts.net/ "))
+        assertEquals("10.0.0.5" to 48000, dev.hearthos.truck.stream.addressOf("10.0.0.5:48000"))
+    }
+
+    @Test fun streamFitsATallScreen() {
+        // The head unit is tall: the 16:9 picture spans its width, centred top to bottom.
+        val f = dev.hearthos.truck.stream.fitFrame(1080, 1920)
+        assertEquals(listOf(0, (1920 - 607) / 2, 1080, 607), f.toList())
+        // On a wide screen it spans the height.
+        val g = dev.hearthos.truck.stream.fitFrame(3000, 1080)
+        assertEquals(listOf((3000 - 1920) / 2, 0, 1920, 1080), g.toList())
+    }
+}

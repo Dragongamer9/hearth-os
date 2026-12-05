@@ -65,6 +65,13 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The laptop's screen, full screen (the Laptop and Xbox pages). -->
+        <activity
+            android:name=".stream.StreamActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

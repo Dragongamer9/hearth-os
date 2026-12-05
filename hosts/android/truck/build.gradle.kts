@@ -51,6 +51,13 @@ android {
         }
     }
 
+    // Moonlight's streaming core for the Laptop and Xbox pages (tools/fetch-moonlight.sh puts it in moonlight/; GPL-3.0).
+    sourceSets { getByName("main") { java.srcDir("moonlight/java") } }
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { ndkBuild { path = file("moonlight/jni/Android.mk") } }
+    defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
+    packaging { resources { excludes += "/META-INF/*.md" } }
+
     buildFeatures {
         buildConfig = true
         compose = true
@@ -81,6 +88,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.webkit:webkit:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Moonlight's connection code needs these (its pairing certificates and its web requests to Sunshine).
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85.2")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+    implementation("com.squareup.okhttp3:okhttp:5.5.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }

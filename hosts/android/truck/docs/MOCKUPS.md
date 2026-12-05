@@ -18,7 +18,7 @@ Release: 1.18.1
 - [x] 10 Trips on the map — ui/pages/MapRecordings.kt: MapPage (drawn from GPS, no street map yet)
 - [x] 11 Recordings — ui/pages/MapRecordings.kt: RecordingsPage
 - [x] 12 Home screen — ui/pages/More.kt: HomePage
-- [ ] 13 Laptop — greyed with the reason until streaming to the screen is built
-- [ ] 14 Xbox — greyed with the reason (needs Laptop)
+- [x] 13 Laptop — ui/pages/LaptopXbox.kt + stream/ (Moonlight's core: pair with a PIN, the laptop's Desktop full screen) (needs testing in the truck)
+- [x] 14 Xbox — ui/pages/LaptopXbox.kt: XboxPage (the Elgato on the laptop, streamed) (needs testing in the truck)
 - [ ] 15 Remote start — greyed with the reason until a remote start module is in the truck
 - [x] 16 Looks — ui/Looks.kt (11 Hearth OS looks)

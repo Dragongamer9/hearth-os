@@ -40,7 +40,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools ndk;27.2.12479018'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '${{ env.GRADLE_VERSION }}' }
@@ -52,6 +52,8 @@ jobs:
           echo "::notice title=Hearth Truck::version $v"
       - name: three.js for the 3D truck
         run: truck/tools/fetch-three.sh
+      - name: Moonlight's streaming core for the Laptop and Xbox pages
+        run: truck/tools/fetch-moonlight.sh
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -94,6 +96,9 @@ jobs:
           cp truck/build/outputs/apk/release/truck-release.apk out/hearth-truck.apk
           cp truck/build/outputs/apk/debug/truck-debug.apk out/hearth-truck-debug.apk
           unzip -l out/hearth-truck.apk | grep -q 'assets/truck/three/three.module.js' || { echo "::error title=APK::three.js isn't in the APK (the 3D truck would be blank)"; exit 1; }
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -l out/hearth-truck.apk | grep -q "lib/$abi/libmoonlight-core.so" || { echo "::error title=APK::Moonlight's core for $abi isn't in the APK (the Laptop page couldn't stream)"; exit 1; }
+          done
           echo "::notice title=Hearth Truck APK::$(du -h out/hearth-truck.apk | cut -f1)"
       - uses: actions/upload-artifact@v4
         with:

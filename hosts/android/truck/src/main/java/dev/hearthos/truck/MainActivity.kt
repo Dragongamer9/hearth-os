@@ -2,6 +2,7 @@ package dev.hearthos.truck
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,10 +81,16 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
     var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Gauges else Page.FirstStart) }
     val readings by TruckData.readings.collectAsState()
     val go: (Page) -> Unit = { page = it }
+    // A page under a tab goes back to it (Back, or the arrow at the top); the tabs themselves leave the app as usual.
+    val back: Page? = if (page in TABS || page == Page.FirstStart || page == Page.Home) null else page.tab ?: Page.Settings
+    BackHandler(enabled = back != null) { back?.let { page = it } }
     CompositionLocalProvider(LocalLook provides look) {
         Column(Modifier.fillMaxSize().background(look.bg).systemBarsPadding()) {
             // The top: the flame, the page's name and what it's about, where the truck's data comes from, the time.
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (back != null) {
+                    Text("‹", color = look.text, fontSize = 34.sp, modifier = Modifier.clickable { page = back }.padding(end = 14.dp))
+                }
                 FlameTile(30)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {

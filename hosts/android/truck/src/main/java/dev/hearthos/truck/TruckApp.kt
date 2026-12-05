@@ -56,6 +56,7 @@ class TruckApp : Application() {
     lateinit var obd: ObdLink
     lateinit var updater: Updater
     lateinit var recorder: Recorder
+    lateinit var laptop: dev.hearthos.truck.stream.Laptop
     val meter = TripMeter()
     val canFound = MutableStateFlow<CanProbe.Found?>(null)
     val codes = MutableStateFlow<List<String>?>(null)
@@ -75,6 +76,7 @@ class TruckApp : Application() {
         logbook = Logbook(filesDir)
         obd = ObdLink(scope)
         recorder = Recorder(java.io.File(filesDir, "recordings"))
+        laptop = dev.hearthos.truck.stream.Laptop(this)
         updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
         scope.launch(Dispatchers.IO) { canFound.value = runCatching { CanProbe.look() }.getOrNull() }

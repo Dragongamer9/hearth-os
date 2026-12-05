@@ -11,7 +11,11 @@ Android 14 screen, in Hearth OS's looks. Part of [Hearth OS](https://hearthos.fu
 - **Towing** and **Upkeep** (reminders by miles).
 - **Settings**: 11 Hearth OS looks, warnings, home screen, and updates.
 
-Pages that need hardware that isn't there yet (Laptop, Xbox, Remote start) say so and keep their controls greyed.
+- **Laptop** and **Xbox**: the laptop's screen full screen on the head unit, from its Sunshine (Settings › Remote play
+  on the laptop), with Moonlight's own streaming core (GPL-3.0, fetched at build time by `truck/tools/fetch-moonlight.sh`).
+  Pair once with a PIN typed on the laptop. The Xbox comes through the Elgato on the laptop.
+
+Remote start needs a remote start module in the truck, so its page says so and keeps its controls greyed.
 
 ## Where the readings come from
 
