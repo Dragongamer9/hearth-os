@@ -1,9 +1,42 @@
 {
  "jobs": [
   {
-   "id": "s5",
+   "id": "s6",
    "do": "say",
-   "text": "Big find: the stereo's CAN app sends the truck's data as a broadcast called com.szchoiceway.canbus.action.BASIC_INFO_CHANGE (speed, engine rpm, trip...), and its dashboard app listens to it. Hearth Truck can listen too. Test 25 adds that; I'll send the link in about 15 minutes."
+   "text": "Yes. While test 25 builds, I'm opening the stereo's own dashboard app for a few seconds to see what truck data it shows, then I'll come back to Hearth Truck."
+  },
+  {
+   "id": "g1",
+   "do": "open",
+   "package": "com.szchoiceway.zxw_dashboard"
+  },
+  {
+   "id": "g2",
+   "do": "wait",
+   "ms": 4000
+  },
+  {
+   "id": "g3",
+   "do": "screen"
+  },
+  {
+   "id": "g4",
+   "do": "open",
+   "package": "com.szchoiceway.canbus"
+  },
+  {
+   "id": "g5",
+   "do": "wait",
+   "ms": 4000
+  },
+  {
+   "id": "g6",
+   "do": "screen"
+  },
+  {
+   "id": "g7",
+   "do": "open",
+   "package": "dev.hearthos.truck"
   }
  ]
 }
