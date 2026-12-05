@@ -1,9 +1,34 @@
 {
  "jobs": [
   {
-   "id": "d1",
-   "do": "app",
-   "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml | wc -c; which unzip strings od xxd base64 tr; unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml | base64 | head -c 4000"
+   "id": "s3",
+   "do": "say",
+   "text": "Great. If Hearth Truck shows Developer powers: Allow, tap Allow (Settings > Bridge). Then I'll read the stereo's own log to see how its CAN app gets the truck's data."
+  },
+  {
+   "id": "e1",
+   "do": "adb",
+   "cmd": "id; getenforce"
+  },
+  {
+   "id": "e2",
+   "do": "adb",
+   "cmd": "dumpsys package com.szchoiceway.canbus | grep -iE 'Provider|authority|Receiver|Service|Action|permission|sharedUser|uid' | head -150"
+  },
+  {
+   "id": "e3",
+   "do": "adb",
+   "cmd": "dumpsys package com.szchoiceway.zxw_dashboard | grep -iE 'Provider|authority|Receiver|Service|Action|sharedUser' | head -80; dumpsys package com.szchoiceway.providers.settings | grep -iE 'Provider|authority|sharedUser' | head -20"
+  },
+  {
+   "id": "e4",
+   "do": "adb",
+   "cmd": "logcat -d -t 1500 2>&1 | grep -iE 'szchoice|canbus|can_|mcu|zxw|carinfo|CanBus' | tail -200"
+  },
+  {
+   "id": "e5",
+   "do": "adb",
+   "cmd": "dumpsys activity services | grep -iE 'szchoice|canbus' | head -40; ps -A | grep -iE 'szchoice|can|mcu|zxw' "
   }
  ]
 }
