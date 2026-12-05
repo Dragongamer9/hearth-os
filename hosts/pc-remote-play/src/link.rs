@@ -249,6 +249,50 @@ pub fn paired_id(v: &Value, addr: &str) -> Option<String> {
         .and_then(|d| d["paired"]["id"].as_str().map(str::to_string))
 }
 
+/// Whether two addresses name the same machine: "chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"
+/// and "chris-hearth" all do (ports, a trailing dot and letter case aside; a bare name matches its first label).
+pub fn same_host(a: &str, b: &str) -> bool {
+    let clean = |s: &str| {
+        let s = s.trim().to_lowercase();
+        // an IPv6 address in brackets keeps its colons; otherwise ":port" goes
+        let s = if s.starts_with('[') { s.split(']').next().unwrap_or("").trim_start_matches('[').to_string() } else { s.split(':').next().unwrap_or("").to_string() };
+        s.trim_end_matches('.').to_string()
+    };
+    let (a, b) = (clean(a), clean(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let first = |s: &str| s.split('.').next().unwrap_or("").to_string();
+    let ip = |s: &str| s.parse::<std::net::IpAddr>().is_ok();
+    a == b || (!ip(&a) && !ip(&b) && (!a.contains('.') || !b.contains('.')) && first(&a) == first(&b))
+}
+
+/// Your own PC, as Hearth Link knows it, behind a Tailscale-only entry ("ts:<address>"): its Hearth Link id, so the
+/// PIN goes over Hearth Link instead of being shown (the owner, Dec 5: "the Hearth PC remote play keeps asking me for
+/// a moonlight pin": his Nvidia PC was picked under its Tailscale name before Hearth Link had answered for it).
+pub fn hearth_link_id_for(ts_addr: &str) -> Option<String> {
+    let s = status().ok()?;
+    // The Tailscale name's addresses too (MagicDNS), for a PC whose remote play gives its number instead of its name.
+    let ips: Vec<std::net::IpAddr> = std::net::ToSocketAddrs::to_socket_addrs(&(ts_addr.trim_end_matches('.'), 47989u16)).map(|a| a.map(|x| x.ip()).collect()).unwrap_or_default();
+    let mine = |d: &&Device| !d.id.starts_with("ts:") && d.relation == "mine";
+    // Its name first (no network), then what each of your PCs' remote play says its address is.
+    if let Some(d) = s.devices.iter().filter(mine).find(|d| same_name(&d.name, ts_addr.split('.').next().unwrap_or(""))) {
+        return Some(d.id.clone());
+    }
+    s.devices.iter().filter(mine).find_map(|d| {
+        let v = call("peer.remote", json!({"id": d.id}), 25).ok()?;
+        let named = ["host", "name", "ip"].iter().filter_map(|k| v[*k].as_str()).any(|a| {
+            same_host(a, ts_addr) || a.parse::<std::net::IpAddr>().is_ok_and(|ip| ips.contains(&ip))
+        });
+        named.then(|| d.id.clone())
+    })
+}
+
+/// How Hearth Link knows a device: "mine", "family" or "friend" (None when it doesn't know it).
+pub fn relation_of(id: &str) -> Option<String> {
+    status().ok()?.devices.into_iter().find(|d| d.id == id).map(|d| d.relation)
+}
+
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
 pub fn send_pin(id: &str, pin: &str, from: &str) -> Result<(), String> {
     call("peer.remote.pin", json!({"id": id, "pin": pin, "name": from}), 35).map(|_| ())
@@ -327,6 +371,16 @@ pub fn wake(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_pc_under_its_tailscale_names() {
+        assert!(same_host("chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"));
+        assert!(same_host("CHRIS-HEARTH", "chris-hearth.tail1234.ts.net"));
+        assert!(same_host("100.64.0.2:47989", "100.64.0.2"));
+        assert!(!same_host("100.64.0.2", "100.64.0.3"));
+        assert!(!same_host("chris-hearth.tail1.ts.net", "chris-ally.tail1.ts.net"));
+        assert!(!same_host("", "chris-hearth"));
+    }
 
     #[test]
     fn devices_from_status() {
