@@ -16,6 +16,8 @@ s="$work/src/app/src/main"
 rm -rf moonlight && mkdir -p moonlight/java/com/limelight/binding moonlight/jni
 cp "$s/java/com/limelight/LimeLog.java" moonlight/java/com/limelight/
 cp -r "$s/java/com/limelight/nvstream" moonlight/java/com/limelight/
+# Finding PCs on the network (mDNS) needs JmDNS and isn't used: the Laptop page takes the laptop's address.
+rm -rf moonlight/java/com/limelight/nvstream/mdns
 cp -r "$s/java/com/limelight/binding/audio" "$s/java/com/limelight/binding/crypto" moonlight/java/com/limelight/binding/
 # NvHTTP reads Moonlight's own BuildConfig.DEBUG; this one says no.
 cat > moonlight/java/com/limelight/BuildConfig.java <<'J'
