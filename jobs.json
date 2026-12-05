@@ -1,24 +1,9 @@
 {
  "jobs": [
   {
-   "id": "s4",
+   "id": "s5",
    "do": "say",
-   "text": "Shizuku is running, but my bridge waited for its commands the wrong way, so they all failed. Fixed: a new build (test 25) is about 15 minutes out. Meanwhile I'm reading the stereo's CAN app with what I have."
-  },
-  {
-   "id": "f1",
-   "do": "app",
-   "cmd": "for d in $(unzip -l /product/app/Canbus/Canbus.apk | grep -oE 'classes[0-9]*\\.dex'); do unzip -p /product/app/Canbus/Canbus.apk $d | strings -n 8; done | grep -E 'content://|com\\.szchoiceway\\.[A-Za-z_.]*\\.(action|ACTION)|ACTION_[A-Z_]{4,}|ttyHS|/dev/|Intent\\.|szchoiceway\\.(can|car)[a-z]*\\.[A-Z]' | sort -u | head -250"
-  },
-  {
-   "id": "f2",
-   "do": "app",
-   "cmd": "for d in $(unzip -l /product/app/zxw_dashboard-release/zxw_dashboard-release.apk | grep -oE 'classes[0-9]*\\.dex'); do unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk $d | strings -n 8; done | grep -E 'content://|com\\.szchoiceway\\.[A-Za-z_.]*\\.(action|ACTION)|ACTION_[A-Z_]{4,}|getInt\\(|Settings\\.System|car_|can_|speed|Speed|rpm|Rpm' | sort -u | head -250"
-  },
-  {
-   "id": "f3",
-   "do": "app",
-   "cmd": "content query --uri content://com.szchoiceway.providers.settings 2>&1 | head -50; content query --uri content://settings/system 2>&1 | grep -iE 'can|car|zxw|mcu|speed|rpm|fuel|door|temp' | head -80"
+   "text": "Big find: the stereo's CAN app sends the truck's data as a broadcast called com.szchoiceway.canbus.action.BASIC_INFO_CHANGE (speed, engine rpm, trip...), and its dashboard app listens to it. Hearth Truck can listen too. Test 25 adds that; I'll send the link in about 15 minutes."
   }
  ]
 }
