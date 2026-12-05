@@ -1,19 +1,9 @@
 {
  "jobs": [
   {
-   "id": "c1",
+   "id": "d1",
    "do": "app",
-   "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | head -250"
-  },
-  {
-   "id": "c2",
-   "do": "app",
-   "cmd": "unzip -p /product/app/Canbus/Canbus.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | grep -iE 'szchoice|lfg|can|car|provider|receiver|service|action|permission|author|mcu' | head -250"
-  },
-  {
-   "id": "c3",
-   "do": "app",
-   "cmd": "unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | grep -iE 'szchoice|lfg|can|car|provider|receiver|service|action|permission|author|mcu' | head -250"
+   "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml | wc -c; which unzip strings od xxd base64 tr; unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml | base64 | head -c 4000"
   }
  ]
 }
