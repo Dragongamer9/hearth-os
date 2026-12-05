@@ -76,7 +76,7 @@ pub fn tab_pages(tab: usize) -> Vec<&'static Page> {
                 out.push(l);
             }
         }
-        for p in PAGES.iter().filter(|p| p.cat == *cat && !p.landing && !p.hidden && p.parent.is_empty() && !p.live && built(p.id)) {
+        for p in PAGES.iter().filter(|p| p.cat == *cat && !p.landing && !p.hidden && p.parent.is_empty() && !p.live && built(p.id) && !crate::shared::unused_page(p.id)) {
             if !out.iter().any(|x| x.id == p.id) {
                 out.push(p);
             }

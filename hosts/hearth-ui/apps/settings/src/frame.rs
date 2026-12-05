@@ -431,9 +431,8 @@ fn search_page(a: &App) -> Element<'_, Msg> {
     // board 6: "Results for", each result's mark, title with the word marked, its line, and where it lives
     let mut c = Column::new().spacing(8.0).push(container(ts(format!("Results for \"{}\"", a.query.trim()), 26.0, p.text)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 2.0 }));
     let mut n = 0;
-    let kw = crate::shared::kwin_desktop();
     let first = q.split_whitespace().next().unwrap_or("").to_string();
-    for pg in PAGES.iter().filter(|x| (!x.desc.is_empty() || x.landing) && !x.live && (kw || !crate::shared::kwin_page(x.id))) {
+    for pg in PAGES.iter().filter(|x| (!x.desc.is_empty() || x.landing) && !x.live && !crate::shared::unused_page(x.id)) {
         let hay = format!("{} {} {}", pg.label, pg.desc, pg.words).to_lowercase();
         if !q.split_whitespace().all(|w| hay.contains(w)) {
             continue;
@@ -490,8 +489,7 @@ pub fn category(a: &App) -> Element<'_, Msg> {
         }
     }
     let mut unbuilt = Vec::new();
-    let kw = crate::shared::kwin_desktop();
-    for pg in PAGES.iter().filter(|x| x.cat == cat && !x.hidden && !x.live && x.parent.is_empty() && !x.desc.is_empty() && (kw || !crate::shared::kwin_page(x.id))) {
+    for pg in PAGES.iter().filter(|x| x.cat == cat && !x.hidden && !x.live && x.parent.is_empty() && !x.desc.is_empty() && !crate::shared::unused_page(x.id)) {
         if registry::built(pg.id) {
             c = c.push(link_row(&p, page_glyph(pg.id), pg.label, pg.desc, Msg::Go(pg.id)));
         } else {
@@ -510,7 +508,7 @@ pub fn category(a: &App) -> Element<'_, Msg> {
 /// The pages under a page (its children), as rows: for a built page that has some.
 pub fn children<'a, M: Clone + Send + 'static>(p: &Pal, parent: &str, go: impl Fn(&'static str) -> M) -> Column<'a, M> {
     let mut c = Column::new().spacing(8.0);
-    for pg in PAGES.iter().filter(|x| x.parent == parent && !x.hidden) {
+    for pg in PAGES.iter().filter(|x| x.parent == parent && !x.hidden && !crate::shared::unused_page(x.id)) {
         if registry::built(pg.id) {
             c = c.push(link_row(p, page_glyph(pg.id), pg.label, pg.desc, go(pg.id)));
         }
