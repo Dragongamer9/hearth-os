@@ -37,6 +37,8 @@ import dev.hearthos.truck.BuildConfig
 import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.TruckSettings
 import dev.hearthos.truck.data.TruckLog
+import dev.hearthos.truck.bridge.Bridge
+import dev.hearthos.truck.bridge.ScreenService
 import dev.hearthos.truck.ui.Card
 import dev.hearthos.truck.ui.Cols
 import dev.hearthos.truck.ui.LOOKS
@@ -171,6 +173,63 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
             (up as? UpdateState.Available)?.release?.notes?.takeIf { it.isNotBlank() }?.let { Label(it.take(600), l.soft, 13.sp) }
+        }
+
+        // Bridge & chat: Claude working on this stereo (only while it's on), and talking to Claude from here.
+        val bridgeStatus by Bridge.status.collectAsState()
+        val recent by Bridge.recent.collectAsState()
+        val chat by Bridge.chat.collectAsState()
+        var screenOn by remember { mutableStateOf(ScreenService.running != null) }
+        var shizuku by remember { mutableStateOf("Checking…") }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            while (true) {
+                screenOn = ScreenService.running != null
+                shizuku = withContext(Dispatchers.IO) { Bridge.shizuku() }
+                kotlinx.coroutines.delay(2000)
+            }
+        }
+        var words by remember { mutableStateOf("") }
+        var saying by remember { mutableStateOf(false) }
+        Card(Modifier.fillMaxWidth()) {
+            Label("Talk to Claude")
+            if (chat.isEmpty()) Label("Ask anything about the truck or this app. Claude answers here while he's working with you.", l.soft, 13.sp)
+            chat.takeLast(12).forEach { (claude, text) ->
+                Words((if (claude) "Claude: " else "You: ") + text, 14.sp, if (claude) l.good else null)
+            }
+            OutlinedTextField(words, { words = it.take(2000) }, label = { Text("Write to Claude") }, modifier = Modifier.fillMaxWidth(), minLines = 1)
+            Cols {
+                Pill(if (saying) "Sending…" else "Send", ember = true, enabled = words.isNotBlank() && !saying, modifier = Modifier.weight(1f)) {
+                    val text = words.trim()
+                    saying = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { Bridge.say(context, text, BuildConfig.VERSION_NAME) }
+                        saying = false
+                        if (r.isSuccess) words = ""
+                    }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Label("Bridge (Claude works on this stereo)")
+            Row2("Bridge", "Claude can look around and try things here while this is on") { Toggle(s.bridge) { on -> set { copy(bridge = on) } } }
+            Label(bridgeStatus, if (s.bridge) l.good else l.muted, 13.sp)
+            Row2("Screen control", if (screenOn) "On: Claude can see and tap the screen" else "Off: lets Claude see the screen and tap like a finger") {
+                if (!screenOn) Pill("Turn on") { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            Row2("Developer powers (Shizuku)", shizuku) {
+                when {
+                    shizuku == "Ready" -> {}
+                    shizuku.contains("isn't installed") || shizuku.contains("isn't running") -> Pill(if (shizuku.contains("installed")) "Get Shizuku" else "Open Shizuku") {
+                        val open = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                        context.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    else -> Pill("Allow") { Bridge.askShizuku() }
+                }
+            }
+            if (recent.isNotEmpty()) {
+                Label("What Claude did last:")
+                recent.forEach { Label("• $it", l.soft, 12.sp) }
+            }
         }
 
         // Help & logs: the same "Send logs to the developer" as Hearth OS (the report lands in hearth-logs, with a code).

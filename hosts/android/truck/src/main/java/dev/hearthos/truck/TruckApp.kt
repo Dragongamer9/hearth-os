@@ -111,6 +111,9 @@ class TruckApp : Application() {
                 kotlinx.coroutines.delay(500)
             }
         }
+        // The bridge and the chat with Claude (jobs only run while Bridge is on in Settings).
+        dev.hearthos.truck.bridge.Bridge.loadChat(this)
+        scope.launch(Dispatchers.IO) { dev.hearthos.truck.bridge.Bridge.loop(this@TruckApp, { settings.value.value.bridge }, BuildConfig.VERSION_NAME) }
         // The OBD-II link's ups and downs go in the log.
         scope.launch { obd.state.collect { dev.hearthos.truck.data.TruckLog.log("OBD-II: ${it.words}") } }
         // The trip, and spoken warnings, follow the readings.

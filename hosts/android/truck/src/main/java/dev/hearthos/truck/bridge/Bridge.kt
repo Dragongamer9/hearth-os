@@ -1,0 +1,211 @@
+package dev.hearthos.truck.bridge
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Base64
+import dev.hearthos.truck.data.TruckLog
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import java.util.concurrent.TimeUnit
+
+/**
+ * The bridge (the owner, Dec 5: "I want you on the stereo"): while Bridge is switched on, Hearth Truck checks a jobs
+ * file Claude leaves on the `truck-bridge` branch of the owner's hearth-os repo (only his account can change it),
+ * does each job once, and sends the results back as a Hearth log (hearth-logs). Three layers:
+ *   1. "app": commands with the app's own rights, and system services an app may call;
+ *   2. "screen": what's on screen, a picture of it, taps, swipes, typing, Back and Home (Android's accessibility
+ *      permission for Hearth Truck);
+ *   3. "adb": commands with a developer cable's rights, through Shizuku (started once from Wireless debugging).
+ * Each job shows on screen as it runs, and nothing runs while Bridge is off.
+ */
+object Bridge {
+    const val JOBS = "https://api.github.com/repos/Dragongamer9/hearth-os/contents/jobs.json?ref=truck-bridge"
+
+    /** The chat with Claude: (from Claude?, words), oldest first; kept in the app's folder. */
+    val chat = MutableStateFlow<List<Pair<Boolean, String>>>(emptyList())
+
+    private fun chatFile(context: Context) = File(context.filesDir, "bridge-chat.json")
+
+    fun loadChat(context: Context) {
+        chat.value = runCatching {
+            val a = JSONArray(chatFile(context).readText())
+            (0 until a.length()).map { a.getJSONObject(it).let { m -> m.optBoolean("claude") to m.optString("text") } }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveChat(context: Context) {
+        val a = JSONArray()
+        chat.value.takeLast(200).forEach { (claude, text) -> a.put(JSONObject().put("claude", claude).put("text", text)) }
+        runCatching {
+            val f = chatFile(context)
+            val tmp = File(f.path + ".tmp")
+            tmp.writeText(a.toString())
+            tmp.renameTo(f)
+        }
+    }
+
+    fun addChat(context: Context, claude: Boolean, text: String) {
+        chat.value = (chat.value + (claude to text)).takeLast(200)
+        saveChat(context)
+    }
+
+    /** Sends the owner's words to Claude (through the log service, which files them in hearth-logs). */
+    /** When the owner last wrote (the chat's answers are looked for for half an hour after, Bridge on or off). */
+    @Volatile var lastSaid = 0L
+
+    fun say(context: Context, text: String, version: String): Result<String> {
+        lastSaid = System.currentTimeMillis()
+        addChat(context, false, text)
+        val body = "Hearth logs · chat · Hearth Truck $version (truck)\n\n===== chat =====\n$text\n"
+        return runCatching { TruckLog.send(body, version, "chat: " + text.take(400)) }.onFailure {
+            addChat(context, true, "(That didn't reach Claude: ${it.message})")
+        }
+    }
+
+    /** What the settings card shows: off, waiting, or what it's doing. */
+    val status = MutableStateFlow("Off")
+    val recent = MutableStateFlow<List<String>>(emptyList())
+
+    private var etag: String? = null
+
+    /** The jobs file, when it changed (GitHub doesn't count unchanged answers against its limit). */
+    fun fetchJobs(): JSONArray? {
+        val c = URI(JOBS).toURL().openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("Accept", "application/vnd.github.raw")
+            c.setRequestProperty("User-Agent", "Hearth-Truck")
+            etag?.let { c.setRequestProperty("If-None-Match", it) }
+            return when (c.responseCode) {
+                304 -> null
+                403, 429 -> throw IllegalStateException("GitHub says to slow down")
+                200 -> {
+                    etag = c.getHeaderField("ETag")
+                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("jobs")
+                }
+                else -> null
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun run(cmd: Array<String>, timeoutS: Long = 30): String = runCatching {
+        val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+        val out = StringBuilder()
+        val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { if (out.length < 150_000) out.appendLine(it) } } }.apply { start() }
+        if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroy(); out.appendLine("(stopped after $timeoutS s)") }
+        reader.join(2000)
+        "exit ${runCatching { p.exitValue() }.getOrDefault(-1)}\n$out"
+    }.getOrElse { "couldn't run: ${it.message}" }
+
+    /** Whether Shizuku is running and lets Hearth Truck use it (checked live). */
+    fun shizuku(): String = runCatching {
+        if (!rikka.shizuku.Shizuku.pingBinder()) return "Shizuku isn't running"
+        if (rikka.shizuku.Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) "Shizuku is running; Hearth Truck isn't allowed yet" else "Ready"
+    }.getOrElse { "Shizuku isn't installed" }
+
+    fun askShizuku() = runCatching { rikka.shizuku.Shizuku.requestPermission(41) }
+
+    /** A command with ADB's rights, through Shizuku. */
+    private fun adb(cmd: String, timeoutS: Long = 30): String {
+        val ready = shizuku()
+        if (ready != "Ready") return "can't: $ready"
+        return runCatching {
+            val m = rikka.shizuku.Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+            m.isAccessible = true
+            val p = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
+            val out = StringBuilder()
+            val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { if (out.length < 150_000) out.appendLine(it) } } }.apply { start() }
+            val err = Thread { runCatching { p.errorStream.bufferedReader().forEachLine { if (out.length < 150_000) out.appendLine(it) } } }.apply { start() }
+            if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroy(); out.appendLine("(stopped after $timeoutS s)") }
+            reader.join(2000); err.join(2000)
+            "exit ${runCatching { p.exitValue() }.getOrDefault(-1)}\n$out"
+        }.getOrElse { "couldn't run through Shizuku: ${it.message}" }
+    }
+
+    /** One job: { "id", "do": app|adb|screen|picture|tap|hold|swipe|press|type|key|open|wait, … }. */
+    fun job(context: Context, j: JSONObject): String {
+        val screen = ScreenService.running
+        fun needScreen(): String? = if (screen == null) "can't: screen control is off (Settings › Bridge › Turn on screen control)" else null
+        return when (j.optString("do")) {
+            "app" -> run(arrayOf("sh", "-c", j.optString("cmd")), j.optLong("timeout", 30))
+            "adb" -> adb(j.optString("cmd"), j.optLong("timeout", 30))
+            "screen" -> needScreen() ?: screen!!.tree()
+            "picture" -> needScreen() ?: screen!!.picture()?.let { "jpeg base64:\n" + Base64.encodeToString(it, Base64.NO_WRAP) } ?: "couldn't take a picture"
+            "tap" -> needScreen() ?: "tapped: ${screen!!.tap(j.optDouble("x").toFloat(), j.optDouble("y").toFloat())}"
+            "hold" -> needScreen() ?: "held: ${screen!!.hold(j.optDouble("x").toFloat(), j.optDouble("y").toFloat(), j.optLong("ms", 800))}"
+            "swipe" -> needScreen() ?: "swiped: ${screen!!.swipe(j.optDouble("x1").toFloat(), j.optDouble("y1").toFloat(), j.optDouble("x2").toFloat(), j.optDouble("y2").toFloat(), j.optLong("ms", 300))}"
+            "press" -> needScreen() ?: "pressed ${j.optString("label")}: ${screen!!.press(j.optString("label"))}"
+            "type" -> needScreen() ?: "typed: ${screen!!.type(j.optString("text"))}"
+            "key" -> needScreen() ?: "key ${j.optString("key")}: ${screen!!.key(j.optString("key"))}"
+            "open" -> runCatching {
+                val i = context.packageManager.getLaunchIntentForPackage(j.optString("package")) ?: Intent(j.optString("action")).also { a -> j.optString("package").takeIf { it.isNotEmpty() }?.let { a.setPackage(it) } }
+                context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "opened"
+            }.getOrElse { "couldn't open: ${it.message}" }
+            "service" -> dev.hearthos.truck.data.HeadUnit.report(context)
+            "say" -> { addChat(context, true, j.optString("text")); "said" }
+            "wait" -> { Thread.sleep(j.optLong("ms", 1000).coerceAtMost(20_000)); "waited" }
+            else -> "unknown job \"${j.optString("do")}\""
+        }
+    }
+
+    /** The jobs done before (so each runs once, even after the app restarts). */
+    private fun doneFile(context: Context) = File(context.filesDir, "bridge-done.txt")
+
+    /** Runs while Bridge is on: checks for jobs every few seconds, does new ones, sends their results. */
+    suspend fun loop(context: Context, on: () -> Boolean, version: String) {
+        val done = runCatching { doneFile(context).readLines().toMutableSet() }.getOrDefault(mutableSetOf())
+        while (true) {
+            val chatting = System.currentTimeMillis() - lastSaid < 30 * 60_000
+            if (!on() && !chatting) {
+                status.value = "Off"
+                delay(2000)
+                continue
+            }
+            status.value = "Waiting for Claude's next job"
+            val got = runCatching { fetchJobs() }
+            if (got.isFailure) {
+                val slow = got.exceptionOrNull() is IllegalStateException
+                status.value = if (slow) "GitHub asked it to slow down; checking again in a minute" else "Can't reach GitHub (no internet?). Trying again."
+                delay(if (slow) 60_000 else 10_000)
+                continue
+            }
+            val jobs = got.getOrNull()
+            if (jobs != null) {
+                val results = StringBuilder()
+                for (k in 0 until jobs.length()) {
+                    val j = jobs.optJSONObject(k) ?: continue
+                    val id = j.optString("id")
+                    if (id.isEmpty() || id in done) continue
+                    // with Bridge off, only Claude's answers in the chat come through
+                    if (!on() && j.optString("do") != "say") continue
+                    val what = "${j.optString("do")} ${j.optString("cmd", j.optString("label", j.optString("key", "")))}".trim()
+                    status.value = "Claude is doing: $what"
+                    recent.value = (listOf(what) + recent.value).take(8)
+                    TruckLog.log("bridge job $id: $what")
+                    val out = runCatching { job(context, j) }.getOrElse { "failed: ${it.message}" }
+                    done.add(id)
+                    if (j.optString("do") == "say") continue
+                    results.append("\n===== job ").append(id).append(": ").append(what).append(" =====\n").append(out).append('\n')
+                }
+                runCatching { doneFile(context).writeText(done.joinToString("\n")) }
+                if (results.isNotEmpty()) {
+                    runCatching { doneFile(context).writeText(done.joinToString("\n")) }
+                    status.value = "Sending the results"
+                    val text = "Hearth logs · bridge · Hearth Truck $version (truck)\n" + results
+                    val code = runCatching { TruckLog.send(text, version, "bridge results") }.getOrElse { "not sent: ${it.message}" }
+                    TruckLog.log("bridge results: $code")
+                }
+            }
+            delay(3000)
+        }
+    }
+}

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Hearth Truck</string>
+    <string name="bridge_screen_about">Lets Claude see and use this screen through Hearth Truck\'s bridge, only while Bridge is switched on in Hearth Truck\'s settings.</string>
 </resources>

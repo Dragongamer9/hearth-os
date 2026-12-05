@@ -102,6 +102,27 @@
 
         <receiver android:name=".update.InstallResult" android:exported="false" />
 
+        <!-- The bridge's screen: off until the owner turns it on in Android's accessibility settings. -->
+        <service
+            android:name=".bridge.ScreenService"
+            android:exported="false"
+            android:label="Hearth Truck bridge"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/bridge_screen" />
+        </service>
+
+        <!-- The bridge's ADB layer: Shizuku hands its binder to Hearth Truck through this. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

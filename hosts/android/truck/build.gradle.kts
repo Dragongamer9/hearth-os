@@ -93,6 +93,9 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.85.2")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // The bridge's ADB layer: Shizuku (Apache-2.0), started once from the stereo's Wireless debugging.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }
