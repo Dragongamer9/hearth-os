@@ -1,5 +1,6 @@
 package dev.hearthos.truck
 
+import dev.hearthos.truck.data.CanListen
 import dev.hearthos.truck.data.FillUp
 import dev.hearthos.truck.data.Obd
 import dev.hearthos.truck.data.SafeFile
@@ -208,5 +209,48 @@ class StreamTest {
         // On a wide screen it spans the height.
         val g = dev.hearthos.truck.stream.fitFrame(3000, 1080)
         assertEquals(listOf((3000 - 1920) / 2, 0, 1920, 1080), g.toList())
+    }
+}
+
+class CanListenTest {
+    private fun raise(kind: Int, vararg data: Int): ByteArray {
+        val sum = kind + data.size + data.sum()
+        return (listOf(0x2E, kind, data.size) + data.toList() + listOf(0xFF - (sum and 0xFF))).map { it.toByte() }.toByteArray()
+    }
+
+    @Test fun raiseMessagesAreCutAndListedOnceEachWithTheirChanges() {
+        // The owner, Dec 5: listen to the CAN box so it can be decoded. Two kinds of message, one changing, with
+        // noise between, split across reads as a serial line delivers them.
+        val stream = raise(0x41, 0x02, 0x10) + byteArrayOf(0x00, 0x13) + raise(0x41, 0x02, 0x10) + raise(0x24, 0x80) + raise(0x41, 0x02, 0x11)
+        val heard = listOf(CanListen.Heard(0, stream.copyOfRange(0, 5)), CanListen.Heard(40, stream.copyOfRange(5, stream.size)))
+        val g = CanListen.guess(heard)
+        assertEquals("Raise", g.maker)
+        assertEquals(4, g.messages)
+        assertEquals(2, g.kinds.size)
+        val k41 = g.kinds.first { it.key == "2E 41" }
+        assertEquals(3, k41.count)
+        assertEquals(listOf("02 02 10", "02 02 11"), k41.payloads)
+        assertEquals(2, g.leftover)
+        assertTrue(g.words.contains("Raise") && g.words.contains("2 kinds"))
+        val r = CanListen.report("/dev/ttyS3", 38400, true, heard, g, "VIKNAN test")
+        assertTrue(r.contains("2E 41 ×3") && r.contains("2E 24 ×1") && r.contains("38400 baud"))
+    }
+
+    @Test fun aBadChecksumIsNotAMessageAndSilenceIsSaid() {
+        val bad = raise(0x41, 0x01).also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        assertNull(CanListen.raiseAt(bad, 0))
+        val g = CanListen.guess(listOf(CanListen.Heard(0, bad)))
+        assertEquals(0, g.messages)
+        assertTrue(g.words.contains("no messages"))
+        assertTrue(CanListen.guess(emptyList()).words.startsWith("Nothing came in"))
+    }
+
+    @Test fun hiworldFramingIsKnownToo() {
+        val body = listOf(0x02, 0x12, 0x01, 0x02) // length (data bytes), kind, data
+        val frame = (listOf(0x5A, 0xA5) + body + listOf((body.sum() - 1) and 0xFF)).map { it.toByte() }.toByteArray()
+        assertEquals(frame.size, CanListen.hiworldAt(frame + frame, 0))
+        val g = CanListen.guess(listOf(CanListen.Heard(0, frame + frame)))
+        assertEquals("Hiworld", g.maker)
+        assertEquals(2, g.messages)
     }
 }

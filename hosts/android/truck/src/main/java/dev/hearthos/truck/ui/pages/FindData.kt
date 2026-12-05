@@ -35,11 +35,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.hearthos.truck.Dot
 import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.CanListen
 import dev.hearthos.truck.data.CanProbe
 import dev.hearthos.truck.data.LinkState
 import dev.hearthos.truck.data.READING_NAMES
 import dev.hearthos.truck.data.Source
 import dev.hearthos.truck.data.TruckData
+import dev.hearthos.truck.ui.Bar
 import dev.hearthos.truck.ui.Card
 import dev.hearthos.truck.ui.Cols
 import dev.hearthos.truck.ui.Label
@@ -108,6 +110,58 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
             if (report == null) Label("The report is ready after the first look.", l.muted)
+        }
+
+        // Listen while driving: a minute of the box's messages, cut up and listed for decoding.
+        var listening by remember { mutableStateOf<Float?>(null) }
+        var heard by remember { mutableStateOf<String?>(null) }
+        var heardFile by remember { mutableStateOf<java.io.File?>(null) }
+        var heardWords by remember { mutableStateOf<String?>(null) }
+        val line = found?.ports?.firstOrNull { it.readable }?.path
+        Card(Modifier.fillMaxWidth()) {
+            Label("Listen to the CAN box while driving")
+            Words(heardWords ?: "Records a minute of what the box says, so its messages can be turned into gauges.", 14.sp)
+            Label(when {
+                line == null && found == null -> "Look first (above) so it knows which line the box is on."
+                line == null -> "No line it may read was found, so it can't listen. The report above says what the head unit allows."
+                listening != null -> "Listening on $line… drive, brake, open a door and turn the wheel while it runs."
+                heard != null -> "Done. Send the recording so the box can be decoded."
+                else -> "Start it as you pull out; it stops by itself after a minute."
+            }, l.soft, 13.sp)
+            listening?.let { Bar(it) }
+            Cols {
+                Pill(if (listening != null) "Listening…" else "Listen for a minute", ember = true, enabled = line != null && listening == null, modifier = Modifier.weight(1f)) {
+                    val path = line ?: return@Pill
+                    listening = 0f
+                    scope.launch {
+                        val (text, words, file) = withContext(Dispatchers.IO) {
+                            val speed = CanListen.SPEEDS.first()
+                            val set = CanListen.setSpeed(path, speed)
+                            val rec = CanListen.record(path, 60) { p -> listening = p }
+                            val g = CanListen.guess(rec)
+                            val text = CanListen.report(path, speed, set, rec, g, "${Build.MANUFACTURER} ${Build.MODEL}")
+                            val dir = java.io.File(context.filesDir, "reports").apply { mkdirs() }
+                            val f = java.io.File(dir, "can-listen-${System.currentTimeMillis() / 1000}.txt")
+                            val saved = runCatching { f.writeText(text); f }.getOrNull()
+                            Triple(text, g.words, saved)
+                        }
+                        heard = text; heardWords = words; heardFile = file; listening = null
+                    }
+                }
+                Pill("Send the recording", enabled = heard != null && listening == null, modifier = Modifier.weight(1f)) {
+                    val f = heardFile
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Hearth Truck CAN box recording")
+                    if (f != null) {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", f)
+                        send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else send.putExtra(Intent.EXTRA_TEXT, heard)
+                    context.startActivity(Intent.createChooser(send, "Send the recording").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            if (heard != null) Pill("Copy it", enabled = listening == null, modifier = Modifier.fillMaxWidth()) {
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Hearth Truck CAN recording", heard!!.take(200_000)))
+                said = "Recording copied. Paste it to Claude so the box can be decoded."
+            }
         }
 
         Card(Modifier.fillMaxWidth()) {
