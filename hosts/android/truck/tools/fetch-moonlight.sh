@@ -19,6 +19,10 @@ cp -r "$s/java/com/limelight/nvstream" moonlight/java/com/limelight/
 # Finding PCs on the network (mDNS) needs JmDNS and isn't used: the Laptop page takes the laptop's address.
 rm -rf moonlight/java/com/limelight/nvstream/mdns
 cp -r "$s/java/com/limelight/binding/audio" "$s/java/com/limelight/binding/crypto" moonlight/java/com/limelight/binding/
+# OkHttp 4 (Hearth for Android's compileSdk 35 can't take 5): 4 never races IPv4 against IPv6, which is what Moonlight
+# turns off with fastFallback(false), so that one line goes.
+sed -i '/\.fastFallback(false)/d' moonlight/java/com/limelight/nvstream/http/NvHTTP.java
+grep -q fastFallback moonlight/java/com/limelight/nvstream/http/NvHTTP.java && { echo "::error title=Moonlight::couldn't take fastFallback out of NvHTTP"; exit 1; }
 # NvHTTP reads Moonlight's own BuildConfig.DEBUG; this one says no.
 cat > moonlight/java/com/limelight/BuildConfig.java <<'J'
 package com.limelight;
