@@ -71,7 +71,8 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
     var allowed by remember { mutableStateOf(btAllowed(context)) }
     var said by remember { mutableStateOf<String?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> allowed = ok; if (!ok) said = "Bluetooth wasn't allowed, so the adapter can't be used. Tap Allow Bluetooth to ask again." }
-    val report = found?.let { CanProbe.report(it, r, "${Build.MANUFACTURER} ${Build.MODEL}", Build.VERSION.RELEASE) }
+    val carApps = remember { CanProbe.carApps(context.packageManager) }
+    val report = found?.let { CanProbe.report(it, r, "${Build.MANUFACTURER} ${Build.MODEL}", Build.VERSION.RELEASE, carApps) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(Modifier.fillMaxWidth()) {

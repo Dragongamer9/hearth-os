@@ -55,9 +55,29 @@ object CanProbe {
     }
 
     /** The report the owner sends: what was found and the raw bytes, nothing personal. */
-    fun report(found: Found, readings: Readings, model: String, android: String): String = buildString {
+    /**
+     * The car-data apps head units ship (FYT/SYU, Topway TS, Microntek, Hiworld and Raise CAN boxes): which of them
+     * this screen has says which platform it is and where its CAN box readings can be asked for.
+     */
+    val CAR_APPS = listOf(
+        "com.syu.ms", "com.syu.canbus", "com.syu.carinfo", "com.syu.bt", "com.fyt.car", "com.fyt.boot",
+        "com.ts.MainUI", "com.ts.can", "com.tw.service", "com.tw.canbus", "com.microntek.canbusdisplay", "com.microntek.service",
+        "com.hiworld.canbus", "com.raise.canbus", "com.android.canbus", "com.nwd.can.setting", "com.zjinnova.zlink",
+    )
+
+    /** Which of [CAR_APPS] are on this screen, with their versions. */
+    fun carApps(pm: android.content.pm.PackageManager): List<String> = CAR_APPS.mapNotNull { p ->
+        runCatching { pm.getPackageInfo(p, 0).let { "$p ${it.versionName ?: ""}".trim() } }.getOrNull()
+    }
+
+    fun report(found: Found, readings: Readings, model: String, android: String, apps: List<String> = emptyList()): String = buildString {
         appendLine("Hearth Truck · Find truck data report")
         appendLine("Head unit: $model · Android $android")
+        appendLine("Board: ${android.os.Build.BOARD} · ${android.os.Build.HARDWARE} · ${android.os.Build.DISPLAY}")
+        appendLine()
+        appendLine("Car-data apps on this screen:")
+        apps.forEach { appendLine("  $it") }
+        if (apps.isEmpty()) appendLine("  none of the known ones")
         appendLine()
         appendLine("Serial lines:")
         found.ports.forEach { appendLine("  ${it.path} ${if (it.readable) "readable" else "locked"}") }
