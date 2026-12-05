@@ -61,7 +61,7 @@ fn devices() -> Task<M> {
 
 fn received() -> Vec<Value> {
     let home = std::env::var("HOME").unwrap_or_default();
-    let v = hearth_ui::settings_file::read_json(&std::path::PathBuf::from(format!("{home}/.local/state/nimbus/bt-received.json")));
+    let v = hearth_ui::run::read_json(&std::path::PathBuf::from(format!("{home}/.local/state/nimbus/bt-received.json")));
     kit::ar(&v, "items").to_vec()
 }
 

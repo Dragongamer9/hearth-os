@@ -542,11 +542,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             // A controller used on the desktop: the controller view (board 7), as Hearth's other apps do; the mouse,
             // touch or a key brings the desktop layout back (Msg::Pointer)
             pad::ctrl_used();
-            if !a.tv && !a.tv_fixed {
-                a.tv = true;
-                pad::PAD_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
-                a.said = "A controller was found: the controller view · the mouse, touch or a key switches back".into();
-            }
+            // The owner, Dec 5, 2026: "remove the controller look from all the apps": the controller moves around the
+            // desktop layout; it never switches to the controller view any more.
+            let _ = a.tv_fixed;
             let (places, dialog) = nav::places();
             let (lo, hi) = nav::range(places.len(), dialog);
             if a.focus < lo || a.focus >= hi.max(lo + 1) {

@@ -315,6 +315,10 @@ impl App {
 
 /// Shows the controller look (B) or the keyboard-and-mouse look (A). The page and the focused row stay.
 fn set_layout(a: &mut App, b: bool) {
+    // The owner, Dec 5, 2026: "remove the controller look from all the apps they just suck". A controller still moves
+    // around the normal look (red flag 21); it never switches to the controller look any more.
+    let _ = b;
+    let b = false;
     if a.sh.big != b || !nav::look_said() {
         // One line when the look changes (CI checks the controller's own pointer doesn't flip it).
         eprintln!("hearth-settings: look: {}", if b { "controller" } else { "keyboard and mouse" });

@@ -506,8 +506,13 @@ fn reads_of(page: &str) -> &'static [&'static str] {
 /// Runs the programs of a change in turn, each with its own time limit, on its own thread: text for the first one on
 /// its stdin and in HEARTH_INPUT (never on a command line). Stops at the first that fails.
 pub fn job(cmds: Vec<Vec<String>>, input: String, secs: u64) -> impl std::future::Future<Output = run::Output> + Send + 'static {
+    job_what(cmds, input, secs, String::new())
+}
+
+/// `job`, as a change (`what`: in words, for another PC; empty while reading).
+pub fn job_what(cmds: Vec<Vec<String>>, input: String, secs: u64, what: String) -> impl std::future::Future<Output = run::Output> + Send + 'static {
     let (tx, rx) = futures::channel::oneshot::channel();
-    let _ = std::thread::Builder::new().name("settings-system".into()).spawn(move || {
+    let _ = std::thread::Builder::new().name("settings-system".into()).spawn(move || run::changing(&what, || {
         let mut all = run::Output { ok: true, code: 0, out: String::new(), err: String::new() };
         for (i, cmd) in cmds.iter().enumerate() {
             let o = one(cmd, if i == 0 { &input } else { "" }, secs.max(1));
@@ -520,17 +525,16 @@ pub fn job(cmds: Vec<Vec<String>>, input: String, secs: u64) -> impl std::future
             }
         }
         let _ = tx.send(all);
-    });
+    }));
     async move { rx.await.unwrap_or(run::Output { ok: false, code: -1, out: String::new(), err: "it stopped".into() }) }
 }
 
 fn one(cmd: &[String], input: &str, secs: u64) -> run::Output {
     use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     let fail = |e: String| run::Output { ok: false, code: -1, out: String::new(), err: e };
-    let Some((prog, args)) = cmd.split_first() else { return fail("nothing to run".into()) };
-    let child = Command::new(prog)
-        .args(args)
+    let Some((prog, _)) = cmd.split_first() else { return fail("nothing to run".into()) };
+    let child = run::command(cmd, !input.is_empty())
         .env("HEARTH_INPUT", input)
         .stdin(if input.is_empty() { Stdio::null() } else { Stdio::piped() })
         .stdout(Stdio::piped())
@@ -567,7 +571,7 @@ fn one(cmd: &[String], input: &str, secs: u64) -> run::Output {
 
 fn fixture(key: &str) -> Option<String> {
     let dir = std::env::var_os("HEARTH_SYSTEM_FIXTURE")?;
-    std::fs::read_to_string(std::path::Path::new(&dir).join(key)).ok()
+    hearth_ui::run::read_text(&std::path::Path::new(&dir).join(key))
 }
 
 pub fn read(key: &'static str) -> Task<Msg> {
@@ -595,7 +599,21 @@ pub fn exec(ex: Ex) -> Task<Msg> {
         return Task::done(Msg::Done(ex, run::Output { ok: true, code: 0, out: String::new(), err: String::new() }));
     }
     let (cmds, input, secs) = (ex.cmds.clone(), ex.input.clone(), ex.secs.max(5));
-    Task::perform(job(cmds, input, secs), move |o| Msg::Done(ex.clone(), o))
+    Task::perform(job_what(cmds, input, secs, change_words(&ex)), move |o| Msg::Done(ex.clone(), o))
+}
+
+/// A change in words, for another PC's history and for the person at a family member's PC ("change Night light"):
+/// from what Settings says when it fails ("Couldn't change Night light"), else its success words.
+pub fn change_words(ex: &Ex) -> String {
+    let f = ex.fail.trim();
+    if let Some(r) = f.strip_prefix("Couldn't ").or_else(|| f.strip_prefix("Couldn’t ")) {
+        return r.trim_end_matches('.').to_string();
+    }
+    let ok = ex.ok.trim().trim_end_matches('.');
+    if !ok.is_empty() {
+        return format!("change a setting ({ok})");
+    }
+    "change a setting".into()
 }
 
 /// Hearth's small settings files a page shows (read here, written only through hearth_settings_io).
@@ -639,7 +657,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     st.start = data::start_mode();
     sh.desktop = crate::shared::read_desktop();
     for f in files_of(page) {
-        st.files.insert(f, hearth_ui::settings_file::read_json(&nimbus_file(f)));
+        st.files.insert(f, hearth_ui::run::read_json(&nimbus_file(f)));
     }
     if page == "battery" || page == "info-energy" {
         st.num.entry("hours").or_insert(24.0);

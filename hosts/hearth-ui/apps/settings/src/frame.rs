@@ -351,7 +351,7 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
         let i = &a.sh.info;
         let mut bits = vec![i.host.clone()];
         // Hearth OS's own version (the image writes it) and what's underneath ("Hearth OS (Debian 13)" → Debian 13).
-        let ver = std::fs::read_to_string("/usr/share/nimbus/version").map(|v| crate::data::shown_version(v.trim())).unwrap_or_default();
+        let ver = hearth_ui::run::read_text(std::path::Path::new("/usr/share/nimbus/version")).ok_or(()).map(|v| crate::data::shown_version(v.trim())).unwrap_or_default();
         let under = i.os.split('(').nth(1).map(|x| x.trim_end_matches(')').to_string()).unwrap_or_default();
         if !ver.is_empty() && ver != "0.0" {
             bits.push(if under.is_empty() { format!("Hearth OS {ver}") } else { format!("Hearth OS {ver} on {under}") });

@@ -131,7 +131,7 @@ pub fn pinned_from(v: &Value) -> Option<Vec<String>> {
 
 pub fn open(sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
     st.start = data::start_mode();
-    st.pinned = pinned_from(&hearth_ui::settings_file::read_json(&quick_file()));
+    st.pinned = pinned_from(&hearth_ui::run::read_json(&quick_file()));
     // `hearth-settings quick:pin` opens Pin to Quick.
     st.picking = sh.part == "pin";
     Task::batch([Src::Wifi, Src::Bt, Src::Bright, Src::Sound, Src::Night, Src::Updates, Src::Power, Src::Dnd, Src::Light].map(read))

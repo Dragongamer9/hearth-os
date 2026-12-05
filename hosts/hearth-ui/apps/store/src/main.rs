@@ -395,7 +395,7 @@ impl App {
             job: None,
             repair: None,
             search: String::new(),
-            pad: app::flag("--controller"),
+            pad: false,
             pad_fixed: app::flag("--controller") || app::flag("--mouse"),
             note: String::new(),
             note_bad: false,
@@ -1919,6 +1919,10 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
 }
 
 fn set_look(a: &mut App, pad_on: bool) {
+    // The owner, Dec 5, 2026: "remove the controller look from all the apps they just suck". A controller still moves
+    // around the normal look (red flag 21); it never switches to the controller look any more.
+    let _ = pad_on;
+    let pad_on = false;
     if a.pad != pad_on {
         a.pad = pad_on;
         pad::PAD_LOOK.store(pad_on, std::sync::atomic::Ordering::Relaxed);

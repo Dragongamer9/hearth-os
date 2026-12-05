@@ -106,6 +106,10 @@ pub struct Config {
     /// Pairing by itself uses it, whatever Tailscale account the device is signed in to (the owner, Dec 3, 2026:
     /// "need to be able to move them to the friends or family", "even if im signed into thiers"); never changed by itself.
     pub kinds: std::collections::BTreeMap<String, String>,
+    /// Your other devices (yours only; a family member's who helps here asks first, each time) may change this PC's
+    /// settings from their Settings app (remote_settings.rs; the owner, Dec 5, 2026: "i want to be able to change every
+    /// one of my devices settings from my anyone of my devices pc"). On unless turned off.
+    pub remote_settings: bool,
     /// config.json was there but couldn't be read (and had no good .bak): these are defaults, so saving writes only
     /// what the person changes and never defaults over their file (red flag 9; settings_file.rs keeps it aside).
     #[serde(skip)]
@@ -114,7 +118,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, unreadable: false }
     }
 }
 
@@ -175,6 +179,7 @@ impl Config {
         if let Some(b) = a.get("sync").and_then(Value::as_bool) { self.sync = b; }
         if let Some(b) = a.get("clipboard").and_then(Value::as_bool) { self.clipboard = b; }
         if let Some(b) = a.get("tailscale").and_then(Value::as_bool) { self.tailscale = b; }
+        if let Some(b) = a.get("remoteSettings").and_then(Value::as_bool) { self.remote_settings = b; }
         if let Some(k) = a.get("tailscaleKind") {
             let host = k["host"].as_str().map(|h| h.trim().to_lowercase()).filter(|h| !h.is_empty() && h.len() <= 63 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
                 .ok_or("That isn't a Tailscale device's name")?;
@@ -192,7 +197,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings})
     }
 }
 

@@ -29,11 +29,128 @@ impl Output {
     }
 }
 
+// ------------------------------------------------------------------ another PC (the Settings app's PC picker)
+
+/// The PC this app is changing: another of your PCs (its Hearth Link id and name), or None for this one. Set by the
+/// Settings app's PC picker (the owner, Dec 5, 2026: "i want to be able to change every one of my devices settings
+/// from my anyone of my devices pc"); every program then runs there, through Hearth Link (`hearth-link on`,
+/// remote_settings.rs), and every settings file is read there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Target {
+    pub id: String,
+    pub name: String,
+}
+
+static TARGET: std::sync::Mutex<Option<Target>> = std::sync::Mutex::new(None);
+
+pub fn set_target(t: Option<Target>) {
+    *TARGET.lock().unwrap_or_else(|p| p.into_inner()) = t;
+}
+
+pub fn target() -> Option<Target> {
+    TARGET.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+thread_local! {
+    /// What the change being made is, in words ("change Night light"), for the other PC's history and for the person
+    /// at a family member's PC to allow. Empty while only reading.
+    static WHAT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Runs `f` with `what` as the change being made (programs started on this thread inside it carry it).
+pub fn changing<R>(what: &str, f: impl FnOnce() -> R) -> R {
+    WHAT.with(|w| *w.borrow_mut() = what.to_string());
+    let r = f();
+    WHAT.with(|w| w.borrow_mut().clear());
+    r
+}
+
+fn home() -> String {
+    std::env::var("HOME").unwrap_or_default()
+}
+
+/// One word of a program, with this PC's home folder and Mantel's helpers folder made into @HOME@ and @SHELL@, which
+/// the other PC turns into its own (its home, its own copy of Mantel's helpers).
+pub fn portable(word: &str, home: &str, shell: &str) -> String {
+    let mut w = word.to_string();
+    if !shell.is_empty() {
+        w = w.replace(shell, "@SHELL@");
+    }
+    if !home.is_empty() && home != "/" {
+        w = w.replace(&format!("{home}/"), "@HOME@/");
+        if w == home {
+            w = "@HOME@".into();
+        }
+    }
+    w
+}
+
+/// Hearth Link's program (the Hearth Store's copy when there is one: `hearth-part run`).
+fn link_cmd() -> Vec<String> {
+    if let Ok(b) = std::env::var("HEARTH_LINK_BIN") {
+        return vec![b];
+    }
+    let part = std::env::var("HEARTH_PART").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-part".into());
+    if std::path::Path::new(&part).exists() {
+        vec![part, "run".into(), "hearth-link".into(), "/usr/bin/hearth-link".into()]
+    } else {
+        vec!["/usr/bin/hearth-link".into()]
+    }
+}
+
+/// The program to start for `cmd`: itself on this PC, or `hearth-link on <PC> -- cmd` while another PC is picked.
+/// `input_env`: the program takes its secret from HEARTH_INPUT (sent along to the other PC that way).
+pub fn wrap(cmd: &[String], input_env: bool) -> Vec<String> {
+    let Some(t) = target() else { return cmd.to_vec() };
+    let (h, sh) = (home(), shell_dir().to_string_lossy().to_string());
+    let mut c = link_cmd();
+    c.push("on".into());
+    c.push(t.id);
+    let what = WHAT.with(|w| w.borrow().clone());
+    if !what.is_empty() {
+        c.push("--what".into());
+        c.push(what);
+    }
+    if input_env {
+        c.push("--input-env".into());
+    }
+    c.push("--secs".into());
+    c.push("600".into());
+    c.push("--".into());
+    c.extend(cmd.iter().map(|w| portable(w, &h, &sh)));
+    c
+}
+
+/// A Command for `cmd` (see `wrap`): every program an app starts to read or change a setting goes through here.
+pub fn command(cmd: &[String], input_env: bool) -> Command {
+    let w = wrap(cmd, input_env);
+    let mut c = Command::new(&w[0]);
+    c.args(&w[1..]);
+    c
+}
+
+/// A settings file's text: this PC's, or the picked PC's (the same file in its home or system).
+pub fn read_text(path: &std::path::Path) -> Option<String> {
+    if target().is_none() {
+        return std::fs::read_to_string(path).ok();
+    }
+    let o = blocking(&["cat".to_string(), path.to_string_lossy().to_string()]);
+    o.ok.then_some(o.out)
+}
+
+/// A settings file as JSON (settings_file::read_json here: its .bak when damaged); Null when it's missing or bad.
+pub fn read_json(path: &std::path::Path) -> Value {
+    if target().is_none() {
+        return crate::settings_file::read_json(path);
+    }
+    read_text(path).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
+}
+
 pub fn blocking(cmd: &[String]) -> Output {
     if cmd.is_empty() {
         return Output { ok: false, code: -1, out: String::new(), err: "nothing to run".into() };
     }
-    match Command::new(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).output() {
+    match command(cmd, false).stdin(Stdio::null()).output() {
         Ok(o) => Output {
             ok: o.status.success(),
             code: o.status.code().unwrap_or(-1),
@@ -95,5 +212,32 @@ pub fn after(ms: u64) -> impl Future<Output = ()> + Send + 'static {
     });
     async move {
         let _ = rx.await;
+    }
+}
+
+#[cfg(test)]
+mod target_tests {
+    use super::*;
+
+    #[test]
+    fn programs_run_on_the_picked_pc_with_its_own_folders() {
+        assert_eq!(portable("/home/chris/.config/nimbus/desktop.json", "/home/chris", "/usr/share/nimbus/desktop/shell"), "@HOME@/.config/nimbus/desktop.json");
+        assert_eq!(portable("/usr/share/nimbus/desktop/shell/hearth-vnc", "/home/chris", "/usr/share/nimbus/desktop/shell"), "@SHELL@/hearth-vnc");
+        assert_eq!(portable("/home/chris", "/home/chris", ""), "@HOME@");
+        assert_eq!(portable("/home/christina/x", "/home/chris", ""), "/home/christina/x", "only the whole folder");
+        assert_eq!(portable("on", "/", ""), "on");
+        // Not picked: as it was.
+        set_target(None);
+        let c = args(&["python3", "x"]);
+        assert_eq!(wrap(&c, false), c);
+        // Picked: through Hearth Link, with what's being changed.
+        std::env::set_var("HEARTH_LINK_BIN", "hearth-link");
+        set_target(Some(Target { id: "abc".into(), name: "chris-hearth".into() }));
+        let w = changing("change Night light", || wrap(&c, true));
+        assert_eq!(w[..4], ["hearth-link", "on", "abc", "--what"]);
+        assert!(w.contains(&"change Night light".to_string()) && w.contains(&"--input-env".to_string()));
+        assert_eq!(&w[w.len() - 3..], &["--", "python3", "x"]);
+        assert!(!wrap(&c, false).contains(&"--what".to_string()), "a read says nothing is changed");
+        set_target(None);
     }
 }

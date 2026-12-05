@@ -109,7 +109,7 @@ impl Shared {
 }
 
 pub fn read_desktop() -> Map<String, Value> {
-    match hearth_ui::settings_file::read_json(&hearth_ui::theme::desktop_json()) {
+    match hearth_ui::run::read_json(&hearth_ui::theme::desktop_json()) {
         Value::Object(m) => m,
         _ => Map::new(),
     }

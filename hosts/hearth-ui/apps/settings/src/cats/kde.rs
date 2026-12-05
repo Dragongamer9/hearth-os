@@ -73,11 +73,11 @@ fn text_of(v: &Value) -> String {
 /// thread; its last JSON line or why it failed.
 fn secret_run<M: Send + 'static>(cmd: Vec<String>, secret: String, f: impl Fn(Res) -> M + Send + 'static) -> Task<M> {
     use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     let (tx, rx) = futures::channel::oneshot::channel();
     let _ = std::thread::Builder::new().name("hearth-settings-secret".into()).spawn(move || {
         let mut res = Res { ok: false, v: Value::Null, err: "It didn't start".into(), out: String::new() };
-        if let Ok(mut child) = Command::new(&cmd[0]).args(&cmd[1..]).env_remove("HEARTH_INPUT").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        if let Ok(mut child) = hearth_ui::run::command(&cmd, false).env_remove("HEARTH_INPUT").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
             if let Some(mut sin) = child.stdin.take() {
                 let _ = sin.write_all(secret.as_bytes());
             }

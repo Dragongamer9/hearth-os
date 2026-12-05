@@ -321,7 +321,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Activity(id, mode, name) => {
             // Mantel's activities (activities.json "act:<id>".recent, as Activities.setRecent).
             let path = hearth_ui::paths::home().join(".config/nimbus/activities.json");
-            let mut act = match hearth_ui::settings_file::read_json(&path) {
+            let mut act = match hearth_ui::run::read_json(&path) {
                 Value::Object(m) => m.get(&format!("act:{id}")).cloned().unwrap_or(json!({})),
                 _ => json!({}),
             };

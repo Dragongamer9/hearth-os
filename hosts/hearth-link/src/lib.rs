@@ -48,10 +48,12 @@
 //! - moonlight.rs: Family and friends with Moonlight: a friend's PC lets yours connect (its own switch, approval,
 //!   ask every time), Moonlight's connections carried over Hearth Link's (no router port)
 //! - node.rs: the service: connections, the requests from other devices and from the UI
+//! - remote_settings.rs: another PC's settings from this one's Settings app (your devices; a family member's asks first)
 //! - ipc.rs: the UI's (and `hearth-link call`'s) way in: a Unix socket only this user can open
 
 pub mod ai;
 pub mod clipboard;
+pub mod remote_settings;
 pub mod decky;
 pub mod discovery;
 pub mod family;
