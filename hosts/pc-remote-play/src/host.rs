@@ -124,10 +124,15 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
     let (id2, me2) = (id.to_string(), me.to_string());
     let sender = std::thread::spawn(move || {
         let mut last = String::new();
-        if !id2.starts_with("ts:") {
+        // A Tailscale-only entry that's really one of your own Hearth Link PCs: the PIN still goes over Hearth Link.
+        let target = match id2.strip_prefix("ts:") {
+            Some(addr) => link::hearth_link_id_for(addr),
+            None => Some(id2.clone()),
+        };
+        if let Some(target) = target {
             for _ in 0..4 {
                 std::thread::sleep(Duration::from_millis(1500));
-                match link::send_pin(&id2, &pin_text, &me2) {
+                match link::send_pin(&target, &pin_text, &me2) {
                     Ok(()) => return Ok(()),
                     Err(e) => last = e,
                 }

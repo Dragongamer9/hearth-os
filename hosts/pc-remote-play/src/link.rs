@@ -234,6 +234,38 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string(), screen_off: v["screenOff"] == true })
 }
 
+/// Whether two addresses name the same machine: "chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"
+/// and "chris-hearth" all do (ports, a trailing dot and letter case aside; a bare name matches its first label).
+pub fn same_host(a: &str, b: &str) -> bool {
+    let clean = |s: &str| {
+        let s = s.trim().to_lowercase();
+        // an IPv6 address in brackets keeps its colons; otherwise ":port" goes
+        let s = if s.starts_with('[') { s.split(']').next().unwrap_or("").trim_start_matches('[').to_string() } else { s.split(':').next().unwrap_or("").to_string() };
+        s.trim_end_matches('.').to_string()
+    };
+    let (a, b) = (clean(a), clean(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let first = |s: &str| s.split('.').next().unwrap_or("").to_string();
+    let ip = |s: &str| s.parse::<std::net::IpAddr>().is_ok();
+    a == b || (!ip(&a) && !ip(&b) && (!a.contains('.') || !b.contains('.')) && first(&a) == first(&b))
+}
+
+/// Your own PC, as Hearth Link knows it, behind a Tailscale-only entry ("ts:<address>"): its Hearth Link id, so the
+/// PIN goes over Hearth Link instead of being shown (the owner, Dec 5: "the Hearth PC remote play keeps asking me for
+/// a moonlight pin": his Nvidia PC was picked under its Tailscale name before Hearth Link had answered for it).
+pub fn hearth_link_id_for(ts_addr: &str) -> Option<String> {
+    let s = status().ok()?;
+    s.devices.iter().filter(|d| !d.id.starts_with("ts:") && d.relation == "mine" && (d.kind == "pc" || d.kind.is_empty())).find_map(|d| {
+        if same_name(&d.name, ts_addr.split('.').next().unwrap_or("")) {
+            return Some(d.id.clone());
+        }
+        let r = remote(&d.id).ok()?;
+        same_host(&r.host, ts_addr).then(|| d.id.clone())
+    })
+}
+
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
 pub fn send_pin(id: &str, pin: &str, from: &str) -> Result<(), String> {
     call("peer.remote.pin", json!({"id": id, "pin": pin, "name": from}), 35).map(|_| ())
@@ -312,6 +344,16 @@ pub fn wake(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_same_pc_under_its_tailscale_names() {
+        assert!(same_host("chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"));
+        assert!(same_host("CHRIS-HEARTH", "chris-hearth.tail1234.ts.net"));
+        assert!(same_host("100.64.0.2:47989", "100.64.0.2"));
+        assert!(!same_host("100.64.0.2", "100.64.0.3"));
+        assert!(!same_host("chris-hearth.tail1.ts.net", "chris-ally.tail1.ts.net"));
+        assert!(!same_host("", "chris-hearth"));
+    }
 
     #[test]
     fn devices_from_status() {
