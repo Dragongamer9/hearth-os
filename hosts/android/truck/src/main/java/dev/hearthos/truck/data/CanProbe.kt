@@ -1,5 +1,6 @@
 package dev.hearthos.truck.data
 
+import android.os.Build
 import java.io.File
 
 /**
@@ -73,7 +74,7 @@ object CanProbe {
     fun report(found: Found, readings: Readings, model: String, android: String, apps: List<String> = emptyList()): String = buildString {
         appendLine("Hearth Truck · Find truck data report")
         appendLine("Head unit: $model · Android $android")
-        appendLine("Board: ${android.os.Build.BOARD} · ${android.os.Build.HARDWARE} · ${android.os.Build.DISPLAY}")
+        appendLine("Board: ${Build.BOARD} · ${Build.HARDWARE} · ${Build.DISPLAY}")
         appendLine()
         appendLine("Car-data apps on this screen:")
         apps.forEach { appendLine("  $it") }
