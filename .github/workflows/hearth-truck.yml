@@ -135,6 +135,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: 'hearth-truck-${{ needs.build.outputs.version }}', path: apk }
+      - uses: actions/download-artifact@v4
+        with: { name: hearth-truck-pictures, path: pictures }
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,6 +151,8 @@ jobs:
           (cd out && sha256sum hearth-truck.apk > SHA256SUMS.txt)
           if [ "$CHANNEL" = test ]; then
             gh release create "truck-$V-test.$GITHUB_RUN_NUMBER" out/* --prerelease --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V (test $GITHUB_RUN_NUMBER)" --notes "Test build of Hearth Truck $V. Settings › Updates › Test gets it."
+            # The page pictures go with test builds, for checking against the mockups.
+            (cd pictures && zip -qr ../hearth-truck-pictures.zip .) && gh release upload "truck-$V-test.$GITHUB_RUN_NUMBER" hearth-truck-pictures.zip
           else
             gh release create "truck-$V" out/* --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V" --notes-file <(sed -n "/^## $V/,/^## /p" hosts/android/truck/docs/CHANGES.md | sed '1d;$d')
           fi
