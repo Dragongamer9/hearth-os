@@ -555,13 +555,16 @@ fn settings(a: &App) -> E<'_, Msg> {
 
 fn trouble(a: &App) -> E<'_, Msg> {
     let Some((name, checks, id)) = &a.trouble else { return pcs(a) };
-    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t("Hearth checked each step. One needs you; the rest are fine.", 16.0, MUT)).push(gap(1.0, 12.0));
+    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
     let mut first = true;
     for (i, c) in checks.iter().enumerate() {
         let needs = c.state == 1;
         let end: Option<E<'_, Msg>> = if needs && first && c.title.starts_with("It's asleep") {
             first = false;
             Some(btn("Try waking it", None, B::Normal, false, 15.0, a.ring && a.focus == 0, Some(Msg::Wake(id.clone()))))
+        } else if needs && first && c.line.contains("update Hearth Store") {
+            first = false;
+            Some(btn("Open Hearth Store", None, B::Normal, false, 15.0, a.ring && a.focus == 0, Some(Msg::OpenStore)))
         } else {
             None
         };

@@ -124,12 +124,20 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
     let family = !id.starts_with("ts:") && link::relation_of(id).is_some_and(|r| r != "mine");
     let target = match id.strip_prefix("ts:") {
         // One of your own Tailscale PCs under its Tailscale name: its Hearth Link self (Hearth Link pairs your
-        // Tailscale devices by themselves within a minute, so a new one is waited for).
-        Some(addr) => wait_for_hearth_link(addr),
+        // Tailscale devices by themselves within a minute, so a new one is waited for). An old Hearth Link here can't
+        // pair it at all: that's said at once, with the fix, instead of after 75 seconds.
+        Some(addr) => {
+            let answer = link::tailnet_now();
+            if link::too_old_for_tailscale(&answer) {
+                return Err(link::OLD_LINK.to_string());
+            }
+            answer.ok().and_then(|v| link::paired_id(&v, addr)).or_else(|| wait_for_hearth_link(addr))
+        }
         None => Some(id.to_string()),
     };
     if target.is_none() {
-        return Err(format!("{} isn't in Hearth Link yet, so it can't be let in without a PIN. On it, check Hearth Link is on (Settings › Your devices) and signed in to the same Tailscale, then Try again.", id.trim_start_matches("ts:").split('.').next().unwrap_or("That PC")));
+        let pc = id.trim_start_matches("ts:").split('.').next().unwrap_or("That PC");
+        return Err(format!("{pc} isn't paired in Hearth Link yet. On {pc}, update Hearth Store (Updates) and open it once: Hearth Link restarts with its update and pairs your Tailscale devices by itself. Then Try again."));
     }
     // Sunshine takes the PIN only while our request waits there, so it goes over Hearth Link a moment after we ask.
     let me2 = me.to_string();

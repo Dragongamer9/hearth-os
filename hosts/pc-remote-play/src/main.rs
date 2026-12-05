@@ -175,6 +175,8 @@ pub enum Msg {
     Play(What, bool),
     PlayLast,
     Wake(String),
+    /// Hearth Store's Updates page (an old Hearth Link: its update is there).
+    OpenStore,
     Woke(String, Result<(), String>),
     Cancel,
     End,
@@ -666,6 +668,27 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
     Task::none()
 }
 
+/// The Hearth Link step, when that's what stopped it (an old Hearth Link here, or the PC not paired in it).
+pub fn link_check(note: Option<&str>, name: &str) -> Option<Check> {
+    let n = note?;
+    if n == link::OLD_LINK {
+        Some(Check { title: "Hearth Link on this device is up to date".into(), line: "Older version: update Hearth Store and open it once".into(), state: 1 })
+    } else if n.contains("isn't paired in Hearth Link") {
+        Some(Check { title: format!("{name} is paired in Hearth Link"), line: format!("Not yet: update Hearth Store on {name} and open it once"), state: 1 })
+    } else {
+        None
+    }
+}
+
+/// The line under "Can't reach …": what the checks found, never "one needs you" over all green ones.
+pub fn trouble_line(checks: &[Check]) -> String {
+    match checks.iter().filter(|c| c.state == 1).count() {
+        0 => "Hearth checked each step and they all look fine. Check again, or send logs so it can be looked at.".into(),
+        1 => "Hearth checked each step. One needs you; the rest are fine.".into(),
+        n => format!("Hearth checked each step. {n} need you."),
+    }
+}
+
 /// Board 6: each step checked, the one that needs you with its fix.
 fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
     let mut l = Vec::new();
@@ -688,6 +711,10 @@ fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
         Some(_) => Check { title: "Let my devices play on this PC".into(), line: format!("Off: turn it on in Settings › Remote play on {}", d.name), state: 1 },
         None => Check { title: "Let my devices play on this PC".into(), line: "Checked once it's awake".into(), state: 2 },
     });
+    // The step that failed is always on the list (the owner, Dec 5: four green ticks and "one needs you").
+    if let Some(c) = link_check(a.note.as_deref(), &d.name) {
+        l.push(c);
+    }
     a.trouble = Some((d.name.clone(), l, d.id.clone()));
     a.page = Page::Trouble;
     a.focus = 0;
@@ -1015,9 +1042,17 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
         (Page::Games, 2) => update(a, Msg::SearchToggle),
         (Page::Settings, 0 | 1) => settings_act(a, a.focus),
         (Page::Trouble, 0) => match a.focus {
+            // The first step that needs you: its own button (wake it, or open Hearth Store), else Check again.
             0 => {
-                let id = a.trouble.as_ref().map(|t| t.2.clone()).unwrap_or_default();
-                update(a, Msg::Wake(id))
+                let needs = a.trouble.as_ref().and_then(|t| t.1.iter().find(|c| c.state == 1).map(|c| (c.title.clone(), c.line.clone())));
+                match needs {
+                    Some((title, _)) if title.starts_with("It's asleep") => {
+                        let id = a.trouble.as_ref().map(|t| t.2.clone()).unwrap_or_default();
+                        update(a, Msg::Wake(id))
+                    }
+                    Some((_, line)) if line.contains("update Hearth Store") => update(a, Msg::OpenStore),
+                    _ => update(a, Msg::CheckAgain),
+                }
             }
             1 => update(a, Msg::CheckAgain),
             _ => update(a, Msg::SendLogs),
@@ -1340,6 +1375,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let id = a.pick.clone();
             Task::batch([update(a, Msg::Refresh), work(move || (id.clone(), link::remote(&id)), |(i, r)| Msg::Remote(i, r))])
         }
+        Msg::OpenStore => {
+            if std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().is_err() {
+                a.note = Some("Hearth Store couldn't open. Open it from the app menu, then Updates.".into());
+            }
+            Task::none()
+        }
         Msg::SendLogs => {
             let note = format!("PC Remote Play: couldn't reach {}", a.trouble.as_ref().map(|t| t.0.clone()).unwrap_or_default());
             Task::perform(hearth_ui::run::spawn(vec!["hearth-send-logs".into(), note]), |o| Msg::Sent(o.ok))
@@ -1460,6 +1501,24 @@ fn main() -> iced::Result {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_hearth_link_step_that_failed_is_on_the_list_and_never_all_green_with_one_needs_you() {
+        // The owner, Dec 5: four green ticks under "One needs you; the rest are fine", the real reason only in a note.
+        let ok = |t: &str| super::Check { title: t.into(), line: "fine".into(), state: 0 };
+        let mut l = vec![ok("Tailscale on here"), ok("chris-hearth is on Tailscale"), ok("It's awake"), ok("Let my devices play on this PC")];
+        assert!(!super::trouble_line(&l).contains("One needs you"), "all green: no step is said to need you");
+        let note = "chris-hearth isn't paired in Hearth Link yet. On chris-hearth, update Hearth Store (Updates) and open it once: Hearth Link restarts with its update and pairs your Tailscale devices by itself. Then Try again.";
+        let c = super::link_check(Some(note), "chris-hearth").expect("the Hearth Link step is listed");
+        assert_eq!((c.state, c.title.as_str()), (1, "chris-hearth is paired in Hearth Link"));
+        assert!(c.line.contains("update Hearth Store"), "its fix button is Open Hearth Store");
+        l.push(c);
+        assert!(super::trouble_line(&l).contains("One needs you"));
+        let old = super::link_check(Some(prp::link::OLD_LINK), "chris-hearth").unwrap();
+        assert_eq!(old.state, 1);
+        assert!(super::link_check(Some("Logs sent"), "chris-hearth").is_none());
+        assert!(super::link_check(None, "chris-hearth").is_none());
+    }
+
     #[test]
     fn a_big_answer_is_read_whole() {
         // tailscale status --json bigger than a pipe holds (64 KB) came back empty: every PC looked asleep.

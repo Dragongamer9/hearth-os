@@ -241,6 +241,21 @@ pub fn pair_now(addr: &str) -> Option<String> {
     paired_id(&v, addr)
 }
 
+/// tailnet.now, answered as is (to tell an old Hearth Link from one that simply hasn't paired the PC).
+pub fn tailnet_now() -> Result<Value, String> {
+    call("tailnet.now", json!({}), 30)
+}
+
+/// Whether the Hearth Link running here is too old to pair your Tailscale devices on request (it answers "Unknown
+/// command" to tailnet.now: 1.18.0, the one built into Hearth OS). The owner's Dec 5 case: the Store's newer copy was
+/// installed but never started, so PC Remote Play waited 75 seconds for a pairing that couldn't happen.
+pub fn too_old_for_tailscale(answer: &Result<Value, String>) -> bool {
+    matches!(answer, Err(e) if e.contains("Unknown command") || e.contains("Unknown request"))
+}
+
+/// The message for it, with what to do (no terminal: Hearth Store's update restarts Hearth Link with its new copy).
+pub const OLD_LINK: &str = "Hearth Link on this device is an older version that can't pair your Tailscale PCs. Update Hearth Store (Updates), open it once, and Hearth Link restarts with its update; then Try again.";
+
 /// tailnet.now's answer: the paired id of the device at `addr`.
 pub fn paired_id(v: &Value, addr: &str) -> Option<String> {
     let host = addr.split('.').next().unwrap_or("").to_lowercase();
@@ -371,6 +386,15 @@ pub fn wake(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_hearth_link_is_told_apart_from_one_that_hasnt_paired_the_pc() {
+        // The owner, Dec 5: the built-in Hearth Link 1.18.0 kept running and has no tailnet.now.
+        assert!(too_old_for_tailscale(&Err("Unknown command: tailnet.now".into())));
+        assert!(!too_old_for_tailscale(&Err("Hearth Link isn't running on this device".into())));
+        assert!(!too_old_for_tailscale(&Ok(json!({"tailnet": []}))));
+        assert!(OLD_LINK.contains("Hearth Store"), "it says what to do, no terminal");
+    }
 
     #[test]
     fn the_same_pc_under_its_tailscale_names() {
