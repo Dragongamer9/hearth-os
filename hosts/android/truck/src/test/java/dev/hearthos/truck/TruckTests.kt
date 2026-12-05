@@ -269,3 +269,22 @@ class TruckLogTest {
         assertEquals("What%E2%80%99s up", dev.hearthos.truck.data.TruckLog.headerNote("What’s up"))
     }
 }
+
+class HeadUnitTest {
+    @Test fun theHeadUnitsCarDataBecomesReadingsInUsUnits() {
+        // The owner's head unit (Dec 5 logs) is a ZXW GT7 Pro: its CAN box lines are locked, so the readings come
+        // from the head unit's own car service, which keeps them as KSW's carData.
+        val json = "{\"carData\":{\"airTemperature\":20.0,\"carDoor\":80,\"distanceUnitType\":0,\"engineTurnS\":1500,\"handbrake\":true,\"speed\":100,\"temperatureUnitType\":0},\"systemMode\":0}"
+        val (change, names) = dev.hearthos.truck.data.HeadUnit.readings(json)!!
+        val r = dev.hearthos.truck.data.Readings().change()
+        assertEquals(62.14, r.speedMph!!, 0.01)
+        assertEquals(1500.0, r.rpm!!, 0.01)
+        assertEquals(68.0, r.outsideF!!, 0.01)
+        assertEquals(true, r.parkingBrake)
+        assertEquals(true, r.doors[dev.hearthos.truck.data.Door.FrontLeft]) // 0x50: front left and rear left
+        assertEquals(true, r.doors[dev.hearthos.truck.data.Door.RearLeft])
+        assertEquals(false, r.doors[dev.hearthos.truck.data.Door.FrontRight])
+        assertTrue(names.containsAll(listOf("speed", "rpm", "doors")))
+        assertNull(dev.hearthos.truck.data.HeadUnit.readings("{\"systemMode\":0}"))
+    }
+}

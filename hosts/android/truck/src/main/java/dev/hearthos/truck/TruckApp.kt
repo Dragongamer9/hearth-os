@@ -79,6 +79,7 @@ class TruckApp : Application() {
         val extra = buildList {
             canFound.value?.let { add("The CAN box" to CanProbe.report(it, TruckData.readings.value, "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", android.os.Build.VERSION.RELEASE, CanProbe.carApps(packageManager))) }
             lastListen.value?.let { add("The last CAN box recording" to it.take(200_000)) }
+            add("The head unit's car service" to runCatching { dev.hearthos.truck.data.HeadUnit.report(this@TruckApp) }.getOrElse { "couldn't look: ${it.message}" })
             add("Data sources" to dev.hearthos.truck.data.READING_NAMES.joinToString("\n") { (k, w) -> "$w: ${TruckData.readings.value.from[k]?.words ?: "not read yet"}" })
         }
         return dev.hearthos.truck.data.TruckLog.report(BuildConfig.VERSION_NAME, device, extra)
@@ -99,6 +100,16 @@ class TruckApp : Application() {
         scope.launch(Dispatchers.IO) {
             canFound.value = runCatching { CanProbe.look() }.onFailure { dev.hearthos.truck.data.TruckLog.log("CAN box look failed: ${it.message}") }.getOrNull()
             canFound.value?.let { f -> dev.hearthos.truck.data.TruckLog.log("CAN box: ${f.words}; lines ${f.ports.joinToString { p -> "${p.path}${if (p.readable) "" else " (locked)"}" }}; settings ${f.properties.size}") }
+        }
+        // The head unit's own car service (ZXW/KSW): its carData becomes readings while it has them.
+        scope.launch(Dispatchers.IO) {
+            val first = runCatching { dev.hearthos.truck.data.HeadUnit.mcuJson() }.getOrNull()
+            dev.hearthos.truck.data.TruckLog.log("head unit car service: ${if (first != null) "has carData" else "no carData"}; car services ${runCatching { dev.hearthos.truck.data.HeadUnit.carServices() }.getOrDefault(emptyList())}")
+            if (first == null) return@launch
+            while (true) {
+                dev.hearthos.truck.data.HeadUnit.mcuJson()?.let { j -> dev.hearthos.truck.data.HeadUnit.readings(j)?.let { (change, names) -> TruckData.put(Source.CanBox, change, names) } }
+                kotlinx.coroutines.delay(500)
+            }
         }
         // The OBD-II link's ups and downs go in the log.
         scope.launch { obd.state.collect { dev.hearthos.truck.data.TruckLog.log("OBD-II: ${it.words}") } }

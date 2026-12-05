@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Updates from GitHub, the map's tiles. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Which car apps the head unit has (its CAN box app), for Find truck data's report. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The Bluetooth OBD-II adapter (the backup when the screen's CAN box can't be read). -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
