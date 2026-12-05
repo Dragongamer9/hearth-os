@@ -1,12 +1,9 @@
 {
   "jobs": [
     {"id": "s1", "do": "say", "text": "I'm here. Bridge works: I'm starting to look around the stereo now. You'll see what I do under Bridge."},
-    {"id": "a1", "do": "app", "cmd": "id; getprop ro.build.fingerprint; getprop | grep -iE 'zxw|zj|ksw|wits|can|mcu|car' | head -80"},
-    {"id": "a2", "do": "app", "cmd": "service list 2>&1 | head -300"},
-    {"id": "a3", "do": "app", "cmd": "pm list packages -f 2>&1 | grep -iE 'zxw|zj|ksw|wits|can|mcu|car|launcher|setting|factory|vehicle|ivi' | head -80"},
-    {"id": "a4", "do": "app", "cmd": "ls -l /dev | grep -iE 'tty|can|mcu' ; ls /sys/class/tty 2>&1 | head -40"},
-    {"id": "v1", "do": "service"},
-    {"id": "sc1", "do": "screen"},
-    {"id": "p1", "do": "adb", "cmd": "id"}
+    {"id": "s2", "do": "say", "text": "Found it: your stereo is a Choiceway (szchoiceway) unit. Its CAN app is com.szchoiceway.canbus, it has a dashboard app that shows truck data, and its setting can_data_header = 0x2E means the CAN box speaks the Raise format. Screen control works. Next I need developer powers: open Shizuku, tap Pairing / Start via Wireless debugging and follow its steps (Developer options > Wireless debugging), then come back to Hearth Truck > Bridge and tap Allow. I'll keep looking with what I have meanwhile."},
+    {"id": "b1", "do": "app", "cmd": "for a in /product/app/Canbus/Canbus.apk /product/app/zxw_dashboard-release/zxw_dashboard-release.apk /system/priv-app/SysVarProvider/SysVarProvider.apk; do echo \"== $a\"; ls -l $a; unzip -l $a 2>&1 | head -30; done"},
+    {"id": "b2", "do": "app", "cmd": "unzip -p /product/app/Canbus/Canbus.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | grep -iE 'szchoice|can|car|provider|receiver|service|action|permission|authorit' | head -150"},
+    {"id": "b3", "do": "app", "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | head -80; unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | grep -iE 'szchoice|can|car|provider|receiver|service|action|permission|authorit' | head -80"}
   ]
 }
