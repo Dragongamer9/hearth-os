@@ -11,7 +11,9 @@ import dev.hearthos.truck.data.due
 import dev.hearthos.truck.data.readCsv
 import dev.hearthos.truck.ui.pages.fit
 import dev.hearthos.truck.ui.pages.sum
+import dev.hearthos.truck.update.isUpdate
 import dev.hearthos.truck.update.newer
+import dev.hearthos.truck.update.truckTags
 import dev.hearthos.truck.update.pick
 import dev.hearthos.truck.update.releasesFrom
 import dev.hearthos.truck.update.sumFor
@@ -73,6 +75,19 @@ class UpdateTest {
         assertEquals("1.18.2", pick(rs, "main")!!.version)
         assertEquals("1.18.3-test.4", pick(rs, "test")!!.version)
         assertNull(pick(rs, "main")!!.sumsUrl) // and so it won't install
+    }
+
+    @Test fun testBuildsUpdateByNumber() {
+        assertTrue(isUpdate("1.18.1-test.6", "1.18.1", 5))
+        assertFalse(isUpdate("1.18.1-test.5", "1.18.1", 5))
+        assertFalse(isUpdate("1.18.1", "1.18.1", 5))
+        assertTrue(isUpdate("1.18.2", "1.18.1", 9))
+        assertFalse(isUpdate("1.18.0-test.99", "1.18.1", 1))
+    }
+
+    @Test fun tagsNewestFirst() {
+        val json = """[{"ref":"refs/tags/truck-1.18.1-test.5"},{"ref":"refs/tags/truck-1.18.1-test.12"},{"ref":"refs/tags/truck-1.18.2"},{"ref":"refs/tags/v1.18.0"}]"""
+        assertEquals(listOf("truck-1.18.2", "truck-1.18.1-test.12", "truck-1.18.1-test.5"), truckTags(json))
     }
 
     @Test fun checksumLookup() {

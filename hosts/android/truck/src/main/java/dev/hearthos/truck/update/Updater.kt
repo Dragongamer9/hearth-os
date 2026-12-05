@@ -54,6 +54,26 @@ fun releasesFrom(json: String): List<Release> {
     }
 }
 
+/** A test build's number ("1.18.1-test.5" is 5), 0 for a main release. */
+fun testNumber(v: String): Int = v.substringAfter("-test.", "").toIntOrNull() ?: 0
+
+/**
+ * Whether a release is newer than what's running: a higher version, or the same version's later test build (each
+ * build knows its own number, [BuildConfig.BUILD_NUMBER], which a test release's tag carries).
+ */
+fun isUpdate(release: String, current: String, myBuild: Int): Boolean =
+    newer(release, current) || (!newer(current, release) && testNumber(release) > myBuild)
+
+/** Hearth Truck's tags from GitHub's matching-refs answer, newest first. */
+fun truckTags(json: String): List<String> {
+    val a = JSONArray(json)
+    val tags = (0 until a.length()).map { a.getJSONObject(it).optString("ref").removePrefix("refs/tags/") }.filter { it.startsWith(TAG_PREFIX) }
+    return tags.sortedWith { x, y ->
+        val vx = x.removePrefix(TAG_PREFIX); val vy = y.removePrefix(TAG_PREFIX)
+        when { newer(vx, vy) -> -1; newer(vy, vx) -> 1; else -> testNumber(vy) - testNumber(vx) }
+    }
+}
+
 /** The newest release for a channel: Main takes only full releases; Test takes test ones too. */
 fun pick(releases: List<Release>, channel: String): Release? =
     releases.filter { channel == "test" || !it.test }.maxWithOrNull { a, b -> if (newer(a.version, b.version)) 1 else if (newer(b.version, a.version)) -1 else 0 }
@@ -76,18 +96,22 @@ sealed class UpdateState(val words: String) {
  * checks the download against SHA256SUMS.txt, and hands it to Android's installer (which asks the person to
  * confirm). A failed check never installs anything; the version there keeps running.
  */
-class Updater(private val context: Context, private val current: String) {
+class Updater(private val context: Context, private val current: String, private val myBuild: Int = 0) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state
 
     suspend fun check(channel: String) = withContext(Dispatchers.IO) {
         _state.value = UpdateState.Checking
         _state.value = runCatching {
-            val text = get("https://api.github.com/repos/$REPO/releases?per_page=100")
-            val best = pick(releasesFrom(text), channel)
+            // Hearth OS's repo has hundreds of releases, so Hearth Truck's are found by their tags, newest first.
+            val tags = truckTags(get("https://api.github.com/repos/$REPO/git/matching-refs/tags/$TAG_PREFIX"))
+                .filter { channel == "test" || testNumber(it) == 0 }
+            val best = tags.take(4).firstNotNullOfOrNull { tag ->
+                runCatching { releasesFrom("[" + get("https://api.github.com/repos/$REPO/releases/tags/$tag") + "]").firstOrNull() }.getOrNull()
+            }
             when {
                 best == null -> UpdateState.UpToDate(current)
-                newer(best.version, current) -> UpdateState.Available(best)
+                isUpdate(best.version, current, myBuild) -> UpdateState.Available(best)
                 else -> UpdateState.UpToDate(current)
             }
         }.getOrElse { UpdateState.Failed("Couldn't reach GitHub (${it.message ?: "no internet"}). Try again when the screen is online.") }

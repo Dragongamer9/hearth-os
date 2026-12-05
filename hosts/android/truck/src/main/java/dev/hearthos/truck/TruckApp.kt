@@ -75,7 +75,7 @@ class TruckApp : Application() {
         logbook = Logbook(filesDir)
         obd = ObdLink(scope)
         recorder = Recorder(java.io.File(filesDir, "recordings"))
-        updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"))
+        updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
         scope.launch(Dispatchers.IO) { canFound.value = runCatching { CanProbe.look() }.getOrNull() }
         // The trip, and spoken warnings, follow the readings.

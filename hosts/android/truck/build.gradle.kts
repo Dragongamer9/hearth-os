@@ -25,6 +25,8 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
+        // Which CI run made it (a test release's tag carries the same number), so Test updates know what's newer.
+        buildConfigField("int", "BUILD_NUMBER", (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0).toString())
     }
 
     signingConfigs {

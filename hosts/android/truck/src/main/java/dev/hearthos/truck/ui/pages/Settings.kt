@@ -151,7 +151,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Label("Updates")
-            Row2("Version", BuildConfig.VERSION_NAME) {}
+            Row2("Version", BuildConfig.VERSION_NAME + if (BuildConfig.BUILD_NUMBER > 0) " (build ${BuildConfig.BUILD_NUMBER})" else "") {}
             Row2("Channel", if (s.updates == "test") "Test: newest builds first, may have bugs" else "Main: finished releases") {
                 Pill("Main", ember = s.updates != "test") { set { copy(updates = "main") } }
                 Pill("Test", ember = s.updates == "test") { set { copy(updates = "test") } }

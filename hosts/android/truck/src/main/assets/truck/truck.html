@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Truck 3D</title>
-<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"./three/three.module.js","three/addons/":"./three/addons/"}}</script>
 </head><body>
 <script type="module">
@@ -189,6 +189,20 @@ const [cp, ct] = views[view] || views.front3q;
 camera.position.set(...cp); camera.lookAt(...ct);
 if (view === 'top') camera.up.set(1, 0, 0), camera.lookAt(0, 0, 0);
 
+// Live (in the app) the picture fills the app's view, whatever its shape: the camera backs off on a narrow view so the
+// whole truck stays in frame (the views above were framed for a 3:2 picture).
+function fitView() {
+  if (q.get('live') !== '1') return;
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  const back = Math.max(1, 1.5 / camera.aspect);
+  camera.position.set(cp[0] * back, cp[1] * back, cp[2] * back);
+  camera.lookAt(...ct);
+  camera.updateProjectionMatrix();
+}
+fitView();
 renderer.render(scene, camera);
 window.__done = true;
 
@@ -201,6 +215,7 @@ renderer.domElement.addEventListener('pointerdown', e => { dragging = true; last
 window.addEventListener('pointerup', () => dragging = false);
 window.addEventListener('pointermove', e => { if (dragging) { yaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
 if (q.get('live') === '1') {
+  addEventListener('resize', () => { fitView(); renderer.render(scene, camera); });
   const tick = () => {
     let moving = dragging;
     for (const k of Object.keys(now)) {
