@@ -197,8 +197,12 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
             return Err(match (e.as_str(), sent) {
                 ("timeout", _) if family => "Nobody typed the PIN on that PC in time. Try again and type the 4 numbers there: Settings › Remote play › Type Moonlight's PIN".to_string(),
                 ("timeout", _) => "That PC didn't finish letting this device in. Check Remote play is on there, then Try again.".to_string(),
-                (_, Some(Err(why))) => format!("That PC didn't take this device ({why})"),
-                _ => format!("That PC didn't take this device ({e})"),
+                // Plain words, never Moonlight's raw code (the owner's Dec 5 "Other(NoRootNode)")
+                (_, Some(Err(why))) => format!("That PC didn't take this device through Hearth Link ({why}). Check Hearth Link and Remote play are on there, then Try again."),
+                _ => {
+                    crate::log(&format!("pairing failed: {e}"));
+                    crate::pairing::failed(&e, id.trim_start_matches("ts:").split('.').next().unwrap_or("That PC"))
+                }
             })
         }
     };

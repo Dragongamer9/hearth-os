@@ -10,6 +10,7 @@
 
 pub mod input;
 pub mod link;
+pub mod pairing;
 pub mod plan;
 pub mod prefs;
 pub mod spad;
