@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit
  * Each job shows on screen as it runs, and nothing runs while Bridge is off.
  */
 object Bridge {
-    const val JOBS = "https://api.github.com/repos/Dragongamer9/hearth-os/contents/jobs.json?ref=truck-bridge"
+    /** A plain file (GitHub's API allows only 60 asks an hour; the owner's Dec 5 "GitHub said 403"). */
+    const val JOBS = "https://raw.githubusercontent.com/Dragongamer9/hearth-os/truck-bridge/jobs.json"
 
     /** The chat with Claude: (from Claude?, words), oldest first; kept in the app's folder. */
     val chat = MutableStateFlow<List<Pair<Boolean, String>>>(emptyList())
@@ -72,23 +73,21 @@ object Bridge {
     val status = MutableStateFlow("Off")
     val recent = MutableStateFlow<List<String>>(emptyList())
 
-    private var etag: String? = null
+    private var lastJobs: String? = null
 
     /** The jobs file, when it changed (GitHub doesn't count unchanged answers against its limit). */
     fun fetchJobs(): JSONArray? {
-        val c = URI(JOBS).toURL().openConnection() as HttpURLConnection
+        // a new address each time, so the file's cache never hands back an old copy
+        val c = URI("$JOBS?n=${System.currentTimeMillis()}").toURL().openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 20_000
-            c.setRequestProperty("Accept", "application/vnd.github.raw")
             c.setRequestProperty("User-Agent", "Hearth-Truck")
-            etag?.let { c.setRequestProperty("If-None-Match", it) }
             return when (c.responseCode) {
-                304 -> null
                 403, 429 -> throw IllegalStateException("GitHub says to slow down")
                 200 -> {
-                    etag = c.getHeaderField("ETag")
-                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("jobs")
+                    val text = c.inputStream.bufferedReader().use { it.readText() }
+                    if (text == lastJobs) null else { lastJobs = text; JSONObject(text).optJSONArray("jobs") }
                 }
                 else -> null
             }
@@ -271,7 +270,7 @@ object Bridge {
                     TruckLog.log("bridge results: $code")
                 }
             }
-            delay(3000)
+            delay(5000)
         }
     }
 }

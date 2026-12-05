@@ -162,3 +162,12 @@ jobs:
           else
             gh release create "truck-$V" out/* --latest=false --target "$GITHUB_SHA" --title "Hearth Truck $V" --notes-file <(sed -n "/^## $V/,/^## /p" hosts/android/truck/docs/CHANGES.md | sed '1d;$d')
           fi
+          # The app checks these small files for updates (plain files: GitHub's API allows a screen only 60 asks an
+          # hour, which the bridge and the updater used up; the owner's Dec 5 "GitHub said 403").
+          if [ "$CHANNEL" = test ]; then TAG="truck-$V-test.$GITHUB_RUN_NUMBER"; else TAG="truck-$V"; fi
+          SUM=$(cut -d' ' -f1 out/SHA256SUMS.txt)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          rm -rf upd && git clone -q --depth 1 --branch truck-updates "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" upd 2>/dev/null || { git init -q upd && git -C upd checkout -q -b truck-updates; }
+          printf '{"tag":"%s","version":"%s","test":%s,"apk":"%s/hearth-truck.apk","sums":"%s/SHA256SUMS.txt","sha256":"%s"}\n' "$TAG" "${TAG#truck-}" "$([ "$CHANNEL" = test ] && echo true || echo false)" "$URL" "$URL" "$SUM" > "upd/latest-$CHANNEL.json"
+          [ "$CHANNEL" = main ] && cp upd/latest-main.json upd/latest-test.json
+          cd upd && git add -A && git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Hearth Truck $TAG" && git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:truck-updates

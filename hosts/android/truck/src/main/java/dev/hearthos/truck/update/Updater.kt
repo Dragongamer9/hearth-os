@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,6 +32,13 @@ fun newer(a: String, b: String): Boolean {
 }
 
 const val TAG_PREFIX = "truck-"
+
+/** The newest release as the small file a release writes says ({"tag","version","test","apk","sums"}). */
+fun latestFrom(json: String): Release? {
+    val j = JSONObject(json)
+    val apk = j.optString("apk").ifEmpty { return null }
+    return Release(j.optString("version").ifEmpty { j.optString("tag").removePrefix(TAG_PREFIX) }, j.optBoolean("test"), "", apk, j.optString("sums").ifEmpty { null })
+}
 
 /** The releases GitHub lists (newest first) as [Release]s: those with an APK. */
 fun releasesFrom(json: String): List<Release> {
@@ -103,6 +111,11 @@ class Updater(private val context: Context, private val current: String, private
     suspend fun check(channel: String) = withContext(Dispatchers.IO) {
         _state.value = UpdateState.Checking
         _state.value = runCatching {
+            // First the small file each release writes (a plain file: no limit on how often it's asked).
+            val quick = runCatching { latestFrom(get("https://raw.githubusercontent.com/$REPO/truck-updates/latest-$channel.json?n=${System.currentTimeMillis()}")) }.getOrNull()
+            if (quick != null) {
+                return@runCatching if (isUpdate(quick.version, current, myBuild)) UpdateState.Available(quick) else UpdateState.UpToDate(current)
+            }
             // Hearth OS's repo has hundreds of releases, so Hearth Truck's are found by their tags, newest first.
             val tags = truckTags(get("https://api.github.com/repos/$REPO/git/matching-refs/tags/$TAG_PREFIX"))
                 .filter { channel == "test" || testNumber(it) == 0 }

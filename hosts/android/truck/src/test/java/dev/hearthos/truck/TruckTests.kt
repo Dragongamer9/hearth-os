@@ -288,3 +288,16 @@ class HeadUnitTest {
         assertNull(dev.hearthos.truck.data.HeadUnit.readings("{\"systemMode\":0}"))
     }
 }
+
+class LatestFileTest {
+    @Test fun updatesComeFromTheSmallFileEachReleaseWrites() {
+        // The owner, Dec 5: "Couldn't reach GitHub (GitHub said 403)": GitHub's API allows 60 asks an hour, so the
+        // app reads the plain file each release writes instead.
+        val r = dev.hearthos.truck.update.latestFrom("{\"tag\":\"truck-1.18.1-test.26\",\"version\":\"1.18.1-test.26\",\"test\":true,\"apk\":\"https://x/hearth-truck.apk\",\"sums\":\"https://x/SHA256SUMS.txt\"}")!!
+        assertEquals("1.18.1-test.26", r.version)
+        assertTrue(r.test)
+        assertTrue(dev.hearthos.truck.update.isUpdate(r.version, "1.18.1", 24))
+        assertFalse(dev.hearthos.truck.update.isUpdate(r.version, "1.18.1", 26))
+        assertNull(dev.hearthos.truck.update.latestFrom("{\"tag\":\"truck-1\"}"))
+    }
+}
