@@ -156,9 +156,71 @@ object Bridge {
             }.getOrElse { "couldn't open: ${it.message}" }
             "service" -> dev.hearthos.truck.data.HeadUnit.report(context)
             "say" -> { addChat(context, true, j.optString("text")); "said" }
+            "listen" -> listen(context, j.optJSONArray("actions"), j.optLong("seconds", 10))
+            "broadcast" -> runCatching {
+                val i = Intent(j.optString("action"))
+                j.optString("package").takeIf { it.isNotEmpty() }?.let { i.setPackage(it) }
+                j.optJSONObject("extras")?.let { e -> e.keys().forEach { k -> when (val v = e.get(k)) { is Int -> i.putExtra(k, v); is Boolean -> i.putExtra(k, v); is Double -> i.putExtra(k, v); else -> i.putExtra(k, v.toString()) } } }
+                context.sendBroadcast(i); "sent ${i.action}"
+            }.getOrElse { "couldn't send: ${it.message}" }
+            "query" -> runCatching {
+                context.contentResolver.query(android.net.Uri.parse(j.optString("uri")), null, j.optString("where").ifEmpty { null }, null, null)?.use { c ->
+                    buildString {
+                        appendLine(c.columnNames.joinToString(" | "))
+                        var n = 0
+                        while (c.moveToNext() && n < 400) {
+                            appendLine((0 until c.columnCount).joinToString(" | ") { k -> runCatching { c.getString(k) }.getOrDefault("?") ?: "null" })
+                            n++
+                        }
+                    }
+                } ?: "no answer"
+            }.getOrElse { "couldn't ask: ${it.message}" }
             "wait" -> { Thread.sleep(j.optLong("ms", 1000).coerceAtMost(20_000)); "waited" }
             else -> "unknown job \"${j.optString("do")}\""
         }
+    }
+
+    /** Listens for these broadcasts for a while and writes down every one that comes, with all it carries. */
+    private fun listen(context: Context, actions: JSONArray?, seconds: Long): String {
+        if (actions == null || actions.length() == 0) return "no actions given"
+        val heard = StringBuilder()
+        val t0 = System.currentTimeMillis()
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                i ?: return
+                synchronized(heard) {
+                    if (heard.length > 140_000) return
+                    heard.append("+${System.currentTimeMillis() - t0} ms ").append(i.action)
+                    i.extras?.let { b -> b.keySet().sorted().forEach { k -> heard.append("\n    ").append(k).append(" = ").append(show(runCatching { @Suppress("DEPRECATION") b.get(k) }.getOrNull())) } }
+                    heard.append('\n')
+                }
+            }
+        }
+        val f = android.content.IntentFilter()
+        for (k in 0 until actions.length()) f.addAction(actions.optString(k))
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else context.registerReceiver(r, f)
+            Thread.sleep(seconds.coerceIn(1, 120) * 1000)
+            synchronized(heard) { heard.toString().ifEmpty { "nothing came in ${seconds} s" } }
+        } catch (e: Exception) {
+            "couldn't listen: ${e.message}"
+        } finally {
+            runCatching { context.unregisterReceiver(r) }
+        }
+    }
+
+    /** A value as text: arrays and bytes written out, bundles opened up. */
+    private fun show(v: Any?): String = when (v) {
+        null -> "null"
+        is ByteArray -> v.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+        is IntArray -> v.joinToString(",")
+        is FloatArray -> v.joinToString(",")
+        is DoubleArray -> v.joinToString(",")
+        is LongArray -> v.joinToString(",")
+        is BooleanArray -> v.joinToString(",")
+        is Array<*> -> v.joinToString(",") { show(it) }
+        is android.os.Bundle -> v.keySet().sorted().joinToString(", ", "{", "}") { k -> "$k=${show(runCatching { @Suppress("DEPRECATION") v.get(k) }.getOrNull())}" }
+        else -> v.toString().take(2000)
     }
 
     /** The jobs done before (so each runs once, even after the app restarts). */
