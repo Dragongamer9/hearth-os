@@ -1,9 +1,19 @@
 {
-  "jobs": [
-    {"id": "s1", "do": "say", "text": "I'm here. Bridge works: I'm starting to look around the stereo now. You'll see what I do under Bridge."},
-    {"id": "s2", "do": "say", "text": "Found it: your stereo is a Choiceway (szchoiceway) unit. Its CAN app is com.szchoiceway.canbus, it has a dashboard app that shows truck data, and its setting can_data_header = 0x2E means the CAN box speaks the Raise format. Screen control works. Next I need developer powers: open Shizuku, tap Pairing / Start via Wireless debugging and follow its steps (Developer options > Wireless debugging), then come back to Hearth Truck > Bridge and tap Allow. I'll keep looking with what I have meanwhile."},
-    {"id": "b1", "do": "app", "cmd": "for a in /product/app/Canbus/Canbus.apk /product/app/zxw_dashboard-release/zxw_dashboard-release.apk /system/priv-app/SysVarProvider/SysVarProvider.apk; do echo \"== $a\"; ls -l $a; unzip -l $a 2>&1 | head -30; done"},
-    {"id": "b2", "do": "app", "cmd": "unzip -p /product/app/Canbus/Canbus.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | grep -iE 'szchoice|can|car|provider|receiver|service|action|permission|authorit' | head -150"},
-    {"id": "b3", "do": "app", "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | head -80; unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk AndroidManifest.xml 2>/dev/null | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z._/:]{6,}$' | sort -u | grep -iE 'szchoice|can|car|provider|receiver|service|action|permission|authorit' | head -80"}
-  ]
+ "jobs": [
+  {
+   "id": "c1",
+   "do": "app",
+   "cmd": "unzip -p /system/priv-app/SysVarProvider/SysVarProvider.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | head -250"
+  },
+  {
+   "id": "c2",
+   "do": "app",
+   "cmd": "unzip -p /product/app/Canbus/Canbus.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | grep -iE 'szchoice|lfg|can|car|provider|receiver|service|action|permission|author|mcu' | head -250"
+  },
+  {
+   "id": "c3",
+   "do": "app",
+   "cmd": "unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk AndroidManifest.xml 2>/dev/null | tr -d '\\000' | tr -c '[:print:]' '\\n' | grep -E '^[a-zA-Z0-9._/:$-](5,)$' | sort -u | grep -iE 'szchoice|lfg|can|car|provider|receiver|service|action|permission|author|mcu' | head -250"
+  }
+ ]
 }
