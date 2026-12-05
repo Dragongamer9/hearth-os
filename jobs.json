@@ -1,37 +1,12 @@
 {
  "jobs": [
-  {
-   "id": "s7",
-   "do": "say",
-   "text": "Engine running, good. Test 25 is still building; meanwhile I'm opening the stock dashboard again for a few seconds to see live numbers."
-  },
-  {
-   "id": "h1",
-   "do": "open",
-   "package": "com.szchoiceway.zxw_dashboard"
-  },
-  {
-   "id": "h2",
-   "do": "wait",
-   "ms": 3000
-  },
-  {
-   "id": "h3",
-   "do": "screen"
-  },
-  {
-   "id": "h4",
-   "do": "wait",
-   "ms": 3000
-  },
-  {
-   "id": "h5",
-   "do": "screen"
-  },
-  {
-   "id": "h6",
-   "do": "open",
-   "package": "dev.hearthos.truck"
-  }
+  {"id": "t1", "do": "say", "text": "Got your report. That page only checks the locked serial lines, so it can't see the truck yet. The real data goes through the radio's own CAN app (com.szchoiceway.canbus), which sends it to the stock dashboard. With test 30 I'm listening in on that now, engine running. Give it about a minute."},
+  {"id": "t2", "do": "adb", "cmd": "dumpsys package dev.hearthos.truck | grep -E 'versionName|versionCode' | head -2"},
+  {"id": "t3", "do": "broadcast", "action": "com.szchoiceway.canbus.action.ACTION_REQUEST_CANBUS_INFO"},
+  {"id": "t4", "do": "broadcast", "action": "com.szchoiceway.eventcenter.ACTION_REQUEST_DASHBOARD_INFOR_EVT"},
+  {"id": "t5", "do": "listen", "seconds": 20, "actions": ["com.szchoiceway.canbus.action.BASIC_INFO_CHANGE", "com.szchoiceway.canbus.action.CAR_INFO_CHANGE", "com.szchoiceway.eventcenter.ACTION_DASHBOARD_INFOR_EVT", "com.szchoiceway.canbus.action.DOOR_INFO_CHANGE", "com.szchoiceway.canbus.action.AIR_INFO_CHANGE"]},
+  {"id": "t6", "do": "query", "uri": "content://com.szchoiceway.eventcenter.SysVarProvider/SysVar"},
+  {"id": "t7", "do": "adb", "cmd": "logcat -d -t 3000 2>&1 | grep -iE 'szchoice|canbus|BASIC_INFO|dashboard' | tail -150"},
+  {"id": "t8", "do": "adb", "cmd": "dumpsys activity broadcasts 2>&1 | grep -iE 'szchoiceway' | sort | uniq -c | sort -rn | head -60"}
  ]
 }
