@@ -123,11 +123,15 @@ object Bridge {
             m.isAccessible = true
             val p = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
             val out = StringBuilder()
-            val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { if (out.length < 150_000) out.appendLine(it) } } }.apply { start() }
-            val err = Thread { runCatching { p.errorStream.bufferedReader().forEachLine { if (out.length < 150_000) out.appendLine(it) } } }.apply { start() }
-            if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroy(); out.appendLine("(stopped after $timeoutS s)") }
-            reader.join(2000); err.join(2000)
-            "exit ${runCatching { p.exitValue() }.getOrDefault(-1)}\n$out"
+            val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 150_000) out.appendLine(it) } } } }.apply { start() }
+            val err = Thread { runCatching { p.errorStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 150_000) out.appendLine(it) } } } }.apply { start() }
+            // Shizuku's process only answers a plain waitFor (its timed one asks too early and throws)
+            var code = -1
+            val waiter = Thread { code = runCatching { p.waitFor() }.getOrDefault(-1) }.apply { start() }
+            waiter.join(timeoutS * 1000)
+            if (waiter.isAlive) { p.destroy(); synchronized(out) { out.appendLine("(stopped after $timeoutS s)") } }
+            reader.join(3000); err.join(3000)
+            "exit $code\n$out"
         }.getOrElse { "couldn't run through Shizuku: ${it.message}" }
     }
 
