@@ -141,7 +141,15 @@ fun Row2(name: String, about: String = "", control: @Composable RowScope.() -> U
 
 /** A row of a name and its value on the right. */
 @Composable
-fun Pair2(name: String, value: String, color: Color? = null) = Row2(name) { Text(value, color = color ?: LocalLook.current.soft, fontSize = 14.sp) }
+fun Pair2(name: String, value: String, color: Color? = null) {
+    // The name keeps its own width (it's short); a long value wraps on the right instead of squeezing the name.
+    val l = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Words(name, 15.sp, modifier = Modifier.padding(end = 14.dp))
+        Text(value, color = color ?: l.soft, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(l.line.copy(alpha = 0.5f)))
+}
 
 @Composable
 fun Gap(h: Int = 12) = Spacer(Modifier.height(h.dp))

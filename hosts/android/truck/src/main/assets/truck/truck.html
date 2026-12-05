@@ -216,8 +216,14 @@ window.addEventListener('pointerup', () => dragging = false);
 window.addEventListener('pointermove', e => { if (dragging) { yaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
 if (q.get('live') === '1') {
   addEventListener('resize', () => { fitView(); renderer.render(scene, camera); });
+  let fitted = '', warm = 120;
   const tick = () => {
     let moving = dragging;
+    // The view's size can arrive after the page loads (and change later): fit and draw again whenever it does, and draw
+    // the first couple of seconds regardless, so the truck never stays blank.
+    const size = innerWidth + 'x' + innerHeight;
+    if (size !== fitted && innerWidth > 1 && innerHeight > 1) { fitted = size; fitView(); moving = true; }
+    if (warm > 0) { warm--; moving = true; }
     for (const k of Object.keys(now)) {
       const d = want[k] - now[k];
       if (Math.abs(d) > 0.001) { now[k] += d * 0.12; moving = true; } else now[k] = want[k];
