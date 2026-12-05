@@ -1,34 +1,24 @@
 {
  "jobs": [
   {
-   "id": "s3",
+   "id": "s4",
    "do": "say",
-   "text": "Great. If Hearth Truck shows Developer powers: Allow, tap Allow (Settings > Bridge). Then I'll read the stereo's own log to see how its CAN app gets the truck's data."
+   "text": "Shizuku is running, but my bridge waited for its commands the wrong way, so they all failed. Fixed: a new build (test 25) is about 15 minutes out. Meanwhile I'm reading the stereo's CAN app with what I have."
   },
   {
-   "id": "e1",
-   "do": "adb",
-   "cmd": "id; getenforce"
+   "id": "f1",
+   "do": "app",
+   "cmd": "for d in $(unzip -l /product/app/Canbus/Canbus.apk | grep -oE 'classes[0-9]*\\.dex'); do unzip -p /product/app/Canbus/Canbus.apk $d | strings -n 8; done | grep -E 'content://|com\\.szchoiceway\\.[A-Za-z_.]*\\.(action|ACTION)|ACTION_[A-Z_]{4,}|ttyHS|/dev/|Intent\\.|szchoiceway\\.(can|car)[a-z]*\\.[A-Z]' | sort -u | head -250"
   },
   {
-   "id": "e2",
-   "do": "adb",
-   "cmd": "dumpsys package com.szchoiceway.canbus | grep -iE 'Provider|authority|Receiver|Service|Action|permission|sharedUser|uid' | head -150"
+   "id": "f2",
+   "do": "app",
+   "cmd": "for d in $(unzip -l /product/app/zxw_dashboard-release/zxw_dashboard-release.apk | grep -oE 'classes[0-9]*\\.dex'); do unzip -p /product/app/zxw_dashboard-release/zxw_dashboard-release.apk $d | strings -n 8; done | grep -E 'content://|com\\.szchoiceway\\.[A-Za-z_.]*\\.(action|ACTION)|ACTION_[A-Z_]{4,}|getInt\\(|Settings\\.System|car_|can_|speed|Speed|rpm|Rpm' | sort -u | head -250"
   },
   {
-   "id": "e3",
-   "do": "adb",
-   "cmd": "dumpsys package com.szchoiceway.zxw_dashboard | grep -iE 'Provider|authority|Receiver|Service|Action|sharedUser' | head -80; dumpsys package com.szchoiceway.providers.settings | grep -iE 'Provider|authority|sharedUser' | head -20"
-  },
-  {
-   "id": "e4",
-   "do": "adb",
-   "cmd": "logcat -d -t 1500 2>&1 | grep -iE 'szchoice|canbus|can_|mcu|zxw|carinfo|CanBus' | tail -200"
-  },
-  {
-   "id": "e5",
-   "do": "adb",
-   "cmd": "dumpsys activity services | grep -iE 'szchoice|canbus' | head -40; ps -A | grep -iE 'szchoice|can|mcu|zxw' "
+   "id": "f3",
+   "do": "app",
+   "cmd": "content query --uri content://com.szchoiceway.providers.settings 2>&1 | head -50; content query --uri content://settings/system 2>&1 | grep -iE 'can|car|zxw|mcu|speed|rpm|fuel|door|temp' | head -80"
   }
  ]
 }
