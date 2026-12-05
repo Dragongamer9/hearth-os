@@ -146,6 +146,8 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                             Triple(text, g.words, saved)
                         }
                         heard = text; heardWords = words; heardFile = file; listening = null
+                        app.lastListen.value = text
+                        dev.hearthos.truck.data.TruckLog.log("listened to the CAN box on $path: $words")
                     }
                 }
                 Pill("Send the recording", enabled = heard != null && listening == null, modifier = Modifier.weight(1f)) {

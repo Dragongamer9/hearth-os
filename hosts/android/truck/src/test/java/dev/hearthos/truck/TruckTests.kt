@@ -254,3 +254,18 @@ class CanListenTest {
         assertEquals(2, g.messages)
     }
 }
+
+class TruckLogTest {
+    @Test fun theReportIsAHearthLogTheServiceTakesWithTheCanBoxPartsAndKeepsItsHeadWhenTrimmed() {
+        // The owner, Dec 5: report logs like Hearth OS does. The bug-report service only takes text starting
+        // "Hearth logs"; the head unit and CAN box parts stay when a long log is cut to its newest lines.
+        val r = dev.hearthos.truck.data.TruckLog.report("1.18.1", "VIKNAN test · Android 14", listOf("The CAN box" to "Serial lines: /dev/ttyS3 readable"))
+        assertTrue(r.startsWith("Hearth logs · ") && r.contains("Hearth Truck 1.18.1 (truck)"))
+        assertTrue(r.contains("===== The CAN box =====") && r.contains("/dev/ttyS3"))
+        val long = r + "x".repeat(10) + "\n" + (1..20000).joinToString("\n") { "line $it" }
+        val cut = dev.hearthos.truck.data.TruckLog.trimForSending(long, 50_000)
+        assertTrue(cut.length <= 50_000)
+        assertTrue(cut.startsWith("Hearth logs") && cut.contains("/dev/ttyS3") && cut.contains("older lines left out") && cut.endsWith("line 20000"))
+        assertEquals("What%E2%80%99s up", dev.hearthos.truck.data.TruckLog.headerNote("What’s up"))
+    }
+}

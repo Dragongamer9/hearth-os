@@ -70,8 +70,25 @@ class TruckApp : Application() {
     private var tts: TextToSpeech? = null
     private val spoken = mutableSetOf<String>()
 
+    /** The last "Listen to the CAN box" recording (for the logs). */
+    val lastListen = MutableStateFlow<String?>(null)
+
+    /** The report "Send logs" sends: the head unit, the CAN box, the last recording, and the log. */
+    fun logReport(): String {
+        val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · board ${android.os.Build.BOARD} · ${android.os.Build.HARDWARE}"
+        val extra = buildList {
+            canFound.value?.let { add("The CAN box" to CanProbe.report(it, TruckData.readings.value, "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", android.os.Build.VERSION.RELEASE, CanProbe.carApps(packageManager))) }
+            lastListen.value?.let { add("The last CAN box recording" to it.take(200_000)) }
+            add("Data sources" to dev.hearthos.truck.data.READING_NAMES.joinToString("\n") { (k, w) -> "$w: ${TruckData.readings.value.from[k]?.words ?: "not read yet"}" })
+        }
+        return dev.hearthos.truck.data.TruckLog.report(BuildConfig.VERSION_NAME, device, extra)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        dev.hearthos.truck.data.TruckLog.init(java.io.File(filesDir, "logs"))
+        dev.hearthos.truck.data.TruckLog.catchCrashes()
+        dev.hearthos.truck.data.TruckLog.log("Hearth Truck ${BuildConfig.VERSION_NAME} started on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         settings = SettingsStore(filesDir)
         logbook = Logbook(filesDir)
         obd = ObdLink(scope)
@@ -79,7 +96,12 @@ class TruckApp : Application() {
         laptop = dev.hearthos.truck.stream.Laptop(this)
         updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
-        scope.launch(Dispatchers.IO) { canFound.value = runCatching { CanProbe.look() }.getOrNull() }
+        scope.launch(Dispatchers.IO) {
+            canFound.value = runCatching { CanProbe.look() }.onFailure { dev.hearthos.truck.data.TruckLog.log("CAN box look failed: ${it.message}") }.getOrNull()
+            canFound.value?.let { f -> dev.hearthos.truck.data.TruckLog.log("CAN box: ${f.words}; lines ${f.ports.joinToString { p -> "${p.path}${if (p.readable) "" else " (locked)"}" }}; settings ${f.properties.size}") }
+        }
+        // The OBD-II link's ups and downs go in the log.
+        scope.launch { obd.state.collect { dev.hearthos.truck.data.TruckLog.log("OBD-II: ${it.words}") } }
         // The trip, and spoken warnings, follow the readings.
         scope.launch {
             TruckData.readings.collect { r ->

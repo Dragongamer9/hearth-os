@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import dev.hearthos.truck.BuildConfig
 import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.TruckSettings
+import dev.hearthos.truck.data.TruckLog
 import dev.hearthos.truck.ui.Card
 import dev.hearthos.truck.ui.Cols
 import dev.hearthos.truck.ui.LOOKS
@@ -49,6 +50,10 @@ import dev.hearthos.truck.ui.Toggle
 import dev.hearthos.truck.ui.Words
 import dev.hearthos.truck.update.UpdateState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 
 /** Paint colours GM offered on the 2020 2500 HD (the owner's is Summit White). */
 val PAINTS = listOf(
@@ -166,6 +171,32 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
             (up as? UpdateState.Available)?.release?.notes?.takeIf { it.isNotBlank() }?.let { Label(it.take(600), l.soft, 13.sp) }
+        }
+
+        // Help & logs: the same "Send logs to the developer" as Hearth OS (the report lands in hearth-logs, with a code).
+        var note by remember { mutableStateOf("") }
+        var sending by remember { mutableStateOf(false) }
+        var sent by remember { mutableStateOf<String?>(null) }
+        var sendFailed by remember { mutableStateOf<String?>(null) }
+        Card(Modifier.fillMaxWidth()) {
+            Label("Help & logs")
+            Words("Send logs to the developer", 15.sp)
+            Label("Sends Hearth Truck's log, what it found of the CAN box and the last recording. No places, trips or accounts.", l.soft, 13.sp)
+            OutlinedTextField(note, { note = it.take(500) }, label = { Text("What happened? (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            Cols {
+                Pill(if (sending) "Sending…" else if (sendFailed != null) "Try again" else "Send logs", ember = true, enabled = !sending, modifier = Modifier.weight(1f)) {
+                    sending = true
+                    sendFailed = null
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { TruckLog.send(app.logReport(), BuildConfig.VERSION_NAME, note) } }
+                        sending = false
+                        r.onSuccess { code -> sent = code; note = ""; TruckLog.log("logs sent: $code") }
+                        r.onFailure { e -> sendFailed = e.message ?: "Sending didn't work. Check the internet connection and try again." }
+                    }
+                }
+            }
+            sent?.let { Words("Sent. Your code is $it: tell Claude this code.", 14.sp, l.good) }
+            sendFailed?.let { Label(it, l.warn, 13.sp) }
         }
 
         Card(Modifier.fillMaxWidth()) {
