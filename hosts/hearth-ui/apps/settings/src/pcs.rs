@@ -530,7 +530,7 @@ pub fn updates_rows(a: &App) -> Vec<Element<'_, Msg>> {
                 "error" => chip(&p, "Didn't update", 1),
                 _ => row![
                     t1(match st { "downloading" => "Downloading", "installing" => "Installing", _ => "Waiting" }, 13.0, p.muted),
-                    container(ui::bar(vec![(((pct / 100.0) as f32).clamp(0.0, 1.0), p.accent)], Pal::mix(p.panel, p.text, 0.12), 6.0, 3.0)).width(Length::Fixed(160.0)).into(),
+                    Element::from(container(ui::bar(vec![(((pct / 100.0) as f32).clamp(0.0, 1.0), p.accent)], Pal::mix(p.panel, p.text, 0.12), 6.0, 3.0)).width(Length::Fixed(160.0))),
                     t1(format!("{pct:.0}%"), 13.0, p.text)
                 ]
                 .spacing(12.0)

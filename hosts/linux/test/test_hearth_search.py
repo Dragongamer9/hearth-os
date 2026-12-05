@@ -35,7 +35,8 @@ class Index(unittest.TestCase):
         h = pathlib.Path(self.tmp.name)
         self.home = h
         self.env = dict(os.environ, HOME=str(h), XDG_CONFIG_HOME=str(h / '.config'), XDG_DATA_HOME=str(h / '.local/share'),
-                        XDG_CACHE_HOME=str(h / '.cache'), HEARTH_INPUT='')
+                        XDG_CACHE_HOME=str(h / '.cache'), XDG_STATE_HOME=str(h / '.local/state'), HEARTH_INPUT='')
+        # (XDG_STATE_HOME too: other tests in the same run set it in os.environ, and the events log follows it)
         for d in ('Documents/Taxes', 'Music', '.secret', 'node_modules', 'Games/steamapps', 'Private', '.cache'):
             (h / d).mkdir(parents=True, exist_ok=True)
         (h / 'Documents/report.txt').write_text('the quarterly budget numbers')
