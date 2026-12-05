@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 122,
+  "serial": 123,
   "apps": [
     {
       "id": "command-center",
@@ -461,14 +461,15 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.4",
+        "version": "1.18.5",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.4/hearth-store-app-1.18.4.tar.gz",
-        "sha256": "2d1dd73ceb867d196e7c7352f07b0ef243d7c9270c04a1f3c0e0beb0306f2809",
-        "size": 8139372,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.5/hearth-store-app-1.18.5.tar.gz",
+        "sha256": "29c7a4fd7763ef3988a2a1b091578d828759770106a2e889b0bf723c913a0117",
+        "size": 8138507,
         "notes": [
-          "The new Hearth Store: one store for everything. Hearth apps, Flatpaks from Flathub and AppImages from AppImageHub in one search; a Flatpak section by category showing what each app can reach; an AppImage section that checks each download, keeps it in Applications and adds it to your apps and Game Mode; every update in Library; Flatpak and AppImage files and links open in the Store"
+          "Hearth Link's update from the Store is the one that runs now (it kept starting the built-in one): it restarts once by itself, never the PC",
+          "PC Remote Play then finds your PCs over Tailscale with no PIN"
         ]
       },
       "open": "hearth-store-app"
