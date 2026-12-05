@@ -134,6 +134,7 @@ pub fn install_channel(p: &Part, test: bool) -> Result<Option<u64>, String> {
         return Ok(None);
     }
     helper_run(&["install", &p.id, &p.version, &p.url, &p.sha256, &p.os, &p.path])?;
+    restart_service_part(&p.id);
     if p.id == "mantel" || p.id == "mantel-rust" {
         let t0 = std::time::Instant::now();
         restart_mantel();
@@ -161,6 +162,7 @@ fn came_back(t0: std::time::Instant) -> Option<u64> {
 /// Back to the built-in one for good (the copy goes to the Trash).
 pub fn remove(id: &str) -> Result<(), String> {
     helper_run(&["remove", id])?;
+    restart_service_part(id);
     if id == "mantel" || id == "mantel-rust" {
         restart_mantel();
     }
@@ -428,6 +430,87 @@ pub fn store_offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'
     (fits(&p.os, hearth) && h.version != p.version && (crate::newer(&p.version, &h.version) || !fits(&h.os, hearth))).then_some(p)
 }
 
+// ------------------------------------------------------------------ parts a background service runs (Hearth Link)
+/// Parts that a systemd user service starts: (id, unit, the built-in command). The image's unit starts the built-in
+/// program directly, so without this the Store's copy was installed and never ran (the owner, Dec 5, 2026: Hearth Link
+/// 1.18.4 from the Store while 1.18.0 kept running, so PC Remote Play couldn't find his Nvidia PC). Hearth Store adds a
+/// drop-in to your own systemd folder (no password, nothing on the system) that starts the Store's copy the way every
+/// app's start does (hearth-part: the built-in one whenever the copy is missing, wasn't made for this Hearth OS or
+/// failed), then restarts only that service. hosts/linux/test/test_store_parts.py fails a service part missing here.
+pub const SERVICE_PARTS: &[(&str, &str, &str)] = &[("hearth-link", "hearth-link.service", "/usr/bin/hearth-link serve")];
+
+fn user_units() -> PathBuf {
+    if let Some(d) = std::env::var_os("HEARTH_SYSTEMD_USER") {
+        return PathBuf::from(d);
+    }
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("systemd/user")
+}
+
+/// The drop-in's file for a service.
+pub fn dropin_path(unit: &str) -> PathBuf {
+    user_units().join(format!("{unit}.d")).join("hearth-store-copy.conf")
+}
+
+/// The drop-in: the Store's copy through hearth-part when one is installed and the helper is there, else the built-in
+/// command, exactly as before (red flag 2: Hearth Link always starts).
+pub fn dropin_text(id: &str, builtin: &str) -> String {
+    let (prog, args) = builtin.split_once(' ').unwrap_or((builtin, ""));
+    format!(
+        "# Hearth Store: start the Store's copy of {id} when one is installed (hearth-part chooses it, or the built-in one\n\
+         # when it's missing, not made for this Hearth OS or failed to start); otherwise the built-in one, as before.\n\
+         [Service]\n\
+         ExecStart=\n\
+         ExecStart=/bin/sh -c 'if [ -e \"%h/.local/share/hearth/parts/{id}/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ]; then exec /usr/libexec/hearth/hearth-part run {id} {prog} {args}; fi; exec {builtin}'\n"
+    )
+}
+
+fn systemctl(args: &[&str]) {
+    let _ = std::process::Command::new("systemctl").arg("--user").args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+}
+
+/// Writes the drop-in when it's missing or different (in one step: a temporary file, then a rename). True when it changed.
+pub fn write_dropin(id: &str, unit: &str, builtin: &str) -> std::io::Result<bool> {
+    let path = dropin_path(unit);
+    let text = dropin_text(id, builtin);
+    if std::fs::read_to_string(&path).map(|t| t == text).unwrap_or(false) {
+        return Ok(false);
+    }
+    let dir = path.parent().unwrap_or(std::path::Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(".hearth-store-copy.conf.tmp");
+    std::fs::write(&tmp, &text)?;
+    std::fs::rename(&tmp, &path)?;
+    Ok(true)
+}
+
+/// Every service part with a Store copy starts that copy: the drop-in is put in place and, when it was new or changed,
+/// the service restarts once (only that service, never the PC). Runs whenever the Store starts (its window and the
+/// daily check), so a copy installed before this fix is used too. Gives the parts it restarted.
+pub fn use_store_copies() -> Vec<&'static str> {
+    let mut done = Vec::new();
+    for (id, unit, builtin) in SERVICE_PARTS {
+        if have(id).is_none() {
+            continue;
+        }
+        if let Ok(true) = write_dropin(id, unit, builtin) {
+            systemctl(&["daemon-reload"]);
+            systemctl(&["try-restart", unit]);
+            done.push(*id);
+        }
+    }
+    done
+}
+
+/// After installing or removing a service part: its drop-in, then the service restarts to use what's there now.
+fn restart_service_part(id: &str) {
+    if let Some((id, unit, builtin)) = SERVICE_PARTS.iter().find(|(p, _, _)| *p == id) {
+        if let Ok(true) = write_dropin(id, unit, builtin) {
+            systemctl(&["daemon-reload"]);
+        }
+        systemctl(&["try-restart", unit]);
+    }
+}
+
 fn restart_mantel() {
     // Only Mantel's own shell (quickshell -p …/shell), only yours; the session's loop starts it again right away.
     let uid = unsafe { libc::getuid() }.to_string();
@@ -439,6 +522,25 @@ fn restart_mantel() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hearth_links_service_starts_the_stores_copy_and_falls_back_to_the_built_in_one() {
+        // The owner's Dec 5 bug: Hearth Link 1.18.4 installed from the Store, 1.18.0 still running.
+        let t = dropin_text("hearth-link", "/usr/bin/hearth-link serve");
+        assert!(t.contains("ExecStart=\nExecStart=/bin/sh -c '"), "the image's command is replaced, not added to: {t}");
+        assert!(t.contains("exec /usr/libexec/hearth/hearth-part run hearth-link /usr/bin/hearth-link serve;"));
+        assert!(t.trim_end().ends_with("exec /usr/bin/hearth-link serve'"), "the built-in one when there's no copy or helper");
+        assert!(t.contains("%h/.local/share/hearth/parts/hearth-link/part.json"));
+        let line = t.lines().last().unwrap();
+        assert_eq!(line.matches('\'').count(), 2, "one quoted shell line: {line}");
+        let dir = std::env::temp_dir().join(format!("hearth-store-units-{}", std::process::id()));
+        std::env::set_var("HEARTH_SYSTEMD_USER", &dir);
+        assert!(write_dropin("hearth-link", "hearth-link.service", "/usr/bin/hearth-link serve").unwrap(), "new: written");
+        assert!(!write_dropin("hearth-link", "hearth-link.service", "/usr/bin/hearth-link serve").unwrap(), "the same: left alone (no restart every time the Store opens)");
+        assert_eq!(std::fs::read_to_string(dir.join("hearth-link.service.d/hearth-store-copy.conf")).unwrap(), t);
+        std::env::remove_var("HEARTH_SYSTEMD_USER");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn part(v: &str, os: &str) -> Part {
         Part { id: "hearth-files-app".into(), version: v.into(), os: os.into(), path: "hearth-files-app".into(), url: "https://x/y".into(), sha256: "0".repeat(64), size: 1, notes: vec![], missing: vec![], system: false }

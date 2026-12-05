@@ -1958,6 +1958,12 @@ fn main() -> iced::Result {
     ) {
         return Ok(());
     }
+    // A service part's Store copy (Hearth Link) is what runs, also for copies installed before this fix.
+    if paths::fixture().is_none() {
+        for id in parts::use_store_copies() {
+            println!("hearth-store: {id} now starts the Hearth Store's copy (restarted once)");
+        }
+    }
     if app::flag("--check") {
         std::process::exit(check::daily());
     }
