@@ -257,12 +257,19 @@ pub fn same_host(a: &str, b: &str) -> bool {
 /// a moonlight pin": his Nvidia PC was picked under its Tailscale name before Hearth Link had answered for it).
 pub fn hearth_link_id_for(ts_addr: &str) -> Option<String> {
     let s = status().ok()?;
-    s.devices.iter().filter(|d| !d.id.starts_with("ts:") && d.relation == "mine" && (d.kind == "pc" || d.kind.is_empty())).find_map(|d| {
-        if same_name(&d.name, ts_addr.split('.').next().unwrap_or("")) {
-            return Some(d.id.clone());
-        }
-        let r = remote(&d.id).ok()?;
-        same_host(&r.host, ts_addr).then(|| d.id.clone())
+    // The Tailscale name's addresses too (MagicDNS), for a PC whose remote play gives its number instead of its name.
+    let ips: Vec<std::net::IpAddr> = std::net::ToSocketAddrs::to_socket_addrs(&(ts_addr.trim_end_matches('.'), 47989u16)).map(|a| a.map(|x| x.ip()).collect()).unwrap_or_default();
+    let mine = |d: &&Device| !d.id.starts_with("ts:") && d.relation == "mine";
+    // Its name first (no network), then what each of your PCs' remote play says its address is.
+    if let Some(d) = s.devices.iter().filter(mine).find(|d| same_name(&d.name, ts_addr.split('.').next().unwrap_or(""))) {
+        return Some(d.id.clone());
+    }
+    s.devices.iter().filter(mine).find_map(|d| {
+        let v = call("peer.remote", json!({"id": d.id}), 25).ok()?;
+        let named = ["host", "name", "ip"].iter().filter_map(|k| v[*k].as_str()).any(|a| {
+            same_host(a, ts_addr) || a.parse::<std::net::IpAddr>().is_ok_and(|ip| ips.contains(&ip))
+        });
+        named.then(|| d.id.clone())
     })
 }
 
