@@ -125,7 +125,7 @@ class SafeFileTest {
 class TripTest {
     @Test fun meterAddsMilesAndGallons() {
         val m = TripMeter()
-        m.step(0, 60.0, 6.0); m.step(10_000, 60.0, 6.0) // 10 s at 60 mph
+        m.step(1_000, 60.0, 6.0); m.step(11_000, 60.0, 6.0) // 10 s at 60 mph
         assertEquals(60.0 * 10 / 3600, m.current().miles, 1e-6)
         assertEquals(6.0 * 10 / 3600, m.current().gallons, 1e-6)
     }

@@ -71,7 +71,7 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle --no-daemon --stacktrace :truck:testDebugUnitTest 2>&1 | tee test.log; then
-            grep -E '^e: ' test.log | sed 's#^e: file://[^ ]*/truck/src/main/java/dev/[^/]*/truck/#e: #' | head -30 | while read -r line; do echo "::error title=Kotlin::$line"; done
+            grep -E '^e: ' test.log | sed 's#^e: file://[^ ]*/truck/src/main/java/dev/[^/]*/truck/#e: #' | head -30 | while read -r line; do echo "::error title=Kotlin::$line"; done || true
             grep -q '^e: ' test.log || echo "::error title=Hearth Truck tests::$( (grep -E -A8 'FAILED|What went wrong|AssertionError' test.log | head -40; echo ===; tail -25 test.log) | tr '\n' '|' | cut -c1-3900)"
             python3 truck/tools/test-annotations.py truck/build/test-results/testDebugUnitTest || true
             exit 1
@@ -85,7 +85,7 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle --no-daemon --stacktrace :truck:assembleDebug :truck:assembleRelease 2>&1 | tee build.log; then
-            grep -E '^e: ' build.log | head -30 | while read -r line; do echo "::error title=Kotlin::$line"; done
+            grep -E '^e: ' build.log | head -30 | while read -r line; do echo "::error title=Kotlin::$line"; done || true
             echo "::error title=Hearth Truck build failed::$( (grep -E -A8 'error:|FAILED|What went wrong' build.log | head -40; echo ===; tail -25 build.log) | tr '\n' '|' | cut -c1-3900)"
             exit 1
           fi
