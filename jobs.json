@@ -1,12 +1,9 @@
 {
  "jobs": [
-  {"id": "t1", "do": "say", "text": "Got your report. That page only checks the locked serial lines, so it can't see the truck yet. The real data goes through the radio's own CAN app (com.szchoiceway.canbus), which sends it to the stock dashboard. With test 30 I'm listening in on that now, engine running. Give it about a minute."},
-  {"id": "t2", "do": "adb", "cmd": "dumpsys package dev.hearthos.truck | grep -E 'versionName|versionCode' | head -2"},
-  {"id": "t3", "do": "broadcast", "action": "com.szchoiceway.canbus.action.ACTION_REQUEST_CANBUS_INFO"},
-  {"id": "t4", "do": "broadcast", "action": "com.szchoiceway.eventcenter.ACTION_REQUEST_DASHBOARD_INFOR_EVT"},
-  {"id": "t5", "do": "listen", "seconds": 20, "actions": ["com.szchoiceway.canbus.action.BASIC_INFO_CHANGE", "com.szchoiceway.canbus.action.CAR_INFO_CHANGE", "com.szchoiceway.eventcenter.ACTION_DASHBOARD_INFOR_EVT", "com.szchoiceway.canbus.action.DOOR_INFO_CHANGE", "com.szchoiceway.canbus.action.AIR_INFO_CHANGE"]},
-  {"id": "t6", "do": "query", "uri": "content://com.szchoiceway.eventcenter.SysVarProvider/SysVar"},
-  {"id": "t7", "do": "adb", "cmd": "logcat -d -t 3000 2>&1 | grep -iE 'szchoice|canbus|BASIC_INFO|dashboard' | tail -150"},
-  {"id": "t8", "do": "adb", "cmd": "dumpsys activity broadcasts 2>&1 | grep -iE 'szchoiceway' | sort | uniq -c | sort -rn | head -60"}
+  {"id": "u1", "do": "say", "text": "Found it: the radio passes the truck's data around as com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_INFO (about 30 times while I watched). I'm listening for 30 seconds now. While I do, please open and close a door and tap the brake so I can see what changes."},
+  {"id": "u2", "do": "wait", "ms": 8000},
+  {"id": "u3", "do": "listen", "seconds": 30, "actions": ["com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_INFO", "com.szchoiceway.zxw3d.SEND_TO_MSG", "com.szchoiceway.eventcenter.EventUtils.VALID_MODE_INFOR_CHANGE", "com.choiceway.canbus.carairstruct", "com.szchoiceway.eventcenter.ZXW_MESSAGE_TO_ICCOMMUNICATION"]},
+  {"id": "u4", "do": "adb", "cmd": "logcat -d -t 4000 2>&1 | grep -iE 'BaseCan|MCU_CAR_CAN|CanInfo|SetSpeed|Rpm|door|eventcenter' | grep -v LogHelps | tail -120"},
+  {"id": "u5", "do": "adb", "cmd": "dumpsys activity broadcasts history 2>&1 | grep -A3 'MCU_CAR_CAN_INFO' | head -60"}
  ]
 }
