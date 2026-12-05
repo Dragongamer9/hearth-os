@@ -24,4 +24,8 @@ fn your_own_pc_under_its_tailscale_name_gets_the_pin_over_hearth_link() {
     assert_eq!(link::hearth_link_id_for("nvidia-pc.tail0e2082.ts.net").as_deref(), Some("pc1"), "by its Hearth Link name");
     assert_eq!(link::hearth_link_id_for("dads-pc.tail0e2082.ts.net"), None, "a family member's PC isn't yours: its PIN is still shown to type there");
     assert_eq!(link::hearth_link_id_for("someone-else.tail0e2082.ts.net"), None, "a PC Hearth Link doesn't know");
+    // Only a family member's PC may ever show a PIN; your own never do.
+    assert_eq!(link::relation_of("dad1").as_deref(), Some("family"));
+    assert_eq!(link::relation_of("pc1").as_deref(), Some("mine"));
+    assert_eq!(link::relation_of("ts:chris-hearth.tail0e2082.ts.net"), None, "a Tailscale-only entry is one of yours (never family)");
 }

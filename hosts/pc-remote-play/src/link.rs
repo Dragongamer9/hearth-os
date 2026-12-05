@@ -273,6 +273,11 @@ pub fn hearth_link_id_for(ts_addr: &str) -> Option<String> {
     })
 }
 
+/// How Hearth Link knows a device: "mine", "family" or "friend" (None when it doesn't know it).
+pub fn relation_of(id: &str) -> Option<String> {
+    status().ok()?.devices.into_iter().find(|d| d.id == id).map(|d| d.relation)
+}
+
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
 pub fn send_pin(id: &str, pin: &str, from: &str) -> Result<(), String> {
     call("peer.remote.pin", json!({"id": id, "pin": pin, "name": from}), 35).map(|_| ())
