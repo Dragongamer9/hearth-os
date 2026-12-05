@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 123,
+  "serial": 124,
   "apps": [
     {
       "id": "command-center",
@@ -1581,16 +1581,16 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.5/hearth-pc-remote-play-1.18.5.tar.gz",
-        "sha256": "811983f8f13ff4fbd1fd7f794de64253a00cd32f1a6dcdda994b69267f8c5415",
-        "size": 9613785,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.6/hearth-pc-remote-play-1.18.6.tar.gz",
+        "sha256": "413d6d3721188f536b1caf4da02cfe33a0c0b2bc4585442161b381f009c65c52",
+        "size": 9634938,
         "notes": [
-          "No PIN for your own PCs, ever: picking your PC by its Tailscale name now finds it through Hearth Link, so the PIN is passed for you",
-          "If a PC can't be reached it says what to check, with Try again (no PIN shown)",
-          "Only a family member's PC that won't take it through Hearth Link shows a PIN"
+          "An older Hearth Link is said at once, with Open Hearth Store, instead of a long Finding",
+          "The step that failed is on the check list (never all green under one needs you)",
+          "A on that page does that step's own fix"
         ]
       },
       "group": "apps",
