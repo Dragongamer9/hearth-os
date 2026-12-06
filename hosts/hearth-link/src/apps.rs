@@ -9,6 +9,7 @@
 use crate::node::Node;
 use serde_json::{json, Value};
 use std::io::BufRead;
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -56,9 +57,11 @@ fn busy() -> bool { crate::lock(status())["state"] == "running" }
 
 /// Starts Update all here (when it isn't already going): the status as it is now.
 pub fn start_here() -> Value {
-    if busy() { return crate::lock(status()).clone(); }
+    // (Also while one that was stopped is still closing: its reader would take the new one for its own.)
+    if busy() || crate::lock(child()).is_some() { return crate::lock(status()).clone(); }
     let cmd = update_cmd();
-    let spawned = Command::new(&cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+    // Its own process group: Stop reaches the Store itself, not only the helper that started it.
+    let spawned = Command::new(&cmd[0]).process_group(0).args(&cmd[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     match spawned {
         Ok(mut c) => {
             let out = c.stdout.take();
@@ -87,7 +90,12 @@ pub fn status_here() -> Value { crate::lock(status()).clone() }
 
 /// Stop: the app being updated finishes or is left as it was (hearth-part puts a copy in place in one step).
 pub fn cancel_here() -> Value {
-    if let Some(c) = crate::lock(child()).as_mut() { let _ = c.kill(); }
+    // The whole group, and asked rather than killed: stopping only hearth-part left the Store updating while this
+    // said stopped (the review of Dec 5, 2026).
+    if let Some(c) = crate::lock(child()).as_ref() {
+        // SAFETY: a signal to the process group the update was started as the leader of.
+        unsafe { libc::kill(-(c.id() as i32), libc::SIGTERM); }
+    }
     let mut st = crate::lock(status());
     if st["state"] == "running" { st["state"] = json!("stopped"); }
     st.clone()
@@ -197,5 +205,18 @@ mod tests {
         assert!(st["state"] == "running" || st["state"] == "done");
         for _ in 0..50 { if status_here()["state"] != "running" { break; } std::thread::sleep(Duration::from_millis(50)); }
         assert_eq!(status_here()["state"], "done");
+        for _ in 0..50 { if crate::lock(child()).is_none() { break; } std::thread::sleep(Duration::from_millis(50)); }
+        // Stop stops what was started, and what that started (a script standing in for hearth-part and the Store).
+        let mark = std::env::temp_dir().join(format!("hl-apps-stop-{}", std::process::id()));
+        let script = std::env::temp_dir().join(format!("hl-apps-stop-{}.sh", std::process::id()));
+        std::fs::write(&script, format!("sleep 2 && touch {} &\nwait\n", mark.display())).unwrap();
+        std::env::set_var("HEARTH_LINK_APPS_CMD", format!("sh {}", script.display()));
+        assert_eq!(start_here()["state"], "running");
+        assert_eq!(cancel_here()["state"], "stopped");
+        for _ in 0..100 { if crate::lock(child()).is_none() { break; } std::thread::sleep(Duration::from_millis(50)); }
+        assert!(crate::lock(child()).is_none(), "it closed");
+        std::thread::sleep(Duration::from_millis(2500));
+        assert!(!mark.exists(), "what it started went on after Stop");
+        let _ = std::fs::remove_file(&script);
     }
 }

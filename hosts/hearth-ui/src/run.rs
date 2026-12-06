@@ -68,10 +68,14 @@ pub struct Done {
     pub ok: bool,
     pub undo: bool,
     pub why: String,
+    /// The change's own number in that PC's change history: Undo puts back this one and no other.
+    pub undo_id: Option<u64>,
 }
 static LAST_DONE: std::sync::Mutex<Option<Done>> = std::sync::Mutex::new(None);
 thread_local! {
     static UNDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The change-history helper a change went through (`python3 <helper>`), to ask it which change that was.
+    static HIST: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     static FAILED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
@@ -124,6 +128,7 @@ pub fn changing<R>(what: &str, f: impl FnOnce() -> R) -> R {
     let remote = target().is_some() && !what.is_empty();
     WHAT.with(|w| *w.borrow_mut() = what.to_string());
     UNDO.with(|u| u.set(false));
+    HIST.with(|h| h.borrow_mut().clear());
     FAILED.with(|x| x.borrow_mut().clear());
     let row = if remote { ROW_SOURCE.get().and_then(|f| f()).unwrap_or_default() } else { String::new() };
     if remote {
@@ -135,7 +140,17 @@ pub fn changing<R>(what: &str, f: impl FnOnce() -> R) -> R {
         *PENDING.lock().unwrap_or_else(|p| p.into_inner()) = None;
         let why = FAILED.with(|x| x.borrow().clone());
         *ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner()) = Some(RowNote { row, what: what.to_string(), at: now_ms(), pending: false, ok: why.is_empty() });
-        *LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Done { what: what.to_string(), at: now_ms(), ok: why.is_empty(), undo: UNDO.with(|u| u.get()), why });
+        // Which change it was, asked at once (Undo used to look up "the newest change" only when pressed, so a
+        // change made on that PC in between was the one put back). Undo is offered only when this is known.
+        WHAT.with(|w| w.borrow_mut().clear());
+        let helper = HIST.with(|h| h.borrow().clone());
+        let undo_id = if why.is_empty() && UNDO.with(|u| u.get()) && helper.len() == 2 {
+            let o = blocking_here(&wrap(&[helper[0].clone(), helper[1].clone(), "history".into(), "1".into()], false));
+            if o.ok { newest_change(&o.out) } else { None }
+        } else {
+            None
+        };
+        *LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Done { what: what.to_string(), at: now_ms(), ok: why.is_empty(), undo: undo_id.is_some(), why, undo_id });
     }
     WHAT.with(|w| w.borrow_mut().clear());
     r
@@ -146,11 +161,99 @@ pub fn note_result(cmd: &[String], o: &Output) {
     if WHAT.with(|w| w.borrow().is_empty()) {
         return;
     }
-    if cmd.iter().any(|w| w == "--history") {
+    if cmd.iter().any(|w| w == "--history") && o.ok {
         UNDO.with(|u| u.set(true));
+        if let Some(helper) = cmd.iter().find(|w| w.ends_with("hearth_settings_io.py")) {
+            HIST.with(|h| *h.borrow_mut() = vec!["python3".to_string(), helper.clone()]);
+        }
     }
     if !o.ok {
         FAILED.with(|x| *x.borrow_mut() = o.why());
+    }
+}
+
+/// The newest change's number in `history 1`'s answer (a list, or {"changes": [...]}).
+pub fn newest_change(out: &str) -> Option<u64> {
+    let v: Value = serde_json::from_str(out.trim()).ok()?;
+    let list = if v.is_array() { &v } else { &v["changes"] };
+    list.get(0)?.get("id")?.as_u64()
+}
+
+/// What a program a page runs does, told from the program itself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Kind {
+    /// It only reads: on a picked PC its answer is kept, and shown again while that PC is asleep.
+    Read,
+    /// It changes something: never answered from what was kept; on a picked PC it's a change with its row's words.
+    Change,
+    /// Can't tell: run as it is, and never answered from what was kept.
+    Unknown,
+}
+
+const READ_SUBS: &[&str] = &["status", "get", "list", "show", "info", "read", "current", "outputs", "input", "pointer", "keyboard",
+    "keyboard-layouts", "shortcuts", "details", "devices", "search", "history", "state", "check", "lists", "files", "page", "pages"];
+const CHANGE_SUBS: &[&str] = &["set", "merge", "write", "add", "remove", "delete", "apply", "enable", "disable", "undo", "connect", "disconnect",
+    "forget", "pair", "unpair", "trust", "rename", "reset", "toggle", "install", "uninstall", "save", "restore", "allow", "deny", "block",
+    "unblock", "on", "off", "conf-set", "conf-strip", "create", "clear"];
+const READ_PROGS: &[&str] = &["cat", "kreadconfig6", "kreadconfig5", "ls", "stat", "test", "which", "id", "uname", "lsblk", "lspci", "lsusb",
+    "wpctl", "pactl", "nmcli", "bluetoothctl", "tailscale", "hostnamectl", "localectl", "timedatectl", "upower"];
+// (Looking for networks or devices again isn't a change: a page does it by itself while it's open.)
+const CHANGE_VERBS: &[&str] = &["set", "set-default", "set-volume", "set-mute", "set-sink-volume", "set-sink-mute", "set-source-volume",
+    "set-source-mute", "set-default-sink", "set-default-source", "modify", "up", "down", "connect", "disconnect", "remove", "delete", "add",
+    "pair", "trust", "untrust", "block", "unblock", "power", "on", "off", "import",
+    "login", "logout", "switch", "set-hostname", "set-timezone", "set-locale", "set-keymap", "set-x11-keymap", "set-ntp",
+    "set-time", "--set"];
+
+/// Reading, changing or not known (the Settings app's own programs; in doubt, not known). The other PC decides for
+/// itself what a family member's helper may do (Hearth Link's remote_settings.rs): this only decides what may be
+/// answered from what was kept and which rows get "Saved on …".
+pub fn kind_of(cmd: &[String]) -> Kind {
+    fn base(w: &str) -> &str {
+        w.rsplit('/').next().unwrap_or(w)
+    }
+    let mut w: Vec<&str> = cmd.iter().map(String::as_str).collect();
+    loop {
+        match w.first().copied().map(base) {
+            None => return Kind::Unknown,
+            Some("python3") if w.get(1).map(|x| x.starts_with('-')).unwrap_or(true) => return Kind::Unknown,
+            Some("timeout" | "python3" | "nice") => {
+                w.remove(0);
+                while w.first().map(|x| x.starts_with('-') || (!x.is_empty() && x.chars().all(|c| c.is_ascii_digit()))).unwrap_or(false) {
+                    w.remove(0);
+                }
+            }
+            _ => break,
+        }
+    }
+    let prog = base(w[0]);
+    let sub = w.get(1).copied().unwrap_or("");
+    if prog == "pkexec" {
+        return Kind::Change;
+    }
+    if prog == "sh" || prog == "bash" {
+        let script = w.get(2).copied().map(str::trim_start).unwrap_or("");
+        let first = script.split_whitespace().next().unwrap_or("");
+        let reads = ["grep", "cat", "ls", "test", "[", "command", "printf", "echo", "for", "awk", "head", "find", "stat"].contains(&first)
+            && ![">", "rm ", "mv ", "cp ", " -i", "tee ", "-delete", "-exec", "system("].iter().any(|x| script.contains(*x));
+        return if reads { Kind::Read } else { Kind::Unknown };
+    }
+    if READ_PROGS.contains(&prog) {
+        return if w.iter().skip(1).any(|x| CHANGE_VERBS.contains(x)) { Kind::Change } else { Kind::Read };
+    }
+    if READ_SUBS.contains(&sub) || sub.ends_with("-status") || sub.ends_with("-list") || sub.ends_with("-info") || sub.starts_with("get-") || sub.starts_with("list-") || sub.starts_with("show-") {
+        return Kind::Read;
+    }
+    if CHANGE_SUBS.contains(&sub) || sub.starts_with("set-") || sub.ends_with("-set") || sub.ends_with("-on") || sub.ends_with("-off") {
+        return Kind::Change;
+    }
+    Kind::Unknown
+}
+
+/// The words for a change a page didn't put into words itself: its focused row ("change Night light").
+fn row_words() -> String {
+    match ROW_SOURCE.get().and_then(|f| f()).filter(|t| !t.trim().is_empty()) {
+        Some(t) => format!("change {}", t.trim()),
+        None => "change a setting".into(),
     }
 }
 
@@ -333,7 +436,25 @@ pub fn blocking(cmd: &[String]) -> Output {
     }
     if let Some(t) = target() {
         if WHAT.with(|w| w.borrow().is_empty()) {
-            return remote_read(cmd, &t);
+            // Not put into words by its page: told from the program. Only one that only reads is kept and answered
+            // from what was kept while that PC is asleep. A change used to be kept too, so the same change made again
+            // on a PC that had just gone to sleep came back as done (the review of Dec 5, 2026). A change is made
+            // with its row's words, so it shows "Saved on …" and the person at a family member's PC is asked by name.
+            return match kind_of(cmd) {
+                Kind::Read => remote_read(cmd, &t),
+                Kind::Change => changing(&row_words(), || {
+                    let o = blocking_here(&wrap(cmd, false));
+                    note_result(cmd, &o);
+                    o
+                }),
+                Kind::Unknown => {
+                    let o = blocking_here(&wrap(cmd, false));
+                    if o.ok {
+                        STALE.store(0, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    o
+                }
+            };
         }
         let o = blocking_here(&wrap(cmd, false));
         note_result(cmd, &o);
@@ -433,6 +554,37 @@ mod target_tests {
         assert!(!unreachable(&Output { ok: false, code: 1, out: String::new(), err: "permission denied".into() }));
         // One test: the picked PC is shared by the whole app.
         a_change_on_another_pc_is_noted_on_the_row_it_was_made_from();
+    }
+
+    #[test]
+    fn reading_and_changing_are_told_from_the_program() {
+        let k = |x: &[&str]| kind_of(&args(x));
+        assert_eq!(k(&["cat", "/home/chris/.config/nimbus/session.conf"]), Kind::Read);
+        assert_eq!(k(&["python3", "/usr/share/nimbus/desktop/shell/hearth-vnc", "status"]), Kind::Read);
+        assert_eq!(k(&["timeout", "-k", "5", "25", "python3", "/x/hearth-system", "outputs"]), Kind::Read);
+        assert_eq!(k(&["python3", "/x/hearth-link-settings", "ai-status"]), Kind::Read);
+        assert_eq!(k(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]), Kind::Read);
+        assert_eq!(k(&["sh", "-c", "grep -h x file | head -1"]), Kind::Read);
+        // Changes: never answered from what was kept.
+        assert_eq!(k(&["python3", "/x/hearth-vnc", "set", "on", "on"]), Kind::Change);
+        assert_eq!(k(&["python3", "/x/hearth_settings_io.py", "merge", "/h/desktop.json", "{}", "--history"]), Kind::Change);
+        assert_eq!(k(&["python3", "/x/hearth-home-server", "set", "aiOn", "on"]), Kind::Change);
+        assert_eq!(k(&["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "0.50"]), Kind::Change);
+        assert_eq!(k(&["nmcli", "radio", "wifi", "off"]), Kind::Change);
+        assert_eq!(k(&["pkexec", "/usr/libexec/nimbus/hearth-admin", "hostname", "x"]), Kind::Change);
+        assert_eq!(k(&["timeout", "600", "pkexec", "/usr/libexec/nimbus/hearth-admin"]), Kind::Change);
+        // In doubt: not known (run as it is, never answered from what was kept).
+        assert_eq!(k(&["sh", "-c", "echo 1 > /sys/x"]), Kind::Unknown);
+        assert_eq!(k(&["sh", "-c", "id=$(python3 x history 1) && python3 x undo \"$id\""]), Kind::Unknown);
+        assert_eq!(k(&["python3", "-c", "print(1)"]), Kind::Unknown);
+        assert_eq!(k(&["brightnessctl", "-q", "-c", "backlight", "set", "40%"]), Kind::Unknown);
+        assert_eq!(k(&["nimbus", "--send-logs", "x"]), Kind::Unknown);
+        assert_eq!(k(&[]), Kind::Unknown);
+        // The change Undo puts back is the one history names, in either shape of its answer.
+        assert_eq!(newest_change("[{\"id\": 41, \"key\": \"mode\"}]"), Some(41));
+        assert_eq!(newest_change("{\"changes\": [{\"id\": 7}]}"), Some(7));
+        assert_eq!(newest_change("[]"), None);
+        assert_eq!(newest_change("not json"), None);
     }
 
     fn a_change_on_another_pc_is_noted_on_the_row_it_was_made_from() {

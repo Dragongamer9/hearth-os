@@ -2009,8 +2009,13 @@ fn main() -> iced::Result {
     }
     // A service part's Store copy (Hearth Link) is what runs, also for copies installed before this fix.
     if paths::fixture().is_none() {
-        for id in parts::use_store_copies() {
-            println!("hearth-store: {id} now starts the Hearth Store's copy (restarted once)");
+        if app::flag("--update-all") {
+            // Started by Hearth Link: never restart it under its own update (and nothing restarts by itself there).
+            parts::use_store_copies_quiet();
+        } else {
+            for id in parts::use_store_copies() {
+                println!("hearth-store: {id} now starts the Hearth Store's copy (restarted once)");
+            }
         }
     }
     if app::flag("--check") {

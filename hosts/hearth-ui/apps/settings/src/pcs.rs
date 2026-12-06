@@ -272,13 +272,19 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             return read();
         }
         M::Undo => {
-            // The newest change in that PC's history, put back (only offered when the change went through it).
+            // This change, by its own number in that PC's change history, and no other: it used to put back whatever
+            // was newest there when Undo was pressed (the review of Dec 5, 2026).
+            let id = a.pcs.toast.as_ref().and_then(|d| d.undo_id);
             a.pcs.toast = None;
-            let io = crate::shared::io_helper();
-            let script = format!("id=$(python3 '{io}' history 1 | python3 -c 'import json,sys; v=json.load(sys.stdin); v=v.get(\"changes\", v) if isinstance(v, dict) else v; print(v[0][\"id\"])') && python3 '{io}' undo \"$id\"");
-            return Task::perform(run::spawn(vec!["sh".into(), "-c".into(), script]), |o| Msg::Pcs(M::Undone(o)));
+            let Some(id) = id else {
+                a.pcs.msg = "Couldn't put it back: that change isn't in that PC's change history. Change the setting back by hand.".into();
+                return Task::none();
+            };
+            return Task::perform(run::spawn(vec!["python3".into(), crate::shared::io_helper(), "undo".into(), id.to_string()]), |o| Msg::Pcs(M::Undone(o)));
         }
         M::Undone(o) => {
+            // (Putting it back isn't a new "Saved on …".)
+            let _ = run::take_done();
             a.pcs.msg = if o.ok { "Put back".into() } else { format!("Couldn't put it back: {}", o.why()) };
             a.sh.desktop = crate::shared::read_desktop();
             let page = a.page;
@@ -483,7 +489,7 @@ pub fn toast(a: &App) -> Option<Element<'_, Msg>> {
         Some(d) => d,
         None => {
             let w = std::env::var("HEARTH_PCS_SAVED").ok().filter(|x| !x.is_empty())?;
-            shown = run::Done { what: w, at: 0, ok: true, undo: true, why: String::new() };
+            shown = run::Done { what: w, at: 0, ok: true, undo: true, why: String::new(), undo_id: None };
             &shown
         }
     };

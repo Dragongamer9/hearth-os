@@ -49,6 +49,7 @@ Release: next
 ## 6. A change made
 - [x] "✓ Saved on <PC>: <what>" with Undo (when it went through the change history) — hosts/hearth-ui/apps/settings/src/pcs.rs: "✓ Saved on {}: {}"
 - [x] "Changed from this laptop just now" under the setting that changed — hosts/hearth-ui/apps/settings/src/pcs.rs: "Changed from this PC just now"
+- [ ] The Saved, Undo, Waiting and Changed words checked on every page of another PC (a page's change gets them when its program is recognised as a change, hosts/hearth-ui/src/run.rs kind_of; one that isn't recognised still changes that PC but says nothing)
 
 ## 7. Update all Hearth apps
 - [x] Updating all Hearth apps: how many done on this PC and your other PCs, nothing restarts by itself, Stop — hosts/hearth-ui/apps/settings/src/pcs.rs: "Updating all Hearth apps"

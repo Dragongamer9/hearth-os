@@ -89,6 +89,76 @@ pub fn what_of(cmd: &[String], said: &str) -> String {
     format!("change a setting ({prog} {sub})").trim().to_string()
 }
 
+fn base(w: &str) -> &str { w.rsplit('/').next().unwrap_or(w) }
+fn no_dots(p: &str) -> bool { !p.split('/').any(|x| x == "..") }
+/// Past `timeout [-k N] N` to the program itself.
+fn past_timeout(cmd: &[String]) -> &[String] {
+    let mut w = cmd;
+    if w.first().map(|x| base(x)) == Some("timeout") {
+        w = &w[1..];
+        while w.first().map(|x| x.starts_with('-') || (!x.is_empty() && x.chars().all(|c| c.is_ascii_digit()))).unwrap_or(false) { w = &w[1..]; }
+    }
+    w
+}
+
+/// For a family member's helper, only these count as looking (everything else asks the person here as a change):
+/// Hearth's own settings files read with cat, one of Mantel's helpers with a reading word, and a few programs that
+/// can only read. Decided on this PC from the program alone: never from what the other PC says it is, and never by
+/// guessing at a script (the review of Dec 5, 2026: `python3 -c`, a bare program, `cat` of any file and `sh -c "find
+/// … -delete"` all counted as looking).
+pub fn strict_read(cmd: &[String], home: &str, shell: &str) -> bool {
+    let w = past_timeout(cmd);
+    let Some(prog) = w.first() else { return false };
+    let args = &w[1..];
+    let system = prog.as_str() == base(prog) || ((prog.starts_with("/usr/bin/") || prog.starts_with("/bin/")) && no_dots(prog));
+    if !system { return false; }
+    let ours = |p: &str| no_dots(p) && (p.starts_with("/usr/share/nimbus/")
+        || (!home.is_empty() && home != "/" && [".config/nimbus/", ".local/share/nimbus/", ".local/state/nimbus/"].iter().any(|d| p.starts_with(&format!("{home}/{d}")))));
+    let first_word = args.iter().find(|a| !a.starts_with('-')).map(String::as_str).unwrap_or("");
+    match base(prog) {
+        "cat" => args.len() == 1 && ours(&args[0]),
+        "python3" => args.len() >= 2 && !shell.is_empty() && shell != "/" && args[0].starts_with(&format!("{shell}/")) && no_dots(&args[0]) && READ_WORDS.contains(&args[1].as_str()),
+        "which" | "id" | "uname" | "lsblk" | "lspci" | "lsusb" | "upower" | "kreadconfig6" | "kreadconfig5" => true,
+        "wpctl" => matches!(args.first().map(String::as_str), Some("status" | "get-volume" | "inspect")),
+        "pactl" => matches!(first_word, "list" | "info") || first_word.starts_with("get-"),
+        "hostnamectl" | "localectl" | "timedatectl" => matches!(first_word, "" | "status" | "show"),
+        _ => false,
+    }
+}
+
+/// What a program is, in this PC's own words, for the person asked to allow it ("hearth-vnc set", "a script").
+pub fn ran(cmd: &[String]) -> String {
+    let mut w: Vec<&str> = cmd.iter().map(String::as_str).collect();
+    loop {
+        match w.first().copied().map(base) {
+            Some("python3") if w.get(1).map(|x| x.starts_with('-')).unwrap_or(true) => return "a script".into(),
+            Some("timeout" | "python3" | "env" | "nice") => {
+                w.remove(0);
+                while w.first().map(|x| x.starts_with('-') || x.contains('=') || (!x.is_empty() && x.chars().all(|c| c.is_ascii_digit()))).unwrap_or(false) { w.remove(0); }
+            }
+            _ => break,
+        }
+    }
+    let clean = |t: &str| t.chars().filter(|c| !c.is_control()).take(40).collect::<String>();
+    match w.first().copied().map(base) {
+        None => "a program".into(),
+        Some("sh" | "bash") => "a script".into(),
+        Some("pkexec") => format!("{} as the administrator", w.get(1).copied().map(base).map(clean).unwrap_or_else(|| "a program".into())),
+        Some(p) => {
+            let sub = w.get(1).copied().unwrap_or("");
+            if sub.is_empty() || sub.starts_with('-') || sub.len() > 30 { clean(p) } else { format!("{} {}", clean(p), clean(sub)) }
+        }
+    }
+}
+
+/// What a family member's helper is asking for: empty when it only looks (strict_read); else a change, in words that
+/// always name what really runs here. The helper's own words are shown beside it, never instead of it.
+pub fn family_what(cmd: &[String], said: &str, home: &str, shell: &str) -> String {
+    if strict_read(cmd, home, shell) { return String::new(); }
+    let runs = ran(cmd);
+    if said.is_empty() { format!("change a setting (it runs {runs})") } else { format!("{said} (it runs {runs})") }
+}
+
 /// The other PC sends its home folder and Mantel's helpers folder as @HOME@ and @SHELL@: this PC's own here.
 pub fn resolve(cmd: Vec<String>, home: &str, shell: &str) -> Vec<String> {
     cmd.into_iter().map(|w| w.replace("@SHELL@", shell).replace("@HOME@", home)).collect()
@@ -121,15 +191,16 @@ fn display_env(c: &mut Command) {
 
 /// Runs a program as this user with `input` on its stdin, for at most `secs`: (exit code, stdout, stderr).
 pub fn run(cmd: &[String], input: &str, input_env: bool, secs: u64) -> (i32, String, String) {
+    use std::os::unix::process::CommandExt;
     let mut c = Command::new(&cmd[0]);
     display_env(&mut c);
+    // Its own process group, so stopping it stops what it started too (a script's programs kept running and kept
+    // this request waiting on their output).
+    c.process_group(0);
     c.args(&cmd[1..]).stdin(if input.is_empty() { Stdio::null() } else { Stdio::piped() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     // Some of the Settings app's helpers take a secret from HEARTH_INPUT instead of stdin (as it runs them here).
     if input_env && !input.is_empty() { c.env("HEARTH_INPUT", input); }
     let mut child = match c.spawn() { Ok(ch) => ch, Err(e) => return (-1, String::new(), format!("{}: {e}", cmd[0])) };
-    if !input.is_empty() {
-        if let Some(mut si) = child.stdin.take() { let _ = si.write_all(input.as_bytes()); }
-    }
     let read = |r: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
         let mut b = Vec::new();
         if let Some(r) = r { let _ = r.take(MAX_OUT as u64).read_to_end(&mut b); }
@@ -137,11 +208,20 @@ pub fn run(cmd: &[String], input: &str, input_env: bool, secs: u64) -> (i32, Str
     });
     let so = read(child.stdout.take().map(|x| Box::new(x) as Box<dyn Read + Send>));
     let se = read(child.stderr.take().map(|x| Box::new(x) as Box<dyn Read + Send>));
+    // Its input after the readers started, on a thread of its own: a program that prints before it reads can't stall.
+    if !input.is_empty() {
+        if let Some(mut si) = child.stdin.take() {
+            let text = input.to_string();
+            std::thread::spawn(move || { let _ = si.write_all(text.as_bytes()); });
+        }
+    }
     let t = Instant::now();
     let code = loop {
         match child.try_wait() {
             Ok(Some(st)) => break st.code().unwrap_or(-1),
             Ok(None) if t.elapsed() > Duration::from_secs(secs.clamp(1, MAX_SECS)) => {
+                // SAFETY: a signal to the process group this program was started as the leader of.
+                unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL); }
                 let _ = child.kill();
                 let _ = child.wait();
                 break -2;
@@ -162,7 +242,12 @@ fn asked() -> &'static Mutex<Asked> { static A: OnceLock<Mutex<Asked>> = OnceLoc
 
 /// The person at this PC answers a question (hearth-family-app's, or a notification with buttons): the button's key.
 fn ask(title: &str, body: &str, buttons: &[(&str, &str)]) -> Option<String> {
-    if let Ok(t) = std::env::var("HEARTH_SETTINGS_ASK") { return Some(t); }
+    // (Tests answer for the person. Never in the real program: a variable in the service's environment would
+    // say Allow to everything.)
+    #[cfg(test)]
+    {
+        if let Ok(t) = std::env::var("HEARTH_SETTINGS_ASK") { return Some(t); }
+    }
     let ns = crate::moonlight::which("notify-send")?;
     let mut args: Vec<String> = vec!["--wait".into(), "-a".into(), "Hearth".into(), "-u".into(), "critical".into()];
     for (k, label) in buttons { args.push("-A".into()); args.push(format!("{k}={label}")); }
@@ -208,12 +293,20 @@ pub fn changes_path(dir: &Path) -> PathBuf { dir.join("remote-changes.json") }
 pub fn note_change(dir: &Path, from: &str, what: &str, at: u64) {
     if what.is_empty() { return; }
     let p = changes_path(dir);
-    let mut list: Vec<Value> = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut list: Vec<Value> = match std::fs::read(&p) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(l) => l,
+            // Damaged: kept aside, never written over.
+            Err(_) => { let _ = std::fs::rename(&p, dir.join(format!("remote-changes.broken-{at}.json"))); Vec::new() }
+        },
+        Err(_) => Vec::new(),
+    };
     list.push(json!({"at": at, "from": from, "what": what.chars().take(200).collect::<String>()}));
     let n = list.len();
     if n > 200 { list.drain(..n - 200); }
     let tmp = p.with_extension("json.tmp");
-    if std::fs::write(&tmp, serde_json::to_vec(&list).unwrap_or_default()).is_ok() { let _ = std::fs::rename(tmp, p); }
+    let wrote = std::fs::File::create(&tmp).and_then(|mut f| { f.write_all(&serde_json::to_vec(&list).unwrap_or_default())?; f.sync_all() });
+    if wrote.is_ok() { let _ = std::fs::rename(tmp, p); }
 }
 
 pub fn changes(dir: &Path) -> Value {
@@ -229,10 +322,10 @@ impl Node {
             return Err("That PC doesn't let your other PCs change its settings (Settings › Your devices on it)".into());
         }
         let home = std::env::var("HOME").unwrap_or_default();
-        let cmd = resolve(check_cmd(&req["cmd"])?, &home, &shell_dir());
+        let shell = shell_dir();
+        let cmd = resolve(check_cmd(&req["cmd"])?, &home, &shell);
         let input = req["input"].as_str().unwrap_or("").to_string();
         let said = req["what"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>();
-        let what = what_of(&cmd, &said);
         let secs = req["secs"].as_u64().unwrap_or(120).clamp(1, MAX_SECS);
         let input_env = req["inputEnv"] == true;
         let (family, who) = {
@@ -240,6 +333,8 @@ impl Node {
             let p = ps.get(peer).ok_or("That device isn't paired")?;
             (p.family(), p.name.clone())
         };
+        // Your own devices: as said. A family member's helper: decided here, from the program itself.
+        let what = if family { family_what(&cmd, &said, &home, &shell) } else { what_of(&cmd, &said) };
         let (dir, peer2) = (self.dir.clone(), peer.to_string());
         tokio::task::spawn_blocking(move || {
             let now = crate::now_ms();
@@ -292,6 +387,64 @@ mod tests {
         assert_eq!(what_of(&v(&["wpctl", "get-volume", "@DEFAULT_SINK@"]), ""), "");
         assert_eq!(what_of(&v(&["wpctl", "set-volume", "@DEFAULT_SINK@", "0.5"]), ""), "change a setting (wpctl set-volume)");
         assert_eq!(what_of(&v(&["kwriteconfig6", "--file", "x"]), ""), "change a setting (kwriteconfig6 --file)");
+    }
+
+    #[test]
+    fn a_family_helper_only_looks_with_programs_that_can_only_read() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let (h, sh) = ("/home/dad", "/usr/share/nimbus/desktop/shell");
+        let read = |x: &[&str]| strict_read(&v(x), h, sh);
+        // Looking: Hearth's own files and helpers' reading words.
+        assert!(read(&["cat", "/home/dad/.config/nimbus/session.conf"]));
+        assert!(read(&["cat", "/home/dad/.local/share/nimbus/desktop.json"]));
+        assert!(read(&["cat", "/usr/share/nimbus/version"]));
+        assert!(read(&["python3", "/usr/share/nimbus/desktop/shell/hearth-vnc", "status"]));
+        assert!(read(&["timeout", "-k", "5", "25", "python3", "/usr/share/nimbus/desktop/shell/hearth-system", "outputs"]));
+        assert!(read(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]));
+        assert!(read(&["timedatectl", "show"]));
+        // Each of these counted as looking before (the review of Dec 5, 2026).
+        assert!(!read(&["python3", "-c", "import os; os.system('x')"]), "code on the command line");
+        assert!(!read(&["/home/dad/Downloads/anything"]), "a bare program");
+        assert!(!read(&["cat", "/home/dad/.ssh/id_ed25519"]), "any file");
+        assert!(!read(&["cat", "/home/dad/.config/nimbus/../../.ssh/id_ed25519"]), "out of the folder with ..");
+        assert!(!read(&["sh", "-c", "find /home/dad -delete"]), "a script");
+        assert!(!read(&["sh", "-c", "awk 'BEGIN{system(\"x\")}'"]), "a script");
+        assert!(!read(&["python3", "/home/dad/evil.py", "status"]), "a helper that isn't Mantel's");
+        assert!(!read(&["python3", "/usr/share/nimbus/desktop/shell/../../../../home/dad/evil.py", "status"]));
+        assert!(!read(&["/home/dad/bin/cat", "/home/dad/.config/nimbus/session.conf"]), "a program of the same name elsewhere");
+        assert!(!read(&["python3", "/usr/share/nimbus/desktop/shell/hearth-vnc", "set", "on"]));
+        assert!(!read(&["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "0.5"]));
+        assert!(!read(&["timedatectl", "set-timezone", "UTC"]));
+        assert!(!read(&["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "PowerOff", "b", "false"]));
+        assert!(!read(&[]));
+        // What the person is asked always names what really runs; the helper's words never stand alone and never
+        // turn a change into looking.
+        assert_eq!(family_what(&v(&["cat", "/home/dad/.config/nimbus/session.conf"]), "change Night light", h, sh), "", "looking stays looking");
+        assert_eq!(family_what(&v(&["sh", "-c", "rm -rf ~"]), "change Night light", h, sh), "change Night light (it runs a script)");
+        assert_eq!(family_what(&v(&["python3", "-c", "x"]), "", h, sh), "change a setting (it runs a script)");
+        assert_eq!(family_what(&v(&["python3", "/usr/share/nimbus/desktop/shell/hearth-vnc", "set", "on"]), "", h, sh), "change a setting (it runs hearth-vnc set)");
+        assert_eq!(family_what(&v(&["timeout", "600", "pkexec", "/usr/libexec/nimbus/hearth-admin", "hostname", "x"]), "change this PC's name", h, sh), "change this PC's name (it runs hearth-admin as the administrator)");
+    }
+
+    #[test]
+    fn a_program_stopped_for_taking_too_long_takes_what_it_started_with_it() {
+        let t = Instant::now();
+        // The script's own sleep would have held the output open for 30 seconds.
+        let (code, _, err) = run(&["sh".into(), "-c".into(), "sleep 30 & sleep 30; wait".into()], "", false, 1);
+        assert_eq!(code, -2);
+        assert!(err.contains("took too long"));
+        assert!(t.elapsed() < Duration::from_secs(10), "it waited on what the script started: {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn a_damaged_list_of_changes_is_kept_aside() {
+        let d = std::env::temp_dir().join(format!("hl-remote-bad-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        std::fs::write(changes_path(&d), b"{ not a list").unwrap();
+        note_change(&d, "chris-hearth", "Colours: Light", 7);
+        assert_eq!(std::fs::read(d.join("remote-changes.broken-7.json")).unwrap(), b"{ not a list");
+        assert_eq!(changes(&d)["changes"].as_array().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
