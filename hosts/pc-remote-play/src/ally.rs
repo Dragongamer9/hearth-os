@@ -83,7 +83,7 @@ fn pcs(a: &App) -> E<'_, Msg> {
             scrollable(column![card, gap(1.0, 14.0), others]).height(Length::Fill).into()
         }
         (Load::Failed(e), _) => t(e.clone(), 16.0, WARN).into(),
-        (Load::Ready(_), None) => t("None of your PCs is on Tailscale yet.", 16.0, MUT).into(),
+        (Load::Ready(_), None) => t("None of your PCs is paired with this device yet.", 16.0, MUT).into(),
         _ => t("Looking for your PCs…", 16.0, MUT).into(),
     };
     page(a, Some(0), body, vec![hint(&["A"], "Play", 15.0), hint(&["X"], "Desktop", 15.0), hint(&["Y"], "Wake", 15.0)], vec![hint(&["B"], "Back", 15.0)])

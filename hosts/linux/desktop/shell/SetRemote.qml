@@ -93,6 +93,12 @@ SetPage {
         sub: "Sunshine was stopped (Remote play's switch below, or it couldn't start). Start it with Hearth's settings again"
         onActivated: page.rdRun(["start"], "Started again.", "start")
     }
+    // Your own Hearth PCs come in through Hearth Link (the owner, Dec 5, 2026): Tailscale is for the rest.
+    SetRow {
+        visible: page.rdOn
+        icon: "globe"; title: "Your Hearth PCs need no Tailscale"
+        sub: "Your own Hearth PCs play on this PC through Hearth Link, at home and away. Tailscale is only for devices without Hearth (a phone, a work PC) using Moonlight"
+    }
     SetRow { chevron: true;
         visible: page.rdOn && !!page.rd.tailscale && !page.rd.tailscale.running
         icon: "globe"; title: "Tailscale isn't connected"

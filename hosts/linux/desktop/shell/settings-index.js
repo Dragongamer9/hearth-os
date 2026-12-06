@@ -4436,6 +4436,12 @@ var ENTRIES = [
 "i": "restart"
 },
 {
+"t": "Your Hearth PCs need no Tailscale",
+"p": "remote",
+"d": "Your own Hearth PCs play on this PC through Hearth Link, at home and away. Tailscale is only for devices without Hearth (a phone, a work PC) using Moonlight",
+"i": "globe"
+},
+{
 "t": "Tailscale isn't connected",
 "p": "remote",
 "d": "Away from home, Moonlight finds this PC through Tailscale. Sign in on this PC and on the other device",

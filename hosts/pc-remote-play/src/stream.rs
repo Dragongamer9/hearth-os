@@ -18,6 +18,11 @@ use std::time::Duration;
 /// This stream goes through a connection Hearth Link opened for it (link::tunnel): closed when the stream ends.
 static TUNNELED: AtomicBool = AtomicBool::new(false);
 
+/// The stream going now runs through Hearth Link's own connection (not straight to the PC's address).
+pub fn tunneled() -> bool {
+    TUNNELED.load(Ordering::Relaxed)
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     /// The PC was asleep: Wake was sent, waiting for it.
