@@ -67,7 +67,14 @@ pub enum M {
     Undo,
     Undone(run::Output),
     ToastOff,
+    /// Make one of your PCs a family member's or a friend's (hearth-link-settings make-family / make-friend ID).
+    Kind(String, &'static str),
+    /// A click on an asleep PC's greyed settings: nothing (they can't be changed until it's on).
+    Nothing,
 }
+
+/// Whether the picked PC is a family member's (for the words on a row while a change waits for their OK).
+static FAMILY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Your PCs that Settings can change, from Hearth Link's status (paired devices that are yours or a family member's
 /// you help on; not friends', not phones).
@@ -149,6 +156,8 @@ fn go_to(a: &mut App, pc: Option<Pc>) -> Task<Msg> {
     a.pcs.toast = None;
     a.pcs.waking = false;
     run::set_target(pc.as_ref().map(|p| Target { id: p.id.clone(), name: p.name.clone() }));
+    run::clear_row_note();
+    FAMILY.store(pc.as_ref().map(|p| p.relation == "family").unwrap_or(false), std::sync::atomic::Ordering::Relaxed);
     a.sh.desktop = crate::shared::read_desktop();
     a.sh.error.clear();
     a.sh.note.clear();
@@ -173,6 +182,7 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 a.pcs.list = pcs_of(&v);
                 a.pcs.me = v["me"]["name"].as_str().unwrap_or("").to_string();
                 a.pcs.remote_ok = v["settings"]["remoteSettings"].as_bool().unwrap_or(true);
+                FAMILY.store(picked(a).map(|p| p.relation == "family").unwrap_or(false), std::sync::atomic::Ordering::Relaxed);
             }
         }
         M::Open(on) => {
@@ -246,6 +256,15 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             a.pcs.remote_ok = on;
             return Task::perform(run::spawn_here(run::link_call("settings.set", &json!({"remoteSettings": on}))), |o| Msg::Pcs(M::Did(o)));
         }
+        M::Kind(id, kind) => {
+            let mut cmd = vec!["python3".to_string(), run::shell_helper("hearth-link-settings")];
+            cmd.extend(crate::cats::link::kind_args(&id, kind));
+            if kind == "mine" {
+                a.pcs.msg = "To make it yours again: unpair it, then pair again and pick My device on both.".into();
+            }
+            return Task::perform(run::spawn_here(cmd), |o| Msg::Pcs(M::Did(o)));
+        }
+        M::Nothing => {}
         M::Did(o) => {
             if !o.ok {
                 a.pcs.msg = format!("Couldn't change that: {}", o.why());
@@ -284,6 +303,41 @@ pub fn subscription(a: &App) -> Subscription<Msg> {
 }
 
 // ------------------------------------------------------------------ what's drawn
+
+/// The words on a setting's own row after it was changed on the picked PC from here: (words, 0 waiting, 1 changed,
+/// 2 failed). "Waiting for the OK on <PC>: <what>" while a family member's PC waits; "Changed from this PC just now"
+/// after (settings-other-pcs boards 5 and 6). HEARTH_PCS_ROW names the row for CI's pictures.
+pub fn row_line(title: &str) -> Option<(String, u8)> {
+    let t = run::target()?;
+    let note = run::row_note(title).or_else(|| {
+        let row = std::env::var("HEARTH_PCS_ROW").ok().filter(|r| r == title)?;
+        let pending = std::env::var("HEARTH_PCS_PENDING").ok().filter(|x| !x.is_empty());
+        let saved = std::env::var("HEARTH_PCS_SAVED").ok().filter(|x| !x.is_empty());
+        let what = pending.clone().or(saved)?;
+        Some(run::RowNote { row, what, at: hearth_ui::time::now() as u64 * 1000, pending: pending.is_some(), ok: true })
+    })?;
+    let what = note.what.strip_prefix("change ").unwrap_or(&note.what).to_string();
+    if note.pending {
+        return Some((if FAMILY.load(std::sync::atomic::Ordering::Relaxed) { format!("Waiting for their OK on {}: {what}", t.name) } else { format!("Changing it on {}…", t.name) }, 0));
+    }
+    let ago = (hearth_ui::time::now() - (note.at / 1000) as i64).max(0);
+    if !note.ok {
+        return Some((format!("Couldn't change it on {}: try again", t.name), 2));
+    }
+    match ago {
+        0..=59 => Some(("Changed from this PC just now".into(), 1)),
+        60..=599 => Some((format!("Changed from this PC {} min ago", ago / 60), 1)),
+        _ => None,
+    }
+}
+
+/// The picked PC is asleep: its last-known settings are drawn greyed and can't be pressed.
+pub fn asleep(a: &App) -> bool {
+    match picked(a) {
+        Some(pc) => run::stale_since() > 0 || !pc.online,
+        None => false,
+    }
+}
 
 /// Something going on (a still mark: nothing moves at rest).
 fn working<'a>(p: &Pal) -> Element<'a, Msg> {
@@ -402,8 +456,12 @@ pub fn banner(a: &App) -> Option<Element<'_, Msg>> {
     );
     // HEARTH_PCS_PENDING: a change waiting, for CI's pictures (as if one were running)
     if let Some(w) = run::pending().or_else(|| std::env::var("HEARTH_PCS_PENDING").ok().filter(|x| !x.is_empty())) {
-        let who = if family { format!("Waiting for the OK on {}: {w}", pc.name) } else { format!("Changing it on {}: {w}", pc.name) };
-        c = c.push(crate::widgets::srow(&p, G::Clock, who, if family { "They see it on their PC: Allow, Not now, or Always allow" } else { "" }, working(&p)));
+        // The words go on the setting's own row (widgets::pc_note); here only when it isn't known which row it was.
+        let on_row = std::env::var("HEARTH_PCS_ROW").map(|r| !r.is_empty()).unwrap_or(false) || run::pending_row().is_some();
+        if !on_row {
+            let who = if family { format!("Waiting for the OK on {}: {w}", pc.name) } else { format!("Changing it on {}: {w}", pc.name) };
+            c = c.push(crate::widgets::srow(&p, G::Clock, who, if family { "They see it on their PC: Allow, Not now, or Always allow" } else { "" }, working(&p)));
+        }
         if family {
             c = c.push(column![
                 tb("What they see on their PC", 15.0, p.text),
@@ -459,7 +517,7 @@ pub fn devices_rows(a: &App) -> Vec<Element<'_, Msg>> {
     let ready = a.pcs.list.iter().filter(|x| x.relation == "mine").count();
     v.push(crate::widgets::srow(&p, G::Update, "Hearth apps on all your PCs", format!("This PC and your {ready} other PC{}: the asleep ones are woken first", if ready == 1 { "" } else { "s" }), btn(&p, "Update all Hearth apps", true, if busy(&a.pcs.updates) { None } else { Some(Msg::Pcs(M::UpdateAll)) })));
     v.push(crate::widgets::head(&p, "Your PCs"));
-    v.push(crate::widgets::srow(&p, G::Display, format!("{} · this PC", a.sh.info.host.clone()), "Hearth · you are here", chip(&p, "On", 0)));
+    v.push(crate::widgets::srow(&p, G::Display, format!("{} · this PC", a.sh.info.host.clone()), "Hearth · you are here · always yours", row![chip(&p, "On", 0), kind_seg(&p, None)].spacing(10.0).align_y(iced::Center).into()));
     for (i, pc) in a.pcs.list.iter().enumerate() {
         let state = if pc.online { "on" } else if pc.last_seen > 0 { "asleep" } else { "not seen yet" };
         let line = if pc.relation == "family" { "Hearth PC · a family member's: they say OK on their PC before a change".to_string() } else { format!("Hearth PC · paired · {state}{}", if !pc.online && pc.last_seen > 0 { format!(" since {}", when(pc.last_seen)) } else { String::new() }) };
@@ -469,7 +527,11 @@ pub fn devices_rows(a: &App) -> Vec<Element<'_, Msg>> {
             right = right.push(btn(&p, "Wake", false, Some(Msg::Pcs(M::WakeId(id)))));
         }
         right = right.push(btn(&p, "Settings", true, Some(Msg::Pcs(M::Pick(Some(i))))));
+        right = right.push(kind_seg(&p, Some(pc)));
         v.push(crate::widgets::srow(&p, glyph_of(&pc.kind), pc.name.clone(), line, right.into()));
+    }
+    if !a.pcs.msg.is_empty() {
+        v.push(t(a.pcs.msg.clone(), 13.0, p.muted).into());
     }
     v.push(crate::widgets::head(&p, "Changing settings on your other PCs"));
     v.push(crate::widgets::srow(&p, G::Shield, "Let my other PCs change this PC's settings", "Only your own devices (Mine). Family and friends never can.", crate::widgets::switch(&p, a.pcs.remote_ok, Some(Msg::Pcs(M::RemoteOk(!a.pcs.remote_ok))))));
@@ -483,6 +545,20 @@ pub fn devices_rows(a: &App) -> Vec<Element<'_, Msg>> {
         }
     }
     v
+}
+
+/// Mine / Family / Friend on a PC's own row (board 1; None: this PC, always yours). Mine on a family member's PC
+/// says how it becomes yours again (pairing again on both, which hearth-link-settings make-mine says).
+fn kind_seg<'a>(p: &Pal, pc: Option<&Pc>) -> Element<'a, Msg> {
+    let Some(pc) = pc else {
+        return crate::widgets::seg(p, vec![("Mine".to_string(), true, None), ("Family".to_string(), false, None), ("Friend".to_string(), false, None)]);
+    };
+    let to = |k: &'static str| Some(Msg::Pcs(M::Kind(pc.id.clone(), k)));
+    crate::widgets::seg(p, vec![
+        ("Mine".to_string(), pc.relation == "mine", if pc.relation == "mine" { None } else { to("mine") }),
+        ("Family".to_string(), pc.relation == "family", if pc.relation == "family" { None } else { to("family") }),
+        ("Friend".to_string(), false, to("friend")),
+    ])
 }
 
 /// Updates: Update all Hearth apps (here and on all your PCs) with each PC's apps and their bars, Stop.

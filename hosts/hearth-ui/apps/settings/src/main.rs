@@ -273,6 +273,8 @@ impl App {
         nav::set_fixed(a.fixed.is_some() || !look::auto());
         let b = a.fixed.or(look::fixed(pref)).unwrap_or(false);
         set_layout(&mut a, b);
+        // The row a change on another PC was made from: the focused one (the mouse moves the focus too).
+        run::set_row_source(|| nav::focused().map(|f| f.title));
         // `--pc ID`: open pointed at another of your PCs (its Hearth Link id; pcs.rs), `--pc-open`: with the PC picker open
         if let Some(id) = app::arg("--pc").filter(|x| !x.is_empty()) {
             run::set_target(Some(run::Target { id: id.clone(), name: id }));

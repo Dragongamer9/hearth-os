@@ -20,7 +20,7 @@ Release: next
 - [x] "Change any of your PCs from here" with how (pick one below, or the PC picker, X) — hosts/hearth-ui/apps/settings/src/pcs.rs: "Change any of your PCs from here"
 - [x] "Hearth apps on all your PCs" with Update all Hearth apps (asleep ones woken first) — hosts/hearth-ui/apps/settings/src/pcs.rs: "Hearth apps on all your PCs"
 - [x] Your PCs: this PC (you are here), then each PC: On / Asleep, Wake when asleep, Settings — hosts/hearth-ui/apps/settings/src/pcs.rs: "btn(&p, \"Settings\", true"
-- [ ] Mine / Family / Friend on each PC's own row (still in the Tailscale list below it)
+- [x] Mine / Family / Friend on each PC's own row — hosts/hearth-ui/apps/settings/src/pcs.rs: "fn kind_seg<'a>(p: &Pal, pc: Option<&Pc>) -> Element<'a, Msg>"
 - [x] A family member's PC says they say OK on their PC before a change — hosts/hearth-ui/apps/settings/src/pcs.rs: "a family member's: they say OK on their PC before a change"
 - [x] Let my other PCs change this PC's settings (only your own devices; on unless turned off) — hosts/hearth-link/src/state.rs: "pub remote_settings: bool"
 - [x] Changes made from another PC: how many today and from which PC, and the list — hosts/hearth-link/src/remote_settings.rs: "pub fn note_change(dir: &Path, from: &str, what: &str, at: u64)"
@@ -37,18 +37,18 @@ Release: next
 ## 4. An asleep PC
 - [x] "<PC> is asleep, so its settings can't be changed right now" with what it had when it was last on (and when), Wake it, Back to this PC — hosts/hearth-ui/apps/settings/src/pcs.rs: "Below is what it had when it was last on"
 - [x] What it had when it was last on is kept and shown — hosts/hearth-ui/src/run.rs: "fn remote_read(cmd: &[String], t: &Target) -> Output"
-- [ ] Those settings drawn greyed
+- [x] Those settings drawn greyed (and can't be pressed; they still scroll) — hosts/hearth-ui/apps/settings/src/frame.rs: "if crate::pcs::asleep(a) {"
 - [x] "Waking it over your home network", and its settings open by themselves once it's on — hosts/hearth-ui/apps/settings/src/pcs.rs: "Waking it over your home network"
 
 ## 5. A family member's PC
 - [x] The line: a family member's PC, they say OK on their screen before each change, nothing of yours goes onto it — hosts/hearth-ui/apps/settings/src/pcs.rs: "they say OK on their screen before each change"
-- [ ] "Waiting for their OK on his PC: Dark → Light" on the setting's own row (shown over the page instead)
+- [x] "Waiting for their OK on his PC: Dark → Light" on the setting's own row — hosts/hearth-ui/apps/settings/src/pcs.rs: "Waiting for their OK on {}: {what}"
 - [x] What they see on their PC: "<you> wants to change … on this PC" with Allow, Not now, Always allow — hosts/hearth-link/src/remote_settings.rs: "Always allow {who}"
 - [x] Nothing changes there without that OK (looking needs one Allow an hour) — hosts/hearth-link/src/remote_settings.rs: "pub fn family_gate(peer: &str, who: &str, what: &str, now: u64)"
 
 ## 6. A change made
 - [x] "✓ Saved on <PC>: <what>" with Undo (when it went through the change history) — hosts/hearth-ui/apps/settings/src/pcs.rs: "✓ Saved on {}: {}"
-- [ ] "Changed from this laptop just now" under the setting that changed
+- [x] "Changed from this laptop just now" under the setting that changed — hosts/hearth-ui/apps/settings/src/pcs.rs: "Changed from this PC just now"
 
 ## 7. Update all Hearth apps
 - [x] Updating all Hearth apps: how many done on this PC and your other PCs, nothing restarts by itself, Stop — hosts/hearth-ui/apps/settings/src/pcs.rs: "Updating all Hearth apps"

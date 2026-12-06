@@ -78,6 +78,38 @@ thread_local! {
 pub fn pending() -> Option<String> {
     PENDING.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
+
+/// Which row a change on the picked PC was made from (its title), for the words on that row itself: "Waiting for
+/// the OK on …" while it goes, "Changed from this PC just now" after (settings-other-pcs boards 5 and 6).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowNote {
+    pub row: String,
+    pub what: String,
+    pub at: u64,
+    pub pending: bool,
+    pub ok: bool,
+}
+static ROW_NOTE: std::sync::Mutex<Option<RowNote>> = std::sync::Mutex::new(None);
+/// The app's focused row's title (the Settings app sets it: the mouse and the controller both move the focus).
+static ROW_SOURCE: std::sync::OnceLock<fn() -> Option<String>> = std::sync::OnceLock::new();
+
+pub fn set_row_source(f: fn() -> Option<String>) {
+    let _ = ROW_SOURCE.set(f);
+}
+/// The note for the row with this title, if the last change on the picked PC was made from it.
+pub fn row_note(title: &str) -> Option<RowNote> {
+    let n = ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner());
+    n.as_ref().filter(|x| !title.is_empty() && x.row == title).cloned()
+}
+/// The row a change being made now was made from (None: none going, or no row was focused).
+pub fn pending_row() -> Option<String> {
+    let n = ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner());
+    n.as_ref().filter(|x| x.pending && !x.row.is_empty()).map(|x| x.row.clone())
+}
+/// Forgets the row's note (another PC picked).
+pub fn clear_row_note() {
+    *ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
 /// The last change on the picked PC (taken: shown once).
 pub fn take_done() -> Option<Done> {
     LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()).take()
@@ -93,13 +125,16 @@ pub fn changing<R>(what: &str, f: impl FnOnce() -> R) -> R {
     WHAT.with(|w| *w.borrow_mut() = what.to_string());
     UNDO.with(|u| u.set(false));
     FAILED.with(|x| x.borrow_mut().clear());
+    let row = if remote { ROW_SOURCE.get().and_then(|f| f()).unwrap_or_default() } else { String::new() };
     if remote {
         *PENDING.lock().unwrap_or_else(|p| p.into_inner()) = Some(what.to_string());
+        *ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner()) = Some(RowNote { row: row.clone(), what: what.to_string(), at: now_ms(), pending: true, ok: true });
     }
     let r = f();
     if remote {
         *PENDING.lock().unwrap_or_else(|p| p.into_inner()) = None;
         let why = FAILED.with(|x| x.borrow().clone());
+        *ROW_NOTE.lock().unwrap_or_else(|p| p.into_inner()) = Some(RowNote { row, what: what.to_string(), at: now_ms(), pending: false, ok: why.is_empty() });
         *LAST_DONE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Done { what: what.to_string(), at: now_ms(), ok: why.is_empty(), undo: UNDO.with(|u| u.get()), why });
     }
     WHAT.with(|w| w.borrow_mut().clear());
@@ -396,5 +431,23 @@ mod target_tests {
         // Hearth Link's words when the PC is asleep.
         assert!(unreachable(&Output { ok: false, code: 1, out: String::new(), err: "chris-hearth didn't answer".into() }));
         assert!(!unreachable(&Output { ok: false, code: 1, out: String::new(), err: "permission denied".into() }));
+        // One test: the picked PC is shared by the whole app.
+        a_change_on_another_pc_is_noted_on_the_row_it_was_made_from();
+    }
+
+    fn a_change_on_another_pc_is_noted_on_the_row_it_was_made_from() {
+        set_row_source(|| Some("Night light".into()));
+        set_target(Some(Target { id: "abc".into(), name: "chris-hearth".into() }));
+        let seen = changing("change Night light", || row_note("Night light"));
+        assert!(seen.as_ref().map(|n| n.pending) == Some(true), "while it goes: waiting on that row");
+        assert!(pending_row().is_none(), "done now");
+        let n = row_note("Night light").expect("after: changed on that row");
+        assert!(!n.pending && n.ok && n.what == "change Night light");
+        assert!(row_note("Sound").is_none(), "only that row");
+        clear_row_note();
+        assert!(row_note("Night light").is_none());
+        set_target(None);
+        changing("change Night light", || ());
+        assert!(row_note("Night light").is_none(), "on this PC nothing is noted");
     }
 }

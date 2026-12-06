@@ -207,6 +207,14 @@ fn page_column(a: &App, search_here: bool) -> Column<'_, Msg> {
         _ => Vec::new(),
     };
     let body: Element<Msg> = if lead.is_empty() { body } else { Column::with_children(lead).spacing(4.0).push(Space::new().height(Length::Fixed(18.0))).push(body).into() };
+    // An asleep PC: what it had when it was last on, greyed, and nothing on it can be pressed (board 4); it still
+    // scrolls (the cover is inside the scrollable and only takes presses).
+    let body: Element<Msg> = if crate::pcs::asleep(a) {
+        let cover = container(Space::new()).width(Length::Fill).height(Length::Fill).style(move |_: &iced::Theme| container::Style { background: Some(Background::Color(Color { a: 0.55, ..p.bg })), ..Default::default() });
+        stack![body, mouse_area(cover).on_press(Msg::Pcs(crate::pcs::M::Nothing)).interaction(mouse::Interaction::NotAllowed)].into()
+    } else {
+        body
+    };
     let mut main = Column::new();
     // Another PC picked: whose settings these are (settings-other-pcs)
     if let Some(b) = crate::pcs::banner(a) {

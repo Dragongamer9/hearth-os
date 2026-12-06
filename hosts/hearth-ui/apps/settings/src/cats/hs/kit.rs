@@ -1222,6 +1222,7 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
     pub fn el(self, p: &Pal) -> E<'a, M> {
         let p = *p;
         let tone = if self.danger { Some(p.danger) } else { None };
+        let note = crate::widgets::pc_note(&p, &self.title);
         let mut title_row = Row::new().spacing(8.0).align_y(iced::Center).push(tm(self.title, sz(15.0), if self.danger { p.danger } else { p.text }));
         if !self.badge.is_empty() {
             title_row = title_row.push(chip(self.badge.clone(), p.accent, p.ink));
@@ -1229,6 +1230,9 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
         let mut words = Column::new().spacing(3.0).push(title_row);
         if !self.sub.is_empty() {
             words = words.push(t(self.sub, sz(13.0), p.muted));
+        }
+        if let Some(n) = note {
+            words = words.push(n);
         }
         let mut line = Row::new().spacing(16.0).align_y(iced::Center);
         if let Some(i) = self.icon {
