@@ -1,18 +1,20 @@
 {
  "jobs": [
   {
-   "id": "y1",
+   "id": "z1",
    "do": "listen",
-   "seconds": 25,
+   "seconds": 15,
    "actions": [
-    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_INFO",
+    "Action_DashboardInfo",
     "com.szchoiceway.eventcenter.EventUtils.ACCORD_DOOR_INFO",
     "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT",
-    "com.choiceway.eventcenter.EventUtils.ZXW_CAN_WHEEL_TRACK_EVT",
-    "com.szchoiceway.eventcenter.EventUtils.CAR_RIGHT_SIGH_EVT",
-    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_AIR_INFO",
-    "Action_DashboardInfo"
+    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_AIR_INFO"
    ]
+  },
+  {
+   "id": "z2",
+   "do": "adb",
+   "cmd": "dumpsys package dev.hearthos.truck | grep -E 'versionName' | head -1"
   }
  ]
 }
