@@ -1565,13 +1565,15 @@ def family_calls(dev):
         return []
 
 
-def moon_session(a, host, tag, what='desktop'):
+def moon_session(a, host, tag, what='desktop', cmd='moonlight.connect'):
     """A connects to HOST; checks what its stand-in Moonlight saw. Returns that."""
     rm(os.path.join(a.home, 'ml-result.json'), os.path.join(a.home, 'ml-ended.json'))
     t0 = time.time()
-    r = a.call('moonlight.connect', {'id': host.id}, timeout=150)
+    r = a.call(cmd, {'id': host.id}, timeout=150)
     if r.get('ok') is not True:
         fail('connecting: %s' % r)
+    if cmd == 'peer.play' and r.get('tunnel') is not True:
+        fail('Remote play to one of your own PCs went straight to its address, not through Hearth Link: %s' % r)
     res = wait_for("A's Moonlight to finish its checks", lambda: read_json(os.path.join(a.home, 'ml-result.json')), 120)
     took = time.time() - t0
     bad = []
@@ -1596,6 +1598,64 @@ def moon_session(a, host, tag, what='desktop'):
     if bad:
         fail('Moonlight through Hearth Link: %s (%s)' % ('; '.join(bad), res))
     return res, took
+
+
+def moon_own(a, b):
+    """A and B are both yours: Remote play from A to B goes through Hearth Link's own connection (no Tailscale: these
+    networks have none), with no question and no notice on B, and B's Family and friends switch off."""
+    pb = peer_of(a, b)
+    if not pb or pb.get('friend') or pb.get('relation') not in (None, 'mine'):
+        fail('A and B should be each other\'s own devices here: %s' % peer_of(a, b))
+    if b.call('moonlight.share.status').get('on'):
+        fail('B\'s Family and friends switch should be off for this')
+    sun = fake_sunshine('hfB', 'B')
+    rm(os.path.join(b.home, 'pin-got.json'), os.path.join(b.home, 'asked.json'), os.path.join(b.home, 'notice.json'))
+    time.sleep(1)
+    res, took = moon_session(a, b, 'B', cmd='peer.play')
+    if os.path.exists(os.path.join(b.home, 'asked.json')):
+        fail('B asked "wants to connect" about one of your own devices: %s' % read_json(os.path.join(b.home, 'asked.json')))
+    if os.path.exists(os.path.join(b.home, 'notice.json')):
+        fail('B put the Family and friends notice over the screen for one of your own devices')
+    if b.call('moonlight.share.status').get('on'):
+        fail('Remote play from your own PC turned on B\'s Family and friends switch')
+    a.call('moonlight.disconnect')
+    wait_for("A's Moonlight to stop", lambda: read_json(os.path.join(a.home, 'ml-ended.json')), 30)
+    # The same for an app that streams by itself (Hearth PC Remote Play): the tunnel alone, its ports on A itself at
+    # B's own address there. TCP and UDP come back from B's Sunshine through it.
+    time.sleep(2)
+    r = a.call('moonlight.app.connect', {'id': b.id}, timeout=150)
+    host = r.get('host') or ''
+    if r.get('ok') is not True or not host.startswith('127.77.') or not host.endswith(':47989'):
+        fail('the tunnel for an app: %s' % r)
+    probe = ("import socket, sys\n"
+             "s = socket.create_connection((sys.argv[1], 47989), timeout=15)\n"
+             "s.sendall(b'hello app')\n"
+             "d = b''\n"
+             "while len(d) < 11:\n"
+             "    x = s.recv(100)\n"
+             "    if not x:\n"
+             "        break\n"
+             "    d += x\n"
+             "u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+             "u.settimeout(8)\n"
+             "u.sendto(b'ping', (sys.argv[1], 47998))\n"
+             "try:\n"
+             "    e = u.recvfrom(100)[0]\n"
+             "except Exception as x:\n"
+             "    e = repr(x).encode()\n"
+             "print(d.decode('latin1') + '|' + e.decode('latin1'))\n")
+    got = subprocess.run(['ip', 'netns', 'exec', 'hfA', sys.executable, '-c', probe, host.rsplit(':', 1)[0]], capture_output=True, text=True, timeout=60)
+    if got.stdout.strip() != 'B:hello app|B:ping':
+        fail('an app on A through the tunnel to B: %r %r' % (got.stdout, got.stderr[-400:]))
+    if os.path.exists(os.path.join(b.home, 'asked.json')) or os.path.exists(os.path.join(b.home, 'notice.json')):
+        fail('B asked or put up a notice for the app\'s tunnel from one of your own devices')
+    a.call('moonlight.disconnect')
+    time.sleep(1)
+    r2 = subprocess.run(['ip', 'netns', 'exec', 'hfA', sys.executable, '-c', 'import socket,sys\ntry:\n    socket.create_connection((sys.argv[1], 47989), timeout=3); print("open")\nexcept Exception:\n    print("closed")', host.rsplit(':', 1)[0]], capture_output=True, text=True, timeout=30)
+    if r2.stdout.strip() != 'closed':
+        fail('the tunnel\'s ports on A stayed open after the app disconnected')
+    sun.terminate()
+    notice('remote play: your own PCs', 'A played on B (both yours) through Hearth Link alone in %.1f s: no Tailscale, no question or notice on B, its Family and friends switch still off; TCP and UDP came back right through it; then the tunnel alone for an app that streams itself (PC Remote Play), closed again after' % took)
 
 
 def moon_family(a, b, c):
@@ -1781,6 +1841,7 @@ def family():
     notice('Send to TV: friends', "a friend's TV can't be sent to")
     family_member(a, b, c)
     moon_family(a, b, c)
+    moon_own(a, b)
     for d in (a, b, c):
         d.kill(signal.SIGTERM)
     pk.terminate()

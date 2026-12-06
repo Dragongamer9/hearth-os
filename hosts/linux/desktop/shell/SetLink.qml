@@ -327,7 +327,7 @@ SetPage {
     SetRow {
         visible: !!page.selDev && page.selDev.relation === "mine" && page.selDev.online
         icon: "play"; title: "Play on it from here"
-        sub: "Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself"
+        sub: "Its desktop here with Moonlight, over Hearth Link (no Tailscale needed). No PIN: Hearth pairs Moonlight with it by itself"
         onActivated: page.run(["play", page.sel], "Connecting to " + page.selDev.name + "…")
     }
     SetRow {

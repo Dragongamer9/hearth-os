@@ -504,7 +504,7 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
             }
             if kind == "mine" && b(pe, "online") {
                 // One of your own devices: Remote play with no PIN (Hearth Link pairs Moonlight by itself, peer.play).
-                rs.add(r("play", "Play on it from here").inset(true).sub("Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself")
+                rs.add(r("play", "Play on it from here").inset(true).sub("Its desktop here with Moonlight, over Hearth Link (no Tailscale needed). No PIN: Hearth pairs Moonlight with it by itself")
                     .on(act_v(H::Link, vec!["play".into(), id.clone()]).ok("Connecting…").msg()).el(&p));
             }
             if kind == "mine" || (fam && side != "helper") {
