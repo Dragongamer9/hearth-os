@@ -9,7 +9,7 @@
 #   hearth-windows-test app 'C:\path\app.exe'   opens one Windows program as its own window on the desktop (RemoteApp)
 #   hearth-windows-test stop             shuts it down
 #   hearth-windows-test screenshot       saves what its screen shows now as ~/Hearth/Windows-test/screen.png
-#   hearth-windows-test boot-cd          if setup sat at "Press any key to boot from CD": restarts it and presses Enter
+#   hearth-windows-test boot-cd          if setup sat at "Press any key to boot from CD": restarts it and presses a key
 #   hearth-windows-test report           what happened, for Send logs
 #
 # It only ever writes in ~/Hearth/Windows-test. It never touches booting, the boot menu, the desktop's own graphics
@@ -87,8 +87,14 @@ PY
 
 press_cd_key() {
   # Windows' UEFI boot disc waits a few seconds for "Press any key to boot from CD or DVD" and otherwise falls through
-  # to the firmware; nobody is watching, so press Enter for it for 30 seconds
-  local i; for i in $(seq 1 30); do mon "sendkey ret" >/dev/null 2>&1; sleep 1; done
+  # to the firmware's shell; nobody is watching, so press a key for it. A plain letter, never Enter or Space: those
+  # also press whatever button Windows Setup has focused (Enter once hit Setup's Cancel). Only for the first 15
+  # seconds, and it stops as soon as Windows starts writing to its disk.
+  local i start; start=$(stat -c %s "$D/windows.qcow2" 2>/dev/null || echo 0)
+  for i in $(seq 1 15); do
+    [ "$(stat -c %s "$D/windows.qcow2" 2>/dev/null || echo 0)" -gt $((start + 10485760)) ] && break
+    mon "sendkey h" >/dev/null 2>&1; sleep 1
+  done
 }
 
 render_node() {
@@ -272,7 +278,7 @@ cmd_setup() {
   cp "$(ovmf | sed 's/CODE/VARS/')" "$D/vars.fd" 2>/dev/null || die "OVMF's VARS file wasn't found next to $(ovmf)"
   say "Installing Windows by itself (20-30 min). It restarts a few times; that's normal."
   run_qemu -drive "file=$iso,media=cdrom,readonly=on" -drive "file=$D/extra.iso,media=cdrom,readonly=on" -boot order=d,menu=off
-  say "Pressing Enter for the install disc's \"boot from CD\" prompt"; press_cd_key
+  say "Pressing a key for the install disc's \"boot from CD\" prompt"; press_cd_key
   say "When it's at the desktop and vgpu3d has finished (it restarts once more), run: hearth-windows-test report"
 }
 
@@ -298,7 +304,7 @@ cmd_stop() {
 cmd_bootcd() {
   # setup started but Windows' disc timed out at "Press any key to boot from CD": restart it and press the key
   [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || die "the test Windows isn't running"
-  say "Restarting the test Windows and pressing Enter for the install disc"
+  say "Restarting the test Windows and pressing a key for the install disc"
   mon system_reset >/dev/null; press_cd_key
   say "Done. The Windows disk should start growing within a few minutes ($D/windows.qcow2)"
 }

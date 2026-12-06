@@ -59,8 +59,10 @@ itself unaffected while it runs; Windows asleep gives its memory back.
   `sdl-freerdp` on Fedora; the script takes whichever reports version 3.
 - KVM's NO line now says whether virtualization is off in the BIOS (no /dev/kvm) or only the kvm group is missing.
 - Windows 11's UEFI install disc stops at "Press any key to boot from CD or DVD" and, with nobody there, falls through
-  to the firmware: the first setup sat there with an empty disk. setup now presses Enter through QEMU's monitor for
-  30 seconds; `boot-cd` restarts a stuck one and presses it. `screenshot` saves the hidden Windows' screen
+  to the firmware: the first setup sat there with an empty disk. setup now presses a key through QEMU's monitor. The
+  first try pressed Enter for 30 seconds and one landed on Windows Setup's Cancel button ("Are you sure you want to
+  quit?", answered No with Alt+N): so it presses a plain letter (h), for 15 seconds at most, and stops as soon as the
+  disk starts filling; `boot-cd` restarts a stuck one and presses it. `screenshot` saves the hidden Windows' screen
   (QEMU's screendump) so the test can be watched without a VNC viewer.
 - A session with no shell on the PC can't run the test (a terminal can't be typed into by computer use): the owner
   runs each command and the results are read from ~/Hearth/Windows-test/test.log.
