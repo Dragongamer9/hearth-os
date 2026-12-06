@@ -1756,8 +1756,19 @@ def hearth_net(a, b, c):
     got = ns_py('hfA', ask, 'nobody-has-this.hearth', addr_a)
     if got.stdout.strip() != 'rcode 3':
         fail('a .hearth name nobody has: %r' % got.stdout)
+    # Check the network: B answers, with a time, direct or relay, that its network runs and what it offers; a
+    # friend's device isn't asked at all.
+    chk = a.call('net.check')
+    cb = [d for d in chk.get('devices', []) if d['id'] == b.id]
+    if not cb or cb[0].get('answers') is not True or not isinstance(cb[0].get('ms'), (int, float)) or cb[0].get('network') is not True \
+            or not isinstance(cb[0].get('relay'), bool) or not isinstance(cb[0].get('offers'), dict) or cb[0].get('host') != host_b:
+        fail('Check the network on A: %s' % chk)
+    if any(d['id'] == c.id for d in chk['devices']):
+        fail('Check the network asked a friend\'s device: %s' % chk)
+    if not isinstance(a.call('net.setup.script').get('script'), str) or a.call('net.status').get('setup') not in ('ready', 'needed', 'old'):
+        fail('the setup script or its state is missing: %s' % a.call('net.status'))
     st = a.call('net.status')
-    if not any(x['id'] == b.id and x['connected'] for x in st['peers']) or not st['sent'] or not st['got']:
+    if not any(x['id'] == b.id and x['connected'] and isinstance(x.get('relay'), bool) for x in st['peers']) or not st['sent'] or not st['got']:
         fail('A\'s view of the network after talking to B: %s' % st)
     # Only your own devices: C is a friend's here, so it isn't on A's network at all.
     if any(x['id'] == c.id for x in st['peers']):

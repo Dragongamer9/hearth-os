@@ -31,7 +31,14 @@
 //!   those names on this PC's own Hearth address (UDP port 5354), and hearth-net-setup tells systemd-resolved to ask
 //!   there for names ending in .hearth and nothing else. Two devices with the same name: the second (by id) gets -2.
 //!
-//! From the UI: net.status, net.set {on}, net.setup, net.setup.remove.
+//! - **Checking it** (`net.check`): each of your devices is asked (over Hearth Link's own connection, so a device
+//!   with the network off still answers): whether it answers, how fast, direct or through a relay, whether its
+//!   network runs, and what it offers over it (its Hearth Storage, Remote play & desktop, its home server's
+//!   folders). `net.status` also says, for each device the network is connected to, direct or relay.
+//!
+//! From the UI: net.status, net.set {on}, net.setup, net.setup.script, net.setup.remove, net.check.
+//! Settings runs the one-time setup itself (it is in your session, so the password box can show): `net.setup.script`
+//! gives it the script and the command to give it to.
 
 use crate::node::Node;
 use bytes::Bytes;
@@ -151,6 +158,23 @@ fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Res
             _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { e.replace("hearth-net-setup: ", "") } }
         })
     }
+}
+
+/// The connection goes through a relay (no direct path picked).
+fn relayed(conn: &Connection) -> bool {
+    !conn.paths().iter().any(|p| p.is_selected() && matches!(p.remote_addr(), iroh::TransportAddr::Ip(_)))
+}
+
+/// What this PC offers your other devices over the network, looked up now: its Hearth Storage (files), Remote play &
+/// desktop, and its home server's shared folders. null where it can't tell.
+fn offers(storage_on: bool) -> Value {
+    let remote = crate::family::run_timed(&crate::family::remote_helper(), &["status"], 12).ok().and_then(|v| v["on"].as_bool());
+    let home = match std::fs::read_to_string("/etc/hearth/home-server.json") {
+        Ok(t) => serde_json::from_str::<Value>(&t).ok().map(|v| v["shares"].as_array().map(|l| !l.is_empty()).unwrap_or(false)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    };
+    json!({"files": storage_on, "remote": remote, "homeServer": home})
 }
 
 /// The device is there and this account's own.
@@ -572,6 +596,74 @@ impl Node {
         }
     }
 
+    /// What one of your own devices may ask about this one's network (net.info): only your own devices.
+    pub(crate) async fn net_answer(self: Arc<Self>, peer: &str, op: &str, _req: &Value) -> Result<Value, String> {
+        if !crate::lock(&self.peers).is_mine(peer) {
+            return Err("Only your own devices are on the Hearth network".into());
+        }
+        match op {
+            "net.info" => {
+                let storage_on = self.st().server;
+                let off = tokio::task::spawn_blocking(move || offers(storage_on)).await.map_err(|e| e.to_string())?;
+                Ok(json!({"on": crate::lock(&self.cfg).network, "running": running().is_some(), "address": self.net_addr().to_string(), "offers": off}))
+            }
+            _ => Err(format!("Unknown request: {op}")),
+        }
+    }
+
+    /// Check the network: every device of yours asked at once (8 seconds each at most). For each: whether it
+    /// answers, how fast (the middle of three asks, in milliseconds), direct or through a relay, whether its network
+    /// runs, and what it offers.
+    pub async fn net_check(self: &Arc<Self>) -> Value {
+        let hosts = self.net_hosts();
+        let peers: Vec<(String, String)> = crate::lock(&self.peers).mine().map(|p| (p.id.clone(), p.name.clone())).collect();
+        let asks: Vec<_> = peers
+            .into_iter()
+            .map(|(id, name)| {
+                let me = self.clone();
+                let host = hosts.iter().find(|(i, _)| *i == id).map(|(_, h)| format!("{h}.hearth")).unwrap_or_default();
+                tokio::spawn(async move {
+                    let base = json!({"id": id, "name": name, "host": host, "address": addr_of_id(&id).to_string()});
+                    let asked = tokio::time::timeout(Duration::from_secs(8), async {
+                        // The first ask may have to connect: not timed.
+                        let info = me.request(&id, &json!({"op": "net.info"})).await;
+                        me.request(&id, &json!({"op": "ping"})).await?;
+                        let mut ms = Vec::new();
+                        for _ in 0..3 {
+                            let t = std::time::Instant::now();
+                            me.request(&id, &json!({"op": "ping"})).await?;
+                            ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                        }
+                        ms.sort_by(|a, b| a.total_cmp(b));
+                        let relay = me.connect(&id).await.map(|c| relayed(&c))?;
+                        Ok::<_, String>((info.ok(), ms[1], relay))
+                    })
+                    .await;
+                    let mut v = base;
+                    match asked {
+                        Ok(Ok((info, ms, relay))) => {
+                            v["answers"] = json!(true);
+                            v["ms"] = json!((ms * 10.0).round() / 10.0);
+                            v["relay"] = json!(relay);
+                            // (A device with an older Hearth Link answers but can't say: null, never a guess.)
+                            v["network"] = info.as_ref().map(|i| i["running"].clone()).unwrap_or(Value::Null);
+                            v["offers"] = info.map(|i| i["offers"].clone()).unwrap_or(Value::Null);
+                        }
+                        _ => v["answers"] = json!(false),
+                    }
+                    v
+                })
+            })
+            .collect();
+        let mut devices = Vec::new();
+        for h in asks {
+            if let Ok(v) = h.await {
+                devices.push(v);
+            }
+        }
+        json!({"devices": devices, "at": crate::now_ms(), "me": self.net_status()})
+    }
+
     /// For Settings: on or not, really running or not, whether the device is there, this device's address, and your
     /// devices with theirs.
     pub fn net_status(&self) -> Value {
@@ -583,8 +675,10 @@ impl Node {
         let peers: Vec<Value> = list
             .into_iter()
             .map(|(id, name)| {
-                let connected = net.as_ref().map(|n| crate::lock(&n.conns).get(&id).map(|c| c.close_reason().is_none()).unwrap_or(false)).unwrap_or(false);
-                json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": connected})
+                let conn = net.as_ref().and_then(|n| crate::lock(&n.conns).get(&id).filter(|c| c.close_reason().is_none()).cloned());
+                // Direct or through a relay: only known while it's connected (null otherwise, never a guess).
+                let relay = conn.as_ref().map(|c| json!(relayed(c))).unwrap_or(Value::Null);
+                json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": conn.is_some(), "relay": relay})
             })
             .collect();
         json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(),
@@ -595,15 +689,19 @@ impl Node {
 
     /// net.status, net.set {on}. Turning it on is only remembered once it really started (a setting never says on
     /// while nothing runs); turning it off always is.
-    pub(crate) fn net_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
+    pub(crate) async fn net_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
         match cmd {
             "net.status" => Ok(self.net_status()),
+            "net.check" => Ok(self.net_check().await),
+            // For Settings to run itself (`run` with `script` on its standard input), then net.set {on}.
+            "net.setup.script" => Ok(json!({"run": ["pkexec", "/bin/bash", "-s"], "script": installer(HELPER, RULE), "remove": remover(HELPER, RULE, &device()), "setup": setup_state(HELPER, 0)})),
             "net.set" => {
                 let on = a["on"].as_bool().ok_or("on: true or false")?;
                 if on {
                     if std::env::var_os("HEARTH_NET_NO_SETUP").is_none() {
                         // Its own error only matters when the device then isn't there: net_start says what's missing.
-                        let _ = self.net_device_up();
+                        let n = self.clone();
+                        let _ = tokio::task::spawn_blocking(move || n.net_device_up()).await;
                     }
                     self.net_start()?;
                 } else {
@@ -618,7 +716,8 @@ impl Node {
                 Ok(self.net_status())
             }
             "net.setup" => {
-                self.net_setup()?;
+                let n = self.clone();
+                tokio::task::spawn_blocking(move || n.net_setup()).await.map_err(|e| e.to_string())??;
                 Ok(self.net_status())
             }
             "net.setup.remove" => {
@@ -630,7 +729,8 @@ impl Node {
                     c.save(&self.dir)?;
                     *crate::lock(&self.cfg) = c;
                 }
-                run_wait("pkexec", &["/bin/bash", "-s"], Some(&remover(HELPER, RULE, &device())), 60).map_err(|e| format!("Removing the Hearth network's setup didn't work: {e}"))?;
+                let script = remover(HELPER, RULE, &device());
+                tokio::task::spawn_blocking(move || run_wait("pkexec", &["/bin/bash", "-s"], Some(&script), 60)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Removing the Hearth network's setup didn't work: {e}"))?;
                 Ok(self.net_status())
             }
             _ => Err(format!("Unknown command: {cmd}")),
