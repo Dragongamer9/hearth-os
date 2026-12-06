@@ -681,7 +681,7 @@ impl Node {
                 json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": conn.is_some(), "relay": relay})
             })
             .collect();
-        json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(),
+        json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(), "kind": self.kind,
                "address": self.net_addr().to_string(), "host": host(&self.me), "names": net.as_ref().map(|n| n.names.load(Ordering::Relaxed)).unwrap_or(false),
                "namesPort": DNS_PORT, "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
                "sent": net.as_ref().map(|n| n.sent.load(Ordering::Relaxed)).unwrap_or(0), "got": net.as_ref().map(|n| n.got.load(Ordering::Relaxed)).unwrap_or(0)})

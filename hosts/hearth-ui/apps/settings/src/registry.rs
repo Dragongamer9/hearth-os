@@ -50,7 +50,7 @@ pub const TABS: &[(&str, &str, &[&str])] = &[
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
     // Hearth's own sections (red flag 24), and the home server
-    ("hearth", "Hearth", &["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"]),
+    ("hearth", "Hearth", &["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "help"]),
     ("server", "Server", &["hs"]),
 ];
 

@@ -29,6 +29,7 @@ var CATEGORIES = [
     { id: "gamemode", icon: "gaming", label: "Game Mode", landing: "game-mode", group: "hearth" },
     { id: "remote", icon: "desktops", label: "Remote play & desktop", landing: "remote-play-desktop", group: "hearth" },
     { id: "link", icon: "link", label: "Your devices", landing: "link", group: "hearth" },
+    { id: "hnet", icon: "globe", label: "Hearth network", landing: "hearth-network", group: "hearth" },
     { id: "ai", icon: "ai", label: "AI", landing: "ai", group: "hearth" },
     { id: "hs", icon: "server", label: "Home server", landing: "hs-overview", group: "hearth" },
     { id: "couch", icon: "gaming", label: "Couch, Desk and Away", landing: "couch-desk-away", group: "hearth" },
@@ -123,6 +124,7 @@ var PAGES = [
     { id: "scan-pdf", file: "SetScanPdf.qml", cat: "bt", parent: "printers", label: "Scan to PDF", icon: "file", desc: "Scan several pages into one PDF", words: "scan scanner pdf multi page pages document feeder adf flatbed" },
     { id: "ink-levels", file: "SetInkLevels.qml", cat: "bt", parent: "printers", label: "Ink & toner", icon: "printer", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer" },
     // Logitech G15 (docs/G15.md): one row here; everything else is in its own app (hearth-g15-app).
+    { id: "hearth-network", file: "SetHearthNet.qml", cat: "hnet", label: "Hearth network", icon: "globe", desc: "A private address and a .hearth name for each of your own devices, over Hearth Link", words: "hearth network private address vpn tailscale own lan hearth0 10.77 .hearth names dns file shares remote desktop devices mine", landing: true },
     { id: "g15", file: "SetG15.qml", cat: "g15", label: "Logitech G15", icon: "kbd", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
     { id: "thunderbolt", file: "SetThunderbolt.qml", cat: "bt", label: "Thunderbolt", icon: "link", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security" },
@@ -236,7 +238,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {
