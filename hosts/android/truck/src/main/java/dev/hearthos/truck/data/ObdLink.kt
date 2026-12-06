@@ -141,6 +141,13 @@ class ObdLink(private val scope: CoroutineScope) {
             "fuelrate" -> TruckData.put(Source.Obd, { copy(fuelGph = v) }, listOf("fuelrate"))
             "odometer" -> TruckData.put(Source.Obd, { copy(odometerMi = v) }, listOf("odometer"))
             "trans" -> TruckData.put(Source.Obd, { copy(transF = v) }, listOf("trans"))
+            "load" -> TruckData.put(Source.Obd, { copy(loadPct = v) }, listOf("load"))
+            "throttle" -> TruckData.put(Source.Obd, { copy(throttlePct = v) }, listOf("throttle"))
+            "intake" -> TruckData.put(Source.Obd, { copy(intakeF = v) }, listOf("intake"))
+            "oiltemp" -> TruckData.put(Source.Obd, { copy(oilTempF = v) }, listOf("oiltemp"))
+            "runtime" -> TruckData.put(Source.Obd, { copy(runMinutes = v) }, listOf("runtime"))
+            "sincecleared" -> TruckData.put(Source.Obd, { copy(milesSinceCleared = v) }, listOf("sincecleared"))
+            "withlight" -> TruckData.put(Source.Obd, { copy(milesWithLight = v) }, listOf("withlight"))
         }
     }
 
@@ -150,6 +157,26 @@ class ObdLink(private val scope: CoroutineScope) {
         val stored = Obd.bytes(ask(i, o, "03"))?.let { Obd.codes(it) } ?: emptyList()
         val pending = Obd.bytes(ask(i, o, "07"))?.let { b -> Obd.codes(listOf(0x43) + b.drop(1)) } ?: emptyList()
         (stored + pending).distinct()
+    }
+
+    /** What was saved when the light came on: the code and the readings then (name to value). */
+    data class Freeze(val code: String?, val values: Map<String, Double>)
+
+    /** Readiness, the freeze frame and the VIN, asked with the codes; null when there's no link. */
+    suspend fun readExtras(): Triple<Obd.Readiness?, Freeze?, String?>? = withContext(Dispatchers.IO) {
+        val (i, o, _) = link ?: return@withContext null
+        val ready = Obd.readiness(Obd.bytes(ask(i, o, Obd.READINESS)))
+        ready?.let { r -> TruckData.put(Source.Obd, { copy(checkEngine = r.lightOn) }, listOf("light")) }
+        var code: String? = null
+        val values = LinkedHashMap<String, Double>()
+        for ((cmd, what) in Obd.FREEZE) {
+            val b = Obd.bytes(ask(i, o, cmd)) ?: continue
+            if (what == "code") {
+                if (b.size >= 5 && b[0] == 0x42) code = Obd.codes(listOf(0x43, b[3], b[4])).firstOrNull()
+            } else Obd.freezeAsLive(b)?.let { live -> Obd.value("01" + cmd.substring(2, 4), live)?.let { values[what] = it } }
+        }
+        val vin = Obd.vin(ask(i, o, Obd.VIN))
+        Triple(ready, if (code != null || values.isNotEmpty()) Freeze(code, values) else null, vin)
     }
 
     /** Clears the codes and turns the check engine light off (mode 04); false when there's no link. */

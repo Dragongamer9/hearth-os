@@ -177,6 +177,12 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
             Tile("Oil life", n0(r.oilLifePct), "%", Modifier.weight(1f)) { if (r.oilLifePct == null) Label("Not read yet") else if (r.oilLifePct!! < 40) Label("Change soon", l.warn) else Label("Good", l.good) }
             Tile("Outside", n0(r.outsideF), "°F", Modifier.weight(1f)) { if (r.outsideF == null) Label("Not read yet") else Label(" ") }
         }
+        // More from the OBD-II adapter, once it has them
+        if (r.loadPct != null || r.oilTempF != null || r.intakeF != null || r.throttlePct != null) Cols {
+            Tile("Engine load", n0(r.loadPct), "%", Modifier.weight(1f)) { Bar(r.loadPct?.let { (it / 100).toFloat() }) }
+            Tile("Oil temp", n0(r.oilTempF), "°F", Modifier.weight(1f)) { if (r.oilTempF == null) Label("Not read yet") else Label(" ") }
+            Tile("Intake air", n0(r.intakeF), "°F", Modifier.weight(1f)) { if (r.intakeF == null) Label("Not read yet") else Label(" ") }
+        }
         // The climate control and the turn signals, as the stereo shows them
         if (r.climate != null || !r.turnSignal.isNullOrEmpty()) Card(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

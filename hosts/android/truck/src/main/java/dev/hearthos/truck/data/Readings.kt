@@ -55,6 +55,13 @@ data class Readings(
     val towHaul: Boolean? = null,
     val trailerPlugged: Boolean? = null,
     val checkEngine: Boolean? = null,
+    val loadPct: Double? = null,
+    val throttlePct: Double? = null,
+    val intakeF: Double? = null,
+    val oilTempF: Double? = null,
+    val runMinutes: Double? = null,
+    val milesSinceCleared: Double? = null,
+    val milesWithLight: Double? = null,
     /** "left", "right", "hazards" or "" (off); null when not read. */
     val turnSignal: String? = null,
     val climate: Climate? = null,

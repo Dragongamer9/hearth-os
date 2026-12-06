@@ -52,11 +52,13 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
     val context = LocalContext.current
     var asking by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
+    var extras by remember { mutableStateOf<Triple<Obd.Readiness?, dev.hearthos.truck.data.ObdLink.Freeze?, String?>?>(null) }
     val connected = link is LinkState.Reading
     val read: () -> Unit = {
         scope.launch {
             val got = app.obd.readCodes()
             if (got == null) said = "Couldn't read them: the OBD-II adapter isn't connected." else { app.codes.value = got; app.codesReadAt.value = System.currentTimeMillis(); said = null }
+            if (got != null) extras = app.obd.readExtras()
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -85,6 +87,32 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
                 Pair2("Safe to drive", m.safe)
                 Pair2("Usual fix", m.fix)
             }
+        }
+        extras?.first?.let { rd ->
+            Card(Modifier.fillMaxWidth()) {
+                Words("Emissions readiness", 15.sp, weight = FontWeight.Medium)
+                Label(if (rd.notDone.isEmpty()) "All tests done: it would pass an emissions check" else "${rd.notDone.size} test${if (rd.notDone.size == 1) "" else "s"} not done yet: drive normally for a few days (after clearing codes or a battery change)", if (rd.notDone.isEmpty()) l.good else l.warn)
+                Pair2("Check engine light", if (rd.lightOn) "On" else "Off", if (rd.lightOn) l.warn else l.good)
+                if (rd.notDone.isNotEmpty()) Pair2("Not done", rd.notDone.joinToString(", "), l.warn)
+                if (rd.done.isNotEmpty()) Pair2("Done", rd.done.joinToString(", "), l.good)
+            }
+        }
+        extras?.second?.let { fz ->
+            Card(Modifier.fillMaxWidth()) {
+                Words("When the light came on", 15.sp, weight = FontWeight.Medium)
+                Label("What the truck saved at that moment" + (fz.code?.let { " (for $it)" } ?: ""), l.soft, 13.sp)
+                fz.values["speed"]?.let { Pair2("Speed", "${it.toInt()} mph") }
+                fz.values["rpm"]?.let { Pair2("Engine", "${it.toInt()} rpm") }
+                fz.values["coolant"]?.let { Pair2("Coolant", "${it.toInt()} °F") }
+                fz.values["load"]?.let { Pair2("Engine load", "${it.toInt()} %") }
+                fz.values["throttle"]?.let { Pair2("Throttle", "${it.toInt()} %") }
+            }
+        }
+        val rr by dev.hearthos.truck.data.TruckData.readings.collectAsState()
+        if (extras?.third != null || rr.milesSinceCleared != null || rr.milesWithLight != null) Card(Modifier.fillMaxWidth()) {
+            extras?.third?.let { Pair2("VIN", it) }
+            rr.milesSinceCleared?.let { Pair2("Miles since codes were cleared", "${it.toInt()}") }
+            rr.milesWithLight?.let { Pair2("Miles driven with the light on", "${it.toInt()}") }
         }
         if (!codes.isNullOrEmpty()) {
             Cols {

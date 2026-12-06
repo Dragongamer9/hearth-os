@@ -358,4 +358,23 @@ class LatestFileTest {
         assertEquals(3, c.fan)
         assertEquals("72°F", c.left)
     }
+
+    // OBD-II extras: readiness, the VIN, freeze frames and more readings.
+    @Test
+    fun obdExtras() {
+        // light on, 1 code; misfire/fuel/components done; catalyst and EVAP supported, EVAP not done (gas engine)
+        val r = Obd.readiness(listOf(0x41, 0x01, 0x81, 0x07, 0x05, 0x04))!!
+        assertTrue(r.lightOn); assertEquals(1, r.codes)
+        assertEquals(listOf("Fuel vapor (EVAP)"), r.notDone)
+        assertTrue("Catalyst" in r.done && "Misfire" in r.done)
+        assertNull(Obd.readiness(listOf(0x41, 0x0C, 0x10, 0x00)))
+        // a CAN VIN answer, frame-numbered, as ELM327 adapters write it
+        assertEquals("1GC4YNEY0LF123456", Obd.vin("014\r\n0: 49 02 01 31 47 43\r\n1: 34 59 4E 45 59 30 4C\r\n2: 46 31 32 33 34 35 36"))
+        assertNull(Obd.vin("NO DATA"))
+        // freeze frame coolant 90 °C (42 05 00 82) reads like a live answer
+        assertEquals(194.0, Obd.value("0105", Obd.freezeAsLive(listOf(0x42, 0x05, 0x00, 0x82))!!)!!, 0.01)
+        assertEquals(50.0, Obd.value("0104", listOf(0x41, 0x04, 0x80))!!, 0.5)
+        assertEquals(62.1, Obd.value("0131", listOf(0x41, 0x31, 0x00, 0x64))!!, 0.1)
+        assertEquals("Grille shutters not working right", Obd.meaning("P059F").what)
+    }
 }
