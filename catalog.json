@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 129,
+  "serial": 130,
   "apps": [
     {
       "id": "command-center",
@@ -209,14 +209,16 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.10",
+        "version": "1.18.11",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.10/mantel-1.18.10.tar.gz",
-        "sha256": "3616cb9b2140c4a65a7404f461d007bfaf344f04d52687252ecec1115d12f82a",
-        "size": 10708354,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.11/mantel-1.18.11.tar.gz",
+        "sha256": "bc0d50d372d8b7da72f28d512636c1e6b156920b4908ca9b4d99ad4b74468caa",
+        "size": 10702387,
         "notes": [
-          "Settings: every Hearth feature in its own section (Game Mode, Remote play & desktop, Your devices, Help & logs) with live status cards; file search no longer stops on a file name that isn't UTF-8; app blocks steadier when pages close"
+          "Task Manager's Users page lists only real accounts (a background service no longer shows up as a second user named by a number)",
+          "Lock screen: an account with no password gets back in with Enter, and says so",
+          "Settings, Remote play: your own Hearth PCs need no Tailscale"
         ]
       },
       "group": "desktop"
