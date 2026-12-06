@@ -48,7 +48,7 @@ run settings-other-pcs-3-pick hearth-settings 0 env $OPC "$BIN/hearth-settings-a
 run settings-other-pcs-4a-awake hearth-settings 0 env $OPC "$BIN/hearth-settings-app" --page sec-system --pc pc2
 run settings-other-pcs-4-asleep hearth-settings 0 env $OPC FAKE_ASLEEP=pc2 "$BIN/hearth-settings-app" --page sec-system --pc pc2
 run settings-other-pcs-5-family hearth-settings 0 env $OPC HEARTH_PCS_PENDING="change Desktop layout" HEARTH_PCS_ROW="Desktop layout" "$BIN/hearth-settings-app" --page sec-pers --pc pc4
-run settings-other-pcs-6-saved hearth-settings 0 env $OPC HEARTH_PCS_SAVED="Go to sleep after: Never" HEARTH_PCS_ROW="Go to sleep after" "$BIN/hearth-settings-app" --page power --pc pc1
+run settings-other-pcs-6-saved hearth-settings 0 env $OPC HEARTH_PCS_SAVED="Turn the screen off after: 10 minutes" HEARTH_PCS_ROW="Turn the screen off after" "$BIN/hearth-settings-app" --page power --pc pc1
 run settings-other-pcs-7-updates hearth-settings 0 env $OPC FAKE_APPS=1 "$BIN/hearth-settings-app" --page sec-updates
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
 run settings-other-pcs-8-other-150 hearth-settings 0 env $OPC "$BIN/hearth-settings-app" --page sec-system --pc pc1
