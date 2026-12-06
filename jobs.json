@@ -1,33 +1,28 @@
 {
  "jobs": [
   {
-   "id": "w-say",
-   "do": "say",
-   "text": "The first pieces came through. About 10 more rounds to go (each a minute or so) while the stereo is on. You can keep using it."
-  },
-  {
-   "id": "w4",
+   "id": "w8",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART4; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +540001 | head -c 135000; echo; echo ENDPART4"
+   "cmd": "echo PART8; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1080001 | head -c 135000; echo; echo ENDPART8"
   },
   {
-   "id": "w5",
+   "id": "w9",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART5; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +675001 | head -c 135000; echo; echo ENDPART5"
+   "cmd": "echo PART9; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1215001 | head -c 135000; echo; echo ENDPART9"
   },
   {
-   "id": "w6",
+   "id": "w10",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART6; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +810001 | head -c 135000; echo; echo ENDPART6"
+   "cmd": "echo PART10; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1350001 | head -c 135000; echo; echo ENDPART10"
   },
   {
-   "id": "w7",
+   "id": "w11",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART7; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +945001 | head -c 135000; echo; echo ENDPART7"
+   "cmd": "echo PART11; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1485001 | head -c 135000; echo; echo ENDPART11"
   }
  ]
 }
