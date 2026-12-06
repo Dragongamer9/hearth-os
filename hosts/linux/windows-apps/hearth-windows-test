@@ -8,6 +8,7 @@
 #   hearth-windows-test start            starts it (graphics shared with the desktop; nothing handed off)
 #   hearth-windows-test app 'C:\path\app.exe'   opens one Windows program as its own window on the desktop (RemoteApp)
 #   hearth-windows-test stop             shuts it down
+#   hearth-windows-test kill             turns it off at once (when it's stuck or keeps crashing)
 #   hearth-windows-test screenshot       saves what its screen shows now as ~/Hearth/Windows-test/screen.png
 #   hearth-windows-test boot-cd          if setup sat at "Press any key to boot from CD": restarts it and presses a key
 #   hearth-windows-test report           what happened, for Send logs
@@ -26,6 +27,9 @@ VGPU_SHA=23f9b53d9b2c3bc4b5c6862b5b790a2c09f9e7d0f2063cddc71032476532ef94
 MEM="${HEARTH_WINTEST_MEM:-6G}"
 CORES="${HEARTH_WINTEST_CORES:-8}"
 HOSTMEM="${HEARTH_WINTEST_GPUMEM:-4G}"
+# the processor Windows sees: the PC's own by default; HEARTH_WINTEST_CPU=Skylake-Client-v4 (or another QEMU model)
+# when Windows crashes with the PC's own (it did on the i3-N305 laptop: KMODE_EXCEPTION_NOT_HANDLED at first start)
+CPU="${HEARTH_WINTEST_CPU:-host}"
 RDP_PORT=33890
 # Debian 13's virglrenderer (1.1.0) has Venus but no render server: this part (windows-apps-parts.yml) has both
 VIRGL_URL="https://github.com/Dragongamer9/hearth-os/releases/download/windows-apps-parts/virglrenderer-venus-1.2.0-x86_64-debian13.tar.zst"
@@ -236,7 +240,7 @@ EOF
 
 qemu_args() {
   local rn; rn=$(render_node)
-  printf '%s\n' -name hearth-windows-test -enable-kvm -machine q35,memory-backend=mem -cpu host,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time \
+  printf '%s\n' -name hearth-windows-test -enable-kvm -machine q35,memory-backend=mem -cpu "$CPU,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time" \
     -smp "$CORES" -m "$MEM" -object "memory-backend-memfd,id=mem,size=$MEM,share=on" \
     -drive "if=pflash,format=raw,readonly=on,file=$(ovmf)" -drive "if=pflash,format=raw,file=$D/vars.fd" \
     -device virtio-vga-gl,blob=true,hostmem="$HOSTMEM",venus=true -display "egl-headless,rendernode=$rn" -vnc 127.0.0.1:59 \
@@ -301,6 +305,13 @@ cmd_stop() {
   say "Asked Windows to shut down."
 }
 
+cmd_kill() {
+  # turns the test Windows off at once, like holding the power button (for when it's stuck or keeps crashing)
+  mon quit >/dev/null 2>&1; sleep 2
+  [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null && kill "$(cat "$D/qemu.pid")"
+  say "Turned the test Windows off."
+}
+
 cmd_bootcd() {
   # setup started but Windows' disc timed out at "Press any key to boot from CD": restart it and press the key
   [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || die "the test Windows isn't running"
@@ -336,7 +347,8 @@ case "${1:-check}" in
   app) shift; cmd_app "$@" ;;
   stop) cmd_stop ;;
   boot-cd) cmd_bootcd ;;
+  kill) cmd_kill ;;
   screenshot) cmd_screenshot ;;
   report) cmd_report ;;
-  *) sed -n '2,18p' "$0" ;;
+  *) sed -n '2,19p' "$0" ;;
 esac
