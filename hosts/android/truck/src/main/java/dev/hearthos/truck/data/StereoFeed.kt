@@ -13,7 +13,8 @@ import android.content.IntentFilter
  *  - ACCORD_DOOR_INFO, "EventUtils.CAR_DOOR_DATA" = one byte: bit 7 front left, 6 front right, 5 rear left,
  *    4 rear right, 3 tailgate, 2 hood (the stereo's own door window reads it this way)
  *  - Action_DashboardInfo, a DashboardInfo packet (fuel, temperatures, tires, lights…): opened with Hearth Truck's
- *    own class of that name and written to the log, so its units can be checked before any of it is shown
+ *    own class of that name. On the owner's truck it carries coolant ("177 °F"), transmission ("186 °F") and oil
+ *    pressure ("23.2 PSI"); fuel, battery and outside are "--" (none) and oil temperature -40 °F (not reported)
  * Nothing is asked of the stereo: Hearth Truck only listens, so it can't change anything on it.
  */
 object StereoFeed {
@@ -35,6 +36,63 @@ object StereoFeed {
         val kmh = (b[0].toInt() and 0xFF).toDouble()
         val rpm = (((b[1].toInt() and 0xFF) shl 8) or (b[2].toInt() and 0xFF)).toDouble()
         return kmh * MPH_PER_KMH to rpm
+    }
+
+    /**
+     * A dashboard value as the stereo writes it ("177 °F", "23.2 PSI", "12.6 V", "--" for none) in US units, or null
+     * when it has none. -40 °F (or °C) is what it shows for a sensor that isn't reported (a raw zero), so that's none too.
+     */
+    fun temperatureF(t: String?): Double? {
+        val (n, unit) = numberUnit(t) ?: return null
+        if (n == -40.0) return null
+        return when {
+            unit.contains("C") -> n * 9 / 5 + 32
+            unit.contains("F") -> n
+            else -> null
+        }
+    }
+
+    fun pressurePsi(t: String?): Double? {
+        val (n, unit) = numberUnit(t) ?: return null
+        return when {
+            unit.contains("PSI") -> n
+            unit.contains("KPA") -> n * 0.145038
+            unit.contains("BAR") -> n * 14.5038
+            else -> null
+        }
+    }
+
+    fun volts(t: String?): Double? = numberUnit(t)?.takeIf { it.second.startsWith("V") && it.first in 5.0..20.0 }?.first
+
+    fun percent(t: String?): Double? = numberUnit(t)?.takeIf { it.second.startsWith("%") && it.first in 0.0..100.0 }?.first
+
+    private fun numberUnit(t: String?): Pair<Double, String>? {
+        val m = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*(.*)$""").find(t ?: return null) ?: return null
+        val n = m.groupValues[1].toDoubleOrNull() ?: return null
+        return n to m.groupValues[2].trim().uppercase()
+    }
+
+    /** What the dashboard packet tells, as a change to the readings and the names it filled (only real values). */
+    fun fromDashboard(texts: Map<String, String>, numbers: Map<String, Int>): Pair<Readings.() -> Readings, List<String>> {
+        val coolant = temperatureF(texts["waterTemp"])
+        val trans = temperatureF(texts["transTemp"])
+        val oil = pressurePsi(texts["oilPressure"])
+        val battery = volts(texts["batteryVoltage"])
+        val outside = temperatureF(texts["outsideTemperature"])
+        val fuel = percent(texts["innage"])
+        val oilLife = numbers["iOilLife"]?.takeIf { it in 1..100 }?.toDouble()
+        val names = buildList {
+            if (coolant != null) add("coolant"); if (trans != null) add("trans"); if (oil != null) add("oil")
+            if (battery != null) add("battery"); if (outside != null) add("outside"); if (fuel != null) add("fuel")
+            if (oilLife != null) add("oillife")
+        }
+        val change: Readings.() -> Readings = {
+            copy(
+                coolantF = coolant ?: coolantF, transF = trans ?: transF, oilPsi = oil ?: oilPsi, batteryV = battery ?: batteryV,
+                outsideF = outside ?: outsideF, fuelPct = fuel ?: fuelPct, oilLifePct = oilLife ?: oilLifePct,
+            )
+        }
+        return change to names
     }
 
     data class Doors(val doors: Map<Door, Boolean>, val tailgate: Boolean, val hood: Boolean)
@@ -85,6 +143,7 @@ object StereoFeed {
                                 val t = System.currentTimeMillis()
                                 if (t - loggedAt > 30_000) { loggedAt = t; TruckLog.log("stereo dashboard: $now") }
                             }
+                            d?.let { fromDashboard(it.texts, it.numbers) }?.let { (change, names) -> if (names.isNotEmpty()) TruckData.put(Source.CanBox, change, names) }
                         }
                         DOOR_INFO -> doorByte(i)?.let { v ->
                             val d = doors(v)

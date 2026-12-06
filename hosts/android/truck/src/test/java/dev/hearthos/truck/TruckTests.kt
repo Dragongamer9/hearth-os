@@ -317,4 +317,28 @@ class LatestFileTest {
         assertFalse(d.hood)
         assertTrue(dev.hearthos.truck.data.StereoFeed.doors(0x04).hood)
     }
+
+    // The stereo's dashboard packet, as the owner's truck sent it on Dec 6.
+    @Test
+    fun stereoDashboardValues() {
+        val f = dev.hearthos.truck.data.StereoFeed
+        assertEquals(177.0, f.temperatureF("177 °F")!!, 0.01)
+        assertNull(f.temperatureF("-40 °F")) // the oil temperature it doesn't report
+        assertNull(f.temperatureF("--"))
+        assertEquals(212.0, f.temperatureF("100 °C")!!, 0.01)
+        assertEquals(23.2, f.pressurePsi("23.2 PSI")!!, 0.01)
+        assertEquals(14.5, f.pressurePsi("100 kPa")!!, 0.1)
+        assertNull(f.volts("--"))
+        val (change, names) = f.fromDashboard(
+            mapOf("waterTemp" to "176 °F", "transTemp" to "186 °F", "oilPressure" to "23.2 PSI", "oilTemp" to "-40 °F", "batteryVoltage" to "--", "innage" to "--", "outsideTemperature" to "--"),
+            mapOf("iOilLife" to 0),
+        )
+        assertEquals(listOf("coolant", "trans", "oil"), names)
+        val r = dev.hearthos.truck.data.Readings(batteryV = 12.5).change()
+        assertEquals(176.0, r.coolantF!!, 0.01)
+        assertEquals(186.0, r.transF!!, 0.01)
+        assertEquals(23.2, r.oilPsi!!, 0.01)
+        assertEquals(12.5, r.batteryV!!, 0.01) // an OBD reading isn't wiped by the stereo's "--"
+        assertNull(r.oilLifePct)
+    }
 }
