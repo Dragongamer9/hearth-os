@@ -136,6 +136,30 @@ fn glyph_of(kind: &str) -> G {
     }
 }
 
+/// What kind of Hearth device it is, in words (boards 1 and 3: "Hearth handheld", "Hearth TV").
+fn kind_words(kind: &str) -> &'static str {
+    match kind {
+        "handheld" | "deck" => "Hearth handheld",
+        "tv" => "Hearth TV",
+        "laptop" => "Hearth laptop",
+        _ => "Hearth PC",
+    }
+}
+
+/// An app's own mark in Update all's list (board 7), the Store's bag for the rest.
+fn app_glyph(id: &str) -> G {
+    match id {
+        "hearth-settings-app" => G::Gear,
+        "mantel" | "mantel-rust" => G::Display,
+        "hearth-pc-remote-play" => G::Pad,
+        "hearth-files-app" => G::Folder,
+        "hearth-link" => G::Link,
+        "hearth-notes-app" => G::Doc,
+        "hearth-task-manager" => G::Tasks,
+        _ => G::Store,
+    }
+}
+
 fn when(ms: u64) -> String {
     if ms == 0 {
         return String::new();
@@ -432,11 +456,11 @@ pub fn popup(a: &App) -> Option<Element<'_, Msg>> {
     for (i, pc) in a.pcs.list.iter().enumerate() {
         let line = match (pc.online, pc.relation.as_str()) {
             (_, "family") => "Family: they say OK on their PC first".to_string(),
-            (true, _) => "Hearth PC · on".to_string(),
+            (true, _) => format!("{} · on", kind_words(&pc.kind)),
             (false, _) if pc.can_wake => format!("Asleep since {}: picking it wakes it", when(pc.last_seen)),
             (false, _) => format!("Off since {}", when(pc.last_seen)),
         };
-        let ch = if pc.relation == "family" { chip(&p, "On", 2) } else if pc.online { chip(&p, "On", 0) } else { chip(&p, "Asleep", 1) };
+        let ch = if !pc.online { chip(&p, "Asleep", 1) } else if pc.relation == "family" { chip(&p, "On", 2) } else { chip(&p, "On", 0) };
         c = c.push(opt(i + 1, glyph_of(&pc.kind), pc.name.clone(), line, ch, cur.as_deref() == Some(pc.id.as_str()), Msg::Pcs(M::Pick(Some(i)))));
     }
     if a.pcs.read && a.pcs.list.is_empty() {
@@ -494,7 +518,7 @@ pub fn banner(a: &App) -> Option<Element<'_, Msg>> {
         if family {
             c = c.push(column![
                 tb("What they see on their PC", 15.0, p.text),
-                crate::widgets::srow(&p, G::Users, format!("\"{} wants to {w} on this PC\"", if a.sh.info.real.is_empty() { "You".to_string() } else { a.sh.info.real.clone() }), "Allow · Not now · Always allow (until they turn it off)", Space::new().into()),
+                crate::widgets::srow(&p, G::Users, format!("\"{} wants to {w} on this PC\"", if a.sh.info.real.is_empty() { "You".to_string() } else { a.sh.info.real.clone() }), "Allow · Not now · Always allow (until they turn it off)", row![chip(&p, "Allow", 0), chip(&p, "Not now", 1)].spacing(8.0).align_y(iced::Center).into()),
             ].spacing(8.0));
         }
     }
@@ -549,7 +573,8 @@ pub fn devices_rows(a: &App) -> Vec<Element<'_, Msg>> {
     v.push(crate::widgets::srow(&p, G::Display, format!("{} · this PC", a.sh.info.host.clone()), "Hearth · you are here · always yours", row![chip(&p, "On", 0), kind_seg(&p, None)].spacing(10.0).align_y(iced::Center).into()));
     for (i, pc) in a.pcs.list.iter().enumerate() {
         let state = if pc.online { "on" } else if pc.last_seen > 0 { "asleep" } else { "not seen yet" };
-        let line = if pc.relation == "family" { "Hearth PC · a family member's: they say OK on their PC before a change".to_string() } else { format!("Hearth PC · paired · {state}{}", if !pc.online && pc.last_seen > 0 { format!(" since {}", when(pc.last_seen)) } else { String::new() }) };
+        let what = kind_words(&pc.kind);
+        let line = if pc.relation == "family" { format!("{what} · a family member's: they say OK on their PC before a change") } else { format!("{what} · paired · {state}{}", if !pc.online && pc.last_seen > 0 { format!(" since {}", when(pc.last_seen)) } else { String::new() }) };
         let mut right = row![chip(&p, if pc.online { "On" } else { "Asleep" }, if pc.relation == "family" { 2 } else if pc.online { 0 } else { 1 })].spacing(10.0).align_y(iced::Center);
         if !pc.online && pc.can_wake {
             let id = pc.id.clone();
@@ -647,7 +672,7 @@ pub fn updates_rows(a: &App) -> Vec<Element<'_, Msg>> {
                 .into(),
             };
             let sub = if st == "error" { x["note"].as_str().unwrap_or("").to_string() } else { line };
-            v.push(crate::widgets::srow(&p, G::Store, x["name"].as_str().unwrap_or("").to_string(), sub, right));
+            v.push(crate::widgets::srow(&p, app_glyph(x["app"].as_str().unwrap_or("")), x["name"].as_str().unwrap_or("").to_string(), sub, right));
         }
     }
     v

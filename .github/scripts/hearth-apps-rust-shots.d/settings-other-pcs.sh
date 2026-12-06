@@ -50,6 +50,16 @@ run settings-other-pcs-4-asleep hearth-settings 0 env $OPC FAKE_ASLEEP=pc2 "$BIN
 run settings-other-pcs-5-family hearth-settings 0 env $OPC HEARTH_PCS_PENDING="change Desktop layout" HEARTH_PCS_ROW="Desktop layout" "$BIN/hearth-settings-app" --page sec-pers --pc pc4
 run settings-other-pcs-6-saved hearth-settings 0 env $OPC HEARTH_PCS_SAVED="Turn the screen off after: 10 minutes" HEARTH_PCS_ROW="Turn the screen off after" "$BIN/hearth-settings-app" --page power --pc pc1
 run settings-other-pcs-7-updates hearth-settings 0 env $OPC FAKE_APPS=1 "$BIN/hearth-settings-app" --page sec-updates
+# an asleep PC in the list and in the picker (Asleep, Wake, "picking it wakes it")
+run settings-other-pcs-1b-devices-asleep hearth-settings 0 env $OPC FAKE_APPS= FAKE_ASLEEP=pc2 "$BIN/hearth-settings-app" --page sec-link
+run settings-other-pcs-3b-pick-asleep hearth-settings 0 env $OPC FAKE_ASLEEP=pc2 "$BIN/hearth-settings-app" --page sec-system --pc pc1 --pc-open
+# every board again at 150 %
 swaymsg output HEADLESS-1 scale 1.5 >/dev/null 2>&1; sleep 0.5
+run settings-other-pcs-9-devices-150 hearth-settings 0 env $OPC FAKE_APPS= FAKE_ASLEEP=pc2 "$BIN/hearth-settings-app" --page sec-link
+run settings-other-pcs-9-pick-150 hearth-settings 0 env $OPC "$BIN/hearth-settings-app" --page sec-system --pc pc1 --pc-open
+run settings-other-pcs-9-asleep-150 hearth-settings 0 env $OPC FAKE_ASLEEP=pc2 "$BIN/hearth-settings-app" --page sec-system --pc pc2
+run settings-other-pcs-9-family-150 hearth-settings 0 env $OPC HEARTH_PCS_PENDING="change Desktop layout" HEARTH_PCS_ROW="Desktop layout" "$BIN/hearth-settings-app" --page sec-pers --pc pc4
+run settings-other-pcs-9-saved-150 hearth-settings 0 env $OPC HEARTH_PCS_SAVED="Turn the screen off after: 10 minutes" HEARTH_PCS_ROW="Turn the screen off after" "$BIN/hearth-settings-app" --page power --pc pc1
+run settings-other-pcs-9-updates-150 hearth-settings 0 env $OPC FAKE_APPS=1 "$BIN/hearth-settings-app" --page sec-updates
 run settings-other-pcs-8-other-150 hearth-settings 0 env $OPC "$BIN/hearth-settings-app" --page sec-system --pc pc1
 swaymsg output HEADLESS-1 scale 1 >/dev/null 2>&1; sleep 0.5

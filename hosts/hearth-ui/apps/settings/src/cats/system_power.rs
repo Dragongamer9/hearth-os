@@ -188,7 +188,7 @@ fn power(a: &App) -> El<'_> {
             .collect();
         c = c.push(srow(&p, G::Power, "Power mode", "Battery saver lasts longer; Performance is faster and warmer", choice(&p, opts)));
     } else if st.read("power") {
-        c = c.push(info_row(&p, G::Power, "Power mode", "This PC doesn't offer power modes"));
+        c = c.push(info_row(&p, G::Power, "Power mode", if hearth_ui::run::target().is_some() { "That PC doesn't offer power modes" } else { "This PC doesn't offer power modes" }));
     }
     if vb(pw, "tdp.supported") {
         let lo = vf(pw, "tdp.min", 5.0) as f32;

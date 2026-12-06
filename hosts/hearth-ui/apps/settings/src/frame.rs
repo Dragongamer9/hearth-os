@@ -436,6 +436,11 @@ fn crumbs(a: &App) -> Element<'_, Msg> {
             r = r.push(mouse_area(tb(label, 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None)).on_press(go).interaction(mouse::Interaction::Pointer));
         }
     }
+    // Another PC picked: its name after the page's, on every page (it was only on a section's front page; board 6
+    // shows "Power & battery · chris-hearth").
+    if let Some(sfx) = crate::pcs::crumb_suffix(a) {
+        r = r.push(tb(sfx.trim_start().to_string(), 34.0, p.muted).wrapping(iced::widget::text::Wrapping::None));
+    }
     r.into()
 }
 
