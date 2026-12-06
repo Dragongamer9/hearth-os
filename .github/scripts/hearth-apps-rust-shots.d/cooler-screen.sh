@@ -55,7 +55,7 @@ printf '{"on": true, "picture": "%s"}\n' "$CH/sunset.png" > "$CH/.config/nimbus/
 cp "$CH/.config/nimbus/cooler-screen.json" /tmp/cooler-conf-before.json
 # A pretend Store copy for Settings (Settings › Hearth › Cooler screen looks for the Store's command)
 printf '#!/bin/sh\nexit 0\n' > "$CH/.local/bin/hearth-cooler-screen-app"; chmod +x "$CH/.local/bin/hearth-cooler-screen-app"
-CE="HOME=$CH XDG_CONFIG_HOME=$CH/.config XDG_DATA_HOME=$CH/.local/share XDG_STATE_HOME=$CH/.local/state XDG_RUNTIME_DIR=$CH/run TZ=UTC HEARTH_COOLER_SCREENS=/tmp/cooler-screens.json HEARTH_COOLER_STATUS=/tmp/cooler-status.json"
+CE="HOME=$CH XDG_CONFIG_HOME=$CH/.config XDG_DATA_HOME=$CH/.local/share XDG_STATE_HOME=$CH/.local/state TZ=UTC HEARTH_COOLER_SCREENS=/tmp/cooler-screens.json HEARTH_COOLER_STATUS=/tmp/cooler-status.json"
 
 # Board 1: every face, as the cooler's screen shows it
 for f in temps clock game picture music ithil; do
