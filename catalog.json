@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 127,
+  "serial": 128,
   "apps": [
     {
       "id": "command-center",
@@ -461,15 +461,16 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.5/hearth-store-app-1.18.5.tar.gz",
-        "sha256": "29c7a4fd7763ef3988a2a1b091578d828759770106a2e889b0bf723c913a0117",
-        "size": 8138507,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.6/hearth-store-app-1.18.6.tar.gz",
+        "sha256": "e8d9b382bd50cd0357f088c256ee08c5aeebf963320239086a1a8d8bffc1edef",
+        "size": 8208098,
         "notes": [
-          "Hearth Link's update from the Store is the one that runs now (it kept starting the built-in one): it restarts once by itself, never the PC",
-          "PC Remote Play then finds your PCs over Tailscale with no PIN"
+          "Looking for updates shows it's checking; Update all stays on the page with a bar for each update",
+          "Update all Hearth apps can be started from Settings, here and on your other PCs",
+          "A service's update is used from its next start without restarting anything by itself"
         ]
       },
       "open": "hearth-store-app"
