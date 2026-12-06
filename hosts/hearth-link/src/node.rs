@@ -131,7 +131,7 @@ fn relay_mode(cfg: &Config) -> (RelayMode, bool) {
 async fn bind(key: iroh::SecretKey, cfg: &Config, port: u16) -> Result<Endpoint, String> {
     let (mode, lookup) = relay_mode(cfg);
     let b = if lookup && std::env::var_os("HEARTH_LINK_NO_DNS").is_none() { Endpoint::builder(presets::N0) } else { Endpoint::builder(presets::Minimal) };
-    let b = b.secret_key(key).alpns(vec![crate::ALPN_PAIR.to_vec(), crate::ALPN_LINK.to_vec(), crate::moonlight::ALPN.to_vec()]).transport_config(transport()).relay_mode(mode);
+    let b = b.secret_key(key).alpns(vec![crate::ALPN_PAIR.to_vec(), crate::ALPN_LINK.to_vec(), crate::moonlight::ALPN.to_vec(), crate::net::ALPN.to_vec()]).transport_config(transport()).relay_mode(mode);
     let b = b.bind_addr(SocketAddr::from(([0, 0, 0, 0], port))).map_err(|e| e.to_string())?;
     b.bind().await.map_err(|e| e.to_string())
 }
@@ -185,6 +185,7 @@ impl Node {
         self.status_start();
         self.family_start();
         self.tailnet_start();
+        self.net_boot();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
         // Hearth's polkit rule lets it run without a prompt). Over the internet nothing needs opening: hole
         // punching starts from both sides.
@@ -380,6 +381,8 @@ impl Node {
         if alpn == crate::ALPN_PAIR { return self.host_pair(conn).await; }
         // Moonlight's tunnel: only from a paired device this PC said yes to just now (moonlight.rs).
         if alpn == crate::moonlight::ALPN { return self.moon_tunnel_in(conn).await; }
+        // The Hearth network: only your own devices, only while it's on here (net.rs).
+        if alpn == crate::net::ALPN { return self.net_in(conn).await; }
         if alpn != crate::ALPN_LINK || !crate::lock(&self.peers).is_paired(&remote) {
             conn.close(VarInt::from_u32(403), b"not paired");
             return;
@@ -1244,6 +1247,7 @@ impl Node {
             c if c.starts_with("input.") => self.inputs_command(c, a).await,
             c if c.starts_with("fleet.") => self.fleet_command(c, a).await,
             c if c.starts_with("apps.") => self.apps_command(c, a).await,
+            c if c.starts_with("net.") => self.net_command(c, a),
             c if c.starts_with("ai.") => self.ai_command(c, a).await,
             c if c.starts_with("tv.") => self.tv_command(c, a).await,
             c if c.starts_with("status.") => self.status_command(c, a).await,

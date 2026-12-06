@@ -1658,6 +1658,94 @@ def moon_own(a, b):
     notice('remote play: your own PCs', 'A played on B (both yours) through Hearth Link alone in %.1f s: no Tailscale, no question or notice on B, its Family and friends switch still off; TCP and UDP came back right through it; then the tunnel alone for an app that streams itself (PC Remote Play), closed again after' % took)
 
 
+NET_SETUP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'system', 'hearth-net-setup')
+
+
+def ns_py(ns, code, *args, timeout=60):
+    return subprocess.run(['ip', 'netns', 'exec', ns, sys.executable, '-c', code] + list(args), capture_output=True, text=True, timeout=timeout)
+
+
+def hearth_net(a, b, c):
+    """The Hearth network (net.rs): A and B are both yours. Off until turned on; with it on, each reaches the other at
+    its own 10.77 address through Hearth Link alone (a ping, then 200,000 bytes over TCP); a device that isn't yours
+    isn't on it; off again, nothing gets through."""
+    sa, sb = a.call('net.status'), b.call('net.status')
+    if sa.get('on') or sb.get('on') or sa.get('running') or sb.get('running'):
+        fail('the Hearth network should be off until it\'s turned on: %s / %s' % (sa, sb))
+    if not sa['address'].startswith('10.77.') or sa['address'] == sb['address']:
+        fail('the two devices\' addresses: %s / %s' % (sa['address'], sb['address']))
+    # Turned on before its device is there: it says why, and "on" isn't remembered.
+    r = a.call('net.set', {'on': True}, ok=False)
+    if "isn't set up" not in json.dumps(r) or a.call('net.status').get('on'):
+        fail('turning the network on with no device: %s / %s' % (r, a.call('net.status')))
+    for d, ns in ((a, 'hfA'), (b, 'hfB')):
+        up = subprocess.run(['ip', 'netns', 'exec', ns, 'bash', NET_SETUP, 'up', '0', d.call('net.status')['address']], capture_output=True, text=True)
+        if up.returncode != 0:
+            fail('hearth-net-setup on %s: %s %s' % (d.name, up.stdout, up.stderr))
+        st = d.call('net.set', {'on': True})
+        if not (st.get('on') and st.get('running') and st.get('device')):
+            fail('the network on %s after turning it on: %s' % (d.name, st))
+    addr_a, addr_b = a.call('net.status')['address'], b.call('net.status')['address']
+    probe = ("import socket, sys, time\n"
+             "ok = ''\n"
+             "for i in range(12):\n"
+             "    try:\n"
+             "        s = socket.create_connection((sys.argv[1], 5077), timeout=4)\n"
+             "        s.sendall(b'x' * 200000)\n"
+             "        s.shutdown(socket.SHUT_WR)\n"
+             "        ok = s.recv(100).decode()\n"
+             "        break\n"
+             "    except Exception as e:\n"
+             "        ok = repr(e)\n"
+             "        time.sleep(1)\n"
+             "print(ok)\n")
+    server = ("import socket, sys\n"
+              "s = socket.socket()\n"
+              "s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+              "s.bind((sys.argv[1], 5077))\n"
+              "s.listen(4)\n"
+              "s.settimeout(90)\n"
+              "c, who = s.accept()\n"
+              "n = 0\n"
+              "while True:\n"
+              "    x = c.recv(65536)\n"
+              "    if not x:\n"
+              "        break\n"
+              "    n += len(x)\n"
+              "c.sendall(('%d from %s' % (n, who[0])).encode())\n"
+              "c.close()\n")
+    srv = subprocess.Popen(['ip', 'netns', 'exec', 'hfB', sys.executable, '-c', server, addr_b], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    t0 = time.time()
+    got = ns_py('hfA', probe, addr_b, timeout=120)
+    took = time.time() - t0
+    srv.wait(timeout=30)
+    if got.stdout.strip() != '200000 from %s' % addr_a:
+        fail('A to B over the Hearth network: %r %r; A: %s; B: %s' % (got.stdout, got.stderr[-300:], a.call('net.status'), b.call('net.status')))
+    pinged = ''
+    if shutil.which('ping'):
+        p = subprocess.run(['ip', 'netns', 'exec', 'hfB', 'ping', '-c', '3', '-W', '3', addr_a], capture_output=True, text=True)
+        if p.returncode != 0:
+            fail('B pinging A over the Hearth network: %s %s' % (p.stdout[-300:], p.stderr[-200:]))
+        pinged = '; B pinged A back (%s)' % (p.stdout.strip().splitlines()[-1] if p.stdout.strip() else '')
+    st = a.call('net.status')
+    if not any(x['id'] == b.id and x['connected'] for x in st['peers']) or not st['sent'] or not st['got']:
+        fail('A\'s view of the network after talking to B: %s' % st)
+    # Only your own devices: C is a friend's here, so it isn't on A's network at all.
+    if any(x['id'] == c.id for x in st['peers']):
+        fail('a friend\'s device is on the Hearth network: %s' % st)
+    # Off on B: nothing gets through any more, and it stays off.
+    if b.call('net.set', {'on': False}).get('running'):
+        fail('the network still runs on B after turning it off')
+    closed = ns_py('hfA', "import socket,sys\ntry:\n    socket.create_connection((sys.argv[1], 5077), timeout=4); print('open')\nexcept Exception:\n    print('closed')", addr_b)
+    if closed.stdout.strip() != 'closed':
+        fail('B was still reachable over the network after it was turned off there')
+    a.call('net.set', {'on': False})
+    for ns in ('hfA', 'hfB'):
+        subprocess.run(['ip', 'netns', 'exec', ns, 'bash', NET_SETUP, 'down'], capture_output=True)
+    notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged))
+
+
 def moon_family(a, b, c):
     """C is a friend's PC that lets A connect: off until C turns it on; A added with a code; asked every time."""
     sun = fake_sunshine('hfC', 'C')
@@ -1842,6 +1930,7 @@ def family():
     family_member(a, b, c)
     moon_family(a, b, c)
     moon_own(a, b)
+    hearth_net(a, b, c)
     for d in (a, b, c):
         d.kill(signal.SIGTERM)
     pk.terminate()

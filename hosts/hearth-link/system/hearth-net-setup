@@ -1,0 +1,41 @@
+#!/bin/bash
+# The Hearth network's device (hosts/hearth-link/src/net.rs): the one thing that needs root. Makes the virtual network
+# device hearth0 for one user, gives it that device's Hearth address and turns it on; then it's done. Nothing stays
+# running as root: Hearth Link, as that user, opens the device and moves its packets.
+#
+#   hearth-net-setup up UID ADDRESS     UID: the user's number; ADDRESS: 10.77.x.y (what `hearth-link call net.status` says)
+#   hearth-net-setup down               takes the device away again
+#
+# Only Hearth's own range (10.77.0.0/16) is ever routed to it: the default route, DNS and every other network are
+# left exactly as they are. The PC doesn't need it to start or sign in.
+set -u
+DEV=hearth0
+say() { echo "hearth-net-setup: $*" >&2; }
+case "${1:-}" in
+  up)
+    uid="${2:-}"
+    addr="${3:-}"
+    [[ "$uid" =~ ^[0-9]{1,9}$ ]] || { say "the user's number is needed (up UID ADDRESS)"; exit 2; }
+    if [[ "$addr" =~ ^10\.77\.([0-9]{1,3})\.([0-9]{1,3})$ ]] && [ "${BASH_REMATCH[1]}" -le 255 ] && [ "${BASH_REMATCH[2]}" -ge 1 ] && [ "${BASH_REMATCH[2]}" -le 254 ]; then :; else
+      say "the address must be one of Hearth's own (10.77.x.y)"; exit 2
+    fi
+    # Asked for through pkexec: only for the person who asked.
+    if [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != "$uid" ]; then say "only for your own account"; exit 2; fi
+    # There already, for someone else: made again for this user.
+    if [ -e "/sys/class/net/$DEV" ] && [ "$(cat "/sys/class/net/$DEV/owner" 2>/dev/null || echo -1)" != "$uid" ]; then
+      ip link del "$DEV" 2>/dev/null || true
+    fi
+    if [ ! -e "/sys/class/net/$DEV" ]; then
+      ip tuntap add dev "$DEV" mode tun user "$uid" || { say "couldn't make the device"; exit 1; }
+    fi
+    ip addr replace "$addr/16" dev "$DEV" || { say "couldn't give it its address"; exit 1; }
+    ip link set dev "$DEV" mtu 1100 up || { say "couldn't turn it on"; exit 1; }
+    ;;
+  down)
+    ip link del "$DEV" 2>/dev/null || true
+    ;;
+  *)
+    say "up UID ADDRESS | down"
+    exit 2
+    ;;
+esac
