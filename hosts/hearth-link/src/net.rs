@@ -838,6 +838,15 @@ mod tests {
         assert_eq!(setup_state(h, me), "needed");
     }
 
+    /// The CI's build machine lost its connection after every run with the .hearth names (Dec 6, 2026): the helper
+    /// ran resolvectl inside a test network namespace, where the device's number is another device's outside.
+    #[test]
+    fn the_names_are_only_set_up_in_the_pcs_own_network_namespace() {
+        let at = SETUP_SH.find("resolvectl dns").expect("the helper sets the names up");
+        let guard = SETUP_SH[..at].rfind("/proc/1/ns/net").expect("only after checking the namespace");
+        assert!(SETUP_SH[guard..at].contains("/proc/self/ns/net") && !SETUP_SH[guard..at].contains("\n    fi"));
+    }
+
     #[test]
     fn the_helper_only_takes_hearths_own_addresses_for_the_account_that_asked() {
         let t = tempfile::tempdir().unwrap();

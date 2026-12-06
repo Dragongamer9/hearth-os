@@ -34,7 +34,10 @@ case "${1:-}" in
     # The .hearth names: only names ending in .hearth are asked on this device (Hearth Link answers them at this
     # PC's own Hearth address, port 5354). Every other name, and the PC's DNS, stay exactly as they are. Without
     # systemd-resolved the addresses still work; only the names don't.
-    if command -v resolvectl >/dev/null 2>&1; then
+    # Only in the PC's own network namespace: resolvectl names a device by its number, and systemd-resolved counts
+    # numbers in the main namespace. Run from another one (a container, the CI's test networks), the same number is a
+    # different device there: it took the build machine's own network card off its DNS (Dec 6, 2026).
+    if command -v resolvectl >/dev/null 2>&1 && [ "$(readlink /proc/1/ns/net 2>/dev/null)" = "$(readlink /proc/self/ns/net 2>/dev/null)" ] && [ -n "$(readlink /proc/self/ns/net 2>/dev/null)" ]; then
       timeout 10 resolvectl dns "$DEV" "$addr:5354" >/dev/null 2>&1 &&
         timeout 10 resolvectl domain "$DEV" '~hearth' >/dev/null 2>&1 &&
         timeout 10 resolvectl default-route "$DEV" no >/dev/null 2>&1 || say "the .hearth names couldn't be turned on (the addresses work)"
