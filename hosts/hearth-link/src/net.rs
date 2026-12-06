@@ -26,6 +26,11 @@
 //!   has the device made at each start by itself. `net.setup.remove` takes both away again (the password once more).
 //!   What `net.status` says about it ("setup": ready / needed / old) is looked up each time, never remembered.
 //!
+//! - **Names** (`.hearth`): every device of yours also has a name, its own name in small letters with dashes and
+//!   `.hearth` after it ("Chris's Hearth" is chris-s-hearth.hearth). While the network runs, Hearth Link answers
+//!   those names on this PC's own Hearth address (UDP port 5354), and hearth-net-setup tells systemd-resolved to ask
+//!   there for names ending in .hearth and nothing else. Two devices with the same name: the second (by id) gets -2.
+//!
 //! From the UI: net.status, net.set {on}, net.setup, net.setup.remove.
 
 use crate::node::Node;
@@ -155,6 +160,90 @@ fn device_mine(dev: &str) -> bool {
     std::fs::read_to_string(std::path::Path::new("/sys/class/net").join(dev).join("owner")).ok().and_then(|o| o.trim().parse::<i64>().ok()).map(|o| o == me as i64).unwrap_or(false)
 }
 
+/// The port the .hearth names are answered on (hearth-net-setup points systemd-resolved at it).
+pub const DNS_PORT: u16 = 5354;
+
+/// A device's name as the first part of its .hearth name: small letters, digits and dashes, 40 at most ("pc" when
+/// nothing is left).
+pub fn slug(name: &str) -> String {
+    let mut s = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(c.to_ascii_lowercase());
+        } else if !s.is_empty() && !s.ends_with('-') {
+            s.push('-');
+        }
+    }
+    let s: String = s.trim_end_matches('-').chars().take(40).collect();
+    let s = s.trim_end_matches('-').to_string();
+    if s.is_empty() { "pc".into() } else { s }
+}
+
+/// Every device's .hearth name (without ".hearth") from (id, name): the same on each of your devices, since it only
+/// depends on ids and names. The same name twice: in id order, the later ones get -2, -3.
+pub fn host_names(devices: &[(String, String)]) -> Vec<(String, String)> {
+    let mut d: Vec<&(String, String)> = devices.iter().collect();
+    d.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut used: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
+    for (id, name) in d {
+        let base = slug(name);
+        let mut host = base.clone();
+        let mut n = 2;
+        while !used.insert(host.clone()) {
+            host = format!("{base}-{n}");
+            n += 1;
+        }
+        out.push((id.clone(), host));
+    }
+    out
+}
+
+/// The answer to one DNS question about a .hearth name, or None for something that isn't a plain question (never
+/// answered). `find` gives the address of a name (without ".hearth", small letters). A name of yours: its address
+/// for an address question (A), nothing for other kinds; a name nobody has: "no such name".
+pub fn dns_answer(q: &[u8], find: &dyn Fn(&str) -> Option<Ipv4Addr>) -> Option<Vec<u8>> {
+    // Header (12 bytes): a question (not an answer), a standard query, exactly one question.
+    if q.len() < 17 || q.len() > 512 || q[2] & 0x80 != 0 || (q[2] >> 3) & 0x0f != 0 || u16::from_be_bytes([q[4], q[5]]) != 1 {
+        return None;
+    }
+    let mut i = 12;
+    let mut labels: Vec<String> = Vec::new();
+    loop {
+        let len = *q.get(i)? as usize;
+        i += 1;
+        if len == 0 {
+            break;
+        }
+        // (No compressed names in a question.)
+        if len > 63 || labels.len() >= 8 {
+            return None;
+        }
+        labels.push(String::from_utf8_lossy(q.get(i..i + len)?).to_ascii_lowercase());
+        i += len;
+    }
+    let qtype = u16::from_be_bytes([*q.get(i)?, *q.get(i + 1)?]);
+    let qclass = u16::from_be_bytes([*q.get(i + 2)?, *q.get(i + 3)?]);
+    let end = i + 4;
+    let addr = if labels.len() == 2 && labels[1] == "hearth" && qclass == 1 { find(&labels[0]) } else { None };
+    let mut r = Vec::with_capacity(end + 16);
+    r.extend_from_slice(&q[..2]);
+    // An answer, authoritative, recursion as asked; "no such name" (3) when it's nobody's.
+    r.push(0x84 | (q[2] & 0x01));
+    r.push(if addr.is_some() { 0 } else { 3 });
+    let answers: u16 = if addr.is_some() && qtype == 1 { 1 } else { 0 };
+    r.extend_from_slice(&[0, 1]);
+    r.extend_from_slice(&answers.to_be_bytes());
+    r.extend_from_slice(&[0, 0, 0, 0]);
+    r.extend_from_slice(&q[12..end]);
+    if let (Some(a), 1) = (addr, answers) {
+        // The name again (a pointer to the question), A, IN, 30 seconds, 4 bytes.
+        r.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 30, 0, 4]);
+        r.extend_from_slice(&a.octets());
+    }
+    Some(r)
+}
+
 /// The device's name ($HEARTH_NET_DEVICE for tests).
 pub fn device() -> String {
     std::env::var("HEARTH_NET_DEVICE").ok().filter(|d| !d.is_empty() && d.len() <= 15 && d.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or_else(|| "hearth0".into())
@@ -187,6 +276,8 @@ struct Net {
     dialing: Mutex<HashSet<String>>,
     sent: AtomicU64,
     got: AtomicU64,
+    /// The .hearth names are being answered.
+    names: AtomicBool,
 }
 
 fn slot() -> &'static Mutex<Option<Arc<Net>>> {
@@ -270,12 +361,13 @@ impl Node {
         let mut tun_w = tun.try_clone().map_err(|e| e.to_string())?;
         let (to_tun, from_peers) = std::sync::mpsc::channel::<Vec<u8>>();
         let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(1024);
-        let net = Arc::new(Net { stop: AtomicBool::new(false), to_tun, conns: Mutex::new(HashMap::new()), dialing: Mutex::new(HashSet::new()), sent: AtomicU64::new(0), got: AtomicU64::new(0) });
+        let net = Arc::new(Net { stop: AtomicBool::new(false), to_tun, conns: Mutex::new(HashMap::new()), dialing: Mutex::new(HashSet::new()), sent: AtomicU64::new(0), got: AtomicU64::new(0), names: AtomicBool::new(false) });
         let n2 = net.clone();
         std::thread::Builder::new().name("hearth-net-read".into()).spawn(move || read_loop(tun, n2, tx)).map_err(|e| e.to_string())?;
         // Ends by itself once the network is off and its last connection has closed (nothing sends to it any more).
         std::thread::Builder::new().name("hearth-net-write".into()).spawn(move || { for p in from_peers { let _ = tun_w.write(&p); } }).map_err(|e| e.to_string())?;
         *crate::lock(slot()) = Some(net.clone());
+        self.net_names_serve(net.clone());
         let node = self.clone();
         tokio::spawn(async move {
             while let Some(p) = rx.recv().await {
@@ -284,6 +376,52 @@ impl Node {
         });
         eprintln!("hearth-link: network: on, this device is {} ({dev})", self.net_addr());
         Ok(())
+    }
+
+    /// Your devices' .hearth names (id, name without ".hearth"), this one included.
+    pub fn net_hosts(&self) -> Vec<(String, String)> {
+        let mut list: Vec<(String, String)> = crate::lock(&self.peers).mine().map(|p| (p.id.clone(), p.name.clone())).collect();
+        list.push((self.me.clone(), self.name()));
+        host_names(&list)
+    }
+
+    /// Answers the .hearth names on this PC's own Hearth address while the network runs (its own thread, asleep
+    /// until asked; it ends when the network is turned off). Not being able to listen only means no names.
+    fn net_names_serve(self: &Arc<Self>, net: Arc<Net>) {
+        let node = self.clone();
+        let at = std::net::SocketAddr::from((self.net_addr(), DNS_PORT));
+        let _ = std::thread::Builder::new().name("hearth-net-names".into()).spawn(move || {
+            // The address can be a moment behind the device: a few tries.
+            let mut sock = None;
+            for _ in 0..20 {
+                if net.stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                match std::net::UdpSocket::bind(at) {
+                    Ok(s) => {
+                        sock = Some(s);
+                        break;
+                    }
+                    Err(_) => std::thread::sleep(Duration::from_millis(500)),
+                }
+            }
+            let Some(sock) = sock else {
+                eprintln!("hearth-link: network: the .hearth names aren't answered ({at} couldn't be listened on)");
+                return;
+            };
+            let _ = sock.set_read_timeout(Some(Duration::from_secs(2)));
+            net.names.store(true, Ordering::Relaxed);
+            let mut buf = [0u8; 600];
+            while !net.stop.load(Ordering::Relaxed) {
+                let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+                let hosts = node.net_hosts();
+                let find = |name: &str| hosts.iter().find(|(_, h)| h == name).map(|(id, _)| addr_of_id(id));
+                if let Some(r) = dns_answer(&buf[..n], &find) {
+                    let _ = sock.send_to(&r, from);
+                }
+            }
+            net.names.store(false, Ordering::Relaxed);
+        });
     }
 
     /// Stops it: every connection of the network closed, the device left alone.
@@ -440,15 +578,18 @@ impl Node {
         let on = crate::lock(&self.cfg).network;
         let net = running();
         let list: Vec<(String, String)> = crate::lock(&self.peers).mine().map(|p| (p.id.clone(), p.name.clone())).collect();
+        let hosts = self.net_hosts();
+        let host = |id: &str| hosts.iter().find(|(i, _)| i == id).map(|(_, h)| format!("{h}.hearth")).unwrap_or_default();
         let peers: Vec<Value> = list
             .into_iter()
             .map(|(id, name)| {
                 let connected = net.as_ref().map(|n| crate::lock(&n.conns).get(&id).map(|c| c.close_reason().is_none()).unwrap_or(false)).unwrap_or(false);
-                json!({"id": id, "name": name, "address": addr_of_id(&id).to_string(), "connected": connected})
+                json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": connected})
             })
             .collect();
         json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(),
-               "address": self.net_addr().to_string(), "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
+               "address": self.net_addr().to_string(), "host": host(&self.me), "names": net.as_ref().map(|n| n.names.load(Ordering::Relaxed)).unwrap_or(false),
+               "namesPort": DNS_PORT, "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
                "sent": net.as_ref().map(|n| n.sent.load(Ordering::Relaxed)).unwrap_or(0), "got": net.as_ref().map(|n| n.got.load(Ordering::Relaxed)).unwrap_or(0)})
     }
 
@@ -615,5 +756,63 @@ mod tests {
         assert_eq!(run(&["up", "1000; reboot", "10.77.1.4"], None), Some(2));
         assert_eq!(run(&["up", "1000", "10.77.1.4"], Some("1001")), Some(2));
         assert_eq!(run(&["anything"], None), Some(2));
+    }
+
+    /// One DNS question for `name` of kind `qtype`, as a resolver sends it.
+    fn question(name: &str, qtype: u16) -> Vec<u8> {
+        let mut q = vec![0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+        for l in name.split('.') {
+            q.push(l.len() as u8);
+            q.extend_from_slice(l.as_bytes());
+        }
+        q.push(0);
+        q.extend_from_slice(&qtype.to_be_bytes());
+        q.extend_from_slice(&[0, 1]);
+        q
+    }
+
+    #[test]
+    fn names_are_plain_the_same_everywhere_and_never_shared() {
+        assert_eq!(slug("Chris's Hearth"), "chris-s-hearth");
+        assert_eq!(slug("  ROG Ally!! "), "rog-ally");
+        assert_eq!(slug("éé"), "pc");
+        assert_eq!(slug(&"a".repeat(80)).len(), 40);
+        let d = vec![("bb".to_string(), "Laptop".to_string()), ("aa".to_string(), "laptop".to_string()), ("cc".to_string(), "Nvidia PC".to_string())];
+        let h = host_names(&d);
+        assert_eq!(h, vec![("aa".to_string(), "laptop".to_string()), ("bb".to_string(), "laptop-2".to_string()), ("cc".to_string(), "nvidia-pc".to_string())]);
+        // Whatever order a device knows them in.
+        let mut back = d.clone();
+        back.reverse();
+        assert_eq!(host_names(&back), h);
+    }
+
+    #[test]
+    fn a_hearth_name_is_answered_with_its_address_and_nothing_else_is() {
+        let ip = Ipv4Addr::new(10, 77, 3, 9);
+        let find = |n: &str| (n == "laptop").then_some(ip);
+        // Its address, with the question repeated and the asker's own number.
+        let r = dns_answer(&question("Laptop.Hearth", 1), &find).unwrap();
+        assert_eq!(&r[..2], &[0x12, 0x34]);
+        assert_eq!(r[3] & 0x0f, 0);
+        assert_eq!(u16::from_be_bytes([r[6], r[7]]), 1);
+        assert_eq!(&r[r.len() - 4..], &ip.octets());
+        // Another kind of question about it (IPv6): no error, no answer.
+        let r = dns_answer(&question("laptop.hearth", 28), &find).unwrap();
+        assert_eq!((r[3] & 0x0f, u16::from_be_bytes([r[6], r[7]])), (0, 0));
+        // Nobody's name, a name under one of yours, and a name that isn't .hearth: no such name, never an address.
+        for n in ["desk.hearth", "x.laptop.hearth", "laptop.com", "hearth"] {
+            let r = dns_answer(&question(n, 1), &find).unwrap();
+            assert_eq!((r[3] & 0x0f, u16::from_be_bytes([r[6], r[7]])), (3, 0), "{n}");
+        }
+        // Not a question, cut short, or more than one question: never answered.
+        let mut a = question("laptop.hearth", 1);
+        a[2] |= 0x80;
+        assert!(dns_answer(&a, &find).is_none());
+        let q = question("laptop.hearth", 1);
+        assert!(dns_answer(&q[..q.len() - 3], &find).is_none());
+        let mut two = question("laptop.hearth", 1);
+        two[5] = 2;
+        assert!(dns_answer(&two, &find).is_none());
+        assert!(dns_answer(&[], &find).is_none());
     }
 }

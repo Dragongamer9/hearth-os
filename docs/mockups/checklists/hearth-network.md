@@ -21,7 +21,7 @@ Release: later
   a system part checked against the signed list: Hearth OS 1.18 only lets its built-in list of helpers be system
   parts, and adding one needs a Hearth OS release. Board 2's step 1 says "checked against its signed list", so that
   line stays open until he picks: change the words, or wait for a release that adds the helper to the list.
-- [ ] The .hearth names (chris-hearth.hearth) answered on each of your devices
+- [x] The .hearth names (chris-hearth.hearth) answered on each of your devices — hosts/hearth-link/src/net.rs: "pub fn dns_answer(q: &[u8], find: &dyn Fn(&str) -> Option<Ipv4Addr>) -> Option<Vec<u8>>"
 - [ ] Tried on the owner's own PCs, with its speed next to Tailscale's
 
 ## Every board

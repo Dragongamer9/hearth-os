@@ -7,7 +7,8 @@
 #   hearth-net-setup down               takes the device away again
 #
 # Only Hearth's own range (10.77.0.0/16) is ever routed to it: the default route, DNS and every other network are
-# left exactly as they are. The PC doesn't need it to start or sign in.
+# left exactly as they are, except that names ending in .hearth are asked on this device. The PC doesn't need it to
+# start or sign in.
 set -u
 DEV=hearth0
 say() { echo "hearth-net-setup: $*" >&2; }
@@ -30,6 +31,14 @@ case "${1:-}" in
     fi
     ip addr replace "$addr/16" dev "$DEV" || { say "couldn't give it its address"; exit 1; }
     ip link set dev "$DEV" mtu 1100 up || { say "couldn't turn it on"; exit 1; }
+    # The .hearth names: only names ending in .hearth are asked on this device (Hearth Link answers them at this
+    # PC's own Hearth address, port 5354). Every other name, and the PC's DNS, stay exactly as they are. Without
+    # systemd-resolved the addresses still work; only the names don't.
+    if command -v resolvectl >/dev/null 2>&1; then
+      timeout 10 resolvectl dns "$DEV" "$addr:5354" >/dev/null 2>&1 &&
+        timeout 10 resolvectl domain "$DEV" '~hearth' >/dev/null 2>&1 &&
+        timeout 10 resolvectl default-route "$DEV" no >/dev/null 2>&1 || say "the .hearth names couldn't be turned on (the addresses work)"
+    fi
     ;;
   down)
     ip link del "$DEV" 2>/dev/null || true

@@ -1728,6 +1728,34 @@ def hearth_net(a, b, c):
         if p.returncode != 0:
             fail('B pinging A over the Hearth network: %s %s' % (p.stdout[-300:], p.stderr[-200:]))
         pinged = '; B pinged A back (%s)' % (p.stdout.strip().splitlines()[-1] if p.stdout.strip() else '')
+    # The .hearth names: A asks B's Hearth Link, across the network, for B's name and gets B's address; A's own
+    # Hearth Link says the same; a name nobody has gets "no such name".
+    sa, sb = a.call('net.status'), b.call('net.status')
+    host_b = sb.get('host', '')
+    if not (sa.get('names') and sb.get('names') and host_b.endswith('.hearth')) or not any(x['id'] == b.id and x.get('host') == host_b for x in sa['peers']):
+        fail('the .hearth names: A %s; B %s' % (sa, sb))
+    ask = ("import socket, sys\n"
+           "name, server = sys.argv[1], sys.argv[2]\n"
+           "q = b'\\x12\\x34\\x01\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00' + b''.join(bytes([len(l)]) + l.encode() for l in name.split('.')) + b'\\x00\\x00\\x01\\x00\\x01'\n"
+           "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+           "s.settimeout(5)\n"
+           "out = 'no answer'\n"
+           "for i in range(4):\n"
+           "    try:\n"
+           "        s.sendto(q, (server, 5354))\n"
+           "        r = s.recv(600)\n"
+           "        out = socket.inet_ntoa(r[-4:]) if r[7] == 1 else 'rcode %d' % (r[3] & 15)\n"
+           "        break\n"
+           "    except Exception as e:\n"
+           "        out = repr(e)\n"
+           "print(out)\n")
+    for server, who in ((addr_b, 'B'), (addr_a, 'A')):
+        got = ns_py('hfA', ask, host_b, server)
+        if got.stdout.strip() != addr_b:
+            fail('asking %s for %s: %r %r (should be %s)' % (who, host_b, got.stdout, got.stderr[-200:], addr_b))
+    got = ns_py('hfA', ask, 'nobody-has-this.hearth', addr_a)
+    if got.stdout.strip() != 'rcode 3':
+        fail('a .hearth name nobody has: %r' % got.stdout)
     st = a.call('net.status')
     if not any(x['id'] == b.id and x['connected'] for x in st['peers']) or not st['sent'] or not st['got']:
         fail('A\'s view of the network after talking to B: %s' % st)
@@ -1743,7 +1771,7 @@ def hearth_net(a, b, c):
     a.call('net.set', {'on': False})
     for ns in ('hfA', 'hfB'):
         subprocess.run(['ip', 'netns', 'exec', ns, 'bash', NET_SETUP, 'down'], capture_output=True)
-    notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged))
+    notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; %s answered with B\'s address by both; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged, host_b))
 
 
 def moon_family(a, b, c):
