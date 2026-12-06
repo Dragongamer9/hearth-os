@@ -1,19 +1,15 @@
 {
  "jobs": [
   {
-   "id": "m1",
-   "do": "query",
-   "uri": "content://com.szchoiceway.providers.settings"
-  },
-  {
-   "id": "m2",
-   "do": "adb",
-   "cmd": "settings list global | grep -iE 'mobile|data|wifi|4g|lte|sim|cell|always|radio' | head -60; echo ---; settings list system | grep -iE '4g|lte|sim|wifi|mobile|module' | head -30; echo ---; dumpsys telephony.registry 2>&1 | grep -iE 'mDataConnectionState|mServiceState|simState|mDataEnabled' | head -8; getprop | grep -iE 'gsm.sim.state|gsm.operator.alpha|ril|modem|4g' | head -15"
-  },
-  {
-   "id": "m3",
+   "id": "n1",
    "do": "app",
-   "cmd": "for a in $(pm list packages 2>/dev/null | grep -iE 'szchoice|zxw|setting|factory' | cut -d: -f2); do echo $a; done; for f in /product/app/*/ /system/app/*/ /system/priv-app/*/; do case \"$f\" in *[Ss]etting*|*[Ff]actory*|*ZXW*|*zxw*) echo $f;; esac; done"
+   "timeout": 60,
+   "cmd": "p=$(pm path com.szchoiceway.settings | head -1 | cut -d: -f2); echo $p; for d in $(unzip -l $p | grep -oE 'classes[0-9]*\\.dex'); do unzip -p $p $d | strings -n 6; done | grep -iE '4g|lte|sim|mobile.?data|wifi.?(off|close|on)|exclusive|mutex|data_and_wifi|wifi_4g|close_wifi|net_mode|setWifiEnabled|setDataEnabled|wifi.*sim|sim.*wifi' | sort -u | head -150"
+  },
+  {
+   "id": "n2",
+   "do": "adb",
+   "cmd": "for k in wifi_on mobile_data mobile_data_always_on wifi_scan_always_enabled; do echo \"$k=$(settings get global $k)\"; done; settings list system | grep -iE 'wifi|4g|sim|net|data' | head -30; settings list secure | grep -iE 'wifi|4g|sim|data' | head -20"
   }
  ]
 }
