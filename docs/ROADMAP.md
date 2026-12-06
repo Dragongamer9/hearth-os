@@ -68,9 +68,11 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   what removed apps and games left with their saves kept, bigger things you decide on), big and old files, copies of
   the same file, cleaning by itself when space runs low, and a controller view it switches to by itself. Your things
   go to the Trash first; never the Hearth OS you can go back to, saves or settings. A Store app people Get.
-- [ ] A controller view for every Hearth app that didn't have one (the owner, Dec 1: "make mockups of all the apps that
+- Retired Dec 5, 2026, not to be built (the owner had the controller look removed from every app, "they just suck",
+  and said yes to retiring its checklist, now docs/archive/checklists/controller-views.md). Was: a controller view for
+  every Hearth app that didn't have one (the owner, Dec 1: "make mockups of all the apps that
   don't have a controller mode", then the rest, "Ok looks good"; 38 boards approved; checklist
-  docs/mockups/checklists/controller-views.md): Forge to Studio, then Family and friends to Hearth Buddy, each in the
+  docs/archive/checklists/controller-views.md): Forge to Studio, then Family and friends to Hearth Buddy, each in the
   style of Memory, Cleanup and Mod Manager's (LB/RB pages, big tiles, the lit ring, the hints, ⧉ Close), switching on by
   itself when a controller is used, only the app in front reacting, the page following the selection. Each ships in
   that app's own Hearth Store update.

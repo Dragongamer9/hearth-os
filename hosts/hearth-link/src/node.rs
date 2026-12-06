@@ -654,6 +654,8 @@ impl Node {
             o if o.starts_with("ai.") => self.clone().ai_answer(peer, op, req).await,
             o if o.starts_with("tv.") => self.clone().tv_answer(peer, op, req).await,
             o if o.starts_with("clip.") => self.clone().clipboard_answer(peer, op, req).await,
+            "settings.run" => self.clone().remote_settings_answer(peer, req).await,
+            o if o.starts_with("apps.") => self.clone().apps_answer(o).await,
             o if o.starts_with("status.") => self.clone().status_answer(peer, op, req).await,
             o if o.starts_with("decky.") => self.clone().decky_answer(peer, op, req).await,
             o if o.starts_with("storage.") || o.starts_with("archive.") || o.starts_with("backup.") || o.starts_with("cache.") || o.starts_with("updates.") => self.clone().storage_answer(peer, op, req).await,
@@ -1136,6 +1138,13 @@ impl Node {
                 }
                 Ok(json!({"tailnet": self.tailnet_list()}))
             }
+            "settings.remote" => self.remote_settings_call(a).await,
+            "settings.changes" => Ok(crate::remote_settings::changes(&self.dir)),
+            // Stop allowing a family member's helper to change this PC's settings without asking.
+            "settings.allow.stop" => {
+                let peer = a["peer"].as_str().filter(|x| !x.is_empty()).ok_or_else(|| "Missing 'peer'".to_string())?;
+                crate::remote_settings::always_stop(&self.dir, peer).map(|had| json!({"stopped": had}))
+            }
             "settings.set" => {
                 let before = { let c = crate::lock(&self.cfg); (c.relay.clone(), c.relay_url.clone()) };
                 let mut c = crate::lock(&self.cfg).clone();
@@ -1234,6 +1243,7 @@ impl Node {
             c if c.starts_with("handoff.") => self.handoff_command(c, a).await,
             c if c.starts_with("input.") => self.inputs_command(c, a).await,
             c if c.starts_with("fleet.") => self.fleet_command(c, a).await,
+            c if c.starts_with("apps.") => self.apps_command(c, a).await,
             c if c.starts_with("ai.") => self.ai_command(c, a).await,
             c if c.starts_with("tv.") => self.tv_command(c, a).await,
             c if c.starts_with("status.") => self.status_command(c, a).await,

@@ -166,7 +166,7 @@ pub fn open(_sh: &mut Shared, s: &mut S, part: &str) -> Task<M> {
     s.query.clear();
     s.osk_open = part == "osk";
     s.osk_top = part == "osk";
-    s.osk = match hearth_ui::settings_file::read_json(&osk_path()) {
+    s.osk = match hearth_ui::run::read_json(&osk_path()) {
         Value::Object(m) => m,
         _ => Map::new(),
     };

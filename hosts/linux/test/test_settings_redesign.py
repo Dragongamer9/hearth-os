@@ -240,7 +240,11 @@ class NeverChangeByThemselves(unittest.TestCase):
             t = code((SHELL / f).read_text())
             self.assertEqual(re.findall(r'\bSettings\.\w+\s*=(?!=)', t), [], f)
             self.assertNotIn('writer.merge', t, f)
-            self.assertNotIn('"set",', t, f)
+            # a section's own switch changes its setting only when you press it (settings-sections-w11: Remote play,
+            # Remote desktop, Player count in their sections' rows): "set" only in onToggled, never while drawing
+            for line in t.splitlines():
+                if '"set",' in line:
+                    self.assertIn('onToggled', line, f)
 
     def test_new_pages_write_only_when_you_press(self):
         # Home, Gaming and Bar and dock change a setting only from a press (onToggled / onChosen / onClicked).

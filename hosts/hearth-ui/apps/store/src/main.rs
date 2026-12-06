@@ -14,6 +14,7 @@
 mod look;
 mod one;
 mod pad;
+mod update_all;
 mod view;
 mod w11;
 
@@ -395,7 +396,7 @@ impl App {
             job: None,
             repair: None,
             search: String::new(),
-            pad: app::flag("--controller"),
+            pad: false,
             pad_fixed: app::flag("--controller") || app::flag("--mouse"),
             note: String::new(),
             note_bad: false,
@@ -1919,6 +1920,10 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
 }
 
 fn set_look(a: &mut App, pad_on: bool) {
+    // The owner, Dec 5, 2026: "remove the controller look from all the apps they just suck". A controller still moves
+    // around the normal look (red flag 21); it never switches to the controller look any more.
+    let _ = pad_on;
+    let pad_on = false;
     if a.pad != pad_on {
         a.pad = pad_on;
         pad::PAD_LOOK.store(pad_on, std::sync::atomic::Ordering::Relaxed);
@@ -1998,18 +2003,26 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 fn main() -> iced::Result {
     if app::handle_cli(
         "hearth-store-app",
-        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
+        "Hearth Store: Dragongamer9's apps for Hearth OS, installed, updated, repaired and uninstalled.\n  --check                 the daily look for updates (the user timer), no window\n  --update-all            Update all Hearth apps, no window: a JSON line per change (Hearth Link runs it)\n  --page home|yours|updates|built-in|settings|app:ID|repair:ID\n  --app ID                then an app's page, from the page --page opened (its back goes there)\n  --show menu|uninstall:ID   open with the ⋯ menu or the uninstall dialog (pictures)\n  --controller / --mouse  the controller look, or the other, whatever is used",
     ) {
         return Ok(());
     }
     // A service part's Store copy (Hearth Link) is what runs, also for copies installed before this fix.
     if paths::fixture().is_none() {
-        for id in parts::use_store_copies() {
-            println!("hearth-store: {id} now starts the Hearth Store's copy (restarted once)");
+        if app::flag("--update-all") {
+            // Started by Hearth Link: never restart it under its own update (and nothing restarts by itself there).
+            parts::use_store_copies_quiet();
+        } else {
+            for id in parts::use_store_copies() {
+                println!("hearth-store: {id} now starts the Hearth Store's copy (restarted once)");
+            }
         }
     }
     if app::flag("--check") {
         std::process::exit(check::daily());
+    }
+    if app::flag("--update-all") {
+        std::process::exit(update_all::run());
     }
     iced::application(App::new, update, view::shown)
         .title("Hearth Store")

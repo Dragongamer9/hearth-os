@@ -23,7 +23,7 @@ use iced::{mouse, Color, Element, Length, Padding, Point, Rectangle, Renderer, S
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{BufRead, Read, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub type E<'a, M> = Element<'a, M>;
 
@@ -124,8 +124,8 @@ pub fn blocking(h: H, args: &[String], input: Option<&str>, secs: u32) -> run::O
     let c = cmd(h, args);
     let mut full = vec!["timeout".to_string(), "-k".into(), "5".into(), secs.max(1).to_string()];
     full.extend(c);
-    let mut command = Command::new(&full[0]);
-    command.args(&full[1..]).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut command = hearth_ui::run::command(&full, input.is_some());
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
     match input {
         Some(i) => {
             command.stdin(Stdio::piped()).env("HEARTH_INPUT", i);
@@ -180,7 +180,7 @@ pub fn stream(h: H, args: Vec<String>, secs: u32) -> futures::channel::mpsc::Unb
         }
         let mut full = vec!["timeout".to_string(), "-k".into(), "5".into(), secs.to_string()];
         full.extend(cmd(h, &args));
-        let child = Command::new(&full[0]).args(&full[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+        let child = hearth_ui::run::command(&full, false).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {
             Ok(c) => c,
             Err(e) => {
@@ -1222,6 +1222,7 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
     pub fn el(self, p: &Pal) -> E<'a, M> {
         let p = *p;
         let tone = if self.danger { Some(p.danger) } else { None };
+        let note = crate::widgets::pc_note(&p, &self.title);
         let mut title_row = Row::new().spacing(8.0).align_y(iced::Center).push(tm(self.title, sz(15.0), if self.danger { p.danger } else { p.text }));
         if !self.badge.is_empty() {
             title_row = title_row.push(chip(self.badge.clone(), p.accent, p.ink));
@@ -1229,6 +1230,9 @@ impl<'a, M: Clone + Send + 'static> R<'a, M> {
         let mut words = Column::new().spacing(3.0).push(title_row);
         if !self.sub.is_empty() {
             words = words.push(t(self.sub, sz(13.0), p.muted));
+        }
+        if let Some(n) = note {
+            words = words.push(n);
         }
         let mut line = Row::new().spacing(16.0).align_y(iced::Center);
         if let Some(i) = self.icon {

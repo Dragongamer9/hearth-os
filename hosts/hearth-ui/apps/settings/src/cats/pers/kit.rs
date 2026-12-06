@@ -84,8 +84,7 @@ pub fn run_in(cmd: Vec<String>, input: String) -> impl Future<Output = run::Outp
 }
 
 fn command(cmd: &[String], input: &str) -> Command {
-    let mut c = Command::new(&cmd[0]);
-    c.args(&cmd[1..]);
+    let mut c = hearth_ui::run::command(cmd, !input.is_empty());
     for (k, v) in helper_env() {
         c.env(k, v);
     }

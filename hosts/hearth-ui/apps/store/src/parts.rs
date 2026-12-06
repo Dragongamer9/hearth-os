@@ -143,6 +143,41 @@ pub fn install_channel(p: &Part, test: bool) -> Result<Option<u64>, String> {
     Ok(None)
 }
 
+/// The same, for Update all Hearth apps from another PC (`--update-all`): nothing restarts (not the desktop, not a
+/// service): the new version is used from the next sign-in or restart, which is left to the person (the owner's rule:
+/// an update tells you when a restart is needed, and never restarts by itself).
+pub fn install_quiet(p: &Part, test: bool) -> Result<(), String> {
+    if p.system {
+        return Err("needs the admin password on that PC: open the Hearth Store there".into());
+    }
+    helper_run(&["install", &p.id, &p.version, &p.url, &p.sha256, &p.os, &p.path])?;
+    // A service's copy is the one its service starts from its next start (nothing restarts now): without this the
+    // copy sat unused until the Store was next opened (the Dec 5 Hearth Link 1.18.4 that never ran).
+    if crate::paths::fixture().is_none() {
+        place_dropin_quiet(&p.id);
+    }
+    Ok(())
+}
+
+/// A service part's drop-in put in place with nothing restarted (systemd only reads its files again).
+pub fn place_dropin_quiet(id: &str) {
+    if let Some((id, unit, builtin)) = SERVICE_PARTS.iter().find(|(p, _, _)| *p == id) {
+        if let Ok(true) = write_dropin(id, unit, builtin) {
+            systemctl(&["daemon-reload"]);
+        }
+    }
+}
+
+/// `use_store_copies` for Update all with no window: the drop-ins, and nothing restarts. Hearth Link itself starts
+/// that update, so restarting Hearth Link here would stop the update it had just started.
+pub fn use_store_copies_quiet() {
+    for (id, _, _) in SERVICE_PARTS {
+        if have(id).is_some() {
+            place_dropin_quiet(id);
+        }
+    }
+}
+
 /// Whether your desktop's shell is running again (polled for up to 15 s after the restart), and after how long.
 fn came_back(t0: std::time::Instant) -> Option<u64> {
     let uid = unsafe { libc::getuid() }.to_string();

@@ -10,7 +10,7 @@ into a layout or a feature recipe and checks it, sending ideas); each Mantel onl
 in both Mantels.
 
 Mockups: desktop-layouts/layouts-1-plasma-style.png, desktop-layouts/layouts-2-gnome-style.png, desktop-layouts/layouts-3-gnome-style-overview.png, desktop-layouts/layouts-4-windows-11-style.png, desktop-layouts/layouts-5-macos-style.png, desktop-layouts/layouts-6-layout-editor.png, desktop-layouts/layouts-7-describe-it.png, desktop-layouts/layouts-8-describe-it-new-feature.png, desktop-layouts/layouts-9-describe-it-send-idea.png, desktop-layouts/layouts-10-ideas-inbox.png, desktop-layouts/layouts-11-describe-it-in-files.png
-Release: next
+Release: later
 
 ## 1. Plasma-style
 - [ ] One full-width bottom bar (48 px, the look's glass, a line on top)

@@ -12,7 +12,7 @@ Release: next
 - [x] Title bar "Hearth PC Remote Play · Hearth"; the sidebar: My PCs (count), Games, Settings — hosts/pc-remote-play/src/desk.rs: "one(t6(\"Hearth PC Remote Play\", 17.0, TX))"
 - [x] The sidebar's foot: your Tailscale account, the PC and its state, "From the Hearth Store · open source (GPL-3.0), built on Moonlight's streaming core" — hosts/pc-remote-play/src/desk.rs: "From the Hearth Store · open source (GPL-3.0), built on Moonlight's streaming core"
 - [x] Controller hints along the bottom; LB RB move between PCs / Games / Settings — hosts/pc-remote-play/src/desk.rs: "hint(&[\"LB\", \"RB\"], \"PCs / Games / Settings\", 16.0)"
-- [x] Works with Sunshine on your PCs; no PIN between your own devices (Hearth Link pairs it) — hosts/pc-remote-play/src/host.rs: "link::send_pin(&id2, &pin_text, &me2)"
+- [x] Works with Sunshine on your PCs; no PIN between your own devices (Hearth Link pairs it) — hosts/pc-remote-play/src/host.rs: "link::send_pin(&target, &pin_text, &me2)"
 - [x] In the Hearth Store (main and test), updated from it (red flag 13); never built in (red flag 15) — .github/workflows/quick-update.yml: "\"hearth-pc-remote-play\": \"Hearth PC Remote Play\""
 
 ## 1. My PCs

@@ -51,7 +51,7 @@ pub const FRIEND_OPS: &[&str] = &["hello", "ping", "unpair", "games", "manifest"
 /// device turns on for you (family.shares), the names of your devices (family.intro), whose it is (family.relation),
 /// its status (status.get, per its switch) and its desktop (family.remote). Each is checked again in its handler for
 /// which side may make it.
-pub const FAMILY_OPS: &[&str] = &["family.intro", "family.shares", "family.relation", "family.remote", "family.remote.pin", "family.launch", "family.note", "status.get"];
+pub const FAMILY_OPS: &[&str] = &["family.intro", "family.shares", "family.relation", "family.remote", "family.remote.pin", "family.launch", "family.note", "status.get", "settings.run"];
 /// The family member's switches and the requests each one lets through (on the family member's device and on yours).
 pub const SWITCHES: &[&str] = &["library", "saves", "storage", "backup"];
 
@@ -89,7 +89,7 @@ pub fn allowed(p: &Peer, op: &str) -> bool {
             match op {
                 "status.get" => p.status_shared(),
                 // Only toward the family member's device, from the people who help on it.
-                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" => p.helps_me(),
+                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" | "settings.run" => p.helps_me(),
                 "family.shares" | "family.relation" | "family.note" => true,
                 _ => switch_of(op).iter().any(|w| p.lets(w)),
             }
@@ -108,7 +108,7 @@ pub fn may_ask(p: &Peer, op: &str) -> bool {
             if friend_may(op) { return true; }
             match op {
                 "status.get" | "family.shares" | "family.relation" | "family.note" => true,
-                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" => p.i_help(),
+                "family.intro" | "family.remote" | "family.remote.pin" | "family.launch" | "settings.run" => p.i_help(),
                 _ => switch_of(op).iter().any(|w| p.lets(w)),
             }
         }

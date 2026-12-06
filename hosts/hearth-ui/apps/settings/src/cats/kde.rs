@@ -73,11 +73,11 @@ fn text_of(v: &Value) -> String {
 /// thread; its last JSON line or why it failed.
 fn secret_run<M: Send + 'static>(cmd: Vec<String>, secret: String, f: impl Fn(Res) -> M + Send + 'static) -> Task<M> {
     use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     let (tx, rx) = futures::channel::oneshot::channel();
     let _ = std::thread::Builder::new().name("hearth-settings-secret".into()).spawn(move || {
         let mut res = Res { ok: false, v: Value::Null, err: "It didn't start".into(), out: String::new() };
-        if let Ok(mut child) = Command::new(&cmd[0]).args(&cmd[1..]).env_remove("HEARTH_INPUT").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        if let Ok(mut child) = hearth_ui::run::command(&cmd, false).env_remove("HEARTH_INPUT").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
             if let Some(mut sin) = child.stdin.take() {
                 let _ = sin.write_all(secret.as_bytes());
             }
@@ -406,6 +406,35 @@ fn needs_ok(page: &str, pg: &Pg, r: &Value) -> bool {
 
 fn locked(pg: &Pg, r: &Value) -> bool {
     pg.data.get("locked").and_then(|l| l.get(s(r, "file"))).and_then(|l| l.get(s(r, "group"))).and_then(Value::as_array).map(|a| a.iter().any(|k| k.as_str() == Some(s(r, "key")) || k.as_str() == Some("*"))).unwrap_or(false)
+}
+
+/// Nothing on this PC uses this row: the KDE program that reads its file (or runs its tool) isn't installed (Hearth OS
+/// on Debian has no KDE Plasma and no KWin). Such a row is shown greyed with why, never as a control that does
+/// nothing (red flag 17; the owner, Dec 5: "ALL SETTINGS must work"). Unknown (an older helper): it's offered.
+pub fn unused(data: &Value, r: &Value) -> bool {
+    let no = |key: &str| !key.is_empty() && data.pointer("/status/readers").and_then(|m| m.get(key)).and_then(Value::as_bool) == Some(false);
+    no(s(r, "file")) || no(s(r, "tool"))
+}
+
+/// Every setting on the page is unused on this PC (it then says so once, at the top).
+pub fn page_unused(data: &Value, page: &str) -> bool {
+    let settable: Vec<&Value> = rows_of(page).iter().filter(|r| !s(r, "file").is_empty() || !s(r, "tool").is_empty()).collect();
+    !settable.is_empty() && settable.iter().all(|r| unused(data, r))
+}
+
+/// Who uses this row's settings, in words.
+fn who_uses(r: &Value) -> &'static str {
+    let key = if s(r, "file").is_empty() || s(r, "tool") == "lookandfeel" { s(r, "tool") } else { s(r, "file") };
+    match key {
+        "kwinrc" | "knighttimerc" | "breezerc" => "KDE's KWin",
+        "krdpserverrc" => "KDE's remote desktop (KRDP)",
+        "krunnerrc" => "KDE's KRunner",
+        "kscreenlockerrc" => "KDE's lock screen",
+        "PlasmaDiscoverUpdates" => "KDE's Discover",
+        "kcmcddbrc" | "kcmaudiocd_encoder_flac_rc" | "kcmaudiocd_encoder_lame_rc" | "kcmaudiocd_encoder_opus_rc" => "KDE's audio CD reader",
+        "kdeglobals" | "colorscheme" | "ktrashrc" | "kioslaverc" | "kio_ftprc" | "kuriikwsfilterrc" => "KDE apps",
+        _ => "KDE Plasma",
+    }
 }
 
 fn plasma_now(pg: &Pg) -> bool {
@@ -1116,7 +1145,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
     if !intro.is_empty() {
         v.push(small(&p, intro.to_string()));
     }
-    if page_plasma && pg.read && !plasma_now(pg) {
+    if pg.read && page_unused(&pg.data, page) {
+        v.push(words(&p, "Nothing on this PC uses these settings: they're for KDE Plasma, which isn't installed. Hearth's own settings for the same things are in System and Personalization.", false));
+    } else if page_plasma && pg.read && !plasma_now(pg) {
         v.push(words(&p, "These are KDE Plasma's settings. You're not on KDE Plasma now: they're saved, and used the next time you are.", false));
     }
     if !pg.read {
@@ -1134,7 +1165,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
         let sub = sub_of(pg, page_plasma, r);
         let bad_file = pg.data.get("bad").and_then(|b| b.get(s(r, "file"))).is_some();
         let lock = locked(pg, r);
-        let on = ready && !bad_file && !lock && needs_ok(page, pg, r);
+        let dead = unused(&pg.data, r);
+        let on = ready && !bad_file && !lock && !dead && needs_ok(page, pg, r);
+        let sub = if dead { format!("Only {} uses this, and it isn't on this PC", who_uses(r)) } else { sub };
         let sub = if lock { format!("{}{}Set by whoever set up this PC, so it can't be changed here", sub, if sub.is_empty() { "" } else { ". " }) } else { sub };
         match s(r, "type") {
             "head" => v.push(head(&p, title)),
@@ -1178,7 +1211,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
             "pick" => {
                 let items = list(pg, r);
                 let cur = row_val(pg, r);
-                let on = on || (ready && r.get("tool").is_some() && r.get("file").is_none());
+                let on = on || (ready && !dead && r.get("tool").is_some() && r.get("file").is_none());
                 let can = on && !items.is_empty();
                 v.push(pick_row(&p, page, i, g, title, if items.is_empty() && pg.read { format!("{}{}Nothing to pick from is installed here", sub, if sub.is_empty() { "" } else { ". " }) } else { sub }, &items, &cur, can));
                 // A page that's mostly this one choice lists every option too (as KDE's grid of themes does).
@@ -1905,5 +1938,36 @@ mod tests {
         assert!(!needs_ok("kde-decorations", &pg, r), "the theme's own border size is on by default");
         pg.data["files"]["kwinrc"]["org.kde.kdecoration2"] = serde_json::json!({"BorderSizeAuto": "false"});
         assert!(needs_ok("kde-decorations", &pg, r));
+    }
+
+    #[test]
+    fn a_setting_nothing_on_this_pc_uses_is_greyed_and_says_why() {
+        // The owner's laptop (Dec 5): Hearth OS on Debian, no KWin and no KRDP. KRDP's "Start it when you sign in" was
+        // switched on and nothing happened.
+        let data = serde_json::json!({"status": {"readers": {"krdpserverrc": false, "kwinrc": false, "kdeglobals": true}}});
+        let krdp = rows_of("kde-krdp").iter().find(|r| s(r, "key") == "Autostart").unwrap();
+        assert!(unused(&data, krdp));
+        assert_eq!(who_uses(krdp), "KDE's remote desktop (KRDP)");
+        assert!(page_unused(&data, "kde-krdp"), "every KRDP setting is KRDP's");
+        let tabbox = rows_of("kde-tabbox").iter().find(|r| s(r, "file") == "kwinrc").unwrap();
+        assert!(unused(&data, tabbox));
+        // A file KDE apps read (kdeglobals) still works when they're installed.
+        let colors = rows_of("kde-workspace").iter().find(|r| s(r, "file") == "kdeglobals");
+        if let Some(r) = colors {
+            assert!(!unused(&data, r));
+        }
+        // An older helper that doesn't say: offered as before.
+        assert!(!unused(&serde_json::json!({"status": {}}), krdp));
+        // Every file and tool the pages use is known to the helper (so none is offered on a PC without its program).
+        let helper = include_str!("../../../../../linux/desktop/shell/hearth-kde-settings");
+        for page in PAGES {
+            for r in rows_of(page) {
+                for key in [s(r, "file"), s(r, "tool")] {
+                    if !key.is_empty() && key != "gtktheme" {
+                        assert!(helper.contains(&format!("'{key}'")), "{page}: the helper doesn't say who uses {key}");
+                    }
+                }
+            }
+        }
     }
 }

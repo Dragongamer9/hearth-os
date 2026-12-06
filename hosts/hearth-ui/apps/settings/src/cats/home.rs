@@ -199,7 +199,7 @@ pub fn open(_sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         "changes" => read(Src::History),
         "quick" => {
             if st.pinned.is_none() {
-                let v = hearth_ui::settings_file::read_json(&quick_json());
+                let v = hearth_ui::run::read_json(&quick_json());
                 st.pinned = v.get("tiles").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).filter(|x| TILES.contains(x)).map(String::from).collect());
             }
             Task::batch([Src::Wifi, Src::Bt, Src::Display, Src::Updates, Src::Hs, Src::Dnd, Src::Bright, Src::Sound, Src::Power].map(read))
