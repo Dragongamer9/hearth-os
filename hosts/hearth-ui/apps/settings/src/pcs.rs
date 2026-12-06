@@ -41,6 +41,8 @@ pub struct St {
     pub toast: Option<run::Done>,
     pub updates: Value,
     pub changes: Vec<Value>,
+    /// Family members' helpers this PC always allows to change its settings (Hearth Link's id, name).
+    pub always: Vec<(String, String)>,
     pub msg: String,
     pub waking: bool,
     pub show_changes: bool,
@@ -62,6 +64,9 @@ pub enum M {
     Stop,
     Updates(run::Output),
     Changes(run::Output),
+    /// Stop always allowing a family member's helper (its Hearth Link id).
+    StopAllow(String),
+    Stopped(run::Output),
     RemoteOk(bool),
     Did(run::Output),
     Undo,
@@ -251,6 +256,18 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
         }
         M::Changes(o) => {
             a.pcs.changes = o.json().and_then(|v| v["changes"].as_array().cloned()).unwrap_or_default();
+            a.pcs.always = o.json().and_then(|v| v["always"].as_array().cloned()).unwrap_or_default().iter()
+                .filter_map(|x| Some((x["id"].as_str()?.to_string(), x["name"].as_str().unwrap_or("").to_string()))).collect();
+        }
+        M::StopAllow(id) => {
+            return Task::perform(run::spawn_here(run::link_call("settings.allow.stop", &json!({"peer": id}))), |o| Msg::Pcs(M::Stopped(o)));
+        }
+        M::Stopped(o) => {
+            if !o.ok {
+                a.pcs.msg = format!("Couldn't stop allowing: {}", o.why());
+            }
+            // What Hearth Link has now, read again (never a guess).
+            return changes();
         }
         M::RemoteOk(on) => {
             a.pcs.remote_ok = on;
@@ -541,6 +558,10 @@ pub fn devices_rows(a: &App) -> Vec<Element<'_, Msg>> {
     }
     v.push(crate::widgets::head(&p, "Changing settings on your other PCs"));
     v.push(crate::widgets::srow(&p, G::Shield, "Let my other PCs change this PC's settings", "Only your own devices (Mine). Family and friends never can.", crate::widgets::switch(&p, a.pcs.remote_ok, Some(Msg::Pcs(M::RemoteOk(!a.pcs.remote_ok))))));
+    for (id, name) in &a.pcs.always {
+        let who = if name.is_empty() { "A family member's PC".to_string() } else { name.clone() };
+        v.push(crate::widgets::srow(&p, G::Shield, format!("{who} is always allowed to change this PC's settings"), "You picked Always allow when they asked. They still ask before looking.", btn(&p, "Stop allowing", false, Some(Msg::Pcs(M::StopAllow(id.clone()))))));
+    }
     let n_today = a.pcs.changes.iter().filter(|c| hearth_ui::time::now() - (c["at"].as_u64().unwrap_or(0) / 1000) as i64 <= 86_400).count();
     let last_from = a.pcs.changes.first().and_then(|c| c["from"].as_str()).unwrap_or("").to_string();
     let val = if a.pcs.changes.is_empty() { "none yet".to_string() } else { format!("{n_today} today{}", if last_from.is_empty() { String::new() } else { format!(" · from {last_from}") }) };

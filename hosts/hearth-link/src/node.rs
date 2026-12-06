@@ -1140,6 +1140,11 @@ impl Node {
             }
             "settings.remote" => self.remote_settings_call(a).await,
             "settings.changes" => Ok(crate::remote_settings::changes(&self.dir)),
+            // Stop allowing a family member's helper to change this PC's settings without asking.
+            "settings.allow.stop" => {
+                let peer = a["peer"].as_str().filter(|x| !x.is_empty()).ok_or_else(|| "Missing 'peer'".to_string())?;
+                crate::remote_settings::always_stop(&self.dir, peer).map(|had| json!({"stopped": had}))
+            }
             "settings.set" => {
                 let before = { let c = crate::lock(&self.cfg); (c.relay.clone(), c.relay_url.clone()) };
                 let mut c = crate::lock(&self.cfg).clone();

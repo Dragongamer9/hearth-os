@@ -235,9 +235,51 @@ pub fn run(cmd: &[String], input: &str, input_env: bool, secs: u64) -> (i32, Str
     (code, out, err)
 }
 
-/// What the person at a family member's PC said: when they last let someone look, and who may always change.
+/// What the person at a family member's PC said: when they last let someone look. (Who may always change is kept
+/// in a file: `always_read`.)
 #[derive(Default)]
-struct Asked { look: std::collections::HashMap<String, u64>, always: std::collections::HashSet<String> }
+struct Asked { look: std::collections::HashMap<String, u64> }
+
+/// Who the person at this PC chose "Always allow" for (device id → the name it had then): settings-allow.json in
+/// Hearth Link's folder, so it's remembered across restarts and can be turned off (Settings › Your devices, Stop
+/// allowing). It was only in memory: forgotten at every restart, with nowhere to turn it off (the approved board
+/// says "until they turn it off"; the review of Dec 5, 2026).
+pub fn allow_path(dir: &Path) -> PathBuf { dir.join("settings-allow.json") }
+
+fn allow_parse(p: &Path) -> Option<std::collections::BTreeMap<String, String>> {
+    std::fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok())
+}
+
+/// The list as saved; its .bak when the file is damaged.
+pub fn always_read(dir: &Path) -> std::collections::BTreeMap<String, String> {
+    let p = allow_path(dir);
+    allow_parse(&p).or_else(|| allow_parse(&p.with_extension("json.bak"))).unwrap_or_default()
+}
+
+fn always_write(dir: &Path, m: &std::collections::BTreeMap<String, String>) -> Result<(), String> {
+    let p = allow_path(dir);
+    // The last good one is kept as .bak; a damaged one is kept aside, never written over.
+    if allow_parse(&p).is_some() {
+        let _ = std::fs::copy(&p, p.with_extension("json.bak"));
+    } else if p.exists() {
+        let _ = std::fs::rename(&p, dir.join(format!("settings-allow.broken-{}.json", crate::now_ms())));
+    }
+    crate::write_atomic(&p, serde_json::to_string_pretty(m).unwrap_or_default().as_bytes())
+}
+
+pub fn always_add(dir: &Path, peer: &str, who: &str) -> Result<(), String> {
+    let mut m = always_read(dir);
+    m.insert(peer.to_string(), who.to_string());
+    always_write(dir, &m)
+}
+
+/// Stop allowing: true when that device was on the list. From then on it asks before each change again.
+pub fn always_stop(dir: &Path, peer: &str) -> Result<bool, String> {
+    let mut m = always_read(dir);
+    if m.remove(peer).is_none() { return Ok(false); }
+    always_write(dir, &m)?;
+    Ok(true)
+}
 fn asked() -> &'static Mutex<Asked> { static A: OnceLock<Mutex<Asked>> = OnceLock::new(); A.get_or_init(Default::default) }
 
 /// The person at this PC answers a question (hearth-family-app's, or a notification with buttons): the button's key.
@@ -270,18 +312,19 @@ fn ask(title: &str, body: &str, buttons: &[(&str, &str)]) -> Option<String> {
 
 /// May `who` (a family member's helper, by device id) do this on this PC? Looking needs one Allow an hour; a change
 /// (`what` says which) needs its own Allow unless they're always allowed.
-pub fn family_gate(peer: &str, who: &str, what: &str, now: u64) -> Result<(), String> {
+pub fn family_gate(dir: &Path, peer: &str, who: &str, what: &str, now: u64) -> Result<(), String> {
     let looked = crate::lock(asked()).look.get(peer).map(|t| now.saturating_sub(*t) < LOOK_MS).unwrap_or(false);
     if !looked {
         let a = ask(&format!("{who} wants to look at this PC's settings"), &format!("{who} is helping you from their PC. Allow it for an hour?"), &[("allow", "Allow for an hour"), ("deny", "Not now")]);
         if a.as_deref() != Some("allow") { return Err(format!("The person at that PC didn't allow it{}", if a.is_none() { " (nobody answered)" } else { "" })); }
         crate::lock(asked()).look.insert(peer.to_string(), now);
     }
-    if what.is_empty() || crate::lock(asked()).always.contains(peer) { return Ok(()); }
+    if what.is_empty() || always_read(dir).contains_key(peer) { return Ok(()); }
     let a = ask(&format!("{who} wants to {what} on this PC"), &format!("{who} is helping you from their PC."), &[("allow", "Allow"), ("deny", "Not now"), ("always", &format!("Always allow {who}"))]);
     match a.as_deref() {
         Some("allow") => Ok(()),
-        Some("always") => { crate::lock(asked()).always.insert(peer.to_string()); Ok(()) }
+        // (If it can't be saved, this change still goes ahead as allowed, and the next one asks again.)
+        Some("always") => { let _ = always_add(dir, peer, who); Ok(()) }
         Some(_) => Err("The person at that PC said not now".into()),
         None => Err("Nobody answered on that PC".into()),
     }
@@ -311,7 +354,8 @@ pub fn note_change(dir: &Path, from: &str, what: &str, at: u64) {
 
 pub fn changes(dir: &Path) -> Value {
     let list: Vec<Value> = std::fs::read(changes_path(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    json!({"changes": list.into_iter().rev().collect::<Vec<_>>()})
+    let always: Vec<Value> = always_read(dir).into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect();
+    json!({"changes": list.into_iter().rev().collect::<Vec<_>>(), "always": always})
 }
 
 impl Node {
@@ -338,7 +382,7 @@ impl Node {
         let (dir, peer2) = (self.dir.clone(), peer.to_string());
         tokio::task::spawn_blocking(move || {
             let now = crate::now_ms();
-            if family { family_gate(&peer2, &who, &what, now)?; }
+            if family { family_gate(&dir, &peer2, &who, &what, now)?; }
             let (code, out, err) = run(&cmd, &input, input_env, secs);
             if code == 0 { note_change(&dir, &who, &what, now); }
             Ok(json!({"code": code, "out": out, "err": err}))
@@ -434,6 +478,35 @@ mod tests {
         assert_eq!(code, -2);
         assert!(err.contains("took too long"));
         assert!(t.elapsed() < Duration::from_secs(10), "it waited on what the script started: {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn always_allow_is_remembered_and_can_be_turned_off() {
+        let d = std::env::temp_dir().join(format!("hl-remote-always-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        let peer = "always-test-peer";
+        // They let this helper look a moment ago; asked about a change, they pick Always allow.
+        crate::lock(asked()).look.insert(peer.to_string(), 1000);
+        std::env::set_var("HEARTH_SETTINGS_ASK", "always");
+        assert!(family_gate(&d, peer, "Chris", "change Night light (it runs hearth_settings_io.py merge)", 2000).is_ok());
+        // Kept in a file, so a restart of Hearth Link doesn't forget it; the next change isn't asked about.
+        std::env::set_var("HEARTH_SETTINGS_ASK", "deny");
+        assert_eq!(always_read(&d).get(peer).map(String::as_str), Some("Chris"));
+        assert!(family_gate(&d, peer, "Chris", "change Sound", 3000).is_ok(), "always allowed: not asked");
+        assert_eq!(changes(&d)["always"][0]["name"], "Chris", "Settings lists it");
+        // Stop allowing: asked again from then on (and here they say not now).
+        assert_eq!(always_stop(&d, peer), Ok(true));
+        assert!(family_gate(&d, peer, "Chris", "change Sound", 4000).is_err());
+        assert_eq!(always_stop(&d, peer), Ok(false), "already off");
+        // A damaged file is never written over: kept aside, the last good list comes from its .bak.
+        always_add(&d, peer, "Chris").unwrap();
+        always_add(&d, "other", "Dad").unwrap();
+        std::fs::write(allow_path(&d), b"{ not json").unwrap();
+        assert_eq!(always_read(&d).len(), 1, "the .bak (the list before the last change)");
+        always_add(&d, "third", "Aunt").unwrap();
+        assert!(std::fs::read_dir(&d).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("settings-allow.broken-")));
+        std::env::remove_var("HEARTH_SETTINGS_ASK");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -44,7 +44,9 @@ Release: next
 - [x] The line: a family member's PC, they say OK on their screen before each change, nothing of yours goes onto it — hosts/hearth-ui/apps/settings/src/pcs.rs: "they say OK on their screen before each change"
 - [x] "Waiting for their OK on his PC: Dark → Light" on the setting's own row — hosts/hearth-ui/apps/settings/src/pcs.rs: "Waiting for their OK on {}: {what}"
 - [x] What they see on their PC: "<you> wants to change … on this PC" with Allow, Not now, Always allow — hosts/hearth-link/src/remote_settings.rs: "Always allow {who}"
-- [x] Nothing changes there without that OK (looking needs one Allow an hour) — hosts/hearth-link/src/remote_settings.rs: "pub fn family_gate(peer: &str, who: &str, what: &str, now: u64)"
+- [x] "Always allow" lasts until they turn it off: kept across restarts, listed on that PC with Stop allowing — hosts/hearth-ui/apps/settings/src/pcs.rs: "Stop allowing"
+- [ ] Mantel's Settings: the PC picker, the other-PCs pages and Stop allowing (Settings in Rust has them; red flag 24 asks for both Settings apps)
+- [x] Nothing changes there without that OK (looking needs one Allow an hour) — hosts/hearth-link/src/remote_settings.rs: "pub fn family_gate(dir: &Path, peer: &str, who: &str, what: &str, now: u64)"
 
 ## 6. A change made
 - [x] "✓ Saved on <PC>: <what>" with Undo (when it went through the change history) — hosts/hearth-ui/apps/settings/src/pcs.rs: "✓ Saved on {}: {}"
