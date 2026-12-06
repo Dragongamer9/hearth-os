@@ -99,7 +99,9 @@ SetPage {
         return v.length ? " · " + v.join(", ") : "";
     }
     // Board 4: the step that failed, with what to do.
-    readonly property string failed: page.error !== "" ? page.error
+    readonly property string clash: page.answered && typeof page.st.clash === "string" ? page.st.clash : ""
+    readonly property string failed: page.clash !== "" ? "A VPN or your home router uses the same range (" + page.clash + "), so Hearth left it alone. Turn that one off, then select Try again"
+        : page.error !== "" ? page.error
         : !page.answered ? ""
         : page.st.setup === "needed" ? "The network isn't set up on this " + page.pc + " yet. Turn the switch off and on again: it asks for your admin password once"
         : page.st.setup === "old" ? "Its part on this " + page.pc + " is from another version. Turn the switch off and on again to set it up again (your admin password once)"
@@ -173,7 +175,8 @@ SetPage {
     }
     SetRow {
         visible: page.answered && page.step === 0 && page.on && !page.running
-        icon: "warn"; title: "The network on this " + page.pc; sub: page.failed
+        icon: "warn"; sub: page.failed
+        title: page.clash !== "" ? "Another network on this " + page.pc + " already uses 10.77" : "The network on this " + page.pc
         chip: "Failed"; chipKind: "bad"
     }
     SetRow {

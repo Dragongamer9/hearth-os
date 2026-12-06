@@ -13,7 +13,7 @@ board = os.environ.get("FAKE_NET", "off")
 PEERS = [{"id": "pc1", "name": "chris-hearth", "host": "chris-hearth.hearth", "address": "10.77.203.88", "connected": True, "relay": False},
          {"id": "pc3", "name": "living-room-tv", "host": "living-room-tv.hearth", "address": "10.77.9.140", "connected": True, "relay": False},
          {"id": "pc2", "name": "chris-hearth-legiongo", "host": "chris-hearth-legiongo.hearth", "address": "10.77.118.7", "connected": False, "relay": None}]
-NET = {"on": board in ("on", "problem"), "running": board == "on", "setup": "needed" if board == "off" else "ready", "device": board == "on",
+NET = {"on": board in ("on", "problem"), "running": board == "on", "clash": "tun0" if board == "problem" else None, "setup": "needed" if board == "off" else "ready", "device": board == "on",
        "name": "hearth0", "kind": "laptop", "address": "10.77.41.12", "host": "chris-hearth-laptop.hearth", "names": board == "on",
        "namesPort": 5354, "range": "10.77.0.0/16", "mtu": 1100, "peers": PEERS, "sent": 12, "got": 9}
 STATUS = {"me": {"id": "me0", "name": "chris-hearth-laptop"}, "settings": {},

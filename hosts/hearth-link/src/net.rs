@@ -177,6 +177,23 @@ fn offers(storage_on: bool) -> Value {
     json!({"files": storage_on, "remote": remote, "homeServer": home})
 }
 
+/// Another network on this PC that already uses 10.77 (a VPN, the home router's range), from `ip -4 -o addr show`'s
+/// lines ("3: wlan0    inet 10.77.1.5/24 …"): its device's name. The Hearth network's own device doesn't count.
+pub fn clash_in(ip_out: &str, dev: &str) -> Option<String> {
+    ip_out.lines().find_map(|l| {
+        let mut w = l.split_whitespace();
+        let name = w.nth(1)?;
+        let addr = w.skip_while(|x| *x != "inet").nth(1)?;
+        (name != dev && addr.starts_with("10.77.")).then(|| name.to_string())
+    })
+}
+
+/// Looked up now (None too when `ip` can't be asked: then nothing is claimed).
+fn clash(dev: &str) -> Option<String> {
+    let o = std::process::Command::new("ip").args(["-4", "-o", "addr", "show"]).stderr(std::process::Stdio::null()).output().ok()?;
+    clash_in(&String::from_utf8_lossy(&o.stdout), dev)
+}
+
 /// The device is there and this account's own.
 fn device_mine(dev: &str) -> bool {
     // SAFETY: getuid has no arguments and can't fail.
@@ -681,7 +698,9 @@ impl Node {
                 json!({"id": id, "name": name, "host": host(&id), "address": addr_of_id(&id).to_string(), "connected": conn.is_some(), "relay": relay})
             })
             .collect();
-        json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(), "kind": self.kind,
+        // Only looked for while it's on but not running (the page's "What Hearth checked").
+        let other = if on && net.is_none() { clash(&device()) } else { None };
+        json!({"on": on, "running": net.is_some(), "clash": other, "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(), "kind": self.kind,
                "address": self.net_addr().to_string(), "host": host(&self.me), "names": net.as_ref().map(|n| n.names.load(Ordering::Relaxed)).unwrap_or(false),
                "namesPort": DNS_PORT, "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
                "sent": net.as_ref().map(|n| n.sent.load(Ordering::Relaxed)).unwrap_or(0), "got": net.as_ref().map(|n| n.got.load(Ordering::Relaxed)).unwrap_or(0)})
@@ -840,6 +859,20 @@ mod tests {
 
     /// The CI's build machine lost its connection after every run with the .hearth names (Dec 6, 2026): the helper
     /// ran resolvectl inside a test network namespace, where the device's number is another device's outside.
+    #[test]
+    fn another_network_on_10_77_is_found_and_hearths_own_device_is_not() {
+        let out = "1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever\n2: wlan0    inet 192.168.1.20/24 brd 192.168.1.255 scope global wlan0\n5: hearth0    inet 10.77.41.12/16 scope global hearth0\n";
+        assert_eq!(clash_in(out, "hearth0"), None);
+        let vpn = format!("{out}7: tun0    inet 10.77.3.1/24 scope global tun0\n");
+        assert_eq!(clash_in(&vpn, "hearth0"), Some("tun0".to_string()));
+        // 10.7.7.x and 110.77.x aren't 10.77.
+        assert_eq!(clash_in("3: eth0    inet 10.7.7.1/24 scope global eth0\n4: eth1    inet 110.77.0.1/24 scope global eth1\n", "hearth0"), None);
+        assert_eq!(clash_in("", "hearth0"), None);
+        // The helper refuses in the same case, before it makes anything.
+        let at = SETUP_SH.find("ip tuntap add").unwrap();
+        assert!(SETUP_SH[..at].contains("already uses 10.77") && SETUP_SH[..at].contains("exit 3"));
+    }
+
     #[test]
     fn the_names_are_only_set_up_in_the_pcs_own_network_namespace() {
         let at = SETUP_SH.find("resolvectl dns").expect("the helper sets the names up");

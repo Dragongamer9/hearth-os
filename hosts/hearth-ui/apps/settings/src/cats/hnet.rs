@@ -54,6 +54,9 @@ pub struct State {
     pub said: String,
     /// Asks again a few times after a change (your devices connect a moment after it starts).
     pub settle: u8,
+    /// The screen is small for this scale (a handheld, or 150 % and up on a laptop): a device's state and its Copy
+    /// name go under its name and address instead of beside them (red flag 16). Looked up when the page opens.
+    pub narrow: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -103,6 +106,7 @@ pub fn open(_sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> 
     st.error.clear();
     st.said.clear();
     st.check = None;
+    st.narrow = hearth_ui::app::screen_points().map(|(w, _)| w < 1000.0).unwrap_or(false);
     // For CI's pictures of the boards only (settings-hearth-network.sh), like pcs.rs's HEARTH_PCS_*: the board that
     // shows while it's being turned on, and the on board with a check already made. Nothing is changed by either.
     match std::env::var("HEARTH_NET_STEP").ok().as_deref() {
@@ -404,9 +408,15 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         } else {
             "Press Try again. If it stays like this, Send logs says why".into()
         };
+        // Another network already on 10.77 (looked up by Hearth Link just now): the board's own words.
+        let clash = v.get("clash").and_then(Value::as_str).map(str::to_string);
+        let (bad_title, failed) = match clash {
+            Some(other) => (format!("Another network on this {pc} already uses 10.77"), format!("A VPN or your home router uses the same range ({other}), so Hearth left it alone. Turn that one off, then press Try again")),
+            None => (format!("The network on this {pc}"), failed),
+        };
         let steps = column![
             step_row(&p, "ok", "Hearth Link is running", "It carries the network between your devices".into()),
-            step_row(&p, "bad", &format!("The network on this {pc}"), failed),
+            step_row(&p, "bad", &bad_title, failed),
             step_row(&p, if n > 0 { "ok" } else { "next" }, "Your devices", if n == 1 { format!("1 of yours is paired with this {pc}") } else { format!("{n} of yours are paired with this {pc}") }),
         ];
         col = col.push(card(&p, steps));
@@ -460,8 +470,19 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         let offers = c.and_then(|c| c.get("offers")).map(offers_of).unwrap_or_default();
         let sub = if offers.is_empty() { text_of(d, "address") } else { format!("{} · {offers}", text_of(d, "address")) };
         let name = text_of(d, "host");
-        let right: E<'a, Msg> = row![chip(&p, label, good), btn(&p, "Copy name", BtnKind::Normal, false, Some(Msg::Copy(name.clone())))].spacing(10.0).align_y(iced::Center).into();
-        col = col.push(srow(&p, G::Display, name, sub, right));
+        // A handheld's own icon (what Hearth Link says each device is).
+        let kind = st.link.as_ref().and_then(|l| l.get("peers")).and_then(Value::as_array).and_then(|l| l.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id.as_str()))).map(|x| text_of(x, "kind")).unwrap_or_default();
+        let g = if matches!(kind.as_str(), "handheld" | "deck" | "tablet") { G::Pad } else { G::Display };
+        let copy = btn(&p, "Copy name", BtnKind::Normal, false, Some(Msg::Copy(name.clone())));
+        if st.narrow {
+            // Its state and Copy name under its name and address: nothing is squeezed or cut at 150 % and up.
+            let words = column![tm(name, sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(3.0).width(Length::Fill);
+            let card = column![row![icon_box(&p, g), words].spacing(16.0).align_y(iced::Center), row![Space::new().width(Length::Fill), chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center)].spacing(10.0);
+            col = col.push(container(card).padding(Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+        } else {
+            let right: E<'a, Msg> = row![chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center).into();
+            col = col.push(srow(&p, g, name, sub, right));
+        }
     }
     // The family's and friends' devices: named, and plainly not on it.
     if let Some(list) = st.link.as_ref().and_then(|l| l.get("peers")).and_then(Value::as_array) {

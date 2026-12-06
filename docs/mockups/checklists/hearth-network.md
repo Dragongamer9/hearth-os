@@ -26,24 +26,24 @@ Release: later
 - [ ] The line under the title: what it is, over Hearth Link, no Tailscale, no router settings
 
 ## 1. Off
-- [ ] The switch, Off, "Turning it on asks for your admin password once"
-- [ ] What turning it on does: a name and an address for every PC of yours
-- [ ] Only your own devices are on it (Mine; family and friends are not, nothing passed on)
-- [ ] Your internet stays as it is
-- [ ] This PC never needs it to start (if it can't start, everything else works and the page says why)
+- [x] The switch, Off, "Turning it on asks for your admin password once" — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Off. Turning it on asks for your admin password once, to add the network to this {pc}"
+- [x] What turning it on does: a name and an address for every PC of yours — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Every PC of yours gets a name and an address"
+- [x] Only your own devices are on it (Mine; family and friends are not, nothing passed on) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Only your own devices are on it"
+- [x] Your internet stays as it is — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Your internet stays as it is"
+- [x] This PC never needs it to start (if it can't start, everything else works and the page says why) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "If it can't start, everything else works as before and this page says why"
 
 ## 2. Turning it on
-- [ ] "Turning on the Hearth network": three steps, about ten seconds, nothing restarts; Cancel
-- [ ] Step 1 your admin password (asked once: two small files only an administrator can change; never asked again)
-- [ ] Step 2 adding the network to this PC (its own range only; internet, home network and DNS left as they are)
-- [ ] Step 3 finding your devices (each PC with the network on answers by its .hearth name)
-- [ ] The note: turn it on on your other PCs too (Your devices › pick a PC › Settings › Hearth network)
+- [x] "Turning on the Hearth network": three steps, about ten seconds, nothing restarts; Cancel — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Three steps, about ten seconds. Nothing restarts"
+- [x] Step 1 your admin password (asked once: two small files only an administrator can change; never asked again) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "that only an administrator can change. You won't be asked again"
+- [x] Step 2 adding the network to this PC (its own range only; internet, home network and DNS left as they are) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Its own address range only (10.77). Your internet, home network and DNS are left as they are"
+- [x] Step 3 finding your devices (each PC with the network on answers by its .hearth name) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Each of your PCs that has the network on answers by its .hearth name"
+- [x] The note: turn it on on your other PCs too (Your devices › pick a PC › Settings › Hearth network) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Turn it on on your other PCs too: Your devices › pick a PC › Settings › Hearth network."
 
 ## 3. On
-- [ ] The switch, On, this PC's .hearth name and its address
+- [x] The switch, On, this PC's .hearth name and its address — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "On · this {pc} is {host} · {addr}"
 - [ ] Your devices on it: each with its .hearth name, its address, Connected (direct or relay, how fast) or Asleep, Copy name
 - [ ] What each PC offers over it (Files, Remote desktop, Home server)
-- [ ] A family member's PC: "not on your network", Not on it
+- [x] A family member's PC: "not on your network", Not on it — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "A family member's PC: not on your network"
 - [ ] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name)
 - [ ] Check the network: asks each device, says which answer, how fast, direct or through a relay
 

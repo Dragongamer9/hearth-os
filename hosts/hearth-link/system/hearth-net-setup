@@ -26,6 +26,12 @@ case "${1:-}" in
     if [ -e "/sys/class/net/$DEV" ] && [ "$(cat "/sys/class/net/$DEV/owner" 2>/dev/null || echo -1)" != "$uid" ]; then
       ip link del "$DEV" 2>/dev/null || true
     fi
+    # Another network on this PC already uses 10.77 (a VPN, the home router's range): left alone, and said so.
+    other=$(ip -4 -o addr show 2>/dev/null | awk -v d="$DEV" '$2 != d && $4 ~ /^10\.77\./ { print $2; exit }')
+    if [ -n "$other" ]; then
+      say "another network on this PC ($other) already uses 10.77"
+      exit 3
+    fi
     if [ ! -e "/sys/class/net/$DEV" ]; then
       ip tuntap add dev "$DEV" mode tun user "$uid" || { say "couldn't make the device"; exit 1; }
     fi
