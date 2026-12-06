@@ -1,9 +1,19 @@
 {
  "jobs": [
   {
-   "id": "w1",
+   "id": "m1",
+   "do": "query",
+   "uri": "content://com.szchoiceway.providers.settings"
+  },
+  {
+   "id": "m2",
    "do": "adb",
-   "cmd": "dumpsys wifi 2>&1 | grep -iE 'concurren|StaSta|multi.?internet|isStaConcurrency|DualSta|mStaApConcurrency' | head -30; echo ---; getprop | grep -iE 'wifi.*(concurr|dual|sta)|chip|wlan' | head -20; echo ---; cmd wifi status 2>&1 | head -15"
+   "cmd": "settings list global | grep -iE 'mobile|data|wifi|4g|lte|sim|cell|always|radio' | head -60; echo ---; settings list system | grep -iE '4g|lte|sim|wifi|mobile|module' | head -30; echo ---; dumpsys telephony.registry 2>&1 | grep -iE 'mDataConnectionState|mServiceState|simState|mDataEnabled' | head -8; getprop | grep -iE 'gsm.sim.state|gsm.operator.alpha|ril|modem|4g' | head -15"
+  },
+  {
+   "id": "m3",
+   "do": "app",
+   "cmd": "for a in $(pm list packages 2>/dev/null | grep -iE 'szchoice|zxw|setting|factory' | cut -d: -f2); do echo $a; done; for f in /product/app/*/ /system/app/*/ /system/priv-app/*/; do case \"$f\" in *[Ss]etting*|*[Ff]actory*|*ZXW*|*zxw*) echo $f;; esac; done"
   }
  ]
 }
