@@ -18,7 +18,15 @@
 //!   needs it to start or sign in: if the device isn't there, Hearth Link says so and carries on.
 //! - **Small packets**: the device's size limit is 1,100 bytes so each packet fits one datagram on any path.
 //!
-//! From the UI: net.status, net.set {on}.
+//! - **Setting it up, once** (`setup`): the device needs root, and Hearth Link is a Store app in your home folder,
+//!   which root must never run. So the first time, with an administrator's password (asked once, by `net.setup`),
+//!   two small files are put in place, owned by root: hearth-net-setup itself in /var/lib/hearth/net, and a rule
+//!   (/etc/polkit-1/rules.d/49-hearth-net.rules) that lets the person signed in at the PC run exactly that file
+//!   without being asked again. Both are outside the Hearth OS image, so updates keep them. From then on Hearth Link
+//!   has the device made at each start by itself. `net.setup.remove` takes both away again (the password once more).
+//!   What `net.status` says about it ("setup": ready / needed / old) is looked up each time, never remembered.
+//!
+//! From the UI: net.status, net.set {on}, net.setup, net.setup.remove.
 
 use crate::node::Node;
 use bytes::Bytes;
@@ -36,6 +44,116 @@ use std::time::Duration;
 pub const ALPN: &[u8] = b"hearth/link-net/1";
 /// The biggest packet the device carries (hearth-net-setup gives the device the same limit).
 pub const MTU: usize = 1100;
+
+/// Where root's copy of hearth-net-setup lives (outside the image, so Hearth OS updates keep it).
+pub const HELPER: &str = "/var/lib/hearth/net/hearth-net-setup";
+/// The rule that lets the person at the PC run it without a password.
+pub const RULE: &str = "/etc/polkit-1/rules.d/49-hearth-net.rules";
+/// hearth-net-setup, as it's installed (the same text as hosts/hearth-link/system/hearth-net-setup).
+pub const SETUP_SH: &str = include_str!("../system/hearth-net-setup");
+const END: &str = "HEARTH_NET_END_OF_FILE";
+
+/// The polkit rule for `helper`: only that file, only from a local active session, only for administrators (wheel
+/// or sudo), like Hearth's other helpers (49-hearth-link.rules). The helper itself only works for the account that
+/// asked ($PKEXEC_UID) and only with one of Hearth's own addresses.
+pub fn rule_text(helper: &str) -> String {
+    format!(
+        "// Hearth: the Hearth network (Hearth Link) has its device (hearth0) made at each start without a password\n\
+         // prompt, which a handheld couldn't answer. Put here by Settings > Hearth network > Set up; taken away by\n\
+         // Remove there. Only that helper, only from a local active session, only for administrators.\n\
+         polkit.addRule(function (action, subject) {{\n\
+         \x20   if (action.id == \"org.freedesktop.policykit.exec\" &&\n\
+         \x20       action.lookup(\"program\") == \"{helper}\" &&\n\
+         \x20       subject.local && subject.active && (subject.isInGroup(\"wheel\") || subject.isInGroup(\"sudo\"))) {{\n\
+         \x20       return polkit.Result.YES;\n\
+         \x20   }}\n\
+         }});\n"
+    )
+}
+
+/// The script root runs once (bash, on its standard input) to put the helper and its rule in place: each written
+/// beside its place and swapped in, owned by root, writable by no one else. Nothing is started and nothing that the
+/// PC needs to start is touched.
+pub fn installer(helper: &str, rule: &str) -> String {
+    let dir = |p: &str| std::path::Path::new(p).parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_else(|| "/".into());
+    let (hd, rd) = (dir(helper), dir(rule));
+    format!(
+        "set -eu\numask 022\n\
+         mkdir -p '{hd}' '{rd}'\n\
+         if [ \"$(id -u)\" = 0 ]; then chown 0:0 '{hd}'; chmod 755 '{hd}'; fi\n\
+         cat > '{helper}.new' <<'{END}'\n{SETUP_SH}{END}\n\
+         chmod 755 '{helper}.new'\n\
+         cat > '{rule}.new' <<'{END}'\n{rule_text}{END}\n\
+         chmod 644 '{rule}.new'\n\
+         if [ \"$(id -u)\" = 0 ]; then chown 0:0 '{helper}.new' '{rule}.new'; fi\n\
+         mv -f '{helper}.new' '{helper}'\n\
+         mv -f '{rule}.new' '{rule}'\n\
+         sync -f '{helper}' 2>/dev/null || true\n\
+         echo hearth-net: set up\n",
+        rule_text = rule_text(helper)
+    )
+}
+
+/// The script that takes it all away again: the device, the helper and the rule.
+pub fn remover(helper: &str, rule: &str, dev: &str) -> String {
+    format!("set -u\nip link del '{dev}' 2>/dev/null || true\nrm -f '{helper}' '{helper}.new' '{rule}' '{rule}.new'\nrmdir \"$(dirname '{helper}')\" 2>/dev/null || true\necho hearth-net: removed\n")
+}
+
+/// Whether root's helper is in place, looked up now: "ready" (there, the same text as this Hearth Link's, owned by
+/// `owner` (root) and writable by no one else, in a folder that's the same), "old" (there but another version or not
+/// safely owned: set up again) or "needed" (not there).
+pub fn setup_state(helper: &str, owner: u32) -> &'static str {
+    use std::os::unix::fs::MetadataExt;
+    let p = std::path::Path::new(helper);
+    let Ok(m) = std::fs::symlink_metadata(p) else { return "needed" };
+    let safe = |m: &std::fs::Metadata| m.uid() == owner && m.mode() & 0o022 == 0;
+    let folder = p.parent().and_then(|d| std::fs::symlink_metadata(d).ok()).map(|d| d.is_dir() && safe(&d)).unwrap_or(false);
+    if m.is_file() && safe(&m) && folder && std::fs::read_to_string(p).map(|t| t == SETUP_SH).unwrap_or(false) { "ready" } else { "old" }
+}
+
+/// Runs `program args` and waits at most `secs` (then it's stopped): its last line, or why it didn't work.
+fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Result<String, String> {
+    use std::process::Stdio;
+    let mut c = std::process::Command::new(program).args(args)
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().map_err(|e| format!("{program} couldn't start ({e})"))?;
+    if let (Some(mut i), Some(t)) = (c.stdin.take(), input) {
+        let t = t.to_string();
+        std::thread::spawn(move || { let _ = i.write_all(t.as_bytes()); });
+    }
+    let end = std::time::Instant::now() + Duration::from_secs(secs);
+    loop {
+        match c.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if std::time::Instant::now() >= end => {
+                let _ = c.kill();
+                let _ = c.wait();
+                return Err("it took too long and was stopped".into());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let o = c.wait_with_output().map_err(|e| e.to_string())?;
+    let last = |b: &[u8]| String::from_utf8_lossy(b).lines().last().unwrap_or("").trim().to_string();
+    if o.status.success() {
+        Ok(last(&o.stdout))
+    } else {
+        // pkexec: 126 = not allowed or the password box was closed, 127 = no way to ask.
+        Err(match o.status.code() {
+            Some(126) => "the administrator's password wasn't given".into(),
+            Some(127) if last(&o.stderr).is_empty() => "there was no way to ask for the administrator's password here".into(),
+            _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { e.replace("hearth-net-setup: ", "") } }
+        })
+    }
+}
+
+/// The device is there and this account's own.
+fn device_mine(dev: &str) -> bool {
+    // SAFETY: getuid has no arguments and can't fail.
+    let me = unsafe { libc::getuid() };
+    std::fs::read_to_string(std::path::Path::new("/sys/class/net").join(dev).join("owner")).ok().and_then(|o| o.trim().parse::<i64>().ok()).map(|o| o == me as i64).unwrap_or(false)
+}
 
 /// The device's name ($HEARTH_NET_DEVICE for tests).
 pub fn device() -> String {
@@ -179,13 +297,49 @@ impl Node {
         }
     }
 
-    /// At Hearth Link's start, when the network is on: started now, or as soon as its device is there (root makes it
-    /// once per start, which can be a moment after Hearth Link). Stops trying when it's turned off.
+    /// Has root's helper make the device for this account (no password: the rule put in place by `net.setup`).
+    /// Nothing is run unless the helper is in place and safely root's; a device that's already this account's is
+    /// left as it is.
+    pub fn net_device_up(&self) -> Result<(), String> {
+        let dev = device();
+        if device_mine(&dev) {
+            return Ok(());
+        }
+        match setup_state(HELPER, 0) {
+            "ready" => {}
+            "old" => return Err("The Hearth network needs setting up again on this PC (its helper is from another version)".into()),
+            _ => return Err("The Hearth network isn't set up on this PC yet".into()),
+        }
+        // SAFETY: getuid has no arguments and can't fail.
+        let uid = unsafe { libc::getuid() }.to_string();
+        let addr = self.net_addr().to_string();
+        run_wait("pkexec", &[HELPER, "up", &uid, &addr], None, 60).map(|_| ()).map_err(|e| format!("The Hearth network's device couldn't be made: {e}"))
+    }
+
+    /// net.setup: the administrator's password once, then the helper and its rule are in place and the device is made.
+    fn net_setup(&self) -> Result<(), String> {
+        run_wait("pkexec", &["/bin/bash", "-s"], Some(&installer(HELPER, RULE)), 180).map_err(|e| format!("Setting up the Hearth network didn't work: {e}"))?;
+        if setup_state(HELPER, 0) != "ready" {
+            return Err("Setting up the Hearth network didn't work: its helper isn't in place".into());
+        }
+        self.net_device_up()
+    }
+
+    /// At Hearth Link's start, when the network is on: its device is made (when set up) and it starts now, or as soon
+    /// as the device is there. Stops trying when it's turned off.
     pub fn net_boot(self: &Arc<Self>) {
         let n = self.clone();
         tokio::spawn(async move {
             let mut said = false;
+            let mut round = 0u32;
             while crate::lock(&n.cfg).network && running().is_none() {
+                // The device: asked for now and then every 5 minutes (never a password box: without the rule, the
+                // helper isn't there and nothing is run).
+                if round % 20 == 0 && std::env::var_os("HEARTH_NET_NO_SETUP").is_none() {
+                    let n2 = n.clone();
+                    let _ = tokio::task::spawn_blocking(move || n2.net_device_up()).await;
+                }
+                round += 1;
                 if let Err(e) = n.net_start() {
                     if !said {
                         eprintln!("hearth-link: network: {e}; trying again every 15 seconds");
@@ -293,7 +447,7 @@ impl Node {
                 json!({"id": id, "name": name, "address": addr_of_id(&id).to_string(), "connected": connected})
             })
             .collect();
-        json!({"on": on, "running": net.is_some(), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(),
+        json!({"on": on, "running": net.is_some(), "setup": setup_state(HELPER, 0), "device": std::path::Path::new("/sys/class/net").join(device()).exists(), "name": device(),
                "address": self.net_addr().to_string(), "range": "10.77.0.0/16", "mtu": MTU, "peers": peers,
                "sent": net.as_ref().map(|n| n.sent.load(Ordering::Relaxed)).unwrap_or(0), "got": net.as_ref().map(|n| n.got.load(Ordering::Relaxed)).unwrap_or(0)})
     }
@@ -306,6 +460,10 @@ impl Node {
             "net.set" => {
                 let on = a["on"].as_bool().ok_or("on: true or false")?;
                 if on {
+                    if std::env::var_os("HEARTH_NET_NO_SETUP").is_none() {
+                        // Its own error only matters when the device then isn't there: net_start says what's missing.
+                        let _ = self.net_device_up();
+                    }
                     self.net_start()?;
                 } else {
                     self.net_stop();
@@ -316,6 +474,22 @@ impl Node {
                     c.save(&self.dir)?;
                     *crate::lock(&self.cfg) = c;
                 }
+                Ok(self.net_status())
+            }
+            "net.setup" => {
+                self.net_setup()?;
+                Ok(self.net_status())
+            }
+            "net.setup.remove" => {
+                // Off first (and remembered), so nothing keeps trying to start it.
+                self.net_stop();
+                let mut c = crate::lock(&self.cfg).clone();
+                if c.network {
+                    c.network = false;
+                    c.save(&self.dir)?;
+                    *crate::lock(&self.cfg) = c;
+                }
+                run_wait("pkexec", &["/bin/bash", "-s"], Some(&remover(HELPER, RULE, &device())), 60).map_err(|e| format!("Removing the Hearth network's setup didn't work: {e}"))?;
                 Ok(self.net_status())
             }
             _ => Err(format!("Unknown command: {cmd}")),
@@ -373,5 +547,73 @@ mod tests {
         assert_eq!(device(), "hnA");
         std::env::remove_var("HEARTH_NET_DEVICE");
         assert_eq!(device(), "hearth0");
+    }
+
+    /// bash with `script` on its standard input, as root's one-time setup runs it.
+    fn bash(script: &str) -> bool {
+        use std::process::Stdio;
+        let mut c = std::process::Command::new("bash").arg("-s").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap();
+        c.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+        c.wait().unwrap().success()
+    }
+
+    #[test]
+    fn setting_up_puts_the_helper_and_its_rule_in_place_and_removing_takes_them_away() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let helper = t.path().join("var/net/hearth-net-setup");
+        let rule = t.path().join("etc/rules.d/49-hearth-net.rules");
+        let (h, r) = (helper.to_str().unwrap(), rule.to_str().unwrap());
+        // SAFETY: getuid has no arguments and can't fail.
+        let me = unsafe { libc::getuid() };
+        assert_eq!(setup_state(h, me), "needed");
+        assert!(bash(&installer(h, r)));
+        // Exactly this Hearth Link's helper, runnable, writable only by its owner.
+        assert_eq!(std::fs::read_to_string(&helper).unwrap(), SETUP_SH);
+        assert_eq!(std::fs::metadata(&helper).unwrap().permissions().mode() & 0o777, 0o755);
+        assert_eq!(setup_state(h, me), "ready");
+        // The rule lets through that one file and nothing else.
+        let text = std::fs::read_to_string(&rule).unwrap();
+        assert_eq!(text, rule_text(h));
+        assert!(text.contains(&format!("action.lookup(\"program\") == \"{h}\"")) && text.contains("subject.local && subject.active"));
+        assert_eq!(text.matches("polkit.Result.YES").count(), 1);
+        // Someone else's helper is never "ready": not another owner's, not one others can change, not another text.
+        assert_eq!(setup_state(h, me.wrapping_add(1)), "old");
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o775)).unwrap();
+        assert_eq!(setup_state(h, me), "old");
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(helper.parent().unwrap(), std::fs::Permissions::from_mode(0o777)).unwrap();
+        assert_eq!(setup_state(h, me), "old");
+        std::fs::set_permissions(helper.parent().unwrap(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(setup_state(h, me), "ready");
+        std::fs::write(&helper, "#!/bin/bash\nid\n").unwrap();
+        assert_eq!(setup_state(h, me), "old");
+        // Set up again: back to this version's.
+        assert!(bash(&installer(h, r)));
+        assert_eq!(setup_state(h, me), "ready");
+        // Removed: both gone, and it says so.
+        assert!(bash(&remover(h, r, "hnNotThere")));
+        assert!(!helper.exists() && !rule.exists());
+        assert_eq!(setup_state(h, me), "needed");
+    }
+
+    #[test]
+    fn the_helper_only_takes_hearths_own_addresses_for_the_account_that_asked() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("hearth-net-setup");
+        std::fs::write(&f, SETUP_SH).unwrap();
+        let run = |args: &[&str], pk: Option<&str>| {
+            let mut c = std::process::Command::new("bash");
+            c.arg(&f).args(args).env_remove("PKEXEC_UID").stderr(std::process::Stdio::null());
+            if let Some(u) = pk { c.env("PKEXEC_UID", u); }
+            c.status().unwrap().code()
+        };
+        // Refused before anything is touched (exit 2): no address of Hearth's, an odd user, someone else's account.
+        assert_eq!(run(&["up", "1000", "192.168.1.5"], None), Some(2));
+        assert_eq!(run(&["up", "1000", "10.77.1.0"], None), Some(2));
+        assert_eq!(run(&["up", "1000", "10.77.300.4"], None), Some(2));
+        assert_eq!(run(&["up", "1000; reboot", "10.77.1.4"], None), Some(2));
+        assert_eq!(run(&["up", "1000", "10.77.1.4"], Some("1001")), Some(2));
+        assert_eq!(run(&["anything"], None), Some(2));
     }
 }

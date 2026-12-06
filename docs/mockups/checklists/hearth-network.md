@@ -14,6 +14,13 @@ Release: later
 - [x] Only your own devices, and only their own address to this device's — hosts/hearth-link/src/net.rs: "pub fn may_come_in(p: &[u8], theirs: Ipv4Addr, me: Ipv4Addr) -> bool"
 - [x] Off until turned on; on is only remembered once it really started — hosts/hearth-link/src/net.rs: "\"net.set\" => {"
 - [ ] The network's device made at each sign-in without asking again (a system part from the Store, the admin password once)
+
+  Built Dec 5 and waiting on the owner's word about the wording (hosts/hearth-link/src/net.rs, "Setting it up, once"):
+  it ships inside Hearth Link's own Store update. The password once puts hearth-net-setup (root's, in
+  /var/lib/hearth/net) and one polkit rule in place; after that Hearth Link has the device made by itself. It is not
+  a system part checked against the signed list: Hearth OS 1.18 only lets its built-in list of helpers be system
+  parts, and adding one needs a Hearth OS release. Board 2's step 1 says "checked against its signed list", so that
+  line stays open until he picks: change the words, or wait for a release that adds the helper to the list.
 - [ ] The .hearth names (chris-hearth.hearth) answered on each of your devices
 - [ ] Tried on the owner's own PCs, with its speed next to Tailscale's
 
