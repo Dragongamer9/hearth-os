@@ -92,10 +92,10 @@ PY
 press_cd_key() {
   # Windows' UEFI boot disc waits a few seconds for "Press any key to boot from CD or DVD" and otherwise falls through
   # to the firmware's shell; nobody is watching, so press a key for it. A plain letter, never Enter or Space: those
-  # also press whatever button Windows Setup has focused (Enter once hit Setup's Cancel). Only for the first 15
+  # also press whatever button Windows Setup has focused (Enter once hit Setup's Cancel). Only for the first 45
   # seconds, and it stops as soon as Windows starts writing to its disk.
   local i start; start=$(stat -c %s "$D/windows.qcow2" 2>/dev/null || echo 0)
-  for i in $(seq 1 15); do
+  for i in $(seq 1 45); do
     [ "$(stat -c %s "$D/windows.qcow2" 2>/dev/null || echo 0)" -gt $((start + 10485760)) ] && break
     mon "sendkey h" >/dev/null 2>&1; sleep 1
   done
