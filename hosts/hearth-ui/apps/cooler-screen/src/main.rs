@@ -255,7 +255,7 @@ fn pick_from(a: &mut App, dir: i32) {
     // Left/Right on a ▾: the next choice without opening the list
     let rows = view::rows(a);
     if let Some(r) = rows.get(a.focus) {
-        if let Some(m) = if dir < 0 { r.left.clone() } else { r.right.clone() } {
+        if let Some(m) = if dir < 0 { r.left.clone() } else { r.right_msg.clone() } {
             let _ = update(a, m);
         }
     }
@@ -401,15 +401,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::ShowNow => {
             // X: the face on this page goes on the cooler now (the faces taking turns start from it)
-            // drawn again only when something it shows changed (red flag 19: nothing redrawn at rest)
-    let mut same = a.data.clone();
-    same.now /= 60;
-    let key = format!("{:?}{:?}{:?}{:?}{:?}{}", same, preview_face(a), a.hot, a.page, a.conf, a.p.accent.r);
-    if key == a.drawn && !minis_due {
-        return;
-    }
-    a.drawn = key;
-    if let Some(f) = preview_face(a) {
+            if let Some(f) = preview_face(a) {
                 if f != "game" && a.conf.order.iter().any(|x| *x == f) {
                     let mut order = a.conf.order.clone();
                     order.retain(|x| *x != f);

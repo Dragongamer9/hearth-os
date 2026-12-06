@@ -194,6 +194,14 @@ fn deg(c: f64, f: bool) -> f64 {
     }
 }
 
+pub fn dialog<'a>(_a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
+    None
+}
+
+pub fn back(_st: &mut State) -> bool {
+    false
+}
+
 pub fn subscription(_st: &State) -> Subscription<Msg> {
     Subscription::none()
 }
