@@ -64,6 +64,11 @@ itself unaffected while it runs; Windows asleep gives its memory back.
   quit?", answered No with Alt+N): so it presses a plain letter (h), for 45 seconds at most, and stops as soon as the
   disk starts filling; `boot-cd` restarts a stuck one and presses it. `screenshot` saves the hidden Windows' screen
   (QEMU's screendump) so the test can be watched without a VNC viewer.
+- Windows 11 (build 26300) installs, then crashes at its first start with KMODE_EXCEPTION_NOT_HANDLED (0x1E), before
+  vgpu3d is even installed: with the laptop's own processor (`-cpu host`) and with a standard one
+  (`HEARTH_WINTEST_CPU=Skylake-Client-v4`) alike, and the kernel logged no MSR errors. So the processor isn't it.
+  Next test: `HEARTH_WINTEST_GPU=std` (QEMU's plain display instead of virtio-vga-gl with Venus) to see whether the
+  shared-graphics device is what the installed Windows trips on. `kill` turns a stuck test Windows off.
 - A session with no shell on the PC can't run the test (a terminal can't be typed into by computer use): the owner
   runs each command and the results are read from ~/Hearth/Windows-test/test.log.
 

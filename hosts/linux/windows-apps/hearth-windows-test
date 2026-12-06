@@ -30,6 +30,9 @@ HOSTMEM="${HEARTH_WINTEST_GPUMEM:-4G}"
 # the processor Windows sees: the PC's own by default; HEARTH_WINTEST_CPU=Skylake-Client-v4 (or another QEMU model)
 # when Windows crashes with the PC's own (it did on the i3-N305 laptop: KMODE_EXCEPTION_NOT_HANDLED at first start)
 CPU="${HEARTH_WINTEST_CPU:-host}"
+# the display: venus (the shared graphics card, the default) or std (QEMU's plain display, no shared graphics), to
+# tell "Windows doesn't like this virtual PC" from "Windows doesn't like the shared-graphics device"
+GPU="${HEARTH_WINTEST_GPU:-venus}"
 RDP_PORT=33890
 # Debian 13's virglrenderer (1.1.0) has Venus but no render server: this part (windows-apps-parts.yml) has both
 VIRGL_URL="https://github.com/Dragongamer9/hearth-os/releases/download/windows-apps-parts/virglrenderer-venus-1.2.0-x86_64-debian13.tar.zst"
@@ -238,12 +241,17 @@ unattend() {
 EOF
 }
 
+display_args() {
+  if [ "$GPU" = std ]; then echo "-vga std -display none"
+  else echo "-device virtio-vga-gl,blob=true,hostmem=$HOSTMEM,venus=true -display egl-headless,rendernode=$(render_node)"; fi
+}
+
 qemu_args() {
   local rn; rn=$(render_node)
   printf '%s\n' -name hearth-windows-test -enable-kvm -machine q35,memory-backend=mem -cpu "$CPU,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time" \
     -smp "$CORES" -m "$MEM" -object "memory-backend-memfd,id=mem,size=$MEM,share=on" \
     -drive "if=pflash,format=raw,readonly=on,file=$(ovmf)" -drive "if=pflash,format=raw,file=$D/vars.fd" \
-    -device virtio-vga-gl,blob=true,hostmem="$HOSTMEM",venus=true -display "egl-headless,rendernode=$rn" -vnc 127.0.0.1:59 \
+    $(display_args) -vnc 127.0.0.1:59 \
     -drive "file=$D/windows.qcow2,if=none,id=disk,format=qcow2,cache=none,aio=threads,discard=unmap" -device ahci,id=ahci -device ide-hd,drive=disk,bus=ahci.0 \
     -netdev "user,id=net,hostfwd=tcp:127.0.0.1:$RDP_PORT-:3389" -device e1000e,netdev=net \
     -device qemu-xhci -device usb-tablet -rtc base=localtime -monitor "unix:$D/monitor,server,nowait" -pidfile "$D/qemu.pid"
@@ -251,7 +259,7 @@ qemu_args() {
 
 run_qemu() {
   local rs; rs=$(render_server)
-  [ -n "$rs" ] || die "no render server (run: hearth-windows-test check)"
+  [ -n "$rs" ] || [ "$GPU" = std ] || die "no render server (run: hearth-windows-test check)"
   local lib=""; [ -d "$D/virgl/lib" ] && lib="$D/virgl/lib"
   mapfile -t A < <(qemu_args)
   say "QEMU: $(qemu_bin) ${A[*]} $*"
