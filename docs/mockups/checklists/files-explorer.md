@@ -1,7 +1,7 @@
 # Hearth Files does everything Windows 11's File Explorer does (first 6 screens, approved by the owner Nov 21, 2026)
 
 Mockups: files-explorer/files-explorer-1-main-window.png, files-explorer/files-explorer-2-view.png, files-explorer/files-explorer-3-right-click.png, files-explorer/files-explorer-4-copying.png, files-explorer/files-explorer-5-properties.png, files-explorer/files-explorer-6-search.png
-Release: next
+Release: later
 
 Sources: hearth-workspace hearth/mockups/files-explorer. More screens follow (Home, This PC, Network, Folder options and
 the rest); each part is ticked only once it's built and pictured in CI (hearth-apps-rust.yml).

@@ -1,7 +1,7 @@
 # Hearth Memory (approved Dec 1, 2026; sources: hearth-workspace hearth/mockups/2026-12-01-hearth-memory)
 
 Mockups: hearth-memory/01-this-pc.png, hearth-memory/02-handheld.png, hearth-memory/03-your-devices.png, hearth-memory/04-controller.png
-Release: next
+Release: later
 
 The owner, Dec 1: unified memory "were the GPU can tap into system ram and cpu can tap into GPU ram", usable and
 testable on any of his devices, and a device "stream data to another pcs ram and use it and could stream it back
