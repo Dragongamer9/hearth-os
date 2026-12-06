@@ -689,12 +689,32 @@ pub fn trouble_line(checks: &[Check]) -> String {
     }
 }
 
+/// Hearth Link answered on this device (it's what links your PCs; Tailscale isn't needed).
+pub(crate) fn link_on(a: &App) -> bool {
+    !a.me.is_empty()
+}
+
+/// The first two checks of board 6: how this device reaches that PC. One of your Hearth Link devices: Hearth Link
+/// here, and that PC paired with it (Tailscale isn't needed and isn't asked about: the owner, Dec 5, 2026, "we have
+/// had nothing but problems with Tailscale"). A PC that's only on your Tailscale: Tailscale here, and that PC on it.
+fn reach_checks(link_on: bool, ts_on: bool, ts_account: &str, d: &Device, now: u64) -> Vec<Check> {
+    let seen = if d.online { "On now".to_string() } else if d.last_seen > 0 { format!("Seen {}", prp::ago(d.last_seen, now)) } else { "Not seen yet".into() };
+    let seen_state = if d.last_seen > 0 || d.online { 0 } else { 1 };
+    if d.id.starts_with("ts:") {
+        return vec![
+            Check { title: "Tailscale on here".into(), line: if ts_on { if ts_account.is_empty() { "Signed in".into() } else { format!("Signed in as {ts_account}") } } else { "Off: turn on Tailscale on this device".into() }, state: if ts_on { 0 } else { 1 } },
+            Check { title: format!("{} is on Tailscale", d.name), line: seen, state: seen_state },
+        ];
+    }
+    vec![
+        Check { title: "Hearth Link on here".into(), line: if link_on { "Running".into() } else { "Not running: sign out and in again, or open Hearth Store › Updates".into() }, state: if link_on { 0 } else { 1 } },
+        Check { title: format!("{} is paired with this device", d.name), line: seen, state: seen_state },
+    ]
+}
+
 /// Board 6: each step checked, the one that needs you with its fix.
 fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
-    let mut l = Vec::new();
-    l.push(Check { title: "Tailscale on here".into(), line: if a.ts.on { if a.ts.account.is_empty() { "Signed in".into() } else { format!("Signed in as {}", a.ts.account) } } else { "Off: turn on Tailscale on this device".into() }, state: if a.ts.on { 0 } else { 1 } });
-    let seen = if d.online { "On now".to_string() } else if d.last_seen > 0 { format!("Seen {}", prp::ago(d.last_seen, prp::now())) } else { "Not seen yet".into() };
-    l.push(Check { title: format!("{} is on Tailscale", d.name), line: seen, state: if d.last_seen > 0 || d.online { 0 } else { 1 } });
+    let mut l = reach_checks(link_on(a), a.ts.on, &a.ts.account, d, prp::now());
     if !d.online {
         let line = if d.can_wake {
             "Hearth can try waking it: a device at that house that's awake passes it on.".to_string()
@@ -1517,6 +1537,21 @@ mod tests {
         assert_eq!(old.state, 1);
         assert!(super::link_check(Some("Logs sent"), "chris-hearth").is_none());
         assert!(super::link_check(None, "chris-hearth").is_none());
+    }
+
+    #[test]
+    fn a_hearth_link_pc_is_never_told_to_turn_on_tailscale() {
+        // The owner, Dec 5, 2026: Remote play rides on Hearth Link; Tailscale off must not count as something wrong.
+        let d = |id: &str| prp::link::Device { id: id.into(), name: "chris-hearth".into(), online: true, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: true, last_seen: 5 };
+        let l = super::reach_checks(true, false, "", &d("nv"), 10);
+        assert_eq!(l.iter().map(|c| (c.title.as_str(), c.state)).collect::<Vec<_>>(), vec![("Hearth Link on here", 0), ("chris-hearth is paired with this device", 0)]);
+        assert!(!super::trouble_line(&l).contains("need"), "Tailscale being off needs nothing from you");
+        // Hearth Link not running here is what needs you.
+        assert_eq!(super::reach_checks(false, true, "chris@", &d("nv"), 10)[0].state, 1);
+        // A PC that's only on your Tailscale still goes over Tailscale, so that's what's checked for it.
+        let t = super::reach_checks(true, false, "", &d("ts:chris-ally.tail1.ts.net"), 10);
+        assert_eq!((t[0].title.as_str(), t[0].state), ("Tailscale on here", 1));
+        assert_eq!(t[1].title, "chris-hearth is on Tailscale");
     }
 
     #[test]

@@ -16,7 +16,7 @@ Release: next
 - [x] In the Hearth Store (main and test), updated from it (red flag 13); never built in (red flag 15) — .github/workflows/quick-update.yml: "\"hearth-pc-remote-play\": \"Hearth PC Remote Play\""
 
 ## 1. My PCs
-- [x] Title, "Tailscale on · away from home" chip, the line about pairing by themselves — hosts/pc-remote-play/src/desk.rs: "\"Your Hearth PCs on your Tailscale account, paired by themselves (Hearth Link). No PIN, no router settings: the same at home or away.\""
+- [x] Title, the "on · away from home" chip, the line about pairing by themselves (Hearth Link where the board says Tailscale: the owner, Dec 5, 2026, Remote play rides on Hearth Link and needs no Tailscale) — hosts/pc-remote-play/src/desk.rs: "\"Your Hearth PCs, linked by Hearth Link. No PIN, no Tailscale, no router settings: the same at home or away.\""
 - [x] The picked PC's card: picture, name, what it is, chips (On / Sleeping / Offline, Direct · ms, its best picture, its games count) — hosts/pc-remote-play/src/desk.rs: "Some(ms) => format!(\"{path} · {ms} ms\")"
 - [x] Play, Desktop, Steam Big Picture; "Last played: … Play picks up where you left off" — hosts/pc-remote-play/src/desk.rs: "Play picks up where you left off."
 - [x] Your other PCs: each with what it is, status chip; this device says "You're on it"; Wake for a sleeping one — hosts/pc-remote-play/src/desk.rs: "\"Off at the wall, or not on the internet\""
@@ -51,7 +51,7 @@ Release: next
 - [x] "Saved as you change them. Hearth never changes these by itself." (settings_file.rs) — hosts/pc-remote-play/src/prefs.rs: "settings_file::merge_json(file, &m)"
 
 ## 6. Can't reach a PC
-- [x] Each step checked with its result (Tailscale here, the PC on Tailscale, awake / wake, let my devices play) — hosts/pc-remote-play/src/main.rs: "\"Tailscale on here\""
+- [x] Each step checked with its result (Hearth Link here and the PC paired with it, or Tailscale here and the PC on Tailscale for a PC that's only on Tailscale; awake / wake, let my devices play) — hosts/pc-remote-play/src/main.rs: "\"Hearth Link on here\""
 - [x] The step that needs you, with its fix (Try waking it) — hosts/pc-remote-play/src/desk.rs: "\"Try waking it\""
 - [x] Check again, Send logs, Message <person> — hosts/pc-remote-play/src/main.rs: "link::note(&id, &text)"
 
