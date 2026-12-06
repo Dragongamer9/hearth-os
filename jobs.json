@@ -1,20 +1,9 @@
 {
  "jobs": [
   {
-   "id": "z1",
-   "do": "listen",
-   "seconds": 15,
-   "actions": [
-    "Action_DashboardInfo",
-    "com.szchoiceway.eventcenter.EventUtils.ACCORD_DOOR_INFO",
-    "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT",
-    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_AIR_INFO"
-   ]
-  },
-  {
-   "id": "z2",
+   "id": "w1",
    "do": "adb",
-   "cmd": "dumpsys package dev.hearthos.truck | grep -E 'versionName' | head -1"
+   "cmd": "dumpsys wifi 2>&1 | grep -iE 'concurren|StaSta|multi.?internet|isStaConcurrency|DualSta|mStaApConcurrency' | head -30; echo ---; getprop | grep -iE 'wifi.*(concurr|dual|sta)|chip|wlan' | head -20; echo ---; cmd wifi status 2>&1 | head -15"
   }
  ]
 }
