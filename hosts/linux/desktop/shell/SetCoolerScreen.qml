@@ -77,7 +77,7 @@ SetPage {
             sub: !page.v("on", false) ? "Off: the cooler's screen stays dark"
                  : (page.st.error ? page.st.error
                  : (page.st.face ? "On: showing " + ({temps: "Temperatures", clock: "the Clock", game: "game stats", picture: "your picture", music: "Now playing", ithil: "Ithil"}[page.st.face] || page.st.face)
-                 : "On: starting on the cooler's screen"))
+                 : "On: the cooler's screen hasn't answered yet"))
             checked: page.v("on", false)
             onToggled: on => { power.want = on; power.running = true; }
         }

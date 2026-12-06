@@ -152,7 +152,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             x => x,
         })
     } else {
-        "On: starting on the cooler's screen".to_string()
+        "On: the cooler's screen hasn't answered yet".to_string()
     };
     c = c.push(srow(&p, G::Display, "Show faces on the cooler's screen", shown, switch(&p, on, (!st.busy).then_some(Msg::Power(!on)))));
     c = c.push(link_row(&p, G::Grid, "Faces and the rest", "What takes turns, each face's choices, While you play: in Hearth Cooler Screen", Msg::Open));
