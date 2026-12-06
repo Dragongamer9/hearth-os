@@ -503,6 +503,15 @@ impl Node {
                 // with no PIN. Hearth makes one, gives it to Moonlight here and sends it to that PC's remote desktop
                 // over Hearth Link; it's never shown or logged. Then Moonlight streams its desktop.
                 if !p.mine() { return Err("Remote play with no PIN is for your own devices".into()); }
+                // Through Hearth Link's own connection to that PC first (moonlight.rs's tunnel: no Tailscale, no
+                // router port, the same from home and from anywhere; the owner, Dec 5, 2026). A PC whose Hearth Link
+                // is older answers one of your own devices as it would a stranger: only then the old way below,
+                // straight to the address it gives (its Tailscale name).
+                match self.moon_connect(&id).await {
+                    Ok(mut v) => { v["tunnel"] = json!(true); return Ok(v); }
+                    Err(e) if older_link(&e) => eprintln!("hearth-link: remote play: {} has an older Hearth Link ({e}): straight to its address", p.name),
+                    Err(e) => return Err(e),
+                }
                 let v = match tokio::time::timeout(Duration::from_secs(20), self.request(&id, &json!({"op": "family.remote"}))).await {
                     Ok(Ok(v)) => { if let Some(e) = v["error"].as_str() { return Err(remote_error(e)); } v }
                     Ok(Err(e)) => return Err(remote_error(&e)),
@@ -662,6 +671,12 @@ pub fn remote_view(v: &Value) -> Value {
            "streaming": v["stream"]["connected"] == true, "gpu": v["gpuName"].as_str().unwrap_or(""), "screenOff": v["screenOff"] == true})
 }
 
+/// What a PC with a Hearth Link from before Dec 5, 2026 says to one of your own devices asking for its tunnel (it
+/// only knew family and friends there).
+pub fn older_link(e: &str) -> bool {
+    e.contains("isn't letting anyone connect right now") || e.contains("hasn't added this PC to its family and friends") || e.contains("hasn't let this PC connect")
+}
+
 fn remote_error(e: &str) -> String {
     if e.contains("Unknown request") { "That device needs a Hearth OS update for remote desktop through Hearth Link".into() } else { e.trim_start_matches("connection: ").to_string() }
 }
@@ -669,6 +684,18 @@ fn remote_error(e: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_older_hearth_link_is_told_from_a_pc_that_said_no() {
+        // What Hearth Link before Dec 5, 2026 answers one of your own devices asking for its tunnel: the old way then.
+        assert!(older_link("chris-hearth isn't letting anyone connect right now"));
+        assert!(older_link("chris-hearth hasn't added this PC to its family and friends"));
+        // A PC with the new one that can't right now says why: that's shown, never worked around.
+        assert!(!older_link("Turn on Settings › Remote play › Use this PC from anywhere on chris-hearth first"));
+        assert!(!older_link("Someone else is connected to chris-hearth right now. Try again later"));
+        assert!(!older_link("chris-hearth didn't answer"));
+        assert!(!older_link("Moonlight isn't installed: Settings › Remote play › Moonlight › Install"));
+    }
 
     #[test]
     fn launch_is_only_for_installed_games() {

@@ -3562,7 +3562,7 @@ var ENTRIES = [
 {
 "t": "Play on it from here",
 "p": "link",
-"d": "Its desktop here with Moonlight, through Tailscale. No PIN: Hearth pairs Moonlight with it by itself",
+"d": "Its desktop here with Moonlight, over Hearth Link (no Tailscale needed). No PIN: Hearth pairs Moonlight with it by itself",
 "i": "play"
 },
 {

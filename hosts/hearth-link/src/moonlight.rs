@@ -742,11 +742,24 @@ impl Node {
     /// "Can I connect?" from a device: only while the switch is on and only from a person on the list; asked on this
     /// PC's screen unless they're set to Always allow. A yes starts Sunshine (only this PC can reach it) and lets
     /// that device's tunnel in.
+    ///
+    /// **One of your own devices** (Mine) needs neither: it's let in with no question while this PC's Remote play
+    /// (Settings › Remote play › Use this PC from anywhere) is on, whole desktop, no time limit, no notice over the
+    /// game. That's Remote play between your own PCs over Hearth Link alone (the owner, Dec 5, 2026: "hearth link
+    /// already links my devices, can we piggyback on that for the pc remoteplay"; it went straight to the PC's
+    /// Tailscale address before, so your own PCs needed Tailscale and a family member's didn't).
     async fn moon_ask(self: &Arc<Self>, peer: &str) -> Result<Value, String> {
         let me = self.name();
+        let mine = crate::lock(&self.peers).get(peer).map(|p| p.mine()).unwrap_or(false);
         let sh = load();
-        if !sh.on { return Err(format!("{me} isn't letting anyone connect right now")); }
-        let person = sh.person(peer).cloned().ok_or_else(|| format!("{me} hasn't added this PC to its family and friends"))?;
+        let person = if mine {
+            let st = tokio::task::spawn_blocking(|| helper(&["status"], 12)).await.map_err(|e| e.to_string())??;
+            if st["on"] != true { return Err(format!("Turn on Settings › Remote play › Use this PC from anywhere on {me} first")); }
+            Person { name: self.moon_name(peer), always: true, what: "desktop".into(), limit: 0 }
+        } else {
+            if !sh.on { return Err(format!("{me} isn't letting anyone connect right now")); }
+            sh.person(peer).cloned().ok_or_else(|| format!("{me} hasn't added this PC to its family and friends"))?
+        };
         let who = { let n = self.moon_name(peer); if n.is_empty() { person.name.clone() } else { n } };
         if let Some(g) = crate::lock(&self.moon.grant).as_ref() {
             if g.peer != peer { return Err(format!("Someone else is connected to {me} right now. Try again later")); }
@@ -765,7 +778,7 @@ impl Node {
                 let _ = save(|m| { let _ = change_person(m, &id, &json!({"always": true})); });
                 eprintln!("hearth-link: moonlight: {who}: allowed, and always from now on (the person here chose that)");
             }
-            "allow" => eprintln!("hearth-link: moonlight: {who}: allowed{}", if person.always { " (Always allow)" } else { "" }),
+            "allow" => eprintln!("hearth-link: moonlight: {who}: allowed{}", if mine { " (one of your own devices; Remote play is on)" } else if person.always { " (Always allow)" } else { "" }),
             _ => {
                 eprintln!("hearth-link: moonlight: {who}: not allowed{}", if answer.1.is_empty() { String::new() } else { format!(" ({})", answer.1) });
                 self.moon_said(format!("Said no to {who}"));
@@ -773,7 +786,7 @@ impl Node {
             }
         }
         // The switch could have been turned off while the question showed.
-        if !load().on { return Err(format!("{me} stopped letting anyone connect")); }
+        if !mine && !load().on { return Err(format!("{me} stopped letting anyone connect")); }
         let st = tokio::task::spawn_blocking(|| helper(&["family", "start"], 90)).await.map_err(|e| e.to_string())??;
         let port = st["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
         let key = client_key(peer);
@@ -782,7 +795,8 @@ impl Node {
         let now = crate::now_ms();
         let until = if person.limit > 0 { now + person.limit as u64 * minute_ms() } else { 0 };
         let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
-        let notice = { let (w, wh) = (who.clone(), person.what.clone()); tokio::task::spawn_blocking(move || show_notice(&w, &wh, until)).await.ok().flatten() };
+        // (Your own device: no notice. It would sit over the game you're playing from the other PC.)
+        let notice = if mine { None } else { let (w, wh) = (who.clone(), person.what.clone()); tokio::task::spawn_blocking(move || show_notice(&w, &wh, until)).await.ok().flatten() };
         let g = Grant { gen, peer: peer.to_string(), name: who.clone(), what: person.what.clone(), until, started: now, port, conns: Vec::new(), used: false, notice };
         let _ = crate::write_atomic(&runtime_file(), grant_json(&g).to_string().as_bytes());
         *crate::lock(&self.moon.grant) = Some(g);
@@ -811,7 +825,9 @@ impl Node {
             }
         };
         let Some((gen, port)) = gen_port else { conn.close(VarInt::from_u32(403), b"not now"); return; };
-        if !load().on { conn.close(VarInt::from_u32(403), b"not sharing"); self.moon_end_if(gen, "sharing is off"); return; }
+        // (Family and friends' switch is for them; one of your own devices came in by Remote play being on.)
+        let mine = crate::lock(&self.peers).get(&remote).map(|p| p.mine()).unwrap_or(false);
+        if !mine && !load().on { conn.close(VarInt::from_u32(403), b"not sharing"); self.moon_end_if(gen, "sharing is off"); return; }
         if let Some(g) = crate::lock(&self.moon.grant).as_mut() { let _ = crate::write_atomic(&runtime_file(), grant_json(g).to_string().as_bytes()); }
         eprintln!("hearth-link: moonlight: {}: connected", self.moon_name(&remote));
         serve_tunnel(conn.clone(), port).await;
@@ -835,9 +851,10 @@ impl Node {
 
     /// Connect to a PC that lets this one: ask it, open the tunnel, start Moonlight in its own network (pairing it
     /// first with a one-time PIN when that PC's Sunshine doesn't know it yet). Answers once Moonlight is starting.
-    async fn moon_connect(self: &Arc<Self>, id: &str) -> Result<Value, String> {
+    pub(crate) async fn moon_connect(self: &Arc<Self>, id: &str) -> Result<Value, String> {
         let name = self.moon_name(id);
-        if crate::lock(&self.peers).get(id).map(|p| p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
+        // (One of your own PCs lets this one in by itself while its Remote play is on: moon_ask there.)
+        if crate::lock(&self.peers).get(id).map(|p| !p.mine() && p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
         if crate::lock(&self.moon.out).is_some() { return Err("This PC is connected to another one already: disconnect first".into()); }
         let ml = moonlight_cmd().ok_or("Moonlight isn't installed: Settings › Remote play › Moonlight › Install")?;
         drop(ml);
