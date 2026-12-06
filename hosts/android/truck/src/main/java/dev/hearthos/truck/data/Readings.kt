@@ -13,6 +13,20 @@ enum class Door(val words: String) { FrontLeft("Front left door"), FrontRight("F
 
 data class Tire(val psi: Double, val tempF: Double? = null)
 
+/** The climate control as the stereo shows it (temperatures as it writes them: "72°F", "LO", "HI"). */
+data class Climate(
+    val on: Boolean,
+    val ac: Boolean,
+    val auto: Boolean,
+    val fan: Int,
+    val left: String,
+    val right: String,
+    val recirculate: Boolean,
+    val defrost: Boolean,
+    /** Where the air goes: "Face", "Feet", "Face and feet", "Windshield and feet"… or "" when it doesn't say. */
+    val blowing: String,
+)
+
 /**
  * Everything the app knows about the truck right now. Null means it hasn't been read (never a guess: the screens
  * say "not read yet" for it). All in US units: mph, °F, psi, gallons, miles.
@@ -41,6 +55,11 @@ data class Readings(
     val towHaul: Boolean? = null,
     val trailerPlugged: Boolean? = null,
     val checkEngine: Boolean? = null,
+    /** "left", "right", "hazards" or "" (off); null when not read. */
+    val turnSignal: String? = null,
+    val climate: Climate? = null,
+    /** The rear parking sensors while backing up: how close each of the four sees something (0 nothing … 7 closest). */
+    val parkRear: List<Int>? = null,
     /** Where each reading came from (by name), for Find truck data. */
     val from: Map<String, Source> = emptyMap(),
     /** When anything last came in (ms since 1970), 0 for never. */

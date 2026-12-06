@@ -344,4 +344,18 @@ class LatestFileTest {
         assertEquals(12.5, r.batteryV!!, 0.01) // an OBD reading isn't wiped by the stereo's "--"
         assertNull(r.oilLifePct)
     }
+
+    // Turn signals, parking sensors and the climate control, as the stereo's GM parser sends them.
+    @Test
+    fun stereoSignalsSensorsClimate() {
+        val f = dev.hearthos.truck.data.StereoFeed
+        assertEquals("right", f.signal(128)); assertEquals("left", f.signal(64)); assertEquals("hazards", f.signal(192)); assertEquals("", f.signal(0))
+        assertEquals(listOf(0, 1, 7, 0), f.parkRear(byteArrayOf(1, 0, 0, 0, 0, -1, 11, 111, -1)))
+        assertNull(f.parkRear(byteArrayOf(1, 2)))
+        val c = f.climate(mapOf("bAirOn" to true, "bAcOn" to true, "bFunDirectLevel" to true, "bFunDirectFoot" to true), mapOf("m_byLeftTemp" to "72°F", "m_byRighTemp" to "70°F"), mapOf("byFunStrength" to 3))
+        assertTrue(c.on && c.ac)
+        assertEquals("Face and feet", c.blowing)
+        assertEquals(3, c.fan)
+        assertEquals("72°F", c.left)
+    }
 }

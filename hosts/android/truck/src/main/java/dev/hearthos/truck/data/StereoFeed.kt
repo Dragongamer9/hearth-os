@@ -13,6 +13,9 @@ import android.content.IntentFilter
  *  - ACCORD_DOOR_INFO, "EventUtils.CAR_DOOR_DATA" = one byte: bit 7 front left, 6 front right, 5 rear left,
  *    4 rear right, 3 tailgate, 2 hood (the stereo's own door window reads it this way)
  *  - CAN_CAR_OUT_SIDE_TEMP_EVT, "…_EXTRA_STR" = the outside temperature as text ("5°C" or "41°F")
+ *  - CAR_RIGHT_SIGH_EVT, an int: 128 right signal, 64 left, 192 hazards
+ *  - com.choiceway.canbus.carairstruct, a CarAirState packet (the climate control), opened like DashboardInfo
+ *  - MCU_CAR_CAN_RADAR_INFO, "EventUtils.CAR_CAN_DATA": the rear parking sensors in bytes 5–8 while backing up
  *  - Action_DashboardInfo, a DashboardInfo packet (fuel, temperatures, tires, lights…): opened with Hearth Truck's
  *    own class of that name. On the owner's truck it carries coolant ("177 °F"), transmission ("186 °F") and oil
  *    pressure ("23.2 PSI"); fuel, battery and outside are "--" (none) and oil temperature -40 °F (not reported)
@@ -25,6 +28,11 @@ object StereoFeed {
     const val DOOR_DATA = "EventUtils.CAR_DOOR_DATA"
     const val OUTSIDE = "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT"
     const val OUTSIDE_TEXT = "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT_EXTRA_STR"
+    const val SIGNAL = "com.szchoiceway.eventcenter.EventUtils.CAR_RIGHT_SIGH_EVT"
+    const val SIGNAL_EXTRA = "com.szchoiceway.eventcenter.EventUtils.CAR_RIGHT_SIGH_EVT_TRA"
+    const val CLIMATE = "com.choiceway.canbus.carairstruct"
+    const val CLIMATE_EXTRA = "com.choiceway.canbus.carairstruct.airstate"
+    const val RADAR = "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_RADAR_INFO"
     const val DASHBOARD = "Action_DashboardInfo"
     const val DASHBOARD_EXTRA = "Extra_DashboardInfo"
 
@@ -98,6 +106,36 @@ object StereoFeed {
         return change to names
     }
 
+    /** The turn signal value: 128 right, 64 left, 192 both (hazards). */
+    fun signal(v: Int): String = when (v and 0xC0) { 0xC0 -> "hazards"; 0x80 -> "right"; 0x40 -> "left"; else -> "" }
+
+    /** The stereo's A/C packet as a Climate. */
+    fun climate(flags: Map<String, Boolean>, texts: Map<String, String>, numbers: Map<String, Int>): Climate {
+        val head = flags["bFunDirectHead"] == true
+        val level = flags["bFunDirectLevel"] == true
+        val feet = flags["bFunDirectFoot"] == true
+        val blowing = when {
+            head && feet -> "Windshield and feet"
+            head -> "Windshield"
+            level && feet -> "Face and feet"
+            level -> "Face"
+            feet -> "Feet"
+            else -> ""
+        }
+        return Climate(
+            on = flags["bAirOn"] == true, ac = flags["bAcOn"] == true, auto = flags["bBigAutoOn"] == true || flags["bSmallAutoOn"] == true,
+            fan = numbers["byFunStrength"] ?: 0, left = texts["m_byLeftTemp"].orEmpty(), right = texts["m_byRighTemp"].orEmpty(),
+            recirculate = flags["bOutCircleOn"] == false && flags["bAirOn"] == true, defrost = flags["bMaxFrontOn"] == true, blowing = blowing,
+        )
+    }
+
+    /** The rear parking sensors from the stereo's radar message (bytes 5–8: -1 nothing, else 11, 31, 41… by closeness). */
+    fun parkRear(b: ByteArray?): List<Int>? {
+        if (b == null || b.size < 9) return null
+        val steps = listOf(-1, 11, 31, 41, 51, 61, 81, 111)
+        return (5..8).map { k -> steps.indexOf(b[k].toInt()).coerceAtLeast(0) }
+    }
+
     data class Doors(val doors: Map<Door, Boolean>, val tailgate: Boolean, val hood: Boolean)
 
     /** The door byte, opened up. */
@@ -151,6 +189,19 @@ object StereoFeed {
                         OUTSIDE -> temperatureF(i.getStringExtra(OUTSIDE_TEXT))?.let { f ->
                             TruckData.put(Source.CanBox, { copy(outsideF = f) }, listOf("outside"))
                         }
+                        SIGNAL -> {
+                            val v = i.getIntExtra(SIGNAL_EXTRA, -1)
+                            if (v >= 0) TruckData.put(Source.CanBox, { copy(turnSignal = signal(v)) }, listOf("signal"))
+                        }
+                        CLIMATE -> {
+                            i.setExtrasClassLoader(StereoFeed::class.java.classLoader)
+                            @Suppress("DEPRECATION")
+                            i.getParcelableExtra<com.szchoiceway.canbus.CarAirState>(CLIMATE_EXTRA)?.let { a ->
+                                val c = climate(a.flags, a.texts, a.numbers)
+                                TruckData.put(Source.CanBox, { copy(climate = c) }, listOf("climate"))
+                            }
+                        }
+                        RADAR -> parkRear(i.getByteArrayExtra(CAN_DATA))?.let { p -> TruckData.put(Source.CanBox, { copy(parkRear = p) }, listOf("park")) }
                         DOOR_INFO -> doorByte(i)?.let { v ->
                             val d = doors(v)
                             TruckData.put(Source.CanBox, { copy(doors = d.doors, tailgateOpen = d.tailgate, hoodOpen = d.hood) }, listOf("doors"))
@@ -159,7 +210,7 @@ object StereoFeed {
                 }.onFailure { if (failures++ < 5) TruckLog.log("stereo feed: couldn't read ${i.action}: ${it.message}") }
             }
         }
-        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO); addAction(DASHBOARD); addAction(OUTSIDE) }
+        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO); addAction(DASHBOARD); addAction(OUTSIDE); addAction(SIGNAL); addAction(CLIMATE); addAction(RADAR) }
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else context.registerReceiver(r, f)
             receiver = r

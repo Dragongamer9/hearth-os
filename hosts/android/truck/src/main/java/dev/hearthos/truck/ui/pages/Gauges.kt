@@ -177,11 +177,32 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
             Tile("Oil life", n0(r.oilLifePct), "%", Modifier.weight(1f)) { if (r.oilLifePct == null) Label("Not read yet") else if (r.oilLifePct!! < 40) Label("Change soon", l.warn) else Label("Good", l.good) }
             Tile("Outside", n0(r.outsideF), "°F", Modifier.weight(1f)) { if (r.outsideF == null) Label("Not read yet") else Label(" ") }
         }
+        // The climate control and the turn signals, as the stereo shows them
+        if (r.climate != null || !r.turnSignal.isNullOrEmpty()) Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Label("Climate")
+                    val c = r.climate
+                    if (c == null) Label("Not read yet")
+                    else if (!c.on) Words("Off", 18.sp, weight = FontWeight.Medium)
+                    else {
+                        Words(listOf(c.left, c.right).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifEmpty { "On" }, 18.sp, weight = FontWeight.Medium)
+                        Label(listOfNotNull(if (c.ac) "A/C" else null, if (c.auto) "Auto" else null, if (c.fan > 0) "Fan ${c.fan}" else null, c.blowing.ifEmpty { null }, if (c.recirculate) "Recirculating" else null, if (c.defrost) "Defrost" else null).joinToString(" · "))
+                    }
+                }
+                when (r.turnSignal) {
+                    "left" -> Words("◀ Left signal", 15.sp, color = l.good)
+                    "right" -> Words("Right signal ▶", 15.sp, color = l.good)
+                    "hazards" -> Words("◀ Hazards ▶", 15.sp, color = l.warn)
+                }
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth()) {
                 Words("Your truck", 14.sp, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 Label(if (r.doors.isEmpty()) "Doors not read yet" else if (r.anyDoorOpen) "Something's open" else "All doors shut")
             }
+            r.parkRear?.takeIf { p -> p.any { it > 0 } }?.let { p -> Label("Rear sensors: something behind (" + p.joinToString(" ") { if (it == 0) "·" else it.toString() } + ", 7 is closest)", l.warn) }
             TruckSide(r, Color(android.graphics.Color.parseColor(s.paint)), Modifier.fillMaxWidth().height(132.dp))
             Row(Modifier.fillMaxWidth()) {
                 Label("Front " + listOf(Wheel.FrontLeft, Wheel.FrontRight).joinToString(" / ") { r.tires[it]?.psi?.roundToInt()?.toString() ?: "—" } + " psi", modifier = Modifier.weight(1f))
