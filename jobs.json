@@ -1,28 +1,28 @@
 {
  "jobs": [
   {
-   "id": "w12",
+   "id": "w16",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART12; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1620001 | head -c 135000; echo; echo ENDPART12"
+   "cmd": "echo PART16; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +2160001 | head -c 135000; echo; echo ENDPART16"
   },
   {
-   "id": "w13",
+   "id": "w17",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART13; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1755001 | head -c 135000; echo; echo ENDPART13"
+   "cmd": "echo PART17; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +2295001 | head -c 135000; echo; echo ENDPART17"
   },
   {
-   "id": "w14",
+   "id": "w18",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART14; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1890001 | head -c 135000; echo; echo ENDPART14"
+   "cmd": "echo PART18; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +2430001 | head -c 135000; echo; echo ENDPART18"
   },
   {
-   "id": "w15",
+   "id": "w19",
    "do": "app",
    "timeout": 90,
-   "cmd": "echo PART15; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +2025001 | head -c 135000; echo; echo ENDPART15"
+   "cmd": "echo PART19; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +2565001 | head -c 135000; echo; echo ENDPART19"
   }
  ]
 }
