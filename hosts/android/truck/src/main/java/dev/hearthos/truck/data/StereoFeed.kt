@@ -12,6 +12,7 @@ import android.content.IntentFilter
  *    (the owner's truck idling: 00 02 77 = stopped, 631 rpm)
  *  - ACCORD_DOOR_INFO, "EventUtils.CAR_DOOR_DATA" = one byte: bit 7 front left, 6 front right, 5 rear left,
  *    4 rear right, 3 tailgate, 2 hood (the stereo's own door window reads it this way)
+ *  - CAN_CAR_OUT_SIDE_TEMP_EVT, "…_EXTRA_STR" = the outside temperature as text ("5°C" or "41°F")
  *  - Action_DashboardInfo, a DashboardInfo packet (fuel, temperatures, tires, lights…): opened with Hearth Truck's
  *    own class of that name. On the owner's truck it carries coolant ("177 °F"), transmission ("186 °F") and oil
  *    pressure ("23.2 PSI"); fuel, battery and outside are "--" (none) and oil temperature -40 °F (not reported)
@@ -22,6 +23,8 @@ object StereoFeed {
     const val CAN_DATA = "EventUtils.CAR_CAN_DATA"
     const val DOOR_INFO = "com.szchoiceway.eventcenter.EventUtils.ACCORD_DOOR_INFO"
     const val DOOR_DATA = "EventUtils.CAR_DOOR_DATA"
+    const val OUTSIDE = "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT"
+    const val OUTSIDE_TEXT = "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT_EXTRA_STR"
     const val DASHBOARD = "Action_DashboardInfo"
     const val DASHBOARD_EXTRA = "Extra_DashboardInfo"
 
@@ -145,6 +148,9 @@ object StereoFeed {
                             }
                             d?.let { fromDashboard(it.texts, it.numbers) }?.let { (change, names) -> if (names.isNotEmpty()) TruckData.put(Source.CanBox, change, names) }
                         }
+                        OUTSIDE -> temperatureF(i.getStringExtra(OUTSIDE_TEXT))?.let { f ->
+                            TruckData.put(Source.CanBox, { copy(outsideF = f) }, listOf("outside"))
+                        }
                         DOOR_INFO -> doorByte(i)?.let { v ->
                             val d = doors(v)
                             TruckData.put(Source.CanBox, { copy(doors = d.doors, tailgateOpen = d.tailgate, hoodOpen = d.hood) }, listOf("doors"))
@@ -153,7 +159,7 @@ object StereoFeed {
                 }.onFailure { if (failures++ < 5) TruckLog.log("stereo feed: couldn't read ${i.action}: ${it.message}") }
             }
         }
-        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO); addAction(DASHBOARD) }
+        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO); addAction(DASHBOARD); addAction(OUTSIDE) }
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else context.registerReceiver(r, f)
             receiver = r

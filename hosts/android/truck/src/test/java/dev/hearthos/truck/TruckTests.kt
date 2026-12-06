@@ -329,6 +329,9 @@ class LatestFileTest {
         assertEquals(23.2, f.pressurePsi("23.2 PSI")!!, 0.01)
         assertEquals(14.5, f.pressurePsi("100 kPa")!!, 0.1)
         assertNull(f.volts("--"))
+        assertEquals(41.0, f.temperatureF("5°C")!!, 0.01) // outside, as the stereo writes it
+        assertEquals(-4.0, f.temperatureF("-20°C")!!, 0.01)
+        assertEquals(41.0, f.temperatureF("41°F")!!, 0.01)
         val (change, names) = f.fromDashboard(
             mapOf("waterTemp" to "176 °F", "transTemp" to "186 °F", "oilPressure" to "23.2 PSI", "oilTemp" to "-40 °F", "batteryVoltage" to "--", "innage" to "--", "outsideTemperature" to "--"),
             mapOf("iOilLife" to 0),
