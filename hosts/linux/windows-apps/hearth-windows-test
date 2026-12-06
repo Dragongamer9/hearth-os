@@ -8,6 +8,8 @@
 #   hearth-windows-test start            starts it (graphics shared with the desktop; nothing handed off)
 #   hearth-windows-test app 'C:\path\app.exe'   opens one Windows program as its own window on the desktop (RemoteApp)
 #   hearth-windows-test stop             shuts it down
+#   hearth-windows-test screenshot       saves what its screen shows now as ~/Hearth/Windows-test/screen.png
+#   hearth-windows-test boot-cd          if setup sat at "Press any key to boot from CD": restarts it and presses Enter
 #   hearth-windows-test report           what happened, for Send logs
 #
 # It only ever writes in ~/Hearth/Windows-test. It never touches booting, the boot menu, the desktop's own graphics
@@ -66,6 +68,27 @@ freerdp_bin() {
     have "$f" || continue
     "$f" --version 2>/dev/null | grep -q 'version 3\.' && { printf '%s' "$f"; return; }
   done
+}
+
+mon() {
+  # one command to the test Windows' QEMU monitor; prints its answer
+  [ -S "$D/monitor" ] || return 1
+  python3 - "$D/monitor" "$*" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.settimeout(2)
+time.sleep(0.2)
+try: s.recv(65536)
+except Exception: pass
+s.send((sys.argv[2] + "\n").encode()); time.sleep(0.5)
+try: print(s.recv(65536).decode(errors="replace").replace("(qemu)", "").strip())
+except Exception: pass
+PY
+}
+
+press_cd_key() {
+  # Windows' UEFI boot disc waits a few seconds for "Press any key to boot from CD or DVD" and otherwise falls through
+  # to the firmware; nobody is watching, so press Enter for it for 30 seconds
+  local i; for i in $(seq 1 30); do mon "sendkey ret" >/dev/null 2>&1; sleep 1; done
 }
 
 render_node() {
@@ -249,6 +272,7 @@ cmd_setup() {
   cp "$(ovmf | sed 's/CODE/VARS/')" "$D/vars.fd" 2>/dev/null || die "OVMF's VARS file wasn't found next to $(ovmf)"
   say "Installing Windows by itself (20-30 min). It restarts a few times; that's normal."
   run_qemu -drive "file=$iso,media=cdrom,readonly=on" -drive "file=$D/extra.iso,media=cdrom,readonly=on" -boot order=d,menu=off
+  say "Pressing Enter for the install disc's \"boot from CD\" prompt"; press_cd_key
   say "When it's at the desktop and vgpu3d has finished (it restarts once more), run: hearth-windows-test report"
 }
 
@@ -271,6 +295,24 @@ cmd_stop() {
   say "Asked Windows to shut down."
 }
 
+cmd_bootcd() {
+  # setup started but Windows' disc timed out at "Press any key to boot from CD": restart it and press the key
+  [ -s "$D/qemu.pid" ] && kill -0 "$(cat "$D/qemu.pid")" 2>/dev/null || die "the test Windows isn't running"
+  say "Restarting the test Windows and pressing Enter for the install disc"
+  mon system_reset >/dev/null; press_cd_key
+  say "Done. The Windows disk should start growing within a few minutes ($D/windows.qcow2)"
+}
+
+cmd_screenshot() {
+  # what the test Windows' screen shows now, as $D/screen.png (screen.ppm if no converter is installed)
+  [ -S "$D/monitor" ] || die "the test Windows isn't running"
+  rm -f "$D/screen.ppm"; mon "screendump $D/screen.ppm" >/dev/null; sleep 1
+  [ -s "$D/screen.ppm" ] || die "QEMU couldn't take a screenshot"
+  if python3 -c 'import PIL' 2>/dev/null; then python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' "$D/screen.ppm" "$D/screen.png" && rm -f "$D/screen.ppm"
+  elif have convert; then convert "$D/screen.ppm" "$D/screen.png" && rm -f "$D/screen.ppm"; fi
+  say "Screenshot: $(ls "$D"/screen.png "$D"/screen.ppm 2>/dev/null | head -1)"
+}
+
 cmd_report() {
   cmd_check
   say "== the test Windows"
@@ -287,6 +329,8 @@ case "${1:-check}" in
   start) cmd_start ;;
   app) shift; cmd_app "$@" ;;
   stop) cmd_stop ;;
+  boot-cd) cmd_bootcd ;;
+  screenshot) cmd_screenshot ;;
   report) cmd_report ;;
-  *) sed -n '2,16p' "$0" ;;
+  *) sed -n '2,18p' "$0" ;;
 esac
