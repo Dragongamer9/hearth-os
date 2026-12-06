@@ -23,7 +23,7 @@ Release: later
 
 ## Every board
 - [ ] Hearth network as its own section under Hearth, in both Settings apps, found by search
-- [ ] The line under the title: what it is, over Hearth Link, no Tailscale, no router settings
+- [x] The line under the title: what it is, over Hearth Link, no Tailscale, no router settings — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "It runs over Hearth Link: no Tailscale, no router settings."
 
 ## 1. Off
 - [x] The switch, Off, "Turning it on asks for your admin password once" — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Off. Turning it on asks for your admin password once, to add the network to this {pc}"
@@ -41,17 +41,17 @@ Release: later
 
 ## 3. On
 - [x] The switch, On, this PC's .hearth name and its address — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "On · this {pc} is {host} · {addr}"
-- [ ] Your devices on it: each with its .hearth name, its address, Connected (direct or relay, how fast) or Asleep, Copy name
-- [ ] What each PC offers over it (Files, Remote desktop, Home server)
+- [x] Your devices on it: each with its .hearth name, its address, Connected (direct or relay, how fast) or Asleep, Copy name — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "format!(\"Connected · {h}, {} ms\", m.round() as i64)"
+- [x] What each PC offers over it (Files, Remote desktop, Home server) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "[(\"files\", \"Files\"), (\"remote\", \"Remote desktop\"), (\"homeServer\", \"Home server\")]"
 - [x] A family member's PC: "not on your network", Not on it — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "A family member's PC: not on your network"
 - [ ] Open another PC's files (Hearth Files › Network shows each of your PCs by its .hearth name)
-- [ ] Check the network: asks each device, says which answer, how fast, direct or through a relay
+- [x] Check the network: asks each device, says which answer, how fast, direct or through a relay — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "run::spawn(call(\"net.check\", json!({})))"
 
 ## 4. It couldn't start
-- [ ] The line on top: it couldn't start, everything else works, the switch is still on and it tries again; Try again, Send logs
-- [ ] "On, but not running right now" on the switch's own card
-- [ ] What Hearth checked: Hearth Link running, the range, your devices; the step that failed with what to do (another network on 10.77: turn that one off, then Try again)
-- [ ] Turn the network off on this PC (its part taken off again; your other devices keep theirs)
+- [x] The line on top: it couldn't start, everything else works, the switch is still on and it tries again; Try again, Send logs — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Everything else works as before; your switch is still on and it tries again by itself."
+- [x] "On, but not running right now" on the switch's own card — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "On, but not running right now"
+- [x] What Hearth checked: Hearth Link running, the range, your devices; the step that failed with what to do (another network on 10.77: turn that one off, then Try again) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Another network on this {pc} already uses 10.77"
+- [x] Turn the network off on this PC (its part taken off again; your other devices keep theirs) — hosts/hearth-ui/apps/settings/src/cats/hnet.rs: "Takes its part off this {pc} again. Your other devices keep theirs"
 
 The owner, Dec 6 ("Leave it out"): "Use another range" was taken off board 4, which was redrawn. Changing the range
 can come later as its own board.
