@@ -12,6 +12,8 @@ import android.content.IntentFilter
  *    (the owner's truck idling: 00 02 77 = stopped, 631 rpm)
  *  - ACCORD_DOOR_INFO, "EventUtils.CAR_DOOR_DATA" = one byte: bit 7 front left, 6 front right, 5 rear left,
  *    4 rear right, 3 tailgate, 2 hood (the stereo's own door window reads it this way)
+ *  - Action_DashboardInfo, a DashboardInfo packet (fuel, temperatures, tires, lights…): opened with Hearth Truck's
+ *    own class of that name and written to the log, so its units can be checked before any of it is shown
  * Nothing is asked of the stereo: Hearth Truck only listens, so it can't change anything on it.
  */
 object StereoFeed {
@@ -19,6 +21,12 @@ object StereoFeed {
     const val CAN_DATA = "EventUtils.CAR_CAN_DATA"
     const val DOOR_INFO = "com.szchoiceway.eventcenter.EventUtils.ACCORD_DOOR_INFO"
     const val DOOR_DATA = "EventUtils.CAR_DOOR_DATA"
+    const val DASHBOARD = "Action_DashboardInfo"
+    const val DASHBOARD_EXTRA = "Extra_DashboardInfo"
+
+    /** The stereo's last dashboard packet (what it carries, for the log and Find truck data). */
+    @Volatile var dashboard: String = ""
+        private set
     private const val MPH_PER_KMH = 0.621371
 
     /** Speed (mph) and rpm from CAR_CAN_DATA; null when it's too short. */
@@ -52,6 +60,8 @@ object StereoFeed {
     }
 
     private var receiver: BroadcastReceiver? = null
+    private var loggedAt = 0L
+    private var failures = 0
 
     /** Starts listening (once, for as long as the app runs). */
     fun start(context: Context) {
@@ -64,15 +74,27 @@ object StereoFeed {
                         CAN_INFO -> speedRpm(i.getByteArrayExtra(CAN_DATA))?.let { (mph, rpm) ->
                             TruckData.put(Source.CanBox, { copy(speedMph = mph, rpm = rpm) }, listOf("speed", "rpm"))
                         }
+                        DASHBOARD -> {
+                            i.setExtrasClassLoader(StereoFeed::class.java.classLoader)
+                            @Suppress("DEPRECATION")
+                            val d = i.getParcelableExtra<com.szchoiceway.canbus2.bean.DashboardInfo>(DASHBOARD_EXTRA)
+                            val now = d?.toString() ?: ""
+                            if (now.isNotEmpty() && now != dashboard) {
+                                dashboard = now
+                                // into the log at most twice a minute (it changes with every mph)
+                                val t = System.currentTimeMillis()
+                                if (t - loggedAt > 30_000) { loggedAt = t; TruckLog.log("stereo dashboard: $now") }
+                            }
+                        }
                         DOOR_INFO -> doorByte(i)?.let { v ->
                             val d = doors(v)
                             TruckData.put(Source.CanBox, { copy(doors = d.doors, tailgateOpen = d.tailgate, hoodOpen = d.hood) }, listOf("doors"))
                         }
                     }
-                }.onFailure { TruckLog.log("stereo feed: ${it.message}") }
+                }.onFailure { if (failures++ < 5) TruckLog.log("stereo feed: couldn't read ${i.action}: ${it.message}") }
             }
         }
-        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO) }
+        val f = IntentFilter().apply { addAction(CAN_INFO); addAction(DOOR_INFO); addAction(DASHBOARD) }
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else context.registerReceiver(r, f)
             receiver = r

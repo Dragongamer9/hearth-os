@@ -187,6 +187,8 @@ object Bridge {
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
                 i ?: return
+                // the stereo's own packets (DashboardInfo) open with Hearth Truck's class of the same name
+                runCatching { i.setExtrasClassLoader(Bridge::class.java.classLoader) }
                 synchronized(heard) {
                     if (heard.length > 140_000) return
                     heard.append("+${System.currentTimeMillis() - t0} ms ").append(i.action)
