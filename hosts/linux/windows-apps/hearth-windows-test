@@ -290,7 +290,20 @@ cmd_setup() {
   cp "$(ovmf | sed 's/CODE/VARS/')" "$D/vars.fd" 2>/dev/null || die "OVMF's VARS file wasn't found next to $(ovmf)"
   say "Installing Windows by itself (20-30 min). It restarts a few times; that's normal."
   run_qemu -drive "file=$iso,media=cdrom,readonly=on" -drive "file=$D/extra.iso,media=cdrom,readonly=on" -boot order=d,menu=off
+  STARTED=$(date +%s)
   say "Pressing a key for the install disc's \"boot from CD\" prompt"; press_cd_key
+  # On the very first start the disc's prompt missed the presses (laptop, 2 of 2 times), while restarting and
+  # pressing again always worked. A missed prompt shows as the firmware rewriting vars.fd about a minute after the
+  # start (it goes on to network boot) with the Windows disk still empty; only then restart and press, up to 3 times.
+  local try t0 disk0
+  for try in 1 2 3; do
+    t0=$(date +%s); disk0=$(stat -c %s "$D/windows.qcow2")
+    while [ $(( $(date +%s) - t0 )) -lt 20 ]; do sleep 5; done
+    [ "$(stat -c %s "$D/windows.qcow2")" -gt $((disk0 + 10485760)) ] && break
+    [ "$(stat -c %Y "$D/vars.fd")" -ge $(( $(date +%s) - 90 )) ] && [ "$(stat -c %Y "$D/vars.fd")" -gt $((STARTED + 30)) ] || break
+    say "Windows Setup didn't start (the disc's prompt was missed): restarting the test Windows and pressing again ($try of 3)"
+    STARTED=$(date +%s); mon system_reset >/dev/null; press_cd_key
+  done
   say "When it's at the desktop and vgpu3d has finished (it restarts once more), run: hearth-windows-test report"
 }
 
