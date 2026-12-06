@@ -20,6 +20,7 @@ down the spine (slither). Wings flap, arms swing against the legs (or reach, wit
 import json
 import math
 import os
+import threading
 import struct
 import sys
 
@@ -169,7 +170,8 @@ def glb_write(path, js, bn):
         text += b' '
     out = b'glTF' + struct.pack('<II', 2, 12 + 8 + len(text) + 8 + len(bn))
     out += struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(bn), 0x004E4942) + bytes(bn)
-    tmp = path + '.part'
+    # (This writer's own temporary file: two at once shared one name and the second failed, as forge_rig.write_json did.)
+    tmp = '%s.%d.%d.part' % (path, os.getpid(), threading.get_ident())
     with open(tmp, 'wb') as f:
         f.write(out)
     os.replace(tmp, path)
