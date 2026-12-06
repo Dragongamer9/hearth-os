@@ -1,38 +1,33 @@
 {
  "jobs": [
   {
-   "id": "v1",
+   "id": "w-say",
    "do": "say",
-   "text": "Got your truck's results from today, thanks. The stereo's CAN app only passes one small reading around, so I'm copying that app's code over (in pieces, about a minute) to read exactly how it decodes your truck's data. Nothing on the stereo changes."
+   "text": "The first pieces came through. About 10 more rounds to go (each a minute or so) while the stereo is on. You can keep using it."
   },
   {
-   "id": "v2",
+   "id": "w4",
    "do": "app",
-   "cmd": "ls -l /product/app/Canbus/; unzip -l /product/app/Canbus/Canbus.apk | grep -E 'dex|\\.so'; which gzip; unzip -p /product/app/Canbus/Canbus.apk classes.dex | md5sum; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | wc -c"
+   "timeout": 90,
+   "cmd": "echo PART4; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +540001 | head -c 135000; echo; echo ENDPART4"
   },
   {
-   "id": "v3",
+   "id": "w5",
    "do": "app",
-   "timeout": 60,
-   "cmd": "echo PART0; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +1 | head -c 135000; echo; echo ENDPART0"
+   "timeout": 90,
+   "cmd": "echo PART5; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +675001 | head -c 135000; echo; echo ENDPART5"
   },
   {
-   "id": "v4",
+   "id": "w6",
    "do": "app",
-   "timeout": 60,
-   "cmd": "echo PART1; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +135001 | head -c 135000; echo; echo ENDPART1"
+   "timeout": 90,
+   "cmd": "echo PART6; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +810001 | head -c 135000; echo; echo ENDPART6"
   },
   {
-   "id": "v5",
+   "id": "w7",
    "do": "app",
-   "timeout": 60,
-   "cmd": "echo PART2; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +270001 | head -c 135000; echo; echo ENDPART2"
-  },
-  {
-   "id": "v6",
-   "do": "app",
-   "timeout": 60,
-   "cmd": "echo PART3; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +405001 | head -c 135000; echo; echo ENDPART3"
+   "timeout": 90,
+   "cmd": "echo PART7; unzip -p /product/app/Canbus/Canbus.apk classes.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +945001 | head -c 135000; echo; echo ENDPART7"
   }
  ]
 }
