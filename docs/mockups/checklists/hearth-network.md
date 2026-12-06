@@ -50,6 +50,8 @@ Release: later
 ## 4. It couldn't start
 - [ ] The line on top: it couldn't start, everything else works, the switch is still on and it tries again; Try again, Send logs
 - [ ] "On, but not running right now" on the switch's own card
-- [ ] What Hearth checked: Hearth Link running, the range, your devices; the step that failed with what to do
-- [ ] Use another range (Hearth picks a free one and tells your other devices; the .hearth names stay)
+- [ ] What Hearth checked: Hearth Link running, the range, your devices; the step that failed with what to do (another network on 10.77: turn that one off, then Try again)
 - [ ] Turn the network off on this PC (its part taken off again; your other devices keep theirs)
+
+The owner, Dec 6 ("Leave it out"): "Use another range" was taken off board 4, which was redrawn. Changing the range
+can come later as its own board.
