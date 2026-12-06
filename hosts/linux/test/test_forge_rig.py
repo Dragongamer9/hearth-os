@@ -35,6 +35,35 @@ def dist(a, b):
     return sum((a[i] - b[i]) ** 2 for i in range(3)) ** 0.5
 
 
+class TwoWritersAtOnce(unittest.TestCase):
+    def test_two_writers_of_one_file_never_trip_each_other(self):
+        # A rig job finishing while a move is made: both write moves.json. They shared one temporary name, and the
+        # second found it already moved into place (CI, Dec 5, 2026: FileNotFoundError in test_rig_job_then_its_moves).
+        import threading
+        d = tempfile.mkdtemp()
+        try:
+            p = os.path.join(d, 'moves.json')
+            errors = []
+
+            def write(n):
+                try:
+                    for i in range(150):
+                        R.write_json(p, {'by': n, 'i': i, 'pad': 'x' * 2000})
+                except Exception as e:  # noqa: BLE001
+                    errors.append(repr(e))
+            ts = [threading.Thread(target=write, args=(n,)) for n in range(4)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual(errors, [])
+            with open(p, encoding='utf-8') as f:
+                self.assertEqual(json.load(f)['i'], 149, 'whole, and the last one written')
+            self.assertEqual([n for n in os.listdir(d) if n.endswith('.part')], [], 'no temporary file left behind')
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class OntoTheModel(unittest.TestCase):
     def test_every_body_is_put_back_in_place(self):
         for kind in C.KINDS:

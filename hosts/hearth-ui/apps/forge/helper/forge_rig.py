@@ -32,6 +32,7 @@ import re
 import shutil
 import struct
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -59,8 +60,10 @@ def read_json(p, default):
 
 
 def write_json(p, v):
-    """Whole and atomically, the old one kept as .bak."""
-    tmp = p + '.part'
+    """Whole and atomically, the old one kept as .bak. The temporary file is this writer's own: two at once (a rig
+    job finishing while a move is made) shared one name, and the second found it already moved into place
+    (FileNotFoundError; test_rig_job_then_its_moves failed in CI on Dec 5, 2026)."""
+    tmp = '%s.%d.%d.part' % (p, os.getpid(), threading.get_ident())
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(v, f, separators=(',', ':'), ensure_ascii=False)
         f.flush()
