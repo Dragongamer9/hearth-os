@@ -1,28 +1,18 @@
 {
  "jobs": [
   {
-   "id": "x2",
-   "do": "app",
-   "timeout": 90,
-   "cmd": "echo QPART2; unzip -p /product/app/Canbus/Canbus.apk classes2.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +270001 | head -c 135000; echo; echo ENDQPART2"
-  },
-  {
-   "id": "x3",
-   "do": "app",
-   "timeout": 90,
-   "cmd": "echo QPART3; unzip -p /product/app/Canbus/Canbus.apk classes2.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +405001 | head -c 135000; echo; echo ENDQPART3"
-  },
-  {
-   "id": "x4",
-   "do": "app",
-   "timeout": 90,
-   "cmd": "echo QPART4; unzip -p /product/app/Canbus/Canbus.apk classes2.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +540001 | head -c 135000; echo; echo ENDQPART4"
-  },
-  {
-   "id": "x5",
-   "do": "app",
-   "timeout": 90,
-   "cmd": "echo QPART5; unzip -p /product/app/Canbus/Canbus.apk classes2.dex | gzip -9 | base64 | tr -d \"\\n\" | tail -c +675001 | head -c 135000; echo; echo ENDQPART5"
+   "id": "y1",
+   "do": "listen",
+   "seconds": 25,
+   "actions": [
+    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_INFO",
+    "com.szchoiceway.eventcenter.EventUtils.ACCORD_DOOR_INFO",
+    "com.choiceway.eventcenter.CanUtils.CAN_CAR_OUT_SIDE_TEMP_EVT",
+    "com.choiceway.eventcenter.EventUtils.ZXW_CAN_WHEEL_TRACK_EVT",
+    "com.szchoiceway.eventcenter.EventUtils.CAR_RIGHT_SIGH_EVT",
+    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_AIR_INFO",
+    "Action_DashboardInfo"
+   ]
   }
  ]
 }
