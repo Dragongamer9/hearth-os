@@ -1620,8 +1620,42 @@ def moon_own(a, b):
         fail('Remote play from your own PC turned on B\'s Family and friends switch')
     a.call('moonlight.disconnect')
     wait_for("A's Moonlight to stop", lambda: read_json(os.path.join(a.home, 'ml-ended.json')), 30)
+    # The same for an app that streams by itself (Hearth PC Remote Play): the tunnel alone, its ports on A itself at
+    # B's own address there. TCP and UDP come back from B's Sunshine through it.
+    time.sleep(2)
+    r = a.call('moonlight.app.connect', {'id': b.id}, timeout=150)
+    host = r.get('host') or ''
+    if r.get('ok') is not True or not host.startswith('127.77.') or not host.endswith(':47989'):
+        fail('the tunnel for an app: %s' % r)
+    probe = ("import socket, sys\n"
+             "s = socket.create_connection((sys.argv[1], 47989), timeout=15)\n"
+             "s.sendall(b'hello app')\n"
+             "d = b''\n"
+             "while len(d) < 11:\n"
+             "    x = s.recv(100)\n"
+             "    if not x:\n"
+             "        break\n"
+             "    d += x\n"
+             "u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+             "u.settimeout(8)\n"
+             "u.sendto(b'ping', (sys.argv[1], 47998))\n"
+             "try:\n"
+             "    e = u.recvfrom(100)[0]\n"
+             "except Exception as x:\n"
+             "    e = repr(x).encode()\n"
+             "print(d.decode('latin1') + '|' + e.decode('latin1'))\n")
+    got = subprocess.run(['ip', 'netns', 'exec', 'hfA', sys.executable, '-c', probe, host.rsplit(':', 1)[0]], capture_output=True, text=True, timeout=60)
+    if got.stdout.strip() != 'B:hello app|B:ping':
+        fail('an app on A through the tunnel to B: %r %r' % (got.stdout, got.stderr[-400:]))
+    if os.path.exists(os.path.join(b.home, 'asked.json')) or os.path.exists(os.path.join(b.home, 'notice.json')):
+        fail('B asked or put up a notice for the app\'s tunnel from one of your own devices')
+    a.call('moonlight.disconnect')
+    time.sleep(1)
+    r2 = subprocess.run(['ip', 'netns', 'exec', 'hfA', sys.executable, '-c', 'import socket,sys\ntry:\n    socket.create_connection((sys.argv[1], 47989), timeout=3); print("open")\nexcept Exception:\n    print("closed")', host.rsplit(':', 1)[0]], capture_output=True, text=True, timeout=30)
+    if r2.stdout.strip() != 'closed':
+        fail('the tunnel\'s ports on A stayed open after the app disconnected')
     sun.terminate()
-    notice('remote play: your own PCs', 'A played on B (both yours) through Hearth Link alone in %.1f s: no Tailscale, no question or notice on B, its Family and friends switch still off; TCP and UDP came back right through it' % took)
+    notice('remote play: your own PCs', 'A played on B (both yours) through Hearth Link alone in %.1f s: no Tailscale, no question or notice on B, its Family and friends switch still off; TCP and UDP came back right through it; then the tunnel alone for an app that streams itself (PC Remote Play), closed again after' % took)
 
 
 def moon_family(a, b, c):

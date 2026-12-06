@@ -560,6 +560,67 @@ pub struct Moon {
 
 fn runtime_file() -> PathBuf { crate::socket_path().with_file_name("moonlight-session.json") }
 
+// ------------------------------------------------------------------ the tunnel alone, for an app that streams itself
+
+/// Sunshine's user unit, by either of its names (hearth-remote-desktop's UNITS).
+const SUNSHINE_UNITS: [&str; 2] = ["app-dev.lizardbyte.app.Sunshine.service", "sunshine.service"];
+/// What an app is told when the tunnel's ports can't be opened on this PC (it then goes the old way, to the address).
+pub const PORTS_BUSY: &str = "Something else on this PC is using Remote play's ports, so the connection couldn't be opened here";
+
+/// Which of this PC's own Sunshine units was paused for a session this PC started (its name inside).
+fn paused_file() -> PathBuf { crate::socket_path().with_file_name("moonlight-own-sunshine-paused") }
+
+fn systemctl_user(args: &[&str]) -> bool {
+    std::process::Command::new("systemctl").arg("--user").args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+}
+
+/// This PC's own Sunshine started again after a session this PC started paused it (and when Hearth Link starts, in
+/// case it stopped in between). Your Remote play setting was never changed: only the program was stopped meanwhile.
+pub fn resume_own_sunshine() {
+    let f = paused_file();
+    let Ok(unit) = std::fs::read_to_string(&f) else { return };
+    let unit = unit.trim().to_string();
+    if SUNSHINE_UNITS.contains(&unit.as_str()) {
+        let ok = systemctl_user(&["start", unit.as_str()]);
+        eprintln!("hearth-link: moonlight: this PC's own Remote play is {} (it was paused while this PC played on another one)", if ok { "running again" } else { "still stopped: it starts with your next sign-in" });
+    }
+    let _ = std::fs::remove_file(f);
+}
+
+/// Sunshine's ports for one PC's tunnel, on this PC itself at that PC's own loopback address (`host_addr`).
+fn bind_here(addr: Ipv4Addr, base: u16) -> std::io::Result<(Vec<std::net::TcpListener>, Vec<std::net::UdpSocket>)> {
+    let (tcp, udp) = ports(base);
+    let mut ls = Vec::new();
+    let mut us = Vec::new();
+    for p in tcp { ls.push(std::net::TcpListener::bind((addr, p))?); }
+    for p in udp { us.push(std::net::UdpSocket::bind((addr, p))?); }
+    Ok((ls, us))
+}
+
+/// `bind_here`; when this PC's own Sunshine holds those ports (its Remote play is on), that Sunshine is paused for
+/// the session: a PC playing on another one isn't being played on. Never while someone IS playing on this PC.
+fn bind_or_pause(addr: Ipv4Addr, base: u16) -> Result<(Vec<std::net::TcpListener>, Vec<std::net::UdpSocket>), String> {
+    match bind_here(addr, base) {
+        Ok(x) => return Ok(x),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {}
+        Err(e) => return Err(format!("{PORTS_BUSY} ({e})")),
+    }
+    let st = helper(&["status"], 12).unwrap_or(Value::Null);
+    if st["stream"]["connected"] == true { return Err("Someone is playing on this PC right now, so it can't play on another PC at the same time".into()); }
+    let Some(unit) = SUNSHINE_UNITS.iter().copied().find(|u| systemctl_user(&["is-active", "--quiet", *u])) else { return Err(PORTS_BUSY.into()) };
+    // Written first: if Hearth Link stops in between, its next start puts Sunshine back.
+    let _ = crate::write_atomic(&paused_file(), unit.as_bytes());
+    if !systemctl_user(&["stop", unit]) { let _ = std::fs::remove_file(paused_file()); return Err(PORTS_BUSY.into()); }
+    eprintln!("hearth-link: moonlight: this PC's own Remote play is paused while this PC plays on another one");
+    for _ in 0..25 {
+        if let Ok(x) = bind_here(addr, base) { return Ok(x); }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    resume_own_sunshine();
+    Err(PORTS_BUSY.into())
+}
+
 fn grant_json(g: &Grant) -> Value {
     json!({"peer": g.peer, "who": g.name, "what": g.what, "until": g.until, "started": g.started, "connected": g.used})
 }
@@ -844,9 +905,58 @@ impl Node {
         if let Some(o) = o {
             if let Some(c) = &o.conn { c.close(VarInt::from_u32(0), b"done"); }
             if o.pid > 0 { unsafe { libc::kill(o.pid as i32, libc::SIGTERM); } }
+            // (This PC's own Sunshine, if this session paused it: back now, off this thread.)
+            if paused_file().exists() { std::thread::spawn(resume_own_sunshine); }
             eprintln!("hearth-link: moonlight: connection to {} ended: {why}", o.name);
             *crate::lock(&self.moon.last) = Some((crate::now_ms(), format!("{}: {why}", o.name)));
         }
+    }
+
+    /// The tunnel alone, for an app that streams by itself (Hearth PC Remote Play, whose streaming core runs inside
+    /// the app): ask that PC, open the tunnel, and open Sunshine's ports for it on this PC at that PC's own address
+    /// (127.77.x.y). The app then plays from "host" as if the PC were there. No Tailscale, no router port; the same at
+    /// home and away (the owner, Dec 5, 2026). Ends with moonlight.disconnect, or when the connection ends.
+    pub(crate) async fn moon_app_connect(self: &Arc<Self>, id: &str) -> Result<Value, String> {
+        let name = self.moon_name(id);
+        if crate::lock(&self.peers).get(id).map(|p| !p.mine() && p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
+        if crate::lock(&self.moon.out).is_some() { return Err("This PC is connected to another one already: disconnect first".into()); }
+        let g = match tokio::time::timeout(ANSWER_WAIT + Duration::from_secs(60), self.request(id, &json!({"op": "moonlight.ask"}))).await {
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) if e.contains("Unknown request") => return Err(format!("{name} needs a Hearth OS update for this")),
+            Ok(Err(e)) => return Err(e.trim_start_matches("connection: ").to_string()),
+            Err(_) => return Err(format!("{name} didn't answer")),
+        };
+        let port = g["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
+        let addr = self.addr_of(id, None)?;
+        let conn = match tokio::time::timeout(Duration::from_secs(25), self.ep.connect(addr, ALPN)).await {
+            Ok(Ok(c)) => c,
+            Ok(Err(e)) => return Err(format!("Couldn't reach {name}: {e}")),
+            Err(_) => return Err(format!("Couldn't reach {name}")),
+        };
+        let relay = !conn.paths().iter().any(|p| p.is_selected() && matches!(p.remote_addr(), iroh::TransportAddr::Ip(_)));
+        if conn.max_datagram_size().is_none() { conn.close(VarInt::from_u32(0), b"no datagrams"); return Err(format!("The connection to {name} can't carry the picture")); }
+        let host = host_addr(id);
+        let (tcp, udp) = match tokio::task::spawn_blocking(move || bind_or_pause(host, port)).await.map_err(|e| e.to_string())? {
+            Ok(x) => x,
+            Err(e) => { conn.close(VarInt::from_u32(0), b"no ports"); let _ = self.request(id, &json!({"op": "moonlight.end"})).await; return Err(e); }
+        };
+        let mut ls = Vec::new();
+        let mut us = Vec::new();
+        for l in tcp { let _ = l.set_nonblocking(true); if let Ok(l) = tokio::net::TcpListener::from_std(l) { ls.push(l); } }
+        for u in udp { let _ = u.set_nonblocking(true); if let Ok(u) = tokio::net::UdpSocket::from_std(u) { us.push(u); } }
+        let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
+        *crate::lock(&self.moon.out) = Some(Out { gen, peer: id.to_string(), name: name.clone(), conn: Some(conn.clone()), pid: 0, started: crate::now_ms(),
+                                                    until: g["until"].as_u64().unwrap_or(0), relay });
+        eprintln!("hearth-link: moonlight: an app here plays on {name}{}", if relay { " through the relay" } else { "" });
+        let c2 = conn.clone();
+        tokio::spawn(async move { run_tunnel(c2, ls, us).await; });
+        let n = self.clone();
+        tokio::spawn(async move {
+            let _ = conn.closed().await;
+            let ours = crate::lock(&n.moon.out).as_ref().map(|o| o.gen == gen).unwrap_or(false);
+            if ours { n.moon_disconnect("the connection ended"); }
+        });
+        Ok(json!({"ok": true, "name": name, "host": format!("{host}:{port}"), "relay": relay, "what": g["what"], "until": g["until"]}))
     }
 
     /// Connect to a PC that lets this one: ask it, open the tunnel, start Moonlight in its own network (pairing it
@@ -1049,6 +1159,7 @@ impl Node {
             "moonlight.stop" => { self.moon_end("stopped on this PC"); Ok(self.moon_status()) }
             "moonlight.friends" => Ok(self.moon_friends(a["check"] == true).await),
             "moonlight.connect" => { let id = id()?; self.moon_connect(&id).await }
+            "moonlight.app.connect" => { let id = id()?; self.moon_app_connect(&id).await }
             "moonlight.disconnect" => {
                 let peer = crate::lock(&self.moon.out).as_ref().map(|o| o.peer.clone());
                 self.moon_disconnect("disconnected here");

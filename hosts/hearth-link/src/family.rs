@@ -580,6 +580,8 @@ impl Node {
 
     /// Every few minutes, so a device that was off catches up.
     pub fn family_start(self: &Arc<Self>) {
+        // (A session this PC started paused its own Sunshine and Hearth Link stopped before putting it back.)
+        std::thread::spawn(crate::moonlight::resume_own_sunshine);
         let n = self.clone();
         tokio::spawn(async move {
             loop {

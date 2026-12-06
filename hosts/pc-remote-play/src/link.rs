@@ -239,6 +239,38 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string(), screen_off: v["screenOff"] == true })
 }
 
+/// Hearth Link's own connection to one of your PCs, opened for this app (moonlight.app.connect): its remote play is
+/// then at the address this gives, on this device itself. No Tailscale and no router port, the same at home and away
+/// (the owner, Dec 5, 2026: "hearth link already links my devices, can we piggyback on that for the pc remoteplay").
+pub fn tunnel(id: &str) -> Result<Remote, String> {
+    let ask = || call("moonlight.app.connect", json!({"id": id}), 200);
+    let v = match ask() {
+        // A session left open (the app closed without ending it): ended, and asked once more.
+        Err(e) if e.contains("connected to another one already") => {
+            tunnel_close();
+            ask()?
+        }
+        r => r?,
+    };
+    let host = v["host"].as_str().unwrap_or("").to_string();
+    if host.is_empty() {
+        return Err("Hearth Link didn't say where the connection is".into());
+    }
+    Ok(Remote { on: true, running: true, host, relay: v["relay"] == true, ..Remote::default() })
+}
+
+/// Ends the connection `tunnel` opened (nothing happens when there's none).
+pub fn tunnel_close() {
+    let _ = call("moonlight.disconnect", json!({}), 10);
+}
+
+/// Hearth Link can't open its own connection for this app here or there (an older Hearth Link on either PC, or the
+/// ports are taken): the PC is then reached the old way, at the address it gives. Anything else it says is shown.
+pub fn tunnel_unavailable(e: &str) -> bool {
+    ["Unknown command", "isn't in the fixture", "isn't letting anyone connect right now", "hasn't added this PC", "hasn't let this PC connect",
+     "needs a Hearth OS update", "using Remote play's ports", "isn't running on this device"].iter().any(|w| e.contains(w))
+}
+
 /// Asks Hearth Link to pair your Tailscale devices now (tailnet.now) and gives the Hearth Link id of the one at `addr`
 /// (its MagicDNS name or Tailscale address), when it's a Hearth device and is paired: then remote play needs no PIN.
 pub fn pair_now(addr: &str) -> Option<String> {
@@ -399,6 +431,16 @@ mod tests {
         assert!(!too_old_for_tailscale(&Err("Hearth Link isn't running on this device".into())));
         assert!(!too_old_for_tailscale(&Ok(json!({"tailnet": []}))));
         assert!(OLD_LINK.contains("Hearth Store"), "it says what to do, no terminal");
+    }
+
+    #[test]
+    fn an_older_hearth_link_means_the_old_way_and_a_real_no_is_shown() {
+        assert!(tunnel_unavailable("Unknown command: moonlight.app.connect"), "this device's Hearth Link is older");
+        assert!(tunnel_unavailable("chris-hearth isn't letting anyone connect right now"), "that PC's Hearth Link is older");
+        assert!(tunnel_unavailable("Something else on this PC is using Remote play's ports, so the connection couldn't be opened here"));
+        assert!(!tunnel_unavailable("Turn on Settings › Remote play › Use this PC from anywhere on chris-hearth first"));
+        assert!(!tunnel_unavailable("chris-hearth didn't answer"));
+        assert!(!tunnel_unavailable("Someone is playing on this PC right now, so it can't play on another PC at the same time"));
     }
 
     #[test]

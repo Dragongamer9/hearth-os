@@ -15,6 +15,9 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+/// This stream goes through a connection Hearth Link opened for it (link::tunnel): closed when the stream ends.
+static TUNNELED: AtomicBool = AtomicBool::new(false);
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     /// The PC was asleep: Wake was sent, waiting for it.
@@ -238,6 +241,10 @@ pub fn start(ask: Ask) {
     {
         let _ = std::thread::Builder::new().name("prp-stream".into()).spawn(move || {
             let r = real::run(&ask, &tx, &ctl);
+            // Hearth Link's connection for this stream, if it opened one: closed with it, however it ended.
+            if TUNNELED.swap(false, Ordering::Relaxed) {
+                crate::link::tunnel_close();
+            }
             if let Err((why, step)) = r {
                 crate::log(&format!("couldn't play: {why}"));
                 tx.send(Event::Failed { why, step });
@@ -457,7 +464,32 @@ mod real {
             link::wake(&ask.id).map_err(|e| (format!("Couldn't wake {}: {e}", ask.pc), 1))?;
         }
         let t0 = std::time::Instant::now();
-        let r = loop {
+        // Through Hearth Link's own connection to that PC first (no Tailscale, no router port). Only when Hearth Link
+        // can't open it (an older one on either PC) is the PC reached the old way, at the address it gives.
+        let via = if ask.id.starts_with("ts:") {
+            None
+        } else {
+            loop {
+                if ctl.stop.load(Ordering::Relaxed) {
+                    return Ok(());
+                }
+                match link::tunnel(&ask.id) {
+                    Ok(r) => {
+                        TUNNELED.store(true, Ordering::Relaxed);
+                        break Some(r);
+                    }
+                    Err(e) if link::tunnel_unavailable(&e) => {
+                        crate::log(&format!("Hearth Link's own connection isn't there ({e}); to the PC's address instead"));
+                        break None;
+                    }
+                    // A PC being woken takes a while to answer.
+                    Err(e) if ask.wake && t0.elapsed() < Duration::from_secs(120) && (e.contains("didn't answer") || e.contains("Couldn't reach")) => std::thread::sleep(Duration::from_secs(3)),
+                    Err(e) => return Err((e, 1)),
+                }
+            }
+        };
+        let tunneled = via.is_some();
+        let r = if let Some(r) = via { r } else { loop {
             if ctl.stop.load(Ordering::Relaxed) {
                 return Ok(());
             }
@@ -469,7 +501,7 @@ mod real {
                 }
                 _ => std::thread::sleep(Duration::from_secs(3)),
             }
-        };
+        } };
         let ping = std::time::Instant::now();
         // 2. Your own device: no PIN (Hearth Link hands it over if this device is new to that PC).
         let had = host::load_identity(&host::dir_for(&ask.id)).is_some();
@@ -500,9 +532,9 @@ mod real {
             fps: ask.want.fps,
             fps_x100: ask.want.fps * 100,
             bitrate: ask.want.kbps,
-            packet_size: if ask.lan { 1392 } else { 1024 },
+            packet_size: if ask.lan && !tunneled { 1392 } else { 1024 },
             encryption_flags: EncryptionFlags::all(),
-            streaming_remotely: if ask.lan { StreamingConfig::Local } else { StreamingConfig::Remote },
+            streaming_remotely: if ask.lan && !tunneled { StreamingConfig::Local } else { StreamingConfig::Remote },
             sops: true,
             // The window shows an SDR picture: HDR is asked for only once the window can show it.
             hdr: false,
