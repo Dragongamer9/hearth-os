@@ -1632,7 +1632,10 @@ def user_list(root=PROC):
     cur_total = cpu_total(root)[0][1]
     per = {}
     for p in procs.values():
-        if p.kthread or p.uid is None or p.uid < 1000:
+        # People only (ids 1000 to 59999, as hearth-admin counts them). Above that are the numbers the system lends
+        # a service while it runs (61184 and up, e.g. the home server's AI service) and "nobody": not accounts, and
+        # they showed up here as a second user named by a number (the owner, Dec 5, 2026).
+        if p.kthread or p.uid is None or not 1000 <= p.uid < 60000:
             continue
         u = per.setdefault(p.uid, {'mem': 0, 'jiffies': 0, 'procs': 0})
         u['mem'] += p.mem

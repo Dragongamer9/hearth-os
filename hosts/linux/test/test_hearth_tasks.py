@@ -483,5 +483,21 @@ class NewActions(unittest.TestCase):
         with self.assertRaises(ht.Fail):
             ht.set_priority(os.getpid(), 'realtime')
 
+
+class UsersArePeople(unittest.TestCase):
+    """The owner, Dec 5, 2026: Task Manager > Users showed a second account, "61201", not signed in, with one
+    program: a number the system lends a service while it runs, not an account."""
+
+    def test_a_services_borrowed_number_is_not_a_user(self):
+        root = tempfile.mkdtemp()
+        p = session(root)
+        p.add(80, 'ollama', 1, ['/var/lib/hearth/apps/ollama/bin/ollama', 'serve'], uid=61201, cgroup='0::/system.slice/hearth-ollama.service\n')
+        p.add(81, 'sleep', 1, ['sleep', '1'], uid=65534)
+        p.add(82, 'polkitd', 1, ['/usr/lib/polkit-1/polkitd'], uid=997)
+        write(os.path.join(root, 'stat'), 'cpu  100 0 100 1000 0 0 0 0 0 0\ncpu0 100 0 100 1000 0 0 0 0 0 0\n')
+        users = ht.user_list(root)['users']
+        self.assertEqual(sorted(u['uid'] for u in users), [1000, 1001])
+        self.assertFalse(any(u['name'].isdigit() and int(u['name']) >= 60000 for u in users))
+
 if __name__ == '__main__':
     unittest.main()
