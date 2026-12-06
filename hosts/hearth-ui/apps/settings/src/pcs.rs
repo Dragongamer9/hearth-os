@@ -188,6 +188,12 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
                 a.pcs.me = v["me"]["name"].as_str().unwrap_or("").to_string();
                 a.pcs.remote_ok = v["settings"]["remoteSettings"].as_bool().unwrap_or(true);
                 FAMILY.store(picked(a).map(|p| p.relation == "family").unwrap_or(false), std::sync::atomic::Ordering::Relaxed);
+                // Opened with `--pc ID`: the PC's own name once the list has it (the words on its rows use it).
+                if let (Some(t), Some(pc)) = (run::target(), picked(a)) {
+                    if t.name != pc.name && a.pcs.list.iter().any(|x| x.id == t.id) {
+                        run::set_target(Some(Target { id: t.id, name: pc.name }));
+                    }
+                }
             }
         }
         M::Open(on) => {
