@@ -35,6 +35,7 @@ var CATEGORIES = [
     { id: "memory", icon: "cpu", label: "Memory", landing: "memory", group: "hearth" },
     { id: "store", icon: "store", label: "Hearth Store", landing: "store", group: "hearth" },
     { id: "g15", icon: "kbd", label: "Logitech G15", landing: "g15", group: "hearth" },
+    { id: "cooler", icon: "display", label: "Cooler screen", landing: "cooler-screen", group: "hearth" },
     { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" }
 ];
 
@@ -124,6 +125,9 @@ var PAGES = [
     { id: "ink-levels", file: "SetInkLevels.qml", cat: "bt", parent: "printers", label: "Ink & toner", icon: "printer", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer" },
     // Logitech G15 (docs/G15.md): one row here; everything else is in its own app (hearth-g15-app).
     { id: "g15", file: "SetG15.qml", cat: "g15", label: "Logitech G15", icon: "kbd", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", landing: true },
+    // Hearth Cooler Screen (a Hearth Store app, docs/mockups/cooler-screen): its settings here too (board 6: "the same
+    // choices, findable by searching cooler"); the faces are in the app.
+    { id: "cooler-screen", file: "SetCoolerScreen.qml", cat: "cooler", label: "Cooler screen", icon: "display", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
     { id: "thunderbolt", file: "SetThunderbolt.qml", cat: "bt", label: "Thunderbolt", icon: "link", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security" },
 
@@ -236,7 +240,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "cooler", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

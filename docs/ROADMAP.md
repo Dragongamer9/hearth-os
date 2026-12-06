@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
+  640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
+  cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,
+  Ithil), game stats while you play, warnings when something gets hot (the pump stopping always), brightness, dim at
+  night, off when locked; its own section in both Settings apps (Hearth › Cooler screen). Shown in Desktop Mode by
+  the user service `hearth-cooler-screen-app --show` (a layer-shell surface on the cooler's screen only, which is
+  kept apart from the desktop's screens). Still to do: Steam's Game Mode (gamescope drives one screen; the service
+  writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
+  writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
+  and Mantel Store updates (needs testing on a device).
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl

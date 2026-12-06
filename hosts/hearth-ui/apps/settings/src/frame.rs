@@ -42,6 +42,7 @@ pub fn cat_glyph(id: &str) -> G {
         "memory" => G::Drive,
         "store" => G::Store,
         "g15" => G::Keyboard,
+        "cooler" => G::Display,
         "help" => G::Help,
         _ => G::Update,
     }

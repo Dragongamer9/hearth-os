@@ -50,7 +50,7 @@ pub const TABS: &[(&str, &str, &[&str])] = &[
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
     // Hearth's own sections (red flag 24), and the home server
-    ("hearth", "Hearth", &["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"]),
+    ("hearth", "Hearth", &["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "cooler", "help"]),
     ("server", "Server", &["hs"]),
 ];
 
@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn hearth_features_are_in_their_own_sections() {
         // Red flag 24 (the owner, Dec 3, 2026): nothing Hearth adds sits inside a standard Windows 11 section.
-        for id in ["memory", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "g15", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
+        for id in ["memory", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "g15", "cooler-screen", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
             let p = page(id).unwrap_or_else(|| panic!("{id} isn't a page"));
             assert!(HEARTH_CATS.contains(&p.cat), "{id} is in {} (a standard section): it needs its own Hearth section", p.cat);
         }

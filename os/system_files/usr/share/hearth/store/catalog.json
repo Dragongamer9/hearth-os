@@ -1049,6 +1049,24 @@
       "licence": "GPL-3.0",
       "tagline": "The RAM and the graphics memory, lending each other what they aren't using",
       "about": "See the RAM and the graphics memory as one pool. On a PC with a graphics card, each side borrows what the other isn't using, the card always getting its memory back first. On a handheld or built-in graphics, choose how much of the shared memory the graphics may use, and games are told the real amount instead of picking Low. Your devices can keep caches on each other and send the heavy work to the strong PC over Hearth Link. Off until you turn it on, and it never restarts by itself. On a handheld or with a controller it switches to its controller view. Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "cooler-screen",
+      "name": "Hearth Cooler Screen",
+      "short": "Cooler Screen",
+      "card": "Your cooler's own screen, made useful",
+      "icon": "CS",
+      "from": "#ff9a52",
+      "to": "#d9531e",
+      "partId": "hearth-cooler-screen-app",
+      "open": "hearth-cooler-screen-app",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "builtOn": "Hearth's own",
+      "licence": "GPL-3.0",
+      "tagline": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's screen",
+      "about": "For a cooler with its own little screen (like Corsair's Nautilus II RS LCD): the CPU's and graphics card's temperatures, the coolant, fans and pump when your PC reports them, the clock and the weather, your own picture or GIF, the song playing, and Ithil when she has something to say, taking turns. While you play, it shows your frames a second and how hot the card runs, and when something gets too hot it switches to temperatures and tells you. It never becomes a desktop screen. Off until you turn it on. Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "system": {
