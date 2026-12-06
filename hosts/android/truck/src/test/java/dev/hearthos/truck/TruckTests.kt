@@ -300,4 +300,21 @@ class LatestFileTest {
         assertFalse(dev.hearthos.truck.update.isUpdate(r.version, "1.18.1", 26))
         assertNull(dev.hearthos.truck.update.latestFrom("{\"tag\":\"truck-1\"}"))
     }
+
+    // The stereo's CAN app (ZXW, GM parser), with what the owner's truck sent on Dec 6.
+    @Test
+    fun stereoSpeedRpmAndDoors() {
+        val (mph, rpm) = dev.hearthos.truck.data.StereoFeed.speedRpm(byteArrayOf(0x00, 0x02, 0x77))!!
+        assertEquals(0.0, mph, 0.01)
+        assertEquals(631.0, rpm, 0.01)
+        val (mph2, _) = dev.hearthos.truck.data.StereoFeed.speedRpm(byteArrayOf(0x86.toByte(), 0x07, 0xD0.toByte()))!!
+        assertEquals(83.3, mph2, 0.1) // 134 km/h
+        assertNull(dev.hearthos.truck.data.StereoFeed.speedRpm(byteArrayOf(0x00)))
+        val d = dev.hearthos.truck.data.StereoFeed.doors(0x80 or 0x08)
+        assertTrue(d.doors[dev.hearthos.truck.data.Door.FrontLeft] == true)
+        assertTrue(d.doors[dev.hearthos.truck.data.Door.RearRight] == false)
+        assertTrue(d.tailgate)
+        assertFalse(d.hood)
+        assertTrue(dev.hearthos.truck.data.StereoFeed.doors(0x04).hood)
+    }
 }

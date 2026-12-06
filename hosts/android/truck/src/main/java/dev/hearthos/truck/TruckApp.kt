@@ -101,6 +101,8 @@ class TruckApp : Application() {
             canFound.value = runCatching { CanProbe.look() }.onFailure { dev.hearthos.truck.data.TruckLog.log("CAN box look failed: ${it.message}") }.getOrNull()
             canFound.value?.let { f -> dev.hearthos.truck.data.TruckLog.log("CAN box: ${f.words}; lines ${f.ports.joinToString { p -> "${p.path}${if (p.readable) "" else " (locked)"}" }}; settings ${f.properties.size}") }
         }
+        // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
+        dev.hearthos.truck.data.StereoFeed.start(this)
         // The head unit's own car service (ZXW/KSW): its carData becomes readings while it has them.
         scope.launch(Dispatchers.IO) {
             val first = runCatching { dev.hearthos.truck.data.HeadUnit.mcuJson() }.getOrNull()
@@ -115,7 +117,14 @@ class TruckApp : Application() {
         dev.hearthos.truck.bridge.Bridge.loadChat(this)
         scope.launch(Dispatchers.IO) { dev.hearthos.truck.bridge.Bridge.loop(this@TruckApp, { settings.value.value.bridge }, BuildConfig.VERSION_NAME) }
         // The OBD-II link's ups and downs go in the log.
-        scope.launch { obd.state.collect { dev.hearthos.truck.data.TruckLog.log("OBD-II: ${it.words}") } }
+        scope.launch {
+            obd.state.collect {
+                dev.hearthos.truck.data.TruckLog.log("OBD-II: ${it.words}")
+                // a Wi-Fi adapter that answered is remembered, so it reconnects by itself next time
+                val at = obd.wifiAt
+                if (it is dev.hearthos.truck.data.LinkState.Reading && at.isNotEmpty() && settings.value.value.obdAddress.isEmpty() && settings.value.value.obdWifi != at) settings.change { copy(obdWifi = at) }
+            }
+        }
         // The trip, and spoken warnings, follow the readings.
         scope.launch {
             TruckData.readings.collect { r ->
@@ -131,6 +140,7 @@ class TruckApp : Application() {
         // The OBD-II adapter it was last paired with reconnects by itself.
         val addr = settings.value.value.obdAddress
         if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
+        else if (settings.value.value.obdWifi.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi)
     }
 
     /** Listens to the GPS when location is allowed: the map, parked spot, and speed when nothing else has it. */

@@ -167,7 +167,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth()) {
-            Label("2 · Bluetooth OBD-II adapter (backup)")
+            Label("2 · OBD-II adapter: codes, fuel, coolant, oil, transmission")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(when (link) { is LinkState.Reading -> l.good; is LinkState.Connecting -> l.warn; is LinkState.Failed -> l.danger; LinkState.Off -> l.muted })
                 Spacer(Modifier.width(10.dp))
@@ -175,7 +175,16 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(link.words, 15.sp, weight = FontWeight.Medium)
                     Label("Plug it in under the dash, left of the steering column, and pair it in the head unit's Bluetooth settings first.", l.soft, 13.sp)
                 }
-                if (link !is LinkState.Off) Pill("Disconnect") { app.obd.stop(); app.settings.change { copy(obdAddress = "") } }
+                if (link !is LinkState.Off) Pill("Disconnect") { app.obd.stop(); app.settings.change { copy(obdAddress = "", obdWifi = "") } }
+            }
+            // A Wi-Fi adapter: the head unit joins its Wi-Fi, then Connect finds it.
+            Row2("Wi-Fi adapter", "Join its Wi-Fi in the head unit's Wi-Fi settings (often WiFi_OBDII or V-LINK), then Connect. While on its Wi-Fi the head unit has no internet: updates, the Bridge and streaming wait until it's back on your phone's hotspot.") {
+                Pill("Open Wi-Fi") { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                Spacer(Modifier.width(8.dp))
+                Pill(if (s.obdWifi.isNotEmpty() && link is LinkState.Reading) "Using it" else "Connect", ember = s.obdWifi.isNotEmpty(), enabled = link !is LinkState.Connecting) {
+                    app.settings.change { copy(obdAddress = "", obdWifi = "") }
+                    app.obd.connectWifi(context, s.obdWifi)
+                }
             }
             if (!allowed) {
                 Row2("Bluetooth isn't allowed yet", "Needed to talk to the adapter") { Pill("Allow Bluetooth", ember = true) { ask.launch(Manifest.permission.BLUETOOTH_CONNECT) } }
@@ -189,7 +198,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                     val using = d.address == s.obdAddress
                     Row2(name, d.address) {
                         Pill(if (using) "Using it" else "Use this", ember = using, enabled = !using) {
-                            app.settings.change { copy(obdAddress = d.address) }
+                            app.settings.change { copy(obdAddress = d.address, obdWifi = "") }
                             app.obd.connect(d)
                         }
                     }

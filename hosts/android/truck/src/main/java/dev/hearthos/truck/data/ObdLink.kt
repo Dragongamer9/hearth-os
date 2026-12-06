@@ -3,7 +3,10 @@ package dev.hearthos.truck.data
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothSocket
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,7 +18,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.UUID
+
+/** Where Wi-Fi OBD-II adapters listen (most: 192.168.0.10, port 35000). */
+val WIFI_ADDRESSES = listOf("192.168.0.10:35000", "192.168.1.10:35000", "192.168.0.123:35000", "192.168.4.1:35000")
 
 /** How the OBD-II adapter link is doing, in words the screens show. */
 sealed class LinkState(val words: String) {
@@ -26,12 +34,13 @@ sealed class LinkState(val words: String) {
 }
 
 /**
- * The Bluetooth OBD-II adapter (ELM327 and the like, over the serial profile): connects to the paired adapter,
+ * The OBD-II adapter (ELM327 and the like, over Bluetooth serial or the adapter's own Wi-Fi): connects to it,
  * sets it up, then asks for each reading in turn and puts the answers in [TruckData]. Trouble codes on request.
  */
 class ObdLink(private val scope: CoroutineScope) {
     private val spp: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-    private var socket: BluetoothSocket? = null
+    /** The open link: what comes in, what goes out, and what closes it. */
+    @Volatile private var link: Triple<InputStream, OutputStream, java.io.Closeable>? = null
     private var job: Job? = null
     private val _state = MutableStateFlow<LinkState>(LinkState.Off)
     val state: StateFlow<LinkState> = _state
@@ -47,17 +56,60 @@ class ObdLink(private val scope: CoroutineScope) {
 
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
-        stop()
         val name = runCatching { device.name }.getOrNull() ?: device.address
+        start(name) {
+            val s = device.createRfcommSocketToServiceRecord(spp)
+            BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
+            s.connect()
+            Triple(s.inputStream, s.outputStream, s)
+        }
+    }
+
+    /**
+     * A Wi-Fi adapter (ELM327 Wi-Fi): the head unit joins the adapter's own Wi-Fi first; this tries the addresses
+     * those adapters use (192.168.0.10:35000 on most) through that Wi-Fi network, even though it has no internet.
+     */
+    fun connectWifi(context: Context, hostPort: String = "") {
+        start("the Wi-Fi adapter") {
+            val tries = if (hostPort.isNotEmpty()) listOf(hostPort) + WIFI_ADDRESSES.filter { it != hostPort } else WIFI_ADDRESSES
+            var last: Exception? = null
+            for (hp in tries) {
+                val host = hp.substringBefore(':')
+                val port = hp.substringAfter(':', "35000").toIntOrNull() ?: 35000
+                try {
+                    val s = wifiNetwork(context)?.socketFactory?.createSocket() ?: Socket()
+                    s.connect(InetSocketAddress(host, port), 4000)
+                    wifiAt = "$host:$port"
+                    return@start Triple(s.getInputStream(), s.getOutputStream(), s)
+                } catch (e: Exception) {
+                    last = e
+                }
+            }
+            throw Exception(
+                if (wifiNetwork(context) == null) "the head unit isn't on the adapter's Wi-Fi. Join it in Wi-Fi settings (it's often called WiFi_OBDII or V-LINK), then try again"
+                else "the adapter didn't answer at ${tries.joinToString()} (${last?.message ?: "no answer"})"
+            )
+        }
+    }
+
+    /** Where the Wi-Fi adapter answered ("192.168.0.10:35000"), for remembering it. */
+    @Volatile var wifiAt: String = ""
+
+    private fun wifiNetwork(context: Context): Network? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+        @Suppress("DEPRECATION")
+        return cm.allNetworks.firstOrNull { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }
+
+    private fun start(name: String, open: () -> Triple<InputStream, OutputStream, java.io.Closeable>) {
+        stop()
+        wifiAt = ""
         _state.value = LinkState.Connecting(name)
         job = scope.launch(Dispatchers.IO) {
             try {
-                val s = device.createRfcommSocketToServiceRecord(spp)
-                BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
-                s.connect()
-                socket = s
-                val (input, output) = s.inputStream to s.outputStream
-                for (c in Obd.INIT) ask(input, output, c)
+                val (input, output, c) = open()
+                link = Triple(input, output, c)
+                for (cmd in Obd.INIT) ask(input, output, cmd)
                 _state.value = LinkState.Reading(name)
                 var gmTransWorks = true
                 while (isActive) {
@@ -94,16 +146,16 @@ class ObdLink(private val scope: CoroutineScope) {
 
     /** Reads the trouble codes (mode 03, and the pending ones, mode 07); null when there's no link. */
     suspend fun readCodes(): List<String>? = withContext(Dispatchers.IO) {
-        val s = socket ?: return@withContext null
-        val stored = Obd.bytes(ask(s.inputStream, s.outputStream, "03"))?.let { Obd.codes(it) } ?: emptyList()
-        val pending = Obd.bytes(ask(s.inputStream, s.outputStream, "07"))?.let { b -> Obd.codes(listOf(0x43) + b.drop(1)) } ?: emptyList()
+        val (i, o, _) = link ?: return@withContext null
+        val stored = Obd.bytes(ask(i, o, "03"))?.let { Obd.codes(it) } ?: emptyList()
+        val pending = Obd.bytes(ask(i, o, "07"))?.let { b -> Obd.codes(listOf(0x43) + b.drop(1)) } ?: emptyList()
         (stored + pending).distinct()
     }
 
     /** Clears the codes and turns the check engine light off (mode 04); false when there's no link. */
     fun clearCodes(): Boolean {
-        val s = socket ?: return false
-        return ask(s.inputStream, s.outputStream, "04").contains("44")
+        val (i, o, _) = link ?: return false
+        return ask(i, o, "04").contains("44")
     }
 
     private fun ask(input: InputStream, output: OutputStream, command: String): String {
@@ -130,7 +182,7 @@ class ObdLink(private val scope: CoroutineScope) {
     }
 
     private fun close() {
-        runCatching { socket?.close() }
-        socket = null
+        runCatching { link?.third?.close() }
+        link = null
     }
 }

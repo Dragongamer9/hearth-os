@@ -28,6 +28,8 @@ data class TruckSettings(
     val updateOnWifiOnly: Boolean = true,
     val setupDone: Boolean = false,
     val obdAddress: String = "",
+    /** A Wi-Fi OBD-II adapter where it last answered ("192.168.0.10:35000"); empty when it's Bluetooth or none. */
+    val obdWifi: String = "",
     /** The bridge (Claude working on this stereo): off unless the owner turns it on. */
     val bridge: Boolean = false,
 ) {
@@ -37,7 +39,7 @@ data class TruckSettings(
         put("warnCoolantF", warnCoolantF); put("warnTransF", warnTransF); put("warnOilPsi", warnOilPsi); put("warnTireLowPsi", warnTireLowPsi)
         put("speakWarnings", speakWarnings); put("openOnStart", openOnStart); put("darkerAtNight", darkerAtNight); put("look", look)
         put("homeScreen", homeScreen); put("updates", updates); put("updateOnWifiOnly", updateOnWifiOnly); put("setupDone", setupDone)
-        put("obdAddress", obdAddress); put("bridge", bridge)
+        put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("bridge", bridge)
     }
 
     companion object {
@@ -54,7 +56,7 @@ data class TruckSettings(
                 darkerAtNight = j.optBoolean("darkerAtNight", d.darkerAtNight), look = j.optString("look", d.look),
                 homeScreen = j.optBoolean("homeScreen", d.homeScreen), updates = j.optString("updates", d.updates),
                 updateOnWifiOnly = j.optBoolean("updateOnWifiOnly", d.updateOnWifiOnly), setupDone = j.optBoolean("setupDone", d.setupDone),
-                obdAddress = j.optString("obdAddress", d.obdAddress), bridge = j.optBoolean("bridge", d.bridge),
+                obdAddress = j.optString("obdAddress", d.obdAddress), obdWifi = j.optString("obdWifi", d.obdWifi), bridge = j.optBoolean("bridge", d.bridge),
             )
         }
     }
