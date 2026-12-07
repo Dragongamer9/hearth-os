@@ -1,24 +1,21 @@
-# ARCHIVED (October 2026, after 0.5.1): Hearth OS on CachyOS is no longer built, offered or updated. Hearth OS
-# is Anatase (base-anatase.yml) and Peppermint (base-peppermint.yml); CachyOS installs move over from Settings ›
-# Updates › Switch edition. Kept for reference; it only runs by hand, with "archived" typed in.
+# Back from the archive (the owner, Dec 7, 2026: "ChachyOS works as another version", "Yes unarchive cachyos"): the
+# edition for games and Fortnite. Still only runs by hand, and never publishes unless publish is ticked (the owner's
+# word each time). It was archived in October 2026 after 0.5.1; what it carries is from then until it's brought up
+# to date (docs/BASE-CACHYOS.md).
 #
 # Builds Hearth on CachyOS (Beta Experimental): CachyOS made into a bootc image with the Hearth session, from
-# archive/os-bases/cachyos (see docs/archive/BASE-CACHYOS.md). Published as ghcr.io/dragongamer9/hearth-cachyos:testing (never
+# os-bases/cachyos (see docs/BASE-CACHYOS.md). Published as ghcr.io/dragongamer9/hearth-cachyos:testing (never
 # :latest: this isn't the main Hearth).
 # Failures show up as annotations on the run (the end of the failing step's output), so the full log isn't needed.
-name: Hearth OS (CachyOS base, archived)
+name: Hearth OS (CachyOS base)
 
 on:
   workflow_dispatch:
     inputs:
-      confirm:
-        description: 'This build is archived. Type "archived" to build it anyway'
-        required: true
-        default: ''
       publish:
         description: 'Publish the image (off: build and check it only, e.g. to test a branch before merging)'
         type: boolean
-        default: true
+        default: false
 
 env:
   IMAGE: ghcr.io/dragongamer9/hearth-cachyos
@@ -33,7 +30,6 @@ jobs:
   # links exactly the WebKitGTK/GTK/libsoup the image has, under the same names, and never asks for a glibc the
   # image doesn't have.
   app:
-    if: inputs.confirm == 'archived'
     name: Build the Hearth app (Rust, on CachyOS)
     runs-on: ubuntu-latest
     container: docker.io/cachyos/cachyos-v3:latest
@@ -104,7 +100,6 @@ jobs:
   # Hearth Browser is still an Electron app (hosts/linux/src/web): Electron brings its own libraries and asks
   # little of glibc, so it's built on the runner as in os.yml.
   browser:
-    if: inputs.confirm == 'archived'
     name: Build Hearth Browser (Electron)
     runs-on: ubuntu-latest
     needs: [app]
@@ -187,7 +182,7 @@ jobs:
           exec > >(tee /tmp/step.log) 2>&1
           trap 'sleep 1; msg=$(grep -v -e "^\s*$" -e "Copying blob" -e "Copying config" -e "Writing manifest" -e "^ *downloading" -e "^ *installing" -e "^ *upgrading" -e "^ *checking" -e "^ *loading" -e "^ *resolving" -e "^ *Compiling " /tmp/step.log | tail -30 | cut -c1-300 | sed -e "s/%/%25/g" | sed -e ":a;N;\$!ba;s/\n/%0A/g"); echo "::error title=image::$msg"' ERR
           v="${{ needs.app.outputs.version }}"
-          sudo podman build --pull=newer -f archive/os-bases/cachyos/Containerfile --build-arg BASE_IMAGE="$BASE_IMAGE" \
+          sudo podman build --pull=newer -f os-bases/cachyos/Containerfile --build-arg BASE_IMAGE="$BASE_IMAGE" \
             --build-arg NIMBUS_VERSION="$v" -t hearth-cachyos:latest .
           # What build.sh couldn't find in the repositories (optional packages): a warning, not a failure.
           missing=$(grep -o 'Not installed (not in the repositories): .*' /tmp/step.log | tail -1 || true)

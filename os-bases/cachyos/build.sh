@@ -1,9 +1,9 @@
 #!/bin/bash
-# Turns CachyOS (docker.io/cachyos/cachyos-v3, prepared by archive/os-bases/cachyos/Containerfile) into Hearth OS as a
+# Turns CachyOS (docker.io/cachyos/cachyos-v3, prepared by os-bases/cachyos/Containerfile) into Hearth OS as a
 # bootc image: "Hearth OS (CachyOS edition)", Beta Experimental. Runs once, inside the image build.
 # The Hearth parts follow os/build_files/build.sh (the Bazzite build) as closely as possible; what's different is
 # the base: pacman instead of dnf, everything Bazzite already carried installed here, the boot loader laid out for
-# bootupd, and the bootc layout bootcrew's arch-bootc uses. See docs/archive/BASE-CACHYOS.md.
+# bootupd, and the bootc layout bootcrew's arch-bootc uses. See docs/BASE-CACHYOS.md.
 #
 # CI pitfalls this script avoids (set -o pipefail + set -e): no `producer | grep -q` or `| head -N` (the producer
 # dies of SIGPIPE and the pipeline fails); no `for` loop whose last command is a false `[ ... ] &&`; programs
@@ -526,7 +526,7 @@ cat /usr/lib/os-release
 #   - bootupd needs a shimx64.efi to find the vendor folder and to name in the firmware's boot entry: it gets the
 #     same GRUB under that name (there's nothing for a shim to do without Secure Boot). BOOT/BOOTX64.EFI is the
 #     same file again (the fallback path firmware uses when its boot entries are gone).
-# This boots with Secure Boot OFF only (see docs/archive/BASE-CACHYOS.md).
+# This boots with Secure Boot OFF only (see docs/BASE-CACHYOS.md).
 GRUB_VER=$(pacman -Q grub | cut -d' ' -f2 | tr ':~' '._')
 GRUBMODS=/usr/lib/grub/x86_64-efi
 WANT_MODS="all_video boot btrfs cat chain configfile echo efifwsetup efinet ext2 exfat fat font gfxmenu gfxterm
@@ -590,7 +590,7 @@ if [ "${#OPTIONAL_MISSING[@]}" -gt 0 ]; then echo "Not installed (not in the rep
 # this list covers every account in the image anyway (one made by an install script, say), and systemd-sysusers
 # runs every boot (its drop-in in system_files).
 {
-  echo "# Written by archive/os-bases/cachyos/build.sh: every system group and account in this image."
+  echo "# Written by os-bases/cachyos/build.sh: every system group and account in this image."
   while IFS=: read -r name _ gid _; do
     if [ "$gid" -gt 0 ] && [ "$gid" -lt 1000 ]; then echo "g $name $gid"; fi
   done < /etc/group

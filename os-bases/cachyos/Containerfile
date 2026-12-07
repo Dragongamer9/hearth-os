@@ -1,9 +1,9 @@
 # Hearth on CachyOS (Beta Experimental): CachyOS (Arch, x86-64-v3 packages, the CachyOS kernel) made into a bootc
 # image, with the Hearth session (Game Mode + Desktop Mode) as what it boots into. Same model as the Bazzite build
 # (os/Containerfile): one image, updated as a whole with bootc, rolled back as a whole, installed by Hearth's
-# installer. See docs/archive/BASE-CACHYOS.md for why it's built this way.
+# installer. See docs/BASE-CACHYOS.md for why it's built this way.
 # Built by .github/workflows/base-cachyos.yml from the repository root:
-#   podman build -f archive/os-bases/cachyos/Containerfile -t hearth-cachyos .
+#   podman build -f os-bases/cachyos/Containerfile -t hearth-cachyos .
 # os/nimbus-app must hold the Hearth app build (the app artifact unpacked); CI puts it there.
 
 # CachyOS's own container image with its x86-64-v3 repositories. Every target supports x86-64-v3: Steam Deck
@@ -17,8 +17,8 @@ ARG BOOTUPD_REF=v0.3.2
 
 # Files the build script needs, kept out of the final image.
 FROM scratch AS ctx
-COPY archive/os-bases/cachyos/build.sh /build.sh
-COPY archive/os-bases/cachyos/system_files /cachyos_files
+COPY os-bases/cachyos/build.sh /build.sh
+COPY os-bases/cachyos/system_files /cachyos_files
 COPY os/system_files /system_files
 COPY os/branding/wallpapers /wallpapers
 COPY os/nimbus-app /nimbus-app

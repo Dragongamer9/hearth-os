@@ -6,7 +6,10 @@ Hearth Sync Decky plugin in `hosts/decky-hearth-sync`) and Desktop Mode: Mantel 
 only two desktops (Settings › System › Your desktop; KWin, Firehold, KDE Plasma and GNOME are retired). Hearth's own
 apps are pure Rust (`hosts/hearth-ui`). Hearth's own Game Mode (gamescope + the web UI in `ui/`) is archived but its code
 stays: it runs first-time setup and the fallback. Edition: **Debian** (internally Peppermint; Debian bootc,
-`os-bases/peppermint`, image `ghcr.io/dragongamer9/hearth-peppermint`, built by `base-peppermint.yml`). Fedora (Anatase,
+`os-bases/peppermint`, image `ghcr.io/dragongamer9/hearth-peppermint`, built by `base-peppermint.yml`); it gets no more
+Hearth OS releases, only Hearth Store updates (the owner, Dec 7, 2026). **CachyOS** is being brought back as the edition
+for games and Fortnite (`os-bases/cachyos`, `base-cachyos.yml`, docs/BASE-CACHYOS.md; not offered yet). Hearth from
+scratch (branch `test/from-scratch`) is archived for the moment. Fedora (Anatase,
 `os-bases/anatase`, `ghcr.io/dragongamer9/hearth-os`) is abandoned: its last image moves each Fedora PC to Debian by
 itself, once (hearth-admin auto-move-to-debian; the owner: "Move them automatically"). Ember is the Windows 11 shell
 (`hosts/windows`). Website: hearthos.fun (`site/`, deployed from main). Archived parts and where their code lives:
@@ -26,7 +29,8 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
    `python3 -m py_compile` and `bash -n` are fine).
 5. **Release only when the owner says push.** Never dispatch `base-anatase.yml` / `base-peppermint.yml` with
    `publish=true` from a branch (`-f publish=false` to check a branch's image is fine; about 2 hours each).
-6. **Don't touch `archive/os-bases/ubuntu` or `archive/os-bases/cachyos`** (archived; moved there with the owner's okay). Never sign in to or use Steam accounts or
+6. **Don't touch `archive/os-bases/ubuntu`** (archived; moved there with the owner's okay; CachyOS came back out on
+   Dec 7, 2026, to `os-bases/cachyos`, with his okay). Never sign in to or use Steam accounts or
    tokens, and never handle secrets.
 7. If a proxy or classifier blocks something, ask the owner; don't route around it.
 8. The owner has limited credits: be lean, batch fixes, don't re-run CI needlessly.

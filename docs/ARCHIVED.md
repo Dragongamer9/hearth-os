@@ -8,7 +8,8 @@ that was moved lives in `archive/` under its old path, and its docs in `docs/arc
 
 | Part | Archived | Code | Docs |
 |---|---|---|---|
-| Hearth OS on Ubuntu and on CachyOS | 2026-10-22 | `archive/os-bases/ubuntu`, `archive/os-bases/cachyos`; `base-ubuntu.yml` / `base-cachyos.yml` (by hand, type "archived") | [BASE-UBUNTU](archive/BASE-UBUNTU.md), [BASE-CACHYOS](archive/BASE-CACHYOS.md) |
+| Hearth OS on Ubuntu | 2026-10-22 | `archive/os-bases/ubuntu`; `base-ubuntu.yml` (by hand, type "archived") | [BASE-UBUNTU](archive/BASE-UBUNTU.md) |
+| Hearth from scratch (our own Linux, compiled from source) | 2026-12-07 (the owner: "Archive hearth from scratch for the moment") | branch `test/from-scratch`: `os-bases/scratch`, `scratch-base.yml` (by hand) | its README on that branch |
 | Hearth OS on Debian (Peppermint, `hearth-peppermint`) | 1.16 (the owner, Nov 19: "Fedora (Anatase) is the only edition. Debian is archived and is no longer offered"): merged into the Fedora edition | stays in place (`os-bases/peppermint`, `base-peppermint.yml`): no longer offered by the installer, the website or Hearth Disks; Switch edition still goes back to the Debian version a PC came from, Recovery still reinstalls a Debian PC as Debian, and Debian's own channel (`:testing`) is left as it is (the owner moves his Debian PCs by hand) | [BASE-ANATASE](BASE-ANATASE.md) |
 | Hearth OS on Bazzite | 0.1.3 was its last update | `os/build_files`, `os/Containerfile` (stay: `os/` also holds the shared system files, the installer and Recovery) | |
 | Multi-seat and Couch Co-op | 1.0 (hidden) | stays in place (`hosts/hearth-core`, `os/system_files/usr/libexec/nimbus/hearth-seats`, `hearth-coop`) | [MULTI-SEAT](archive/MULTI-SEAT.md), [COUCH-COOP](archive/COUCH-COOP.md) |
@@ -88,3 +89,7 @@ entries, `~/.local/share/hearth/friends/`) and settings are left untouched and a
 calls in `bridge.rs`, `play/mod.rs` and `core_service.rs`, `Friends { }` in `shell.qml` and the buttons in `Bar.qml` /
 `Islands.qml`, and the build and service back in `base-*.yml` and `os-bases/*/build.sh` (see the git history of this
 change).
+
+Back out of the archive: **Hearth OS on CachyOS** (archived 2026-10-22, back 2026-12-07 with the owner's okay: "Yes
+unarchive cachyos"): `os-bases/cachyos`, `base-cachyos.yml`, [BASE-CACHYOS](BASE-CACHYOS.md). The edition for games
+and Fortnite; not offered until it's brought up to date.

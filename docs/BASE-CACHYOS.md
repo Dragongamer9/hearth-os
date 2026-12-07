@@ -1,5 +1,34 @@
 > **Archived (2026-10-22).** Hearth OS on CachyOS isn't built or offered for now, to focus on Anatase and Peppermint; it comes back after that. Systems on it can switch from Settings › Updates › Switch edition.
 
+> **Back from the archive on Dec 7, 2026** (the owner: "ChachyOS works as another version", "Yes unarchive cachyos"):
+> the edition for games and Fortnite. Everything below is as it was on Oct 22, 2026 (after 0.5.1) until it's brought
+> up to date: Mantel on labwc and in Rust, the Rust apps, the Hearth Store's parts, Hearth Link.
+
+## Fortnite (Easy Anti-Cheat Linux v2): what this edition has to do (found Dec 7, 2026; nothing built)
+
+Fortnite's Linux beta (Dec 2, 2026) only starts a match when the whole start is verified: Secure Boot on, TPM 2.0,
+IOMMU, and a boot manager, kernel and kernel modules signed with a key Epic recognizes. CachyOS ships exactly that as
+opt-in packages (its wiki: Configuration › Easy Anti-Cheat (Linux v2)):
+
+- `linux-cachyos-eac`: the signed kernel (and `linux-cachyos-eac-nvidia-open` for Nvidia);
+- `systemd-boot-cachyos-signed`: the signed boot manager;
+- `cachyos-eac-signing-key`: CachyOS's EAC certificate, which `eac-setup` (cachyos-settings 1.4.4 or newer) adds to the
+  firmware's Secure Boot list with sbctl; `eac-status` checks the result.
+
+It is a **separate boot entry**: you restart into the Fortnite start, play, and restart back. People run these
+packages unmodified on plain Arch, NixOS and Gentoo, so they don't need the rest of the system to be stock CachyOS.
+
+What that means here:
+
+1. This image as archived **starts with Secure Boot off only** (unsigned GRUB as bootupd's "shim", below). That has to
+   change: Fortnite needs Secure Boot on.
+2. The plan to try: keep Hearth's own start as it is for everyday use, and add CachyOS's signed systemd-boot and EAC
+   kernel, untouched, as a second "Play Fortnite" start, with a Hearth page that walks through the one-time firmware
+   step (Setup Mode, enrolling the keys) and says honestly when a PC can't do it (no TPM 2.0, Secure Boot locked).
+3. Nothing of the signed chain may be rebuilt, re-signed or patched by us, or Fortnite stops.
+4. Unknown until tried on a PC: whether an image-based (bootc/ostree) system can carry the second start cleanly, and
+   whether DKMS modules (none may load in the Fortnite start) get in the way.
+
 # Hearth OS on CachyOS (Beta Experimental)
 
 **Status: Beta Experimental.** The recipe and CI workflow are written; the image has not yet been built by CI or
@@ -15,9 +44,9 @@ The CachyOS build works like the other Hearth images (Bazzite in `os/`, Peppermi
 
 | Piece | Where |
 |---|---|
-| Image recipe (ctx stage, pacman layout, bootc + bootupd builder stage) | `archive/os-bases/cachyos/Containerfile` |
-| Image build (packages, Hearth, boot loader, initramfs, bootc layout) | `archive/os-bases/cachyos/build.sh` |
-| CachyOS-specific system files, layered over `os/system_files` | `archive/os-bases/cachyos/system_files/` |
+| Image recipe (ctx stage, pacman layout, bootc + bootupd builder stage) | `os-bases/cachyos/Containerfile` |
+| Image build (packages, Hearth, boot loader, initramfs, bootc layout) | `os-bases/cachyos/build.sh` |
+| CachyOS-specific system files, layered over `os/system_files` | `os-bases/cachyos/system_files/` |
 | CI: build, check, publish `:testing` | `.github/workflows/base-cachyos.yml` |
 
 ## What CachyOS contributes
@@ -55,7 +84,7 @@ AVX), AMD before Excavator. On those, the v3 image dies at boot with an illegal 
 graceful message). For such PCs build a baseline image:
 
 ```sh
-sudo podman build -f archive/os-bases/cachyos/Containerfile \
+sudo podman build -f os-bases/cachyos/Containerfile \
   --build-arg BASE_IMAGE=docker.io/cachyos/cachyos:latest --build-arg MARCH=x86-64 -t hearth-cachyos:v1 .
 ```
 
@@ -134,14 +163,14 @@ binary would probably work too, since the sonames match, but `ubuntu-latest` cha
 ## How to run it
 
 CI: Actions → **Hearth OS (CachyOS base)** → Run workflow. It also runs on pushes to `linux-host` that touch
-`archive/os-bases/cachyos/**` or the workflow. Failures appear as annotations (each failed check is its own annotation;
+`os-bases/cachyos/**` or the workflow. Failures appear as annotations (each failed check is its own annotation;
 build failures carry the end of the log).
 
 Locally, from the repository root, with the Hearth app unpacked into `os/nimbus-app` (`hearth` binary, and
 `browser/` for Hearth Browser):
 
 ```sh
-sudo podman build -f archive/os-bases/cachyos/Containerfile --build-arg NIMBUS_VERSION=0.0.0 -t hearth-cachyos .
+sudo podman build -f os-bases/cachyos/Containerfile --build-arg NIMBUS_VERSION=0.0.0 -t hearth-cachyos .
 # options: --build-arg NVIDIA=0   --build-arg KERNEL=linux-cachyos
 #          --build-arg BASE_IMAGE=docker.io/cachyos/cachyos:latest --build-arg MARCH=x86-64   (pre-Haswell PCs)
 ```
@@ -239,5 +268,5 @@ Not made here: these files belong to the main build, the installer and other age
    `/usr/share/nimbus/image-info.json` and knows `"cachyos"`).
 5. **Shared pieces**: `hearth-bls-grub`, its units, the `10_blscfg.cfg` override, sudoers/polkit wheel files, the
    sysusers drop-in, the HHD and power-profiles-daemon drop-ins and the stage-only update drop-in are now copied in
-   `os-bases/peppermint`, `archive/os-bases/ubuntu` and `archive/os-bases/cachyos`. Once the bases settle they could move to one
+   `os-bases/peppermint`, `archive/os-bases/ubuntu` and `os-bases/cachyos`. Once the bases settle they could move to one
    shared folder (for example `os-bases/common/system_files`).
