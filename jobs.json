@@ -1,32 +1,38 @@
 {
  "jobs": [
   {
-   "id": "e2a1",
+   "id": "e3a1",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "svc wifi disable; sleep 5; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
+  },
+  {
+   "id": "e3a2",
    "do": "cloudsim",
    "keep": true,
    "send": [
     "088f011002fa08020800",
     "08e9071002"
    ],
-   "wait": 45
+   "wait": 60
   },
   {
-   "id": "e2a2",
+   "id": "e3a3",
    "do": "adb",
    "timeout": 60,
-   "cmd": "echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
+   "cmd": "echo SIM-ONLY; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
   },
   {
-   "id": "e2a3",
+   "id": "e3a4",
+   "do": "adb",
+   "timeout": 150,
+   "cmd": "svc wifi enable; for t in 30 60 90; do sleep 30; echo \"WIFI-BACK ~${t}s\"; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; done"
+  },
+  {
+   "id": "e3a5",
    "do": "cloudsim",
    "query": true,
    "wait": 5
-  },
-  {
-   "id": "e2a4",
-   "do": "adb",
-   "timeout": 100,
-   "cmd": "sleep 60; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
   }
  ]
 }
