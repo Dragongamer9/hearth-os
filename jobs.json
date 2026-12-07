@@ -1,23 +1,32 @@
 {
  "jobs": [
   {
-   "id": "e1q1",
-   "do": "cloudsim",
-   "query": true,
-   "wait": 6
-  },
-  {
-   "id": "e1k1",
+   "id": "e2a1",
    "do": "cloudsim",
    "keep": true,
-   "query": true,
-   "wait": 8
+   "send": [
+    "088f011002fa08020800",
+    "08e9071002"
+   ],
+   "wait": 45
   },
   {
-   "id": "e1s1",
+   "id": "e2a2",
    "do": "adb",
-   "timeout": 200,
-   "cmd": "am start-foreground-service -n com.ucloudlink.cloudsim/.ui.sim.BootCloudSimService -a startCloudSim -f 536870912; for t in 30 60 90 120; do sleep 30; echo \"~${t}s wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; done"
+   "timeout": 60,
+   "cmd": "echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
+  },
+  {
+   "id": "e2a3",
+   "do": "cloudsim",
+   "query": true,
+   "wait": 5
+  },
+  {
+   "id": "e2a4",
+   "do": "adb",
+   "timeout": 100,
+   "cmd": "sleep 60; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
   }
  ]
 }
