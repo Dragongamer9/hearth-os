@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 131,
+  "serial": 132,
   "apps": [
     {
       "id": "command-center",
@@ -209,16 +209,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.11/mantel-1.18.11.tar.gz",
-        "sha256": "bc0d50d372d8b7da72f28d512636c1e6b156920b4908ca9b4d99ad4b74468caa",
-        "size": 10702387,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.12/mantel-1.18.12.tar.gz",
+        "sha256": "e2e4587faa5d9bbe8936646363f4edc82c770928393e65ed8a1279ad2380e35e",
+        "size": 10709329,
         "notes": [
-          "Task Manager's Users page lists only real accounts (a background service no longer shows up as a second user named by a number)",
-          "Lock screen: an account with no password gets back in with Enter, and says so",
-          "Settings, Remote play: your own Hearth PCs need no Tailscale"
+          "Remote play: a Mantel update can no longer stop this PC being reached",
+          "Settings › Hearth network (Mantel's page)"
         ]
       },
       "group": "desktop"
