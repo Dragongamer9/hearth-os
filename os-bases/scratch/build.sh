@@ -115,6 +115,13 @@ if [ -f "$sys/usr/lib/libgbm.so" ] && [ -f "$sys/usr/lib/libseat.so" ]; then
   if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p hearth-files-app > "$out/files-app.log" 2>&1; then
     { grep -B2 -A14 -E '^error' "$out/files-app.log" || tail -30 "$out/files-app.log"; } | head -80 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::warning title=Hearth Files didn'"'"'t build::/'; echo
   fi
+  # Hearth's other apps in Rust (the owner, Dec 7, after starting it on his laptop: "no apps"). Each that builds goes
+  # in; one that doesn't is said and left out.
+  for app in hearth-settings-app hearth-task-manager hearth-notes hearth-resmon-app hearth-store hearth-capture-app; do
+    if ! cbuild "$here/../../hosts/hearth-ui/Cargo.toml" -p "$app" > "$out/app-$app.log" 2>&1; then
+      { grep -B2 -A14 -E '^error' "$out/app-$app.log" || tail -30 "$out/app-$app.log"; } | head -60 | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::warning title=$app didn't build::/"; echo
+    fi
+  done
 else
   echo "::warning title=Firehold::not built: Mesa's gbm or libseat isn't in the C groundwork yet"
 fi
@@ -165,6 +172,24 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
     cp "$rel/hearth-files" "$root/usr/share/nimbus/desktop/shell/hearth-files"
     cp "$here/../../hosts/linux/desktop/theme/palettes.json" "$root/usr/share/nimbus/desktop/theme/"
   fi
+  # Hearth's apps that built, each with its entry for Mantel's app menu and dock (/usr/share/applications).
+  icons=/usr/share/nimbus/desktop/shell/icons
+  mkdir -p "$root/usr/share/applications"
+  entry() { # binary, name, icon, categories
+    [ -x "$root/bin/$1" ] || return 0
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/%s\nIcon=%s\nCategories=%s\nStartupWMClass=%s\n' "$2" "$1" "$3" "$4" "$1" > "$root/usr/share/applications/$1.desktop"
+  }
+  for b in hearth-settings-app hearth-task-manager hearth-notes-app hearth-resmon-app hearth-store-app hearth-capture-app; do
+    [ -x "$rel/$b" ] && cp "$rel/$b" "$root/bin/"
+  done
+  entry hearth-files-app "Hearth Files" "$icons/folder-accent.svg" "System;FileManager;"
+  entry hearth-settings-app "Settings" "$icons/gear-accent.svg" "Settings;"
+  entry hearth-store-app "Hearth Store" "$icons/store-accent.svg" "System;"
+  entry hearth-task-manager "Task Manager" /usr/share/hearth/hearth-logo.png "System;Monitor;"
+  entry hearth-resmon-app "Resource Monitor" /usr/share/hearth/hearth-logo.png "System;Monitor;"
+  entry hearth-notes-app "Notes" /usr/share/hearth/hearth-logo.png "Utility;"
+  entry hearth-capture-app "Capture" /usr/share/hearth/hearth-logo.png "Utility;"
+  echo "::notice title=Apps::in the system: $(ls "$root/usr/share/applications" | sed 's/\.desktop//' | tr '\n' ' ')"
   "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/firehold-comp"
   # The C libraries each one needs, for the log (Firehold and Mantel shouldn't need libwayland).
   for b in firehold-comp hearth-mantel hearth-hello hearth-files-app hearth-files; do
