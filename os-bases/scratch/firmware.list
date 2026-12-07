@@ -11,6 +11,7 @@ nvidia/ad1*
 nvidia/gb2*
 intel/ibt-*
 iwlwifi-*
+intel/iwlwifi
 mediatek/mt7925*
 mediatek/BT_RAM_CODE_MT79*
 mediatek/WIFI_*MT79*
