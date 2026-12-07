@@ -1,16 +1,16 @@
 {
  "jobs": [
   {
-   "id": "d7c5",
+   "id": "d7c7",
    "do": "adb",
    "timeout": 120,
-   "cmd": "D=/data/user_de/0/com.ucloudlink.uservice; ls -la $D/shared_prefs $D/databases $D/files 2>&1 | head -60; grep -ris -iE 'wifi|ENABLE_CLOUD' $D/shared_prefs | cut -c1-250 | head -60; P=/system/app/Uservice/Uservice.apk; ls -l $P; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do echo \"$d $(unzip -p $P $d | grep -c ENABLE_CLOUD_WHEN_WIFI) $(unzip -p $P $d | wc -c)\"; done"
+   "cmd": "D=/data/user_de/0/com.ucloudlink.uservice/shared_prefs; for f in system_config restore_record dunConfig; do echo \"== $f\"; cat $D/$f.xml | sed -E 's/(imsi|iccid|imei|token|passw|account|user|mac|phone|email|sn)[^\"]*\" ?([^>]*)>[^<]*/\\1 [hidden]>/Ig' | head -120; done"
   },
   {
-   "id": "d7c6",
+   "id": "d7c8",
    "do": "adb",
-   "timeout": 120,
-   "cmd": "unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk classes12.dex | gzip -9 | base64 -w 0; echo"
+   "timeout": 180,
+   "cmd": "unzip -p /system/app/Uservice/Uservice.apk classes.dex | strings -n 6 | grep -iE 'when_?wifi|whenwifi|cloud_?when|wifi.?(close|off|disable|enable|connect)|setWifiEnabled|isWifiConnect|PHY' | sort -u | head -150"
   }
  ]
 }
