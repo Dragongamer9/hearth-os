@@ -2,7 +2,7 @@
 
 The owner, Dec 7: AI built in that can see why a game isn't working, edit and run things to get it working, and make a
 note so an update can be pushed; the person picks their AI; Claude through the Claude app on the PC; an AI able to use
-the PC itself; then "looks good". Sources: hearth-workspace `hearth/mockups/2026-12-07-hearth-helper`. "Hearth
+the PC itself; then "looks good"; then "it needs to be able to conrtoll the entrie system" (boards 1 and 7 changed Dec 7). Sources: hearth-workspace `hearth/mockups/2026-12-07-hearth-helper`. "Hearth
 Helper" is a working name. A Hearth Store app people Get (red flag 15), with its own section in Settings (red flag 24).
 
 Mockups: hearth-helper/helper-1-choose.png, hearth-helper/helper-2-look.png, hearth-helper/helper-3-fix.png, hearth-helper/helper-4-done.png, hearth-helper/helper-5-changes.png, hearth-helper/helper-6-claude.png, hearth-helper/helper-7-using.png
@@ -16,7 +16,8 @@ Release: next
 - [ ] Choose your AI: Ithil on another PC of yours over Hearth Link (Connected; Use this)
 - [ ] Choose your AI: Another AI (Add: a key or an address)
 - [ ] Before it changes anything: Ask me first (a drop-down)
-- [ ] Let it see the screen and use the mouse and keyboard: Ask me each time (a drop-down)
+- [ ] How much of this PC it may use: The whole PC (every app, setting, file and the terminal, with the screen, mouse and keyboard) (a drop-down)
+- [ ] Admin changes: once per job, the person types the password and the helper never sees it; changes to how the PC starts are shown first (a drop-down)
 - [ ] Send fix notes to Hearth (a switch), never files, keys or passwords
 - [ ] What the helper changed: the count, opens board 5
 
@@ -54,9 +55,9 @@ Release: next
 
 ## 7 using: the helper using the PC
 - [ ] An orange frame around the screen while it uses the mouse and keyboard
-- [ ] The panel: what you asked, which app it's allowed in, for this one job, and "Live"
+- [ ] The panel: what you asked, that it may use the whole PC for this job, and "Live"
 - [ ] Its steps, with the one it's on
 - [ ] Stop and Pause; Esc stops; B stops on a controller
 - [ ] Your mouse and keyboard still work; moving the mouse pauses it
-- [ ] It can't type your passwords, open banking or email, or leave the app without asking again
+- [ ] Everything it changes is listed in Settings › Hearth Helper with Undo; it never sees your passwords; it shows you first before changing how the PC starts
 - [ ] Tried on the owner's PCs
