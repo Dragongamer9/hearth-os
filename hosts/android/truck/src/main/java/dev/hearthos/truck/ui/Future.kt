@@ -4,6 +4,8 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import dev.hearthos.truck.data.shownMph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,10 +130,10 @@ private fun DrawScope.glowArc(color: Brush, glowColor: Color, start: Float, swee
 
 /** Board 1's dial: speed on the glowing ring (0–100 mph over 270°), RPM on the outer ring (0–6,000), ticks, the tip. */
 @Composable
-fun SpeedDial(r: Readings, towing: Boolean, modifier: Modifier = Modifier) {
+fun SpeedDial(r: Readings, towing: Boolean, modifier: Modifier = Modifier, from: String = "truck", pick: ((String) -> Unit)? = null) {
     val l = LocalLook.current
     val fx = l.fx ?: return
-    val speed = r.speedMph
+    val speed = r.shownMph(from)
     val rpm = r.rpm
     Box(modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -159,6 +161,16 @@ fun SpeedDial(r: Readings, towing: Boolean, modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             FxNumber(speed?.roundToInt()?.toString() ?: "—", 120.sp)
             Text("MPH", color = l.soft, fontSize = 15.sp, letterSpacing = 6.sp)
+            // the toggle under the speed: the truck's own speed (like the dash) or the GPS's
+            if (pick != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, fx.edge, RoundedCornerShape(99.dp))) {
+                    for ((id, name) in listOf("truck" to "Gauge", "gps" to "GPS")) {
+                        val on = from == id
+                        Text(name, color = if (on) l.text else l.soft, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) fx.glow2.copy(alpha = 0.25f) else Color.Transparent).clickable { pick(id) }.padding(horizontal = 14.dp, vertical = 5.dp))
+                    }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 r.gear?.let { Text(it, color = fx.glow2, fontSize = 15.sp) }
@@ -244,7 +256,7 @@ private fun FxStat(name: String, value: String?, unit: String, state: Pair<Strin
 
 /** Board 1: the Drive screen in a futuristic look. */
 @Composable
-fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: Double, tankGal: Double, towing: Boolean, top: @Composable () -> Unit) {
+fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: Double, tankGal: Double, towing: Boolean, speedFrom: String = "truck", top: @Composable () -> Unit) {
     val l = LocalLook.current
     val fx = l.fx ?: return
     val r by TruckData.readings.collectAsState()
@@ -266,7 +278,7 @@ fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: 
             Spacer(Modifier.weight(1f))
             Text("▶", color = if (sig == "right" || sig == "hazards") fx.good else fx.track, fontSize = 30.sp)
         }
-        SpeedDial(r, towing, Modifier.padding(horizontal = 24.dp))
+        SpeedDial(r, towing, Modifier.padding(horizontal = 24.dp), speedFrom) { id -> app.settings.change { copy(speedFrom = id) } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Glass(Modifier.weight(1f).height(330.dp), pad = 16) {
                 Column {

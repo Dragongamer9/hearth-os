@@ -38,6 +38,7 @@ import dev.hearthos.truck.data.Door
 import dev.hearthos.truck.data.Readings
 import dev.hearthos.truck.data.TruckData
 import dev.hearthos.truck.data.Wheel
+import dev.hearthos.truck.data.shownMph
 import dev.hearthos.truck.ui.Bar
 import dev.hearthos.truck.ui.BigValue
 import dev.hearthos.truck.ui.Card
@@ -147,7 +148,7 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
     val warns = warnings(r, s, trailer.isNotEmpty())
     var dismissed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(setOf<String>()) }
     if (l.fx != null) {
-        dev.hearthos.truck.ui.FutureDrive(app, s.warnCoolantF, s.warnTransF, s.warnOilPsi, s.tankGal, trailer.isNotEmpty()) {
+        dev.hearthos.truck.ui.FutureDrive(app, s.warnCoolantF, s.warnTransF, s.warnOilPsi, s.tankGal, trailer.isNotEmpty(), s.speedFrom) {
             warns.firstOrNull { it.key !in dismissed }?.let { w -> WarningBanner(w) { dismissed = dismissed + w.key } }
         }
         return
@@ -157,10 +158,13 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
         Cols {
             Card(Modifier.weight(1.3f).height(214.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) { speedArc(((r.speedMph ?: 0.0) / 100.0).toFloat(), l.panel3, l.ember) }
+                    val shown = r.shownMph(s.speedFrom)
+                    Canvas(Modifier.fillMaxSize()) { speedArc(((shown ?: 0.0) / 100.0).toFloat(), l.panel3, l.ember) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(n0(r.speedMph) ?: "—", color = l.text, fontSize = 72.sp, fontWeight = FontWeight.Medium)
+                        Text(n0(shown) ?: "—", color = l.text, fontSize = 72.sp, fontWeight = FontWeight.Medium)
                         Label("mph", size = 13.sp)
+                        // the toggle under the speed: the truck's own speed (like the dash) or the GPS's
+                        Row { for ((id, name) in listOf("truck" to "Gauge", "gps" to "GPS")) Pill(name, ember = s.speedFrom == id) { app.settings.change { copy(speedFrom = id) } } }
                         Gap(8)
                         Text(listOfNotNull(r.gear?.let { "D · $it" }, if (trailer.isNotEmpty()) "towing" else null).joinToString(" · ").ifEmpty { if (r.speedMph == null) "Not read yet" else "" }, color = l.flame, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                     }

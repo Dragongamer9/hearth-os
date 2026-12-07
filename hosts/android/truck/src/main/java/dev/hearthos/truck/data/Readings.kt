@@ -33,6 +33,8 @@ data class Climate(
  */
 data class Readings(
     val speedMph: Double? = null,
+    /** The GPS's own speed (mph), kept apart so the speed can be shown from the truck or the GPS. */
+    val gpsMph: Double? = null,
     val gear: String? = null,
     val rpm: Double? = null,
     val fuelPct: Double? = null,
@@ -114,3 +116,7 @@ object TruckHistory {
         state.update { m -> m + add.mapNotNull { (k, v) -> v?.let { k to ((m[k].orEmpty() + it).takeLast(60)) } } }
     }
 }
+
+
+/** The speed to show: the truck's own, or the GPS's when he picked GPS (or the truck's isn't there). */
+fun Readings.shownMph(from: String): Double? = if (from == "gps") gpsMph ?: speedMph else speedMph ?: gpsMph

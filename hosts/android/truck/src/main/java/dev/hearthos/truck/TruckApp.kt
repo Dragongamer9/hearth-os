@@ -172,6 +172,7 @@ class TruckApp : Application() {
             val mph = if (loc.hasSpeed()) loc.speed * 2.23694 else null
             if (mph != null && mph < 1.0) parked.value = p
             val speedFrom = TruckData.readings.value.from["speed"]
+            if (mph != null) TruckData.put(Source.Gps, { copy(gpsMph = mph) }, listOf("gpsspeed"))
             if (mph != null && (speedFrom == null || speedFrom == Source.Gps || speedFrom == Source.None)) TruckData.put(Source.Gps, { copy(speedMph = mph) }, listOf("speed"))
         }
         gpsOn.value = runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, listener, Looper.getMainLooper()) }.isSuccess

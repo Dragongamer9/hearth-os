@@ -10,6 +10,7 @@ import dev.hearthos.truck.data.Upkeep
 import dev.hearthos.truck.data.csvRow
 import dev.hearthos.truck.data.due
 import dev.hearthos.truck.data.readCsv
+import dev.hearthos.truck.data.shownMph
 import dev.hearthos.truck.ui.pages.fit
 import dev.hearthos.truck.ui.pages.sum
 import dev.hearthos.truck.update.isUpdate
@@ -418,5 +419,16 @@ class LatestFileTest {
         assertEquals("second", box.next()!!.second)
         repeat(25) { box.add("x$it"); Thread.sleep(2) }
         assertEquals(20, box.size)
+    }
+
+    // The speed shown follows the Gauge / GPS toggle, and falls back to the other when one isn't there.
+    @Test
+    fun speedFromGaugeOrGps() {
+        val r = dev.hearthos.truck.data.Readings(speedMph = 58.0, gpsMph = 60.0)
+        assertEquals(58.0, r.shownMph("truck")!!, 0.01)
+        assertEquals(60.0, r.shownMph("gps")!!, 0.01)
+        assertEquals(60.0, dev.hearthos.truck.data.Readings(gpsMph = 60.0).shownMph("truck")!!, 0.01)
+        assertEquals("truck", TruckSettings().speedFrom)
+        assertEquals("gps", TruckSettings.from(TruckSettings(speedFrom = "gps").toJson()).speedFrom)
     }
 }
