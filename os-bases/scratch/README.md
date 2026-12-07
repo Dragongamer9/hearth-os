@@ -17,6 +17,20 @@ whole-system release. Each part keeps the copy the system came with to fall back
 restart says so and never restarts by itself (CLAUDE.md red flags 2 and 14). The slots (a and b) stay as the safety
 net under it. Not built yet: today the system is one image.
 
+## Other people's apps (the owner, Dec 7, 2026: "Need to add them all except the packages")
+
+Hearth from scratch runs, besides Hearth's own apps: Steam and Proton games; AppImages; Flatpak apps (Flathub);
+programs that come as a plain download; Windows programs (Proton, and Wine on its own). Not `.deb`, `.rpm` or Arch
+packages (no "box" with another Linux inside). glibc (toolchain.sh) is what makes these possible. Order, each a part
+of its own (never built in when it's an app; red flag 15), each findable in the Hearth Store:
+
+1. What they all stand on: sound (PipeWire), D-Bus, fonts and fontconfig, udev rules for controllers, user namespaces.
+2. 32-bit: glibc, the C groundwork and Mesa built for i686 too (the Steam app and many older games are 32-bit).
+3. Steam (Valve's own, in its runtime) and Proton; then gamescope: Game Mode.
+4. AppImage: a helper that opens them (FUSE or unpacking), and "Open with Hearth".
+5. Flatpak (with bubblewrap, ostree, the portals Firehold has to answer) and Flathub in the Hearth Store.
+6. Wine on its own for Windows programs outside Steam.
+
 ## Steps
 
 1. **Boots in a virtual machine on GitHub** (done, Nov 29): the Linux kernel built from kernel.org's source (checked against
