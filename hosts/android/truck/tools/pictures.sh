@@ -17,6 +17,9 @@ for p in Gauges Truck Codes Trip Settings FindData FirstStart Towing Upkeep Map 
   shot "$p" hearth "$wait"
 done
 for look in cabin steam gaming glass synthwave zen black-red; do shot Gauges "$look"; done
+# the futuristic looks' own pages (the truck outline, Trip's top row, Maps) beside their mockups
+for p in Gauges Truck Codes Trip Maps; do shot "$p" aurora; done
+shot Maps hearth
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then
   grep -A8 "FATAL EXCEPTION" "$out/crashes.txt" | head -20 | sed 's/^/::error::/'

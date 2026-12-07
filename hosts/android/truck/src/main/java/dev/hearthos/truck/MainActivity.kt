@@ -138,7 +138,7 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
                         ) {
                             TabIcon(t, if (on) look.flame else look.muted)
                             Spacer(Modifier.height(4.dp))
-                            Text(t.tabName, color = if (on) look.flame else look.muted, fontSize = 12.sp)
+                            Text(t.tabName, color = if (on) look.flame else look.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                     }
                 }

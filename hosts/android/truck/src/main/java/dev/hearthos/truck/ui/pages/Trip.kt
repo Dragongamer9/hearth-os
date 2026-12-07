@@ -73,8 +73,9 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
         Cols(8) {
             Card(Modifier.weight(1f)) {
                 Label("This trip")
-                BigValue(n1(now.miles), "mi · ${now.minutes} min", 26.sp)
-                Label(listOfNotNull(n1(now.mpg)?.let { "$it mpg" }, n1(now.gallons)?.let { "$it gal" }).joinToString(" · ").ifEmpty { "Starts when you drive" }, l.soft, 13.sp)
+                BigValue(n1(now.miles), "mi", 26.sp)
+                // the minutes go on the line under it so a narrow card never wraps the number's unit
+                Label(listOfNotNull("${now.minutes} min", n1(now.mpg)?.let { "$it mpg" }, n1(now.gallons)?.let { "$it gal" }).joinToString(" · "), l.soft, 13.sp)
             }
             Card(Modifier.weight(1f)) {
                 Label("This month")
