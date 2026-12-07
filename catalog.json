@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 130,
+  "serial": 131,
   "apps": [
     {
       "id": "command-center",
@@ -1590,16 +1590,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.8",
+        "version": "1.18.9",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.8/hearth-pc-remote-play-1.18.8.tar.gz",
-        "sha256": "335cd873b04e7bd0c323589eb2717976f691b5c783ddaf588bf9952942ca9454",
-        "size": 9617409,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.9/hearth-pc-remote-play-1.18.9.tar.gz",
+        "sha256": "ac19f74304c5d3e29316ae11138a288307a2789a6d4c24528edc3c072d89f039",
+        "size": 9613810,
         "notes": [
-          "Plays through Hearth Link's own connection first: no Tailscale needed, the same at home and away",
-          "The PC is named by its name, never a long id",
-          "Pairing problems are said in plain words"
+          "Send logs now says which Remote play step failed and why"
         ]
       },
       "group": "apps",
