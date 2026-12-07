@@ -224,6 +224,8 @@ object Bridge {
         else -> v.toString().take(2000)
     }
 
+    private fun outbox(context: Context) = Outbox(File(context.filesDir, "bridge-outbox"))
+
     /** The jobs done before (so each runs once, even after the app restarts). */
     private fun doneFile(context: Context) = File(context.filesDir, "bridge-done.txt")
 
@@ -236,6 +238,14 @@ object Bridge {
                 status.value = "Off"
                 delay(2000)
                 continue
+            }
+            // results that couldn't be sent before (offline), oldest first
+            val box = outbox(context)
+            box.next()?.let { (file, text) ->
+                status.value = "Sending the results"
+                val code = runCatching { TruckLog.send(text, version, "bridge results") }
+                if (code.isSuccess) box.sent(file)
+                TruckLog.log("bridge results: ${code.getOrElse { "not sent yet (${it.message}); trying again" }}")
             }
             status.value = "Waiting for Claude's next job"
             val got = runCatching { fetchJobs() }
@@ -266,10 +276,8 @@ object Bridge {
                 runCatching { doneFile(context).writeText(done.joinToString("\n")) }
                 if (results.isNotEmpty()) {
                     runCatching { doneFile(context).writeText(done.joinToString("\n")) }
-                    status.value = "Sending the results"
-                    val text = "Hearth logs · bridge · Hearth Truck $version (truck)\n" + results
-                    val code = runCatching { TruckLog.send(text, version, "bridge results") }.getOrElse { "not sent: ${it.message}" }
-                    TruckLog.log("bridge results: $code")
+                    // kept until they're sent: results made while offline go out once it's back online
+                    outbox(context).add("Hearth logs · bridge · Hearth Truck $version (truck)\n" + results)
                 }
             }
             delay(5000)

@@ -402,4 +402,21 @@ class LatestFileTest {
         val done = m.idle(61_000 + 6 * 60_000)!!
         assertEquals(1.0, done.miles, 0.05)
     }
+
+    // Bridge results made while offline are kept and sent oldest first (the owner's lost CloudSIM results, Dec 6).
+    @Test
+    fun bridgeResultsWaitUntilSent() {
+        val dir = java.nio.file.Files.createTempDirectory("outbox").toFile()
+        val box = dev.hearthos.truck.bridge.Outbox(dir)
+        assertNull(box.next())
+        box.add("first"); Thread.sleep(5); box.add("second")
+        val (f, text) = box.next()!!
+        assertEquals("first", text)
+        // not sent (offline): still there next time
+        assertEquals("first", box.next()!!.second)
+        box.sent(f)
+        assertEquals("second", box.next()!!.second)
+        repeat(25) { box.add("x$it"); Thread.sleep(2) }
+        assertEquals(20, box.size)
+    }
 }
