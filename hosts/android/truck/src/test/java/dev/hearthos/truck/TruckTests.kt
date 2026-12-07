@@ -479,4 +479,15 @@ class LatestFileTest {
         assertTrue(b.shouldRun("p1", "adb", setOf(old), true, new)) // same name, new command: runs
         assertFalse(b.shouldRun("p1", "adb", setOf("p1"), true, new)) // done lists from before keep their jobs done
     }
+
+    @Test fun cloudSimMessages() {
+        // the owner, Dec 6: keep the cloud SIM on with Wi-Fi; the service takes uc_msg_api protobuf messages
+        val C = dev.hearthos.truck.data.CloudSim
+        val m = C.keepOnWithWifi(true)
+        // msg_id 1004, token 2, config (field 2004) { key 3, value "1" }
+        assertEquals("08ec071002a27d050803120131", C.hex(m))
+        assertEquals("1=1004 2=2 2004={1=3 2=\"1\"}", C.describe(m))
+        assertEquals("1=1006 2=2", C.describe(C.message(C.REQ_UI_CONFIG)))
+        assertEquals(C.hex(m), C.hex(C.unhex(C.hex(m))))
+    }
 }

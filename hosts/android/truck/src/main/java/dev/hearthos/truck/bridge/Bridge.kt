@@ -176,6 +176,15 @@ object Bridge {
                 val i = context.packageManager.getLaunchIntentForPackage(j.optString("package")) ?: Intent(j.optString("action")).also { a -> j.optString("package").takeIf { it.isNotEmpty() }?.let { a.setPackage(it) } }
                 context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "opened"
             }.getOrElse { "couldn't open: ${it.message}" }
+            // talk to the stereo's cloud SIM service: "keep": true/false, "query": true, or raw "send": ["hex", …]
+            "cloudsim" -> {
+                val C = dev.hearthos.truck.data.CloudSim
+                val msgs = mutableListOf<ByteArray>()
+                if (j.has("keep")) msgs.add(C.keepOnWithWifi(j.optBoolean("keep")))
+                if (j.optBoolean("query")) { msgs.add(C.message(C.REQ_UI_CONFIG)); msgs.add(C.message(C.REQ_CLOUD_CARD_STATE)) }
+                j.optJSONArray("send")?.let { a -> for (k in 0 until a.length()) runCatching { msgs.add(C.unhex(a.getString(k))) } }
+                C.talk(context, msgs, j.optLong("wait", 6))
+            }
             "service" -> dev.hearthos.truck.data.HeadUnit.report(context)
             "say" -> { addChat(context, true, j.optString("text")); "said" }
             "listen" -> listen(context, j.optJSONArray("actions"), j.optLong("seconds", 10))
