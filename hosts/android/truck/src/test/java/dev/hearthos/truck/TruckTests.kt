@@ -21,6 +21,7 @@ import dev.hearthos.truck.update.sumFor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -378,4 +379,27 @@ class LatestFileTest {
         assertEquals("Grille shutters not working right", Obd.meaning("P059F").what)
     }
 
+
+    // A fill-up is spotted when the fuel jumps while parked; sloshing and driving don't count.
+    @Test
+    fun fillUpsAreSpotted() {
+        val d = dev.hearthos.truck.data.FillUpDetector()
+        var t = 0L
+        // driving, the gauge sloshing 30–34 %
+        for (k in 0 until 20) { assertNull(d.step(t, 30.0 + (k % 3) * 2, 55.0)); t += 30_000 }
+        // parked at the pump, filling to 95 %
+        for (k in 0 until 4) { assertNull(d.step(t, 31.0, 0.0)); t += 30_000 }
+        var got: Double? = null
+        for (k in 0 until 6) { got = got ?: d.step(t, 95.0, 0.0); t += 30_000 }
+        assertNotNull(got)
+        assertTrue(got!! > 50)
+        // not twice for the same fill-up
+        assertNull(d.step(t, 96.0, 0.0))
+        // a trip ends five minutes after nothing comes in
+        val m = dev.hearthos.truck.data.TripMeter()
+        for (k in 0..6) m.step(1_000L + k * 10_000, 60.0, 2.0)
+        assertNull(m.idle(61_000 + 4 * 60_000))
+        val done = m.idle(61_000 + 6 * 60_000)!!
+        assertEquals(1.0, done.miles, 0.05)
+    }
 }

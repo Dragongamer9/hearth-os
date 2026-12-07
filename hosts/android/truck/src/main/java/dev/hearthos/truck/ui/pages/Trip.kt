@@ -18,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import dev.hearthos.truck.ui.Words
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +53,8 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
     val l = LocalLook.current
     val trips by app.logbook.trips.collectAsState()
     val fills by app.logbook.fillUps.collectAsState()
+    var pricing by remember { mutableStateOf<Long?>(null) }
+    var price by remember { mutableStateOf("") }
     val r by TruckData.readings.collectAsState()
     var which by remember { mutableStateOf(0) }
     var adding by remember { mutableStateOf(false) }
@@ -98,8 +102,21 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
                 Pill("Save it", ember = true, enabled = ok) { app.logbook.addFillUp(FillUp(System.currentTimeMillis(), gal.toDouble(), dollars.toDouble(), r.odometerMi)); adding = false }
             }
             val fmt = SimpleDateFormat("MMM d", Locale.US)
-            if (fills.isEmpty() && !adding) Label("None yet: add one at the pump.", l.soft)
-            fills.takeLast(3).reversed().forEach { f -> Pair2("${fmt.format(Date(f.at))} · ${n1(f.gallons)} gal", "$%.2f".format(f.dollars)) }
+            if (fills.isEmpty() && !adding) Label("None yet. With the OBD-II adapter connected, a fill-up saves by itself when the fuel jumps while parked; or add one here.", l.soft)
+            fills.takeLast(5).reversed().forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Words("${fmt.format(Date(f.at))} · ${n1(f.gallons)} gal" + (f.odometerMi?.let { " · %,d mi".format(it.toInt()) } ?: ""), 14.sp)
+                        if (f.auto) Label("Saved by itself (the fuel went up while parked)", l.soft, 12.sp)
+                    }
+                    if (f.dollars > 0) Words("$%.2f".format(f.dollars), 14.sp)
+                    else Pill(if (pricing == f.at) "Close" else "Add price") { pricing = if (pricing == f.at) null else f.at; price = "" }
+                }
+                if (pricing == f.at) Cols(8) {
+                    OutlinedTextField(price, { price = it }, label = { Text("Dollars") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    Pill("Save", ember = true, enabled = price.toDoubleOrNull() != null) { app.logbook.setFillUpPrice(f.at, price.toDouble()); pricing = null }
+                }
+            }
         }
         val monthStart = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
         val month = sum(trips.filter { it.start >= monthStart })

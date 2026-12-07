@@ -20,7 +20,8 @@ data class Trip(
     val minutes: Long get() = (end - start) / 60_000
 }
 
-data class FillUp(val at: Long, val gallons: Double, val dollars: Double, val odometerMi: Double?)
+/** A fill-up. `auto`: Hearth Truck saw the fuel level jump while parked and saved it (dollars 0 until he adds the price). */
+data class FillUp(val at: Long, val gallons: Double, val dollars: Double, val odometerMi: Double?, val auto: Boolean = false, val place: Pair<Double, Double>? = null)
 
 /** A reminder by miles (oil, rotation, filters…) and when it was last done. */
 data class Upkeep(val name: String, val everyMi: Double, val lastMi: Double?, val lastAt: Long? = null, val note: String = "")
@@ -52,7 +53,7 @@ class Logbook(dir: File) {
 
     init {
         load(tripsFile, "trips") { a -> trips.value = (0 until a.length()).map { tripFrom(a.getJSONObject(it)) } }
-        load(fillFile, "fillups") { a -> fillUps.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> FillUp(j.getLong("at"), j.getDouble("gallons"), j.getDouble("dollars"), j.optDouble("odometerMi").takeIf { d -> !d.isNaN() }) } } }
+        load(fillFile, "fillups") { a -> fillUps.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> FillUp(j.getLong("at"), j.getDouble("gallons"), j.getDouble("dollars"), j.optDouble("odometerMi").takeIf { d -> !d.isNaN() }, j.optBoolean("auto"), j.optJSONArray("place")?.let { q -> q.getDouble(0) to q.getDouble(1) }) } } }
         load(upkeepFile, "upkeep") { a -> upkeep.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> Upkeep(j.getString("name"), j.getDouble("everyMi"), j.optDouble("lastMi").takeIf { d -> !d.isNaN() }, j.optLong("lastAt").takeIf { t -> t > 0 }, j.optString("note")) } } }
         load(trailerFile, "trailers") { a -> trailers.value = (0 until a.length()).map { a.getJSONObject(it).let { j -> Trailer(j.getString("name"), j.getInt("pounds"), j.getInt("feet"), j.optDouble("warnTransF", 220.0), j.optLong("lastUsed").takeIf { t -> t > 0 }) } } }
         (trailerFile.load() as? SafeFile.Loaded.Good)?.json?.optString("active")?.let { activeTrailer.value = it }
@@ -82,9 +83,13 @@ class Logbook(dir: File) {
         return tripsFile.save(JSONObject().put("trips", a)).onSuccess { trips.value = list }
     }
 
-    fun addFillUp(f: FillUp): Result<Unit> {
-        val list = fillUps.value + f
-        val a = JSONArray(); list.forEach { x -> a.put(JSONObject().put("at", x.at).put("gallons", x.gallons).put("dollars", x.dollars).apply { x.odometerMi?.let { put("odometerMi", it) } }) }
+    fun addFillUp(f: FillUp): Result<Unit> = saveFillUps(fillUps.value + f)
+
+    /** Adds the price to a fill-up (one Hearth Truck saved by itself). */
+    fun setFillUpPrice(at: Long, dollars: Double): Result<Unit> = saveFillUps(fillUps.value.map { if (it.at == at) it.copy(dollars = dollars) else it })
+
+    private fun saveFillUps(list: List<FillUp>): Result<Unit> {
+        val a = JSONArray(); list.forEach { x -> a.put(JSONObject().put("at", x.at).put("gallons", x.gallons).put("dollars", x.dollars).put("auto", x.auto).apply { x.odometerMi?.let { put("odometerMi", it) }; x.place?.let { (la, lo) -> put("place", JSONArray().put(la).put(lo)) } }) }
         return fillFile.save(JSONObject().put("fillups", a)).onSuccess { fillUps.value = list }
     }
 
@@ -144,7 +149,43 @@ class TripMeter {
 
     fun current(): Trip = Trip(start, last, miles, gallons, path = path.toList())
 
+    /** Checked every minute: the trip that ended (nothing for five minutes), saved now instead of when the next drive starts. */
+    fun idle(now: Long): Trip? {
+        if (last == 0L || now - last <= 5 * 60_000) return null
+        val done = current()
+        reset()
+        return done.takeIf { it.miles > 0.1 }
+    }
+
     private fun reset() {
         miles = 0.0; gallons = 0.0; start = 0; last = 0; path.clear()
+    }
+}
+
+
+/**
+ * Spots a fill-up: the fuel level (OBD-II, %) jumping up by 8 points or more while parked (under 3 mph). The gauge
+ * sloshes, so once the last five readings agree it compares their average with the lowest of the last 20 minutes, and saves at
+ * most one fill-up every 30 minutes. Gives back the points added.
+ */
+class FillUpDetector {
+    private val seen = ArrayDeque<Pair<Long, Double>>()
+    private var lastFill = 0L
+
+    fun step(at: Long, fuelPct: Double?, speedMph: Double?): Double? {
+        if (fuelPct == null) return null
+        seen.addLast(at to fuelPct)
+        while (seen.isNotEmpty() && at - seen.first().first > 20 * 60_000) seen.removeFirst()
+        if ((speedMph ?: 0.0) > 3 || at - lastFill < 30 * 60_000) return null
+        val last5 = seen.toList().takeLast(5).map { it.second }
+        // wait until the gauge has settled (the last five within 3 points), so it's the whole fill-up
+        if (last5.size < 5 || last5.max() - last5.min() > 3) return null
+        val now = last5.average()
+        val low = seen.filter { at - it.first > 60_000 }.minOfOrNull { it.second } ?: return null
+        val added = now - low
+        if (added < 8) return null
+        lastFill = at
+        seen.clear()
+        return added
     }
 }

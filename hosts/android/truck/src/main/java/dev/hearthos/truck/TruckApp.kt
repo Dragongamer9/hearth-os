@@ -58,6 +58,8 @@ class TruckApp : Application() {
     lateinit var recorder: Recorder
     lateinit var laptop: dev.hearthos.truck.stream.Laptop
     val meter = TripMeter()
+    /** Spots a fill-up from the fuel level (see FillUpDetector). */
+    val fills = dev.hearthos.truck.data.FillUpDetector()
     val canFound = MutableStateFlow<CanProbe.Found?>(null)
     val codes = MutableStateFlow<List<String>?>(null)
     val codesReadAt = MutableStateFlow(0L)
@@ -130,11 +132,25 @@ class TruckApp : Application() {
             TruckData.readings.collect { r ->
                 if (!r.hasAnything) return@collect
                 dev.hearthos.truck.data.TruckHistory.sample(r)
-                meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value)?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
+                // a fill-up, saved by itself when the fuel jumps while parked (fuel comes from the OBD-II adapter)
+                fills.step(r.updatedAt, r.fuelPct, r.speedMph)?.let { pct ->
+                    val gal = pct / 100 * settings.value.value.tankGal
+                    logbook.addFillUp(dev.hearthos.truck.data.FillUp(r.updatedAt, gal, 0.0, r.odometerMi, auto = true, place = place.value))
+                    dev.hearthos.truck.data.TruckLog.log("fill-up saved by itself: %.1f gal".format(gal))
+                    if (settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
+                }
+                synchronized(meter) { meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
                 val s = settings.value.value
                 val now = warnings(r, s, logbook.activeTrailer.value.isNotEmpty())
                 if (s.speakWarnings) now.filter { it.key !in spoken }.forEach { say(it.title) }
                 spoken.retainAll(now.map { it.key }.toSet()); spoken.addAll(now.map { it.key })
+            }
+        }
+        // a trip is saved five minutes after the truck stops sending (not only when the next drive starts)
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                synchronized(meter) { meter.idle(System.currentTimeMillis()) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
             }
         }
         startGps()
