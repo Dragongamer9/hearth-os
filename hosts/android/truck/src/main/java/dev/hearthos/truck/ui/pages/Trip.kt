@@ -108,7 +108,7 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
             }
             val fmt = SimpleDateFormat("MMM d", Locale.US)
             if (fills.isEmpty() && !adding) Label("None yet. With the OBD-II adapter connected, a fill-up saves by itself when the fuel jumps while parked; or add one here.", l.soft)
-            fills.takeLast(5).reversed().forEach { f ->
+            fills.takeLast(3).reversed().forEach { f ->  // the last three (board 4: fits without scrolling)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Words("${fmt.format(Date(f.at))} · ${n1(f.gallons)} gal" + (f.odometerMi?.let { " · %,d mi".format(it.toInt()) } ?: ""), 14.sp)

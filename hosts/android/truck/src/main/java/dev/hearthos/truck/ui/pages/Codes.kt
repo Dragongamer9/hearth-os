@@ -62,7 +62,20 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
         }
     }
     dev.hearthos.truck.ui.FitPage(10) {
-        if (l.fx != null) dev.hearthos.truck.ui.CodeRadar(codes?.size)
+        // the code radar and readiness side by side (docs/mockups/hearth-truck-fit, board 3)
+        if (l.fx != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            dev.hearthos.truck.ui.CodeRadar(codes?.size, Modifier.weight(1f))
+            val rd = extras?.first
+            Card(Modifier.weight(1f)) {
+                Words("Emissions readiness", 15.sp, weight = FontWeight.Medium)
+                if (rd == null) Label(if (connected) "Read the codes to see it" else "Needs the OBD-II adapter", l.soft, 13.sp)
+                else {
+                    Label(if (rd.notDone.isEmpty()) "Would pass" else "${rd.notDone.size} not done yet", if (rd.notDone.isEmpty()) l.good else l.warn, 13.sp)
+                    (rd.done.map { it to true } + rd.notDone.map { it to false }).forEach { (n, ok) -> Words((if (ok) "✓ " else "○ ") + n, 13.sp, color = if (ok) l.good else l.warn) }
+                    Label("Check engine light " + if (rd.lightOn) "on" else "off", if (rd.lightOn) l.warn else l.good, 13.sp)
+                }
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(when { codes == null -> l.muted; codes!!.isEmpty() -> l.good; else -> l.warn })
@@ -92,7 +105,7 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
         }
-        extras?.first?.let { rd ->
+        extras?.first?.takeIf { l.fx == null }?.let { rd ->
             Card(Modifier.fillMaxWidth()) {
                 Words("Emissions readiness", 15.sp, weight = FontWeight.Medium)
                 Label(if (rd.notDone.isEmpty()) "All tests done: it would pass an emissions check" else "${rd.notDone.size} test${if (rd.notDone.size == 1) "" else "s"} not done yet: drive normally for a few days (after clearing codes or a battery change)", if (rd.notDone.isEmpty()) l.good else l.warn)

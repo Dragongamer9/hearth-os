@@ -25,14 +25,14 @@ Release: next
 - [x] Towing and Upkeep as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "Pill(\"Towing\", modifier = Modifier.weight(1f))"
 
 ## Board 3: Health check
-- [ ] The code radar and readiness side by side
-- [ ] The VIN on one line
+- [x] The code radar and readiness side by side — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "the code radar and readiness side by side"
+- [x] The VIN on one line — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "Pair2(\"VIN\", it)"
 - [ ] Read again, Copy for the shop, Clear codes… in one row
 
 ## Board 4: Trip & fuel
 - [ ] This trip, this month and range in one row
-- [ ] The last three fill-ups, each with Total / Per gallon
-- [ ] Trips on the map and Recordings as one-line links
+- [x] The last three fill-ups, each with Total / Per gallon — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "fills.takeLast(3)"
+- [x] Trips on the map and Recordings as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "Pill(\"Trips on the map\""
 
 ## Board 5: Maps
 - [ ] The next turn under the map
