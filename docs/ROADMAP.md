@@ -14,6 +14,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   small launcher in the home folder that finds the Mantel in use (the Store's copy or the built-in one), and every run
   of hearth-remote-desktop fixes an old rule and starts Sunshine again if Use this PC from anywhere is on. Tests in
   `test_hearth_remote_desktop.py`. Ships as a Mantel Store update (needs testing on a device).
+- [ ] The Hearth network (the owner, Dec 5: "is there a way we can make our own version and intigrate it into Hearth
+  Link?"): a private address (10.77) and a `.hearth` name for each of your own devices, over Hearth Link, with its
+  own section in Settings (docs/mockups/checklists/hearth-network.md: 20 parts built, 3 open: Hearth Files › Network
+  by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
+  (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
+  shared folders, the phone).
+- [x] PC Remote Play writes each step and a failure's step and reason into Hearth's log, so Send logs says why (the
+  owner, Dec 7). First step of "when I click something it needs to happen immediately": every app, worst first.
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl
