@@ -457,4 +457,15 @@ class LatestFileTest {
         assertNull(dev.hearthos.truck.data.NavListener.turnFrom("Location sharing is on", "Tap to manage", "Google Maps"))
         assertTrue(dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings(speedMph = 58.0), n).endsWith("Turn right onto Hwy 30 · 0.4 mi"))
     }
+
+    // A job not done yet always runs while the Bridge is on, however often the same list is seen (Dec 6's skipped jobs).
+    @Test
+    fun bridgeRunsEveryUndoneJob() {
+        val b = dev.hearthos.truck.bridge.Bridge
+        assertTrue(b.shouldRun("g3", "adb", setOf("g1", "g2"), true))
+        assertTrue(b.shouldRun("g3", "adb", setOf("g1", "g2"), true)) // the same list again: still runs
+        assertFalse(b.shouldRun("g2", "adb", setOf("g1", "g2"), true))
+        assertFalse(b.shouldRun("g3", "adb", emptySet(), false))
+        assertTrue(b.shouldRun("s9", "say", emptySet(), false))
+    }
 }

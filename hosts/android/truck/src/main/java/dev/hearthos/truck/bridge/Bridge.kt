@@ -73,8 +73,14 @@ object Bridge {
     val status = MutableStateFlow("Off")
     val recent = MutableStateFlow<List<String>>(emptyList())
 
-    private var lastJobs: String? = null
+    /**
+     * Whether a job runs now: not done before, and the Bridge on (Claude's chat answers come through either way).
+     * Seeing the same job list twice never stops an undone job (the owner's stereo saw new jobs and skipped them, Dec 6).
+     */
+    fun shouldRun(id: String, kind: String, done: Set<String>, on: Boolean): Boolean = id.isNotEmpty() && id !in done && (on || kind == "say")
     private var lastSeen = ""
+    /** Jobs already said to be waiting (said once in the log). */
+    private val skipped = mutableSetOf<String>()
 
     /** The jobs file, when it changed (GitHub doesn't count unchanged answers against its limit). */
     fun fetchJobs(): JSONArray? {
@@ -96,7 +102,8 @@ object Bridge {
             if (seen.substringBefore(", age") != lastSeen.substringBefore(", age")) { lastSeen = seen; TruckLog.log("bridge fetch: $seen") }
             return when (code) {
                 403, 429 -> throw IllegalStateException("GitHub says to slow down")
-                200 -> if (text == lastJobs) null else { lastJobs = text; JSONObject(text).optJSONArray("jobs") }
+                // every check looks at every job; the done list (not "same file as last time") decides what runs
+                200 -> JSONObject(text).optJSONArray("jobs")
                 else -> null
             }
         } finally {
@@ -271,7 +278,10 @@ object Bridge {
                     val id = j.optString("id")
                     if (id.isEmpty() || id in done) continue
                     // with Bridge off, only Claude's answers in the chat come through
-                    if (!on() && j.optString("do") != "say") continue
+                    if (!shouldRun(id, j.optString("do"), done, on())) {
+                        if (skipped.add(id)) TruckLog.log("bridge job $id waits: the Bridge is off")
+                        continue
+                    }
                     val what = "${j.optString("do")} ${j.optString("cmd", j.optString("label", j.optString("key", "")))}".trim()
                     status.value = "Claude is doing: $what"
                     recent.value = (listOf(what) + recent.value).take(8)
