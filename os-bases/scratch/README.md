@@ -1,5 +1,13 @@
 # Hearth from scratch (test branch only)
 
+> **Archived for the moment (the owner, Dec 7, 2026: "Archive hearth from scratch for the moment").** Nothing here is
+> built or worked on until he says so. Where it stood: glibc toolchain (GCC 13.3, glibc 2.39), Mesa 25.3.2 with AMD,
+> Intel and Nvidia (NVK) drivers, Firehold and Mantel in Rust, A/B updates, and a USB image that started and ran on
+> his laptop (fast; the touchpad and apps were missing, both fixed in the last commit's build). Why it's parked: he
+> wants a base that plays his games and Fortnite, and Fortnite's anti-cheat needs a kernel and boot chain Epic
+> recognizes (this has its own). The games edition is Hearth on CachyOS. The build runs only by hand now
+> (Actions › Hearth from scratch › Run workflow).
+
 The owner, Nov 29, 2026: "Let's do it, obviously would be on a test branch until it's been perfected."
 
 A Hearth base built from source by us instead of on Debian, on the Linux kernel (the owner, Nov 29: "let's go back

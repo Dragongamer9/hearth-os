@@ -3,10 +3,8 @@
 # reaches HEARTH-BOOT-OK. Free GitHub machines only.
 name: Hearth from scratch
 
+# Archived for the moment (the owner, Dec 7, 2026): by hand only, no build on a push.
 on:
-  push:
-    branches: [test/from-scratch]
-    paths: ["os-bases/scratch/**", ".github/workflows/scratch-base.yml", "hosts/firehold-comp/**", "hosts/mantel-rs/**", "hosts/hearth-ui/**", "hosts/hearth-layout/**", "hosts/hearth-files-rs/**", "os/branding/hearth-logo.svg"]
   workflow_dispatch:
 
 permissions:
