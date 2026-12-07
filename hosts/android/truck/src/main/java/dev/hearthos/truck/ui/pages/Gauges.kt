@@ -146,6 +146,12 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
     val codes by app.codes.collectAsState()
     val warns = warnings(r, s, trailer.isNotEmpty())
     var dismissed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(setOf<String>()) }
+    if (l.fx != null) {
+        dev.hearthos.truck.ui.FutureDrive(app, s.warnCoolantF, s.warnTransF, s.warnOilPsi, s.tankGal, trailer.isNotEmpty()) {
+            warns.firstOrNull { it.key !in dismissed }?.let { w -> WarningBanner(w) { dismissed = dismissed + w.key } }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         warns.firstOrNull { it.key !in dismissed }?.let { w -> WarningBanner(w) { dismissed = dismissed + w.key } }
         Cols {

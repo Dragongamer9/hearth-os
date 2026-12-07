@@ -43,7 +43,7 @@ fun Card(modifier: Modifier = Modifier, border: Color? = null, fill: Color? = nu
     val l = LocalLook.current
     val shape = cardShape()
     Column(
-        modifier.clip(shape).background(fill ?: l.panel).border(1.dp, border ?: l.line.copy(alpha = 0.6f), shape).padding(pad.dp),
+        modifier.clip(shape).background(fill ?: l.fx?.glass ?: l.panel).border(1.dp, border ?: l.fx?.edge ?: l.line.copy(alpha = 0.6f), shape).padding(pad.dp),
         content = content,
     )
 }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import dev.hearthos.truck.ui.futureBackground
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,7 +87,7 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
     val back: Page? = if (page in TABS || page == Page.FirstStart || page == Page.Home) null else page.tab ?: Page.Settings
     BackHandler(enabled = back != null) { back?.let { page = it } }
     CompositionLocalProvider(LocalLook provides look) {
-        Column(Modifier.fillMaxSize().background(look.bg).systemBarsPadding()) {
+        Column((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
             // The top: the flame, the page's name and what it's about, where the truck's data comes from, the time.
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (back != null) {
@@ -124,7 +126,9 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
                 }
             }
             if (page.showsTabs) {
-                Row(Modifier.fillMaxWidth().background(look.bg2).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                val dock = if (look.fx != null) Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(look.radius.dp)).background(look.fx.glass).border(1.dp, look.fx.edge, RoundedCornerShape(look.radius.dp)).padding(horizontal = 12.dp, vertical = 10.dp)
+                    else Modifier.fillMaxWidth().background(look.bg2).padding(horizontal = 12.dp, vertical = 10.dp)
+                Row(dock, horizontalArrangement = Arrangement.SpaceAround) {
                     for (t in TABS) {
                         val on = t == page || t == page.tab
                         Column(

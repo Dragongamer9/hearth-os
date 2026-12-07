@@ -129,6 +129,7 @@ class TruckApp : Application() {
         scope.launch {
             TruckData.readings.collect { r ->
                 if (!r.hasAnything) return@collect
+                dev.hearthos.truck.data.TruckHistory.sample(r)
                 meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value)?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
                 val s = settings.value.value
                 val now = warnings(r, s, logbook.activeTrailer.value.isNotEmpty())

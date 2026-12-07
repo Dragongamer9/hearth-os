@@ -100,3 +100,17 @@ val READING_NAMES = listOf(
     "speed" to "Speed", "rpm" to "Engine rpm", "coolant" to "Coolant", "trans" to "Transmission temp",
     "oil" to "Oil pressure", "battery" to "Battery", "fuel" to "Fuel", "doors" to "Doors", "tires" to "Tires",
 )
+
+/** The last few minutes of the readings the Drive screen draws lines for (a sample every 5 s, the last 60). */
+object TruckHistory {
+    private val state = MutableStateFlow<Map<String, List<Double>>>(emptyMap())
+    val points: StateFlow<Map<String, List<Double>>> = state.asStateFlow()
+    private var lastAt = 0L
+
+    fun sample(r: Readings, now: Long = System.currentTimeMillis()) {
+        if (now - lastAt < 5_000) return
+        lastAt = now
+        val add = mapOf("coolant" to r.coolantF, "trans" to r.transF, "oil" to r.oilPsi)
+        state.update { m -> m + add.mapNotNull { (k, v) -> v?.let { k to ((m[k].orEmpty() + it).takeLast(60)) } } }
+    }
+}

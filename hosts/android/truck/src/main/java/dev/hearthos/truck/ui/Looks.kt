@@ -14,10 +14,51 @@ data class Look(
     val text: Color, val muted: Color, val danger: Color, val ember: Color, val flame: Color, val ink: Color,
     val radius: Int = 16,
     val chamfer: Boolean = false,
+    /** The futuristic looks (docs/mockups/hearth-truck-future): glow, glass and their own Drive screen. */
+    val fx: Fx? = null,
 ) {
     val soft: Color get() = Color((muted.red + text.red) / 2f, (muted.green + text.green) / 2f, (muted.blue + text.blue) / 2f)
-    val good: Color get() = Color(0xFF7FD69B)
-    val warn: Color get() = Color(0xFFF0C06A)
+    val good: Color get() = fx?.good ?: Color(0xFF7FD69B)
+    val warn: Color get() = fx?.warn ?: Color(0xFFF0C06A)
+}
+
+/**
+ * A futuristic look's extras: the speed ring's light (glow → glow2), the RPM ring (rpmA → rpmB), the dim tracks and
+ * ticks, the background (top, middle, bottom and a halo behind the dial), glass cards, and touches of its own: a grid,
+ * a synthwave floor, carbon fiber, monospace HUD numbers, italic racing numbers.
+ */
+data class Fx(
+    val glow: Color, val glow2: Color, val rpmA: Color, val rpmB: Color,
+    val good: Color, val warn: Color, val track: Color, val tick: Color,
+    val bgTop: Color, val bgMid: Color, val bgBot: Color, val halo: Color,
+    val glass: Color, val edge: Color, val grid: Color? = null,
+    val synthFloor: Boolean = false, val carbon: Boolean = false, val mono: Boolean = false, val italic: Boolean = false,
+    val light: Boolean = false,
+)
+
+private fun a(hex: String, alpha: Float) = c(hex).copy(alpha = alpha)
+
+private fun future(id: String, label: String, text: String, muted: String, fx: Fx, radius: Int = 22) = Look(
+    id, label, fx.bgBot, fx.bgMid, fx.glass, fx.glass, fx.track, fx.edge, c(text), c(muted), c("#ff5d7a"), fx.glow, fx.glow2,
+    if (fx.light) c("#ffffff") else c("#02040c"), radius = radius, fx = fx,
+)
+
+/** The six futuristic looks, in the mockups' order (boards 1 and 6–10). */
+val FUTURE_LOOKS: List<Look> by lazy {
+    listOf(
+        future("aurora", "Aurora", "#eaf2ff", "#7d8ac4", Fx(c("#2fb7ff"), c("#6fe8ff"), c("#9b8cff"), c("#ff5d7a"), c("#5cf2b0"), c("#ff8a3d"),
+            a("#6fe8ff", .10f), a("#a0beff", .35f), c("#0a1030"), c("#070b22"), c("#050818"), a("#3c5aff", .30f), a("#8296ff", .09f), a("#8caaff", .22f), a("#6fe8ff", .05f))),
+        future("daylight", "Daylight glass", "#0b1b3f", "#6b789c", Fx(c("#00b3c7"), c("#0a7cff"), c("#6a4cff"), c("#ff3b5c"), c("#00a86b"), c("#e0731f"),
+            a("#0a3ca0", .10f), a("#142a5a", .30f), c("#e6eefc"), c("#d3e0f6"), c("#b9cbee"), a("#ffffff", .9f), a("#ffffff", .60f), a("#284688", .18f), a("#0a3ca0", .06f), light = true)),
+        future("synth", "Synth horizon", "#fff1fb", "#a77fd0", Fx(c("#ff9a3c"), c("#ff4fd8"), c("#7a5cff"), c("#ffe14d"), c("#3dffd0"), c("#ffb000"),
+            a("#ff4fd8", .12f), a("#ffb4f0", .30f), c("#1a0633"), c("#3a0a4f"), c("#12031f"), a("#ff50c8", .25f), a("#782aa0", .22f), a("#ff78e6", .28f), synthFloor = true)),
+        future("carbon", "Carbon & ember", "#ffffff", "#a8968a", Fx(c("#ffb347"), c("#ff7a1a"), c("#ffd2a1"), c("#ff2d2d"), c("#7dff9a"), c("#ff7a1a"),
+            a("#ff7a1a", .12f), a("#ffdcbe", .25f), c("#161616"), c("#121212"), c("#0c0c0c"), a("#ff6e1e", .16f), a("#28201a", .75f), a("#ff9650", .22f), carbon = true, italic = true), radius = 12),
+        future("hud", "Night HUD", "#c8ffd9", "#3f8f5c", Fx(c("#21c86a"), c("#39ff8a"), c("#ffb000"), c("#ff4d3d"), c("#39ff8a"), c("#ffb000"),
+            a("#39ff8a", .10f), a("#39ff8a", .35f), c("#03100a"), c("#020a05"), c("#010603"), a("#145028", .35f), a("#001e0c", .35f), a("#39ff8a", .35f), mono = true), radius = 4),
+        future("chrome", "Liquid chrome", "#f4f7ff", "#9aa3c6", Fx(c("#52e0ff"), c("#7b8cff"), c("#ff8ad8"), c("#ff5d7a"), c("#2bd9a0"), c("#ff9a5c"),
+            a("#dce6ff", .14f), a("#e6ebff", .35f), c("#3a3f6e"), c("#4a4f8a"), c("#2a2f55"), a("#b4a0ff", .30f), a("#ffffff", .14f), a("#e6ebff", .35f)), radius = 30),
+    )
 }
 
 private fun c(hex: String) = Color(android.graphics.Color.parseColor(hex))
@@ -26,7 +67,7 @@ private fun black(id: String, label: String, ember: String, flame: String) = Loo
     c("#f2f2f2"), c("#a3a3a3"), c("#ff5d5d"), c(ember), c(flame), c("#000000"), radius = 10)
 
 val LOOKS: List<Look> by lazy {
-    listOf(
+    FUTURE_LOOKS + listOf(
         Look("hearth", "Hearth", c("#0f0b09"), c("#17110e"), c("#1c1512"), c("#261d18"), c("#33271f"), c("#3b2e26"), c("#f4ece3"), c("#a69484"), c("#ff5d5d"), c("#ff8a3d"), c("#ffd166"), c("#2a1206"), radius = 16),
         Look("cabin", "Cabin", c("#130c08"), c("#1b120c"), c("#24170f"), c("#2f1f14"), c("#3d2819"), c("#4a321f"), c("#f6e8d6"), c("#b49a7e"), c("#ff6a5a"), c("#ff9440"), c("#ffc46b"), c("#2a1206"), radius = 12),
         Look("steam", "Steam-style", c("#171a21"), c("#1b2838"), c("#1e2633"), c("#24303f"), c("#2a475e"), c("#32404f"), c("#dce5ed"), c("#8f98a0"), c("#e5484d"), c("#1a9fff"), c("#66c0f4"), c("#06121d"), radius = 4),
@@ -41,6 +82,6 @@ val LOOKS: List<Look> by lazy {
     )
 }
 
-fun lookFor(id: String): Look = LOOKS.firstOrNull { it.id == id } ?: LOOKS.first()
+fun lookFor(id: String): Look = LOOKS.firstOrNull { it.id == id } ?: LOOKS.first { it.id == "hearth" }
 
-val LocalLook = staticCompositionLocalOf { LOOKS.first() }
+val LocalLook = staticCompositionLocalOf { lookFor("hearth") }
