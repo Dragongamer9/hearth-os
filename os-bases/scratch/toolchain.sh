@@ -22,6 +22,9 @@ BINUTILS_VER = 2.44
 MUSL_VER = 1.2.6
 # Kernel headers come from our own kernel's source (cbase.sh), not here.
 LINUX_VER =
+# GNU's own server: the mirror picker (ftpmirror.gnu.org) handed out mirrors whose downloads failed three times
+# running (Dec 7). Every download is still checked against its recorded hash.
+GNU_SITE = https://ftp.gnu.org/gnu
 COMMON_CONFIG += --disable-nls CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
 GCC_CONFIG += --enable-languages=c,c++ --disable-multilib --disable-libsanitizer
 MAK
