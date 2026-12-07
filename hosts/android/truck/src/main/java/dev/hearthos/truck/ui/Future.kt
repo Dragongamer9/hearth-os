@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -267,54 +268,70 @@ fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: 
         !low && v >= warn -> "hot" to fx.warn
         else -> (if (low) "good" else "normal") to fx.good
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val trip = app.meter.current()
+    val codes by app.codes.collectAsState()
+    // the no-scroll layout (docs/mockups/hearth-truck-fit, board 1): everything on one screen, scaled to fit by FitPage
+    FitPage(12) {
         top()
-        // turn signals and the outside temperature
+        // the dial between the turn signals, the outside temperature over it
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val sig = r.turnSignal
-            Text("◀", color = if (sig == "left" || sig == "hazards") fx.good else fx.track, fontSize = 30.sp)
-            Spacer(Modifier.weight(1f))
-            Text(r.outsideF?.let { "${it.roundToInt()} °F outside" } ?: "outside: not read yet", color = l.soft, fontSize = 14.sp)
-            Spacer(Modifier.weight(1f))
-            Text("▶", color = if (sig == "right" || sig == "hazards") fx.good else fx.track, fontSize = 30.sp)
+            Text("◀", color = if (sig == "left" || sig == "hazards") fx.good else fx.track, fontSize = 34.sp)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(r.outsideF?.let { "${it.roundToInt()} °F outside" } ?: "outside: not read yet", color = l.soft, fontSize = 14.sp)
+                SpeedDial(r, towing, Modifier.fillMaxWidth(0.78f), speedFrom) { id -> app.settings.change { copy(speedFrom = id) } }
+            }
+            Text("▶", color = if (sig == "right" || sig == "hazards") fx.good else fx.track, fontSize = 34.sp)
         }
-        SpeedDial(r, towing, Modifier.padding(horizontal = 24.dp), speedFrom) { id -> app.settings.change { copy(speedFrom = id) } }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Glass(Modifier.weight(1f).height(330.dp), pad = 16) {
-                Column {
-                    Text(if (r.doors.isEmpty()) "Your truck · doors not read yet" else if (r.anyDoorOpen) "Your truck · something's open" else "Your truck · all shut", color = if (r.anyDoorOpen) fx.warn else l.soft, fontSize = 13.sp)
-                    TruckTop(r, Modifier.fillMaxSize().padding(top = 8.dp))
+        // coolant, transmission, oil pressure and battery in one row
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FxStat("Coolant", r.coolantF?.roundToInt()?.toString(), "°F", state(r.coolantF, warnCoolant), hist["coolant"].orEmpty(), fx.glow2, Modifier.weight(1f))
+            FxStat("Transmission", r.transF?.roundToInt()?.toString(), "°F", state(r.transF, warnTrans), hist["trans"].orEmpty(), fx.rpmA, Modifier.weight(1f))
+            FxStat("Oil pressure", r.oilPsi?.roundToInt()?.toString(), "psi", state(r.oilPsi, warnOil, low = true), hist["oil"].orEmpty(), fx.good, Modifier.weight(1f))
+            FxStat("Battery", r.batteryV?.let { "%.1f".format(it) }, "V", r.batteryV?.let { if (it >= 13.2) "charging" to fx.good else "not charging" to fx.warn }, emptyList(), fx.glow, Modifier.weight(1f))
+        }
+        // the truck and its doors beside fuel and climate
+        Row(Modifier.fillMaxWidth().height(250.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Glass(Modifier.weight(1.1f).fillMaxHeight(), pad = 14) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TruckTop(r, Modifier.width(150.dp).fillMaxHeight())
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("Your truck", color = l.soft, fontSize = 13.sp)
+                        Text(if (r.doors.isEmpty()) "Doors not read yet" else if (r.anyDoorOpen) "Something's open" else "All shut", color = if (r.anyDoorOpen) fx.warn else l.text, fontSize = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Tires " + listOf(Wheel.FrontLeft, Wheel.FrontRight, Wheel.RearLeft, Wheel.RearRight).joinToString(" / ") { w -> r.tires[w]?.psi?.roundToInt()?.toString() ?: "—" } + " psi", color = l.soft, fontSize = 13.sp)
+                        r.parkRear?.takeIf { p -> p.any { it > 0 } }?.let { Text("Something behind", color = fx.warn, fontSize = 13.sp) }
+                    }
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FxStat("Coolant", r.coolantF?.roundToInt()?.toString(), "°F", state(r.coolantF, warnCoolant), hist["coolant"].orEmpty(), fx.glow2)
-                FxStat("Transmission", r.transF?.roundToInt()?.toString(), "°F", state(r.transF, warnTrans), hist["trans"].orEmpty(), fx.rpmA)
-                FxStat("Oil pressure", r.oilPsi?.roundToInt()?.toString(), "psi", state(r.oilPsi, warnOil, low = true), hist["oil"].orEmpty(), fx.good)
-            }
-        }
-        Glass(Modifier.fillMaxWidth(), pad = 18) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Glass(Modifier.weight(1f).fillMaxHeight(), pad = 16) {
                 Column {
                     Text("Fuel", color = l.soft, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
                         FxNumber(r.fuelPct?.roundToInt()?.toString() ?: "—", 34.sp)
                         Text(r.fuelPct?.let { " % · ${(it / 100 * tankGal).roundToInt()} gal" } ?: " needs the OBD adapter", color = l.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
-                }
-                Box(Modifier.weight(1f).padding(horizontal = 18.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(fx.track)) {
-                    r.fuelPct?.let { Box(Modifier.fillMaxWidth((it / 100).toFloat().coerceIn(0f, 1f)).height(6.dp).background(Brush.horizontalGradient(listOf(fx.glow, fx.glow2)))) }
-                }
-                Column(horizontalAlignment = Alignment.End) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(fx.track)) {
+                        r.fuelPct?.let { Box(Modifier.fillMaxWidth((it / 100).toFloat().coerceIn(0f, 1f)).height(6.dp).background(Brush.horizontalGradient(listOf(fx.glow, fx.glow2)))) }
+                    }
                     val c = r.climate
                     Text(if (c == null) "Climate" else listOfNotNull("Climate", if (c.ac) "A/C" else null, if (c.auto) "Auto" else null).joinToString(" · "), color = l.soft, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        FxNumber(c?.let { if (!it.on) "Off" else it.left.ifBlank { "On" } } ?: "—", 34.sp)
-                        Text(c?.takeIf { it.on }?.let { listOfNotNull(if (it.fan > 0) " fan ${it.fan}" else null, it.blowing.lowercase().ifEmpty { null }).joinToString(" · ") } ?: "", color = l.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        FxNumber(c?.let { if (!it.on) "Off" else it.left.ifBlank { "On" } } ?: "—", 30.sp)
+                        Text(c?.takeIf { it.on }?.let { listOfNotNull(if (it.fan > 0) " fan ${it.fan}" else null, it.blowing.lowercase().ifEmpty { null }).joinToString(" · ") } ?: "", color = l.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
                     }
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
+        // this trip and the codes in one line
+        Glass(Modifier.fillMaxWidth(), pad = 14) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("This trip", color = l.soft, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("%.1f mi".format(trip.miles), color = l.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(trip.mpg?.let { "%.1f mpg".format(it) } ?: "— mpg", color = l.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(when { codes == null -> "Codes not read yet"; codes!!.isEmpty() -> "No trouble codes"; else -> "${codes!!.size} trouble code${if (codes!!.size == 1) "" else "s"}" }, color = when { codes == null -> l.muted; codes!!.isEmpty() -> fx.good; else -> fx.warn }, fontSize = 14.sp)
+            }
+        }
     }
 }
 

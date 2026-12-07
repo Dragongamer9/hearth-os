@@ -71,7 +71,7 @@ fun TruckPage(app: TruckApp, go: (Page) -> Unit) {
     val s by app.settings.value.collectAsState()
     val trailer by app.logbook.activeTrailer.collectAsState()
     fun hex(c: androidx.compose.ui.graphics.Color) = "#%06X".format(0xFFFFFF and c.toArgb())
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    dev.hearthos.truck.ui.FitPage(10) {
         Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(460.dp)) }
         Card(Modifier.fillMaxWidth(), pad = 14) {
             fun open(b: Boolean?) = when (b) { null -> "Not read yet"; true -> "Open"; false -> "Shut" }

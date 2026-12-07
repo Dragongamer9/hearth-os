@@ -69,7 +69,7 @@ fun MapsPage(app: TruckApp, go: (Page) -> Unit) {
     LaunchedEffect(Unit) { while (true) { delay(3000); tick++ } }
     val strip by MapsOverlay.on.collectAsState()
     val canDraw = remember(tick) { Settings.canDrawOverlays(context) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    dev.hearthos.truck.ui.FitPage(10) {
         listOf(
             Triple(MapsApps.GOOGLE, "Google Maps", "Directions, traffic, your saved places"),
             Triple(MapsApps.CARPLAY, "Apple Maps (CarPlay)", "Your iPhone's Apple Maps, through the stereo's CarPlay"),

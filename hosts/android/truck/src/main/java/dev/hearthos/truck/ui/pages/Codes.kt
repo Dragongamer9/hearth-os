@@ -61,7 +61,7 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
             if (got != null) extras = app.obd.readExtras()
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    dev.hearthos.truck.ui.FitPage(10) {
         if (l.fx != null) dev.hearthos.truck.ui.CodeRadar(codes?.size)
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

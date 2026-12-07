@@ -29,6 +29,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 
 /** The card shape of the look (cut corners for Gaming). */
 @Composable
@@ -156,3 +163,34 @@ fun Gap(h: Int = 12) = Spacer(Modifier.height(h.dp))
 
 @Composable
 fun Cols(gap: Int = 12, content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap.dp), content = content)
+
+/**
+ * A page that always fits the screen, no scrolling (the owner, Dec 6: "everything fits on the screens NO scrolling
+ * down to see stuff"; docs/mockups/hearth-truck-fit). The page is laid out at its natural height; when that's taller
+ * than the space between the top and the tab bar, everything in it (sizes and text alike) is drawn a little smaller
+ * until it fits, and grows back when there's room. Never below half size, so nothing gets unreadable.
+ */
+@Composable
+fun FitPage(gap: Int = 10, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    var scale by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        val avail = constraints.maxHeight
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)) {
+            Column(
+                Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { sz ->
+                    val h = sz.height
+                    if (avail <= 0 || avail == Constraints.Infinity || h <= 0) return@onSizeChanged
+                    val next = when {
+                        h > avail -> scale * avail / h * 0.99f
+                        h < avail * 0.9f && scale < 1f -> minOf(1f, scale * avail / h * 0.99f)
+                        else -> scale
+                    }.coerceIn(0.5f, 1f)
+                    if (kotlin.math.abs(next - scale) > 0.004f) scale = next
+                },
+                verticalArrangement = Arrangement.spacedBy(gap.dp),
+                content = content,
+            )
+        }
+    }
+}

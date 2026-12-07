@@ -153,7 +153,7 @@ fun GaugesPage(app: TruckApp, go: (Page) -> Unit) {
         }
         return
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    dev.hearthos.truck.ui.FitPage(10) {
         warns.firstOrNull { it.key !in dismissed }?.let { w -> WarningBanner(w) { dismissed = dismissed + w.key } }
         Cols {
             Card(Modifier.weight(1.3f).height(214.dp)) {

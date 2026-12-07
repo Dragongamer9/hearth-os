@@ -64,7 +64,7 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
     val dayStart = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis
     val lastFill = fills.maxOfOrNull { it.at } ?: 0L
     val shown = when (which) { 0 -> now; 1 -> sum(trips.filter { it.start >= dayStart } + now); 2 -> sum(trips.filter { it.start >= lastFill } + now); else -> sum(trips + now) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    dev.hearthos.truck.ui.FitPage(10) {
         Card(Modifier.fillMaxWidth()) {
             Row { Label("Trips", modifier = Modifier.weight(1f)); listOf("This trip", "Today", "This tank", "All").forEachIndexed { i, w -> Pill(w, ember = which == i) { which = i } } }
             Gap(10)
