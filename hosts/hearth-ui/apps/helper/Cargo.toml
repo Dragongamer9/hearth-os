@@ -1,0 +1,26 @@
+# Hearth Helper (docs/HELPER.md; the approved boards docs/mockups/hearth-helper, every part in
+# docs/mockups/checklists/hearth-helper.md): ask why something isn't working; it looks, fixes it, tries it again and
+# writes a fix note. This crate so far: the journal (every change written down so it can be undone), the tools that
+# only read, and `hearth-helper`, the program the AIs' connectors call. A Hearth Store app people Get, never built in.
+# No version line: the owner picks every version number.
+[package]
+name = "hearth-helper"
+edition = "2021"
+description = "Hearth Helper: looks at why something isn't working, fixes it, and writes down what it changed"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-helper"
+path = "src/main.rs"
+
+[dependencies]
+hearth-ui = { path = "../.." }
+# steam.rs (Proton Manager's, shared by path) asks it for the home folder.
+hearth-oss-kit-a = { path = "../oss-kit-a" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+libc = { workspace = true }

@@ -1,0 +1,44 @@
+//! hearth-helper: what the AIs' connectors and Hearth's own windows call (docs/HELPER.md).
+//!
+//!   hearth-helper tools                 every tool, as JSON (name, what it does, what it takes)
+//!   hearth-helper run NAME [JSON]       runs one tool with its arguments and prints what it found
+//!   hearth-helper changes               what the helper changed, newest first, as JSON
+//!
+//! Only the looking tools exist so far: nothing here changes the PC.
+
+use hearth_helper::{journal, tools};
+use serde_json::{json, Value};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let out = match args.first().map(String::as_str) {
+        Some("tools") => tools::listed(),
+        Some("run") => {
+            let Some(name) = args.get(1) else { fail("say which tool: hearth-helper run NAME [JSON]") };
+            let Some(tool) = tools::find(name) else { fail(&format!("there's no tool called \"{name}\" (hearth-helper tools lists them)")) };
+            let given: Value = match args.get(2) {
+                None => json!({}),
+                Some(text) => match serde_json::from_str(text) {
+                    Ok(v @ Value::Object(_)) => v,
+                    _ => fail("what the tool is given must be a JSON object, like {\"name\": \"elden\"}"),
+                },
+            };
+            match (tool.run)(&given) {
+                Ok(v) => v,
+                Err(e) => fail(&e),
+            }
+        }
+        Some("changes") => match journal::list(&journal::file()) {
+            journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
+            journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
+        },
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes"),
+    };
+    println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
+}
+
+/// Says what went wrong as JSON on the standard output too (a connector reads that), and ends with 2.
+fn fail(why: &str) -> ! {
+    println!("{}", json!({"error": why}));
+    std::process::exit(2);
+}
