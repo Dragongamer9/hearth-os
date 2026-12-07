@@ -19,7 +19,7 @@ Release: next
 - [x] This trip (miles, mpg) and the trouble codes in one line — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "this trip and the codes in one line"
 
 ## Board 2: Your truck
-- [ ] The outline with callouts at the top
+- [x] The outline with callouts at the top (futuristic looks; "locked" isn't shown: the truck doesn't report the locks) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "fun TruckOutline("
 - [x] Battery, oil life and odometer in one row — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "battery, oil life and odometer in one row"
 - [x] Every status in a two-column grid — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "every status in two columns"
 - [x] Towing and Upkeep as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "Pill(\"Towing\", modifier = Modifier.weight(1f))"
@@ -27,13 +27,13 @@ Release: next
 ## Board 3: Health check
 - [x] The code radar and readiness side by side — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "the code radar and readiness side by side"
 - [x] The VIN on one line — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "Pair2(\"VIN\", it)"
-- [ ] Read again, Copy for the shop, Clear codes… in one row
+- [x] Read again, Copy for the shop, Clear codes… in one row — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "Pill(\"Read again\", enabled = connected, modifier = Modifier.weight(1f), onClick = read)"
 
 ## Board 4: Trip & fuel
-- [ ] This trip, this month and range in one row
+- [x] This trip, this month and range in one row — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "this trip, this month and range in one row"
 - [x] The last three fill-ups, each with Total / Per gallon — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "fills.takeLast(3)"
 - [x] Trips on the map and Recordings as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "Pill(\"Trips on the map\""
 
 ## Board 5: Maps
 - [x] The next turn under the map (and on the gauge strip), from Google Maps' or Waze's navigation notification — hosts/android/truck/src/main/java/dev/hearthos/truck/data/NavListener.kt: "fun turnFrom("
-- [ ] The three maps apps side by side and the gauge strip switch
+- [x] The three maps apps side by side and the gauge strip switch — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Maps.kt: "the three maps apps side by side"

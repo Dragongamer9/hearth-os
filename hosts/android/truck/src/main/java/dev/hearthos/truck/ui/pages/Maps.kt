@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,47 +76,52 @@ fun MapsPage(app: TruckApp, go: (Page) -> Unit) {
         val turn by dev.hearthos.truck.data.NavListener.turn.collectAsState()
         val canRead = remember(tick) { dev.hearthos.truck.data.NavListener.allowed(context) }
         Card(Modifier.fillMaxWidth()) {
-            Label("Next turn")
-            when {
-                turn != null -> { Words(turn!!.what, 22.sp, weight = FontWeight.Medium); Label(listOf(turn!!.detail, turn!!.app).filter { it.isNotBlank() }.joinToString(" · "), l.soft, 13.sp) }
-                !canRead -> {
-                    Label("Shows Google Maps' or Waze's next turn here and on the gauge strip. Needs Android's notification access for Hearth Truck (once); it only reads those two apps' navigation.", l.soft, 13.sp)
-                    Pill("Allow it", ember = true) { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Label("Next turn")
+                    when {
+                        turn != null -> { Words(turn!!.what, 22.sp, weight = FontWeight.Medium); Label(listOf(turn!!.detail, turn!!.app).filter { it.isNotBlank() }.joinToString(" · "), l.soft, 13.sp) }
+                        !canRead -> Label("Shows Google Maps' or Waze's next turn here and on the gauge strip. Needs Android's notification access for Hearth Truck (once); it only reads those two apps' navigation.", l.soft, 13.sp)
+                        else -> Label("Start directions in Google Maps or Waze and the next turn shows here.", l.soft, 13.sp)
+                    }
                 }
-                else -> Label("Start directions in Google Maps or Waze and the next turn shows here.", l.soft, 13.sp)
+                if (!canRead) Pill("Allow it", ember = true) { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                else {
+                    // full screen: the app giving directions, or Google Maps
+                    val pkg = if (turn?.app == "Waze") MapsApps.WAZE else MapsApps.GOOGLE
+                    val has = remember(tick, pkg) { MapsApps.installed(context, pkg) }
+                    Pill("Full screen", enabled = has) { said = MapsApps.open(context, pkg, beside = false) }
+                }
             }
         }
-        listOf(
-            Triple(MapsApps.GOOGLE, "Google Maps", "Directions, traffic, your saved places"),
-            Triple(MapsApps.CARPLAY, "Apple Maps (CarPlay)", "Your iPhone's Apple Maps, through the stereo's CarPlay"),
-            Triple(MapsApps.WAZE, "Waze", "Traffic and police reports from other drivers"),
-        ).forEach { (pkg, name, about) ->
-            val has = remember(tick) { MapsApps.installed(context, pkg) }
-            Card(Modifier.fillMaxWidth()) {
-                Words(name, 17.sp, weight = FontWeight.Medium)
-                Label(if (has) about else "Not on this stereo yet", if (has) l.soft else l.warn, 13.sp)
-                Cols(8) {
-                    if (has) {
-                        Pill("Beside my gauges", ember = true, modifier = Modifier.weight(1f)) { said = MapsApps.open(context, pkg, beside = true) }
-                        Pill("Full screen", modifier = Modifier.weight(1f)) { said = MapsApps.open(context, pkg, beside = false) }
-                    } else if (pkg == MapsApps.CARPLAY) {
-                        Label("The stereo's CarPlay app wasn't found; connect your iPhone with CarPlay from the stereo's home screen.", l.soft, 13.sp)
-                    } else {
-                        Pill("Get it from Google Play", modifier = Modifier.weight(1f)) { MapsApps.store(context, pkg) }
+        // the three maps apps side by side (board 5)
+        Cols(8) {
+            listOf(
+                Triple(MapsApps.GOOGLE, "Google Maps", "Beside my gauges"),
+                Triple(MapsApps.CARPLAY, "Apple Maps", "Through CarPlay"),
+                Triple(MapsApps.WAZE, "Waze", "Beside my gauges"),
+            ).forEach { (pkg, name, about) ->
+                val has = remember(tick) { MapsApps.installed(context, pkg) }
+                Card(Modifier.weight(1f)) {
+                    Words(name, 17.sp, weight = FontWeight.Medium)
+                    Label(when { has -> about; pkg == MapsApps.CARPLAY -> "Connect your iPhone from the stereo's home screen"; else -> "Get it from Google Play" }, if (has) l.soft else l.warn, 13.sp)
+                    when {
+                        has -> Pill("Open", ember = pkg == MapsApps.GOOGLE) { said = MapsApps.open(context, pkg, beside = true) }
+                        pkg == MapsApps.CARPLAY -> Pill("Open", enabled = false) {}
+                        else -> Pill("Get it") { MapsApps.store(context, pkg) }
                     }
                 }
             }
         }
         Card(Modifier.fillMaxWidth()) {
-            Words("Gauges over the map", 17.sp, weight = FontWeight.Medium)
-            Label("A small strip with your speed, rpm and coolant that floats over Google Maps, Waze or CarPlay when they're full screen. Drag it where you want it.", l.soft, 13.sp)
-            if (!canDraw) {
-                Label("Needs Android's \"Display over other apps\" permission for Hearth Truck (once).", l.warn, 13.sp)
-                Pill("Allow it", ember = true) {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Words("Gauges over the map", 17.sp, weight = FontWeight.Medium)
+                    Label(if (canDraw) "Speed, rpm and coolant floating over Maps or CarPlay; drag it where you want it" else "Needs Android's \"Display over other apps\" permission for Hearth Truck (once)", if (canDraw) l.soft else l.warn, 13.sp)
                 }
-            } else {
-                Pill(if (strip) "On: tap to hide it" else "Show it", ember = strip) { if (strip) MapsOverlay.hide(context) else MapsOverlay.show(context) }
+                if (!canDraw) Pill("Allow it", ember = true) {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                } else Pill(if (strip) "On" else "Off", ember = strip) { if (strip) MapsOverlay.hide(context) else MapsOverlay.show(context) }
             }
         }
         said?.let { Label(it, l.warn, 13.sp) }

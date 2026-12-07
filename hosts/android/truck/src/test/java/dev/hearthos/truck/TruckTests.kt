@@ -490,4 +490,25 @@ class LatestFileTest {
         assertEquals("1=1006 2=2", C.describe(C.message(C.REQ_UI_CONFIG)))
         assertEquals(C.hex(m), C.hex(C.unhex(C.hex(m))))
     }
+
+    @Test fun rangeFromFuelAndMpg() {
+        // board 4 and board 1: miles left = gallons left at this tank's mpg
+        val f = { p: Double?, t: Double, m: Double? -> dev.hearthos.truck.data.rangeMiles(p, t, m) }
+        assertEquals(318, f(62.0, 36.0, 14.25))
+        assertEquals(null, f(null, 36.0, 14.0))
+        assertEquals(null, f(50.0, 36.0, null))
+        assertEquals(null, f(50.0, 36.0, 0.0))
+        assertEquals(0, f(-5.0, 36.0, 14.0))
+    }
+
+    @Test fun truckOutlineCallouts() {
+        // fit board 2: callouts say only what's read live; the grille shutter code shows by its part
+        val f = { r: dev.hearthos.truck.data.Readings, c: List<String> -> dev.hearthos.truck.ui.pages.callouts(r, c) }
+        val none = f(dev.hearthos.truck.data.Readings(), emptyList())
+        assertEquals("Doors not read yet", none.doors); assertEquals(null, none.doorsOk); assertEquals(null, none.front); assertEquals(null, none.code)
+        val r = dev.hearthos.truck.data.Readings(doors = mapOf(dev.hearthos.truck.data.Door.values().first() to false), tailgateOpen = true)
+        val c = f(r, listOf("P059F", "P0507"))
+        assertEquals("Open: tailgate", c.doors); assertEquals(false, c.doorsOk)
+        assertEquals("Grille shutters · P059F +1", c.code)
+    }
 }

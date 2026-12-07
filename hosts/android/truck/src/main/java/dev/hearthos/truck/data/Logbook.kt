@@ -197,3 +197,9 @@ fun otherPrice(typed: String, gallons: Double?, typedIsTotal: Boolean): String {
     val g = gallons?.takeIf { it > 0.01 } ?: return ""
     return if (typedIsTotal) "%.3f".format(v / g) else "%.2f".format(v * g)
 }
+
+/** Miles left in the tank: the gallons left at this tank's mpg (board 4, Range). Null until both are known. */
+fun rangeMiles(fuelPct: Double?, tankGal: Double, mpg: Double?): Int? {
+    if (fuelPct == null || mpg == null || mpg <= 0.0 || tankGal <= 0.0) return null
+    return (fuelPct.coerceIn(0.0, 100.0) / 100 * tankGal * mpg).toInt()
+}

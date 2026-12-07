@@ -24,17 +24,17 @@ Release: next
 - [x] Your truck from above: doors, tailgate and hood lit by state, tire pressures at the corners, rear sensor arcs — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "fun TruckTop("
 - [x] Coolant, transmission and oil pressure cards with their state and the last few minutes as a line — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "fun Sparkline("
 - [x] Fuel (%, gallons) with its bar, and the climate (temperature, A/C, Auto, fan, where the air goes) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "\"Climate\", if (c.ac) \"A/C\""
-- [ ] Range in miles beside the fuel (needs the trip's mpg)
+- [x] Range in miles beside the fuel (needs the trip's mpg) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "range in miles beside the fuel"
 
 ## Board 2: Your truck
-- [ ] The glowing side outline with callouts pinned to parts that have something to say (codes, doors, tires)
-- [ ] Every status in one list: doors and lock, tailgate and hood, lights, drive, battery, oil life, odometer, trailer
+- [x] The glowing side outline with callouts pinned to parts that have something to say (codes, doors, tires) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "fun TruckOutline("
+- [x] Every status in one list: doors and lock, tailgate and hood, lights, drive, battery, oil life, odometer, trailer (the lock isn't shown: the truck doesn't report it) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "every status in two columns"
 
 ## Board 3: Health check
 - [x] The radar sweep with the code count in the middle — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "fun CodeRadar("
 - [x] Each code in plain words with how serious, safe to drive and when it set (freeze frame) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "When it set: "
 - [x] Emissions readiness as a two-column checklist — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "two-column checklist"
-- [ ] Read again, Copy for the shop, Clear codes… as one row
+- [x] Read again, Copy for the shop, Clear codes… as one row — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "Pill(\"Read again\", enabled = connected, modifier = Modifier.weight(1f), onClick = read)"
 
 ## Board 4: Towing, running hot
 - [ ] The whole screen warms to amber, the warning with what to do at the top

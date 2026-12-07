@@ -44,7 +44,9 @@ import dev.hearthos.truck.ui.Pill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import dev.hearthos.truck.data.rangeMiles
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Trips added up: miles, gallons, mpg, time. */
 fun sum(trips: List<Trip>): Trip = Trip(trips.minOfOrNull { it.start } ?: 0, trips.maxOfOrNull { it.end } ?: 0, trips.sumOf { it.miles }, trips.sumOf { it.gallons })
@@ -58,21 +60,32 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
     var price by remember { mutableStateOf("") }
     var priceEach by remember { mutableStateOf("") }
     val r by TruckData.readings.collectAsState()
-    var which by remember { mutableStateOf(0) }
     var adding by remember { mutableStateOf(false) }
     val now = app.meter.current()
-    val dayStart = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis
     val lastFill = fills.maxOfOrNull { it.at } ?: 0L
-    val shown = when (which) { 0 -> now; 1 -> sum(trips.filter { it.start >= dayStart } + now); 2 -> sum(trips.filter { it.start >= lastFill } + now); else -> sum(trips + now) }
     dev.hearthos.truck.ui.FitPage(10) {
-        Card(Modifier.fillMaxWidth()) {
-            Row { Label("Trips", modifier = Modifier.weight(1f)); listOf("This trip", "Today", "This tank", "All").forEachIndexed { i, w -> Pill(w, ember = which == i) { which = i } } }
-            Gap(10)
-            Cols(8) {
-                Column(Modifier.weight(1f)) { Label("Miles"); BigValue(n1(shown.miles), "", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Average"); BigValue(n1(shown.mpg), "mpg", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Fuel used"); BigValue(n1(shown.gallons), "gal", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Time"); BigValue("%d:%02d".format(shown.minutes / 60, shown.minutes % 60), "", 19.sp) }
+        val monthStart = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
+        val month = sum(trips.filter { it.start >= monthStart })
+        val spent = fills.filter { it.at >= monthStart }.sumOf { it.dollars }
+        val tankGal = app.settings.value.value.tankGal
+        val tankMpg = sum(trips.filter { it.start >= lastFill } + now).mpg ?: sum(trips).mpg
+        // this trip, this month and range in one row (board 4)
+        Cols(8) {
+            Card(Modifier.weight(1f)) {
+                Label("This trip")
+                BigValue(n1(now.miles), "mi · ${now.minutes} min", 26.sp)
+                Label(listOfNotNull(n1(now.mpg)?.let { "$it mpg" }, n1(now.gallons)?.let { "$it gal" }).joinToString(" · ").ifEmpty { "Starts when you drive" }, l.soft, 13.sp)
+            }
+            Card(Modifier.weight(1f)) {
+                Label("This month")
+                BigValue("%,d".format(month.miles.roundToInt()), "mi", 26.sp)
+                Label(listOfNotNull(n1(month.mpg)?.let { "$it mpg" }, if (spent > 0) "$%,.0f fuel".format(spent) else null).joinToString(" · ").ifEmpty { "${trips.count { it.start >= monthStart }} trips" }, l.soft, 13.sp)
+            }
+            Card(Modifier.weight(1f)) {
+                Label("Range")
+                val range = rangeMiles(r.fuelPct, tankGal, tankMpg)
+                BigValue(range?.let { "%,d".format(it) }, "mi", 26.sp)
+                Label(r.fuelPct?.let { "${it.roundToInt()} % · ${(it / 100 * tankGal).roundToInt()} gal left" } ?: "Needs the OBD-II adapter", l.soft, 13.sp)
             }
         }
         val last = trips.takeLast(8)
@@ -122,17 +135,6 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
                     OutlinedTextField(priceEach, { priceEach = it; price = otherPrice(it, f.gallons, false) }, label = { Text("Per gallon $") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                     Pill("Save", ember = true, enabled = price.toDoubleOrNull() != null) { app.logbook.setFillUpPrice(f.at, price.toDouble()); pricing = null }
                 }
-            }
-        }
-        val monthStart = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
-        val month = sum(trips.filter { it.start >= monthStart })
-        val spent = fills.filter { it.at >= monthStart }.sumOf { it.dollars }
-        Card(Modifier.fillMaxWidth()) {
-            Cols(8) {
-                Column(Modifier.weight(1f)) { Label("This month"); BigValue(n0(month.miles), "mi", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Fuel"); BigValue("$%.0f".format(spent), "", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Per mile"); BigValue(if (month.miles > 1) "%.0f¢".format(spent / month.miles * 100) else null, "", 19.sp) }
-                Column(Modifier.weight(1f)) { Label("Trips"); BigValue(trips.count { it.start >= monthStart }.toString(), "", 19.sp) }
             }
         }
         Cols {

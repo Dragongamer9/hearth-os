@@ -84,7 +84,8 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(when { codes == null -> "Not read yet"; codes!!.isEmpty() -> "No trouble codes"; else -> "${codes!!.size} trouble code${if (codes!!.size == 1) "" else "s"}" }, 15.sp, weight = FontWeight.Medium)
                     Label(if (readAt == 0L) (if (connected) "Read them now" else "Codes need the OBD-II adapter (Settings › Find truck data)") else "Read ${((System.currentTimeMillis() - readAt) / 60000)} min ago")
                 }
-                Pill(if (codes == null) "Read codes" else "Read again", enabled = connected, onClick = read)
+                // with codes found, Read again sits in the one row with Copy for the shop and Clear codes (board 3)
+                if (codes.isNullOrEmpty()) Pill(if (codes == null) "Read codes" else "Read again", enabled = connected, onClick = read)
             }
             if (!connected) Label("Can't read codes yet: pair the OBD-II adapter in Find truck data.", l.warn)
             said?.let { Label(it, l.danger) }
@@ -138,6 +139,7 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
         }
         if (!codes.isNullOrEmpty()) {
             Cols {
+                Pill("Read again", enabled = connected, modifier = Modifier.weight(1f), onClick = read)
                 Pill("Copy for the shop", modifier = Modifier.weight(1f)) {
                     val text = codes!!.joinToString("\n") { c -> val m = Obd.meaning(c); "$c: ${m.what} (${m.fix})" }
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Trouble codes", "2020 Silverado 2500 HD 6.6 gas\n$text"))

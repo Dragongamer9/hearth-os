@@ -309,7 +309,13 @@ fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: 
                     Text("Fuel", color = l.soft, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
                         FxNumber(r.fuelPct?.roundToInt()?.toString() ?: "—", 34.sp)
-                        Text(r.fuelPct?.let { " % · ${(it / 100 * tankGal).roundToInt()} gal" } ?: " needs the OBD adapter", color = l.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        // range in miles beside the fuel: the gallons left at this tank's mpg (board 1)
+                        val fills by app.logbook.fillUps.collectAsState()
+                        val trips by app.logbook.trips.collectAsState()
+                        val lastFill = fills.maxOfOrNull { it.at } ?: 0L
+                        val mpg = dev.hearthos.truck.ui.pages.sum(trips.filter { it.start >= lastFill } + trip).mpg ?: dev.hearthos.truck.ui.pages.sum(trips).mpg
+                        val range = dev.hearthos.truck.data.rangeMiles(r.fuelPct, tankGal, mpg)
+                        Text(r.fuelPct?.let { " % · ${(it / 100 * tankGal).roundToInt()} gal" + (range?.let { m -> " · %,d mi".format(m) } ?: "") } ?: " needs the OBD adapter", color = l.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(fx.track)) {
                         r.fuelPct?.let { Box(Modifier.fillMaxWidth((it / 100).toFloat().coerceIn(0f, 1f)).height(6.dp).background(Brush.horizontalGradient(listOf(fx.glow, fx.glow2)))) }
