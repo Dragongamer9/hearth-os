@@ -1,13 +1,13 @@
 {
  "jobs": [
   {
-   "id": "g3",
+   "id": "g4",
    "do": "adb",
    "timeout": 90,
    "cmd": "for ns in global system secure; do echo \"[$ns]\"; settings list $ns | grep -iE 'cloud|glocal|ucloud|wifi_close|ENABLE_CLOUD' ; done"
   },
   {
-   "id": "s2",
+   "id": "s3",
    "do": "app",
    "timeout": 60,
    "cmd": "for a in com.szchoiceway.zxw_dashboard com.szchoiceway.customerui com.szchoiceway.settings com.szchoiceway.eventcenter; do p=$(pm path $a | head -1 | cut -d: -f2); echo \"$a $p\"; unzip -l $p | grep -E 'classes[0-9]*\\.dex'; done"
