@@ -1,10 +1,16 @@
 {
  "jobs": [
   {
-   "id": "d7c4",
+   "id": "d7c5",
    "do": "adb",
-   "timeout": 90,
-   "cmd": "pm list packages -f | grep -iE 'ucloud|glocal|cloudsim|uc\\.'; P=$(pm path com.ucloudlink.cloudsim|head -1|cut -d: -f2); ls -l $P; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do n=$(unzip -p $P $d | grep -c ENABLE_CLOUD_WHEN_WIFI); echo \"$d $n $(unzip -p $P $d | wc -c)\"; done; dumpsys activity services | grep -iE 'ucloud' | head -20; service list | grep -iE 'ucloud|cloud|uc' | head"
+   "timeout": 120,
+   "cmd": "D=/data/user_de/0/com.ucloudlink.uservice; ls -la $D/shared_prefs $D/databases $D/files 2>&1 | head -60; grep -ris -iE 'wifi|ENABLE_CLOUD' $D/shared_prefs | cut -c1-250 | head -60; P=/system/app/Uservice/Uservice.apk; ls -l $P; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do echo \"$d $(unzip -p $P $d | grep -c ENABLE_CLOUD_WHEN_WIFI) $(unzip -p $P $d | wc -c)\"; done"
+  },
+  {
+   "id": "d7c6",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk classes12.dex | gzip -9 | base64 -w 0; echo"
   }
  ]
 }
