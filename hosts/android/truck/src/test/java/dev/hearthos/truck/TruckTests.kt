@@ -377,4 +377,5 @@ class LatestFileTest {
         assertEquals(62.1, Obd.value("0131", listOf(0x41, 0x31, 0x00, 0x64))!!, 0.1)
         assertEquals("Grille shutters not working right", Obd.meaning("P059F").what)
     }
+
 }

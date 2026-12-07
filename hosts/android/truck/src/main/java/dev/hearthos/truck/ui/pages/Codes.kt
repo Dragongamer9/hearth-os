@@ -62,6 +62,7 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (l.fx != null) dev.hearthos.truck.ui.CodeRadar(codes?.size)
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(when { codes == null -> l.muted; codes!!.isEmpty() -> l.good; else -> l.warn })
@@ -86,6 +87,9 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
                 Pair2("How serious", m.serious, if (m.serious.contains("Serious")) l.danger else l.warn)
                 Pair2("Safe to drive", m.safe)
                 Pair2("Usual fix", m.fix)
+                extras?.second?.takeIf { it.code == code }?.let { fz ->
+                    Label("When it set: " + listOfNotNull(fz.values["speed"]?.let { "${it.toInt()} mph" }, fz.values["rpm"]?.let { "%,d rpm".format(it.toInt()) }, fz.values["coolant"]?.let { "coolant ${it.toInt()} °F" }).joinToString(" · "), l.soft, 13.sp)
+                }
             }
         }
         extras?.first?.let { rd ->
@@ -93,8 +97,13 @@ fun CodesPage(app: TruckApp, go: (Page) -> Unit) {
                 Words("Emissions readiness", 15.sp, weight = FontWeight.Medium)
                 Label(if (rd.notDone.isEmpty()) "All tests done: it would pass an emissions check" else "${rd.notDone.size} test${if (rd.notDone.size == 1) "" else "s"} not done yet: drive normally for a few days (after clearing codes or a battery change)", if (rd.notDone.isEmpty()) l.good else l.warn)
                 Pair2("Check engine light", if (rd.lightOn) "On" else "Off", if (rd.lightOn) l.warn else l.good)
-                if (rd.notDone.isNotEmpty()) Pair2("Not done", rd.notDone.joinToString(", "), l.warn)
-                if (rd.done.isNotEmpty()) Pair2("Done", rd.done.joinToString(", "), l.good)
+                // every test as a two-column checklist: ✓ done, ○ not done yet
+                (rd.done.map { it to true } + rd.notDone.map { it to false }).chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth()) {
+                        pair.forEach { (n, ok) -> Words((if (ok) "✓ " else "○ ") + n, 14.sp, color = if (ok) l.good else l.warn, modifier = Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
         extras?.second?.let { fz ->

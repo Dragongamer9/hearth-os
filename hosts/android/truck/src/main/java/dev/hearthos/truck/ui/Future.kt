@@ -305,3 +305,28 @@ fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: 
         Spacer(Modifier.height(4.dp))
     }
 }
+
+/** Board 3's radar: rings, a sweep and a dot for each code, the count in the middle (no animation: nothing runs at rest). */
+@Composable
+fun CodeRadar(count: Int?, modifier: Modifier = Modifier) {
+    val l = LocalLook.current
+    val fx = l.fx ?: return
+    val hot = (count ?: 0) > 0
+    val tone = if (hot) fx.warn else fx.good
+    Box(modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2, size.height / 2)
+            val r = size.minDimension * 0.46f
+            for (k in 1..3) drawCircle(fx.glow2.copy(alpha = 0.12f + k * 0.02f), r * k / 3f, c, style = Stroke(2f))
+            drawArc(Brush.sweepGradient(listOf(Color.Transparent, tone.copy(alpha = 0.5f)), c), -70f, 70f, true, topLeft = Offset(c.x - r, c.y - r), size = Size(r * 2, r * 2))
+            repeat((count ?: 0).coerceAtMost(8)) { k ->
+                val a = Math.toRadians(-50.0 + k * 37.0); val d = r * (0.55f + (k % 3) * 0.15f)
+                drawCircle(tone, 10f, Offset(c.x + d * cos(a).toFloat(), c.y + d * sin(a).toFloat()))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            FxNumber(count?.toString() ?: "—", 84.sp)
+            Text(when { count == null -> "not read yet"; count == 1 -> "trouble code"; else -> "trouble codes" }, color = if (count == null) l.muted else tone, fontSize = 15.sp)
+        }
+    }
+}

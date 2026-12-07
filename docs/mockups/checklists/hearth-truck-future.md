@@ -31,9 +31,9 @@ Release: next
 - [ ] Every status in one list: doors and lock, tailgate and hood, lights, drive, battery, oil life, odometer, trailer
 
 ## Board 3: Health check
-- [ ] The radar sweep with the code count in the middle
-- [ ] Each code in plain words with how serious, safe to drive and when it set (freeze frame)
-- [ ] Emissions readiness as a two-column checklist
+- [x] The radar sweep with the code count in the middle — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "fun CodeRadar("
+- [x] Each code in plain words with how serious, safe to drive and when it set (freeze frame) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "When it set: "
+- [x] Emissions readiness as a two-column checklist — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Codes.kt: "two-column checklist"
 - [ ] Read again, Copy for the shop, Clear codes… as one row
 
 ## Board 4: Towing, running hot

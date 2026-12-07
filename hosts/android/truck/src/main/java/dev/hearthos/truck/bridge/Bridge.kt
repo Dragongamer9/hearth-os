@@ -114,7 +114,7 @@ object Bridge {
     fun askShizuku() = runCatching { rikka.shizuku.Shizuku.requestPermission(41) }
 
     /** A command with ADB's rights, through Shizuku. */
-    private fun adb(cmd: String, timeoutS: Long = 30): String {
+    internal fun adb(cmd: String, timeoutS: Long = 30): String {
         val ready = shizuku()
         if (ready != "Ready") return "can't: $ready"
         return runCatching {
