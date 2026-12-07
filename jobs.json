@@ -1,15 +1,9 @@
 {
  "jobs": [
   {
-   "id": "d7s4",
+   "id": "d7p3",
    "do": "adb",
-   "timeout": 120,
-   "cmd": "for d in classes7.dex classes6.dex; do echo \"@@$d\"; unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk $d | gzip -9 | base64 -w 0; echo; done"
-  },
-  {
-   "id": "d7p2",
-   "do": "adb",
-   "cmd": "echo ping; ls -l /data/data/dev.hearthos.truck*/files/ 2>/dev/null | head -30"
+   "cmd": "ls -la /data/data/dev.hearthos.truck*/files/bridge-outbox; logcat -d -t 5000 | grep -i HearthTruck | grep -iE 'd7s4|results|outbox|send|fail' | tail -20"
   }
  ]
 }
