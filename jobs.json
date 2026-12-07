@@ -1,27 +1,16 @@
 {
  "jobs": [
   {
-   "id": "d7p1",
-   "do": "adb",
-   "cmd": "echo bridge-ok; id; settings get global package_verifier_enable"
-  },
-  {
-   "id": "d7g5",
+   "id": "d7c2",
    "do": "adb",
    "timeout": 90,
-   "cmd": "for ns in global system secure; do echo \"[$ns]\"; settings list $ns | grep -iE 'cloud|glocal|ucloud|wifi_close|ENABLE_CLOUD' ; done"
+   "cmd": "D=/data/data/com.ucloudlink.cloudsim; ls -la $D $D/shared_prefs $D/databases 2>&1 | head -80; grep -rlis -E 'ENABLE_CLOUD|wifi_close|WifiClose' $D/shared_prefs $D/files 2>/dev/null"
   },
   {
-   "id": "d7s4",
-   "do": "app",
-   "timeout": 60,
-   "cmd": "for a in com.szchoiceway.zxw_dashboard com.szchoiceway.customerui com.szchoiceway.settings com.szchoiceway.eventcenter; do p=$(pm path $a | head -1 | cut -d: -f2); echo \"$a $p\"; unzip -l $p | grep -E 'classes[0-9]*\\.dex'; done"
-  },
-  {
-   "id": "d7c1",
+   "id": "d7c3",
    "do": "adb",
-   "timeout": 60,
-   "cmd": "dumpsys package com.ucloudlink.cloudsim | grep -iE 'provider|authority|versionName|sharedUser' | head -40; ls /sdcard/Android/data/com.ucloudlink.cloudsim 2>&1 | head; ls -R /sdcard/ucloudlink /sdcard/GlocalMe 2>&1 | head -40"
+   "timeout": 90,
+   "cmd": "D=/data/data/com.ucloudlink.cloudsim/shared_prefs; for f in $(grep -lis -E 'ENABLE_CLOUD|wifi|WIFI' $D/*.xml); do echo \"== $f\"; grep -iE 'ENABLE_CLOUD|wifi' $f | head -20; done"
   }
  ]
 }
