@@ -1,16 +1,16 @@
 {
  "jobs": [
   {
-   "id": "d7c7",
+   "id": "d7c9",
    "do": "adb",
    "timeout": 120,
-   "cmd": "D=/data/user_de/0/com.ucloudlink.uservice/shared_prefs; for f in system_config restore_record dunConfig; do echo \"== $f\"; cat $D/$f.xml | sed -E 's/(imsi|iccid|imei|token|passw|account|user|mac|phone|email|sn)[^\"]*\" ?([^>]*)>[^<]*/\\1 [hidden]>/Ig' | head -120; done"
+   "cmd": "dumpsys wifi | grep -iE 'setWifiEnabled|WifiEnabled|toggle|uid=1001|ucloud|cloudsim|szchoice' | head -60; echo ===; logcat -d -b all -t 4000 2>/dev/null | grep -iE 'setWifiEnabled|ENABLE_CLOUD|whenwifi|wifi.*(close|off)|closeWifi' | tail -60"
   },
   {
-   "id": "d7c8",
+   "id": "d7c10",
    "do": "adb",
-   "timeout": 180,
-   "cmd": "unzip -p /system/app/Uservice/Uservice.apk classes.dex | strings -n 6 | grep -iE 'when_?wifi|whenwifi|cloud_?when|wifi.?(close|off|disable|enable|connect)|setWifiEnabled|isWifiConnect|PHY' | sort -u | head -150"
+   "timeout": 120,
+   "cmd": "ls -la /data/user_de/0/com.ucloudlink.uservice/files/code /data/user_de/0/com.ucloudlink.uservice/files/rules 2>&1 | head; for d in classes.dex classes13.dex classes14.dex classes7.dex classes11.dex classes2.dex; do echo \"$d $(unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk $d | grep -c setWifiEnabled) $(unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk $d | grep -c ConfirmCloseWifi)\"; done"
   }
  ]
 }
