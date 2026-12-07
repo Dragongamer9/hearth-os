@@ -4,6 +4,7 @@ put back on Off only where they weren't changed since, the Desktop app, the swit
 and never by itself, pairing with Moonlight's PIN (old and new Sunshine), who is streaming and direct or relay, staying
 awake, Sunshine's prep command that never fails, and everything off in the image. The system's commands are replaced
 by recorders; every patched global and environment variable is put back."""
+import subprocess
 import sys
 sys.dont_write_bytecode = True
 import importlib.machinery
@@ -12,6 +13,7 @@ import json
 import os
 import pathlib
 import tempfile
+import shutil
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -291,6 +293,80 @@ class Helper(Patch):
         self.assertEqual(self.roots[-1], ['remote-fw', 'off'])
         self.assertNotIn('nvenc', self.conf())
         self.assertFalse(rd.load()['on'])
+
+    def test_a_mantel_update_can_never_stop_sunshine_starting(self):
+        """The owner, Dec 7, 2026: "remote play still isnt working". Sunshine's start check named a file in Mantel's
+        Store copy by its version's folder; the next Mantel update removed the folder and Sunshine never started."""
+        d = tempfile.mkdtemp()
+        store, builtin, out = os.path.join(d, 'parts/mantel/1.18.10/shell/hearth-remote-desktop'), os.path.join(d, 'builtin'), os.path.join(d, 'ran')
+        os.makedirs(os.path.dirname(store))
+        for f, name in ((store, 'store'), (builtin, 'builtin')):
+            with open(f, 'w') as h:
+                h.write('import sys\nopen(%r, "w").write(%r + " " + sys.argv[1])\n' % (out, name))
+        line = [l for l in rd.dropin_text(store, builtin).splitlines() if l.startswith('ExecStartPre=')][0]
+        # What systemd runs: the line's command, with $$ as one $.
+        cmd = line[len('ExecStartPre='):].replace('$$', '$')
+        self.assertEqual(subprocess.run(cmd, shell=True).returncode, 0)
+        self.assertEqual(open(out).read(), 'store gate')
+        # Mantel updated: its old folder is gone. The built-in copy runs, never "no such file".
+        shutil.rmtree(os.path.join(d, 'parts'))
+        self.assertEqual(subprocess.run(cmd, shell=True).returncode, 0)
+        self.assertEqual(open(out).read(), 'builtin gate')
+
+    def test_sunshines_session_command_survives_a_mantel_update(self):
+        # Sunshine's config names the launcher (a path that never changes), not Mantel's versioned folder.
+        rd.set_cmd('on', 'on')
+        e = [x for x in json.loads(rd.conf_get(open(rd.SUN_CONF).read(), 'global_prep_cmd')) if rd.ours(x)]
+        self.assertEqual(e, [rd.prep_entry()])
+        self.assertIn(rd.LAUNCHER, e[0]['do'])
+        self.assertNotIn('/parts/', e[0]['do'])
+        # The launcher runs the Store copy while it's there, else the built-in one.
+        d = tempfile.mkdtemp()
+        store, builtin, out = os.path.join(d, 'v1/hearth-remote-desktop'), os.path.join(d, 'builtin'), os.path.join(d, 'ran')
+        os.makedirs(os.path.dirname(store))
+        for f, name in ((store, 'store'), (builtin, 'builtin')):
+            with open(f, 'w') as h:
+                h.write('import sys\nopen(%r, "w").write(%r + " " + " ".join(sys.argv[1:]))\n' % (out, name))
+        sh = os.path.join(d, 'launcher')
+        with open(sh, 'w') as h:
+            h.write(rd.launcher_text(store, builtin))
+        self.assertEqual(subprocess.run(['/bin/sh', sh, 'session', 'start']).returncode, 0)
+        self.assertEqual(open(out).read(), 'store session start')
+        shutil.rmtree(os.path.dirname(store))
+        self.assertEqual(subprocess.run(['/bin/sh', sh, 'session', 'end']).returncode, 0)
+        self.assertEqual(open(out).read(), 'builtin session end')
+        # A config from an older Mantel: Hearth's entry is rewritten, yours is kept.
+        old = {'do': '/usr/bin/python3 /home/x/.local/share/hearth/parts/mantel/1.18.10/shell/hearth-remote-desktop session start',
+               'undo': '/usr/bin/python3 /home/x/.local/share/hearth/parts/mantel/1.18.10/shell/hearth-remote-desktop session end'}
+        mine = {'do': 'echo mine', 'undo': ''}
+        with open(rd.SUN_CONF, 'w') as f:
+            f.write('global_prep_cmd = %s\n' % json.dumps([mine, old]))
+        self.assertTrue(rd.heal_prep())
+        self.assertEqual(json.loads(rd.conf_get(open(rd.SUN_CONF).read(), 'global_prep_cmd')), [mine, rd.prep_entry()])
+        self.assertFalse(rd.heal_prep(), 'already right: left alone')
+
+    def test_an_old_drop_in_is_put_right_and_sunshine_started_again(self):
+        unit = 'app-dev.lizardbyte.app.Sunshine.service'
+        rd.set_cmd('on', 'on')
+        drop = rd.dropin_path(unit)
+        # As Mantel 1.18.10 wrote it, and Sunshine down because of it.
+        with open(drop, 'w') as f:
+            f.write('[Service]\nExecStartPre=/usr/bin/python3 /home/x/.local/share/hearth/parts/mantel/1.18.10/shell/hearth-remote-desktop gate\n')
+        self.active.discard(unit)
+        self.assertTrue(rd.heal_dropin(unit, True))
+        self.assertEqual(open(drop).read(), rd.dropin_text())
+        self.assertIn(unit, self.active, 'started again')
+        # Already right: left alone. No drop-in (both switches off): none is made.
+        self.assertFalse(rd.heal_dropin(unit, True))
+        os.unlink(drop)
+        self.assertFalse(rd.heal_dropin(unit, True))
+        self.assertFalse(os.path.exists(drop))
+        # status() does it by itself.
+        rd.set_cmd('on', 'on')
+        with open(drop, 'w') as f:
+            f.write('[Service]\nExecStartPre=/usr/bin/python3 /gone/hearth-remote-desktop gate\n')
+        rd.status()
+        self.assertEqual(open(drop).read(), rd.dropin_text())
 
     def test_off_keeps_sunshine_when_remote_play_has_it_on(self):
         unit = 'app-dev.lizardbyte.app.Sunshine.service'

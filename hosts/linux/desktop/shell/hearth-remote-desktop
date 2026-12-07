@@ -294,9 +294,51 @@ def gpu():
     return ''
 
 
+# A small script at a path that never changes, which Sunshine's config names. It runs this helper from Mantel's Store
+# copy while that's there, else the built-in one: Sunshine's config named the Store copy's own versioned folder, and
+# after a Mantel update the command no longer existed (the owner, Dec 7, 2026).
+LAUNCHER = os.path.join(DATA_HOME, 'nimbus', 'run', 'hearth-remote-desktop')
+
+
+def launcher_text(me=None, builtin=None):
+    return ('#!/bin/sh\n# Hearth: runs hearth-remote-desktop for Sunshine (its session start and end). Written by Hearth; your\n'
+            '# changes here are replaced.\nf="%s"\n[ -r "$f" ] || f="%s"\nexec /usr/bin/python3 "$f" "$@"\n'
+            % (me or SELF, builtin or '/usr/share/nimbus/desktop/shell/hearth-remote-desktop'))
+
+
+def ensure_launcher():
+    """The launcher as this version writes it (nothing is written when it's already so)."""
+    try:
+        with open(LAUNCHER) as f:
+            if f.read() == launcher_text():
+                return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(LAUNCHER), exist_ok=True)
+    sio.write_text(LAUNCHER, launcher_text())
+    return True
+
+
 def prep_entry():
-    py = '/usr/bin/python3'
-    return {'do': '%s %s session start' % (py, SELF), 'undo': '%s %s session end' % (py, SELF)}
+    return {'do': '/bin/sh %s session start' % LAUNCHER, 'undo': '/bin/sh %s session end' % LAUNCHER}
+
+
+def heal_prep():
+    """Sunshine's config written by an older Mantel names a file that may be gone: Hearth's own entry is rewritten to
+    the launcher (your own prep commands stay as they are). True when the config changed."""
+    ensure_launcher()
+    if not os.path.exists(SUN_CONF):
+        return False
+    changed = {'v': False}
+
+    def change(text):
+        lst = prep_list(conf_get(text, 'global_prep_cmd'))
+        if lst and any(ours(e) and e != prep_entry() for e in lst):
+            text = conf_set(text, 'global_prep_cmd', json.dumps([e for e in lst if not ours(e)] + [prep_entry()]))
+            changed['v'] = True
+        return text
+    sio.update_text(SUN_CONF, change)
+    return changed['v']
 
 
 def prep_list(raw):
@@ -345,6 +387,7 @@ def tune_apply(st, kind):
                 changed['v'] = True
         return text
     os.makedirs(SUN_DIR, exist_ok=True)
+    ensure_launcher()
     sio.update_text(SUN_CONF, change)
     return changed['v']
 
@@ -794,11 +837,43 @@ def dropin_path(unit):
     return os.path.join(USER_UNITS, unit + '.d', DROPIN_NAME)
 
 
-def dropin_text():
+# Mantel's built-in copy of this helper: always there on Hearth OS, at a path that never changes.
+BUILTIN = '/usr/share/nimbus/desktop/shell/hearth-remote-desktop'
+
+
+def dropin_text(me=None, builtin=None):
+    """Sunshine's ExecStartPre. The owner, Dec 7, 2026: Remote play couldn't reach his PC. The line named this file
+    inside Mantel's Store copy, in its version's folder; Mantel's next update removed that folder, the check couldn't
+    even start (python3: no such file, exit 2) and Sunshine never came up. Now: this copy when it's still there, else
+    the built-in one, decided each time Sunshine starts. ($$ is systemd's way to write one $.)"""
+    me, builtin = me or SELF, builtin or BUILTIN
     return ('# Hearth: Use this PC from anywhere (Settings > Remote play) or Family and friends (Settings > Gaming).\n'
             '# Sunshine starts only once Hearth\'s rule is loaded (Tailscale only, or this PC only; hearth-remote-desktop\n'
-            '# gate waits up to 30 s for it). Both off: this file goes.\n'
-            '[Service]\nExecStartPre=/usr/bin/python3 %s gate\n' % SELF)
+            '# gate waits up to 30 s for it). Both off: this file goes. The helper: Mantel\'s Store copy while it is\n'
+            '# there, else the built-in one (a Mantel update removes the old copy\'s folder).\n'
+            '[Service]\nExecStartPre=/bin/sh -c \'f="%s"; [ -r "$$f" ] || f="%s"; exec /usr/bin/python3 "$$f" gate\'\n' % (me, builtin))
+
+
+def heal_dropin(unit, wanted):
+    """A drop-in written by an older Mantel (it names a file that may be gone): rewritten as this version writes it,
+    and Sunshine, which couldn't start because of it, started again when it should be running (`wanted`). Only an
+    existing drop-in is touched; nothing is added. True when it was rewritten."""
+    if not unit:
+        return False
+    path = dropin_path(unit)
+    try:
+        with open(path) as f:
+            old = f.read()
+    except OSError:
+        return False
+    if old == dropin_text():
+        return False
+    sio.write_text(path, dropin_text())
+    run(['systemctl', '--user', 'daemon-reload'], 30)
+    run(['systemctl', '--user', 'reset-failed', unit], 10)
+    if wanted and not unit_active(unit):
+        run(['systemctl', '--user', 'start', '--no-block', unit], 10)
+    return True
 
 
 def wants_link(unit):
@@ -1073,6 +1148,11 @@ def game_mode():
 def status():
     cfg = load()
     unit = sunshine_unit()
+    # (Asked whenever a device wants to play here: an old drop-in is put right before the answer.)
+    healed = heal_dropin(unit, cfg['on'] or family_on())
+    # Sunshine reads its config when it starts: restarted for the new command only while nobody is streaming.
+    if heal_prep() and unit and not healed and unit_active(unit) and not streaming_now(unit).get('connected'):
+        run(['systemctl', '--user', 'try-restart', '--no-block', unit], 10)
     running = unit_active(unit)
     ts = ts_info()
     cl, needs_login = clients() if running else ([], False)
