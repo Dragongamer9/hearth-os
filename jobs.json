@@ -1,15 +1,10 @@
 {
  "jobs": [
   {
-   "id": "n1",
-   "do": "app",
-   "timeout": 60,
-   "cmd": "p=$(pm path com.szchoiceway.settings | head -1 | cut -d: -f2); echo $p; for d in $(unzip -l $p | grep -oE 'classes[0-9]*\\.dex'); do unzip -p $p $d | strings -n 6; done | grep -iE '4g|lte|sim|mobile.?data|wifi.?(off|close|on)|exclusive|mutex|data_and_wifi|wifi_4g|close_wifi|net_mode|setWifiEnabled|setDataEnabled|wifi.*sim|sim.*wifi' | sort -u | head -150"
-  },
-  {
-   "id": "n2",
+   "id": "k1",
    "do": "adb",
-   "cmd": "for k in wifi_on mobile_data mobile_data_always_on wifi_scan_always_enabled; do echo \"$k=$(settings get global $k)\"; done; settings list system | grep -iE 'wifi|4g|sim|net|data' | head -30; settings list secure | grep -iE 'wifi|4g|sim|data' | head -20"
+   "timeout": 40,
+   "cmd": "dumpsys wifi 2>&1 | grep -iE 'setWifiEnabled|WifiEnabled.*uid|wifi toggle|enable=|setWifiEnabled\\(' | tail -40; echo ---; logcat -d -b all -t 20000 2>&1 | grep -iE 'setWifiEnabled|wifi.*(disabl|turn.?off|close)|WifiService.*enable|mobile.*wifi|4G.*wifi|wifi.*4G|SIM.*wifi|wifi.*SIM' | grep -v LogHelps | tail -60"
   }
  ]
 }
