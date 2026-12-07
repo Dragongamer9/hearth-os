@@ -1,10 +1,10 @@
 {
  "jobs": [
   {
-   "id": "d7s2",
+   "id": "d7s3",
    "do": "adb",
-   "timeout": 120,
-   "cmd": "ip addr | grep -A3 -E 'rmnet_data[0-9]+:' | grep -E 'rmnet|inet' | head -20; echo ===; dumpsys telephony.registry | grep -E 'mDataConnectionState|mServiceState=|mDataActivity|mActiveDataSubId|mPreciseDataConnectionStates' | cut -c1-300 | head -20; echo ===; dumpsys connectivity | grep -E 'NetworkAgentInfo\\{' | cut -c1-260 | head; echo ===; logcat -d -t 3000 | grep -iE 'ucloud|cloudsim|BootCloud|Glocal' | tail -60"
+   "timeout": 200,
+   "cmd": "P=/system/app/GlocalMeCarUI/GlocalMeCarUI.apk; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do echo \"$d aidl=$(unzip -p $P $d | grep -ac UIMsgAidl) cfgmap=$(unzip -p $P $d | grep -ac setConfigMap) cfglist=$(unzip -p $P $d | grep -ac ConfigList) wifi=$(unzip -p $P $d | grep -ac -i whenwifi)\"; done; dumpsys package com.ucloudlink.uservice | grep -iE 'UIMsgAidlService|permission' | head -20"
   }
  ]
 }
