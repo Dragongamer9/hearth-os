@@ -1,10 +1,10 @@
 {
  "jobs": [
   {
-   "id": "d7c11",
+   "id": "d7s1",
    "do": "adb",
-   "timeout": 120,
-   "cmd": "for d in classes11.dex classes2.dex; do echo \"@@$d\"; unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk $d | gzip -9 | base64 -w 0; echo; done"
+   "timeout": 200,
+   "cmd": "echo BEFORE; echo wifi=$(settings get global wifi_on) status=$(settings get global ucloudapp_status); dumpsys connectivity | grep -E '^ *NetworkAgentInfo|^  NetworkAgentInfo' | grep -oE 'NetworkAgentInfo\\{network\\{[0-9]+\\} handle\\{[0-9]+\\} ni\\{[A-Z_]+ ?[A-Z_]*|transports=[A-Z|_]+|iface=?[a-z_0-9]+|VALIDATED' | tr '\\n' ' '; echo; ip -4 addr | grep -E 'inet .*(wlan|rmnet)' ; am start-foreground-service -n com.ucloudlink.cloudsim/.ui.sim.BootCloudSimService -a startCloudSim -f 536870912; for t in 20 40 60 90; do sleep 20; echo AFTER ~${t}s; echo wifi=$(settings get global wifi_on) status=$(settings get global ucloudapp_status); dumpsys connectivity | grep -E '^ *NetworkAgentInfo|^  NetworkAgentInfo' | grep -oE 'NetworkAgentInfo\\{network\\{[0-9]+\\} handle\\{[0-9]+\\} ni\\{[A-Z_]+ ?[A-Z_]*|transports=[A-Z|_]+|iface=?[a-z_0-9]+|VALIDATED' | tr '\\n' ' '; echo; ip -4 addr | grep -E 'inet .*(wlan|rmnet)' ; done; logcat -d -t 600 | grep -iE 'cloudsim|uservice|BootCloud|wifi' | grep -iE 'start|wifi|close|state' | tail -40"
   }
  ]
 }
