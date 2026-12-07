@@ -219,11 +219,13 @@ class EveryPlacePointsAtTheRelease(unittest.TestCase):
         ids = {e['id']: e for e in cat['entries']}
         self.assertNotIn('hearth-peppermint', ids)
         self.assertEqual(ids['hearth-fedora']['resolve']['url'], r2)
+        # The website offers no Debian/Fedora install download any more (the owner, Dec 7, 2026: "remove the debian
+        # download, explane that we are compiling our own version of linux"); the Recovery USB stays for PCs that have it.
         site = (REPO / 'site' / 'index.html').read_text()
-        self.assertIn('href="' + r2 + '"', site)
-        self.assertIn('data-file="hearth-os-anatase.iso"', site)
+        self.assertNotIn('href="' + r2 + '"', site)
+        self.assertIn('hearth-recovery.iso', site)
         docs = (REPO / 'tools' / 'build-docs.py').read_text()
-        self.assertIn('{R2}hearth-os-anatase.iso', docs)
+        self.assertNotIn('{R2}hearth-os-anatase.iso"', docs)
 
     def test_the_pages_say_debian_again(self):
         # 1.18 (the owner, Nov 23: "were not coming back to fedora"): Debian is the edition again and Fedora PCs move
@@ -237,7 +239,10 @@ class EveryPlacePointsAtTheRelease(unittest.TestCase):
             self.assertNotIn('Fedora-based', t, p)
             self.assertNotIn('Debian (archived)', t, p)
             self.assertNotIn('Debian edition has been merged into it and archived', t, p)
-        self.assertIn('Debian-based', pages[0].read_text())
+        # Dec 7, 2026: the website says Hearth OS is getting its own Linux, compiled from source, not based on a major one.
+        for p in pages[:3]:
+            self.assertNotIn('Debian-based', p.read_text(), p)
+        self.assertIn('our own version of Linux', pages[0].read_text())
         self.assertIn('moves itself', pages[0].read_text())
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@
 <link rel="preload" href="../fonts/figtree-regular.woff" as="font" type="font/woff" crossorigin>
 <script>try{var t=localStorage.getItem('hearth.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var k=localStorage.getItem('hearth.look');if(/^[a-z]{2,20}$/.test(k||''))document.documentElement.dataset.look=k;}catch(e){}</script>
 <link rel="stylesheet" href="docs.css">
-<link rel="stylesheet" href="../looks.css?v=b27d0924ac">
+<link rel="stylesheet" href="../looks.css?v=991fb925bb">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -39,18 +39,15 @@
     <p class="lead">Download Hearth OS, write it to a USB stick, and install it on its own drive or next to Windows.</p>
 
 <section><h2 id="download">Downloads</h2>
-<p>The <b>offline USB</b> carries the whole system and installs without internet. Keep a <b>Recovery USB</b> too,
-for a device that won't start.</p>
-<div class="note"><p><b>The offline USB is still the Fedora one from 1.16.</b> Hearth OS is on Debian again from 1.18: a PC installed from
-this USB moves itself to Debian once it has updated. The Recovery USB is the Debian one.</p></div>
+<div class="note"><p><b>Our own Linux is on the way.</b> We're compiling our own version of Linux for Hearth OS, built from source, so it isn't based on Debian, Fedora, Arch or any of the other major distributions. The offline USB download opens again when it's
+ready. A PC that already runs Hearth OS keeps updating as usual, and the <b>Recovery USB</b> below is for those PCs.</p></div>
 <div class="tbl"><table>
 <tr><th>Download</th><th>Size</th><th>Internet while installing</th></tr>
-<tr><td><a href="https://pub-f59beb6fa21c421ca4435ee7f42b3de4.r2.dev/hearth-os-anatase.iso">Hearth OS, offline USB</a> (the Fedora edition)</td><td>about 9 GB</td><td>Not needed</td></tr>
 <tr><td><a href="https://pub-f59beb6fa21c421ca4435ee7f42b3de4.r2.dev/hearth-recovery.iso">Hearth Recovery USB</a> (<a href="troubleshooting.html#recovery-usb">repairs a Hearth device that won't start</a>)</td><td>about 5 GB</td><td>Only to update or send logs</td></tr>
 </table></div>
 <p>To check a download wasn't damaged, compare its checksum (a <code>.sha256</code> file sits next to each ISO, for example
-<a href="https://pub-f59beb6fa21c421ca4435ee7f42b3de4.r2.dev/hearth-os-anatase.iso.sha256">hearth-os-anatase.iso.sha256</a>). On Linux:</p>
-<div class="cmd" data-cmd="sha256-check"><pre><code>sha256sum hearth-os-anatase.iso</code></pre></div>
+<a href="https://pub-f59beb6fa21c421ca4435ee7f42b3de4.r2.dev/hearth-recovery.iso.sha256">hearth-recovery.iso.sha256</a>). On Linux:</p>
+<div class="cmd" data-cmd="sha256-check"><pre><code>sha256sum hearth-recovery.iso</code></pre></div>
 <p>The result should match the text in the <code>.sha256</code> file.</p>
 
 </section><section><h2 id="usb">Making the USB stick</h2>
@@ -103,6 +100,6 @@ From the Bazzite-based Hearth OS, use <b>Settings › Updates › Move to a new 
   </div>
 </footer>
 <script src="docs.js" defer></script>
-<script src="../looks.js?v=b27d0924ac" defer></script>
+<script src="../looks.js?v=991fb925bb" defer></script>
 </body>
 </html>
