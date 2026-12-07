@@ -1,38 +1,10 @@
 {
  "jobs": [
   {
-   "id": "e5a1",
-   "do": "adb",
-   "timeout": 30,
-   "cmd": "svc wifi disable; sleep 4; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
-  },
-  {
-   "id": "e5a2",
-   "do": "cloudsim",
-   "keep": true,
-   "send": [
-    "088f011002fa08020800",
-    "08e9071002"
-   ],
-   "wait": 60
-  },
-  {
-   "id": "e5a3",
+   "id": "e6m1",
    "do": "adb",
    "timeout": 60,
-   "cmd": "echo SIM-ONLY; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; am force-stop com.ucloudlink.cloudsim; sleep 3; echo GLOCALME-APP-STOPPED; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
-  },
-  {
-   "id": "e5a4",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "logcat -c; svc wifi enable; for t in 20 40 60; do sleep 20; echo \"WIFI-BACK ~${t}s\"; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; done; logcat -d -b all | grep -iE 'ucloud|uservice|cloudsim|vsim|glocal|wifi.*(cloud|vsim)|disable.?cloud|REQ_DISABLE' | grep -viE 'HearthTruck' | tail -60"
-  },
-  {
-   "id": "e5a5",
-   "do": "cloudsim",
-   "query": true,
-   "wait": 5
+   "cmd": "P=$(pidof com.ucloudlink.uservice); echo pid=$P; grep -vE '/system/(lib|framework|fonts|usr)|/apex/|\\.so$|\\[stack|/dev/' /proc/$P/maps | awk '{print $1,$2,$6}' | grep -iE 'dex|jar|vdex|odex|oat|ucloud|asset|code|anon:dalvik-(classes|DEX|dex|in-memory)' | head -60; ls -laR /data/user_de/0/com.ucloudlink.uservice/ 2>/dev/null | grep -vE '^total' | head -60"
   }
  ]
 }
