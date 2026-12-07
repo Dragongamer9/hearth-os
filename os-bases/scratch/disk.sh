@@ -6,6 +6,7 @@
 # B: what slot b holds: good (the same system), broken (its kernel can't find its system: a failed update), space
 # (nothing yet, ready for hearth-update), or empty (no slot b at all).
 # MORE_FOR_A: added to slot a's kernel command line (the update test's hearth.test.update=/dev/vdb).
+# HEARTH_REAL=1 in the environment: for a real PC (see cmd below).
 set -euo pipefail
 out="$(realpath "$1")"; disk="$2"; state="$3"; b="$4"; more_a="${5:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +27,12 @@ mkdir -p "$work/root/boot/efi" "$work/root/var/hearth"
 mksquashfs "$work/root" "$work/system.sqfs" -all-root -comp xz -noappend -quiet
 
 cmd() { echo "console=ttyS0 root=PARTUUID=$1 rootfstype=squashfs ro init=/init panic=3 ip=dhcp hearth.test=1"; }
+# HEARTH_REAL=1: a disk for a real PC (a USB stick to start from), not the build machines' test: the screen instead of
+# the serial line, no checks-then-power-off, wait for the stick to show up (USB disks appear a moment after start),
+# and no waiting for a network at start.
+if [ -n "${HEARTH_REAL:-}" ]; then
+  cmd() { echo "console=tty0 root=PARTUUID=$1 rootfstype=squashfs ro rootwait init=/init panic=10 loglevel=4"; }
+fi
 truncate -s $((ESP_SIZE * 512)) "$work/esp.img"
 mformat -i "$work/esp.img" -F -v HEARTHESP ::
 mmd -i "$work/esp.img" ::/EFI ::/EFI/BOOT ::/hearth ::/hearth/a ::/hearth/b

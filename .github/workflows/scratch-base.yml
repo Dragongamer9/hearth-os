@@ -266,6 +266,21 @@ jobs:
           grep -q 'the letter it had before' drive2.log.txt || { echo "::error::the stick didn't keep its letter"; exit 1; }
           echo "::notice title=Drives::a USB stick was opened as D:, and was D: again on the next start"
 
+      # For trying on a real PC: the same system as the tests above, as a disk image to write to a USB stick. Both
+      # slots hold it, so a start that fails falls back the same way. Only made when everything above passed.
+      - name: A USB image for a real PC
+        run: |
+          s=os-bases/scratch
+          HEARTH_REAL=1 $s/disk.sh out hearth-scratch-usb.img 'good=a' good
+          xz -T0 -1 hearth-scratch-usb.img
+          echo "::notice title=USB image::hearth-scratch-usb.img.xz, $(du -h hearth-scratch-usb.img.xz | cut -f1) (4.2 GB written out): in this run's files as hearth-scratch-usb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-scratch-usb
+          path: hearth-scratch-usb.img.xz
+          retention-days: 14
+          compression-level: 0
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
