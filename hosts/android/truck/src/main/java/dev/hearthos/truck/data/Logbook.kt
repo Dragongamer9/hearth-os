@@ -176,7 +176,7 @@ class FillUpDetector {
         if (fuelPct == null) return null
         seen.addLast(at to fuelPct)
         while (seen.isNotEmpty() && at - seen.first().first > 20 * 60_000) seen.removeFirst()
-        if ((speedMph ?: 0.0) > 3 || at - lastFill < 30 * 60_000) return null
+        if ((speedMph ?: 0.0) > 3 || (lastFill > 0 && at - lastFill < 30 * 60_000)) return null
         val last5 = seen.toList().takeLast(5).map { it.second }
         // wait until the gauge has settled (the last five within 3 points), so it's the whole fill-up
         if (last5.size < 5 || last5.max() - last5.min() > 3) return null
