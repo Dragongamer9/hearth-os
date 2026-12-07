@@ -77,7 +77,15 @@ object Bridge {
      * Whether a job runs now: not done before, and the Bridge on (Claude's chat answers come through either way).
      * Seeing the same job list twice never stops an undone job (the owner's stereo saw new jobs and skipped them, Dec 6).
      */
-    fun shouldRun(id: String, kind: String, done: Set<String>, on: Boolean): Boolean = id.isNotEmpty() && id !in done && (on || kind == "say")
+    fun shouldRun(id: String, kind: String, done: Set<String>, on: Boolean, key: String = id): Boolean =
+        id.isNotEmpty() && !isDone(id, key, done) && (on || kind == "say")
+
+    /** A job's done-list entry: its name plus what it does, so a reused name with a new command still runs (Dec 6). */
+    fun jobKey(id: String, body: String): String = id + "#" + Integer.toHexString(body.hashCode())
+
+    /** Done: this exact job ran, or (lists from before Dec 7) its bare name is there with no newer entry for it. */
+    fun isDone(id: String, key: String, done: Set<String>): Boolean =
+        key in done || (id in done && done.none { it.startsWith("$id#") })
     private var lastSeen = ""
     /** Jobs already said to be waiting (said once in the log). */
     private val skipped = mutableSetOf<String>()
@@ -277,12 +285,13 @@ object Bridge {
                 for (k in 0 until jobs.length()) {
                     val j = jobs.optJSONObject(k) ?: continue
                     val id = j.optString("id")
-                    if (id.isEmpty() || id in done) {
+                    val key = jobKey(id, j.toString())
+                    if (id.isEmpty() || isDone(id, key, done)) {
                         if (id.isNotEmpty() && skipped.add("done:$id")) TruckLog.log("bridge job $id: done before, not run again")
                         continue
                     }
                     // with Bridge off, only Claude's answers in the chat come through
-                    if (!shouldRun(id, j.optString("do"), done, on())) {
+                    if (!shouldRun(id, j.optString("do"), done, on(), key)) {
                         if (skipped.add(id)) TruckLog.log("bridge job $id waits: the Bridge is off")
                         continue
                     }
@@ -291,7 +300,7 @@ object Bridge {
                     recent.value = (listOf(what) + recent.value).take(8)
                     TruckLog.log("bridge job $id: $what")
                     val out = runCatching { job(context, j) }.getOrElse { "failed: ${it.message}" }
-                    done.add(id)
+                    done.add(key)
                     if (j.optString("do") == "say") continue
                     results.append("\n===== job ").append(id).append(": ").append(what).append(" =====\n").append(out).append('\n')
                 }

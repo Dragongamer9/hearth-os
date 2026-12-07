@@ -468,4 +468,15 @@ class LatestFileTest {
         assertFalse(b.shouldRun("g3", "adb", emptySet(), false))
         assertTrue(b.shouldRun("s9", "say", emptySet(), false))
     }
+
+    @Test fun bridgeRunsAReusedNameWithANewCommand() {
+        // Dec 6: jobs named p1, g5, s4 were skipped because those names had run on Dec 5 with other commands
+        val b = dev.hearthos.truck.bridge.Bridge
+        val old = b.jobKey("p1", "{\"id\":\"p1\",\"do\":\"adb\",\"cmd\":\"id\"}")
+        val new = b.jobKey("p1", "{\"id\":\"p1\",\"do\":\"adb\",\"cmd\":\"settings list global\"}")
+        assertTrue(old != new)
+        assertFalse(b.shouldRun("p1", "adb", setOf(old), true, old)) // the same job: once only
+        assertTrue(b.shouldRun("p1", "adb", setOf(old), true, new)) // same name, new command: runs
+        assertFalse(b.shouldRun("p1", "adb", setOf("p1"), true, new)) // done lists from before keep their jobs done
+    }
 }
