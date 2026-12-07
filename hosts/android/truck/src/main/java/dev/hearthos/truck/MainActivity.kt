@@ -133,12 +133,13 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
                     for (t in TABS) {
                         val on = t == page || t == page.tab
                         Column(
-                            Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) look.ember.copy(alpha = 0.14f) else Color.Transparent).clickable { page = t }.padding(horizontal = 16.dp, vertical = 6.dp),
+                            // every tab gets an equal share of the bar, so all six fit a narrow screen too (red flag 16)
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) look.ember.copy(alpha = 0.14f) else Color.Transparent).clickable { page = t }.padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             TabIcon(t, if (on) look.flame else look.muted)
                             Spacer(Modifier.height(4.dp))
-                            Text(t.tabName, color = if (on) look.flame else look.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                            Text(t.tabName, color = if (on) look.flame else look.muted, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
                         }
                     }
                 }
