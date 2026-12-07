@@ -251,7 +251,8 @@ pub fn start(ask: Ask) {
                 crate::link::tunnel_close();
             }
             if let Err((why, step)) = r {
-                crate::log(&format!("couldn't play: {why}"));
+                // Which step (1 finding it, 2 pairing, 3 starting the game, 4 the picture) and why, for Send logs.
+                crate::log(&format!("couldn't play on {} at step {step}: {why}", ask.pc));
                 tx.send(Event::Failed { why, step });
             }
             tx.send(Event::Ended);
@@ -494,6 +495,7 @@ mod real {
             }
         };
         let tunneled = via.is_some();
+        crate::log(&format!("to {}: {} after {} ms", ask.pc, if tunneled { "through Hearth Link's own connection" } else { "at the address it gives (no Hearth Link connection)" }, t0.elapsed().as_millis()));
         let r = if let Some(r) = via { r } else { loop {
             if ctl.stop.load(Ordering::Relaxed) {
                 return Ok(());
@@ -512,6 +514,7 @@ mod real {
         let had = host::load_identity(&host::dir_for(&ask.id)).is_some();
         let txp = tx.clone();
         let h = host::connect(&ask.id, &r.host, &ask.me, move |pin| { txp.send(Event::Step(Step::Pin(pin))); }).map_err(|e| (e, 2))?;
+        crate::log(&format!("{} answered and knows this device after {} ms ({})", ask.pc, ping.elapsed().as_millis(), if had { "paired before" } else { "paired now" }));
         let ms = (ping.elapsed().as_millis() as u32 / 8).max(1); // a few round trips; replaced by the stream's own
         tx.send(Event::Step(Step::Found { lan: ask.lan, relay: r.relay, ms }));
         tx.send(Event::Step(Step::Paired { now: !had }));
