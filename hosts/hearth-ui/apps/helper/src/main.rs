@@ -3,10 +3,11 @@
 //!   hearth-helper tools                 every tool, as JSON (name, what it does, what it takes)
 //!   hearth-helper run NAME [JSON]       runs one tool with its arguments and prints what it found
 //!   hearth-helper changes               what the helper changed, newest first, as JSON
+//!   hearth-helper connector             the connector an AI app on this PC starts (connector.rs)
 //!
 //! Only the looking tools exist so far: nothing here changes the PC.
 
-use hearth_helper::{journal, tools};
+use hearth_helper::{connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
@@ -28,11 +29,20 @@ fn main() {
                 Err(e) => fail(&e),
             }
         }
+        Some("connector") => {
+            let stdin = std::io::stdin();
+            // Nothing but the protocol's own messages may go to the standard output.
+            if let Err(e) = connector::serve(stdin.lock(), std::io::stdout().lock()) {
+                eprintln!("hearth-helper connector: {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("changes") => match journal::list(&journal::file()) {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }
