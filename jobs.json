@@ -1,9 +1,16 @@
 {
  "jobs": [
   {
-   "id": "d7p3",
+   "id": "d7s5",
    "do": "adb",
-   "cmd": "ls -la /data/data/dev.hearthos.truck*/files/bridge-outbox; logcat -d -t 5000 | grep -i HearthTruck | grep -iE 'd7s4|results|outbox|send|fail' | tail -20"
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp && unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk classes7.dex | gzip -9 > g7.gz && ls -l g7.gz && head -c 150000 g7.gz | base64 -w 0; echo"
+  },
+  {
+   "id": "d7s6",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp && tail -c +150001 g7.gz | base64 -w 0; echo"
   }
  ]
 }
