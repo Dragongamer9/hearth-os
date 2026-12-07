@@ -148,26 +148,28 @@ fun TruckOutline(r: Readings, codes: List<String>, modifier: Modifier = Modifier
     val glow = fx?.glow ?: l.ember
     val c = callouts(r, codes)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        // the truck keeps its shape on any screen: drawn in a box about 3.4 times as wide as it is tall, centered
+        val h = constraints.maxHeight.toFloat(); val w = minOf(constraints.maxWidth.toFloat(), h * 3.4f); val x0 = (constraints.maxWidth - w) / 2
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val bw = minOf(size.width, size.height * 3.4f); val bx = (size.width - bw) / 2
             val body = listOf(0.2105f to 0.771f, 0.2105f to 0.5958f, 0.2211f to 0.5678f, 0.2368f to 0.5537f, 0.3263f to 0.5187f, 0.393f to 0.3668f, 0.4211f to 0.3458f, 0.5658f to 0.3458f, 0.5877f to 0.3738f, 0.6079f to 0.5327f, 0.7895f to 0.5374f, 0.8026f to 0.5654f, 0.8026f to 0.771f)
             val path = androidx.compose.ui.graphics.Path().apply {
-                body.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * size.width, y * size.height) else lineTo(x * size.width, y * size.height) }
+                body.forEachIndexed { i, (x, y) -> if (i == 0) moveTo((bx + x * bw), y * size.height) else lineTo((bx + x * bw), y * size.height) }
                 close()
             }
             val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx())
             drawPath(path, glow.copy(alpha = 0.25f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx()))
             drawPath(path, glow, style = stroke)
-            listOf(0.3579f to 0.5304f, 0.4982f to 0.3832f).forEach { (x, y) -> drawLine(glow, androidx.compose.ui.geometry.Offset(x * size.width, y * size.height), androidx.compose.ui.geometry.Offset(x * size.width, 0.771f * size.height), 3.dp.toPx()) }
+            listOf(0.3579f to 0.5304f, 0.4982f to 0.3832f).forEach { (x, y) -> drawLine(glow, androidx.compose.ui.geometry.Offset((bx + x * bw), y * size.height), androidx.compose.ui.geometry.Offset((bx + x * bw), 0.771f * size.height), 3.dp.toPx()) }
             listOf(0.307f, 0.7079f).forEach { x ->
-                val ctr = androidx.compose.ui.geometry.Offset(x * size.width, 0.7897f * size.height)
-                drawCircle(glow, 0.05f * size.width, ctr, style = stroke)
+                val ctr = androidx.compose.ui.geometry.Offset((bx + x * bw), 0.7897f * size.height)
+                drawCircle(glow, 0.05f * bw, ctr, style = stroke)
             }
         }
         val density = androidx.compose.ui.platform.LocalDensity.current
         @Composable fun Callout(text: String, x: Float, y: Float, color: androidx.compose.ui.graphics.Color) {
             androidx.compose.material3.Text(text, color = color, fontSize = 15.sp,
-                modifier = Modifier.offset(with(density) { (x * w).toDp() }, with(density) { (y * h).toDp() }))
+                modifier = Modifier.offset(with(density) { (x0 + x * w).toDp() }, with(density) { (y * h).toDp() }))
         }
         Callout(c.doors, 0.39f, 0.23f, when (c.doorsOk) { true -> l.good; false -> fx?.warn ?: l.warn; null -> l.soft })
         c.rear?.let { Callout(it, 0.67f, 0.23f, glow) }

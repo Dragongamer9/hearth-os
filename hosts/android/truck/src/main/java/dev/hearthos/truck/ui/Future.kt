@@ -280,7 +280,7 @@ fun FutureDrive(app: TruckApp, warnCoolant: Double, warnTrans: Double, warnOil: 
             Text("◀", color = if (sig == "left" || sig == "hazards") fx.good else fx.track, fontSize = 34.sp)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(r.outsideF?.let { "${it.roundToInt()} °F outside" } ?: "outside: not read yet", color = l.soft, fontSize = 14.sp)
-                SpeedDial(r, towing, Modifier.fillMaxWidth(0.78f).widthIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.75f).dp), speedFrom) { id -> app.settings.change { copy(speedFrom = id) } }
+                SpeedDial(r, towing, Modifier.widthIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.95f).dp).fillMaxWidth(0.78f), speedFrom) { id -> app.settings.change { copy(speedFrom = id) } }
             }
             Text("▶", color = if (sig == "right" || sig == "hazards") fx.good else fx.track, fontSize = 34.sp)
         }
