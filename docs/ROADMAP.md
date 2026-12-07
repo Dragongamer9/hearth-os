@@ -8,6 +8,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
+  chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
+  (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a
+  small launcher in the home folder that finds the Mantel in use (the Store's copy or the built-in one), and every run
+  of hearth-remote-desktop fixes an old rule and starts Sunshine again if Use this PC from anywhere is on. Tests in
+  `test_hearth_remote_desktop.py`. Ships as a Mantel Store update (needs testing on a device).
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl
