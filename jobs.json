@@ -1,16 +1,10 @@
 {
  "jobs": [
   {
-   "id": "d7s5",
+   "id": "d7s7",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp && unzip -p /system/app/GlocalMeCarUI/GlocalMeCarUI.apk classes7.dex | gzip -9 > g7.gz && ls -l g7.gz && head -c 150000 g7.gz | base64 -w 0; echo"
-  },
-  {
-   "id": "d7s6",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp && tail -c +150001 g7.gz | base64 -w 0; echo"
+   "cmd": "P=/system/app/GlocalMeCarUI/GlocalMeCarUI.apk; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do echo \"$d decode=$(unzip -p $P $d | grep -ac IUcloudMsgDecode)\"; done; echo \"@@classes6.dex\"; unzip -p $P classes6.dex | gzip -9 | base64 -w 0; echo"
   }
  ]
 }
