@@ -1,16 +1,10 @@
 {
  "jobs": [
   {
-   "id": "d7c2",
+   "id": "d7c4",
    "do": "adb",
    "timeout": 90,
-   "cmd": "D=/data/data/com.ucloudlink.cloudsim; ls -la $D $D/shared_prefs $D/databases 2>&1 | head -80; grep -rlis -E 'ENABLE_CLOUD|wifi_close|WifiClose' $D/shared_prefs $D/files 2>/dev/null"
-  },
-  {
-   "id": "d7c3",
-   "do": "adb",
-   "timeout": 90,
-   "cmd": "D=/data/data/com.ucloudlink.cloudsim/shared_prefs; for f in $(grep -lis -E 'ENABLE_CLOUD|wifi|WIFI' $D/*.xml); do echo \"== $f\"; grep -iE 'ENABLE_CLOUD|wifi' $f | head -20; done"
+   "cmd": "pm list packages -f | grep -iE 'ucloud|glocal|cloudsim|uc\\.'; P=$(pm path com.ucloudlink.cloudsim|head -1|cut -d: -f2); ls -l $P; for d in $(unzip -l $P | grep -oE 'classes[0-9]*\\.dex'); do n=$(unzip -p $P $d | grep -c ENABLE_CLOUD_WHEN_WIFI); echo \"$d $n $(unzip -p $P $d | wc -c)\"; done; dumpsys activity services | grep -iE 'ucloud' | head -20; service list | grep -iE 'ucloud|cloud|uc' | head"
   }
  ]
 }
