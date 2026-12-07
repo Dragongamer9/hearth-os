@@ -104,6 +104,13 @@ step "glibc: install" make install DESTDIR="$S"
 cd "$work/b-gcc"
 step "GCC: the rest (libstdc++)" make -j"$jobs"
 step "GCC: install" make install
+# GCC's own limits.h was made before glibc's headers were in the sysroot (all-gcc comes first), so it never reaches
+# glibc's (no PATH_MAX: libudev-zero failed on Dec 7). Made again now, as GCC makes it with the C library in place.
+gi="$(dirname "$("$P/bin/$T-gcc" -print-libgcc-file-name)")"
+for d in include include-fixed; do
+  [ "$d" = include ] || [ -f "$gi/$d/limits.h" ] || continue
+  cat ../gcc-$GCC_VER/gcc/limitx.h ../gcc-$GCC_VER/gcc/glimits.h ../gcc-$GCC_VER/gcc/limity.h > "$gi/$d/limits.h"
+done
 # GCC's shared libraries (libgcc_s, libstdc++, libatomic...) into the system's library folder.
 for d in "$P/$T/lib64" "$P/$T/lib"; do
   [ -d "$d" ] && find "$d" -maxdepth 1 -name '*.so*' ! -name '*.py' -exec cp -a {} "$S/usr/lib/" \;
@@ -114,6 +121,9 @@ printf '#include <stdio.h>\nint main(void){puts("hello");return 0;}\n' > "$out/t
 printf '#include <iostream>\nint main(){std::cout<<"hello\\n";return 0;}\n' > "$out/tc-hello.cc"
 "$P/bin/$T-gcc" --sysroot="$S" "$out/tc-hello.c" -o "$out/tc-hello-c"
 "$P/bin/$T-g++" --sysroot="$S" "$out/tc-hello.cc" -o "$out/tc-hello-cc"
+# limits.h reaches glibc's (PATH_MAX, as programs written for POSIX expect).
+printf '#include <limits.h>\nchar p[PATH_MAX];\nint main(void){return 0;}\n' > "$out/tc-limits.c"
+"$P/bin/$T-gcc" --sysroot="$S" -std=c99 -D_XOPEN_SOURCE=700 -c "$out/tc-limits.c" -o "$out/tc-limits.o"
 readelf -l "$out/tc-hello-c" | grep -q '/lib64/ld-linux-x86-64.so.2'
 test -e "$S/lib64/ld-linux-x86-64.so.2" && test -e "$S/usr/lib/libstdc++.so.6" && test -e "$S/usr/lib/libgcc_s.so.1"
 rm -f "$out"/tc-hello*
