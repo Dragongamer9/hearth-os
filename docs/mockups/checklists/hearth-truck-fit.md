@@ -35,5 +35,5 @@ Release: next
 - [x] Trips on the map and Recordings as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Trip.kt: "Pill(\"Trips on the map\""
 
 ## Board 5: Maps
-- [ ] The next turn under the map
+- [x] The next turn under the map (and on the gauge strip), from Google Maps' or Waze's navigation notification — hosts/android/truck/src/main/java/dev/hearthos/truck/data/NavListener.kt: "fun turnFrom("
 - [ ] The three maps apps side by side and the gauge strip switch

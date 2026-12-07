@@ -448,4 +448,13 @@ class LatestFileTest {
         assertEquals("— mph   — rpm   —°F", dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings()))
         assertTrue(dev.hearthos.truck.ui.Page.Maps in dev.hearthos.truck.TABS)
     }
+
+    // Google Maps' navigation notification becomes the next turn; its other notifications don't.
+    @Test
+    fun nextTurnFromMaps() {
+        val n = dev.hearthos.truck.data.NavListener.turnFrom("Turn right onto Hwy 30", "0.4 mi · 6:12 PM ETA", "Google Maps")!!
+        assertEquals("Turn right onto Hwy 30", n.what)
+        assertNull(dev.hearthos.truck.data.NavListener.turnFrom("Location sharing is on", "Tap to manage", "Google Maps"))
+        assertTrue(dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings(speedMph = 58.0), n).endsWith("Turn right onto Hwy 30 · 0.4 mi"))
+    }
 }

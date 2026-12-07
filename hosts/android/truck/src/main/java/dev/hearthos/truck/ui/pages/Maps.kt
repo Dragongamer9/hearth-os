@@ -70,6 +70,20 @@ fun MapsPage(app: TruckApp, go: (Page) -> Unit) {
     val strip by MapsOverlay.on.collectAsState()
     val canDraw = remember(tick) { Settings.canDrawOverlays(context) }
     dev.hearthos.truck.ui.FitPage(10) {
+        // the next turn, from Google Maps' or Waze's own navigation notification (board 5)
+        val turn by dev.hearthos.truck.data.NavListener.turn.collectAsState()
+        val canRead = remember(tick) { dev.hearthos.truck.data.NavListener.allowed(context) }
+        Card(Modifier.fillMaxWidth()) {
+            Label("Next turn")
+            when {
+                turn != null -> { Words(turn!!.what, 22.sp, weight = FontWeight.Medium); Label(listOf(turn!!.detail, turn!!.app).filter { it.isNotBlank() }.joinToString(" · "), l.soft, 13.sp) }
+                !canRead -> {
+                    Label("Shows Google Maps' or Waze's next turn here and on the gauge strip. Needs Android's notification access for Hearth Truck (once); it only reads those two apps' navigation.", l.soft, 13.sp)
+                    Pill("Allow it", ember = true) { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                }
+                else -> Label("Start directions in Google Maps or Waze and the next turn shows here.", l.soft, 13.sp)
+            }
+        }
         listOf(
             Triple(MapsApps.GOOGLE, "Google Maps", "Directions, traffic, your saved places"),
             Triple(MapsApps.CARPLAY, "Apple Maps (CarPlay)", "Your iPhone's Apple Maps, through the stereo's CarPlay"),

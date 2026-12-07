@@ -116,6 +116,17 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/bridge_screen" />
         </service>
 
+        <!-- The next turn from Google Maps' / Waze's navigation notification (Maps tab), only when he allows it. -->
+        <service
+            android:name=".data.NavListener"
+            android:exported="true"
+            android:label="Hearth Truck next turn"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- The bridge's ADB layer: Shizuku hands its binder to Hearth Truck through this. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

@@ -33,11 +33,11 @@ object MapsOverlay {
     private var job: Job? = null
     private val main = Handler(Looper.getMainLooper())
 
-    fun text(r: Readings): String = listOf(
+    fun text(r: Readings, turn: NextTurn? = null): String = listOf(
         r.speedMph?.let { "${it.roundToInt()} mph" } ?: "— mph",
         r.rpm?.let { "%,d rpm".format(it.roundToInt()) } ?: "— rpm",
         r.coolantF?.let { "${it.roundToInt()}°F" } ?: "—°F",
-    ).joinToString("   ")
+    ).joinToString("   ") + (turn?.let { "\n" + it.what + (if (it.detail.isNotBlank()) " · " + it.detail.substringBefore("·").trim() else "") } ?: "")
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(context: Context) {
@@ -69,8 +69,7 @@ object MapsOverlay {
             _on.value = true
             job = CoroutineScope(Dispatchers.Default).launch {
                 var last = ""
-                TruckData.readings.collect { r ->
-                    val t = text(r)
+                kotlinx.coroutines.flow.combine(TruckData.readings, NavListener.turn) { r, n -> text(r, n) }.collect { t ->
                     if (t != last) { last = t; main.post { view?.text = t } }
                 }
             }
