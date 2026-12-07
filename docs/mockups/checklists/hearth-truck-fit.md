@@ -20,9 +20,9 @@ Release: next
 
 ## Board 2: Your truck
 - [ ] The outline with callouts at the top
-- [ ] Battery, oil life and odometer in one row
-- [ ] Every status in a two-column grid
-- [ ] Towing and Upkeep as one-line links
+- [x] Battery, oil life and odometer in one row — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "battery, oil life and odometer in one row"
+- [x] Every status in a two-column grid — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "every status in two columns"
+- [x] Towing and Upkeep as one-line links — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt: "Pill(\"Towing\", modifier = Modifier.weight(1f))"
 
 ## Board 3: Health check
 - [ ] The code radar and readiness side by side

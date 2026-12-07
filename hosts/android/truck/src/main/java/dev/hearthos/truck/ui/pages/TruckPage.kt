@@ -8,6 +8,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import dev.hearthos.truck.ui.Label
+import dev.hearthos.truck.ui.BigValue
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,21 +77,36 @@ fun TruckPage(app: TruckApp, go: (Page) -> Unit) {
     val trailer by app.logbook.activeTrailer.collectAsState()
     fun hex(c: androidx.compose.ui.graphics.Color) = "#%06X".format(0xFFFFFF and c.toArgb())
     dev.hearthos.truck.ui.FitPage(10) {
-        Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(460.dp)) }
+        Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(380.dp)) }
+        // battery, oil life and odometer in one row (docs/mockups/hearth-truck-fit, board 2)
+        Cols {
+            Card(Modifier.weight(1f)) { Label("Battery"); BigValue(r.batteryV?.let { "%.1f".format(it) }, "V", 24.sp); Label(r.batteryV?.let { if (it >= 13.2) "Charging" else "Not charging" } ?: "Not read yet", r.batteryV?.let { if (it >= 13.2) l.good else l.warn }) }
+            Card(Modifier.weight(1f)) { Label("Oil life"); BigValue(r.oilLifePct?.roundToInt()?.toString(), "%", 24.sp); Label(r.oilLifePct?.let { if (it < 40) "Change soon" else "Good" } ?: "Not read yet", r.oilLifePct?.let { if (it < 40) l.warn else l.good }) }
+            Card(Modifier.weight(1f)) { Label("Odometer"); BigValue(r.odometerMi?.let { "%,d".format(it.roundToInt()) }, "mi", 24.sp); Label(" ") }
+        }
+        // every status in two columns
         Card(Modifier.fillMaxWidth(), pad = 14) {
             fun open(b: Boolean?) = when (b) { null -> "Not read yet"; true -> "Open"; false -> "Shut" }
-            for (d in Door.entries) Pair2(d.words, open(r.doors[d]), if (r.doors[d] == true) l.warn else null)
-            Pair2("Tailgate", open(r.tailgateOpen), if (r.tailgateOpen == true) l.warn else null)
-            Pair2("Hood", open(r.hoodOpen), if (r.hoodOpen == true) l.warn else null)
+            val items = mutableListOf<Triple<String, String, androidx.compose.ui.graphics.Color?>>()
+            for (d in Door.entries) items += Triple(d.words, open(r.doors[d]), if (r.doors[d] == true) l.warn else null)
+            items += Triple("Tailgate", open(r.tailgateOpen), if (r.tailgateOpen == true) l.warn else null)
+            items += Triple("Hood", open(r.hoodOpen), if (r.hoodOpen == true) l.warn else null)
             for (w in Wheel.entries) {
                 val t = r.tires[w]
                 val want = if (w == Wheel.FrontLeft || w == Wheel.FrontRight) s.tireFrontPsi else s.tireRearPsi
                 val low = t != null && t.psi <= want - s.warnTireLowPsi
-                Pair2("${w.words} tire", t?.let { "${it.psi.roundToInt()} psi" + (it.tempF?.let { f -> " · ${f.roundToInt()} °F" } ?: "") + if (low) " · ${(want - it.psi).roundToInt()} below" else "" } ?: "Not read yet", if (low) l.warn else null)
+                items += Triple("${w.words} tire", t?.let { "${it.psi.roundToInt()} psi" + if (low) " · low" else "" } ?: "Not read yet", if (low) l.warn else null)
             }
-            Pair2("Drive", listOfNotNull(r.driveMode, r.towHaul?.let { if (it) "Tow/Haul on" else "Tow/Haul off" }).joinToString(" · ").ifEmpty { "Not read yet" })
-            Pair2("Lights", listOfNotNull(r.lowBeams?.let { if (it) "Low beams on" else "Lights off" }, r.parkingBrake?.let { if (it) "parking brake on" else "parking brake off" }).joinToString(" · ").ifEmpty { "Not read yet" })
-            Pair2("Trailer", if (trailer.isNotEmpty()) trailer + (r.trailerPlugged?.let { if (it) " · plugged in" else " · not plugged in" } ?: "") else r.trailerPlugged?.let { if (it) "Plugged in" else "Not hooked up" } ?: "None chosen")
+            items += Triple("Drive", listOfNotNull(r.driveMode, r.towHaul?.let { if (it) "Tow/Haul on" else "Tow/Haul off" }).joinToString(" · ").ifEmpty { "Not read yet" }, null)
+            items += Triple("Lights", r.lowBeams?.let { if (it) "Low beams on" else "Off" } ?: "Not read yet", null)
+            items += Triple("Parking brake", r.parkingBrake?.let { if (it) "On" else "Off" } ?: "Not read yet", null)
+            items += Triple("Trailer", if (trailer.isNotEmpty()) trailer else r.trailerPlugged?.let { if (it) "Plugged in" else "Not hooked up" } ?: "None chosen", null)
+            items.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    pair.forEach { (n, v, c) -> Column(Modifier.weight(1f)) { Pair2(n, v, c) } }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
         Cols {
             Pill("Towing", modifier = Modifier.weight(1f)) { go(Page.Towing) }
