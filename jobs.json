@@ -1,18 +1,18 @@
 {
  "jobs": [
   {
-   "id": "c1",
+   "id": "c1b",
    "do": "app",
    "timeout": 90,
    "cmd": "p=$(pm path com.ucloudlink.cloudsim | head -1 | cut -d: -f2); echo $p; ls -l $p; for d in $(unzip -l $p | grep -oE 'classes[0-9]*\\.dex'); do unzip -p $p $d | strings -n 6; done | grep -iE 'wifi|wlan|coexist|setWifiEnabled|isWifi|WIFI_STATE|disableWifi|closeWifi|open_?wifi|wifi_?(switch|first|prior|mode)|data_?prior|net_?prior|KEY_.*WIFI' | sort -u | head -200"
   },
   {
-   "id": "c2",
+   "id": "c2b",
    "do": "adb",
    "cmd": "dumpsys package com.ucloudlink.cloudsim | grep -iE 'versionName|Activity|Service|Receiver|Provider|permission.*(WIFI|NETWORK)' | head -60; echo ---; appops get com.ucloudlink.cloudsim 2>&1 | head -40"
   },
   {
-   "id": "e1",
+   "id": "e1b",
    "do": "adb",
    "cmd": "pm list features | grep -iE 'camera|usb'; echo ---; ls -l /dev/video* 2>&1 | head; echo ---; dumpsys media.camera 2>&1 | grep -iE 'Number of camera|external|Camera [0-9]|facing' | head -12; echo ---; dumpsys usb 2>&1 | grep -iE 'host|device_name|mDevices|UsbDevice\\[' | head -12"
   }
