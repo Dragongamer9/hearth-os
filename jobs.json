@@ -1,35 +1,39 @@
 {
  "jobs": [
   {
-   "id": "e3a1",
+   "id": "e4a1",
    "do": "adb",
    "timeout": 30,
-   "cmd": "svc wifi disable; sleep 5; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
+   "cmd": "svc wifi disable; sleep 4; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
   },
   {
-   "id": "e3a2",
+   "id": "e4a2",
    "do": "cloudsim",
    "keep": true,
    "send": [
+    "08ec071002a27d080803120474727565",
+    "08ed071002b27d080a060a0133120131",
+    "08ed071002b27d1d0a1b0a16454e41424c455f434c4f55445f5748454e5f57494649120131",
+    "08ec071002b27d080a060a0133120131",
     "088f011002fa08020800",
     "08e9071002"
    ],
    "wait": 60
   },
   {
-   "id": "e3a3",
+   "id": "e4a3",
    "do": "adb",
    "timeout": 60,
-   "cmd": "echo SIM-ONLY; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
+   "cmd": "echo SIM-ONLY; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'"
   },
   {
-   "id": "e3a4",
+   "id": "e4a4",
    "do": "adb",
-   "timeout": 150,
-   "cmd": "svc wifi enable; for t in 30 60 90; do sleep 30; echo \"WIFI-BACK ~${t}s\"; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; done"
+   "timeout": 120,
+   "cmd": "svc wifi enable; for t in 20 40 60; do sleep 20; echo \"WIFI-BACK ~${t}s\"; echo \"wifi=$(settings get global wifi_on)\"; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m1 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)'; done"
   },
   {
-   "id": "e3a5",
+   "id": "e4a5",
    "do": "cloudsim",
    "query": true,
    "wait": 5
