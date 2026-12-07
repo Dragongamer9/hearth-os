@@ -351,6 +351,8 @@ pub enum G {
     Moon,
     Info,
     Camera,
+    /// Settings › Hearth network: a globe (Mantel's "globe" icon).
+    Globe,
     // hearth-pad-host (apps/pad): the Hearth menu's items.
     Keyboard,
     Mouse,
@@ -440,6 +442,11 @@ fn lines(g: G) -> (Vec<Vec<(f32, f32)>>, Vec<(f32, f32, f32)>) {
         }
         G::Info => (vec![v(&[(12.0, 11.0), (12.0, 17.0)])], vec![(12.0, 12.0, 9.0), (12.0, 7.5, 1.1)]),
         G::Rocket => (vec![v(&[(12.0, 3.0), (17.0, 9.0), (16.0, 16.0), (8.0, 16.0), (7.0, 9.0), (12.0, 3.0)]), v(&[(9.0, 19.0), (12.0, 22.0), (15.0, 19.0)])], vec![(12.0, 10.0, 1.6)]),
+        G::Globe => {
+            // The round outline, the equator, and one meridian (an ellipse 3.8 wide), as Mantel's globe.
+            let mer: Vec<(f32, f32)> = (0..=24).map(|i| { let a = std::f32::consts::TAU * i as f32 / 24.0; (12.0 + 3.8 * a.cos(), 12.0 + 9.0 * a.sin()) }).collect();
+            (vec![v(&[(3.0, 12.0), (21.0, 12.0)]), mer], vec![(12.0, 12.0, 9.0)])
+        }
         G::Camera => (vec![v(&[(3.0, 8.0), (8.0, 8.0), (9.5, 5.0), (14.5, 5.0), (16.0, 8.0), (21.0, 8.0), (21.0, 19.0), (3.0, 19.0), (3.0, 8.0)])], vec![(12.0, 13.5, 3.5)]),
         G::Keyboard => (vec![v(&[(2.0, 6.0), (22.0, 6.0), (22.0, 18.0), (2.0, 18.0), (2.0, 6.0)]), v(&[(7.5, 14.5), (16.5, 14.5)])],
                         vec![(6.0, 10.0, 0.9), (10.0, 10.0, 0.9), (14.0, 10.0, 0.9), (18.0, 10.0, 0.9)]),

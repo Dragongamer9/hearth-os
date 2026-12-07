@@ -1501,6 +1501,63 @@ var ENTRIES = [
 "i": "back"
 },
 {
+"t": "Turning on the Hearth network",
+"p": "hearth-network",
+"d": "Three steps, about ten seconds. Nothing restarts",
+"i": "globe"
+},
+{
+"t": "Hearth network",
+"p": "hearth-network",
+"d": "On, but not running right now",
+"i": "globe"
+},
+{
+"t": "Hearth Link is running",
+"p": "hearth-network",
+"d": "It carries the network between your devices",
+"i": "check"
+},
+{
+"t": "Your devices",
+"p": "hearth-network",
+"i": "check"
+},
+{
+"t": "Send logs",
+"p": "hearth-network",
+"d": "Sends this PC's logs, so the reason can be found",
+"i": "share"
+},
+{
+"t": "Every PC of yours gets a name and an address",
+"p": "hearth-network",
+"i": "info"
+},
+{
+"t": "Only your own devices are on it",
+"p": "hearth-network",
+"d": "Devices paired as Mine in Your devices. Family and friends are not, and nothing is passed on to anyone else",
+"i": "lock"
+},
+{
+"t": "Your internet stays as it is",
+"p": "hearth-network",
+"d": "Only traffic between your own PCs goes through it. Websites, downloads and your home network are untouched",
+"i": "wifi"
+},
+{
+"t": "Open another PC's files",
+"p": "hearth-network",
+"d": "Hearth Files › Network shows each of your PCs by its .hearth name",
+"i": "folder"
+},
+{
+"t": "Check the network",
+"p": "hearth-network",
+"i": "speed"
+},
+{
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
 "d": "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list",

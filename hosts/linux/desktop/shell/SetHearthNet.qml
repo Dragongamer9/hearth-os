@@ -1,0 +1,298 @@
+// Hearth Settings › Hearth network (docs/mockups/hearth-network; checklist docs/mockups/checklists/hearth-network.md):
+// a private address and a .hearth name for each of your own Hearth devices, carried by Hearth Link
+// (hosts/hearth-link/src/net.rs). Its own section (red flag 24).
+//
+// What it shows is asked from Hearth Link when the page opens and after each thing you do (hearth-link-settings
+// net-status), never remembered (red flag 18). The switch is the only setting and Hearth Link keeps it, only once the
+// network really started. Turning it on the first time asks for the admin password once (net-setup: polkit's own
+// box, here in your session); "Turn it off" on the problem board takes its part off again (net-remove).
+// Opening the page writes nothing. The Rust Settings app's page is hosts/hearth-ui/apps/settings/src/cats/hnet.rs.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+
+SetPage {
+    id: page
+    title: "Hearth network"
+
+    property var st: null             // net-status's answer; {} when Hearth Link couldn't be asked
+    property var link: null           // hearth-link-settings status: the family's and friends' devices
+    property var check: null          // the last Check now
+    property bool checking: false
+    property int step: 0              // turning it on: 0 nothing, 1 the password, 2 adding it, 3 finding your devices
+    property bool busy: false         // turning it off, or taking its part off
+    property string error: ""
+    property int settle: 0            // asks again a few times after it was turned on
+
+    readonly property bool asked: st !== null
+    readonly property bool answered: asked && st.address !== undefined
+    readonly property bool on: answered && st.on === true
+    readonly property bool running: answered && st.running === true
+    readonly property string pc: !answered ? "PC" : st.kind === "laptop" ? "laptop" : st.kind === "handheld" ? "handheld" : st.kind === "tablet" ? "tablet" : st.kind === "tv" ? "TV" : "PC"
+    readonly property var peers: answered && st.peers ? st.peers : []
+    readonly property var others: link && link.peers ? link.peers.filter(d => d.relation === "family" || d.relation === "friend") : []
+    readonly property var checked: check && check.devices ? check.devices : []
+
+    SetJob { id: job; helper: "hearth-link-settings" }
+    SetJob { id: linkJob; helper: "hearth-link-settings" }
+
+    function load() {
+        job.run(["net-status"], r => page.st = r, e => { page.st = ({}); if (!page.error) page.error = e; });
+        linkJob.run(["status"], r => page.link = r, () => {});
+    }
+    Component.onCompleted: load()
+    Timer {
+        interval: 2000; repeat: true; running: page.settle > 0
+        onTriggered: { page.settle -= 1; page.load(); if (page.settle === 0 && page.step === 3) page.step = 0; }
+    }
+
+    function turnOn() {
+        if (page.step !== 0 || page.busy) return;
+        page.error = "";
+        const ready = page.st.setup === "ready";
+        page.step = ready ? 2 : 1;
+        // net-setup asks for the password only when this PC isn't set up yet, then turns the network on.
+        job.run(["net-setup"], r => { page.st = r; page.step = 3; page.settle = 5; page.load(); },
+                e => { page.step = 0; page.error = e; page.load(); });
+    }
+    function turnOff() {
+        if (page.step !== 0 || page.busy) return;
+        page.error = ""; page.busy = true;
+        job.run(["net-set", "off"], r => { page.busy = false; page.st = r; page.load(); }, e => { page.busy = false; page.error = e; page.load(); });
+    }
+    function retry() {
+        if (page.step !== 0 || page.busy) return;
+        page.error = ""; page.busy = true;
+        job.run(["net-set", "on"], r => { page.busy = false; page.st = r; page.settle = 3; page.load(); }, e => { page.busy = false; page.error = e; page.load(); });
+    }
+    function remove() {
+        if (page.step !== 0 || page.busy) return;
+        page.error = ""; page.busy = true;
+        job.run(["net-remove"], r => { page.busy = false; page.st = r; page.load(); }, e => { page.busy = false; page.error = e; page.load(); });
+    }
+    function checkNow() {
+        if (page.checking) return;
+        page.checking = true;
+        job.run(["net-check"], r => { page.checking = false; page.check = r; if (r.me) page.st = r.me; },
+                e => { page.checking = false; page.error = "The check couldn't run: " + e; });
+    }
+    function found(id) { return page.checked.find(c => c.id === id) || null; }
+    function online(id) { const d = page.link && page.link.peers ? page.link.peers.find(x => x.id === id) : null; return d ? d.online : undefined; }
+    // Connected (how, how fast once checked); answering but its network off; asleep; or not connected yet.
+    function state(d) {
+        const c = page.found(d.id);
+        const relay = c && typeof c.relay === "boolean" ? c.relay : (typeof d.relay === "boolean" ? d.relay : null);
+        const how = relay === null ? "" : relay ? "relay" : "direct";
+        if (d.connected) return "Connected" + (how ? " · " + how + (c && typeof c.ms === "number" ? ", " + Math.round(c.ms) + " ms" : "") : "");
+        if (c && c.answers === true) return c.network === false ? "Its network is off" : "Not connected yet";
+        if (page.online(d.id) === false || (c && c.answers === false)) return "Asleep";
+        return "Not connected yet";
+    }
+    function offers(d) {
+        const c = page.found(d.id);
+        if (!c || !c.offers) return "";
+        const v = [];
+        if (c.offers.files === true) v.push("Files");
+        if (c.offers.remote === true) v.push("Remote desktop");
+        if (c.offers.homeServer === true) v.push("Home server");
+        return v.length ? " · " + v.join(", ") : "";
+    }
+    // Board 4: the step that failed, with what to do.
+    readonly property string clash: page.answered && typeof page.st.clash === "string" ? page.st.clash : ""
+    readonly property string failed: page.clash !== "" ? "A VPN or your home router uses the same range (" + page.clash + "), so Hearth left it alone. Turn that one off, then select Try again"
+        : page.error !== "" ? page.error
+        : !page.answered ? ""
+        : page.st.setup === "needed" ? "The network isn't set up on this " + page.pc + " yet. Turn the switch off and on again: it asks for your admin password once"
+        : page.st.setup === "old" ? "Its part on this " + page.pc + " is from another version. Turn the switch off and on again to set it up again (your admin password once)"
+        : page.st.device !== true ? "Its network device isn't there yet. Select Try again; if another network (a VPN, your home router) already uses 10.77, turn that one off first"
+        : "Select Try again. If it stays like this, Send logs says why"
+
+    Text {
+        visible: !page.asked
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "Asking Hearth Link…"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+    }
+
+    // Hearth Link itself couldn't be asked
+    SetBanner {
+        visible: page.asked && !page.answered
+        kind: "warn"; icon: "warn"
+        title: "Hearth Link isn't answering on this PC"
+        sub: (page.error ? page.error + ". " : "") + "The network's state can't be read; everything else works as before. Select to try again."
+        action: "Try again"
+        onActivated: { page.error = ""; page.st = null; page.load(); }
+    }
+
+    // ---- board 2: turning it on
+    SetRow {
+        visible: page.answered && page.step !== 0
+        icon: "globe"; boxed: true
+        title: "Turning on the Hearth network"
+        sub: "Three steps, about ten seconds. Nothing restarts"
+    }
+    Repeater {
+        model: page.answered && page.step !== 0 ? [
+            { n: 1, title: "Your admin password", sub: "Asked once: Hearth adds two small files to this " + page.pc + " that only an administrator can change. You won't be asked again" },
+            { n: 2, title: "Adding the network to this " + page.pc, sub: "Its own address range only (10.77). Your internet, home network and DNS are left as they are" },
+            { n: 3, title: "Finding your devices", sub: "Each of your PCs that has the network on answers by its .hearth name" }] : []
+        delegate: SetRow {
+            required property var modelData
+            icon: page.step > modelData.n ? "check" : "dot"
+            title: modelData.title; sub: modelData.sub
+            chip: page.step > modelData.n ? "Done" : page.step === modelData.n ? "Now" : ""
+            chipKind: page.step > modelData.n ? "ok" : "new"
+        }
+    }
+    Text {
+        visible: page.answered && page.step !== 0
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "Turn it on on your other PCs too: Your devices › pick a PC › Settings › Hearth network. A PC with it off simply isn't on the network."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+
+    // ---- board 4: on, but it couldn't start
+    SetBanner {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        kind: "warn"; icon: "warn"
+        title: "The Hearth network couldn't start on this " + page.pc + "."
+        sub: "Everything else works as before; your switch is still on and it tries again by itself."
+        action: "Try again"
+        onActivated: page.retry()
+    }
+    SetSwitch {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "globe"; boxed: true
+        title: "Hearth network"; sub: "On, but not running right now"
+        checked: true
+        onToggled: page.turnOff()
+    }
+    SetHeader { text: "What Hearth checked"; visible: page.answered && page.step === 0 && page.on && !page.running }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "check"; title: "Hearth Link is running"; sub: "It carries the network between your devices"
+        chip: "OK"; chipKind: "ok"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "warn"; sub: page.failed
+        title: page.clash !== "" ? "Another network on this " + page.pc + " already uses 10.77" : "The network on this " + page.pc
+        chip: "Failed"; chipKind: "bad"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "check"; title: "Your devices"
+        sub: page.peers.length === 1 ? "1 of yours is paired with this " + page.pc : page.peers.length + " of yours are paired with this " + page.pc
+        chip: page.peers.length > 0 ? "OK" : ""; chipKind: "ok"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "share"; title: "Send logs"; sub: "Sends this PC's logs, so the reason can be found"
+        chevron: true
+        onActivated: { Quickshell.execDetached(["nimbus", "--send-logs", "Sent from Settings › Hearth network"]); SettingsNav.toast("Sending the logs…"); }
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && !page.running
+        icon: "power"; title: "Turn the network off on this " + page.pc
+        sub: "Takes its part off this " + page.pc + " again. Your other devices keep theirs"
+        value: page.busy ? "Turning it off…" : "Turn it off"
+        onActivated: page.remove()
+    }
+
+    // ---- board 1: off
+    Text {
+        visible: page.answered && page.step === 0 && !page.on
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "A private address for each of your own Hearth devices, so file shares, remote desktop and any other program work between them at home and away. It runs over Hearth Link: no Tailscale, no router settings."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 15; wrapMode: Text.WordWrap
+    }
+    Text {
+        visible: page.answered && page.step === 0 && !(page.on && !page.running) && page.error !== ""
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: page.error; color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetSwitch {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "globe"; boxed: true
+        title: "Hearth network"
+        sub: page.answered && page.st.setup === "ready" ? "Off. This " + page.pc + " is already set up for it: turning it on asks for nothing"
+             : "Off. Turning it on asks for your admin password once, to add the network to this " + page.pc
+        checked: false
+        onToggled: page.turnOn()
+    }
+    SetHeader { text: "What turning it on does"; visible: page.answered && page.step === 0 && !page.on }
+    SetRow {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "info"; title: "Every PC of yours gets a name and an address"
+        sub: "Like " + (page.answered && page.st.host ? page.st.host : "chris-hearth.hearth") + ": the same from any of your devices, and it never changes"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "lock"; title: "Only your own devices are on it"
+        sub: "Devices paired as Mine in Your devices. Family and friends are not, and nothing is passed on to anyone else"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "wifi"; title: "Your internet stays as it is"
+        sub: "Only traffic between your own PCs goes through it. Websites, downloads and your home network are untouched"
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && !page.on
+        icon: "power"; title: "This " + page.pc + " never needs it to start"
+        sub: "If it can't start, everything else works as before and this page says why"
+    }
+
+    // ---- board 3: on
+    SetSwitch {
+        visible: page.answered && page.step === 0 && page.on && page.running
+        icon: "globe"; boxed: true
+        title: "Hearth network"
+        sub: page.answered ? "On · this " + page.pc + " is " + (page.st.host || "") + " · " + (page.st.address || "") : ""
+        checked: true
+        onToggled: page.turnOff()
+    }
+    SetHeader { text: "Your devices on it"; visible: page.answered && page.step === 0 && page.on && page.running }
+    Text {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.peers.length === 0
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "No other device of yours is paired with this one yet. Pair one in Your devices, as Mine."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    Repeater {
+        model: page.answered && page.step === 0 && page.on && page.running ? page.peers : []
+        delegate: SetRow {
+            required property var modelData
+            icon: "display"; title: modelData.host
+            sub: modelData.address + page.offers(modelData)
+            chip: page.state(modelData); chipKind: modelData.connected ? "ok" : "new"
+            value: "Copy name"
+            onActivated: { Quickshell.execDetached(["wl-copy", "--", modelData.host]); SettingsNav.toast("Copied " + modelData.host); }
+        }
+    }
+    Repeater {
+        model: page.answered && page.step === 0 && page.on && page.running ? page.others : []
+        delegate: SetRow {
+            required property var modelData
+            icon: "home"; title: modelData.name
+            sub: modelData.relation === "family" ? "A family member's PC: not on your network" : "A friend's device: not on your network"
+            chip: "Not on it"; chipKind: "new"
+        }
+    }
+    SetHeader { text: "Use it"; visible: page.answered && page.step === 0 && page.on && page.running }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && page.running
+        icon: "folder"; title: "Open another PC's files"
+        sub: "Hearth Files › Network shows each of your PCs by its .hearth name"
+        value: "Open Hearth Files"
+        onActivated: { Quickshell.execDetached(["hearth-files-app"]); SettingsNav.toast("Opening Hearth Files…"); }
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && page.running
+        icon: "speed"; title: "Check the network"
+        sub: page.checking ? "Asking each of your devices…"
+             : page.check ? page.checked.filter(c => c.answers === true).length + " of " + page.checked.length + " answered just now; each one's line above says how fast and whether it's direct or through a relay"
+             : "Asks each of your devices and says which answer, how fast, and whether it's direct or through a relay"
+        value: page.checking ? "Checking…" : "Check now"
+        onActivated: page.checkNow()
+    }
+}

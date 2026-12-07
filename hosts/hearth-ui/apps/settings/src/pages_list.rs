@@ -18,6 +18,7 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("gamemode", "Game Mode", "game-mode"),
     ("remote", "Remote play & desktop", "remote-play-desktop"),
     ("link", "Your devices", "link"),
+    ("hnet", "Hearth network", "hearth-network"),
     ("ai", "AI", "ai"),
     ("hs", "Home server", "hs-overview"),
     ("couch", "Couch, Desk and Away", "couch-desk-away"),
@@ -28,7 +29,7 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "ai", "hs", "couch", "memory", "store", "g15", "help"];
+pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "couch", "memory", "store", "g15", "help"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
@@ -101,6 +102,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "scanners", cat: "bt", label: "Scanners", desc: "The scanners found, and a test scan", words: "scanner scan sane airscan test", parent: "printers", hidden: false, landing: false, live: false },
     Page { id: "scan-pdf", cat: "bt", label: "Scan to PDF", desc: "Scan several pages into one PDF", words: "scan scanner pdf multi page pages document feeder adf flatbed", parent: "printers", hidden: false, landing: false, live: false },
     Page { id: "ink-levels", cat: "bt", label: "Ink & toner", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer", parent: "printers", hidden: false, landing: false, live: false },
+    Page { id: "hearth-network", cat: "hnet", label: "Hearth network", desc: "A private address and a .hearth name for each of your own devices, over Hearth Link", words: "hearth network private address vpn tailscale own lan hearth0 10.77 .hearth names dns file shares remote desktop devices mine", parent: "", hidden: false, landing: true, live: false },
     Page { id: "g15", cat: "g15", label: "Logitech G15", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", parent: "", hidden: false, landing: true, live: false },
     Page { id: "usb-devices", cat: "bt", label: "USB devices & drives", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block", parent: "", hidden: false, landing: false, live: false },
     Page { id: "thunderbolt", cat: "bt", label: "Thunderbolt", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security", parent: "", hidden: false, landing: false, live: false },

@@ -110,6 +110,9 @@ pub struct Config {
     /// settings from their Settings app (remote_settings.rs; the owner, Dec 5, 2026: "i want to be able to change every
     /// one of my devices settings from my anyone of my devices pc"). On unless turned off.
     pub remote_settings: bool,
+    /// The Hearth network (net.rs): a private address for each of your own devices, carried over Hearth Link. Off
+    /// until you turn it on.
+    pub network: bool,
     /// config.json was there but couldn't be read (and had no good .bak): these are defaults, so saving writes only
     /// what the person changes and never defaults over their file (red flag 9; settings_file.rs keeps it aside).
     #[serde(skip)]
@@ -118,7 +121,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, unreadable: false }
     }
 }
 
@@ -197,7 +200,7 @@ impl Config {
     }
     pub fn to_json(&self) -> Value {
         json!({"name": self.display_name(), "customName": self.name, "relay": self.relay, "relayUrl": self.relay_url, "alwaysAccept": self.always_accept,
-               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings})
+               "sync": self.sync, "compress": self.compress, "streams": self.streams, "clipboard": self.clipboard, "tailscale": self.tailscale, "tailscaleKinds": self.kinds, "remoteSettings": self.remote_settings, "network": self.network})
     }
 }
 
