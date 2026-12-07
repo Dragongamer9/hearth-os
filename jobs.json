@@ -1,10 +1,10 @@
 {
  "jobs": [
   {
-   "id": "k1",
+   "id": "k2",
    "do": "adb",
-   "timeout": 40,
-   "cmd": "dumpsys wifi 2>&1 | grep -iE 'setWifiEnabled|WifiEnabled.*uid|wifi toggle|enable=|setWifiEnabled\\(' | tail -40; echo ---; logcat -d -b all -t 20000 2>&1 | grep -iE 'setWifiEnabled|wifi.*(disabl|turn.?off|close)|WifiService.*enable|mobile.*wifi|4G.*wifi|wifi.*4G|SIM.*wifi|wifi.*SIM' | grep -v LogHelps | tail -60"
+   "timeout": 90,
+   "cmd": "cmd wifi set-wifi-enabled enabled; for t in 5 15 30 45 60; do sleep $([ $t = 5 ] && echo 5 || echo 15); echo \"after ${t}s: $(cmd wifi status 2>&1 | head -2 | tr '\\n' ' ')\"; done; echo ---; dumpsys wifi 2>&1 | grep -E 'API name=WifiEnabled' | tail -6; echo ---; dumpsys connectivity 2>&1 | grep -E 'NetworkAgentInfo.*(MOBILE|WIFI)' | cut -c1-160 | head -6"
   }
  ]
 }
