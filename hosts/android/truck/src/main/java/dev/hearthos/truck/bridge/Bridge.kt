@@ -74,6 +74,7 @@ object Bridge {
     val recent = MutableStateFlow<List<String>>(emptyList())
 
     private var lastJobs: String? = null
+    private var lastSeen = ""
 
     /** The jobs file, when it changed (GitHub doesn't count unchanged answers against its limit). */
     fun fetchJobs(): JSONArray? {
@@ -83,12 +84,19 @@ object Bridge {
             c.connectTimeout = 15_000
             c.readTimeout = 20_000
             c.setRequestProperty("User-Agent", "Hearth-Truck")
-            return when (c.responseCode) {
+            // never an old copy from a cache along the way
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache")
+            c.setRequestProperty("Pragma", "no-cache")
+            val code = c.responseCode
+            val text = if (code == 200) c.inputStream.bufferedReader().use { it.readText() } else ""
+            // what it got, in the log whenever that changes (the owner's stereo stopped seeing new jobs, Dec 6)
+            val ids = runCatching { JSONObject(text).optJSONArray("jobs")?.let { a -> (0 until a.length()).joinToString(",") { a.optJSONObject(it)?.optString("id").orEmpty() } } }.getOrNull()
+            val seen = "HTTP $code, ${text.length} bytes, jobs ${ids ?: "(unreadable)"}, age ${c.getHeaderField("Age") ?: "?"}, cache ${c.getHeaderField("X-Cache") ?: "?"}"
+            if (seen.substringBefore(", age") != lastSeen.substringBefore(", age")) { lastSeen = seen; TruckLog.log("bridge fetch: $seen") }
+            return when (code) {
                 403, 429 -> throw IllegalStateException("GitHub says to slow down")
-                200 -> {
-                    val text = c.inputStream.bufferedReader().use { it.readText() }
-                    if (text == lastJobs) null else { lastJobs = text; JSONObject(text).optJSONArray("jobs") }
-                }
+                200 -> if (text == lastJobs) null else { lastJobs = text; JSONObject(text).optJSONArray("jobs") }
                 else -> null
             }
         } finally {
@@ -280,6 +288,8 @@ object Bridge {
                     outbox(context).add("Hearth logs · bridge · Hearth Truck $version (truck)\n" + results)
                 }
             }
+            // on screen: which jobs the last check saw, so a stale copy shows
+            if (lastSeen.isNotEmpty() && status.value.startsWith("Waiting")) status.value = "Waiting for Claude's next job · last check saw: " + lastSeen.substringAfter("jobs ").substringBefore(", age")
             delay(5000)
         }
     }
