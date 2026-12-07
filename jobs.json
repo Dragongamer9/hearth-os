@@ -1,10 +1,10 @@
 {
  "jobs": [
   {
-   "id": "g1",
+   "id": "g2",
    "do": "adb",
    "timeout": 90,
-   "cmd": "for ns in global system secure; do echo \"[$ns]\"; settings list $ns | grep -iE 'cloud|glocal|ucloud|wifi_close|ENABLE_CLOUD' ; done; echo ---; p=$(pm path com.ucloudlink.cloudsim | cut -d: -f2); for d in $(unzip -l $p | grep -oE 'classes[0-9]*\\.dex'); do unzip -p $p $d | strings -n 4; done | grep -B3 -A3 -E '^ENABLE_CLOUD_WHEN_WIFI' | head -40"
+   "cmd": "for ns in global system secure; do echo \"[$ns]\"; settings list $ns | grep -iE 'cloud|glocal|ucloud|wifi_close|ENABLE_CLOUD' ; done"
   }
  ]
 }
