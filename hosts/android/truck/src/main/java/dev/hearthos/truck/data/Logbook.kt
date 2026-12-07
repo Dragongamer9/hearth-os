@@ -189,3 +189,11 @@ class FillUpDetector {
         return added
     }
 }
+
+
+/** The other price box, filled from the one he typed: total = per gallon × gallons, per gallon = total ÷ gallons ("" when it can't tell). */
+fun otherPrice(typed: String, gallons: Double?, typedIsTotal: Boolean): String {
+    val v = typed.toDoubleOrNull() ?: return ""
+    val g = gallons?.takeIf { it > 0.01 } ?: return ""
+    return if (typedIsTotal) "%.3f".format(v / g) else "%.2f".format(v * g)
+}

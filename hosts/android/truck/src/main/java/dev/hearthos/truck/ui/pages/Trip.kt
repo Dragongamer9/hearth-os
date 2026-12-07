@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.FillUp
+import dev.hearthos.truck.data.otherPrice
 import dev.hearthos.truck.data.Trip
 import dev.hearthos.truck.data.TruckData
 import dev.hearthos.truck.ui.BigValue
@@ -55,6 +56,7 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
     val fills by app.logbook.fillUps.collectAsState()
     var pricing by remember { mutableStateOf<Long?>(null) }
     var price by remember { mutableStateOf("") }
+    var priceEach by remember { mutableStateOf("") }
     val r by TruckData.readings.collectAsState()
     var which by remember { mutableStateOf(0) }
     var adding by remember { mutableStateOf(false) }
@@ -94,9 +96,12 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
             if (adding) {
                 var gal by remember { mutableStateOf("") }
                 var dollars by remember { mutableStateOf("") }
+                var each by remember { mutableStateOf("") }
                 Cols(8) {
-                    OutlinedTextField(gal, { gal = it }, label = { Text("Gallons") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                    OutlinedTextField(dollars, { dollars = it }, label = { Text("Dollars") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(gal, { gal = it; if (each.isNotBlank()) dollars = otherPrice(each, it.toDoubleOrNull(), false) }, label = { Text("Gallons") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    // type either price: the other fills in from the gallons
+                    OutlinedTextField(dollars, { dollars = it; each = otherPrice(it, gal.toDoubleOrNull(), true) }, label = { Text("Total $") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(each, { each = it; dollars = otherPrice(it, gal.toDoubleOrNull(), false) }, label = { Text("Per gallon $") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                 }
                 val ok = gal.toDoubleOrNull() != null && dollars.toDoubleOrNull() != null
                 Pill("Save it", ember = true, enabled = ok) { app.logbook.addFillUp(FillUp(System.currentTimeMillis(), gal.toDouble(), dollars.toDouble(), r.odometerMi)); adding = false }
@@ -110,10 +115,11 @@ fun TripPage(app: TruckApp, go: (Page) -> Unit) {
                         if (f.auto) Label("Saved by itself (the fuel went up while parked)", l.soft, 12.sp)
                     }
                     if (f.dollars > 0) Words("$%.2f".format(f.dollars), 14.sp)
-                    else Pill(if (pricing == f.at) "Close" else "Add price") { pricing = if (pricing == f.at) null else f.at; price = "" }
+                    else Pill(if (pricing == f.at) "Close" else "Add price") { pricing = if (pricing == f.at) null else f.at; price = ""; priceEach = "" }
                 }
                 if (pricing == f.at) Cols(8) {
-                    OutlinedTextField(price, { price = it }, label = { Text("Dollars") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(price, { price = it; priceEach = otherPrice(it, f.gallons, true) }, label = { Text("Total $") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(priceEach, { priceEach = it; price = otherPrice(it, f.gallons, false) }, label = { Text("Per gallon $") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                     Pill("Save", ember = true, enabled = price.toDoubleOrNull() != null) { app.logbook.setFillUpPrice(f.at, price.toDouble()); pricing = null }
                 }
             }

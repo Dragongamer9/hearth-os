@@ -431,4 +431,13 @@ class LatestFileTest {
         assertEquals("truck", TruckSettings().speedFrom)
         assertEquals("gps", TruckSettings.from(TruckSettings(speedFrom = "gps").toJson()).speedFrom)
     }
+
+    // Either price box fills the other from the gallons (the owner: "It auto fills the other").
+    @Test
+    fun priceBoxesFillEachOther() {
+        assertEquals("3.250", dev.hearthos.truck.data.otherPrice("65.00", 20.0, true))
+        assertEquals("65.00", dev.hearthos.truck.data.otherPrice("3.25", 20.0, false))
+        assertEquals("", dev.hearthos.truck.data.otherPrice("abc", 20.0, true))
+        assertEquals("", dev.hearthos.truck.data.otherPrice("3.25", null, false))
+    }
 }
