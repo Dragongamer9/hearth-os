@@ -7,6 +7,8 @@
     <!-- Which car apps the head unit has (its CAN box app), for Find truck data's report. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the gauge strip over Google Maps / CarPlay (Maps tab), only when he allows it -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- The Bluetooth OBD-II adapter (the backup when the screen's CAN box can't be read). -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />

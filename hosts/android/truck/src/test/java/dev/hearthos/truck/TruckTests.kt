@@ -440,4 +440,12 @@ class LatestFileTest {
         assertEquals("", dev.hearthos.truck.data.otherPrice("abc", 20.0, true))
         assertEquals("", dev.hearthos.truck.data.otherPrice("3.25", null, false))
     }
+
+    // The gauge strip over the map says what's real and "—" for what isn't read.
+    @Test
+    fun gaugeStripOverTheMap() {
+        assertEquals("58 mph   1,543 rpm   183°F", dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings(speedMph = 58.2, rpm = 1543.0, coolantF = 183.4)))
+        assertEquals("— mph   — rpm   —°F", dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings()))
+        assertTrue(dev.hearthos.truck.ui.Page.Maps in dev.hearthos.truck.TABS)
+    }
 }

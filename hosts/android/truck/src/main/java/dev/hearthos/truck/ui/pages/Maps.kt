@@ -1,0 +1,108 @@
+package dev.hearthos.truck.ui.pages
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.MapsOverlay
+import dev.hearthos.truck.ui.Card
+import dev.hearthos.truck.ui.Cols
+import dev.hearthos.truck.ui.Label
+import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.Page
+import dev.hearthos.truck.ui.Pill
+import dev.hearthos.truck.ui.Words
+import kotlinx.coroutines.delay
+
+/** The maps apps Hearth Truck can open beside itself. Apple Maps only runs on an iPhone, so it comes through CarPlay. */
+object MapsApps {
+    const val GOOGLE = "com.google.android.apps.maps"
+    const val WAZE = "com.waze"
+    /** The stereo's own CarPlay app (ZXW). */
+    const val CARPLAY = "com.szchoiceway.zxwcarplayer"
+
+    fun installed(context: Context, pkg: String): Boolean = context.packageManager.getLaunchIntentForPackage(pkg) != null
+
+    /** Opens it in split screen beside Hearth Truck (the stereo's split screen), or full screen if it won't split. */
+    fun open(context: Context, pkg: String, beside: Boolean): String? {
+        val i = context.packageManager.getLaunchIntentForPackage(pkg) ?: return "It isn't on this stereo"
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (beside) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        return try { context.startActivity(i); null } catch (e: ActivityNotFoundException) { "Couldn't open it: ${e.message}" }
+    }
+
+    fun store(context: Context, pkg: String) = runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.recoverCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** The Maps tab: Google Maps, Waze, or Apple Maps through CarPlay, beside the gauges; and the gauge strip over them. */
+@Composable
+fun MapsPage(app: TruckApp, go: (Page) -> Unit) {
+    val l = LocalLook.current
+    val context = LocalContext.current
+    var said by remember { mutableStateOf<String?>(null) }
+    // checked live each time the page shows (installed, overlay allowed)
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(3000); tick++ } }
+    val strip by MapsOverlay.on.collectAsState()
+    val canDraw = remember(tick) { Settings.canDrawOverlays(context) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            Triple(MapsApps.GOOGLE, "Google Maps", "Directions, traffic, your saved places"),
+            Triple(MapsApps.CARPLAY, "Apple Maps (CarPlay)", "Your iPhone's Apple Maps, through the stereo's CarPlay"),
+            Triple(MapsApps.WAZE, "Waze", "Traffic and police reports from other drivers"),
+        ).forEach { (pkg, name, about) ->
+            val has = remember(tick) { MapsApps.installed(context, pkg) }
+            Card(Modifier.fillMaxWidth()) {
+                Words(name, 17.sp, weight = FontWeight.Medium)
+                Label(if (has) about else "Not on this stereo yet", if (has) l.soft else l.warn, 13.sp)
+                Cols(8) {
+                    if (has) {
+                        Pill("Beside my gauges", ember = true, modifier = Modifier.weight(1f)) { said = MapsApps.open(context, pkg, beside = true) }
+                        Pill("Full screen", modifier = Modifier.weight(1f)) { said = MapsApps.open(context, pkg, beside = false) }
+                    } else if (pkg == MapsApps.CARPLAY) {
+                        Label("The stereo's CarPlay app wasn't found; connect your iPhone with CarPlay from the stereo's home screen.", l.soft, 13.sp)
+                    } else {
+                        Pill("Get it from Google Play", modifier = Modifier.weight(1f)) { MapsApps.store(context, pkg) }
+                    }
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Words("Gauges over the map", 17.sp, weight = FontWeight.Medium)
+            Label("A small strip with your speed, rpm and coolant that floats over Google Maps, Waze or CarPlay when they're full screen. Drag it where you want it.", l.soft, 13.sp)
+            if (!canDraw) {
+                Label("Needs Android's \"Display over other apps\" permission for Hearth Truck (once).", l.warn, 13.sp)
+                Pill("Allow it", ember = true) {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            } else {
+                Pill(if (strip) "On: tap to hide it" else "Show it", ember = strip) { if (strip) MapsOverlay.hide(context) else MapsOverlay.show(context) }
+            }
+        }
+        said?.let { Label(it, l.warn, 13.sp) }
+    }
+}

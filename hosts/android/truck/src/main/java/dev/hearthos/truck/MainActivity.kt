@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** The pages along the bottom (the rest open from them). */
-val TABS = listOf(Page.Gauges, Page.Truck, Page.Codes, Page.Trip, Page.Settings)
+val TABS = listOf(Page.Gauges, Page.Truck, Page.Codes, Page.Trip, Page.Maps, Page.Settings)
 
 @Composable
 fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
@@ -118,6 +118,7 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
                     Page.Towing -> TowingPage(app, go)
                     Page.Upkeep -> UpkeepPage(app, go)
                     Page.Map -> MapPage(app, go)
+                    Page.Maps -> dev.hearthos.truck.ui.pages.MapsPage(app, go)
                     Page.Recordings -> RecordingsPage(app, go)
                     Page.Laptop -> LaptopPage(app, go)
                     Page.Xbox -> XboxPage(app, go)

@@ -19,7 +19,7 @@ import dev.hearthos.truck.data.TruckSettings
 
 /** Every page; `tab` is the bottom tab it belongs to. */
 enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boolean = true) {
-    Gauges("Gauges"), Truck("Truck"), Codes("Codes"), Trip("Trip"), Settings("Settings"),
+    Gauges("Gauges"), Truck("Truck"), Codes("Codes"), Trip("Trip"), Maps("Maps"), Settings("Settings"),
     FindData("Find truck data", Settings), FirstStart("First start", showsTabs = false),
     Towing("Towing", Truck), Upkeep("Upkeep", Truck), Map("Map", Trip), Recordings("Recordings", Trip),
     Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings);
@@ -34,6 +34,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Towing -> "Towing"
         Upkeep -> "Upkeep"
         Map -> "Trips on the map"
+        Maps -> "Maps"
         Recordings -> "Recordings"
         Laptop -> "Laptop"
         Xbox -> "Xbox"
@@ -51,6 +52,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Towing -> "Trailers and how the truck is coping"
         Upkeep -> "Reminders by miles"
         Map -> "Where you went and where you parked"
+        Maps -> "Google Maps or Apple Maps, beside your gauges"
         Recordings -> "Any readings, over a drive"
         Laptop -> "Your laptop's screen, from the console"
         Xbox -> "Through the Elgato, from the laptop"
@@ -105,6 +107,10 @@ fun TabIcon(p: Page, color: Color) {
                 drawPath(Path().apply { moveTo(5f * s, 20f * s); lineTo(5f * s, 6f * s); quadraticTo(5f * s, 4f * s, 7f * s, 4f * s); lineTo(13f * s, 4f * s); quadraticTo(15f * s, 4f * s, 15f * s, 6f * s); lineTo(15f * s, 20f * s) }, color, style = st)
                 drawLine(color, o(3f, 20f), o(17f, 20f), 2f * s, StrokeCap.Round)
                 drawPath(Path().apply { moveTo(15f * s, 9f * s); lineTo(19f * s, 11f * s); lineTo(19f * s, 16f * s); quadraticTo(20f * s, 17.5f * s, 21f * s, 16f * s); lineTo(21f * s, 8f * s); lineTo(18f * s, 5f * s) }, color, style = st)
+            }
+            Page.Maps -> {
+                drawPath(Path().apply { moveTo(12f * s, 21f * s); quadraticTo(5f * s, 13f * s, 5f * s, 9f * s); quadraticTo(5f * s, 3f * s, 12f * s, 3f * s); quadraticTo(19f * s, 3f * s, 19f * s, 9f * s); quadraticTo(19f * s, 13f * s, 12f * s, 21f * s); close() }, color, style = st)
+                drawCircle(color, 2.5f * s, o(12f, 9f), style = st)
             }
             else -> {
                 drawCircle(color, 3f * s, o(12f, 12f), style = st)
