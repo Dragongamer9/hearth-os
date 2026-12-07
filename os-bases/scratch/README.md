@@ -22,7 +22,7 @@ net under it. Not built yet: today the system is one image.
 1. **Boots in a virtual machine on GitHub** (done, Nov 29): the Linux kernel built from kernel.org's source (checked against
    its published checksum), `hearth-init` (Rust, the first program that runs), uutils (the basic commands in Rust),
    in a small startup image; QEMU boots it on GitHub and checks it says `HEARTH-BOOT-OK`. Workflow: `scratch-base.yml`.
-2. **No C at all in Hearth's own programs**: today they use musl (C) underneath, like every Rust program on Linux;
+2. **No C at all in Hearth's own programs**: today they use a C library underneath (musl inside the static ones, glibc for the desktop), like every Rust program on Linux;
    Eyra (Rust in place of the C library) takes it out.
 3. **Starting from a disk, with updates that can't stop it starting** (done, Nov 29): `hearth-boot` (our UEFI boot loader,
    Rust) and two system slots, a and b (squashfs, read-only), on a GPT disk with the EFI partition and a data
@@ -33,11 +33,12 @@ net under it. Not built yet: today the system is one image.
    that works like bash) as /bin/sh, users (root and hearth), the network set up by the kernel (ip=dhcp), and
    hearth-init's service manager (`/etc/hearth/services/*.service`: run =, restart =; started again when they
    stop, waiting longer each time). Next: sudo-rs with sign-in (PAM), logs.
-5. **Hearth's own toolchain and the C groundwork** (done, Nov 29): GCC (C, C++) and binutils for musl, built from source
-   (`toolchain.sh`, musl-cross-make pinned; about 45 minutes once, then kept), then the C libraries the desktop needs
+5. **Hearth's own toolchain and the C groundwork** (done, Nov 29): binutils, GCC (C, C++) and glibc, built from source
+   (`toolchain.sh`; glibc since Dec 7, 2026, musl before: Steam, Proton, games and Nvidia's own driver are made for
+   glibc, and the owner said "go glibc"; about 45 minutes once, then kept), then the C libraries the desktop needs
    (`recipes/list`, `cbase.sh`: kernel headers, libudev-zero, mtdev, libevdev, libinput, pixman, xkeyboard-config,
    xkbcommon, zlib, expat, libffi, libdrm, Wayland, wayland-protocols, seatd, Mesa), each download checked against
-   its recorded sha256; fixes for musl in `recipes/patches/`. Programs that use C libraries are linked to them
+   its recorded sha256; a recipe's own fixes in `recipes/patches/`. Programs that use C libraries are linked to them
    dynamically (Mesa loads drivers while running); the start-up tools stay single static files.
    **Your files, the Windows C: way** (the owner, Nov 29: Windows names): the top of the disk is Users\<you>
    (Desktop, Documents, Downloads, Music, Pictures, Videos), Program Files (Store apps), Games (Steam's library) and

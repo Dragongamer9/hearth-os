@@ -1,38 +1,107 @@
 #!/usr/bin/env bash
-# Builds Hearth's own compiler from source: GCC (C and C++) and binutils for x86_64-linux-musl, with musl as the C
-# library, using musl-cross-make (pinned; every download checked against its recorded hash). Its sysroot is the start
-# of Hearth's system: musl, libgcc_s, libstdc++. About 45 minutes on GitHub's free machines, then kept.
+# Builds Hearth's own compiler and C library from source: binutils, GCC (C and C++) and glibc, for
+# x86_64-hearth-linux-gnu. glibc (from Dec 7, 2026; musl before; the owner: "go glibc") because Steam, Proton, games
+# and Nvidia's own driver are made for it. Its sysroot is the start of Hearth's system: glibc, libgcc_s, libstdc++.
+# Every download is checked against GNU's signature (their published keyring). glibc is the build machine's own
+# version (Ubuntu 24.04: 2.39) on purpose: what's built for Hearth can then also be run on the build machine when a
+# build needs to (Meson's and Cargo's checks), without a wrapper. About 45 minutes on GitHub's free machines, kept.
 #   toolchain.sh OUT_DIR
 set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
 out="$(realpath -m "$1")"
-MCM_COMMIT=5e8042e63de29f8473fc3b0b831a587ba284e1a8
-if [ -x "$out/toolchain/bin/x86_64-linux-musl-gcc" ]; then
-  echo "toolchain kept from before: $("$out/toolchain/bin/x86_64-linux-musl-gcc" --version | head -1)"
+T=x86_64-hearth-linux-gnu
+GCC_VER=13.3.0
+BINUTILS_VER=2.44
+GLIBC_VER=2.39
+KERNEL="$(awk '$1=="version"{print $2}' "$here/kernel.config")"
+P="$out/toolchain"; S="$P/sysroot"
+if [ -x "$P/bin/$T-gcc" ] && [ -e "$S/usr/lib/libc.so.6" ] && [ -e "$S/usr/lib/libstdc++.so.6" ]; then
+  echo "toolchain kept from before: $("$P/bin/$T-gcc" --version | head -1), glibc $GLIBC_VER"
   exit 0
 fi
-work="$out/mcm"
-rm -rf "$work"
-git clone -q https://github.com/richfelker/musl-cross-make "$work"
-git -C "$work" checkout -q "$MCM_COMMIT"
-cat > "$work/config.mak" <<MAK
-TARGET = x86_64-linux-musl
-OUTPUT = $out/toolchain
-GCC_VER = 9.4.0
-BINUTILS_VER = 2.44
-MUSL_VER = 1.2.6
-# Kernel headers come from our own kernel's source (cbase.sh), not here.
-LINUX_VER =
-# GNU's own server: the mirror picker (ftpmirror.gnu.org) handed out mirrors whose downloads failed three times
-# running (Dec 7). Every download is still checked against its recorded hash.
-GNU_SITE = https://ftp.gnu.org/gnu
-COMMON_CONFIG += --disable-nls CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
-GCC_CONFIG += --enable-languages=c,c++ --disable-multilib --disable-libsanitizer
-MAK
-# On a failure, the lines that say why (a parallel build's last lines are often another part's), then the end.
-why() { grep -n -E 'error:|Error [0-9]|\*\*\*|No such file|not found|failed' "$out/toolchain.log" | grep -v -E 'Werror|-error' | head -30; echo ...; tail -20 "$out/toolchain.log"; }
-# Downloads time out now and then (musl.libc.org): fetch the sources first, three tries.
-for try in 1 2 3; do make -C "$work" extract_all >"$out/toolchain.log" 2>&1 && break; echo "downloads: try $try didn't finish"; sleep 30; done
-make -C "$work" -j"$(nproc)" >"$out/toolchain.log" 2>&1 || { why; exit 1; }
-make -C "$work" install >>"$out/toolchain.log" 2>&1 || { tail -40 "$out/toolchain.log"; exit 1; }
-rm -rf "$work"
-"$out/toolchain/bin/x86_64-linux-musl-gcc" --version | head -1
+work="$out/tc-work"; log="$out/toolchain.log"
+rm -rf "$work" "$P"; mkdir -p "$work" "$S/usr/lib" "$S/usr/include"; : > "$log"
+# One folder for libraries, the way Hearth's system has it: /lib and /lib64 are /usr/lib.
+ln -s usr/lib "$S/lib"; ln -s usr/lib "$S/lib64"; ln -s lib "$S/usr/lib64"
+jobs="$(nproc)"
+export PATH="$P/bin:$PATH"
+# On a failure: the step, the lines that say why (a parallel build's last lines are often another part's), the end.
+step() { # words, command...
+  local words="$1"; shift
+  echo "== $words" | tee -a "$log"
+  if ! "$@" >>"$log" 2>&1; then
+    echo "error: the toolchain stopped at: $words"
+    grep -n -E 'error:|Error [0-9]|\*\*\*|No such file|not found|cannot find' "$log" | grep -v -E 'Werror|-error|checking' | tail -25
+    echo ...; tail -15 "$log"
+    exit 1
+  fi
+}
+cd "$work"
+get() { # url: downloaded (five tries), then checked against GNU's signature
+  local url="$1" file; file="$(basename "$1")"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$file" "$url"
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$file.sig" "$url.sig"
+  if ! gpgv --keyring "$work/gnu-keyring.gpg" "$file.sig" "$file" >>"$log" 2>&1; then
+    echo "error: $file isn't signed by a key in GNU's keyring: not built"; tail -5 "$log"; exit 1
+  fi
+  echo "$file: signed by GNU, sha256 $(sha256sum "$file" | cut -d' ' -f1)"
+}
+curl -fsSL --retry 5 --retry-all-errors -o gnu-keyring.gpg https://ftp.gnu.org/gnu/gnu-keyring.gpg
+get "https://ftp.gnu.org/gnu/binutils/binutils-$BINUTILS_VER.tar.xz"
+get "https://ftp.gnu.org/gnu/gcc/gcc-$GCC_VER/gcc-$GCC_VER.tar.xz"
+get "https://ftp.gnu.org/gnu/glibc/glibc-$GLIBC_VER.tar.xz"
+for f in binutils-$BINUTILS_VER gcc-$GCC_VER glibc-$GLIBC_VER; do tar xf "$f.tar.xz"; done
+# The kernel's headers (what glibc is built on), from the same kernel Hearth runs, checked against kernel.org's list.
+kurl="https://cdn.kernel.org/pub/linux/kernel/v${KERNEL%%.*}.x"
+curl -fsSL --retry 5 --retry-all-errors -O "$kurl/linux-$KERNEL.tar.xz"
+curl -fsSL --retry 5 --retry-all-errors "$kurl/sha256sums.asc" | grep " linux-$KERNEL.tar.xz\$" | sha256sum -c - >>"$log"
+tar xf "linux-$KERNEL.tar.xz"
+step "the kernel's headers" make -s -C "linux-$KERNEL" headers_install INSTALL_HDR_PATH="$S/usr" ARCH=x86_64
+rm -rf "linux-$KERNEL" "linux-$KERNEL.tar.xz"
+
+mkdir b-binutils && cd b-binutils
+step "binutils: configure" ../binutils-$BINUTILS_VER/configure --prefix="$P" --target=$T --with-sysroot="$S" --disable-nls --disable-werror --disable-multilib --disable-gprofng --enable-deterministic-archives CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
+step "binutils: build" make -j"$jobs"
+step "binutils: install" make install
+cd "$work"; rm -rf b-binutils
+
+mkdir b-gcc && cd b-gcc
+step "GCC: configure" ../gcc-$GCC_VER/configure --prefix="$P" --target=$T --with-sysroot="$S" --enable-languages=c,c++ --disable-multilib --disable-nls --disable-libsanitizer --disable-bootstrap CFLAGS="-O2 -g0" CXXFLAGS="-O2 -g0"
+step "GCC: the compiler itself" make -j"$jobs" all-gcc
+step "GCC: install the compiler" make install-gcc
+cd "$work"
+
+mkdir b-glibc && cd b-glibc
+step "glibc: configure" env BUILD_CC=gcc CC="$T-gcc" CXX="$T-g++" AR="$T-ar" RANLIB="$T-ranlib" CFLAGS="-O2 -g0" \
+  ../glibc-$GLIBC_VER/configure --prefix=/usr --host=$T --build="$(../glibc-$GLIBC_VER/scripts/config.guess)" \
+  --with-headers="$S/usr/include" --enable-kernel=5.15 --disable-werror --disable-nscd \
+  --libdir=/usr/lib --libexecdir=/usr/lib libc_cv_slibdir=/usr/lib libc_cv_rtlddir=/usr/lib
+step "glibc: its headers" make install-bootstrap-headers=yes install-headers DESTDIR="$S"
+step "glibc: the start files" make -j"$jobs" csu/subdir_lib
+install csu/crt1.o csu/crti.o csu/crtn.o "$S/usr/lib/"
+# A stand-in libc for building GCC's own support library; the real one replaces it below.
+"$T-gcc" -nostdlib -nostartfiles -shared -x c /dev/null -o "$S/usr/lib/libc.so"
+mkdir -p "$S/usr/include/gnu" && touch "$S/usr/include/gnu/stubs.h"
+cd "$work/b-gcc"
+step "GCC: its support library (libgcc)" make -j"$jobs" all-target-libgcc
+step "GCC: install libgcc" make install-target-libgcc
+cd "$work/b-glibc"
+step "glibc: build" make -j"$jobs"
+step "glibc: install" make install DESTDIR="$S"
+cd "$work/b-gcc"
+step "GCC: the rest (libstdc++)" make -j"$jobs"
+step "GCC: install" make install
+# GCC's shared libraries (libgcc_s, libstdc++, libatomic...) into the system's library folder.
+for d in "$P/$T/lib64" "$P/$T/lib"; do
+  [ -d "$d" ] && find "$d" -maxdepth 1 -name '*.so*' ! -name '*.py' -exec cp -a {} "$S/usr/lib/" \;
+done
+cd "$out"; rm -rf "$work"
+# It works: a C and a C++ program, made for Hearth, that ask for Hearth's own loader.
+printf '#include <stdio.h>\nint main(void){puts("hello");return 0;}\n' > "$out/tc-hello.c"
+printf '#include <iostream>\nint main(){std::cout<<"hello\\n";return 0;}\n' > "$out/tc-hello.cc"
+"$P/bin/$T-gcc" --sysroot="$S" "$out/tc-hello.c" -o "$out/tc-hello-c"
+"$P/bin/$T-g++" --sysroot="$S" "$out/tc-hello.cc" -o "$out/tc-hello-cc"
+readelf -l "$out/tc-hello-c" | grep -q '/lib64/ld-linux-x86-64.so.2'
+test -e "$S/lib64/ld-linux-x86-64.so.2" && test -e "$S/usr/lib/libstdc++.so.6" && test -e "$S/usr/lib/libgcc_s.so.1"
+rm -f "$out"/tc-hello*
+echo "$("$P/bin/$T-gcc" --version | head -1), binutils $BINUTILS_VER, glibc $GLIBC_VER"

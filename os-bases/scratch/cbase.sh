@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the C groundwork (recipes/list) from source with Hearth's toolchain (toolchain.sh) into its sysroot, shared
+# Builds the C groundwork (recipes/list) from source with Hearth's toolchain (toolchain.sh: GCC, glibc) into its sysroot, shared
 # and static. Built as a cross build: what's made is for Hearth, and nothing made is run on the build machine. A
 # download must match its recorded sha256; one not recorded yet ("first") has its sha256 printed. Runs on GitHub.
 #   cbase.sh OUT_DIR
@@ -7,18 +7,18 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$(realpath -m "$1")"
 tc="$out/toolchain"
-# Hearth's sysroot: the toolchain's (musl, libgcc_s, libstdc++) copied once, then everything built into it. Kept apart
+# Hearth's sysroot: the toolchain's (glibc, libgcc_s, libstdc++) copied once, then everything built into it. Kept apart
 # from the toolchain so a change here never rebuilds the compiler.
 sys="$out/sysroot"
 if [ ! -f "$sys/.from-toolchain" ]; then
   rm -rf "$sys"; mkdir -p "$sys"
-  cp -a "$tc/x86_64-linux-musl/." "$sys/"
+  cp -a "$tc/sysroot/." "$sys/"
   touch "$sys/.from-toolchain"
 fi
 # The compilers, pointed at it.
 mkdir -p "$out/bin"
 for t in gcc g++; do
-  printf '#!/bin/sh\nexec "%s/bin/x86_64-linux-musl-%s" --sysroot="%s" "$@"\n' "$tc" "$t" "$sys" > "$out/bin/hearth-$t"
+  printf '#!/bin/sh\nexec "%s/bin/x86_64-hearth-linux-gnu-%s" --sysroot="%s" "$@"\n' "$tc" "$t" "$sys" > "$out/bin/hearth-$t"
   chmod +x "$out/bin/hearth-$t"
 done
 # Where the compiler looks for headers, for the log.
@@ -26,7 +26,7 @@ echo "::group::the compiler's header folders"; "$out/bin/hearth-gcc" -v -E -x c 
 src="$out/src"
 mkdir -p "$src"
 jobs="$(nproc)"
-T=x86_64-linux-musl
+T=x86_64-hearth-linux-gnu
 export PATH="$tc/bin:$PATH"
 export PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig"
 cross="$out/meson-cross.ini"
@@ -37,15 +37,15 @@ cpp = '$out/bin/hearth-g++'
 ar = '$T-ar'
 strip = '$T-strip'
 pkg-config = 'pkg-config'
-# Mesa's Rust parts (Nvidia's NVK): the build machine's rustc, making code for Hearth (musl, shared, linked by
+# Mesa's Rust parts (Nvidia's NVK): the build machine's rustc, making code for Hearth (linked by
 # Hearth's own GCC).
-rust = ['rustc', '--target', 'x86_64-unknown-linux-musl', '-C', 'target-feature=-crt-static', '-C', 'linker=$out/bin/hearth-gcc', '-C', 'link-self-contained=no']
+rust = ['rustc', '--target', 'x86_64-unknown-linux-gnu', '-C', 'linker=$out/bin/hearth-gcc']
 
 [properties]
 sys_root = '$sys'
 pkg_config_libdir = '$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig'
 # bindgen reads Hearth's headers, not the build machine's.
-bindgen_clang_arguments = ['--target=x86_64-linux-musl', '--sysroot=$sys', '-isystem', '$sys/usr/include', '-isystem', '$sys/include']
+bindgen_clang_arguments = ['--target=x86_64-linux-gnu', '--sysroot=$sys', '-isystem', '$sys/usr/include']
 
 [built-in options]
 c_args = ['-I$sys/usr/include']
@@ -101,7 +101,7 @@ while read -r name version url sha build args; do
     file="$src/$(basename "$url")"; [ -f "$file" ] || curl -fsSL -o "$file" "$url"
     curl -fsSL "$(dirname "$url")/sha256sums.asc" | grep " $(basename "$url")\$" | (cd "$src" && sha256sum -c -)
     rm -rf "$src/linux-$version"; tar xf "$file" -C "$src"
-    # Into <sysroot>/usr/include, where the compiler looks with --sysroot (musl's own headers it finds in the toolchain).
+    # Into <sysroot>/usr/include, where the compiler looks with --sysroot (glibc's are there too).
     make -s -C "$src/linux-$version" headers_install INSTALL_HDR_PATH="$sys/usr" ARCH=x86_64
     test -f "$sys/usr/include/linux/input.h"
     rm -rf "$src/linux-$version"
@@ -109,7 +109,7 @@ while read -r name version url sha build args; do
     dir="$(fetch "$url" "$sha")" || exit 1
     dir="$(echo "$dir" | tail -1)"
     cd "$dir"
-    # A recipe's fixes for building on musl, when it has any.
+    # A recipe's own fixes, when it has any.
     # shellcheck disable=SC1090
     [ -f "$here/recipes/patches/$name.sh" ] && . "$here/recipes/patches/$name.sh"
     case "$build" in

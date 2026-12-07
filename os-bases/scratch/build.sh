@@ -80,16 +80,18 @@ cargo build --release --manifest-path "$here/splash/Cargo.toml" --target x86_64-
 echo "::endgroup::"
 
 sys="$out/sysroot"
-# Rust programs on the C groundwork: linked to our musl and the C libraries' shared copies (as the graphics programs
-# are: Mesa loads its drivers while running, which a single static file can't).
+# Rust programs on the C groundwork: linked by Hearth's GCC to Hearth's glibc and the C libraries' shared copies (the
+# graphics programs must be: Mesa loads its drivers while running). hearth-init, the tools and the shell above stay
+# single static files (musl inside), so starting the PC never depends on a library being there.
+CT=x86_64-unknown-linux-gnu
 cbuild() { # Cargo.toml, more cargo arguments
   local manifest="$1"; shift
-  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$out/bin/hearth-gcc" \
-  RUSTFLAGS="-C target-feature=-crt-static -C link-self-contained=no -L native=$sys/usr/lib -L native=$sys/lib" \
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$out/bin/hearth-gcc" \
+  RUSTFLAGS="-L native=$sys/usr/lib" \
   PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR="$sys" PKG_CONFIG_LIBDIR="$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig" \
-  CC_x86_64_unknown_linux_musl="$out/bin/hearth-gcc" CXX_x86_64_unknown_linux_musl="$out/bin/hearth-g++" \
-  AR_x86_64_unknown_linux_musl="$out/toolchain/bin/x86_64-linux-musl-ar" \
-  cargo build --release --manifest-path "$manifest" --target x86_64-unknown-linux-musl --target-dir "$out/target-c" "$@"
+  CC_x86_64_unknown_linux_gnu="$out/bin/hearth-gcc" CXX_x86_64_unknown_linux_gnu="$out/bin/hearth-g++" \
+  AR_x86_64_unknown_linux_gnu="$out/toolchain/bin/x86_64-hearth-linux-gnu-ar" \
+  cargo build --release --manifest-path "$manifest" --target $CT --target-dir "$out/target-c" "$@"
 }
 echo "::group::hearth-inputcheck (Rust, on the C groundwork: libinput, xkbcommon)"
 if [ -f "$sys/usr/lib/libinput.so" ]; then
@@ -127,20 +129,22 @@ cp "$out/target/x86_64-unknown-linux-musl/release/hearth-update" "$root/bin/hear
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-drives" "$root/bin/hearth-drives"
 cp "$out/target/x86_64-unknown-linux-musl/release/hearth-splash" "$root/bin/hearth-splash"
 # The C groundwork's data and its checker: keyboard layouts, libinput's device notes.
-if [ -x "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" ]; then
-  cp "$out/target-c/x86_64-unknown-linux-musl/release/hearth-inputcheck" "$root/bin/"
+if [ -x "$out/target-c/$CT/release/hearth-inputcheck" ]; then
+  cp "$out/target-c/$CT/release/hearth-inputcheck" "$root/bin/"
   mkdir -p "$root/usr/share/X11"
   xkb="$sys/usr/share/X11/xkb"; [ -d "$xkb" ] || xkb="$sys/usr/share/xkeyboard-config-2"
   cp -aL "$xkb" "$root/usr/share/X11/xkb"
   [ -d "$sys/usr/share/libinput" ] && cp -a "$sys/usr/share/libinput" "$root/usr/share/"
-  # The toolchain's musl, libgcc_s and libstdc++ (/lib), and the C libraries' shared copies (/usr/lib).
+  # glibc, libgcc_s, libstdc++ and the C libraries' shared copies, all in /usr/lib; /lib64 is the same folder, and
+  # glibc's loader is where every Linux program asks for it (/lib64/ld-linux-x86-64.so.2).
   mkdir -p "$root/lib" "$root/usr/lib"
-  cp -a "$sys"/lib/*.so* "$root/lib/"
-  ln -sf libc.so "$root/lib/ld-musl-x86_64.so.1"
   cp -a "$sys"/usr/lib/*.so* "$root/usr/lib/"
+  ln -sfn usr/lib "$root/lib64"
+  ln -sf ../usr/lib/ld-linux-x86-64.so.2 "$root/lib/ld-linux-x86-64.so.2"
+  test -e "$root/lib64/ld-linux-x86-64.so.2" && test -e "$root/usr/lib/libc.so.6"
 fi
 # Firehold, the first window, Mesa's drivers, seatd and a font for the titles.
-rel="$out/target-c/x86_64-unknown-linux-musl/release"
+rel="$out/target-c/$CT/release"
 if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   cp "$rel/firehold-comp" "$rel/hearth-hello" "$root/bin/"
   # Hearth's mark for hearth-hello, made from its one source (os/branding/hearth-logo.svg).
@@ -161,7 +165,7 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
     cp "$rel/hearth-files" "$root/usr/share/nimbus/desktop/shell/hearth-files"
     cp "$here/../../hosts/linux/desktop/theme/palettes.json" "$root/usr/share/nimbus/desktop/theme/"
   fi
-  "$out/toolchain/bin/x86_64-linux-musl-strip" "$root/bin/firehold-comp"
+  "$out/toolchain/bin/x86_64-hearth-linux-gnu-strip" "$root/bin/firehold-comp"
   # The C libraries each one needs, for the log (Firehold and Mantel shouldn't need libwayland).
   for b in firehold-comp hearth-mantel hearth-hello hearth-files-app hearth-files; do
     [ -f "$root/bin/$b" ] || [ -f "$rel/$b" ] || continue
