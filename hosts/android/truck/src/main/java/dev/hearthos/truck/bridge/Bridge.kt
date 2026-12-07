@@ -271,12 +271,16 @@ object Bridge {
                 continue
             }
             val jobs = got.getOrNull()
+            if (jobs == null && skipped.add("none:$lastSeen")) TruckLog.log("bridge: no job list to run (${lastSeen.ifEmpty { "nothing fetched" }})")
             if (jobs != null) {
                 val results = StringBuilder()
                 for (k in 0 until jobs.length()) {
                     val j = jobs.optJSONObject(k) ?: continue
                     val id = j.optString("id")
-                    if (id.isEmpty() || id in done) continue
+                    if (id.isEmpty() || id in done) {
+                        if (id.isNotEmpty() && skipped.add("done:$id")) TruckLog.log("bridge job $id: done before, not run again")
+                        continue
+                    }
                     // with Bridge off, only Claude's answers in the chat come through
                     if (!shouldRun(id, j.optString("do"), done, on())) {
                         if (skipped.add(id)) TruckLog.log("bridge job $id waits: the Bridge is off")
