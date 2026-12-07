@@ -1,0 +1,52 @@
+# Hearth Helper
+
+Ask why something isn't working; the helper looks, fixes it, tries it again, and writes a fix note so the fix can go
+out to everyone as a Store update. The owner, Dec 7, 2026: "say im trying to play a game and its not working. i can
+ask you to see why its not working and you can edit run ect to get it working and then make a note so an update for
+whatever is wrong can be pushed"; "Should let the user Pick, like a Sign in for claude gpt ect"; for Claude "if the
+claude app is installed on the PC it should be ale to just work"; "it needs to be able to conrtoll the entrie system";
+"When the Helper gets done im going to put it to work". Approved boards: `docs/mockups/hearth-helper/`, every part in
+`docs/mockups/checklists/hearth-helper.md`. "Hearth Helper" is a working name.
+
+How it ships (red flags 13, 14, 15, 24): a Hearth Store app people Get (`hearth-helper-app`, in quick-update.yml main
+and test; never built in), with its own section in both Settings apps. Anything it needs from the system it asks for
+through hearth-admin with the admin password, once per job.
+
+## The parts
+
+1. **The tools** (`hosts/hearth-ui/apps/helper/src/tools/`): everything the helper can look at or change is one named
+   tool with plain-word text for what it does: read a game's log, its launch settings and Proton version (Steam through
+   Proton Manager's `steam.rs`, Lutris through Game Fixer's `lutris.rs`: shared, not copied), the graphics driver,
+   free space, sound output, a setting's value; change a launch option, switch Proton, clear a shader cache, set a
+   setting, run a command, start a game and watch it. Reading tools never change anything.
+2. **The journal** (`journal.rs`): every change is written down before it's made (what, when, what was asked, which
+   AI, the old value) so it can be undone exactly; "What the helper changed" in Settings reads it. Kept with the
+   settings helpers (atomic, .bak, never overwritten when unreadable: red flag 9). A change with nothing to undo says so.
+3. **Asking first** (`ask.rs`): by default every change is shown and waits (Do it / Just this step / Not now). Admin
+   changes go through hearth-admin, the person types the password, the helper never sees it. Anything touching how the
+   PC starts is always shown first, whatever the setting (red flag 2).
+4. **The AIs** (`brains/`): one small interface (send the conversation and the tool list, get text or a tool call).
+   - **Claude through the Claude app**: Hearth runs a local connector (`hearth-helper connector`, MCP over stdio) that
+     offers the same tools; Hearth adds it to the Claude app's and Claude Code's settings when they're installed, and
+     "Fix it" opens the Claude app with the problem filled in. Anthropic doesn't let other apps offer claude.ai
+     sign-in, so this is the way that uses the plan the person already has.
+   - **A key** (Claude, ChatGPT, Gemini): kept only on this PC, readable only by the person, never in a log, a fix
+     note or a repo.
+   - **Another PC of yours** (Ithil or any model with an OpenAI-style address) over Hearth Link.
+   - ChatGPT sign-in is drawn disabled with why until OpenAI accepts Hearth as a participating app.
+5. **Using the PC** (`screen.rs`): seeing the screen and using the mouse and keyboard for what has no setting. On
+   labwc: screen pictures through the portal Mantel already answers, input through a uinput device Hearth makes (the
+   module is already loaded for the on-screen keyboard). The orange frame and the panel are a Mantel layer; Esc, B on a
+   controller, or moving the mouse stops or pauses it.
+6. **Fix notes** (`notes.rs`): what was wrong, what fixed it, the device and Hearth version; no files, keys or names.
+   Sent the way Send logs sends (the counter service), into hearth-logs with a "fix" label, and readable in the app
+   exactly as sent.
+7. **The windows**: the helper's own window (boards 2 to 4), Settings › Hearth Helper in the Rust Settings app and
+   Mantel's (boards 1 and 5), "Fix it" on a game or app, and Win + H.
+
+## Order
+
+1. The journal and the tools that read, with tests. 2. The connector, so Claude can look (nothing changes yet).
+3. Changing tools behind Ask first, with Undo. 4. The helper's window and Settings pages, with CI pictures beside the
+boards. 5. Keys and another PC's AI. 6. Fix notes. 7. Using the PC. Each step is tried on the owner's PCs before the
+next is called done.
