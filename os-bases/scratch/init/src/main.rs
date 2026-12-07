@@ -302,6 +302,39 @@ dir 'C:\Users\hearth' | wc -l"#;
             ok &= firehold(&draw);
         }
     }
+    // Sound and the message bus (what other people's apps stand on): started as you, then asked if they answer.
+    // Said, not yet a reason to fail the start: this is their first time in a real system.
+    if std::path::Path::new("/bin/pipewire").exists() {
+        use std::os::unix::process::CommandExt;
+        let runtime = "/run/user/1000";
+        graphics::prepare(runtime);
+        let (mut helpers, said) = graphics::session_helpers(runtime);
+        for l in said {
+            say(&format!("session: {l}"));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let ask = |program: &str, args: &[&str]| -> String {
+            match Command::new(program).args(args).uid(1000).gid(1000).env("XDG_RUNTIME_DIR", runtime).env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={runtime}/bus")).env("HOME", "/home/hearth").output() {
+                Ok(o) if o.status.success() => format!("answers ({} lines)", String::from_utf8_lossy(&o.stdout).lines().count()),
+                Ok(o) => format!("doesn't answer ({}): {}", o.status, String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("")),
+                Err(e) => format!("couldn't be asked: {e}"),
+            }
+        };
+        say(&format!("SOUND: PipeWire {}", ask("/bin/pw-cli", &["info", "0"])));
+        say(&format!("SOUND: WirePlumber {}", ask("/bin/wpctl", &["status"])));
+        say(&format!("BUS: the session's message bus {}", ask("/bin/dbus-send", &["--session", "--dest=org.freedesktop.DBus", "--print-reply", "/org/freedesktop/DBus", "org.freedesktop.DBus.ListNames"])));
+        say(&format!("FONTS: Fontconfig {}", ask("/bin/fc-list", &[])));
+        for name in ["dbus-daemon", "pipewire", "wireplumber"] {
+            let text = read(&format!("/run/log/{name}.log"));
+            for l in text.lines().take(6) {
+                say(&format!("  {name}: {l}"));
+            }
+        }
+        for k in helpers.iter_mut() {
+            let _ = k.kill();
+            let _ = k.wait();
+        }
+    }
     // The logs.
     std::thread::sleep(std::time::Duration::from_millis(1500));
     let beats = read("/run/log/heartbeat.log");

@@ -50,6 +50,11 @@ fn main() {
         return;
     }
     std::thread::sleep(Duration::from_millis(500));
+    // The message bus and sound, as you, before the desktop. They stay for as long as this does.
+    let (_helpers, said) = graphics::session_helpers(runtime);
+    for l in said {
+        say(&l);
+    }
     let autostart = if std::path::Path::new("/bin/hearth-mantel").exists() { "exec /bin/hearth-mantel session" } else { "exec /bin/hearth-hello" };
     let mut quick = 0;
     loop {

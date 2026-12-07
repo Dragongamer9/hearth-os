@@ -1,0 +1,4 @@
+# The system's message bus (D-Bus): what other people's apps and services talk to the system over. Makes this
+# start's machine id first.
+run = /bin/sh -c "[ -x /bin/dbus-daemon ] || exit 0; [ -s /run/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /run/machine-id; mkdir -p /run/dbus; exec /bin/dbus-daemon --system --nofork --nopidfile"
+restart = never

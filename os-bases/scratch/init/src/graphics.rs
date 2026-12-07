@@ -85,6 +85,8 @@ pub fn desktop(draw: &Draw, autostart: &str, runtime: &str) -> Command {
         .env("ICED_BACKEND", "tiny-skia")
         .env("RUST_LOG", "info")
         .env("XDG_RUNTIME_DIR", runtime)
+        // the session's message bus (session_helpers), for apps that look for it
+        .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={runtime}/bus"))
         .env("LIBSEAT_BACKEND", "seatd")
         .env("FIREHOLD_LOG", "info")
         // the Windows keys (Win+E, Alt+F4, Win+arrows...)
@@ -97,6 +99,58 @@ pub fn desktop(draw: &Draw, autostart: &str, runtime: &str) -> Command {
     c
 }
 
+/// Your session's own helpers, started as you before the desktop: the message bus other people's apps talk over
+/// (D-Bus), sound (PipeWire) and what picks the speakers and headsets (WirePlumber). Each only when it's in the
+/// system; a missing one is said, never fatal. Returns what was started, for the log.
+pub fn session_helpers(runtime: &str) -> (Vec<std::process::Child>, Vec<String>) {
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
+    let bus = format!("unix:path={runtime}/bus");
+    let mut kids = Vec::new();
+    let mut said = Vec::new();
+    let list: [(&str, Vec<String>); 3] = [
+        ("/bin/dbus-daemon", vec!["--session".into(), "--nofork".into(), "--nopidfile".into(), format!("--address={bus}")]),
+        ("/bin/pipewire", vec![]),
+        ("/bin/wireplumber", vec![]),
+    ];
+    for (program, args) in list {
+        let name = program.trim_start_matches("/bin/");
+        if !Path::new(program).exists() {
+            said.push(format!("{name} isn't in this system: not started"));
+            continue;
+        }
+        let log = std::fs::File::create(format!("/run/log/{name}.log")).ok();
+        let mut c = Command::new(program);
+        c.args(&args)
+            .uid(1000)
+            .gid(1000)
+            .env("HOME", "/home/hearth")
+            .env("USER", "hearth")
+            .env("XDG_RUNTIME_DIR", runtime)
+            .env("DBUS_SESSION_BUS_ADDRESS", &bus)
+            .env("PATH", "/bin")
+            .stdin(Stdio::null());
+        match log.and_then(|f| f.try_clone().ok().map(|g| (f, g))) {
+            Some((out, err)) => {
+                c.stdout(Stdio::from(out)).stderr(Stdio::from(err));
+            }
+            None => {
+                c.stdout(Stdio::null()).stderr(Stdio::null());
+            }
+        }
+        match c.spawn() {
+            Ok(k) => {
+                said.push(format!("{name} started (its log: /run/log/{name}.log)"));
+                kids.push(k);
+                // the next one talks to this one
+                std::thread::sleep(std::time::Duration::from_millis(400));
+            }
+            Err(e) => said.push(format!("couldn't start {name}: {e}")),
+        }
+    }
+    (kids, said)
+}
+
 /// What the desktop needs before it starts: your runtime folder, and the cards' render nodes open to you (there's
 /// no udev here to do it).
 pub fn prepare(runtime: &str) {
@@ -106,6 +160,12 @@ pub fn prepare(runtime: &str) {
     if let Ok(c) = std::ffi::CString::new(runtime) {
         unsafe {
             libc::chown(c.as_ptr(), 1000, 1000);
+        }
+    }
+    // The sound card's devices too (PipeWire runs as you).
+    if let Ok(rd) = std::fs::read_dir("/dev/snd") {
+        for e in rd.flatten() {
+            let _ = std::fs::set_permissions(e.path(), std::fs::Permissions::from_mode(0o666));
         }
     }
     if let Ok(rd) = std::fs::read_dir("/dev/dri") {

@@ -183,6 +183,21 @@ if [ -x "$rel/firehold-comp" ] && [ -x "$rel/hearth-hello" ]; then
   [ -f "$font" ] && mkdir -p "$root/usr/share/fonts/truetype/dejavu" && cp "$font" "$root/usr/share/fonts/truetype/dejavu/"
   du -sh "$root/usr/lib" "$root/bin/firehold-comp"
 fi
+# What other people's apps stand on (recipes/list): the message bus, sound, fonts. Their programs, the parts they
+# load while running, and their settings; /usr/bin is /bin here, for the ones that look there.
+if [ -x "$sys/usr/bin/pipewire" ] || [ -x "$sys/usr/bin/dbus-daemon" ]; then
+  for b in dbus-daemon dbus-send dbus-uuidgen pipewire wireplumber pw-cli pw-dump pw-top wpctl fc-cache fc-list fc-match; do
+    [ -x "$sys/usr/bin/$b" ] && cp "$sys/usr/bin/$b" "$root/bin/"
+  done
+  mkdir -p "$root/usr/lib" "$root/usr/share" "$root/etc"
+  for d in pipewire-0.3 spa-0.2 wireplumber-0.5 alsa-lib; do [ -d "$sys/usr/lib/$d" ] && cp -a "$sys/usr/lib/$d" "$root/usr/lib/"; done
+  for d in pipewire wireplumber alsa dbus-1 fontconfig; do [ -d "$sys/usr/share/$d" ] && cp -a "$sys/usr/share/$d" "$root/usr/share/"; done
+  for d in fonts dbus-1 pipewire; do [ -d "$sys/etc/$d" ] && cp -a "$sys/etc/$d" "$root/etc/"; done
+  [ -e "$root/usr/bin" ] || ln -sfn ../bin "$root/usr/bin"
+  # Each start gets its own machine id for now (the system is read-only; a kept one comes with the installer).
+  ln -sfn /run/machine-id "$root/etc/machine-id"
+  echo "::notice title=Sound, bus, fonts::in the system: $(cd "$root/bin" && ls dbus-daemon pipewire wireplumber wpctl fc-list 2>/dev/null | tr '\n' ' ')· $(du -sh "$root/usr/lib/pipewire-0.3" "$root/usr/lib/spa-0.2" 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+fi
 # The drivers hearth-init loads by itself (init/src/modules.rs) and hearth-devices for what's plugged in later.
 if [ -d "$out/modules/lib/modules" ]; then
   mkdir -p "$root/lib/modules" && cp -a "$out"/modules/lib/modules/* "$root/lib/modules/"
@@ -215,8 +230,8 @@ if [ -x "$rel/hearth-win" ]; then
   printf '%s\n' '# Hearth from scratch: every interactive shell' '[ -r /usr/share/hearth/shell/windows-commands.bash ] && . /usr/share/hearth/shell/windows-commands.bash' > "$root/etc/bash.bashrc"
 fi
 # Users: root and the person (hearth).
-printf 'root:x:0:0:root:/root:/bin/sh\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/sh\n' > "$root/etc/passwd"
-printf 'root:x:0:\nwheel:x:10:hearth\nhearth:x:1000:\n' > "$root/etc/group"
+printf 'root:x:0:0:root:/root:/bin/sh\nmessagebus:x:18:18:D-Bus:/run/dbus:/bin/false\nhearth:x:1000:1000:Hearth:/home/hearth:/bin/sh\n' > "$root/etc/passwd"
+printf 'root:x:0:\nwheel:x:10:hearth\nmessagebus:x:18:\naudio:x:29:hearth\nvideo:x:44:hearth\ninput:x:104:hearth\nhearth:x:1000:\n' > "$root/etc/group"
 # The network: the kernel asks for an address (ip=dhcp); QEMU's names server.
 printf 'nameserver 10.0.2.3\n' > "$root/etc/resolv.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 hearth\n' > "$root/etc/hosts"
