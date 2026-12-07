@@ -26,8 +26,9 @@ for look in cabin steam gaming glass synthwave zen black-red; do shot Gauges "$l
 for p in Gauges Truck Codes Trip Maps; do shot "$p" aurora; done
 shot Maps hearth
 # and sideways, the way the stereo's screen is
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
+adb shell wm size 1920x1080
 for p in Gauges Truck Codes Trip Maps; do wait=4; [ "$p" = Truck ] && wait=10; shot "$p" aurora "$wait" "$p-aurora-wide"; done
+adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then
   grep -A8 "FATAL EXCEPTION" "$out/crashes.txt" | head -20 | sed 's/^/::error::/'

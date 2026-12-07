@@ -80,8 +80,10 @@ fun TruckPage(app: TruckApp, go: (Page) -> Unit) {
     dev.hearthos.truck.ui.FitPage(10) {
         // futuristic looks: the glowing side outline with callouts at the top (fit board 2, future board 2); others: the 3D truck
         val codes by app.codes.collectAsState()
-        if (l.fx != null) Card(Modifier.fillMaxWidth(), pad = 4) { TruckOutline(r, codes.orEmpty(), Modifier.fillMaxWidth().height(380.dp)) }
-        else Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(380.dp)) }
+        // the picture takes at most about two fifths of the screen's height, so the rows under it still fit when it's wide and short
+        val picH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.42f).coerceIn(160f, 380f).dp
+        if (l.fx != null) Card(Modifier.fillMaxWidth(), pad = 4) { TruckOutline(r, codes.orEmpty(), Modifier.fillMaxWidth().height(picH)) }
+        else Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(picH)) }
         // battery, oil life and odometer in one row (docs/mockups/hearth-truck-fit, board 2)
         Cols {
             Card(Modifier.weight(1f)) { Label("Battery"); BigValue(r.batteryV?.let { "%.1f".format(it) }, "V", 24.sp); Label(r.batteryV?.let { if (it >= 13.2) "Charging" else "Not charging" } ?: "Not read yet", r.batteryV?.let { if (it >= 13.2) l.good else l.warn }) }

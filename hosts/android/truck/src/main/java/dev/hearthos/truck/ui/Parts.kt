@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clipToBounds
@@ -177,20 +178,24 @@ fun FitPage(gap: Int = 10, content: @Composable androidx.compose.foundation.layo
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val avail = constraints.maxHeight
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)) {
-            Column(
-                Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { sz ->
-                    val h = sz.height
-                    if (avail <= 0 || avail == Constraints.Infinity || h <= 0) return@onSizeChanged
-                    val next = when {
-                        h > avail -> scale * avail / h * 0.99f
-                        h < avail * 0.9f && scale < 1f -> minOf(1f, scale * avail / h * 0.99f)
-                        else -> scale
-                    }.coerceIn(0.5f, 1f)
-                    if (kotlin.math.abs(next - scale) > 0.004f) scale = next
-                },
-                verticalArrangement = Arrangement.spacedBy(gap.dp),
-                content = content,
-            )
+            // shrinks to fit; on a very short screen (a phone sideways) where half size still doesn't fit, it scrolls
+            // instead of cutting the bottom off (red flag 16)
+            Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Column(
+                    Modifier.fillMaxWidth().onSizeChanged { sz ->
+                        val h = sz.height
+                        if (avail <= 0 || avail == Constraints.Infinity || h <= 0) return@onSizeChanged
+                        val next = when {
+                            h > avail -> scale * avail / h * 0.99f
+                            h < avail * 0.9f && scale < 1f -> minOf(1f, scale * avail / h * 0.99f)
+                            else -> scale
+                        }.coerceIn(0.5f, 1f)
+                        if (kotlin.math.abs(next - scale) > 0.004f) scale = next
+                    },
+                    verticalArrangement = Arrangement.spacedBy(gap.dp),
+                    content = content,
+                )
+            }
         }
     }
 }
