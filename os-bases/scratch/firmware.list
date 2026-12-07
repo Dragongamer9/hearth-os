@@ -1,10 +1,14 @@
 # The firmware Hearth from scratch carries (firmware.sh): kernel.org's linux-firmware, only these makers' folders
-# and files. One a line: a folder or a file in linux-firmware. Nvidia's comes with NVK (it's large). (MediaTek's
+# and files. One a line: a folder or a file in linux-firmware. Nvidia's is for the GTX 16 / RTX 20 and newer (what NVK drives). (MediaTek's
 # Wi-Fi files are WIFI_* and BT_RAM_CODE_*; the Wi-Fi regulatory database isn't in linux-firmware.)
 version 20261124
 amdgpu
 i915
 xe
+nvidia/tu1*
+nvidia/ga1*
+nvidia/ad1*
+nvidia/gb2*
 intel/ibt-*
 iwlwifi-*
 mediatek/mt7925*

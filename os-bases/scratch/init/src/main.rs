@@ -5,7 +5,7 @@
 //! It reaps finished programs, as PID 1 must. If anything it needs is missing it says what and keeps going: PID 1
 //! must never exit, or the kernel stops.
 
-use hearth_init::{layout, modules, services, slots};
+use hearth_init::{graphics, layout, modules, services, slots};
 
 use std::ffi::CString;
 use std::io::{BufRead, Write};
@@ -291,12 +291,15 @@ dir 'C:\Users\hearth' | wc -l"#;
     // The desktop's groundwork: Firehold (Hearth's compositor, Rust) on the graphics card, showing the first window.
     // Only on a graphics card's own driver: the firmware's screen (simpledrm, there on every PC that starts with
     // UEFI) shows the start-up picture, but Firehold doesn't draw on it yet.
-    let card_driver = std::fs::read_link("/sys/class/drm/card0/device/driver").ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
-    if std::path::Path::new("/bin/firehold-comp").exists() && std::path::Path::new("/dev/dri/card0").exists() {
-        if card_driver == "simple-framebuffer" || card_driver == "simpledrm" || card_driver == "efi-framebuffer" {
+    let cards = graphics::cards();
+    let (card, card_driver) = graphics::pick(&cards).cloned().unwrap_or_default();
+    if std::path::Path::new("/bin/firehold-comp").exists() && !card.is_empty() {
+        if graphics::firmware_screen(&card_driver) {
             say(&format!("the screen is the firmware's ({card_driver}): Firehold waits for a graphics card's own driver"));
         } else {
-            ok &= firehold();
+            let draw = graphics::draw_with(&card_driver);
+            say(&format!("the screen is {card} (driver: {card_driver}), drawing {}", draw.words));
+            ok &= firehold(&draw);
         }
     }
     // The logs.
@@ -371,26 +374,12 @@ dir 'C:\Users\hearth' | wc -l"#;
 /// The first line of a web page's answer (plain HTTP, std only).
 /// seatd hands out the screen and input devices; Firehold takes them and starts hearth-hello in a window. Says
 /// FIREHOLD-SHOWN once the window has drawn (the build machine takes its picture then), and stops both afterwards.
-fn firehold() -> bool {
+fn firehold(draw: &graphics::Draw) -> bool {
     use std::process::Stdio;
-    use std::os::unix::process::CommandExt;
     // The desktop runs as you (hearth, 1000), as after signing in: seatd hands it the screen and input devices.
     let runtime = "/run/user/1000";
     let _ = std::fs::create_dir_all(runtime);
-    let _ = std::fs::set_permissions(runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700));
-    if let Ok(c) = CString::new(runtime) {
-        unsafe {
-            libc::chown(c.as_ptr(), 1000, 1000);
-        }
-    }
-    // Mesa opens the graphics card's render node itself (udev would let everyone; there's no udev here yet).
-    if let Ok(rd) = std::fs::read_dir("/dev/dri") {
-        for e in rd.flatten() {
-            if e.file_name().to_string_lossy().starts_with("renderD") {
-                let _ = std::fs::set_permissions(e.path(), std::os::unix::fs::PermissionsExt::from_mode(0o666));
-            }
-        }
-    }
+    graphics::prepare(runtime);
     let mantel = std::path::Path::new("/bin/hearth-mantel").exists();
     let files = std::path::Path::new("/bin/hearth-files-app").exists();
     let autostart = match (mantel, files) {
@@ -409,26 +398,7 @@ fn firehold() -> bool {
             return false;
         }
     };
-    let comp = Command::new("/bin/firehold-comp")
-        .args(["--tty-udev", "--no-xwayland", "--"])
-        .args(["/bin/sh", "-c", autostart])
-        .uid(1000)
-        .gid(1000)
-        .env("HOME", "/home/hearth")
-        .env("USER", "hearth")
-        .env("XDG_CURRENT_DESKTOP", "Hearth")
-        // No graphics card that iced's wgpu can use here: Mantel draws with tiny-skia (on the CPU).
-        .env("ICED_BACKEND", "tiny-skia")
-        .env("RUST_LOG", "info")
-        .env("XDG_RUNTIME_DIR", runtime)
-        .env("LIBSEAT_BACKEND", "seatd")
-        // The virtual graphics card here has no 3D: Mesa draws in software onto it.
-        .env("MESA_LOADER_DRIVER_OVERRIDE", "kms_swrast")
-        .env("FIREHOLD_LOG", "info")
-        // the Windows keys (Win+E, Alt+F4, Win+arrows...)
-        .env("FIREHOLD_RC", "/usr/share/hearth/desktop/rc.xml")
-        .env("PATH", "/bin")
-        .env("NO_COLOR", "1")
+    let comp = graphics::desktop(draw, autostart, runtime)
         .stdout(log.try_clone().map(Stdio::from).unwrap_or(Stdio::null()))
         .stderr(Stdio::from(log))
         .spawn();

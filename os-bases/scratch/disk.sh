@@ -13,9 +13,9 @@ work="$(mktemp -d)"
 A_UUID=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000a1
 B_UUID=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000b2
 NOWHERE=6e9a2b51-0d1c-4c1a-9a7e-4a1d5e0000ff
-# Sectors (512 bytes): EFI 64 MiB, slots 512 MiB each (the desktop and its apps are in them now), data 64 MiB.
+# Sectors (512 bytes): EFI 64 MiB, slots 2 GiB each (the desktop, its apps, the graphics drivers and their firmware are in them now), data 64 MiB.
 ESP_START=2048;  ESP_SIZE=131072
-A_START=133120;  SLOT_SIZE=1048576
+A_START=133120;  SLOT_SIZE=4194304
 B_START=$((A_START + SLOT_SIZE))
 D_START=$((B_START + SLOT_SIZE));  D_SIZE=131072
 TOTAL=$((D_START + D_SIZE + 2048))

@@ -9,6 +9,14 @@ update, the one before kept so a bad one never stops a device starting), and app
 (Flatpak and AppImage). It lives only on the `test/from-scratch` branch and is never merged or released until the
 owner says it's ready. Hearth OS stays on Debian until then.
 
+## Everything updates from the Hearth Store (the owner, Dec 7, 2026)
+
+"Hearth from scratch will be Setup to were EVERYTHING can be updated form our store": the kernel, the drivers and
+their firmware, Mesa, Firehold, Mantel, every app and helper are each a Store part with its own version, never a
+whole-system release. Each part keeps the copy the system came with to fall back to, and an update that needs a
+restart says so and never restarts by itself (CLAUDE.md red flags 2 and 14). The slots (a and b) stay as the safety
+net under it. Not built yet: today the system is one image.
+
 ## Steps
 
 1. **Boots in a virtual machine on GitHub** (done, Nov 29): the Linux kernel built from kernel.org's source (checked against
@@ -52,7 +60,11 @@ owner says it's ready. Hearth OS stays on Debian until then.
    libinput (libudev-zero). A misbehaving driver is kept off with the kernel's `module_blacklist=`. Firmware from
    kernel.org's linux-firmware, checked, only the makers in `firmware.list`, packed (xz) (`firmware.sh`). The test
    on GitHub checks that the virtual sound and network cards' drivers are ones Hearth loaded. Mesa's AMD driver (radv) and zink and
-   the Vulkan loader are in the build; Intel's (anv, iris) and Nvidia's (NVK) come once LLVM is built.
+   the Vulkan loader are in the build, with Intel's (anv, iris) and, from Dec 7 on Mesa 25.3, Nvidia's (NVK: GTX 16 /
+   RTX 20 and newer, the RTX 50s included; its firmware is in firmware.list). On a normal start `hearth-desktop`
+   (a service) puts Firehold and Mantel on the graphics card with the card's own driver (`init/src/graphics.rs`
+   picks it: iris for Intel, zink on radv for AMD, zink on NVK for Nvidia), tries again in software if that
+   doesn't come up, and leaves the text prompt if nothing does. Not tried on a real PC yet.
 8. Sound (PipeWire), Bluetooth, controllers; gamescope and Steam: Game Mode.
 9. The system image: installed to a disk, swapped whole on update, the last one kept; the installer.
 10. A spare device (the owner's pick), then side by side with the Debian edition.

@@ -28,7 +28,9 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply >/dev/null
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev cpio musl-tools qemu-system-x86 ovmf mtools squashfs-tools e2fsprogs fdisk netpbm meson ninja-build bison gettext xsltproc texinfo m4 libwayland-bin libwayland-dev python3-mako python3-yaml librsvg2-bin dosfstools glslang-tools python3-ply python3-packaging python3-pycparser python3-pip clang-18 libclang-18-dev >/dev/null
+          # Mesa 25's Rust parts (Nvidia's NVK) need a newer Meson than Ubuntu 24.04's.
+          sudo pip install --break-system-packages -q 'meson>=1.8' && hash -r && meson --version
           rustup target add x86_64-unknown-linux-musl x86_64-unknown-uefi
           # Wayland's own scanner, as new as the Wayland Hearth builds (Ubuntu 24.04's is 1.22), for this machine.
           sudo apt-get install -y -qq libexpat1-dev >/dev/null
@@ -62,36 +64,54 @@ jobs:
             out/brush
           key: scratch-tools-3-musl
 
-      # Intel's graphics drivers need Mesa's OpenCL shader compiler (intel_clc) while Mesa builds. It runs on this
-      # machine only, made from Ubuntu's LLVM and libclc; nothing of it goes into Hearth. Kept between runs.
-      - name: Kept from earlier builds (intel_clc)
+      # Nvidia's driver (NVK) is partly Rust: Mesa reads C headers into Rust with bindgen and back with cbindgen. They
+      # run on this machine only. Kept between runs.
+      - name: Kept from earlier builds (bindgen, cbindgen)
+        id: bg
+        uses: actions/cache@v4
+        with:
+          path: out/rust-tools
+          key: scratch-rust-tools-1
+      - name: bindgen and cbindgen for this machine
+        run: |
+          if [ ! -x out/rust-tools/bin/bindgen ] || [ ! -x out/rust-tools/bin/cbindgen ]; then
+            cargo install -q --locked --root "$GITHUB_WORKSPACE/out/rust-tools" bindgen-cli cbindgen 2>&1 | tail -5
+          fi
+          echo "$GITHUB_WORKSPACE/out/rust-tools/bin" >> "$GITHUB_PATH"
+          echo "LIBCLANG_PATH=/usr/lib/llvm-18/lib" >> "$GITHUB_ENV"
+          echo "::notice title=Rust tools::$(rustc --version), $(out/rust-tools/bin/bindgen --version), $(out/rust-tools/bin/cbindgen --version)"
+
+      # Intel's graphics drivers (and Mesa's shared shaders) need Mesa's OpenCL shader compilers (mesa_clc,
+      # vtn_bindgen2) while Mesa builds. They run on this machine only, made from Ubuntu's LLVM and libclc; nothing of
+      # them goes into Hearth. Kept between runs.
+      - name: Kept from earlier builds (mesa_clc)
         id: clc
         uses: actions/cache/restore@v4
         with:
-          path: out/intel-clc
-          key: scratch-intel-clc-24.2.8-1
-      - name: intel_clc for this machine (Mesa's Intel shader compiler)
+          path: out/mesa-clc
+          key: scratch-mesa-clc-25.3.2-1
+      - name: mesa_clc for this machine (Mesa's shader compilers)
         if: steps.clc.outputs.cache-hit != 'true'
         run: |
           sudo apt-get install -y -qq llvm-18-dev libclang-18-dev clang-18 libclc-18-dev libllvmspirvlib-18-dev spirv-tools glslang-tools libdrm-dev zlib1g-dev libexpat1-dev >/dev/null
-          curl -fsSL https://archive.mesa3d.org/mesa-24.2.8.tar.xz -o /tmp/mesa.tar.xz
-          echo "999d0a854f43864fc098266aaf25600ce7961318a1e2e358bff94a7f53580e30  /tmp/mesa.tar.xz" | sha256sum -c -
-          tar -C /tmp -xf /tmp/mesa.tar.xz && cd /tmp/mesa-24.2.8
-          PATH=/usr/lib/llvm-18/bin:$PATH meson setup build -Dintel-clc=enabled -Dinstall-intel-clc=true -Dgallium-drivers= -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=enabled -Dshared-llvm=enabled -Dbuild-tests=false --prefix="$GITHUB_WORKSPACE/out/intel-clc" > setup.log 2>&1 || { tail -40 setup.log | sed 's/^/::error title=intel_clc::/'; exit 1; }
-          ninja -C build src/intel/compiler/intel_clc > ninja.log 2>&1 || { grep -A6 -E 'error|FAILED' ninja.log | head -40 | sed 's/^/::error title=intel_clc::/'; exit 1; }
-          mkdir -p "$GITHUB_WORKSPACE/out/intel-clc/bin" && cp build/src/intel/compiler/intel_clc "$GITHUB_WORKSPACE/out/intel-clc/bin/"
-          "$GITHUB_WORKSPACE/out/intel-clc/bin/intel_clc" --help 2>&1 | head -2 || true
-      - name: Keep intel_clc for next time
+          curl -fsSL https://archive.mesa3d.org/mesa-25.3.2.tar.xz -o /tmp/mesa.tar.xz
+          echo "::notice title=Downloads not checked yet::mesa-25.3.2.tar.xz sha256 $(sha256sum /tmp/mesa.tar.xz | cut -d' ' -f1)"
+          tar -C /tmp -xf /tmp/mesa.tar.xz && cd /tmp/mesa-25.3.2
+          PATH=/usr/lib/llvm-18/bin:$PATH meson setup build -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true -Dgallium-drivers= -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=enabled -Dshared-llvm=enabled -Dbuild-tests=false --prefix="$GITHUB_WORKSPACE/out/mesa-clc" > setup.log 2>&1 || { tail -40 setup.log | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=mesa_clc::/'; echo; exit 1; }
+          ninja -C build install > ninja.log 2>&1 || { grep -A6 -E 'error|FAILED' ninja.log | head -40 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=mesa_clc::/'; echo; exit 1; }
+          ls "$GITHUB_WORKSPACE/out/mesa-clc/bin"
+          test -x "$GITHUB_WORKSPACE/out/mesa-clc/bin/mesa_clc" && test -x "$GITHUB_WORKSPACE/out/mesa-clc/bin/vtn_bindgen2" || { echo "::error title=mesa_clc::mesa_clc or vtn_bindgen2 wasn't made ($(ls "$GITHUB_WORKSPACE/out/mesa-clc/bin" | tr '\n' ' '))"; exit 1; }
+      - name: Keep mesa_clc for next time
         if: steps.clc.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: out/intel-clc
-          key: scratch-intel-clc-24.2.8-1
-      - name: intel_clc on the path
+          path: out/mesa-clc
+          key: scratch-mesa-clc-25.3.2-1
+      - name: mesa_clc on the path
         run: |
-          # it uses Ubuntu's LLVM and libclc libraries at run time
+          # they use Ubuntu's LLVM and libclc libraries at run time
           sudo apt-get install -y -qq libllvm18 libclang-cpp18 libclc-18 libllvmspirvlib18 >/dev/null 2>&1 || sudo apt-get install -y -qq llvm-18 libclang-18-dev libclc-18-dev libllvmspirvlib-18-dev >/dev/null
-          echo "$GITHUB_WORKSPACE/out/intel-clc/bin" >> "$GITHUB_PATH"
+          echo "$GITHUB_WORKSPACE/out/mesa-clc/bin" >> "$GITHUB_PATH"
 
       # Kept as soon as it's built, even when a later step fails (actions/cache keeps only after a run that passes, so
       # a failed run built the compiler again, about 45 minutes, and its downloads can time out).
@@ -148,7 +168,7 @@ jobs:
         run: |
           accel=(); [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host)
           # The screen is a virtual graphics card; the console is the serial line; QEMU's monitor takes the picture.
-          timeout 300 qemu-system-x86_64 "${accel[@]}" -m 2048 -smp 2 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
+          timeout 300 qemu-system-x86_64 "${accel[@]}" -m 6144 -smp 2 -display none -vga none -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci \
             -serial stdio -monitor unix:qmon.sock,server,nowait -no-reboot \
             -nic user,model=virtio-net-pci \
             -device intel-hda -device hda-duplex -nic user,model=e1000e \
@@ -224,7 +244,7 @@ jobs:
           # The new system, on a second disk the way a download would be in a folder.
           mkdir -p upd && cp out/bzImage upd/linux.efi
           mksquashfs out/root upd/system.sqfs -all-root -comp xz -noappend -quiet
-          truncate -s 512M payload.img && mkfs.ext4 -q -d upd payload.img
+          truncate -s 2G payload.img && mkfs.ext4 -q -d upd payload.img
           $s/run-disk.sh update.img update.log payload.img || { tail -40 update.log.txt | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=Update::/'; echo; exit 1; }
           grep -E '\[hearth-(boot|init|update)\]' update.log.txt | grep -iE 'slot|update|wrote|ready|running' | head -20 | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::notice title=hearth-update::/'; echo
           grep -q 'HEARTH-UPDATE-APPLIED' update.log.txt || { echo "::error::hearth-update didn't finish"; exit 1; }

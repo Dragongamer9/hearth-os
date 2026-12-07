@@ -37,10 +37,15 @@ cpp = '$out/bin/hearth-g++'
 ar = '$T-ar'
 strip = '$T-strip'
 pkg-config = 'pkg-config'
+# Mesa's Rust parts (Nvidia's NVK): the build machine's rustc, making code for Hearth (musl, shared, linked by
+# Hearth's own GCC).
+rust = ['rustc', '--target', 'x86_64-unknown-linux-musl', '-C', 'target-feature=-crt-static', '-C', 'linker=$out/bin/hearth-gcc', '-C', 'link-self-contained=no']
 
 [properties]
 sys_root = '$sys'
 pkg_config_libdir = '$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig'
+# bindgen reads Hearth's headers, not the build machine's.
+bindgen_clang_arguments = ['--target=x86_64-linux-musl', '--sysroot=$sys', '-isystem', '$sys/usr/include', '-isystem', '$sys/include']
 
 [built-in options]
 c_args = ['-I$sys/usr/include']
