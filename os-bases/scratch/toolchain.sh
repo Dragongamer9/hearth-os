@@ -2,7 +2,7 @@
 # Builds Hearth's own compiler and C library from source: binutils, GCC (C and C++) and glibc, for
 # x86_64-hearth-linux-gnu. glibc (from Dec 7, 2026; musl before; the owner: "go glibc") because Steam, Proton, games
 # and Nvidia's own driver are made for it. Its sysroot is the start of Hearth's system: glibc, libgcc_s, libstdc++.
-# Every download is checked against GNU's signature (their published keyring). glibc is the build machine's own
+# Every download is checked against GNU's signature (their published keyring), wherever it was fetched from. glibc is the build machine's own
 # version (Ubuntu 24.04: 2.39) on purpose: what's built for Hearth can then also be run on the build machine when a
 # build needs to (Meson's and Cargo's checks), without a wrapper. About 45 minutes on GitHub's free machines, kept.
 #   toolchain.sh OUT_DIR
@@ -37,19 +37,32 @@ step() { # words, command...
   fi
 }
 cd "$work"
-get() { # url: downloaded (five tries), then checked against GNU's signature
-  local url="$1" file; file="$(basename "$1")"
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$file" "$url"
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$file.sig" "$url.sig"
+# GNU's own server (ftp.gnu.org) couldn't be reached from GitHub on Dec 7, and its mirror picker handed out
+# mirrors that failed: each file is tried from the project's own home (sourceware.org), kernel.org's GNU mirror,
+# then GNU's server. Wherever it came from, it must carry GNU's signature.
+dl() { # file-name, url... -> the first that downloads
+  local file="$1" u; shift
+  for u in "$@"; do
+    curl -fsSL --connect-timeout 20 --retry 2 --retry-delay 5 -o "$file" "$u" 2>>"$log" && return 0
+    echo "  $u didn't download" >>"$log"
+  done
+  echo "error: $file couldn't be downloaded from any of: $*"; exit 1
+}
+get() { # file-name, url... : downloaded, then checked against GNU's signature
+  local file="$1" u sigs=(); shift
+  dl "$file" "$@"
+  for u in "$@"; do sigs+=("$u.sig"); done
+  dl "$file.sig" "${sigs[@]}"
   if ! gpgv --keyring "$work/gnu-keyring.gpg" "$file.sig" "$file" >>"$log" 2>&1; then
     echo "error: $file isn't signed by a key in GNU's keyring: not built"; tail -5 "$log"; exit 1
   fi
   echo "$file: signed by GNU, sha256 $(sha256sum "$file" | cut -d' ' -f1)"
 }
-curl -fsSL --retry 5 --retry-all-errors -o gnu-keyring.gpg https://ftp.gnu.org/gnu/gnu-keyring.gpg
-get "https://ftp.gnu.org/gnu/binutils/binutils-$BINUTILS_VER.tar.xz"
-get "https://ftp.gnu.org/gnu/gcc/gcc-$GCC_VER/gcc-$GCC_VER.tar.xz"
-get "https://ftp.gnu.org/gnu/glibc/glibc-$GLIBC_VER.tar.xz"
+K=https://mirrors.kernel.org/gnu; G=https://ftp.gnu.org/gnu; SW=https://sourceware.org/pub
+dl gnu-keyring.gpg "$K/gnu-keyring.gpg" "$G/gnu-keyring.gpg" https://ftpmirror.gnu.org/gnu-keyring.gpg
+get "binutils-$BINUTILS_VER.tar.xz" "$SW/binutils/releases/binutils-$BINUTILS_VER.tar.xz" "$K/binutils/binutils-$BINUTILS_VER.tar.xz" "$G/binutils/binutils-$BINUTILS_VER.tar.xz"
+get "gcc-$GCC_VER.tar.xz" "https://gcc.gnu.org/pub/gcc/releases/gcc-$GCC_VER/gcc-$GCC_VER.tar.xz" "$K/gcc/gcc-$GCC_VER/gcc-$GCC_VER.tar.xz" "$G/gcc/gcc-$GCC_VER/gcc-$GCC_VER.tar.xz"
+get "glibc-$GLIBC_VER.tar.xz" "$SW/glibc/releases/glibc-$GLIBC_VER.tar.xz" "$K/glibc/glibc-$GLIBC_VER.tar.xz" "$G/glibc/glibc-$GLIBC_VER.tar.xz"
 for f in binutils-$BINUTILS_VER gcc-$GCC_VER glibc-$GLIBC_VER; do tar xf "$f.tar.xz"; done
 # The kernel's headers (what glibc is built on), from the same kernel Hearth runs, checked against kernel.org's list.
 kurl="https://cdn.kernel.org/pub/linux/kernel/v${KERNEL%%.*}.x"
