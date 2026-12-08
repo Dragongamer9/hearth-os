@@ -6,10 +6,11 @@
 //!   hearth-helper connector             the connector an AI app on this PC starts (connector.rs)
 //!   hearth-helper allow on|off          may the helper change this PC? (off until you turn it on)
 //!   hearth-helper undo ID               takes one change back (the id is in `changes`)
+//!   hearth-helper setup-claude [off|status]   lets the Claude app and Claude Code here use these tools (or stops)
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
-use hearth_helper::{connector, journal, tools};
+use hearth_helper::{claude_setup, connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
@@ -55,11 +56,17 @@ fn main() {
                 Err(e) => fail(&e),
             }
         }
+        Some("setup-claude") => match args.get(1).map(String::as_str) {
+            None | Some("on") => claude_setup::set(true),
+            Some("off") => claude_setup::set(false),
+            Some("status") => claude_setup::status(),
+            _ => fail("hearth-helper setup-claude | setup-claude off | setup-claude status"),
+        },
         Some("changes") => match journal::list(&journal::file()) {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | setup-claude [off|status] | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }

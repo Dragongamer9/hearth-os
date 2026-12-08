@@ -125,6 +125,7 @@ pub fn steam_games(args: &Value) -> Result<Value, String> {
     }
     let libs = steam::libraries(&roots);
     let picks = steam::mapping(&roots);
+    let options = super::change::launch_options();
     let games: Vec<Value> = steam::games(&libs)
         .into_iter()
         .filter(|g| want.is_empty() || g.name.to_lowercase().contains(&want))
@@ -134,6 +135,7 @@ pub fn steam_games(args: &Value) -> Result<Value, String> {
                 "app": g.app,
                 "name": g.name,
                 "proton_set_to": set.unwrap_or_else(|| "Steam's own pick".into()),
+                "launch_options": options.iter().find(|(app, _)| *app == g.app).map(|(_, o)| o.clone()).unwrap_or_default(),
                 "proton_last_ran_with": if g.ran_with.is_empty() { Value::Null } else { Value::String(g.ran_with) },
             })
         })

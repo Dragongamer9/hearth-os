@@ -43,7 +43,7 @@ pub fn all() -> Vec<Tool> {
         Tool { name: "free_space", words: "How much room is left on the disks Hearth and the games are on.", changes: false, takes: &[], run: look::free_space, plan: None },
         Tool {
             name: "steam_games",
-            words: "The Steam games on this PC: each one's id, name, the Proton it's set to and the Proton it last ran with. Give part of a name to narrow it.",
+            words: "The Steam games on this PC: each one's id, name, the Proton it's set to, the Proton it last ran with and its launch options. Give part of a name to narrow it.",
             changes: false,
             takes: &[("name", "part of the game's name (any case); leave out for every game", false)],
             run: look::steam_games,
@@ -68,6 +68,18 @@ pub fn all() -> Vec<Tool> {
             ],
             run: change::steam_set_proton,
             plan: Some(change::steam_set_proton_plan),
+        },
+        Tool {
+            name: "steam_set_launch_options",
+            words: "Sets one Steam game's launch options (only that game, for the person who used Steam last). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
+            changes: true,
+            takes: &[
+                ("app", "the game's Steam id (from steam_games)", true),
+                ("options", "the whole line as typed in Steam, like PROTON_LOG=1 %command%; \"\" for none", true),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: change::steam_set_launch_options,
+            plan: Some(change::steam_set_launch_options_plan),
         },
     ]
 }

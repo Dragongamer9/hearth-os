@@ -1,7 +1,8 @@
 //! Hearth Helper's parts (docs/HELPER.md). So far: [`journal`] (what the helper changed, each change undoable) and
-//! [`tools`] (everything the helper can look at or change, one named tool each; only the reading ones yet) and
-//! [`connector`] (how the Claude app on this PC uses those tools).
+//! [`tools`] (everything the helper can look at or change, one named tool each; the changing ones only when the person allows), [`connector`]
+//! (how the Claude app on this PC uses those tools) and [`claude_setup`] (adds that connector to Claude's settings).
 
+pub mod claude_setup;
 pub mod connector;
 pub mod journal;
 pub mod tools;

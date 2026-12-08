@@ -30,6 +30,10 @@ through hearth-admin with the admin password, once per job.
      offers the same tools; Hearth adds it to the Claude app's and Claude Code's settings when they're installed, and
      "Fix it" opens the Claude app with the problem filled in. Anthropic doesn't let other apps offer claude.ai
      sign-in, so this is the way that uses the plan the person already has.
+     Built: `hearth-helper setup-claude` (`claude_setup.rs`; `off` takes it out, `status` reads where each app
+     stands). It adds one entry, "hearth-helper", to `~/.config/Claude/claude_desktop_config.json` and
+     `~/.claude.json`, started through the Hearth Store's starter (never a version's folder), and leaves a file it
+     can't read exactly as it is.
    - **A key** (Claude, ChatGPT, Gemini): kept only on this PC, readable only by the person, never in a log, a fix
      note or a repo.
    - **Another PC of yours** (Ithil or any model with an OpenAI-style address) over Hearth Link.
