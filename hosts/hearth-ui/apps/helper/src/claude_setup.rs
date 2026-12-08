@@ -83,7 +83,8 @@ pub fn standing(p: &Place) -> Standing {
     }
 }
 
-fn words(s: &Standing) -> &'static str {
+/// Where an app stands, in plain words.
+pub fn words(s: &Standing) -> &'static str {
     match s {
         Standing::NotInstalled => "not on this PC",
         Standing::Unreadable => "its settings file can't be read, so Hearth left it alone",

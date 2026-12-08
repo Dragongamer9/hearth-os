@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth Helper
+Comment=Ask an AI why something isn't working, and let it fix it
+Exec=/usr/bin/hearth-helper
+TryExec=/usr/bin/hearth-helper
+Icon=hearth-helper
+Categories=Utility;System;
+Keywords=helper;ai;claude;fix;game;proton;help;assistant;
+StartupWMClass=hearth-helper

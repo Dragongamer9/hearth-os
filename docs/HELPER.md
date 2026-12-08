@@ -49,6 +49,10 @@ through hearth-admin with the admin password, once per job.
 6. **Fix notes** (`notes.rs`): what was wrong, what fixed it, the device and Hearth version; no files, keys or names.
    Sent the way Send logs sends (the counter service), into hearth-logs with a "fix" label, and readable in the app
    exactly as sent.
+   Built first, ahead of the boards (ticks nothing in the checklist): `hearth-helper` with nothing after it opens a
+   small window (`window.rs`): the switch for changes, Connect Claude, What the helper changed with Undo, and what it
+   never does by itself. Pictured by `hearth-apps-rust-shots.d/helper.sh`, which also runs its commands on a made-up
+   home.
 7. **The windows**: the helper's own window (boards 2 to 4), Settings › Hearth Helper in the Rust Settings app and
    Mantel's (boards 1 and 5), "Fix it" on a game or app, and Win + H.
 

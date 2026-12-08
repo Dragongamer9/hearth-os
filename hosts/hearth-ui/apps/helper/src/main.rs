@@ -1,5 +1,6 @@
 //! hearth-helper: what the AIs' connectors and Hearth's own windows call (docs/HELPER.md).
 //!
+//!   hearth-helper                       opens its window (window.rs)
 //!   hearth-helper tools                 every tool, as JSON (name, what it does, what it takes)
 //!   hearth-helper run NAME [JSON]       runs one tool with its arguments and prints what it found
 //!   hearth-helper changes               what the helper changed, newest first, as JSON
@@ -10,12 +11,21 @@
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
+mod window;
+
 use hearth_helper::{claude_setup, connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = match args.first().map(String::as_str) {
+        None | Some("window") => {
+            if let Err(e) = window::run() {
+                eprintln!("hearth-helper: the window couldn't open: {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("tools") => tools::listed(),
         Some("run") => {
             let Some(name) = args.get(1) else { fail("say which tool: hearth-helper run NAME [JSON]") };
