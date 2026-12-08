@@ -25,6 +25,12 @@ fn tool_answer(text: String, wrong: bool) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": wrong})
 }
 
+/// Which AI is on the other end, for What the helper changed (the app that starts the connector can say:
+/// HEARTH_HELPER_AI=Claude).
+fn ai() -> String {
+    std::env::var("HEARTH_HELPER_AI").ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "an AI app on this PC".into())
+}
+
 /// The answer to one line from the app (None: it was a notice that wants no answer).
 pub fn answer(line: &str) -> Option<String> {
     let msg: Value = match serde_json::from_str(line) {
@@ -44,7 +50,7 @@ pub fn answer(line: &str) -> Option<String> {
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
                     "serverInfo": {"name": "hearth-helper", "title": "Hearth", "version": "0"},
-                    "instructions": "Hearth's tools for this PC. The looking tools change nothing. Say what you found in plain words, and before suggesting a change say exactly what it would change and what it would leave alone.",
+                    "instructions": "Hearth's tools for this PC. The looking tools change nothing. Say what you found in plain words. Before calling a tool that changes this PC, tell the person exactly what it will change and what it leaves alone, and pass what they asked for as \"why\". Every change is written in Hearth's What the helper changed and can be undone there.",
                 }),
             )
         }
@@ -61,7 +67,7 @@ pub fn answer(line: &str) -> Option<String> {
                         "name": t["name"],
                         "description": t["description"],
                         "inputSchema": t["inputSchema"],
-                        "annotations": {"readOnlyHint": !t["changes"].as_bool().unwrap_or(true)},
+                        "annotations": {"readOnlyHint": !t["changes"].as_bool().unwrap_or(true), "destructiveHint": false, "openWorldHint": false},
                     })
                 })
                 .collect();
@@ -76,9 +82,12 @@ pub fn answer(line: &str) -> Option<String> {
             };
             let answer = match tools::find(name) {
                 None => tool_answer(format!("Hearth has no tool called \"{name}\""), true),
-                // Nothing changes this PC through the connector until Hearth can ask the person first and write it
-                // in the journal (docs/HELPER.md, step 3).
-                Some(t) if t.changes => tool_answer(format!("\"{name}\" changes this PC, and Hearth can't yet ask the person first: not done"), true),
+                // A change goes the safe way only: allowed by the person, written in the journal first, undoable
+                // (tools::make_change). The AI app asks in its own window before it calls this.
+                Some(t) if t.changes => match tools::make_change(name, &given, &ai()) {
+                    Ok(v) => tool_answer(serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".into()), false),
+                    Err(e) => tool_answer(e, true),
+                },
                 Some(t) => match (t.run)(&given) {
                     Ok(v) => tool_answer(serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".into()), false),
                     Err(e) => tool_answer(e, true),
@@ -138,7 +147,8 @@ mod tests {
         for t in list {
             assert!(t["name"].is_string() && t["description"].is_string());
             assert_eq!(t["inputSchema"]["type"], "object");
-            assert_eq!(t["annotations"]["readOnlyHint"], true, "{}: only looking tools exist", t["name"]);
+            let changes = tools::find(t["name"].as_str().unwrap()).unwrap().changes;
+            assert_eq!(t["annotations"]["readOnlyHint"], !changes, "{}", t["name"]);
         }
     }
 

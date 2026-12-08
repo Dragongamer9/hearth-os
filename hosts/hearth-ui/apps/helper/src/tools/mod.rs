@@ -1,10 +1,24 @@
 //! Everything the helper can look at or change is one named tool, with plain words for what it does (an AI is shown
 //! exactly these; so is the person, before a change). The reading tools change nothing, ever: `changes` is false and
-//! a test holds them to it by name. The changing tools come next (docs/HELPER.md, step 3), behind "Ask me first".
+//! a test holds them to it by name. A changing tool also has a plan (what it would do, in plain words with the old
+//! value, and how to take it back), is only ever run through [`make_change`] (written in the journal BEFORE it's
+//! made), and only when the person has allowed changes ([`gate`]).
 
+pub mod change;
+pub mod gate;
 pub mod look;
 
-use serde_json::Value;
+use crate::journal::{self, Change, Outcome, Undo};
+use serde_json::{json, Value};
+
+/// What a changing tool would do, worked out without doing it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    /// In plain words, with what's there now: "Elden Ring: Proton 8.0-5 → Proton 10".
+    pub what: String,
+    /// How to take it back.
+    pub undo: Undo,
+}
 
 /// One thing the helper can do.
 pub struct Tool {
@@ -17,20 +31,23 @@ pub struct Tool {
     /// What it's given: (name, what it is, must it be there).
     pub takes: &'static [(&'static str, &'static str, bool)],
     pub run: fn(&Value) -> Result<Value, String>,
+    /// A changing tool's plan (None for a looking tool).
+    pub plan: Option<fn(&Value) -> Result<Plan, String>>,
 }
 
 /// Every tool there is.
 pub fn all() -> Vec<Tool> {
     vec![
-        Tool { name: "pc_facts", words: "What this PC is: its Linux, kernel, memory, processor and Hearth version.", changes: false, takes: &[], run: look::pc_facts },
-        Tool { name: "graphics", words: "This PC's graphics cards and the driver each one uses.", changes: false, takes: &[], run: look::graphics },
-        Tool { name: "free_space", words: "How much room is left on the disks Hearth and the games are on.", changes: false, takes: &[], run: look::free_space },
+        Tool { name: "pc_facts", words: "What this PC is: its Linux, kernel, memory, processor and Hearth version.", changes: false, takes: &[], run: look::pc_facts, plan: None },
+        Tool { name: "graphics", words: "This PC's graphics cards and the driver each one uses.", changes: false, takes: &[], run: look::graphics, plan: None },
+        Tool { name: "free_space", words: "How much room is left on the disks Hearth and the games are on.", changes: false, takes: &[], run: look::free_space, plan: None },
         Tool {
             name: "steam_games",
             words: "The Steam games on this PC: each one's id, name, the Proton it's set to and the Proton it last ran with. Give part of a name to narrow it.",
             changes: false,
             takes: &[("name", "part of the game's name (any case); leave out for every game", false)],
             run: look::steam_games,
+            plan: None,
         },
         Tool {
             name: "hearth_log",
@@ -38,6 +55,19 @@ pub fn all() -> Vec<Tool> {
             changes: false,
             takes: &[("has", "only lines with this word (any case)", false), ("lines", "how many of the last lines, up to 400 (80 when left out)", false)],
             run: look::hearth_log,
+            plan: None,
+        },
+        Tool {
+            name: "steam_set_proton",
+            words: "Sets which Proton one Steam game runs with (only that game). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
+            changes: true,
+            takes: &[
+                ("app", "the game's Steam id (from steam_games)", true),
+                ("tool", "Steam's name for the Proton, like proton_10 or proton_experimental; \"default\" for Steam's own pick", true),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: change::steam_set_proton,
+            plan: Some(change::steam_set_proton_plan),
         },
     ]
 }
@@ -45,6 +75,65 @@ pub fn all() -> Vec<Tool> {
 /// The tool with this name.
 pub fn find(name: &str) -> Option<Tool> {
     all().into_iter().find(|t| t.name == name)
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Makes a change the safe way: works out the plan, writes it in the journal, then does it. If it doesn't happen the
+/// journal says so (and there's nothing to undo). `ai` is who did the thinking, for the list in Settings.
+pub fn make_change(name: &str, args: &Value, ai: &str) -> Result<Value, String> {
+    let tool = find(name).ok_or_else(|| format!("Hearth has no tool called \"{name}\""))?;
+    let plan = tool.plan.ok_or_else(|| format!("\"{name}\" only looks; it has nothing to change"))?;
+    if !gate::changes_allowed() {
+        return Err(gate::HOW_TO_ALLOW.to_string());
+    }
+    let plan = plan(args)?;
+    let asked = args.get("why").and_then(Value::as_str).unwrap_or("").to_string();
+    let path = journal::file();
+    let written = journal::record(
+        &path,
+        Change { id: String::new(), at: now(), what: plan.what.clone(), asked, ai: ai.to_string(), tool: name.to_string(), args: args.clone(), undo: plan.undo, outcome: Outcome::NotKnown, undone_at: 0 },
+    )
+    .map_err(|e| format!("it couldn't be written in What the helper changed ({e}), so nothing was changed"))?;
+    match (tool.run)(args) {
+        Ok(mut v) => {
+            if let Some(m) = v.as_object_mut() {
+                m.insert("changed".into(), json!(plan.what));
+                m.insert("undo_id".into(), json!(written.id));
+            }
+            Ok(v)
+        }
+        Err(e) => {
+            let why = e.clone();
+            let _ = journal::amend(&path, &written.id, |c| {
+                c.what = format!("{} (didn't happen: {why})", c.what);
+                c.undo = Undo::Nothing { why: "it didn't happen".into() };
+            });
+            Err(e)
+        }
+    }
+}
+
+/// Takes one change back, exactly: runs what the journal kept for it, and marks it taken back.
+pub fn undo(id: &str) -> Result<Value, String> {
+    let path = journal::file();
+    let journal::Listed::Changes(all) = journal::list(&path) else {
+        return Err("the list of what the helper changed couldn't be read, so nothing was taken back".into());
+    };
+    let c = all.into_iter().find(|c| c.id == id).ok_or_else(|| "that change isn't in the list any more".to_string())?;
+    if c.undone_at != 0 {
+        return Err("that change was already taken back".into());
+    }
+    let Undo::Tool { tool, args } = &c.undo else {
+        let Undo::Nothing { why } = &c.undo else { unreachable!() };
+        return Err(format!("there's nothing to take back: {why}"));
+    };
+    let t = find(tool).ok_or_else(|| format!("the tool that would take it back (\"{tool}\") isn't in this version"))?;
+    let v = (t.run)(args)?;
+    journal::amend(&path, id, |c| c.undone_at = now()).map_err(|e| format!("it was taken back, but that couldn't be written down: {e}"))?;
+    Ok(json!({"taken_back": c.what, "result": v}))
 }
 
 /// The list as an AI's connector wants it: name, description and the shape of what it takes (JSON Schema).
@@ -98,7 +187,15 @@ mod tests {
             let t = find(name).unwrap_or_else(|| panic!("{name} is gone"));
             assert!(!t.changes, "{name} is a looking tool");
         }
-        assert!(all().iter().all(|t| !t.changes), "no changing tool exists yet: add it to docs/HELPER.md's step 3 with Ask first and the journal");
+        // and every changing tool can say what it would do before doing it, and asks why
+        for t in all().iter().filter(|t| t.changes) {
+            assert!(t.plan.is_some(), "{} changes this PC: it needs a plan (what, and how to take it back)", t.name);
+            assert!(t.takes.iter().any(|(n, _, must)| *n == "why" && *must), "{} must be told what the person asked", t.name);
+            assert!(t.words.contains("Changes this PC"), "{} must say it changes this PC", t.name);
+        }
+        for t in all().iter().filter(|t| !t.changes) {
+            assert!(t.plan.is_none(), "{} only looks", t.name);
+        }
     }
 
     #[test]
@@ -117,7 +214,7 @@ mod tests {
     #[test]
     fn the_looking_tools_answer_on_any_pc() {
         // No Steam, no log, no graphics card (a build machine): each still answers, saying what it found.
-        for t in all() {
+        for t in all().into_iter().filter(|t| !t.changes) {
             let r = (t.run)(&serde_json::json!({}));
             assert!(r.is_ok(), "{} failed with nothing to look at: {:?}", t.name, r.err());
         }

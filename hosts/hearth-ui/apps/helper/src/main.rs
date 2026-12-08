@@ -4,8 +4,10 @@
 //!   hearth-helper run NAME [JSON]       runs one tool with its arguments and prints what it found
 //!   hearth-helper changes               what the helper changed, newest first, as JSON
 //!   hearth-helper connector             the connector an AI app on this PC starts (connector.rs)
+//!   hearth-helper allow on|off          may the helper change this PC? (off until you turn it on)
+//!   hearth-helper undo ID               takes one change back (the id is in `changes`)
 //!
-//! Only the looking tools exist so far: nothing here changes the PC.
+//! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
 use hearth_helper::{connector, journal, tools};
 use serde_json::{json, Value};
@@ -24,7 +26,8 @@ fn main() {
                     _ => fail("what the tool is given must be a JSON object, like {\"name\": \"elden\"}"),
                 },
             };
-            match (tool.run)(&given) {
+            let done = if tool.changes { tools::make_change(name, &given, "you, from the command line") } else { (tool.run)(&given) };
+            match done {
                 Ok(v) => v,
                 Err(e) => fail(&e),
             }
@@ -38,11 +41,25 @@ fn main() {
             }
             return;
         }
+        Some("allow") => match args.get(1).map(String::as_str) {
+            Some(w @ ("on" | "off")) => match tools::gate::allow_changes(w == "on") {
+                Ok(()) => json!({"changes_allowed": tools::gate::changes_allowed()}),
+                Err(e) => fail(&format!("that couldn't be saved: {e}")),
+            },
+            _ => json!({"changes_allowed": tools::gate::changes_allowed(), "how": "hearth-helper allow on | off"}),
+        },
+        Some("undo") => {
+            let Some(id) = args.get(1) else { fail("say which change: hearth-helper undo ID (hearth-helper changes lists them)") };
+            match tools::undo(id) {
+                Ok(v) => v,
+                Err(e) => fail(&e),
+            }
+        }
         Some("changes") => match journal::list(&journal::file()) {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }
