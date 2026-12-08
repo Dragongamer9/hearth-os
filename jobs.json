@@ -1,34 +1,10 @@
 {
  "jobs": [
   {
-   "id": "r0",
-   "do": "adb",
-   "timeout": 180,
-   "cmd": "cd /data/local/tmp/ud && gzip -9 -c best.dex | base64 -w 0 > best.b64; wc -c best.b64; sha256sum best.b64"
-  },
-  {
-   "id": "r2",
+   "id": "q2",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from119825; cut -c 119825-239824 best.b64; echo @@end"
-  },
-  {
-   "id": "r3",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from239825; cut -c 239825-359824 best.b64; echo @@end"
-  },
-  {
-   "id": "r4",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from359825; cut -c 359825-479824 best.b64; echo @@end"
-  },
-  {
-   "id": "r7",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from719825; cut -c 719825-839824 best.b64; echo @@end"
+   "cmd": "cd /data/local/tmp/ud && echo @@from119825; cut -c 119825-239824 best.b64; echo @@end"
   }
  ]
 }
