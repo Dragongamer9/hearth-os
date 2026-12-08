@@ -8,6 +8,18 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
+  way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist
+  `docs/mockups/checklists/hearth-helper.md`: 40 parts, none built yet; `docs/HELPER.md`). A Hearth Store app
+  (`hosts/hearth-ui/apps/helper`, never built in). In its first Store version: it looks at the PC (what it is,
+  graphics and drivers, free space, the Steam games with each one's Proton and launch options, Hearth's log); it sets
+  a game's Proton or launch options, written down before it's made and undone exactly; it runs a command as the
+  person (never admin; restarting, how the PC starts and disk wiping are refused); nothing changes until the person
+  turns changes on; Connect Claude adds Hearth's tools to the Claude app and Claude Code on the PC (found through the
+  Store's starter, so an update never breaks it); a first window with the switch, Connect Claude and What the helper
+  changed with Undo. Still to come: the boards' own pages and its Settings section, "Fix it" on a game, admin changes
+  through Hearth's password window, seeing the screen and using the mouse and keyboard, keys and other AIs, fix
+  notes (the first version needs testing on a device)
 - [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
   chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
   (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a
