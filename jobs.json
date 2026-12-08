@@ -1,40 +1,40 @@
 {
  "jobs": [
   {
-   "id": "e6m1",
+   "id": "e7a",
    "do": "adb",
    "timeout": 60,
-   "cmd": "P=$(pidof com.ucloudlink.uservice); echo pid=$P; grep -vE '/system/(lib|framework|fonts|usr)|/apex/|\\.so$|\\[stack|/dev/' /proc/$P/maps | awk '{print $1,$2,$6}' | grep -iE 'dex|jar|vdex|odex|oat|ucloud|asset|code|anon:dalvik-(classes|DEX|dex|in-memory)' | head -60; ls -laR /data/user_de/0/com.ucloudlink.uservice/ 2>/dev/null | grep -vE '^total' | head -60"
+   "cmd": "id; D=/data/user_de/0/com.ucloudlink.uservice; ls -l $D/files $D/files/* $D/shared_prefs 2>&1 | head -60; for x in $D/shared_prefs/*.xml; do echo \"== $x\"; grep -iE 'wifi|cloud|enable|phy|switch|auto' $x | head -40; done"
   },
   {
-   "id": "e6m2",
+   "id": "e7m",
    "do": "adb",
    "timeout": 600,
-   "cmd": "P=$(pidof com.ucloudlink.uservice); echo pid=$P\nO=/data/local/tmp/ud; rm -rf $O; mkdir -p $O; n=0\ngrep -vE '\\.so$|/system/(lib|fonts|usr|framework)|/apex/|/dev/|\\[stack|\\[vvar|\\[vdso' /proc/$P/maps | while read r perm off dev ino path; do\n  case $perm in r*) ;; *) continue;; esac\n  s=$((0x${r%-*})); e=$((0x${r#*-})); sz=$((e-s))\n  [ $sz -lt 4096 ] && continue\n  [ $sz -gt 67108864 ] && continue\n  # a dex loaded from memory starts at the start of its own region\n  for a in $s $((s+4096)); do\n    m=$(dd if=/proc/$P/mem bs=1 skip=$a count=8 2>/dev/null | od -An -c | tr -d ' ')\n    case \"$m\" in dex\\\\n03*)\n      len=$(dd if=/proc/$P/mem bs=1 skip=$((a+32)) count=4 2>/dev/null | od -An -tu4 | tr -d ' ')\n      if [ -n \"$len\" ] && [ $len -gt 1000 ] && [ $len -lt 33554432 ]; then\n        n=$((n+1)); f=$O/d$n.dex\n        dd if=/proc/$P/mem bs=4096 skip=$((a/4096)) count=$(((len+4095)/4096)) 2>/dev/null | head -c $len > $f\n        echo \"dex $f len=$len at $(printf %x $a) in $path wifi=$(grep -ac isWifiOn $f) enabler=$(grep -ac QCCloudSimEnabler $f)\"\n      fi;;\n    esac\n  done\ndone\nls -l $O\n"
+   "cmd": "P=$(pidof com.ucloudlink.uservice); echo pid=$P; id\nO=/data/local/tmp/ud; rm -rf $O; mkdir -p $O; n=0\ndd if=/proc/$P/mem bs=4096 skip=1 count=1 2>&1 >/dev/null | head -2\nwhile read r perm off dev ino path; do\n  case $perm in r*) ;; *) continue;; esac\n  case \"$path\" in *.so|/system/lib*|/system/fonts*|/system/usr*|/apex/*|/dev/*|\\[stack*|\\[vvar*|\\[vdso*) continue;; esac\n  a=${r%-*}; b=${r#*-}; sp=$((0x${a%???})); ep=$((0x${b%???})); np=$((ep-sp))\n  [ $np -lt 1 ] && continue; [ $np -gt 16384 ] && continue\n  for pg in $sp $((sp+1)); do\n    m=$(dd if=/proc/$P/mem bs=4096 skip=$pg count=1 2>/dev/null | head -c 4 | od -An -c | tr -d ' ')\n    [ \"$m\" = 'dex\\n' ] || continue\n    len=$(dd if=/proc/$P/mem bs=4096 skip=$pg count=1 2>/dev/null | head -c 36 | tail -c 4 | od -An -tu4 | tr -d ' ')\n    n=$((n+1)); f=$O/d$n.dex\n    dd if=/proc/$P/mem bs=4096 skip=$pg count=$((np-(pg-sp))) 2>/dev/null | head -c $len > $f\n    echo \"dex $f len=$len pages=$np in ${path:-anon} wifi=$(grep -ac isWifiOn $f) enabler=$(grep -ac QCCloudSimEnabler $f)\"\n  done\ndone < /proc/$P/maps\necho found=$n; ls -l $O"
   },
   {
-   "id": "e6c0",
+   "id": "e7c0",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=$(for x in *.dex; do [ $(grep -ac 'isWifiOn' $x) -gt 0 ] && echo $x; done | head -1); [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part0; dd if=best.gz bs=150000 skip=0 count=1 2>/dev/null | base64 -w 0; echo"
+   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part0; dd if=best.gz bs=150000 skip=0 count=1 2>/dev/null | base64 -w 0; echo"
   },
   {
-   "id": "e6c1",
+   "id": "e7c1",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=$(for x in *.dex; do [ $(grep -ac 'isWifiOn' $x) -gt 0 ] && echo $x; done | head -1); [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part1; dd if=best.gz bs=150000 skip=1 count=1 2>/dev/null | base64 -w 0; echo"
+   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part1; dd if=best.gz bs=150000 skip=1 count=1 2>/dev/null | base64 -w 0; echo"
   },
   {
-   "id": "e6c2",
+   "id": "e7c2",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=$(for x in *.dex; do [ $(grep -ac 'isWifiOn' $x) -gt 0 ] && echo $x; done | head -1); [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part2; dd if=best.gz bs=150000 skip=2 count=1 2>/dev/null | base64 -w 0; echo"
+   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part2; dd if=best.gz bs=150000 skip=2 count=1 2>/dev/null | base64 -w 0; echo"
   },
   {
-   "id": "e6c3",
+   "id": "e7c3",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=$(for x in *.dex; do [ $(grep -ac 'isWifiOn' $x) -gt 0 ] && echo $x; done | head -1); [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part3; dd if=best.gz bs=150000 skip=3 count=1 2>/dev/null | base64 -w 0; echo"
+   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part3; dd if=best.gz bs=150000 skip=3 count=1 2>/dev/null | base64 -w 0; echo"
   }
  ]
 }
