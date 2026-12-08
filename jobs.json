@@ -1,10 +1,16 @@
 {
  "jobs": [
   {
-   "id": "e8a",
+   "id": "e9a",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud 2>/dev/null || { echo 'no dump folder'; exit 0; }; ls -l; for x in *.dex; do [ -f \"$x\" ] && echo \"$x wifi=$(grep -ac isWifiOn $x) enabler=$(grep -ac QCCloudSimEnabler $x)\"; done; [ -f best.gz ] && { ls -l best.gz; echo parts=$(( ($(wc -c < best.gz) + 99999) / 100000 )); echo @@part0; dd if=best.gz bs=100000 skip=0 count=1 2>/dev/null | base64 -w 0; echo; }"
+   "cmd": "cd /data/local/tmp/ud 2>/dev/null || { echo 'no dump folder'; exit 0; }; ls -l; best=''; for x in d*.dex; do [ -f \"$x\" ] || continue; w=$(grep -ac isWifiOn \"$x\"); e=$(grep -ac QCCloudSimEnabler \"$x\"); echo \"$x wifi=$w enabler=$e size=$(wc -c < $x)\"; [ \"$w\" -gt 0 ] && [ -z \"$best\" ] && best=$x; done; [ -n \"$best\" ] && { cp \"$best\" best.dex; echo \"best=$best\"; } || echo 'no dex with the Wi-Fi code' "
+  },
+  {
+   "id": "e9f",
+   "do": "file",
+   "path": "/data/local/tmp/ud/best.dex",
+   "timeout": 300
   }
  ]
 }
