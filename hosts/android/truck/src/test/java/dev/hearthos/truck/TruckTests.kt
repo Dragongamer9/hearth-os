@@ -443,6 +443,8 @@ class LatestFileTest {
         assertTrue(ps[1].contains("(part 2 of 4)"))
         val back = ps.joinToString("") { it.substringAfter("=====\n").substringBefore("\n===== end of part") }
         assertEquals(big, back)
+        // reports go out spaced, so GitHub files each one (every other piece was lost when sent back to back)
+        assertTrue(B.SPACING_MS >= 5_000)
     }
 
     // The speed shown follows the Gauge / GPS toggle, and falls back to the other when one isn't there.

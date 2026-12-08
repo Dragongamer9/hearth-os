@@ -265,6 +265,9 @@ object Bridge {
 
     private fun outbox(context: Context) = Outbox(File(context.filesDir, "bridge-outbox"))
 
+    /** Time between reports, so the log service files each one in GitHub before the next comes. */
+    const val SPACING_MS = 8_000L
+
     /** How many times each waiting report failed to send. */
     private val failures = mutableMapOf<String, Int>()
 
@@ -298,7 +301,9 @@ object Bridge {
                 status.value = "Sending the results (${box.size} waiting)"
                 val code = runCatching { TruckLog.send(text, version, "bridge results") }
                 TruckLog.log("bridge results: ${code.getOrElse { "not sent yet (${it.message}); trying again" }}")
-                if (code.isSuccess) { box.sent(file); continue }
+                // one at a time, 8 s apart: the log service files each report in GitHub after answering, and two filed at
+                // once collide, so every other piece of a big file was lost (Dec 8)
+                if (code.isSuccess) { box.sent(file); delay(SPACING_MS); continue }
                 // three tries and it goes to the back of the line (one stuck report held up all the rest, Dec 8)
                 val n2 = (failures[file.name] ?: 0) + 1
                 failures[file.name] = n2
