@@ -1,6 +1,12 @@
 {
  "jobs": [
   {
+   "id": "e9z",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "for D in /data/data/dev.hearthos.truck/files/bridge-outbox /data/user/0/dev.hearthos.truck/files/bridge-outbox; do [ -d $D ] && break; done; echo outbox=$D; ls -l $D 2>&1 | head -30; mkdir -p /data/local/tmp/outbox-big; for f in $D/*.txt; do [ -f \"$f\" ] || continue; s=$(wc -c < \"$f\"); [ \"$s\" -gt 200000 ] && { mv \"$f\" /data/local/tmp/outbox-big/ && echo \"moved aside $f ($s bytes)\"; }; done; ls -l /data/local/tmp/outbox-big"
+  },
+  {
    "id": "e9a",
    "do": "adb",
    "timeout": 120,
