@@ -1,40 +1,10 @@
 {
  "jobs": [
   {
-   "id": "e7a",
-   "do": "adb",
-   "timeout": 60,
-   "cmd": "id; D=/data/user_de/0/com.ucloudlink.uservice; ls -l $D/files $D/files/* $D/shared_prefs 2>&1 | head -60; for x in $D/shared_prefs/*.xml; do echo \"== $x\"; grep -iE 'wifi|cloud|enable|phy|switch|auto' $x | head -40; done"
-  },
-  {
-   "id": "e7m",
-   "do": "adb",
-   "timeout": 600,
-   "cmd": "P=$(pidof com.ucloudlink.uservice); echo pid=$P; id\nO=/data/local/tmp/ud; rm -rf $O; mkdir -p $O; n=0\ndd if=/proc/$P/mem bs=4096 skip=1 count=1 2>&1 >/dev/null | head -2\nwhile read r perm off dev ino path; do\n  case $perm in r*) ;; *) continue;; esac\n  case \"$path\" in *.so|/system/lib*|/system/fonts*|/system/usr*|/apex/*|/dev/*|\\[stack*|\\[vvar*|\\[vdso*) continue;; esac\n  a=${r%-*}; b=${r#*-}; sp=$((0x${a%???})); ep=$((0x${b%???})); np=$((ep-sp))\n  [ $np -lt 1 ] && continue; [ $np -gt 16384 ] && continue\n  for pg in $sp $((sp+1)); do\n    m=$(dd if=/proc/$P/mem bs=4096 skip=$pg count=1 2>/dev/null | head -c 4 | od -An -c | tr -d ' ')\n    [ \"$m\" = 'dex\\n' ] || continue\n    len=$(dd if=/proc/$P/mem bs=4096 skip=$pg count=1 2>/dev/null | head -c 36 | tail -c 4 | od -An -tu4 | tr -d ' ')\n    n=$((n+1)); f=$O/d$n.dex\n    dd if=/proc/$P/mem bs=4096 skip=$pg count=$((np-(pg-sp))) 2>/dev/null | head -c $len > $f\n    echo \"dex $f len=$len pages=$np in ${path:-anon} wifi=$(grep -ac isWifiOn $f) enabler=$(grep -ac QCCloudSimEnabler $f)\"\n  done\ndone < /proc/$P/maps\necho found=$n; ls -l $O"
-  },
-  {
-   "id": "e7c0",
+   "id": "e8a",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part0; dd if=best.gz bs=150000 skip=0 count=1 2>/dev/null | base64 -w 0; echo"
-  },
-  {
-   "id": "e7c1",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part1; dd if=best.gz bs=150000 skip=1 count=1 2>/dev/null | base64 -w 0; echo"
-  },
-  {
-   "id": "e7c2",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part2; dd if=best.gz bs=150000 skip=2 count=1 2>/dev/null | base64 -w 0; echo"
-  },
-  {
-   "id": "e7c3",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && f=''; for x in *.dex; do [ -f \"$x\" ] || continue; c=$(grep -ac 'isWifiOn' \"$x\"); [ \"$c\" -gt 0 ] && { f=$x; break; }; done; [ -z \"$f\" ] && { echo 'no dex with the Wi-Fi code'; exit 0; }; [ -f best.gz ] || gzip -9 -c $f > best.gz; ls -l $f best.gz; echo @@part3; dd if=best.gz bs=150000 skip=3 count=1 2>/dev/null | base64 -w 0; echo"
+   "cmd": "cd /data/local/tmp/ud 2>/dev/null || { echo 'no dump folder'; exit 0; }; ls -l; for x in *.dex; do [ -f \"$x\" ] && echo \"$x wifi=$(grep -ac isWifiOn $x) enabler=$(grep -ac QCCloudSimEnabler $x)\"; done; [ -f best.gz ] && { ls -l best.gz; echo parts=$(( ($(wc -c < best.gz) + 99999) / 100000 )); echo @@part0; dd if=best.gz bs=100000 skip=0 count=1 2>/dev/null | base64 -w 0; echo; }"
   }
  ]
 }
