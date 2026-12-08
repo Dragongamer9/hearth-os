@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 133,
+  "serial": 134,
   "apps": [
     {
       "id": "command-center",
@@ -263,17 +263,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.11/hearth-settings-app-1.18.11.tar.gz",
-        "sha256": "92370ab30c5f535a737c0099a660e65d85f0a3bc4460e8691990d67a3a51260c",
-        "size": 12038799,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.12/hearth-settings-app-1.18.12.tar.gz",
+        "sha256": "8566cb5f9fa05a23d844f198e556143ae8d3ff44910ae38cc6e9885273e32ee6",
+        "size": 12349808,
         "notes": [
-          "Settings that did nothing on this PC are hidden or greyed with why",
-          "Your devices: change any of your PCs' settings from here, with Saved and Undo",
-          "Update all Hearth apps, here and on all your PCs",
-          "The controller look is gone"
+          "New section: Hearth network"
         ]
       }
     },
