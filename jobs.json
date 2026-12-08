@@ -1,22 +1,34 @@
 {
  "jobs": [
   {
-   "id": "e9z",
+   "id": "r0",
    "do": "adb",
-   "timeout": 60,
-   "cmd": "for D in /data/data/dev.hearthos.truck/files/bridge-outbox /data/user/0/dev.hearthos.truck/files/bridge-outbox; do [ -d $D ] && break; done; echo outbox=$D; ls -l $D 2>&1 | head -30; mkdir -p /data/local/tmp/outbox-big; for f in $D/*.txt; do [ -f \"$f\" ] || continue; s=$(wc -c < \"$f\"); [ \"$s\" -gt 200000 ] && { mv \"$f\" /data/local/tmp/outbox-big/ && echo \"moved aside $f ($s bytes)\"; }; done; ls -l /data/local/tmp/outbox-big"
+   "timeout": 180,
+   "cmd": "cd /data/local/tmp/ud && gzip -9 -c best.dex | base64 -w 0 > best.b64; wc -c best.b64; sha256sum best.b64"
   },
   {
-   "id": "e9a",
+   "id": "r2",
    "do": "adb",
    "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud 2>/dev/null || { echo 'no dump folder'; exit 0; }; ls -l; best=''; for x in d*.dex; do [ -f \"$x\" ] || continue; w=$(grep -ac isWifiOn \"$x\"); e=$(grep -ac QCCloudSimEnabler \"$x\"); echo \"$x wifi=$w enabler=$e size=$(wc -c < $x)\"; [ \"$w\" -gt 0 ] && [ -z \"$best\" ] && best=$x; done; [ -n \"$best\" ] && { cp \"$best\" best.dex; echo \"best=$best\"; } || echo 'no dex with the Wi-Fi code' "
+   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from119825; cut -c 119825-239824 best.b64; echo @@end"
   },
   {
-   "id": "e9f",
-   "do": "file",
-   "path": "/data/local/tmp/ud/best.dex",
-   "timeout": 300
+   "id": "r3",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from239825; cut -c 239825-359824 best.b64; echo @@end"
+  },
+  {
+   "id": "r4",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from359825; cut -c 359825-479824 best.b64; echo @@end"
+  },
+  {
+   "id": "r7",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp/ud && [ -s best.b64 ] || gzip -9 -c best.dex | base64 -w 0 > best.b64; echo @@from719825; cut -c 719825-839824 best.b64; echo @@end"
   }
  ]
 }
