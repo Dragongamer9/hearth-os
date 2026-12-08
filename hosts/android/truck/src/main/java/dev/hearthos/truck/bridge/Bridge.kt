@@ -265,6 +265,9 @@ object Bridge {
 
     private fun outbox(context: Context) = Outbox(File(context.filesDir, "bridge-outbox"))
 
+    /** How many times each waiting report failed to send. */
+    private val failures = mutableMapOf<String, Int>()
+
     /** The most of one report: well under the log service's and GitHub's limits, so every piece arrives whole. */
     const val PIECE = 120_000
 
@@ -295,7 +298,12 @@ object Bridge {
                 status.value = "Sending the results (${box.size} waiting)"
                 val code = runCatching { TruckLog.send(text, version, "bridge results") }
                 TruckLog.log("bridge results: ${code.getOrElse { "not sent yet (${it.message}); trying again" }}")
-                if (code.isSuccess) box.sent(file) else break
+                if (code.isSuccess) { box.sent(file); continue }
+                // three tries and it goes to the back of the line (one stuck report held up all the rest, Dec 8)
+                val n2 = (failures[file.name] ?: 0) + 1
+                failures[file.name] = n2
+                if (n2 >= 3) { failures.remove(file.name); box.later(file) }
+                break
             }
             status.value = "Waiting for Claude's next job"
             val got = runCatching { fetchJobs() }

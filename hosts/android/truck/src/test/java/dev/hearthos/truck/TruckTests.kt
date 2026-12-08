@@ -424,6 +424,10 @@ class LatestFileTest {
         val b2 = dev.hearthos.truck.bridge.Outbox(d2)
         repeat(50) { b2.add("p$it") }
         repeat(50) { val (f2, t2) = b2.next()!!; assertEquals("p$it", t2); b2.sent(f2) }
+        // one that won't send goes to the back, so the next can go
+        b2.add("stuck"); Thread.sleep(3); b2.add("next")
+        val (s, _) = b2.next()!!; b2.later(s)
+        assertEquals("next", b2.next()!!.second)
     }
 
     // A big job result arrives in pieces small enough to reach Claude whole (Dec 8: four parts sent together were cut

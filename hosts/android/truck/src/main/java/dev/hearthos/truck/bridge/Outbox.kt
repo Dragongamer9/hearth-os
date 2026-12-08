@@ -21,6 +21,11 @@ class Outbox(private val dir: File) {
 
     fun sent(f: File) { f.delete() }
 
+    /** A report that wouldn't send goes to the back of the line, so it never holds up the ones after it (Dec 8). */
+    fun later(f: File) {
+        f.renameTo(File(dir, "%013d-%06d.txt".format(System.currentTimeMillis(), seq++ % 1_000_000)))
+    }
+
     companion object { const val MAX = 400 }
 
     val size: Int get() = dir.listFiles()?.count { it.name.endsWith(".txt") } ?: 0
