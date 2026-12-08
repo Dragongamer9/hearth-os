@@ -19,6 +19,10 @@ through hearth-admin with the admin password, once per job.
    Proton Manager's `steam.rs`, Lutris through Game Fixer's `lutris.rs`: shared, not copied), the graphics driver,
    free space, sound output, a setting's value; change a launch option, switch Proton, clear a shader cache, set a
    setting, run a command, start a game and watch it. Reading tools never change anything.
+   Built so far: pc_facts, graphics, free_space, steam_games, hearth_log (looking); steam_set_proton,
+   steam_set_launch_options (changing, undoable) and run_command (`tools/command.rs`: any shell command as the
+   person, written down as run, not undoable; admin, restarting, how the PC starts and disk wiping are refused
+   there until Asking first has its window).
 2. **The journal** (`journal.rs`): every change is written down before it's made (what, when, what was asked, which
    AI, the old value) so it can be undone exactly; "What the helper changed" in Settings reads it. Kept with the
    settings helpers (atomic, .bak, never overwritten when unreadable: red flag 9). A change with nothing to undo says so.

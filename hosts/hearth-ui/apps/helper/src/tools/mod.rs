@@ -5,6 +5,7 @@
 //! made), and only when the person has allowed changes ([`gate`]).
 
 pub mod change;
+pub mod command;
 pub mod gate;
 pub mod look;
 
@@ -80,6 +81,18 @@ pub fn all() -> Vec<Tool> {
             ],
             run: change::steam_set_launch_options,
             plan: Some(change::steam_set_launch_options_plan),
+        },
+        Tool {
+            name: "run_command",
+            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Never admin, never anything that restarts the PC, touches how it starts or wipes a disk. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            changes: true,
+            takes: &[
+                ("command", "the command, as typed in a terminal", true),
+                ("seconds", "how long it may run before it's stopped, 1 to 300 (30 when left out)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: command::run_command,
+            plan: Some(command::run_command_plan),
         },
     ]
 }
@@ -157,7 +170,7 @@ pub fn listed() -> Value {
                 let mut props = serde_json::Map::new();
                 let mut must = Vec::new();
                 for (name, what, required) in t.takes {
-                    let kind = if *name == "lines" { "integer" } else { "string" };
+                    let kind = if matches!(*name, "lines" | "seconds") { "integer" } else { "string" };
                     props.insert(name.to_string(), serde_json::json!({"type": kind, "description": what}));
                     if *required {
                         must.push(Value::String(name.to_string()));
