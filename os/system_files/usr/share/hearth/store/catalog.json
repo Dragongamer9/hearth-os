@@ -753,6 +753,22 @@
       "about": "Install a Windows game with the community's script and Hearth sets up the rest: its runner, its fixes (each one can be turned off and back on) and its extras, with the logs when something's wrong. Built on Lutris (GPL-3)."
     },
     {
+      "id": "helper",
+      "name": "Hearth Helper",
+      "short": "Helper",
+      "card": "Ask why something isn't working, and it fixes it",
+      "icon": "🛠",
+      "from": "#ffb36b",
+      "to": "#d9531e",
+      "partId": "hearth-helper",
+      "open": "hearth-helper",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "tagline": "Ask why something isn't working, and it fixes it",
+      "about": "Tell it what's wrong, like a game that won't start. It looks at this PC, says what it found, and fixes it with the AI you pick; every change is asked first and can be undone. First part: the tools that look, and the connector for the Claude app."
+    },
+    {
       "id": "proton-manager",
       "name": "Proton Manager",
       "short": "Proton Manager",
