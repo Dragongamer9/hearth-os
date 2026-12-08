@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 134,
+  "serial": 135,
   "apps": [
     {
       "id": "command-center",
@@ -1626,6 +1626,38 @@
       },
       "group": "gamemode",
       "open": "hearth-session"
+    },
+    {
+      "id": "part-hearth-helper",
+      "name": "Hearth Helper",
+      "kind": "app",
+      "part": {
+        "id": "hearth-helper",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-helper",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.1/hearth-helper-1.18.1.tar.gz",
+        "sha256": "2dc7f8a255c27b90a1a663a2f9d040183bf49485c2689c68b6857e719f53e6b8",
+        "size": 7242794,
+        "notes": [
+          "Look at this PC, your games and Hearth's log",
+          "Set a game's Proton or launch options, with Undo",
+          "Run a command as you (never admin, never anything that restarts the PC or touches how it starts)",
+          "Connect Claude: the Claude app and Claude Code on this PC can use these tools",
+          "Its window: the switch for changes, Connect Claude, What the helper changed"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-helper",
+      "inImage": false,
+      "short": "Helper",
+      "card": "Ask why something isn't working, and it fixes it",
+      "icon": "🛠",
+      "from": "#ffb36b",
+      "to": "#d9531e",
+      "partId": "hearth-helper",
+      "tagline": "Ask why something isn't working, and it fixes it",
+      "about": "Tell it what's wrong, like a game that won't start. It looks at this PC, says what it found, and fixes it with the AI you pick; every change is asked first and can be undone. First part: the tools that look, and the connector for the Claude app."
     }
   ],
   "tests": [
