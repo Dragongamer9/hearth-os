@@ -137,7 +137,7 @@ object Bridge {
     fun askShizuku() = runCatching { rikka.shizuku.Shizuku.requestPermission(41) }
 
     /** A command with ADB's rights, through Shizuku. */
-    internal fun adb(cmd: String, timeoutS: Long = 30): String {
+    internal fun adb(cmd: String, timeoutS: Long = 30, cap: Int = 150_000): String {
         val ready = shizuku()
         if (ready != "Ready") return "can't: $ready"
         return runCatching {
@@ -145,8 +145,8 @@ object Bridge {
             m.isAccessible = true
             val p = m.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
             val out = StringBuilder()
-            val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 150_000) out.appendLine(it) } } } }.apply { start() }
-            val err = Thread { runCatching { p.errorStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 150_000) out.appendLine(it) } } } }.apply { start() }
+            val reader = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < cap) out.appendLine(it) } } } }.apply { start() }
+            val err = Thread { runCatching { p.errorStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < cap) out.appendLine(it) } } } }.apply { start() }
             // Shizuku's process only answers a plain waitFor (its timed one asks too early and throws)
             var code = -1
             val waiter = Thread { code = runCatching { p.waitFor() }.getOrDefault(-1) }.apply { start() }
@@ -164,6 +164,13 @@ object Bridge {
         return when (j.optString("do")) {
             "app" -> run(arrayOf("sh", "-c", j.optString("cmd")), j.optLong("timeout", 30))
             "adb" -> adb(j.optString("cmd"), j.optLong("timeout", 30))
+            // a whole file (any size, up to 30 MB packed) sent to Claude: packed with gzip and written as base64; the
+            // loop sends it in pieces that each arrive on their own ("path", "gzip": false to send it as it is)
+            "file" -> {
+                val path = j.optString("path").replace("'", "")
+                val pack = if (j.optBoolean("gzip", true)) "gzip -9 -c '$path'" else "cat '$path'"
+                adb("ls -l '$path' || exit 1; echo sha256=$(sha256sum '$path' | cut -d' ' -f1); echo packed=${if (j.optBoolean("gzip", true)) "gzip" else "none"}; echo @@base64; $pack | base64 -w 0; echo", j.optLong("timeout", 300), 42_000_000)
+            }
             "screen" -> needScreen() ?: screen!!.tree()
             "picture" -> needScreen() ?: screen!!.picture()?.let { "jpeg base64:\n" + Base64.encodeToString(it, Base64.NO_WRAP) } ?: "couldn't take a picture"
             "tap" -> needScreen() ?: "tapped: ${screen!!.tap(j.optDouble("x").toFloat(), j.optDouble("y").toFloat())}"
@@ -258,6 +265,16 @@ object Bridge {
 
     private fun outbox(context: Context) = Outbox(File(context.filesDir, "bridge-outbox"))
 
+    /** The most of one report: well under the log service's and GitHub's limits, so every piece arrives whole. */
+    const val PIECE = 120_000
+
+    /** A job's results as reports: one when short, else numbered pieces ("part 2 of 9") Claude joins back together. */
+    fun pieces(id: String, what: String, out: String): List<String> {
+        val parts = out.chunked(PIECE)
+        if (parts.size <= 1) return listOf("\n===== job $id: $what =====\n$out\n")
+        return parts.mapIndexed { k, p -> "\n===== job $id: $what (part ${k + 1} of ${parts.size}) =====\n$p\n===== end of part ${k + 1} =====\n" }
+    }
+
     /** The jobs done before (so each runs once, even after the app restarts). */
     private fun doneFile(context: Context) = File(context.filesDir, "bridge-done.txt")
 
@@ -273,11 +290,12 @@ object Bridge {
             }
             // results that couldn't be sent before (offline), oldest first
             val box = outbox(context)
-            box.next()?.let { (file, text) ->
-                status.value = "Sending the results"
+            for (n in 0 until 10) {
+                val (file, text) = box.next() ?: break
+                status.value = "Sending the results (${box.size} waiting)"
                 val code = runCatching { TruckLog.send(text, version, "bridge results") }
-                if (code.isSuccess) box.sent(file)
                 TruckLog.log("bridge results: ${code.getOrElse { "not sent yet (${it.message}); trying again" }}")
+                if (code.isSuccess) box.sent(file) else break
             }
             status.value = "Waiting for Claude's next job"
             val got = runCatching { fetchJobs() }
@@ -290,7 +308,6 @@ object Bridge {
             val jobs = got.getOrNull()
             if (jobs == null && skipped.add("none:$lastSeen")) TruckLog.log("bridge: no job list to run (${lastSeen.ifEmpty { "nothing fetched" }})")
             if (jobs != null) {
-                val results = StringBuilder()
                 for (k in 0 until jobs.length()) {
                     val j = jobs.optJSONObject(k) ?: continue
                     val id = j.optString("id")
@@ -311,14 +328,13 @@ object Bridge {
                     val out = runCatching { job(context, j) }.getOrElse { "failed: ${it.message}" }
                     done.add(key)
                     if (j.optString("do") == "say") continue
-                    results.append("\n===== job ").append(id).append(": ").append(what).append(" =====\n").append(out).append('\n')
+                    // each job's results go on their own, in pieces small enough to always arrive (the owner, Dec 8:
+                    // four parts sent together were cut short and never reached Claude); kept until they're sent
+                    val ob = outbox(context)
+                    for (piece in pieces(id, what, out)) ob.add("Hearth logs · bridge · Hearth Truck $version (truck)\n" + piece)
+                    runCatching { doneFile(context).writeText(done.joinToString("\n")) }
                 }
                 runCatching { doneFile(context).writeText(done.joinToString("\n")) }
-                if (results.isNotEmpty()) {
-                    runCatching { doneFile(context).writeText(done.joinToString("\n")) }
-                    // kept until they're sent: results made while offline go out once it's back online
-                    outbox(context).add("Hearth logs · bridge · Hearth Truck $version (truck)\n" + results)
-                }
             }
             // on screen: which jobs the last check saw, so a stale copy shows
             if (lastSeen.isNotEmpty() && status.value.startsWith("Waiting")) status.value = "Waiting for Claude's next job · last check saw: " + lastSeen.substringAfter("jobs ").substringBefore(", age")

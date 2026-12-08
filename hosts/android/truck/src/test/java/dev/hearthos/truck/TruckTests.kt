@@ -417,8 +417,28 @@ class LatestFileTest {
         assertEquals("first", box.next()!!.second)
         box.sent(f)
         assertEquals("second", box.next()!!.second)
-        repeat(25) { box.add("x$it"); Thread.sleep(2) }
-        assertEquals(20, box.size)
+        repeat(dev.hearthos.truck.bridge.Outbox.MAX + 5) { box.add("x$it") }
+        assertEquals(dev.hearthos.truck.bridge.Outbox.MAX, box.size)
+        // pieces added in the same millisecond keep their order
+        val d2 = java.nio.file.Files.createTempDirectory("outbox2").toFile()
+        val b2 = dev.hearthos.truck.bridge.Outbox(d2)
+        repeat(50) { b2.add("p$it") }
+        repeat(50) { val (f2, t2) = b2.next()!!; assertEquals("p$it", t2); b2.sent(f2) }
+    }
+
+    // A big job result arrives in pieces small enough to reach Claude whole (Dec 8: four parts sent together were cut
+    // short by the 600,000-character limit and never arrived).
+    @Test
+    fun bigBridgeResultsGoInPieces() {
+        val B = dev.hearthos.truck.bridge.Bridge
+        assertEquals(1, B.pieces("a", "adb ls", "short").size)
+        val big = "x".repeat(B.PIECE * 3 + 10)
+        val ps = B.pieces("f1", "file /x", big)
+        assertEquals(4, ps.size)
+        assertTrue(ps.all { it.length < dev.hearthos.truck.data.TruckLog.MAX_SEND })
+        assertTrue(ps[1].contains("(part 2 of 4)"))
+        val back = ps.joinToString("") { it.substringAfter("=====\n").substringBefore("\n===== end of part") }
+        assertEquals(big, back)
     }
 
     // The speed shown follows the Gauge / GPS toggle, and falls back to the other when one isn't there.
