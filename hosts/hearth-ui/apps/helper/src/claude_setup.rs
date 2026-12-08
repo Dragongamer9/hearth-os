@@ -4,8 +4,10 @@
 //! that can't be read is never written over (red flag 9), and "connected" is always read from the file, never
 //! remembered (red flag 18).
 //!
-//! The entry starts the helper through the Hearth Store's own starter, not a version's folder, so a Helper update
-//! never leaves Claude pointing at a folder that's gone (what broke PC Remote Play on Dec 7).
+//! The entry asks the Hearth Store's own starter where the helper is each time (`hearth-part path`), never a version's
+//! folder, so a Helper update never leaves Claude pointing at a folder that's gone (what broke PC Remote Play on
+//! Dec 7). It asks for the path and starts the helper itself, not `hearth-part run`: that one counts a program that
+//! ends quickly as a failed update, and an AI app may well start and stop a connector within a second.
 
 use hearth_ui::settings_file as sf;
 use serde_json::{json, Map, Value};
@@ -40,8 +42,8 @@ pub fn places() -> Vec<Place> {
 pub fn entry() -> Value {
     json!({
         "type": "stdio",
-        "command": STARTER,
-        "args": ["run", NAME, BUILT_IN, "connector"],
+        "command": "/bin/sh",
+        "args": ["-c", format!("exec \"$({STARTER} path {NAME} {BUILT_IN})\" connector")],
         "env": {"HEARTH_HELPER_AI": "Claude"},
     })
 }
@@ -215,7 +217,8 @@ mod tests {
         assert_eq!(a["mcpServers"]["files"]["command"], "npx", "the person's own connector stays");
         assert_eq!(a["theme"], "dark");
         assert_eq!(a["mcpServers"][NAME], entry());
-        assert_eq!(a["mcpServers"][NAME]["args"], json!(["run", "hearth-helper", "/usr/libexec/hearth/apps/hearth-helper", "connector"]), "started through the Store's starter, never a version's folder");
+        assert_eq!(a["mcpServers"][NAME]["command"], "/bin/sh");
+        assert_eq!(a["mcpServers"][NAME]["args"], json!(["-c", "exec \"$(/usr/libexec/hearth/hearth-part path hearth-helper /usr/libexec/hearth/apps/hearth-helper)\" connector"]), "found through the Store's starter each time, never a version's folder");
         let c = json_of(&code);
         assert_eq!(c["numStartups"], 12);
         assert_eq!(c["projects"]["/home/x"]["allowedTools"], json!([]));
