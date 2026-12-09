@@ -10,7 +10,7 @@ done, and may never make a PC lag (red flags 2 and 19): a PC too slow to blur us
 person can switch back (red flag 9).
 
 Mockups: mantel-glass/glass-01-desk.jpg, mantel-glass/glass-02-menu.jpg, mantel-glass/glass-03-quick.jpg, mantel-glass/glass-04-window.jpg, mantel-glass/glass-05-light.jpg, mantel-glass/glass-06-lock.jpg, mantel-glass/glass-07-game.jpg, mantel-glass/glass-08-solid.jpg, mantel-glass/glass-09-ghome.jpg, mantel-glass/glass-10-rdesk.jpg, mantel-glass/glass-11-rhome.jpg, mantel-glass/glass-12-rmenu.jpg
-Release: later
+Release: next
 
 ## The glass itself (every glass board)
 - [ ] A glass surface blurs what's behind it and makes its colours richer

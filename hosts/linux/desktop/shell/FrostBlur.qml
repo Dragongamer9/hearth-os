@@ -4,6 +4,9 @@ import QtQuick
 import QtQuick.Effects
 
 MultiEffect {
+    // richer colours behind the glass (the approved boards: "makes its colours richer")
+    saturation: 0.45
+    brightness: 0.03
     maskEnabled: true
     maskSource: shape
     maskThresholdMin: 0.5

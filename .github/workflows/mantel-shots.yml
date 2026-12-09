@@ -14,6 +14,9 @@ on:
       shots:
         description: 'name=ipc args;… (like "ring-main=ring show main 0;ring-windows=ring show windows 1")'
         required: false
+      settings:
+        description: 'desktop.json to start with, as JSON (like {"look":"glass"}); nothing = a new PC'
+        required: false
 
 permissions:
   contents: write
@@ -36,11 +39,13 @@ jobs:
         shell: bash
         env:
           SHOTS: ${{ inputs.shots }}
+          START_SETTINGS: ${{ inputs.settings }}
         run: |
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
+          if [ -n "$START_SETTINGS" ]; then mkdir -p "$HOME/.local/share/nimbus" && printf '%s' "$START_SETTINGS" > "$HOME/.local/share/nimbus/desktop.json"; fi
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh

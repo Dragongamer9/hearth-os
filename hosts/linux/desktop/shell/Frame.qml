@@ -36,22 +36,65 @@ Item {
         }
     }
 
-    // frost (Glass): the wallpaper behind, blurred where the GPU allows, then a milky fill and a light top edge
+    // frost (Glass; the approved boards docs/mockups/mantel-glass, "The glass itself"): the wallpaper behind, blurred
+    // (Frost.qml), a thin dark base so words stay readable, a clear tint that is brighter at the top, and light on
+    // the rim: bright along the top edge, faint down the sides, a little back at the bottom. All of it is plain
+    // rectangles and one small drawing made again only when the size changes, so it costs nothing at rest and looks
+    // the same drawn by the processor.
     Loader {
         anchors.fill: parent
         active: f.kind === "frost"
         source: "Frost.qml"
         onLoaded: item.rad = Qt.binding(() => f.rad)
     }
-    Rectangle {
+    Rectangle {                            // the base: a little of the panel's colour (more under a big panel)
+        anchors.fill: parent
+        visible: f.kind === "frost" && Theme.dark
+        radius: f.rad
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.min(0.62, Theme.glassAlpha + 0.1) : Math.min(0.5, Theme.glassAlpha * 0.62))
+    }
+    Rectangle {                            // the tint: clear glass, brighter at the top
         anchors.fill: parent
         visible: f.kind === "frost"
         radius: f.rad
-        color: Theme.dark ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? 0.78 : Theme.glassAlpha)
-                          : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha)
-        border.width: 1
-        border.color: f.lit ? Theme.accent : Qt.rgba(1, 1, 1, Theme.dark ? 0.18 : 0.7)
-        Rectangle { x: f.rad; width: parent.width - 2 * f.rad; height: 1; y: 1; color: Qt.rgba(1, 1, 1, 0.45) }
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
+            GradientStop { position: 0.5; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, f.solid ? 0.74 : Math.max(0.3, Theme.glassAlpha - 0.2)) }
+            GradientStop { position: 1; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha) }
+        }
+    }
+    Canvas {                               // light on the rim
+        id: rim
+        anchors.fill: parent
+        visible: f.kind === "frost"
+        readonly property string key: width + "x" + height + "/" + f.rad + "/" + f.lit + "/" + Theme.accent + "/" + Theme.dark
+        onKeyChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onPaint: {
+            const c = getContext("2d"), w = width, h = height;
+            c.reset();
+            if (w <= 4 || h <= 4) return;
+            const r = Math.max(0, Math.min(f.rad, w / 2, h / 2) - 0.75), o = 0.75;
+            const path = () => {
+                c.beginPath();
+                c.moveTo(o + r, o); c.lineTo(w - o - r, o); c.arcTo(w - o, o, w - o, o + r, r);
+                c.lineTo(w - o, h - o - r); c.arcTo(w - o, h - o, w - o - r, h - o, r);
+                c.lineTo(o + r, h - o); c.arcTo(o, h - o, o, h - o - r, r);
+                c.lineTo(o, o + r); c.arcTo(o, o, o + r, o, r); c.closePath();
+            };
+            path();
+            c.lineWidth = 1.5;
+            if (f.lit) c.strokeStyle = Theme.css(Theme.accent, 1);
+            else {
+                const g = c.createLinearGradient(0, 0, 0, h);
+                g.addColorStop(0, "rgba(255,255,255," + (Theme.dark ? 0.78 : 1) + ")");
+                g.addColorStop(Math.min(0.45, 14 / h), "rgba(255,255,255," + (Theme.dark ? 0.26 : 0.75) + ")");
+                g.addColorStop(Math.max(0.55, 1 - 10 / h), "rgba(255,255,255," + (Theme.dark ? 0.14 : 0.6) + ")");
+                g.addColorStop(1, "rgba(255,255,255," + (Theme.dark ? 0.34 : 0.85) + ")");
+                c.strokeStyle = g;
+            }
+            c.stroke();
+        }
     }
 
     // wood (Cabin)
