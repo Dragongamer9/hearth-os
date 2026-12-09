@@ -777,6 +777,48 @@
       "glass": 0.94
     }
   },
+  "mantel": {
+    "label": "Mantel",
+    "font": "Inter",
+    "corner": 0,
+    "windowCorner": 18,
+    "wallpaper": "builtin:hearth-dusk",
+    "islandStyle": "shelf",
+    "frame": "plain",
+    "deskClock": false,
+    "desc": "Calm dark surfaces, a floating bar, rounder corners",
+    "order": 9,
+    "dark": {
+      "bg": "#15161b",
+      "bg2": "#1a1b21",
+      "panel": "#1d1e24",
+      "panel2": "#26272e",
+      "panel3": "#31323b",
+      "line": "#3a3b45",
+      "text": "#f3f1ee",
+      "muted": "#a7a5a1",
+      "danger": "#ff6b6b",
+      "ember": "#ff8a3d",
+      "flame": "#ffd166",
+      "ink": "#2a1206",
+      "glass": 0.97
+    },
+    "light": {
+      "bg": "#f1f1f4",
+      "bg2": "#e8e8ed",
+      "panel": "#ffffff",
+      "panel2": "#f3f3f6",
+      "panel3": "#e4e4ea",
+      "line": "#d2d2db",
+      "text": "#1c1d22",
+      "muted": "#62636d",
+      "danger": "#d93636",
+      "ember": "#e8702a",
+      "flame": "#c98a00",
+      "ink": "#2a1206",
+      "glass": 0.98
+    }
+  },
   "accents": [
     {
       "name": "Steam blue",
