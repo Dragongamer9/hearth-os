@@ -1,34 +1,10 @@
 {
  "jobs": [
   {
-   "id": "g2879825x1",
+   "id": "w1",
    "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && echo @@from2879825; cut -c 2879825-2979824 best.b64; echo @@end"
-  },
-  {
-   "id": "g2979825x1",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && echo @@from2979825; cut -c 2979825-3079824 best.b64; echo @@end"
-  },
-  {
-   "id": "g3079825x1",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && echo @@from3079825; cut -c 3079825-3179824 best.b64; echo @@end"
-  },
-  {
-   "id": "g3179825x1",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && echo @@from3179825; cut -c 3179825-3279824 best.b64; echo @@end"
-  },
-  {
-   "id": "g3279825x1",
-   "do": "adb",
-   "timeout": 120,
-   "cmd": "cd /data/local/tmp/ud && echo @@from3279825; cut -c 3279825-3344096 best.b64; echo @@end"
+   "timeout": 60,
+   "cmd": "getprop ro.build.version.sdk; getprop ro.build.version.release; cmd wifi status 2>&1 | head -5; echo '--saved'; cmd wifi list-networks 2>&1 | head -20; echo '--scan'; cmd wifi list-scan-results 2>&1 | grep -iE 'obd|link|elm|wifi_|v-?link|car' | head -10"
   }
  ]
 }
