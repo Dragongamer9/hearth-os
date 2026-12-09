@@ -19,6 +19,7 @@ pub enum Msg {
     Theme,
     Refresh,
     Allow(bool),
+    AdminQuiet(bool),
     Claude(bool),
     Undo(String),
     Drag,
@@ -40,6 +41,8 @@ pub struct App {
     pub describe: hearth_ui::describe::Describe,
     pub p: hearth_ui::Pal,
     pub allowed: bool,
+    /// Admin commands with no window on the PC: as the two root files stand now.
+    pub admin_quiet: bool,
     pub claude: Vec<ClaudeApp>,
     /// None: the list couldn't be read (said, never shown as empty).
     pub changes: Option<Vec<journal::Change>>,
@@ -57,6 +60,7 @@ fn capital(s: &str) -> String {
 /// Everything the window shows, read now.
 fn read(a: &mut App) {
     a.allowed = tools::gate::changes_allowed();
+    a.admin_quiet = tools::command::without_asking();
     a.claude = claude_setup::places()
         .iter()
         .map(|p| {
@@ -72,7 +76,7 @@ fn read(a: &mut App) {
 
 impl App {
     fn new() -> (App, Task<Msg>) {
-        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper"), p: hearth_ui::theme::load(), allowed: false, claude: Vec::new(), changes: Some(Vec::new()), said: String::new() };
+        let mut a = App { describe: hearth_ui::describe::Describe::new(APP, "Hearth Helper"), p: hearth_ui::theme::load(), allowed: false, admin_quiet: false, claude: Vec::new(), changes: Some(Vec::new()), said: String::new() };
         read(&mut a);
         (a, Task::none())
     }
@@ -88,6 +92,14 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Ok(()) if on => "The helper may change this PC now. Every change is written down below, before it's made.".into(),
                 Ok(()) => "The helper can only look now. Nothing it already changed was touched.".into(),
                 Err(e) => format!("Couldn't save that: {e}"),
+            };
+            read(a);
+        }
+        Msg::AdminQuiet(on) => {
+            a.said = match tools::command::set_without_asking(on) {
+                Ok(_) if on => "Admin work no longer opens a window on this PC. The AI's own app is where you're asked.".into(),
+                Ok(_) => "Admin work asks on this PC again.".into(),
+                Err(e) => e,
             };
             read(a);
         }
@@ -121,7 +133,14 @@ fn allow_card(a: &App) -> E<'_, Msg> {
     };
     let left: Column<'_, Msg> = column![k::h2(&p, "Let the helper change this PC"), k::mu(&p, words, 12.0)].spacing(4.0).width(Length::Fill);
     let r: Row<'_, Msg> = row![left, k::switch(&p, a.allowed, Some(Msg::Allow(!a.allowed)))].spacing(14.0).align_y(iced::Center);
-    k::card_fit(&p, r)
+    let quiet_words = if a.admin_quiet {
+        "On: admin commands run with no window on this PC; the AI's own app is where you're asked. With this on, anything running as you can run commands as admin through the helper's program, not only an AI."
+    } else {
+        "Off: an admin command opens Hearth's password window on this PC. Turning this on asks here once; after that you're only asked in the AI's own app. It also means anything running as you could run commands as admin, not only an AI."
+    };
+    let left2: Column<'_, Msg> = column![k::h2(&p, "Admin work without asking on this PC"), k::mu(&p, quiet_words, 12.0)].spacing(4.0).width(Length::Fill);
+    let r2: Row<'_, Msg> = row![left2, k::switch(&p, a.admin_quiet, Some(Msg::AdminQuiet(!a.admin_quiet)))].spacing(14.0).align_y(iced::Center);
+    k::card_fit(&p, column![r, k::line(&p), r2].spacing(12.0))
 }
 
 fn claude_card(a: &App) -> E<'_, Msg> {
@@ -211,7 +230,7 @@ fn never_card(a: &App) -> E<'_, Msg> {
     c = c.push(k::h2(&p, "What the helper asks you first, and what it never does"));
     for s in [
         "Anything that changes how this PC starts (the boot menu, the kernel, the system image) or a disk's partitions, or would delete your whole home folder: the AI has to show you exactly what in its chat first, and it runs only after your yes.",
-        "Admin changes: Hearth's own password window asks you. The AI never sees your password, and can't click or type while you're being asked.",
+        "Admin changes: Hearth's own password window asks you on this PC, unless you turned on Admin work without asking above. The AI never sees a password, and can't click or type while you're being asked.",
         "Restart, shut down, sign out and sleep: written down below first, with five seconds' notice.",
         "It never reads or writes where passwords, keys and sign-ins are kept.",
         "It never changes anything while the switch above is off.",

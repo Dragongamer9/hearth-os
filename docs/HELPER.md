@@ -35,7 +35,13 @@ through hearth-admin with the admin password, once per job.
    is asked in the AI's own chat: the tool runs nothing, tells the AI to show the person the exact command, and
    hands out a six-digit code good for that one command, once, for 10 minutes; the command runs when the tool is
    called again with it (`ask::ask_in_chat`, `code_ok`). The PC's window is kept for `"ask": "pc"` in helper.json.
-   Admin commands still need the password typed on the PC: a password never goes through an AI.
+   Admin commands ask at the PC (Hearth's password window) unless that PC's owner turned on "Admin work without
+   asking on this PC" (the owner, Dec 9: "Everything it ask for permission for needs to be in the Claude app, my PCs
+   don't use passwords"): `hearth-helper admin-without-asking on`, or the switch in its window, asks at the PC once
+   and installs two root-owned files (`/usr/local/libexec/hearth-helper-root`, which runs one command, and
+   `/etc/polkit-1/rules.d/48-hearth-helper-admin.rules`, which lets an administrator signed in at that PC use that
+   one program unasked). Off on every PC until turned on: with it on, anything running as that person can run
+   commands as admin through that program, and the switch says so.
    Screen tools (`tools/screen.rs`, Desktop Mode): `screenshot` (grim; shown no bigger than 1568 px on its long
    side, and sent to the AI as a picture), `list_windows` and `window_do` (Mantel's own window list), `click` and
    `scroll` (a virtual pointer through /dev/uinput; x and y are places in the last screenshot), `type_text` and

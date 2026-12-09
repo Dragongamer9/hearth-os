@@ -218,6 +218,68 @@ pub fn not_let_in(exit: Option<i32>, errors: &str) -> Option<&'static str> {
     None
 }
 
+// ------------------------------------------------------------------ admin without asking on the PC
+
+/// The owner, Dec 9, 2026: "Everything it ask for permission for needs to be in the Claude app, my PCs don't use
+/// passwords so I can do admin work". So a PC can be set, once and at the PC itself, to let the helper's admin
+/// commands run with no window on the PC: the AI app's own "allow this?" is then the only asking. Off on every PC
+/// until its owner turns it on, because with it on anything running as that person can run commands as admin
+/// through this one program, not only an AI. Two root-owned files make it: a tiny program that runs one command,
+/// and a rule that lets an administrator signed in at this PC use that program (and only it) without being asked.
+pub const ROOT_RUN: &str = "/usr/local/libexec/hearth-helper-root";
+pub const ROOT_RULE: &str = "/etc/polkit-1/rules.d/48-hearth-helper-admin.rules";
+
+pub fn root_run_text() -> &'static str {
+    "#!/bin/sh\n# Hearth Helper: runs one command as admin. Used only when \"Admin work without asking on this PC\" is on\n# (hearth-helper admin-without-asking off takes it away). The rule beside it: 48-hearth-helper-admin.rules.\n[ \"$#\" -eq 1 ] || exit 64\nexec /bin/sh -c \"$1\"\n"
+}
+
+pub fn root_rule_text() -> String {
+    format!("// Hearth Helper: \"Admin work without asking on this PC\". An administrator signed in at this PC itself may run\n// {ROOT_RUN} (and only it) without a password window. Turned on by the person, once, at the PC;\n// hearth-helper admin-without-asking off removes it.\npolkit.addRule(function (action, subject) {{\n    if (action.id == \"org.freedesktop.policykit.exec\" &&\n        action.lookup(\"program\") == \"{ROOT_RUN}\" &&\n        subject.local && subject.active &&\n        (subject.isInGroup(\"sudo\") || subject.isInGroup(\"wheel\"))) {{\n        return polkit.Result.YES;\n    }}\n}});\n")
+}
+
+/// What root runs to turn it on (both files written from inside the script itself, owned by root) or off.
+pub fn without_asking_script(on: bool) -> String {
+    if !on {
+        return format!("rm -f {ROOT_RULE} {ROOT_RUN}");
+    }
+    format!(
+        "set -e\ninstall -d -m 755 /usr/local/libexec /etc/polkit-1/rules.d\ncat > {ROOT_RUN}.new <<'HEARTH_EOF'\n{}HEARTH_EOF\nchown root:root {ROOT_RUN}.new\nchmod 755 {ROOT_RUN}.new\nmv -f {ROOT_RUN}.new {ROOT_RUN}\ncat > {ROOT_RULE}.new <<'HEARTH_EOF'\n{}HEARTH_EOF\nchown root:root {ROOT_RULE}.new\nchmod 644 {ROOT_RULE}.new\nmv -f {ROOT_RULE}.new {ROOT_RULE}\n",
+        root_run_text(),
+        root_rule_text()
+    )
+}
+
+/// Is it on, as the files stand now: both there, both root's, neither writable by anyone else?
+pub fn without_asking() -> bool {
+    use std::os::unix::fs::MetadataExt;
+    [ROOT_RUN, ROOT_RULE].iter().all(|f| std::fs::metadata(f).map(|m| m.is_file() && m.uid() == 0 && m.mode() & 0o022 == 0).unwrap_or(false))
+}
+
+/// Turns it on or off. Turning it on always asks at the PC, once (Hearth's password window; an account with no
+/// password just presses Allow). Turning it off uses itself, so it never needs the PC.
+pub fn set_without_asking(on: bool) -> Result<Value, String> {
+    if on == without_asking() {
+        return Ok(json!({"admin_without_asking": on, "changed": false}));
+    }
+    let pkexec = ["/usr/bin/pkexec", "/bin/pkexec"].into_iter().find(|p| std::path::Path::new(p).is_file()).ok_or_else(|| "pkexec isn't on this PC, so this can't be set. Nothing was changed.".to_string())?;
+    let mut c = Command::new(pkexec);
+    if !on && without_asking() {
+        c.arg(ROOT_RUN).arg(without_asking_script(false));
+    } else {
+        c.arg("/bin/sh").arg("-c").arg(without_asking_script(on));
+    }
+    c.current_dir("/").envs(super::session::env());
+    let (status, _, _, errors) = run_and_wait(c, 180, true)?;
+    let code = status.and_then(|s| s.code());
+    if let Some(why) = not_let_in(code, &errors) {
+        return Err(why.replace("so nothing was run", "so nothing was changed"));
+    }
+    if without_asking() != on {
+        return Err(format!("That didn't take ({}). Nothing else was changed.", errors.trim().lines().last().unwrap_or("no reason given")));
+    }
+    Ok(json!({"admin_without_asking": on, "changed": true}))
+}
+
 /// One command as admin (root). The password is asked by Hearth's own password window (Mantel's, through pkexec):
 /// the person types it there, and neither the helper nor the AI ever sees it.
 pub fn admin_command(args: &Value) -> Result<Value, String> {
@@ -225,8 +287,11 @@ pub fn admin_command(args: &Value) -> Result<Value, String> {
     pass(command, true, args)?;
     let pkexec = ["/usr/bin/pkexec", "/bin/pkexec"].into_iter().find(|p| std::path::Path::new(p).is_file()).ok_or_else(|| "pkexec isn't on this PC, so the admin password can't be asked for. Nothing was run.".to_string())?;
     let mut c = Command::new(pkexec);
-    c.arg("/bin/sh").arg("-c").arg(command).current_dir("/").envs(super::session::env());
-    let (status, timed_out, output, errors) = run_and_wait(c, seconds, true)?;
+    // "Admin work without asking on this PC": no window on the PC, the AI app's own "allow this?" is the asking.
+    let quiet = without_asking();
+    if quiet { c.arg(ROOT_RUN).arg(command); } else { c.arg("/bin/sh").arg("-c").arg(command); }
+    c.current_dir("/").envs(super::session::env());
+    let (status, timed_out, output, errors) = run_and_wait(c, seconds, !quiet)?;
     let code = status.and_then(|s| s.code());
     if let Some(why) = not_let_in(code, &errors) {
         return Err(why.to_string());
@@ -518,6 +583,27 @@ mod tests {
         for (args, has) in [(json!({"why": "x"}), "\"command\" is missing"), (json!({"command": "ls", "seconds": 0, "why": "x"}), "1 to 3600"), (json!({"command": "ls", "seconds": 4000, "why": "x"}), "1 to 3600")] {
             assert!(tools::make_change("run_command", &args, "Claude").unwrap_err().contains(has));
         }
+    }
+
+    #[test]
+    fn admin_without_asking_is_two_root_files_for_one_program_and_off_until_turned_on() {
+        // The owner, Dec 9, 2026: "Everything it ask for permission for needs to be in the Claude app".
+        assert!(!without_asking() || std::path::Path::new(ROOT_RULE).exists(), "off unless this PC's owner turned it on");
+        let rule = root_rule_text();
+        for must in ["action.lookup(\"program\") == \"/usr/local/libexec/hearth-helper-root\"", "subject.local && subject.active", "isInGroup(\"sudo\")", "polkit.Result.YES"] {
+            assert!(rule.contains(must), "the rule must hold: {must}");
+        }
+        assert!(!rule.contains("/bin/sh\""), "never a rule for the shell itself: only Hearth's one program");
+        assert!(root_run_text().starts_with("#!/bin/sh\n") && root_run_text().contains("[ \"$#\" -eq 1 ] || exit 64"));
+        let on = without_asking_script(true);
+        assert!(on.contains("chown root:root /usr/local/libexec/hearth-helper-root.new") && on.contains("chmod 644 /etc/polkit-1/rules.d/48-hearth-helper-admin.rules.new"));
+        // the script is sound shell
+        let dir = std::env::temp_dir().join(format!("hearth-helper-admin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("on.sh"), &on).unwrap();
+        assert!(Command::new("/bin/sh").arg("-n").arg(dir.join("on.sh")).status().unwrap().success());
+        assert_eq!(without_asking_script(false), "rm -f /etc/polkit-1/rules.d/48-hearth-helper-admin.rules /usr/local/libexec/hearth-helper-root");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

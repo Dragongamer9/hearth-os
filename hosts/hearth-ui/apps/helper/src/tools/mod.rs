@@ -143,7 +143,7 @@ pub fn all() -> Vec<Tool> {
         },
         Tool {
             name: "admin_command",
-            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Hearth's own password window asks the person for the admin password; the AI never sees it and must never ask for it. What touches how the PC starts or a disk's partitions is also asked about first in the chat. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Unless the person turned on Admin work without asking on this PC, Hearth's own password window asks them at the PC; the AI never sees a password and must never ask for one. What touches how the PC starts or a disk's partitions is also asked about first in the chat. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
             changes: true,
             takes: &[
                 ("command", "the command, as typed in a root terminal (no sudo in front)", true),

@@ -6,6 +6,7 @@
 //!   hearth-helper changes               what the helper changed, newest first, as JSON
 //!   hearth-helper connector             the connector an AI app on this PC starts (connector.rs)
 //!   hearth-helper allow on|off          may the helper change this PC? (off until you turn it on)
+//!   hearth-helper admin-without-asking on|off   admin commands with no window on the PC (turned on at the PC, once)
 //!   hearth-helper undo ID               takes one change back (the id is in `changes`)
 //!   hearth-helper setup-claude [off|status]   lets the Claude app and Claude Code here use these tools (or stops)
 //!
@@ -67,6 +68,14 @@ fn main() {
             },
             _ => json!({"changes_allowed": tools::gate::changes_allowed(), "how": "hearth-helper allow on | off"}),
         },
+        // Admin commands with no window on the PC (off until turned on here, at the PC, once).
+        Some("admin-without-asking") => match args.get(1).map(String::as_str) {
+            Some(w @ ("on" | "off")) => match tools::command::set_without_asking(w == "on") {
+                Ok(v) => v,
+                Err(e) => fail(&e),
+            },
+            _ => json!({"admin_without_asking": tools::command::without_asking(), "how": "hearth-helper admin-without-asking on | off"}),
+        },
         Some("undo") => {
             let Some(id) = args.get(1) else { fail("say which change: hearth-helper undo ID (hearth-helper changes lists them)") };
             match tools::undo(id) {
@@ -84,7 +93,7 @@ fn main() {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | setup-claude [off|status] | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }
