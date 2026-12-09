@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 142,
+  "serial": 143,
   "apps": [
     {
       "id": "command-center",
@@ -841,7 +841,20 @@
       "to": "#ca8a04",
       "kind": "builtin",
       "partId": "hearth-file-chooser",
-      "group": "desktop"
+      "group": "desktop",
+      "part": {
+        "id": "hearth-file-chooser",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-file-chooser",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-file-chooser-1.18.1/hearth-file-chooser-1.18.1.tar.gz",
+        "sha256": "22452fd2229b7292539dbdca53d606f05c9834dcca640fa748fc5325e384be95",
+        "size": 8932171,
+        "notes": [
+          "First update of its own in the Hearth Store",
+          "The same app as in Hearth OS 1.18, with the fixes made since"
+        ]
+      }
     },
     {
       "id": "mantel-rust",
