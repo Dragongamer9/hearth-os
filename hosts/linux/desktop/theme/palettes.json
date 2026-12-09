@@ -784,7 +784,7 @@
     "windowCorner": 18,
     "wallpaper": "builtin:hearth-dusk",
     "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "search": true, "tiles": true, "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 14, "own": {"len": "fit", "corners": 22, "thick": 60}},
+    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "search": true, "tiles": true, "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 14, "own": {"len": "fit", "corners": 22, "thick": 60}},
     "frame": "plain",
     "deskClock": false,
     "desc": "Calm dark surfaces, a floating bar, rounder corners",

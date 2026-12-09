@@ -18,7 +18,9 @@ Item {
     property int page: 0
     property int cur: 0                     // the item with the focus ring (home: pinned then recommended; all: the list)
     readonly property bool searching: field.text.trim() !== ""
-    readonly property int perPage: 18
+    // Mantel refreshed (board 12): two rows of six, "Jump back in", the board's search words
+    readonly property bool refreshed: Theme.lookBar.tiles === true
+    readonly property int perPage: refreshed ? 12 : 18
     readonly property var pinned: menu ? menu.pinnedFirst : []
     readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
@@ -57,7 +59,7 @@ Item {
                     font.family: Theme.font; font.pixelSize: 16
                     focus: true
                     onTextChanged: { results.query = text; st.cur = 0; }
-                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: st.refreshed ? "Search apps, files and settings" : "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
                     Keys.onPressed: e => st.key(e)
                 }
                 MenuHints { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
@@ -121,7 +123,7 @@ Item {
                 visible: !st.searching && st.view === "home" && recRep.count > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                Text { text: "Recommended"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: st.refreshed ? "Jump back in" : "Recommended"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
             }
             GridLayout {

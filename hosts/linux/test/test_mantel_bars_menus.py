@@ -148,7 +148,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
 
     def test_start_screen_is_the_default_only_on_new_handheld_installs_and_is_never_written(self):
         t = read('Theme.qml')
-        self.assertIn('readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : "hearth"', t)
+        self.assertIn('readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : lookMenu', t)
+        # a look can name its own menu, only as the default; without one it's the Hearth menu, as before
+        self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
+        import json
+        looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'mantel': 'centred'})
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -204,6 +209,14 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # board 12: the Hearth button is ringed in ember while the menu is open
         self.assertIn('border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line', i)
         self.assertIn('islandsWin.menuOpen = Qt.binding(() => launcher.shown);', read('shell.qml'))
+        # board 12's menu is the Centred menu with the board's words and two rows of six
+        c = read('MenuCentred.qml')
+        self.assertIn('readonly property int perPage: refreshed ? 12 : 18', c)
+        self.assertIn('st.refreshed ? "Jump back in" : "Recommended"', c)
+        # the board says "…and the web": not until the menu can really search the web (red flag 17: no words
+        # for something that isn't there)
+        self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
+        self.assertNotIn('and the web', c)
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))

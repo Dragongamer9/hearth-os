@@ -129,7 +129,9 @@ Singleton {
     readonly property var appMenus: ["hearth", "centred", "tiles", "start", "classic"]
     property bool handheld: false            // a handheld PC, by name (as hearth-link's device_kind)
     property bool installedWithMenus: false
-    readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : "hearth"
+    // A look may name its own menu (theme/palettes.json "bar": {menu}; Mantel refreshed, board 12: Centred); only a default.
+    readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"
+    readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : lookMenu
     readonly property string appMenu: appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault
     readonly property var handheldNames: ["jupiter", "galileo", "rog ally", "rc71l", "rc72l", "legion go", "83e1", "claw", "ayaneo", "onexplayer", "gpd win", "zotac gaming zone"]
     property string dmiProduct: ""
