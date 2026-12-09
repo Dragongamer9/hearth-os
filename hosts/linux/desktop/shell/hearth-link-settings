@@ -27,6 +27,10 @@ through `hearth-link call` (its socket, only this user's).
                                               the clipboard's text with your own devices, off by default),
                                               tailscale (on|off: pair your devices on the same Tailscale account
                                               by themselves, on by default)
+  hearth-link-settings net-status | net-check the Hearth network: its state now; each of your devices asked
+  hearth-link-settings net-set on|off         the Hearth network's switch (kept by Hearth Link once it really started)
+  hearth-link-settings net-setup              its one-time setup (asks for the admin password here, once), then on
+  hearth-link-settings net-remove             its part taken off this PC again (the password once more), then off
   hearth-link-settings sync
   hearth-link-settings pause|resume|cancel ID   a copy
   hearth-link-settings storage-set KEY on|off Hearth Storage (KEY: server, away, smb, archive, backups, media,
@@ -97,6 +101,14 @@ def request(argv, stdin=''):
         return 'tailnet.kind', {'host': rest[0].lower(), 'relation': rest[1]}
     if cmd == 'tailnet-now' and not rest:
         return 'tailnet.now', {}
+    # The Hearth network (Settings › Hearth network; hosts/hearth-link/src/net.rs). net-setup and net-remove are
+    # main()'s: they ask for the admin password here, in your session.
+    if cmd == 'net-status' and not rest:
+        return 'net.status', {}
+    if cmd == 'net-check' and not rest:
+        return 'net.check', {}
+    if cmd == 'net-set' and rest in (['on'], ['off']):
+        return 'net.set', {'on': rest[0] == 'on'}
     if cmd == 'make-friend' and len(rest) == 1:
         return 'peer.set', {'id': device(rest[0]), 'friend': True}
     if cmd in ('make-family', 'make-mine') and len(rest) == 1:
@@ -181,8 +193,47 @@ def tailscale_account():
         return ''
 
 
+def link(cmd, args, timeout=120):
+    """One call to the service: its answer, or Fail with what it said."""
+    r = subprocess.run([BIN, 'call', cmd, json.dumps(args)], capture_output=True, text=True, timeout=timeout)
+    lines = (r.stdout or '').strip().splitlines()
+    v = json.loads(lines[-1]) if lines else {'error': 'Hearth Link didn\'t answer'}
+    if r.returncode != 0 or (isinstance(v, dict) and set(v) == {'error'}):
+        raise Fail(v.get('error') if isinstance(v, dict) else 'That didn\'t work')
+    return v
+
+
+# The only command the setup may be given to: polkit's own password box, then bash reading the script on its stdin.
+NET_RUN = ['pkexec', '/bin/bash', '-s']
+
+
+def net_admin(what):
+    """net-setup: the one-time setup (the admin password once), then the network on. net-remove: its part taken off
+    this PC again (the password once more), then off. The script comes from Hearth Link (net.setup.script) and goes
+    to bash on its stdin, never on a command line; it runs here, in your session, so the password box can show."""
+    got = link('net.setup.script', {})
+    script = got.get('script' if what == 'net-setup' else 'remove')
+    if got.get('run') != NET_RUN or not isinstance(script, str) or not script.strip():
+        raise Fail('Hearth Link is too old for the Hearth network: update it in the Hearth Store')
+    if not (what == 'net-setup' and got.get('setup') == 'ready'):
+        r = subprocess.run(NET_RUN, input=script, capture_output=True, text=True, timeout=180)
+        if r.returncode == 126:
+            raise Fail('The admin password wasn\'t given, so nothing was changed')
+        if r.returncode == 127:
+            raise Fail('There was no way to ask for the admin password here, so nothing was changed')
+        if r.returncode != 0:
+            said = [l.strip() for l in (r.stderr or '').splitlines() if l.strip()]
+            raise Fail('That didn\'t work: %s' % (said[-1] if said else 'the setup stopped'))
+    return link('net.set', {'on': what == 'net-setup'})
+
+
 def main(argv):
     try:
+        if argv[1:] in (['net-setup'], ['net-remove']):
+            if not os.path.exists(BIN):
+                raise Fail('Hearth Link comes with the next Hearth OS update')
+            print(json.dumps(net_admin(argv[1])))
+            return 0
         cmd, args = request(argv[1:], os.environ.get('HEARTH_INPUT', ''))
         if not os.path.exists(BIN):
             raise Fail('Hearth Link comes with the next Hearth OS update')

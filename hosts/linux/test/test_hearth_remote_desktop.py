@@ -156,7 +156,8 @@ class Helper(Patch):
         for k, v in (('SETTINGS', j('c/nimbus/remote-desktop.json')), ('STATE', j('s/nimbus/remote-desktop.json')),
                      ('CREDS', j('data/nimbus/remote-play.json')), ('SUN_DIR', j('c/sunshine')),
                      ('SUN_CONF', j('c/sunshine/sunshine.conf')), ('SUN_APPS', j('c/sunshine/apps.json')),
-                     ('USER_UNITS', j('c/systemd/user')), ('RUNTIME', j('run')), ('FW_MARK', j('fw-mark'))):
+                     ('USER_UNITS', j('c/systemd/user')), ('RUNTIME', j('run')), ('FW_MARK', j('fw-mark')),
+                     ('LAUNCHER', j('data/hearth/bin/hearth-remote-desktop'))):
             self.patch(rd, k, v)
         self.env('XDG_STATE_HOME', j('s'))
         self.calls = []
@@ -270,6 +271,60 @@ class Helper(Patch):
         self.assertEqual(json.load(open(rd.SUN_APPS))['apps'][0], {'name': 'Desktop', 'image-path': 'desktop.png'})
         self.assertEqual(rd.desktop_app(st), 'present')
         self.assertTrue(st['addedDesktop'])
+
+    # ---- the launcher (the owner's laptop, Dec 7, log AW43-ANUP-G8: Sunshine's start rule named Mantel 1.18.8's Store
+    # folder, which a later Mantel update removed, so Sunshine failed to start and PC Remote Play couldn't reach it)
+    def test_sunshine_s_rule_and_prep_command_never_name_a_copy_s_own_folder(self):
+        rd.set_cmd('on', 'on')
+        unit = 'app-dev.lizardbyte.app.Sunshine.service'
+        drop = open(rd.dropin_path(unit)).read()
+        self.assertIn('ExecStartPre=%s gate' % rd.LAUNCHER, drop)
+        self.assertNotIn('parts/mantel', drop)
+        self.assertNotIn(rd.SELF, drop, 'never the running copy\'s own path')
+        prep = json.loads(rd.conf_get(self.conf(), 'global_prep_cmd'))
+        self.assertEqual(prep[-1], {'do': rd.LAUNCHER + ' session start', 'undo': rd.LAUNCHER + ' session end'})
+        self.assertTrue(os.access(rd.LAUNCHER, os.X_OK), 'the launcher is there and can run')
+        t = open(rd.LAUNCHER).read()
+        self.assertIn('hearth-part path mantel', t, 'it finds the Store\'s copy the way Mantel itself does')
+        self.assertIn('d=/usr/share/nimbus/desktop/shell', t, 'else the one built into Hearth OS')
+
+    def test_an_old_rule_naming_a_removed_copy_is_fixed_and_sunshine_started_again(self):
+        unit = 'app-dev.lizardbyte.app.Sunshine.service'
+        rd.set_cmd('on', 'on')
+        gone = '/home/x/.local/share/hearth/parts/mantel/1.18.8/shell/hearth-remote-desktop'
+        os.makedirs(os.path.dirname(rd.dropin_path(unit)), exist_ok=True)
+        open(rd.dropin_path(unit), 'w').write('[Service]\nExecStartPre=/usr/bin/python3 %s gate\n' % gone)
+        mine = {'do': 'mine', 'undo': 'x'}
+        old = {'do': '/usr/bin/python3 %s session start' % gone, 'undo': '/usr/bin/python3 %s session end' % gone}
+        self.conf(rd.conf_set(self.conf(), 'global_prep_cmd', json.dumps([mine, old])))
+        os.remove(rd.LAUNCHER)
+        self.active.discard(unit)  # it failed to start
+        settings = open(rd.SETTINGS).read()
+        self.assertEqual(rd.repair(), [unit])
+        self.assertEqual(open(rd.dropin_path(unit)).read(), rd.dropin_text())
+        self.assertEqual(json.loads(rd.conf_get(self.conf(), 'global_prep_cmd')), [mine, rd.prep_entry()], 'your own prep command stays')
+        self.assertTrue(os.path.exists(rd.LAUNCHER))
+        self.assertIn(['systemctl', '--user', 'reset-failed', unit], self.calls)
+        self.assertIn(unit, self.active, 'Use this PC from anywhere is on: Sunshine runs again')
+        self.assertEqual(open(rd.SETTINGS).read(), settings, 'your settings never change')
+        self.calls.clear()
+        self.assertEqual(rd.repair(), [], 'once fixed, nothing more to do')
+        self.assertNotIn(['systemctl', '--user', 'daemon-reload'], self.calls)
+
+    def test_a_fixed_rule_doesn_t_start_sunshine_when_the_switch_is_off(self):
+        unit = 'app-dev.lizardbyte.app.Sunshine.service'
+        os.makedirs(os.path.dirname(rd.dropin_path(unit)), exist_ok=True)
+        open(rd.dropin_path(unit), 'w').write('[Service]\nExecStartPre=/usr/bin/python3 /gone/hearth-remote-desktop gate\n')
+        self.assertEqual(rd.repair(), [unit])
+        self.assertNotIn(unit, self.active, 'Family and friends starts it when someone plays; repair doesn\'t')
+
+    def test_the_launcher_runs_this_helper(self):
+        import subprocess
+        os.makedirs(os.path.dirname(rd.LAUNCHER), exist_ok=True)
+        open(rd.LAUNCHER, 'w').write(rd.launcher_text())
+        env = dict(os.environ, XDG_CONFIG_HOME=os.path.join(self.d, 'c'), XDG_DATA_HOME=os.path.join(self.d, 'data'))
+        r = subprocess.run(['sh', rd.LAUNCHER, 'nope'], capture_output=True, text=True, env=env, timeout=60)
+        self.assertIn('usage: hearth-remote-desktop', r.stdout + r.stderr)
 
     # ---- on and off
     def test_on_firewall_first_then_sunshine_with_the_session(self):

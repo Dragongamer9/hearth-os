@@ -18,6 +18,32 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
   writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
   and Mantel Store updates (needs testing on a device).
+- [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
+  way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist
+  `docs/mockups/checklists/hearth-helper.md`: 40 parts, none built yet; `docs/HELPER.md`). A Hearth Store app
+  (`hosts/hearth-ui/apps/helper`, never built in). In its first Store version: it looks at the PC (what it is,
+  graphics and drivers, free space, the Steam games with each one's Proton and launch options, Hearth's log); it sets
+  a game's Proton or launch options, written down before it's made and undone exactly; it runs a command as the
+  person (never admin; restarting, how the PC starts and disk wiping are refused); nothing changes until the person
+  turns changes on; Connect Claude adds Hearth's tools to the Claude app and Claude Code on the PC (found through the
+  Store's starter, so an update never breaks it); a first window with the switch, Connect Claude and What the helper
+  changed with Undo. Still to come: the boards' own pages and its Settings section, "Fix it" on a game, admin changes
+  through Hearth's password window, seeing the screen and using the mouse and keyboard, keys and other AIs, fix
+  notes (the first version needs testing on a device)
+- [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
+  chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
+  (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a
+  small launcher in the home folder that finds the Mantel in use (the Store's copy or the built-in one), and every run
+  of hearth-remote-desktop fixes an old rule and starts Sunshine again if Use this PC from anywhere is on. Tests in
+  `test_hearth_remote_desktop.py`. Ships as a Mantel Store update (needs testing on a device).
+- [ ] The Hearth network (the owner, Dec 5: "is there a way we can make our own version and intigrate it into Hearth
+  Link?"): a private address (10.77) and a `.hearth` name for each of your own devices, over Hearth Link, with its
+  own section in Settings (docs/mockups/checklists/hearth-network.md: 20 parts built, 3 open: Hearth Files › Network
+  by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
+  (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
+  shared folders, the phone).
+- [x] PC Remote Play writes each step and a failure's step and reason into Hearth's log, so Send logs says why (the
+  owner, Dec 7). First step of "when I click something it needs to happen immediately": every app, worst first.
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl
@@ -188,6 +214,8 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 - [ ] Hearth's own Qt look (the owner, Nov 23, keeping qt6ct for 1.18): a small Qt look add-on that reads your look from Settings, so qt6ct and the last KDE libraries can go without Qt apps losing Hearth's look
 - [ ] Mantel in Rust, a test in the Hearth Store, opt in (the owner, Nov 22: "have a Rust Mantel as a Test version in the Hearth Store so it is opt in for now, Start working on it"): docs/MANTEL-RUST.md, hosts/mantel-rs, built and pictured in mantel-rust.yml; piece 1 (bar, dock, wallpaper, app menu, session) built; the release it goes in is the owner's pick
 - [ ] Desktop layouts and Describe it in both Mantels (QML and Rust) and Hearth's apps (approved mockups, checklist `docs/mockups/checklists/desktop-layouts.md`): Plasma-, GNOME-, Windows 11- and macOS-style layouts, the layout editor, Describe it (layouts and new features, any AI), ideas sent to the owner and the Hearth Ideas app
+- [ ] Mantel in glass, and Mantel's look refreshed (the owner, Dec 8: "Both that looks damn good, all apps get the look as well correct"; 12 approved boards `docs/mockups/mantel-glass`, checklist `docs/mockups/checklists/mantel-glass.md`: none built yet). Three looks to pick in Settings › Personalization › Look: Glass (see-through surfaces that blur what is behind them, light on the rim, round floating controls; Hearth's own glass, never a copy of Apple's design), Mantel (the dark surfaces, rounder, with a floating bar) and Solid (no see-through). A new Home board (what needs you, your PCs, your games). Every Hearth app follows the chosen look. Glass is measured on the ROG Ally and the laptop first and falls back to Solid by itself on a PC too slow to blur, saying so. To find out before building: labwc does not blur behind windows, so see-through app windows need either blur in the compositor or each app drawing the blurred wallpaper itself. Ships as Mantel and app updates in the Hearth Store
+- [ ] More looks for Mantel: the major Linux desktops and the PC desktop by era (the owner, Dec 7: "Make mantel look like every version of windows like a 1 to 1 and manny of the other linux Distros like Niri hyperland ect"; on seeing the boards: "cool cool, mark them on the raod map"). 15 mockups drawn, not built: sources in hearth-workspace `hearth/mockups/2026-12-07-mantel-looks` (they move to `docs/mockups/` with a checklist when the owner says which to build). Linux ways of working (8): top bar with an overview (GNOME's way), one bottom panel with a menu (Plasma's way), scrolling columns (Niri's way), self-tiling with gaps and glowing edges (Hyprland's way), the traditional desktop with named window buttons (Cinnamon, XFCE), top bar, dock and a tiling switch (COSMIC's way), keyboard-first tiling with tabs (Sway, i3), see-through top bar and a centered dock (elementary's way). The PC desktop by era (7), Hearth's own drawings of each era's layout, never copies of Microsoft's artwork, logo, icons, wallpapers or names: early 1990s app groups, mid 1990s raised grey bar with a cascading menu, early 2000s rounded colored bar with a two-column menu, late 2000s frosted glass, 2012 full-screen tiles, 2015 dark flat bar with search and tiles, 2021 centered (Mantel has this one). Each is new machinery in Mantel, not a skin (three kinds of tiling, an overview, a tile screen, cascading menus), picked in Settings › Personalization beside the Desktop layouts above. Waits behind Hearth Helper; ships as Mantel updates in the Hearth Store
 - [ ] Hearth Ideas, the owner's app for the ideas Describe it sends (approved mockups, checklist `docs/mockups/checklists/hearth-ideas.md`): build an idea with his AI team, watch it built, ship it with his version number
 
 - [ ] Hearth's settings inside KDE's System Settings on the Fedora edition (the owner, Nov 18: "Can we modify KDEs? And add our stuff to it?" / "Add it to the road map"): a Hearth section of System Settings pages (KCMs: QML screens, the logic in Rust through cxx-qt) for Gaming and Game Mode, Controllers, Hearth Link, Updates (test channel, Switch edition, unlock), Memory, Boot & startup, Logs and Hearth's looks, next to KDE's display, sound, Wi-Fi and Bluetooth pages; one Settings app for everything, each setting saved in one place (docs/SETTINGS-PERSISTENCE.md); Hearth Settings stays its own app until then

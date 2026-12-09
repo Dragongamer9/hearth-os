@@ -43,6 +43,7 @@ pub fn cat_glyph(id: &str) -> G {
         "store" => G::Store,
         "g15" => G::Keyboard,
         "cooler" => G::Display,
+        "hnet" => G::Globe,
         "help" => G::Help,
         _ => G::Update,
     }

@@ -202,11 +202,12 @@ INSTALL = f'''
 {h2('download', 'Downloads')}
 <p>The <b>offline USB</b> carries the whole system and installs without internet. Keep a <b>Recovery USB</b> too,
 for a device that won't start.</p>
-<div class="note"><p><b>The offline USB is still the Fedora one from 1.16.</b> Hearth OS is on Debian again from 1.18: a PC installed from
-this USB moves itself to Debian once it has updated. The Recovery USB is the Debian one.</p></div>
+<div class="note"><p><b>The offline USB is still the Fedora one from 1.16.</b> Hearth OS is on Debian today: a PC installed from
+this USB moves itself to Debian once it has updated. The Recovery USB is the Debian one. More updates are coming soon:
+we're compiling our own version of Linux for Hearth OS, built from source.</p></div>
 <div class="tbl"><table>
 <tr><th>Download</th><th>Size</th><th>Internet while installing</th></tr>
-<tr><td><a href="{R2}hearth-os-anatase.iso">Hearth OS, offline USB</a> (the Fedora edition)</td><td>about 9 GB</td><td>Not needed</td></tr>
+<tr><td><a href="{R2}hearth-os-anatase.iso">Hearth OS, offline USB</a> (moves itself to Debian once it has updated)</td><td>about 9 GB</td><td>Not needed</td></tr>
 <tr><td><a href="{R2}hearth-recovery.iso">Hearth Recovery USB</a> (<a href="troubleshooting.html#recovery-usb">repairs a Hearth device that won't start</a>)</td><td>about 5 GB</td><td>Only to update or send logs</td></tr>
 </table></div>
 <p>To check a download wasn't damaged, compare its checksum (a <code>.sha256</code> file sits next to each ISO, for example

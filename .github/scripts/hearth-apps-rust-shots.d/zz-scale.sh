@@ -45,6 +45,7 @@ for scr in "1920x1080 1.5 150" "1280x800 2 200"; do
   scale_one "$s-lights" hearth-lights "$BIN/hearth-lights-app"
   scale_one "$s-home" hearth-home "$BIN/hearth-home-app"
   scale_one "$s-notes" hearth-notes "$BIN/hearth-notes-app"
+  [ -d /tmp/helper-home ] && scale_one "$s-helper" hearth-helper env HOME=/tmp/helper-home XDG_CONFIG_HOME=/tmp/helper-home/.config XDG_DATA_HOME=/tmp/helper-home/.local/share "$BIN/hearth-helper"
 done
 swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null 2>&1; sleep 0.6
 HEARTH_TEXT_SCALE=1.5 scale_one "150-settings-largest-text" hearth-settings env HEARTH_TEXT_SCALE=1.5 "$BIN/hearth-settings-app"

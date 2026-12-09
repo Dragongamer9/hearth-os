@@ -43,6 +43,29 @@ pub fn now() -> u64 {
 /// A line for the log (stderr).
 pub fn log(s: &str) {
     eprintln!("hearth-pc-remote-play: {s}");
+    // Into Hearth's own log too (the "Hearth log" part of Send logs). The owner's Dec 7 report said only "couldn't
+    // reach chris-hearth": the step that failed and why were written to nowhere he could send.
+    log_to(&hearth_log(), s);
+}
+
+/// Hearth's log file (~/.local/share/nimbus/bridge.log), the one Send logs reads.
+pub fn hearth_log() -> std::path::PathBuf {
+    let data = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
+    data.join("nimbus/bridge.log")
+}
+
+/// One line added to `file` in the log's own form ("<time in ms> [remote-play] …"), in one write so lines from
+/// other programs aren't cut. A log that can't be written never stops the app.
+pub fn log_to(file: &std::path::Path, s: &str) {
+    use std::io::Write;
+    if fixture().is_some() || s.is_empty() {
+        return;
+    }
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let line = format!("{ms} [remote-play] {}\n", s.replace('\n', " "));
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        let _ = f.write_all(line.as_bytes());
+    }
 }
 
 /// "just now", "5 min ago", "2 hours ago", "yesterday", "3 days ago".
@@ -73,5 +96,27 @@ mod tests {
         assert_eq!(ago(1000, 1000 + 3 * 3600), "3 hours ago");
         assert_eq!(ago(1000, 1000 + 90_000), "yesterday");
         assert_eq!(ago(1000, 1000 + 4 * 86_400), "4 days ago");
+    }
+
+    /// The owner, Dec 7, 2026: his log said only "couldn't reach chris-hearth". The failed step and why now go into
+    /// Hearth's own log, one whole line each, after what's already there.
+    #[test]
+    fn what_went_wrong_goes_into_hearths_log() {
+        if fixture().is_some() {
+            return;
+        }
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("bridge.log");
+        std::fs::write(&f, "1 [rust] before\n").unwrap();
+        log_to(&f, "couldn't play on chris-hearth at step 2: it didn't\nanswer");
+        log_to(&f, "");
+        let text = std::fs::read_to_string(&f).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0], "1 [rust] before");
+        assert!(lines[1].ends_with(" [remote-play] couldn't play on chris-hearth at step 2: it didn't answer"), "{}", lines[1]);
+        assert!(lines[1].split(' ').next().unwrap().parse::<u128>().unwrap() > 1_700_000_000_000);
+        // A folder that isn't there: nothing is written and nothing breaks.
+        log_to(&t.path().join("none/bridge.log"), "x");
     }
 }
