@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 137,
+  "serial": 138,
   "apps": [
     {
       "id": "command-center",
@@ -1134,7 +1134,20 @@
       "kind": "builtin",
       "short": "Controller Lab",
       "tagline": "test every button, stick and rumble; calibrate drift",
-      "about": "Test every button, stick and rumble; calibrate drift. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Test every button, stick and rumble; calibrate drift. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "part": {
+        "id": "hearth-controller-lab",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-controller-lab",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-controller-lab-1.18.1/hearth-controller-lab-1.18.1.tar.gz",
+        "sha256": "f9a87c9b00b9aa0b3b9e169bbb97cf831b7f15b634d181d17128a9f4e6e1f177",
+        "size": 2320672,
+        "notes": [
+          "First update of its own in the Hearth Store",
+          "The same app as in Hearth OS 1.18, with the fixes made since"
+        ]
+      }
     },
     {
       "id": "saves",
