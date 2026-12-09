@@ -17,6 +17,12 @@ on:
       settings:
         description: 'desktop.json to start with, as JSON (like {"look":"glass"}); nothing = a new PC'
         required: false
+      desk:
+        description: 'desk.json to start with, as JSON (like {"pins":["files","notes"]}); nothing = a new PC'
+        required: false
+      apps:
+        description: 'Stand-in apps to make, by id with spaces between (like "files notes"), so pinned apps have something to show'
+        required: false
 
 permissions:
   contents: write
@@ -40,12 +46,20 @@ jobs:
         env:
           SHOTS: ${{ inputs.shots }}
           START_SETTINGS: ${{ inputs.settings }}
+          START_DESK: ${{ inputs.desk }}
+          DEMO_APPS: ${{ inputs.apps }}
         run: |
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
           if [ -n "$START_SETTINGS" ]; then mkdir -p "$HOME/.local/share/nimbus" && printf '%s' "$START_SETTINGS" > "$HOME/.local/share/nimbus/desktop.json"; fi
+          if [ -n "$START_DESK" ]; then printf '%s' "$START_DESK" > "$HOME/.config/nimbus/desk.json"; fi
+          mkdir -p "$HOME/.local/share/applications"
+          for a in $DEMO_APPS; do
+            case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
+            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$a" "$a" > "$HOME/.local/share/applications/$a.desktop"
+          done
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh

@@ -195,6 +195,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         ts = read('TaskStrip.qml')
         self.assertIn('readonly property bool tiles: Theme.lookBar.tiles === true', ts)
         self.assertIn('color: btn.active || tiles ? Theme.accent : Theme.muted', ts)
+        # the Hearth button and the search box are tiles as well; the search box stays on a small screen, shorter
+        i = read('Islands.qml')
+        self.assertIn('parent.tile ? "Search" : "Type to search"', i)
+        self.assertIn('visible: Theme.lookBar.tiles === true && !isl.vertical', i)
+        self.assertIn('(!compact || Theme.lookBar.search === true)', i)
+        self.assertIn('isl.compact ? 200 : 300', i)
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))

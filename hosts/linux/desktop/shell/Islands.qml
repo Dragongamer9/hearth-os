@@ -42,7 +42,7 @@ PanelWindow {
     property string menuQuery: ""          // what you typed in the Tiles menu (Launcher.menuQuery, given by shell.qml)
     // The Tiles app menu has its search field here, next to the flame (as in the mockup), on a bar across the top or
     // bottom with room for it. The menu itself then has none at the top (Launcher.barSearch).
-    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && !compact : false
+    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && (!compact || Theme.lookBar.search === true) : false
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
@@ -634,6 +634,11 @@ PanelWindow {
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
             Image { anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too
+                visible: Theme.lookBar.tiles === true && !isl.vertical
+                anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; z: -1
+                radius: Theme.r(13); color: Theme.panel2; border.width: 1; border.color: Theme.line
+            }
         }
     }
     Component {
@@ -644,16 +649,18 @@ PanelWindow {
             readonly property bool wanted: isl.menuSearchShown || (Settings.layout !== "" && !isl.vertical && !isl.shelf && !isl.compact)
             // at the end of the bar only its magnifier
             readonly property bool iconOnly: (BarLayout.layout.end || []).indexOf("search") >= 0
-            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : 300; implicitHeight: Math.max(26, isl.islandH - 14)
-            radius: Theme.r(8)
-            color: msa.containsMouse ? Theme.panel3 : iconOnly ? "transparent" : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
+            // Mantel refreshed (board 10): a rounded tile like the apps beside it, "Search"; shorter on a small screen
+            readonly property bool tile: Theme.lookBar.tiles === true
+            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : isl.compact ? 200 : 300; implicitHeight: Math.max(26, isl.islandH - 14)
+            radius: Theme.r(tile ? 13 : 8)
+            color: msa.containsMouse ? Theme.panel3 : iconOnly ? "transparent" : tile ? Theme.panel2 : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
             border.width: iconOnly ? 0 : isl.menuQuery !== "" ? 2 : 1
             border.color: isl.menuQuery !== "" ? Theme.accent : Theme.line
             Icon { x: parent.iconOnly ? (parent.width - width) / 2 : 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: parent.iconOnly ? 18 : 15; color: parent.iconOnly ? Theme.text : Theme.muted }
             Text {
                 visible: !parent.iconOnly
                 anchors { left: parent.left; right: parent.right; leftMargin: 36; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                text: isl.menuQuery !== "" ? isl.menuQuery : "Type to search"
+                text: isl.menuQuery !== "" ? isl.menuQuery : parent.tile ? "Search" : "Type to search"
                 color: isl.menuQuery !== "" ? Theme.text : Theme.muted
                 elide: Text.ElideLeft
                 font.family: Theme.font; font.pixelSize: 14
