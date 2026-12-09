@@ -186,6 +186,13 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('indexOf(Settings.barEdge) >= 0 ? Settings.barEdge', t)
         b = read('BarLayout.qml')
         self.assertIn('T.barLook(ownBar ? raw.bar : Theme.lookBar.own)', b)
+        # The board's order: no desktop numbers, the clock and date last. Yours win once you arrange the bar or
+        # pick where the clock goes; moving a block starts from what's shown.
+        self.assertEqual(bar['items'], {'hidden': ['desktops']})
+        self.assertEqual(bar['clock'], 'end')
+        self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
+        self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
+        self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))
 
 
 class BarOnEveryEdge(unittest.TestCase):

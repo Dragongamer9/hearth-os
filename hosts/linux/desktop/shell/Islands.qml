@@ -78,7 +78,7 @@ PanelWindow {
     // The clock in the middle of a horizontal bar; in a bar with your apps, or down a side, a compact clock at the end.
     readonly property bool pillCentred: !vertical && !holdsApps && !shelf && !centred && Settings.clockAt === ""
     // a layout's clock at the end, after the status island (like other desktops); "end-one": one line
-    readonly property bool clockLast: Settings.clockAt === "end" || Settings.clockAt === "end-one"
+    readonly property bool clockLast: Settings.clockAt === "end" || Settings.clockAt === "end-one" || (Settings.clockAt === "" && Theme.lookBar.clock === "end")
     // a layout's Show desktop strip at the very end, after Game Mode (Plasma-, Windows-style)
     readonly property bool showLast: { const e = BarLayout.layout.end || []; return e.length > 0 && e[e.length - 1] === "showdesktop"; }
     // Desktop layouts (hearth-layout): blocks in the middle of a bar across the top or bottom (centred, the

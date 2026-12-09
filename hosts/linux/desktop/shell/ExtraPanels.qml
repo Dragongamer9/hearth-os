@@ -169,7 +169,7 @@ Scope {
         function list(): string { return JSON.stringify(BarLayout.panels); }
         function count(): int { return BarLayout.panels.length; }
         function add(screen: string, edge: string): string { return root.add(screen, edge, null); }
-        function clone(screen: string, edge: string): string { return root.add(screen, edge, T.cloneMain(BarLayout.raw.items)); }
+        function clone(screen: string, edge: string): string { return root.add(screen, edge, T.cloneMain(BarLayout.items)); }
         function remove(id: string): void { BarLayout.removePanel(id); }
         function arrange(tab: string): void { BarLayout.arrangeTab = tab || "items"; BarLayout.arranging = true; }
         function done(): void { BarLayout.arranging = false; }
