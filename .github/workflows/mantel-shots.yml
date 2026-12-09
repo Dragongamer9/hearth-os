@@ -68,7 +68,21 @@ jobs:
             bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
           fi
           dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-          labwc -C hosts/linux/desktop/labwc >shots/labwc.log 2>&1 &
+          # With starting settings, labwc gets the look's window frames as a real session does (theme/hearth-theme, then
+          # hearth-system labwc-config); if that can't be made, Hearth's own folder as before.
+          LABWC_DIR=hosts/linux/desktop/labwc
+          if [ -n "$START_SETTINGS" ]; then
+            python3 hosts/linux/desktop/theme/hearth-theme > shots/theme.txt 2>&1 || echo "::warning title=Look::hearth-theme failed: $(tail -2 shots/theme.txt | tr '\n' ' ')"
+            mkdir -p "$XDG_RUNTIME_DIR/hearth-labwc"
+            python3 hosts/linux/desktop/shell/hearth-system labwc-config >> shots/theme.txt 2>&1 || true
+            if [ -s "$XDG_RUNTIME_DIR/hearth-labwc/rc.xml" ]; then
+              LABWC_DIR="$XDG_RUNTIME_DIR/hearth-labwc"
+              echo "::notice title=Look::labwc: $(grep -o '<cornerRadius>[0-9]*</cornerRadius>' "$LABWC_DIR/rc.xml" | head -1)"
+            else
+              echo "::warning title=Look::no labwc folder with the look in it; using Hearth's own"
+            fi
+          fi
+          labwc -C "$LABWC_DIR" >shots/labwc.log 2>&1 &
           for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
           export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
           wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
