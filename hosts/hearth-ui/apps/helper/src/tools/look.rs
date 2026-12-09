@@ -95,6 +95,23 @@ pub fn room(path: &Path) -> Option<(u64, u64)> {
     Some(((s.f_bavail as u64).saturating_mul(block) / GB, (s.f_blocks as u64).saturating_mul(block) / GB))
 }
 
+/// The places with each real folder once: Steam's folder is often reachable by two names (`~/.steam/root` is a link
+/// to `~/.local/share/Steam`), and that is one library, not two (found on the owner's PC, Dec 8, 2026). The first
+/// name given is the one kept; a place that isn't there is kept as it is, to be reported as not found.
+fn distinct<'a>(places: Vec<(&'a str, std::path::PathBuf)>) -> Vec<(&'a str, std::path::PathBuf)> {
+    let mut real: Vec<std::path::PathBuf> = Vec::new();
+    let mut out = Vec::new();
+    for (what, p) in places {
+        let r = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+        if real.contains(&r) {
+            continue;
+        }
+        real.push(r);
+        out.push((what, p));
+    }
+    out
+}
+
 pub fn free_space(_: &Value) -> Result<Value, String> {
     let home = hearth_ui::paths::home();
     let mut places = vec![("the system", std::path::PathBuf::from("/")), ("your files", home.clone())];
@@ -103,7 +120,7 @@ pub fn free_space(_: &Value) -> Result<Value, String> {
     }
     let mut out = Vec::new();
     let mut seen: Vec<(u64, u64)> = Vec::new();
-    for (what, p) in places {
+    for (what, p) in distinct(places) {
         match room(&p) {
             Some(r) => {
                 // the same disk shows once
@@ -167,6 +184,19 @@ pub fn hearth_log(args: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_reachable_by_two_names_is_listed_once() {
+        // the owner's PC, Dec 8: ~/.steam/root is a link to ~/.local/share/Steam, and free_space showed two libraries
+        let d = std::env::temp_dir().join(format!("hearth-helper-distinct-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("real/Steam")).unwrap();
+        std::os::unix::fs::symlink(d.join("real/Steam"), d.join("link")).unwrap();
+        let got = distinct(vec![("Steam's games", d.join("link")), ("another Steam library", d.join("real/Steam")), ("a second disk", d.join("real")), ("gone", d.join("nope")), ("gone again", d.join("nope"))]);
+        let names: Vec<&str> = got.iter().map(|(w, _)| *w).collect();
+        assert_eq!(names, ["Steam's games", "a second disk", "gone"]);
+        assert_eq!(got[0].1, d.join("link"), "the first name given is the one shown");
+    }
 
     #[test]
     fn facts_are_read_from_the_systems_own_files() {
