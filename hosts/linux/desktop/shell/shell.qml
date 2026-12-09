@@ -75,6 +75,7 @@ ShellRoot {
                     }
                     newFailed = false;
                     islandsWin.quickOpen = Qt.binding(() => quick.shown);
+                    islandsWin.menuOpen = Qt.binding(() => launcher.shown);
                     islandsWin.calendarOpen = Qt.binding(() => calendar.shown);
                     islandsWin.launcherRequested.connect(() => launcher.toggle());
                     islandsWin.menuSearchRequested.connect(() => launcher.openMenuSearch());

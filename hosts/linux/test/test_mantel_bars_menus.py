@@ -201,6 +201,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('visible: Theme.lookBar.tiles === true && !isl.vertical', i)
         self.assertIn('(!compact || Theme.lookBar.search === true)', i)
         self.assertIn('isl.compact ? 200 : 300', i)
+        # board 12: the Hearth button is ringed in ember while the menu is open
+        self.assertIn('border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line', i)
+        self.assertIn('islandsWin.menuOpen = Qt.binding(() => launcher.shown);', read('shell.qml'))
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))

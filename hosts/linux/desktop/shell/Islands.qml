@@ -46,6 +46,7 @@ PanelWindow {
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
+    property bool menuOpen: false         // the app menu is open (board 12: the Hearth button is ringed in ember then)
     property bool calendarOpen: false      // the dashboard is open: the pill is ringed
     property string edge: "top"            // top | bottom | left | right (Theme.barEdge, given by shell.qml)
     property bool holdsApps: false         // the floating app menu is off: your apps are in this bar
@@ -637,7 +638,8 @@ PanelWindow {
             Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too
                 visible: Theme.lookBar.tiles === true && !isl.vertical
                 anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; z: -1
-                radius: Theme.r(13); color: Theme.panel2; border.width: 1; border.color: Theme.line
+                radius: Theme.r(13); color: Theme.panel2
+                border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line   // board 12
             }
         }
     }
