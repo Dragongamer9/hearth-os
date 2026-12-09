@@ -42,7 +42,11 @@ Item {
     // rectangles and one small drawing made again only when the size changes, so it costs nothing at rest and looks
     // the same drawn by the processor.
     Loader {
+        id: frost
         anchors.fill: parent
+        // Drawn by the processor, the frost can't be cut to the round corners: it is held inside them instead, so
+        // no square corner shows past the rim.
+        anchors.margins: item && !item.gpu ? Math.ceil(Math.min(f.rad, width / 2, height / 2) * 0.3) : 0
         active: f.kind === "frost"
         source: "Frost.qml"
         onLoaded: item.rad = Qt.binding(() => f.rad)
