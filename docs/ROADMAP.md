@@ -171,9 +171,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   separate login or web page), the same quality choices and stats on both ends, Wake, and its steps in Hearth's log.
   Everything that turns Sunshine on today moves to it: Use this PC from anywhere, Play together and streamed players,
   the home server's and Game Mode's streaming. A Store part with a built-in fallback (red flags 2, 13, 14); Sunshine
-  stays as the fallback until the owner has tried the new host on his PCs, and Moonlight on a family member's or
-  friend's device keeps working until he says otherwise. Needs a design (what protocol, which encoders first) shown to
-  the owner before building. Order: after the Hearth network move (it reaches PCs over the Hearth network).
+  stays as the fallback only until the owner has tried the new host on his PCs. Both go (the owner, Dec 9: "moonlight
+  and sunshine were getting rid of"): once the host and PC Remote Play do the job, Sunshine and Moonlight are taken
+  out of Hearth, and family and friends play through Hearth PC Remote Play instead of Moonlight ("Family and friends
+  with Moonlight", Play together, Join from Discord). Needs a design (what protocol, which encoders first, how a
+  family member or friend without Hearth joins) shown to the owner before building. Order (the owner, Dec 9: "order is
+  fine"): after the Hearth network move (it reaches PCs over the Hearth network).
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.
