@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 141,
+  "serial": 142,
   "apps": [
     {
       "id": "command-center",
@@ -217,15 +217,14 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.12",
+        "version": "1.18.13",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.12/mantel-1.18.12.tar.gz",
-        "sha256": "e2e4587faa5d9bbe8936646363f4edc82c770928393e65ed8a1279ad2380e35e",
-        "size": 10709329,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.13/mantel-1.18.13.tar.gz",
+        "sha256": "d270f9f52ddde74a3f05b102d582c58112ff7df8bf958da6f1296820ad8560d9",
+        "size": 10719403,
         "notes": [
-          "Remote play: a Mantel update can no longer stop this PC being reached",
-          "Settings › Hearth network (Mantel's page)"
+          "Settings › Hearth › Cooler screen"
         ]
       },
       "group": "desktop"
