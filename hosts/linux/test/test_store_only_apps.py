@@ -30,6 +30,11 @@ BUILT_IN_IDS = {
     "sounds", "game-mode", "decky-hearth-sync", "decky-hearth-link", "decky-hearth-music", "home-server-helper", "hearth-link",
     "ai-engines", "storage-helper", "ai-share-helper", "hearth-core", "recovery", "ideas", "controller-lab", "saves", "mods",
     "gamestore", "colour-filter", "steam-engine",
+    # In the 1.18 image all along (os-bases/peppermint/build.sh installs each), but missing from its Store list until
+    # the owner's report of Dec 8, 2026 (44 of his 59 Hearth menu apps had no entry); test_store_lists_every_app.py.
+    "calculator", "calendar", "camera", "clock", "contacts", "disk-usage", "disks", "documents", "emoji", "fonts", "benchmark",
+    "browser", "connect", "player", "sheets", "slides", "write", "logs", "maps", "nearby", "network-tools", "time-notes", "paint",
+    "keys", "photos", "printers", "recorder", "share-screen", "system-info", "terminal", "text-editor", "theater", "weather", "welcome", "accessibility", "reader", "windows-app",
 }
 
 

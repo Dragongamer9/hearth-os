@@ -4731,6 +4731,12 @@ var ENTRIES = [
 "i": "search"
 },
 {
+"t": "Start the file index again",
+"p": "search",
+"d": "It stopped working, so search only knows what it found before",
+"i": "restart"
+},
+{
 "t": "Search inside documents",
 "p": "search",
 "i": "doc"
