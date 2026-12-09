@@ -164,6 +164,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   hearth-vnc (VeNCrypt, the portal's screen, ZRLE tiles, the virtual keyboard and mouse) rewritten in Rust for a
   faster screen, same settings file (remote-vnc.json) and the same rules (Tailscale or home only, lockout, your own
   Tailscale devices with no password). Ships as a Store part with the Python one kept as its fallback (red flag 2).
+- [ ] Hearth's own streaming host, in place of Sunshine (the owner, Dec 9, 2026: "Yes it needs to be replace, it needs to
+  be tied in close to our PC remote play"): the part on the PC being played. Captures the screen (Game Mode and Desktop
+  Mode), encodes on Nvidia, AMD and Intel, sends the sound, takes the controller, keyboard and mouse back in. Made
+  together with Hearth PC Remote Play as one thing: your own PCs paired by themselves through Hearth Link (no PIN, no
+  separate login or web page), the same quality choices and stats on both ends, Wake, and its steps in Hearth's log.
+  Everything that turns Sunshine on today moves to it: Use this PC from anywhere, Play together and streamed players,
+  the home server's and Game Mode's streaming. A Store part with a built-in fallback (red flags 2, 13, 14); Sunshine
+  stays as the fallback until the owner has tried the new host on his PCs, and Moonlight on a family member's or
+  friend's device keeps working until he says otherwise. Needs a design (what protocol, which encoders first) shown to
+  the owner before building. Order: after the Hearth network move (it reaches PCs over the Hearth network).
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.
