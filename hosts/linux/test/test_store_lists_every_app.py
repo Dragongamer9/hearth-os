@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[3]
 
 # Menu entries that are not apps to list on their own: name -> why.
 NOT_APPS = {
-    "Accessibility": "a shortcut to Settings › Accessibility (Settings is listed)",
     "Get Claude": "a shortcut to Settings › AI (Settings is listed)",
     "Game Mode": "the switch back to Game Mode (Game Mode host and Session are listed)",
     "Hearth Launcher": "the archived COSMIC desktop's helper",
@@ -89,6 +88,11 @@ class StoreListsEveryApp(unittest.TestCase):
         spec.loader.exec_module(tool)
         cat = json.loads(json.dumps(self.cat))
         self.assertFalse(tool.fix(cat), "run python3 tools/store-builtin-apps.py on the Store's list")
+
+    def test_the_three_the_second_check_found_are_listed(self):
+        # The owner's second check, Dec 9, 2026: Accessibility, Reader and Windows App still had no entry.
+        for aid in ("accessibility", "reader", "windows-app"):
+            self.assertIn(aid, self.ids)
 
     def test_the_skip_list_is_only_for_entries_that_exist(self):
         names = set(menu_entries())

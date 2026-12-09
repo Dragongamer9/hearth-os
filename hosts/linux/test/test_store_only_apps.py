@@ -34,7 +34,7 @@ BUILT_IN_IDS = {
     # the owner's report of Dec 8, 2026 (44 of his 59 Hearth menu apps had no entry); test_store_lists_every_app.py.
     "calculator", "calendar", "camera", "clock", "contacts", "disk-usage", "disks", "documents", "emoji", "fonts", "benchmark",
     "browser", "connect", "player", "sheets", "slides", "write", "logs", "maps", "nearby", "network-tools", "time-notes", "paint",
-    "keys", "photos", "printers", "recorder", "share-screen", "system-info", "terminal", "text-editor", "theater", "weather", "welcome",
+    "keys", "photos", "printers", "recorder", "share-screen", "system-info", "terminal", "text-editor", "theater", "weather", "welcome", "accessibility", "reader", "windows-app",
 }
 
 

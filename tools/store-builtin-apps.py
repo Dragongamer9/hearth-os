@@ -50,8 +50,19 @@ APPS = [
     ("text-editor", "Text Editor", "Text Editor", "hearth-text", "Read and change text files, scripts and settings files", "Tx", "#c4b5fd", "#6d28d9"),
     ("theater", "Theater", "Theater", "hearth-theater", "Your own wall of video sites, full screen and controller-ready", "Th", "#a78bfa", "#5b21b6"),
     ("weather", "Weather", "Weather", "hearth-weather", "The forecast for a place you choose", "We", "#38bdf8", "#0369a1"),
+    ("accessibility", "Accessibility", "Accessibility", "hearth-settings accessibility", "Magnifier, colour filters, screen reader, bigger text", "Ac", "#60a5fa", "#1d4ed8"),
+    ("reader", "Reader", "Reader", "okular", "Read and mark up PDFs, e-books and comic books", "Rd", "#f472b6", "#be185d"),
+    ("windows-app", "Windows App", "Windows App", "hearth-winapps", "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS", "Wn", "#38bdf8", "#0369a1"),
     ("welcome", "Welcome & Tips", "Welcome", "hearth-tools --app welcome", "A short tour of Hearth OS and answers to \"How do I…\"", "Hi", "#ffb347", "#e8590c"),
 ]
+
+# How these three update, said as it is (the owner's second check, Dec 9, 2026, found them still missing).
+HOW_FOR = {
+    "accessibility": "It's a page of Hearth Settings, and updates with Hearth Settings in the Hearth Store.",
+    "reader": "It's KDE's Okular under a Hearth name. It's part of Hearth OS and updates with Hearth OS.",
+    "windows-app": "It opens when you open a .exe or .msi file. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+}
+WITH = {"accessibility": "settings"}
 
 # Built-in entries that had no group: where each sits on the Hearth parts page.
 GROUPS = {"controller": "desktop", "file-chooser": "desktop"}
@@ -62,10 +73,13 @@ def fix(cat):
     by_id = {a["id"]: a for a in cat["apps"]}
     opens = {a.get("open") for a in cat["apps"]}
     for aid, name, short, opn, line, icon, c1, c2 in APPS:
-        if aid in by_id or opn in opens:
+        if aid in by_id or (opn in opens and aid not in HOW_FOR):
             continue
-        cat["apps"].append({"id": aid, "name": name, "short": short, "card": line, "tagline": line, "about": f"{line}. {HOW}", "icon": icon, "from": c1, "to": c2,
-                            "kind": "builtin", "group": "apps", "open": opn, "inImage": True})
+        entry = {"id": aid, "name": name, "short": short, "card": line, "tagline": line, "about": f"{line}. {HOW_FOR.get(aid, HOW)}", "icon": icon, "from": c1, "to": c2,
+                 "kind": "builtin", "group": "apps", "open": opn, "inImage": True}
+        if aid in WITH and WITH[aid] in by_id:
+            entry["with"] = WITH[aid]
+        cat["apps"].append(entry)
         changed = True
     for a in cat["apps"]:
         if a.get("kind") != "builtin":
