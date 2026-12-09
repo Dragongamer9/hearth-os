@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 139,
+  "serial": 140,
   "apps": [
     {
       "id": "command-center",
@@ -1217,7 +1217,20 @@
       "kind": "builtin",
       "short": "Hearth Games",
       "tagline": "your GOG, Epic Games and Battle.net games",
-      "about": "Your GOG, Epic Games and Battle.net games. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Your GOG, Epic Games and Battle.net games. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "part": {
+        "id": "hearth-gamestore",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-gamestore",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-gamestore-1.18.1/hearth-gamestore-1.18.1.tar.gz",
+        "sha256": "17016bdb7b4a1c8d244e000ec500f210ceae3f1fd8ec84c2be50b9f1fce61768",
+        "size": 5061620,
+        "notes": [
+          "First update of its own in the Hearth Store",
+          "The same app as in Hearth OS 1.18, with the fixes made since"
+        ]
+      }
     },
     {
       "id": "colour-filter",
