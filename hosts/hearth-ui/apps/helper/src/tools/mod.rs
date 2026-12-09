@@ -6,6 +6,8 @@
 
 pub mod change;
 pub mod command;
+pub mod files;
+pub mod session;
 pub mod gate;
 pub mod look;
 
@@ -59,6 +61,30 @@ pub fn all() -> Vec<Tool> {
             plan: None,
         },
         Tool {
+            name: "list_dir",
+            words: "What's in a folder on this PC: each name, whether it's a file, a folder or a link, its size and when it changed. Never the folders where passwords, keys or sign-ins are kept.",
+            changes: false,
+            takes: &[("path", "the folder's full path (/… or ~/…)", true)],
+            run: files::list_dir,
+            plan: None,
+        },
+        Tool {
+            name: "read_file",
+            words: "The text of a file on this PC (the first 200,000 characters, or the last with part = end). Never a file where passwords, keys or sign-ins are kept, and not a file that isn't text.",
+            changes: false,
+            takes: &[("path", "the file's full path (/… or ~/…)", true), ("part", "\"end\" for the end of a long file; left out: the start", false)],
+            run: files::read_file,
+            plan: None,
+        },
+        Tool {
+            name: "job_status",
+            words: "How a background job started by run_command is going: running, finished or stopped, its exit code, and the end of what it printed.",
+            changes: false,
+            takes: &[("job", "the job id run_command gave", true)],
+            run: command::job_status,
+            plan: None,
+        },
+        Tool {
             name: "steam_set_proton",
             words: "Sets which Proton one Steam game runs with (only that game). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
             changes: true,
@@ -89,10 +115,43 @@ pub fn all() -> Vec<Tool> {
             takes: &[
                 ("command", "the command, as typed in a terminal", true),
                 ("seconds", "how long it may run before it's stopped, 1 to 300 (30 when left out)", false),
+                ("background", "true for what takes longer: it starts, gives a job id at once and keeps running (job_status, job_stop)", false),
                 ("why", "what the person asked for, in their own words", true),
             ],
             run: command::run_command,
             plan: Some(command::run_command_plan),
+        },
+        Tool {
+            name: "job_stop",
+            words: "Stops a background job started by run_command, with everything it started. Changes this PC: it's written in What the helper changed, and a stopped job can't be undone.",
+            changes: true,
+            takes: &[("job", "the job id run_command gave", true), ("why", "what the person asked for, in their own words", true)],
+            run: command::job_stop,
+            plan: Some(command::job_stop_plan),
+        },
+        Tool {
+            name: "open_app",
+            words: "Opens an app on the person's desktop, the way the app menu would: by the name people see (Mod Manager), its menu entry (hearth-mods) or a program's name. Changes this PC: it's written in What the helper changed; an opened app is closed by hand.",
+            changes: true,
+            takes: &[
+                ("app", "the app's name, like Mod Manager, hearth-mods or org.mozilla.firefox", true),
+                ("args", "anything to add after it, as typed in a terminal (like --game 377160 --page conversions)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: session::open_app,
+            plan: Some(session::open_app_plan),
+        },
+        Tool {
+            name: "write_file",
+            words: "Writes a whole text file on this PC as the person (a new file, or over an old one). Never where passwords, keys or sign-ins are kept. Changes this PC: it's written in What the helper changed, the file as it was is kept, and Undo puts it back exactly.",
+            changes: true,
+            takes: &[
+                ("path", "the file's full path (/… or ~/…)", true),
+                ("content", "the whole file's new text", true),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: files::write_file,
+            plan: Some(files::write_file_plan),
         },
     ]
 }
@@ -170,7 +229,7 @@ pub fn listed() -> Value {
                 let mut props = serde_json::Map::new();
                 let mut must = Vec::new();
                 for (name, what, required) in t.takes {
-                    let kind = if matches!(*name, "lines" | "seconds") { "integer" } else { "string" };
+                    let kind = if matches!(*name, "lines" | "seconds") { "integer" } else if *name == "background" { "boolean" } else { "string" };
                     props.insert(name.to_string(), serde_json::json!({"type": kind, "description": what}));
                     if *required {
                         must.push(Value::String(name.to_string()));
@@ -207,8 +266,8 @@ mod tests {
 
     #[test]
     fn the_looking_tools_change_nothing() {
-        // These five only read. A tool that changes something must say so (and goes through Ask first and the journal).
-        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log"] {
+        // These only read. A tool that changes something must say so (and goes through Ask first and the journal).
+        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status"] {
             let t = find(name).unwrap_or_else(|| panic!("{name} is gone"));
             assert!(!t.changes, "{name} is a looking tool");
         }
@@ -239,7 +298,8 @@ mod tests {
     #[test]
     fn the_looking_tools_answer_on_any_pc() {
         // No Steam, no log, no graphics card (a build machine): each still answers, saying what it found.
-        for t in all().into_iter().filter(|t| !t.changes) {
+        // (the ones that need to be told what to look at, like a folder's path, have their own tests)
+        for t in all().into_iter().filter(|t| !t.changes && !t.takes.iter().any(|(_, _, must)| *must)) {
             let r = (t.run)(&serde_json::json!({}));
             assert!(r.is_ok(), "{} failed with nothing to look at: {:?}", t.name, r.err());
         }

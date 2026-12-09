@@ -23,6 +23,11 @@ through hearth-admin with the admin password, once per job.
    steam_set_launch_options (changing, undoable) and run_command (`tools/command.rs`: any shell command as the
    person, written down as run, not undoable; admin, restarting, how the PC starts and disk wiping are refused
    there until Asking first has its window).
+   After the first try on the owner's PC (Dec 8): `open_app` and the session's display variables for what the
+   helper starts (`tools/session.rs`), `list_dir`, `read_file`, `write_file` with exact Undo (`tools/files.rs`;
+   never where passwords, keys or sign-ins are kept), and background jobs for run_command (`job_status`,
+   `job_stop`). Still to come from his list: screen tools (see, click, type), admin commands and the on-PC
+   yes/no for the boot menu, the kernel and disks, restart / shut down / sign out.
 2. **The journal** (`journal.rs`): every change is written down before it's made (what, when, what was asked, which
    AI, the old value) so it can be undone exactly; "What the helper changed" in Settings reads it. Kept with the
    settings helpers (atomic, .bak, never overwritten when unreadable: red flag 9). A change with nothing to undo says so.

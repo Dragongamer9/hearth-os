@@ -82,13 +82,16 @@ pub fn run_command(args: &Value) -> Result<Value, String> {
     if let Some(why) = refused(command) {
         return Err(why.to_string());
     }
+    if in_background(args) {
+        return start_job(command);
+    }
     let dir = std::env::temp_dir().join(format!("hearth-helper-run-{}-{}", std::process::id(), Instant::now().elapsed().as_nanos() + std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't make room for its output: {e}"))?;
     let out = dir.join("out");
     let err = dir.join("err");
     let made = (|| -> std::io::Result<std::process::Child> {
         let mut c = Command::new("/bin/sh");
-        c.arg("-c").arg(command).current_dir(hearth_ui::paths::home()).stdin(Stdio::null()).stdout(std::fs::File::create(&out)?).stderr(std::fs::File::create(&err)?);
+        c.arg("-c").arg(command).current_dir(hearth_ui::paths::home()).envs(super::session::env()).stdin(Stdio::null()).stdout(std::fs::File::create(&out)?).stderr(std::fs::File::create(&err)?);
         // Its own group, so everything it started ends with it when its time is up.
         c.process_group(0);
         c.spawn()
@@ -128,6 +131,113 @@ pub fn run_command(args: &Value) -> Result<Value, String> {
     });
     let _ = std::fs::remove_dir_all(&dir);
     Ok(result)
+}
+
+// ------------------------------------------------------------------ long jobs, in the background
+
+fn in_background(args: &Value) -> bool {
+    match args.get("background") {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(t)) => matches!(t.trim().to_lowercase().as_str(), "yes" | "true" | "on" | "1"),
+        _ => false,
+    }
+}
+
+/// Where a background job keeps what it printed and how it ended.
+pub fn jobs_dir() -> std::path::PathBuf {
+    hearth_ui::paths::home().join(".local/state/nimbus/helper/jobs")
+}
+
+fn job_dir(id: &str) -> Result<std::path::PathBuf, String> {
+    if id.is_empty() || id.len() > 40 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("that isn't a job's id (run_command gives one when it starts a job in the background)".into());
+    }
+    let d = jobs_dir().join(id);
+    if d.is_dir() { Ok(d) } else { Err(format!("There's no job {id} (jobs are forgotten when their folder is cleared).")) }
+}
+
+/// Starts the command and comes straight back with a job id: for what takes longer than a call can wait (a big
+/// download, a conversion). It keeps running after the AI's app closes. job_status shows how it's going.
+fn start_job(command: &str) -> Result<Value, String> {
+    let id = format!("job-{}-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), std::process::id());
+    let dir = jobs_dir().join(&id);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't make room for the job: {e}"))?;
+    std::fs::write(dir.join("command"), command).map_err(|e| e.to_string())?;
+    let made = (|| -> std::io::Result<std::process::Child> {
+        let mut c = Command::new("/bin/sh");
+        // its exit code is written when it ends, so it is known even after the helper itself has closed
+        c.arg("-c").arg("sh -c \"$HEARTH_JOB\"; echo $? > \"$HEARTH_JOB_DIR/code\"").env("HEARTH_JOB", command).env("HEARTH_JOB_DIR", &dir);
+        c.current_dir(hearth_ui::paths::home()).envs(super::session::env()).stdin(Stdio::null()).stdout(std::fs::File::create(dir.join("out"))?).stderr(std::fs::File::create(dir.join("err"))?);
+        c.process_group(0);
+        c.spawn()
+    })();
+    let mut child = made.map_err(|e| format!("it couldn't be started: {e}"))?;
+    let _ = std::fs::write(dir.join("pid"), child.id().to_string());
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(json!({"command": command, "job": id, "running": true, "next": "job_status with this job shows how it's going and what it printed; job_stop stops it"}))
+}
+
+fn alive(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process is there.
+    pid > 1 && unsafe { libc::kill(pid, 0) } == 0
+}
+
+pub fn job_status(args: &Value) -> Result<Value, String> {
+    let id = args.get("job").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let dir = job_dir(&id)?;
+    let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap_or_default();
+    let code = read("code").trim().to_string();
+    let pid: i32 = read("pid").trim().parse().unwrap_or(0);
+    let state = if code == "stopped" { "stopped" } else if !code.is_empty() { "finished" } else if alive(pid) { "running" } else { "ended without saying how (the PC may have restarted)" };
+    Ok(json!({
+        "job": id,
+        "command": read("command"),
+        "state": state,
+        "exit_code": code.parse::<i32>().ok(),
+        "worked": code.parse::<i32>().ok().map(|c| c == 0),
+        "output": end_of(&dir.join("out")),
+        "errors": end_of(&dir.join("err")),
+    }))
+}
+
+pub fn job_stop_plan(args: &Value) -> Result<Plan, String> {
+    let id = args.get("job").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let dir = job_dir(&id)?;
+    if !std::fs::read_to_string(dir.join("code")).unwrap_or_default().trim().is_empty() {
+        return Err(format!("{id} has already ended: nothing to stop"));
+    }
+    let what = std::fs::read_to_string(dir.join("command")).unwrap_or_default();
+    Ok(Plan { what: format!("Stopped a job: {what}"), undo: Undo::Nothing { why: "a stopped job isn't started again by Hearth; run it again if you want it".into() } })
+}
+
+pub fn job_stop(args: &Value) -> Result<Value, String> {
+    let id = args.get("job").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let dir = job_dir(&id)?;
+    let pid: i32 = std::fs::read_to_string(dir.join("pid")).unwrap_or_default().trim().parse().unwrap_or(0);
+    if pid <= 1 {
+        return Err("the job's own number wasn't kept, so it can't be stopped from here".into());
+    }
+    // SAFETY: plain signals to the group the job was started in.
+    unsafe {
+        libc::kill(-pid, libc::SIGTERM);
+    }
+    for _ in 0..25 {
+        if !alive(pid) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    if alive(pid) {
+        // SAFETY: as above.
+        unsafe {
+            libc::kill(-pid, libc::SIGKILL);
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    let _ = std::fs::write(dir.join("code"), "stopped");
+    Ok(json!({"job": id, "state": "stopped", "output": end_of(&dir.join("out")), "errors": end_of(&dir.join("err"))}))
 }
 
 #[cfg(test)]
@@ -175,6 +285,43 @@ mod tests {
         assert_eq!(r["stopped_after_seconds"], 1);
         assert_eq!(r["worked"], false);
         assert_eq!(r["output"], "started\n");
+    }
+
+    #[test]
+    fn a_long_job_runs_in_the_background_and_can_be_watched_and_stopped() {
+        let home = fake_home("jobs");
+        gate::allow_changes(true).unwrap();
+        // one that finishes: its output and exit code are there afterwards
+        let r = tools::make_change("run_command", &json!({"command": "echo working; echo made > made.txt; exit 4", "background": true, "why": "x"}), "Claude").unwrap();
+        assert_eq!(r["running"], true);
+        let id = r["job"].as_str().unwrap().to_string();
+        let mut st = json!({});
+        for _ in 0..60 {
+            st = job_status(&json!({"job": id})).unwrap();
+            if st["state"] == "finished" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(st["state"], "finished", "{st}");
+        assert_eq!(st["exit_code"], 4);
+        assert_eq!(st["worked"], false);
+        assert_eq!(st["output"], "working\n");
+        assert!(home.join("made.txt").exists());
+        assert!(tools::make_change("job_stop", &json!({"job": id, "why": "x"}), "Claude").unwrap_err().contains("already ended"));
+        // one that never ends: seen running, then stopped with everything it started
+        std::thread::sleep(Duration::from_millis(1100));   // (job ids are by the second)
+        let r = tools::make_change("run_command", &json!({"command": "echo begun; sleep 60 & sleep 60", "background": "yes", "why": "x"}), "Claude").unwrap();
+        let id = r["job"].as_str().unwrap().to_string();
+        std::thread::sleep(Duration::from_millis(300));
+        let st = job_status(&json!({"job": id})).unwrap();
+        assert_eq!(st["state"], "running", "{st}");
+        assert_eq!(st["output"], "begun\n");
+        let r = tools::make_change("job_stop", &json!({"job": id, "why": "enough"}), "Claude").unwrap();
+        assert_eq!(r["state"], "stopped");
+        assert_eq!(job_status(&json!({"job": id})).unwrap()["state"], "stopped");
+        assert!(job_status(&json!({"job": "job-0-0"})).unwrap_err().contains("no job"));
+        assert!(job_status(&json!({"job": "../x"})).unwrap_err().contains("isn't a job's id"));
     }
 
     #[test]
