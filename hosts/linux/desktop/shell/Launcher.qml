@@ -592,9 +592,9 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: 60
                 radius: Theme.r(30)
-                color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.8)
+                color: Theme.glassy ? Theme.tile : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.8)
                 border.width: 2
-                border.color: search.activeFocus && !root.tabFocus ? Theme.accent : Theme.line
+                border.color: search.activeFocus && !root.tabFocus ? Theme.accent : Theme.glassy ? Theme.tileEdge : Theme.line
                 Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 22; color: Theme.accent }
                 Text { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } visible: !search.text; text: "Just start typing"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
                 TextInput {

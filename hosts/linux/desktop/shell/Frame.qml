@@ -47,19 +47,19 @@ Item {
         // Drawn by the processor, the frost can't be cut to the round corners: it is held inside them instead, so
         // no square corner shows past the rim.
         anchors.margins: item && !item.gpu ? Math.ceil(Math.min(f.rad, width / 2, height / 2) * 0.3) : 0
-        active: f.kind === "frost"
+        active: f.kind === "frost" && !Theme.glassOff      // Solid: nothing is drawn behind
         source: "Frost.qml"
         onLoaded: item.rad = Qt.binding(() => f.rad)
     }
     Rectangle {                            // the base: a little of the panel's colour (more under a big panel)
         anchors.fill: parent
-        visible: f.kind === "frost" && Theme.dark
+        visible: f.kind === "frost" && (Theme.dark || Theme.glassOff)
         radius: f.rad
-        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.min(0.62, Theme.glassAlpha + 0.1) : Math.min(0.5, Theme.glassAlpha * 0.62))
+        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.min(0.62, Theme.glassAlpha + 0.1) : Math.min(0.5, Theme.glassAlpha * 0.62))
     }
     Rectangle {                            // the tint: clear glass, brighter at the top
         anchors.fill: parent
-        visible: f.kind === "frost"
+        visible: f.kind === "frost" && !Theme.glassOff
         radius: f.rad
         gradient: Gradient {
             GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
@@ -71,7 +71,7 @@ Item {
         id: rim
         anchors.fill: parent
         visible: f.kind === "frost"
-        readonly property string key: width + "x" + height + "/" + f.rad + "/" + f.lit + "/" + Theme.accent + "/" + Theme.dark
+        readonly property string key: width + "x" + height + "/" + f.rad + "/" + f.lit + "/" + Theme.accent + "/" + Theme.dark + "/" + Theme.glassOff + "/" + Theme.line
         onKeyChanged: requestPaint()
         onVisibleChanged: if (visible) requestPaint()
         onPaint: {
@@ -91,6 +91,7 @@ Item {
             if (f.lit) c.strokeStyle = Theme.css(Theme.accent, 1);
             else {
                 const g = c.createLinearGradient(0, 0, 0, h);
+                if (Theme.glassOff) { c.strokeStyle = Theme.css(Theme.line, 1); c.stroke(); return; }
                 g.addColorStop(0, "rgba(255,255,255," + (Theme.dark ? 0.78 : 1) + ")");
                 g.addColorStop(Math.min(0.45, 14 / h), "rgba(255,255,255," + (Theme.dark ? 0.26 : 0.75) + ")");
                 g.addColorStop(Math.max(0.55, 1 - 10 / h), "rgba(255,255,255," + (Theme.dark ? 0.14 : 0.6) + ")");

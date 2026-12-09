@@ -75,9 +75,13 @@ Singleton {
     // controls"): in the Glass look it is clear glass (a wash of white with a light edge) so the panel's own glass
     // shows through; in every other look it is the look's own panel colours, exactly as before.
     readonly property bool glassy: frame === "frost"
-    readonly property color tile: glassy ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
-    readonly property color tileOver: glassy ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
-    readonly property color tileEdge: glassy ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : "transparent"
+    // Solid (board 8, "glass off"): the Glass look's shapes with no see-through at all: Panel transparency set to
+    // Solid (Settings.panelGlass). Nothing is blurred or drawn behind; panels and tiles are the look's own colours.
+    readonly property bool glassOff: glassy && Settings.panelGlass === "solid"
+    readonly property bool clearTiles: glassy && !glassOff
+    readonly property color tile: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
+    readonly property color tileOver: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
+    readonly property color tileEdge: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : glassOff ? line : "transparent"
 
     // ---- Mantel 2026: how the look draws the bar, dock and islands (theme/palettes.json style tokens; docs/MANTEL.md).
     // Your own Settings › Appearance › Bar and dock choices win over the look's.
