@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 136,
+  "serial": 137,
   "apps": [
     {
       "id": "command-center",
@@ -2193,6 +2193,52 @@
       "kind": "builtin",
       "group": "apps",
       "open": "hearth-tools --app welcome",
+      "inImage": true
+    },
+    {
+      "id": "accessibility",
+      "name": "Accessibility",
+      "short": "Accessibility",
+      "card": "Magnifier, colour filters, screen reader, bigger text",
+      "tagline": "Magnifier, colour filters, screen reader, bigger text",
+      "about": "Magnifier, colour filters, screen reader, bigger text. It's a page of Hearth Settings, and updates with Hearth Settings in the Hearth Store.",
+      "icon": "Ac",
+      "from": "#60a5fa",
+      "to": "#1d4ed8",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-settings accessibility",
+      "inImage": true,
+      "with": "settings"
+    },
+    {
+      "id": "reader",
+      "name": "Reader",
+      "short": "Reader",
+      "card": "Read and mark up PDFs, e-books and comic books",
+      "tagline": "Read and mark up PDFs, e-books and comic books",
+      "about": "Read and mark up PDFs, e-books and comic books. It's KDE's Okular under a Hearth name. It's part of Hearth OS and updates with Hearth OS.",
+      "icon": "Rd",
+      "from": "#f472b6",
+      "to": "#be185d",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "okular",
+      "inImage": true
+    },
+    {
+      "id": "windows-app",
+      "name": "Windows App",
+      "short": "Windows App",
+      "card": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS",
+      "tagline": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS",
+      "about": "Opens Windows programs (.exe, .msi) with the Proton built into Hearth OS. It opens when you open a .exe or .msi file. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Wn",
+      "from": "#38bdf8",
+      "to": "#0369a1",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-winapps",
       "inImage": true
     }
   ],
