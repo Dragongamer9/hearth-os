@@ -728,6 +728,70 @@ var ENTRIES = [
 "i": "back"
 },
 {
+"t": "Looking for Hearth Cooler Screen…",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Hearth Cooler Screen isn't on this PC",
+"p": "cooler-screen",
+"d": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's own screen. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Show faces on the cooler's screen",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Faces and the rest",
+"p": "cooler-screen",
+"d": "What takes turns, each face's choices, While you play: in Hearth Cooler Screen",
+"i": "grid"
+},
+{
+"t": "Brightness",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Dim at night",
+"p": "cooler-screen",
+"i": "moon"
+},
+{
+"t": "Turn off when the PC sleeps or locks",
+"p": "cooler-screen",
+"i": "power"
+},
+{
+"t": "Turn the picture",
+"p": "cooler-screen",
+"d": "To match how the pump is mounted",
+"i": "display"
+},
+{
+"t": "Show temperatures when something gets hot",
+"p": "cooler-screen",
+"i": "bell"
+},
+{
+"t": "Also tell me on the desktop",
+"p": "cooler-screen",
+"d": "A notification with what's hot and which app is using the most",
+"i": "bell"
+},
+{
+"t": "Temperatures in",
+"p": "cooler-screen",
+"i": "clock"
+},
+{
+"t": "Couldn't change it",
+"p": "cooler-screen",
+"i": "info"
+},
+{
 "t": "Clock",
 "p": "datetime",
 "d": "How the taskbar shows the time",

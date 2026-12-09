@@ -1,0 +1,570 @@
+//! `hearth-cooler-screen-app --show`: the user service (hearth-cooler-screen.service, made when you turn Hearth Cooler
+//! Screen on) that puts the faces on the cooler's screen. Light (red flag 19): one picture a second (a GIF's own pace
+//! only while it shows), drawn on the CPU into shared memory, nothing at all while the PC is locked and Turn off when
+//! the PC sleeps or locks is on. It never takes the keyboard or the pointer.
+//!
+//! In Desktop Mode (labwc) the picture is a layer-shell surface on the cooler's screen only. Steam's Game Mode
+//! (gamescope) drives one screen and turns the others off, so there the same picture is handed to Hearth's gamescope
+//! part through $XDG_RUNTIME_DIR/hearth/cooler-frame (gamescope-cooler.md); without it the cooler's screen is dark in
+//! Game Mode and the app says so. What it shows now goes in $XDG_RUNTIME_DIR/hearth/cooler-screen.json for the app.
+
+use crate::conf::Conf;
+use crate::data::{Data, Reader};
+use crate::face::{self, Ctx};
+use crate::warn::{Hot, Watch};
+use serde_json::json;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// Which face shows: a warning's Temperatures first, then While you play while a game runs, else the faces taking
+/// turns (Now playing only while music plays, Ithil only when she's said something), `stay` seconds each.
+/// Returns the face and the next one's (and in how many seconds it comes).
+pub fn pick(c: &Conf, d: &Data, hot: bool, secs: u64) -> (String, Option<(String, u64)>) {
+    if hot {
+        return ("temps".into(), None);
+    }
+    if c.game && c.face_on("game") && d.game.is_some() {
+        return ("game".into(), None);
+    }
+    let list: Vec<&String> = c
+        .order
+        .iter()
+        .filter(|f| c.face_on(f))
+        .filter(|f| match f.as_str() {
+            "music" => d.song.is_some(),
+            "ithil" => d.ithil.is_some(),
+            _ => true,
+        })
+        .collect();
+    if list.is_empty() {
+        return ("temps".into(), None);
+    }
+    let stay = c.stay.max(1);
+    let i = ((secs / stay) as usize) % list.len();
+    let next = (list.len() > 1).then(|| (list[(i + 1) % list.len()].clone(), stay - secs % stay));
+    (list[i].clone(), next)
+}
+
+pub fn status_file() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("hearth/cooler-screen.json")
+}
+/// The latest picture, for Hearth's gamescope in Game Mode: 640 x 480 BGRA (what a DRM screen takes), replaced at once.
+pub fn frame_file() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("hearth/cooler-frame")
+}
+
+fn write_status(v: serde_json::Value) {
+    let p = status_file();
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = p.with_extension("tmp");
+    if std::fs::write(&tmp, v.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &p);
+    }
+}
+
+fn locked() -> bool {
+    // the service has no session of its own: the person's graphical one (logind's Display session)
+    let uid = unsafe { libc::getuid() }.to_string();
+    let id = std::env::var("XDG_SESSION_ID").ok().filter(|s| !s.is_empty()).or_else(|| hearth_g15::run_out(&["loginctl", "show-user", &uid, "-p", "Display", "--value"], 2).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+    let Some(id) = id else { return false };
+    hearth_g15::run_out(&["loginctl", "show-session", &id, "-p", "LockedHint", "--value"], 2).map(|s| s.trim() == "yes").unwrap_or(false)
+}
+
+/// The programs running (their names), from /proc.
+fn running(names: &[&str]) -> bool {
+    let Ok(rd) = std::fs::read_dir("/proc") else { return false };
+    rd.filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit())).any(|e| std::fs::read_to_string(e.path().join("comm")).map(|c| names.contains(&c.trim())).unwrap_or(false))
+}
+
+/// Is Steam's Game Mode on (gamescope running as the session, no desktop compositor)? Then the cooler's screen can
+/// only be reached through Hearth's gamescope. Looked at every 5 seconds at most.
+pub fn game_mode() -> bool {
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    if let Ok(v) = std::env::var("HEARTH_COOLER_GAME_MODE") {
+        return v == "1";
+    }
+    let mut l = LAST.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some((at, v)) = *l {
+        if at.elapsed() < Duration::from_secs(5) {
+            return v;
+        }
+    }
+    let v = running(&["gamescope", "gamescope-wl"]) && !running(&["labwc", "kwin_wayland"]);
+    *l = Some((Instant::now(), v));
+    v
+}
+
+/// A service started by systemd may not be told which Wayland desktop to use: the person's own socket then.
+fn find_wayland() {
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        return;
+    }
+    let run = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let mut socks: Vec<String> = std::fs::read_dir(&run).map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("wayland-") && !n.ends_with(".lock")).collect()).unwrap_or_default();
+    socks.sort();
+    if let Some(s) = socks.first() {
+        std::env::set_var("WAYLAND_DISPLAY", s);
+    }
+}
+
+/// Everything one picture needs, kept between pictures.
+pub struct Painter {
+    pub reader: Reader,
+    pub watch: Watch,
+    pub conf: Conf,
+    conf_at: Option<std::time::SystemTime>,
+    pub accent: [u8; 3],
+    pic_path: String,
+    pic: Vec<(Vec<u8>, u32)>,
+    pic_err: String,
+    pic_i: usize,
+    started: Instant,
+    face_since: Instant,
+    last_face: String,
+}
+
+impl Default for Painter {
+    fn default() -> Self {
+        Painter::new()
+    }
+}
+
+impl Painter {
+    pub fn new() -> Painter {
+        Painter {
+            reader: Reader::new(),
+            watch: Watch::default(),
+            conf: Conf::load(),
+            conf_at: None,
+            accent: face::accent_of(&hearth_ui::theme::load()),
+            pic_path: String::new(),
+            pic: Vec::new(),
+            pic_err: String::new(),
+            pic_i: 0,
+            started: Instant::now(),
+            face_since: Instant::now(),
+            last_face: String::new(),
+        }
+    }
+
+    /// The person's choices again when the file changed (a change in the app shows at once).
+    fn reload(&mut self) {
+        let at = std::fs::metadata(hearth_oss_kit_a::settings_path(crate::APP)).and_then(|m| m.modified()).ok();
+        if at != self.conf_at {
+            self.conf_at = at;
+            self.conf = Conf::load();
+            self.accent = face::accent_of(&hearth_ui::theme::load());
+        }
+        if self.conf.picture != self.pic_path {
+            self.pic_path = self.conf.picture.clone();
+            self.pic_i = 0;
+            (self.pic, self.pic_err) = if self.pic_path.is_empty() { (Vec::new(), String::new()) } else { match face::load_picture(&self.pic_path) { Ok(p) => (p, String::new()), Err(e) => (Vec::new(), e) } };
+        }
+    }
+
+    /// One picture: (the picture, how long until the next one, what shows).
+    pub fn paint(&mut self) -> (tiny_skia::Pixmap, Duration, serde_json::Value) {
+        self.reload();
+        let c = self.conf.clone();
+        let mut faces: Vec<&str> = c.order.iter().map(|s| s.as_str()).filter(|f| c.face_on(f)).collect();
+        if c.game {
+            faces.push("game");
+        }
+        let d = self.reader.read(&faces);
+        let (hot, tell) = self.watch.check(&c, &d);
+        for h in &tell {
+            crate::warn::tell(h, c.unit_f);
+        }
+        let secs = self.started.elapsed().as_secs();
+        let (f, next) = pick(&c, &d, hot.is_some(), secs);
+        if f != self.last_face {
+            self.last_face = f.clone();
+            self.face_since = Instant::now();
+            self.pic_i = 0;
+        }
+        let (h, _) = d.local();
+        let gif = f == "picture" && self.pic.len() > 1;
+        let wait = if gif {
+            let ms = self.pic[self.pic_i % self.pic.len()].1;
+            Duration::from_millis(ms as u64)
+        } else {
+            Duration::from_secs(1)
+        };
+        let pic = self.pic.get(self.pic_i % self.pic.len().max(1)).map(|p| p.0.as_slice());
+        if gif {
+            self.pic_i += 1;
+        }
+        let name = std::path::Path::new(&c.picture).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let ctx = Ctx { conf: &c, data: &d, accent: self.accent, hot: hot.as_ref(), picture: pic, picture_name: &name, picture_moves: self.pic.len() > 1 };
+        let pm = face::draw(&f, &ctx, c.brightness_at(h), c.rotate == "upside-down");
+        let st = json!({
+            "face": f,
+            "next": next.as_ref().map(|n| n.0.clone()),
+            "nextIn": next.as_ref().map(|n| n.1),
+            "hot": hot.as_ref().map(|h: &Hot| h.words(c.unit_f)),
+            "pictureError": self.pic_err,
+            "at": crate::data::now_secs() * 1000,
+        });
+        (pm, wait, st)
+    }
+}
+
+/// Premultiplied RGBA (tiny-skia) → the screen's BGRA (wl_shm ARGB8888 little-endian, DRM XRGB8888), scaled to w x h.
+pub fn to_bgra(src: &[u8], w: u32, h: u32, out: &mut [u8]) {
+    let (sw, sh) = (crate::W, crate::H);
+    for y in 0..h {
+        let sy = (y * sh / h.max(1)).min(sh - 1);
+        for x in 0..w {
+            let sx = (x * sw / w.max(1)).min(sw - 1);
+            let s = ((sy * sw + sx) * 4) as usize;
+            let o = ((y * w + x) * 4) as usize;
+            if o + 3 < out.len() && s + 3 < src.len() {
+                out[o] = src[s + 2];
+                out[o + 1] = src[s + 1];
+                out[o + 2] = src[s];
+                out[o + 3] = 255;
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Wayland (Desktop Mode)
+
+mod wl {
+    use smithay_client_toolkit::{
+        compositor::{CompositorHandler, CompositorState},
+        delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_shm,
+        output::{OutputHandler, OutputState},
+        registry::{ProvidesRegistryState, RegistryState},
+        registry_handlers,
+        shell::{
+            wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure},
+            WaylandSurface,
+        },
+        shm::{slot::{Buffer, SlotPool}, Shm, ShmHandler},
+    };
+    use wayland_client::{
+        globals::registry_queue_init,
+        protocol::{wl_output, wl_shm, wl_surface},
+        Connection, QueueHandle,
+    };
+
+    pub struct St {
+        registry: RegistryState,
+        outputs: OutputState,
+        shm: Shm,
+        pub layer: Option<LayerSurface>,
+        pub size: (u32, u32),
+        pub configured: bool,
+        pub closed: bool,
+        /// the cooler's output went away (unplugged, turned off)
+        pub gone: bool,
+        pool: Option<SlotPool>,
+        buffer: Option<Buffer>,
+        want: String,
+    }
+
+    impl CompositorHandler for St {
+        fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: i32) {}
+        fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
+        fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
+        fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
+        fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
+    }
+    impl OutputHandler for St {
+        fn output_state(&mut self) -> &mut OutputState {
+            &mut self.outputs
+        }
+        fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+        fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+        fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
+            if self.outputs.info(&o).and_then(|i| i.name).as_deref() == Some(self.want.as_str()) {
+                self.gone = true;
+            }
+        }
+    }
+    impl LayerShellHandler for St {
+        fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
+            self.closed = true;
+        }
+        fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface, c: LayerSurfaceConfigure, _: u32) {
+            if c.new_size.0 > 0 && c.new_size.1 > 0 {
+                self.size = c.new_size;
+            }
+            self.configured = true;
+        }
+    }
+    impl ShmHandler for St {
+        fn shm_state(&mut self) -> &mut Shm {
+            &mut self.shm
+        }
+    }
+    impl ProvidesRegistryState for St {
+        fn registry(&mut self) -> &mut RegistryState {
+            &mut self.registry
+        }
+        registry_handlers![OutputState];
+    }
+    delegate_compositor!(St);
+    delegate_output!(St);
+    delegate_shm!(St);
+    delegate_layer!(St);
+    delegate_registry!(St);
+
+    pub struct Wl {
+        pub conn: Connection,
+        pub queue: wayland_client::EventQueue<St>,
+        pub st: St,
+    }
+
+    /// The cooler's screen as a layer-shell surface (none: no Wayland, no layer-shell, or that screen isn't there).
+    pub fn open(output_name: &str) -> Result<Wl, String> {
+        let conn = Connection::connect_to_env().map_err(|e| format!("no Wayland desktop ({e})"))?;
+        let (globals, mut queue) = registry_queue_init::<St>(&conn).map_err(|e| e.to_string())?;
+        let qh = queue.handle();
+        let compositor = CompositorState::bind(&globals, &qh).map_err(|_| "the desktop has no wl_compositor".to_string())?;
+        let shell = LayerShell::bind(&globals, &qh).map_err(|_| "the desktop can't show layer-shell surfaces".to_string())?;
+        let shm = Shm::bind(&globals, &qh).map_err(|_| "the desktop has no shared memory (wl_shm)".to_string())?;
+        let mut st = St { registry: RegistryState::new(&globals), outputs: OutputState::new(&globals, &qh), shm, layer: None, size: (crate::W, crate::H), configured: false, closed: false, gone: false, pool: None, buffer: None, want: output_name.to_string() };
+        queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
+        queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
+        let out = st.outputs.outputs().find(|o| st.outputs.info(o).and_then(|i| i.name).as_deref() == Some(output_name)).ok_or_else(|| format!("the desktop doesn't have {output_name} on"))?;
+        let surface = compositor.create_surface(&qh);
+        let layer = shell.create_layer_surface(&qh, surface, Layer::Overlay, Some("hearth-cooler-screen"), Some(&out));
+        layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_size(0, 0);
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        layer.commit();
+        st.layer = Some(layer);
+        st.pool = Some(SlotPool::new((crate::W * crate::H * 4) as usize, &st.shm).map_err(|e| e.to_string())?);
+        let mut w = Wl { conn, queue, st };
+        for _ in 0..20 {
+            if w.st.configured {
+                break;
+            }
+            w.queue.blocking_dispatch(&mut w.st).map_err(|e| e.to_string())?;
+        }
+        if !w.st.configured {
+            return Err("the desktop didn't place the cooler's picture".into());
+        }
+        Ok(w)
+    }
+
+    impl Wl {
+        /// Puts this picture (premultiplied RGBA, 640 x 480) on the screen.
+        pub fn show(&mut self, rgba: &[u8]) -> Result<(), String> {
+            let (w, h) = self.st.size;
+            let Some(pool) = self.st.pool.as_mut() else { return Err("no memory for the picture".into()) };
+            let (buffer, canvas) = pool.create_buffer(w as i32, h as i32, w as i32 * 4, wl_shm::Format::Argb8888).map_err(|e| e.to_string())?;
+            super::to_bgra(rgba, w, h, canvas);
+            let Some(layer) = self.st.layer.as_ref() else { return Err("no surface".into()) };
+            layer.wl_surface().damage_buffer(0, 0, w as i32, h as i32);
+            buffer.attach_to(layer.wl_surface()).map_err(|e| format!("{e:?}"))?;
+            layer.commit();
+            self.st.buffer = Some(buffer);
+            self.conn.flush().map_err(|e| e.to_string())
+        }
+
+        /// Waits up to `ms` for the desktop's events, then handles them.
+        pub fn wait(&mut self, ms: i32) -> Result<(), String> {
+            use std::os::fd::AsRawFd;
+            self.conn.flush().map_err(|e| e.to_string())?;
+            if let Some(guard) = self.queue.prepare_read() {
+                let fd = guard.connection_fd().as_raw_fd();
+                let mut pfd = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+                let r = unsafe { libc::poll(&mut pfd, 1, ms.max(0)) };
+                if r > 0 {
+                    guard.read().map_err(|e| e.to_string())?;
+                }
+            }
+            self.queue.dispatch_pending(&mut self.st).map_err(|e| e.to_string())?;
+            Ok(())
+        }
+    }
+}
+
+/// The service: runs until Hearth Cooler Screen is turned off (then exits, and the unit is gone).
+pub fn run() -> i32 {
+    let mut painter = Painter::new();
+    let mut said = String::new();
+    loop {
+        find_wayland();
+        painter.conf = Conf::load();
+        if !painter.conf.on {
+            write_status(json!({"off": true, "at": crate::data::now_secs() * 1000}));
+            return 0;
+        }
+        let problem = if game_mode() {
+            // Game Mode: the picture goes to Hearth's gamescope (it shows it when it can)
+            game_mode_frames(&mut painter);
+            continue;
+        } else {
+            match crate::screen::set_on(true).and_then(|_| crate::screen::cooler(&crate::screen::outputs()).ok_or_else(|| "The cooler's screen isn't connected".to_string())) {
+                Err(e) => e,
+                Ok(c) => match wl::open(&c.name) {
+                    Err(e) => format!("Couldn't show on the cooler's screen: {e}"),
+                    Ok(mut w) => {
+                        said.clear();
+                        desktop_frames(&mut painter, &mut w);
+                        std::thread::sleep(Duration::from_secs(1));
+                        continue;
+                    }
+                },
+            }
+        };
+        if problem != said {
+            eprintln!("hearth-cooler-screen: {problem}");
+            said = problem.clone();
+        }
+        write_status(json!({"error": problem, "at": crate::data::now_secs() * 1000}));
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
+/// Desktop Mode: a picture a second until the screen goes away or the app is turned off.
+fn desktop_frames(p: &mut Painter, w: &mut wl::Wl) {
+    let mut lock_at = Instant::now() - Duration::from_secs(60);
+    let mut is_locked = false;
+    loop {
+        if lock_at.elapsed() >= Duration::from_secs(5) {
+            lock_at = Instant::now();
+            is_locked = p.conf.off_locked && locked();
+        }
+        let (pm, wait, mut st) = p.paint();
+        if !p.conf.on {
+            return;
+        }
+        let shown = if is_locked { vec![0u8; pm.data().len()] } else { pm.data().to_vec() };
+        if is_locked {
+            st["locked"] = json!(true);
+        }
+        if let Err(e) = w.show(&shown) {
+            write_status(json!({"error": format!("Couldn't show on the cooler's screen: {e}"), "at": crate::data::now_secs() * 1000}));
+            return;
+        }
+        write_status(st);
+        let until = Instant::now() + if is_locked { Duration::from_secs(5) } else { wait };
+        while Instant::now() < until {
+            let left = until.saturating_duration_since(Instant::now()).as_millis() as i32;
+            if w.wait(left.max(1)).is_err() || w.st.closed || w.st.gone {
+                return;
+            }
+        }
+    }
+}
+
+/// Game Mode: the picture written for Hearth's gamescope, a picture a second, until Game Mode ends.
+fn game_mode_frames(p: &mut Painter) {
+    let f = frame_file();
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let mut buf = vec![0u8; (crate::W * crate::H * 4) as usize];
+    while game_mode() {
+        let (pm, wait, mut st) = p.paint();
+        if !p.conf.on {
+            let _ = std::fs::remove_file(&f);
+            return;
+        }
+        to_bgra(pm.data(), crate::W, crate::H, &mut buf);
+        let tmp = f.with_extension("tmp");
+        if std::fs::write(&tmp, &buf).is_ok() {
+            let _ = std::fs::rename(&tmp, &f);
+        }
+        let taken = std::fs::read_to_string(f.with_extension("taken")).ok().and_then(|t| t.trim().parse::<i64>().ok()).map(|t| crate::data::now_secs() - t < 10).unwrap_or(false);
+        st["gameMode"] = json!(true);
+        if !taken {
+            st["error"] = json!("Steam's Game Mode is showing only your main screen: the cooler's screen is dark until you go back to the desktop (Hearth's gamescope update shows it in Game Mode too)");
+        }
+        write_status(st);
+        std::thread::sleep(wait);
+    }
+    let _ = std::fs::remove_file(&f);
+}
+
+// ------------------------------------------------------------------ the service's file
+
+pub const UNIT: &str = "hearth-cooler-screen.service";
+
+/// The service's file (in your own systemd folder): it starts the Store's command, so the newest copy runs.
+pub fn unit_text(me: &str) -> String {
+    let start = format!("{me} --show");
+    format!(
+        "# Hearth Cooler Screen: the faces on your cooler's screen (made by Hearth Cooler Screen when you turned it on; Off removes it)\n[Unit]\nDescription=Hearth Cooler Screen: the faces on your cooler's screen\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart={start}\nRestart=on-failure\nRestartSec=10\nNice=10\n\n[Install]\nWantedBy=default.target\n"
+    )
+}
+
+/// On: the service made and started (from your next sign-in too). Off: stopped, its file removed, the screen off.
+pub fn set_service(on: bool) -> Result<(), String> {
+    let base = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config"));
+    let unit = base.join("systemd/user").join(UNIT);
+    let sc = |args: &[&str]| {
+        let mut v = vec!["systemctl".to_string(), "--user".into()];
+        v.extend(args.iter().map(|s| s.to_string()));
+        hearth_ui::run::blocking(&v)
+    };
+    if on {
+        // the Store's command for it (~/.local/bin, which always starts its newest copy), else this program
+        let store_bin = hearth_ui::paths::home().join(".local/bin/hearth-cooler-screen-app");
+        let me = if store_bin.exists() { store_bin.to_string_lossy().to_string() } else { std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "hearth-cooler-screen-app".into()) };
+        std::fs::create_dir_all(unit.parent().unwrap_or(&base)).map_err(|e| e.to_string())?;
+        hearth_ui::settings_file::write_text(&unit, &unit_text(&me)).map_err(|e| e.to_string())?;
+        let _ = sc(&["daemon-reload"]);
+        let o = sc(&["enable", "--now", UNIT]);
+        if !o.ok {
+            return Err(format!("Couldn't start it: {}", o.why()));
+        }
+        let _ = sc(&["restart", UNIT]);
+    } else {
+        let _ = sc(&["disable", "--now", UNIT]);
+        let _ = std::fs::remove_file(&unit);
+        let _ = sc(&["daemon-reload"]);
+        crate::screen::set_on(false)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{Game, Song};
+
+    #[test]
+    fn which_face_shows() {
+        let c = Conf::default();
+        let mut d = Data::default();
+        assert_eq!(pick(&c, &d, false, 0).0, "temps");
+        assert_eq!(pick(&c, &d, false, 10).0, "clock");
+        assert_eq!(pick(&c, &d, false, 12), ("clock".to_string(), Some(("picture".to_string(), 8))), "board 2: next: Clock in 8 s");
+        assert_eq!(pick(&c, &d, false, 20).0, "picture");
+        assert_eq!(pick(&c, &d, false, 30).0, "temps", "Now playing and Ithil wait for music and words");
+        d.song = Some(Song { title: "Embers".into(), playing: true, ..Song::default() });
+        assert_eq!(pick(&c, &d, false, 30).0, "music");
+        d.game = Some(Game { name: "Iron Horizon".into(), since: 0 });
+        assert_eq!(pick(&c, &d, false, 30).0, "game", "a game takes over");
+        assert_eq!(pick(&c, &d, true, 30).0, "temps", "a warning comes first");
+        let mut off = c.clone();
+        off.game = false;
+        assert_eq!(pick(&off, &d, false, 30).0, "music");
+    }
+
+    #[test]
+    fn the_screens_bgra() {
+        let mut src = vec![0u8; (crate::W * crate::H * 4) as usize];
+        src[0..4].copy_from_slice(&[10, 20, 30, 255]);
+        let mut out = vec![0u8; (crate::W * crate::H * 4) as usize];
+        to_bgra(&src, crate::W, crate::H, &mut out);
+        assert_eq!(&out[0..4], &[30, 20, 10, 255]);
+    }
+
+    #[test]
+    fn the_service_runs_the_stores_copy() {
+        let t = unit_text("/home/c/.local/share/hearth/parts/hearth-cooler-screen-app/x");
+        assert!(t.contains("--show") && t.contains("WantedBy=default.target"));
+        assert!(t.contains("Restart=on-failure") && t.contains("StartLimitBurst"));
+    }
+}
