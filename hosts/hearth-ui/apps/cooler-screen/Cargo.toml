@@ -1,0 +1,41 @@
+# Hearth Cooler Screen (pure Rust, hearth-ui; the approved boards docs/mockups/cooler-screen, checklist
+# docs/mockups/checklists/cooler-screen.md): a Hearth Store app for a cooler's own little screen (the owner's Corsair
+# Nautilus II 360 RS LCD, a 640 x 480 DisplayPort screen). The app (hearth-cooler-screen-app) picks the faces and the
+# settings; `hearth-cooler-screen-app --show` (the user service hearth-cooler-screen.service, made when you turn it on)
+# draws them on the cooler's screen once a second. No version line: the owner picks every version number.
+[package]
+name = "hearth-cooler-screen"
+edition = "2021"
+description = "Hearth Cooler Screen: temperatures, the clock, game stats, a picture, music and Ithil on a cooler's screen"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-cooler-screen-app"
+path = "src/main.rs"
+
+[dependencies]
+hearth-ui = { path = "../.." }
+hearth-oss-kit-a = { path = "../oss-kit-a" }
+# The G15's readers: the CPU's and the graphics card's heat and use, fans, the weather the Weather widget fetched, and
+# which Steam game runs (values.rs, running.rs).
+hearth-g15 = { path = "../g15" }
+iced = { workspace = true, features = ["image"] }
+serde_json = { workspace = true }
+futures = { workspace = true }
+libc = { workspace = true }
+# The faces are drawn once, on the CPU, into one 640 x 480 picture: the same picture goes on the cooler's screen, in
+# the app's preview and in CI's pictures (tiny-skia for shapes, fontdue for the words, in Inter).
+tiny-skia = "0.11"
+fontdue = "0.9"
+# Your picture or GIF (a GIF's frames play on the cooler's screen).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# The cooler's screen on Wayland (labwc): one layer-shell surface on that screen only, its picture in shared memory.
+wayland-client = "0.31"
+smithay-client-toolkit = { version = "0.19", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

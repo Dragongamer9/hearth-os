@@ -88,10 +88,17 @@ fn worker() {
                     c.missing.insert(u.clone(), crate::library::now_ms());
                     let _ = crate::paths::write_atomic(&c.dir.join("missing.json"), serde_json::to_string(&c.missing).unwrap_or_default().as_bytes());
                 }
-                if !e.contains("resolve") && !e.contains("connect") { crate::bridge::log(&format!("art cache: {u}: {e}")); }
+                if worth_logging(&e) { crate::bridge::log(&format!("art cache: {u}: {e}")); }
             }
         }
     }
+}
+
+/// Is a failed picture download something to write in the log? Not when the PC is offline, and not when the picture
+/// simply isn't there (many Steam games have no logo.png: the owner's log, Dec 8, 2026, had a 404 "error" for each
+/// of them at every start; they're remembered in missing.json and not asked for again).
+pub fn worth_logging(e: &str) -> bool {
+    !e.contains("resolve") && !e.contains("connect") && !not_there(e)
 }
 
 /// An address with the characters a URL can't carry as they are (space, quotes, brackets, non-ASCII) percent-encoded;
@@ -173,5 +180,12 @@ mod encode_tests {
         assert_eq!(super::encode_url("https://cdn1.epicgames.com/a/EGS_TOEM_S1 (1)_2560x1440-8b"), "https://cdn1.epicgames.com/a/EGS_TOEM_S1%20(1)_2560x1440-8b");
         assert_eq!(super::encode_url("https://x/a%20b?c=1&d=2"), "https://x/a%20b?c=1&d=2");
         assert_eq!(super::encode_url("https://x/é"), "https://x/%C3%A9");
+    }
+
+    #[test]
+    fn a_picture_that_isnt_there_is_not_an_error_in_the_log() {
+        assert!(!super::worth_logging("curl: (22) The requested URL returned error: 404"));
+        assert!(!super::worth_logging("curl: (6) Could not resolve host: cdn.cloudflare.steamstatic.com"));
+        assert!(super::worth_logging("curl: (23) Failure writing output to destination"));
     }
 }

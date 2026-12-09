@@ -382,6 +382,33 @@ pub fn route(name: &str, a: &Value) -> Result<Value, String> {
 
 // ------------------------------------------------------------------ without a window
 
+/// Every command line `hearth-mods` takes, for `--help` (the owner's Tuxborn test, Dec 8, 2026: the help listed three
+/// options and "every command of Hearth Mods (…)"). The commands print JSON.
+pub fn help_text() -> String {
+    let mut t = String::from("Commands (each prints JSON):\n");
+    for (c, w) in [
+        ("--list", "the games"),
+        ("--mods <game>", "one game's mods"),
+        ("--install <game> <zip|folder> [--name N] [--target game] [--sub Folder] [--off]", "installs a mod on a game's own list"),
+        ("--enable | --disable | --remove <game> <mod>", "turns a mod on or off, or removes it"),
+        ("--move <game> <mod> <-1|1>", "moves a mod up or down"),
+        ("--deploy <game> <hardlink|copy|overlay>", "how the game's mods are put in place"),
+        ("--play-modded <game>", "starts a game with its mods"),
+        ("--nxm <nxm://…>", "a Nexus Mods \"Mod Manager Download\" link"),
+        ("--nexus-key <key>", "signs in to Nexus Mods"),
+        ("--downloads", "the download queue"),
+        ("--modlists", "the Wabbajack gallery"),
+        ("--wabbajack-engine", "downloads the Wabbajack engine"),
+        ("--remount", "puts the mods back in place (at sign-in)"),
+        ("--run-mo2 <instance>", "opens Mod Organizer 2 itself for an instance"),
+        ("--check-updates", "looks for newer versions of installed mods"),
+        ("--serve", "the worker without a window (Game Mode asks it)"),
+        ("--organizer <command…>", "the Hearth Mod Organizer:"),
+    ] { t.push_str(&format!("  {c}\n      {w}\n")); }
+    for (c, w) in organizer::COMMANDS { t.push_str(&format!("    --organizer {c}\n        {w}\n")); }
+    t
+}
+
 pub fn cli(args: &[String]) -> Option<i32> {
     let print = |v: &Value| println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());
     let pos = |flag: &str, n: usize| -> Option<Vec<String>> { let i = args.iter().position(|a| a == flag)?; let v: Vec<String> = args.iter().skip(i + 1).take(n).cloned().collect(); if v.len() == n { Some(v) } else { None } };

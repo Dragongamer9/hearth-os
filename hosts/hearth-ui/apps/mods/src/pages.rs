@@ -225,7 +225,10 @@ pub fn health(a: &App) -> (Vec<(Color, String, String, &'static str)>, usize, us
     }
     for w in a.detail.s["warnings"].as_array().cloned().unwrap_or_default() {
         let w = s(&w);
-        if !w.contains("masters that are missing") {
+        if w.contains("Match my screen") {
+            // the owner's Tuxborn test (Dec 8, 2026): the list's 2560x1440 on a 3840x2160 screen
+            v.push((k::YELLOW, "The game won't fill this screen".into(), w, "screen"));
+        } else if !w.contains("masters that are missing") {
             v.push((k::YELLOW, w, String::new(), ""));
         }
     }
@@ -487,6 +490,7 @@ fn health_card(a: &App) -> E<'static, Msg> {
             "fix" => crate::nav::chip(&p, "Fix it", Ch::Acc, Sz::Sm, Some(Msg::FixMasters)),
             "show" => crate::nav::click(t("Show them", 11.0, p.accent), Some(Msg::ShowLosers)),
             "skse" => crate::nav::chip(&p, "Update SKSE", Ch::Plain, Sz::Sm, Some(Msg::UpdateExt)),
+            "screen" => row![crate::nav::chip(&p, "Match my screen", Ch::Acc, Sz::Sm, Some(Msg::Screen("match"))), crate::nav::chip(&p, "Keep the list's", Ch::Plain, Sz::Sm, Some(Msg::Screen("keep")))].spacing(6.0).into(),
             _ => none(),
         };
         let inner = column![row![k::dot(col, 8.0), tb(title, 12.0, p.text), k::fill(), btn].spacing(8.0).align_y(iced::Center), k::para(p.muted, words, 11.0)].spacing(4.0);
@@ -1276,7 +1280,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let mut lines = Column::new().spacing(2.0);
     let (pname, ptext) = a.detail.proton.clone();
     let other: Vec<String> = match a.crash_tab {
-        1 if ptext.is_empty() => vec!["Proton's own log isn't there: start the game with PROTON_LOG=1 (Steam › the game › Properties › Launch options: PROTON_LOG=1 %command%) and it's read here.".into()],
+        1 if ptext.is_empty() => vec!["Proton's own log isn't there: it's only written when asked for. Press \"Write a debug log next start\" above, start the game again, and it's read here.".into()],
         1 => ptext.lines().map(str::to_string).collect(),
         2 => more::what_ran(&play, &c),
         _ => Vec::new(),
@@ -1293,7 +1297,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let logc = k::card(
         &p,
         column![
-            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
+            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), { let on = hearth_gaming::launch::debug_log_wanted(); crate::nav::chip(&p, if on { "Debug log: on for the next start" } else { "Write a debug log next start" }, if on { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::DebugLog(!on))) }, crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
             row![container(what).width(Length::FillPortion(1)), container(not_cause).width(Length::FillPortion(1))].spacing(8.0),
             container(scrollable(lines).height(Length::Fill).direction(scrollable::Direction::Both { vertical: scrollable::Scrollbar::default(), horizontal: scrollable::Scrollbar::default() })).padding(10.0).height(Length::Fill).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))),
             k::mu(&p, match a.crash_tab { 1 => format!("Proton's own log · {pname}"), 2 => "What ran in that start: the program, the profile, the script extender's plugins".to_string(), _ => format!("Read from the log {} writes · lines that matter are marked · {}", if c.logger.is_empty() { "the crash logger" } else { "Crash Logger" }, file.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()) }, 11.0)

@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
+  640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
+  cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,
+  Ithil), game stats while you play, warnings when something gets hot (the pump stopping always), brightness, dim at
+  night, off when locked; its own section in both Settings apps (Hearth › Cooler screen). Shown in Desktop Mode by
+  the user service `hearth-cooler-screen-app --show` (a layer-shell surface on the cooler's screen only, which is
+  kept apart from the desktop's screens). Still to do: Steam's Game Mode (gamescope drives one screen; the service
+  writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
+  writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
+  and Mantel Store updates (needs testing on a device).
 - [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
   way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist
   `docs/mockups/checklists/hearth-helper.md`: 40 parts, none built yet; `docs/HELPER.md`). A Hearth Store app
@@ -32,6 +42,15 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
   (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
   shared folders, the phone).
+  - [ ] Everything that used Tailscale uses the Hearth network instead (the owner, Dec 9: "EVERYTHING that used the
+    Tailscale need to use the New hearth link"; to start after the Helper, the Mod Manager fixes and the cooler screen
+    are out): file sending, wake from away, shared folders, the phone, PC Remote Play and Remote desktop, AI sharing,
+    Your devices in Settings, the server's services. First step: list every place the code asks Tailscale for
+    something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it
+  - [ ] Every server service runs over the Hearth network and connects by itself (the owner, Dec 8: "all my server
+    services are going to run and auto connect on the new hearth link as well correct"): Jellyfin, the AI engines,
+    the game servers, backups, the ad blocker, Hearth Cloud and the rest are found by the server's `.hearth` name from
+    every one of your devices with no address, code or key typed, and keep working when Tailscale is off
 - [x] PC Remote Play writes each step and a failure's step and reason into Hearth's log, so Send logs says why (the
   owner, Dec 7). First step of "when I click something it needs to happen immediately": every app, worst first.
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
@@ -109,6 +128,24 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   graphics may use more of the shared memory (a start-up setting: restart asked for, the old one kept in the boot
   menu) and games are told the real amount; over Hearth Link only caches that can be remade, and heavy work sent to
   the strong PC; a controller view. Off until turned on. A Store app people Get.
+- [ ] Hearth Storage's game cache keeps itself in check and can be seen (to start after everything is off Tailscale: the owner, Dec 9, "After"; his PC, Dec 9, 2026: 160 GB of kept games and 29 GB of old Hearth OS images on a drive that was 90 % full, and nobody knew what they were). Settings › Home server shows Kept games with each game's size, when it was last used and Remove, the total, Clear all, a size limit, and where it's kept; a copy that was never finished (a folder with no game.json) is cleared; a game this PC has installed itself is served from that install and not kept twice; Updates/ is cleared of images no device needs (with everything going through the Hearth Store there are no new ones); the cache makes room before the drive is nearly full, not only when a new copy doesn't fit (today: it only keeps 20 GB free). Ships as Hearth Link, Settings and Mantel Store updates
+- [ ] Every built-in app updates from the Hearth Store (red flag 13; the owner's Store checks of Dec 8 and 9, 2026: 58 built-in entries in the Store's list have no update of their own). The list itself is complete now (serial 137: every menu app has an entry; `tools/store-builtin-apps.py`, `test_store_lists_every_app.py`). In three groups:
+  - [ ] Already buildable as Store updates, never sent (each needs the owner's go-ahead): Controller Lab, Saves, Hearth Games, the Controller, the File chooser, Mantel in Rust, the three Decky plugins, the home server, storage and AI sharing helpers
+  - [ ] Programs to make into Store parts (start through hearth-part with the built-in copy as the fallback, added to quick-update.yml, main and test): hearth-time (Clock, Calendar, Notes, Weather), hearth-tools (Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers & Scanner, System Info, Welcome & Tips), hearth-office (Write, Sheets, Slides), and one each for Calculator, Camera, Contacts, Disks (with the USB maker), Documents, Emoji & Symbols, Fonts, Browser, Connect, Player, Maps, Nearby Share, Paint, Photos, Recorder, Share Screen, Terminal, Text Editor, Theater, Windows App, Beacon
+  - Update with something else, by design, and say so in the Store: Wallpapers and looks, Hearth sounds and the AI engines (with Mantel), Accessibility (with Settings), Hearth core (with the Game Mode host), Recovery and Safe start (only with a system update, so the PC can always start), Colour filter and the Steam engine (to be checked), Reader (KDE's Okular, not Hearth's program)
+- [x] The file index can't be stopped by one file, and says when it has stopped (the owner's PC, Dec 8, 2026: a name that wasn't UTF-8 crashed hearth-search three times, the system gave up, and search went stale with no word). Any error on one file or folder is logged with its path and stepped over; the service now runs the hearth-search in use (the Store's Mantel copy, falling back to the built-in one: the Dec 4 fix had never reached the service, which only ran the built-in copy); Mantel starts it again at sign-in even after the system gave up; Settings › Search says "stopped working" with Start again, in both Settings apps. Tests in `test_hearth_search.py`. Ships as Mantel and Settings Store updates (needs testing on a device)
+- [ ] Mod Manager: fixes from the owner's Tuxborn test (Dec 8, 2026, "Fixes that need to be done to mod manager"; his list is in hearth-workspace `hearth/research/2026-12-08-mods-tuxborn-test`; ships as Hearth Store updates of hearth-mods; branch `feature/mods-tuxborn-fixes`)
+  - [x] Community Shaders compiles: when the list has it, Microsoft's d3dcompiler_47.dll (the list's own copy, never Wine's stand-in) is put next to the game before the start; a list that brings none says so on the game's page (`organizer/start.rs`, `<instance> checks`) (needs testing on a device)
+  - [x] A crash no longer leaves the mods laid over the game: once the game's own program has gone, Wine's helpers that stay 30 seconds are stopped, the mods come off, and a notification says it crashed with the crash log's path (`launch::run_watched`, `watch_step`) (needs testing on a device)
+  - [x] The game's size against the screen's: the game's page says when they differ, with Match my screen (follows the screen at every start) and Keep the list's; `<instance> resolution` (needs testing on a device)
+  - [x] A drive that isn't plugged in can't stall a start: its drive letter is set aside before the start (told from the mount list, never by looking at the folder) and put back when the drive is there (needs testing on a device)
+  - [x] Proton's debug log is off by default; "Write a debug log next start" on the Crashes page (and `--organizer debug-log on`) turns it on for one start (needs testing on a device)
+  - [x] `hearth-mods --help` lists every command; `--organizer <instance> stop` closes a running game cleanly (needs testing on a device)
+  - [ ] The same unplugged-drive check in Hearth Files (its places list waited on the same drive)
+  - [ ] Commands for whole-game conversions (status, install, pause, go on, stop and undo, progress), as JSON
+  - [ ] Measure how much of a load waits on fuse-overlayfs, then decide on a kernel overlay
+  - [ ] LOOT's masterlist used for sorting
+  - Never raised by Hearth: Community Shaders' compiler threads (24 and 12 crashed the game mid-compile on his PC; 9 and 6 finished)
 - [ ] The new Mod Manager (the owner, Nov 26: "We need to update our Mod manager as well to make it way better", on the boards: "thoes look good"): our Mod Manager (today's Hearth Mods, still `hearth-mods` in the Hearth Store) remade in pure Rust and made of blocks, built completely as the 8 approved boards show (mockups docs/mockups/mod-manager, checklist docs/mockups/checklists/mod-manager.md; as a Hearth Store update of hearth-mods)
   - [x] Whole-game conversions (the owner, Nov 30: "add a section for the Fallout 34 mod ... and can we add tale of 2
     wastelands as well"; board approved "Looks good"; checklist docs/mockups/checklists/mods-conversions.md, complete):
