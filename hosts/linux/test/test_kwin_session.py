@@ -575,14 +575,47 @@ class Choice(Base):
             self.assertEqual(r.returncode, 1)
         self.assertIn('HEARTH_DESKTOP_WM=labwc\n', pathlib.Path(self.conf).read_text())
 
-    def test_mantel_or_mantel_in_rust(self):
-        """1.18: Settings' switcher writes HEARTH_MANTEL (only that line); Mantel in Rust only once it's installed."""
+    def test_mantel_in_rust_is_archived(self):
+        """Dec 9, 2026 (the owner: "Archive mantel in rust"): Mantel is the one desktop. A pick of Mantel in Rust from
+        before is left in session.conf as it is and reads as Mantel; picking it is refused; a queued notice says so."""
+        with open(self.conf, 'w') as f:
+            f.write('FOO=1\nHEARTH_MANTEL=rust\n')
+        st = self.helper('status')
+        self.assertEqual(st['mantel'], 'mantel')
+        self.assertFalse(st['mantelRustHere'])
+        self.assertEqual(st['mantels'], {'mantel': 'Mantel'})
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=rust\n', 'reading never rewrites the pick')
+        auto = AUTOSTART.read_text()
+        self.assertNotIn('hearth-mantel" session', auto, 'Desktop Mode never starts Mantel in Rust')
+        self.assertNotIn('hearth-part path mantel-rust', auto)
+        # the real lines of the autostart that tell a PC that had it, once
+        block = auto.split('# >>> mantel-rust archived\n')[1].split('# <<< mantel-rust archived')[0]
+        log = os.path.join(self.tmp, 'shell.log')
+        run = lambda: subprocess.run(['bash', '-c', 'SHELL_LOG=%s\n%s' % (log, block)], env=self.env(), capture_output=True, text=True)
+        r = run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(open(os.path.join(self.state, 'desktop-notice')).read().split()[:2], ['mantel-rust', 'archived'])
+        n = self.helper('notice')
+        self.assertEqual(n['title'], 'Mantel in Rust was archived')
+        self.assertIn('Desktop Mode now opens Mantel', n['sub'])
+        run()
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')), 'told once, not at every start')
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=rust\n')
+        # a PC that never had it isn't told anything
+        os.remove(os.path.join(self.state, 'mantel-rust-archived-told'))
+        with open(self.conf, 'w') as f:
+            f.write('FOO=1\nHEARTH_MANTEL=mantel\n')
+        run()
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')))
+
+    def test_mantel_pick_writes_one_line(self):
+        """Settings' switcher writes HEARTH_MANTEL (only that line); Mantel in Rust is refused."""
         with open(self.conf, 'w') as f:
             f.write('FOO=1\n')
         self.assertEqual(self.helper('mantel', 'mantel')['mantel'], 'mantel')
         self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=mantel\n')
         r = subprocess.run([sys.executable, str(HELPER), 'mantel', 'rust'], env=self.env(), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1, 'Mantel in Rust isn\'t installed here')
+        self.assertEqual(r.returncode, 1, 'Mantel in Rust is archived')
         self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=mantel\n')
 
     def test_status_reads_without_writing(self):
