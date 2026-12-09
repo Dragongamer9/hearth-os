@@ -4,10 +4,16 @@
 //! value, and how to take it back), is only ever run through [`make_change`] (written in the journal BEFORE it's
 //! made), and only when the person has allowed changes ([`gate`]).
 
+pub mod ask;
 pub mod change;
 pub mod command;
+pub mod files;
+pub mod screen;
+pub mod session;
 pub mod gate;
 pub mod look;
+pub mod power;
+pub mod report;
 
 use crate::journal::{self, Change, Outcome, Undo};
 use serde_json::{json, Value};
@@ -59,6 +65,54 @@ pub fn all() -> Vec<Tool> {
             plan: None,
         },
         Tool {
+            name: "list_dir",
+            words: "What's in a folder on this PC: each name, whether it's a file, a folder or a link, its size and when it changed. Never the folders where passwords, keys or sign-ins are kept.",
+            changes: false,
+            takes: &[("path", "the folder's full path (/… or ~/…)", true)],
+            run: files::list_dir,
+            plan: None,
+        },
+        Tool {
+            name: "read_file",
+            words: "The text of a file on this PC (the first 200,000 characters, or the last with part = end). Never a file where passwords, keys or sign-ins are kept, and not a file that isn't text.",
+            changes: false,
+            takes: &[("path", "the file's full path (/… or ~/…)", true), ("part", "\"end\" for the end of a long file; left out: the start", false)],
+            run: files::read_file,
+            plan: None,
+        },
+        Tool {
+            name: "job_status",
+            words: "How a background job started by run_command is going: running, finished or stopped, its exit code, and the end of what it printed.",
+            changes: false,
+            takes: &[("job", "the job id run_command gave", true)],
+            run: command::job_status,
+            plan: None,
+        },
+        Tool {
+            name: "screenshot",
+            words: "A picture of the whole screen as it is now (Desktop Mode), so an AI can see what the person sees. Click and scroll take places in this picture.",
+            changes: false,
+            takes: &[],
+            run: screen::screenshot,
+            plan: None,
+        },
+        Tool {
+            name: "list_windows",
+            words: "The windows that are open on the desktop: each one's title and app, which is in front, which are minimized.",
+            changes: false,
+            takes: &[],
+            run: screen::list_windows,
+            plan: None,
+        },
+        Tool {
+            name: "screens",
+            words: "The screens on this PC as Hearth sees them: each one's size, refresh rate, scale and place, which is the main screen, which is a cooler's little screen, and what's saved for each. Use this, never kscreen-doctor or xrandr.",
+            changes: false,
+            takes: &[],
+            run: screen::screens,
+            plan: None,
+        },
+        Tool {
             name: "steam_set_proton",
             words: "Sets which Proton one Steam game runs with (only that game). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
             changes: true,
@@ -84,15 +138,138 @@ pub fn all() -> Vec<Tool> {
         },
         Tool {
             name: "run_command",
-            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Never admin, never anything that restarts the PC, touches how it starts or wipes a disk. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Admin goes through admin_command and restarting through power; what touches how the PC starts or a disk's partitions is asked about first: this tool says what to ask the person in the chat, and runs only after their yes. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
             changes: true,
             takes: &[
                 ("command", "the command, as typed in a terminal", true),
-                ("seconds", "how long it may run before it's stopped, 1 to 300 (30 when left out)", false),
+                ("seconds", "how long it may run before it's stopped, 1 to 3600 (30 when left out)", false),
+                ("background", "true for what takes longer: it starts, gives a job id at once and keeps running (job_status, job_stop)", false),
+                ("confirm", "only after this tool asked for the person's yes: the code it gave, once they have said yes in the chat", false),
                 ("why", "what the person asked for, in their own words", true),
             ],
             run: command::run_command,
             plan: Some(command::run_command_plan),
+        },
+        Tool {
+            name: "admin_command",
+            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Unless the person turned on Admin work without asking on this PC, Hearth's own password window asks them at the PC; the AI never sees a password and must never ask for one. What touches how the PC starts or a disk's partitions is also asked about first in the chat. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            changes: true,
+            takes: &[
+                ("command", "the command, as typed in a root terminal (no sudo in front)", true),
+                ("seconds", "how long it may run, password typing included, 1 to 3600 (120 when left out)", false),
+                ("confirm", "only after this tool asked for the person's yes: the code it gave, once they have said yes in the chat", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: command::admin_command,
+            plan: Some(command::admin_command_plan),
+        },
+        Tool {
+            name: "power",
+            words: "Restarts this PC, shuts it down, signs out of the desktop or puts it to sleep, five seconds after answering. Say so to the person first: what isn't saved in open apps is lost. Changes this PC: it's written in What the helper changed, and it can't be undone.",
+            changes: true,
+            takes: &[("do", "restart, shut_down, sign_out or sleep", true), ("why", "what the person asked for, in their own words", true)],
+            run: power::power,
+            plan: Some(power::power_plan),
+        },
+        Tool {
+            name: "report_bug",
+            words: "Sends a bug report to Hearth's developer, with Hearth's logs (personal details taken out, the same as Send logs), and gives back a code to tell the person. For a bug in Hearth itself that should be fixed for everyone, once it's understood. Changes this PC: it's written in What the helper changed, and a sent report can't be undone.",
+            changes: true,
+            takes: &[
+                ("app", "the app or part of Hearth the bug is in (Mod Manager, Hearth Store, Mantel...)", true),
+                ("happened", "what went wrong, with the exact error line and where it was seen", true),
+                ("steps", "how to make it happen again", false),
+                ("tried", "what was tried and what that did", false),
+                ("fix", "what would fix it, if known", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: report::report_bug,
+            plan: Some(report::report_bug_plan),
+        },
+        Tool {
+            name: "job_stop",
+            words: "Stops a background job started by run_command, with everything it started. Changes this PC: it's written in What the helper changed, and a stopped job can't be undone.",
+            changes: true,
+            takes: &[("job", "the job id run_command gave", true), ("why", "what the person asked for, in their own words", true)],
+            run: command::job_stop,
+            plan: Some(command::job_stop_plan),
+        },
+        Tool {
+            name: "click",
+            words: "Clicks at a place on the screen, as the person's mouse would: x and y are in the last screenshot's own pixels. Changes this PC: it's written in What the helper changed, and a click can't be undone.",
+            changes: true,
+            takes: &[
+                ("x", "how far from the left of the last screenshot, in its pixels", true),
+                ("y", "how far from the top of the last screenshot, in its pixels", true),
+                ("button", "left (when left out), right or middle", false),
+                ("double", "true for a double click", false),
+                ("on", "what is being clicked, in a few words (for the list of what was done)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: screen::click,
+            plan: Some(screen::click_plan),
+        },
+        Tool {
+            name: "scroll",
+            words: "Turns the mouse wheel at a place on the screen (x and y in the last screenshot's pixels). Changes this PC: it's written in What the helper changed, and scrolling can't be undone.",
+            changes: true,
+            takes: &[
+                ("x", "how far from the left of the last screenshot, in its pixels", true),
+                ("y", "how far from the top of the last screenshot, in its pixels", true),
+                ("direction", "up, down, left or right", true),
+                ("amount", "how many notches, 1 to 50 (3 when left out)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: screen::scroll,
+            plan: Some(screen::scroll_plan),
+        },
+        Tool {
+            name: "type_text",
+            words: "Types text into whatever has the keyboard, as the person's keyboard would. Never a password or a card number. Changes this PC: it's written in What the helper changed, and typed text can't be undone.",
+            changes: true,
+            takes: &[("text", "the text to type", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::type_text,
+            plan: Some(screen::type_text_plan),
+        },
+        Tool {
+            name: "press_keys",
+            words: "Presses a key or a combination, like Enter, Esc, ctrl+s or alt+F4. Changes this PC: it's written in What the helper changed, and a key press can't be undone.",
+            changes: true,
+            takes: &[("keys", "the key, with any held keys before it joined by +: Enter, ctrl+s, ctrl+shift+t, alt+F4", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::press_keys,
+            plan: Some(screen::press_keys_plan),
+        },
+        Tool {
+            name: "window_do",
+            words: "Brings a window to the front, closes it, minimizes it, maximizes it or restores it, by its exact title from list_windows. Changes this PC: it's written in What the helper changed; a window is put back by hand.",
+            changes: true,
+            takes: &[("title", "the window's title, exactly as list_windows gives it", true), ("do", "front, close, minimize, maximize or restore", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::window_do,
+            plan: Some(screen::window_do_plan),
+        },
+        Tool {
+            name: "open_app",
+            words: "Opens an app on the person's desktop, the way the app menu would: by the name people see (Mod Manager), its menu entry (hearth-mods) or a program's name. Changes this PC: it's written in What the helper changed; an opened app is closed by hand.",
+            changes: true,
+            takes: &[
+                ("app", "the app's name, like Mod Manager, hearth-mods or org.mozilla.firefox", true),
+                ("args", "anything to add after it, as typed in a terminal (like --game 377160 --page conversions)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: session::open_app,
+            plan: Some(session::open_app_plan),
+        },
+        Tool {
+            name: "write_file",
+            words: "Writes a whole text file on this PC as the person (a new file, or over an old one). Never where passwords, keys or sign-ins are kept. Changes this PC: it's written in What the helper changed, the file as it was is kept, and Undo puts it back exactly.",
+            changes: true,
+            takes: &[
+                ("path", "the file's full path (/… or ~/…)", true),
+                ("content", "the whole file's new text", true),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: files::write_file,
+            plan: Some(files::write_file_plan),
         },
     ]
 }
@@ -113,6 +290,10 @@ pub fn make_change(name: &str, args: &Value, ai: &str) -> Result<Value, String> 
     let plan = tool.plan.ok_or_else(|| format!("\"{name}\" only looks; it has nothing to change"))?;
     if !gate::changes_allowed() {
         return Err(gate::HOW_TO_ALLOW.to_string());
+    }
+    // a yes/no of Hearth's own or the admin password window is up: only the person answers it
+    if matches!(name, "click" | "scroll" | "type_text" | "press_keys" | "window_do") && ask::open() {
+        return Err(ask::ONLY_THE_PERSON.to_string());
     }
     let plan = plan(args)?;
     let asked = args.get("why").and_then(Value::as_str).unwrap_or("").to_string();
@@ -170,7 +351,7 @@ pub fn listed() -> Value {
                 let mut props = serde_json::Map::new();
                 let mut must = Vec::new();
                 for (name, what, required) in t.takes {
-                    let kind = if matches!(*name, "lines" | "seconds") { "integer" } else { "string" };
+                    let kind = if matches!(*name, "lines" | "seconds" | "x" | "y" | "amount") { "integer" } else if matches!(*name, "background" | "double") { "boolean" } else { "string" };
                     props.insert(name.to_string(), serde_json::json!({"type": kind, "description": what}));
                     if *required {
                         must.push(Value::String(name.to_string()));
@@ -207,8 +388,8 @@ mod tests {
 
     #[test]
     fn the_looking_tools_change_nothing() {
-        // These five only read. A tool that changes something must say so (and goes through Ask first and the journal).
-        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log"] {
+        // These only read. A tool that changes something must say so (and goes through Ask first and the journal).
+        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status", "screenshot", "list_windows", "screens"] {
             let t = find(name).unwrap_or_else(|| panic!("{name} is gone"));
             assert!(!t.changes, "{name} is a looking tool");
         }
@@ -221,6 +402,27 @@ mod tests {
         for t in all().iter().filter(|t| !t.changes) {
             assert!(t.plan.is_none(), "{} only looks", t.name);
         }
+    }
+
+    #[test]
+    fn while_the_person_is_being_asked_the_helper_keeps_its_hands_off_the_screen() {
+        let home = std::env::temp_dir().join(format!("hearth-helper-hands-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::env::set_var("HOME", &home);
+        gate::allow_changes(true).unwrap();
+        let waiting = ask::mark(std::process::id());
+        for (name, args) in [
+            ("click", json!({"x": 10, "y": 10, "why": "press Yes"})),
+            ("type_text", json!({"text": "hunter2", "why": "x"})),
+            ("press_keys", json!({"keys": "Enter", "why": "x"})),
+            ("scroll", json!({"x": 1, "y": 1, "direction": "down", "why": "x"})),
+            ("window_do", json!({"title": "Hearth Helper is asking", "do": "close", "why": "x"})),
+        ] {
+            assert_eq!(make_change(name, &args, "Claude").unwrap_err(), ask::ONLY_THE_PERSON, "{name}");
+        }
+        assert_eq!(journal::list(&journal::file()), journal::Listed::Changes(vec![]), "nothing was pressed, so nothing is in the list");
+        std::fs::remove_file(waiting).unwrap();
     }
 
     #[test]
@@ -239,7 +441,8 @@ mod tests {
     #[test]
     fn the_looking_tools_answer_on_any_pc() {
         // No Steam, no log, no graphics card (a build machine): each still answers, saying what it found.
-        for t in all().into_iter().filter(|t| !t.changes) {
+        // (the ones that need to be told what to look at, like a folder's path, have their own tests)
+        for t in all().into_iter().filter(|t| !t.changes && !t.takes.iter().any(|(_, _, must)| *must)) {
             let r = (t.run)(&serde_json::json!({}));
             assert!(r.is_ok(), "{} failed with nothing to look at: {:?}", t.name, r.err());
         }

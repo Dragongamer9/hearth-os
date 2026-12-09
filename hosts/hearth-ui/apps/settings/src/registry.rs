@@ -50,7 +50,7 @@ pub const TABS: &[(&str, &str, &[&str])] = &[
     ("look", "Look", &["pers"]),
     ("accounts", "Accounts", &["accounts", "privacy"]),
     // Hearth's own sections (red flag 24), and the home server
-    ("hearth", "Hearth", &["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "help"]),
+    ("hearth", "Hearth", &["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "helper", "help"]),
     ("server", "Server", &["hs"]),
 ];
 
@@ -125,7 +125,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_category_and_page_is_there() {
-        assert_eq!(CATEGORIES.len(), 24);
+        assert_eq!(CATEGORIES.len(), 25);
         for c in CATEGORIES {
             assert!(page(c.2).is_some(), "{} has no landing page {}", c.0, c.2);
         }
@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn hearth_features_are_in_their_own_sections() {
         // Red flag 24 (the owner, Dec 3, 2026): nothing Hearth adds sits inside a standard Windows 11 section.
-        for id in ["memory", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "hearth-network", "g15", "cooler-screen", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
+        for id in ["memory", "couch-desk-away", "remote-desktop", "remote", "hs-tailscale", "hearth-network", "g15", "cooler-screen", "hearth-helper", "store", "claude", "steam", "startup-animation", "gameperf", "handheld", "controller", "player-count", "install"] {
             let p = page(id).unwrap_or_else(|| panic!("{id} isn't a page"));
             assert!(HEARTH_CATS.contains(&p.cat), "{id} is in {} (a standard section): it needs its own Hearth section", p.cat);
         }

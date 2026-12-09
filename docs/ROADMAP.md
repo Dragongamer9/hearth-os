@@ -164,6 +164,25 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   hearth-vnc (VeNCrypt, the portal's screen, ZRLE tiles, the virtual keyboard and mouse) rewritten in Rust for a
   faster screen, same settings file (remote-vnc.json) and the same rules (Tailscale or home only, lockout, your own
   Tailscale devices with no password). Ships as a Store part with the Python one kept as its fallback (red flag 2).
+- [ ] Hearth's own streaming host, in place of Sunshine (the owner, Dec 9, 2026: "Yes it needs to be replace, it needs to
+  be tied in close to our PC remote play"): the part on the PC being played. Captures the screen (Game Mode and Desktop
+  Mode), encodes on Nvidia, AMD and Intel, sends the sound, takes the controller, keyboard and mouse back in. Made
+  together with Hearth PC Remote Play as one thing: your own PCs paired by themselves through Hearth Link (no PIN, no
+  separate login or web page), the same quality choices and stats on both ends, Wake, and its steps in Hearth's log.
+  Everything that turns Sunshine on today moves to it: Use this PC from anywhere, Play together and streamed players,
+  the home server's and Game Mode's streaming. A Store part with a built-in fallback (red flags 2, 13, 14); Sunshine
+  stays as the fallback only until the owner has tried the new host on his PCs. Both go (the owner, Dec 9: "moonlight
+  and sunshine were getting rid of"): once the host and PC Remote Play do the job, Sunshine and Moonlight are taken
+  out of Hearth, and family and friends play through Hearth PC Remote Play instead of Moonlight ("Family and friends
+  with Moonlight", Play together, Join from Discord). Needs a design (what protocol, which encoders first, how a
+  family member or friend without Hearth joins) shown to the owner before building. Order (the owner, Dec 9: "order is
+  fine"): after the Hearth network move (it reaches PCs over the Hearth network).
+  From the owner's Dec 9 report (laptop couldn't pair with chris-hearth; hearth-workspace
+  `hearth/research/2026-12-09-remote-play-pairing-empty-answer`), the host must: trust a device because Hearth Link
+  says it's the person's (no PIN step at all); know each device by one fixed name (its "Hearth <8 hex>" key) so it's
+  never let in twice; stream the screen Hearth's own screen settings name (Sunshine had none set and wouldn't have
+  picked the TV); take setting changes without a restart; never hold a request open waiting on a second step; and say
+  on the playing device which step failed (reaching the PC, the trust step, starting the stream).
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.

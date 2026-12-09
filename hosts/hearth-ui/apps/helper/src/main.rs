@@ -6,11 +6,13 @@
 //!   hearth-helper changes               what the helper changed, newest first, as JSON
 //!   hearth-helper connector             the connector an AI app on this PC starts (connector.rs)
 //!   hearth-helper allow on|off          may the helper change this PC? (off until you turn it on)
+//!   hearth-helper admin-without-asking on|off   admin commands with no window on the PC (turned on at the PC, once)
 //!   hearth-helper undo ID               takes one change back (the id is in `changes`)
 //!   hearth-helper setup-claude [off|status]   lets the Claude app and Claude Code here use these tools (or stops)
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
+mod ask;
 mod window;
 
 use hearth_helper::{claude_setup, connector, journal, tools};
@@ -26,6 +28,11 @@ fn main() {
             }
             return;
         }
+        // Hearth's own yes/no, opened by a tool that must ask the person first (tools::ask). Its exit code is the answer.
+        Some("ask") => {
+            let Some(file) = args.get(1) else { fail("hearth-helper ask is opened by the helper itself, with a question") };
+            ask::run(std::path::Path::new(file));
+        }
         Some("tools") => tools::listed(),
         Some("run") => {
             let Some(name) = args.get(1) else { fail("say which tool: hearth-helper run NAME [JSON]") };
@@ -38,6 +45,8 @@ fn main() {
                 },
             };
             let done = if tool.changes { tools::make_change(name, &given, "you, from the command line") } else { (tool.run)(&given) };
+            // a click's or scroll's pointer is let go before this one-off command ends
+            tools::screen::finish();
             match done {
                 Ok(v) => v,
                 Err(e) => fail(&e),
@@ -59,6 +68,14 @@ fn main() {
             },
             _ => json!({"changes_allowed": tools::gate::changes_allowed(), "how": "hearth-helper allow on | off"}),
         },
+        // Admin commands with no window on the PC (off until turned on here, at the PC, once).
+        Some("admin-without-asking") => match args.get(1).map(String::as_str) {
+            Some(w @ ("on" | "off")) => match tools::command::set_without_asking(w == "on") {
+                Ok(v) => v,
+                Err(e) => fail(&e),
+            },
+            _ => json!({"admin_without_asking": tools::command::without_asking(), "how": "hearth-helper admin-without-asking on | off"}),
+        },
         Some("undo") => {
             let Some(id) = args.get(1) else { fail("say which change: hearth-helper undo ID (hearth-helper changes lists them)") };
             match tools::undo(id) {
@@ -76,7 +93,7 @@ fn main() {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | setup-claude [off|status] | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }

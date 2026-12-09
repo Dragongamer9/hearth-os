@@ -1565,6 +1565,66 @@ var ENTRIES = [
 "i": "back"
 },
 {
+"t": "Asking Hearth Helper…",
+"p": "hearth-helper",
+"i": "help"
+},
+{
+"t": "Hearth Helper isn't on this PC",
+"p": "hearth-helper",
+"d": "Ask why something isn't working. The helper looks, fixes it and tries it again, and asks you first. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Ask why something isn't working",
+"p": "hearth-helper",
+"d": "The helper looks, fixes it and tries it again. You pick which AI does the thinking.",
+"i": "info"
+},
+{
+"t": "Let the helper change this PC",
+"p": "hearth-helper",
+"i": "gear"
+},
+{
+"t": "Claude",
+"p": "hearth-helper",
+"d": "The helper didn't say whether the Claude app is here",
+"i": "user"
+},
+{
+"t": "Claude isn't on this PC",
+"p": "hearth-helper",
+"d": "Install the Claude app or Claude Code, then come back here",
+"i": "link"
+},
+{
+"t": "Before it changes anything",
+"p": "hearth-helper",
+"i": "shield"
+},
+{
+"t": "How much of this PC it may use",
+"p": "hearth-helper",
+"d": "The whole PC: every app, setting, file and the terminal, with the screen, mouse and keyboard",
+"i": "display"
+},
+{
+"t": "Admin changes without the password",
+"p": "hearth-helper",
+"i": "power"
+},
+{
+"t": "What the helper changed",
+"p": "hearth-helper",
+"i": "list"
+},
+{
+"t": "That didn't happen",
+"p": "hearth-helper",
+"i": "info"
+},
+{
 "t": "Turning on the Hearth network",
 "p": "hearth-network",
 "d": "Three steps, about ten seconds. Nothing restarts",
