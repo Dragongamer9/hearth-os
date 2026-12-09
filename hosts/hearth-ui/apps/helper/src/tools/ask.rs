@@ -1,4 +1,6 @@
-//! Asking the person, on the PC itself: a yes/no window of Hearth's own (`hearth-helper ask`, the bin's ask.rs) that
+//! Asking the person before the few things that are always asked about. By default in the AI's own chat
+//! ([`ask_in_chat`]: the owner, Dec 9, 2026, "Should ask me inside Claude not on the PC"); with "ask": "pc" in
+//! helper.json, on the PC itself: a yes/no window of Hearth's own (`hearth-helper ask`, the bin's ask.rs) that
 //! shows exactly what is about to be run. It is the one guard the owner kept when the helper's other limits came off
 //! (Dec 8, 2026): anything that touches how this PC starts (the boot menu, the kernel, the system image), can wipe a
 //! disk, or would delete the whole home folder or the system is only run after a Yes here. The AI can't answer it:
@@ -59,6 +61,62 @@ pub fn mark(pid: u32) -> PathBuf {
     let f = d.join(format!("{pid}.waiting"));
     let _ = std::fs::write(&f, pid.to_string());
     f
+}
+
+// ------------------------------------------------------------------ asking in the chat
+
+/// Where the yes/no is asked: in the AI's own chat (the owner, Dec 9, 2026: "Should ask me inside Claude not on the
+/// PC": he may be on his phone, away from the PC), or in Hearth's own window on the PC ("ask": "pc" in helper.json).
+pub fn on_pc() -> bool {
+    use hearth_ui::settings_file as sf;
+    match sf::read(&super::gate::file()) {
+        sf::Read::Ok(m) | sf::Read::Restored(m) => m.get("ask").and_then(serde_json::Value::as_str) == Some("pc"),
+        sf::Read::Missing | sf::Read::Unreadable => false,
+    }
+}
+
+/// How long a yes asked for in the chat stays good.
+pub const CODE_FOR: u64 = 600;
+
+fn code_file() -> PathBuf {
+    hearth_ui::paths::home().join(".local/state/nimbus/helper/confirm.json")
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Six digits nobody can guess ahead (from the system's random source).
+fn new_code() -> String {
+    use std::io::Read;
+    let mut b = [0u8; 4];
+    let ok = std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).is_ok();
+    let n = if ok { u32::from_le_bytes(b) } else { (now() as u32).wrapping_mul(2654435761) ^ std::process::id() };
+    format!("{:06}", n % 1_000_000)
+}
+
+/// Is `code` the one handed out for exactly this (what = the command, as admin or not)? `take`: use it up.
+pub fn code_ok(what: &str, code: &str, take: bool) -> bool {
+    let f = code_file();
+    let Some(v) = std::fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return false };
+    let good = !code.trim().is_empty() && v["code"].as_str() == Some(code.trim()) && v["what"].as_str() == Some(what) && now().saturating_sub(v["at"].as_u64().unwrap_or(0)) <= CODE_FOR;
+    if good && take {
+        let _ = std::fs::remove_file(&f);
+    }
+    good
+}
+
+/// A new code for exactly this, replacing any other; and what the AI is told to do with it. Nothing was run.
+pub fn ask_in_chat(why: &str, what: &str, detail: &str) -> String {
+    let code = new_code();
+    let f = code_file();
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if std::fs::write(&f, json!({"code": code, "what": what, "at": now()}).to_string()).is_err() {
+        return format!("{why} It needs the person's yes first, and that couldn't be set up here, so nothing was run.");
+    }
+    format!("{why} Nothing was run. Ask the person in this chat first: show them this exact command and what it does, and wait for their own yes or no:\n{detail}\nOnly if they answer yes, call this tool again with the same command and confirm = \"{code}\" (good for 10 minutes, once). If they say no, or don't answer, leave it.")
 }
 
 #[cfg(test)]
@@ -130,5 +188,28 @@ mod tests {
         std::fs::write(dir().join("999999999.waiting"), "999999999").unwrap();
         assert!(!open());
         assert!(!dir().join("999999999.waiting").exists());
+    }
+
+    #[test]
+    fn a_yes_in_the_chat_is_for_one_exact_command_once_and_not_for_long() {
+        let home = std::env::temp_dir().join(format!("hearth-helper-code-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::env::set_var("HOME", &home);
+        assert!(!on_pc(), "asked in the chat unless the PC was chosen");
+        let said = ask_in_chat("This changes how the PC starts.", "user:update-grub", "update-grub");
+        assert!(said.contains("Nothing was run") && said.contains("update-grub") && said.contains("confirm = \""));
+        let code = said.split("confirm = \"").nth(1).unwrap()[..6].to_string();
+        assert!(code.chars().all(|c| c.is_ascii_digit()));
+        assert!(!code_ok("user:update-grub", "", false));
+        assert!(!code_ok("user:update-grub", "000000x", false));
+        assert!(!code_ok("user:rm -rf ~", &code, false), "the yes was for another command");
+        assert!(!code_ok("admin:update-grub", &code, false), "the yes was for running it as the person, not as admin");
+        assert!(code_ok("user:update-grub", &code, false), "looking doesn't use it up");
+        assert!(code_ok("user:update-grub", &code, true));
+        assert!(!code_ok("user:update-grub", &code, false), "one yes, one run");
+        // an old yes is no yes
+        std::fs::write(code_file(), json!({"code": "123456", "what": "user:x", "at": now() - CODE_FOR - 5}).to_string()).unwrap();
+        assert!(!code_ok("user:x", "123456", false));
     }
 }

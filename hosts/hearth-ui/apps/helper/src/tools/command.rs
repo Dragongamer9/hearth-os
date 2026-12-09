@@ -77,35 +77,59 @@ pub fn guard(command: &str, admin: bool) -> Guard {
     Guard::Free
 }
 
-/// Asks the person on the PC when the guard says so. Ok(()) to go on.
-fn pass(command: &str, admin: bool) -> Result<(), String> {
-    match guard(command, admin) {
-        Guard::Free => Ok(()),
-        Guard::Other(why) => Err(why.to_string()),
-        Guard::AskFirst(why) => match super::ask::person(why, command, &std::env::var("HEARTH_HELPER_AI").unwrap_or_else(|_| "An AI".into()))? {
-            true => Ok(()),
-            false => Err("The person said No on the PC, so nothing was run.".into()),
-        },
+fn asked_for(command: &str, admin: bool) -> String {
+    format!("{}:{command}", if admin { "admin" } else { "user" })
+}
+
+fn confirm_of(args: &Value) -> String {
+    match args.get("confirm") {
+        Some(Value::String(c)) => c.trim().to_string(),
+        Some(Value::Number(n)) => format!("{:06}", n.as_u64().unwrap_or(0)),
+        _ => String::new(),
     }
 }
 
-fn plan_words(command: &str, admin: bool) -> Result<String, String> {
+/// The asking, when the guard says so. Ok(()) to go on. In the chat (the default): the person's yes comes back as
+/// the code this tool handed out for exactly this command, used up here. On the PC: Hearth's own window.
+fn pass(command: &str, admin: bool, args: &Value) -> Result<(), String> {
+    match guard(command, admin) {
+        Guard::Free => Ok(()),
+        Guard::Other(why) => Err(why.to_string()),
+        Guard::AskFirst(why) if super::ask::on_pc() => match super::ask::person(why, command, &std::env::var("HEARTH_HELPER_AI").unwrap_or_else(|_| "An AI".into()))? {
+            true => Ok(()),
+            false => Err("The person said No on the PC, so nothing was run.".into()),
+        },
+        Guard::AskFirst(why) => {
+            if super::ask::code_ok(&asked_for(command, admin), &confirm_of(args), true) { Ok(()) } else { Err(super::ask::ask_in_chat(why, &asked_for(command, admin), command)) }
+        }
+    }
+}
+
+/// What the list will say, worked out before anything runs. A command that must be asked about in the chat and
+/// hasn't been yet stops here with what to ask, so nothing is written down for a command that never ran.
+fn plan_words(command: &str, admin: bool, args: &Value) -> Result<String, String> {
     let lead = if admin { "Ran a command as admin" } else { "Ran a command" };
     match guard(command, admin) {
         Guard::Free => Ok(format!("{lead}: {command}")),
         Guard::Other(why) => Err(why.to_string()),
-        Guard::AskFirst(why) => Ok(format!("{lead}, after asking you on the PC ({}): {command}", why.trim_end_matches('.'))),
+        Guard::AskFirst(why) if super::ask::on_pc() => Ok(format!("{lead}, after asking you on the PC ({}): {command}", why.trim_end_matches('.'))),
+        Guard::AskFirst(why) => {
+            if !super::ask::code_ok(&asked_for(command, admin), &confirm_of(args), false) {
+                return Err(super::ask::ask_in_chat(why, &asked_for(command, admin), command));
+            }
+            Ok(format!("{lead}, after you said yes in the chat ({}): {command}", why.trim_end_matches('.')))
+        }
     }
 }
 
 pub fn run_command_plan(args: &Value) -> Result<Plan, String> {
     let (command, _) = given(args, 30)?;
-    Ok(Plan { what: plan_words(command, false)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
+    Ok(Plan { what: plan_words(command, false, args)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
 }
 
 pub fn admin_command_plan(args: &Value) -> Result<Plan, String> {
     let (command, _) = given(args, 120)?;
-    Ok(Plan { what: plan_words(command, true)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
+    Ok(Plan { what: plan_words(command, true, args)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
 }
 
 fn end_of(path: &std::path::Path) -> String {
@@ -165,7 +189,7 @@ fn run_and_wait(mut c: Command, seconds: u64, waiting_on_person: bool) -> Result
 
 pub fn run_command(args: &Value) -> Result<Value, String> {
     let (command, seconds) = given(args, 30)?;
-    pass(command, false)?;
+    pass(command, false, args)?;
     if in_background(args) {
         return start_job(command);
     }
@@ -198,7 +222,7 @@ pub fn not_let_in(exit: Option<i32>, errors: &str) -> Option<&'static str> {
 /// the person types it there, and neither the helper nor the AI ever sees it.
 pub fn admin_command(args: &Value) -> Result<Value, String> {
     let (command, seconds) = given(args, 120)?;
-    pass(command, true)?;
+    pass(command, true, args)?;
     let pkexec = ["/usr/bin/pkexec", "/bin/pkexec"].into_iter().find(|p| std::path::Path::new(p).is_file()).ok_or_else(|| "pkexec isn't on this PC, so the admin password can't be asked for. Nothing was run.".to_string())?;
     let mut c = Command::new(pkexec);
     c.arg("/bin/sh").arg("-c").arg(command).current_dir("/").envs(super::session::env());
@@ -450,6 +474,29 @@ mod tests {
             assert_eq!(guard(command, false), Guard::Free, "{command}");
         }
         assert_eq!(guard("sudo apt install mangohud", true), Guard::Free, "inside an admin command sudo is only pointless");
+        // asked in the chat (the owner, Dec 9, 2026: "Should ask me inside Claude not on the PC"): the first call runs
+        // nothing, writes nothing down, and says what to ask; the person's yes comes back as the code, once
+        let chat = json!({"command": "echo gone > chat.txt; : rm -rf ~", "why": "x"});
+        let said = tools::make_change("run_command", &chat, "Claude").unwrap_err();
+        assert!(said.contains("Ask the person in this chat first") && said.contains("echo gone > chat.txt"), "{said}");
+        assert!(!home.join("chat.txt").exists());
+        assert_eq!(journal::list(&journal::file()), journal::Listed::Changes(vec![]), "asking isn't running: nothing in the list");
+        let code = said.split("confirm = \"").nth(1).unwrap()[..6].to_string();
+        let wrong = json!({"command": "echo gone > chat.txt; : rm -rf ~", "confirm": "nope", "why": "x"});
+        assert!(tools::make_change("run_command", &wrong, "Claude").unwrap_err().contains("Ask the person"));
+        // (a wrong code hands out a new one, so the first is no good any more: ask again)
+        let said = tools::make_change("run_command", &chat, "Claude").unwrap_err();
+        let _ = code;
+        let code = said.split("confirm = \"").nth(1).unwrap()[..6].to_string();
+        let yes = json!({"command": "echo gone > chat.txt; : rm -rf ~", "confirm": code, "why": "x"});
+        tools::make_change("run_command", &yes, "Claude").unwrap();
+        assert!(home.join("chat.txt").exists());
+        assert!(tools::make_change("run_command", &yes, "Claude").unwrap_err().contains("Ask the person"), "one yes, one run");
+        let journal::Listed::Changes(list) = journal::list(&journal::file()) else { panic!("unreadable") };
+        assert_eq!(list.len(), 1);
+        assert!(list[0].what.starts_with("Ran a command, after you said yes in the chat (This would delete your whole home folder or the system): echo gone"), "{}", list[0].what);
+        // the PC's own window instead, for someone who chose it ("ask": "pc")
+        hearth_ui::settings_file::update_json(&gate::file(), |m| { m.insert("ask".into(), json!("pc")); }).unwrap();
         // nobody to ask: nothing runs, and the list says it didn't happen
         *crate::tools::ask::TEST_ANSWER.lock().unwrap() = None;
         let risky = json!({"command": "echo gone > wiped.txt; : rm -rf ~", "why": "x"});
@@ -465,7 +512,7 @@ mod tests {
         assert!(home.join("wiped.txt").exists());
         *crate::tools::ask::TEST_ANSWER.lock().unwrap() = None;
         let journal::Listed::Changes(list) = journal::list(&journal::file()) else { panic!("unreadable") };
-        assert_eq!(list.len(), 3);
+        assert_eq!(list.len(), 4);
         assert!(list[0].what.starts_with("Ran a command, after asking you on the PC (This would delete your whole home folder or the system): echo gone"), "{}", list[0].what);
         assert!(list[1].what.contains("didn't happen") && list[2].what.contains("didn't happen"), "{} / {}", list[1].what, list[2].what);
         for (args, has) in [(json!({"why": "x"}), "\"command\" is missing"), (json!({"command": "ls", "seconds": 0, "why": "x"}), "1 to 3600"), (json!({"command": "ls", "seconds": 4000, "why": "x"}), "1 to 3600")] {

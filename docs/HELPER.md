@@ -31,6 +31,11 @@ through hearth-admin with the admin password, once per job.
    partitions, or would delete the whole home folder or the system opens Hearth's own yes/no on the PC
    (`hearth-helper ask`, `tools/ask.rs`, the bin's `ask.rs`); only its Yes button runs it, no desktop to ask on is
    a No, and while it or the password window is up the click, typing, key and window tools refuse.
+   The owner, Dec 9: "Should ask me inside Claude not on the PC" (he may be on his phone). So by default that yes
+   is asked in the AI's own chat: the tool runs nothing, tells the AI to show the person the exact command, and
+   hands out a six-digit code good for that one command, once, for 10 minutes; the command runs when the tool is
+   called again with it (`ask::ask_in_chat`, `code_ok`). The PC's window is kept for `"ask": "pc"` in helper.json.
+   Admin commands still need the password typed on the PC: a password never goes through an AI.
    Screen tools (`tools/screen.rs`, Desktop Mode): `screenshot` (grim; shown no bigger than 1568 px on its long
    side, and sent to the AI as a picture), `list_windows` and `window_do` (Mantel's own window list), `click` and
    `scroll` (a virtual pointer through /dev/uinput; x and y are places in the last screenshot), `type_text` and

@@ -129,12 +129,13 @@ pub fn all() -> Vec<Tool> {
         },
         Tool {
             name: "run_command",
-            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Admin goes through admin_command and restarting through power; what touches how the PC starts or a disk's partitions is shown to the person on the PC first, yes or no. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Admin goes through admin_command and restarting through power; what touches how the PC starts or a disk's partitions is asked about first: this tool says what to ask the person in the chat, and runs only after their yes. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
             changes: true,
             takes: &[
                 ("command", "the command, as typed in a terminal", true),
                 ("seconds", "how long it may run before it's stopped, 1 to 3600 (30 when left out)", false),
                 ("background", "true for what takes longer: it starts, gives a job id at once and keeps running (job_status, job_stop)", false),
+                ("confirm", "only after this tool asked for the person's yes: the code it gave, once they have said yes in the chat", false),
                 ("why", "what the person asked for, in their own words", true),
             ],
             run: command::run_command,
@@ -142,11 +143,12 @@ pub fn all() -> Vec<Tool> {
         },
         Tool {
             name: "admin_command",
-            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Hearth's own password window asks the person for the admin password; the AI never sees it and must never ask for it. What touches how the PC starts or a disk's partitions is also shown to the person first, yes or no. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Hearth's own password window asks the person for the admin password; the AI never sees it and must never ask for it. What touches how the PC starts or a disk's partitions is also asked about first in the chat. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
             changes: true,
             takes: &[
                 ("command", "the command, as typed in a root terminal (no sudo in front)", true),
                 ("seconds", "how long it may run, password typing included, 1 to 3600 (120 when left out)", false),
+                ("confirm", "only after this tool asked for the person's yes: the code it gave, once they have said yes in the chat", false),
                 ("why", "what the person asked for, in their own words", true),
             ],
             run: command::admin_command,

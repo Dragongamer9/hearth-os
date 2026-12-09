@@ -210,7 +210,7 @@ fn never_card(a: &App) -> E<'_, Msg> {
     let mut c: Column<'_, Msg> = Column::new().spacing(5.0);
     c = c.push(k::h2(&p, "What the helper asks you first, and what it never does"));
     for s in [
-        "Anything that changes how this PC starts (the boot menu, the kernel, the system image) or a disk's partitions, or would delete your whole home folder: Hearth shows you exactly what on this PC first, and only a Yes from you runs it.",
+        "Anything that changes how this PC starts (the boot menu, the kernel, the system image) or a disk's partitions, or would delete your whole home folder: the AI has to show you exactly what in its chat first, and it runs only after your yes.",
         "Admin changes: Hearth's own password window asks you. The AI never sees your password, and can't click or type while you're being asked.",
         "Restart, shut down, sign out and sleep: written down below first, with five seconds' notice.",
         "It never reads or writes where passwords, keys and sign-ins are kept.",
