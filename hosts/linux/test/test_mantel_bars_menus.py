@@ -190,6 +190,11 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # pick where the clock goes; moving a block starts from what's shown.
         self.assertEqual(bar['items'], {'hidden': ['desktops']})
         self.assertEqual(bar['clock'], 'end')
+        # each app its own rounded tile with an ember line under the open ones, only where the look asks
+        self.assertIs(bar['tiles'], True)
+        ts = read('TaskStrip.qml')
+        self.assertIn('readonly property bool tiles: Theme.lookBar.tiles === true', ts)
+        self.assertIn('color: btn.active || tiles ? Theme.accent : Theme.muted', ts)
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))

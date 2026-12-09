@@ -69,6 +69,12 @@ class HearthTheme(unittest.TestCase):
             self.assertIn('Name=Hearth Live', (out / 'Hearth.colors').read_text())
             self.assertEqual(json.loads((out / 'labwc.json').read_text()), {'cornerRadius': 4, 'font': 'Inter'})
 
+    def test_mantel_refreshed_windows_have_rounder_corners(self):
+        # docs/mockups/mantel-glass board 10: "corners are rounder" (18 against the usual 10)
+        with tempfile.TemporaryDirectory() as d:
+            env, out = run_theme(d, {'look': 'mantel', 'mode': 'dark', 'accent': ''})
+            self.assertEqual(json.loads((out / 'labwc.json').read_text())['cornerRadius'], 18)
+
     def test_light_mode_and_custom_accent(self):
         with tempfile.TemporaryDirectory() as d:
             env, out = run_theme(d, {'look': 'hearth', 'mode': 'light', 'accent': '#9b7bff'})

@@ -293,8 +293,12 @@ Item {
         implicitHeight: strip.side
         Rectangle {
             anchors.fill: parent
-            radius: Theme.r(10)
-            color: area.containsMouse ? Theme.panel3 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
+            // Mantel refreshed (board 10; the look's "bar": {tiles: true}): each app is its own rounded tile.
+            readonly property bool tiles: Theme.lookBar.tiles === true
+            radius: Theme.r(tiles ? 13 : 10)
+            color: area.containsMouse ? Theme.panel3 : tiles ? Theme.panel2 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
+            border.width: tiles ? 1 : 0
+            border.color: Theme.line
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
         Rectangle {
@@ -307,13 +311,14 @@ Item {
         }
         Rectangle {   // running mark, on the bar's outer side (a dock's dot): long and lit for the window in front
             visible: btn.active || btn.running
-            readonly property int len: btn.active ? 16 : btn.count > 1 ? 9 : 5
+            readonly property bool tiles: Theme.lookBar.tiles === true   // board 10: an ember line under the open ones
+            readonly property int len: tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
             width: strip.vertical ? 3 : len
             height: strip.vertical ? len : 3
             radius: 1.5
             x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - 3) : (parent.width - width) / 2
             y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - 3)
-            color: btn.active ? Theme.accent : Theme.muted
+            color: btn.active || tiles ? Theme.accent : Theme.muted
         }
         MouseArea {
             id: area
