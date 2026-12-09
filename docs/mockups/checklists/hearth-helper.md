@@ -2,7 +2,7 @@
 
 The owner, Dec 7: AI built in that can see why a game isn't working, edit and run things to get it working, and make a
 note so an update can be pushed; the person picks their AI; Claude through the Claude app on the PC; an AI able to use
-the PC itself; then "looks good"; then "it needs to be able to conrtoll the entrie system" (boards 1 and 7 changed Dec 7). Sources: hearth-workspace `hearth/mockups/2026-12-07-hearth-helper`. "Hearth
+the PC itself; then "looks good"; then "it needs to be able to conrtoll the entrie system" (boards 1 and 7 changed Dec 7). Dec 9: "Should ask me inside Claude not on the Pc", "Everything it ask for permission for needs to be in the Claude app, my PCs don't use passwords so I can do admin work lol": board 1's two rows changed and boards 3, 5, 7 reworded to match; the owner, Dec 9: "Do it looks good and get it pushed soon". Sources: hearth-workspace `hearth/mockups/2026-12-07-hearth-helper`. "Hearth
 Helper" is a working name. A Hearth Store app people Get (red flag 15), with its own section in Settings (red flag 24).
 
 Mockups: hearth-helper/helper-1-choose.png, hearth-helper/helper-2-look.png, hearth-helper/helper-3-fix.png, hearth-helper/helper-4-done.png, hearth-helper/helper-5-changes.png, hearth-helper/helper-6-claude.png, hearth-helper/helper-7-using.png
@@ -15,9 +15,9 @@ Release: next
 - [ ] Choose your AI: ChatGPT (Paste a key; Sign in shown disabled with why)
 - [ ] Choose your AI: Ithil on another PC of yours over Hearth Link (Connected; Use this)
 - [ ] Choose your AI: Another AI (Add: a key or an address)
-- [ ] Before it changes anything: Ask me first (a drop-down)
+- [ ] Before it changes anything: In the Claude app (a drop-down): it asks in the chat you're in and waits; nothing pops up on the PC
 - [ ] How much of this PC it may use: The whole PC (every app, setting, file and the terminal, with the screen, mouse and keyboard) (a drop-down)
-- [ ] Admin changes: once per job, the person types the password and the helper never sees it; changes to how the PC starts are shown first (a drop-down)
+- [ ] Admin changes without the password (a switch, off by default): off, the PC asks for the admin password each time; on, the helper runs admin commands after your yes in the Claude app, and the row says anything else running as you can then do the same
 - [ ] Send fix notes to Hearth (a switch), never files, keys or passwords
 - [ ] What the helper changed: the count, opens board 5
 
