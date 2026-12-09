@@ -382,6 +382,38 @@ def put(db, old, path, name, parent, isdir, st, contents):
     return 'added'
 
 
+def shown(path):
+    """A path for the log, whatever bytes its name holds."""
+    return ascii(path)[1:-1][:400]
+
+
+_said = set()
+
+
+def note_once(key, line):
+    """One line in the service's log (the journal), once per run for each thing."""
+    if key in _said or len(_said) > 2000:
+        return
+    _said.add(key)
+    print('hearth-search: ' + line, file=sys.stderr, flush=True)
+
+
+def safe_put(db, old, path, name, parent, isdir, st, contents):
+    """put(), but nothing about one file or folder ever stops the index (the owner's PC, Dec 8, 2026: one name that
+    wasn't UTF-8 crashed the service three times and search went stale with no word). What went wrong is logged
+    with the path, once, and the walk carries on."""
+    try:
+        r = put(db, old, path, name, parent, isdir, st, contents)
+    except sqlite3.DatabaseError:
+        raise                                   # the database itself: guarded() deals with it
+    except Exception as e:                      # noqa: BLE001
+        note_once(path, 'left out %s (%s: %s)' % (shown(path), type(e).__name__, str(e)[:200]))
+        return 'skipped'
+    if r == 'skipped':
+        note_once(path, "left out %s (its name isn't UTF-8, so the index can't hold it)" % shown(path))
+    return r
+
+
 def unchanged(old, st, isdir, contents):
     return old and abs(old[0] - st.st_mtime) < 0.001 and (old[2] == 1 or not (contents and not isdir))
 
@@ -438,19 +470,23 @@ def update_dirs(dirs, db_path=DB, pr=None):
                 here.add(e.path)
                 old = known.get(e.path)
                 if not unchanged(old, st, isdir, contents):
-                    r = put(db, old, e.path, e.name, d, isdir, st, contents)
+                    r = safe_put(db, old, e.path, e.name, d, isdir, st, contents)
                     added += r == 'added'
                     changed += r == 'changed'
                 if isdir and not old:
                     skipped = set()
                     for path, name, parent, sub_isdir, sst in walk(e.path, skip, skipped):
+                        if not utf8_ok(path):
+                            note_once(path, "left out %s (its name isn't UTF-8, so the index can't hold it)" % shown(path))
+                            continue
                         o2 = db.execute('SELECT mtime, id, read FROM files WHERE path=?', (path,)).fetchone()
                         if not unchanged(o2, sst, sub_isdir, contents):
-                            r = put(db, o2, path, name, parent, sub_isdir, sst, contents)
+                            r = safe_put(db, o2, path, name, parent, sub_isdir, sst, contents)
                             added += r == 'added'
                             changed += r == 'changed'
                     for sp in skipped:
-                        db.execute('INSERT OR IGNORE INTO unindexed(path) VALUES (?)', (sp,))
+                        if utf8_ok(sp):
+                            db.execute('INSERT OR IGNORE INTO unindexed(path) VALUES (?)', (sp,))
             for path in set(known) - here:
                 removed += drop_tree(db, path)
         db.commit()
@@ -483,7 +519,7 @@ def index(full=False, db_path=DB, pr=None, stop=None, budget=None):
             seen.add(path)
             old = known.get(path)
             if full or not unchanged(old, st, isdir, contents):
-                res = put(db, old, path, name, parent, isdir, st, contents)
+                res = safe_put(db, old, path, name, parent, isdir, st, contents)
                 added += res == 'added'
                 changed += res == 'changed'
             if n % 500 == 0:
@@ -677,7 +713,94 @@ def status():
     return {'prefs': pr, 'files': files, 'bytes': size, 'lastPass': st.get('lastPass'), 'last': st.get('lastResult'),
             'complete': bool(st.get('complete')), 'paused': paused_why(pr), 'battery': on_battery(), 'fts5': fts5_ok(),
             'pdf': bool(shutil.which('pdftotext')), 'roots': [folder_label(r) for r in roots(pr)],
-            'running': running(), 'plugins': PLUGINS}
+            'running': running(), 'plugins': PLUGINS, 'service': service_state()}
+
+
+UNIT = 'hearth-search.service'
+BUILTIN_DIR = '/usr/share/nimbus/desktop/shell'
+LAUNCHER = os.path.join(DATA, 'nimbus', 'hearth-search-run')
+DROPIN = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'systemd', 'user', UNIT + '.d', '10-hearth-store.conf')
+
+
+def service_state(show=None):
+    """How the background service stands, asked of systemd now: {'state': 'running' | 'stopped' | 'failed' |
+    'unknown', 'why'}. 'failed' is when it crashed and systemd gave up starting it again."""
+    try:
+        text = show() if show else subprocess.run(['systemctl', '--user', 'show', '-p', 'ActiveState,Result,SubState', UNIT],
+                                                   capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {'state': 'unknown', 'why': ''}
+    kv = dict(l.split('=', 1) for l in text.splitlines() if '=' in l)
+    active, result = kv.get('ActiveState', ''), kv.get('Result', '')
+    if active == 'failed' or (active == 'inactive' and result not in ('', 'success', 'exec-condition')):
+        why = {'start-limit-hit': 'it stopped several times in a row, so it was no longer started again',
+               'exit-code': 'it stopped with an error', 'signal': 'it was stopped by the system', 'oom-kill': 'it ran out of memory',
+               'timeout': 'it took too long to start or stop'}.get(result, 'it stopped with an error')
+        return {'state': 'failed', 'why': why}
+    if active in ('active', 'activating', 'reloading'):
+        return {'state': 'running', 'why': ''}
+    return {'state': 'stopped' if active else 'unknown', 'why': ''}
+
+
+def launcher_text():
+    """A small script in your home folder that starts the hearth-search in use now: the Hearth Store's Mantel copy
+    when there's one that may be used (hearth-part, as Mantel itself starts), else the one built into Hearth OS. The
+    service was fixed on the built-in copy, so a fix that came with a Mantel update never reached it (the owner's PC,
+    Dec 8, 2026: the crash fixed on Dec 4 still stopped his index)."""
+    return ('#!/bin/sh\n'
+            '# Hearth: starts the hearth-search in use now (the Hearth Store\'s Mantel copy, or the one built into Hearth OS).\n'
+            '# The file index\'s service runs this. Made by hearth-search; made again whenever it differs.\n'
+            'd=%s\n'
+            'if [ -x /usr/libexec/hearth/hearth-part ]; then\n'
+            '  p=$(/usr/libexec/hearth/hearth-part path mantel "$d" 2>/dev/null) && [ -f "$p/hearth-search" ] && d="$p"\n'
+            'fi\n'
+            '[ -f "$d/hearth-search" ] || d=%s\n'
+            'exec /usr/bin/python3 "$d/hearth-search" "$@"\n') % (BUILTIN_DIR, shlex.quote(HERE))
+
+
+def dropin_text():
+    return ('# Hearth: the file index runs the hearth-search in use now (the Hearth Store\'s Mantel copy when there is one),\n'
+            '# through a launcher that falls back to the one built into Hearth OS. Made by hearth-search.\n'
+            '[Service]\n'
+            'ExecCondition=\n'
+            'ExecCondition=%s enabled\n'
+            'ExecStart=\n'
+            'ExecStart=%s watch\n') % (LAUNCHER, LAUNCHER)
+
+
+def ensure_newest(launcher=None, dropin=None):
+    """The launcher and the service's own add-on file, written (atomically) only when missing or different. True
+    when something was written (systemd must read its files again)."""
+    launcher, dropin = launcher or LAUNCHER, dropin or DROPIN
+    wrote = False
+    for path, want, mode in ((launcher, launcher_text(), 0o755), (dropin, dropin_text().replace(LAUNCHER, launcher), 0o644)):
+        try:
+            with open(path) as f:
+                same = f.read() == want
+        except OSError:
+            same = False
+        if not same or (mode == 0o755 and not os.access(path, os.X_OK)):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            sio.write_text(path, want, mode=mode)
+            wrote = True
+    return wrote
+
+
+def start():
+    """Starts the service the right way: on the newest hearth-search, and again even after systemd gave up on it."""
+    wrote = False
+    with contextlib.suppress(OSError):
+        wrote = ensure_newest()
+    def ctl(*a):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(['systemctl', '--user', *a], capture_output=True, timeout=15)
+    if wrote:
+        ctl('daemon-reload')
+        if service_state()['state'] == 'running':
+            ctl('restart', '--no-block', UNIT)       # it was running the old copy
+    ctl('reset-failed', UNIT)
+    ctl('start', '--no-block', UNIT)
+    return {'ok': True, 'service': service_state()}
 
 
 def running():
@@ -942,6 +1065,8 @@ def main(argv):
             out(unindexed_under(rest[0]))
         elif cmd == 'rebuild':
             out(rebuild())
+        elif cmd == 'start':
+            out(start())
         elif cmd == 'watch':
             return watch()
         elif cmd == 'enabled':

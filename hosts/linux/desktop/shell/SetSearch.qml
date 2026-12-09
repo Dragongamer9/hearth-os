@@ -46,7 +46,9 @@ SetPage {
     function set(changes, okText) {
         job.run(["prefs-set"], r => { page.load(); if (okText) page.say(okText); }, e => page.say(e, true), JSON.stringify(changes), "Saving…");
     }
-    function startService() { Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "hearth-search.service"]); }
+    // "start" (hearth-search): on the newest copy, and again even after it crashed and the system gave up on it.
+    function startService() { job.run(["start"], r => { page.load(); page.say("The file index is starting again"); }, e => page.say(e, true)); }
+    readonly property bool gaveUp: !!st && !!st.service && st.service.state === "failed" && st.paused !== "off"
     function when(ms) {
         if (!ms) return "never";
         const m = Math.round((Date.now() - ms) / 60000);
@@ -57,6 +59,7 @@ SetPage {
         if (!st) return "Checking…";
         if (!st.fts5) return "This system's SQLite has no full-text search, so files are found by looking through folders instead";
         if (st.paused === "off") return "Off: the menus and Files look through your folders when you search (slower)";
+        if (page.gaveUp) return "Stopped: the file index stopped working (" + st.service.why + "), so search only knows what it found before. Start again fixes it";
         if (st.running && !st.complete) return "Making the index… " + (st.files || 0) + " found so far";
         if (st.paused === "battery") return "Paused while on battery · " + st.files + " files and folders indexed";
         return st.files + " files and folders · " + size(st.bytes) + " · last looked " + when(st.lastPass);
@@ -73,6 +76,12 @@ SetPage {
             checked: !!page.pr && page.pr.indexing
             onToggled: v => { page.set({ indexing: v }, v ? "The index is on. It's made in the background at the lowest priority." : "The index is off. Searching still works, more slowly.");
                               if (v) page.startService(); }
+        }
+        SetRow {
+            visible: page.gaveUp
+            icon: "restart"; chevron: false; title: "Start the file index again"
+            sub: "It stopped working, so search only knows what it found before"
+            onActivated: page.startService()
         }
         SetSwitch {
             visible: !!page.pr && page.pr.indexing

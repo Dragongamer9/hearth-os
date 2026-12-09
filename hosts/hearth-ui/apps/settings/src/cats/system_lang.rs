@@ -653,6 +653,10 @@ fn search_hearth(a: &App) -> El<'_> {
     let line_ = if !vb(s, "fts5") && present(s, "fts5") { "This system's SQLite has no full-text search, so files are found by looking through folders instead".to_string() } else if vs(s, "paused") == "off" { "Off: the menus and Files look through your folders when you search (slower)".into() } else if vb(s, "running") && !vb(s, "complete") { format!("Making the index… {} found so far", vf(s, "files", 0.0)) } else { format!("{} files and folders · {}", vf(s, "files", 0.0), hearth_ui::ui::bytes(vf(s, "bytes", 0.0))) };
     c = c.push(head(&p, "File index"));
     c = c.push(srow(&p, G::Search, "Index my files", line_, sw(&p, on, set(json!({"indexing": !on}), if on { "The index is off. Searching still works, more slowly." } else { "The index is on. It's made in the background at the lowest priority." }))));
+    // The service crashed and the system gave up on it (the owner's PC, Dec 8, 2026: search went stale with no word).
+    if on && vs(at(s, "service"), "state") == "failed" {
+        c = c.push(act_row(&p, G::Info, "The file index stopped working", format!("It isn't running ({}), so search only knows what it found before.", vs(at(s, "service"), "why")), "Start again", Some(Msg::Exec(Ex::new(py("hearth-search", &["start"])).re("hsearch").ok("The file index is starting again").fail("Couldn't start it")))));
+    }
     if on {
         let ct = vb(pr, "contents");
         c = c.push(srow(&p, G::List, "Search inside documents", format!("Text files, OpenDocument, Word, Excel, PowerPoint{}: what's in them, not only their names. Kept on this device only.", if vb(s, "pdf") { " and PDFs" } else { "" }), sw(&p, ct, set(json!({"contents": !ct}), ""))));
