@@ -69,7 +69,11 @@ class PlanLook(unittest.TestCase):
     def test_every_mantel_look_is_known(self):
         pal = json.load(open(ROOT / 'hosts' / 'linux' / 'desktop' / 'theme' / 'palettes.json'))
         looks = {k for k, v in pal.items() if not k.startswith('_') and isinstance(v, dict) and v.get('dark')}
-        self.assertEqual(set(H.LOOK_NAMES), looks)
+        # Looks that came through the Hearth Store after the installer was made aren't offered while installing
+        # (the installer is part of the ISO: red flag 14); they're picked in Settings afterwards.
+        after_install = {'mantel'}
+        self.assertEqual(set(H.LOOK_NAMES), looks - after_install)
+        self.assertLessEqual(after_install, looks)
 
     def test_the_keys_mantel_reads(self):
         self.assertEqual(H.look_changes({'name': 'cabin', 'mode': 'dark'}), {'look': 'cabin', 'mode': 'dark'})

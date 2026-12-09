@@ -19,7 +19,7 @@ DESK = ROOT / 'hosts' / 'linux' / 'desktop'
 SHELL = DESK / 'shell'
 THEME = DESK / 'theme'
 PAL = json.loads((THEME / 'palettes.json').read_text())
-LOOKS = ['hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console']
+LOOKS = ['hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console', 'mantel']   # mantel: Mantel refreshed (docs/mockups/mantel-glass boards 10–12)
 TOKENS = ('bg', 'bg2', 'panel', 'panel2', 'panel3', 'line', 'text', 'muted', 'danger', 'ember', 'flame', 'ink')
 NEW_KEYS = {'barStyle': '""', 'dockMode': '""', 'deskClock': '""', 'panelGlass': '""', 'sunset': 'false',
             'sunsetLight': '"07:00"', 'sunsetDark': '"19:30"', 'accentFrom': '""', 'wallSwatches': '[]'}
@@ -83,7 +83,7 @@ class Looks(unittest.TestCase):
                 for k in TOKENS:
                     self.assertRegex(d[mode][k], r'^#[0-9a-f]{6}$', (look, mode, k))
                 self.assertTrue(0.4 < d[mode]['glass'] <= 1, (look, mode))
-        self.assertEqual(sorted(orders), list(range(1, 9)))
+        self.assertEqual(sorted(orders), list(range(1, len(LOOKS) + 1)))
 
     def test_the_two_old_looks_keep_what_they_had(self):
         # Existing users keep their look exactly: Hearth and Steam-style's colours, font and corners are unchanged.
