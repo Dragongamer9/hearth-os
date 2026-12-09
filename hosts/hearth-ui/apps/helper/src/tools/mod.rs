@@ -13,6 +13,7 @@ pub mod session;
 pub mod gate;
 pub mod look;
 pub mod power;
+pub mod report;
 
 use crate::journal::{self, Change, Outcome, Undo};
 use serde_json::{json, Value};
@@ -169,6 +170,21 @@ pub fn all() -> Vec<Tool> {
             takes: &[("do", "restart, shut_down, sign_out or sleep", true), ("why", "what the person asked for, in their own words", true)],
             run: power::power,
             plan: Some(power::power_plan),
+        },
+        Tool {
+            name: "report_bug",
+            words: "Sends a bug report to Hearth's developer, with Hearth's logs (personal details taken out, the same as Send logs), and gives back a code to tell the person. For a bug in Hearth itself that should be fixed for everyone, once it's understood. Changes this PC: it's written in What the helper changed, and a sent report can't be undone.",
+            changes: true,
+            takes: &[
+                ("app", "the app or part of Hearth the bug is in (Mod Manager, Hearth Store, Mantel...)", true),
+                ("happened", "what went wrong, with the exact error line and where it was seen", true),
+                ("steps", "how to make it happen again", false),
+                ("tried", "what was tried and what that did", false),
+                ("fix", "what would fix it, if known", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: report::report_bug,
+            plan: Some(report::report_bug_plan),
         },
         Tool {
             name: "job_stop",
