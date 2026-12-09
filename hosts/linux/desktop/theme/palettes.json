@@ -783,7 +783,7 @@
     "corner": 0,
     "windowCorner": 18,
     "wallpaper": "builtin:hearth-dusk",
-    "islandStyle": "shelf",
+    "islandStyle": "floating",
     "frame": "plain",
     "deskClock": false,
     "desc": "Calm dark surfaces, a floating bar, rounder corners",
