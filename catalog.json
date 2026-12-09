@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 143,
+  "serial": 144,
   "apps": [
     {
       "id": "command-center",
@@ -827,7 +827,20 @@
       "to": "#6d28d9",
       "kind": "builtin",
       "partId": "hearth-pad-host",
-      "group": "desktop"
+      "group": "desktop",
+      "part": {
+        "id": "hearth-pad-host",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-pad-host",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pad-host-1.18.1/hearth-pad-host-1.18.1.tar.gz",
+        "sha256": "0ab65552e4cecfc5735b691fc6bd406106ba8213cc6b51f7b2e417167cc40723",
+        "size": 6945428,
+        "notes": [
+          "First update of its own in the Hearth Store",
+          "The same app as in Hearth OS 1.18, with the fixes made since"
+        ]
+      }
     },
     {
       "id": "file-chooser",
