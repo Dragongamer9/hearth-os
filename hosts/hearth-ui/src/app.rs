@@ -218,6 +218,11 @@ fn configured() -> Option<String> {
     t.split_whitespace().next().map(|w| w.to_lowercase())
 }
 
+/// Whether there's a screen to open a window on: a Wayland or X display is named.
+pub fn display_named(wayland: Option<&str>, x: Option<&str>) -> bool {
+    wayland.is_some_and(|d| !d.trim().is_empty()) || x.is_some_and(|d| !d.trim().is_empty())
+}
+
 fn guard_mark(app_id: &str) -> Option<String> {
     let rt = std::env::var("XDG_RUNTIME_DIR").ok().filter(|s| !s.is_empty())?;
     Some(format!("{rt}/hearth-ui-gpu-starting-{}", app_id.replace('/', "_")))
@@ -255,6 +260,12 @@ fn start_watch(app_id: &str) {
     // (and warnings / errors from the graphics side), nothing else.
     let _ = log::set_boxed_logger(Box::new(GpuLog)).map(|_| log::set_max_level(log::LevelFilter::Info));
     let Some(mark) = guard_mark(app_id) else { return };
+    // No screen to open on (started from a shell with no display, a remote shell): the start will fail, and not
+    // because of the graphics card, so it leaves no mark (the owner's Dec 9 report: hearth-mods started that way
+    // drew with the CPU on its next start).
+    if !display_named(std::env::var("WAYLAND_DISPLAY").ok().as_deref(), std::env::var("DISPLAY").ok().as_deref()) {
+        return;
+    }
     let _ = std::fs::write(&mark, b"");
     // Closed normally within the 4 s: the mark goes too (a crash in the driver leaves it; so does a panic).
     let _ = MARK.set(mark.clone());
@@ -329,6 +340,16 @@ pub fn frame_tick() {
 #[cfg(test)]
 mod fit_tests {
     use super::*;
+
+    #[test]
+    fn a_start_with_no_screen_is_not_a_graphics_card_failure() {
+        // the owner's Dec 9 report: hearth-mods started from a shell with no display left its "starting" mark, so
+        // its next start drew with the CPU
+        assert!(!display_named(None, None));
+        assert!(!display_named(Some(""), Some("  ")));
+        assert!(display_named(Some("wayland-0"), None));
+        assert!(display_named(None, Some(":0")));
+    }
 
     #[test]
     fn windows_fit_every_scale() {
