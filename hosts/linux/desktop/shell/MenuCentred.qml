@@ -211,6 +211,7 @@ Item {
                     Item { Layout.fillWidth: true }
                     MenuHints { visible: st.width > 1100; model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
                     RoundButton { icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }
+                    RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }   // board 12
                     RoundButton { id: powerBtn; icon: "power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
                 }
             }
@@ -290,15 +291,20 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: 96
-        radius: Theme.r(10)
+        implicitHeight: st.refreshed ? 112 : 96
+        radius: Theme.r(st.refreshed ? 14 : 10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
         border.color: Theme.accent
         Column {
             anchors.centerIn: parent
             spacing: 8
-            AppIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
+            Rectangle {   // Mantel refreshed (board 12): each app's icon sits in its own rounded tile
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
+                color: st.refreshed ? Theme.panel2 : "transparent"; border.width: st.refreshed ? 1 : 0; border.color: Theme.line
+                AppIcon { anchors.centerIn: parent; size: st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
+            }
             Text { width: c.width - 10; horizontalAlignment: Text.AlignHCenter; text: c.entry ? c.entry.name : ""; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
         }
         MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: mouse => mouse.button === Qt.RightButton ? c.options() : c.picked() }

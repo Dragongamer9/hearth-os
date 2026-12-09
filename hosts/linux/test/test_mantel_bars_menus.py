@@ -217,6 +217,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # for something that isn't there)
         self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
         self.assertNotIn('and the web', c)
+        # the person with lock and power (Settings stays too); the lock button really locks
+        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }', c)
+        self.assertIn('lock: ["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "lock", "lock"]', read('Launcher.qml'))
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))
