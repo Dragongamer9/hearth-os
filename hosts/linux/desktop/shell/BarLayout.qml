@@ -24,7 +24,9 @@ Singleton {
     // false while bar.json can't be read (its last good copy is being put back): the desktop editor saves nothing then
     property bool readOk: true
     // the main bar's own settings, and its look key (a change builds the bar again: shell.qml)
-    readonly property var mainBar: T.barLook(raw.bar)
+    // The bar's own look: yours (bar.json's "bar") when you've set anything there, else the look's own (Theme.lookBar.own).
+    readonly property bool ownBar: !!raw.bar && typeof raw.bar === "object" && Object.keys(raw.bar).length > 0
+    readonly property var mainBar: T.barLook(ownBar ? raw.bar : Theme.lookBar.own)
     readonly property string mainKey: mainBar.edge + "/" + mainBar.layer + "/" + mainBar.orient + "/" + T.barSide(mainBar, "")
     function mainSide(fallback) { return T.barSide(mainBar, fallback); }
     // a block's look (sparse; BlockLook.qml normalizes it)

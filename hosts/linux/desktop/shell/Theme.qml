@@ -102,10 +102,16 @@ Singleton {
     // ---- Bar layout (Settings › Appearance › Bar and dock; docs/MANTEL.md). Nothing set = today's Mantel 2026:
     // the top bar and the floating dock. "One main bar" puts everything in one bar on the edge you pick; with the
     // floating app menu off, the app menu button and your apps move into the main bar and there's no dock.
-    readonly property bool oneBar: Settings.barLayout === "one"
-    readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge : "bottom") : "top"
+    // A look may give the bar's layout as its default (theme/palettes.json "bar": {layout: "one", edge, dock: "off",
+    // search, lift, own: the bar's own look as bar.json's "bar"}): Mantel refreshed's one floating bar at the bottom
+    // (docs/mockups/mantel-glass, board 10). Only where you haven't chosen: your own Bar and dock settings always
+    // win, and a look without "bar" is exactly as before.
+    readonly property var lookBar: lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
+    readonly property bool oneBar: Settings.barLayout === "one" || (Settings.barLayout === "" && lookBar.layout === "one")
+    readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge
+        : ["bottom", "top", "left", "right"].indexOf(lookBar.edge) >= 0 ? lookBar.edge : "bottom") : "top"
     readonly property bool barVertical: barEdge === "left" || barEdge === "right"
-    readonly property bool dockFloats: Settings.dockFloat !== "off" && Settings.dockFloat !== "none"
+    readonly property bool dockFloats: Settings.dockFloat === "" && lookBar.dock === "off" ? false : Settings.dockFloat !== "off" && Settings.dockFloat !== "none"
     // a layout with no dock and no apps in the bar (GNOME-style: they're in the overview's dash)
     readonly property bool appsNowhere: Settings.dockFloat === "none"
     // Auto-hide hides the dock (as before) and, in One main bar or when the apps are in the bar, the main bar too.

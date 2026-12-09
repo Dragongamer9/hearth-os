@@ -42,7 +42,7 @@ PanelWindow {
     property string menuQuery: ""          // what you typed in the Tiles menu (Launcher.menuQuery, given by shell.qml)
     // The Tiles app menu has its search field here, next to the flame (as in the mockup), on a bar across the top or
     // bottom with room for it. The menu itself then has none at the top (Launcher.barSearch).
-    readonly property bool menuSearchShown: Theme.appMenu === "tiles" && !vertical && !shelf && !compact
+    readonly property bool menuSearchShown: (Theme.appMenu === "tiles" || Theme.lookBar.search === true) && !vertical && !shelf && !compact
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
@@ -67,8 +67,11 @@ PanelWindow {
     readonly property bool compact: screen && screen.width <= 1440 && !shelf
     readonly property real k: shelf ? 1.4 : 1
     readonly property int islandH: mb.thick > 0 ? mb.thick : shelf ? 72 : vertical ? (compact ? 52 : 56) : Theme.thin ? 32 : style === "bar" ? 44 : compact ? 48 : 52
-    readonly property int gapOut: floating ? 10 : shelf ? 18 : 0      // from the screen's edge
-    readonly property int gapIn: floating ? 6 : shelf ? 10 : 0        // toward the windows
+    // A look's one bar may float above its edge (Theme.lookBar.lift, Mantel refreshed): only a bar that isn't full
+    // length, along the top or bottom, and not one you placed yourself.
+    readonly property int lift: style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
+    readonly property int gapOut: floating ? 10 : shelf ? 18 : lift   // from the screen's edge
+    readonly property int gapIn: floating ? 6 : shelf ? 10 : lift > 0 ? 6 : 0   // toward the windows
     readonly property int gapTop: gapOut                                // (the old name, kept for the look's parts)
     readonly property int band: islandH + gapOut + gapIn
     readonly property bool gaming: Theme.look === "gaming"
