@@ -230,6 +230,10 @@ pub enum Msg {
     WjTick,
     // Health, the lens
     UpdateExt,
+    /// The game's size: "match" follows this screen at every start, "keep" leaves the list's (organizer resolution)
+    Screen(&'static str),
+    /// Proton's debug log for the next start, on or off
+    DebugLog(bool),
     MakePatch,
     Patched(Result<String, String>),
     // board 2
@@ -1451,6 +1455,18 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return Task::perform(back::call("set_deploy", json!({"id": g, "mode": m})), Msg::Said);
         }
         Msg::WjTick => return Task::batch([Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets), Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts)]),
+        Msg::Screen(mode) => {
+            let t = a.org(&["resolution", mode]);
+            a.said = if mode == "match" { "The game is set to this screen's size, and follows it at every start.".into() } else { "The list's own size is kept.".into() };
+            return t;
+        }
+        Msg::DebugLog(on) => {
+            a.said = match hearth_gaming::launch::set_debug_log(on) {
+                Ok(()) if on => "The next start writes Proton's debug log (it makes the game a little slower), then it's off again.".into(),
+                Ok(()) => "Debug log off.".into(),
+                Err(e) => format!("Couldn't save that: {e}"),
+            };
+        }
         Msg::UpdateExt => {
             let kind = a.inst()["game"].as_str().unwrap_or("").to_string();
             let Some((d, m)) = more::extender_page(&kind) else { return Task::none() };
@@ -2101,7 +2117,7 @@ fn main() -> iced::Result {
     if let Some(code) = hearth_gaming::mods_app::cli(&args) {
         std::process::exit(code);
     }
-    if app::handle_cli("hearth-mods", "Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n  and every command of Hearth Mods (--nxm, --play-modded, --organizer, --serve, …)") {
+    if app::handle_cli("hearth-mods", &format!("Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n\n{}", hearth_gaming::mods_app::help_text())) {
         return Ok(());
     }
     // This window is the worker (the queue, the installs, nxm links) unless one is already running (Game Mode's).

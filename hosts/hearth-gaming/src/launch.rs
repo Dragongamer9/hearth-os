@@ -230,6 +230,14 @@ fn detected_proton(app: Option<u64>) -> Option<PathBuf> { hearth_core::proton_pi
 #[cfg(not(target_os = "linux"))]
 fn detected_proton(_: Option<u64>) -> Option<PathBuf> { None }
 
+/// The switch for "write a debug log next start": a file beside the logs, taken away once a start has used it.
+pub fn debug_flag() -> PathBuf { logs_dir().join("debug-next-start") }
+pub fn debug_log_wanted() -> bool { debug_flag().is_file() }
+pub fn set_debug_log(on: bool) -> Result<(), String> {
+    if on { std::fs::create_dir_all(logs_dir()).map_err(|e| e.to_string())?; util::write_atomic(&debug_flag(), b"on\n").map_err(|e| e.to_string()) }
+    else { match std::fs::remove_file(debug_flag()) { Ok(()) => Ok(()), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(e) => Err(e.to_string()) } }
+}
+
 /// Proton's log for a modded start without its heaviest channels (+unwind, +debugstr): those slow a game with many
 /// script-extender plugins down and fill the disk over a long session. Your own WINEDEBUG wins.
 pub const PROTON_LOG_CHANNELS: &str = "+timestamp,+pid,+tid,+seh,+loaddll,+mscoree,+threadname";
@@ -249,10 +257,17 @@ pub fn umu_env(prefix: &Path, app: Option<u64>, steam: Option<&Path>, libraries:
         ("STEAM_COMPAT_DATA_PATH".to_string(), compat.to_string_lossy().to_string()),
         ("GAMEID".to_string(), app.map(|a| format!("umu-{a}")).unwrap_or_else(|| "umu-default".into())),
         ("PROTONPATH".to_string(), proton),
-        ("PROTON_LOG".to_string(), "1".to_string()),
-        ("PROTON_LOG_DIR".to_string(), logs_dir().to_string_lossy().to_string()),
     ];
-    if std::env::var_os("WINEDEBUG").is_none() { env.push(("WINEDEBUG".into(), PROTON_LOG_CHANNELS.into())); }
+    // Proton's debug log is off unless it was asked for (the owner's Tuxborn test, Dec 8, 2026: it was always on,
+    // and one run wrote a 16 MB log): `hearth-mods --organizer debug-log on` turns it on for the next start only.
+    if debug_log_wanted() {
+        env.push(("PROTON_LOG".into(), "1".into()));
+        env.push(("PROTON_LOG_DIR".into(), logs_dir().to_string_lossy().to_string()));
+        if std::env::var_os("WINEDEBUG").is_none() { env.push(("WINEDEBUG".into(), PROTON_LOG_CHANNELS.into())); }
+    } else if std::env::var_os("WINEDEBUG").is_none() {
+        // errors only (a crash still says why in the launch log), none of the "fixme" chatter
+        env.push(("WINEDEBUG".into(), "fixme-all".into()));
+    }
     if let Some(a) = app {
         env.push(("STORE".into(), "steam".into()));
         env.push(("SteamAppId".into(), a.to_string()));
@@ -272,6 +287,68 @@ pub fn not_the_game(comm: &str, cmdline: &str) -> bool {
     ["fuse-overlayfs", "fusermount", "fusermount3"].iter().any(|h| c == *h || exe == *h) || c == "hearth-mods" || exe == "hearth-mods"
 }
 
+/// Wine's and Proton's own background programs: they are there for as long as the prefix is in use and are not the
+/// game. After a crash they can stay behind for good (the owner's Tuxborn test, Dec 8, 2026: SkyrimSE.exe was gone,
+/// they weren't, and the mods stayed laid over the game).
+const WINE_HELPERS: &[&str] = &["services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe", "explorer.exe", "rpcss.exe", "tabtip.exe", "conhost.exe", "steam.exe", "start.exe",
+    "wineboot.exe", "xalia.exe", "winemenubuilder.exe", "crashpad_handler.exe", "unitycrashhandler64.exe", "unitycrashhandler32.exe", "werfault.exe", "winedbg.exe", "cmd.exe"];
+
+/// Is this process a Windows program that is the game (or its loader), and not one of Wine's own helpers? `comm` is
+/// the kernel's short name (15 letters at most), `cmdline` /proc's command line.
+pub fn game_program(comm: &str, cmdline: &str) -> bool {
+    // Wine sets a Windows program's command line to its Windows path (Z:\\…\\SkyrimSE.exe)
+    let argv0 = cmdline.split('\0').next().unwrap_or("").replace('\\', "/");
+    let exe = argv0.rsplit('/').next().unwrap_or("").to_lowercase();
+    let c = comm.trim().to_lowercase();
+    let name = if exe.ends_with(".exe") { exe } else if c.ends_with(".exe") { c } else { return false };
+    !WINE_HELPERS.contains(&name.as_str())
+}
+
+/// The game's own programs among the processes working in a folder.
+pub fn game_programs_in(dir: &Path) -> Vec<u32> {
+    processes_in(dir).into_iter().filter(|p| {
+        let cmdline = std::fs::read(format!("/proc/{p}/cmdline")).map(|c| String::from_utf8_lossy(&c).to_string()).unwrap_or_default();
+        let comm = std::fs::read_to_string(format!("/proc/{p}/comm")).unwrap_or_default();
+        game_program(&comm, &cmdline)
+    }).collect()
+}
+
+/// How long only Wine's helpers may stay after the game's own programs have gone, before they are stopped.
+pub const LEFT_BEHIND_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What a watch over the game's folder should do now. `seen_game`: one of the game's programs has been seen since
+/// the start; `games` and `all`: how many of the game's programs and of all processes are in the folder now;
+/// `helpers_alone`: for how long only helpers have been there. Pure, for the tests.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Watch { Wait, Ended, StopLeftovers }
+pub fn watch_step(seen_game: bool, games: usize, all: usize, helpers_alone: std::time::Duration) -> Watch {
+    if all == 0 { return Watch::Ended; }
+    // Before the game has shown itself, helpers alone are Proton getting the prefix ready: that can take minutes.
+    if !seen_game || games > 0 { return Watch::Wait; }
+    if helpers_alone >= LEFT_BEHIND_GRACE { Watch::StopLeftovers } else { Watch::Wait }
+}
+
+/// Stops what is left of a prefix after its game has gone: `wineserver -k` from the Proton it ran with, then, for
+/// what still hasn't gone ten seconds later, the processes in the game's folder themselves.
+pub fn stop_leftovers(env: &[(String, String)], game_dir: &Path) {
+    let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    let (prefix, proton) = (get("WINEPREFIX"), get("PROTONPATH"));
+    if !prefix.is_empty() {
+        let server = ["files/bin/wineserver", "dist/bin/wineserver"].iter().map(|r| Path::new(&proton).join(r)).find(|p| p.is_file()).or_else(|| on_path("wineserver"));
+        if let Some(ws) = server {
+            let _ = std::process::Command::new(ws).arg("-k").env("WINEPREFIX", &prefix).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+                .spawn().and_then(|mut c| { let t = std::time::Instant::now(); loop { if c.try_wait()?.is_some() || t.elapsed().as_secs() > 8 { let _ = c.kill(); break; } std::thread::sleep(std::time::Duration::from_millis(200)); } Ok(()) });
+        }
+    }
+    let t = std::time::Instant::now();
+    while !processes_in(game_dir).is_empty() && t.elapsed().as_secs() < 10 { std::thread::sleep(std::time::Duration::from_millis(500)); }
+    #[cfg(target_os = "linux")]
+    for p in processes_in(game_dir) {
+        // SAFETY: a plain signal to a process found working in the game's folder; no memory is touched.
+        unsafe { libc::kill(p as i32, libc::SIGKILL); }
+    }
+}
+
 /// Processes (other than this one) working in a folder: their working folder or command line is in it.
 pub fn processes_in(dir: &Path) -> Vec<u32> {
     let me = std::process::id();
@@ -289,6 +366,14 @@ pub fn processes_in(dir: &Path) -> Vec<u32> {
 /// Runs a program (its output into the launch log) and waits for it, then for anything still working in `game_dir`
 /// (a script extender's loader ends once the game has started). Returns its exit code.
 pub fn run_logged(title: &str, cmd: &str, args: &[String], env: &[(String, String)], cwd: &Path, game_dir: Option<&Path>) -> Result<Option<i32>, String> {
+    run_watched(title, cmd, args, env, cwd, game_dir, false).map(|(code, _)| code)
+}
+
+/// The same, and whether the game left Wine's helpers behind that had to be stopped (it crashed, or was closed
+/// without the prefix closing): once the game's own programs have been seen and are gone, helpers that stay longer
+/// than [`LEFT_BEHIND_GRACE`] are stopped, so the wait always ends and the mods come off.
+/// `tidy`: stop them (the organizer, whose games run from the game's own folder); false only waits, as before.
+pub fn run_watched(title: &str, cmd: &str, args: &[String], env: &[(String, String)], cwd: &Path, game_dir: Option<&Path>, tidy: bool) -> Result<(Option<i32>, bool), String> {
     let shown: Vec<String> = env.iter().filter(|(k, _)| matches!(k.as_str(), "WINEPREFIX" | "GAMEID" | "PROTONPATH" | "SteamAppId")).map(|(k, v)| format!("{k}={v}")).collect();
     log(&format!("{title}: running {} {} {} (in {})", shown.join(" "), cmd, args.iter().map(|a| format!("{a:?}")).collect::<Vec<_>>().join(" "), cwd.display()));
     let _ = std::fs::create_dir_all(logs_dir());
@@ -301,16 +386,44 @@ pub fn run_logged(title: &str, cmd: &str, args: &[String], env: &[(String, Strin
     c.env_remove("LD_LIBRARY_PATH");
     let t0 = std::time::Instant::now();
     let mut child = c.spawn().map_err(|e| { let m = format!("Couldn't start {title} ({e})"); log(&format!("{title}: {m}")); m })?;
-    let code = child.wait().ok().and_then(|s| s.code());
-    log(&format!("{title}: {} ended with exit code {} after {}s", Path::new(cmd).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), code.map(|c| c.to_string()).unwrap_or_else(|| "none (killed)".into()), t0.elapsed().as_secs()));
-    if let Some(d) = game_dir {
-        let t1 = std::time::Instant::now();
-        while processes_in(d).is_empty() && t1.elapsed().as_secs() < 20 { std::thread::sleep(std::time::Duration::from_secs(1)); }
-        let t2 = std::time::Instant::now();
-        while !processes_in(d).is_empty() && t2.elapsed().as_secs() < 24 * 3600 { std::thread::sleep(std::time::Duration::from_secs(2)); }
-        log(&format!("{title}: the game's processes are gone ({}s in all)", t0.elapsed().as_secs()));
+    let name = Path::new(cmd).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let Some(d) = game_dir else {
+        let code = child.wait().ok().and_then(|s| s.code());
+        log(&format!("{title}: {name} ended with exit code {} after {}s", code.map(|c| c.to_string()).unwrap_or_else(|| "none (killed)".into()), t0.elapsed().as_secs()));
+        return Ok((code, false));
+    };
+    let (mut code, mut ended, mut seen_game, mut stopped) = (None, false, false, false);
+    let mut alone_since: Option<std::time::Instant> = None;
+    loop {
+        if !ended {
+            if let Ok(Some(st)) = child.try_wait() {
+                ended = true;
+                code = st.code();
+                log(&format!("{title}: {name} ended with exit code {} after {}s", code.map(|c| c.to_string()).unwrap_or_else(|| "none (killed)".into()), t0.elapsed().as_secs()));
+            }
+        }
+        let all = processes_in(d).len();
+        let games = game_programs_in(d).len();
+        if games > 0 { seen_game = true; alone_since = None; } else if all > 0 && alone_since.is_none() { alone_since = Some(std::time::Instant::now()); }
+        // the launcher itself still running with nothing in the folder yet is the start, not the end
+        let step = if all == 0 && !ended { Watch::Wait } else if all == 0 && !seen_game && t0.elapsed().as_secs() < 20 { Watch::Wait } else { watch_step(seen_game, games, all, alone_since.map(|t| t.elapsed()).unwrap_or_default()) };
+        match step {
+            Watch::Ended => break,
+            Watch::StopLeftovers if !tidy => {}
+            Watch::StopLeftovers => {
+                log(&format!("{title}: the game is gone but Wine's helpers stayed for {}s: stopping them so the mods can come off", LEFT_BEHIND_GRACE.as_secs()));
+                stop_leftovers(env, d);
+                stopped = true;
+                if !ended { let _ = child.kill(); code = child.wait().ok().and_then(|s| s.code()); }
+                break;
+            }
+            Watch::Wait => {}
+        }
+        if t0.elapsed().as_secs() > 24 * 3600 { break; }
+        std::thread::sleep(std::time::Duration::from_secs(if seen_game { 2 } else { 1 }));
     }
-    Ok(code)
+    log(&format!("{title}: the game's processes are gone ({}s in all)", t0.elapsed().as_secs()));
+    Ok((code, stopped))
 }
 
 /// The Hearth app (for `--play-now`): the session's NIMBUS_APP, /usr/bin/nimbus or nimbus on the PATH.
@@ -580,8 +693,16 @@ mod tests {
             let env = umu_env(&compat.join("pfx"), Some(489830), Some(Path::new("/s")), &[lib.clone()]);
             let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
             assert_eq!((get("STEAM_COMPAT_DATA_PATH"), get("SteamAppId"), get("GAMEID"), get("STEAM_COMPAT_CLIENT_INSTALL_PATH")), (compat.to_string_lossy().to_string(), "489830".into(), "umu-489830".into(), "/s".into()));
+            // the owner's Tuxborn test (Dec 8, 2026): debug tracing was always on. Off unless asked for, for one start.
+            assert_eq!(get("PROTON_LOG"), "", "Proton's debug log is off by default");
+            assert_eq!(get("WINEDEBUG"), "fixme-all");
+            set_debug_log(true).unwrap();
+            let env = umu_env(&compat.join("pfx"), Some(489830), Some(Path::new("/s")), &[lib.clone()]);
+            let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
             assert_eq!(get("PROTON_LOG"), "1");
             assert_eq!(get("WINEDEBUG"), PROTON_LOG_CHANNELS);
+            set_debug_log(false).unwrap();
+            assert!(!debug_log_wanted());
             assert!(!PROTON_LOG_CHANNELS.contains("unwind"), "the heaviest log channel stays off");
             assert!(!compat.join(PROTON_NOTE).exists(), "Steam's own prefixes get no note of Hearth's");
         });
@@ -664,5 +785,32 @@ mod tests {
         assert_eq!(in_steam(&f, "steam:489830").len(), 3);
         assert_eq!(remove_from_steam(&f, "steam:489830").unwrap()["removed"], 3);
         assert!(in_steam(&f, "steam:489830").is_empty());
+    }
+    #[test]
+    fn the_game_is_told_from_wines_own_helpers() {
+        // the owner's Tuxborn crash (Dec 8, 2026): SkyrimSE.exe gone, these stayed, the mods stayed on
+        assert!(game_program("SkyrimSE.exe\n", "Z:\\home\\chris\\Modlists\\Tuxborn\\Game Root\\SkyrimSE.exe\0"));
+        assert!(game_program("skse64_loader.e\n", "Z:\\home\\chris\\Modlists\\Tuxborn\\Game Root\\skse64_loader.exe\0"));
+        assert!(game_program("Fallout4.exe", "Fallout4.exe\0-windowed\0"));
+        for (comm, cmd) in [("services.exe", "C:\\windows\\system32\\services.exe\0"), ("winedevice.exe", "C:\\windows\\system32\\winedevice.exe\0"), ("explorer.exe", "C:\\windows\\system32\\explorer.exe\0/desktop\0"),
+                            ("wineserver", "/home/chris/.local/share/Steam/compatibilitytools.d/GE-Proton11-3/files/bin/wineserver\0"), ("python3", "python3\0/x/GE-Proton11-3/proton\0waitforexitandrun\0/home/chris/Modlists/Tuxborn/Game Root/skse64_loader.exe\0"),
+                            ("steam.exe", "c:\\windows\\system32\\steam.exe\0Z:\\g\\SkyrimSE.exe\0"), ("hearth-proton-r", "/usr/libexec/hearth/hearth-proton-run\0/g/SkyrimSE.exe\0")] {
+            assert!(!game_program(comm, cmd), "{comm} is not the game");
+        }
+    }
+
+    #[test]
+    fn helpers_left_after_the_game_are_stopped_but_never_before_it_has_started() {
+        use std::time::Duration as D;
+        // Proton getting the prefix ready: helpers alone for minutes, the game not seen yet: wait
+        assert_eq!(watch_step(false, 0, 4, D::from_secs(600)), Watch::Wait);
+        // the game running
+        assert_eq!(watch_step(true, 1, 6, D::ZERO), Watch::Wait);
+        // the game gone, helpers still there: a short grace, then they're stopped
+        assert_eq!(watch_step(true, 0, 5, D::from_secs(5)), Watch::Wait);
+        assert_eq!(watch_step(true, 0, 5, LEFT_BEHIND_GRACE), Watch::StopLeftovers);
+        // everything gone: a clean end
+        assert_eq!(watch_step(true, 0, 0, D::ZERO), Watch::Ended);
+        assert_eq!(watch_step(false, 0, 0, D::ZERO), Watch::Ended);
     }
 }

@@ -109,6 +109,18 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   graphics may use more of the shared memory (a start-up setting: restart asked for, the old one kept in the boot
   menu) and games are told the real amount; over Hearth Link only caches that can be remade, and heavy work sent to
   the strong PC; a controller view. Off until turned on. A Store app people Get.
+- [ ] Mod Manager: fixes from the owner's Tuxborn test (Dec 8, 2026, "Fixes that need to be done to mod manager"; his list is in hearth-workspace `hearth/research/2026-12-08-mods-tuxborn-test`; ships as Hearth Store updates of hearth-mods; branch `feature/mods-tuxborn-fixes`)
+  - [x] Community Shaders compiles: when the list has it, Microsoft's d3dcompiler_47.dll (the list's own copy, never Wine's stand-in) is put next to the game before the start; a list that brings none says so on the game's page (`organizer/start.rs`, `<instance> checks`) (needs testing on a device)
+  - [x] A crash no longer leaves the mods laid over the game: once the game's own program has gone, Wine's helpers that stay 30 seconds are stopped, the mods come off, and a notification says it crashed with the crash log's path (`launch::run_watched`, `watch_step`) (needs testing on a device)
+  - [x] The game's size against the screen's: the game's page says when they differ, with Match my screen (follows the screen at every start) and Keep the list's; `<instance> resolution` (needs testing on a device)
+  - [x] A drive that isn't plugged in can't stall a start: its drive letter is set aside before the start (told from the mount list, never by looking at the folder) and put back when the drive is there (needs testing on a device)
+  - [x] Proton's debug log is off by default; "Write a debug log next start" on the Crashes page (and `--organizer debug-log on`) turns it on for one start (needs testing on a device)
+  - [x] `hearth-mods --help` lists every command; `--organizer <instance> stop` closes a running game cleanly (needs testing on a device)
+  - [ ] The same unplugged-drive check in Hearth Files (its places list waited on the same drive)
+  - [ ] Commands for whole-game conversions (status, install, pause, go on, stop and undo, progress), as JSON
+  - [ ] Measure how much of a load waits on fuse-overlayfs, then decide on a kernel overlay
+  - [ ] LOOT's masterlist used for sorting
+  - Never raised by Hearth: Community Shaders' compiler threads (24 and 12 crashed the game mid-compile on his PC; 9 and 6 finished)
 - [ ] The new Mod Manager (the owner, Nov 26: "We need to update our Mod manager as well to make it way better", on the boards: "thoes look good"): our Mod Manager (today's Hearth Mods, still `hearth-mods` in the Hearth Store) remade in pure Rust and made of blocks, built completely as the 8 approved boards show (mockups docs/mockups/mod-manager, checklist docs/mockups/checklists/mod-manager.md; as a Hearth Store update of hearth-mods)
   - [x] Whole-game conversions (the owner, Nov 30: "add a section for the Fallout 34 mod ... and can we add tale of 2
     wastelands as well"; board approved "Looks good"; checklist docs/mockups/checklists/mods-conversions.md, complete):
