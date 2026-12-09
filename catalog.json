@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 135,
+  "serial": 136,
   "apps": [
     {
       "id": "command-center",
@@ -133,7 +133,9 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps",
+      "short": "Logitech G15"
     },
     {
       "id": "hearth-notes",
@@ -158,7 +160,9 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps",
+      "short": "Hearth Notes"
     },
     {
       "id": "beacon",
@@ -170,7 +174,9 @@
       "from": "#2fbf9b",
       "to": "#138a6e",
       "kind": "builtin",
-      "open": "beacon-app"
+      "open": "beacon-app",
+      "group": "apps",
+      "short": "Beacon"
     },
     {
       "id": "usb-maker",
@@ -182,7 +188,9 @@
       "from": "#6fd34f",
       "to": "#2e9a3a",
       "kind": "builtin",
-      "open": "hearth-disks --usb"
+      "open": "hearth-disks --usb",
+      "group": "apps",
+      "short": "Hearth USB maker"
     },
     {
       "id": "hearth-buddy",
@@ -246,7 +254,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "settings",
@@ -272,7 +281,8 @@
         "notes": [
           "New section: Hearth network"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "task-manager",
@@ -298,7 +308,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "capture",
@@ -324,7 +335,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "family",
@@ -350,7 +362,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "server",
@@ -376,7 +389,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "system-restore",
@@ -402,7 +416,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "reliability",
@@ -428,7 +443,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "resmon",
@@ -454,7 +470,8 @@
         "notes": [
           "No more Gamescope WSI Layer Error in Desktop Mode"
         ]
-      }
+      },
+      "group": "apps"
     },
     {
       "id": "part-hearth-store-app",
@@ -474,7 +491,11 @@
           "A service's update is used from its next start without restarting anything by itself"
         ]
       },
-      "open": "hearth-store-app"
+      "open": "hearth-store-app",
+      "group": "apps",
+      "short": "Hearth Store",
+      "about": "Hearth Store.",
+      "icon": "H"
     },
     {
       "id": "photocraft",
@@ -806,7 +827,8 @@
       "from": "#a78bfa",
       "to": "#6d28d9",
       "kind": "builtin",
-      "partId": "hearth-pad-host"
+      "partId": "hearth-pad-host",
+      "group": "desktop"
     },
     {
       "id": "file-chooser",
@@ -819,7 +841,8 @@
       "from": "#fde68a",
       "to": "#ca8a04",
       "kind": "builtin",
-      "partId": "hearth-file-chooser"
+      "partId": "hearth-file-chooser",
+      "group": "desktop"
     },
     {
       "id": "mantel-rust",
@@ -1625,7 +1648,10 @@
         ]
       },
       "group": "gamemode",
-      "open": "hearth-session"
+      "open": "hearth-session",
+      "short": "Session (Game Mode and Desktop Mode)",
+      "about": "Session (Game Mode and Desktop Mode).",
+      "icon": "S"
     },
     {
       "id": "part-hearth-helper",
@@ -1658,6 +1684,516 @@
       "partId": "hearth-helper",
       "tagline": "Ask why something isn't working, and it fixes it",
       "about": "Tell it what's wrong, like a game that won't start. It looks at this PC, says what it found, and fixes it with the AI you pick; every change is asked first and can be undone. First part: the tools that look, and the connector for the Claude app."
+    },
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "short": "Calculator",
+      "card": "Everyday sums, scientific and programmer maths, unit conversion",
+      "tagline": "Everyday sums, scientific and programmer maths, unit conversion",
+      "about": "Everyday sums, scientific and programmer maths, unit conversion. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "=",
+      "from": "#fbbf24",
+      "to": "#b45309",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-calculator",
+      "inImage": true
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "short": "Calendar",
+      "card": "Your events and reminders, and .ics calendars",
+      "tagline": "Your events and reminders, and .ics calendars",
+      "about": "Your events and reminders, and .ics calendars. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Ca",
+      "from": "#f87171",
+      "to": "#b91c1c",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-calendar",
+      "inImage": true
+    },
+    {
+      "id": "camera",
+      "name": "Camera",
+      "short": "Camera",
+      "card": "Photos and videos with your webcam",
+      "tagline": "Photos and videos with your webcam",
+      "about": "Photos and videos with your webcam. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Cm",
+      "from": "#94a3b8",
+      "to": "#475569",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-camera",
+      "inImage": true
+    },
+    {
+      "id": "clock",
+      "name": "Clock",
+      "short": "Clock",
+      "card": "Alarms, timers, a stopwatch and world clocks",
+      "tagline": "Alarms, timers, a stopwatch and world clocks",
+      "about": "Alarms, timers, a stopwatch and world clocks. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Ck",
+      "from": "#60a5fa",
+      "to": "#1d4ed8",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-clock",
+      "inImage": true
+    },
+    {
+      "id": "contacts",
+      "name": "Contacts",
+      "short": "Contacts",
+      "card": "Names, numbers, emails and addresses, in step with your accounts",
+      "tagline": "Names, numbers, emails and addresses, in step with your accounts",
+      "about": "Names, numbers, emails and addresses, in step with your accounts. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Co",
+      "from": "#34d399",
+      "to": "#047857",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-contacts",
+      "inImage": true
+    },
+    {
+      "id": "disk-usage",
+      "name": "Disk Usage",
+      "short": "Disk Usage",
+      "card": "See what's filling your drives",
+      "tagline": "See what's filling your drives",
+      "about": "See what's filling your drives. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "DU",
+      "from": "#f59e0b",
+      "to": "#b45309",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app disk-usage",
+      "inImage": true
+    },
+    {
+      "id": "disks",
+      "name": "Disks",
+      "short": "Disks",
+      "card": "Your drives and their health, formatting, drives for games",
+      "tagline": "Your drives and their health, formatting, drives for games",
+      "about": "Your drives and their health, formatting, drives for games. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Dk",
+      "from": "#6fd34f",
+      "to": "#2e9a3a",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-disks",
+      "inImage": true
+    },
+    {
+      "id": "documents",
+      "name": "Documents",
+      "short": "Documents",
+      "card": "Read PDFs, e-books and comic books",
+      "tagline": "Read PDFs, e-books and comic books",
+      "about": "Read PDFs, e-books and comic books. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Dc",
+      "from": "#f472b6",
+      "to": "#be185d",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-documents",
+      "inImage": true
+    },
+    {
+      "id": "emoji",
+      "name": "Emoji & Symbols",
+      "short": "Emoji",
+      "card": "Type emoji and symbols into any app (Super+.)",
+      "tagline": "Type emoji and symbols into any app (Super+.)",
+      "about": "Type emoji and symbols into any app (Super+.). It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": ":)",
+      "from": "#fde047",
+      "to": "#ca8a04",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-emoji",
+      "inImage": true
+    },
+    {
+      "id": "fonts",
+      "name": "Fonts",
+      "short": "Fonts",
+      "card": "See, install and remove fonts",
+      "tagline": "See, install and remove fonts",
+      "about": "See, install and remove fonts. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Aa",
+      "from": "#c4b5fd",
+      "to": "#6d28d9",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-fonts",
+      "inImage": true
+    },
+    {
+      "id": "benchmark",
+      "name": "Hearth Benchmark",
+      "short": "Benchmark",
+      "card": "How fast this device is, with scores and history",
+      "tagline": "How fast this device is, with scores and history",
+      "about": "How fast this device is, with scores and history. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Bm",
+      "from": "#fb923c",
+      "to": "#c2410c",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app benchmark",
+      "inImage": true
+    },
+    {
+      "id": "browser",
+      "name": "Hearth Browser",
+      "short": "Browser",
+      "card": "Browse the web: Firefox with Hearth's settings",
+      "tagline": "Browse the web: Firefox with Hearth's settings",
+      "about": "Browse the web: Firefox with Hearth's settings. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Br",
+      "from": "#38bdf8",
+      "to": "#0369a1",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-browser",
+      "inImage": true
+    },
+    {
+      "id": "connect",
+      "name": "Hearth Connect",
+      "short": "Connect",
+      "card": "Link your phone: files, notifications, clipboard, touchpad",
+      "tagline": "Link your phone: files, notifications, clipboard, touchpad",
+      "about": "Link your phone: files, notifications, clipboard, touchpad. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Cn",
+      "from": "#2dd4bf",
+      "to": "#0f766e",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-connect",
+      "inImage": true
+    },
+    {
+      "id": "player",
+      "name": "Hearth Player",
+      "short": "Player",
+      "card": "Videos, music, podcasts, internet radio and discs",
+      "tagline": "Videos, music, podcasts, internet radio and discs",
+      "about": "Videos, music, podcasts, internet radio and discs. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "▶",
+      "from": "#a78bfa",
+      "to": "#5b21b6",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-player",
+      "inImage": true
+    },
+    {
+      "id": "sheets",
+      "name": "Hearth Sheets",
+      "short": "Sheets",
+      "card": "Budgets, lists and numbers with formulas; opens Excel files",
+      "tagline": "Budgets, lists and numbers with formulas; opens Excel files",
+      "about": "Budgets, lists and numbers with formulas; opens Excel files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Sh",
+      "from": "#4ade80",
+      "to": "#15803d",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-sheets",
+      "inImage": true
+    },
+    {
+      "id": "slides",
+      "name": "Hearth Slides",
+      "short": "Slides",
+      "card": "Make and present slides; opens PowerPoint files",
+      "tagline": "Make and present slides; opens PowerPoint files",
+      "about": "Make and present slides; opens PowerPoint files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Sl",
+      "from": "#fb923c",
+      "to": "#c2410c",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-slides",
+      "inImage": true
+    },
+    {
+      "id": "write",
+      "name": "Hearth Write",
+      "short": "Write",
+      "card": "Letters, reports and documents; opens Word files",
+      "tagline": "Letters, reports and documents; opens Word files",
+      "about": "Letters, reports and documents; opens Word files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Wr",
+      "from": "#60a5fa",
+      "to": "#1d4ed8",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-write",
+      "inImage": true
+    },
+    {
+      "id": "logs",
+      "name": "Logs",
+      "short": "Logs",
+      "card": "Read the system's and Hearth's logs, and send them",
+      "tagline": "Read the system's and Hearth's logs, and send them",
+      "about": "Read the system's and Hearth's logs, and send them. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Lg",
+      "from": "#a3acb9",
+      "to": "#5b6472",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app logs",
+      "inImage": true
+    },
+    {
+      "id": "maps",
+      "name": "Maps",
+      "short": "Maps",
+      "card": "OpenStreetMap maps: find places and get directions",
+      "tagline": "OpenStreetMap maps: find places and get directions",
+      "about": "OpenStreetMap maps: find places and get directions. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Mp",
+      "from": "#34d399",
+      "to": "#047857",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-maps",
+      "inImage": true
+    },
+    {
+      "id": "nearby",
+      "name": "Nearby Share",
+      "short": "Nearby Share",
+      "card": "Send and receive files on the same network (works with LocalSend)",
+      "tagline": "Send and receive files on the same network (works with LocalSend)",
+      "about": "Send and receive files on the same network (works with LocalSend). It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "NS",
+      "from": "#22d3ee",
+      "to": "#0e7490",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-nearby",
+      "inImage": true
+    },
+    {
+      "id": "network-tools",
+      "name": "Network Tools",
+      "short": "Network Tools",
+      "card": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
+      "tagline": "Speed test, Wi-Fi signal, ping, traceroute and DNS",
+      "about": "Speed test, Wi-Fi signal, ping, traceroute and DNS. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Nt",
+      "from": "#38bdf8",
+      "to": "#0369a1",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app network",
+      "inImage": true
+    },
+    {
+      "id": "time-notes",
+      "name": "Notes",
+      "short": "Notes",
+      "card": "Quick notes and checklists, kept as plain files in Documents/Notes",
+      "tagline": "Quick notes and checklists, kept as plain files in Documents/Notes",
+      "about": "Quick notes and checklists, kept as plain files in Documents/Notes. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "No",
+      "from": "#fde047",
+      "to": "#ca8a04",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-notes",
+      "inImage": true
+    },
+    {
+      "id": "paint",
+      "name": "Paint",
+      "short": "Paint",
+      "card": "Draw, and mark up pictures and screenshots",
+      "tagline": "Draw, and mark up pictures and screenshots",
+      "about": "Draw, and mark up pictures and screenshots. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Pt",
+      "from": "#f472b6",
+      "to": "#be185d",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-paint",
+      "inImage": true
+    },
+    {
+      "id": "keys",
+      "name": "Passwords & Keys",
+      "short": "Passwords & Keys",
+      "card": "Passwords saved in your keyring and your saved Wi-Fi passwords",
+      "tagline": "Passwords saved in your keyring and your saved Wi-Fi passwords",
+      "about": "Passwords saved in your keyring and your saved Wi-Fi passwords. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "PK",
+      "from": "#a3acb9",
+      "to": "#5b6472",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app passwords",
+      "inImage": true
+    },
+    {
+      "id": "photos",
+      "name": "Photos",
+      "short": "Photos",
+      "card": "Look through your pictures; crop, straighten and brighten",
+      "tagline": "Look through your pictures; crop, straighten and brighten",
+      "about": "Look through your pictures; crop, straighten and brighten. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Ph",
+      "from": "#f87171",
+      "to": "#b91c1c",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-photos",
+      "inImage": true
+    },
+    {
+      "id": "printers",
+      "name": "Printers & Scanner",
+      "short": "Printers",
+      "card": "Print queue, adding a printer, scanning to PDF or PNG",
+      "tagline": "Print queue, adding a printer, scanning to PDF or PNG",
+      "about": "Print queue, adding a printer, scanning to PDF or PNG. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Pr",
+      "from": "#94a3b8",
+      "to": "#475569",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app printers",
+      "inImage": true
+    },
+    {
+      "id": "recorder",
+      "name": "Recorder",
+      "short": "Recorder",
+      "card": "Record the screen, a game or your voice; instant replays",
+      "tagline": "Record the screen, a game or your voice; instant replays",
+      "about": "Record the screen, a game or your voice; instant replays. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Rc",
+      "from": "#ef4444",
+      "to": "#991b1b",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-recorder",
+      "inImage": true
+    },
+    {
+      "id": "share-screen",
+      "name": "Share Screen",
+      "short": "Share Screen",
+      "card": "Show this screen on a TV, phone or another computer",
+      "tagline": "Show this screen on a TV, phone or another computer",
+      "about": "Show this screen on a TV, phone or another computer. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "SS",
+      "from": "#2dd4bf",
+      "to": "#0f766e",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-share",
+      "inImage": true
+    },
+    {
+      "id": "system-info",
+      "name": "System Info",
+      "short": "System Info",
+      "card": "Your device, its parts, battery health and Hearth version",
+      "tagline": "Your device, its parts, battery health and Hearth version",
+      "about": "Your device, its parts, battery health and Hearth version. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Si",
+      "from": "#60a5fa",
+      "to": "#1d4ed8",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app system-info",
+      "inImage": true
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal",
+      "short": "Terminal",
+      "card": "Type commands into your system's shell",
+      "tagline": "Type commands into your system's shell",
+      "about": "Type commands into your system's shell. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": ">_",
+      "from": "#4b5563",
+      "to": "#111827",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-terminal",
+      "inImage": true
+    },
+    {
+      "id": "text-editor",
+      "name": "Text Editor",
+      "short": "Text Editor",
+      "card": "Read and change text files, scripts and settings files",
+      "tagline": "Read and change text files, scripts and settings files",
+      "about": "Read and change text files, scripts and settings files. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Tx",
+      "from": "#c4b5fd",
+      "to": "#6d28d9",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-text",
+      "inImage": true
+    },
+    {
+      "id": "theater",
+      "name": "Theater",
+      "short": "Theater",
+      "card": "Your own wall of video sites, full screen and controller-ready",
+      "tagline": "Your own wall of video sites, full screen and controller-ready",
+      "about": "Your own wall of video sites, full screen and controller-ready. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Th",
+      "from": "#a78bfa",
+      "to": "#5b21b6",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-theater",
+      "inImage": true
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "short": "Weather",
+      "card": "The forecast for a place you choose",
+      "tagline": "The forecast for a place you choose",
+      "about": "The forecast for a place you choose. It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "We",
+      "from": "#38bdf8",
+      "to": "#0369a1",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-weather",
+      "inImage": true
+    },
+    {
+      "id": "welcome",
+      "name": "Welcome & Tips",
+      "short": "Welcome",
+      "card": "A short tour of Hearth OS and answers to \"How do I…\"",
+      "tagline": "A short tour of Hearth OS and answers to \"How do I…\"",
+      "about": "A short tour of Hearth OS and answers to \"How do I…\". It's part of Hearth OS. For now it updates with Hearth OS itself; its own updates in the Hearth Store are on the way.",
+      "icon": "Hi",
+      "from": "#ffb347",
+      "to": "#e8590c",
+      "kind": "builtin",
+      "group": "apps",
+      "open": "hearth-tools --app welcome",
+      "inImage": true
     }
   ],
   "tests": [
