@@ -177,6 +177,12 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   with Moonlight", Play together, Join from Discord). Needs a design (what protocol, which encoders first, how a
   family member or friend without Hearth joins) shown to the owner before building. Order (the owner, Dec 9: "order is
   fine"): after the Hearth network move (it reaches PCs over the Hearth network).
+  From the owner's Dec 9 report (laptop couldn't pair with chris-hearth; hearth-workspace
+  `hearth/research/2026-12-09-remote-play-pairing-empty-answer`), the host must: trust a device because Hearth Link
+  says it's the person's (no PIN step at all); know each device by one fixed name (its "Hearth <8 hex>" key) so it's
+  never let in twice; stream the screen Hearth's own screen settings name (Sunshine had none set and wouldn't have
+  picked the TV); take setting changes without a restart; never hold a request open waiting on a second step; and say
+  on the playing device which step failed (reaching the PC, the trust step, starting the stream).
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.
