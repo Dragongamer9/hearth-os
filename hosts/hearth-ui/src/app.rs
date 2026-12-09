@@ -82,8 +82,10 @@ pub fn points_of(v: &serde_json::Value) -> Option<(f32, f32)> {
         Some((w / sc, h / sc))
     };
     let on: Vec<&serde_json::Value> = v.as_array()?.iter().filter(|o| o["enabled"] == true).collect();
-    let smallest = |list: &mut dyn Iterator<Item = &&serde_json::Value>| list.filter_map(|o| size(o)).min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)));
-    smallest(&mut on.iter().filter(|o| !little_screen(o))).or_else(|| smallest(&mut on.iter()))
+    let smallest = |sizes: Vec<(f32, f32)>| sizes.into_iter().min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)));
+    let real: Vec<(f32, f32)> = on.iter().filter(|o| !little_screen(o)).filter_map(|o| size(o)).collect();
+    let all: Vec<(f32, f32)> = on.iter().filter_map(|o| size(o)).collect();
+    smallest(real).or_else(|| smallest(all))
 }
 
 /// `--page NAME` (and `--show NAME`) on the command line: which page or dialog opens first. Used by the menu's
