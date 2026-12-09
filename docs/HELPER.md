@@ -21,13 +21,16 @@ through hearth-admin with the admin password, once per job.
    setting, run a command, start a game and watch it. Reading tools never change anything.
    Built so far: pc_facts, graphics, free_space, steam_games, hearth_log (looking); steam_set_proton,
    steam_set_launch_options (changing, undoable) and run_command (`tools/command.rs`: any shell command as the
-   person, written down as run, not undoable; admin, restarting, how the PC starts and disk wiping are refused
-   there until Asking first has its window).
+   person, written down as run, not undoable).
    After the first try on the owner's PC (Dec 8): `open_app` and the session's display variables for what the
    helper starts (`tools/session.rs`), `list_dir`, `read_file`, `write_file` with exact Undo (`tools/files.rs`;
    never where passwords, keys or sign-ins are kept), and background jobs for run_command (`job_status`,
-   `job_stop`). Still to come from his list: screen tools (see, click, type), admin commands and the on-PC
-   yes/no for the boot menu, the kernel and disks, restart / shut down / sign out.
+   `job_stop`). Then the screen tools (`tools/screen.rs`), `admin_command` (pkexec: Mantel's own password window
+   asks; the helper and the AI never see the password), `power` (restart, shut down, sign out, sleep, five seconds
+   after answering) and the one guard the owner kept (`command::guard`): what touches how the PC starts, a disk's
+   partitions, or would delete the whole home folder or the system opens Hearth's own yes/no on the PC
+   (`hearth-helper ask`, `tools/ask.rs`, the bin's `ask.rs`); only its Yes button runs it, no desktop to ask on is
+   a No, and while it or the password window is up the click, typing, key and window tools refuse.
    Screen tools (`tools/screen.rs`, Desktop Mode): `screenshot` (grim; shown no bigger than 1568 px on its long
    side, and sent to the AI as a picture), `list_windows` and `window_do` (Mantel's own window list), `click` and
    `scroll` (a virtual pointer through /dev/uinput; x and y are places in the last screenshot), `type_text` and

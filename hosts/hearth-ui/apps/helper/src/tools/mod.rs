@@ -4,6 +4,7 @@
 //! value, and how to take it back), is only ever run through [`make_change`] (written in the journal BEFORE it's
 //! made), and only when the person has allowed changes ([`gate`]).
 
+pub mod ask;
 pub mod change;
 pub mod command;
 pub mod files;
@@ -11,6 +12,7 @@ pub mod screen;
 pub mod session;
 pub mod gate;
 pub mod look;
+pub mod power;
 
 use crate::journal::{self, Change, Outcome, Undo};
 use serde_json::{json, Value};
@@ -127,16 +129,36 @@ pub fn all() -> Vec<Tool> {
         },
         Tool {
             name: "run_command",
-            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Never admin, never anything that restarts the PC, touches how it starts or wipes a disk. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            words: "Runs one shell command on this PC as the person, in their home folder, and gives back what it printed. For what has no tool of its own. Admin goes through admin_command and restarting through power; what touches how the PC starts or a disk's partitions is shown to the person on the PC first, yes or no. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
             changes: true,
             takes: &[
                 ("command", "the command, as typed in a terminal", true),
-                ("seconds", "how long it may run before it's stopped, 1 to 300 (30 when left out)", false),
+                ("seconds", "how long it may run before it's stopped, 1 to 3600 (30 when left out)", false),
                 ("background", "true for what takes longer: it starts, gives a job id at once and keeps running (job_status, job_stop)", false),
                 ("why", "what the person asked for, in their own words", true),
             ],
             run: command::run_command,
             plan: Some(command::run_command_plan),
+        },
+        Tool {
+            name: "admin_command",
+            words: "Runs one shell command on this PC as admin (root): installing a system package, a system service, a file outside the home folder. Hearth's own password window asks the person for the admin password; the AI never sees it and must never ask for it. What touches how the PC starts or a disk's partitions is also shown to the person first, yes or no. Changes this PC: it's written in What the helper changed, and a command can't be undone.",
+            changes: true,
+            takes: &[
+                ("command", "the command, as typed in a root terminal (no sudo in front)", true),
+                ("seconds", "how long it may run, password typing included, 1 to 3600 (120 when left out)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: command::admin_command,
+            plan: Some(command::admin_command_plan),
+        },
+        Tool {
+            name: "power",
+            words: "Restarts this PC, shuts it down, signs out of the desktop or puts it to sleep, five seconds after answering. Say so to the person first: what isn't saved in open apps is lost. Changes this PC: it's written in What the helper changed, and it can't be undone.",
+            changes: true,
+            takes: &[("do", "restart, shut_down, sign_out or sleep", true), ("why", "what the person asked for, in their own words", true)],
+            run: power::power,
+            plan: Some(power::power_plan),
         },
         Tool {
             name: "job_stop",
@@ -242,6 +264,10 @@ pub fn make_change(name: &str, args: &Value, ai: &str) -> Result<Value, String> 
     let plan = tool.plan.ok_or_else(|| format!("\"{name}\" only looks; it has nothing to change"))?;
     if !gate::changes_allowed() {
         return Err(gate::HOW_TO_ALLOW.to_string());
+    }
+    // a yes/no of Hearth's own or the admin password window is up: only the person answers it
+    if matches!(name, "click" | "scroll" | "type_text" | "press_keys" | "window_do") && ask::open() {
+        return Err(ask::ONLY_THE_PERSON.to_string());
     }
     let plan = plan(args)?;
     let asked = args.get("why").and_then(Value::as_str).unwrap_or("").to_string();
@@ -350,6 +376,27 @@ mod tests {
         for t in all().iter().filter(|t| !t.changes) {
             assert!(t.plan.is_none(), "{} only looks", t.name);
         }
+    }
+
+    #[test]
+    fn while_the_person_is_being_asked_the_helper_keeps_its_hands_off_the_screen() {
+        let home = std::env::temp_dir().join(format!("hearth-helper-hands-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::env::set_var("HOME", &home);
+        gate::allow_changes(true).unwrap();
+        let waiting = ask::mark(std::process::id());
+        for (name, args) in [
+            ("click", json!({"x": 10, "y": 10, "why": "press Yes"})),
+            ("type_text", json!({"text": "hunter2", "why": "x"})),
+            ("press_keys", json!({"keys": "Enter", "why": "x"})),
+            ("scroll", json!({"x": 1, "y": 1, "direction": "down", "why": "x"})),
+            ("window_do", json!({"title": "Hearth Helper is asking", "do": "close", "why": "x"})),
+        ] {
+            assert_eq!(make_change(name, &args, "Claude").unwrap_err(), ask::ONLY_THE_PERSON, "{name}");
+        }
+        assert_eq!(journal::list(&journal::file()), journal::Listed::Changes(vec![]), "nothing was pressed, so nothing is in the list");
+        std::fs::remove_file(waiting).unwrap();
     }
 
     #[test]

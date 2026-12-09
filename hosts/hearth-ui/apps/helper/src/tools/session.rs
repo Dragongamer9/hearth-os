@@ -138,8 +138,8 @@ fn asked(args: &Value) -> Result<(String, String), String> {
         return Err("\"args\" is one short line".into());
     }
     let line = if more.is_empty() { exec } else { format!("{exec} {more}") };
-    if let Some(why) = super::command::refused(&line) {
-        return Err(why.to_string());
+    if super::command::guard(&line, false) != super::command::Guard::Free {
+        return Err("That isn't opening an app: use run_command, admin_command or power for it. Nothing was opened.".into());
     }
     Ok((name, line))
 }

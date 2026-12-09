@@ -115,9 +115,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
 fn allow_card(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let words = if a.allowed {
-        "On: an AI you've connected can set a game's Proton or launch options and run commands as you. Each change is written down below before it's made."
+        "On: an AI you've connected can do on this PC what you can: change settings and files, open apps, click and type, run commands. Each change is written down below before it's made."
     } else {
-        "Off: an AI you've connected can look (this PC, your games, Hearth's log) but can't change anything."
+        "Off: an AI you've connected can look (this PC, your games, files, the screen, Hearth's log) but can't change anything."
     };
     let left: Column<'_, Msg> = column![k::h2(&p, "Let the helper change this PC"), k::mu(&p, words, 12.0)].spacing(4.0).width(Length::Fill);
     let r: Row<'_, Msg> = row![left, k::switch(&p, a.allowed, Some(Msg::Allow(!a.allowed)))].spacing(14.0).align_y(iced::Center);
@@ -208,15 +208,15 @@ fn changes_card(a: &App) -> E<'_, Msg> {
 fn never_card(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let mut c: Column<'_, Msg> = Column::new().spacing(5.0);
-    c = c.push(k::h2(&p, "What the helper never does by itself"));
+    c = c.push(k::h2(&p, "What the helper asks you first, and what it never does"));
     for s in [
-        "Restart, turn off or sign out of this PC.",
-        "Change how this PC starts (the boot menu, the system image, what runs at start).",
-        "Wipe a disk, or delete your whole home folder.",
-        "Use the admin password. Admin changes aren't built yet; they'll ask you in Hearth's own password window.",
-        "Change anything while the switch above is off.",
+        "Anything that changes how this PC starts (the boot menu, the kernel, the system image) or a disk's partitions, or would delete your whole home folder: Hearth shows you exactly what on this PC first, and only a Yes from you runs it.",
+        "Admin changes: Hearth's own password window asks you. The AI never sees your password, and can't click or type while you're being asked.",
+        "Restart, shut down, sign out and sleep: written down below first, with five seconds' notice.",
+        "It never reads or writes where passwords, keys and sign-ins are kept.",
+        "It never changes anything while the switch above is off.",
     ] {
-        c = c.push(k::mu(&p, format!("•  {s}"), 12.0));
+        c = c.push(k::mu(&p, format!("\u{2022}  {s}"), 12.0));
     }
     k::card_fit(&p, c)
 }

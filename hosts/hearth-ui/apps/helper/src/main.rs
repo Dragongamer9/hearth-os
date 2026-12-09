@@ -11,6 +11,7 @@
 //!
 //! A changing tool only runs when changes are allowed, is written in the journal first, and can be undone.
 
+mod ask;
 mod window;
 
 use hearth_helper::{claude_setup, connector, journal, tools};
@@ -25,6 +26,11 @@ fn main() {
                 std::process::exit(1);
             }
             return;
+        }
+        // Hearth's own yes/no, opened by a tool that must ask the person first (tools::ask). Its exit code is the answer.
+        Some("ask") => {
+            let Some(file) = args.get(1) else { fail("hearth-helper ask is opened by the helper itself, with a question") };
+            ask::run(std::path::Path::new(file));
         }
         Some("tools") => tools::listed(),
         Some("run") => {

@@ -1,9 +1,11 @@
-//! Running a command on this PC, as the person (never as admin): how an AI does what has no tool of its own yet.
-//! It goes through `tools::make_change` like every change: only when changes are allowed, written in What the helper
-//! changed BEFORE it runs, with the command exactly as run. A command can't be taken back by Hearth, and the list
-//! says so. Until the helper's own "show me first" window is built, anything that touches how the PC starts, turns
-//! it off, wipes a disk or asks for admin rights is refused here (red flag 2); the AI app's own "allow this?" is the
-//! asking for everything else.
+//! Running a command on this PC: as the person (run_command) or as admin (admin_command, through Hearth's own
+//! password window: the person types the password there and neither the helper nor the AI ever sees it). How an AI
+//! does what has no tool of its own. It goes through `tools::make_change` like every change: only when changes are
+//! allowed, written in What the helper changed BEFORE it runs, with the command exactly as run. A command can't be
+//! taken back by Hearth, and the list says so. One guard is kept ([`guard`]; the owner, Dec 8, 2026): what touches
+//! how the PC starts, a disk's partitions, or would delete the whole home folder or the system is shown to the
+//! person on the PC itself first, yes or no (tools::ask; red flag 2). The AI app's own "allow this?" is the asking
+//! for everything else.
 
 use super::Plan;
 use crate::journal::Undo;
@@ -15,7 +17,7 @@ use std::time::{Duration, Instant};
 /// The most of each of a command's outputs handed back (its end, where the error is).
 const KEEP: usize = 8000;
 
-fn given(args: &Value) -> Result<(&str, u64), String> {
+fn given(args: &Value, usual: u64) -> Result<(&str, u64), String> {
     let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| "\"command\" is missing".to_string())?;
     if command.len() > 4000 {
         return Err("that command is longer than 4,000 characters".into());
@@ -24,8 +26,8 @@ fn given(args: &Value) -> Result<(&str, u64), String> {
         return Err("that isn't a command".into());
     }
     let seconds = match args.get("seconds") {
-        None | Some(Value::Null) => 30,
-        Some(v) => v.as_u64().filter(|s| (1..=300).contains(s)).ok_or_else(|| "\"seconds\" is how long it may run: 1 to 300".to_string())?,
+        None | Some(Value::Null) => usual,
+        Some(v) => v.as_u64().filter(|s| (1..=3600).contains(s)).ok_or_else(|| "\"seconds\" is how long it may run: 1 to 3600 (an hour); for longer, background = true".to_string())?,
     };
     Ok((command, seconds))
 }
@@ -35,39 +37,75 @@ fn words(command: &str) -> Vec<String> {
     command.to_lowercase().split(|c: char| c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '`' | '$' | '<' | '>' | '"' | '\'' | '=')).filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
-/// Why this command is refused, if it is.
-pub fn refused(command: &str) -> Option<&'static str> {
+/// What stands between a command and running it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Guard {
+    /// Nothing: it runs (the AI app's own "allow this?" is the asking).
+    Free,
+    /// It isn't run this way; the words say which tool does it.
+    Other(&'static str),
+    /// The person is asked yes or no on the PC itself first (tools::ask); the words say why.
+    AskFirst(&'static str),
+}
+
+/// The one guard kept (the owner, Dec 8, 2026): what touches how this PC starts, can wipe a disk, or would delete
+/// the whole home folder or the system is shown to the person on the PC first. `admin`: the command is for
+/// admin_command (so sudo inside it is pointless but harmless).
+pub fn guard(command: &str, admin: bool) -> Guard {
     let w = words(command);
     let has = |names: &[&str]| w.iter().any(|x| names.iter().any(|n| x == n || x.ends_with(&format!("/{n}"))));
-    if has(&["sudo", "su", "pkexec", "doas", "run0"]) {
-        return Some("That needs admin rights. The helper can't make admin changes yet (they'll go through Hearth's own password window), so nothing was run.");
+    if !admin && has(&["sudo", "su", "pkexec", "doas", "run0"]) {
+        return Guard::Other("That needs admin rights, and this tool runs as the person. Use admin_command for it: Hearth's own password window asks the person, and the AI never sees the password. Nothing was run.");
     }
     if has(&["reboot", "poweroff", "shutdown", "halt", "kexec"]) || (has(&["systemctl", "loginctl"]) && has(&["reboot", "poweroff", "halt", "suspend", "hibernate", "kexec", "terminate-user", "kill-user", "terminate-session"])) {
-        return Some("Hearth never restarts, turns off or signs out the PC by itself. Tell the person it's needed and let them do it.");
+        return Guard::Other("Restarting, shutting down, signing out and sleep have their own tool: power. It writes it down and gives the person a few seconds first. Nothing was run.");
     }
     let low = command.to_lowercase();
-    if has(&["bootc", "grub-install", "update-grub", "grub-mkconfig", "efibootmgr", "bootctl", "mkinitramfs", "update-initramfs", "dracut", "mokutil", "ostree", "rpm-ostree"]) || low.contains("/boot") || low.contains("/efi") || (has(&["systemctl"]) && has(&["set-default", "mask", "isolate"])) {
-        return Some("That touches how this PC starts. Changes like that are always shown to the person first, and that window isn't built yet, so nothing was run.");
+    if has(&["bootc", "grub-install", "update-grub", "grub-mkconfig", "efibootmgr", "bootctl", "mkinitramfs", "update-initramfs", "dracut", "mokutil", "ostree", "rpm-ostree", "kernel-install", "dkms", "grub2-mkconfig", "grub-editenv", "grub2-editenv"]) || low.contains("/boot") || low.contains("/efi") || low.contains("linux-image") || low.contains("/etc/fstab") || low.contains("/etc/default/grub") || (has(&["systemctl"]) && has(&["set-default", "mask", "isolate"])) {
+        return Guard::AskFirst("This changes how the PC starts.");
     }
-    if has(&["mkfs", "wipefs", "fdisk", "sfdisk", "parted", "sgdisk", "blkdiscard", "cryptsetup"]) || w.iter().any(|x| x.starts_with("mkfs.")) || low.contains("of=/dev/") || low.contains("> /dev/sd") || low.contains("> /dev/nvme") || low.contains(">/dev/sd") || low.contains(">/dev/nvme") {
-        return Some("That can wipe a disk. The helper doesn't run it; the person can, knowing what it does.");
+    if has(&["mkfs", "wipefs", "fdisk", "sfdisk", "cfdisk", "parted", "sgdisk", "gdisk", "blkdiscard", "cryptsetup", "pvcreate", "vgremove", "lvremove", "mkswap", "partprobe", "resize2fs", "btrfs"]) || w.iter().any(|x| x.starts_with("mkfs.")) || low.contains("of=/dev/") || low.contains("> /dev/sd") || low.contains("> /dev/nvme") || low.contains(">/dev/sd") || low.contains(">/dev/nvme") {
+        return Guard::AskFirst("This changes a disk's partitions or can wipe a disk.");
     }
     // deleting the home folder, the root, or everything in either
     if has(&["rm"]) {
-        let targets = ["/", "/*", "~", "~/", "~/*", "$home", "$home/", "$home/*", "/home", "/home/", "/home/*", "/usr", "/etc", "/var"];
+        let targets = ["/", "/*", "~", "~/", "~/*", "$home", "$home/", "$home/*", "/home", "/home/", "/home/*", "/usr", "/etc", "/var", "/root"];
         if low.split_whitespace().any(|t| targets.contains(&t.trim_matches(|c| c == '"' || c == '\''))) {
-            return Some("That would delete the person's whole home folder or the system. The helper doesn't run it.");
+            return Guard::AskFirst("This would delete your whole home folder or the system.");
         }
     }
-    None
+    Guard::Free
+}
+
+/// Asks the person on the PC when the guard says so. Ok(()) to go on.
+fn pass(command: &str, admin: bool) -> Result<(), String> {
+    match guard(command, admin) {
+        Guard::Free => Ok(()),
+        Guard::Other(why) => Err(why.to_string()),
+        Guard::AskFirst(why) => match super::ask::person(why, command, &std::env::var("HEARTH_HELPER_AI").unwrap_or_else(|_| "An AI".into()))? {
+            true => Ok(()),
+            false => Err("The person said No on the PC, so nothing was run.".into()),
+        },
+    }
+}
+
+fn plan_words(command: &str, admin: bool) -> Result<String, String> {
+    let lead = if admin { "Ran a command as admin" } else { "Ran a command" };
+    match guard(command, admin) {
+        Guard::Free => Ok(format!("{lead}: {command}")),
+        Guard::Other(why) => Err(why.to_string()),
+        Guard::AskFirst(why) => Ok(format!("{lead}, after asking you on the PC ({}): {command}", why.trim_end_matches('.'))),
+    }
 }
 
 pub fn run_command_plan(args: &Value) -> Result<Plan, String> {
-    let (command, _) = given(args)?;
-    if let Some(why) = refused(command) {
-        return Err(why.to_string());
-    }
-    Ok(Plan { what: format!("Ran a command: {command}"), undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
+    let (command, _) = given(args, 30)?;
+    Ok(Plan { what: plan_words(command, false)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
+}
+
+pub fn admin_command_plan(args: &Value) -> Result<Plan, String> {
+    let (command, _) = given(args, 120)?;
+    Ok(Plan { what: plan_words(command, true)?, undo: Undo::Nothing { why: "a command can't be taken back by Hearth; what it ran is written here".into() } })
 }
 
 fn end_of(path: &std::path::Path) -> String {
@@ -77,21 +115,15 @@ fn end_of(path: &std::path::Path) -> String {
     if from > 0 { format!("(the last {KEEP} characters)\n{text}") } else { text }
 }
 
-pub fn run_command(args: &Value) -> Result<Value, String> {
-    let (command, seconds) = given(args)?;
-    if let Some(why) = refused(command) {
-        return Err(why.to_string());
-    }
-    if in_background(args) {
-        return start_job(command);
-    }
-    let dir = std::env::temp_dir().join(format!("hearth-helper-run-{}-{}", std::process::id(), Instant::now().elapsed().as_nanos() + std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+/// Runs it and waits, at most `seconds`; everything it started ends with it. (the exit status, was it stopped for
+/// time, what it printed, its errors)
+fn run_and_wait(mut c: Command, seconds: u64, waiting_on_person: bool) -> Result<(Option<std::process::ExitStatus>, bool, String, String), String> {
+    let dir = std::env::temp_dir().join(format!("hearth-helper-run-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     std::fs::create_dir_all(&dir).map_err(|e| format!("couldn't make room for its output: {e}"))?;
     let out = dir.join("out");
     let err = dir.join("err");
     let made = (|| -> std::io::Result<std::process::Child> {
-        let mut c = Command::new("/bin/sh");
-        c.arg("-c").arg(command).current_dir(hearth_ui::paths::home()).envs(super::session::env()).stdin(Stdio::null()).stdout(std::fs::File::create(&out)?).stderr(std::fs::File::create(&err)?);
+        c.stdin(Stdio::null()).stdout(std::fs::File::create(&out)?).stderr(std::fs::File::create(&err)?);
         // Its own group, so everything it started ends with it when its time is up.
         c.process_group(0);
         c.spawn()
@@ -103,6 +135,8 @@ pub fn run_command(args: &Value) -> Result<Value, String> {
             return Err(format!("it couldn't be started: {e}"));
         }
     };
+    // while the admin password window may be up, the helper's own clicking and typing stay off (tools::ask)
+    let waiting = waiting_on_person.then(|| super::ask::mark(child.id()));
     let started = Instant::now();
     let mut timed_out = false;
     let status = loop {
@@ -121,16 +155,67 @@ pub fn run_command(args: &Value) -> Result<Value, String> {
         }
         std::thread::sleep(Duration::from_millis(40));
     };
-    let result = json!({
+    if let Some(f) = waiting {
+        let _ = std::fs::remove_file(f);
+    }
+    let got = (status, timed_out, end_of(&out), end_of(&err));
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(got)
+}
+
+pub fn run_command(args: &Value) -> Result<Value, String> {
+    let (command, seconds) = given(args, 30)?;
+    pass(command, false)?;
+    if in_background(args) {
+        return start_job(command);
+    }
+    let mut c = Command::new("/bin/sh");
+    c.arg("-c").arg(command).current_dir(hearth_ui::paths::home()).envs(super::session::env());
+    let (status, timed_out, output, errors) = run_and_wait(c, seconds, false)?;
+    Ok(json!({
         "command": command,
         "exit_code": status.and_then(|s| s.code()),
         "worked": status.map(|s| s.success()).unwrap_or(false),
         "stopped_after_seconds": if timed_out { json!(seconds) } else { Value::Null },
-        "output": end_of(&out),
-        "errors": end_of(&err),
-    });
-    let _ = std::fs::remove_dir_all(&dir);
-    Ok(result)
+        "output": output,
+        "errors": errors,
+    }))
+}
+
+/// What pkexec said when the person didn't give the password (or couldn't be asked), in plain words. None: it ran.
+pub fn not_let_in(exit: Option<i32>, errors: &str) -> Option<&'static str> {
+    let low = errors.to_lowercase();
+    if exit == Some(126) && (low.contains("dismissed") || low.contains("not authorized") || low.contains("cancel")) {
+        return Some("The admin password window was closed without the password, so nothing was run.");
+    }
+    if exit == Some(127) && (low.contains("not authorized") || low.contains("no authentication agent") || low.contains("authentication agent") || low.contains("polkit")) {
+        return Some("The person couldn't be asked for the admin password (no password window in this session, or this person isn't an admin here), so nothing was run. In Desktop Mode, Hearth's own password window asks.");
+    }
+    None
+}
+
+/// One command as admin (root). The password is asked by Hearth's own password window (Mantel's, through pkexec):
+/// the person types it there, and neither the helper nor the AI ever sees it.
+pub fn admin_command(args: &Value) -> Result<Value, String> {
+    let (command, seconds) = given(args, 120)?;
+    pass(command, true)?;
+    let pkexec = ["/usr/bin/pkexec", "/bin/pkexec"].into_iter().find(|p| std::path::Path::new(p).is_file()).ok_or_else(|| "pkexec isn't on this PC, so the admin password can't be asked for. Nothing was run.".to_string())?;
+    let mut c = Command::new(pkexec);
+    c.arg("/bin/sh").arg("-c").arg(command).current_dir("/").envs(super::session::env());
+    let (status, timed_out, output, errors) = run_and_wait(c, seconds, true)?;
+    let code = status.and_then(|s| s.code());
+    if let Some(why) = not_let_in(code, &errors) {
+        return Err(why.to_string());
+    }
+    Ok(json!({
+        "command": command,
+        "as": "admin",
+        "exit_code": code,
+        "worked": status.map(|s| s.success()).unwrap_or(false),
+        "stopped_after_seconds": if timed_out { json!(seconds) } else { Value::Null },
+        "output": output,
+        "errors": errors,
+    }))
 }
 
 // ------------------------------------------------------------------ long jobs, in the background
@@ -325,38 +410,80 @@ mod tests {
     }
 
     #[test]
-    fn what_could_stop_the_pc_starting_or_wipe_it_is_never_run() {
-        let _home = fake_home("refuse");
+    fn what_could_stop_the_pc_starting_or_wipe_it_is_asked_on_the_pc_first() {
+        let home = fake_home("guard");
         gate::allow_changes(true).unwrap();
+        // these have their own tool, and say which
         for (command, has) in [
-            ("sudo apt install mangohud", "admin rights"),
-            ("echo x | /usr/bin/sudo tee /etc/x", "admin rights"),
-            ("pkexec whoami", "admin rights"),
-            ("reboot", "never restarts"),
-            ("systemctl reboot", "never restarts"),
-            ("ls && systemctl poweroff", "never restarts"),
-            ("bootc switch ghcr.io/x/y", "how this PC starts"),
-            ("grub-install /dev/sda", "how this PC starts"),
-            ("cp x /boot/efi/EFI/x", "how this PC starts"),
-            ("systemctl --user mask hearth-shell.service", "how this PC starts"),
+            ("sudo apt install mangohud", "admin_command"),
+            ("echo x | /usr/bin/sudo tee /etc/x", "admin_command"),
+            ("pkexec whoami", "admin_command"),
+            ("reboot", "power"),
+            ("systemctl reboot", "power"),
+            ("ls && systemctl poweroff", "power"),
+        ] {
+            let e = tools::make_change("run_command", &json!({"command": command, "why": "x"}), "Claude").unwrap_err();
+            assert!(e.contains(has) && e.contains("Nothing was run"), "{command}: {e}");
+        }
+        assert_eq!(journal::list(&journal::file()), journal::Listed::Changes(vec![]), "a command that was pointed elsewhere isn't in the list: it never ran");
+        // these are asked on the PC first
+        for (command, has) in [
+            ("bootc switch ghcr.io/x/y", "how the PC starts"),
+            ("grub-install /dev/sda", "how the PC starts"),
+            ("cp x /boot/efi/EFI/x", "how the PC starts"),
+            ("apt install linux-image-amd64", "how the PC starts"),
+            ("systemctl --user mask hearth-shell.service", "how the PC starts"),
             ("mkfs.ext4 /dev/sda1", "wipe a disk"),
+            ("parted /dev/sda mklabel gpt", "wipe a disk"),
             ("dd if=/dev/zero of=/dev/nvme0n1", "wipe a disk"),
             ("rm -rf ~", "whole home folder"),
             ("rm -rf /", "whole home folder"),
             ("rm -rf \"$HOME\"", "whole home folder"),
         ] {
-            let e = tools::make_change("run_command", &json!({"command": command, "why": "x"}), "Claude").unwrap_err();
-            assert!(e.contains(has), "{command}: {e}");
+            for admin in [false, true] {
+                let Guard::AskFirst(why) = guard(command, admin) else { panic!("{command} must be asked on the PC first") };
+                assert!(why.contains(has), "{command}: {why}");
+            }
         }
-        assert_eq!(journal::list(&journal::file()), journal::Listed::Changes(vec![]), "a refused command isn't in the list: it never ran");
-        // ordinary things that only look alike still run
-        for command in ["echo reboot later > note.txt", "rm -rf ~/.cache/mesa_shader_cache", "systemctl --user status pipewire", "ls /usr"] {
-            assert!(refused(command).is_none() || command.starts_with("echo reboot"), "{command}");
+        // ordinary things that only look alike just run
+        for command in ["rm -rf ~/.cache/mesa_shader_cache", "systemctl --user status pipewire", "systemctl --user restart pipewire", "ls /usr", "apt install mangohud"] {
+            assert_eq!(guard(command, false), Guard::Free, "{command}");
         }
-        assert!(refused("rm -rf ~/.cache/mesa_shader_cache").is_none());
-        assert!(refused("systemctl --user restart pipewire").is_none());
-        for (args, has) in [(json!({"why": "x"}), "\"command\" is missing"), (json!({"command": "ls", "seconds": 0, "why": "x"}), "1 to 300")] {
+        assert_eq!(guard("sudo apt install mangohud", true), Guard::Free, "inside an admin command sudo is only pointless");
+        // nobody to ask: nothing runs, and the list says it didn't happen
+        *crate::tools::ask::TEST_ANSWER.lock().unwrap() = None;
+        let risky = json!({"command": "echo gone > wiped.txt; : rm -rf ~", "why": "x"});
+        assert!(matches!(guard("echo gone > wiped.txt; : rm -rf ~", false), Guard::AskFirst(_)));
+        assert!(tools::make_change("run_command", &risky, "Claude").unwrap_err().contains("nobody could be asked"));
+        // the person says No: nothing runs
+        *crate::tools::ask::TEST_ANSWER.lock().unwrap() = Some(false);
+        assert!(tools::make_change("run_command", &risky, "Claude").unwrap_err().contains("said No on the PC"));
+        assert!(!home.join("wiped.txt").exists(), "a No means it never ran");
+        // the person says Yes: it runs, and the list says they were asked
+        *crate::tools::ask::TEST_ANSWER.lock().unwrap() = Some(true);
+        tools::make_change("run_command", &risky, "Claude").unwrap();
+        assert!(home.join("wiped.txt").exists());
+        *crate::tools::ask::TEST_ANSWER.lock().unwrap() = None;
+        let journal::Listed::Changes(list) = journal::list(&journal::file()) else { panic!("unreadable") };
+        assert_eq!(list.len(), 3);
+        assert!(list[0].what.starts_with("Ran a command, after asking you on the PC (This would delete your whole home folder or the system): echo gone"), "{}", list[0].what);
+        assert!(list[1].what.contains("didn't happen") && list[2].what.contains("didn't happen"), "{} / {}", list[1].what, list[2].what);
+        for (args, has) in [(json!({"why": "x"}), "\"command\" is missing"), (json!({"command": "ls", "seconds": 0, "why": "x"}), "1 to 3600"), (json!({"command": "ls", "seconds": 4000, "why": "x"}), "1 to 3600")] {
             assert!(tools::make_change("run_command", &args, "Claude").unwrap_err().contains(has));
         }
+    }
+
+    #[test]
+    fn an_admin_command_says_plainly_when_the_password_wasnt_given() {
+        assert!(not_let_in(Some(126), "Error executing command as another user: Request dismissed").unwrap().contains("closed without the password"));
+        assert!(not_let_in(Some(127), "Error executing command as another user: Not authorized").unwrap().contains("couldn't be asked"));
+        assert!(not_let_in(Some(127), "polkit-agent-helper-1: error response to PolicyKit daemon: No authentication agent found").is_some());
+        // a command that itself wasn't found or failed is told as it is
+        assert!(not_let_in(Some(127), "/bin/sh: 1: nosuch: not found").is_none());
+        assert!(not_let_in(Some(126), "/bin/sh: 1: ./x: Permission denied").is_none());
+        assert!(not_let_in(Some(0), "").is_none());
+        let p = admin_command_plan(&json!({"command": "apt-get install -y mangohud", "why": "x"})).unwrap();
+        assert_eq!(p.what, "Ran a command as admin: apt-get install -y mangohud");
+        assert!(admin_command_plan(&json!({"command": "systemctl reboot", "why": "x"})).unwrap_err().contains("power"));
     }
 }
