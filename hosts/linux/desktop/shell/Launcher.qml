@@ -574,7 +574,7 @@ PanelWindow {
                     implicitWidth: backText.implicitWidth + 28
                     implicitHeight: 38
                     radius: Theme.r(10)
-                    color: backArea.containsMouse ? Theme.panel3 : Theme.panel2
+                    color: backArea.containsMouse ? Theme.tileOver : Theme.tile
                     Text { id: backText; anchors.centerIn: parent; text: "‹ System apps"; color: Theme.text; font.pixelSize: 14; font.family: Theme.font }
                     MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.closeFolder(); search.forceActiveFocus(); } }
                 }
@@ -650,14 +650,14 @@ PanelWindow {
                     Layout.fillWidth: true
                     implicitHeight: 58
                     radius: Theme.r(14)
-                    color: ansArea.containsMouse ? Theme.panel3 : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
+                    color: ansArea.containsMouse ? Theme.tileOver : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
                     border.width: index === 0 && modelData.top ? 2 : 1
                     border.color: index === 0 && modelData.top ? Theme.accent : Theme.line
                     RowLayout {
                         anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                         spacing: 14
                         Rectangle {
-                            implicitWidth: 38; implicitHeight: 38; radius: Theme.r(10); color: ans.modelData.swatch || Theme.panel3
+                            implicitWidth: 38; implicitHeight: 38; radius: Theme.r(10); color: ans.modelData.swatch || Theme.tileOver
                             Icon { anchors.centerIn: parent; visible: !ans.modelData.glyph && !ans.modelData.swatch; name: ans.modelData.icon || "search"; size: 20 }
                             Text { anchors.centerIn: parent; visible: !!ans.modelData.glyph; text: ans.modelData.glyph || ""; font.pixelSize: 22 }
                         }
@@ -695,14 +695,14 @@ PanelWindow {
                         Layout.maximumWidth: 380
                         implicitHeight: 72
                         radius: Theme.r(16)
-                        color: chipArea.containsMouse ? Theme.panel3 : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
+                        color: chipArea.containsMouse ? Theme.tileOver : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
                         border.color: Theme.line
                         RowLayout {
                             anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                             spacing: 14
                             Rectangle {
                                 implicitWidth: 44; implicitHeight: 44; radius: Theme.r(12)
-                                color: chip.isPage || chip.isGame ? Theme.panel3 : "transparent"
+                                color: chip.isPage || chip.isGame ? Theme.tileOver : "transparent"
                                 AppIcon { anchors.centerIn: parent; visible: !chip.isPage && !chip.isGame; size: 40; icon: chip.modelData.icon || ""; appId: chip.modelData.id || "" }
                                 Icon { anchors.centerIn: parent; visible: chip.isPage || chip.isGame; name: chip.isGame ? "pad" : chip.isPage ? (chip.modelData.icon || "gear") : "gear"; size: 22 }
                             }
@@ -744,7 +744,7 @@ PanelWindow {
                 cellHeight: root.tab === "games" ? 236 : 128
                 keyNavigationEnabled: true
                 highlightFollowsCurrentItem: true
-                highlight: Rectangle { radius: Theme.r(14); color: Theme.panel3; border.color: root.tabFocus ? Theme.line : Theme.accent }
+                highlight: Rectangle { radius: Theme.r(14); color: Theme.tileOver; border.color: root.tabFocus ? Theme.line : Theme.accent }
                 delegate: Item {
                     id: cell
                     required property var modelData
@@ -759,7 +759,7 @@ PanelWindow {
                     Rectangle {
                         anchors { fill: parent; margins: 4 }
                         radius: Theme.r(14)
-                        color: hover.containsMouse && grid.currentIndex !== cell.index ? Theme.panel2 : "transparent"
+                        color: hover.containsMouse && grid.currentIndex !== cell.index ? Theme.tile : "transparent"
                     }
                     Column {
                         anchors.centerIn: parent
@@ -776,7 +776,7 @@ PanelWindow {
                             visible: cell.isPage || cell.gameHit
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 64; height: 64; radius: Theme.r(18)
-                            color: Theme.panel3
+                            color: Theme.tileOver
                             Icon { anchors.centerIn: parent; name: cell.gameHit ? "pad" : (cell.modelData.icon || "gear"); size: 28 }
                         }
                         // The game's cover (its first letter until the picture is in, or without one).
@@ -786,7 +786,7 @@ PanelWindow {
                             width: 120
                             height: 168
                             radius: Theme.r(10)
-                            color: Theme.panel3
+                            color: Theme.tileOver
                             Text {
                                 anchors.centerIn: parent
                                 visible: cover.status !== Image.Ready
@@ -886,7 +886,7 @@ PanelWindow {
         implicitWidth: tbText.implicitWidth + 44
         implicitHeight: 44
         radius: Theme.r(14)
-        color: tb.current ? Theme.accent : (tbArea.containsMouse ? Theme.panel3 : Theme.panel2)
+        color: tb.current ? Theme.accent : (tbArea.containsMouse ? Theme.tileOver : Theme.tile)
         border.width: root.tabFocus && tb.current ? 2 : 0
         border.color: Theme.text
         Text { id: tbText; anchors.centerIn: parent; text: tb.label; color: tb.current ? Theme.accentInk : Theme.text; font.pixelSize: 14; font.bold: tb.current; font.family: Theme.font }
@@ -908,7 +908,7 @@ PanelWindow {
         implicitWidth: abRow.implicitWidth + 36
         implicitHeight: 52
         radius: Theme.r(14)
-        color: primary ? (abArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent) : (abArea.containsMouse ? Theme.panel3 : Theme.panel2)
+        color: primary ? (abArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent) : (abArea.containsMouse ? Theme.tileOver : Theme.tile)
         border.color: primary ? "transparent" : Theme.line
         Row {
             id: abRow

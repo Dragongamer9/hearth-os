@@ -350,7 +350,7 @@ PanelWindow {
                     visible: root.profile !== ""
                     implicitHeight: 50
                     radius: Theme.r(14)
-                    color: Theme.panel2
+                    color: Theme.tile
                     RowLayout {
                         anchors { fill: parent; margins: 4 }
                         spacing: 4
@@ -370,7 +370,7 @@ PanelWindow {
                         visible: root.hhdOn
                         Layout.fillWidth: true
                         implicitHeight: 52
-                        color: hha.containsMouse ? Theme.panel3 : Theme.panel2
+                        color: hha.containsMouse ? Theme.tileOver : Theme.tile
                         RowLayout {
                             anchors { fill: parent; leftMargin: 16; rightMargin: 14 }
                             Icon { name: "pad"; size: 20 }
@@ -386,7 +386,7 @@ PanelWindow {
                         Layout.fillWidth: !root.hhdOn
                         implicitWidth: wrow.implicitWidth + 28
                         implicitHeight: 52
-                        color: wma.containsMouse ? Theme.panel3 : Theme.panel2
+                        color: wma.containsMouse ? Theme.tileOver : Theme.tile
                         Row {
                             id: wrow
                             anchors.centerIn: parent
@@ -423,8 +423,8 @@ PanelWindow {
         property string navId
         readonly property bool focused: root.current === navId
         radius: Theme.r(14)
-        border.width: 2
-        border.color: focused ? Theme.accent : "transparent"
+        border.width: focused || !Theme.glassy ? 2 : 1
+        border.color: focused ? Theme.accent : Theme.tileEdge
         Behavior on border.color { ColorAnimation { duration: Theme.quick } }
     }
 
@@ -439,7 +439,7 @@ PanelWindow {
         Layout.fillWidth: true
         implicitHeight: 52
         radius: Theme.r(26)
-        color: Theme.panel2
+        color: Theme.tile
         clip: true
         readonly property real frac: Math.max(0, Math.min(1, value / maxValue))
         Rectangle {
@@ -469,14 +469,14 @@ PanelWindow {
         Layout.preferredWidth: 200
         implicitHeight: 76
         opacity: enabled ? 1 : 0.5
-        color: lit ? Theme.accent : ta.containsMouse ? Theme.panel3 : Theme.panel2
+        color: lit ? Theme.accent : ta.containsMouse ? Theme.tileOver : Theme.tile
         Behavior on color { ColorAnimation { duration: Theme.quick } }
         RowLayout {
             anchors { fill: parent; leftMargin: 14; rightMargin: t.page ? 6 : 14 }
             spacing: 12
             Rectangle {
                 implicitWidth: 40; implicitHeight: 40; radius: Theme.r(12)
-                color: t.lit ? Qt.rgba(1, 1, 1, 0.22) : Theme.panel3
+                color: t.lit ? Qt.rgba(1, 1, 1, 0.22) : Theme.tileOver
                 Icon { anchors.centerIn: parent; name: t.icon; size: 20; color: t.lit ? Theme.accentInk : Theme.text }
             }
             ColumnLayout {
@@ -504,7 +504,7 @@ PanelWindow {
         Layout.fillWidth: true
         implicitHeight: 42
         radius: Theme.r(11)
-        color: lit ? Theme.panel3 : "transparent"
+        color: lit ? Theme.tileOver : "transparent"
         Text { anchors.centerIn: parent; text: ch.label; color: ch.lit ? Theme.text : Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: ch.lit ? Font.DemiBold : Font.Normal }
         MouseArea { anchors.fill: parent; onClicked: root.activate(ch.navId) }
     }
@@ -516,7 +516,7 @@ PanelWindow {
         signal picked()
         implicitWidth: 44; implicitHeight: 44
         radius: 22
-        color: rba.containsMouse ? Theme.panel3 : Theme.panel2
+        color: rba.containsMouse ? Theme.tileOver : Theme.tile
         Icon { anchors.centerIn: parent; name: rb.icon; size: 19 }
         MouseArea { id: rba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { rb.picked(); if (rb.navId !== "volume-out") root.activate(rb.navId); } }
     }

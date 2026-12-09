@@ -71,6 +71,13 @@ Singleton {
     readonly property real glassAlpha: Settings.panelGlass === "solid" ? 0.985 : Settings.panelGlass === "frosted" ? 0.9
         : Settings.panelGlass === "clear" ? 0.62 : (p.glass || 0.92)
     readonly property color glass: Qt.rgba(panel.r, panel.g, panel.b, glassAlpha)
+    // A tile, switch or button inside a panel (approved boards docs/mockups/mantel-glass, "clear glass for small
+    // controls"): in the Glass look it is clear glass (a wash of white with a light edge) so the panel's own glass
+    // shows through; in every other look it is the look's own panel colours, exactly as before.
+    readonly property bool glassy: frame === "frost"
+    readonly property color tile: glassy ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
+    readonly property color tileOver: glassy ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
+    readonly property color tileEdge: glassy ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : "transparent"
 
     // ---- Mantel 2026: how the look draws the bar, dock and islands (theme/palettes.json style tokens; docs/MANTEL.md).
     // Your own Settings › Appearance › Bar and dock choices win over the look's.
