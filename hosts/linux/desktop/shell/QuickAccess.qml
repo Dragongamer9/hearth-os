@@ -122,6 +122,8 @@ PanelWindow {
     function setWifi(on) { wifiOn = on; run(["nmcli", "radio", "wifi", on ? "on" : "off"]); }
 
     // ------------------------------------------------------------------ controller / keyboard navigation
+    // Mantel refreshed (board 12): the battery and "All settings" along the bottom as well (nothing else is taken out)
+    readonly property bool refreshed: Theme.lookBar.tiles === true
     readonly property var navRows: {
         const rows = [["settings", "lock", "power"], ["game"], ["wifi", "bluetooth"], ["night", "mouse"], ["dnd", "keyboard"], ["activity", "widgets"], ["phone", "theme"], ["volume"]];
         if (brightness >= 0) rows.push(["brightness"]);
@@ -130,6 +132,7 @@ PanelWindow {
         if (hhdOn) last.push("handheld");
         if (weather.line) last.push("weather");   // Hearth Weather
         if (last.length) rows.push(last);
+        if (refreshed) rows.push(["allsettings"]);
         return rows;
     }
     property int r: 0
@@ -160,7 +163,7 @@ PanelWindow {
         case "power": shown = false; root.powerRequested(); break;
         case "friends": shown = false; if (SettingsNav.discord) SettingsNav.discord.toggle(-1); break;
         case "power-saver": case "balanced": case "performance": setProfile(id); break;
-        case "settings": shown = false; root.settingsRequested(); break;
+        case "settings": case "allsettings": shown = false; root.settingsRequested(); break;
         case "handheld": shown = false; root.pageRequested("handheld"); break;
         case "keyboard": shown = false; root.keyboardRequested(); break;
         case "activity": shown = false; if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;   // 1.14: Activities.qml
@@ -398,6 +401,30 @@ PanelWindow {
                         MouseArea { id: wma; anchors.fill: parent; hoverEnabled: true; onClicked: root.activate("weather") }
                     }
                     // ---- end of Hearth Weather
+                }
+
+                // ---- Mantel refreshed (board 12): the battery (only on a device with one, read live) and All settings
+                RowLayout {
+                    visible: root.refreshed
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Icon { visible: root.hasBatt; name: "batt"; size: 16; color: Theme.muted }
+                    Text { visible: root.hasBatt; text: root.hasBatt ? Math.round(root.battDev.percentage * 100) + " %" : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                    Item { Layout.fillWidth: true }
+                    Focusable {
+                        navId: "allsettings"
+                        implicitWidth: allRow.implicitWidth + 24; implicitHeight: 36
+                        color: allMa.containsMouse ? Theme.tileOver : "transparent"
+                        border.width: focused ? 2 : 0
+                        Row {
+                            id: allRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "gear"; size: 15; color: Theme.muted }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "All settings"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                        }
+                        MouseArea { id: allMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("allsettings") }
+                    }
                 }
 
                 // ---- controller hints

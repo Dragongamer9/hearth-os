@@ -221,6 +221,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # for something that isn't there)
         self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
         self.assertNotIn('and the web', c)
+        # quick settings in this look: the battery (only with one) and All settings along the bottom; All settings
+        # really opens Settings and can be reached with a controller
+        q = read('QuickAccess.qml')
+        self.assertIn('if (refreshed) rows.push(["allsettings"]);', q)
+        self.assertIn('case "settings": case "allsettings": shown = false; root.settingsRequested(); break;', q)
+        self.assertIn('Text { visible: root.hasBatt; text: root.hasBatt ? Math.round(root.battDev.percentage * 100) + " %" : ""', q)
         # the person with lock and power (Settings stays too); the lock button really locks
         self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }', c)
         self.assertIn('lock: ["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "lock", "lock"]', read('Launcher.qml'))
