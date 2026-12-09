@@ -404,6 +404,17 @@ class LatestFileTest {
         assertEquals(1.0, done.miles, 0.05)
     }
 
+    // The adapter joined privately (its Wi-Fi name and password) is remembered, and older settings files without it still load.
+    @Test
+    fun privateAdapterWifiIsRemembered() {
+        val S = dev.hearthos.truck.data.TruckSettings
+        val t = dev.hearthos.truck.data.TruckSettings(obdSsid = "WiFi_OBDII", obdPass = "12345678")
+        val back = S.from(t.toJson())
+        assertEquals("WiFi_OBDII", back.obdSsid)
+        assertEquals("12345678", back.obdPass)
+        assertEquals("", S.from(org.json.JSONObject("{\"truck\":\"x\"}")).obdSsid)
+    }
+
     // Bridge results made while offline are kept and sent oldest first (the owner's lost CloudSIM results, Dec 6).
     @Test
     fun bridgeResultsWaitUntilSent() {

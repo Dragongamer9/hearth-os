@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,17 +177,35 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(link.words, 15.sp, weight = FontWeight.Medium)
                     Label("Plug it in under the dash, left of the steering column, and pair it in the head unit's Bluetooth settings first.", l.soft, 13.sp)
                 }
-                if (link !is LinkState.Off) Pill("Disconnect") { app.obd.stop(); app.settings.change { copy(obdAddress = "", obdWifi = "") } }
+                if (link !is LinkState.Off) Pill("Disconnect") { app.obd.stop(); app.settings.change { copy(obdAddress = "", obdWifi = "", obdSsid = "") } }
             }
             // A Wi-Fi adapter: the head unit joins its Wi-Fi, then Connect finds it.
             Row2("Wi-Fi adapter", "Join its Wi-Fi in the head unit's Wi-Fi settings (often WiFi_OBDII or V-LINK), then Connect. While on its Wi-Fi the head unit has no internet: updates, the Bridge and streaming wait until it's back on your phone's hotspot.") {
                 Pill("Open Wi-Fi") { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 Spacer(Modifier.width(8.dp))
                 Pill(if (s.obdWifi.isNotEmpty() && link is LinkState.Reading) "Using it" else "Connect", ember = s.obdWifi.isNotEmpty(), enabled = link !is LinkState.Connecting) {
-                    app.settings.change { copy(obdAddress = "", obdWifi = "") }
+                    app.settings.change { copy(obdAddress = "", obdWifi = "", obdSsid = "") }
                     app.obd.connectWifi(context, s.obdWifi)
                 }
             }
+            // Privately: Hearth Truck joins the adapter's Wi-Fi for itself, so the stereo stays off Wi-Fi and the cloud SIM
+            // keeps the internet on (the SIM service stops whenever the stereo is on Wi-Fi).
+            var ssid by remember(s.obdSsid) { mutableStateOf(s.obdSsid) }
+            var pass by remember(s.obdPass) { mutableStateOf(s.obdPass) }
+            Label("Or join it privately: the stereo stays off Wi-Fi, so the cloud SIM keeps your internet on. Forget the adapter in the stereo's Wi-Fi settings first, so the stereo doesn't join it by itself.", l.soft, 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(ssid, { ssid = it }, label = { Text("Adapter's Wi-Fi name") }, singleLine = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(pass, { pass = it }, label = { Text("Password (if any)") }, singleLine = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                val usingPrivately = s.obdSsid.isNotEmpty() && link is LinkState.Reading
+                Pill(if (usingPrivately) "Using it" else "Join privately", ember = s.obdSsid.isNotEmpty(), enabled = ssid.isNotBlank() && link !is LinkState.Connecting && android.os.Build.VERSION.SDK_INT >= 29) {
+                    val name = ssid.trim()
+                    app.settings.change { copy(obdAddress = "", obdWifi = "", obdSsid = name, obdPass = pass) }
+                    app.obd.connectWifi(context, "", name, pass)
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT < 29) Label("Joining privately needs Android 10 or newer.", l.warn, 13.sp)
             if (!allowed) {
                 Row2("Bluetooth isn't allowed yet", "Needed to talk to the adapter") { Pill("Allow Bluetooth", ember = true) { ask.launch(Manifest.permission.BLUETOOTH_CONNECT) } }
             } else {

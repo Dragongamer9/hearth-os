@@ -30,6 +30,10 @@ data class TruckSettings(
     val obdAddress: String = "",
     /** A Wi-Fi OBD-II adapter where it last answered ("192.168.0.10:35000"); empty when it's Bluetooth or none. */
     val obdWifi: String = "",
+    /** The Wi-Fi adapter's own Wi-Fi name, when Hearth Truck joins it privately (the stereo stays off Wi-Fi, so the
+     *  cloud SIM keeps running); empty to use the stereo's Wi-Fi settings as before. Its password, if it has one. */
+    val obdSsid: String = "",
+    val obdPass: String = "",
     /** Where the big speed comes from: "truck" (the truck's own, like the dash) or "gps". */
     val speedFrom: String = "truck",
     /** The bridge (Claude working on this stereo): off unless the owner turns it on. */
@@ -41,7 +45,7 @@ data class TruckSettings(
         put("warnCoolantF", warnCoolantF); put("warnTransF", warnTransF); put("warnOilPsi", warnOilPsi); put("warnTireLowPsi", warnTireLowPsi)
         put("speakWarnings", speakWarnings); put("openOnStart", openOnStart); put("darkerAtNight", darkerAtNight); put("look", look)
         put("homeScreen", homeScreen); put("updates", updates); put("updateOnWifiOnly", updateOnWifiOnly); put("setupDone", setupDone)
-        put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("speedFrom", speedFrom); put("bridge", bridge)
+        put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
     }
 
     companion object {
@@ -58,7 +62,7 @@ data class TruckSettings(
                 darkerAtNight = j.optBoolean("darkerAtNight", d.darkerAtNight), look = j.optString("look", d.look),
                 homeScreen = j.optBoolean("homeScreen", d.homeScreen), updates = j.optString("updates", d.updates),
                 updateOnWifiOnly = j.optBoolean("updateOnWifiOnly", d.updateOnWifiOnly), setupDone = j.optBoolean("setupDone", d.setupDone),
-                obdAddress = j.optString("obdAddress", d.obdAddress), obdWifi = j.optString("obdWifi", d.obdWifi), speedFrom = j.optString("speedFrom", d.speedFrom), bridge = j.optBoolean("bridge", d.bridge),
+                obdAddress = j.optString("obdAddress", d.obdAddress), obdWifi = j.optString("obdWifi", d.obdWifi), obdSsid = j.optString("obdSsid", d.obdSsid), obdPass = j.optString("obdPass", d.obdPass), speedFrom = j.optString("speedFrom", d.speedFrom), bridge = j.optBoolean("bridge", d.bridge),
             )
         }
     }

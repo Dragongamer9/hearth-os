@@ -69,15 +69,19 @@ class ObdLink(private val scope: CoroutineScope) {
      * A Wi-Fi adapter (ELM327 Wi-Fi): the head unit joins the adapter's own Wi-Fi first; this tries the addresses
      * those adapters use (192.168.0.10:35000 on most) through that Wi-Fi network, even though it has no internet.
      */
-    fun connectWifi(context: Context, hostPort: String = "") {
-        start("the Wi-Fi adapter") {
+    fun connectWifi(context: Context, hostPort: String = "", ssid: String = "", pass: String = "") {
+        appContext = context.applicationContext
+        start(if (ssid.isNotEmpty()) "the Wi-Fi adapter ($ssid, privately)" else "the Wi-Fi adapter") {
+            // privately: Hearth Truck joins the adapter's Wi-Fi for itself, so the stereo isn't "on Wi-Fi" and the
+            // cloud SIM keeps running (it stops whenever the stereo is on Wi-Fi; the owner, Dec 8)
+            val net: Network? = if (ssid.isNotEmpty()) privateWifi(context, ssid, pass) else wifiNetwork(context)
             val tries = if (hostPort.isNotEmpty()) listOf(hostPort) + WIFI_ADDRESSES.filter { it != hostPort } else WIFI_ADDRESSES
             var last: Exception? = null
             for (hp in tries) {
                 val host = hp.substringBefore(':')
                 val port = hp.substringAfter(':', "35000").toIntOrNull() ?: 35000
                 try {
-                    val s = wifiNetwork(context)?.socketFactory?.createSocket() ?: Socket()
+                    val s = net?.socketFactory?.createSocket() ?: Socket()
                     s.connect(InetSocketAddress(host, port), 4000)
                     wifiAt = "$host:$port"
                     return@start Triple(s.getInputStream(), s.getOutputStream(), s)
@@ -86,10 +90,53 @@ class ObdLink(private val scope: CoroutineScope) {
                 }
             }
             throw Exception(
-                if (wifiNetwork(context) == null) "the head unit isn't on the adapter's Wi-Fi. Join it in Wi-Fi settings (it's often called WiFi_OBDII or V-LINK), then try again"
+                if (net == null) "the head unit isn't on the adapter's Wi-Fi. Join it in Wi-Fi settings (it's often called WiFi_OBDII or V-LINK), then try again"
                 else "the adapter didn't answer at ${tries.joinToString()} (${last?.message ?: "no answer"})"
             )
         }
+    }
+
+    @Volatile private var appContext: Context? = null
+    @Volatile private var privateCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var privateNet: Network? = null
+
+    /**
+     * Joins the adapter's Wi-Fi just for Hearth Truck (Android 10 and newer; Android asks once to allow it). A network
+     * joined this way has no internet and isn't the stereo's Wi-Fi, so other apps (the cloud SIM's service) don't see
+     * the stereo as on Wi-Fi. Waits up to a minute; says why when it can't.
+     */
+    private fun privateWifi(context: Context, ssid: String, pass: String): Network {
+        if (android.os.Build.VERSION.SDK_INT < 29) throw Exception("joining privately needs Android 10 or newer; join the adapter in Wi-Fi settings instead")
+        privateNet?.let { return it }
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val spec = android.net.wifi.WifiNetworkSpecifier.Builder().setSsid(ssid).apply { if (pass.isNotEmpty()) setWpa2Passphrase(pass) }.build()
+        val req = android.net.NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(spec)
+            .build()
+        val got = java.util.concurrent.CountDownLatch(1)
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { privateNet = network; got.countDown() }
+            override fun onUnavailable() { got.countDown() }
+            override fun onLost(network: Network) { if (privateNet == network) privateNet = null }
+        }
+        leavePrivate()
+        privateCallback = cb
+        cm.requestNetwork(req, cb, 60_000)
+        got.await(65, java.util.concurrent.TimeUnit.SECONDS)
+        return privateNet ?: run {
+            leavePrivate()
+            throw Exception("couldn't join $ssid privately (Android's Allow wasn't pressed, or the adapter is off or out of range)")
+        }
+    }
+
+    /** Lets go of the private Wi-Fi (Disconnect, or another adapter chosen). */
+    private fun leavePrivate() {
+        val cb = privateCallback ?: return
+        privateCallback = null
+        privateNet = null
+        runCatching { (appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(cb) }
     }
 
     /** Where the Wi-Fi adapter answered ("192.168.0.10:35000"), for remembering it. */
@@ -205,6 +252,7 @@ class ObdLink(private val scope: CoroutineScope) {
     fun stop() {
         job?.cancel()
         close()
+        leavePrivate()
         _state.value = LinkState.Off
     }
 

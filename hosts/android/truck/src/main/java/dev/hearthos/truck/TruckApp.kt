@@ -157,7 +157,7 @@ class TruckApp : Application() {
         // The OBD-II adapter it was last paired with reconnects by itself.
         val addr = settings.value.value.obdAddress
         if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
-        else if (settings.value.value.obdWifi.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi)
+        else if (settings.value.value.obdWifi.isNotEmpty() || settings.value.value.obdSsid.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi, settings.value.value.obdSsid, settings.value.value.obdPass)
     }
 
     /** Listens to the GPS when location is allowed: the map, parked spot, and speed when nothing else has it. */
