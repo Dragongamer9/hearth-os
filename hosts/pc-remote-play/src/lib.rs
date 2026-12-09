@@ -13,8 +13,11 @@ pub mod link;
 pub mod pairing;
 pub mod plan;
 pub mod prefs;
+pub mod reply;
 pub mod spad;
 pub mod stream;
+#[cfg(feature = "stream")]
+pub mod client;
 #[cfg(feature = "stream")]
 pub mod host;
 
