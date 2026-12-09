@@ -42,8 +42,46 @@ pub fn pc_facts(_: &Value) -> Result<Value, String> {
         "processor": cpu_name(&cpu),
         "processors": cpu.lines().filter(|l| l.starts_with("processor")).count(),
         "hearth": hearth,
+        "hearth_is": "the Hearth OS this PC was installed or last system-updated with; each part below updates by itself from the Hearth Store and is usually newer",
+        "hearth_parts": parts(&hearth_ui::paths::home().join(".local/share/hearth/parts")),
         "name": read("/proc/sys/kernel/hostname").trim(),
     }))
+}
+
+/// The Hearth Store parts installed for this person, with the version of each ({"mantel": "1.18.12", ...}): the
+/// owner's PC said "hearth 1.18.0" while its parts were at 1.18.1 to 1.18.12 (Dec 8, 2026), which read as out of date.
+pub fn parts(dir: &Path) -> Value {
+    let mut out = serde_json::Map::new();
+    let mut names: Vec<String> = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+    names.sort();
+    for n in names {
+        let v: Value = serde_json::from_str(&read(&dir.join(&n).join("part.json").to_string_lossy())).unwrap_or(Value::Null);
+        if let Some(ver) = v.get("version").and_then(Value::as_str) {
+            out.insert(n, json!(ver));
+        }
+    }
+    Value::Object(out)
+}
+
+/// Is `target` on a drive that isn't plugged in: the mount that holds it is only the automounter's waiting place
+/// (autofs) with nothing mounted on it. Told from /proc/mounts' text alone; asking the folder itself is what waits
+/// (the owner's /var/mnt/games-Games: 5 seconds, then "No such device"). The same rule as the Mod Manager's
+/// organizer/start.rs; to be one function in hearth-ui when the two branches meet.
+pub fn unplugged(target: &Path, mounts: &str) -> bool {
+    let mut best: Option<(usize, bool)> = None;
+    for l in mounts.lines() {
+        let mut f = l.split(' ');
+        let (Some(_dev), Some(at), Some(kind)) = (f.next(), f.next(), f.next()) else { continue };
+        let at = at.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\");
+        if !target.starts_with(Path::new(&at)) {
+            continue;
+        }
+        let depth = Path::new(&at).components().count();
+        if best.map(|(d, _)| depth >= d).unwrap_or(true) {
+            best = Some((depth, kind == "autofs"));
+        }
+    }
+    best.map(|(_, waiting)| waiting).unwrap_or(false)
 }
 
 /// A PCI maker id as a name.
@@ -120,6 +158,12 @@ pub fn free_space(_: &Value) -> Result<Value, String> {
     }
     let mut out = Vec::new();
     let mut seen: Vec<(u64, u64)> = Vec::new();
+    // A library on a drive that isn't plugged in is said so, without touching it (touching it waits on the drive).
+    let mounts = read("/proc/mounts");
+    let (away, places): (Vec<_>, Vec<_>) = places.into_iter().partition(|(_, p)| unplugged(p, &mounts));
+    for (what, p) in away {
+        out.push(json!({"what": what, "path": p, "found": false, "why": "its drive isn't plugged in or isn't mounted right now, so the games on it can't be seen or started"}));
+    }
     for (what, p) in distinct(places) {
         match room(&p) {
             Some(r) => {
@@ -234,5 +278,29 @@ mod tests {
         let (free, size) = room(Path::new("/")).expect("/ is always there");
         assert!(size >= free);
         assert_eq!(room(Path::new("/no/such/folder/anywhere")), None);
+    }
+
+    #[test]
+    fn a_drive_that_isnt_plugged_in_is_said_without_touching_it() {
+        // the owner's PC, Dec 8, 2026: a second Steam library on a USB drive that wasn't there
+        let mounts = "/dev/nvme0n1p3 / ext4 rw 0 0\nsystemd-1 /var/mnt/games-Games autofs rw 0 0\nsystemd-1 /var/mnt/My\\040Drive autofs rw 0 0\n/dev/sda1 /var/mnt/My\\040Drive ext4 rw 0 0\n";
+        assert!(unplugged(Path::new("/var/mnt/games-Games/SteamLibrary"), mounts));
+        assert!(!unplugged(Path::new("/var/mnt/My Drive/SteamLibrary"), mounts), "the same kind of mount with its drive there");
+        assert!(!unplugged(Path::new("/home/chris/.local/share/Steam"), mounts));
+        assert!(!unplugged(Path::new("/var/mnt/games-Games-2"), mounts));
+    }
+
+    #[test]
+    fn the_parts_from_the_store_are_listed_with_their_versions() {
+        let dir = std::env::temp_dir().join(format!("hearth-helper-parts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (id, text) in [("mantel", "{\"id\": \"mantel\", \"version\": \"1.18.12\"}"), ("hearth-helper", "{\"version\": \"1.18.1\"}"), ("broken", "{ not json")] {
+            std::fs::create_dir_all(dir.join(id)).unwrap();
+            std::fs::write(dir.join(id).join("part.json"), text).unwrap();
+        }
+        std::fs::create_dir_all(dir.join("empty")).unwrap();
+        assert_eq!(parts(&dir), json!({"hearth-helper": "1.18.1", "mantel": "1.18.12"}));
+        assert_eq!(parts(Path::new("/no/such/folder")), json!({}));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -45,6 +45,58 @@ fn tool(name: &str, args: &[&str]) -> Result<std::process::Output, String> {
     })
 }
 
+/// Where the Mantel in use keeps its helpers: the session's own word ($HEARTH_SHELL_DIR), else the Hearth Store's
+/// copy when there's one that may be used (hearth-part, as Mantel itself starts), else the one built into Hearth OS.
+/// An AI app often starts the helper with none of the session's variables.
+pub fn mantel_dir() -> std::path::PathBuf {
+    const BUILT_IN: &str = "/usr/share/nimbus/desktop/shell";
+    if let Some(d) = std::env::var_os("HEARTH_SHELL_DIR").map(std::path::PathBuf::from).filter(|d| d.is_dir()) {
+        return d;
+    }
+    Command::new("/usr/libexec/hearth/hearth-part").args(["path", "mantel", BUILT_IN]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()
+        .filter(|o| o.status.success())
+        .map(|o| std::path::PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| std::path::PathBuf::from(BUILT_IN))
+}
+
+/// The screens as Hearth sees them (Mantel's own hearth-screens, the one source for screens.json): each screen's
+/// name, size, refresh rate, scale, place, which is the main one, which is a cooler's little screen, and what is
+/// saved for it. Never KDE's kscreen-doctor: KDE is retired, and it hung for over 100 seconds when a chat on the
+/// owner's PC called it (Dec 8, 2026). Stopped after 10 seconds if it doesn't answer.
+pub fn screens(_: &Value) -> Result<Value, String> {
+    let helper = mantel_dir().join("hearth-screens").to_string_lossy().to_string();
+    if !std::path::Path::new(&helper).is_file() {
+        return Ok(json!({"found": false, "why": "Hearth's screen tool isn't on this PC (it comes with Mantel, Desktop Mode)."}));
+    }
+    let mut child = match Command::new("python3").arg(&helper).arg("get").envs(super::session::env()).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn() {
+        Ok(c) => c,
+        Err(e) => return Ok(json!({"found": false, "why": format!("Hearth's screen tool couldn't be started: {e}")})),
+    };
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if started.elapsed() > std::time::Duration::from_secs(10) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(json!({"found": false, "why": "Hearth's screen tool didn't answer in 10 seconds, so it was stopped."}));
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Err(e) => return Ok(json!({"found": false, "why": format!("Hearth's screen tool couldn't be waited for: {e}")})),
+        }
+    }
+    let mut text = String::new();
+    if let Some(mut out) = child.stdout.take() {
+        use std::io::Read;
+        let _ = out.read_to_string(&mut text);
+    }
+    match serde_json::from_str::<Value>(text.trim()) {
+        Ok(v) => Ok(json!({"found": true, "screens": v, "note": "To change a screen use hearth-screens (python3 <its folder>/hearth-screens --help through run_command), never kscreen-doctor or xrandr: Hearth keeps what it sets in screens.json."})),
+        Err(_) => Ok(json!({"found": false, "why": "Hearth's screen tool answered with something that couldn't be read. In Game Mode there's one screen and Steam sets it."})),
+    }
+}
+
 fn said(o: &std::process::Output) -> String {
     let t = String::from_utf8_lossy(&o.stderr).trim().to_string();
     if t.is_empty() { format!("exit code {}", o.status.code().map(|c| c.to_string()).unwrap_or_else(|| "none".into())) } else { t.chars().take(300).collect() }

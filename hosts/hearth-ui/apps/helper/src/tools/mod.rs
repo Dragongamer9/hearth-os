@@ -104,6 +104,14 @@ pub fn all() -> Vec<Tool> {
             plan: None,
         },
         Tool {
+            name: "screens",
+            words: "The screens on this PC as Hearth sees them: each one's size, refresh rate, scale and place, which is the main screen, which is a cooler's little screen, and what's saved for each. Use this, never kscreen-doctor or xrandr.",
+            changes: false,
+            takes: &[],
+            run: screen::screens,
+            plan: None,
+        },
+        Tool {
             name: "steam_set_proton",
             words: "Sets which Proton one Steam game runs with (only that game). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
             changes: true,
@@ -365,7 +373,7 @@ mod tests {
     #[test]
     fn the_looking_tools_change_nothing() {
         // These only read. A tool that changes something must say so (and goes through Ask first and the journal).
-        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status", "screenshot", "list_windows"] {
+        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status", "screenshot", "list_windows", "screens"] {
             let t = find(name).unwrap_or_else(|| panic!("{name} is gone"));
             assert!(!t.changes, "{name} is a looking tool");
         }
