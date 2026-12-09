@@ -56,20 +56,34 @@ pub fn screen_points() -> Option<(f32, f32)> {
     points_of(&serde_json::from_slice(&out.stdout).ok()?)
 }
 
-/// wlr-randr --json's screens to the smallest one's size in points.
+/// A cooler's, fan's or case's little screen: it shows up as a monitor but is no place for a window (the owner's PC,
+/// Dec 8, 2026: his 70 mm cooler screen, 640 x 480 and listed first, made Hearth Helper, the Store and PC Remote Play
+/// open at 588 x 441 on a 4K TV). Told by its name (the same names as hearth_main_screen.py) or by being smaller than
+/// 5 inches across in real size. `o` is one screen from wlr-randr --json.
+pub fn little_screen(o: &serde_json::Value) -> bool {
+    let words = format!("{} {} {}", o["make"].as_str().unwrap_or(""), o["model"].as_str().unwrap_or(""), o["description"].as_str().unwrap_or("")).to_lowercase();
+    if ["nautilus", "elite lcd", "lcd cap", "capellix", "kraken", "hydroshift", "galahad", "aio lcd", "icue", "turzx", "sensor panel"].iter().any(|n| words.contains(n)) {
+        return true;
+    }
+    let mm = |k: &str| o["physical_size"][k].as_f64().unwrap_or(0.0);
+    let (w, h) = (mm("width"), mm("height"));
+    w > 0.0 && h > 0.0 && (w * w + h * h).sqrt() < 127.0
+}
+
+/// wlr-randr --json's screens to the smallest one's size in points. A cooler's little screen doesn't count, unless
+/// it's the only screen there is.
 pub fn points_of(v: &serde_json::Value) -> Option<(f32, f32)> {
-    v.as_array()?
-        .iter()
-        .filter(|o| o["enabled"] == true)
-        .filter_map(|o| {
-            let m = o["modes"].as_array()?.iter().find(|m| m["current"] == true)?;
-            let (w, h) = (m["width"].as_f64()? as f32, m["height"].as_f64()? as f32);
-            let sc = o["scale"].as_f64().filter(|s| *s > 0.1).unwrap_or(1.0) as f32;
-            let turned = matches!(o["transform"].as_str(), Some("90" | "270" | "flipped-90" | "flipped-270"));
-            let (w, h) = if turned { (h, w) } else { (w, h) };
-            Some((w / sc, h / sc))
-        })
-        .min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
+    let size = |o: &serde_json::Value| -> Option<(f32, f32)> {
+        let m = o["modes"].as_array()?.iter().find(|m| m["current"] == true)?;
+        let (w, h) = (m["width"].as_f64()? as f32, m["height"].as_f64()? as f32);
+        let sc = o["scale"].as_f64().filter(|s| *s > 0.1).unwrap_or(1.0) as f32;
+        let turned = matches!(o["transform"].as_str(), Some("90" | "270" | "flipped-90" | "flipped-270"));
+        let (w, h) = if turned { (h, w) } else { (w, h) };
+        Some((w / sc, h / sc))
+    };
+    let on: Vec<&serde_json::Value> = v.as_array()?.iter().filter(|o| o["enabled"] == true).collect();
+    let smallest = |list: &mut dyn Iterator<Item = &&serde_json::Value>| list.filter_map(|o| size(o)).min_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)));
+    smallest(&mut on.iter().filter(|o| !little_screen(o))).or_else(|| smallest(&mut on.iter()))
 }
 
 /// `--page NAME` (and `--show NAME`) on the command line: which page or dialog opens first. Used by the menu's
@@ -338,5 +352,25 @@ mod fit_tests {
             {"name": "DP-2", "enabled": false, "scale": 1.0, "modes": [{"width": 800, "height": 600, "current": true}]}
         ]);
         assert_eq!(points_of(&v), Some((800.0, 1280.0)));
+    }
+
+    #[test]
+    fn a_coolers_little_screen_never_sizes_a_window() {
+        // the owner's PC (Dec 8, 2026): the 70 mm cooler screen first at 640 x 480, the 4K TV beside it
+        let v = serde_json::json!([
+            {"name": "DP-3", "enabled": true, "scale": 1.0, "transform": "normal", "make": "Corsair", "model": "LCD", "physical_size": {"width": 56, "height": 42}, "modes": [{"width": 640, "height": 480, "current": true}]},
+            {"name": "HDMI-A-1", "enabled": true, "scale": 1.0, "transform": "normal", "make": "TCL", "model": "55S455", "physical_size": {"width": 1210, "height": 680}, "modes": [{"width": 3840, "height": 2160, "current": true}]}
+        ]);
+        assert_eq!(points_of(&v), Some((3840.0, 2160.0)));
+        assert_eq!(fit((900.0, 760.0), (640.0, 480.0), points_of(&v)), ((900.0, 760.0), (640.0, 480.0), false), "Hearth Helper opens at its own size on the TV");
+        // told by name when the screen doesn't say its size
+        let named = serde_json::json!({"enabled": true, "model": "iCUE NAUTILUS LCD", "modes": [{"width": 480, "height": 480, "current": true}]});
+        assert!(little_screen(&named));
+        // a handheld's own 7 inch screen and a TV that says no size are real screens
+        assert!(!little_screen(&serde_json::json!({"model": "Go S", "physical_size": {"width": 172, "height": 107}})));
+        assert!(!little_screen(&serde_json::json!({"model": "TV", "physical_size": {"width": 0, "height": 0}})));
+        // the only screen there is still counts, little or not
+        let only = serde_json::json!([{"name": "DP-3", "enabled": true, "scale": 1.0, "physical_size": {"width": 56, "height": 42}, "modes": [{"width": 640, "height": 480, "current": true}]}]);
+        assert_eq!(points_of(&only), Some((640.0, 480.0)));
     }
 }
