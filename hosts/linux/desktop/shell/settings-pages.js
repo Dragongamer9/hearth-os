@@ -37,6 +37,7 @@ var CATEGORIES = [
     { id: "store", icon: "store", label: "Hearth Store", landing: "store", group: "hearth" },
     { id: "g15", icon: "kbd", label: "Logitech G15", landing: "g15", group: "hearth" },
     { id: "cooler", icon: "display", label: "Cooler screen", landing: "cooler-screen", group: "hearth" },
+    { id: "helper", icon: "help", label: "Hearth Helper", landing: "hearth-helper", group: "hearth" },
     { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" }
 ];
 
@@ -130,6 +131,8 @@ var PAGES = [
     // Hearth Cooler Screen (a Hearth Store app, docs/mockups/cooler-screen): its settings here too (board 6: "the same
     // choices, findable by searching cooler"); the faces are in the app.
     { id: "cooler-screen", file: "SetCoolerScreen.qml", cat: "cooler", label: "Cooler screen", icon: "display", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", landing: true },
+    // Hearth Helper (a Hearth Store app, docs/mockups/hearth-helper board 1): its own section; what the helper itself says.
+    { id: "hearth-helper", file: "SetHearthHelper.qml", cat: "helper", label: "Hearth Helper", icon: "help", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
     { id: "thunderbolt", file: "SetThunderbolt.qml", cat: "bt", label: "Thunderbolt", icon: "link", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security" },
 
@@ -242,7 +245,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "helper", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

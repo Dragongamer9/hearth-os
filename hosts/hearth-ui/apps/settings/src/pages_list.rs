@@ -26,11 +26,12 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("store", "Hearth Store", "store"),
     ("g15", "Logitech G15", "g15"),
     ("cooler", "Cooler screen", "cooler-screen"),
+    ("helper", "Hearth Helper", "hearth-helper"),
     ("help", "Help & logs", "help"),
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "couch", "memory", "store", "g15", "cooler", "help"];
+pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "couch", "memory", "store", "g15", "cooler", "helper", "help"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
@@ -106,6 +107,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "hearth-network", cat: "hnet", label: "Hearth network", desc: "A private address and a .hearth name for each of your own devices, over Hearth Link", words: "hearth network private address vpn tailscale own lan hearth0 10.77 .hearth names dns file shares remote desktop devices mine", parent: "", hidden: false, landing: true, live: false },
     Page { id: "g15", cat: "g15", label: "Logitech G15", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", parent: "", hidden: false, landing: true, live: false },
     Page { id: "cooler-screen", cat: "cooler", label: "Cooler screen", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "hearth-helper", cat: "helper", label: "Hearth Helper", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", parent: "", hidden: false, landing: true, live: false },
     Page { id: "usb-devices", cat: "bt", label: "USB devices & drives", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block", parent: "", hidden: false, landing: false, live: false },
     Page { id: "thunderbolt", cat: "bt", label: "Thunderbolt", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security", parent: "", hidden: false, landing: false, live: false },
     Page { id: "link", cat: "link", label: "Hearth Link", desc: "", words: "phone devices sync pair storage backups saves", parent: "", hidden: false, landing: true, live: false },
