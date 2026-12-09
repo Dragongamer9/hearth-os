@@ -170,6 +170,23 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # The dock's auto-hide is as before in the default layout; the main bar only hides in One main bar or with your apps.
         self.assertIn('readonly property bool barAutoHide: dockAutoHide && (oneBar || !dockFloats)', t)
 
+    def test_a_looks_own_bar_is_only_a_default(self):
+        # Board 10 (docs/mockups/mantel-glass): the refreshed Mantel look gives one floating bar at the bottom. Only
+        # where the person hasn't chosen (red flag 9: settings never change by themselves), and only that look.
+        import json
+        looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
+        with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v)
+        self.assertEqual(with_bar, ['mantel'])
+        bar = looks['mantel']['bar']
+        self.assertEqual((bar['layout'], bar['edge'], bar['dock']), ('one', 'bottom', 'off'))
+        self.assertNotEqual(bar['own'].get('len'), 'full')
+        t = read('Theme.qml')
+        self.assertIn('(Settings.barLayout === "" && lookBar.layout === "one")', t)
+        self.assertIn('!(Settings.dockFloat === "" && lookBar.dock === "off")', t)
+        self.assertIn('indexOf(Settings.barEdge) >= 0 ? Settings.barEdge', t)
+        b = read('BarLayout.qml')
+        self.assertIn('T.barLook(ownBar ? raw.bar : Theme.lookBar.own)', b)
+
 
 class BarOnEveryEdge(unittest.TestCase):
     def test_anchors_and_reserved_space_for_each_edge(self):

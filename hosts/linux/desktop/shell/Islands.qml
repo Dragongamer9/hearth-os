@@ -42,7 +42,7 @@ PanelWindow {
     property string menuQuery: ""          // what you typed in the Tiles menu (Launcher.menuQuery, given by shell.qml)
     // The Tiles app menu has its search field here, next to the flame (as in the mockup), on a bar across the top or
     // bottom with room for it. The menu itself then has none at the top (Launcher.barSearch).
-    readonly property bool menuSearchShown: (Theme.appMenu === "tiles" || Theme.lookBar.search === true) && !vertical && !shelf && !compact
+    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && !compact : false
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed

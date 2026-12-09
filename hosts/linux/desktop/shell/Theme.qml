@@ -111,7 +111,7 @@ Singleton {
     readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge
         : ["bottom", "top", "left", "right"].indexOf(lookBar.edge) >= 0 ? lookBar.edge : "bottom") : "top"
     readonly property bool barVertical: barEdge === "left" || barEdge === "right"
-    readonly property bool dockFloats: Settings.dockFloat === "" && lookBar.dock === "off" ? false : Settings.dockFloat !== "off" && Settings.dockFloat !== "none"
+    readonly property bool dockFloats: Settings.dockFloat !== "off" && Settings.dockFloat !== "none" && !(Settings.dockFloat === "" && lookBar.dock === "off")
     // a layout with no dock and no apps in the bar (GNOME-style: they're in the overview's dash)
     readonly property bool appsNowhere: Settings.dockFloat === "none"
     // Auto-hide hides the dock (as before) and, in One main bar or when the apps are in the bar, the main bar too.
