@@ -205,6 +205,10 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('parent.tile ? "Search" : "Type to search"', i)
         self.assertIn('visible: Theme.lookBar.tiles === true && !isl.vertical', i)
         self.assertIn('(!compact || Theme.lookBar.search === true)', i)
+        # found in the 150 % picture with twelve pinned apps: the bar ran off the screen. The search field gives way.
+        self.assertIn('(!compact || Theme.lookBar.search === true) && searchRoom : false', i)
+        self.assertIn('const without = fitLength - (menuSearchShown ? searchLen : 0);', i)
+        self.assertIn('onFitLengthChanged: Qt.callLater(fitSearch)', i)
         self.assertIn('isl.compact ? 200 : 300', i)
         # board 12: the Hearth button is ringed in ember while the menu is open
         self.assertIn('border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line', i)

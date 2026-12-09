@@ -42,7 +42,20 @@ PanelWindow {
     property string menuQuery: ""          // what you typed in the Tiles menu (Launcher.menuQuery, given by shell.qml)
     // The Tiles app menu has its search field here, next to the flame (as in the mockup), on a bar across the top or
     // bottom with room for it. The menu itself then has none at the top (Launcher.barSearch).
-    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && (!compact || Theme.lookBar.search === true) : false
+    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && (!compact || Theme.lookBar.search === true) && searchRoom : false
+    // The search field gives way when the bar would be longer than the screen (many pinned apps, a small or scaled
+    // screen): nothing is ever cut off (red flag 16). Worked out after the bar's length settles, from the length
+    // without the field, so showing or hiding it can't flip the answer.
+    property bool searchRoom: true
+    readonly property int searchLen: (compact ? 200 : 300) + 10
+    function fitSearch() {
+        if (vertical) return;
+        const without = fitLength - (menuSearchShown ? searchLen : 0);
+        const room = without + searchLen <= screenAlong;
+        if (room !== searchRoom) searchRoom = room;
+    }
+    onFitLengthChanged: Qt.callLater(fitSearch)
+    onScreenAlongChanged: Qt.callLater(fitSearch)
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
