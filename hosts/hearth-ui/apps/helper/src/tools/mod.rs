@@ -7,6 +7,7 @@
 pub mod change;
 pub mod command;
 pub mod files;
+pub mod screen;
 pub mod session;
 pub mod gate;
 pub mod look;
@@ -85,6 +86,22 @@ pub fn all() -> Vec<Tool> {
             plan: None,
         },
         Tool {
+            name: "screenshot",
+            words: "A picture of the whole screen as it is now (Desktop Mode), so an AI can see what the person sees. Click and scroll take places in this picture.",
+            changes: false,
+            takes: &[],
+            run: screen::screenshot,
+            plan: None,
+        },
+        Tool {
+            name: "list_windows",
+            words: "The windows that are open on the desktop: each one's title and app, which is in front, which are minimized.",
+            changes: false,
+            takes: &[],
+            run: screen::list_windows,
+            plan: None,
+        },
+        Tool {
             name: "steam_set_proton",
             words: "Sets which Proton one Steam game runs with (only that game). Steam must be closed. Changes this PC: it's written in What the helper changed and can be undone.",
             changes: true,
@@ -128,6 +145,59 @@ pub fn all() -> Vec<Tool> {
             takes: &[("job", "the job id run_command gave", true), ("why", "what the person asked for, in their own words", true)],
             run: command::job_stop,
             plan: Some(command::job_stop_plan),
+        },
+        Tool {
+            name: "click",
+            words: "Clicks at a place on the screen, as the person's mouse would: x and y are in the last screenshot's own pixels. Changes this PC: it's written in What the helper changed, and a click can't be undone.",
+            changes: true,
+            takes: &[
+                ("x", "how far from the left of the last screenshot, in its pixels", true),
+                ("y", "how far from the top of the last screenshot, in its pixels", true),
+                ("button", "left (when left out), right or middle", false),
+                ("double", "true for a double click", false),
+                ("on", "what is being clicked, in a few words (for the list of what was done)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: screen::click,
+            plan: Some(screen::click_plan),
+        },
+        Tool {
+            name: "scroll",
+            words: "Turns the mouse wheel at a place on the screen (x and y in the last screenshot's pixels). Changes this PC: it's written in What the helper changed, and scrolling can't be undone.",
+            changes: true,
+            takes: &[
+                ("x", "how far from the left of the last screenshot, in its pixels", true),
+                ("y", "how far from the top of the last screenshot, in its pixels", true),
+                ("direction", "up, down, left or right", true),
+                ("amount", "how many notches, 1 to 50 (3 when left out)", false),
+                ("why", "what the person asked for, in their own words", true),
+            ],
+            run: screen::scroll,
+            plan: Some(screen::scroll_plan),
+        },
+        Tool {
+            name: "type_text",
+            words: "Types text into whatever has the keyboard, as the person's keyboard would. Never a password or a card number. Changes this PC: it's written in What the helper changed, and typed text can't be undone.",
+            changes: true,
+            takes: &[("text", "the text to type", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::type_text,
+            plan: Some(screen::type_text_plan),
+        },
+        Tool {
+            name: "press_keys",
+            words: "Presses a key or a combination, like Enter, Esc, ctrl+s or alt+F4. Changes this PC: it's written in What the helper changed, and a key press can't be undone.",
+            changes: true,
+            takes: &[("keys", "the key, with any held keys before it joined by +: Enter, ctrl+s, ctrl+shift+t, alt+F4", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::press_keys,
+            plan: Some(screen::press_keys_plan),
+        },
+        Tool {
+            name: "window_do",
+            words: "Brings a window to the front, closes it, minimizes it, maximizes it or restores it, by its exact title from list_windows. Changes this PC: it's written in What the helper changed; a window is put back by hand.",
+            changes: true,
+            takes: &[("title", "the window's title, exactly as list_windows gives it", true), ("do", "front, close, minimize, maximize or restore", true), ("why", "what the person asked for, in their own words", true)],
+            run: screen::window_do,
+            plan: Some(screen::window_do_plan),
         },
         Tool {
             name: "open_app",
@@ -229,7 +299,7 @@ pub fn listed() -> Value {
                 let mut props = serde_json::Map::new();
                 let mut must = Vec::new();
                 for (name, what, required) in t.takes {
-                    let kind = if matches!(*name, "lines" | "seconds") { "integer" } else if *name == "background" { "boolean" } else { "string" };
+                    let kind = if matches!(*name, "lines" | "seconds" | "x" | "y" | "amount") { "integer" } else if matches!(*name, "background" | "double") { "boolean" } else { "string" };
                     props.insert(name.to_string(), serde_json::json!({"type": kind, "description": what}));
                     if *required {
                         must.push(Value::String(name.to_string()));
@@ -267,7 +337,7 @@ mod tests {
     #[test]
     fn the_looking_tools_change_nothing() {
         // These only read. A tool that changes something must say so (and goes through Ask first and the journal).
-        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status"] {
+        for name in ["pc_facts", "graphics", "free_space", "steam_games", "hearth_log", "list_dir", "read_file", "job_status", "screenshot", "list_windows"] {
             let t = find(name).unwrap_or_else(|| panic!("{name} is gone"));
             assert!(!t.changes, "{name} is a looking tool");
         }

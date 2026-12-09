@@ -28,6 +28,10 @@ through hearth-admin with the admin password, once per job.
    never where passwords, keys or sign-ins are kept), and background jobs for run_command (`job_status`,
    `job_stop`). Still to come from his list: screen tools (see, click, type), admin commands and the on-PC
    yes/no for the boot menu, the kernel and disks, restart / shut down / sign out.
+   Screen tools (`tools/screen.rs`, Desktop Mode): `screenshot` (grim; shown no bigger than 1568 px on its long
+   side, and sent to the AI as a picture), `list_windows` and `window_do` (Mantel's own window list), `click` and
+   `scroll` (a virtual pointer through /dev/uinput; x and y are places in the last screenshot), `type_text` and
+   `press_keys` (wtype). Game Mode isn't built; each tool says so there.
 2. **The journal** (`journal.rs`): every change is written down before it's made (what, when, what was asked, which
    AI, the old value) so it can be undone exactly; "What the helper changed" in Settings reads it. Kept with the
    settings helpers (atomic, .bak, never overwritten when unreadable: red flag 9). A change with nothing to undo says so.

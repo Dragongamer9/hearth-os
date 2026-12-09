@@ -38,6 +38,8 @@ fn main() {
                 },
             };
             let done = if tool.changes { tools::make_change(name, &given, "you, from the command line") } else { (tool.run)(&given) };
+            // a click's or scroll's pointer is let go before this one-off command ends
+            tools::screen::finish();
             match done {
                 Ok(v) => v,
                 Err(e) => fail(&e),
