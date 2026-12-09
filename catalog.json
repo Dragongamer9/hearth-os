@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 146,
+  "serial": 147,
   "apps": [
     {
       "id": "command-center",
@@ -1117,7 +1117,21 @@
       "kind": "builtin",
       "short": "AI sharing helper",
       "tagline": "share this PC's AI with your devices",
-      "about": "Share this PC's AI with your devices. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates."
+      "about": "Share this PC's AI with your devices. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
+      "part": {
+        "id": "hearth-ai-share-helper",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-ai-share-helper",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-ai-share-helper-1.18.1/hearth-ai-share-helper-1.18.1.tar.gz",
+        "sha256": "a95ebdadc3e4b590849b8706299f9fc342da07c230faaa61b862e861687c763f",
+        "size": 2578,
+        "notes": [
+          "First update of its own in the Hearth Store",
+          "The same app as in Hearth OS 1.18, with the fixes made since"
+        ],
+        "system": true
+      }
     },
     {
       "id": "hearth-core",
