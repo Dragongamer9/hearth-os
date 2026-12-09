@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 148,
+  "serial": 149,
   "apps": [
     {
       "id": "command-center",
@@ -1778,18 +1778,18 @@
       "kind": "app",
       "part": {
         "id": "hearth-helper",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.1/hearth-helper-1.18.1.tar.gz",
-        "sha256": "2dc7f8a255c27b90a1a663a2f9d040183bf49485c2689c68b6857e719f53e6b8",
-        "size": 7242794,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.2/hearth-helper-1.18.2.tar.gz",
+        "sha256": "24a22319eecb1610c2dc17ea6d056e59646fffc7c86c355cec248a0ace9e8090",
+        "size": 7417356,
         "notes": [
-          "Look at this PC, your games and Hearth's log",
-          "Set a game's Proton or launch options, with Undo",
-          "Run a command as you (never admin, never anything that restarts the PC or touches how it starts)",
-          "Connect Claude: the Claude app and Claude Code on this PC can use these tools",
-          "Its window: the switch for changes, Connect Claude, What the helper changed"
+          "The helper can see and use the screen: screenshot, windows, click, type, keys",
+          "Run commands and admin commands, restart, shut down, sign out, sleep",
+          "Asks you in the Claude app before it changes anything",
+          "Sends a bug report with what happened and what it tried",
+          "Says when a game library's drive is unplugged"
         ]
       },
       "group": "apps",
