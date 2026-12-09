@@ -882,6 +882,25 @@ desktop_wm_choice() {
   # used (desktop_wm tells the person once).
   echo labwc
 }
+# Mantel in Rust is archived (the owner, Dec 9, 2026: "Archive mantel in rust"; docs/ARCHIVED.md). The labwc autostart
+# built into Hearth OS 1.18 still starts its Hearth Store copy when one is installed, so before the desktop starts
+# that copy is marked "not for this sign-in" (the mark hearth-part itself reads; it lives in the sign-in's own folder).
+# Nothing is removed and session.conf isn't touched (red flag 9). Whoever was using it is told once. Never stops the
+# desktop from starting (red flag 2): every step is allowed to fail.
+mantel_rust_archived() {
+  [ -x "$HEARTH_PART_TOOL" ] || return 0
+  mr=$("$HEARTH_PART_TOOL" path mantel-rust "" 2>/dev/null) || mr=""
+  [ -n "$mr" ] || return 0
+  mrun="${XDG_RUNTIME_DIR:-/tmp/hearth-$(id -u)}"
+  { mkdir -p "$mrun" && : >"$mrun/hearth-part-mantel-rust.failed"; } 2>/dev/null || return 0
+  mpick=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_MANTEL=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  log "desktop: Mantel in Rust is archived; its Store copy isn't started (Mantel opens)"
+  if [ "$mpick" != mantel ] && [ ! -e "$DESK_STATE/mantel-rust-archived-told" ]; then
+    mkdir -p "$DESK_STATE" 2>/dev/null; : >"$DESK_STATE/mantel-rust-archived-told" 2>/dev/null; desk_notice mantel-rust archived
+  fi
+  return 0
+}
+
 desktop_wm_picked() {   # what session.conf says (kwin, firehold, labwc or nothing): only for telling the person
   sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_DESKTOP_WM=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1
 }
@@ -1012,6 +1031,7 @@ run_labwc() {
   LABWC_LOG="$(dirname "$LOG")/labwc.log"
   [ -f "$LABWC_LOG" ] && [ "$(wc -c <"$LABWC_LOG")" -gt 1000000 ] && mv -f "$LABWC_LOG" "$LABWC_LOG.old"
   echo "--- $(date '+%F %T') Desktop Mode" >>"$LABWC_LOG"
+  mantel_rust_archived
   # HEARTH_DESKTOP_PID: labwc's own process id ($$ of the sh that becomes labwc).
   HEARTH_WM=labwc sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM; exec labwc -C "$1"' sh "$CONF" >>"$LABWC_LOG" 2>&1
 }

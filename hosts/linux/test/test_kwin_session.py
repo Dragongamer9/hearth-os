@@ -608,6 +608,30 @@ class Choice(Base):
         run()
         self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')))
 
+    def test_session_keeps_an_installed_mantel_in_rust_from_starting(self):
+        """The autostart built into Hearth OS 1.18 starts Mantel in Rust's Store copy when there is one, so the session
+        (a Store part) marks that copy "not for this sign-in" the way hearth-part reads it, and tells the person once."""
+        tool = os.path.join(self.bin, 'hearth-part')
+        self.write_bin('hearth-part', '#!/bin/sh\n[ "$1 $2" = "path mantel-rust" ] && { [ -e "$XDG_RUNTIME_DIR/hearth-part-mantel-rust.failed" ] || echo /store/mantel-rust; }\nexit 0\n')
+        r, log = self.session(HEARTH_PART_TOOL=tool)
+        self.assertTrue(self.lines('labwc-ran'), 'Desktop Mode still starts')
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed')))
+        self.assertIn("Mantel in Rust is archived", log)
+        self.assertEqual(self.notice(), ['mantel-rust', 'archived'])
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'NIMBUS_START_MODE=desktop\n', 'session.conf is never touched')
+        self.assertEqual(self.helper('notice')['title'], 'Mantel in Rust was archived')
+        # the next sign-in (a new run folder): marked again, not told again
+        os.remove(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed'))
+        r, log = self.session(HEARTH_PART_TOOL=tool)
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed')))
+        self.assertEqual(self.notice(), [])
+
+    def test_session_without_mantel_in_rust_says_nothing(self):
+        r, log = self.session()
+        self.assertTrue(self.lines('labwc-ran'))
+        self.assertNotIn('Mantel in Rust', log)
+        self.assertEqual(self.notice(), [])
+
     def test_mantel_pick_writes_one_line(self):
         """Settings' switcher writes HEARTH_MANTEL (only that line); Mantel in Rust is refused."""
         with open(self.conf, 'w') as f:
