@@ -32,6 +32,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
   (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
   shared folders, the phone).
+  - [ ] Every server service runs over the Hearth network and connects by itself (the owner, Dec 8: "all my server
+    services are going to run and auto connect on the new hearth link as well correct"): Jellyfin, the AI engines,
+    the game servers, backups, the ad blocker, Hearth Cloud and the rest are found by the server's `.hearth` name from
+    every one of your devices with no address, code or key typed, and keep working when Tailscale is off
 - [x] PC Remote Play writes each step and a failure's step and reason into Hearth's log, so Send logs says why (the
   owner, Dec 7). First step of "when I click something it needs to happen immediately": every app, worst first.
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
