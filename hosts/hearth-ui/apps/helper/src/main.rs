@@ -15,7 +15,7 @@
 mod ask;
 mod window;
 
-use hearth_helper::{claude_setup, connector, journal, tools};
+use hearth_helper::{ai_setup, claude_setup, connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
@@ -89,11 +89,20 @@ fn main() {
             Some("status") => claude_setup::status(),
             _ => fail("hearth-helper setup-claude | setup-claude off | setup-claude status"),
         },
+        Some(w @ ("setup-chatgpt" | "setup-grok")) => {
+            let ai = if w == "setup-chatgpt" { &ai_setup::CHATGPT } else { &ai_setup::GROK };
+            match args.get(1).map(String::as_str) {
+                None | Some("on") => ai_setup::set(ai, true),
+                Some("off") => ai_setup::set(ai, false),
+                Some("status") => ai_setup::status(ai),
+                _ => fail("hearth-helper setup-chatgpt | setup-grok [off|status]"),
+            }
+        }
         Some("changes") => match journal::list(&journal::file()) {
             journal::Listed::Changes(v) => json!({"readable": true, "changes": v}),
             journal::Listed::Unreadable => json!({"readable": false, "why": "the list of what the helper changed couldn't be read; nothing in it was changed"}),
         },
-        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | connector"),
+        _ => fail("hearth-helper tools | run NAME [JSON] | changes | undo ID | allow on|off | admin-without-asking on|off | setup-claude [off|status] | setup-chatgpt [off|status] | setup-grok [off|status] | connector"),
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into()));
 }
