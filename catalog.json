@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 151,
+  "serial": 152,
   "apps": [
     {
       "id": "command-center",
@@ -1277,14 +1277,15 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.5/hearth-mods-1.18.5.tar.gz",
-        "sha256": "2815c7ff09d53d1e60677e400fa52709a2a92a80857831a56e7236fa7ac823b6",
-        "size": 12707061,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.6/hearth-mods-1.18.6.tar.gz",
+        "sha256": "9f0954b834d7a41f57f7106f23bcfd2114120abd3f137904928481e9bdc4fb14",
+        "size": 12788332,
         "notes": [
-          "Controller view does everything the mouse one does: every page in LB / RB, every switch and choice with the D-pad and A, and it fits the ROG Ally and Legion Go (1920x1080 at 150%)."
+          "Fallout 34 uses the newest installer Hearth hosts (0.9.195 now)",
+          "Starting with no screen no longer leaves a graphics-card mark"
         ]
       }
     },
