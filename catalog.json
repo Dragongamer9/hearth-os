@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 158,
+  "serial": 159,
   "apps": [
     {
       "id": "command-center",
@@ -866,34 +866,6 @@
         "notes": [
           "First update of its own in the Hearth Store",
           "The same app as in Hearth OS 1.18, with the fixes made since"
-        ]
-      }
-    },
-    {
-      "id": "mantel-rust",
-      "name": "Mantel in Rust",
-      "card": "Mantel drawn in Rust: lighter and quicker. Pick it in Settings › System › Your desktop.",
-      "icon": "Rs",
-      "from": "#ff8a3d",
-      "to": "#b7410e",
-      "partId": "mantel-rust",
-      "group": "desktop",
-      "tag": "rust",
-      "kind": "builtin",
-      "short": "Mantel in Rust",
-      "tagline": "Mantel drawn in Rust: lighter and quicker",
-      "about": "Mantel drawn in Rust: lighter and quicker. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
-      "part": {
-        "id": "mantel-rust",
-        "version": "1.18.1",
-        "os": "1.18",
-        "path": "mantel-rust",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-rust-1.18.1/mantel-rust-1.18.1.tar.gz",
-        "sha256": "1c014e7f52d3a0296d0277ede3ea32d9f68e5a7c7f5246b6bbfa7e83a918c5f0",
-        "size": 9976206,
-        "notes": [
-          "First update of its own in the Hearth Store",
-          "The same desktop as in Hearth OS 1.18, with the fixes made since"
         ]
       }
     },
