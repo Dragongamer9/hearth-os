@@ -33,10 +33,15 @@ use std::process::{Command, Stdio};
 
 /// Fallout 34's installer: Cobalt's own zip, unchanged, on hearth-os's mods-fallout34 release (the owner has his
 /// permission to host it; each new version Cobalt posts on his Discord goes on the same release and moves this pin).
-pub const F34_VERSION: &str = "0.9.148";
-pub const F34_URL: &str = "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/Fallout34_Installer_v0.9.148.zip";
-pub const F34_SHA256: &str = "53e433d711eae4753d084d908036e5f690f2cc654b57b1f2ae2a0e7cd37588bb";
-pub const F34_SIZE: u64 = 211_140_448;
+/// 0.9.195 (Cobalt's build of Dec 8, 2026; the owner sent it Dec 9: "i have the updated fallout 34 keep the last
+/// version"). The version before stays on the release, and what a PC already unpacked or converted with it stays.
+pub const F34_VERSION: &str = "0.9.195";
+pub const F34_URL: &str = "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/Fallout34_Installer_v0.9.195.zip";
+pub const F34_SHA256: &str = "2c0965115beb1e5e48d6f2a0c60cbc8bf49eac825e70cb422886071654e9404b";
+pub const F34_SIZE: u64 = 218_632_100;
+/// The version before this one, kept on the same release (never removed when the pin moves): (version, SHA-256, size).
+#[allow(dead_code)]
+pub const F34_LAST: (&str, &str, u64) = ("0.9.148", "53e433d711eae4753d084d908036e5f690f2cc654b57b1f2ae2a0e7cd37588bb", 211_140_448);
 /// The Fallout 4 the installer is made for (its DEPENDENCIES.md: Next-Gen 1.10.984; OG and AE untested).
 pub const F34_FO4: &str = "1.10.984";
 /// Free space it needs while converting (its installer.ini [Checks] NeedGB / NeedGBUpdate).
