@@ -45,11 +45,13 @@ class OwnSection(unittest.TestCase):
 
     def test_ais_that_cant_work_yet_are_shown_disabled_with_why(self):
         # red flag 17: never a dead control
-        for name in ('ChatGPT', 'Ithil, on a PC of yours', 'Another AI'):
+        for name in ('Ithil, on a PC of yours', 'Another AI'):
             self.assertIn(name, QML)
             self.assertIn(name, RUST)
-        self.assertEqual(len(re.findall(r'Not yet: ', QML)), 3)
-        self.assertEqual(len(re.findall(r'Not yet: ', RUST)), 3)
+        self.assertEqual(len(re.findall(r'Not yet: ', QML)), 2)
+        self.assertIn('setup-chatgpt', QML); self.assertIn('setup-grok', QML)   # they connect now (Dec 9, 2026)
+        self.assertEqual(len(re.findall(r'Not yet: ', RUST)), 2)
+        self.assertIn('setup-chatgpt', RUST); self.assertIn('setup-grok', RUST)
         self.assertIn('enabled: false', QML)
         self.assertIn('None::<Msg>', RUST)
 
