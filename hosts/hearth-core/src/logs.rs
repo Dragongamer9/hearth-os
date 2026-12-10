@@ -136,7 +136,7 @@ s="${XDG_CONFIG_HOME:-$HOME/.config}/gamescope/scripts/hearth-builtin-panel.lua"
 [ -f "$s" ] && echo "built-in screen script for gamescope: $(sed -n 1,2p "$s" | tr '\n' ' ')"
 [ -f "$conf/display-reverted.json" ] && echo "a mode the session couldn't use (Game Mode offers Try again): $(cat "$conf/display-reverted.json")"
 echo "--- gamescope's own messages about the screen (this boot)"
-journalctl -b --no-pager -o cat 2>/dev/null | grep -aE '^\[gamescope\].*(drm|DRM|mode|connector|flip|commit|abort|Error|backend)|^gamescope: .*Assertion' | grep -av 'appid clash' | tail -40
+{ journalctl -b --no-pager -o cat 2>/dev/null; tail -n 400 "${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/gamescope.log" 2>/dev/null; } | grep -aE '^\[gamescope\].*(drm|DRM|mode|connector|flip|commit|abort|Error|backend)|^gamescope: .*Assertion' | grep -av 'appid clash' | tail -40
 for c in /sys/class/drm/card*-*; do
   [ -r "$c/status" ] || continue
   st=$(cat "$c/status")
@@ -362,8 +362,26 @@ pub fn report(version: &str) -> String {
         if !input.is_empty() { section("Controller input (newest last)", keep(&input, 400)); }
         section("Hearth log", keep(&lines, 1500));
     }
+    // Which Hearth Store parts are installed, and their versions (the owner's Dec 9, 2026 report: nothing said which
+    // session, Mantel or desktop a PC was really running).
+    {
+        let parts = crate::paths::home().join(".local/share/hearth/parts");
+        let mut rows: Vec<String> = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&parts) {
+            for e in rd.flatten() {
+                let id = e.file_name().to_string_lossy().to_string();
+                let v: serde_json::Value = std::fs::read_to_string(e.path().join("part.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(serde_json::Value::Null);
+                rows.push(format!("{id} {} (made for Hearth OS {})", v["version"].as_str().unwrap_or("?"), v["os"].as_str().unwrap_or("?")));
+            }
+        }
+        rows.sort();
+        section("Hearth Store parts installed", if rows.is_empty() { "none: everything is the copy built into Hearth OS".to_string() } else { rows.join("\n") });
+    }
     for (f, name) in [(data.join("session.log"), "Session log"), (run.join("nimbus-shell.log"), "Desktop shell log"), (data.join("pad.log"), "Desktop controller helper (hearth-pad)"),
                       (data.join("labwc.log"), "Desktop Mode compositor (labwc)"),
+                      // Steam Game Mode's gamescope (nimbus-session keeps its own messages here; the owner's Dec 9, 2026
+                      // report: gamescope crashed at once and nothing said why).
+                      (data.join("gamescope.log"), "Steam Game Mode's gamescope (its own messages)"),
                       // 1.14: Mantel on KWin (nimbus-session's run_kwin), and the bridge between them.
                       (data.join("kwin.log"), "Desktop Mode compositor (KWin)"),
                       // 2.0 preview on 1.14: Firehold's compositor (nimbus-session's run_firehold).

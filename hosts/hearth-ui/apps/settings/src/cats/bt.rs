@@ -87,6 +87,8 @@ impl From<hearth_ui::describe::DMsg> for Msg {
 fn read() -> Task<Msg> {
     Task::perform(exec(data::sh(data::BT), String::new(), 25), Msg::Got)
 }
+/// Pair runs bluetoothctl with a pairing agent (--agent=NoInputNoOutput): without one BlueZ refuses a device that asks
+/// to confirm ("No agent available for request type 2"; the owner's Xbox controller, Dec 9, 2026).
 /// Every bluetoothctl call has a timeout: without one, "pair" waits for ever when the device never answers, and with
 /// the Bluetooth service stopped every call (even "show") waits for it to appear.
 fn act(script: String, ok: String) -> Task<Msg> {
@@ -153,7 +155,7 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Pair(mac, name) => {
             st.busy = mac.clone();
             let m = data::q(&mac);
-            return act(format!("bluetoothctl --timeout 40 pair {m} && bluetoothctl --timeout 10 trust {m} && bluetoothctl --timeout 20 connect {m}"), format!("{name} is paired"));
+            return act(format!("bluetoothctl --agent=NoInputNoOutput --timeout 40 pair {m} && bluetoothctl --timeout 10 trust {m} && bluetoothctl --timeout 20 connect {m}"), format!("{name} is paired"));
         }
         Msg::Forget(mac, name) => {
             st.found.retain(|d| d.mac != mac);
