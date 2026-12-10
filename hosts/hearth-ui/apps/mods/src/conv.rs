@@ -33,10 +33,103 @@ use std::process::{Command, Stdio};
 
 /// Fallout 34's installer: Cobalt's own zip, unchanged, on hearth-os's mods-fallout34 release (the owner has his
 /// permission to host it; each new version Cobalt posts on his Discord goes on the same release and moves this pin).
-pub const F34_VERSION: &str = "0.9.148";
-pub const F34_URL: &str = "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/Fallout34_Installer_v0.9.148.zip";
-pub const F34_SHA256: &str = "53e433d711eae4753d084d908036e5f690f2cc654b57b1f2ae2a0e7cd37588bb";
-pub const F34_SIZE: u64 = 211_140_448;
+/// 0.9.195 (Cobalt's build of Dec 8, 2026; the owner sent it Dec 9: "i have the updated fallout 34 keep the last
+/// version"). The version before stays on the release, and what a PC already unpacked or converted with it stays.
+pub const F34_VERSION: &str = "0.9.195";
+pub const F34_URL: &str = "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/Fallout34_Installer_v0.9.195.zip";
+pub const F34_SHA256: &str = "2c0965115beb1e5e48d6f2a0c60cbc8bf49eac825e70cb422886071654e9404b";
+pub const F34_SIZE: u64 = 218_632_100;
+/// The version before this one, kept on the same release (never removed when the pin moves): (version, SHA-256, size).
+#[allow(dead_code)]
+pub const F34_LAST: (&str, &str, u64) = ("0.9.148", "53e433d711eae4753d084d908036e5f690f2cc654b57b1f2ae2a0e7cd37588bb", 211_140_448);
+/// Where the installers are: every version Cobalt posts is added to this one release (never anywhere else).
+pub const F34_RELEASE_API: &str = "https://api.github.com/repos/Dragongamer9/hearth-os/releases/tags/mods-fallout34";
+pub const F34_DOWNLOADS: &str = "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/";
+
+/// One hosted installer: what to download and what it must hash to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct F34 {
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// The installer this Mod Manager was made with: used when the release can't be asked (no internet) and never
+/// gone below.
+pub fn f34_built_in() -> F34 {
+    F34 { version: F34_VERSION.into(), url: F34_URL.into(), sha256: F34_SHA256.into(), size: F34_SIZE }
+}
+
+/// "0.9.195" as numbers, for comparing; None for anything that isn't digits and dots.
+pub fn f34_ver(v: &str) -> Option<Vec<u64>> {
+    if v.is_empty() || v.len() > 24 {
+        return None;
+    }
+    v.split('.').map(|n| if n.is_empty() || n.len() > 6 { None } else { n.parse::<u64>().ok() }).collect()
+}
+
+/// The newest installer on the release (the owner, Dec 9, 2026: "have it to were it points at the newest version
+/// avalible"), from GitHub's own answer for that release. Only a file named Fallout34_Installer_v<version>.zip that
+/// finished uploading, with GitHub's SHA-256 of it and a believable size, counts; the address is built here from its
+/// name (never taken from the answer); nothing older than the built-in one is ever picked.
+pub fn f34_from_release(release: &Value) -> Option<F34> {
+    let floor = f34_ver(F34_VERSION)?;
+    let mut best: Option<(Vec<u64>, F34)> = None;
+    for a in release["assets"].as_array()? {
+        let name = a["name"].as_str().unwrap_or("");
+        let Some(version) = name.strip_prefix("Fallout34_Installer_v").and_then(|r| r.strip_suffix(".zip")) else { continue };
+        let Some(v) = f34_ver(version) else { continue };
+        let sha = a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or("");
+        let size = a["size"].as_u64().unwrap_or(0);
+        if a["state"] != "uploaded" || sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) || !(50_000_000..=2_000_000_000).contains(&size) || v < floor {
+            continue;
+        }
+        if best.as_ref().map(|(b, _)| v > *b).unwrap_or(true) {
+            best = Some((v, F34 { version: version.into(), url: format!("{F34_DOWNLOADS}{name}"), sha256: sha.to_ascii_lowercase(), size }));
+        }
+    }
+    best.map(|(_, f)| f)
+}
+
+fn f34_newest_file() -> PathBuf {
+    dir().join("f34").join("newest.json")
+}
+
+/// The installer to use: the newest one the release had when it was last asked (kept in newest.json), else the
+/// built-in one. Reads a file only, so pages can call it.
+pub fn f34_pick() -> F34 {
+    let v: Value = std::fs::read_to_string(f34_newest_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
+    // The kept answer goes through the same checks as a fresh one (an old or damaged file: the built-in one).
+    f34_from_release(&json!({ "assets": [v] })).unwrap_or_else(f34_built_in)
+}
+
+/// Asks the release which installer is newest and keeps the answer. Off the window's thread only (it waits on the
+/// internet, 12 s at most). No answer changes nothing: what was known before stays.
+pub fn f34_refresh(max_age_secs: u64) {
+    let f = f34_newest_file();
+    // When it was last asked, answered or not: with no internet the page isn't held up again and again.
+    let asked = dir().join("f34").join("newest.asked");
+    let age = std::fs::metadata(&asked).and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok()).map(|d| d.as_secs());
+    if age.map(|a| a < max_age_secs).unwrap_or(false) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir().join("f34"));
+    let _ = std::fs::write(&asked, b"");
+    let o = Command::new("curl").args(["-fsSL", "--proto", "=https", "--connect-timeout", "4", "--max-time", "12", "-A", "Hearth-Mod-Manager", "-H", "Accept: application/vnd.github+json"]).arg(F34_RELEASE_API).output();
+    let Ok(o) = o else { return };
+    if !o.status.success() {
+        return;
+    }
+    let Ok(rel) = serde_json::from_slice::<Value>(&o.stdout) else { return };
+    let Some(n) = f34_from_release(&rel) else { return };
+    let keep = json!({ "name": format!("Fallout34_Installer_v{}.zip", n.version), "state": "uploaded", "digest": format!("sha256:{}", n.sha256), "size": n.size });
+    let part = f.with_extension("json.part");
+    if std::fs::write(&part, keep.to_string()).is_ok() {
+        let _ = std::fs::rename(&part, &f);
+    }
+}
+
 /// The Fallout 4 the installer is made for (its DEPENDENCIES.md: Next-Gen 1.10.984; OG and AE untested).
 pub const F34_FO4: &str = "1.10.984";
 /// Free space it needs while converting (its installer.ini [Checks] NeedGB / NeedGBUpdate).
@@ -441,9 +534,11 @@ pub fn look() -> World {
     let nexus: Vec<&(&str, bool, &str)> = w.reqs.iter().filter(|r| r.0 != "ReShade").collect();
     let got = nexus.iter().filter(|r| r.1).count();
     w.f34.push(Need { ok: got == nexus.len(), text: format!("{} required mods across the three games", nexus.len()), sub: " · from Nexus Mods".into(), right: format!("{got} of {}", nexus.len()), get: nexus.iter().find(|r| !r.1).map(|r| Act::Open(r.2.into())) });
+    f34_refresh(6 * 3600);
     let zip = installer_zip();
     let have_zip = zip.is_file();
-    w.f34.push(Need { ok: true, text: "The Fallout 34 installer".into(), sub: format!(" · {F34_VERSION}, hosted by Hearth with Cobalt's permission"), right: if have_zip { "downloaded".into() } else { format!("{} MB, fetched by itself", F34_SIZE / 1_000_000) }, get: None });
+    let pick = f34_pick();
+    w.f34.push(Need { ok: true, text: "The Fallout 34 installer".into(), sub: format!(" · {}, the newest one Hearth hosts with Cobalt's permission", pick.version), right: if have_zip { "downloaded".into() } else { format!("{} MB, fetched by itself", pick.size / 1_000_000) }, get: None });
     w.f34_free_gb = fo4.as_ref().map(|g| free_gb(&g.install)).unwrap_or(0);
     w.fo3 = fo3;
     w.fnv = fnv;
@@ -466,7 +561,7 @@ fn short_path(p: &Path) -> String {
 }
 
 pub fn installer_zip() -> PathBuf {
-    dir().join("f34").join(format!("Fallout34_Installer_v{F34_VERSION}.zip"))
+    dir().join("f34").join(format!("Fallout34_Installer_v{}.zip", f34_pick().version))
 }
 
 // ------------------------------------------------------------------ what the page asks for
@@ -874,26 +969,29 @@ fn follow(j: &mut Job, mut c: Command, parse: impl Fn(&str) -> Option<(f64, Stri
     child.wait().ok().and_then(|s| s.code()).unwrap_or(1)
 }
 
-/// Fallout 34's installer, downloaded once and checked against the pinned SHA-256.
-fn fetch_f34(j: &mut Job) -> Result<PathBuf, String> {
+/// Fallout 34's installer: the newest one on the release (asked now), downloaded once and checked against the
+/// SHA-256 GitHub holds for that file (the built-in one's when the release couldn't be asked).
+fn fetch_f34(j: &mut Job) -> Result<(PathBuf, F34), String> {
+    f34_refresh(0);
+    let pick = f34_pick();
     let zip = installer_zip();
-    if zip.is_file() && sha256(&zip).as_deref() == Some(F34_SHA256) {
-        return Ok(zip);
+    if zip.is_file() && sha256(&zip).as_deref() == Some(pick.sha256.as_str()) {
+        return Ok((zip, pick));
     }
     let _ = std::fs::create_dir_all(zip.parent().unwrap_or(Path::new("/tmp")));
     let part = zip.with_extension("zip.part");
-    j.progress(0.0, "Getting Fallout 34's installer");
-    let ok = Command::new("curl").arg("-fsSL").arg("--retry").arg("3").arg("-o").arg(&part).arg(F34_URL).status().map(|s| s.success()).unwrap_or(false);
+    j.progress(0.0, &format!("Getting Fallout 34's installer ({})", pick.version));
+    let ok = Command::new("curl").arg("-fsSL").arg("--retry").arg("3").arg("-o").arg(&part).arg(&pick.url).status().map(|s| s.success()).unwrap_or(false);
     if !ok {
         let _ = std::fs::remove_file(&part);
-        return Err("Couldn't download Fallout 34's installer (is the internet on?).".into());
+        return Err(format!("Couldn't download Fallout 34's installer {} (is the internet on?).", pick.version));
     }
-    if sha256(&part).as_deref() != Some(F34_SHA256) {
+    if sha256(&part).as_deref() != Some(pick.sha256.as_str()) {
         let _ = std::fs::remove_file(&part);
         return Err("The downloaded installer isn't the one Hearth checked (its SHA-256 differs), so it wasn't used.".into());
     }
     std::fs::rename(&part, &zip).map_err(|e| e.to_string())?;
-    Ok(zip)
+    Ok((zip, pick))
 }
 
 fn sha256(p: &Path) -> Option<String> {
@@ -940,14 +1038,14 @@ fn run_f34(update: bool) -> i32 {
     j.save();
     let undo = |ctx: &Ctx| undeploy_all(ctx, &laid);
     // ---- 2: the installer, in Fallout 4's Proton prefix
-    let zip = match fetch_f34(&mut j) {
+    let (zip, pick) = match fetch_f34(&mut j) {
         Ok(z) => z,
         Err(e) => {
             undo(&ctx);
             return j.fail(e);
         }
     };
-    let unpacked = dir().join("f34").join(F34_VERSION);
+    let unpacked = dir().join("f34").join(&pick.version);
     let setup = walk_named(&unpacked, "Fallout34Setup.exe", 1);
     let setup = match setup {
         Some(s) => s,
@@ -1033,7 +1131,7 @@ fn run_f34(update: bool) -> i32 {
     let _ = library_entry("f34", "Fallout 34", "fallout4", &out);
     j.v["state"] = json!("done");
     j.v["profile"] = json!(profile);
-    j.v["version"] = json!(F34_VERSION);
+    j.v["version"] = json!(pick.version);
     j.v["finished"] = json!(hearth_gaming::util::now_ms());
     j.v["pct"] = json!(100.0);
     j.save();
@@ -1355,11 +1453,12 @@ fn f34_card(a: &App) -> E<'_, Msg> {
     conv = conv.push(step_row(&p, 5, column![words(&p, &[("In-game: Pip-Boy colour Green (FallUI), map opacity in MCM", 0), (" · ", 1)], 12.5), crate::nav::click(t("Hearth shows how", 12.5, p.accent), Some(Msg::Conv(Act::HowIn)))].into(), sst(5)));
     let online = settings()["online"].as_bool().unwrap_or(false);
     let online_link = crate::nav::click(t(if online { "✓ Fallout 34 Online (co-op)" } else { "+ Fallout 34 Online (co-op)" }, 12.0, p.accent), Some(Msg::Conv(Act::Online(!online))));
-    let newer = state == "done" && st["version"].as_str().map(|v| v != F34_VERSION).unwrap_or(false);
+    let pick_version = f34_pick().version;
+    let newer = state == "done" && st["version"].as_str().map(|v| v != pick_version).unwrap_or(false);
     let actions: E<'_, Msg> = match state {
         "running" => row![crate::nav::chip(&p, "Pause", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Pause("f34")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
         "paused" => row![crate::nav::chip(&p, "Go on", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Resume("f34")))), crate::nav::chip(&p, "Stop and undo", Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Stop("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
-        "done" => row![crate::nav::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("f34")))), crate::nav::chip(&p, if newer { format!("Update to {F34_VERSION}") } else { "Convert again".into() }, Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
+        "done" => row![crate::nav::chip(&p, "▶ Play", Ch::Acc, Sz::Lg, Some(Msg::Conv(Act::Play("f34")))), crate::nav::chip(&p, if newer { format!("Update to {pick_version}") } else { "Convert again".into() }, Ch::Plain, Sz::Lg, Some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
         _ => row![crate::nav::chip(&p, "Install Fallout 34", Ch::Acc, Sz::Lg, ready.then_some(Msg::Conv(Act::Start("f34")))), k::fill(), online_link].spacing(8.0).align_y(iced::Center).into(),
     };
     let mut body = Column::new()
@@ -1468,8 +1567,9 @@ pub fn page(a: &App) -> E<'_, Msg> {
 /// the installer's "update only what changed").
 pub fn updates() -> Vec<Value> {
     let st = status("f34");
-    if st["state"] == "done" && st["version"].as_str().map(|v| v != F34_VERSION).unwrap_or(false) {
-        return vec![json!({"conversion": "f34", "name": "Fallout 34", "game": "Fallout 4", "from": st["version"], "to": F34_VERSION})];
+    let to = f34_pick().version;
+    if st["state"] == "done" && st["version"].as_str().map(|v| v != to).unwrap_or(false) {
+        return vec![json!({"conversion": "f34", "name": "Fallout 34", "game": "Fallout 4", "from": st["version"], "to": to})];
     }
     Vec::new()
 }
@@ -1522,6 +1622,44 @@ mod tests {
         assert!(!has_file(&game, &mods, "Data/F4SE/Plugins/XDI.dll"));
         assert!(!has_file(&game, &[], "f4se_loader.exe"));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_newest_installer_on_the_release_is_the_one_used() {
+        let sha = "ab".repeat(32);
+        let asset = |name: &str, size: u64, state: &str, digest: &str| json!({"name": name, "size": size, "state": state, "digest": digest, "browser_download_url": "https://elsewhere.example/x.zip"});
+        let good = format!("sha256:{sha}");
+        // the release as it is on Dec 9, 2026: only 0.9.195
+        let now = json!({"assets": [asset("Fallout34_Installer_v0.9.195.zip", F34_SIZE, "uploaded", &format!("sha256:{F34_SHA256}"))]});
+        assert_eq!(f34_from_release(&now), Some(f34_built_in()));
+        // a newer one is picked by number (0.9.200 and 0.10.1 beat 0.9.195; 0.9.1000 isn't read as older), its address built here
+        let later = json!({"assets": [
+            asset("Fallout34_Installer_v0.9.195.zip", F34_SIZE, "uploaded", &format!("sha256:{F34_SHA256}")),
+            asset("Fallout34_Installer_v0.10.1.zip", 230_000_000, "uploaded", &good),
+            asset("Fallout34_Installer_v0.9.200.zip", 220_000_000, "uploaded", &good),
+        ]});
+        let n = f34_from_release(&later).unwrap();
+        assert_eq!(n.version, "0.10.1");
+        assert_eq!(n.url, "https://github.com/Dragongamer9/hearth-os/releases/download/mods-fallout34/Fallout34_Installer_v0.10.1.zip");
+        assert_eq!(n.sha256, sha);
+        // never: an older one, one still uploading, one with no SHA-256, a tiny file, another file name
+        for bad in [
+            asset("Fallout34_Installer_v0.9.148.zip", 211_140_448, "uploaded", &good),
+            asset("Fallout34_Installer_v0.9.300.zip", 220_000_000, "starter", &good),
+            asset("Fallout34_Installer_v0.9.300.zip", 220_000_000, "uploaded", ""),
+            asset("Fallout34_Installer_v0.9.300.zip", 220_000_000, "uploaded", "sha256:xyz"),
+            asset("Fallout34_Installer_v0.9.300.zip", 4_000, "uploaded", &good),
+            asset("Fallout34_Installer_v0_9_300.zip", 220_000_000, "uploaded", &good),
+            asset("Fallout34_Installer_v9.9.9/../x.zip", 220_000_000, "uploaded", &good),
+            asset("Something_else_v9.9.9.zip", 220_000_000, "uploaded", &good),
+        ] {
+            assert_eq!(f34_from_release(&json!({"assets": [bad.clone()]})), None, "{bad}");
+        }
+        // an empty release (as it was for ten minutes on Dec 9) or no answer: the built-in one is used
+        assert_eq!(f34_from_release(&json!({"assets": []})), None);
+        assert_eq!(f34_from_release(&json!({"message": "Not Found"})), None);
+        assert!(f34_ver("0.9.1000") > f34_ver("0.9.195"));
+        assert_eq!(f34_ver("0.9.x"), None);
     }
 
     #[test]
