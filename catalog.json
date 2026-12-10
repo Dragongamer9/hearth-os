@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 156,
+  "serial": 157,
   "apps": [
     {
       "id": "command-center",
@@ -273,16 +273,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.15",
+        "version": "1.18.16",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.15/hearth-settings-app-1.18.15.tar.gz",
-        "sha256": "ecb9425c1f9775bf1f8f9d9fc75a10f967727c9a2af1a42d159fa96b88b1f934",
-        "size": 12277890,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.16/hearth-settings-app-1.18.16.tar.gz",
+        "sha256": "146a725f05ac8ad5f7be74d08e0a1ba8f9db1527b02eab7d93f91c4494a5c67e",
+        "size": 12260668,
         "notes": [
-          "One Game Mode page under Hearth, with the chooser",
-          "Mantel is the one desktop (Mantel in Rust archived)",
-          "Bluetooth: Pair works for devices that ask to confirm"
+          "Connect ChatGPT and Grok to the Hearth Helper, the way Claude connects"
         ]
       },
       "group": "apps"
