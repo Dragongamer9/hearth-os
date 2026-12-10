@@ -36,7 +36,7 @@ pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
     Page { id: "time-language", cat: "time", label: "Time & language", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
-    Page { id: "game-mode", cat: "gamemode", label: "Game Mode", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "game-mode", cat: "gamemode", label: "Game Mode", desc: "", words: "steam game mode hearth game mode which start in start this pc switch decky", parent: "", hidden: false, landing: true, live: false },
     Page { id: "remote-play-desktop", cat: "remote", label: "Remote play & desktop", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
     Page { id: "help", cat: "help", label: "Help & logs", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
     Page { id: "home", cat: "home", label: "Home", desc: "", words: "device name rename status recommended start", parent: "", hidden: false, landing: true, live: false },
@@ -138,7 +138,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "kwin-rules", cat: "apps", label: "Window rules", desc: "Make an app's windows open where, how big and how you want", words: "kwin window rules position size desktop keep above no border opacity tearing app class", parent: "", hidden: false, landing: false, live: false },
     Page { id: "browser", cat: "apps", label: "Web browser", desc: "Hearth's browser and its settings", words: "web firefox", parent: "", hidden: false, landing: false, live: false },
     Page { id: "claude", cat: "ai", label: "Claude", desc: "Claude on this PC", words: "ai assistant", parent: "", hidden: false, landing: false, live: false },
-    Page { id: "gaming", cat: "gaming", label: "Gaming", desc: "", words: "game mode start in steam", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "gaming", cat: "gaming", label: "Gaming", desc: "", words: "games stores saves discord", parent: "", hidden: false, landing: true, live: false },
     Page { id: "savedgames", cat: "gaming", label: "Saved games", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games", parent: "", hidden: false, landing: false, live: false },
     Page { id: "gameperf", cat: "gamemode", label: "Performance", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope", parent: "", hidden: false, landing: false, live: false },
     Page { id: "steam", cat: "gamemode", label: "Steam Game Mode and Decky", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", parent: "", hidden: false, landing: false, live: false },

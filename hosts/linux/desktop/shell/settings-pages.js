@@ -44,7 +44,7 @@ var CATEGORIES = [
 var PAGES = [
     // ---- Section front pages for Time & language, Game Mode, Remote play & desktop, Help & logs (red flag 24)
     { id: "time-language", file: "SetCategory.qml", cat: "time", label: "Time & language", icon: "clock", landing: true },
-    { id: "game-mode", file: "SetCategory.qml", cat: "gamemode", label: "Game Mode", icon: "gaming", landing: true },
+    { id: "game-mode", file: "SetCategory.qml", cat: "gamemode", label: "Game Mode", icon: "gaming", words: "steam game mode hearth game mode which start in start this pc switch decky", landing: true },
     { id: "remote-play-desktop", file: "SetCategory.qml", cat: "remote", label: "Remote play & desktop", icon: "desktops", landing: true },
     { id: "help", file: "SetCategory.qml", cat: "help", label: "Help & logs", icon: "info", landing: true },
 
@@ -171,7 +171,7 @@ var PAGES = [
     { id: "claude", file: "SetClaude.qml", cat: "ai", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
 
     // ---- Gaming
-    { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "game mode start in steam", landing: true, ownList: true },
+    { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "games stores saves discord", landing: true, ownList: true },
     { id: "savedgames", file: "SetSavedGames.qml", cat: "gaming", label: "Saved games", icon: "sync", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games" },
     { id: "gameperf", file: "SetGamePerf.qml", cat: "gamemode", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope" },
     { id: "steam", file: "SetSteam.qml", cat: "gamemode", label: "Steam Game Mode and Decky", icon: "steam", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", old: "Steam Game Mode" },

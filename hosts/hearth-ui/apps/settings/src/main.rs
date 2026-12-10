@@ -310,7 +310,9 @@ impl App {
         // The sections whose own page was only a list of their pages open their front page instead (a deep link to
         // "system", "bt", Back from a page).
         let id = match id {
-            "system" | "bt" | "apps-home" | "accounts" | "privacy" | "ai" | "time-language" | "game-mode" | "remote-play-desktop" | "help" => cats::sections::page_for(registry::CATEGORIES[registry::cat_of(id)].0).unwrap_or(id),
+            "system" | "bt" | "apps-home" | "accounts" | "privacy" | "ai" | "time-language" | "remote-play-desktop" | "help" => cats::sections::page_for(registry::CATEGORIES[registry::cat_of(id)].0).unwrap_or(id),
+            // One Game Mode page (the owner, Dec 9, 2026): the section's old list of pages opens the page itself.
+            "sec-gamemode" => "game-mode",
             _ => id,
         };
         // Home's "You use these most": one more opening of this page, counted in a small state file (not a

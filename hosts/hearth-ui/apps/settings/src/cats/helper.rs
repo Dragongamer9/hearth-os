@@ -27,6 +27,9 @@ pub struct Now {
     pub admin_quiet: Option<bool>,
     /// (app, installed, connected, its state in words)
     pub claude: Vec<(String, bool, bool, String)>,
+    /// ChatGPT and Grok Build (`hearth-helper setup-chatgpt | setup-grok status`): (the command's AI, app, installed,
+    /// connected, its state in words); an AI the helper on this PC is too old to know is left out
+    pub others: Vec<(&'static str, String, bool, bool, String)>,
     /// how many changes it has made; None: the list couldn't be read
     pub changes: Option<usize>,
     /// "pc": it asks in a window on this PC; anything else: in the Claude app
@@ -47,6 +50,8 @@ pub enum Msg {
     Allow(bool),
     AdminQuiet(bool),
     Claude(bool),
+    /// ChatGPT or Grok Build: ("chatgpt" | "grok", connect or disconnect)
+    Ai(&'static str, bool),
     AskPc(bool),
     Done(run::Output),
     Open,
@@ -113,6 +118,10 @@ fn read() -> Now {
         allowed: asked(&["allow"]).and_then(|v| v.get("changes_allowed").and_then(|b| b.as_bool())),
         admin_quiet: asked(&["admin-without-asking"]).and_then(|v| v.get("admin_without_asking").and_then(|b| b.as_bool())),
         claude: asked(&["setup-claude", "status"]).map(|v| claude_rows(&v)).unwrap_or_default(),
+        others: [("chatgpt", "setup-chatgpt"), ("grok", "setup-grok")]
+            .into_iter()
+            .filter_map(|(ai, cmd)| asked(&[cmd, "status"]).and_then(|v| claude_rows(&v).into_iter().next()).map(|(app, inst, conn, state)| (ai, app, inst, conn, state)))
+            .collect(),
         changes: asked(&["changes"]).and_then(|v| change_count(&v)),
         ask_pc: conf.get("ask").and_then(|a| a.as_str()) == Some("pc"),
     }
@@ -146,6 +155,12 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         Msg::Claude(on) => {
             st.busy = true;
             let args: &[&str] = if on { &["setup-claude"] } else { &["setup-claude", "off"] };
+            return Task::perform(run::spawn(helper_cmd(args)), Msg::Done);
+        }
+        Msg::Ai(ai, on) => {
+            st.busy = true;
+            let cmd = if ai == "grok" { "setup-grok" } else { "setup-chatgpt" };
+            let args: &[&str] = if on { &[cmd] } else { &[cmd, "off"] };
             return Task::perform(run::spawn(helper_cmd(args)), Msg::Done);
         }
         Msg::AskPc(pc) => {
@@ -231,9 +246,25 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         };
         c = c.push(srow(&p, G::Link, title, sub, control));
     }
+    // ChatGPT and Grok Build connect the way Claude does (the owner, Dec 9, 2026): each says where it stands, read
+    // from its own settings file by the helper; Connect is off, with why, when the app isn't on this PC.
+    for (ai, app, inst, conn, state) in &now.others {
+        let (title, sub) = if !*inst {
+            (format!("{app} isn't on this PC"), format!("Install {app} and open it once, then come back here"))
+        } else if *conn {
+            (format!("{app} can use the helper"), format!("Restart {app} if it was open, so it sees the helper's tools"))
+        } else {
+            (format!("Connect {app}"), format!("Lets {app} on this PC use the helper's tools ({state})"))
+        };
+        let control = if *inst {
+            button(&p, if *conn { "Disconnect" } else { "Connect" }, if *conn { hearth_ui::ui::Kind::Normal } else { hearth_ui::ui::Kind::Primary }, free.then_some(Msg::Ai(*ai, !*conn)))
+        } else {
+            Space::new().into()
+        };
+        c = c.push(srow(&p, G::Link, title, sub, control));
+    }
     // The AIs that can't think for it yet: shown, not pressable, each with why (red flag 17).
     for (name, why) in [
-        ("ChatGPT", "Not yet: the helper can't think with ChatGPT until its own window is built"),
         ("Ithil, on a PC of yours", "Not yet: the helper can't think with Ithil until its own window is built"),
         ("Another AI", "Not yet: adding a key or an address comes with the helper's own window"),
     ] {

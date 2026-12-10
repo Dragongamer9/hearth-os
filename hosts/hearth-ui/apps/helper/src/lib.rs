@@ -2,6 +2,7 @@
 //! [`tools`] (everything the helper can look at or change, one named tool each; the changing ones only when the person allows), [`connector`]
 //! (how the Claude app on this PC uses those tools) and [`claude_setup`] (adds that connector to Claude's settings).
 
+pub mod ai_setup;
 pub mod claude_setup;
 pub mod connector;
 pub mod journal;

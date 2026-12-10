@@ -1522,21 +1522,9 @@ var ENTRIES = [
 "i": "gear"
 },
 {
-"t": "Game Mode: Steam Game Mode or Hearth Game Mode",
+"t": "Game Mode has its own page",
 "p": "gaming",
-"d": "Which Game Mode this PC goes into: Steam's or Hearth's own",
-"i": "pad"
-},
-{
-"t": "Start in",
-"p": "gaming",
-"d": "What this PC opens when it turns on or you sign in",
-"i": "power"
-},
-{
-"t": "Decky Loader and Hearth Sync",
-"p": "gaming",
-"d": "Plugins in Game Mode's Quick Access menu"
+"d": "Which Game Mode, what this PC starts in, Decky and the startup animation"
 },
 {
 "t": "Game storage",
@@ -5787,9 +5775,21 @@ var ENTRIES = [
 "i": "shield"
 },
 {
+"t": "Game Mode: Steam Game Mode or Hearth Game Mode",
+"p": "game-mode",
+"d": "Which Game Mode this PC goes into: Steam's or Hearth's own",
+"i": "pad"
+},
+{
 "t": "Clean up",
 "p": "home",
 "d": "Old shader caches and finished downloads",
 "i": "trash"
+},
+{
+"t": "Start this PC in",
+"d": "What opens when it turns on or you sign in",
+"i": "power",
+"p": "game-mode"
 }
 ];

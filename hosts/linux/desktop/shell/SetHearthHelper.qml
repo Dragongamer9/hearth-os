@@ -48,7 +48,7 @@ SetPage {
     Process {
         id: status
         running: true
-        command: ["sh", "-c", page.find + "printf '{\"allow\":%s,\"admin\":%s,\"claude\":%s,\"changes\":%s}' \"$(\"$h\" allow)\" \"$(\"$h\" admin-without-asking)\" \"$(\"$h\" setup-claude status)\" \"$(\"$h\" changes)\""]
+        command: ["sh", "-c", page.find + "printf '{\"allow\":%s,\"admin\":%s,\"claude\":%s,\"changes\":%s,\"chatgpt\":%s,\"grok\":%s}' \"$(\"$h\" allow)\" \"$(\"$h\" admin-without-asking)\" \"$(\"$h\" setup-claude status)\" \"$(\"$h\" changes)\" \"$(\"$h\" setup-chatgpt status 2>/dev/null || echo null)\" \"$(\"$h\" setup-grok status 2>/dev/null || echo null)\""]
         stdout: StdioCollector { id: statusOut }
         onExited: (code) => {
             if (code === 127) { page.have = false; page.now = null; return; }
@@ -136,10 +136,28 @@ SetPage {
                                    : "Lets the Claude app and Claude Code on this PC use the helper's tools, on the plan you already have"
             onActivated: page.run(page.allConnected ? ["setup-claude", "off"] : ["setup-claude"])
         }
+        // ChatGPT and Grok Build connect the way Claude does (the owner, Dec 9, 2026): where each stands is read by
+        // the helper from the app's own settings file; a helper too old to know them shows no row.
+        Repeater {
+            model: [{ key: "chatgpt", cmd: "setup-chatgpt" }, { key: "grok", cmd: "setup-grok" }]
+            delegate: SetRow {
+                id: aiRow
+                required property var modelData
+                readonly property var app: page.now && page.now[modelData.key] && Array.isArray(page.now[modelData.key].apps) ? page.now[modelData.key].apps[0] : null
+                Layout.fillWidth: true
+                visible: !!app
+                enabled: !page.busy && !!app && app.installed === true
+                icon: "link"; chevron: !!app && app.installed === true
+                title: !app ? "" : app.installed !== true ? app.app + " isn't on this PC" : app.connected === true ? "Disconnect " + app.app : "Connect " + app.app
+                sub: !app ? "" : app.installed !== true ? "Install " + app.app + " and open it once, then come back here"
+                   : app.connected === true ? app.app + " can use the helper now. Restart it if it was open, so it sees the helper's tools"
+                   : "Lets " + app.app + " on this PC use the helper's tools (" + app.state + ")"
+                onActivated: page.run(app.connected === true ? [modelData.cmd, "off"] : [modelData.cmd])
+            }
+        }
         // The AIs that can't think for it yet: shown, not pressable, each with why (red flag 17).
         Repeater {
             model: [
-                { name: "ChatGPT", why: "Not yet: the helper can't think with ChatGPT until its own window is built" },
                 { name: "Ithil, on a PC of yours", why: "Not yet: the helper can't think with Ithil until its own window is built" },
                 { name: "Another AI", why: "Not yet: adding a key or an address comes with the helper's own window" }
             ]

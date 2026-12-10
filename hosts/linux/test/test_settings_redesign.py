@@ -159,7 +159,8 @@ class Search(unittest.TestCase):
             self.assertIn(e['p'], ps, e)
         titles = {(e['t'], e['p']) for e in entries}
         for t, p in (('Go to sleep after', 'power'), ('Ask for my password after sleep', 'signin'), ('Night light', 'display'),
-                     ('Reduce motion', 'accessibility'), ('Count me in the player count', 'player-count'), ('Start in', 'gaming'),
+                     ('Reduce motion', 'accessibility'), ('Count me in the player count', 'player-count'), ('Start this PC in', 'game-mode'),
+                     ('Game Mode: Steam Game Mode or Hearth Game Mode', 'game-mode'),
                      ('Sleep at night, wake in the morning', 'hs-alerts'), ('Word suggestions', 'keyboard')):
             self.assertIn((t, p), titles)
         # Pages are found by their old names too (the frame searches label, old name and words).

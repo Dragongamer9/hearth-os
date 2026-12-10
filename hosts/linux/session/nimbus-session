@@ -1717,6 +1717,11 @@ SHIM
   # A chosen screen mode gamescope can't start with (it ends within seconds): that mode goes, as in Hearth's Game Mode
   # (strip_mode_args: kept in display-reverted.json, Game Mode says so with "Try again"), and Steam Game Mode starts
   # once more at the screen's own mode, instead of counting as Steam failing.
+  # gamescope's own messages (the owner's Dec 9, 2026 report: it crashed within a second and nothing said why): kept in
+  # ~/.local/share/nimbus/gamescope.log, which Send logs includes; the one before is gamescope.log.old.
+  GS_LOG="$(dirname "$LOG")/gamescope.log"
+  [ -f "$GS_LOG" ] && [ "$(wc -c <"$GS_LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv -f "$GS_LOG" "$GS_LOG.old" 2>/dev/null
+  { echo "--- $(date '+%F %T') Steam Game Mode: gamescope -e -f --xwayland-count 2 $NIMBUS_GAMESCOPE_ARGS" >>"$GS_LOG"; } 2>/dev/null || GS_LOG=/dev/null
   s_retry=1
   while :; do
   started=$(date +%s)
@@ -1748,9 +1753,13 @@ SHIM
       [ "$hrc" -ne 3 ] && exit "$hrc"
       log "steam game mode: multi-seat host couldn't start; Steam Game Mode without it"
     fi
-    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg
+    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
   )
   rc=$?
+  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
+    gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
+    [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
+  fi
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
      && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
   [ "$rc" -ne 0 ] && [ "$s_retry" = 1 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
