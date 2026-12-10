@@ -116,8 +116,12 @@ One Fallout played inside another (board docs/mockups/mods-conversions, checklis
   instance, switched on only in a profile "Fallout 34" (local saves). Play (`hearth-mods --conversion-play f34`)
   selects that profile, plays, and puts yours back.
 - **A new Fallout 34 from Cobalt** (he posts them on his Discord; keeping ours current is our job): the owner sends the
-  zip, it's added to the `mods-fallout34` release (the owner makes releases), F34_VERSION / F34_URL / F34_SHA256 /
-  F34_SIZE move, and the Mod Manager ships a Store update. Anyone converted sees it in Updates & going back; Update runs
+  zip and adds it to the `mods-fallout34` release himself as `Fallout34_Installer_v<version>.zip` (it stays a
+  pre-release; older zips stay there). From Mod Manager 1.18.6 (the owner, Dec 9, 2026: "have it to were it points at
+  the newest version avalible") nothing else is needed: the Mod Manager asks that release which installer is newest
+  (conv.rs `f34_refresh` / `f34_from_release`, at most every 6 hours and when a conversion starts) and checks the
+  download against the SHA-256 GitHub holds for the file. The built-in pin (F34_VERSION / F34_URL / F34_SHA256 /
+  F34_SIZE) is what's used with no internet and is never gone below; move it when the Mod Manager is next updated. Anyone converted sees it in Updates & going back; Update runs
   the installer's `--update` (only what changed).
 - The long part runs as `hearth-mods --conversion ttw|f34` under systemd-inhibit (the PC doesn't sleep), outliving the
   window; where it is: ~/.local/share/nimbus/mods/manager/conversions/<id>.json and <id>.log. Pause / Go on stop and
