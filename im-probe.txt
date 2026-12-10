@@ -1,0 +1,3 @@
+S active 1 purpose 0 hint 0
+P at 937 555 0 -34 0 34 1920 1080
+T ok
