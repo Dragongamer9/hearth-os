@@ -90,7 +90,7 @@ const SECS: &[Sec] = &[
             ]),
             ("Starting and the desktop", &[
                 r("startup", "Startup", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
-                r("your-desktop", "Your desktop", "Mantel or Mantel in Rust", V::K("your_desktop")),
+                r("your-desktop", "Your desktop", "Mantel", V::K("your_desktop")),
                 r("boot", "Boot splash", "While Hearth OS starts", V::K("boot_splash")),
             ]),
             ("Clipboard and search", &[

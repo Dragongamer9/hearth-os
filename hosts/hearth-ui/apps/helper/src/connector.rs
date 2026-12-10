@@ -25,6 +25,35 @@ fn tool_answer(text: String, wrong: bool) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": wrong})
 }
 
+/// Plain base64 (for a picture in an answer).
+pub fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// What a tool found, as the app wants it: its answer as text, and the picture itself when the answer names one
+/// ("picture_file": the screenshot), so the AI sees it and not only its path.
+fn found_answer(v: &Value) -> Value {
+    let mut content = vec![json!({"type": "text", "text": serde_json::to_string_pretty(v).unwrap_or_else(|_| "{}".into())})];
+    if let Some(p) = v.get("picture_file").and_then(Value::as_str) {
+        if let Ok(bytes) = std::fs::read(p) {
+            if !bytes.is_empty() && bytes.len() <= 6_000_000 {
+                let kind = if p.ends_with(".png") { "image/png" } else { "image/jpeg" };
+                content.push(json!({"type": "image", "data": base64(&bytes), "mimeType": kind}));
+            }
+        }
+    }
+    json!({"content": content, "isError": false})
+}
+
 /// Which AI is on the other end, for What the helper changed (the app that starts the connector can say:
 /// HEARTH_HELPER_AI=Claude).
 fn ai() -> String {
@@ -85,11 +114,11 @@ pub fn answer(line: &str) -> Option<String> {
                 // A change goes the safe way only: allowed by the person, written in the journal first, undoable
                 // (tools::make_change). The AI app asks in its own window before it calls this.
                 Some(t) if t.changes => match tools::make_change(name, &given, &ai()) {
-                    Ok(v) => tool_answer(serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".into()), false),
+                    Ok(v) => found_answer(&v),
                     Err(e) => tool_answer(e, true),
                 },
                 Some(t) => match (t.run)(&given) {
-                    Ok(v) => tool_answer(serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".into()), false),
+                    Ok(v) => found_answer(&v),
                     Err(e) => tool_answer(e, true),
                 },
             };
@@ -132,6 +161,25 @@ mod tests {
         let r = ask(json!({"jsonrpc": "2.0", "id": "a", "method": "initialize"}));
         assert_eq!(r["result"]["protocolVersion"], PROTOCOL);
         assert_eq!(r["id"], "a", "the id comes back as it was sent");
+    }
+
+    #[test]
+    fn a_picture_in_an_answer_is_sent_as_a_picture() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64(&[0xff, 0xd8, 0xff]), "/9j/");
+        let f = std::env::temp_dir().join(format!("hearth-helper-pic-{}.jpg", std::process::id()));
+        std::fs::write(&f, [0xff, 0xd8, 0xff, 0xe0]).unwrap();
+        let a = found_answer(&json!({"pictured": true, "picture_file": f}));
+        assert_eq!(a["content"][1]["type"], "image");
+        assert_eq!(a["content"][1]["mimeType"], "image/jpeg");
+        assert_eq!(a["content"][1]["data"], "/9j/4A==");
+        assert!(a["content"][0]["text"].as_str().unwrap().contains("picture_file"));
+        let none = found_answer(&json!({"pictured": false, "why": "no desktop"}));
+        assert_eq!(none["content"].as_array().unwrap().len(), 1, "no picture: only the words");
+        let _ = std::fs::remove_file(&f);
     }
 
     #[test]

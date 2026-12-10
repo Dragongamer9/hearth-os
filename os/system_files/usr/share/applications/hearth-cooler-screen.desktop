@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth Cooler Screen
+GenericName=Cooler screen
+Comment=Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's own screen
+Exec=/usr/bin/hearth-cooler-screen-app
+TryExec=/usr/bin/hearth-cooler-screen-app
+Icon=hearth-cooler-screen
+Categories=System;Utility;Monitor;
+Keywords=cooler;aio;lcd;nautilus;kraken;screen;temperature;pump;fan;
+StartupWMClass=hearth-cooler-screen

@@ -122,24 +122,26 @@ else
       # Desktop Mode ended (labwc or KWin gone): stop watching, or the "keeps closing" fallback would fire in Game Mode.
       if [ -n "$HEARTH_DESKTOP_PID" ] && ! kill -0 "$HEARTH_DESKTOP_PID" 2>/dev/null; then exit 0; fi
       started=$(date +%s)
-      # Mantel in Rust (docs/MANTEL-RUST.md): only when the Hearth Store's copy is installed and may be
-      # used (hearth-part: checked against the signed list, made for this Hearth OS, not failed). Closing within 20 s
-      # marks it failed and the QML Mantel starts next, as with a failed Store copy of Mantel (red flag 2).
-      # 1.18: Settings › System › Your desktop picks Mantel or Mantel in Rust (session.conf's HEARTH_MANTEL); with no
-      # pick, Mantel in Rust when its Store copy is here (as before). Picked but not here (or failed): Mantel.
-      rs=""; pickm=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_MANTEL=["'"'"']*\([a-z]*\).*/\2/p' "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/session.conf" 2>/dev/null | tail -n 1)
-      if [ "$pickm" != mantel ] && [ -x /usr/libexec/hearth/hearth-part ]; then rs=$(/usr/libexec/hearth/hearth-part path mantel-rust "" 2>/dev/null) || rs=""; fi
-      if [ -n "$rs" ] && [ -x "$rs/hearth-mantel" ]; then
-        echo "--- Mantel in Rust from the Hearth Store: $rs" >>"$SHELL_LOG"
-        "$rs/hearth-mantel" session >>"$SHELL_LOG" 2>&1
-        if [ $(($(date +%s) - started)) -lt 20 ]; then
-          /usr/libexec/hearth/hearth-part failed mantel-rust 2>/dev/null; echo "--- Mantel in Rust closed right away; the QML Mantel" >>"$SHELL_LOG"
-        else
-          /usr/libexec/hearth/hearth-part ok mantel-rust 2>/dev/null
+      # >>> mantel-rust archived
+      # Mantel in Rust is archived (the owner, Dec 9, 2026: "Archive mantel in rust"; docs/ARCHIVED.md): Desktop Mode is
+      # Mantel, always. A PC that had it picked (session.conf's HEARTH_MANTEL=rust, left as it is: red flag 9) or that
+      # still has its Store copy opens Mantel and is told once (the same one-time notice a retired KWin pick gets).
+      pickm=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_MANTEL=["'"'"']*\([a-z]*\).*/\2/p' "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/session.conf" 2>/dev/null | tail -n 1)
+      dstate="${XDG_STATE_HOME:-$HOME/.local/state}/hearth"
+      if [ ! -e "$dstate/mantel-rust-archived-told" ]; then
+        had=""
+        if [ "$pickm" = rust ]; then had=1
+        elif [ "$pickm" != mantel ] && [ -d "$HOME/.local/share/hearth/parts/mantel-rust" ]; then had=1; fi
+        if [ -n "$had" ] && mkdir -p "$dstate" 2>/dev/null; then
+          echo "--- Mantel in Rust is archived; Mantel opens, and says so once" >>"$SHELL_LOG"
+          (
+            command -v flock >/dev/null 2>&1 && flock -w 5 9 2>/dev/null
+            { grep -v '^mantel-rust ' "$dstate/desktop-notice" 2>/dev/null; printf 'mantel-rust archived %s\n' "$(date +%s)"; } >"$dstate/desktop-notice.tmp.$$" \
+              && mv -f "$dstate/desktop-notice.tmp.$$" "$dstate/desktop-notice" && : >"$dstate/mantel-rust-archived-told"
+          ) 9>>"$dstate/.desktop-notice.lock"
         fi
-        sleep 1
-        continue
       fi
+      # <<< mantel-rust archived
       # A newer Mantel from the Hearth Store (hearth-part, docs/HEARTH-STORE.md "Quick updates") when there's one that
       # may be used; else, and whenever anything about it is off, the one built into Hearth OS.
       shell_dir="$SHARE/desktop/shell"

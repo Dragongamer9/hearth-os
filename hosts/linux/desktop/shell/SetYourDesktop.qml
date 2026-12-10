@@ -39,12 +39,11 @@ SetPage {
     }
 
     // 1.18 (the owner, Nov 23: "only 2 versions i want are Mantel and the Rust version of it, add a switcher in the
-    // Setting"): Mantel or Mantel in Rust, both on labwc. Picking one saves HEARTH_MANTEL (hearth-your-desktop mantel)
-    // for the next start of Desktop Mode; Mantel in Rust only once it's installed from the Hearth Store.
+    // Setting"). Dec 9, 2026 (the owner: "Archive mantel in rust"): Mantel is the one desktop; the row below says what
+    // happened to Mantel in Rust.
     Repeater {
         model: page.fedora ? [] : [
-            { id: "mantel", name: "Mantel", letter: "M", sub: "Hearth's own desktop with all of Hearth's apps: the bar, the dock, Quick Access, notifications and the controller. Built into Hearth OS." },
-            { id: "rust", name: "Mantel in Rust", letter: "R", sub: "The same desktop, written in Rust: lighter and quicker. From the Hearth Store." }
+            { id: "mantel", name: "Mantel", letter: "M", sub: "Hearth's own desktop with all of Hearth's apps: the bar, the dock, Quick Access, notifications and the controller. Built into Hearth OS." }
         ]
         delegate: SetBase {
             id: card
@@ -97,15 +96,15 @@ SetPage {
     }
     SetRow {
         visible: !page.fedora
-        title: "Safe start"
-        sub: "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved."
-        chip: "always on"; chipKind: "ok"
+        title: "Mantel in Rust"
+        sub: "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once."
+        chip: "archived"; chipKind: "warn"
         interactive: false
     }
     SetRow {
         visible: !page.fedora
         title: "KWin, Firehold, KDE Plasma and GNOME"
-        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel or Mantel in Rust, on labwc. A pick from before opens Mantel, and Hearth tells you once."
+        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel on labwc. A pick from before opens Mantel, and Hearth tells you once."
         chip: "retired"; chipKind: "warn"
         interactive: false
     }

@@ -20,6 +20,7 @@ pub mod gamemode;
 pub mod kinds;
 pub mod mo2;
 pub mod plugins;
+pub mod start;
 pub mod vfs;
 
 use crate::games::GameEntry;
@@ -470,6 +471,8 @@ impl Instance {
         if self.kind.is_generic() { warnings.push("Hearth doesn't know this game: mods go into its folder as they are, and it has no plugin list.".into()); }
         if self.kind.has_plugins() && self.prefix_user().is_none() { warnings.push("The game's Proton folder isn't there yet: start the game once without mods.".into()); }
         let missing = plugin_list.iter().filter(|p| p.active && !p.missing.is_empty()).count();
+        if start::shader_compiler(self) == start::Compiler::Missing { warnings.push("Community Shaders needs Microsoft's d3dcompiler_47.dll and this list doesn't bring one: its shaders will fail to compile until one is put next to the game.".into()); }
+        if let Some(w) = start::resolution_warning(self, start::screen()) { warnings.push(w); }
         if missing > 0 { warnings.push(format!("{missing} active plugin{} need masters that are missing, off or load after them.", if missing == 1 { "" } else { "s" })); }
         json!({"ok": true, "instance": self.public(), "profiles": self.profiles_public(), "mods": mods, "plugins": plugin_list, "archives": archives,
                "executables": self.executables(), "deployed": vfs::status(self), "deployMode": if vfs::links_only(self) { "links" } else { "overlay" }, "warnings": warnings,
@@ -939,6 +942,38 @@ fn json_arg(v: Option<String>) -> Result<Option<Value>, String> {
 }
 
 /// `hearth-mods --organizer <args…>`: answers with JSON (docs/MODS.md lists the commands).
+/// Every organizer command, for `hearth-mods --organizer help` and `hearth-mods --help` (the owner's Tuxborn test,
+/// Dec 8, 2026: "--help lists only --game, --page, --fullscreen ... No full list"). Each answers as JSON.
+pub const COMMANDS: &[(&str, &str)] = &[
+    ("instances", "every organizer instance, with what's laid over its game now"),
+    ("games", "the games the organizer knows"),
+    ("create <library game id> [--kind K] [--name N]", "a new instance for a game in the library"),
+    ("import <folder> [--name N] [--wabbajack JOB] [--prefix DIR]", "takes in a Mod Organizer 2 instance (a Wabbajack list)"),
+    ("recover", "takes away mods left over a game by a crash, for every instance"),
+    ("debug-log [on|off|status]", "Proton's debug log for the next start only (off by default)"),
+    ("help", "this list"),
+    ("<instance> summary", "everything about one instance"),
+    ("<instance> mods | plugins | archives | executables | profiles | status | warnings", "one part of the summary"),
+    ("<instance> checks", "what's checked before a start: the shader compiler, the resolution, the debug log"),
+    ("<instance> conflicts [mod]", "which mods win and lose files"),
+    ("<instance> enable | disable | remove <mod>", "turns a mod on or off, or removes it"),
+    ("<instance> move <mod> <priority> | --by N", "moves a mod in the order"),
+    ("<instance> hide | unhide <mod> <file>", "hides one file of a mod"),
+    ("<instance> plugin-enable | plugin-disable <plugin>", "turns a plugin on or off"),
+    ("<instance> plugin-move <plugin> <place>", "moves a plugin in the load order"),
+    ("<instance> sort", "sorts the plugins by their masters"),
+    ("<instance> profile <name> | profile-create <name> [--from P] | profile-settings [--local-saves on|off] [--local-inis on|off]", "profiles"),
+    ("<instance> install <file|folder|token> [--name N] [--choices JSON] [--off] [--replace|--merge]", "installs a mod"),
+    ("<instance> fomod <file|folder> | fomod-eval <token> --choices JSON | cancel <token>", "a mod's installer, read without installing"),
+    ("<instance> versions <mod> | version-use <mod> <version>", "a mod's kept versions"),
+    ("<instance> deploy [--links] | undeploy | deploy-mode overlay|links", "lays the mods over the game by hand, or takes them away"),
+    ("<instance> run [--exe NAME]", "starts the game with its mods and waits for it (what the library's Play runs)"),
+    ("<instance> stop", "closes a game that is running through the organizer, so the mods come off"),
+    ("<instance> resolution [match|keep|WIDTHxHEIGHT]", "the game's size against this screen's; match follows the screen at every start"),
+    ("<instance> launcher hearth|mo2", "which launcher Play uses"),
+    ("<instance> forget", "forgets the instance (its folder is kept)"),
+];
+
 pub fn command(ctx: &Ctx, args: &[String]) -> Result<Value, String> {
     let pos = positional(args);
     let flag = |n: &str| util::arg_value(args, n);
@@ -952,6 +987,18 @@ pub fn command(ctx: &Ctx, args: &[String]) -> Result<Value, String> {
             return Ok(json!({"ok": true, "instances": list}));
         }
         "games" => return Ok(json!({"ok": true, "games": kinds::all_public()})),
+        // Proton's debug log, for the next start only (off by default: it slowed the game and wrote 16 MB a run).
+        "debug-log" => {
+            match pos.get(1).map(|s| s.as_str()) {
+                Some("on") => crate::launch::set_debug_log(true)?,
+                Some("off") => crate::launch::set_debug_log(false)?,
+                None | Some("status") => {}
+                Some(_) => return Err("Say on, off or status.".into()),
+            }
+            let on = crate::launch::debug_log_wanted();
+            return Ok(json!({"ok": true, "debugLogNextStart": on, "folder": crate::launch::logs_dir(), "note": if on { "The next start writes Proton's debug log (steam-<app>.log in that folder), then it's off again." } else { "Off: starts write only errors to the launch log." }}));
+        }
+        "help" | "commands" => return Ok(json!({"ok": true, "commands": COMMANDS.iter().map(|(c, w)| json!({"command": c, "what": w})).collect::<Vec<_>>()})),
         "create" => {
             let gid = pos.get(1).ok_or("Say which library game (its id, like steam:489830).")?;
             let g = ctx.games.iter().find(|g| &g.id == gid).ok_or("That game isn't in the library (or isn't installed).")?;
@@ -1058,6 +1105,30 @@ pub fn command(ctx: &Ctx, args: &[String]) -> Result<Value, String> {
             refuse_simple_list(ctx, &inst)?;
             let ex = inst.executable(flag("--exe").as_deref())?;
             return vfs::run(&inst, &ex);
+        }
+        "stop" => return vfs::stop(&inst, std::time::Duration::from_secs(20)),
+        "resolution" => {
+            let screen = start::screen();
+            let r = match pos.get(2).map(|s| s.to_lowercase()) {
+                None => return Ok(json!({"ok": true, "resolution": start::resolution_status(&inst, screen)})),
+                Some(m) if m == "match" || m == "keep" => start::set_resolution_mode(&inst, &m, screen)?,
+                Some(size) => {
+                    let (w, h) = size.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))).ok_or("Say match, keep, or a size like 3840x2160.")?;
+                    start::set_resolution(&inst, w, h)?;
+                    start::resolution_status(&inst, screen)
+                }
+            };
+            let _ = std::fs::remove_file(inst.hearth_dir().join("summary-cache.json"));
+            return Ok(json!({"ok": true, "resolution": r}));
+        }
+        "checks" => {
+            let compiler = match start::shader_compiler(&inst) {
+                start::Compiler::NotNeeded => json!({"needed": false}),
+                start::Compiler::There(p) => json!({"needed": true, "ok": true, "file": p, "words": "Microsoft's d3dcompiler_47.dll is next to the game."}),
+                start::Compiler::CanAdd(p) => json!({"needed": true, "ok": true, "from": p, "words": "Community Shaders needs Microsoft's d3dcompiler_47.dll: the list's own copy is put next to the game at the next start."}),
+                start::Compiler::Missing => json!({"needed": true, "ok": false, "words": "Community Shaders needs Microsoft's d3dcompiler_47.dll and this list doesn't bring one: its shaders will fail to compile."}),
+            };
+            return Ok(json!({"ok": true, "shaderCompiler": compiler, "resolution": start::resolution_status(&inst, start::screen()), "debugLogNextStart": crate::launch::debug_log_wanted()}));
         }
         "launcher" => { let r = set_launcher(ctx, first, &arg(2, "launcher (hearth or mo2)")?)?; return Ok(json!({"ok": true, "launcher": r.launcher})); }
         "forget" => {

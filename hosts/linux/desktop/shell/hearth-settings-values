@@ -292,7 +292,7 @@ def r_bt():
 def r_desktop():
     sc = session_conf()
     mantel = sc.get('HEARTH_MANTEL', '')
-    put(your_desktop='Mantel in Rust · labwc' if mantel == 'rust' else 'Mantel · labwc')
+    put(your_desktop='Mantel · labwc')
     # what the PC starts in: session.conf's NIMBUS_START_MODE (hearth-server-mode start-in and Settings › Home write it); game when unset
     start = sc.get('NIMBUS_START_MODE') or 'game'
     put(startup={'desktop': 'Desktop Mode', 'game': 'Game Mode', 'server': 'Server mode'}.get(start, ''))

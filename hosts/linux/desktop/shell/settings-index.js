@@ -728,6 +728,70 @@ var ENTRIES = [
 "i": "back"
 },
 {
+"t": "Looking for Hearth Cooler Screen…",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Hearth Cooler Screen isn't on this PC",
+"p": "cooler-screen",
+"d": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's own screen. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Show faces on the cooler's screen",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Faces and the rest",
+"p": "cooler-screen",
+"d": "What takes turns, each face's choices, While you play: in Hearth Cooler Screen",
+"i": "grid"
+},
+{
+"t": "Brightness",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Dim at night",
+"p": "cooler-screen",
+"i": "moon"
+},
+{
+"t": "Turn off when the PC sleeps or locks",
+"p": "cooler-screen",
+"i": "power"
+},
+{
+"t": "Turn the picture",
+"p": "cooler-screen",
+"d": "To match how the pump is mounted",
+"i": "display"
+},
+{
+"t": "Show temperatures when something gets hot",
+"p": "cooler-screen",
+"i": "bell"
+},
+{
+"t": "Also tell me on the desktop",
+"p": "cooler-screen",
+"d": "A notification with what's hot and which app is using the most",
+"i": "bell"
+},
+{
+"t": "Temperatures in",
+"p": "cooler-screen",
+"i": "clock"
+},
+{
+"t": "Couldn't change it",
+"p": "cooler-screen",
+"i": "info"
+},
+{
 "t": "Clock",
 "p": "datetime",
 "d": "How the taskbar shows the time",
@@ -1499,6 +1563,66 @@ var ENTRIES = [
 "t": "Back",
 "p": "handheld",
 "i": "back"
+},
+{
+"t": "Asking Hearth Helper…",
+"p": "hearth-helper",
+"i": "help"
+},
+{
+"t": "Hearth Helper isn't on this PC",
+"p": "hearth-helper",
+"d": "Ask why something isn't working. The helper looks, fixes it and tries it again, and asks you first. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Ask why something isn't working",
+"p": "hearth-helper",
+"d": "The helper looks, fixes it and tries it again. You pick which AI does the thinking.",
+"i": "info"
+},
+{
+"t": "Let the helper change this PC",
+"p": "hearth-helper",
+"i": "gear"
+},
+{
+"t": "Claude",
+"p": "hearth-helper",
+"d": "The helper didn't say whether the Claude app is here",
+"i": "user"
+},
+{
+"t": "Claude isn't on this PC",
+"p": "hearth-helper",
+"d": "Install the Claude app or Claude Code, then come back here",
+"i": "link"
+},
+{
+"t": "Before it changes anything",
+"p": "hearth-helper",
+"i": "shield"
+},
+{
+"t": "How much of this PC it may use",
+"p": "hearth-helper",
+"d": "The whole PC: every app, setting, file and the terminal, with the screen, mouse and keyboard",
+"i": "display"
+},
+{
+"t": "Admin changes without the password",
+"p": "hearth-helper",
+"i": "power"
+},
+{
+"t": "What the helper changed",
+"p": "hearth-helper",
+"i": "list"
+},
+{
+"t": "That didn't happen",
+"p": "hearth-helper",
+"i": "info"
 },
 {
 "t": "Turning on the Hearth network",
@@ -4667,6 +4791,12 @@ var ENTRIES = [
 "i": "search"
 },
 {
+"t": "Start the file index again",
+"p": "search",
+"d": "It stopped working, so search only knows what it found before",
+"i": "restart"
+},
+{
 "t": "Search inside documents",
 "p": "search",
 "i": "doc"
@@ -5601,20 +5731,25 @@ var ENTRIES = [
 "p": "your-desktop"
 },
 {
-"t": "Safe start",
+"t": "Mantel in Rust",
 "p": "your-desktop",
-"d": "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved."
+"d": "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once."
 },
 {
 "t": "KWin, Firehold, KDE Plasma and GNOME",
 "p": "your-desktop",
-"d": "Not used since Hearth 1.18: Desktop Mode is Mantel or Mantel in Rust, on labwc. A pick from before opens Mantel, and Hearth tells you once."
+"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on labwc. A pick from before opens Mantel, and Hearth tells you once."
 },
 {
 "t": "Right now",
 "p": "your-desktop",
 "d": "This PC opens Firehold on labwc, your earlier pick. Use Mantel to switch to Hearth Classic.",
 "i": "info"
+},
+{
+"t": "Safe start",
+"p": "your-desktop",
+"d": "If Mantel doesn't start, KDE Plasma opens for that sign-in and Hearth tells you why. Twice in a row, KDE Plasma opens until you pick it again. Your choice stays saved."
 },
 {
 "t": "Hearth OS Mantel",
