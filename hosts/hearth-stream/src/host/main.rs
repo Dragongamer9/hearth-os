@@ -7,6 +7,7 @@
 
 mod capture;
 mod encode;
+mod gpu;
 mod input;
 
 use gstreamer as gst;
@@ -144,6 +145,14 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     // (gamescope's own stream). Each encoder is tried in turn until one sets up (HEVC's, then H.264's).
     let fps = fps.clamp(10, 240);
     let kbps_max = kbps.clamp(1000, 150_000);
+    // A nearly full graphics card: idle AI tools are asked to let go of their memory first (gpu.rs).
+    if let Some((u, total)) = gpu::nvidia_memory().filter(|(u, t)| gpu::tight(*u, *t)) {
+        let did = gpu::free_idle_ai();
+        log(&format!("the graphics card had {u} of {total} MiB in use; {}", if did.is_empty() { "nothing idle to free".to_string() } else { did.join("; ") }));
+        if !did.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+        }
+    }
     let build = |enc: &encode::Enc, desc: &str| -> Result<encode::Video, String> { encode::video(desc, enc.kind, kbps_max, fps) };
     let (video, screen_name, desk, first_sample, w, h, enc) = match capture::Capture::open(screen) {
         Ok(mut cap) => {
@@ -168,7 +177,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                     Err(e) => { log(&format!("{}: {e}; trying the next encoder", enc.element)); last = e; }
                 }
             }
-            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &last))?;
+            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &gpu::explain(&last, gpu::nvidia_memory())))?;
             log(&format!("picture: {} {}x{} → {w}x{h}, {}", cap.info.name, shape.w, shape.h, enc.element));
             let name = cap.info.name.clone();
             (video, name, Some((cap, first)), None, w, h, enc)
@@ -187,7 +196,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                     Err(e) => { log(&format!("{}: {e}; trying the next encoder", enc.element)); last = e; }
                 }
             }
-            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &last))?;
+            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &gpu::explain(&last, gpu::nvidia_memory())))?;
             log(&format!("picture: Game Mode (gamescope) → {w}x{h}, {} (the desktop: {desk_err})", enc.element));
             // The first picture within 8 seconds, or it's said plainly.
             let first = video.sink.try_pull_sample(gst::ClockTime::from_seconds(8));
