@@ -130,7 +130,7 @@ fn stream(a: &App) -> E<'_, Msg> {
     let s = &a.stats;
     let info = format!("{} ms · {} {} · {} Mbps · {}", s.rtt_ms.unwrap_or(0), s.size(), s.fps, s.kbps / 1000, s.path().to_lowercase());
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
-    let mut layers: Vec<E<'_, Msg>> = vec![picture];
+    let mut layers: Vec<E<'_, Msg>> = vec![crate::desk::over_picture(picture, a.mouse_on)];
     if a.stats_on && !a.menu {
         layers.push(container(container(one(t(info.clone(), 14.0, TX))).padding(pad(6.0, 12.0, 6.0, 12.0)).style(bx(Color { a: 0.75, ..Color::BLACK }, 8.0, None))).padding(14.0).into());
     }

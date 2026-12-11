@@ -409,7 +409,8 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
     };
-    let mut layers: Vec<E<'_, Msg>> = vec![container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into()];
+    let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
+    let mut layers: Vec<E<'_, Msg>> = vec![over_picture(picture, a.mouse_on)];
     let s = &a.stats;
     let glass = Color { a: 0.9, ..Color::from_rgb8(0x17, 0x19, 0x1e) };
     if a.bar || a.shows("bar") || a.shows("stats") {
@@ -475,6 +476,21 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         layers.push(container(container(st).padding(18.0).style(bx(glass, 12.0, Some((LINE, 1.0))))).padding(pad(200.0, 30.0, 0.0, 0.0)).align_right(Length::Fill).into());
     }
     stack(layers).width(Length::Fill).height(Length::Fill).into()
+}
+
+/// The picture with this device's own pointer hidden over it while the mouse plays the PC: the PC's pointer is
+/// already in the picture, so two showed (the owner, Dec 11: "it show my laptops mouse and my connected devices
+/// mouse"). The bar on top still shows this device's pointer for its buttons.
+pub fn over_picture<'a>(picture: E<'a, Msg>, mouse_plays: bool) -> E<'a, Msg> {
+    if !hide_pointer(mouse_plays) {
+        return picture;
+    }
+    mouse_area(picture).interaction(iced::mouse::Interaction::Hidden).into()
+}
+
+/// This device's pointer is hidden over the picture exactly when its mouse plays the PC.
+pub fn hide_pointer(mouse_plays: bool) -> bool {
+    mouse_plays
 }
 
 /// A setting's row with its control on the right (board 5).

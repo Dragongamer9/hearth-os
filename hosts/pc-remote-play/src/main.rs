@@ -1550,6 +1550,16 @@ fn main() -> iced::Result {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn this_devices_pointer_hides_over_the_picture_while_the_mouse_plays() {
+        // The owner, Dec 11: two pointers (the laptop's and the PC's in the picture).
+        assert!(crate::desk::hide_pointer(true));
+        assert!(!crate::desk::hide_pointer(false));
+        let src = include_str!("desk.rs");
+        assert!(src.contains("vec![over_picture(picture, a.mouse_on)]"));
+        assert!(include_str!("ally.rs").contains("crate::desk::over_picture(picture, a.mouse_on)"));
+    }
+
+    #[test]
     fn a_failed_picture_says_couldnt_play_and_names_the_step() {
         // The owner, Dec 11: "Can't reach chris-hearth" over four green ticks, when it was the picture that failed.
         let why = "The screen's pixels are in a form Hearth Stream doesn't read yet (0x34324742)";
