@@ -61,7 +61,7 @@ class HsSession(
     private val here: String,
     private val l: Listener,
     /** What it asks for: 1080p at 60 fps, 20 Mbps (the PC lowers the bitrate by itself when the link is slow). */
-    private val want: Want = Want(),
+    private var want: Want = Want(),
 ) {
     data class Want(val width: Int = W, val height: Int = H, val fps: Int = FPS, val kbps: Int = KBPS)
 
@@ -180,10 +180,12 @@ class HsSession(
         }
         val sock = s ?: return fail(HsProto.STEP_START, "$pcName didn't start its Hearth Stream")
         socket = sock
-        val hevc = Decoders.hardware("video/hevc", want.width, want.height)
-        val h264 = Decoders.any("video/avc", want.width, want.height)
-        val codecs = HsProto.codecOrder(hevc, h264)
-        if (codecs.isEmpty()) return fail(HsProto.STEP_PICTURE, "$here can't decode a picture (no H.264 or HEVC decoder)")
+        // The biggest picture this screen's decoders take, up to the one asked for: a head unit's decoder may stop below
+        // 1080p, and that's no reason to play nothing (the owner's truck, Dec 11, 2026: "no H.264 or HEVC decoder").
+        val pick = Decoders.pick(want.width, want.height)
+            ?: return fail(HsProto.STEP_PICTURE, "$here has no video decoder Hearth Stream can use (${Decoders.describe()})")
+        val codecs = pick.codecs
+        if (pick.width != want.width || pick.height != want.height) want = want.copy(width = pick.width, height = pick.height)
         val os = sock.getOutputStream()
         try {
             synchronized(this) { HsProto.write(os, Msg.Hello(HsProto.VERSION, me, want.width, want.height, want.fps, want.kbps, codecs, 2)) }
@@ -479,10 +481,10 @@ object Opus {
 
 /** Which pictures this TV can decode (MediaCodecList). */
 object Decoders {
-    private fun infos(mime: String, w: Int, h: Int): List<MediaCodecInfo> = try {
+    private fun infos(mime: String, w: Int, h: Int, sized: Boolean = true): List<MediaCodecInfo> = try {
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { ci ->
-            !ci.isEncoder && ci.supportedTypes.any { it.equals(mime, true) } &&
-                (try { ci.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(w, h) ?: true } catch (_: Exception) { true })
+            !ci.isEncoder && ci.supportedTypes.any { it.equals(mime, true) } && (!sized ||
+                (try { ci.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(w, h) ?: true } catch (_: Exception) { true }))
         }
     } catch (_: Exception) { emptyList() }
 
@@ -492,4 +494,27 @@ object Decoders {
     /** A decoder on the TV's chip (HEVC in software is too slow at 1080p60 on a TV). */
     fun hardware(mime: String, w: Int, h: Int) = infos(mime, w, h).any { !software(it) }
     fun any(mime: String, w: Int, h: Int) = infos(mime, w, h).isNotEmpty()
+
+    /** The codecs and size to ask for: the asked size if a decoder takes it, else the biggest of [SIZES] below it one
+     *  does; an H.264 decoder that won't say what it takes is tried at 720p. Null only when there's no decoder at all. */
+    data class Pick(val codecs: List<String>, val width: Int, val height: Int)
+
+    fun pick(w: Int, h: Int): Pick? = choose(w, h, { mime, sw, sh -> if (mime == "video/hevc") hardware(mime, sw, sh) else any(mime, sw, sh) },
+        { mime -> infos(mime, 0, 0, sized = false).isNotEmpty() })
+
+    val SIZES = listOf(1920 to 1080, 1600 to 900, 1280 to 720, 1024 to 576, 854 to 480)
+
+    fun choose(w: Int, h: Int, takes: (String, Int, Int) -> Boolean, has: (String) -> Boolean): Pick? {
+        for ((sw, sh) in listOf(w to h) + SIZES.filter { it.first < w || it.second < h }) {
+            val codecs = HsProto.codecOrder(takes("video/hevc", sw, sh), takes("video/avc", sw, sh))
+            if (codecs.isNotEmpty()) return Pick(codecs, sw, sh)
+        }
+        return if (has("video/avc")) Pick(listOf("h264"), 1280, 720) else null
+    }
+
+    /** The video decoders this screen has, for the error (so a screen that has none says what it does have). */
+    fun describe(): String = try {
+        MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filter { !it.isEncoder && it.supportedTypes.any { t -> t.startsWith("video/") } }
+            .joinToString(", ") { it.name }.ifEmpty { "none found" }.take(300)
+    } catch (e: Exception) { "couldn't list them: ${e.message}" }
 }
