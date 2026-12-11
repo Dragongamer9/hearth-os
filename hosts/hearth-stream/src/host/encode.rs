@@ -80,6 +80,30 @@ pub fn video_desc(enc: &Enc, src_format: &str, sw: u32, sh: u32, w: u32, h: u32,
     )
 }
 
+/// Game Mode's picture (docs/HEARTH-STREAM.md, Game Mode): gamescope's own PipeWire stream, the one Steam's Remote
+/// Play and recording read, scaled to the size the player asked for (borders kept, never stretched).
+pub fn gamescope_desc(enc: &Enc, w: u32, h: u32, present: &dyn Fn(&str) -> bool) -> String {
+    let convert = if present("videoconvertscale") { "videoconvertscale add-borders=true" } else { "videoconvert ! videoscale add-borders=true" };
+    let prep = match enc.kind {
+        Kind::Nvidia if present("cudaupload") && present("cudaconvertscale") => {
+            format!("cudaupload ! cudaconvertscale add-borders=true ! video/x-raw(memory:CUDAMemory),format=NV12,width={w},height={h}")
+        }
+        Kind::Va if present("vapostproc") => format!("vapostproc add-borders=true ! video/x-raw(memory:VAMemory),format=NV12,width={w},height={h}"),
+        Kind::Cpu => format!("{convert} ! video/x-raw,format=I420,width={w},height={h}"),
+        _ => format!("{convert} ! video/x-raw,format=NV12,width={w},height={h}"),
+    };
+    let (parse, caps) = if enc.codec == "hevc" {
+        ("h265parse config-interval=-1", "video/x-h265,stream-format=byte-stream,alignment=au")
+    } else {
+        ("h264parse config-interval=-1", "video/x-h264,stream-format=byte-stream,alignment=au")
+    };
+    format!(
+        "pipewiresrc name=pw target-object=gamescope always-copy=true do-timestamp=true ! queue max-size-buffers=2 leaky=downstream ! \
+         {prep} ! {e} name=enc ! {parse} ! {caps} ! appsink name=out sync=false max-buffers=8 drop=false",
+        e = enc.element
+    )
+}
+
 /// Sets a property only when the element has it and the value reads as its type (encoders differ between GStreamer
 /// versions; a missing one or an unknown choice is skipped, never a crash). Every value given is in range.
 pub fn set_if(el: &gst::Element, name: &str, v: &str) -> bool {
@@ -131,7 +155,8 @@ pub fn set_kbps(enc: &gst::Element, kbps: u32) {
 
 pub struct Video {
     pub pipeline: gst::Pipeline,
-    pub src: gst_app::AppSrc,
+    /// The pictures' way in (none for Game Mode: gamescope's stream feeds the encoder itself).
+    pub src: Option<gst_app::AppSrc>,
     pub sink: gst_app::AppSink,
     pub enc: gst::Element,
 }
@@ -139,7 +164,7 @@ pub struct Video {
 pub fn video(desc: &str, kind: Kind, kbps: u32, fps: u32) -> Result<Video, String> {
     let el = gst::parse::launch(desc).map_err(|e| format!("The picture's encoder couldn't be set up ({e})"))?;
     let pipeline = el.downcast::<gst::Pipeline>().map_err(|_| "not a pipeline".to_string())?;
-    let src = pipeline.by_name("src").and_then(|e| e.downcast::<gst_app::AppSrc>().ok()).ok_or("no source")?;
+    let src = pipeline.by_name("src").and_then(|e| e.downcast::<gst_app::AppSrc>().ok());
     let sink = pipeline.by_name("out").and_then(|e| e.downcast::<gst_app::AppSink>().ok()).ok_or("no sink")?;
     let enc = pipeline.by_name("enc").ok_or("no encoder")?;
     tune(&enc, kind, kbps, fps);
@@ -210,6 +235,9 @@ mod tests {
         let d = video_desc(&encoder_for("h264", &cpu).unwrap(), "BGRx", 1280, 800, 1280, 800, 30, true, &cpu);
         assert!(d.contains("videoflip") && d.contains("videoconvert ! videoscale ! video/x-raw,format=I420"), "{d}");
         assert!(encoder_for("av1", &cpu).is_none());
+        let g = gamescope_desc(&encoder_for("hevc", &nv).unwrap(), 1280, 800, &nv);
+        assert!(g.starts_with("pipewiresrc name=pw target-object=gamescope"), "{g}");
+        assert!(g.contains("cudaconvertscale add-borders=true ! video/x-raw(memory:CUDAMemory),format=NV12,width=1280,height=800"), "{g}");
     }
 
     #[test]

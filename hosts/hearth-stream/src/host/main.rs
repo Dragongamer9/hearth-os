@@ -141,15 +141,38 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
         return Err(fail(&mut ctl, 4, &format!("This PC can't make a picture {name} can show (this PC: {}; {name}: {})", ours.join(", "), codecs.join(", "))));
     }
     let enc = encode::encoder_for(&codec, &present).ok_or_else(|| fail(&mut ctl, 4, "No encoder"))?;
-    // The screen: its first picture tells its size and form.
-    let mut cap = capture::Capture::open(screen).map_err(|e| fail(&mut ctl, 4, &e))?;
-    let (shape, first) = cap.grab().map_err(|e| fail(&mut ctl, 4, &e))?;
+    // The screen: Desktop Mode's (labwc's screen copy; its first picture tells its size and form), else Game Mode's
+    // (gamescope's own stream).
     let fps = fps.clamp(10, 240);
-    let (w, h) = fit(shape.w, shape.h, width, height);
     let kbps_max = kbps.clamp(1000, 150_000);
-    let desc = encode::video_desc(&enc, shape.format, shape.w, shape.h, w, h, fps, shape.flipped, &present);
-    log(&format!("picture: {} {}x{} → {w}x{h}, {}", cap.info.name, shape.w, shape.h, enc.element));
-    let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
+    let (video, screen_name, desk, first_sample, w, h) = match capture::Capture::open(screen) {
+        Ok(mut cap) => {
+            let (shape, first) = cap.grab().map_err(|e| fail(&mut ctl, 4, &e))?;
+            let (w, h) = fit(shape.w, shape.h, width, height);
+            let desc = encode::video_desc(&enc, shape.format, shape.w, shape.h, w, h, fps, shape.flipped, &present);
+            log(&format!("picture: {} {}x{} → {w}x{h}, {}", cap.info.name, shape.w, shape.h, enc.element));
+            let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
+            let name = cap.info.name.clone();
+            (video, name, Some((cap, first)), None, w, h)
+        }
+        Err(desk_err) if gamescope_running() => {
+            if !encode::has("pipewiresrc") {
+                return Err(fail(&mut ctl, 4, "Game Mode's picture needs GStreamer's PipeWire plugin on this PC (gstreamer1.0-pipewire)"));
+            }
+            let (w, h) = ((width.max(320)) & !1, (height.max(240)) & !1);
+            let desc = encode::gamescope_desc(&enc, w, h, &present);
+            log(&format!("picture: Game Mode (gamescope) → {w}x{h}, {} (the desktop: {desk_err})", enc.element));
+            let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
+            // The first picture within 8 seconds, or it's said plainly.
+            let first = video.sink.try_pull_sample(gst::ClockTime::from_seconds(8));
+            if first.is_none() {
+                let _ = video.pipeline.set_state(gst::State::Null);
+                return Err(fail(&mut ctl, 4, "Game Mode didn't give a picture (gamescope's PipeWire stream isn't there). Switch this PC to Desktop Mode and Try again"));
+            }
+            (video, "Game Mode".to_string(), None, first, w, h)
+        }
+        Err(e) => return Err(fail(&mut ctl, 4, &e)),
+    };
     // The sound (a PC with no sound still streams its picture).
     let audio = if encode::has("opusenc") {
         match encode::audio(&encode::audio_desc(encode::default_monitor().as_deref(), channels)) {
@@ -162,7 +185,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     } else {
         None
     };
-    proto::write_msg(&mut ctl, &Msg::Ready { codec: codec.clone(), width: w, height: h, fps, kbps: kbps_max, screen: cap.info.name.clone(), encoder: enc.element.into() })
+    proto::write_msg(&mut ctl, &Msg::Ready { codec: codec.clone(), width: w, height: h, fps, kbps: kbps_max, screen: screen_name.clone(), encoder: enc.element.into() })
         .map_err(|e| e.to_string())?;
 
     let stop = Arc::new(AtomicBool::new(false));
@@ -174,9 +197,9 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
         let (s, p, st) = (asock.try_clone().map_err(|e| e.to_string())?, apeer.clone(), stop.clone());
         std::thread::spawn(move || listen_hellos(s, p, st));
     }
-    // The screen, fps times a second, into the encoder.
-    {
-        let (src, stop) = (video.src.clone(), stop.clone());
+    // The screen, fps times a second, into the encoder (Desktop Mode; Game Mode's stream feeds itself).
+    if let (Some((mut cap, first)), Some(src)) = (desk, video.src.clone()) {
+        let stop = stop.clone();
         std::thread::Builder::new().name("capture".into()).spawn(move || {
             let step = Duration::from_secs_f64(1.0 / fps as f64);
             let mut next = Instant::now();
@@ -219,10 +242,17 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     let sent_bytes = Arc::new(AtomicU32::new(0));
     {
         let (sink, sock, peer, stop, sent) = (video.sink.clone(), vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone(), sent_bytes.clone());
+        let mut first = first_sample;
         std::thread::Builder::new().name("video-out".into()).spawn(move || {
             let mut n = 0u32;
             while !stop.load(Ordering::Relaxed) {
-                let Ok(sample) = sink.pull_sample() else { break };
+                let sample = match first.take() {
+                    Some(s) => s,
+                    None => match sink.pull_sample() {
+                        Ok(s) => s,
+                        Err(_) => break,
+                    },
+                };
                 let Some(buf) = sample.buffer() else { continue };
                 let Ok(map) = buf.map_readable() else { continue };
                 let key = !buf.flags().contains(gst::BufferFlags::DELTA_UNIT);
@@ -315,6 +345,13 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
         let _ = a.pipeline.set_state(gst::State::Null);
     }
     Ok(())
+}
+
+/// gamescope (Game Mode) is running on this PC.
+fn gamescope_running() -> bool {
+    ["gamescope", "gamescope-wl"].iter().any(|n| {
+        std::process::Command::new("pgrep").args(["-x", n]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    })
 }
 
 /// The stream's size: the screen's, made smaller to fit what the player asked for (never bigger, keeping its shape,

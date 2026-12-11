@@ -194,7 +194,9 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     older PC is played with Sunshine), and it ships inside Hearth Link's Store part.
   - [x] PC Remote Play plays with it first, no PIN; Sunshine and Moonlight only for a PC without it (needs testing on
     a device).
-  - [ ] Game Mode (gamescope's PipeWire picture), rumble, DMA-BUF capture, Settings › Remote play & desktop's own
+  - [x] Game Mode's picture: gamescope's own PipeWire stream when the desktop isn't there (built ahead of the next
+    update; needs testing on a device).
+  - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
     switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
