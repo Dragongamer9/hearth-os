@@ -155,6 +155,21 @@ const FAST_PARTS: [(&str, &str, &str); 1] = [(
     "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d",
 )];
 
+/// Whether the prefix still needs renderer=vulkan: no "renderer" set under [Software\\Wine\\Direct3D] in its
+/// user.reg (one you set yourself, vulkan or not, is kept).
+fn renderer_wanted(user_reg: &str) -> bool {
+    let mut inside = false;
+    for line in user_reg.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            inside = l.to_ascii_lowercase().starts_with("[software\\\\wine\\\\direct3d]");
+        } else if inside && l.to_ascii_lowercase().starts_with("\"renderer\"=") {
+            return false;
+        }
+    }
+    true
+}
+
 /// winetricks verbs that unpack DirectX Jun 2010.
 fn needs_directx(v: &str) -> bool {
     ["d3dx", "xact", "xinput", "x3daudio", "xaudio", "directx9", "d3dcompiler_42", "d3dcompiler_43"].iter().any(|p| v.starts_with(p))
@@ -902,6 +917,21 @@ fn set_up(j: &Job) -> Result<Vec<String>, String> {
             Err(e) => notes.push(format!("{PROBLEM}its Proton folder couldn't be set up: {e}. Press Repair again; if it keeps failing, Send logs.")),
         }
     }
+    // Wine's own Direct3D draws with Vulkan, not OpenGL: on the owner's RTX 5070 NEFARAM's Skyrim crashed before the
+    // menu ("wined3d GL_OUT_OF_MEMORY", "gl_glGenTextures: Assertion !is_wine_reserved_texture", Dec 11, 2026) until
+    // HKCU\Software\Wine\Direct3D renderer was "vulkan". Set once per list (winetricks renderer=vulkan); a list set up before
+    // this gets it from Repair. A renderer you set yourself in the prefix is left as it is.
+    if let Ok(runner) = &runner {
+        if renderer_wanted(&std::fs::read_to_string(prefix.join("pfx/user.reg")).unwrap_or_default()) {
+            let st = std::process::Command::new(runner).arg("winetricks").arg("-q").arg("renderer=vulkan")
+                .env("WINEPREFIX", prefix.join("pfx")).env("STEAM_COMPAT_DATA_PATH", &prefix).env("GAMEID", &gameid).env("PROTONPATH", &proton)
+                .env_remove("LD_LIBRARY_PATH")
+                .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+            if !st.map(|s| s.success()).unwrap_or(false) {
+                notes.push(format!("{PROBLEM}Wine's Direct3D couldn't be set to Vulkan in its Proton folder; if the game crashes before its menu, press Repair."));
+            }
+        }
+    }
     // The library entry: a .desktop file that starts MO2 with this prefix (every argument quoted whole, as the
     // desktop-entry format wants; the launcher by its full path).
     std::fs::create_dir_all(modlists_dir()).map_err(|e| e.to_string())?;
@@ -1126,6 +1156,15 @@ mod tests {
         assert!(exec.contains("\"PROTONPATH=/usr/share/steam/compatibilitytools.d/GE-Proton11-3\" \"/usr/bin/hearth-proton-run\" \"/h/Modlists/Tux born/ModOrganizer.exe\""), "{exec}");
         let p = mo2_desktop("x", Path::new("/p"), "umu-default", "/Steam/steamapps/common/Proton - Experimental", "umu-run", Path::new("/m.exe"), Path::new("/"));
         assert!(p.contains("\"PROTONPATH=/Steam/steamapps/common/Proton - Experimental\""), "a Proton with spaces stays one argument");
+    }
+
+    #[test]
+    fn modlist_prefixes_get_wines_vulkan_renderer_once() {
+        // The owner's NEFARAM Skyrim, Dec 11, 2026: wined3d's OpenGL crashed it before the menu.
+        assert!(renderer_wanted(""));
+        assert!(renderer_wanted("[Software\\\\Wine\\\\DllOverrides] 1700000000\n\"d3d11\"=\"native\"\n"));
+        assert!(!renderer_wanted("[Software\\\\Wine\\\\Direct3D] 1700000000\n#time=1\n\"renderer\"=\"vulkan\"\n"));
+        assert!(!renderer_wanted("[Software\\\\Wine\\\\Direct3D] 1\n\"renderer\"=\"gl\"\n"), "one you set yourself is kept");
     }
 
     #[test]

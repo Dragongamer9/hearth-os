@@ -20,6 +20,15 @@ fn s(v: &Value) -> String {
         o => o.to_string(),
     }
 }
+/// A plugin's missing masters as (master, why): the organizer's {"master", "why"} objects (a plain name counts as
+/// "missing").
+pub fn missing_of(p: &Value) -> Vec<(String, String)> {
+    p["missing"].as_array().map(|a| a.iter().filter_map(|x| match x {
+        Value::String(m) => Some((m.clone(), "missing".to_string())),
+        Value::Object(_) => x["master"].as_str().map(|m| (m.to_string(), x["why"].as_str().unwrap_or("missing").to_string())),
+        _ => None,
+    }).collect()).unwrap_or_default()
+}
 fn n(v: &Value) -> u64 {
     v.as_u64().unwrap_or(0)
 }
@@ -205,11 +214,31 @@ pub fn page(a: &App) -> E<'_, Msg> {
 pub fn health(a: &App) -> (Vec<(Color, String, String, &'static str)>, usize, usize) {
     let mut v: Vec<(Color, String, String, &'static str)> = Vec::new();
     let plugins = a.plugins();
-    let missing: Vec<&Value> = plugins.iter().filter(|p| p["active"] == true && p["missing"].as_array().map(|m| !m.is_empty()).unwrap_or(false)).collect();
-    if !missing.is_empty() {
-        let names: Vec<String> = missing.iter().take(2).map(|p| s(&p["name"])).collect();
-        let masters: Vec<String> = missing.iter().flat_map(|p| p["missing"].as_array().cloned().unwrap_or_default()).map(|x| s(&x)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-        v.push((k::RED, format!("{} plugin{} miss a master", missing.len(), if missing.len() == 1 { "" } else { "s" }), format!("{} need {}, which is off. Fix it turns it back on.", names.join(" and "), masters.join(", ")), "fix"));
+    // Each missing master with why (the organizer's {"master", "why"}): "missing" (not in any mod), "inactive" (off,
+    // Fix it turns it on), "loadsAfter" (on, but loads after the plugin: a light or master plugin needing a regular
+    // one loads first whatever the order). The owner, Dec 11, 2026: "which is off" for Deep Chanterelle.esp, which was
+    // on, and Fix it did nothing (it read the masters as plain names and found none).
+    let all: Vec<(String, String, String)> = plugins.iter().filter(|p| p["active"] == true)
+        .flat_map(|p| missing_of(p).into_iter().map(move |(m, why)| (s(&p["name"]), m, why))).collect();
+    let pick = |w: &str| -> Vec<&(String, String, String)> { all.iter().filter(|x| x.2 == w).collect() };
+    let (gone, off, after) = (pick("missing"), pick("inactive"), pick("loadsAfter"));
+    let say = |xs: &[&(String, String, String)]| -> (String, String) {
+        let names: Vec<String> = xs.iter().map(|x| x.0.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().take(2).collect();
+        let masters: Vec<String> = xs.iter().map(|x| x.1.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        (names.join(" and "), masters.join(", "))
+    };
+    if !off.is_empty() {
+        let (n, m) = say(&off);
+        v.push((k::RED, format!("{} plugin{} need{} a master that's off", off.len(), if off.len() == 1 { "" } else { "s" }, if off.len() == 1 { "s" } else { "" }), format!("{n} need {m}, which is off. Fix it turns it back on."), "fix"));
+    }
+    if !gone.is_empty() {
+        let (n, m) = say(&gone);
+        v.push((k::RED, format!("{} plugin{} miss a master", gone.len(), if gone.len() == 1 { "" } else { "s" }), format!("{n} need {m}, which isn't in any of your mods: get it from the mod's page (its requirements)."), ""));
+    }
+    if !after.is_empty() {
+        let (n, m) = say(&after);
+        v.push((k::YELLOW, format!("{} plugin{} load{} before a master", after.len(), if after.len() == 1 { "" } else { "s" }, if after.len() == 1 { "s" } else { "" }),
+            format!("{n} loads before {m}, which it needs. A light or master plugin (.esl, .esm) always loads with the masters, so moving it can't change this; most work anyway. If the game crashes at start, try the mod without it."), ""));
     }
     let (have, need) = &a.detail.ext;
     if !need.is_empty() {
@@ -520,7 +549,7 @@ fn plugins_list(a: &App, long: bool) -> E<'static, Msg> {
         let name = s(&x["name"]);
         let lower = name.to_lowercase();
         let kind = if !active { "off" } else if lower.ends_with(".esm") { "ESM" } else if lower.ends_with(".esl") { "ESL" } else if is_light { "ESL" } else if x["master"] == true { "ESM-flag" } else { "ESP" };
-        let missing: Vec<String> = x["missing"].as_array().cloned().unwrap_or_default().iter().map(s).collect();
+        let missing: Vec<String> = missing_of(x).into_iter().map(|(m, _)| m).collect();
         let masters: Vec<String> = x["masters"].as_array().cloned().unwrap_or_default().iter().map(|m| s(m).trim_end_matches(".esm").trim_end_matches(".esp").to_string()).collect();
         let mtext = if !missing.is_empty() { format!("{} off", missing.join(", ")) } else if masters.is_empty() { "—".into() } else if masters.len() > 2 { format!("{} masters", masters.len()) } else { masters.join(", ") };
         let r = row![
@@ -2217,4 +2246,21 @@ pub fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
         _ => format!("Get {}", s(&f["name"])),
     };
     row![container(k::mu1::<Msg>(&p, words, 11.0)).width(Length::Fill), crate::nav::chip(&p, label, Ch::Plain, Sz::Sm, Some(Msg::GetFw(g.key.clone())))].spacing(6.0).align_y(iced::Center).into()
+}
+
+#[cfg(test)]
+mod masters_tests {
+    use super::missing_of;
+    use serde_json::json;
+
+    /// The owner's NEFARAM, Dec 11, 2026: ChanterelleENBPatch.esl (light) needs Deep Chanterelle.esp, which is on but
+    /// loads after it. Health said "which is off" and Fix it did nothing: the masters are {"master", "why"} objects.
+    #[test]
+    fn masters_are_read_with_why() {
+        let p = json!({"name": "ChanterelleENBPatch.esl", "missing": [{"master": "Deep Chanterelle.esp", "why": "loadsAfter"}]});
+        assert_eq!(missing_of(&p), vec![("Deep Chanterelle.esp".to_string(), "loadsAfter".to_string())]);
+        let off = json!({"missing": [{"master": "Off.esp", "why": "inactive"}, "Old.esm"]});
+        assert_eq!(missing_of(&off), vec![("Off.esp".to_string(), "inactive".to_string()), ("Old.esm".to_string(), "missing".to_string())]);
+        assert!(missing_of(&json!({})).is_empty());
+    }
 }

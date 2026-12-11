@@ -920,7 +920,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::More => a.pop = if a.pop == Some("more") { None } else { Some("more") },
         Msg::FixMasters => {
             // turn the mods that have the missing masters back on
-            let missing: Vec<String> = a.plugins().iter().filter(|p| p["active"] == true).flat_map(|p| p["missing"].as_array().cloned().unwrap_or_default()).filter_map(|x| x.as_str().map(str::to_string)).collect();
+            // only the masters that are off (a master that's on but loads later isn't Fix it's to change)
+            let missing: Vec<String> = a.plugins().iter().filter(|p| p["active"] == true).flat_map(|p| crate::pages::missing_of(p)).filter(|(_, why)| why == "inactive").map(|(m, _)| m).collect();
             let off: Vec<String> = a.plugins().iter().filter(|p| missing.iter().any(|m| p["name"].as_str().map(|n| n.eq_ignore_ascii_case(m)).unwrap_or(false))).filter_map(|p| p["mod"].as_str().map(str::to_string)).filter(|m| !m.is_empty()).collect();
             if off.is_empty() {
                 a.said = "The missing masters aren't in any of your mods: get them from the mod's page (its requirements).".into();
