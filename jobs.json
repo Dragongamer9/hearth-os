@@ -215,6 +215,24 @@
    "do": "adb",
    "timeout": 120,
    "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1050001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "can-uart1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo '--ps'; ps -A -o USER,PID,PPID,NAME | grep -i -E 'choice|canbus|mcu|event|serial|uart|zxw' ; echo '--dev'; ls -l /dev/ | grep -i -E 'tty|can|mcu|serial|uart|spi'; echo '--drivers'; cat /proc/tty/drivers; echo '--sysfs'; ls /sys/class/tty/ | grep -v -E '^(tty[0-9]+|pty|tty[p-z])' | head -40; echo '--props'; getprop | grep -i -E 'can|mcu|uart|tty|serial|car' | head -80"
+  },
+  {
+   "id": "can-uart2",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "for d in /proc/[0-9]*; do l=$(ls -l $d/fd 2>/dev/null | grep -E '/dev/(tty|mcu|can|spi|serial|uart|i2c)'); [ -n \"$l\" ] && { echo \"== $d $(tr '\\0' ' ' < $d/cmdline 2>/dev/null)\"; echo \"$l\"; }; done; echo '--denied?'; ls -l /proc/$(pidof com.szchoiceway.canbus | cut -d' ' -f1)/fd 2>&1 | head -5; echo '--pkgs'; pm list packages -f | grep -i -E 'choice|canbus|mcu|zxw|eventcenter'"
+  },
+  {
+   "id": "can-uart3",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "for p in com.szchoiceway.canbus com.szchoiceway.eventcenter; do echo \"== $p\"; dumpsys package $p | grep -E 'userId|sharedUser|codePath|versionName|android.permission' | head -20; done; echo '--services'; dumpsys activity services com.szchoiceway | grep -E 'ServiceRecord|intent=' | head -30; echo '--seinfo'; ls -lZ /dev/ | grep -i -E 'ttyS|ttyMT|ttyHS|ttyUSB|ttyACM|mcu|can' | head -20"
   }
  ]
 }
