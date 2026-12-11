@@ -981,6 +981,12 @@ impl Node {
             Ok(Err(e)) => return Err(e.trim_start_matches("connection: ").to_string()),
             Err(_) => return Err(format!("{name} didn't answer")),
         };
+        // An older Hearth Link there doesn't know Hearth Stream and started Sunshine instead: that's undone, and the
+        // app plays the old way.
+        if stream && g["stream"] != true {
+            let _ = tokio::time::timeout(Duration::from_secs(8), self.request(id, &json!({"op": "moonlight.end"}))).await;
+            return Err(format!("{name} doesn't have Hearth Stream yet (its Hearth Link needs the Store's update)"));
+        }
         let port = g["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
         let addr = self.addr_of(id, None)?;
         let conn = match tokio::time::timeout(Duration::from_secs(25), self.ep.connect(addr, ALPN)).await {
