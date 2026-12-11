@@ -98,3 +98,27 @@ function shownMic(live, confirmed, deflt) {
     if (live) return live === deflt && !confirmed ? "" : live;
     return confirmed || "";
 }
+
+// ------------------------------------------------------------------ Bluetooth › Look for devices
+// The look itself (sh -c): bluetoothctl's own words kept under #@scan with its exit code, then the devices it knows.
+// The Rust Settings app runs the same (cats/bt.rs SCAN).
+var BT_SCAN = "s=$(bluetoothctl --timeout 12 scan on 2>&1); c=$?; echo \"#@scan $c\"; printf '%s\\n' \"$s\" | grep -E 'Discovery started|Discovering: yes|Failed to start discovery|org[.]bluez[.]Error|No default controller' | tail -n 5; echo '#@list'; bluetoothctl --timeout 5 devices";
+// The look's output: "#@scan <exit code>", what bluetoothctl said, "#@list", the devices it knows. failed is why
+// discovery didn't run ("" when it did): BlueZ's own words, or the exit code when it said nothing (bug hunt #121).
+function btScan(text) {
+    var t = String(text || "");
+    var at = t.indexOf("#@list");
+    var head = at >= 0 ? t.slice(0, at) : t;
+    var list = at >= 0 ? t.slice(at + 6) : "";
+    var m = head.match(/#@scan (-?\d+)/);
+    var code = m ? parseInt(m[1], 10) : 0;
+    var lines = head.split("\n").map(function (l) { return l.replace(/\x1b\[[0-9;]*m/g, "").trim(); });
+    var why = "";
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i];
+        if (/Failed to start discovery|org\.bluez\.Error|No default controller available/i.test(l)) { why = l.replace(/^\[[^\]]*\]#?\s*/, ""); break; }
+    }
+    var started = lines.some(function (l) { return /Discovery started|Discovering: yes/.test(l); });
+    if (!why && code !== 0 && !started) why = "bluetoothctl stopped before it could look (code " + code + ")";
+    return { failed: why, list: list };
+}

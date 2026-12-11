@@ -95,6 +95,31 @@ fn act(script: String, ok: String) -> Task<Msg> {
     Task::perform(exec(data::sh(&script), String::new(), 90), move |o| Msg::Did(ok.clone(), o))
 }
 
+/// Look for devices: bluetoothctl's own words about the search (#@scan, with its exit code in #@scancode), then the
+/// usual reading. The same as Mantel's SetBluetooth.qml (settings-rules.js BT_SCAN).
+fn scan_script() -> String {
+    format!("s=$(bluetoothctl --timeout 12 scan on 2>&1); c=$?; echo '#@scancode'; echo \"$c\"; echo '#@scan'; printf '%s\\n' \"$s\" | grep -E 'Discovery started|Discovering: yes|Failed to start discovery|org[.]bluez[.]Error|No default controller' | tail -n 5; {}", data::BT)
+}
+
+/// Why the search for new devices didn't run, from scan_script's output; None when it did.
+fn scan_failed(out: &str) -> Option<String> {
+    let m = data::sections(out);
+    let said = m.get("scan").cloned().unwrap_or_default();
+    let code: i32 = m.get("scancode").and_then(|c| c.trim().parse().ok()).unwrap_or(0);
+    for l in said.lines() {
+        let l = l.trim();
+        if l.contains("Failed to start discovery") || l.contains("org.bluez.Error") || l.contains("No default controller") {
+            let l = match l.find("Failed").or_else(|| l.find("No default")) {
+                Some(i) => &l[i..],
+                None => l,
+            };
+            return Some(l.to_string());
+        }
+    }
+    let started = said.lines().any(|l| l.contains("Discovery started") || l.contains("Discovering: yes"));
+    (code != 0 && !started).then(|| format!("bluetoothctl stopped before it could look (code {code})"))
+}
+
 pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
     let part = std::mem::take(&mut sh.part);
     match page {
@@ -139,13 +164,18 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             }
             st.scanning = true;
             st.found.clear();
-            return Task::perform(exec(data::sh(&format!("bluetoothctl --timeout 12 scan on >/dev/null 2>&1; {}", data::BT)), String::new(), 40), Msg::Scanned);
+            st.say.clear();
+            return Task::perform(exec(data::sh(&scan_script()), String::new(), 40), Msg::Scanned);
         }
         Msg::Scanned(o) => {
             st.scanning = false;
             let b = data::bt(&o.out);
             st.found = b.devs.iter().filter(|d| !d.paired).cloned().collect();
             st.bt = b;
+            // A search that never ran says so (bug hunt #121): the devices listed are only the ones it already knew.
+            if let Some(why) = scan_failed(&o.out) {
+                st.say.bad(format!("Couldn't look for new devices: {why}. Press Look for devices to try again, or turn Bluetooth off and on."));
+            }
         }
         Msg::Toggle(mac, name, connected) => {
             st.busy = mac.clone();
@@ -268,4 +298,22 @@ pub fn back(st: &mut State) -> bool {
         || (kit::showing(&["printers", "print-queue", "scanners", "scan-pdf", "ink-levels"]) && print::back(&mut st.print))
         || (kit::showing(&["usb-devices", "thunderbolt"]) && usb::back(&mut st.usb))
         || (kit::showing(&["bluetooth-devices"]) && devs::back(&mut st.devs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_that_failed_says_so() {
+        // Bug hunt #121: discovery failed, but the devices already known were listed as if it had looked.
+        let failed = "#@scancode\n1\n#@scan\nFailed to start discovery: org.bluez.Error.NotReady\n#@show\nController AA\n#@all\nDevice 11:22:33:44:55:66 Mouse\n";
+        assert_eq!(scan_failed(failed).as_deref(), Some("Failed to start discovery: org.bluez.Error.NotReady"));
+        assert_eq!(data::bt(failed).devs.len(), 1);
+        let ok = "#@scancode\n0\n#@scan\nDiscovery started\n#@show\nController AA\n";
+        assert_eq!(scan_failed(ok), None);
+        let silent = "#@scancode\n1\n#@scan\n#@show\n";
+        assert!(scan_failed(silent).unwrap().contains("code 1"));
+        assert!(scan_script().contains("#@scancode") && scan_script().ends_with(data::BT));
+    }
 }

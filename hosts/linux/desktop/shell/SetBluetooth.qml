@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "settings-rules.js" as R
 
 SetPage {
     id: page
@@ -37,13 +38,17 @@ SetPage {
             }
         }
     }
+    // What bluetoothctl said while looking is kept (#@scan), so a search that never ran says so instead of quietly
+    // listing the devices it already knew (bug hunt #121; R.btScan).
     Process {
         id: scanProc
-        command: ["sh", "-c", "bluetoothctl --timeout 12 scan on >/dev/null; bluetoothctl --timeout 5 devices"]
+        command: ["sh", "-c", R.BT_SCAN]
         stdout: StdioCollector {
             onStreamFinished: {
+                const r = R.btScan(text);
                 const known = page.paired.map(d => d.mac);
-                page.replaceList("found", page.parseDevices(text).filter(d => !known.includes(d.mac) && !/^([0-9A-F]{2}-){5}/i.test(d.name)));
+                page.replaceList("found", page.parseDevices(r.list).filter(d => !known.includes(d.mac) && !/^([0-9A-F]{2}-){5}/i.test(d.name)));
+                if (r.failed) page.message = "Couldn't look for new devices: " + r.failed + ". Press Look for devices to try again, or turn Bluetooth off and on.";
                 page.scanning = false;
             }
         }
@@ -94,7 +99,7 @@ SetPage {
     SetRow {
         visible: page.on
         icon: "bt"; title: page.scanning ? "Looking for devices…" : "Look for devices"; sub: "Put the device in pairing mode first"; chevron: false
-        onActivated: if (!page.scanning) { page.scanning = true; page.found = []; scanProc.running = true; }
+        onActivated: if (!page.scanning) { page.scanning = true; page.found = []; page.message = ""; scanProc.running = true; }
     }
     Repeater {
         model: page.on ? page.found : []
