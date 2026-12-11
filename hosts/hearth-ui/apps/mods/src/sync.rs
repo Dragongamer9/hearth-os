@@ -223,6 +223,12 @@ pub fn nexus_get(domain: String, mod_id: u64, file_id: u64, game: String) -> Res
     hearth_gaming::mods_app::route("download_file", &json!({"domain": domain, "modId": mod_id, "fileId": file_id, "game": game, "dir": dir.map(|d| d.to_string_lossy().to_string()).unwrap_or_default()}))
 }
 
+/// Where a LoversLab download goes: the home server's Mods folder (one download for every device) when there is one,
+/// else "" (Hearth Mods' own folder).
+pub fn loverslab_dir() -> String {
+    sources::home_server().map(|m| m.join("loverslab")).filter(|d| std::fs::create_dir_all(d).is_ok() && writable(d)).map(|d| d.to_string_lossy().to_string()).unwrap_or_default()
+}
+
 fn writable(d: &Path) -> bool {
     let t = d.join(".hearth-write-test");
     let ok = std::fs::write(&t, b"").is_ok();

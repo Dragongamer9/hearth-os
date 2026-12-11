@@ -228,6 +228,21 @@ pub enum Msg {
     MegaEmail(String),
     MegaPass(String),
     MegaGo,
+    // LoversLab with your website sign-in (hearth_gaming::loverslab): sign in here or take Hearth Browser's, a
+    // pasted file page's files, one of them into the download queue
+    LlName(String),
+    LlPass(String),
+    LlGo,
+    LlBrowser,
+    LlSigned(Result<Value, String>),
+    LlLooked(Result<Value, String>),
+    LlGet(u64),
+    LlQueued(Result<Value, String>),
+    LlClear,
+    /// Ask LoversLab again whether the kept sign-in still works
+    LlCheck,
+    /// A download that stopped, again (Downloads' Try again)
+    DlRetry(String),
     DeployMode(&'static str),
     WjTick,
     // Health, the lens
@@ -342,6 +357,13 @@ pub struct App {
     pub devices: Vec<Value>,
     pub accounts: Value,
     pub mega: (String, String),
+    /// LoversLab: the name and password being typed (the password is sent once and dropped), what the pasted
+    /// page offers, the last sign-in problem
+    pub ll_sign: (String, String),
+    pub ll: Value,
+    pub ll_said: String,
+    /// LoversLab is being asked whether the kept sign-in still works
+    pub ll_checking: bool,
     pub before: Option<more::Before>,
     pub find_game: String,
     pub find_order: u8,
@@ -426,6 +448,11 @@ impl App {
             devices: Vec::new(),
             accounts: Value::Null,
             mega: (String::new(), String::new()),
+            ll_sign: (String::new(), String::new()),
+            // CI's picture of a pasted LoversLab page (--ll-sample): what LoversLab's download list gives
+            ll: if app::flag("--ll-sample") { ll_sample() } else { Value::Null },
+            ll_said: String::new(),
+            ll_checking: false,
             before: None,
             find_game: String::new(),
             find_order: 0,
@@ -608,6 +635,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if a.page == Page::Downloads || a.tv {
                 return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads);
             }
+            if a.page == Page::Accounts {
+                // waiting for the LoversLab sign-in in Hearth Browser
+                return Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts);
+            }
         }
         Msg::World(r) => {
             a.loading = false;
@@ -750,6 +781,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Page::Find => return Task::batch([if a.sets.is_null() { Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Sets) } else { Task::none() }, wsets_task(a)]),
                 Page::Modlists => return Task::batch([Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists), Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets)]),
                 Page::Downloads => return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads),
+                // the LoversLab sign-in is checked with LoversLab whenever Accounts opens (red flag 18)
+                Page::Accounts => return Task::perform(back::call("loverslab_check", Value::Null), Msg::Accounts),
                 Page::Every => return Task::batch([Task::perform(back::work(sync::server_files), Msg::Server), Task::perform(back::work(sync::others), Msg::Devices)]),
                 Page::Describe => return pictures(a),
                 Page::Conversions => return Task::batch([conv::refresh_task(), Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists)]),
@@ -983,6 +1016,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Addr(s) => a.addr = s,
         Msg::AddrGo => {
             let link = a.addr.trim().to_string();
+            if link.to_ascii_lowercase().contains("loverslab.com") {
+                a.ll = json!({"looking": true, "page": link});
+                return Task::perform(back::call("loverslab_look", json!({"url": link})), Msg::LlLooked);
+            }
             if link.starts_with("nxm://") {
                 return Task::perform(back::call("download_nxm", json!({"link": link})), Msg::Said);
             }
@@ -1445,9 +1482,27 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return update(a, Msg::Pick(m));
         }
         Msg::Accounts(r) => match r {
-            Ok(v) if v.is_array() => a.accounts = v,
+            Ok(v) if v.is_array() => {
+                a.accounts = v;
+                let site = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == "loverslab")).map(|x| x["site"].clone()).unwrap_or(Value::Null);
+                if site["signedIn"] == true {
+                    a.ll_said.clear();
+                }
+                // a kept sign-in not yet checked with LoversLab since Hearth started: checked now, once
+                let kept = site["signedIn"] == true || site["expired"] == true;
+                if kept && site["checked"] == "" && !a.ll_checking {
+                    a.ll_checking = true;
+                    return Task::perform(back::call("loverslab_check", Value::Null), Msg::Accounts);
+                }
+                if site["checked"] != "" {
+                    a.ll_checking = false;
+                }
+            }
             Ok(_) => return Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts),
-            Err(e) => a.said = e,
+            Err(e) => {
+                a.said = e;
+                a.ll_checking = false;
+            }
         },
         Msg::SignIn(p) => {
             a.said = format!("Sign in to {} in the browser that opened; the Mod Manager waits for it.", hearth_gaming::accounts::label(p));
@@ -1459,6 +1514,85 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::MegaGo => {
             let (e, pw) = (a.mega.0.trim().to_string(), std::mem::take(&mut a.mega.1));
             return Task::perform(back::call("mega_sign_in", json!({"email": e, "password": pw})), Msg::Accounts);
+        }
+        Msg::LlName(s2) => a.ll_sign.0 = s2,
+        Msg::LlPass(s2) => a.ll_sign.1 = s2,
+        Msg::LlGo => {
+            let (n, pw) = (a.ll_sign.0.trim().to_string(), std::mem::take(&mut a.ll_sign.1));
+            if n.is_empty() || pw.is_empty() {
+                a.ll_said = "Type your LoversLab name (or email) and password.".into();
+                return Task::none();
+            }
+            a.ll_said.clear();
+            a.said = "Signing in to LoversLab…".into();
+            return Task::perform(back::call("loverslab_sign_in", json!({"name": n, "password": pw})), Msg::LlSigned);
+        }
+        Msg::LlBrowser => {
+            a.ll_said.clear();
+            return Task::perform(back::call("loverslab_from_browser", Value::Null), Msg::LlSigned);
+        }
+        Msg::LlSigned(r) => match r {
+            Ok(v) if v.is_array() => {
+                a.accounts = v;
+                let site = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == "loverslab")).map(|x| x["site"].clone()).unwrap_or(Value::Null);
+                if site["signedIn"] == true {
+                    a.ll_sign = (String::new(), String::new());
+                    a.said = "Signed in to LoversLab: its files now download by themselves.".into();
+                    // a page that asked to sign in is read again
+                    if a.ll["signedOut"] == true || a.ll["error"].as_str() == Some(hearth_gaming::loverslab::SIGN_IN) {
+                        return Task::done(Msg::AddrGo);
+                    }
+                } else if site["waiting"] == true {
+                    a.said = "Sign in to LoversLab in Hearth Browser (keep \"Remember me\" ticked); the Mod Manager takes the sign-in by itself.".into();
+                }
+            }
+            Ok(_) => return Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts),
+            Err(e) => {
+                a.said = e.clone();
+                a.ll_said = e;
+            }
+        },
+        Msg::LlLooked(r) => {
+            a.ll = match r {
+                Ok(v) => v,
+                Err(e) => json!({"error": e, "page": a.addr.trim()}),
+            };
+            // one file and nothing elsewhere: straight in, as Premium does
+            let files = a.ll["files"].as_array().cloned().unwrap_or_default();
+            if files.len() == 1 && a.ll["offsite"].as_array().map(|o| o.is_empty()).unwrap_or(true) {
+                return update(a, Msg::LlGet(files[0]["id"].as_u64().unwrap_or(0)));
+            }
+        }
+        Msg::LlGet(id) => {
+            let f = a.ll["files"].as_array().and_then(|l| l.iter().find(|f| f["id"].as_u64() == Some(id))).cloned().unwrap_or(Value::Null);
+            let (title, file) = (a.ll["title"].as_str().unwrap_or("").to_string(), f["name"].as_str().unwrap_or("").to_string());
+            let name = if title.is_empty() || title == file { file.clone() } else { format!("{title} · {file}") };
+            a.ll["getting"] = json!(id);
+            let req = json!({"url": a.ll["page"], "file": id, "name": name, "game": a.pick, "dir": sync::loverslab_dir()});
+            return Task::perform(back::call("loverslab_get", req), Msg::LlQueued);
+        }
+        Msg::LlQueued(r) => match r {
+            Ok(v) => {
+                a.said = format!("{} is downloading from LoversLab; it waits here to go in when it's done.", v["name"].as_str().unwrap_or("The file"));
+                a.ll = Value::Null;
+                a.addr.clear();
+                return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads);
+            }
+            Err(e) => {
+                a.ll["getting"] = Value::Null;
+                a.ll["error"] = json!(e);
+            }
+        },
+        Msg::LlClear => a.ll = Value::Null,
+        Msg::LlCheck => {
+            a.ll_checking = true;
+            return Task::perform(back::call("loverslab_check", json!({"force": true})), Msg::Accounts);
+        }
+        Msg::DlRetry(id) => {
+            return Task::perform(back::call("download_resume", json!({"id": id})), |r| match r {
+                Ok(_) => Msg::Tick,
+                Err(e) => Msg::Said(Err(e)),
+            });
         }
         Msg::DeployMode(m) => {
             if a.detail.organizer {
@@ -1845,6 +1979,19 @@ fn endorse(h: &sources::Hit) -> Result<Value, String> {
     Ok(json!({"message": format!("Endorsed {} on Nexus Mods.", h.name)}))
 }
 
+/// The LoversLab sign-in is being taken from Hearth Browser (Accounts asks every few seconds only then).
+fn ll_waiting(a: &App) -> bool {
+    a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == "loverslab")).map(|x| x["site"]["waiting"] == true).unwrap_or(false)
+}
+
+/// CI's picture of a pasted LoversLab page: what LoversLab's download list gives, as hearth_gaming::loverslab::look
+/// answers (two files, one kept on MEGA).
+fn ll_sample() -> Value {
+    json!({"page": "https://www.loverslab.com/files/file/12345-some-body-mod-se/", "fileId": 12345, "title": "Download Some Body Mod SE",
+           "files": [{"id": 987654, "name": "SomeBody SE 2.1.7z", "size": "12.3 MB"}, {"id": 987655, "name": "SomeBody SE 2.1 - Optional Textures.zip", "size": "850 kB"}],
+           "offsite": [{"site": "MEGA", "url": "https://mega.nz/file/AbCdEfGh"}]})
+}
+
 fn run_open(url: &str) {
     if url.is_empty() {
         return;
@@ -2105,7 +2252,7 @@ fn subscription(a: &App) -> Subscription<Msg> {
     }
     // a second start's --page / --game (open_requests): only sends when one is there
     s.push(Subscription::run(open_requests).map(|(p, g)| Msg::OpenRequest(p, g)));
-    if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
+    if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv || (a.page == Page::Accounts && ll_waiting(a)) {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
     Subscription::batch(s)

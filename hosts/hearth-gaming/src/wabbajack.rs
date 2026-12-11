@@ -173,6 +173,8 @@ pub struct Manual {
     /// A Google Drive file's id: with a Google sign-in, Hearth downloads it itself.
     #[serde(default)] pub gdrive: String,
     #[serde(default)] pub tried_google: bool,
+    /// Asked of LoversLab with your LoversLab sign-in (loverslab.rs) once; after that it's the browser's.
+    #[serde(default)] pub tried_loverslab: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -545,11 +547,14 @@ fn tick(id: &str) -> bool {
     let running = RUN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(id);
     let dirs = guided::browser_download_dirs();
     let google = crate::accounts::signed_in("google");
+    let lovers = crate::loverslab::signed_in();
     let mut list = j.manual.clone();
     for m in list.iter_mut().filter(|m| !m.here) {
         if present(&j.downloads_dir, m) { m.here = true; continue; }
         if m.nexus { continue; }
         if google && !m.gdrive.is_empty() && !m.tried_google { m.tried_google = true; fetch_google(id, &j.downloads_dir, m.clone()); continue; }
+        // LoversLab files download by themselves with your LoversLab sign-in, into the list's downloads by the name it wants
+        if lovers && m.site == "LoversLab" && !m.tried_loverslab && crate::loverslab::file_page(&m.url).is_some() { m.tried_loverslab = true; fetch_loverslab(id, &j.downloads_dir, m.clone()); continue; }
         let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
         match guided::pick_up(&dirs, &j.downloads_dir, &want_of(m), seen.get_or_insert_with(Default::default)) {
             PickUp::Moved(_) => { m.here = true; m.problem.clear(); }
@@ -559,7 +564,7 @@ fn tick(id: &str) -> bool {
     }
     // Merged by name: the engine's reader may have added files meanwhile.
     let j = update(id, |jj| for m in jj.manual.iter_mut() {
-        if let Some(n) = list.iter().find(|n| n.file_name == m.file_name) { m.here |= n.here; m.problem = n.problem.clone(); m.tried_google |= n.tried_google; }
+        if let Some(n) = list.iter().find(|n| n.file_name == m.file_name) { m.here |= n.here; if n.here || !n.problem.is_empty() { m.problem = n.problem.clone(); } m.tried_google |= n.tried_google; m.tried_loverslab |= n.tried_loverslab; }
     }).unwrap_or(j);
     let all = j.manual.iter().all(|m| m.here);
     if j.waiting && running && j.manual.iter().filter(|m| !m.from_list).all(|m| m.here) {
@@ -586,6 +591,19 @@ fn fetch_google(id: &str, dir: &Path, m: Manual) {
         update(&id, |jj| if let Some(x) = jj.manual.iter_mut().find(|x| x.file_name == m.file_name) {
             match &r { Ok(_) => { x.here = true; x.problem.clear(); } Err(e) => x.problem = format!("{e} Fetch it in the browser instead."), }
         });
+    });
+}
+
+/// A LoversLab file of the list into the download queue (it shows in Downloads with its progress); `present` sees it
+/// when it's done. Anything LoversLab won't give (a newer version on the page, a file kept on MEGA) stays in the
+/// guided flow with the reason.
+fn fetch_loverslab(id: &str, dir: &Path, m: Manual) {
+    let (id, dir) = (id.to_string(), dir.to_path_buf());
+    std::thread::spawn(move || {
+        let want = crate::downloads::Want { dir: Some(dir), file_name: Some(m.file_name.clone()), game: String::new(), job: id.clone() };
+        if let Err(e) = crate::downloads::add_loverslab(&m.url, 0, &m.file_name, want) {
+            update(&id, |jj| if let Some(x) = jj.manual.iter_mut().find(|x| x.file_name == m.file_name) { x.problem = format!("{e} Fetch it in the browser instead."); });
+        }
     });
 }
 

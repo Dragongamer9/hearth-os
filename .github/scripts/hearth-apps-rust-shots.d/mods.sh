@@ -39,6 +39,9 @@ echo "::notice title=mods thunderstore::$(curl -sS -m 20 -w ' HTTP %{http_code}'
 
 SHOT_WAIT=6 mm mods-01-game "$MM" --game steam:489830 --mod "Noble Skyrim" --sort
 mm mods-02-install "$MM" --game steam:489830 --page downloads --step 1
+# A pasted LoversLab file page (Add mods): its two files to choose from and one kept on MEGA (--ll-sample is what
+# hearth_gaming::loverslab::look answers; no real LoversLab page or sign-in in CI)
+mm mods-02b-loverslab "$MM" --game steam:489830 --page downloads --ll-sample
 SHOT_WAIT=8 mm mods-03-find "$MM" --game steam:489830 --page find --find map
 mm mods-04-updates "$MM" --game steam:489830 --page updates --snap 2
 mm mods-05-crash "$MM" --game steam:489830 --page crashes

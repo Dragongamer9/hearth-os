@@ -86,6 +86,7 @@ and `ui/mods.js`; opened in a browser it answers from its own sample data.
 | `src/mods.rs` | Deploy modes per game: `hardlink` (default), `copy`, `overlay` (Beta Experimental); the link deploy (`sync_files`), unpacking and the fuse-overlayfs mount are shared with the organizer |
 | `src/organizer/` | The Hearth Mod Organizer (below): `mod.rs` instances, profiles, mod list, installers, import, commands; `mo2.rs` MO2's files; `vfs.rs` the merged view, deploy, run; `plugins.rs` Bethesda plugins; `fomod.rs` FOMOD; `kinds.rs` the games it knows |
 | `src/wabbajack.rs` | The modlist gallery, installs through jackify-engine, files it can't fetch (read from the .wabbajack too), MO2's ini, the list's Proton prefix, the library entry |
+| `src/loverslab.rs` | LoversLab files downloaded by Hearth itself with your LoversLab website sign-in (below): signing in (here, or taking Hearth Browser's), reading a file page's download list, the file's address, files kept elsewhere, signed out and Cloudflare said plainly |
 | `src/accounts.rs` | LoversLab, MEGA and Google sign-ins (`~/.config/nimbus/{loverslab,mega,google}.json`, made mode 600 before anything is written), OAuth with PKCE through the browser and a loopback address, what the engine gets in its environment |
 | `src/guided.rs` | The guided Hearth Browser flow: Wabbajack's xxHash64, checking a downloaded file against the list, catching it in Hearth Browser's download folder, opening a page in Hearth Browser |
 | `src/apps/mods.rs` | Every call by name (`dispatch`: the window's and Game Mode's), the command line, the nxm inbox |
@@ -178,7 +179,8 @@ jackify-engine's own: `EncryptedJsonTokenProvider` takes the variable named afte
 | Account | What happens | Needs from the owner |
 |---|---|---|
 | Nexus Mods | As above (personal API key) | Nothing (SSO later: Hearth registered with Nexus) |
-| LoversLab | Sign in to LoversLab… opens LoversLab's sign-in in Hearth Browser; LoversLab sends you back to `http://127.0.0.1:47165/hearth-loverslab`, Hearth trades the code for a token (PKCE) and gives it to the engine as `LOVERS_LAB`, so its own LoversLab downloader (`api.loverslab.com`, scope `downloads`) fetches LoversLab files. Renewed with the refresh token before each install | **Hearth's own LoversLab OAuth client** (see below). Until then the section says "Not available yet" and LoversLab files go through the guided flow |
+| LoversLab (Hearth downloads) | **Accounts › LoversLab**: your name (or email) and password, sent once to LoversLab's own sign-in form and never kept, or **Use Hearth Browser's sign-in** (signed in on loverslab.com in Hearth Browser with "Remember me"; also the way for two-step sign-in). Only LoversLab's sign-in cookies (`ips4_*`) are kept, in `~/.config/nimbus/loverslab-session.json` (mode 600). Then LoversLab files download by themselves (below) | Nothing |
+| LoversLab (engine) | Sign in to LoversLab… opens LoversLab's sign-in in Hearth Browser; LoversLab sends you back to `http://127.0.0.1:47165/hearth-loverslab`, Hearth trades the code for a token (PKCE) and gives it to the engine as `LOVERS_LAB`, so its own LoversLab downloader (`api.loverslab.com`, scope `downloads`) fetches LoversLab files. Renewed with the refresh token before each install | **Hearth's own LoversLab OAuth client** (see below). Until then the section says "Not available yet" and LoversLab files go through the guided flow |
 | MEGA | Not signed in, the engine gets MEGA's anonymous login (`{"login":null}`), so MEGA files download by themselves within MEGA's free transfer quota (MEGA limits anonymous downloads per IP over a few hours). Signed in (email and password typed in Hearth with the on-screen keyboard), Hearth works out the login MEGA's own client library uses (v2 accounts: PBKDF2-HMAC-SHA512 with the salt MEGA gives for the email, 100,000 rounds), checks it with MEGA, keeps only that (never the password) and gives it as `MEGA_LOGIN`; your account's quota applies. Accounts with two-step sign-in and pre-2018 (v1) accounts can't be used (Hearth says so) | Nothing |
 | Google | jackify-engine downloads public Google Drive files without an account (and Wabbajack's CDN mirrors them); it has no Google sign-in and Jackify has none either. When Google says "quota exceeded" the file fails; signed in to Google, Hearth then downloads it itself through the Drive API with your account (`drive.readonly`) and checks it against the list | **Hearth's own Google OAuth client** (see below). Until then it says "Not available yet" and those files go through the guided flow |
 
@@ -207,6 +209,41 @@ first, in `~/.config/nimbus/oauth-clients.json` or `/usr/share/hearth/oauth-clie
   isn't secret, but keep it out of the repo all the same). `drive.readonly` is a restricted scope: while the app is
   in Testing, add your own Google account as a test user (sign-ins then last 7 days); publishing for everyone needs
   Google's verification.
+
+## LoversLab downloads by Hearth (loverslab.rs)
+
+The owner, Dec 10, 2026: "LOVERS LAB MODS download bythemself like Nexus mods ones does for premium users, no need to
+have to go to the website and do it if your signed into it". LoversLab is an Invision Community site with no public
+download API for apps (the OAuth one above needs a client LoversLab's admins make), so Hearth does what the browser
+does, with your sign-in:
+
+- **Add mods › Paste a mod's address**: a LoversLab file page (`loverslab.com/files/file/<id>-<name>/`) is read
+  (`?do=download`, the download list: each file's name, size and link, which carries the page's csrfKey). One file goes
+  straight into the download queue; several are listed with a Download button each. The file's link is asked once
+  without following: LoversLab answers with the file's own address, downloaded by the queue (progress, pause, resume,
+  `curl -C -`, your sign-in sent only to loverslab.com) into the home server's Mods folder (`loverslab/`) or
+  `mods/downloads/loverslab/`, and waits in "Waiting to go in" like a Nexus file. A run-out address is asked for again.
+- **Modlists**: with the sign-in, each LoversLab file of a Wabbajack list (its page from `IPS4Mod`, the file by the
+  list's name) goes into the queue by itself, into the list's downloads folder; one LoversLab won't give (a newer
+  version on the page, a file on MEGA) stays in the guided flow with the reason.
+- **Files kept elsewhere** (MEGA, Google Drive, MediaFire, Dropbox, OneDrive, Pixeldrain, Gofile, Patreon,
+  SubscribeStar): said as such with **Open on <site>**; Hearth never pretends to fetch them.
+- **Signed out** (the sign-in ran out): "Sign in to LoversLab again", with a button to Accounts and Try again after.
+  **Cloudflare's browser check** (when LoversLab turns it on): said plainly, with Open the page.
+- **Checked live** (red flag 18): opening Accounts asks LoversLab's front page with the kept sign-in (at most every two
+  minutes; Check again asks now). "Signed in" shows only after LoversLab said so, with when; a sign-in LoversLab no
+  longer takes turns into "Sign in again"; offline or Cloudflare's check says "Can't check" and why. Never saved: each
+  start asks again.
+- **Signing out** deletes `loverslab-session.json` (and any half-written copy) and stops watching Hearth Browser. The
+  file is never logged, synced or put in Send logs; its cookies go only to loverslab.com addresses (`cookie_for`,
+  `request`), never to MEGA, a CDN or any other site a file is kept on.
+- Requests go through curl with the address, cookies and form on its standard input (never its command line), one
+  page or file at a time, only for a file you (or a list you started) asked for, as "Hearth/<version>".
+- Tests: `loverslab.rs` reads recorded Invision pages (a download list with two files, one file, a plain download
+  button, signed out, Cloudflare, files on MEGA and Google Drive), curl's answers, a browser cookie file; choosing the
+  file; keeping only LoversLab's cookies, mode 600; the live check's answers; signing out deleting the file; the
+  sign-in never going to another site. CI's picture `mods-02b-loverslab` (`--ll-sample`).
+- Not tried against the real site from here (no account is used in CI): the first real download is the device test.
 
 ## The guided Hearth Browser flow
 
