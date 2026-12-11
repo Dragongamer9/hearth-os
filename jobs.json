@@ -353,6 +353,25 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys package com.szchoiceway.canbus | grep -i -E 'versionName|targetSdk|sharedUser|receiver|Action:|permission' | head -80; echo '--procs'; pidof com.szchoiceway.canbus; ps -A | grep -i szchoice"
+  },
+  {
+   "id": "can-all1",
+   "do": "listen",
+   "seconds": 40,
+   "actions": [
+    "com.choiceway.eventcenter.EventUtils.MCU_MSG_CAN_ALL_INFO",
+    "com.choiceway.eventcenter.EventUtils.onCmdMcuATAData",
+    "com.szchoiceway.eventcenter.EventUtils.MCU_MSG_CAR_PARSE_CMD",
+    "com.choiceway.eventcenter.EventUtils.ZXW_CAN_WHEEL_TRACK_EVT",
+    "com.szchoiceway.eventcenter.EventUtils.CAR_MAIN_VOL_EVT",
+    "com.szchoiceway.eventcenter.EventUtils.MCU_CAR_CAN_INFO"
+   ]
+  },
+  {
+   "id": "can-log1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "logcat -d -v time -s BuickCanService:I CanbusRecDataService:I GMCanService:I GMCXPCan:I BuickCanParase:I | tail -400; echo '--carType'; logcat -d | grep -i -E 'cartype|Sys_CarType|canbus.*start|Service.*create' | tail -40"
   }
  ]
 }
