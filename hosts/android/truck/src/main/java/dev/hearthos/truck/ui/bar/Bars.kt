@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -480,7 +481,7 @@ fun RugKey(w: Int, h: Int, click: (() -> Unit)? = null, hold: (() -> Unit)? = nu
     var m = Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF26282B), Color(0xFF141517))))
     if (click != null) m = m.clickable(onClick = click)
     if (repeat != null) m = m.repeatPress(onPress = repeat)
-    if (hold != null) m = m.pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { hold() }) }
+    if (hold != null) m = m.pointerInput(Unit) { detectTapGestures(onLongPress = { hold() }) }
     Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { content() }
 }
 
