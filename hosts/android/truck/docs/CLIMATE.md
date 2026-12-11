@@ -33,6 +33,34 @@ stopping when the passenger's doesn't move.
 | 6 | Front defrost (the Windshield toggle) | **please try**: 18 did nothing; the older GM page sends 6 for every car type but 105/106 |
 | 37 / 38 | MODE / MODE back | used inside the air toggles only |
 
+### Feet and Feet + windshield (Dec 11, after "still don't work right")
+
+Both of the stereo's GM climate pages (GMOld/GMCanService and carair/CarAirService `BuickClickEvent`) send 8 for
+feet and 32 for feet + windshield, so the codes stay. What was wrong was reading the truck back. The CAN box's climate
+message (kind 0x03) carries GM's air mode in data byte 2's low 4 bits; the CAN app turns it into three lights
+(`refreshBuickAirInfor`, the same table in both pages), and the lights are the climate page's windshield (Head),
+face (Level) and feet (Foot) buttons:
+
+| Code | Lights | Hearth Truck's toggle |
+|---:|---|---|
+| 0 / 1 / 2 | none / auto direction / MAX defrost | none (2 lights MAX defrost) |
+| 3, 8 | feet | Feet |
+| 4 | face + feet | Face + feet |
+| 5 | face | Face |
+| 6 | windshield + face | Feet + windshield (defog) |
+| 7 | windshield | Windshield (defrost) |
+| 9 | windshield + face + feet | Feet + windshield (defog) |
+
+The 2020 Silverado has five directions (vent, bi-level, floor, defog, defrost) and no windshield + face, and no code
+lights windshield + feet alone, so the stereo's words for 6 used to read "Windshield": Feet + windshield could never
+match and Windshield lit instead. Now the directions compare GM's code (`GmAir`, `Climate.airMode`), never words. The
+truck's own logged message (Dec 11, bridge job can-all1) was `A5 2E 03 07 C3 06 3C 3C 00 00 04`: mode 6. Which of 6/9
+is the truck's defog, and whether 8 or 3 is its floor, is the owner's check (StereoTests `AirDirectionTest`).
+
+MODE stepping now waits (up to 2.5 s) for the air direction itself to change, counts only a change of direction (a fan
+or temperature change in between no longer reads as "MODE worked"), and stops when the directions have come all the
+way round without the one asked for.
+
 The air direction is one row of toggles (Face, Face + feet, Feet, Feet + windshield, Windshield), one lit at a time
 from the climate packet. Tapping one: nothing if it's already on; otherwise its own code once, and if the truck's
 climate doesn't show it, MODE (37) steps, reading the climate after each press, at most 6, stopping as soon as a press

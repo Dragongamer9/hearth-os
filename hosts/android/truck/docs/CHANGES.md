@@ -9,6 +9,14 @@ stereo's own two bars hide while Hearth Truck is in front. The climate page pres
 and lights what's on. Quick settings: the switches, the volume, your PCs, and the rest one tap away. Darker at night
 now really dims the screen after sunset.
 
+Dec 11 fixes (test builds): Recents on every bar (and the bar over other apps) opens Hearth Truck's own Open apps
+(switch to an app, close one; says why with a button when Shizuku is off), never Android's Recents, which brought the
+stereo's two bars back. A Stock stereo card next to Maps (and a button on layouts without the slider, the Apps page)
+opens the stereo's own home screen. Feet and Feet + windshield read the truck by GM's mode code. Hide the stereo's door
+pop-up (Settings; on): turns the stereo's own door pop-up setting off, back as it was when turned off. Our bar over
+every app is on (it sits just above the stereo's bars; asks for Display over other apps with one button). The stereo's
+own 3D Silverado keeps its body (the hidden tap spots were hiding it) and Your truck says which model it shows.
+
 Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › Hearth Stream: pair with a code, Play or
 Wake), and PC Remote Play's My PCs › Your truck sends a PC here. Touch is the PC's mouse (tap, drag, hold to
 right-click, two fingers to scroll); ⋯ opens the menu.
