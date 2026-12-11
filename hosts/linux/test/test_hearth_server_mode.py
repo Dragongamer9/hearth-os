@@ -1193,7 +1193,9 @@ class WholeShares(HsBase):
         veto = re.search(r'veto files = (.*)', sec).group(1)
         for name in ('/.*/', '/shadow/', '/gshadow/', '/ssh/', '/root/', '/proc/', '/sys/', '/dev/', '/run/', '/hearth/'):
             self.assertIn(name, veto)
-        self.assertIn('hosts allow = 100.64.0.0/10', sec, 'the Tailscale-only switch still wins')
+        allow = re.search(r'hosts allow = (.*)', sec).group(1).split()
+        self.assertIn('10.77.0.0/16', allow, 'Your devices only still wins: the Hearth network')
+        self.assertIn('100.64.0.0/10', allow, 'and Tailscale while it is there')
         self.assertNotIn('guest ok = yes', text)
 
     def test_the_system_drive_is_never_read_and_write(self):
