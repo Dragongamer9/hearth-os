@@ -650,6 +650,16 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "settings get global wifi_on; ls /sys/class/net | tr '\\n' ' '; echo; ip link show wlan0; ip -4 addr show wlan0; echo '--svc'; getprop | grep -E 'init.svc.(wpa|vendor.wifi|wificond|vendor.wlan)|wlan.driver|ctrl.interface'; ls -l /vendor/bin/hw/wpa_supplicant /vendor/bin/wpa_cli; ls /vendor/etc/wifi /data/vendor/wifi /data/vendor/wifi/wpa 2>&1 | head -30; echo '--se'; getenforce; id -Z; echo '--rules'; ip rule | head -8; echo '--fw'; iptables -S OUTPUT 2>&1 | head; iptables -S INPUT 2>&1 | head"
+  },
+  {
+   "id": "bars-r1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "id; echo prop=$(getprop persist.sys.show_navigationbar); dumpsys window windows | grep -E 'Window\\{.*(NavigationBar|StatusBar|HearthTruckBar)' | cut -c1-200; echo '--pid'; ls -l /data/local/tmp/hearth-truck-bars.* 2>&1; echo '--log'; logcat -d -t 8000 | grep -i -E 'StockBars|stock bars|show_navigationbar|systemui' | tail -40 | cut -c1-260; echo '--pkgs'; ls /data/data | grep -i hearth"
+  },
+  {
+   "id": "bars-r1s",
+   "do": "screen"
   }
  ]
 }
