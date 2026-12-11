@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """hearth-ai-share: Share this device's AI (docs/AI-SHARE.md). Each Hearth device runs its own AI jobs whole (the Nvidia
 PC big chat and pictures, the ROG Ally voices, a laptop speech-to-text) and, when you turn it on, says what it has at
-one small read-only address over Tailscale. Your Home server lists every device's AI there too, and the Hearth AI
-Command Center reads it to pick the best device for each job.
+one small read-only address on the Hearth network (your devices find each other by their .hearth names, with no setup;
+Tailscale too while it's there). Every device lists every device's AI there too (on unless you turn it off), and the
+Hearth AI Command Center reads it to pick the best device for each job.
 
   hearth-ai-share status                 JSON for Settings: your choices, what's found here, the address, the service
   hearth-ai-share info                   this device's answer (the same JSON as GET /v1/hearth/ai)
@@ -23,9 +24,10 @@ The server answers on port 8189: GET /v1/hearth/ai (this device) and GET /v1/hea
 (router, off until you turn it on, 1.11), the same port takes OpenAI-style requests (POST /v1/chat/completions,
 /v1/completions, /v1/embeddings, /v1/audio/speech, /v1/audio/transcriptions; GET /v1/models) and sends each on to the
 first device in your order that is free and has what it asks for, skipping one that's playing, on battery or off. It listens on this device
-(127.0.0.1) and on its Tailscale address only once Hearth's firewall rule is loaded (hearth-ai-share-helper, the
-nftables table inet hearth_ai_share: lo and tailscale0 let in, everything else dropped on 8189); with "also on my home
-network" on every address. Requests from anywhere but this device and Tailscale are refused unless you chose that.
+(127.0.0.1) and on its Hearth network address (and Tailscale's while it's there) only once Hearth's firewall rule is
+loaded (hearth-ai-share-helper, the nftables table inet hearth_ai_share: lo, hearth0 and tailscale0 let in, everything
+else dropped on 8189); with "also on my home network" on every address. Requests from anywhere but this device and your
+own devices (10.77.0.0/16, Tailscale's range) are refused unless you chose that.
 
 Settings: ~/.config/nimbus/ai-share.json through hearth_settings_io (only the key you changed; atomic, .bak, merged
 under the lock; defaults filled in when read, never saved). The share code's hash is state
@@ -121,15 +123,25 @@ def _safe(d):
     return d
 
 
+def _filled(d):
+    """Defaults filled in, in memory only. "Let the Command Center find my devices here" (hub) you never chose follows
+    Share this device's AI (the owner, Dec 11, 2026: "all need to just auto connect"): every device that shares lists
+    your devices' AI too, and turning sharing off stops both. Once you choose it, your choice stays (red flag 9)."""
+    d = _safe(d if isinstance(d, dict) else {})
+    cfg = sio.with_defaults(d, DEFAULTS)
+    if not isinstance(d.get('hub'), bool):
+        cfg['hub'] = cfg['on'] is True
+    return cfg
+
+
 def load():
     """Your choices with defaults filled in (in memory only)."""
-    return sio.with_defaults(_safe(sio.load_json(SETTINGS, {})), DEFAULTS)
+    return _filled(sio.load_json(SETTINGS, {}))
 
 
 def peek():
     """Your choices, read only (the server: never repairs or writes anything)."""
-    d = sio.load_json(SETTINGS, {}, repair=False) if os.path.exists(SETTINGS) else {}
-    return sio.with_defaults(_safe(d if isinstance(d, dict) else {}), DEFAULTS)
+    return _filled(sio.load_json(SETTINGS, {}, repair=False) if os.path.exists(SETTINGS) else {})
 
 
 def set_key(key, raw):
@@ -469,8 +481,10 @@ def ts_status(fresh=False):
         if hn.get('running') is True:
             if isinstance(hn.get('address'), str) and hn['address']:
                 v['ips'] = [hn['address']] + [x for x in v['ips'] if x != hn['address']]
-            if not v['running']:
-                v.update(running=True, dns=str(hn.get('host') or '').lower(), name=hearth_net.short(hn.get('host')))
+            # Your devices find this one by its .hearth name first (the owner, Dec 11: everything on the Hearth network,
+            # connecting by itself); Tailscale's name only while the Hearth network doesn't run here.
+            if hn.get('host'):
+                v.update(running=True, dns=str(hn.get('host')).lower().rstrip('.'), name=v['name'] or hearth_net.short(hn.get('host')))
             known = {short(p['name']) for p in v['peers']} | {short(p['dns']) for p in v['peers']}
             hp = [{'name': p['name'], 'dns': p['host'].lower(), 'os': 'linux', 'online': p['online'], 'ips': [p['address']] if p['address'] else []}
                   for p in hearth_net._from_hearth(hn)]
@@ -556,7 +570,8 @@ def document(cfg=None, ts=None, found=None):
 # ------------------------------------------------------------------ every device (the Home server)
 
 def peer_get(ip, code='', timeout=2.0):
-    """A device's answer from http://IP:8189/v1/hearth/ai over Tailscale (only Tailscale addresses), checked."""
+    """A device's answer from http://IP:8189/v1/hearth/ai from one of your devices' addresses only (the Hearth network's
+    10.77, Tailscale's while it's there), checked."""
     try:
         if not any(ipaddress.ip_address(ip) in n for n in TS_NETS) and not ipaddress.ip_address(ip).is_loopback:
             return None
@@ -630,6 +645,16 @@ def link_peers():
     return out
 
 
+def via_of(peer):
+    """How a device was reached: 'hearth network' (its 10.77 address, Hearth Link) or 'tailscale' (while it's there)."""
+    try:
+        if ipaddress.ip_address(str(peer.get('at') or '')) in TS_NETS[0]:
+            return 'hearth network'
+    except ValueError:
+        pass
+    return 'tailscale'
+
+
 def default_rank(d):
     g = d.get('gpu') or {}
     return ({'nvidia': 0, 'amd': 1, 'intel': 2}.get(g.get('vendor'), 3), -(g.get('vramMB') or 0), d.get('device') or '')
@@ -642,8 +667,9 @@ def ordered(devs, priority):
 
 
 def devices(cfg=None, code='', fetch=peer_get, links=link_peers, ts=None, me=None):
-    """Every Hearth device's AI: this one, each Tailscale device that answers on 8189, the ones that answered before (now
-    offline) and your paired Hearth Link devices not seen through Tailscale. Ordered as you chose."""
+    """Every Hearth device's AI: this one, each of your devices that answers on 8189 (the Hearth network's, by their
+    .hearth names and 10.77 addresses; Tailscale's while it's there), the ones that answered before (now offline) and
+    your paired Hearth Link devices not seen on either. Ordered as you chose."""
     cfg = peek() if cfg is None else cfg
     ts = ts_status() if ts is None else ts
     now = int(time.time() * 1000)
@@ -656,11 +682,12 @@ def devices(cfg=None, code='', fetch=peer_get, links=link_peers, ts=None, me=Non
         for p in peers:
             ip = next((x for x in p['ips'] if '.' in x), '') or next(iter(p['ips']), '')
             if ip:
+                p = dict(p, at=ip)
                 jobs.append((p, ex.submit(fetch, ip, code)))
         got = [(p, f.result()) for p, f in jobs]
     for p, d in got:
         if d and d['device'] not in out:
-            out[d['device']] = dict(d, online=True, via='tailscale', lastSeen=now)
+            out[d['device']] = dict(d, online=True, via=via_of(p), lastSeen=now)
     seen = sio.load_json(SEEN, {}, repair=False) if os.path.exists(SEEN) else {}
     seen = seen if isinstance(seen, dict) else {}
     old = seen.get('devices') if isinstance(seen.get('devices'), dict) else {}
@@ -677,7 +704,7 @@ def devices(cfg=None, code='', fetch=peer_get, links=link_peers, ts=None, me=Non
                                       'reason': 'not-sharing' if lp['online'] else 'offline', 'pluggedIn': True, 'services': [],
                                       'online': lp['online'], 'via': 'hearth link', 'lastSeen': 0}
     remember = {k: {kk: vv for kk, vv in v.items() if kk not in ('online', 'via')} for k, v in out.items()
-                if v.get('via') in ('this device', 'tailscale') and v.get('services')}
+                if v.get('via') in ('this device', 'hearth network', 'tailscale') and v.get('services')}
     if remember:
         try:
             keep = dict(old)

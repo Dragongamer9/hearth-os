@@ -157,7 +157,7 @@ pub fn drives<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     for w in arr(st.get("cands"), "drives").iter().filter(|w| !shares.iter().any(|x| s(x, "path") == s(w, "path"))) {
         let path = s(w, "path");
-        rs.add(r("folder", format!("Share the whole drive: {}", s(w, "name"))).chip("Whole drive", Ck::Ok).sub(format!("{path} · everything on it, read only to start, on your home network and Tailscale; hidden files stay out")).on(act_v(H::Hs, vec!["share-whole".into(), "drive".into(), path.clone()]).ok("Shared ✓ {share.name} (Shared folders has its settings)").msg()).el(p));
+        rs.add(r("folder", format!("Share the whole drive: {}", s(w, "name"))).chip("Whole drive", Ck::Ok).sub(format!("{path} · everything on it, read only to start, on your home network and your devices; hidden files stay out")).on(act_v(H::Hs, vec!["share-whole".into(), "drive".into(), path.clone()]).ok("Shared ✓ {share.name} (Shared folders has its settings)").msg()).el(p));
     }
     if has(stv, "tools") && !b(stv, "tools.smartctl") {
         rs.add(words(p, "Drive health (smartmontools) comes with the Hearth OS update that brings Home server."));
@@ -537,9 +537,9 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
 // ------------------------------------------------------------------ Safety
 fn where_word(w: &str) -> &'static str {
     match w {
-        "tailscale" => "Tailscale only",
+        "tailscale" => "Your devices only",
         "local" => "This PC only",
-        "home" => "Home network and Tailscale",
+        "home" => "Home network and your devices",
         _ => "Every network",
     }
 }
@@ -578,9 +578,9 @@ pub fn safety<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     for d in arr(sf, "done") {
         let id = s(d, "id");
         let name = match id.as_str() {
-            "ts-only" => "Everything Tailscale only".to_string(),
+            "ts-only" => "Everything: your devices only".to_string(),
             "guard" => "Ransomware guard on".into(),
-            "media-ts" => "Media server Tailscale only".into(),
+            "media-ts" => "Media server: your devices only".into(),
             "snapshots" => "Snapshots on".into(),
             other => other.to_string(),
         };
@@ -589,7 +589,7 @@ pub fn safety<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     rs.add(h(p, "At a glance"));
     if sf.is_object() && !b(sf, "error") {
-        rs.add(r("globe", if b(sf, "tsOnly") { "Only reachable through Tailscale" } else { "Home network and Tailscale" }).sub(format!("Tailscale: {}{}", if s(sf, "tailscale") == "Running" { "connected".to_string() } else if s(sf, "tailscale").is_empty() { "off".into() } else { s(sf, "tailscale") }, if s(sf, "firewall").is_empty() { String::new() } else { format!(" · firewall rule: {}", s(sf, "firewall")) })).el(p));
+        rs.add(r("globe", if b(sf, "tsOnly") { "Only reachable by your devices" } else { "Home network and your devices" }).sub(format!("Tailscale: {}{}", if s(sf, "tailscale") == "Running" { "connected".to_string() } else if s(sf, "tailscale").is_empty() { "off".into() } else { s(sf, "tailscale") }, if s(sf, "firewall").is_empty() { String::new() } else { format!(" · firewall rule: {}", s(sf, "firewall")) })).el(p));
         rs.add(r("update", "Last backup").sub(if n(sf, "lastBackup") > 0.0 { when(n(sf, "lastBackup")) } else if b(sf, "backups") { "None finished yet".into() } else { "No backup set up".into() }).chev().on(Msg::Go("hs-backups")).el(p));
         rs.add(r("lock", "Shared folders: SMB3, no guests").sub(if b(sf, "smb.known") { format!("{} · {}", if b(sf, "smb.smb3") { "SMB3 or newer only" } else { "Older SMB allowed" }, if b(sf, "smb.noGuests") { "no guest access" } else { "guest access possible" }) } else { "Samba's settings couldn't be read".into() }).el(p));
         rs.add(r("restart", "Snapshots").sub(if b(sf, "snapshots") { "On: deleted, changed or encrypted files can be brought back" } else { "Off" }).el(p));

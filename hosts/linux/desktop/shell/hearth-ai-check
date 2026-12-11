@@ -24,13 +24,13 @@ it never changes a setting or starts anything.
                             Cached in ~/.cache/hearth/ai-speed.json; "models" shows it
 
   hearth-ai-check shared   JSON {"devices": [...]}: every AI your other Hearth devices share (Settings › AI › Shared from
-                            your other devices): from hearth-ai-share devices (Tailscale, port 8189, the same list as
+                            your other devices): from hearth-ai-share devices (the Hearth network, port 8189, the same list as
                             Settings › Home server › AI devices) and Hearth Link (hearth-link-settings ai-status), each
                             with its state, engine, models, graphics card, speed when measured here, whether Describe it
                             uses it now, and "unconfirmed" when Hearth Link couldn't confirm it's your device (its
                             certificate didn't match: pair it again). Read only
   hearth-ai-check use-shared DEVICE   Describe it uses that device's AI (the same pick as Settings › AI's
-                            "Describe it uses", through use): its address shared over Tailscale, or over Hearth Link
+                            "Describe it uses", through use): its address on the Hearth network, or over Hearth Link
 
 Describe it's own pick can also be where it asks first ({"from": "here" | "link"}; none: "Fastest available"):
 the fastest that answers is your order, except that an engine on this device that's slow (measured under 8 words a
@@ -524,7 +524,7 @@ def shared():
         r['linkId'] = v.get('id') or ''
         if r['state'] in ('offline', 'not-sharing', 'off', ''):
             r['state'] = 'ready'
-        r['via'] = r['via'] if r['via'] == 'tailscale' else 'hearth link'
+        r['via'] = r['via'] if r['via'] in ('hearth network', 'tailscale') else 'hearth link'
         if not r['models']:
             r['models'] = [m for m in v.get('models') or [] if isinstance(m, str) and writes(m)]
             r['engine'] = r['engine'] or 'ollama'

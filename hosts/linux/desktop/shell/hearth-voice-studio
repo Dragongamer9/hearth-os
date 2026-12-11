@@ -2279,10 +2279,10 @@ def serve(mock=False, port=None, addrs=None):
     print('hearth-voice-studio: on %s, port %d' % (', '.join(addrs), port or PORT), file=sys.stderr, flush=True)
     while True:
         time.sleep(60)
-        if not mock and len(addrs) == 1 and len(listen_addresses()) > 1:
+        if not mock and set(listen_addresses()) - set(addrs):
             studio.stop.set()
             w.join(25)
-            return 75           # Tailscale came up after we started: systemd starts us again, now on its address too
+            return 75           # the Hearth network or Tailscale came up after we started: systemd starts us again
 
 
 # ------------------------------------------------------------------ install, status, remove (run as you, never root)

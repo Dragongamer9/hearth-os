@@ -97,7 +97,8 @@ def _from_tailscale(st):
             continue          # only your own account's devices, as before
         ips = p.get('TailscaleIPs') or []
         out.append({'name': str(p.get('HostName') or short(p.get('DNSName'))), 'host': str(p.get('DNSName') or '').rstrip('.'),
-                    'address': str(ips[0]) if ips else '', 'online': p.get('Online') is True, 'relay': None, 'via': 'tailscale'})
+                    'address': str(ips[0]) if ips else '', 'online': p.get('Online') is True, 'relay': None, 'via': 'tailscale',
+                    'os': str(p.get('OS') or '').lower()})
     return out
 
 

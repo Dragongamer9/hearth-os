@@ -1689,7 +1689,7 @@ var ENTRIES = [
 {
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
-"d": "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list",
+"d": "Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list",
 "i": "desktops"
 },
 {
@@ -1705,7 +1705,7 @@ var ENTRIES = [
 {
 "t": "Who can reach it",
 "p": "hs-ai",
-"d": "Your devices through Tailscale, and this PC. Never your home network or the internet: Hearth's firewall rule lets only Tailscale in, and without it the service listens on this PC only",
+"d": "Your devices (the Hearth network), and this PC. Never your home network or the internet: Hearth's firewall rule lets only your devices in, and without it the service listens on this PC only",
 "i": "lock"
 },
 {
@@ -1818,7 +1818,7 @@ var ENTRIES = [
 {
 "t": "Also on my home network",
 "p": "hs-aidevices",
-"d": "Off: only Tailscale and this device. On: anything on your home network can read the list too (the services keep their own rules)",
+"d": "Off: only your devices and this device. On: anything on your home network can read the list too (the services keep their own rules)",
 "i": "wired"
 },
 {
@@ -2563,7 +2563,7 @@ var ENTRIES = [
 {
 "t": "Take over your own Kokoro",
 "p": "hs-services",
-"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, Tailscale only",
+"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, your devices only",
 "i": "wave"
 },
 {
@@ -3664,7 +3664,7 @@ var ENTRIES = [
 {
 "t": "Share this device's AI",
 "p": "link",
-"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, through Tailscale",
+"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, over the Hearth network",
 "i": "mic"
 },
 {
@@ -4657,7 +4657,7 @@ var ENTRIES = [
 {
 "t": "Reachable",
 "p": "remote",
-"d": "Never from the internet. Tailscale only keeps this PC's streaming closed to your home network too"
+"d": "Never from the internet. Your devices only keeps this PC's streaming closed to your home network too"
 },
 {
 "t": "Stay awake while connected",

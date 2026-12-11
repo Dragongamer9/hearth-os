@@ -898,9 +898,27 @@ def name(aid):
     return 'hearth-app-' + aid
 
 
+def mine_ips():
+    """This PC's addresses for your own devices ("Your devices only", saved as 'tailscale'): its Hearth network address
+    and, while it's there, Tailscale's. Either may be missing; neither: this PC only."""
+    return [ip for ip in dict.fromkeys((hearth_ip(), ts_ip4())) if ip]
+
+
+def hearth_host():
+    """This PC's .hearth name while the Hearth network runs here, or ''."""
+    try:
+        import hearth_net
+        st = hearth_net.hearth_status()
+        return str(st.get('host') or '').rstrip('.').lower() if st.get('running') is True else ''
+    except Exception:  # noqa: BLE001
+        return ''
+
+
 def port_args(aid, reach, ts_ip):
-    """-p for each port: everywhere for 'home', 127.0.0.1 and the Tailscale address only for 'tailscale' (and always
-    for a 'private' port, such as a page with an admin account)."""
+    """-p for each port: everywhere for 'home', 127.0.0.1 and this PC's addresses for your devices only for 'tailscale'
+    ("Your devices only": the Hearth network's, Tailscale's while it's there; and always for a 'private' port, such as a
+    page with an admin account). ts_ip: one address or a list (mine_ips())."""
+    ips = [x for x in ([ts_ip] if isinstance(ts_ip, str) else list(ts_ip or [])) if x]
     args = []
     private = CATALOG[aid].get('private') or []
     for p in CATALOG[aid]['ports']:
@@ -909,7 +927,7 @@ def port_args(aid, reach, ts_ip):
         if reach == 'home' and host not in private:
             args += ['-p', '%d:%d/%s' % (host, inner, proto)]
         else:
-            for a in ['127.0.0.1'] + ([ts_ip] if ts_ip else []):
+            for a in ['127.0.0.1'] + ips:
                 args += ['-p', '%s:%d:%d/%s' % (a, host, inner, proto)]
     return args
 
@@ -950,7 +968,7 @@ def run_argv(aid, cfg=None, sec=None, ts_ip=None):
     a = app_or_fail(aid)
     cfg = cfg or settings()['apps'][aid]
     sec = secrets_read().get(aid) or {} if sec is None else sec
-    ts_ip = ts_ip4() if ts_ip is None else ts_ip
+    ts_ip = mine_ips() if ts_ip is None else ts_ip
     argv = ['podman', 'run', '--rm', '--replace', '--name', name(aid), '--pull=never', '--label', 'hearth.app=' + aid,
             '--security-opt', 'no-new-privileges', '--stop-timeout', str(a.get('stopTimeout') or 30)]
     if a.get('pod'):
@@ -997,10 +1015,10 @@ def run(aid):
     for k, o in a['opts'].items():
         if o.get('folder') and o.get('rw'):
             os.makedirs(os.path.expanduser(cfg['opts'][k]), exist_ok=True)
-    ts_ip = ts_ip4()
+    ts_ip = mine_ips()
     argv = run_argv(aid, cfg, sec, ts_ip)
     argv[argv.index('@ENV@')] = env_file(aid, env_for(aid, cfg, sec))
-    state_set(aid, listen=['0.0.0.0'] if cfg['reach'] == 'home' else ['127.0.0.1'] + ([ts_ip] if ts_ip else []), started=int(time.time()))
+    state_set(aid, listen=['0.0.0.0'] if cfg['reach'] == 'home' else ['127.0.0.1'] + ts_ip, started=int(time.time()))
     if a.get('pod'):
         pod = name(aid) + '-pod'
         cmd(['podman', 'pod', 'rm', '-f', '--ignore', pod], 60)
@@ -1413,7 +1431,9 @@ def logs(aid):
 
 # ------------------------------------------------------------------ what the pages show
 
-def address(aid, cfg, ts_ip, lan, host):
+def address(aid, cfg, ts_ip, lan, host, hearth=('', '')):
+    """Where your devices open it: the home network (when chosen), your devices on the Hearth network (by this PC's
+    .hearth name), Tailscale while it's there, and this PC."""
     a = CATALOG[aid]
     port = a['ports'][0][0]
     web = a.get('web')
@@ -1421,6 +1441,8 @@ def address(aid, cfg, ts_ip, lan, host):
     addrs = []
     if cfg['reach'] == 'home' and lan and port not in (a.get('private') or []):
         addrs.append({'where': 'Home network', 'url': fmt(lan)})
+    if hearth and hearth[1]:
+        addrs.append({'where': 'Your devices', 'url': fmt(hearth[0] or hearth[1])})
     if ts_ip:
         addrs.append({'where': 'Tailscale', 'url': fmt(host or ts_ip)})
     addrs.append({'where': 'This PC', 'url': fmt('localhost')})
@@ -1433,6 +1455,7 @@ def list_apps():
     sec = secrets_read()
     pod = podman_ok()
     ts_ip, lan, host = ts_ip4(), lan_ip(), socket.gethostname().split('.')[0]
+    hearth = (hearth_host(), hearth_ip())
     apps = []
     for aid, a in CATALOG.items():
         cfg = s['apps'][aid]
@@ -1450,10 +1473,10 @@ def list_apps():
             'opts': [{'key': k, 'label': o['label'], 'value': cfg['opts'][k], 'choices': o.get('choices') or [],
                       'text': bool(o.get('text')), 'folder': bool(o.get('folder'))} for k, o in a['opts'].items()],
             'password': None if not pw else {'set': bool((sec.get(aid) or {}).get('password')), 'min': pw['min'], 'required': bool(pw.get('required'))},
-            'data': data_dir(aid), 'addresses': address(aid, cfg, ts_ip, lan, host) if inst else [],
+            'data': data_dir(aid), 'addresses': address(aid, cfg, ts_ip, lan, host, hearth) if inst else [],
             'https': https_view(aid, us == 'active') if inst and a.get('https') else None,
         })
-    return {'podman': pod, 'tailscale': bool(ts_ip), 'apps': apps, 'on': sum(1 for x in apps if x['on'])}
+    return {'podman': pod, 'tailscale': bool(ts_ip), 'hearthNet': bool(hearth[1]), 'apps': apps, 'on': sum(1 for x in apps if x['on'])}
 
 
 def quick():

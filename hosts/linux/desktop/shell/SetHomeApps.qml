@@ -1,7 +1,7 @@
 // Hearth Settings › Home server › Server apps (docs/SERVER-APPS.md): the catalog. One-click game servers (Minecraft,
 // Valheim, Terraria, Palworld) and self-hosted apps (Vaultwarden, Immich, Navidrome, ntfy). Each one is off and not
 // installed until you press Install, then runs in your own rootless Podman as your own user service: never part of
-// starting the PC, the session or Game Mode. Who can reach it (home network and Tailscale, or Tailscale only), its
+// starting the PC, the session or Game Mode. Who can reach it (home network and your devices, or Tailscale only), its
 // options and password, its logs, Update and Remove (your data stays unless you confirm twice). Everything goes through
 // hearth-server-apps, which saves only what you change.
 import QtQuick
@@ -40,7 +40,7 @@ SetPage {
         if (!a.on) return "Off · installed";
         if (a.failed) return "Stopped: it couldn't start (Logs below say why). Turn it off and on to try again";
         if (!a.running) return "Starting…";
-        return "Running · " + (a.reach === "home" ? "your home network and Tailscale" : "Tailscale and this PC only")
+        return "Running · " + (a.reach === "home" ? "your home network and your devices" : "Your devices and this PC only")
                + (a.addresses.length ? " · " + a.addresses[0].url : "");
     }
     Component.onCompleted: refresh()
@@ -133,9 +133,9 @@ SetPage {
                 }
                 SetChoice {
                     title: "Who can reach it"
-                    options: [{ value: "home", label: "Home network and Tailscale" }, { value: "tailscale", label: "Tailscale only" }]
+                    options: [{ value: "home", label: "Home network and your devices" }, { value: "tailscale", label: "Your devices only" }]
                     current: card.a.reach
-                    onChosen: v => page.act(["set", card.a.id, "reach", v], v === "home" ? "Your home network and Tailscale can reach it" : "Only Tailscale and this PC can reach it")
+                    onChosen: v => page.act(["set", card.a.id, "reach", v], v === "home" ? "Your home network and your devices can reach it" : "Only your devices and this PC can reach it")
                 }
                 Repeater {
                     model: card.a.opts.filter(o => o.choices.length)

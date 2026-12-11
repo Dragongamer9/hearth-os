@@ -316,9 +316,9 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
                 }
             }
             let reach = if gs(rd, "reach").is_empty() { "tailscale".to_string() } else { gs(rd, "reach") };
-            v.push(choice(&p, G::Link, "Reachable", "Never from the internet. Tailscale only keeps this PC's streaming closed to your home network too", vec![
-                ("Tailscale only".into(), reach == "tailscale", Some(M::RdRun(vec!["set".into(), "reach".into(), "tailscale".into()], "Only through Tailscale now.".into(), "reach"))),
-                ("Tailscale and home network".into(), reach == "home", Some(M::RdRun(vec!["set".into(), "reach".into(), "home".into()], "Your home network can reach it too.".into(), "reach"))),
+            v.push(choice(&p, G::Link, "Reachable", "Never from the internet. Your devices only keeps this PC's streaming closed to your home network too", vec![
+                ("Your devices only".into(), reach == "tailscale", Some(M::RdRun(vec!["set".into(), "reach".into(), "tailscale".into()], "Only your devices now.".into(), "reach"))),
+                ("Your devices and home network".into(), reach == "home", Some(M::RdRun(vec!["set".into(), "reach".into(), "home".into()], "Your home network can reach it too.".into(), "reach"))),
             ]));
             let ka = gb(rd, "keepAwake");
             v.push(sw(&p, G::Moon, "Stay awake while connected", "This PC doesn't sleep or go idle while a device streams, and can again 2 minutes after it disconnects", ka, Some(M::RdRun(vec!["set".into(), "keepAwake".into(), if ka { "off" } else { "on" }.into()], if ka { "It can sleep as usual.".into() } else { "Stays awake while connected.".into() }, "awake"))));

@@ -667,7 +667,7 @@ impl Node {
             return self.cert_answer(peer, op, req).await;
         }
         match op {
-            "net.exit.hello" => Ok(self.exit_answer(peer, _req)),
+            "net.exit.hello" => Ok(self.exit_answer(peer, req)),
             "net.info" => {
                 let storage_on = self.st().server;
                 let off = tokio::task::spawn_blocking(move || offers(storage_on)).await.map_err(|e| e.to_string())?;

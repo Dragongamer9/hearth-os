@@ -1295,14 +1295,35 @@ def backup_targets():
                         out.append({'kind': 'drive', 'path': p, 'label': '%s (%s)' % (d.get('model'), d.get('sizeText')), 'free': d.get('total', 0) - d.get('used', 0)})
     except Fail:
         pass
-    peers = []
+    return {'drives': out, 'devices': my_devices()}
+
+
+def my_devices():
+    """Your other Hearth devices, for backups and folder sync: the Hearth network's (by their .hearth names), then
+    Tailscale's that the Hearth network doesn't have, while it's there (hearth_net.py). Never raises."""
+    out = []
     try:
-        st = ts_status()
-        peers = [{'kind': 'hearth', 'peer': p['dns'] or p['name'], 'label': p['name'], 'online': p['online']}
-                 for p in st.get('peers', []) if p.get('os') in ('linux', '') and (p['dns'] or p['name'])]
-    except Fail:
+        import hearth_net
+        for p in hearth_net.peers():
+            if p['via'] == 'tailscale' and p.get('os', 'linux') not in ('linux', ''):
+                continue
+            name = p['host'] or p['name']
+            if name:
+                out.append({'kind': 'hearth', 'peer': name, 'label': p['name'], 'online': p['online'], 'via': p['via'],
+                            'address': p['address']})
+    except Exception:  # noqa: BLE001 - no devices listed, never an error
         pass
-    return {'drives': out, 'devices': peers}
+    if not any(d['via'] == 'tailscale' for d in out):
+        # Tailscale's own list as before (with its OS), when hearth_net.py had none of them.
+        try:
+            st = ts_status()
+            seen = {d['label'].lower() for d in out}
+            out += [{'kind': 'hearth', 'peer': p['dns'] or p['name'], 'label': p['name'], 'online': p['online'], 'via': 'tailscale',
+                     'address': next((x for x in p['ips'] if x.startswith('100.')), '')}
+                    for p in st.get('peers', []) if p.get('os') in ('linux', '') and (p['dns'] or p['name']) and p['name'].lower() not in seen]
+        except Fail:
+            pass
+    return out
 
 
 def backups_state(data):
@@ -1432,8 +1453,8 @@ def st(method, path, body=None, timeout=8):
 
 
 def st_start():
-    """Your own Syncthing (a user service, off until you sync a folder), set up to talk only over Tailscale: no global
-    discovery, no relays, no usage reports."""
+    """Your own Syncthing (a user service, off until you sync a folder), set up to talk only to your own devices (on this
+    PC's Hearth network address, and Tailscale's while it's there): no global discovery, no relays, no usage reports."""
     if not shutil.which('syncthing'):
         raise Fail('Syncthing (folder sync) isn\'t installed on this PC')
     subprocess.run(['systemctl', '--user', 'enable', '--now', 'syncthing.service'], capture_output=True, timeout=30)
@@ -1445,28 +1466,43 @@ def st_start():
             except Fail:
                 pass
         time.sleep(0.5)
-    ip = ''
+    ips = []
     try:
-        ip = next((x for x in ts_status().get('ips', []) if x.startswith('100.')), '')
+        ips = [x for x in (hearth_me()[1], next((x for x in ts_status().get('ips', []) if x.startswith('100.')), '')) if x]
     except Fail:
-        pass
+        ips = [x for x in (hearth_me()[1],) if x]
     opts = {'globalAnnounceEnabled': False, 'relaysEnabled': False, 'natEnabled': False, 'localAnnounceEnabled': False,
             'urAccepted': -1, 'crashReportingEnabled': False, 'startBrowser': False}
-    if ip:
-        opts['listenAddresses'] = ['tcp://%s:22000' % ip]
+    if ips:
+        opts['listenAddresses'] = ['tcp://%s:22000' % x for x in ips]
     st('PATCH', '/rest/config/options', opts)
+    # Folders synced before: each device is also asked for at its Hearth network address now (Tailscale's stays while
+    # it's there), so syncing goes on with Tailscale off. Syncthing's own list of addresses, never a Hearth setting.
+    for it in load().get('syncs') or []:
+        try:
+            st('PATCH', '/rest/config/devices/' + it['device'], {'addresses': ['tcp://%s:22000' % x for x in peer_ips(it['peer'])]})
+        except (Fail, KeyError, TypeError):
+            pass
     return st('GET', '/rest/system/status').get('myID', '')
 
 
+def peer_ips(peer):
+    """One of your devices' addresses for folder sync: its Hearth network address first, Tailscale's while it's there."""
+    want = str(peer or '').strip().rstrip('.').lower()
+    short = want.split('.')[0]
+    got = [d['address'] for d in my_devices() if d['address'] and (d['peer'].lower() in (want,) or d['label'].lower() == want
+                                                                  or d['peer'].lower().split('.')[0] == short)]
+    if not got:
+        raise Fail('That isn\'t one of your devices (Settings › Hearth network)')
+    return list(dict.fromkeys(got))
+
+
 def peer_ip(peer):
-    for p in ts_status().get('peers', []):
-        if peer in (p['name'], p['dns']) and p['ips']:
-            return next((x for x in p['ips'] if x.startswith('100.')), p['ips'][0])
-    raise Fail('That isn\'t one of your devices on Tailscale')
+    return peer_ips(peer)[0]
 
 
 def sync_add(path, peer, device):
-    """Keep a folder the same on this PC and another Hearth device (Syncthing, over Tailscale). Deleted or changed files
+    """Keep a folder the same on this PC and another Hearth device (Syncthing, over the Hearth network). Deleted or changed files
     go to the folder's .stversions for 30 days first."""
     user, home = me()
     real, why = root_mod().path_problem(path, user, home)
@@ -1475,13 +1511,13 @@ def sync_add(path, peer, device):
     device = (device or '').strip().upper()
     if not ST_ID_RE.fullmatch(device):
         raise Fail('Type the other device\'s sync ID (Settings › Home server › Backups & sync there): 8 groups of 7 letters and digits')
-    ip = peer_ip(peer)
+    ips = peer_ips(peer)
     my = st_start()
     if device == my:
         raise Fail('That\'s this PC\'s own sync ID')
     sid = secrets.token_hex(6)
     label = os.path.basename(real)
-    st('PUT', '/rest/config/devices/' + device, {'deviceID': device, 'name': peer, 'addresses': ['tcp://%s:22000' % ip],
+    st('PUT', '/rest/config/devices/' + device, {'deviceID': device, 'name': peer, 'addresses': ['tcp://%s:22000' % x for x in ips],
                                                  'autoAcceptFolders': False, 'introducer': False})
     st('PUT', '/rest/config/folders/hearth-' + sid, {'id': 'hearth-' + sid, 'label': label, 'path': real, 'type': 'sendreceive',
                                                      'devices': [{'deviceID': my}, {'deviceID': device}],
@@ -1788,8 +1824,26 @@ def unit_active(unit, user=False):
         return False
 
 
+def hearth_me():
+    """This PC on the Hearth network (hearth_net.py: Hearth Link's net.status): (its .hearth name, its 10.77 address), or
+    ('', '') while it doesn't run here. Never raises."""
+    try:
+        import hearth_net
+        st = hearth_net.hearth_status()
+        ip = hearth_net.hearth_ip4_safe()
+        host = str(st.get('host') or '').rstrip('.').lower() if st.get('running') is True else ''
+        return (host, ip) if host and ip else ('', '')
+    except Exception:  # noqa: BLE001 - Tailscale's (or nothing) as before
+        return '', ''
+
+
 def ts_name_ip():
-    """This PC's Tailscale name and IPv4 (when it's connected), or ('', '')."""
+    """The name and IPv4 your other devices reach this PC by: its .hearth name and Hearth network address first (the
+    owner, Dec 11: everything on the Hearth network, connecting by itself), Tailscale's while the Hearth network
+    doesn't run here, or ('', '')."""
+    h = hearth_me()
+    if h[0]:
+        return h
     try:
         st = ts_status()
     except Fail:
@@ -2194,9 +2248,10 @@ def ts_ip4():
 
 
 def ai_listen():
-    """Where AI pictures and voices listen: this PC, and its Tailscale address when Tailscale is up. Never anywhere else."""
-    ip = ts_ip4()
-    return ['127.0.0.1'] + ([ip] if ip else [])
+    """Where AI pictures and voices listen: this PC, its Hearth network address while the Hearth network runs here, and
+    its Tailscale address while Tailscale is up. Never anywhere else (their ports are in Hearth's firewall rule for your
+    devices: lo, hearth0 and tailscale0)."""
+    return ['127.0.0.1'] + [ip for ip in dict.fromkeys((hearth_me()[1], ts_ip4())) if ip]
 
 
 def ai_run(kind):

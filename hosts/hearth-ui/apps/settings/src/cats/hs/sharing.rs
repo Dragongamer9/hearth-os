@@ -146,7 +146,7 @@ pub fn shares<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         if !nf(x, "on") {
             sub.push_str("not shared now");
         } else {
-            sub.push_str(&format!("{} · {}{}", if b(x, "write") { "read & write" } else { "read only" }, if s(x, "reach") == "tailscale" || ts_only { "Tailscale only" } else { "home network and Tailscale" }, if b(x, "write") && nf(x, "recycle") { " · recycle bin" } else { "" }));
+            sub.push_str(&format!("{} · {}{}", if b(x, "write") { "read & write" } else { "read only" }, if s(x, "reach") == "tailscale" || ts_only { "Your devices only" } else { "home network and your devices" }, if b(x, "write") && nf(x, "recycle") { " · recycle bin" } else { "" }));
         }
         if !b(x, "there") {
             sub.push_str(" · its folder isn't there");
@@ -171,10 +171,10 @@ pub fn shares<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         };
         for d in arr(st.get("cands"), "drives").iter().filter(|d| !shares_.iter().any(|x| s(x, "path") == s(d, "path"))) {
             let path = s(d, "path");
-            rs.add(r("drive", format!("Share the whole drive: {}", s(d, "name"))).sub(format!("{path} · everything on it, read only to start, on your home network and Tailscale; hidden files stay out")).chip("Whole drive", Ck::Ok).on(whole(&["drive", &path])).el(p));
+            rs.add(r("drive", format!("Share the whole drive: {}", s(d, "name"))).sub(format!("{path} · everything on it, read only to start, on your home network and your devices; hidden files stay out")).chip("Whole drive", Ck::Ok).on(whole(&["drive", &path])).el(p));
         }
         if !shares_.iter().any(|x| s(x, "whole") == "home") {
-            let sub = if confirming == "home" { "Everything in your Home is shared, including settings folders; hidden files (.ssh, .config, .local, keyrings) stay blocked. Read only. Press again to share it" } else { "Everything in your Home, read only to start, on your home network and Tailscale. Asks first" };
+            let sub = if confirming == "home" { "Everything in your Home is shared, including settings folders; hidden files (.ssh, .config, .local, keyrings) stay blocked. Read only. Press again to share it" } else { "Everything in your Home, read only to start, on your home network and your devices. Asks first" };
             let m = if confirming == "home" { whole(&["home", "home"]) } else { lv("confirming", json!("home")) };
             rs.add(r("home", "Share your whole Home").chip("Home", Ck::Warn).sub(sub).on(m).el(p));
         }
@@ -223,7 +223,7 @@ pub fn shares<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         ]));
         let reach = if ts_only { "tailscale".to_string() } else if s(x, "reach").is_empty() { "home".into() } else { s(x, "reach") };
         let id2 = id.clone();
-        rs.add(choice(p, "", "Reachable", if ts_only { "“Only reachable through Tailscale” is on for everything (Tailscale page)" } else { "Tailscale only: your home network can't open it; your devices on Tailscale can, at home or away" }, opts(&[("home", "Home network", ts_only), ("tailscale", "Tailscale only", false)], &reach, move |v| act_v(H::Hs, vec!["share-set".into(), id2.clone(), "reach".into(), v.into()]).msg())));
+        rs.add(choice(p, "", "Reachable", if ts_only { "“Only reachable by your devices” is on for everything (Tailscale page)" } else { "Your devices only: your home network can't open it; your own devices can, at home or away" }, opts(&[("home", "Home network", ts_only), ("tailscale", "Your devices only", false)], &reach, move |v| act_v(H::Hs, vec!["share-set".into(), id2.clone(), "reach".into(), v.into()]).msg())));
         let rec = nf(x, "recycle");
         rs.add(r("trash", "Recycle bin (30 days)").sub(if write { "Files deleted from another device go to the share's recycle bin first, kept 30 days" } else { "For shares your devices can change (read & write)" }).switch(p, rec, Some(act_v(H::Hs, vec!["share-set".into(), id.clone(), "recycle".into(), if rec { "off" } else { "on" }.into()]).msg())).el(p));
         let people = keys(x, "people");

@@ -326,11 +326,22 @@ s.textContent=r.ok?'Sent '+f.name:'Couldn\\'t send '+f.name;}}</script>"""
 
 
 def addresses(d):
-    """Where to listen: every address (home network), or this PC and its Tailscale address (the default)."""
+    """Where to listen: every address (home network), or this PC and its addresses for your own devices (the default,
+    "Your devices only"): its Hearth network address, and Tailscale's while it's there."""
     reach = (d.get('web') or {}).get('reach', 'tailscale')
     if reach == 'home' and not d.get('tsOnly'):
         return ['0.0.0.0']
     out = ['127.0.0.1']
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import hearth_net
+        h = hearth_net.hearth_ip4_safe()
+        if h:
+            out.append(h)
+    except Exception:  # noqa: BLE001 - the page always starts
+        pass
+    if not shutil.which('tailscale'):
+        return out
     try:
         p = subprocess.run(['tailscale', 'ip', '-4'], capture_output=True, text=True, timeout=10)
         ip = (p.stdout or '').strip().splitlines()[0] if p.returncode == 0 and (p.stdout or '').strip() else ''
@@ -359,8 +370,9 @@ def main():
     want_ts = (d.get('web') or {}).get('reach', 'tailscale') != 'home' or d.get('tsOnly')
     while True:
         time.sleep(60)
-        # Tailscale came up after we started: start again (systemd restarts us) to listen on its address too.
-        if want_ts and len(addrs) == 1 and len(addresses(settings())) > 1:
+        # The Hearth network or Tailscale came up after we started: start again (systemd restarts us) to listen on its
+        # address too.
+        if want_ts and set(addresses(settings())) - set(addrs):
             return 75
 
 

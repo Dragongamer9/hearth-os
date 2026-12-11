@@ -93,7 +93,7 @@ SetPage {
         delegate: SetRow {
             required property var modelData
             icon: "folder"; title: "Share the whole drive: " + modelData.name; chip: "Whole drive"
-            sub: modelData.path + " · everything on it, read only to start, on your home network and Tailscale; hidden files stay out"
+            sub: modelData.path + " · everything on it, read only to start, on your home network and your devices; hidden files stay out"
             onActivated: act.run(["share-whole", "drive", modelData.path], r => { page.say("Shared ✓ " + r.share.name + " (Shared folders has its settings)"); page.refresh(); }, e => page.say(e, true))
         }
     }
