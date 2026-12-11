@@ -1,7 +1,6 @@
 # Hearth Stream: Hearth's own game streaming (in place of Sunshine and Moonlight)
 
-Status: **design, waiting for the owner's answers** (Dec 10, 2026). Nothing here is built until he has seen it
-(ROADMAP "Hearth's own streaming host, in place of Sunshine").
+Status: **approved, being built** (Dec 10, 2026, the owner's answers below).
 
 The owner: "moonlight and sunshine were getting rid of" (Dec 9), "remember we are getting rid of sunshine and
 moonlight" and "work on it now and get it out" (Dec 10). Research: hearth-workspace issue #10 (Part C) and
@@ -91,9 +90,16 @@ does now) and MIT/BSD pieces only.
 5. Settings pages, CI pictures beside the mockups, then the owner tries it on his PCs.
 6. Sunshine and Moonlight taken out.
 
-## Waiting on the owner
+## The owner's answers (Dec 10, 2026)
 
-1. Family and friends who don't run Hearth: do they need a way in (a web page in their browser, or a Windows app),
-   or is Hearth Stream for Hearth devices only?
-2. What to have working first: your PCs from the laptop, Ally and Legion Go in Desktop Mode, or Game Mode as well in
-   the first release?
+1. **First release: Desktop Mode first.** A picture, sound and controls to your PCs' desktops; Game Mode (gamescope)
+   in the next update.
+2. **Family and friends: Hearth devices, and a web page too.** Hearth PC Remote Play first; then a link that plays
+   in their browser (built after the Hearth player works).
+
+## What each PC has (checked on chris-hearth, Dec 10)
+
+GStreamer with NVIDIA's encoders (nvh265enc, nvh264enc, nvav1enc), Opus and PipeWire: yes. wf-recorder and ffmpeg:
+not installed, so Desktop Mode capture is Hearth Stream's own (labwc's screen copy, read directly), not a helper
+program. gpu-screen-recorder couldn't list screens from a service. VA-API encoders (AMD, Intel): checked on those PCs
+when they host.
