@@ -175,6 +175,7 @@ class ObdLink(private val scope: CoroutineScope) {
                     if (round == 0) protocolCheck(input, output)
                     gmRound(input, output)
                     extrasRound(input, output, round)
+                    if (round % 10 == 1) tireRound(input, output)
                     if (canListen()) sniffRound(input, output, round)
                     round++
                     delay(250)
@@ -301,6 +302,46 @@ class ObdLink(private val scope: CoroutineScope) {
         TruckLog.log("obd: protocol $words${if (onCan11) "; listening to the CAN bus between readings" else ""}")
     }
 
+    /** How many times the BCM gave no tire pressures; after 3 it isn't asked again on this link. */
+    @Volatile private var tireMisses = 0
+
+    /** Tire pressures from the body control module (GM service 22 reads to 0x241), every 10th round. */
+    private fun tireRound(input: InputStream, output: OutputStream) {
+        if (tireMisses >= 3) return
+        val got = HashMap<Wheel, Double>()
+        synchronized(this) {
+            GmTires.TO_BCM.forEach { ask(input, output, it) }
+            try {
+                for (d in GmTires.CANDIDATES) GmTires.psi(GmTires.data(d.id, Obd.bytes(ask(input, output, GmTires.command(d.id)))))?.let { got[d.wheel] = it }
+            } finally { GmTires.BACK.forEach { ask(input, output, it) } }
+        }
+        if (got.isEmpty()) {
+            tireMisses++
+            CanBus.tires.value = if (tireMisses >= 3) "No module answered with tire pressures (the body module didn't answer GM's tire reads 0x248E–0x2491). Try Look for tire pressures." else "Asking the body module…"
+            if (tireMisses == 3) TruckLog.log("obd: the body module (0x241) didn't answer the tire pressure reads 248E-2491")
+            return
+        }
+        tireMisses = 0
+        CanBus.tires.value = "From the body module (GM read 0x248E–0x2491, one byte = psi; check against the dash)"
+        TruckData.put(Source.ObdGm, { copy(tires = tires + got.mapValues { (w, p) -> Tire(p, tires[w]?.tempF) }) }, listOf("tires"))
+    }
+
+    /** Reads every identifier 0x2480–0x24FF from the body module once and lists what answers (reads only). */
+    suspend fun lookForTires(): String = withContext(Dispatchers.IO) {
+        val (i, o, _) = link ?: return@withContext "The OBD-II adapter isn't linked."
+        val found = LinkedHashMap<Int, String>()
+        synchronized(this@ObdLink) {
+            GmTires.TO_BCM.forEach { ask(i, o, it) }
+            try {
+                for (did in GmTires.SCAN) GmTires.data(did, Obd.bytes(ask(i, o, GmTires.command(did))))?.let { d -> found[did] = d.joinToString(" ") { "%02X".format(it) } }
+            } finally { GmTires.BACK.forEach { ask(i, o, it) } }
+        }
+        CanBus.tireScan.value = found
+        val text = if (found.isEmpty()) "No module answered any of 2480–24FF." else found.entries.joinToString("\n") { "%04X: %s".format(it.key, it.value) }
+        TruckLog.log("obd: body module look-up 2480-24FF: " + text.replace("\n", "; "))
+        text
+    }
+
     private fun canListen() = onCan11 && CanBus.status.value.canListen
 
     private fun gmRound(input: InputStream, output: OutputStream) {
@@ -410,5 +451,6 @@ class ObdLink(private val scope: CoroutineScope) {
         link = null
         onCan11 = false
         gmDead.clear()
+        tireMisses = 0
     }
 }
