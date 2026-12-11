@@ -596,6 +596,27 @@
    "do": "adb",
    "timeout": 120,
    "cmd": "cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null > /data/local/tmp/ud/dump.txt; ls -l dump.txt; awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /devicemonitor\\/DeviceState;/) && (m ~ /[Ww]ifi/)' dump.txt | grep -E 'name  |invoke|[ig]et-|sput|sget|const-string|return' | cut -c40-230 | head -120; echo '--who sets it'; grep -n -E 'DeviceState;\\.(set[A-Za-z]*[Ww]ifi|[A-Za-z]*[Ww]ifi[A-Za-z]*:\\(Z\\)V)' dump.txt | cut -c40-230 | head -20; echo '--isNeedStop'; awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /SmartCloudCheckUnit;/) && (m ~ /isNeedStop/)' dump.txt | grep -E 'invoke|[ig]et-|const-string|return|if-' | cut -c40-230 | head -40"
+  },
+  {
+   "id": "simwifi-t1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "W=$(settings get global wifi_on); echo \"wifi_on=$W\" > /data/local/tmp/nt_wifi; rm -f /data/local/tmp/nt_safety_ran; echo before: wifi_on=$W; cmd wifi status | grep -m2 -E 'connected to|Wifi is'; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; printf '%s\\n' 'sleep 60' 'cmd wifi remove-request WiFi_OBDII' 'cmd wifi network-requests-set-user-approved android no' 'W=$(cut -d= -f2 /data/local/tmp/nt_wifi)' '[ \"$(settings get global wifi_on)\" = 0 ] && [ \"$W\" = 1 ] && svc wifi enable' 'date > /data/local/tmp/nt_safety_ran' > /data/local/tmp/nt_safe.sh; setsid sh /data/local/tmp/nt_safe.sh </dev/null >/dev/null 2>&1 & echo safety timer armed (60 s); cmd wifi network-requests-set-user-approved android yes; cmd wifi add-request WiFi_OBDII open; echo request added; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; s=$(cmd wifi status | grep -m1 -E 'connected to|not connected'); echo \"+$((i*2))s $s\"; case \"$s\" in *WiFi_OBDII*) break;; esac; done; dumpsys connectivity | grep -E 'NetworkAgentInfo\\{' | cut -c1-700; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'"
+  },
+  {
+   "id": "simwifi-t2",
+   "do": "cloudsim",
+   "send": [
+    "088f011002fa08020800",
+    "08e9071002"
+   ],
+   "wait": 12
+  },
+  {
+   "id": "simwifi-t3",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "for i in 1 2 3; do sleep 5; echo \"+$((i*5))s after the SIM start\"; cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is'; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)|mDataConnectionState=[0-9]'; done; echo wifi_on=$(settings get global wifi_on); logcat -d -b main,system -t 6000 | grep -i -E 'SmartCloud|needStop|CardSelect|QCCloudSim|disable wifi|enable cloud when wifi|wifi connected' | tail -40 | cut -c1-300; echo '--restore'; cmd wifi remove-request WiFi_OBDII; cmd wifi network-requests-set-user-approved android no; W=$(cut -d= -f2 /data/local/tmp/nt_wifi); [ \"$(settings get global wifi_on)\" = 0 ] && [ \"$W\" = 1 ] && svc wifi enable && echo wifi turned back on; rm -f /data/local/tmp/ud/dump.txt; ls /data/local/tmp/ud; for i in 1 2 3 4 5 6; do sleep 5; s=$(cmd wifi status | grep -m1 -E 'connected to|not connected'); echo \"after +$((i*5))s $s\"; case \"$s\" in *Chris*) break;; esac; done; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'"
   }
  ]
 }
