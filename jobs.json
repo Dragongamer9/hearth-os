@@ -537,6 +537,11 @@
    "do": "adb",
    "timeout": 30,
    "cmd": "id; echo '--su'; for f in /system/bin/su /system/xbin/su /sbin/su /su/bin/su /debug_ramdisk/su /data/adb/magisk /data/adb/ksu /data/adb/ap; do ls -ld $f 2>/dev/null; done; command -v su; echo '--props'; getprop ro.build.type; getprop ro.build.tags; getprop ro.debuggable; getprop ro.secure; getprop service.adb.root; getprop ro.boot.verifiedbootstate; echo '--pkgs'; pm list packages 2>/dev/null | grep -i -E 'magisk|supersu|kernelsu|apatch|superuser' ; echo done"
+  },
+  {
+   "id": "boxprobe-115a",
+   "do": "boxprobe",
+   "wait": 1500
   }
  ]
 }
