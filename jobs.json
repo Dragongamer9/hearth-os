@@ -750,6 +750,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "logcat -d -b all -t 80000 | grep -E ' 8451 ' | grep -v -E 'Supported|cipher|vendor command' | grep -E ' 15:5[89]:' | head -120 | cut -c1-200"
+  },
+  {
+   "id": "scan-obd4",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "logcat -d -b all -t 80000 | grep -E ' 8451 ' | grep -E ' 15:5[89]:' | grep -i -E 'scan|SME|Trying|CTRL-EVENT|Associat|authent|State:|fail|reject|busy|error|-EBUSY|errno|selected|not found|skip|terminat' | grep -v -E 'eap_proxy|P2P: Add|hexdump' | head -100 | cut -c1-200"
   }
  ]
 }
