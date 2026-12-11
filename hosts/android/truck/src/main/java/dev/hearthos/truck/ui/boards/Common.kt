@@ -59,6 +59,9 @@ fun sourceWords(r: Readings): String? {
     }
 }
 
+/** Opens the Truck data page (every CAN / OBD signal live), from where the readings' source is shown. */
+val LocalOpenData = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /** The time now, ticking (checked every 10 s; nothing runs faster at rest). */
 @Composable
 fun nowMillis(): Long {
@@ -116,7 +119,7 @@ fun TopStrip(r: Readings, quick: (() -> Unit)?, signals: Boolean = true, outside
         Text(clock(t, "EEE, MMM d"), color = l.soft, fontSize = 25.sp)
         Spacer(Modifier.weight(1f))
         val src = sourceWords(r)
-        StripPill {
+        StripPill(onClick = LocalOpenData.current) {
             GlowDot(if (src != null) l.good else l.warn)
             Text(src ?: "No truck data yet", color = l.soft, fontSize = 25.sp)
         }
