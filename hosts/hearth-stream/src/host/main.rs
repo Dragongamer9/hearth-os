@@ -136,43 +136,70 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     gst::init().map_err(|e| fail(&mut ctl, 3, &format!("GStreamer couldn't start on this PC ({e})")))?;
     let present = |n: &str| encode::has(n);
     let ours = encode::codecs(&present);
-    let codec = proto::pick_codec(&codecs, &ours);
-    if codec.is_empty() {
+    let tries = encode::candidates(&codecs, &present);
+    if tries.is_empty() {
         return Err(fail(&mut ctl, 4, &format!("This PC can't make a picture {name} can show (this PC: {}; {name}: {})", ours.join(", "), codecs.join(", "))));
     }
-    let enc = encode::encoder_for(&codec, &present).ok_or_else(|| fail(&mut ctl, 4, "No encoder"))?;
     // The screen: Desktop Mode's (labwc's screen copy; its first picture tells its size and form), else Game Mode's
-    // (gamescope's own stream).
+    // (gamescope's own stream). Each encoder is tried in turn until one sets up (HEVC's, then H.264's).
     let fps = fps.clamp(10, 240);
     let kbps_max = kbps.clamp(1000, 150_000);
-    let (video, screen_name, desk, first_sample, w, h) = match capture::Capture::open(screen) {
+    let build = |enc: &encode::Enc, desc: &str| -> Result<encode::Video, String> { encode::video(desc, enc.kind, kbps_max, fps) };
+    let (video, screen_name, desk, first_sample, w, h, enc) = match capture::Capture::open(screen) {
         Ok(mut cap) => {
-            let (shape, first) = cap.grab().map_err(|e| fail(&mut ctl, 4, &e))?;
+            // A screen turned off or on just now (the owner's PC, Dec 11, 2026: the cooler's LCD went off and the first
+            // picture failed): the screens are looked at again and the picture asked once more.
+            let (shape, first) = match cap.grab() {
+                Ok(x) => x,
+                Err(e) => {
+                    log(&format!("first picture: {e}; looking at the screens again"));
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                    cap = capture::Capture::open(screen).map_err(|e| fail(&mut ctl, 4, &e))?;
+                    cap.grab().map_err(|e| fail(&mut ctl, 4, &e))?
+                }
+            };
             let (w, h) = fit(shape.w, shape.h, width, height);
-            let desc = encode::video_desc(&enc, shape.format, shape.w, shape.h, w, h, fps, shape.flipped, &present);
+            let mut last = String::new();
+            let mut got = None;
+            for enc in &tries {
+                let desc = encode::video_desc(enc, shape.format, shape.w, shape.h, w, h, fps, shape.flipped, &present);
+                match build(enc, &desc) {
+                    Ok(v) => { got = Some((v, enc.clone())); break; }
+                    Err(e) => { log(&format!("{}: {e}; trying the next encoder", enc.element)); last = e; }
+                }
+            }
+            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &last))?;
             log(&format!("picture: {} {}x{} → {w}x{h}, {}", cap.info.name, shape.w, shape.h, enc.element));
-            let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
             let name = cap.info.name.clone();
-            (video, name, Some((cap, first)), None, w, h)
+            (video, name, Some((cap, first)), None, w, h, enc)
         }
         Err(desk_err) if gamescope_running() => {
             if !encode::has("pipewiresrc") {
                 return Err(fail(&mut ctl, 4, "Game Mode's picture needs GStreamer's PipeWire plugin on this PC (gstreamer1.0-pipewire)"));
             }
             let (w, h) = ((width.max(320)) & !1, (height.max(240)) & !1);
-            let desc = encode::gamescope_desc(&enc, w, h, &present);
+            let mut last = String::new();
+            let mut got = None;
+            for enc in &tries {
+                let desc = encode::gamescope_desc(enc, w, h, &present);
+                match build(enc, &desc) {
+                    Ok(v) => { got = Some((v, enc.clone())); break; }
+                    Err(e) => { log(&format!("{}: {e}; trying the next encoder", enc.element)); last = e; }
+                }
+            }
+            let (video, enc) = got.ok_or_else(|| fail(&mut ctl, 4, &last))?;
             log(&format!("picture: Game Mode (gamescope) → {w}x{h}, {} (the desktop: {desk_err})", enc.element));
-            let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
             // The first picture within 8 seconds, or it's said plainly.
             let first = video.sink.try_pull_sample(gst::ClockTime::from_seconds(8));
             if first.is_none() {
                 let _ = video.pipeline.set_state(gst::State::Null);
                 return Err(fail(&mut ctl, 4, "Game Mode didn't give a picture (gamescope's PipeWire stream isn't there). Switch this PC to Desktop Mode and Try again"));
             }
-            (video, "Game Mode".to_string(), None, first, w, h)
+            (video, "Game Mode".to_string(), None, first, w, h, enc)
         }
         Err(e) => return Err(fail(&mut ctl, 4, &e)),
     };
+    let codec = enc.codec.to_string();
     // The sound (a PC with no sound still streams its picture).
     let audio = if encode::has("opusenc") {
         match encode::audio(&encode::audio_desc(encode::default_monitor().as_deref(), channels)) {

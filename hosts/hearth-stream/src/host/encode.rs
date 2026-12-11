@@ -50,6 +50,21 @@ pub fn codecs(present: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
     v
 }
 
+/// Every encoder to try, in order: the player's codecs in its order, and for each this PC's encoders best first. A
+/// picture that can't be set up with one is tried with the next (the owner's RTX 5070, Dec 11, 2026: nvh265enc
+/// wouldn't build, so HEVC failed every time while H.264 worked).
+pub fn candidates(theirs: &[String], present: &dyn Fn(&str) -> bool) -> Vec<Enc> {
+    let mut v = Vec::new();
+    for want in theirs {
+        for (e, c, k) in ENCODERS {
+            if *c == want.as_str() && present(e) {
+                v.push(Enc { element: e, codec: c, kind: *k });
+            }
+        }
+    }
+    v
+}
+
 /// The encoder for a codec.
 pub fn encoder_for(codec: &str, present: &dyn Fn(&str) -> bool) -> Option<Enc> {
     ENCODERS.iter().find(|(e, c, _)| *c == codec && present(e)).map(|(e, c, k)| Enc { element: e, codec: c, kind: *k })
@@ -242,6 +257,15 @@ mod tests {
         let g = gamescope_desc(&encoder_for("hevc", &nv).unwrap(), 1280, 800, &nv);
         assert!(g.starts_with("pipewiresrc name=pw target-object=gamescope"), "{g}");
         assert!(g.contains("cudaconvertscale add-borders=true ! video/x-raw(memory:CUDAMemory),format=NV12,width=1280,height=800"), "{g}");
+    }
+
+    #[test]
+    fn every_encoder_is_tried_in_the_players_order_then_h264() {
+        let nv = |n: &str| ["nvh265enc", "nvcudah265enc", "nvh264enc", "x264enc"].contains(&n);
+        let order: Vec<&str> = candidates(&["hevc".to_string(), "h264".to_string()], &nv).iter().map(|e| e.element).collect();
+        assert_eq!(order, vec!["nvh265enc", "nvcudah265enc", "nvh264enc", "x264enc"]);
+        let only264: Vec<&str> = candidates(&["h264".to_string()], &nv).iter().map(|e| e.element).collect();
+        assert_eq!(only264, vec!["nvh264enc", "x264enc"]);
     }
 
     #[test]
