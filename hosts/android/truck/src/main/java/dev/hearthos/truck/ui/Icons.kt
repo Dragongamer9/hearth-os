@@ -31,6 +31,7 @@ val ICONS: Map<String, List<String>> = mapOf(
     "power" to listOf("M12 3v9", "M6.5 6.5a8 8 0 1 0 11 0"),
     "pump" to listOf("M5 20V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14M3 20h14M15 9l4 2v5a1 1 0 0 0 2 0V8l-3-3"),
     "rdefrost" to listOf("M5 6h14A2 2 0 0 1 21 8v5A2 2 0 0 1 19 15h-14A2 2 0 0 1 3 13v-5A2 2 0 0 1 5 6Z", "M8 18c-1 1 1 2 0 3M12 18c-1 1 1 2 0 3M16 18c-1 1 1 2 0 3"),
+    "recents" to listOf("M8 3h11A2 2 0 0 1 21 5v11", "M5 7h10A2 2 0 0 1 17 9v10A2 2 0 0 1 15 21h-10A2 2 0 0 1 3 19v-10A2 2 0 0 1 5 7Z"),
     "recirc" to listOf("M3 15h18l-2-6H5z", "M5.4 17A1.6 1.6 0 1 1 8.6 17A1.6 1.6 0 1 1 5.4 17Z", "M15.4 17A1.6 1.6 0 1 1 18.6 17A1.6 1.6 0 1 1 15.4 17Z", "M9 6a4 4 0 0 1 7 1", "M16 4v3h-3"),
     "seat" to listOf("M7 3h4l1 10H7z", "M7 13h10l1 5H6z", "M9 18v3M16 18v3"),
     "snow" to listOf("M12 2v20M3 7l18 10M21 7 3 17"),

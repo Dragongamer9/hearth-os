@@ -218,7 +218,7 @@ fun RailBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1060, 1
             ri("laptop", "Laptop") { go(Page.Laptop) }
             ri("gear", "Quick") { go(Page.Quick) }
             Spacer(Modifier.weight(1f))
-            ri("home", "Home", click = ctl.home); ri("back", "Back", click = ctl.back); ri("apps", "Apps", click = ctl.apps)
+            ri("home", "Home", click = ctl.home); ri("back", "Back", click = ctl.back); ri("apps", "Apps", click = ctl.apps); ri("recents", "Recents", click = ctl.recents)
             Spacer(Modifier.height(10.dp))
         }
         Row(Modifier.offset(180.dp, 30.dp).width(850.dp), verticalAlignment = Alignment.Bottom) {

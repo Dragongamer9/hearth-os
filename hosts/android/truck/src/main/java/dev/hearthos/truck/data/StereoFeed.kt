@@ -125,9 +125,9 @@ object StereoFeed {
         return Climate(
             on = flags["bAirOn"] == true, ac = flags["bAcOn"] == true, auto = flags["bBigAutoOn"] == true || flags["bSmallAutoOn"] == true,
             fan = numbers["byFunStrength"] ?: 0, left = texts["m_byLeftTemp"].orEmpty(), right = texts["m_byRighTemp"].orEmpty(),
-            recirculate = flags["bOutCircleOn"] == false && flags["bAirOn"] == true, defrost = flags["bMaxFrontOn"] == true, blowing = blowing,
-            // which packet flag is MAX defrost isn't proven on the truck yet (bFrontHotOn is the stereo's other front one)
-            maxAc = flags["bAcMax"] == true, maxDefrost = flags["bFrontHotOn"] == true, rearDefrost = flags["bRearOn"] == true,
+            recirculate = flags["bOutCircleOn"] == false && flags["bAirOn"] == true, defrost = flags["bFrontHotOn"] == true, blowing = blowing,
+            // MAX defrost (19) works on the truck (the owner, Dec 11); bMaxFrontOn is its light; bFrontHotOn front defrost
+            maxAc = flags["bAcMax"] == true, maxDefrost = flags["bMaxFrontOn"] == true, rearDefrost = flags["bRearOn"] == true,
             sync = flags["bDualOn"] == true, eco = flags["bECOOn"] == true,
             seatHeatLeft = numbers["bLeftSeatHotLevel"] ?: 0, seatHeatRight = numbers["bRightSeatHotLevel"] ?: 0,
             seatCoolLeft = numbers["byLeftColdLevel"] ?: 0, seatCoolRight = numbers["byRightColdLevel"] ?: 0,
@@ -206,6 +206,8 @@ object StereoFeed {
                             @Suppress("DEPRECATION")
                             i.getParcelableExtra<com.szchoiceway.canbus.CarAirState>(CLIMATE_EXTRA)?.let { a ->
                                 val c = climate(a.flags, a.texts, a.numbers)
+                                // the raw packet in the log whenever it changes (to check what each climate button did)
+                                if (c != TruckData.readings.value.climate) TruckLog.log("stereo climate packet: $a")
                                 TruckData.put(Source.CanBox, { copy(climate = c) }, listOf("climate"))
                             }
                         }

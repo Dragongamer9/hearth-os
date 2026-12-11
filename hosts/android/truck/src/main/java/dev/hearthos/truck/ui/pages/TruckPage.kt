@@ -53,7 +53,14 @@ fun openState(r: Readings, paint: String? = null): String =
 @Composable
 fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Modifier, view: String = "front3q") {
     val context = LocalContext.current
-    val loader = remember { WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build() }
+    val loader = remember {
+        WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+            // the stereo's own Silverado, straight from its launcher (never copied into the app)
+            .addPathHandler("/stereo/") { path ->
+                if (path != "Chevrolet.glb") null else dev.hearthos.truck.data.StereoModel.bytes(context)?.let { WebResourceResponse("model/gltf-binary", null, java.io.ByteArrayInputStream(it)) }
+            }.build()
+    }
+    val stereo = remember { dev.hearthos.truck.data.StereoModel.available(context) }
     val view = remember {
         WebView(context).apply {
             setBackgroundColor(AColor.TRANSPARENT)
@@ -62,7 +69,7 @@ fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Mod
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             }
-            val q = "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=$view&w=900&h=520&dpr=1"
+            val q = "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=$view&w=900&h=520&dpr=1&stereo=${if (stereo) 1 else 0}"
             loadUrl("https://appassets.androidplatform.net/assets/truck/truck.html?$q")
         }
     }

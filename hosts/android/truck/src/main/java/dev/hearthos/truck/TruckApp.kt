@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** A warning the screens show (and say out loud when that's on). */
 data class Warning(val key: String, val title: String, val about: String, val serious: Boolean)
@@ -154,6 +155,12 @@ class TruckApp : Application() {
                 kotlinx.coroutines.delay(60_000)
                 synchronized(meter) { meter.idle(System.currentTimeMillis()) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
             }
+        }
+        // Hearth Truck's own SYNC: when the driver's temperature changes (or Sync is turned on), the passenger's follows
+        scope.launch {
+            kotlinx.coroutines.flow.combine(TruckData.readings, settings.value) { r, st -> if (st.syncTemps) r.climate?.left else null }
+                .distinctUntilChanged()
+                .collect { left -> if (left != null) dev.hearthos.truck.data.ClimateDriver.sync(this@TruckApp) }
         }
         startGps()
         // The OBD-II adapter it was last paired with reconnects by itself.
