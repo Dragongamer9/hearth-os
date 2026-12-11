@@ -685,8 +685,18 @@ run_plasma() {
   rm -f "$RUN/hearth-plasma.pid"
   log "desktop mode: KDE Plasma ended (code $code)"
   if [ ! -s "$NEXT" ] && [ $(( $(date +%s) - started )) -lt 20 ]; then
-    log "desktop: KDE Plasma ended within 20 s of starting; Steam Game Mode instead"
-    echo steam >"$NEXT"
+    # Never back and forth (bug hunt #93: Plasma and Steam Game Mode sent each other round every 1 to 3 s on two
+    # devices): Steam Game Mode that already failed this sign-in isn't tried again, as in the no-KDE branch above.
+    if [ ! -s "$RUN/hearth-steam-mode-failed" ] && ! steam_paused; then
+      log "desktop: KDE Plasma ended within 20 s of starting; Steam Game Mode instead"
+      echo steam >"$NEXT"
+    elif can_game && [ ! -s "$HGM_NOTE" ]; then
+      log "desktop: KDE Plasma ended within 20 s of starting and Steam Game Mode failed this sign-in; last resort: Hearth's Game Mode"
+      echo game >"$NEXT"
+    else
+      log "desktop: KDE Plasma ended within 20 s of starting and nothing else can start; signing out instead of going round"
+      echo logout >"$NEXT"
+    fi
   fi
   return 0
 }
