@@ -106,6 +106,9 @@
     <keybind key="W-8"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 8'" /></keybind>
     <keybind key="W-9"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 9'" /></keybind>
     <!-- Super+Tab and Alt+Tab both switch windows (labwc's own Alt+Tab). -->
+    <!-- Full screen for any window: a borderless game covers the taskbar (the owner, Dec 11, 2026) -->
+    <keybind key="W-f"><action name="ToggleFullscreen" /></keybind>
+    <keybind key="W-F11"><action name="ToggleFullscreen" /></keybind>
     <keybind key="W-Tab"><action name="NextWindow" /></keybind>
     <keybind key="W-S-Tab"><action name="PreviousWindow" /></keybind>
     <!-- Ctrl+Alt+Delete: the power menu (lock, sign out, restart, shut down). -->
