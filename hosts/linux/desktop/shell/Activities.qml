@@ -27,12 +27,12 @@ Singleton {
     readonly property string path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/nimbus/activities.json"
     readonly property string runPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-activities-windows.json"
     property var raw: ({})
-    property var list: [{ id: "default", name: "Main", icon: "home", wallpaper: "", pins: null, order: -1 }]
+    property var list: A.parse({}).list     // Desk alone until the file is read (and when there is none)
     property var apps: ({})
     property string current: "default"
     property bool loaded: false
     readonly property var cur: A.find(list, current) || list[0]
-    readonly property string name: cur ? cur.name : "Main"
+    readonly property string name: cur ? cur.name : "Desk"
     readonly property string wallpaper: cur ? cur.wallpaper : ""     // Theme.wall uses it ("" = the desktop's own)
     readonly property bool many: list.length > 1
     property var switcher: null            // ActivitySwitcher.qml, when Widgets.qml loaded it

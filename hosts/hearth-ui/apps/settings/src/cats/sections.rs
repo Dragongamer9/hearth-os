@@ -953,7 +953,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                     mouse_area(t(label, 13.5, p.accent)).on_press(Msg::Go(go)).interaction(mouse::Interaction::Pointer).into()
                 };
                 let mut r = Row::new().spacing(6.0).align_y(iced::Center).push(t("Moved to their own sections under Hearth:", 13.5, p.muted));
-                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Couch, Desk and Away", "Couch, Desk and Away", "couch-desk-away"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
+                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Rooms", "Rooms", "rooms"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
                     if i > 0 {
                         r = r.push(t("·", 13.5, p.muted));
                     }

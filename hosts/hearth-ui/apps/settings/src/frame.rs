@@ -38,7 +38,7 @@ pub fn cat_glyph(id: &str) -> G {
         "gamemode" => G::Play,
         "remote" => G::Display,
         "ai" => G::Asterisk,
-        "couch" => G::Pad,
+        "rooms" => G::Display,
         "memory" => G::Drive,
         "store" => G::Store,
         "g15" => G::Keyboard,

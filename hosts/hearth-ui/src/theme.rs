@@ -83,6 +83,23 @@ pub fn desktop_json() -> PathBuf {
     })
 }
 
+/// ~/.config/nimbus/activities.json: Mantel's rooms (docs/ROOMS.md); the room you're in can give the accent its colour.
+pub fn activities_json() -> PathBuf {
+    std::env::var_os("HEARTH_ACTIVITIES_JSON").map(PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("nimbus/activities.json")
+    })
+}
+
+/// The colour of the room you're in (Rooms), unless desktop.json's roomAccent is "own" or the room has none.
+pub fn room_color(d: &Map<String, Value>) -> Option<Color> {
+    if d.get("roomAccent").and_then(Value::as_str) == Some("own") {
+        return None;
+    }
+    let a = read_obj(&activities_json())?;
+    let cur = a.get("current").and_then(Value::as_str).unwrap_or("default");
+    a.get(&format!("act:{cur}")).and_then(|r| r.get("color")).and_then(Value::as_str).and_then(hex)
+}
+
 pub fn palettes_json() -> PathBuf {
     std::env::var_os("HEARTH_PALETTES").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/usr/share/nimbus/desktop/theme/palettes.json"))
 }
@@ -255,7 +272,7 @@ pub fn load() -> Pal {
     };
     let dark = mode == "dark";
     let ember = pick("ember", "#ff8a3d");
-    let chosen = hex(s(&d, "accent"));
+    let chosen = room_color(&d).or_else(|| hex(s(&d, "accent")));
     let defaults_gen = d.get("defaults").and_then(Value::as_i64).unwrap_or(0);
     let sky = look == "steam" && sub.is_none() && defaults_gen >= 2;
     let accent = chosen.unwrap_or(if sky { hex("#66c0f4").unwrap() } else { ember });
@@ -303,7 +320,7 @@ pub fn watch() -> futures::channel::mpsc::UnboundedReceiver<()> {
 }
 
 fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
-    let files = [desktop_json(), palettes_json(), apps_theme_json()];
+    let files = [desktop_json(), palettes_json(), apps_theme_json(), activities_json()];
     loop {
         let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
         if fd < 0 {
@@ -379,6 +396,7 @@ mod tests {
         let steam = load();
         assert_eq!(steam.bg, hex("#171a21").unwrap());
         std::fs::write(&p, r##"{"look": "hearth", "mode": "dark", "accent": "#00ff00"}"##).unwrap();
+        std::env::set_var("HEARTH_ACTIVITIES_JSON", p.with_extension("none"));
         let h = load();
         assert_eq!(h.bg, hex("#0f0b09").unwrap());
         assert_eq!(h.accent, hex("#00ff00").unwrap());
@@ -387,5 +405,16 @@ mod tests {
         std::fs::write(&p, "not json").unwrap();
         assert_eq!(load().bg, hex("#171a21").unwrap(), "a broken file reads as the defaults, and is never written");
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "not json");
+        // Rooms: the room you're in gives the accent, unless "My own accent" (roomAccent "own") or it has none.
+        let acts = d.path().join("activities.json");
+        std::env::set_var("HEARTH_ACTIVITIES_JSON", &acts);
+        std::fs::write(&acts, r##"{"current": "c1", "act:c1": {"name": "Couch", "color": "#f2b01e"}}"##).unwrap();
+        std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00"}"##).unwrap();
+        assert_eq!(load().accent, hex("#f2b01e").unwrap());
+        std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00", "roomAccent": "own"}"##).unwrap();
+        assert_eq!(load().accent, hex("#00ff00").unwrap());
+        std::fs::write(&acts, r##"{"current": "default"}"##).unwrap();
+        std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00"}"##).unwrap();
+        assert_eq!(load().accent, hex("#00ff00").unwrap(), "Desk, with no colour of its own, keeps yours");
     }
 }

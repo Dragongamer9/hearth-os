@@ -21,7 +21,7 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("hnet", "Hearth network", "hearth-network"),
     ("ai", "AI", "ai"),
     ("hs", "Home server", "hs-overview"),
-    ("couch", "Couch, Desk and Away", "couch-desk-away"),
+    ("rooms", "Rooms", "rooms"),
     ("memory", "Memory", "memory"),
     ("store", "Hearth Store", "store"),
     ("g15", "Logitech G15", "g15"),
@@ -31,7 +31,7 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "couch", "memory", "store", "g15", "cooler", "helper", "help"];
+pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "rooms", "memory", "store", "g15", "cooler", "helper", "help"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
@@ -60,8 +60,8 @@ pub const PAGES: &[Page] = &[
     Page { id: "drives", cat: "system", label: "Drives & folders", desc: "Hearth (C:) with Windows folder names, the address bar, Copy path, drive letters", words: "c: drive letter program files users windows appdata linux folders address bar copy path hearth files explorer", parent: "", hidden: false, landing: false, live: false },
     Page { id: "your-desktop", cat: "system", label: "Your desktop", desc: "Mantel or a desktop of your own (console dashboard, icon row and more), and its window manager", words: "build your own desktop console dashboard icon row cockpit cabin notebook 1995 blocks desktop mantel hearth classic kwin labwc window manager kde plasma gnome retired safe start", parent: "", hidden: false, landing: false, live: false },
     Page { id: "startup", cat: "system", label: "Startup", desc: "Start in Game Mode, Desktop Mode or Server mode, an optional schedule, and Game Mode on this PC (on or off)", words: "start in boot mode schedule server mode game mode desktop mode turn on turn off game modes off disable game mode", parent: "", hidden: false, landing: false, live: false },
-    Page { id: "couch-desk-away", cat: "couch", label: "Couch, Desk and Away", desc: "Each screen's mode: Couch for the controller and the TV, Desk for the mouse, Away when nobody's here", words: "firehold couch desk away mode modes screen tv monitor automatic controller mouse keyboard switch per screen idle", parent: "", hidden: false, landing: true, live: false },
-    Page { id: "couch-away", cat: "couch", label: "While Away", desc: "Screens off and the lock while Away, and what keeps going", words: "away screens off lock pin downloads keep going", parent: "couch-desk-away", hidden: false, landing: false, live: false },
+    Page { id: "rooms", cat: "rooms", label: "Rooms", desc: "Desk, Couch, Away: where you are, and what Hearth sets when you walk in", words: "rooms room desk couch away game night activity activities colour color accent where are you walk in tv controller picture sound reach do not disturb night light couch desk away", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "couch-desk-away", cat: "rooms", label: "Couch, Desk and Away", desc: "Now Rooms", words: "couch desk away firehold", parent: "rooms", hidden: false, landing: false, live: false },
     Page { id: "boot", cat: "system", label: "Boot splash", desc: "The boot splash Hearth OS shows while it starts", words: "boot splash startup plymouth", parent: "", hidden: false, landing: false, live: false },
     Page { id: "remote-desktop", cat: "remote", label: "Remote desktop", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password", parent: "", hidden: false, landing: false, live: false },
     Page { id: "datetime", cat: "time", label: "Date & time", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", parent: "", hidden: false, landing: false, live: false },

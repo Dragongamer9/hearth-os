@@ -33,7 +33,10 @@ PanelWindow {
     readonly property int count: rooms.length + 1          // + New room
     property int at: 0
     readonly property var sel: at < rooms.length ? rooms[at] : null
-    readonly property real k: Math.max(0.6, Math.min(1.4, Math.min(width / 1280, height / 800)))   // fits any screen at any scale
+    // Everything fits the screen at any scale (red flag 16): the cards' row (the one you're in 1.17 times as wide, New
+    // room narrower) and their height within the space between the title and the hints.
+    readonly property real k: Math.max(0.45, Math.min(1.3, width / 1280, height / 800,
+                                                      (width - 120) / ((rooms.length + 0.17) * 328 + 144), (height - 330) / 560))
     onShownChanged: if (shown) keys.forceActiveFocus()
 
     function colorOf(r) { return r && A.color(r.color) ? r.color : Theme.ownAccent; }

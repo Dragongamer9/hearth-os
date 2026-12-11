@@ -139,10 +139,22 @@ Scope {
         function current(): string { return Activities.current; }
         function wallpaper(id: string, w: string): void { Activities.setWallpaper(id, w); }
         // Rooms: change a room ({"color": "#f2b01e", "line": "TV · controller", "reach": "family", …}; activities.js)
-        function set(id: string, json: string): string {
+        // (key value: "set Couch color #f2b01e", "set Couch night true"; a value that reads as JSON is taken as it)
+        function set(id: string, key: string, value: string): string {
             const r = Activities.list.find(a => a.id === id || a.name === id);
             if (!r) return "no room " + id;
-            try { Activities.put(r.id, JSON.parse(json)); return "ok"; } catch (e) { return "not JSON: " + e; }
+            let v = value;
+            try { v = JSON.parse(value); } catch (e) {}
+            const o = {}; o[key] = v;
+            Activities.put(r.id, o);
+            return "ok";
+        }
+        // New room, as "Where are you?" makes it: the next of Couch, Away, Game, Night, with its icon, line and colour.
+        function newroom(): string {
+            const p = A.nextPreset(Activities.list);
+            const id = Activities.create(p.name, p.icon);
+            Activities.put(id, { line: p.line, color: p.color });
+            return p.name;
         }
         function list(): string { return JSON.stringify(Activities.list.map(a => ({ id: a.id, name: a.name, windows: Activities.windowsOn(a.id) }))); }
     }
