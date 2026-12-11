@@ -738,6 +738,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "settings get global wifi_on; cmd wifi status | grep -m2 -E 'connected to|Wifi is'; cmd wifi start-scan; sleep 6; cmd wifi list-scan-results | grep -i -E 'obd|ssid' | cut -c1-160; echo '--our last supplicant log'; grep -i -E 'fail|error|could not|nl80211|CTRL-EVENT|State:|Trying|Associat|rfkill|scan' /data/local/tmp/obdt/wpa.log 2>/dev/null | tail -40 | cut -c1-200"
+  },
+  {
+   "id": "scan-obd2",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "ls -l /data/local/tmp/obdt/; logcat -d -b all -t 60000 | grep -E 'wpa_supplicant|wificond|WifiScanningService|ScanOnlyMode' | grep -E ' 15:(4[6-9]|5[0-9]):' | grep -v -E 'p2p0' | head -80 | cut -c1-220"
   }
  ]
 }
