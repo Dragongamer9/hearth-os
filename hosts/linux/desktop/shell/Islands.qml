@@ -500,8 +500,9 @@ PanelWindow {
         let roomDone = false;
         for (const id of l) {
             out.push(id);
-            if (id === "menu" && isl.shelf) out.push("shelfclock");    // Console: the big clock sits next to the mark
+            // (the room right after the Hearth button, before Console's big clock, which runs wider than it says)
             if (room && !roomDone && T.baseId(id) === "menu") { out.push("activity"); roomDone = true; }
+            if (id === "menu" && isl.shelf) out.push("shelfclock");    // Console: the big clock sits next to the mark
         }
         if (room && !roomDone && z === "start" && !isl.hasMenu()) out.unshift("activity");
         return out;
