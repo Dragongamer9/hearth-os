@@ -79,7 +79,9 @@ DEFAULTS = {'on': True, 'hub': False, 'router': False, 'lan': False, 'pluggedOnl
 BOOL_KEYS = ('on', 'hub', 'router', 'lan', 'pluggedOnly', 'notWhilePlaying', 'codeOn')
 KINDS = ('chat', 'voice', 'image', 'stt')
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,62}$')
-TS_NETS = (ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
+# Your own devices' networks (docs/TAILSCALE-MOVE.md): the Hearth network (Hearth Link, 10.77.0.0/16 on hearth0) and,
+# while it's there, Tailscale. (The name stays TS_NETS for what reads it.)
+TS_NETS = (ipaddress.ip_network('10.77.0.0/16'), ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
 MAX_ANSWER = 2 << 20
 
 # The AI services Hearth knows, found by asking them (never by assuming what installed them). Ports as their makers set them.
@@ -459,6 +461,30 @@ def ts_status(fresh=False):
                 v['peers'].append({'name': pr.get('HostName') or '', 'dns': (pr.get('DNSName') or '').rstrip('.').lower(),
                                    'os': (pr.get('OS') or '').lower(), 'online': bool(pr.get('Online')),
                                    'ips': [x for x in pr.get('TailscaleIPs') or [] if isinstance(x, str)]})
+    # The Hearth network (hearth_net.py: Hearth Link's net.status) too, and first: this device's 10.77 address to
+    # listen on, and your devices there (by their .hearth name), so sharing works with Tailscale off.
+    try:
+        import hearth_net
+        hn = hearth_net.hearth_status()
+        if hn.get('running') is True:
+            if isinstance(hn.get('address'), str) and hn['address']:
+                v['ips'] = [hn['address']] + [x for x in v['ips'] if x != hn['address']]
+            if not v['running']:
+                v.update(running=True, dns=str(hn.get('host') or '').lower(), name=hearth_net.short(hn.get('host')))
+            known = {short(p['name']) for p in v['peers']} | {short(p['dns']) for p in v['peers']}
+            hp = [{'name': p['name'], 'dns': p['host'].lower(), 'os': 'linux', 'online': p['online'], 'ips': [p['address']] if p['address'] else []}
+                  for p in hearth_net._from_hearth(hn)]
+            for p in hp:
+                if short(p['name']) in known:
+                    # the same device on both: its Hearth network address first
+                    for q in v['peers']:
+                        if short(q['name']) == short(p['name']) or short(q['dns']) == short(p['name']):
+                            q['ips'] = p['ips'] + [x for x in q['ips'] if x not in p['ips']]
+                            q['online'] = q['online'] or p['online']
+                else:
+                    v['peers'].append(p)
+    except Exception as e:  # noqa: BLE001 - never stops sharing: Tailscale's view as before
+        print('hearth-ai-share: the Hearth network couldn\'t be read (%s)' % e, file=sys.stderr)
     _TS.update(at=now, v=v)
     return v
 
@@ -917,7 +943,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = peek()
         client = self.client_address[0]
         if not allowed(client, cfg['lan']):
-            return self.send_json(403, {'error': 'Only this device and your Tailscale devices'})
+            return self.send_json(403, {'error': 'Only this device and your own devices'})
         path = self.path.split('?')[0].rstrip('/') or '/'
         if path == '/v1/models' and cfg['hub'] and cfg.get('router'):
             given = self.code_ok_for(cfg, client)
@@ -975,7 +1001,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = peek()
         client = self.client_address[0]
         if not allowed(client, cfg['lan']):
-            return self.send_json(403, {'error': 'Only this device and your Tailscale devices'})
+            return self.send_json(403, {'error': 'Only this device and your own devices'})
         path = self.path.split('?')[0].rstrip('/')
         kind = ROUTES.get(path)
         if not kind or not (cfg['hub'] and cfg.get('router')):

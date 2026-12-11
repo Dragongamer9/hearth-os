@@ -520,7 +520,7 @@ class RootHelper(Base):
     def test_the_rule(self):
         t = helper.nft_text()
         self.assertIn('table inet hearth_ai_share {', t)
-        self.assertIn('iifname { "lo", "tailscale0" } accept', t)
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', t)   # the Hearth network too (docs/TAILSCALE-MOVE.md)
         self.assertIn('tcp dport 8189 counter drop', t)
         self.assertIn('delete table inet hearth_ai_share', t, 'loading twice replaces it')
         self.assertNotIn('11434', t, 'only its own port; the services keep their own rules')
@@ -616,6 +616,14 @@ class Wiring(unittest.TestCase):
         d = self.read('docs/AI-SHARE.md')
         for k in ('/v1/hearth/ai', '/v1/hearth/ai/devices', '"protocol": 1', '8189', 'X-Hearth-Share-Code'):
             self.assertIn(k, d)
+
+
+class HearthNetwork(unittest.TestCase):
+    """docs/TAILSCALE-MOVE.md: AI sharing answers and finds your devices over the Hearth network, Tailscale or not."""
+    def test_hearth_network_addresses_are_your_own_devices(self):
+        src = (SHELL / 'hearth-ai-share').read_text()
+        self.assertIn("ipaddress.ip_network('10.77.0.0/16')", src)
+        self.assertIn('hearth_net.hearth_status()', src)
 
 
 if __name__ == '__main__':

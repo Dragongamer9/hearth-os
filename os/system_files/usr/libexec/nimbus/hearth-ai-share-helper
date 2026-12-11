@@ -41,6 +41,7 @@ STATE = '/run/hearth/ai-share-firewall.json'
 TIMER = 'hearth-ai-share-firewall.timer'
 PORT = 8189
 TAILSCALE_IFACE = 'tailscale0'
+HEARTH_IFACE = 'hearth0'   # the Hearth network (Hearth Link): your own devices, as Tailscale's are (docs/TAILSCALE-MOVE.md)
 
 
 def run(args):
@@ -86,7 +87,7 @@ def nft_text():
         'table inet %s {' % NFT_TABLE,
         '\tchain input {',
         '\t\ttype filter hook input priority -10; policy accept;',
-        '\t\tiifname { "lo", "%s" } accept' % TAILSCALE_IFACE,
+        '\t\tiifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE),
         '\t\ttcp dport %d counter drop' % PORT,
         '\t}', '}', ''])
 
