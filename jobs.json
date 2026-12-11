@@ -660,6 +660,12 @@
   {
    "id": "bars-r1s",
    "do": "screen"
+  },
+  {
+   "id": "net-d2",
+   "do": "adb",
+   "timeout": 150,
+   "cmd": "ps -A -o PID,USER,NAME | grep -E ' (3470|[0-9]+) .*ucloud' | head; echo \"pid3470: $(cat /proc/3470/cmdline 2>/dev/null | tr '\\0' ' ')\"; cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null > d2.txt; echo '--classes'; grep -o -E 'Class descriptor  : .L[^;]*(CloudSimEnabler|DataEnabler)[^;]*;' d2.txt | sort -u | head -20; echo '--wifi methods'; awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /CloudSimEnabler/) && (m ~ /[Ww]ifi/)' d2.txt | grep -E 'name  |invoke|[ig]et-|[ls]put|const-string|if-|return' | cut -c40-230 | head -150; echo '--who writes isWifiOn'; grep -n -E 'put-boolean .*isWifiOn|isWifiOn:Z' d2.txt | cut -c40-230 | head -20; echo '--wifi strings'; grep -o -E 'const-string v[0-9]+, \"[^\"]*([Ww]ifi|WIFI)[^\"]*\"' d2.txt | sort -u | head -60; rm -f d2.txt; ls"
   }
  ]
 }
