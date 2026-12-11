@@ -1,6 +1,8 @@
 package dev.hearthos.truck
 
 import dev.hearthos.truck.ui.pages.openAppsFix
+import dev.hearthos.truck.data.StereoDoorPopup.Plan
+import dev.hearthos.truck.data.lit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,10 +114,10 @@ class AirDirectionTest {
     }
 
     @Test fun theLightsFollowTheCode() {
-        assertEquals(true, dev.hearthos.truck.data.ClimateKey.WindshieldFeet.run { lit(cl(6)) })
-        assertEquals(false, dev.hearthos.truck.data.ClimateKey.FrontDefrost.run { lit(cl(6)) })
-        assertEquals(true, dev.hearthos.truck.data.ClimateKey.FrontDefrost.run { lit(cl(7)) })
-        assertEquals(true, dev.hearthos.truck.data.ClimateKey.Feet.run { lit(cl(8)) })
+        assertEquals(true, dev.hearthos.truck.data.ClimateKey.WindshieldFeet.lit(cl(6)))
+        assertEquals(false, dev.hearthos.truck.data.ClimateKey.FrontDefrost.lit(cl(6)))
+        assertEquals(true, dev.hearthos.truck.data.ClimateKey.FrontDefrost.lit(cl(7)))
+        assertEquals(true, dev.hearthos.truck.data.ClimateKey.Feet.lit(cl(8)))
     }
 }
 
@@ -131,16 +133,16 @@ class DoorPopupTest {
 
     @Test fun offRemembersAndOnPutsBack() {
         // on: 1 → 0, remembering 1
-        assertEquals(P.Plan("0", "1"), P.plan(true, "1", null))
+        assertEquals(Plan("0", "1"), P.plan(true, "1", null))
         // on again (already 0): nothing written, what it was is kept
-        assertEquals(P.Plan(null, "1"), P.plan(true, "0", "1"))
+        assertEquals(Plan(null, "1"), P.plan(true, "0", "1"))
         // off: back to 1, then forgotten
-        assertEquals(P.Plan("1", null), P.plan(false, "0", "1"))
+        assertEquals(Plan("1", null), P.plan(false, "0", "1"))
         // off when he never had it on: nothing touched
-        assertEquals(P.Plan(null, null), P.plan(false, "1", null))
+        assertEquals(Plan(null, null), P.plan(false, "1", null))
         // the stereo had no such setting: write 0, and nothing to put back later
-        assertEquals(P.Plan("0", P.MISSING), P.plan(true, null, null))
-        assertEquals(P.Plan(null, null), P.plan(false, "0", P.MISSING))
+        assertEquals(Plan("0", P.MISSING), P.plan(true, null, null))
+        assertEquals(Plan(null, null), P.plan(false, "0", P.MISSING))
     }
 
     @Test fun onlyThatOneSettingIsTouched() {
