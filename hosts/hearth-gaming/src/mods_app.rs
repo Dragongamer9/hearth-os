@@ -280,6 +280,8 @@ pub fn dispatch(name: &str, a: &Value) -> Result<Value, String> {
         // page's files, one of them into the download queue. Never a cookie or a password back.
         "loverslab_sign_in" => crate::loverslab::sign_in(&s(a, "name"), &s(a, "password")).map(|_| crate::accounts::all()),
         "loverslab_from_browser" => crate::loverslab::from_browser().map(|_| crate::accounts::all()),
+        // Is the kept LoversLab sign-in still good? Asked of LoversLab live (red flag 18), at most every two minutes.
+        "loverslab_check" => { if b(a, "force") { crate::loverslab::forget_check(); } crate::loverslab::check(); Ok(crate::accounts::all()) }
         "loverslab_look" => crate::loverslab::look(&s(a, "url")),
         "loverslab_get" => downloads::add_loverslab(&s(a, "url"), u(a, "file"), &s(a, "name"),
             downloads::Want { game: s(a, "game"), dir: Some(s(a, "dir")).filter(|d| !d.is_empty()).map(PathBuf::from), file_name: Some(s(a, "fileName")).filter(|f| !f.is_empty()), ..Default::default() }).map(|i| i.public()),

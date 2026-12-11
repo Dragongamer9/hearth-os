@@ -230,11 +230,19 @@ does, with your sign-in:
   SubscribeStar): said as such with **Open on <site>**; Hearth never pretends to fetch them.
 - **Signed out** (the sign-in ran out): "Sign in to LoversLab again", with a button to Accounts and Try again after.
   **Cloudflare's browser check** (when LoversLab turns it on): said plainly, with Open the page.
+- **Checked live** (red flag 18): opening Accounts asks LoversLab's front page with the kept sign-in (at most every two
+  minutes; Check again asks now). "Signed in" shows only after LoversLab said so, with when; a sign-in LoversLab no
+  longer takes turns into "Sign in again"; offline or Cloudflare's check says "Can't check" and why. Never saved: each
+  start asks again.
+- **Signing out** deletes `loverslab-session.json` (and any half-written copy) and stops watching Hearth Browser. The
+  file is never logged, synced or put in Send logs; its cookies go only to loverslab.com addresses (`cookie_for`,
+  `request`), never to MEGA, a CDN or any other site a file is kept on.
 - Requests go through curl with the address, cookies and form on its standard input (never its command line), one
   page or file at a time, only for a file you (or a list you started) asked for, as "Hearth/<version>".
 - Tests: `loverslab.rs` reads recorded Invision pages (a download list with two files, one file, a plain download
   button, signed out, Cloudflare, files on MEGA and Google Drive), curl's answers, a browser cookie file; choosing the
-  file; keeping only LoversLab's cookies, mode 600. CI's picture `mods-02b-loverslab` (`--ll-sample`).
+  file; keeping only LoversLab's cookies, mode 600; the live check's answers; signing out deleting the file; the
+  sign-in never going to another site. CI's picture `mods-02b-loverslab` (`--ll-sample`).
 - Not tried against the real site from here (no account is used in CI): the first real download is the device test.
 
 ## The guided Hearth Browser flow

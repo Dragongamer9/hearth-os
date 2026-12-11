@@ -237,6 +237,8 @@ pub enum Msg {
     LlGet(u64),
     LlQueued(Result<Value, String>),
     LlClear,
+    /// Ask LoversLab again whether the kept sign-in still works
+    LlCheck,
     /// A download that stopped, again (Downloads' Try again)
     DlRetry(String),
     DeployMode(&'static str),
@@ -358,6 +360,8 @@ pub struct App {
     pub ll_sign: (String, String),
     pub ll: Value,
     pub ll_said: String,
+    /// LoversLab is being asked whether the kept sign-in still works
+    pub ll_checking: bool,
     pub before: Option<more::Before>,
     pub find_game: String,
     pub find_order: u8,
@@ -446,6 +450,7 @@ impl App {
             // CI's picture of a pasted LoversLab page (--ll-sample): what LoversLab's download list gives
             ll: if app::flag("--ll-sample") { ll_sample() } else { Value::Null },
             ll_said: String::new(),
+            ll_checking: false,
             before: None,
             find_game: String::new(),
             find_order: 0,
@@ -774,6 +779,8 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Page::Find => return Task::batch([if a.sets.is_null() { Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Sets) } else { Task::none() }, wsets_task(a)]),
                 Page::Modlists => return Task::batch([Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists), Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets)]),
                 Page::Downloads => return Task::perform(back::call("downloads_list", Value::Null), Msg::Downloads),
+                // the LoversLab sign-in is checked with LoversLab whenever Accounts opens (red flag 18)
+                Page::Accounts => return Task::perform(back::call("loverslab_check", Value::Null), Msg::Accounts),
                 Page::Every => return Task::batch([Task::perform(back::work(sync::server_files), Msg::Server), Task::perform(back::work(sync::others), Msg::Devices)]),
                 Page::Describe => return pictures(a),
                 Page::Conversions => return Task::batch([conv::refresh_task(), Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists)]),
@@ -1464,12 +1471,25 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Accounts(r) => match r {
             Ok(v) if v.is_array() => {
                 a.accounts = v;
-                if a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == "loverslab")).map(|x| x["site"]["signedIn"] == true).unwrap_or(false) {
+                let site = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == "loverslab")).map(|x| x["site"].clone()).unwrap_or(Value::Null);
+                if site["signedIn"] == true {
                     a.ll_said.clear();
+                }
+                // a kept sign-in not yet checked with LoversLab since Hearth started: checked now, once
+                let kept = site["signedIn"] == true || site["expired"] == true;
+                if kept && site["checked"] == "" && !a.ll_checking {
+                    a.ll_checking = true;
+                    return Task::perform(back::call("loverslab_check", Value::Null), Msg::Accounts);
+                }
+                if site["checked"] != "" {
+                    a.ll_checking = false;
                 }
             }
             Ok(_) => return Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts),
-            Err(e) => a.said = e,
+            Err(e) => {
+                a.said = e;
+                a.ll_checking = false;
+            }
         },
         Msg::SignIn(p) => {
             a.said = format!("Sign in to {} in the browser that opened; the Mod Manager waits for it.", hearth_gaming::accounts::label(p));
@@ -1551,6 +1571,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         },
         Msg::LlClear => a.ll = Value::Null,
+        Msg::LlCheck => {
+            a.ll_checking = true;
+            return Task::perform(back::call("loverslab_check", json!({"force": true})), Msg::Accounts);
+        }
         Msg::DlRetry(id) => {
             return Task::perform(back::call("download_resume", json!({"id": id})), |r| match r {
                 Ok(_) => Msg::Tick,

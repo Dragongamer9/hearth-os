@@ -62,8 +62,76 @@ pub fn session_from_json(v: &Value) -> Option<Session> {
 pub fn session() -> Option<Session> { session_from_json(&util::read_json(&session_file())) }
 pub fn signed_in() -> bool { session().map(|s| !s.expired).unwrap_or(false) }
 fn keep(s: &Session) -> Result<(), String> { crate::accounts::write_secret(&session_file(), &session_to_json(s)) }
-pub fn sign_out() { let _ = std::fs::remove_file(session_file()); }
-fn mark_expired() { if let Some(mut s) = session() { if !s.expired { s.expired = true; let _ = keep(&s); } } }
+/// Signing out: the kept sign-in is deleted (and any half-written copy of it), and the last check forgotten.
+pub fn sign_out() {
+    remove_session(&session_file());
+    *CHECKED.lock().unwrap_or_else(|e| e.into_inner()) = (0, String::new());
+}
+pub fn remove_session(f: &Path) {
+    let _ = std::fs::remove_file(f);
+    let (Some(dir), Some(name)) = (f.parent(), f.file_name().map(|n| n.to_string_lossy().to_string())) else { return };
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with(&format!(".{name}.")) && n.ends_with(".tmp") { let _ = std::fs::remove_file(e.path()); }
+        }
+    }
+}
+fn mark_expired() {
+    if let Some(mut s) = session() { if !s.expired { s.expired = true; let _ = keep(&s); } }
+    *CHECKED.lock().unwrap_or_else(|e| e.into_inner()) = (util::now_ms(), "out".into());
+}
+
+// ------------------------------------------------------------------ is the sign-in still good? (asked live)
+
+/// The last live check of the kept sign-in: (when, "ok" | "out" | "unsure: why"). Never saved: a new start asks again.
+static CHECKED: Mutex<(u64, String)> = Mutex::new((0, String::new()));
+/// How long a check counts before LoversLab is asked again.
+const CHECK_FOR_MS: u64 = 2 * 60_000;
+
+/// "Check again": the next check asks LoversLab whatever the last one said.
+pub fn forget_check() { *CHECKED.lock().unwrap_or_else(|e| e.into_inner()) = (0, String::new()); }
+
+/// What a check of LoversLab's front page with the kept cookies says: "ok", "out", or "unsure: why".
+pub fn verdict(r: Result<(u16, &str, &str), &str>) -> String {
+    match r {
+        Err(e) => format!("unsure: {e}"),
+        Ok((status, url, body)) => match page_kind(status, url, body) {
+            PageKind::SignedIn => "ok".into(),
+            PageKind::SignedOut => "out".into(),
+            PageKind::Blocked => "unsure: LoversLab is checking visitors right now (Cloudflare), so Hearth can't tell.".into(),
+            PageKind::Unknown => format!("unsure: LoversLab answered with something Hearth didn't expect ({status})."),
+        },
+    }
+}
+
+/// Asks LoversLab now whether the kept sign-in still works (its front page, with your sign-in cookies), at most every
+/// two minutes. A sign-in that ran out is marked so ("Sign in again"); one that can't be checked says so.
+pub fn check() -> Value {
+    let Some(mut s) = session() else { return status() };
+    {
+        let c = CHECKED.lock().unwrap_or_else(|e| e.into_inner());
+        if !c.1.is_empty() && util::now_ms().saturating_sub(c.0) < CHECK_FOR_MS { drop(c); return status(); }
+    }
+    let r = request(&format!("{SITE}/"), &s.cookies, None);
+    let v = verdict(r.as_ref().map(|r| (r.status, if r.location.is_empty() { r.final_url.as_str() } else { r.location.as_str() }, r.body.as_str())).map_err(|e| e.as_str()));
+    match v.as_str() {
+        "out" => { if !s.expired { s.expired = true; let _ = keep(&s); } }
+        "ok" => {
+            // signed in again in the meantime (Hearth Browser's sign-in renewed the same cookies): good again
+            if let Ok(r) = &r {
+                if let Some(n) = display_name(&r.body) { s.name = n; }
+                let fresh = usable_cookies(s.cookies.clone().into_iter().chain(r.set_cookies.clone()));
+                if has_sign_in(&fresh) { s.cookies = fresh; }
+            }
+            s.expired = false;
+            if Some(&s) != session().as_ref() { let _ = keep(&s); }
+        }
+        _ => {}
+    }
+    *CHECKED.lock().unwrap_or_else(|e| e.into_inner()) = (util::now_ms(), v);
+    status()
+}
 
 /// Only LoversLab's own sign-in cookies (`ips4_…`), with values that can go in a Cookie header as they are.
 pub fn usable_cookies(it: impl IntoIterator<Item = (String, String)>) -> Vec<(String, String)> {
@@ -450,6 +518,7 @@ fn finish_sign_in(cookies: Vec<(String, String)>, how: &str) -> Result<Value, St
     }
     keep(&s)?;
     *WAIT.lock().unwrap_or_else(|e| e.into_inner()) = String::new();
+    *CHECKED.lock().unwrap_or_else(|e| e.into_inner()) = (util::now_ms(), "ok".into());
     Ok(status())
 }
 
@@ -532,7 +601,12 @@ fn browser_sign_in() -> Option<Vec<(String, String)>> {
 pub fn status() -> Value {
     let s = session();
     let wait = WAIT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (at, c) = CHECKED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // "checked": "ok" or "out" as LoversLab said at checkedAt; "unsure" (with why) when it couldn't be asked; "" not
+    // asked yet since Hearth started (the page asks, and says "Checking with LoversLab" meanwhile)
+    let (checked, unsure) = match c.strip_prefix("unsure: ") { Some(why) => ("unsure".to_string(), why.to_string()), None => (c.clone(), String::new()) };
     json!({"signedIn": s.as_ref().map(|s| !s.expired).unwrap_or(false), "expired": s.as_ref().map(|s| s.expired).unwrap_or(false),
+           "checked": if s.is_some() { checked } else { String::new() }, "checkedAt": at, "unsure": unsure,
            "name": s.as_ref().map(|s| s.name.clone()).unwrap_or_default(), "member": s.as_ref().map(|s| s.member).unwrap_or(0),
            "how": s.as_ref().map(|s| s.how.clone()).unwrap_or_default(), "since": s.as_ref().map(|s| s.since),
            "waiting": wait == "waiting", "problem": if wait == "waiting" { String::new() } else { wait }})
@@ -806,6 +880,10 @@ mod tests {
         assert_eq!(file_page("https://www.loverslab.com/files/file/0-x/"), None);
         assert!(host_is_loverslab("https://www.loverslab.com/x") && host_is_loverslab("https://files.loverslab.com/a.7z"));
         assert!(!host_is_loverslab("https://loverslab.com.evil.example/") && !host_is_loverslab("https://mega.nz/x"));
+        // the sign-in goes to LoversLab only: never with a file kept anywhere else
+        for other in ["https://mega.nz/file/x", "https://cdn.example.net/a.7z", "https://loverslab.com.evil.example/a.7z"] {
+            assert_eq!(cookie_for(other), None, "{other}");
+        }
         assert_eq!(name_from_url("https://files.example.net/monthly_2026_12/SomeBody%20SE%202.1.7z?expires=1"), "SomeBody SE 2.1.7z");
     }
 
@@ -836,6 +914,36 @@ mod tests {
         crate::accounts::write_secret(&f, &session_to_json(&s)).unwrap();
         #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600); }
         assert!(status()["cookies"].is_null(), "the page never gets a cookie");
+    }
+
+    #[test]
+    fn the_sign_in_is_checked_live() {
+        // red flag 18: LoversLab's own answer decides "signed in", never the saved file alone
+        assert_eq!(verdict(Ok((200, "https://www.loverslab.com/", SIGNED_IN_MULTI))), "ok");
+        assert_eq!(verdict(Ok((200, "https://www.loverslab.com/", SIGNED_OUT))), "out", "the cookies ran out: LoversLab shows a visitor's page");
+        assert_eq!(verdict(Ok((302, "https://www.loverslab.com/login/?ref=x", ""))), "out", "sent to the sign-in page");
+        assert!(verdict(Ok((503, "https://www.loverslab.com/", CLOUDFLARE))).starts_with("unsure: "), "Cloudflare's check: can't tell, and says so");
+        assert!(verdict(Ok((500, "https://www.loverslab.com/", "<p>oops</p>"))).starts_with("unsure: "));
+        assert!(verdict(Err("No connection to LoversLab. Is this PC online?")).contains("No connection"), "offline: can't tell, and says why");
+        // nothing kept: nothing claimed
+        let s = status();
+        if session().is_none() { assert_eq!(s["checked"], "", "{s}"); assert_eq!(s["signedIn"], false); }
+    }
+
+    #[test]
+    fn signing_out_deletes_the_sign_in() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("loverslab-session.json");
+        let s = Session { cookies: vec![("ips4_member_id".into(), "1".into()), ("ips4_login_key".into(), "k".into())], ..Default::default() };
+        crate::accounts::write_secret(&f, &session_to_json(&s)).unwrap();
+        // a half-written copy left by a crash goes too; other files stay
+        std::fs::write(t.path().join(".loverslab-session.json.123.tmp"), "{}").unwrap();
+        std::fs::write(t.path().join("nexus.json"), "{}").unwrap();
+        remove_session(&f);
+        assert!(!f.exists());
+        assert!(!t.path().join(".loverslab-session.json.123.tmp").exists());
+        assert!(t.path().join("nexus.json").exists());
+        remove_session(&f); // twice: nothing to do, no problem
     }
 
     #[test]

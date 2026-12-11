@@ -1832,13 +1832,25 @@ fn loverslab_card<'a>(a: &'a App, st: &Value) -> Column<'a, Msg> {
     let expired = site["expired"] == true;
     // signed in only through LoversLab's API for the Wabbajack engine (Hearth's own OAuth client)
     let engine = st["signedIn"] == true && !on;
-    let (tag_t, tag_k) = if on || engine { ("Signed in", Tag::Ok) } else if expired { ("Sign in again", Tag::Warn) } else { ("Not yet", Tag::Warn) };
+    // red flag 18: "Signed in" only once LoversLab itself said so; until then "Checking", and "Can't check" says why
+    let checked = s(&site["checked"]);
+    let (tag_t, tag_k) = if on && checked == "ok" { ("Signed in", Tag::Ok) } else if on && checked == "unsure" { ("Can't check", Tag::Warn) } else if on { ("Checking…", Tag::Dk) } else if engine { ("Signed in", Tag::Ok) } else if expired { ("Sign in again", Tag::Warn) } else { ("Not yet", Tag::Warn) };
     let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, "loverslab"), tb("LoversLab", 14.0, p.text), k::fill(), k::tag::<Msg>(&p, tag_t, tag_k)].spacing(8.0).align_y(iced::Center));
     if on {
         let who = s(&site["name"]);
         let how = if s(&site["how"]) == "browser" { "taken from Hearth Browser" } else { "signed in here" };
         r = r.push(k::para(p.muted, format!("Signed in{} ({how}). LoversLab files download by themselves: paste a file page's address in Add mods, and modlists fetch theirs. Only LoversLab's sign-in is kept, readable by you only.", if who.is_empty() { String::new() } else { format!(" as {who}") }), 12.0));
-        return r.push(crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut("loverslab"))));
+        let check = match checked.as_str() {
+            "ok" => format!("LoversLab said this sign-in works ({}).", hearth_ui::time::when((n(&site["checkedAt"]) / 1000) as i64)),
+            "unsure" => format!("Hearth couldn't check the sign-in with LoversLab just now: {}", s(&site["unsure"])),
+            _ if a.ll_checking => "Checking the sign-in with LoversLab…".to_string(),
+            _ => "The sign-in hasn't been checked with LoversLab yet.".to_string(),
+        };
+        let can_check = !a.ll_checking;
+        return r.push(k::mu(&p, check, 11.0)).push(row![
+            crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut("loverslab"))),
+            crate::nav::chip(&p, if a.ll_checking { "Checking…" } else { "Check again" }, Ch::Plain, Sz::Md, can_check.then_some(Msg::LlCheck))
+        ].spacing(8.0));
     }
     let words = if expired {
         "Your LoversLab sign-in ran out. Sign in again and its files download by themselves again."
