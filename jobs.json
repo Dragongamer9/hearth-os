@@ -329,6 +329,30 @@
    "do": "adb",
    "timeout": 120,
    "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1102501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "clim-log1",
+   "do": "app",
+   "timeout": 30,
+   "cmd": "cd /data/user/0/dev.hearthos.truck/files/logs 2>/dev/null || cd /data/data/dev.hearthos.truck/files/logs; ls -l; grep -h -i -E 'climate|carair' * | tail -n 250"
+  },
+  {
+   "id": "clim-recv1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo '--receivers for the key broadcast'; dumpsys activity broadcasts | grep -n -i -B4 -A10 'sendCarAirKey' | head -120; echo '--history'; dumpsys activity broadcasts history | grep -i -A8 'sendCarAirKey' | head -80"
+  },
+  {
+   "id": "clim-logcat1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "logcat -d -v time -t 20000 | grep -i -E 'carair|CAN_KEY|sendCarAirKey|BuickAir|AirKey|BuickClick|SysInforModule' | tail -n 250"
+  },
+  {
+   "id": "clim-pkg1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys package com.szchoiceway.canbus | grep -i -E 'versionName|targetSdk|sharedUser|receiver|Action:|permission' | head -80; echo '--procs'; pidof com.szchoiceway.canbus; ps -A | grep -i szchoice"
   }
  ]
 }
