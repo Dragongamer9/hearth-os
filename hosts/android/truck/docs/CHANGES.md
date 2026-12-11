@@ -26,6 +26,12 @@ Truck lets go of that Wi-Fi and starts the SIM again, and says so with a button.
 once through its own service (never GlocalMe's Start button, which turns Wi-Fi off). Both on; remembered as you leave
 them. (Needs testing on the truck.)
 
+OBD adapter and cloud SIM together (Settings › Internet, and Quick settings; off until you turn it on): Android's Wi-Fi
+goes off (the cloud SIM stops whenever the stereo is on Wi-Fi) and Hearth Truck joins your OBD adapter's Wi-Fi on its
+own link through Shizuku's root shell, so only the adapter's addresses go over Wi-Fi and everything else (music, maps)
+over the cloud SIM. Tried on the truck Dec 11: the adapter answered with the SIM up. Turning it off, or turning
+Android's Wi-Fi on, puts everything back as it was. (Needs testing in the app on the truck.)
+
 Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › Hearth Stream: pair with a code, Play or
 Wake), and PC Remote Play's My PCs › Your truck sends a PC here. Touch is the PC's mouse (tap, drag, hold to
 right-click, two fingers to scroll); ⋯ opens the menu.

@@ -194,12 +194,12 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
             val netNote by dev.hearthos.truck.data.Internet.note.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 val n = net
-                SwitchCard("wifi", "Cloud SIM with Wi-Fi", when {
-                    n == null -> "Looking…"
-                    netNote?.bad == true -> netNote!!.words.substringBefore(". ")
-                    n.working -> "Internet: ${n.way.words}" + (n.privateWifi?.let { " · OBD on $it" } ?: "")
-                    else -> "No internet now"
-                }, s.keepSimWithWifi, Modifier.weight(1f), if (n != null && !n.working || netNote?.bad == true) l.warn else null) { v -> set { copy(keepSimWithWifi = v) } }
+                val own by dev.hearthos.truck.data.OwnWifiLink.state.collectAsState()
+                SwitchCard("wifi", "OBD + cloud SIM together", when {
+                    !s.obdOwnLink -> if (n?.working == true) "Off · internet: ${n?.way?.words}" else "Off"
+                    own is dev.hearthos.truck.data.OwnWifiLink.State.Up -> "On · internet: " + (n?.way?.words ?: "…")
+                    else -> own.words.substringBefore(". ")
+                }, s.obdOwnLink, Modifier.weight(1f), if (s.obdOwnLink && own is dev.hearthos.truck.data.OwnWifiLink.State.Failed || n != null && !n.working || netNote?.bad == true) l.warn else null) { v -> set { copy(obdOwnLink = v) } }
                 SwitchCard("signal", "Back to the SIM when Wi-Fi drops", if (s.simBackOnWifiDrop) "On" else "Off", s.simBackOnWifiDrop, Modifier.weight(1f)) { v -> set { copy(simBackOnWifiDrop = v) } }
             }
             if (net?.working == false || netNote?.bad == true) {

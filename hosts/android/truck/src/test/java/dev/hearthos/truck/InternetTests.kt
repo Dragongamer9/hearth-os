@@ -102,4 +102,62 @@ class InternetTest {
         val old = TruckSettings.from(JSONObject().put("syncTemps", true))
         assertTrue(old.keepSimWithWifi); assertTrue(old.simBackOnWifiDrop); assertTrue(old.syncTemps)
     }
+
+    // the OBD adapter's Wi-Fi on Hearth Truck's own link (root): proven on his stereo Dec 11 16:23 CT
+    @Test fun ownLinkAddressing() {
+        val L = dev.hearthos.truck.data.OwnWifiLink
+        assertEquals("192.168.0.0/24" to "192.168.0.77/24", L.addressing("192.168.0.10:35000"))
+        assertEquals("192.168.0.0/24" to "192.168.0.77/24", L.addressing(""))
+        assertEquals("192.168.4.0/24" to "192.168.4.77/24", L.addressing("192.168.4.1:35000"))
+        assertEquals("192.168.0.0/24" to "192.168.0.78/24", L.addressing("192.168.0.77:35000"))
+    }
+
+    @Test fun ownLinkConfig() {
+        val L = dev.hearthos.truck.data.OwnWifiLink
+        val open = L.config("WiFi_OBDII", "")
+        assertTrue(open.contains(" ssid=576946695f4f42444949\n")) // "WiFi_OBDII" in hex
+        assertTrue(open.contains("key_mgmt=NONE"))
+        assertTrue(open.contains("ctrl_interface=${L.DIR}/ctrl"))
+        val wpa = L.config("V-LINK", "pa\"ss")
+        assertTrue(wpa.contains("key_mgmt=WPA-PSK"))
+        assertTrue(wpa.contains("psk=\"pa\\\"ss\""))
+    }
+
+    @Test fun ownLinkResults() {
+        val L = dev.hearthos.truck.data.OwnWifiLink
+        assertEquals(true to "", L.result("x\nRESULT ok\n"))
+        assertEquals(false to "couldn't join", L.result("RESULT fail couldn't join"))
+        assertNull(L.result("can't: Shizuku isn't running"))
+    }
+
+    @Test fun ownLinkUndoOrder() {
+        // our supplicant is killed before Android's Wi-Fi may come back (both register the same supplicant service)
+        val L = dev.hearthos.truck.data.OwnWifiLink
+        val back = L.stopScript("192.168.0.77/24", putWifiBack = true)
+        assertTrue(back.indexOf("kill") in 0 until back.indexOf("svc wifi enable"))
+        assertTrue(back.contains("wifi_scan_always_enabled"))
+        assertTrue(back.contains("ip rule del lookup ${L.TABLE} prio ${L.PRIO}"))
+        // when someone else turned Android's Wi-Fi on, it's left as they set it
+        assertFalse(L.stopScript("192.168.0.77/24", putWifiBack = false).contains("svc wifi enable"))
+    }
+
+    @Test fun ownLinkScriptsParse() {
+        val L = dev.hearthos.truck.data.OwnWifiLink
+        val start = L.startScript("WiFi_OBDII", "", "192.168.0.0/24", "192.168.0.77/24")
+        assertTrue(start.contains("select_network 0") && start.contains("reconnect"))
+        assertTrue(start.contains("ip rule add to 192.168.0.0/24 lookup ${L.TABLE} prio ${L.PRIO}"))
+        assertTrue(start.indexOf("wifi_on.old") < start.indexOf("svc wifi disable"))
+        // both scripts are valid shell (checked with sh -n where the test machine has it)
+        if (java.io.File("/bin/sh").exists()) for (script in listOf(start, L.stopScript("192.168.0.77/24", true))) {
+            val f = java.io.File.createTempFile("own", ".sh"); f.writeText(script)
+            val p = ProcessBuilder("/bin/sh", "-n", f.path).redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText()
+            assertEquals("sh -n: $out", 0, p.waitFor())
+        }
+    }
+
+    @Test fun ownLinkOffByDefaultAndRemembered() {
+        assertFalse(TruckSettings().obdOwnLink)
+        assertTrue(TruckSettings.from(JSONObject(TruckSettings(obdOwnLink = true).toJson().toString())).obdOwnLink)
+    }
 }

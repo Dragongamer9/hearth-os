@@ -218,10 +218,13 @@ class TruckApp : Application() {
         }
         // Settings › Internet: which way the internet goes, the cloud SIM kept going (the owner, Dec 11)
         dev.hearthos.truck.data.Internet.start(this, scope, { settings.value.value }, obd)
+        // the OBD adapter's Wi-Fi on Hearth Truck's own link (root), so the cloud SIM keeps running (Settings › Internet)
+        dev.hearthos.truck.data.OwnWifiLink.watch(this, scope, { settings.value.value }, obd)
         startGps()
         // The OBD-II adapter it was last paired with reconnects by itself.
         val addr = settings.value.value.obdAddress
         if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
+        else if (settings.value.value.obdOwnLink) Unit // OwnWifiLink joins the adapter and connects the OBD link itself
         else if (settings.value.value.obdWifi.isNotEmpty() || settings.value.value.obdSsid.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi, settings.value.value.obdSsid, settings.value.value.obdPass)
     }
 
