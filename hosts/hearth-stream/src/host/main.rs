@@ -1,0 +1,341 @@
+//! hearth-stream-host: one Hearth Stream session on this PC (docs/HEARTH-STREAM.md). Hearth Link starts it when one of
+//! your devices (or family, if this PC allows it) wants to play here, and stops it when the session ends. It listens
+//! only on this PC (127.0.0.1): Hearth Link's own encrypted connection is the only way in.
+//!
+//! `hearth-stream-host serve --port 47789 [--for NAME] [--screen NAME]`
+//! `hearth-stream-host check`  (what this PC can stream with, as JSON: Settings and CI read it)
+
+mod capture;
+mod encode;
+mod input;
+
+use gstreamer as gst;
+use gstreamer::prelude::*;
+use hearth_stream::media::{self, KIND_AUDIO, KIND_HELLO, KIND_VIDEO};
+use hearth_stream::proto::{self, Msg};
+use std::io::BufReader;
+use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn log(s: &str) {
+    eprintln!("hearth-stream-host: {s}");
+}
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("serve") => {
+            let port: u16 = arg(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(hearth_stream::BASE);
+            let who = arg(&args, "--for").unwrap_or_else(|| "a device".into());
+            let screen = arg(&args, "--screen").or_else(saved_screen);
+            let code = match serve(port, &who, screen.as_deref()) {
+                Ok(()) => 0,
+                Err(e) => {
+                    log(&e);
+                    1
+                }
+            };
+            std::process::exit(code);
+        }
+        Some("check") => {
+            let ok = gst::init().is_ok();
+            let present = |n: &str| ok && encode::has(n);
+            let codecs = encode::codecs(&present);
+            let enc: Vec<&str> = codecs.iter().filter_map(|c| encode::encoder_for(c, &present).map(|e| e.element)).collect();
+            let screen = capture::Capture::open(None).map(|c| c.info.name.clone());
+            println!(
+                "{}",
+                serde_json::json!({"gstreamer": ok, "codecs": codecs, "encoders": enc, "opus": present("opusenc"),
+                    "screen": screen.as_ref().ok(), "screenProblem": screen.as_ref().err(), "uinput": std::path::Path::new("/dev/uinput").exists()})
+            );
+        }
+        _ => {
+            eprintln!("hearth-stream-host serve --port PORT [--for NAME] [--screen NAME] | check");
+            std::process::exit(2);
+        }
+    }
+}
+
+/// The screen Settings › Remote play & desktop names for streaming (~/.config/hearth/stream.json "screen").
+fn saved_screen() -> Option<String> {
+    let home = std::env::var("HOME").ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(format!("{home}/.config/hearth/stream.json")).ok()?).ok()?;
+    v["screen"].as_str().filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// Where the player's datagrams come from (Hearth Link's socket on this PC): learned from its hello, kept current.
+#[derive(Default)]
+struct Peer(Mutex<Option<SocketAddr>>);
+
+fn listen_hellos(sock: UdpSocket, peer: Arc<Peer>, stop: Arc<AtomicBool>) {
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
+    let mut buf = [0u8; 2048];
+    while !stop.load(Ordering::Relaxed) {
+        if let Ok((n, from)) = sock.recv_from(&mut buf) {
+            if media::head(&buf[..n]).map(|h| h.kind == KIND_HELLO).unwrap_or(false) {
+                *peer.0.lock().unwrap() = Some(from);
+            }
+        }
+    }
+}
+
+fn send_all(sock: &UdpSocket, peer: &Peer, ds: &[Vec<u8>]) -> usize {
+    let Some(to) = *peer.0.lock().unwrap() else { return 0 };
+    let mut sent = 0;
+    for d in ds {
+        if sock.send_to(d, to).is_ok() {
+            sent += d.len();
+        }
+    }
+    sent
+}
+
+fn fail(ctl: &mut TcpStream, step: u8, why: &str) -> String {
+    let _ = proto::write_msg(ctl, &Msg::Fail { step, why: why.to_string() });
+    why.to_string()
+}
+
+fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
+    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("Couldn't open port {port} on this PC ({e})"))?;
+    let _ = listener.set_nonblocking(true);
+    let vsock = UdpSocket::bind(("127.0.0.1", port + hearth_stream::VIDEO_OFF)).map_err(|e| format!("Couldn't open the picture's port ({e})"))?;
+    let asock = UdpSocket::bind(("127.0.0.1", port + hearth_stream::AUDIO_OFF)).map_err(|e| format!("Couldn't open the sound's port ({e})"))?;
+    log(&format!("waiting for {who} on 127.0.0.1:{port}"));
+    // Only one player, and only for two minutes: an unused session ends by itself.
+    let until = Instant::now() + Duration::from_secs(120);
+    let mut ctl = loop {
+        match listener.accept() {
+            Ok((s, _)) => break s,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
+            Err(_) => return Err(format!("{who} never connected")),
+        }
+    };
+    drop(listener);
+    let _ = ctl.set_nonblocking(false);
+    let _ = ctl.set_nodelay(true);
+    let _ = ctl.set_read_timeout(Some(Duration::from_secs(20)));
+    let mut reader = BufReader::new(ctl.try_clone().map_err(|e| e.to_string())?);
+    let hello = loop {
+        match proto::read_msg(&mut reader) {
+            Ok(Some(m @ Msg::Hello { .. })) => break m,
+            Ok(_) => continue,
+            Err(e) => return Err(format!("{who} didn't say hello ({e})")),
+        }
+    };
+    let Msg::Hello { v, name, width, height, fps, kbps, codecs, channels } = hello else { unreachable!() };
+    log(&format!("{name}: wants {width}x{height} at {fps} fps, {kbps} kbps, {codecs:?}"));
+    if v != proto::VERSION {
+        return Err(fail(&mut ctl, 3, &format!("This PC's Hearth Stream speaks version {} and {name}'s speaks {v}: update both in the Hearth Store", proto::VERSION)));
+    }
+    gst::init().map_err(|e| fail(&mut ctl, 3, &format!("GStreamer couldn't start on this PC ({e})")))?;
+    let present = |n: &str| encode::has(n);
+    let ours = encode::codecs(&present);
+    let codec = proto::pick_codec(&codecs, &ours);
+    if codec.is_empty() {
+        return Err(fail(&mut ctl, 4, &format!("This PC can't make a picture {name} can show (this PC: {}; {name}: {})", ours.join(", "), codecs.join(", "))));
+    }
+    let enc = encode::encoder_for(&codec, &present).ok_or_else(|| fail(&mut ctl, 4, "No encoder"))?;
+    // The screen: its first picture tells its size and form.
+    let mut cap = capture::Capture::open(screen).map_err(|e| fail(&mut ctl, 4, &e))?;
+    let (shape, first) = cap.grab().map_err(|e| fail(&mut ctl, 4, &e))?;
+    let fps = fps.clamp(10, 240);
+    let (w, h) = fit(shape.w, shape.h, width, height);
+    let kbps_max = kbps.clamp(1000, 150_000);
+    let desc = encode::video_desc(&enc, shape.format, shape.w, shape.h, w, h, fps, shape.flipped, &present);
+    log(&format!("picture: {} {}x{} → {w}x{h}, {}", cap.info.name, shape.w, shape.h, enc.element));
+    let video = encode::video(&desc, enc.kind, kbps_max, fps).map_err(|e| fail(&mut ctl, 4, &e))?;
+    // The sound (a PC with no sound still streams its picture).
+    let audio = if encode::has("opusenc") {
+        match encode::audio(&encode::audio_desc(encode::default_monitor().as_deref(), channels)) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                log(&e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+    proto::write_msg(&mut ctl, &Msg::Ready { codec: codec.clone(), width: w, height: h, fps, kbps: kbps_max, screen: cap.info.name.clone(), encoder: enc.element.into() })
+        .map_err(|e| e.to_string())?;
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let vpeer = Arc::new(Peer::default());
+    let apeer = Arc::new(Peer::default());
+    {
+        let (s, p, st) = (vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone());
+        std::thread::spawn(move || listen_hellos(s, p, st));
+        let (s, p, st) = (asock.try_clone().map_err(|e| e.to_string())?, apeer.clone(), stop.clone());
+        std::thread::spawn(move || listen_hellos(s, p, st));
+    }
+    // The screen, fps times a second, into the encoder.
+    {
+        let (src, stop) = (video.src.clone(), stop.clone());
+        std::thread::Builder::new().name("capture".into()).spawn(move || {
+            let step = Duration::from_secs_f64(1.0 / fps as f64);
+            let mut next = Instant::now();
+            let mut px = Some(first);
+            let mut fails = 0u32;
+            while !stop.load(Ordering::Relaxed) {
+                let frame = match px.take() {
+                    Some(p) => Ok(p),
+                    None => cap.grab().map(|(_, p)| p),
+                };
+                match frame {
+                    Ok(p) => {
+                        fails = 0;
+                        if src.push_buffer(gst::Buffer::from_mut_slice(p)).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        fails += 1;
+                        if fails == 1 || fails % 100 == 0 {
+                            log(&e);
+                        }
+                        if fails > 300 {
+                            break;
+                        }
+                    }
+                }
+                next += step;
+                let now = Instant::now();
+                if next > now {
+                    std::thread::sleep(next - now);
+                } else {
+                    next = now;
+                }
+            }
+            let _ = src.end_of_stream();
+        }).map_err(|e| e.to_string())?;
+    }
+    // Encoded pictures out, as datagrams.
+    let sent_bytes = Arc::new(AtomicU32::new(0));
+    {
+        let (sink, sock, peer, stop, sent) = (video.sink.clone(), vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone(), sent_bytes.clone());
+        std::thread::Builder::new().name("video-out".into()).spawn(move || {
+            let mut n = 0u32;
+            while !stop.load(Ordering::Relaxed) {
+                let Ok(sample) = sink.pull_sample() else { break };
+                let Some(buf) = sample.buffer() else { continue };
+                let Ok(map) = buf.map_readable() else { continue };
+                let key = !buf.flags().contains(gst::BufferFlags::DELTA_UNIT);
+                let pts = buf.pts().map(|t| t.useconds()).unwrap_or(0);
+                n = n.wrapping_add(1);
+                let ds = media::packetize(&map, KIND_VIDEO, if key { media::FLAG_KEY } else { 0 }, n, pts, 20);
+                sent.fetch_add(send_all(&sock, &peer, &ds) as u32, Ordering::Relaxed);
+            }
+        }).map_err(|e| e.to_string())?;
+    }
+    if let Some(a) = &audio {
+        let (sink, sock, peer, stop) = (a.sink.clone(), asock.try_clone().map_err(|e| e.to_string())?, apeer.clone(), stop.clone());
+        std::thread::Builder::new().name("audio-out".into()).spawn(move || {
+            let mut n = 0u32;
+            while !stop.load(Ordering::Relaxed) {
+                let Ok(sample) = sink.pull_sample() else { break };
+                let Some(buf) = sample.buffer() else { continue };
+                let Ok(map) = buf.map_readable() else { continue };
+                n = n.wrapping_add(1);
+                let pts = buf.pts().map(|t| t.useconds()).unwrap_or(0);
+                send_all(&sock, &peer, &media::packetize(&map, KIND_AUDIO, 0, n, pts, 0));
+            }
+        }).map_err(|e| e.to_string())?;
+    }
+    log(&format!("{name}: streaming"));
+
+    // The control stream until the player leaves.
+    let _ = ctl.set_read_timeout(Some(Duration::from_secs(15)));
+    let mut inp = input::Input::default();
+    let mut said_input = false;
+    let mut kbps_now = kbps_max;
+    let mut clean_since = Instant::now();
+    let mut last_key = Instant::now() - Duration::from_secs(10);
+    let end = loop {
+        let m = match proto::read_msg(&mut reader) {
+            Ok(Some(m)) => m,
+            Ok(None) => continue,
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => break format!("{name} stopped answering"),
+            Err(_) => break format!("{name} left"),
+        };
+        match m {
+            Msg::Bye => break format!("{name} ended it"),
+            Msg::Keyframe => {
+                // At most twice a second (a burst of losses asks many times).
+                if last_key.elapsed() > Duration::from_millis(500) {
+                    encode::force_key(&video.sink);
+                    last_key = Instant::now();
+                }
+            }
+            Msg::Ping { t } => {
+                let _ = proto::write_msg(&mut ctl, &Msg::Pong { t });
+            }
+            Msg::Stats { lost, .. } => {
+                // Losing pictures: a fifth less. A clean half minute: a tenth more, up to what the player asked for.
+                let next = if lost > 0 {
+                    clean_since = Instant::now();
+                    (kbps_now * 4 / 5).max(2000)
+                } else if clean_since.elapsed() > Duration::from_secs(30) {
+                    clean_since = Instant::now();
+                    (kbps_now * 11 / 10).min(kbps_max)
+                } else {
+                    kbps_now
+                };
+                if next != kbps_now {
+                    kbps_now = next;
+                    encode::set_kbps(&video.enc, kbps_now);
+                    let _ = proto::write_msg(&mut ctl, &Msg::Bitrate { kbps: kbps_now });
+                }
+            }
+            Msg::Key { code, down } => inp.key(code, down),
+            Msg::Text { s } => inp.text(&s),
+            Msg::Move { dx, dy } => inp.moved(dx, dy),
+            Msg::At { x, y, w, h } => inp.at(x, y, w, h),
+            Msg::Button { b, down } => inp.button(b, down),
+            Msg::Scroll { v } => inp.scroll(v),
+            Msg::Pad { buttons, lt, rt, lx, ly, rx, ry } => inp.pad(buttons, lt, rt, lx, ly, rx, ry),
+            _ => {}
+        }
+        if !said_input {
+            if let Some(p) = &inp.problem {
+                said_input = true;
+                let _ = proto::write_msg(&mut ctl, &Msg::Fail { step: 6, why: p.clone() });
+            }
+        }
+    };
+    log(&end);
+    stop.store(true, Ordering::Relaxed);
+    let _ = video.pipeline.set_state(gst::State::Null);
+    if let Some(a) = audio {
+        let _ = a.pipeline.set_state(gst::State::Null);
+    }
+    Ok(())
+}
+
+/// The stream's size: the screen's, made smaller to fit what the player asked for (never bigger, keeping its shape,
+/// even numbers for the encoder).
+pub fn fit(sw: u32, sh: u32, want_w: u32, want_h: u32) -> (u32, u32) {
+    let (ww, wh) = (want_w.max(320), want_h.max(240));
+    let s = (ww as f64 / sw.max(1) as f64).min(wh as f64 / sh.max(1) as f64).min(1.0);
+    let even = |v: f64| ((v.round() as u32) & !1).max(2);
+    (even(sw as f64 * s), even(sh as f64 * s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_picture_fits_what_the_player_asked_for() {
+        assert_eq!(fit(2560, 1440, 1920, 1080), (1920, 1080));
+        assert_eq!(fit(1920, 1080, 3840, 2160), (1920, 1080));
+        assert_eq!(fit(2560, 1600, 1280, 800), (1280, 800));
+        assert_eq!(fit(3440, 1440, 1920, 1080), (1920, 804));
+        assert_eq!(fit(1366, 768, 1280, 720), (1280, 720));
+    }
+}

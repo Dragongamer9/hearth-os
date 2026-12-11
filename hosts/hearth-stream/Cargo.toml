@@ -1,0 +1,47 @@
+# Hearth Stream (docs/HEARTH-STREAM.md): Hearth's own game streaming, in place of Sunshine and Moonlight. Written from
+# scratch (no Sunshine or Moonlight code). The library is the protocol (control messages, the picture and sound cut into
+# datagrams with forward error correction, keys); PC Remote Play uses it to play. The `host` feature adds the host
+# program, hearth-stream-host, that Hearth Link starts for one session on the PC being played (screen capture from
+# labwc, GStreamer's graphics-card encoders, sound, virtual controller/mouse/keyboard). Its own workspace. Built and
+# tested only in GitHub Actions (.github/workflows/hearth-stream.yml). Its version is the owner's.
+[package]
+name = "hearth-stream"
+version = "0.0.0"
+edition = "2021"
+description = "Hearth Stream: Hearth's own game streaming"
+license = "MIT"
+publish = false
+
+[lib]
+name = "hearth_stream"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-stream-host"
+path = "src/host/main.rs"
+required-features = ["host"]
+
+[features]
+default = []
+host = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:wayland-client", "dep:wayland-protocols-wlr", "dep:evdev", "dep:libc"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reed-solomon-erasure = "6"
+gstreamer = { version = "0.24", optional = true }
+gstreamer-app = { version = "0.24", optional = true }
+gstreamer-video = { version = "0.24", optional = true }
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols-wlr = { version = "0.3", features = ["client"], optional = true }
+evdev = { version = "0.13", optional = true }
+libc = { version = "0.2", optional = true }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
