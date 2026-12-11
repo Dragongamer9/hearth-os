@@ -566,6 +566,12 @@
    "do": "adb",
    "timeout": 30,
    "cmd": "grep -o -E '\"(obdSsid|obdWifi|obdAddress)\":\"[^\"]*\"' /data/data/dev.hearthos.truck/files/settings.json /data/user/0/dev.hearthos.truck/files/settings.json 2>&1 | head; dumpsys wifi | grep -E '^ *(SSID|mWifiInfo|mLastNetworkCapabilities)' | head -10 | cut -c1-300"
+  },
+  {
+   "id": "oem1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "pm list packages -f | grep -i -E 'szchoiceway|choiceway|zxw|original|oem|yuanche|factory|avin|carinfo|lvds|camera' ; echo '--launchable'; cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -E 'packageName=|name=' | grep -i -E 'szchoiceway|choiceway|zxw|original|oem|yuanche|factory|avin|carinfo' | sort -u | head -60; echo '--labels'; for p in $(pm list packages | sed 's/package://' | grep -i -E 'szchoiceway|choiceway|zxw'); do echo \"$p: $(dumpsys package $p | grep -m1 -E 'versionName')\"; done; echo done"
   }
  ]
 }
