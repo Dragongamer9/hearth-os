@@ -105,6 +105,25 @@ SetPage {
                         onActivated: { Quickshell.execDetached(["wl-copy", modelData.url]); page.say("Copied ✓"); }
                     }
                 }
+                // Its secure address on the Hearth network (Vaultwarden: Bitwarden's apps need https), as it is now:
+                // hearth-server-apps asks Hearth Link and the address itself each time (docs/TAILSCALE-MOVE.md).
+                SetRow {
+                    visible: !!card.a.https
+                    icon: "lock"; title: "Secure address on the Hearth network"
+                    sub: !card.a.https ? "" : card.a.https.state === "ready"
+                         ? card.a.https.url + (card.a.https.trusted === false ? " · this PC doesn't trust your Hearth certificate authority yet: Settings › Hearth network" : " · for the Bitwarden apps on your devices that trust your Hearth certificate authority")
+                         : card.a.https.why
+                    chip: !card.a.https ? "" : card.a.https.state === "ready" ? "Ready" : card.a.https.state === "off" ? "Off" : "Not yet"
+                    chipKind: card.a.https && card.a.https.state === "ready" ? "ok" : "off"
+                    value: !card.a.https ? "" : card.a.https.state === "ready" ? "Copy" : card.a.https.fix === "network" ? "Open Hearth network" : card.a.https.fix === "renew" ? "Try again" : ""
+                    onActivated: {
+                        const h = card.a.https;
+                        if (!h) return;
+                        if (h.state === "ready") { Quickshell.execDetached(["wl-copy", h.url]); page.say("Copied ✓"); }
+                        else if (h.fix === "network") SettingsNav.openPage("hearth-network");
+                        else if (h.fix === "renew") page.act(["https-renew", card.a.id]);
+                    }
+                }
                 SetSwitch {
                     visible: card.a.eula !== null
                     icon: "doc"; title: "I accept Minecraft's EULA"

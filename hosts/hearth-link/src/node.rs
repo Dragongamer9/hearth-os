@@ -187,6 +187,7 @@ impl Node {
         self.tailnet_start();
         self.net_boot();
         self.exit_boot();
+        self.cert_boot();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
         // Hearth's polkit rule lets it run without a prompt). Over the internet nothing needs opening: hole
         // punching starts from both sides.

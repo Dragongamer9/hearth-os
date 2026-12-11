@@ -908,6 +908,38 @@ fn cap(c: &str) -> String {
     }
 }
 
+/// The secure address row: Copy when it's ready; otherwise why, with what fixes it (turn the Hearth network on, or
+/// make this PC's certificate again), or nothing to press when it only waits for the app to start.
+fn https_row<'a>(p: &Pal, id: &str, h: &Value) -> E<'a, Msg> {
+    let state = s(h, "state");
+    let url = s(h, "url");
+    let sub = if state == "ready" {
+        if h.get("trusted").and_then(Value::as_bool) == Some(false) {
+            format!("{url} · this PC doesn't trust your Hearth certificate authority yet: Settings › Hearth network")
+        } else {
+            format!("{url} · for the Bitwarden apps on your devices that trust your Hearth certificate authority")
+        }
+    } else {
+        s(h, "why")
+    };
+    let (chip, k) = match state.as_str() {
+        "ready" => ("Ready", Ck::Ok),
+        "off" => ("Off", Ck::Off),
+        _ => ("Not yet", Ck::Off),
+    };
+    let row = r("lock", "Secure address on the Hearth network").sub(sub).chip(chip, k);
+    let row = if state == "ready" {
+        row.value("Copy").on(Msg::Copy(url))
+    } else {
+        match s(h, "fix").as_str() {
+            "network" => row.value("Open Hearth network").on(Msg::Go("hearth-network")),
+            "renew" => row.value("Try again").on(act_v(H::Apps, vec!["https-renew".into(), id.to_string()]).ok("This PC's certificate is ready ✓").secs(120).msg()),
+            _ => row,
+        }
+    };
+    row.el(p)
+}
+
 fn app_card<'a>(p: &Pal, st: &St, a: &Value) -> Vec<E<'a, Msg>> {
     let id = s(a, "id");
     let name = s(a, "name");
@@ -926,6 +958,11 @@ fn app_card<'a>(p: &Pal, st: &St, a: &Value) -> Vec<E<'a, Msg>> {
     let mut inner = Vec::new();
     for ad in arr(a, "addresses") {
         inner.push(r("link", s(ad, "where")).sub(s(ad, "url")).value("Copy").on(Msg::Copy(s(ad, "url"))).el(p));
+    }
+    // Its secure address on the Hearth network (Vaultwarden: Bitwarden's apps need https), as it is now:
+    // hearth-server-apps asks Hearth Link and the address itself each time (docs/TAILSCALE-MOVE.md).
+    if let Some(h) = a.get("https").filter(|h| h.is_object()) {
+        inner.push(https_row(p, &id, h));
     }
     if has(a, "eula") {
         let e = at(a, "eula") == &Value::Bool(true);
