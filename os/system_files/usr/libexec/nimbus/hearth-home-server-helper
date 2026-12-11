@@ -1741,8 +1741,27 @@ def repo_of(job):
     if t['kind'] == 'drive':
         return t['path']
     if t['kind'] == 'hearth':
-        return 'rest:http://%s:%d/%s/' % (t['peer'], RECEIVE_PORT, t['user'])
+        return 'rest:http://%s:%d/%s/' % (peer_address(t['peer']), RECEIVE_PORT, t['user'])
     return 'rclone:%s:%s' % (t['remote'], t['path'])
+
+
+def peer_address(peer, resolve=None):
+    """Where a backup's home server is reached: its Hearth network name (<pc>.hearth) when that answers, else the name
+    saved with the backup (its Tailscale name or address, from before the Hearth network). The saved setting itself
+    never changes (docs/TAILSCALE-MOVE.md, red flag 9)."""
+    import socket
+    resolve = resolve or socket.gethostbyname
+    p = str(peer or '')
+    if re.fullmatch(r'\d{1,3}(\.\d{1,3}){3}', p) and not p.startswith('100.'):
+        return p
+    short = p.rstrip('.').split('.')[0].lower()
+    if short and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', short) and not p.startswith('100.'):
+        try:
+            if resolve(short + '.hearth').startswith('10.77.'):
+                return short + '.hearth'
+        except (OSError, UnicodeError):
+            pass
+    return p
 
 
 def restic(job, args, timeout=6 * 3600):

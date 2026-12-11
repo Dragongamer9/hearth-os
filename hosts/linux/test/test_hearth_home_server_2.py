@@ -392,6 +392,17 @@ class Receive(Stage2):
         self.assertIn('--addr 10.77.218.148:8095', open(hh.RECEIVE_DROPIN).read())
 
 
+    def test_backups_go_to_the_hearth_name_when_it_answers(self):
+        def res(name):
+            if name == 'chris-hearth.hearth':
+                return '10.77.218.148'
+            raise OSError('no')
+        self.assertEqual(hh.peer_address('chris-hearth.tail0e2082.ts.net', res), 'chris-hearth.hearth')
+        self.assertEqual(hh.peer_address('chris-hearth', res), 'chris-hearth.hearth')
+        self.assertEqual(hh.peer_address('dad-hearth', res), 'dad-hearth', 'not on the Hearth network: the saved name')
+        self.assertEqual(hh.peer_address('100.84.12.7', res), '100.84.12.7')
+
+
 # ---------------------------------------------------------------------------------------------------- alerts
 
 class Alerts(Stage2):
