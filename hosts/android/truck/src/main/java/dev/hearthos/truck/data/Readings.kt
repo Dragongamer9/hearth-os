@@ -6,7 +6,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Where a reading came from. */
-enum class Source(val words: String) { None("Not read yet"), CanBox("CAN box"), Obd("OBD-II adapter"), Gps("GPS") }
+enum class Source(val words: String) { None("Not read yet"), CanBox("CAN box"), Obd("OBD-II adapter"), Gps("GPS"),
+    /** Heard on the truck's CAN bus at the OBD port (the adapter listening), decoded with opendbc's GM file. */
+    CanSniff("CAN bus (OBD port)"),
+    /** A USB CAN adapter (slcan) on the CAN wires behind the stereo: no OBD port needed. */
+    UsbCan("USB CAN adapter") }
 
 enum class Wheel(val words: String) { FrontLeft("Front left"), FrontRight("Front right"), RearLeft("Rear left"), RearRight("Rear right") }
 enum class Door(val words: String) { FrontLeft("Front left door"), FrontRight("Front right door"), RearLeft("Rear left door"), RearRight("Rear right door") }
@@ -82,6 +86,24 @@ data class Readings(
     val climate: Climate? = null,
     /** The rear parking sensors while backing up: how close each of the four sees something (0 nothing … 7 closest). */
     val parkRear: List<Int>? = null,
+    /** The steering wheel's angle (degrees, left negative as GM sends it); heard on the CAN bus. */
+    val steeringDeg: Double? = null,
+    val brakePressed: Boolean? = null,
+    /** The accelerator pedal (%). */
+    val pedalPct: Double? = null,
+    /** Each wheel's own speed (mph). */
+    val wheelMph: Map<Wheel, Double> = emptyMap(),
+    val driverBelt: Boolean? = null,
+    val passengerBelt: Boolean? = null,
+    val highBeams: Boolean? = null,
+    val cruiseOn: Boolean? = null,
+    val cruiseSetMph: Double? = null,
+    /** "Off", "Accessory", "Run", "Crank Request" (the body computer's power mode). */
+    val powerMode: String? = null,
+    /** Sideways pull (g). */
+    val lateralG: Double? = null,
+    /** The transmission's gear number (1–6 on the 6L90), from GM's own reading. */
+    val gearNumber: Int? = null,
     /** Where each reading came from (by name), for Find truck data. */
     val from: Map<String, Source> = emptyMap(),
     /** When anything last came in (ms since 1970), 0 for never. */

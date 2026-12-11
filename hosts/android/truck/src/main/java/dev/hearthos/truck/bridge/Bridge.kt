@@ -157,13 +157,15 @@ object Bridge {
         }.getOrElse { "couldn't run through Shizuku: ${it.message}" }
     }
 
-    /** One job: { "id", "do": app|adb|screen|picture|tap|hold|swipe|press|type|key|open|wait, … }. */
+    /** One job: { "id", "do": app|adb|can|screen|picture|tap|hold|swipe|press|type|key|open|wait, … }. */
     fun job(context: Context, j: JSONObject): String {
         val screen = ScreenService.running
         fun needScreen(): String? = if (screen == null) "can't: screen control is off (Settings › Bridge › Turn on screen control)" else null
         return when (j.optString("do")) {
             "app" -> run(arrayOf("sh", "-c", j.optString("cmd")), j.optLong("timeout", 30))
             "adb" -> adb(j.optString("cmd"), j.optLong("timeout", 30))
+            // what Hearth Truck has heard on the CAN bus at the OBD port (read only: it waits and reports, sends nothing)
+            "can" -> dev.hearthos.truck.data.CanBus.bridgeReport((context.applicationContext as? dev.hearthos.truck.TruckApp)?.obd?.linked == true, j.optLong("seconds", 20))
             // a whole file (any size, up to 30 MB packed) sent to Claude: packed with gzip and written as base64; the
             // loop sends it in pieces that each arrive on their own ("path", "gzip": false to send it as it is)
             "file" -> {

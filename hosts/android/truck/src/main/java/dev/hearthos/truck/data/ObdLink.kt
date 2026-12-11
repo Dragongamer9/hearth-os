@@ -158,16 +158,18 @@ class ObdLink(private val scope: CoroutineScope) {
                 link = Triple(input, output, c)
                 for (cmd in Obd.INIT) ask(input, output, cmd)
                 _state.value = LinkState.Reading(name)
-                var gmTransWorks = true
+                identify(input, output)
+                var round = 0
                 while (isActive) {
                     for ((cmd, what) in Obd.POLL) {
                         val v = Obd.bytes(ask(input, output, cmd))?.let { Obd.value(cmd, it) } ?: continue
                         put(what, v)
                     }
-                    if (gmTransWorks) {
-                        val v = Obd.bytes(ask(input, output, Obd.GM_TRANS))?.let { Obd.value(Obd.GM_TRANS, it) }
-                        if (v == null) gmTransWorks = false else put("trans", v)
-                    }
+                    if (round == 0) protocolCheck(input, output)
+                    gmRound(input, output)
+                    extrasRound(input, output, round)
+                    if (canListen()) sniffRound(input, output, round)
+                    round++
                     delay(250)
                 }
             } catch (e: Exception) {
@@ -195,6 +197,7 @@ class ObdLink(private val scope: CoroutineScope) {
             "runtime" -> TruckData.put(Source.Obd, { copy(runMinutes = v) }, listOf("runtime"))
             "sincecleared" -> TruckData.put(Source.Obd, { copy(milesSinceCleared = v) }, listOf("sincecleared"))
             "withlight" -> TruckData.put(Source.Obd, { copy(milesWithLight = v) }, listOf("withlight"))
+            "gearnum" -> TruckData.put(Source.Obd, { copy(gearNumber = v.toInt()) }, listOf("gearnum"))
         }
     }
 
@@ -229,10 +232,12 @@ class ObdLink(private val scope: CoroutineScope) {
     /** Clears the codes and turns the check engine light off (mode 04); false when there's no link. */
     fun clearCodes(): Boolean {
         val (i, o, _) = link ?: return false
-        return ask(i, o, "04").contains("44")
+        return ask(i, o, "04", ownerClear = true).contains("44")
     }
 
-    private fun ask(input: InputStream, output: OutputStream, command: String): String {
+    private fun ask(input: InputStream, output: OutputStream, command: String, ownerClear: Boolean = false): String {
+        // RED FLAG: only reads ever reach the truck (Elm.refuse lists what may be sent).
+        Elm.refuse(command, ownerClear)?.let { why -> TruckLog.log("obd: refused to send $command: $why"); return "" }
         synchronized(this) {
             output.write("$command\r".toByteArray())
             output.flush()
@@ -249,6 +254,143 @@ class ObdLink(private val scope: CoroutineScope) {
         }
     }
 
+    // ---- Reading everything: the truck's own list of readings, GM's, and the CAN bus itself ----
+
+    /** Standard readings the truck says it has (from 01 00, 01 20 …), beyond the ones asked every round. */
+    @Volatile private var supported: Set<Int> = emptySet()
+    /** GM readings that didn't answer (tried twice), so they aren't asked again on this link. */
+    private val gmDead = HashMap<String, Int>()
+    @Volatile private var onCan11 = false
+    @Volatile private var stn = false
+
+    private fun identify(input: InputStream, output: OutputStream) {
+        val ati = ask(input, output, "ATI").lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && it != "?" }.orEmpty()
+        val sti = ask(input, output, "STI").lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        stn = Elm.isStn(sti)
+        val adapter = if (stn) sti else ati
+        val got = HashSet<Int>()
+        var base = 0
+        while (base <= 0xA0) {
+            val s = Pids.supported(Obd.bytes(ask(input, output, "01%02X".format(base))))
+            if (s.isEmpty()) break
+            got += s
+            if ((base + 0x20) !in s) break
+            base += 0x20
+        }
+        supported = got
+        CanBus.status.value = CanBus.status.value.copy(adapter = adapter, state = "Asking the truck what it has")
+        TruckLog.log("obd: adapter $adapter; the truck has ${got.size} standard readings (${got.sorted().joinToString(",") { "%02X".format(it) }})")
+    }
+
+    private fun protocolCheck(input: InputStream, output: OutputStream) {
+        val dpn = ask(input, output, "ATDPN").uppercase().lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        onCan11 = dpn.endsWith("6")
+        val words = when (dpn.removePrefix("A")) {
+            "6" -> "ISO 15765-4 CAN (11-bit, 500k)"; "7" -> "ISO 15765-4 CAN (29-bit, 500k)"
+            "8" -> "ISO 15765-4 CAN (11-bit, 250k)"; "9" -> "ISO 15765-4 CAN (29-bit, 250k)"
+            "" -> "not known"; else -> "protocol $dpn (not CAN)"
+        }
+        CanBus.status.value = CanBus.status.value.copy(protocol = words, state = if (onCan11) "Listening" else "Can't listen: the truck answered on $words")
+        TruckLog.log("obd: protocol $words${if (onCan11) "; listening to the CAN bus between readings" else ""}")
+    }
+
+    private fun canListen() = onCan11 && CanBus.status.value.canListen
+
+    private fun gmRound(input: InputStream, output: OutputStream) {
+        for (p in Pids.GM) {
+            if ((gmDead[p.command] ?: 0) >= 2) continue
+            val v = Pids.decode(p, Obd.bytes(ask(input, output, p.command)))
+            if (v == null) {
+                val n = (gmDead[p.command] ?: 0) + 1
+                gmDead[p.command] = n
+                if (n == 2) TruckLog.log("obd: GM reading ${p.command} (${p.words}) didn't answer; not asking again")
+                continue
+            }
+            gmDead[p.command] = 0
+            put(p.key, v)
+            CanBus.pids.value = CanBus.pids.value + (p.command to GmCan.Value(p.command, p.words, v, fmt(v), p.unit))
+        }
+    }
+
+    /** Three more of the truck's own standard readings each round, in turn (the page lists them all). */
+    private fun extrasRound(input: InputStream, output: OutputStream, round: Int) {
+        val asked = Obd.POLL.map { it.first }.toSet()
+        val list = Pids.STANDARD.filter { it.command !in asked && it.command.substring(2).toInt(16) in supported }
+        if (list.isEmpty()) return
+        for (k in 0 until minOf(3, list.size)) {
+            val p = list[(round * 3 + k) % list.size]
+            val v = Pids.decode(p, Obd.bytes(ask(input, output, p.command))) ?: continue
+            CanBus.pids.value = CanBus.pids.value + (p.command to GmCan.Value(p.command, p.words, v, fmt(v), p.unit))
+        }
+    }
+
+    private fun fmt(v: Double) = if (v == Math.floor(v) && Math.abs(v) < 1e9) v.toLong().toString() else "%.1f".format(v)
+
+    /**
+     * Listens to the CAN bus for a moment (the adapter's monitor: AT MA / STMA, silent, nothing sent on the bus).
+     * The whole bus is far faster than a Wi-Fi ELM can pass on, so it listens to a few ids at a time in turn
+     * (Elm.plan), and every 20th round to everything for a moment to find ids it hasn't heard yet.
+     */
+    private fun sniffRound(input: InputStream, output: OutputStream, round: Int) {
+        synchronized(this) {
+            for (c in listOf("ATH1", "ATS1", "ATCAF0", "ATCSM1")) ask(input, output, c)
+            val known = CanBus.frames.value.keys.toList()
+            var st = CanBus.status.value
+            val census = known.isEmpty() || round % 20 == 0
+            val windows: List<Pair<List<Int>, Long>> = when {
+                census -> listOf(emptyList<Int>() to 700L)
+                stn -> listOf(Elm.plan(known, round, 8) to 900L)
+                else -> Elm.plan(known, round).map { listOf(it) to 250L }
+            }
+            for ((ids, ms) in windows) {
+                if (stn) {
+                    ask(input, output, "STFAC")
+                    ids.forEach { ask(input, output, "STFAP%03X,7FF".format(it)) }
+                } else {
+                    if (ids.isEmpty()) { ask(input, output, "ATCRA"); ask(input, output, "ATAR") } else ask(input, output, "ATCRA%03X".format(ids[0]))
+                }
+                st = st.copy(sampling = if (ids.isEmpty()) "everything (finding ids)" else ids.joinToString(", ") { "%03X".format(it) } + " (${ids.size} of ${known.size} ids)")
+                CanBus.status.value = st
+                val w = Elm.window(monitor(input, output, if (stn) "STMA" else "ATMA", ms))
+                if (w.unknown && w.frames.isEmpty()) {
+                    st = st.copy(canListen = false, state = "This adapter can't listen to the bus (it doesn't know AT MA)")
+                    TruckLog.log("obd: the adapter doesn't know AT MA: can't listen to the CAN bus with it")
+                    break
+                }
+                CanBus.heard(w.frames, ms)
+                st = st.copy(windows = st.windows + 1, frames = st.frames + w.frames.size, bufferFulls = st.bufferFulls + w.bufferFull, canErrors = st.canErrors + w.canErrors, state = "Listening")
+                CanBus.status.value = st
+            }
+            if (stn) ask(input, output, "STFAC")
+            for (c in listOf("ATCRA", "ATAR", "ATCAF1", "ATS0", "ATH0")) ask(input, output, c)
+            if (census) TruckLog.log("can bus: ${CanBus.frames.value.size} ids heard (${CanBus.frames.value.keys.sorted().joinToString(" ") { "%03X".format(it) }}); buffer full ${st.bufferFulls}×")
+        }
+    }
+
+    /** Monitor for `ms`, then stop it (any character stops an ELM) and wait for its prompt; all it said. */
+    private fun monitor(input: InputStream, output: OutputStream, command: String, ms: Long): String {
+        Elm.refuse(command)?.let { return "" }
+        val sb = StringBuilder()
+        output.write("$command\r".toByteArray()); output.flush()
+        val until = System.currentTimeMillis() + ms
+        val buf = ByteArray(1024)
+        while (System.currentTimeMillis() < until && sb.length < 200_000) {
+            if (input.available() > 0) { val n = input.read(buf); if (n > 0) sb.append(String(buf, 0, n, Charsets.ISO_8859_1)) } else Thread.sleep(5)
+        }
+        output.write("\r".toByteArray()); output.flush()
+        val stopBy = System.currentTimeMillis() + 1500
+        while (System.currentTimeMillis() < stopBy) {
+            if (input.available() > 0) {
+                val n = input.read(buf)
+                if (n > 0) { val t = String(buf, 0, n, Charsets.ISO_8859_1); sb.append(t); if (t.contains('>')) break }
+            } else Thread.sleep(5)
+        }
+        return sb.toString().replace(">", "")
+    }
+
+    /** Whether the adapter is linked (the bridge's "can" job). */
+    val linked: Boolean get() = link != null
+
     fun stop() {
         job?.cancel()
         close()
@@ -259,5 +401,7 @@ class ObdLink(private val scope: CoroutineScope) {
     private fun close() {
         runCatching { link?.third?.close() }
         link = null
+        onCan11 = false
+        gmDead.clear()
     }
 }

@@ -170,6 +170,8 @@ object StereoFeed {
 
     /** Starts listening (once, for as long as the app runs). */
     fun start(context: Context) {
+        // the box's own messages too (every kind it sends, not only the ones the stereo passes on)
+        CanBox.start(context)
         if (receiver != null) return
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, i: Intent?) {
