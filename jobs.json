@@ -617,6 +617,12 @@
    "do": "adb",
    "timeout": 90,
    "cmd": "for i in 1 2 3; do sleep 5; echo \"+$((i*5))s after the SIM start\"; cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is'; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'; dumpsys telephony.registry | grep -m2 -oE 'mDataRegState=[0-9]\\([A-Z_]+\\)|mDataConnectionState=[0-9]'; done; echo wifi_on=$(settings get global wifi_on); logcat -d -b main,system -t 6000 | grep -i -E 'SmartCloud|needStop|CardSelect|QCCloudSim|disable wifi|enable cloud when wifi|wifi connected' | tail -40 | cut -c1-300; echo '--restore'; cmd wifi remove-request WiFi_OBDII; cmd wifi network-requests-set-user-approved android no; W=$(cut -d= -f2 /data/local/tmp/nt_wifi 2>/dev/null); [ -z \"$W\" ] && W=1; [ \"$(settings get global wifi_on)\" = 0 ] && [ \"$W\" = 1 ] && svc wifi enable && echo wifi turned back on; rm -f /data/local/tmp/ud/dump.txt; ls /data/local/tmp/ud; for i in 1 2 3 4 5 6; do sleep 5; s=$(cmd wifi status | grep -m1 -E 'connected to|not connected'); echo \"after +$((i*5))s $s\"; case \"$s\" in *Chris*) break;; esac; done; ip -4 addr | grep -E 'inet .*(wlan|rmnet)'"
+  },
+  {
+   "id": "net-c1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys wifi | grep -i -E 'setWifiEnabled|WIFI_DISABLED|WIFI_ENABLED|wifi toggle|SettingsStore|persistWifiState' | tail -25 | cut -c1-260; echo '--log'; logcat -d -b all -t 20000 | grep -i -E 'setWifiEnabled|changeWifi|disable ?wifi|enable cloud when wifi|CardSelect|wifi connected, |isWifiOn changed' | tail -30 | cut -c1-280; echo '--now'; settings get global wifi_on; dumpsys connectivity | grep -E 'NetworkAgentInfo\\{' | cut -c1-200; date"
   }
  ]
 }
