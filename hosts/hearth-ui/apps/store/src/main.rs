@@ -2007,6 +2007,13 @@ fn main() -> iced::Result {
     ) {
         return Ok(());
     }
+    // Archived apps' copies (Mantel in Rust) out of the way, whatever started the Store (its window, the daily check,
+    // Hearth Link's Update all): Desktop Mode then never starts them again.
+    if paths::fixture().is_none() {
+        for id in parts::retire_archived() {
+            println!("hearth-store: {id} is archived; its copy was moved to ~/.local/share/hearth/parts-archived");
+        }
+    }
     // A service part's Store copy (Hearth Link) is what runs, also for copies installed before this fix.
     if paths::fixture().is_none() {
         if app::flag("--update-all") {
