@@ -12,7 +12,7 @@ It reads every connected controller from /dev/input and acts as a mouse and keyb
   D-pad         arrow keys                          LB / RB      switch windows
   Menu (☰)      apps                                Guide        Hearth menu (radial)
   View + D-pad  snap left/right, maximize, minimize View + B     close the window
-  View (tap)    show these controls                 L3           middle-click
+  View (tap)    Where are you? (rooms)              L3           middle-click
   View + Y      the overview (Mantel on KWin: every window and desktop)
   Guide + X     on-screen keyboard (open / close), like Steam + X
 
@@ -941,7 +941,8 @@ class Pad:
                 self.view_used = False
                 self.view_at = now
             elif not self.view_used and now - getattr(self, 'view_at', now) < HELP_TAP:
-                self.out.send({'t': 'help'})
+                # Rooms (docs/ROOMS.md): a View tap is "Where are you?" (the controls stay in the Hearth menu's Help)
+                self.out.send({'t': 'rooms'})
             return
         if not down:
             return
@@ -1517,7 +1518,7 @@ class CosmicLink:
         if not self.cli:
             # The launcher, the Hearth menu, the keyboard or the controls asked for while the shell restarts: shown as
             # soon as it's back (a second or two) instead of the press being lost.
-            if obj.get('t') in ('launcher', 'help', 'osk') or (obj.get('t') == 'radial' and obj.get('open')):
+            if obj.get('t') in ('launcher', 'help', 'osk', 'rooms') or (obj.get('t') == 'radial' and obj.get('open')):
                 self.pending = [p for p in self.pending if p.get('t') != obj.get('t')][-3:] + [obj]
             elif obj.get('t') == 'radial':
                 self.pending = [p for p in self.pending if p.get('t') != 'radial']
@@ -2218,6 +2219,11 @@ def main():
             pads = gamepads(evdev, pads)
             if set(pads) != before:
                 note('controllers: ' + (', '.join('%s %r' % (p, c.dev.name) for p, c in pads.items()) or 'none'))
+                # Rooms: a controller that just connected ("A controller wakes up" walks into its room, Pad.qml).
+                # Not the ones there at start: only one that comes on while Hearth runs.
+                if set(pads) - before and stats.get('scanned'):
+                    emit({'t': 'padon'})
+            stats['scanned'] = True
             # A controller switched on (or Handheld Daemon's virtual one coming back) is found within a second while
             # there's none; every 3 s otherwise.
             next_scan = now + (3 if pads else 1)

@@ -32,7 +32,7 @@ var CATEGORIES = [
     { id: "hnet", icon: "globe", label: "Hearth network", landing: "hearth-network", group: "hearth" },
     { id: "ai", icon: "ai", label: "AI", landing: "ai", group: "hearth" },
     { id: "hs", icon: "server", label: "Home server", landing: "hs-overview", group: "hearth" },
-    { id: "couch", icon: "gaming", label: "Couch, Desk and Away", landing: "couch-desk-away", group: "hearth" },
+    { id: "rooms", icon: "couch", label: "Rooms", landing: "rooms", group: "hearth" },
     { id: "memory", icon: "cpu", label: "Memory", landing: "memory", group: "hearth" },
     { id: "store", icon: "store", label: "Hearth Store", landing: "store", group: "hearth" },
     { id: "g15", icon: "kbd", label: "Logitech G15", landing: "g15", group: "hearth" },
@@ -73,9 +73,11 @@ var PAGES = [
     { id: "drives", file: "SetDrives.qml", cat: "system", label: "Drives & folders", icon: "drive", desc: "Hearth (C:) with Windows folder names, the address bar, Copy path, drive letters", words: "c: drive letter program files users windows appdata linux folders address bar copy path hearth files explorer" },
     { id: "your-desktop", file: "SetYourDesktop.qml", cat: "system", label: "Your desktop", icon: "desktops", desc: "Mantel or a desktop of your own (console dashboard, icon row and more), and its window manager", words: "build your own desktop console dashboard icon row cockpit cabin notebook 1995 blocks desktop mantel hearth classic kwin labwc window manager kde plasma gnome retired safe start", old: "Desktop" },
     { id: "startup", file: "SetStartup.qml", cat: "system", label: "Startup", icon: "power", desc: "Start in Game Mode, Desktop Mode or Server mode, an optional schedule, and Game Mode on this PC (on or off)", words: "start in boot mode schedule server mode game mode desktop mode turn on turn off game modes off disable game mode" },
-    // Firehold on Plasma (the Fedora edition, 1.16, mockup firehold-plasma/05): drawn by the Rust Settings app only.
-    { id: "couch-desk-away", file: "SetCouchDeskAway.qml", cat: "couch", label: "Couch, Desk and Away", icon: "gaming", desc: "Each screen's mode: Couch for the controller and the TV, Desk for the mouse, Away when nobody's here", words: "firehold couch desk away mode modes screen tv monitor automatic controller mouse keyboard switch per screen idle", landing: true },
-    { id: "couch-away", file: "SetCouchDeskAway.qml", cat: "couch", parent: "couch-desk-away", label: "While Away", icon: "moon", desc: "Screens off and the lock while Away, and what keeps going", words: "away screens off lock pin downloads keep going" },
+    // Rooms (docs/ROOMS.md, mockup docs/mockups/rooms/4-change.png): Desk, Couch, Away, Game… each with its colour, apps,
+    // picture, sound, who can reach you, night light and what makes Hearth walk in. (Couch, Desk and Away, Firehold on
+    // Plasma's, went with KDE Plasma; its old page names open Rooms.)
+    { id: "rooms", file: "SetRooms.qml", cat: "rooms", label: "Rooms", icon: "couch", desc: "Desk, Couch, Away: where you are, and what Hearth sets when you walk in", words: "rooms room desk couch away game night activity activities colour color accent where are you walk in tv controller picture sound reach do not disturb night light couch desk away", landing: true },
+    { id: "couch-desk-away", file: "SetRooms.qml", cat: "rooms", parent: "rooms", label: "Couch, Desk and Away", icon: "couch", desc: "Now Rooms", words: "couch desk away firehold" },
     { id: "boot", file: "SetBoot.qml", cat: "system", label: "Boot splash", icon: "sparkle", desc: "The boot splash Hearth OS shows while it starts", words: "boot splash startup plymouth", old: "Boot & startup", props: { part: "splash" } },
     { id: "remote-desktop", file: "SetRemoteDesktop.qml", cat: "remote", label: "Remote desktop", icon: "desktops", desc: "This PC's desktop in a VNC app on your other devices, through Tailscale", words: "vnc remote desktop control screen share tigervnc remmina krdc krfb tailscale view only password" },
     { id: "datetime", file: "SetDateTime.qml", cat: "time", label: "Date & time", icon: "clock", desc: "Time zone, 24-hour clock", words: "clock time zone 24-hour", old: "Date & time" },
@@ -245,7 +247,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "helper", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "rooms", "memory", "store", "g15", "cooler", "helper", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

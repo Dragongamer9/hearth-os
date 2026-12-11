@@ -170,7 +170,7 @@ Scope {
         let m;
         try { m = JSON.parse(line); } catch (e) { return; }
         // The controller was just used for Hearth's menus: Mantel 2026's button-hint strip shows for a while (HintStrip.qml).
-        if (["radial", "osk", "oskpad", "launcher", "help"].indexOf(m.t) >= 0) DeskState.padSeen = Date.now();
+        if (["radial", "osk", "oskpad", "launcher", "help", "rooms"].indexOf(m.t) >= 0) DeskState.padSeen = Date.now();
         switch (m.t) {
         case "ready": problem = ""; sync(); send({ cmd: "locked", on: DeskState.locked }); if (keyboard.open) send({ cmd: "osk", open: true, split: keyboard.cfg.fast === "split" }); break;
         case "error": problem = m.text; break;
@@ -184,6 +184,8 @@ Scope {
         // View + Y: KWin's Overview (Mantel on KWin; labwc has none, so it says so).
         case "overview": if (WinList.kwin) WinList.effect("overview"); else help.toast("The overview needs Mantel on KWin"); break;
         case "help": help.toggle(); break;
+        case "rooms": if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;   // a View tap: "Where are you?" (Rooms)
+        case "padon": if (SettingsNav.roomAutoWalk) SettingsNav.roomAutoWalk("controller", ""); break;   // a controller switched on (Rooms)
         case "toast": help.toast(m.text); break;
         case "mouse": mouseOn = m.on; break;
         case "used": usedAt = Date.now(); SettingsNav.padUsed(); break;

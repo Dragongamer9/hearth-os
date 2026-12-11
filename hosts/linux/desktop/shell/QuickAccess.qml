@@ -315,7 +315,7 @@ PanelWindow {
                     Tile { navId: "mouse"; icon: "mouse"; label: "Controller mouse"; detail: root.mouseOn ? "On" : "Off"; lit: root.mouseOn }
                     Tile { navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "On" : "Off"; lit: DeskState.dnd }
                     Tile { navId: "keyboard"; icon: "kbd"; label: "Keyboard"; detail: "On-screen" }
-                    Tile { navId: "activity"; icon: SettingsNav.activityIcon || "desktops"; label: "Activity"; detail: SettingsNav.activitiesMany ? SettingsNav.activityName : "Make one"; lit: SettingsNav.activitiesMany; enabled: SettingsNav.widgets !== null }
+                    Tile { navId: "activity"; icon: SettingsNav.activityIcon || "desktops"; label: "Room"; detail: SettingsNav.activityName || "Desk"; lit: true; enabled: SettingsNav.widgets !== null }
                     Tile { navId: "widgets"; icon: "grid"; label: "Widgets"; detail: "Add or arrange"; enabled: SettingsNav.widgets !== null }
                     Tile { navId: "phone"; icon: "phone"; label: "Phone"; detail: phoneStatus.line; lit: phoneStatus.on; enabled: phoneStatus.installed; page: "phone" }   // Phone link (PhoneStatus.qml)
                     Tile { navId: "theme"; icon: Theme.dark ? "moon" : "sun"; label: Theme.dark ? "Dark mode" : "Light mode"; detail: Settings.sunset ? "Auto · press for " + (Theme.dark ? "light" : "dark") : "Press for " + (Theme.dark ? "light" : "dark"); lit: Theme.dark; page: "appearance" }   // 1.14

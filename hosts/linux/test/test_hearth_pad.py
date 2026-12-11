@@ -146,7 +146,7 @@ class Desktop(unittest.TestCase):
         self.assertEqual(out.log, [('KEY_LEFTMETA', True), ('KEY_LEFT', True), ('KEY_LEFT', False), ('KEY_LEFTMETA', False)])
         self.assertEqual(out.sent, [])              # used with the D-pad: no help
         press(pad, 'view', 1.0, 0.1)
-        self.assertEqual(out.sent, [{'t': 'help'}])
+        self.assertEqual(out.sent, [{'t': 'rooms'}])   # Rooms: a View tap is "Where are you?" (controls: the Hearth menu)
 
     def test_view_b_closes_window(self):
         pad, out = make()
@@ -553,7 +553,7 @@ class PlasmaTest(unittest.TestCase):
             self.assertIn(k, log)
         self.assertNotIn({'t': 'help'}, out.sent)                                 # View was used: no controls card
         press(pad, 'view', 1.0, 0.1)
-        self.assertEqual(out.sent[-1], {'t': 'help'})
+        self.assertEqual(out.sent[-1], {'t': 'rooms'})
 
     def test_windows_switch_with_lb_rb(self):
         pad, out = self.make()

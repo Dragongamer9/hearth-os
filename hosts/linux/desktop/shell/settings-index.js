@@ -4707,6 +4707,71 @@ var ENTRIES = [
 "i": "play"
 },
 {
+"t": "Opens when you walk in",
+"p": "rooms",
+"i": "pad"
+},
+{
+"t": "Add your taskbar's apps",
+"p": "rooms"
+},
+{
+"t": "Picture goes to",
+"p": "rooms",
+"i": "tv"
+},
+{
+"t": "Sound goes to",
+"p": "rooms",
+"i": "vol"
+},
+{
+"t": "Who can reach you",
+"p": "rooms",
+"i": "bell-off"
+},
+{
+"t": "Night light in this room",
+"p": "rooms",
+"i": "moon"
+},
+{
+"t": "A controller wakes up",
+"p": "rooms",
+"i": "pad"
+},
+{
+"t": "The TV turns on",
+"p": "rooms",
+"i": "tv"
+},
+{
+"t": "After a time of day",
+"p": "rooms",
+"i": "clock"
+},
+{
+"t": "Icon",
+"p": "rooms",
+"i": "palette"
+},
+{
+"t": "Its own pinned apps",
+"p": "rooms",
+"d": "Off: the taskbar's pins, the same in every room",
+"i": "pin"
+},
+{
+"t": "Recent files",
+"p": "rooms",
+"i": "clock"
+},
+{
+"t": "Accent",
+"p": "rooms",
+"i": "palette"
+},
+{
 "t": "Restore all saves",
 "p": "savedgames",
 "d": "Puts every backed-up save back where its game looks for it (after a reinstall, or on another PC). What it replaces is kept by Ludusavi.",

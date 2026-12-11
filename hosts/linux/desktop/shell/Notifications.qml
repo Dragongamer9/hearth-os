@@ -39,6 +39,8 @@ Scope {
         else if (rule.priority === "low" && !critical) pop = false;
         else if (DeskState.isMuted(n.appName) && !urgent) pop = false;
         else if (DeskState.dnd && !urgent) pop = false;
+        // Rooms: "Family only" lets through what you set to High priority (Settings › Notifications); "Nobody": only critical.
+        else if (NotifyHub.autoReason === "room" && SettingsNav.roomReach === "family" && rule.priority === "high") pop = true;
         else if (NotifyHub.autoReason !== "" && !critical) { pop = false; NotifyHub.noteMissed(); }
         if (!pop) return;
         DeskState.popup(item.key);

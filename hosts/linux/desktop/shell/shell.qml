@@ -607,7 +607,8 @@ ShellRoot {
             onExited: code => night.available = code === 0
         }
         Process {
-            running: !night.kwin && night.available && Settings.nightLight
+            // (Rooms: a room with "Night light in this room" has it on while you're in it, on your times.)
+            running: !night.kwin && night.available && (Settings.nightLight || SettingsNav.roomNight)
             // Sunset to sunrise at your place (-l/-L); otherwise your times; -d the fade (Settings.nightFade minutes).
             command: Settings.nightMode === "always"
                 ? ["wlsunset", "-t", String(Settings.nightTemp), "-T", String(Settings.nightTemp + 1), "-S", "00:00", "-s", "00:01", "-d", "60"]
@@ -735,6 +736,15 @@ ShellRoot {
         function state(): string { return JSON.stringify({ shown: settings.shown, page: settings.page, ruleFor: SettingsNav.ruleFor }); }
         function close(): void { settings.close(); }
         function toggle(): void { settings.toggle(); }
+        // One of Settings' own keys (Settings.keys), as Settings itself would change it: for scripts and CI's pictures
+        // ("settings set look steam", "settings set mode light"). Anything else is refused and says so.
+        function set(key: string, value: string): string {
+            if (Settings.keys.indexOf(key) < 0) return "no such setting: " + key;
+            let v = value;
+            try { v = JSON.parse(value); } catch (e) {}
+            Settings[key] = v;
+            return "ok";
+        }
         // 1.14: which look Settings shows, as if the controller (pad) or the mouse (mouse) was used last (checks).
         // One tap on Settings › About's version (SettingsNav.tapVersion: seven in a row unlock the hidden preview).
         function tapversion(): void { SettingsNav.tapVersion(); }

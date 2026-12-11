@@ -494,11 +494,25 @@ PanelWindow {
             : z === "end" && isl.showLast ? (BarLayout.layout.end || []).slice(0, -1)
             : BarLayout.layout[z] || [];
         const out = [];
+        // Rooms (docs/ROOMS.md): the room you're in is always in the bar. A layout that places it ("activity") keeps it
+        // where it put it; any other layout gets it right after the Hearth button (or first, with no Hearth button).
+        const room = !isl.roomPlaced();
+        let roomDone = false;
         for (const id of l) {
             out.push(id);
             if (id === "menu" && isl.shelf) out.push("shelfclock");    // Console: the big clock sits next to the mark
+            if (room && !roomDone && T.baseId(id) === "menu") { out.push("activity"); roomDone = true; }
         }
+        if (room && !roomDone && z === "start" && !isl.hasMenu()) out.unshift("activity");
         return out;
+    }
+    function roomPlaced() {
+        const L = BarLayout.layout || {};
+        return ["start", "centre", "end"].some(z => (L[z] || []).some(id => T.baseId(id) === "activity"));
+    }
+    function hasMenu() {
+        const L = BarLayout.layout || {};
+        return ["start", "centre", "end"].some(z => (L[z] || []).some(id => T.baseId(id) === "menu"));
     }
     // a block in this part of the bar set to Fill (drag and drop board 2: Width › Fill)
     function zoneFills(z) { return zoneItems(z).some(id => BL.normalize(BarLayout.lookOf(id)).w === "fill"); }
@@ -679,12 +693,11 @@ PanelWindow {
     }
     Component {
         id: cActivity
-        // ---- Activities (1.14, Activities.qml): the one you're on, once you have more than one
+        // ---- Rooms (Activities.qml; docs/ROOMS.md): the room you're in, always, in every look (Console's shelf too)
         Loader {
-            readonly property bool wanted: !isl.shelf && status === Loader.Ready && !!item && item.wanted
-            active: !isl.shelf
+            readonly property bool wanted: status === Loader.Ready && !!item && item.wanted
             source: "ActivityChip.qml"
-            onLoaded: item.pillSize = Qt.binding(() => isl.islandH > 40 ? 24 : 20)
+            onLoaded: { item.pillSize = Qt.binding(() => isl.islandH > 40 ? 24 : 20); item.portrait = Qt.binding(() => isl.vertical); }
         }
     }
     Component {

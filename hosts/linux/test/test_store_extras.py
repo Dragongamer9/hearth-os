@@ -339,8 +339,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('--action=update=Update all', watch)
         self.assertIn('["python3", sw.helper, "update"]', watch)       # Update all: never one asking for new permissions
         self.assertNotIn('--allow-new', watch)
-        sw = (SHELL / 'ActivitySwitcher.qml').read_text()
-        self.assertIn('Activities.setRecent(sw.sel.id, A.RECENT[Math.min(sw.editCol, A.RECENT.length - 1)])', sw)
+        sw = (SHELL / 'SetRooms.qml').read_text()   # Rooms: a room's recent files are set in Settings › Hearth › Rooms
+        self.assertIn('Activities.setRecent(page.r.id, v)', sw)
         rf = (SHELL / 'SetRecentFiles.qml').read_text()
         self.assertIn('"activity:" + modelData.id', rf)
         act = (SHELL / 'Activities.qml').read_text()

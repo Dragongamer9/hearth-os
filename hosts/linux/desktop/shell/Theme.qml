@@ -61,10 +61,16 @@ Singleton {
     readonly property bool skyDefault: steam && subOwn && Settings.defaultsGen >= 2
     readonly property color lookAccent: skyDefault ? "#66c0f4" : ember
     readonly property string lookAccentName: !subOwn ? "From the sub theme, " + subLabel : skyDefault ? "Sky" : steam ? "Steam blue" : look === "hearth" && profileAccent ? "Your profile's" : "The look's own"
-    readonly property color accent: validAccent ? Settings.accent : (look === "hearth" && subOwn && profileAccent) ? profileAccent : lookAccent
+    // Rooms (docs/ROOMS.md): the room you're in gives the accent its colour, unless you picked "my own accent" in
+    // Settings › Hearth › Rooms. A room with no colour of its own (Desk, until you pick one) leaves the accent as it was.
+    // (roomColorSet is put here by Widgets.qml, like activityWall, so Theme never depends on Activities loading.)
+    property string roomColorSet: ""
+    readonly property string roomColor: Settings.roomAccent !== "own" && /^#[0-9a-fA-F]{6}$/.test(roomColorSet) ? roomColorSet : ""
+    readonly property color ownAccent: validAccent ? Settings.accent : (look === "hearth" && subOwn && profileAccent) ? profileAccent : lookAccent
+    readonly property color accent: roomColor !== "" ? roomColor : ownAccent
     // Text on an accent background: dark on light accents, white on dark ones. A sub theme's own accent uses its
     // own ink (chosen for 4.5:1).
-    readonly property color accentInk: !subOwn && !validAccent && /^#[0-9a-fA-F]{6}$/.test(p.ink || "") ? p.ink
+    readonly property color accentInk: roomColor === "" && !subOwn && !validAccent && /^#[0-9a-fA-F]{6}$/.test(p.ink || "") ? p.ink
         : (accent.r * 0.2126 + accent.g * 0.7152 + accent.b * 0.0722) > 0.45 ? (pDark.ink || "#2a1206") : "#ffffff"
     // Frosted panels over the wallpaper (Steam-style: nearly solid, flat).
     // Settings › Appearance › Panel transparency: the look's own, or solid / frosted / clear for every look.

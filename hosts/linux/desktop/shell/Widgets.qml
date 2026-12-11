@@ -58,6 +58,7 @@ Scope {
             .concat([{ label: "Every activity", icon: "desktops", enabled: here !== "*", run: () => Activities.moveWindow(t, "*") }]);
     }
     Component.onCompleted: {
+        SettingsNav.roomAutoWalk = (why, detail) => Activities.autoWalk(why, detail);   // Rooms: walking in by itself
         WidgetStore.ui = root;
         SettingsNav.widgets = root;
         SettingsNav.activityShows = t => Activities.shows(t);
@@ -72,6 +73,11 @@ Scope {
     Binding { target: SettingsNav; property: "activityName"; value: Activities.name }
     Binding { target: SettingsNav; property: "activityIcon"; value: Activities.cur ? Activities.cur.icon : "home" }
     Binding { target: SettingsNav; property: "activitiesMany"; value: Activities.many }
+    // Rooms (docs/ROOMS.md)
+    Binding { target: Theme; property: "roomColorSet"; value: Activities.cur ? Activities.cur.color : "" }
+    Binding { target: SettingsNav; property: "roomScreen"; value: Activities.roomScreen }
+    Binding { target: SettingsNav; property: "roomNight"; value: Activities.roomNight }
+    Binding { target: SettingsNav; property: "roomReach"; value: Activities.roomReach }
 
     Binding { target: SettingsNav; property: "widgetsShown"; value: root.galleryOn !== "" || WidgetStore.arranging !== "" || WidgetStore.configuring !== "" || actSwitcher.shown }
 
@@ -128,10 +134,16 @@ Scope {
         function change(): void { actSwitcher.open(); if (actSwitcher.sel) actSwitcher.editing = true; }   // the Change panel (X) of the one you're on
         function next(): void { Activities.step(1); }
         function previous(): void { Activities.step(-1); }
-        function switchTo(id: string): void { Activities.switchTo(id); }
+        function switchTo(id: string): void { const r = Activities.list.find(a => a.id === id || a.name === id); Activities.switchTo(r ? r.id : id); }
         function create(name: string): string { return Activities.create(name, ""); }
         function current(): string { return Activities.current; }
         function wallpaper(id: string, w: string): void { Activities.setWallpaper(id, w); }
+        // Rooms: change a room ({"color": "#f2b01e", "line": "TV · controller", "reach": "family", …}; activities.js)
+        function set(id: string, json: string): string {
+            const r = Activities.list.find(a => a.id === id || a.name === id);
+            if (!r) return "no room " + id;
+            try { Activities.put(r.id, JSON.parse(json)); return "ok"; } catch (e) { return "not JSON: " + e; }
+        }
         function list(): string { return JSON.stringify(Activities.list.map(a => ({ id: a.id, name: a.name, windows: Activities.windowsOn(a.id) }))); }
     }
 }
