@@ -396,6 +396,18 @@
    "do": "adb",
    "timeout": 120,
    "cmd": "a=$(pm path com.android.systemui | sed 's/package://'); unzip -p \"$a\" 'classes*.dex' 2>/dev/null | strings -n 6 | grep -i -E 'show_navigationbar|navigationbar|navi_bar|hide_nav|NAV_BAR|persist.sys.*nav' | sort -u | head -60"
+  },
+  {
+   "id": "nav-props2",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "getprop persist.sys.show_navigationbar; getprop | grep -i -c nav; echo '== system'; settings list system | grep -i -E 'nav|bar|zxw' ; echo '== global'; settings list global | grep -i -E 'nav|bar|policy|zxw'; echo '== secure'; settings list secure | grep -i -E 'nav|bar|gesture|zxw'; echo end"
+  },
+  {
+   "id": "nav-window1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys window | grep -i -E 'navigationbar|NavigationBar|mNavBar|navbar' | head -40; echo '--sepolicy'; getprop -Z persist.sys.show_navigationbar; ls -Z /system_ext/priv-app/SystemUI/ | head -3"
   }
  ]
 }
