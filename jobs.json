@@ -233,6 +233,102 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "for p in com.szchoiceway.canbus com.szchoiceway.eventcenter; do echo \"== $p\"; dumpsys package $p | grep -E 'userId|sharedUser|codePath|versionName|android.permission' | head -20; done; echo '--services'; dumpsys activity services com.szchoiceway | grep -E 'ServiceRecord|intent=' | head -30; echo '--seinfo'; ls -lZ /dev/ | grep -i -E 'ttyS|ttyMT|ttyHS|ttyUSB|ttyACM|mcu|can' | head -20"
+  },
+  {
+   "id": "m2-Chevrolet-23a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2310001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-Chevrolet-23b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2362501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-Chevrolet-24a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2415001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-Chevrolet-24b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2467501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-01a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-01b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +52501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-02a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +105001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-02b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +157501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-03a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +210001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-03b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +262501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-09a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +840001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-09b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +892501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-10a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +945001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-10b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +997501 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-11a",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1050001 | head -c 52500 | base64 -w 0; echo"
+  },
+  {
+   "id": "m2-SilveradoGyroscope-11b",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1102501 | head -c 52500 | base64 -w 0; echo"
   }
  ]
 }
