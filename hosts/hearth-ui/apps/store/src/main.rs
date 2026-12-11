@@ -254,6 +254,9 @@ pub struct App {
     pub seen: Seen,
     pub prefs: Prefs,
     pub inst: BTreeMap<String, Installed>,
+    /// AppImages the Store installed whose file isn't on this PC any more (its record is, its file isn't): not
+    /// installed (red flag 18); they need repair, which gets the file again.
+    pub lost: BTreeSet<String>,
     pub checking: bool,
     pub page: Page,
     pub trail: Vec<Page>,
@@ -324,7 +327,7 @@ pub enum State {
 /// installed (Open), with Update when a newer copy for this Hearth OS is out. Not made for this Hearth OS: coming.
 pub fn store_state(p: &catalog::Part, have: Option<&parts::Have>, hearth: &str) -> State {
     let rel = Rel { version: p.version.clone(), url: p.url.clone(), size: p.size, sha256: p.sha256.clone(), notes: p.notes.clone(), ..Default::default() };
-    // A part.json whose program is gone isn't installed (red flag 18): Get puts it back.
+    // A part.json whose program is gone isn't installed (red flag 18): Repair (a Get) puts it back.
     match have.filter(|h| !h.missing) {
         None if parts::fits(&p.os, hearth) => State::Get(rel),
         None => State::Coming,
@@ -392,6 +395,7 @@ impl App {
             seen: release::read_seen(),
             prefs: prefs::load(),
             inst: BTreeMap::new(),
+            lost: BTreeSet::new(),
             checking: false,
             page: Page::Home,
             trail: Vec::new(),
@@ -590,9 +594,19 @@ impl App {
         self.inst.contains_key(&e.id) || (e.kind == Kind::Store && self.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false))
     }
 
-    /// A Store app whose part.json is here but whose program isn't (Get puts it back).
+    /// A Store app whose part.json is here but whose program isn't, or an AppImage whose record is here but whose
+    /// file isn't: not installed, it needs repair (Repair gets it again).
     pub fn broken_copy(&self, e: &Entry) -> bool {
-        e.kind == Kind::Store && self.parts.get(&e.id).map(|h| h.missing).unwrap_or(false)
+        (e.kind == Kind::Store && self.parts.get(&e.id).map(|h| h.missing).unwrap_or(false)) || (e.kind == Kind::Install && self.lost.contains(&e.id))
+    }
+
+    /// The word on its Get button: Repair when what's left of it is here but it can't run.
+    pub fn get_word(&self, e: &Entry, plain: &'static str) -> &'static str {
+        if self.broken_copy(e) {
+            "Repair"
+        } else {
+            plain
+        }
     }
 
     /// The version of a Hearth part in use now (the Hearth parts page): the Store's copy, the system part, the Decky
@@ -662,9 +676,17 @@ impl App {
             }
         }
         self.inst.clear();
+        self.lost.clear();
         for e in self.cat.apps.iter().filter(|e| e.kind == Kind::Install) {
-            if let Some(i) = files::read_installed(&e.id) {
-                self.inst.insert(e.id.clone(), i);
+            // installed only when its file is really here, not only the Store's record of it
+            match files::installed_here(e) {
+                Ok(i) => {
+                    self.inst.insert(e.id.clone(), i);
+                }
+                Err(true) => {
+                    self.lost.insert(e.id.clone());
+                }
+                Err(false) => {}
             }
         }
     }
@@ -1001,7 +1023,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                             a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
                         }
                     }
-                    _ if a.broken_copy(&e) => a.say(format!("{}'s files aren't on this PC any more: Get puts them back.", e.name), true),
+                    _ if a.broken_copy(&e) => a.say(format!("{}'s files aren't on this PC any more: Repair puts them back.", e.name), true),
                     _ => a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true),
                 }
             } else if e.kind == Kind::BuiltIn {
@@ -1022,6 +1044,10 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 if !files::start(&e) {
                     a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
                 }
+            } else if a.broken_copy(&e) {
+                a.say(format!("{}'s file isn't on this PC any more: Repair puts it back.", e.name), true);
+            } else {
+                a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true);
             }
         }
         Msg::PartUpdate(id) => {

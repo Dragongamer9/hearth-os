@@ -640,7 +640,7 @@ fn status_chip<'a>(a: &App, e: &Entry, st: &State, focused_btn: bool) -> E<'a, M
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, built_word(e), Chip::Built),
         State::Coming => look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line),
-        State::Get(_) => btn(&p, "Install", B::Normal, false, focused_btn, if a.offline() { None } else { primary(e, st) }),
+        State::Get(_) => btn(&p, a.get_word(e, "Install"), B::Normal, false, focused_btn, if a.offline() { None } else { primary(e, st) }),
     }
 }
 
@@ -895,6 +895,8 @@ fn app_chips<'a>(a: &App, e: &Entry, st: &State) -> E<'a, Msg> {
         State::BuiltIn if e.test => r = r.push(chip(&p, "TEST", Chip::Test)),
         State::BuiltIn => r = r.push(chip(&p, built_word(e), Chip::Built)),
         State::Coming => r = r.push(look::dashed(chip(&p, "Coming", Chip::Coming), 13.0, tone(&p).line)),
+        // what's left of it is here but it can't run: not installed, it needs repair (red flag 18)
+        State::Get(_) if a.broken_copy(e) => r = r.push(chip(&p, "Needs repair", Chip::Up)),
         State::Get(_) => {}
     }
     if e.self_updates {
@@ -933,7 +935,7 @@ fn app_head<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     } else if e.tag == "rust" {
         format!("Rust · from the Hearth Store · by {}", e.author)
     } else if a.broken_copy(e) {
-        format!("Hearth app · its files aren't on this PC any more: Get puts them back · by {}", e.author)
+        format!("{} · its files aren't on this PC any more: Repair puts them back · by {}", kind_word(e), e.author)
     } else if e.kind == Kind::Store {
         format!("Hearth app · from the Hearth Store · by {}", e.author)
     } else if e.kind == Kind::BuiltIn && e.here == catalog::Here::No {
@@ -957,7 +959,7 @@ fn app_head<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         } else if matches!(st, State::BuiltIn) && on.is_none() {
             // a built-in part with no window and no Settings page of its own: no button (never a dead "Open")
         } else {
-            right = right.push(btn(&p, open_label(e, &st), B::Primary, true, lit(a, "open"), if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { on }));
+            right = right.push(btn(&p, if matches!(st, State::Get(_)) { a.get_word(e, "Install") } else { open_label(e, &st) }, B::Primary, true, lit(a, "open"), if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { on }));
         }
         if a.got(e) {
             right = right.push(btn(&p, "⋯", B::Normal, true, lit(a, "more") || a.menu, Some(Msg::Menu)));

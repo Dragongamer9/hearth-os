@@ -389,10 +389,28 @@ pub fn reach_before(id: &str) -> Vec<Reach> {
 
 /// What's installed here (both yours and everyone's) and what's waiting to update.
 pub fn installed() -> Vec<Installed> {
+    installed_checked().unwrap_or_default()
+}
+
+/// What's installed here, asked of flatpak now (red flag 18: never a saved list). None: flatpak is on this PC but
+/// didn't answer, so the Store can't tell which Flatpaks are here (it says so, with Check again). No flatpak at all:
+/// none are (an empty list, known).
+pub fn installed_checked() -> Option<Vec<Installed>> {
     if let Some(f) = crate::paths::fixture() {
-        return std::fs::read_to_string(f.join("flatpak-list.txt")).map(|o| parse_list(&o)).unwrap_or_default();
+        if f.join("flatpak-list-fails").exists() {
+            return None;
+        }
+        return Some(std::fs::read_to_string(f.join("flatpak-list.txt")).map(|o| parse_list(&o)).unwrap_or_default());
     }
-    crate::net::run_short(15, &["flatpak", "list", "--app", "--columns=application,name,version,origin,installation,size"]).map(|o| parse_list(&o)).unwrap_or_default()
+    if !on_path("flatpak") {
+        return Some(Vec::new());
+    }
+    crate::net::run_short(15, &["flatpak", "list", "--app", "--columns=application,name,version,origin,installation,size"]).map(|o| parse_list(&o))
+}
+
+/// A program on the PATH (a file).
+fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file())).unwrap_or(false)
 }
 pub fn updates() -> Vec<Update> {
     if let Some(f) = crate::paths::fixture() {
@@ -458,5 +476,20 @@ mod tests {
         assert_eq!(progress_of("Installing 2/3… ████████▌ 45%  3.1 MB/s"), Some(0.45));
         assert_eq!(progress_of("Looking for matches…"), None);
         assert_eq!(plain("<p>Play your games.</p><ul><li>Epic</li><li>GOG &amp; Amazon</li></ul>"), "Play your games.\n• Epic\n• GOG & Amazon");
+    }
+
+    /// flatpak didn't answer: the Store can't tell (None), never "none installed" (red flag 18).
+    #[test]
+    fn when_flatpak_doesnt_answer_the_store_cant_tell() {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("HEARTH_STORE_FIXTURE", d.path());
+        std::fs::write(d.path().join("flatpak-list.txt"), "com.heroicgameslauncher.hgl\tHeroic\t2.15.2\tflathub\tuser\t512 MB\n").unwrap();
+        let got = installed_checked().expect("it answered");
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].id, "com.heroicgameslauncher.hgl");
+        std::fs::write(d.path().join("flatpak-list-fails"), "").unwrap();
+        assert!(installed_checked().is_none(), "it didn't answer: can't tell");
+        assert!(installed().is_empty());
+        std::env::remove_var("HEARTH_STORE_FIXTURE");
     }
 }

@@ -90,6 +90,9 @@ pub struct One {
     /// Permissions taken away here (app id → the override options in force), so a change shows at once.
     pub flat_off: BTreeMap<String, BTreeSet<String>>,
     pub flat_have: Vec<fh::Installed>,
+    /// flatpak is on this PC but didn't answer when asked what's installed: the Store can't tell which Flatpaks are
+    /// here, and says so (red flag 18), instead of showing them all as Get.
+    pub flat_unknown: bool,
     pub flat_ups: Vec<fh::Update>,
     pub reach_edit: bool,
     pub scope: Option<Scope>,
@@ -131,7 +134,8 @@ pub enum M {
     Sort,
     OpenFlat(String),
     FlatDetails(String, Option<Details>, Vec<Reach>),
-    FlatHave(Vec<fh::Installed>, Vec<fh::Update>),
+    /// What flatpak says is installed (None: it didn't answer) and what's waiting to update.
+    FlatHave(Option<Vec<fh::Installed>>, Vec<fh::Update>),
     Scope(Scope),
     ScopeMenu,
     FlatGet(String),
@@ -197,8 +201,8 @@ pub fn start(a: &App) -> Task<Msg> {
 
 fn have() -> Task<Msg> {
     Task::batch([
-        Task::perform(hearth_store::net::off(|| (fh::installed(), fh::updates())), |r| {
-            let (i, u) = r.unwrap_or_default();
+        Task::perform(hearth_store::net::off(|| (fh::installed_checked(), fh::updates())), |r| {
+            let (i, u) = r.unwrap_or((None, Vec::new()));
             Msg::One(M::FlatHave(i, u))
         }),
         Task::perform(hearth_store::net::off(hub::installed), |r| Msg::One(M::HubHave(r.unwrap_or_default()))),
@@ -395,7 +399,9 @@ pub fn update(a: &mut App, m: M) -> Task<Msg> {
             return icons(shots);
         }
         M::FlatHave(i, u) => {
-            a.one.flat_have = i;
+            // never a list kept from before (red flag 18): what flatpak says now, or "can't tell"
+            a.one.flat_unknown = i.is_none();
+            a.one.flat_have = i.unwrap_or_default();
             a.one.flat_ups = u;
             a.one.last_check = hearth_store::files::now();
             // Update Flatpaks by themselves (Store settings; off unless the person turns it on), never while a game runs
@@ -897,6 +903,14 @@ fn upd_btn<'a>(m: Option<Msg>) -> E<'a, Msg> {
     click(c, m)
 }
 
+/// flatpak didn't answer when asked what's installed: say so, with a button that asks again.
+fn flat_unknown_btn<'a>(p: &Pal) -> E<'a, Msg> {
+    look::btn(p, "Can't check · Check again", look::B::Normal, false, false, Some(Msg::One(M::CheckNow)))
+}
+
+/// The words for it (the app page and Library).
+pub const FLAT_UNKNOWN: &str = "Flatpak didn't answer, so the Store can't tell which Flatpaks are on this PC.";
+
 fn installed_chip<'a>(p: &Pal) -> E<'a, Msg> {
     look::chip(p, "Installed", Chip::Ok)
 }
@@ -920,6 +934,10 @@ fn flat_action<'a>(a: &App, id: &str) -> E<'a, Msg> {
     }
     if a.one.flat_have.iter().any(|h| h.id == id) {
         return installed_chip(&p);
+    }
+    if a.one.flat_unknown {
+        // flatpak didn't answer: it may be here or not, so neither "Installed" nor "Get" (Check again asks again)
+        return flat_unknown_btn(&p);
     }
     get_btn(COBALT, "Get", false, Some(Msg::One(M::FlatGet(id.to_string()))))
 }
@@ -950,7 +968,7 @@ fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
         State::Coming => look::chip(&p, "Coming", Chip::Coming),
-        State::Get(_) => get_btn(EMBER, "Get", false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
+        State::Get(_) => get_btn(EMBER, a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }
 
@@ -1270,7 +1288,7 @@ fn pick_card<'a>(a: &'a App, x: &'a FlatApp) -> E<'a, Msg> {
 }
 
 fn flat_action_big<'a>(a: &App, id: &str) -> E<'a, Msg> {
-    if a.one.work.keys().any(|k| k.contains(id)) || a.one.flat_have.iter().any(|h| h.id == id) {
+    if a.one.work.keys().any(|k| k.contains(id)) || a.one.flat_have.iter().any(|h| h.id == id) || a.one.flat_unknown {
         return flat_action(a, id);
     }
     get_btn(COBALT, "Get", true, Some(Msg::One(M::FlatGet(id.to_string()))))
@@ -1357,6 +1375,9 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
         }
     };
     let mut get_col = column![get].spacing(z(14.0));
+    if installed.is_none() && a.one.flat_unknown {
+        get_col = get_col.push(t(FLAT_UNKNOWN, f(15.0), look::WARN));
+    }
     if a.one.scope_open {
         let opt = |s: Scope, l: &str, sub: &str| -> E<'a, Msg> {
             click(container(column![tm(l.to_string(), f(17.0), tn.text), t(sub.to_string(), f(14.0), tn.muted)].spacing(2.0)).padding(z(12.0)).width(Length::Fill).style(look::bx(if scope == s { Pal::a(COBALT, 0.18) } else { Color::TRANSPARENT }, z(8.0), None)), Some(Msg::One(M::Scope(s))))
@@ -1731,6 +1752,10 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
             .style(look::bx(tn.card, z(12.0), Some((tn.line, 1.0))))
             .into()
     };
+    if a.one.flat_unknown && lf != "hearth" && lf != "hub" {
+        // flatpak didn't answer: say so first, with Check again (never "no Flatpaks" when it can't tell)
+        rows = rows.push(line(Src::Flat, "Flatpak apps".into(), FLAT_UNKNOWN.into(), flat_unknown_btn(&p)));
+    }
     if lf.is_empty() {
         for (e, i, r) in &hearth_ups {
             let st = a.state(e);
@@ -1978,12 +2003,12 @@ pub fn targets(a: &App) -> Vec<view::Target> {
                 v.push(tg(format!("cat:{n}"), 0, Some(Msg::One(M::FlatCat(n.to_string())))));
             }
             for (i, x) in flat_list(a).iter().take(12).enumerate() {
-                let enter = if a.one.flat_have.iter().any(|h| h.id == x.id) && !a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::OpenFlat(x.id.clone())) } else if a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::FlatUpdate(Some(x.id.clone()))) } else { Msg::One(M::FlatGet(x.id.clone())) };
+                let enter = if a.one.flat_have.iter().any(|h| h.id == x.id) && !a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::OpenFlat(x.id.clone())) } else if a.one.flat_ups.iter().any(|u| u.id == x.id) { Msg::One(M::FlatUpdate(Some(x.id.clone()))) } else if a.one.flat_unknown { Msg::One(M::CheckNow) } else { Msg::One(M::FlatGet(x.id.clone())) };
                 v.push(tg(format!("fp:{}", x.id), 1 + (i / 4) as u16, Some(enter)));
             }
         }
         Page::FlatApp(id) => {
-            v.push(tg("get".into(), 0, Some(if a.one.flat_have.iter().any(|h| h.id == *id) { Msg::One(M::FlatOpen(id.clone())) } else { Msg::One(M::FlatGet(id.clone())) })));
+            v.push(tg("get".into(), 0, Some(if a.one.flat_have.iter().any(|h| h.id == *id) { Msg::One(M::FlatOpen(id.clone())) } else if a.one.flat_unknown { Msg::One(M::CheckNow) } else { Msg::One(M::FlatGet(id.clone())) })));
             v.push(tg("scope".into(), 0, Some(Msg::One(M::ScopeMenu))));
             v.push(tg("reach".into(), 1, Some(Msg::One(M::ReachEdit))));
         }
@@ -2113,6 +2138,8 @@ fn flatpak_pad(a: &App) -> E<'_, Msg> {
                 container(tb("Update ready", f(16.0), INK)).padding(look::pad(z(8.0), z(18.0), z(8.0), z(18.0))).style(look::bx(EMBER, z(8.0), None)).into()
             } else if a.one.flat_have.iter().any(|h| h.id == x.id) {
                 installed_chip(&p)
+            } else if a.one.flat_unknown {
+                flat_unknown_btn(&p)
             } else if a.focus == format!("fp:{}", x.id) {
                 get_btn(COBALT, "Get", false, Some(Msg::One(M::FlatGet(x.id.clone()))))
             } else {

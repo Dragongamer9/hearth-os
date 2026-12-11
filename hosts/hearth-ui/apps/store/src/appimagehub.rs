@@ -287,12 +287,16 @@ pub fn desktop_path(slug: &str) -> PathBuf {
     hearth_ui::paths::home().join(".local/share/applications").join(format!("hearth-appimage-{slug}.desktop"))
 }
 
-/// What's installed from here: every menu entry the Store wrote, with its version.
+/// What's installed from here: every menu entry the Store wrote whose AppImage is really on this PC, with its version
+/// (red flag 18: a menu entry left behind by a deleted AppImage isn't an installed app).
 pub fn installed() -> Vec<(String, String)> {
     let dir = hearth_ui::paths::home().join(".local/share/applications");
     let mut out: Vec<(String, String)> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
         let n = e.file_name().to_string_lossy().to_string();
         let slug = n.strip_prefix("hearth-appimage-")?.strip_suffix(".desktop")?.to_string();
+        if !installed_file(&slug).is_file() {
+            return None;
+        }
         let text = std::fs::read_to_string(e.path()).ok()?;
         let v = text.lines().find_map(|l| l.strip_prefix("X-Hearth-Store-Version=")).unwrap_or("").to_string();
         Some((slug, v))
@@ -467,5 +471,27 @@ mod tests {
         let d = desktop_entry(&app, Path::new("/home/a/Applications/evil.AppImage"), Path::new("/i.png"), "1");
         assert_eq!(d.lines().filter(|l| l.starts_with("Exec=")).count(), 1, "a name can't add a line");
         assert!(d.contains("Categories=Game;\n"));
+    }
+
+    /// A menu entry left behind by an AppImage that was deleted isn't an installed app (red flag 18; the owner,
+    /// Dec 10, 2026).
+    #[test]
+    fn an_appimage_whose_file_is_gone_is_not_installed() {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("HOME", d.path());
+        std::env::set_var("XDG_CONFIG_HOME", d.path().join(".config"));
+        std::env::set_var("XDG_DATA_HOME", d.path().join(".local/share"));
+        let apps = d.path().join(".local/share/applications");
+        std::fs::create_dir_all(&apps).unwrap();
+        std::fs::create_dir_all(d.path().join("Applications")).unwrap();
+        for (slug, v) in [("kdenlive", "24.12.3"), ("ultimaker-cura", "5.8.0")] {
+            let f = d.path().join("Applications").join(format!("{slug}.AppImage"));
+            std::fs::write(apps.join(format!("hearth-appimage-{slug}.desktop")), format!("[Desktop Entry]\nType=Application\nName={slug}\nExec=\"{}\" %U\nX-Hearth-Store=appimage\nX-Hearth-Store-Version={v}\n", f.display())).unwrap();
+        }
+        assert!(installed().is_empty(), "two menu entries, no AppImages: nothing is installed");
+        std::fs::write(d.path().join("Applications/kdenlive.AppImage"), b"x").unwrap();
+        assert_eq!(installed(), vec![("kdenlive".to_string(), "24.12.3".to_string())]);
+        std::env::remove_var("XDG_CONFIG_HOME");
+        std::env::remove_var("XDG_DATA_HOME");
     }
 }

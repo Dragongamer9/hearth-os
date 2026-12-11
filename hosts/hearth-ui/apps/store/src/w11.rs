@@ -249,6 +249,7 @@ fn foot<'a>(a: &App, e: &Entry) -> E<'a, Msg> {
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
         State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
         State::Coming => chip(&p, "Coming", Chip::Coming),
+        State::Get(_) if a.broken_copy(e) => chip(&p, "Needs repair", Chip::Up),
         State::Get(_) => chip(&p, "Get", Chip::Plain),
     }
 }
@@ -412,7 +413,7 @@ fn button_for<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         return btn(&p, "Update", B::Primary, false, false, Some(Msg::PartUpdate(e.id.clone())));
     }
     match a.state(e) {
-        State::Get(_) => btn(&p, "Get", B::Primary, false, false, if a.offline() { None } else { view::primary(e, &a.state(e)) }),
+        State::Get(_) => btn(&p, a.get_word(e, "Get"), B::Primary, false, false, if a.offline() { None } else { view::primary(e, &a.state(e)) }),
         State::Ready(..) => btn(&p, "Update", B::Primary, false, false, view::primary(e, &a.state(e))),
         State::UpToDate(_) => btn(&p, "Open", B::Normal, false, false, Some(Msg::Launch(e.id.clone()))),
         State::BuiltIn if e.test => btn(&p, "See it", B::Normal, false, false, Some(Msg::OpenApp(e.id.clone()))),
@@ -813,7 +814,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             None => note_line(&tn, G::Shield, "Works in the background: nothing to open"),
         },
         State::Coming => wide(a, "Coming", B::Normal, None),
-        _ => wide(a, match &st { State::Get(_) => "Get", _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
+        _ => wide(a, match &st { State::Get(_) => a.get_word(e, "Get"), _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
     };
     l = l.push(main).push(gap(1.0, z(10.0)));
     let more: E<Msg> = if a.got(e) { btn(&p, "⋯", B::Normal, false, a.menu, Some(Msg::Menu)) } else { Space::new().into() };
