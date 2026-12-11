@@ -40,8 +40,8 @@ pub enum Msg {
     /// Host → player: the bitrate it moved to (it lowers it by itself when frames are lost, and raises it back).
     Bitrate { kbps: u32 },
     /// Either way: a round trip (milliseconds, the sender's clock, echoed back unchanged).
-    Ping { t: u64 },
-    Pong { t: u64 },
+    Ping { ms: u64 },
+    Pong { ms: u64 },
     /// Player → host: the keyboard (Linux key codes, keys.rs).
     Key { code: u16, down: bool },
     /// Player → host: the mouse moved by this much.

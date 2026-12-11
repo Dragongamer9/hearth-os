@@ -280,7 +280,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
             let _ = reader.get_ref().set_read_timeout(None);
             loop {
                 match proto::read_msg(&mut reader) {
-                    Ok(Some(Msg::Pong { t })) => {
+                    Ok(Some(Msg::Pong { ms: t })) => {
                         let now = now_ms();
                         RTT.store(now.saturating_sub(t) as u32, Ordering::Relaxed);
                     }
@@ -322,7 +322,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
         std::thread::sleep(Duration::from_secs(1));
         let (d, b, l) = (DECODED.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed), LOST.load(Ordering::Relaxed));
         let kbps = (b.saturating_sub(last_b) * 8 / 1000) as u32;
-        if !say(&Msg::Stats { frames: d.saturating_sub(last_d), lost: l.saturating_sub(last_l), kbps }) || !say(&Msg::Ping { t: now_ms() }) {
+        if !say(&Msg::Stats { frames: d.saturating_sub(last_d), lost: l.saturating_sub(last_l), kbps }) || !say(&Msg::Ping { ms: now_ms() }) {
             break;
         }
         // No picture after 20 seconds: said plainly, not a spinner forever.

@@ -272,8 +272,8 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                     last_key = Instant::now();
                 }
             }
-            Msg::Ping { t } => {
-                let _ = proto::write_msg(&mut ctl, &Msg::Pong { t });
+            Msg::Ping { ms } => {
+                let _ = proto::write_msg(&mut ctl, &Msg::Pong { ms });
             }
             Msg::Stats { lost, .. } => {
                 // Losing pictures: a fifth less. A clean half minute: a tenth more, up to what the player asked for.
