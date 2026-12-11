@@ -14,7 +14,7 @@ Dec 11 fixes (test builds): Recents on every bar (and the bar over other apps) o
 stereo's two bars back. A Stock stereo card next to Maps (and a button on layouts without the slider, the Apps page)
 opens the stereo's own home screen. Feet and Feet + windshield read the truck by GM's mode code. Hide the stereo's door
 pop-up (Settings; on): turns the stereo's own door pop-up setting off, back as it was when turned off. Our bar over
-every app is on (it sits just above the stereo's bars; asks for Display over other apps with one button). The stereo's
+every app is on (it sits just above the stereo's bars; asks for Display over other apps with one button). Hide the stereo's bars in every app (Settings, off until he turns it on; this stereo's shell is root): the bottom of the screen flashes once, and the stock bars come back by themselves when it's off, Display over other apps is lost, our bar isn't up, or Hearth Truck stops (a root watchdog). By hand: `setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui`. The stereo's
 own 3D Silverado keeps its body (the hidden tap spots were hiding it) and Your truck says which model it shows.
 
 Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › Hearth Stream: pair with a code, Play or
