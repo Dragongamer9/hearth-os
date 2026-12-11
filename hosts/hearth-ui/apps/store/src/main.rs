@@ -27,7 +27,7 @@ use hearth_store::prefs::{self, Prefs};
 use hearth_store::release::{self, Rel, Seen};
 use hearth_store::system::{self, SysState};
 use std::sync::{Arc, Mutex};
-use hearth_store::{newer, paths};
+use hearth_store::{app_newer, paths};
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
 use hearth_ui::Pal;
@@ -540,7 +540,7 @@ impl App {
             Kind::Install => {
                 let rel = self.seen.rel(&e.id);
                 match (self.inst.get(&e.id), rel) {
-                    (Some(i), Some(r)) if newer(&r.version, &i.version) => State::Ready(i.clone(), r),
+                    (Some(i), Some(r)) if app_newer(&r.version, &i.version, &e.old_numbers_up_to) => State::Ready(i.clone(), r),
                     (Some(i), _) => State::UpToDate(i.clone()),
                     (None, Some(r)) => State::Get(r),
                     (None, None) => State::Coming,

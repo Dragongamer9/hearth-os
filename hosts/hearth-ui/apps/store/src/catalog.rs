@@ -54,6 +54,9 @@ pub struct Entry {
     pub file: String,
     /// The app updates itself (Command Center): the Store installs it once and never replaces its files.
     pub self_updates: bool,
+    /// The app moved to the Store's numbers (MAJOR.SMALL.N) after this old number ("oldNumbersUpTo": "3.16.0" for
+    /// the Command Center, whose 1.18.1 comes after 3.16): see `crate::app_newer`. Empty for every other app.
+    pub old_numbers_up_to: String,
     /// The app's own folders (kept by default when it's uninstalled; to the Trash otherwise).
     pub data: Vec<String>,
     /// Uninstall's switch, the line under it ("Her memories, settings and chats stay in your home folder").
@@ -205,6 +208,7 @@ impl Entry {
             sums: { let a = s(v, "sums"); if a.is_empty() { "SHA256SUMS.txt".into() } else { a } },
             file,
             self_updates: v.get("selfUpdates").and_then(Value::as_bool).unwrap_or(false),
+            old_numbers_up_to: { let o = s(v, "oldNumbersUpTo"); if o.len() <= 20 && o.chars().all(|c| c.is_ascii_digit() || c == '.') { o } else { String::new() } },
             data: list(v, "data"),
             keep_note: s(v, "keepNote"),
             data_note: s(v, "dataNote"),
