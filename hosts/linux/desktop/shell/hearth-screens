@@ -1526,9 +1526,11 @@ def restore_plan(live, sv, wmname):
             changes[o['name']] = c
     # A cooler's little screen isn't a desktop: it's turned off here (the pointer and windows can't wander onto it),
     # unless it's the only screen or you turned it on yourself in Settings › Display.
+    # Never while the Cooler Screen app is on (cooler-screen.json "on"): it turned the screen on and shows on it.
     others_on = any(o.get('enabled') and not o.get('cooler') for o in live)
     for o in live:
-        if o.get('cooler') and o.get('enabled') and others_on and (outs.get(o['name']) or {}).get('enabled') is not True:
+        if o.get('cooler') and o.get('enabled') and others_on and (outs.get(o['name']) or {}).get('enabled') is not True \
+                and not cooler_app_on():
             changes.setdefault(o['name'], {})['enabled'] = False
     # Never every screen off: a screen turned off there, with the one left on unplugged now.
     on = {o['name'] for o in live if o.get('enabled')}
@@ -1545,11 +1547,29 @@ def restore_plan(live, sv, wmname):
     return {k: v for k, v in changes.items() if v}, left_out
 
 
-def restore():
+def cooler_app_on():
+    """The Cooler Screen app is turned on (~/.config/nimbus/cooler-screen.json "on")."""
+    try:
+        return bool((io.load_json(os.path.join(NIMBUS, 'cooler-screen.json'), {}, repair=False) or {}).get('on'))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def restore(reconnect=False):
+    """Desktop Mode's start (and, with reconnect, a screen that came back). A screen that came back only gets its
+    settings put back: no screen that's on is ever turned off then (the owner, Dec 11, 2026: the cooler's LCD went off
+    by itself during play when the TV blinked)."""
     wmname = wm()
     live = read(wmname)
     sv = saved()
     changes, left_out = restore_plan(live, sv, wmname)
+    if reconnect:
+        on_now = {o['name'] for o in live if o.get('enabled')}
+        for n in list(changes):
+            if n in on_now and changes[n].get('enabled') is False:
+                changes[n].pop('enabled')
+                if not changes[n]:
+                    del changes[n]
     problem = ''
     if changes:
         try:
@@ -1887,7 +1907,7 @@ def main(argv):
         elif cmd == 'xprimary':
             print(json.dumps(xprimary()))
         elif cmd == 'restore':
-            print(json.dumps(restore()))
+            print(json.dumps(restore(reconnect=(arg == 'reconnect'))))
         elif cmd == 'autoscale':
             print(json.dumps(autoscale()))
         elif cmd == 'night':

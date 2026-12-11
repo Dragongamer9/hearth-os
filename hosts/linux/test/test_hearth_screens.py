@@ -945,5 +945,38 @@ class GamesScreen(Base):
         self.assertIn(['xrandr', '--output', 'HDMI-A-1', '--primary'], [c[0] for c in calls])
 
 
+class CoolerStaysOn(Base):
+    """The owner's PC, Dec 11, 2026: the cooler's LCD (DP-3) went off by itself during play. A screen that comes back
+    never turns another one off, and the cooler's screen stays on while the Cooler Screen app is on."""
+    LIVE = [
+        {'name': 'HDMI-A-1', 'model': 'TCL', 'serial': '1', 'enabled': True, 'cooler': False, 'main': True, 'modes': [], 'position': {'x': 0, 'y': 0}},
+        {'name': 'DP-3', 'model': 'Nautilus LCD', 'serial': '', 'enabled': True, 'cooler': True, 'main': False, 'modes': [], 'position': {'x': 3840, 'y': 0}},
+    ]
+
+    def plan(self):
+        return hs.restore_plan([dict(o) for o in self.LIVE], {'outputs': {}}, 'labwc')[0]
+
+    def test_while_the_cooler_app_is_on_its_screen_stays_on(self):
+        with open(os.path.join(self.nimbus, 'cooler-screen.json'), 'w') as f:
+            json.dump({'on': True}, f)
+        self.assertNotIn('DP-3', self.plan())
+
+    def test_with_the_app_off_the_start_still_keeps_the_desktop_off_it(self):
+        self.assertEqual(self.plan().get('DP-3'), {'enabled': False})
+
+    def test_a_screen_that_came_back_never_turns_one_off(self):
+        applied = []
+        with mock.patch.object(hs, 'read', return_value=[dict(o) for o in self.LIVE]), \
+                mock.patch.object(hs, 'apply', side_effect=lambda ch, *a, **k: (applied.append(ch), (None, ''))[1]), \
+                mock.patch.object(hs, 'xprimary', return_value={}):
+            r = hs.restore(reconnect=True)
+        self.assertNotIn('DP-3', r['changed'])
+        self.assertFalse(any('DP-3' in (c.get('outputs') or {}) for c in applied))
+
+    def test_mantel_restores_a_returning_screen_as_a_reconnect(self):
+        qml = (SHELL / 'shell.qml').read_text()
+        self.assertIn('/hearth-screens", "restore", "reconnect"]', qml)
+
+
 if __name__ == '__main__':
     unittest.main()

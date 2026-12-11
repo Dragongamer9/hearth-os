@@ -667,7 +667,7 @@ ShellRoot {
             }
         }
         Timer { id: settle; interval: 3000; onTriggered: { reconnect.last = Date.now(); putBack.running = true; } }
-        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore"] }
+        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore", "reconnect"] }
     }
 
     Component.onCompleted: {
