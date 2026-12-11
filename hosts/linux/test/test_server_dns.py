@@ -31,7 +31,7 @@ def load(name):
 
 dns = load('hearth-server-dns')
 client = load('hearth-dns-client')
-ORIG_ASK, ORIG_RUN = client.ask, client.run
+ORIG_ASK, ORIG_RUN, ORIG_CANDIDATES = client.ask, client.run, client.candidates
 
 
 class Base(unittest.TestCase):
@@ -254,14 +254,14 @@ class HearthNetworkCandidates(unittest.TestCase):
             return 127, ''
         client.run = fake
         try:
-            self.assertEqual(client.candidates(), ['10.77.1.2', '10.77.3.4', '100.64.0.2', '100.64.0.3'])
+            self.assertEqual(ORIG_CANDIDATES(), ['10.77.1.2', '10.77.3.4', '100.64.0.2', '100.64.0.3'])
         finally:
             client.run = ORIG_RUN
 
     def test_neither_network(self):
         client.run = lambda cmd, timeout=10: (127, '')
         try:
-            self.assertEqual(client.candidates(), [])
+            self.assertEqual(ORIG_CANDIDATES(), [])
         finally:
             client.run = ORIG_RUN
 
