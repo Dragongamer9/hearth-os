@@ -121,11 +121,11 @@ SetPage {
         model: page.al && page.al.on && page.al.tailscale && page.st ? (page.st.devices || (page.st.tailscale ? page.st.tailscale.peers || [] : [])) : []
         delegate: SetSwitch {
             required property var modelData
-            readonly property string key: modelData.peer || modelData.dns || modelData.name
+            readonly property string peerKey: modelData.peer || modelData.dns || modelData.name
             icon: "desktops"; title: modelData.label || modelData.name
             sub: (modelData.online ? "Online" : "Offline") + " · " + (modelData.via === "hearth" ? "Hearth network" : modelData.via === "tailscale" ? "Tailscale" : (modelData.os || ""))
-            checked: page.al.peers.indexOf(key) >= 0
-            onToggled: v => act.run(["alert-peer", key, v ? "on" : "off"], () => page.refresh(), e => page.say(e, true))
+            checked: page.al.peers.indexOf(peerKey) >= 0
+            onToggled: v => act.run(["alert-peer", peerKey, v ? "on" : "off"], () => page.refresh(), e => page.say(e, true))
         }
     }
     SetRow {
