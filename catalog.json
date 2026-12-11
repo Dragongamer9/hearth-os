@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 174,
+  "serial": 175,
   "apps": [
     {
       "id": "command-center",
@@ -218,14 +218,16 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.16",
+        "version": "1.18.17",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.16/mantel-1.18.16.tar.gz",
-        "sha256": "30d3d44f53783fcfa53ac17ca53703f7b923a6012e22a1d3137a9d7ff65db73b",
-        "size": 10726519,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.17/mantel-1.18.17.tar.gz",
+        "sha256": "6f1be083b6beb57cbe1e349417acae7d3b05e783c08b90a0176fac65a96eac2e",
+        "size": 10728774,
         "notes": [
-          "Connect ChatGPT and Grok to the Hearth Helper, the way Claude connects"
+          "Games open on your main/TV screen, never the cooler's little screen (Settings › Display › Games open on)",
+          "A screen that comes back never turns another off; the cooler's screen stays on while the Cooler Screen app is on",
+          "Super+F and Super+F11 make any window full screen, so borderless games cover the taskbar"
         ]
       },
       "group": "desktop"
