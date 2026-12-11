@@ -614,9 +614,12 @@ impl Node {
     }
 
     /// What one of your own devices may ask about this one's network (net.info): only your own devices.
-    pub(crate) async fn net_answer(self: Arc<Self>, peer: &str, op: &str, _req: &Value) -> Result<Value, String> {
+    pub(crate) async fn net_answer(self: Arc<Self>, peer: &str, op: &str, req: &Value) -> Result<Value, String> {
         if !crate::lock(&self.peers).is_mine(peer) {
             return Err("Only your own devices are on the Hearth network".into());
+        }
+        if op.starts_with("net.cert.") {
+            return self.cert_answer(peer, op, req).await;
         }
         match op {
             "net.info" => {
@@ -709,6 +712,9 @@ impl Node {
     /// net.status, net.set {on}. Turning it on is only remembered once it really started (a setting never says on
     /// while nothing runs); turning it off always is.
     pub(crate) async fn net_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
+        if cmd.starts_with("net.cert.") {
+            return self.cert_command(cmd, a).await;
+        }
         match cmd {
             "net.status" => Ok(self.net_status()),
             "net.check" => Ok(self.net_check().await),

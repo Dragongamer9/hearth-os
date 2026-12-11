@@ -9,6 +9,13 @@ Game Mode or Steam: a broken app only stops that app (it's tried 4 times in 15 m
 told). Images are pulled only when you press Install, then run with --pull=never. Your data lives in
 ~/Server apps/<name>, kept when an app is removed unless you confirm twice.
 
+HTTPS on the Hearth network (docs/TAILSCALE-MOVE.md, "HTTPS on the Hearth network"): an app that needs https
+(Vaultwarden: Bitwarden's apps only talk https) also gets https://<this-pc>.hearth:<its https port>, with this PC's own
+certificate from your Hearth certificate authority (Hearth Link: net.cert.*). hearth-app-https@ID.service (enabled
+only while the app is on, stopped with it) listens on this PC's Hearth network address only and passes each connection
+to the app's own port on 127.0.0.1; it loads the certificate again when Hearth Link renews it. The app's own address
+(and Tailscale's, with `tailscale serve`) stays exactly as it was, so both work during the move off Tailscale.
+
 Phone notifications: Home server alerts and server apps that stopped, sent to the ntfy app on your phone (ntfy.sh or
 your own ntfy server, also in the catalog), off until you turn it on. A user timer (hearth-server-ntfy.timer, only while
 it's on) checks every 5 minutes.
@@ -27,6 +34,8 @@ settings, handed to Podman in a 0600 env file in your runtime folder (never on a
   hearth-server-apps opt ID KEY VALUE        its options (checked against the catalog's choices)
   hearth-server-apps password ID             its password on stdin (HEARTH_INPUT); empty clears it
   hearth-server-apps logs ID                 the last lines it printed
+  hearth-server-apps https ID                what hearth-app-https@ID.service runs: its https address on the Hearth network
+  hearth-server-apps https-renew ID          this PC's Hearth certificate made (or renewed) now, and that address started again
   hearth-server-apps remove ID [data sure really-sure]   its images go; its data only with both confirmations
   hearth-server-apps run ID | stop ID        what hearth-app@ID.service runs (ExecStart / ExecStop)
   hearth-server-apps job ID                  the install itself (started by install/update)
@@ -152,13 +161,13 @@ CATALOG = {
     },
     'vaultwarden': {
         'name': 'Vaultwarden', 'kind': 'app', 'icon': 'lock', 'reach': 'tailscale', 'size': 'about 300 MB',
-        'desc': 'Your own password manager server for the Bitwarden apps and browser extensions. Bitwarden\'s apps need https: use Tailscale\'s HTTPS address (tailscale serve) or a Bitwarden app set to this address.',
+        'desc': 'Your own password manager server for the Bitwarden apps and browser extensions. Bitwarden\'s apps need https: use its secure address on the Hearth network (https://this-pc.hearth:8223) from your devices that trust your Hearth certificate authority (Settings › Hearth network), or Tailscale\'s HTTPS address (tailscale serve) while you still have Tailscale.',
         'images': ['docker.io/vaultwarden/server:latest'],
         'ports': [(8222, 'tcp', 80)], 'volumes': [('data', '/data')],
         'env': {},
         'opts': {'signups': {'default': 'on', 'choices': ['on', 'off'], 'env': 'SIGNUPS_ALLOWED', 'map': {'on': 'true', 'off': 'false'},
                              'label': 'New accounts can sign up (turn off once yours is made)'}},
-        'password': None, 'web': 'http',
+        'password': None, 'web': 'http', 'https': 8223,
     },
     'immich': {
         'name': 'Immich', 'kind': 'app', 'icon': 'image', 'reach': 'tailscale', 'size': 'about 2 GB, plus your photos',
@@ -352,6 +361,14 @@ def unit_texts():
             'StartLimitIntervalSec=900\nStartLimitBurst=4\n\n'
             '[Service]\nExecStart=/usr/bin/python3 ' + s + ' run %i\nExecStop=-/usr/bin/python3 ' + s + ' stop %i\n'
             'Restart=on-failure\nRestartSec=30\nNice=5\nTimeoutStartSec=300\nTimeoutStopSec=60\n'),
+        'hearth-app-https@.service': (
+            '# Settings › Home server › Server apps: an app\'s https address on the Hearth network (this PC\'s Hearth\n'
+            '# certificate in front of the app\'s own port). Made by hearth-server-apps; enabled per app only while it\'s on, and\n'
+            '# started and stopped with it. Never part of starting the PC, the session or Game Mode.\n'
+            '[Unit]\nDescription=Hearth server app %i: https on the Hearth network\nPartOf=hearth-app@%i.service\nAfter=hearth-app@%i.service\n'
+            'StartLimitIntervalSec=900\nStartLimitBurst=4\n\n'
+            '[Service]\nExecStart=/usr/bin/python3 ' + s + ' https %i\nRestart=on-failure\nRestartSec=30\nNice=5\nTimeoutStopSec=20\n\n'
+            '[Install]\nWantedBy=hearth-app@%i.service\n'),
         'hearth-app@.timer': (
             '# Settings › Home server › Server apps: starts an app a minute after you sign in. Enabled per app only while it\'s on.\n'
             '[Unit]\nDescription=Hearth server app %i, a minute after sign-in\n\n[Timer]\nOnStartupSec=1min\n\n'
@@ -402,6 +419,10 @@ def unit(aid):
 
 def timer(aid):
     return 'hearth-app@%s.timer' % aid
+
+
+def https_unit(aid):
+    return 'hearth-app-https@%s.service' % aid
 
 
 def unit_state(aid):
@@ -676,6 +697,196 @@ def lan_ip():
         return ip
     except OSError:
         return ''
+
+
+# ------------------------------------------------------------------ https on the Hearth network
+
+LINK = 'hearth-link'
+
+
+def hearth_ip():
+    """This PC's Hearth network address, or '' when the network isn't running here. Tests replace this."""
+    try:
+        import hearth_net
+        return hearth_net.hearth_ip4_safe()
+    except Exception:  # noqa: BLE001 (a missing or broken helper only means no Hearth address)
+        return ''
+
+
+def link_call(name, args=None, timeout=30):
+    """Hearth Link's answer to one call: (dict, '') or (None, what went wrong, in words)."""
+    if not have(LINK):
+        return None, 'Hearth Link isn\'t on this PC (Hearth Store › Hearth Link)'
+    code, o = cmd([LINK, 'call', name, json.dumps(args or {})], timeout)
+    v = None
+    for line in reversed(o.strip().splitlines()):
+        if line.strip().startswith('{'):
+            try:
+                v = json.loads(line)
+            except ValueError:
+                v = None
+            break
+    if not isinstance(v, dict):
+        return None, 'Hearth Link didn\'t answer'
+    if code != 0 or set(v) == {'error'}:
+        return None, str(v.get('error') or 'Hearth Link said no')[:300]
+    return v, ''
+
+
+def listening(ip, port, timeout=0.5):
+    """Something answers at ip:port right now. Tests replace this."""
+    try:
+        with socket.create_connection((ip, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def https_view(aid, running):
+    """The app's https address on the Hearth network, as it is right now (red flag 18): its url, its state (ready,
+    off, starting, no-network, no-cert, no-link), why it isn't ready in plain words, what fixes it ('network': turn the
+    Hearth network on; 'renew': make the certificate again; '') and whether this PC trusts your certificate authority."""
+    port = CATALOG[aid].get('https')
+    if not port:
+        return None
+    st, err = link_call('net.cert.status', {}, 10)
+    host = str((st or {}).get('host') or '')
+    v = {'port': port, 'url': 'https://%s:%d' % (host, port) if host else '', 'state': '', 'why': '', 'fix': '',
+         'trusted': (st or {}).get('trusted')}
+    cert = (st or {}).get('cert') or {}
+    ip = hearth_ip()
+    if st is None:
+        v.update(state='no-link', why=err + '. Its https address needs Hearth Link', fix='renew')
+    elif not ip:
+        v.update(state='no-network', why='The Hearth network is off on this PC, so there\'s no secure address yet. Turn it on in Settings › Hearth network', fix='network')
+    elif cert.get('valid') is not True:
+        why = cert.get('why') or ''
+        v.update(state='no-cert', fix='renew',
+                 why='This PC has no certificate yet: it\'s made when this app starts' if why in ('', 'none yet') and not cert.get('there')
+                 else 'This PC\'s certificate needs making again (%s). Select Try again' % why)
+    elif not running:
+        v.update(state='off', why='Starts with %s' % CATALOG[aid]['name'])
+    elif not listening(ip, port):
+        v.update(state='starting', why='Starting… If it stays like this, Logs says why. Select Try again to start it again', fix='renew')
+    else:
+        v.update(state='ready')
+    return v
+
+
+def https_renew(aid):
+    """Try again: this PC's certificate made or renewed now (Hearth Link asks your certificate authority), then its
+    https address started again."""
+    a = app_or_fail(aid)
+    if not a.get('https'):
+        raise Fail('%s has no https address' % a['name'])
+    got, err = link_call('net.cert.issue', {}, 90)
+    if got is None:
+        raise Fail('This PC\'s certificate couldn\'t be made: ' + err)
+    on = settings()['apps'][aid]['on']
+    if on:
+        ensure_units()
+        cmd(['systemctl', '--user', 'reset-failed', https_unit(aid)], 10)
+        cmd(['systemctl', '--user', 'enable', https_unit(aid)], 30)
+        cmd(['systemctl', '--user', 'restart', https_unit(aid)], 30)
+    return {'ok': True, 'note': 'This PC\'s certificate is ready ✓', 'https': https_view(aid, on and unit_state(aid) == 'active')}
+
+
+def log(text):
+    print('hearth-server-apps: ' + text, file=sys.stderr, flush=True)
+
+
+async def _pipe(r, w):
+    try:
+        while True:
+            b = await r.read(65536)
+            if not b:
+                break
+            w.write(b)
+            await w.drain()
+    except Exception:  # noqa: BLE001 (one side went away: that connection ends, nothing else)
+        pass
+    finally:
+        try:
+            w.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+async def _front(ip, port, inner, bundle, check_every=30):
+    """Serves https on ip:port with `bundle` (this PC's certificate, the CA's, its key), each connection passed to
+    127.0.0.1:inner. Returns when this PC's Hearth address changes (or the network goes off); loads the certificate
+    again when Hearth Link renews it."""
+    import asyncio
+    import ssl
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(bundle)
+    seen = os.stat(bundle).st_mtime_ns
+
+    async def handle(cr, cw):
+        try:
+            ur, uw = await asyncio.wait_for(asyncio.open_connection('127.0.0.1', inner), 10)
+        except Exception:  # noqa: BLE001 (the app isn't up yet: this connection ends)
+            cw.close()
+            return
+        await asyncio.gather(_pipe(cr, uw), _pipe(ur, cw))
+
+    server = await asyncio.start_server(handle, ip, port, ssl=ctx, reuse_address=True)
+    log('https on %s:%d' % (ip, port))
+    loop = asyncio.get_running_loop()
+    try:
+        while True:
+            await asyncio.sleep(check_every)
+            if await loop.run_in_executor(None, hearth_ip) != ip:
+                log('this PC\'s Hearth address changed or the network went off')
+                return
+            try:
+                m = os.stat(bundle).st_mtime_ns
+                if m != seen:
+                    ctx.load_cert_chain(bundle)
+                    seen = m
+                    log('the renewed certificate is in use')
+            except (OSError, ssl.SSLError) as e:
+                log('the renewed certificate couldn\'t be loaded yet (%s); the one before stays' % e)
+    finally:
+        server.close()
+        await server.wait_closed()
+
+
+def https_serve(aid):
+    """hearth-app-https@ID.service: waits for the Hearth network and this PC's certificate (asking Hearth Link to
+    make it), then serves; never gives up while the app is on (it only waits, asleep, while something is missing)."""
+    import asyncio
+    a = app_or_fail(aid)
+    if not a.get('https'):
+        raise Fail('%s has no https address' % a['name'])
+    port, inner = a['https'], a['ports'][0][0]
+    said = ''
+    while True:
+        ip = hearth_ip()
+        bundle, why = '', ''
+        if not ip:
+            why = 'waiting for the Hearth network (Settings › Hearth network)'
+        else:
+            st, err = link_call('net.cert.status', {}, 10)
+            cert = (st or {}).get('cert') or {}
+            if st is not None and cert.get('valid') is not True:
+                got, err = link_call('net.cert.issue', {}, 90)
+                cert = ((got or {}).get('cert') or {}) if got else {}
+            if cert.get('valid') is True and cert.get('file'):
+                bundle = cert['file']
+            else:
+                why = 'waiting for this PC\'s certificate: ' + (err or cert.get('why') or 'not made yet')
+        if bundle:
+            try:
+                asyncio.run(_front(ip, port, inner, bundle))
+                continue
+            except (OSError, ValueError) as e:
+                why = 'couldn\'t listen on %s:%d (%s)' % (ip, port, e)
+        if why != said:
+            log(why)
+            said = why
+        time.sleep(60)
 
 
 def data_dir(aid, sub=''):
@@ -1080,6 +1291,11 @@ def job(aid, update=False):
     return {'ok': True}
 
 
+def ports_of(aid):
+    a = CATALOG[aid]
+    return {p[0] for p in a['ports']} | ({a['https']} if a.get('https') else set())
+
+
 def switch(aid, on):
     a = app_or_fail(aid)
     cfg = settings()['apps'][aid]
@@ -1094,7 +1310,7 @@ def switch(aid, on):
         if pw and pw.get('required') and len((secrets_read().get(aid) or {}).get('password') or '') < pw['min']:
             raise Fail('Set a password of at least %d characters first' % pw['min'])
         clash = [CATALOG[o]['name'] for o, c in settings()['apps'].items() if o != aid and c['on']
-                 and {p[0] for p in CATALOG[o]['ports']} & {p[0] for p in a['ports']}]
+                 and ports_of(o) & ports_of(aid)]
         if clash:
             raise Fail('%s uses the same port: turn it off first' % clash[0])
     if cfg['on'] != on:
@@ -1103,9 +1319,18 @@ def switch(aid, on):
     cmd(['systemctl', '--user', 'reset-failed', unit(aid)], 10)
     if on:
         cmd(['systemctl', '--user', 'enable', timer(aid)], 30)
+        if a.get('https'):
+            # Its https address starts with it (and stops with it): only while it's on.
+            cmd(['systemctl', '--user', 'reset-failed', https_unit(aid)], 10)
+            cmd(['systemctl', '--user', 'enable', https_unit(aid)], 30)
         cmd(['systemctl', '--user', 'restart', unit(aid)], 60)
+        if a.get('https'):
+            cmd(['systemctl', '--user', 'start', https_unit(aid)], 30)
     else:
         cmd(['systemctl', '--user', 'disable', timer(aid)], 30)
+        if a.get('https'):
+            cmd(['systemctl', '--user', 'disable', https_unit(aid)], 30)
+            cmd(['systemctl', '--user', 'stop', https_unit(aid)], 30)
         cmd(['systemctl', '--user', 'stop', unit(aid)], 90)
     return {'ok': True, 'on': on}
 
@@ -1226,6 +1451,7 @@ def list_apps():
                       'text': bool(o.get('text')), 'folder': bool(o.get('folder'))} for k, o in a['opts'].items()],
             'password': None if not pw else {'set': bool((sec.get(aid) or {}).get('password')), 'min': pw['min'], 'required': bool(pw.get('required'))},
             'data': data_dir(aid), 'addresses': address(aid, cfg, ts_ip, lan, host) if inst else [],
+            'https': https_view(aid, us == 'active') if inst and a.get('https') else None,
         })
     return {'podman': pod, 'tailscale': bool(ts_ip), 'apps': apps, 'on': sum(1 for x in apps if x['on'])}
 
@@ -1371,6 +1597,10 @@ def main(argv):
         return set_password(a[1], os.environ.get('HEARTH_INPUT', ''))
     if c == 'logs' and len(a) == 2:
         return logs(a[1])
+    if c == 'https' and len(a) == 2:
+        return https_serve(a[1])
+    if c == 'https-renew' and len(a) == 2:
+        return https_renew(a[1])
     if c == 'remove' and len(a) >= 2:
         return remove(a[1], a[2:])
     if c == 'run' and len(a) == 2:

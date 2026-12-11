@@ -7,6 +7,11 @@
 // network really started. Turning it on the first time asks for the admin password once (net-setup: polkit's own
 // box, here in your session); "Turn it off" on the problem board takes its part off again (net-remove).
 // Opening the page writes nothing. The Rust Settings app's page is hosts/hearth-ui/apps/settings/src/cats/hnet.rs.
+//
+// Secure addresses (https; docs/TAILSCALE-MOVE.md "HTTPS on the Hearth network", hosts/hearth-link/src/cert.rs): your
+// own Hearth certificate authority signs each PC's .hearth name. Whether this PC trusts it, this PC's own certificate
+// and the certificate authority's device are asked from Hearth Link each time (cert-status), never remembered. "Make
+// it trusted" asks for the admin password once (cert-trust: polkit's own box, here in your session).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -24,6 +29,12 @@ SetPage {
     property bool busy: false         // turning it off, or taking its part off
     property string error: ""
     property int settle: 0            // asks again a few times after it was turned on
+    property var cert: null           // cert-status: trusted here, your certificate authority, this PC's certificate
+    property string certBusy: ""      // "trust", "make", "renew" or "save" while that runs
+    property string certError: ""
+    readonly property bool certAnswered: !!page.cert && page.cert.ca !== undefined
+    readonly property bool caKnown: page.certAnswered && page.cert.ca.known === true
+    readonly property var leaf: page.certAnswered && page.cert.cert ? page.cert.cert : null
 
     readonly property bool asked: st !== null
     readonly property bool answered: asked && st.address !== undefined
@@ -36,11 +47,20 @@ SetPage {
 
     SetJob { id: job; helper: "hearth-link-settings" }
     SetJob { id: linkJob; helper: "hearth-link-settings" }
+    SetJob { id: certJob; helper: "hearth-link-settings" }
 
     function load() {
         job.run(["net-status"], r => page.st = r, e => { page.st = ({}); if (!page.error) page.error = e; });
         linkJob.run(["status"], r => page.link = r, () => {});
+        if (!page.certBusy) certJob.run(["cert-status"], r => page.cert = r, e => { page.cert = ({}); page.certError = e; });
     }
+    function certDo(what, args, done) {
+        if (page.certBusy) return;
+        page.certError = ""; page.certBusy = what;
+        certJob.run(args, r => { page.certBusy = ""; if (r && r.ca !== undefined) page.cert = r; if (done) done(r); page.load(); },
+                    e => { page.certBusy = ""; page.certError = e; page.load(); });
+    }
+    function day(secs) { return Qt.formatDate(new Date(secs * 1000), "MMM d"); }
     Component.onCompleted: load()
     Timer {
         interval: 2000; repeat: true; running: page.settle > 0
@@ -277,6 +297,47 @@ SetPage {
             sub: modelData.relation === "family" ? "A family member's PC: not on your network" : "A friend's device: not on your network"
             chip: "Not on it"; chipKind: "new"
         }
+    }
+    // ---- Secure addresses (https): your own certificate authority, trusted here, and this PC's certificate
+    SetHeader { text: "Secure addresses (https)"; visible: page.answered && page.step === 0 && page.on && page.running }
+    Text {
+        visible: page.answered && page.step === 0 && page.on && page.running && (page.certError !== "" || (page.cert !== null && !page.certAnswered))
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: page.certError !== "" ? page.certError : "Hearth Link couldn't say how your secure addresses are. Leave the page and open it again to ask again"
+        color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.certAnswered
+        icon: "lock"; title: "Trusted on this " + page.pc
+        sub: !page.caKnown ? "None of your devices has a Hearth certificate authority yet. It's made the first time one of them serves https (like Vaultwarden), or now"
+             : page.cert.trusted === true ? "Yes: browsers and apps here trust your Hearth certificate authority" + (page.cert.ca.holder ? " (it's kept on " + page.cert.ca.holder + ")" : "")
+             : "No: https addresses of your PCs show a warning here. Making it trusted asks for your admin password once"
+        chip: !page.caKnown ? "" : page.cert.trusted === true ? "Yes" : "No"
+        chipKind: page.cert && page.cert.trusted === true ? "ok" : "new"
+        value: page.certBusy === "trust" ? "Asking…" : page.certBusy === "make" ? "Making it…"
+               : !page.caKnown ? "Make it now" : page.cert.trusted !== true ? "Make it trusted" : ""
+        onActivated: {
+            if (!page.caKnown) page.certDo("make", ["cert-issue", "make"]);
+            else if (page.cert.trusted !== true) page.certDo("trust", ["cert-trust"], () => SettingsNav.toast("This " + page.pc + " trusts your Hearth certificate authority"));
+        }
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.certAnswered && page.leaf !== null
+        icon: "shield"; title: "This " + page.pc + "'s certificate"
+        sub: !page.leaf ? "" : page.leaf.there !== true ? "None: only a PC that serves https (like Vaultwarden) needs one, and it's made then"
+             : page.leaf.valid === true ? (page.leaf.names || []).concat(page.leaf.ips || []).join(" and ") + " · renews by itself, good until " + page.day(page.leaf.notAfter)
+             : "It needs making again (" + page.leaf.why + "). It's tried by itself; Renew now does it at once"
+        chip: page.leaf && page.leaf.there === true ? (page.leaf.valid === true ? "Good" : "Needs renewing") : ""
+        chipKind: page.leaf && page.leaf.valid === true ? "ok" : "new"
+        value: page.certBusy === "renew" ? "Renewing…" : page.leaf && page.leaf.there === true && page.leaf.valid !== true ? "Renew now" : ""
+        onActivated: if (page.leaf && page.leaf.there === true && page.leaf.valid !== true) page.certDo("renew", ["cert-issue"], () => SettingsNav.toast("Renewed"))
+    }
+    SetRow {
+        visible: page.answered && page.step === 0 && page.on && page.running && page.caKnown
+        icon: "phone"; title: "Your phone"
+        sub: "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings"
+        value: page.certBusy === "save" ? "Saving…" : "Save it"
+        onActivated: page.certDo("save", ["cert-save"], r => SettingsNav.toast("Saved to " + (r && r.file ? r.file : "Downloads")))
     }
     SetHeader { text: "Use it"; visible: page.answered && page.step === 0 && page.on && page.running }
     SetRow {

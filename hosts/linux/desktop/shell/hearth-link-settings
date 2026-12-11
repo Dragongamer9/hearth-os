@@ -31,6 +31,12 @@ through `hearth-link call` (its socket, only this user's).
   hearth-link-settings net-set on|off         the Hearth network's switch (kept by Hearth Link once it really started)
   hearth-link-settings net-setup              its one-time setup (asks for the admin password here, once), then on
   hearth-link-settings net-remove             its part taken off this PC again (the password once more), then off
+  hearth-link-settings cert-status         HTTPS on the Hearth network: your certificate authority, whether this PC
+                                              trusts it, this PC's own certificate (all looked up now)
+  hearth-link-settings cert-issue [make]      this PC's certificate made or renewed now (make: a new certificate
+                                              authority on this PC when none of your devices has one)
+  hearth-link-settings cert-trust            this PC trusts your certificate authority (the admin password here, once)
+  hearth-link-settings cert-save             its certificate in Downloads, for your phone
   hearth-link-settings sync
   hearth-link-settings pause|resume|cancel ID   a copy
   hearth-link-settings storage-set KEY on|off Hearth Storage (KEY: server, away, smb, archive, backups, media,
@@ -109,6 +115,13 @@ def request(argv, stdin=''):
         return 'net.check', {}
     if cmd == 'net-set' and rest in (['on'], ['off']):
         return 'net.set', {'on': rest[0] == 'on'}
+    # HTTPS on the Hearth network (hosts/hearth-link/src/cert.rs). cert-trust is main()'s: the admin password, here.
+    if cmd == 'cert-status' and not rest:
+        return 'net.cert.status', {}
+    if cmd == 'cert-issue' and rest in ([], ['make']):
+        return 'net.cert.issue', {'make': rest == ['make']}
+    if cmd == 'cert-save' and not rest:
+        return 'net.cert.ca.save', {}
     if cmd == 'make-friend' and len(rest) == 1:
         return 'peer.set', {'id': device(rest[0]), 'friend': True}
     if cmd in ('make-family', 'make-mine') and len(rest) == 1:
@@ -227,8 +240,36 @@ def net_admin(what):
     return link('net.set', {'on': what == 'net-setup'})
 
 
+def cert_trust():
+    """This PC trusts your Hearth certificate authority: Hearth Link gives the short root script (the CA's certificate
+    into the system's trust store), which goes to bash on its stdin through polkit's own password box, here in your
+    session. Then the state as it is now (looked up again, never assumed)."""
+    got = link('net.cert.trust.script', {})
+    script = got.get('script')
+    if got.get('run') != NET_RUN or not isinstance(script, str) or not script.strip():
+        raise Fail('Hearth Link is too old for secure addresses: update it in the Hearth Store')
+    if (got.get('status') or {}).get('trusted') is not True:
+        r = subprocess.run(NET_RUN, input=script, capture_output=True, text=True, timeout=180)
+        if r.returncode == 126:
+            raise Fail('The admin password wasn\'t given, so nothing was changed')
+        if r.returncode == 127:
+            raise Fail('There was no way to ask for the admin password here, so nothing was changed')
+        if r.returncode != 0:
+            said = [l.strip() for l in (r.stderr or '').splitlines() if l.strip()]
+            raise Fail('That didn\'t work: %s' % (said[-1] if said else 'it stopped'))
+    st = link('net.cert.status', {})
+    if st.get('trusted') is not True:
+        raise Fail('It was added, but this PC still doesn\'t list it as trusted. Select Make it trusted again; if it stays like this, Send logs says why')
+    return st
+
+
 def main(argv):
     try:
+        if argv[1:] == ['cert-trust']:
+            if not os.path.exists(BIN):
+                raise Fail('Hearth Link comes with the next Hearth OS update')
+            print(json.dumps(cert_trust()))
+            return 0
         if argv[1:] in (['net-setup'], ['net-remove']):
             if not os.path.exists(BIN):
                 raise Fail('Hearth Link comes with the next Hearth OS update')

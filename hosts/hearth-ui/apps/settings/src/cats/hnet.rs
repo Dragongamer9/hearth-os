@@ -12,6 +12,12 @@
 //! With another PC picked (Pick a PC), the page shows and switches that PC's network through Hearth Link like every
 //! other page; only the one-time setup and taking its part off again must be done at that PC (its admin password is
 //! asked on its own screen), and the page says so instead of trying.
+//!
+//! Secure addresses (https; docs/TAILSCALE-MOVE.md "HTTPS on the Hearth network", hosts/hearth-link/src/cert.rs): your
+//! own Hearth certificate authority signs each PC's .hearth name. Whether this PC trusts it, this PC's own certificate
+//! and which device keeps the certificate authority are asked from Hearth Link each time (`net.cert.status`), never
+//! remembered. "Make it trusted" runs the short root script Hearth Link gives (`net.cert.trust.script`) here, with the
+//! admin password once (polkit's own box), like the network's own setup.
 
 use crate::shared::Shared;
 use crate::widgets::*;
@@ -57,6 +63,11 @@ pub struct State {
     /// The screen is small for this scale (a handheld, or 150 % and up on a laptop): a device's state and its Copy
     /// name go under its name and address instead of beside them (red flag 16). Looked up when the page opens.
     pub narrow: bool,
+    /// Hearth Link's answer to net.cert.status (None until it answered; Some(Null) when it couldn't be asked).
+    pub cert: Option<Value>,
+    /// What's being done about https right now ("trust", "make", "renew", "save"), or "".
+    pub cert_busy: &'static str,
+    pub cert_error: String,
 }
 
 #[derive(Debug, Clone)]
@@ -81,6 +92,17 @@ pub enum Msg {
     RmScript(run::Output),
     Removed(run::Output),
     Tick,
+    Cert(run::Output),
+    /// Make it trusted: the script arrived, then it ran (polkit's own password box).
+    Trust,
+    TrustScript(run::Output),
+    Trusted(run::Output),
+    /// Make it now (a certificate authority on this PC when none of yours has one) / Renew now.
+    Issue(bool),
+    Issued(run::Output),
+    /// The certificate authority into Downloads, for a phone.
+    Save,
+    Saved(run::Output),
 }
 
 fn call(cmd: &str, a: Value) -> Vec<String> {
@@ -90,7 +112,11 @@ fn call(cmd: &str, a: Value) -> Vec<String> {
 }
 
 fn ask() -> Task<Msg> {
-    Task::batch([Task::perform(run::spawn(call("net.status", json!({}))), Msg::Status), Task::perform(run::spawn(call("status", json!({}))), Msg::Link)])
+    Task::batch([
+        Task::perform(run::spawn(call("net.status", json!({}))), Msg::Status),
+        Task::perform(run::spawn(call("status", json!({}))), Msg::Link),
+        Task::perform(run::spawn(call("net.cert.status", json!({}))), Msg::Cert),
+    ])
 }
 
 /// What a failed call said, in its own words (Hearth Link prints {"error": "…"} or a plain line).
@@ -283,8 +309,144 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.settle = st.settle.saturating_sub(1);
             return ask();
         }
+        Msg::Cert(o) => {
+            if st.cert_busy.is_empty() {
+                st.cert = Some(if o.ok { o.json().unwrap_or(Value::Null) } else { Value::Null });
+            }
+        }
+        Msg::Trust => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            if let Some(t) = run::target() {
+                st.cert_error = format!("Making {} trust it is done at that PC (Settings › Hearth network there): it asks for its admin password on its own screen", t.name);
+                return Task::none();
+            }
+            st.cert_busy = "trust";
+            return Task::perform(run::spawn(call("net.cert.trust.script", json!({}))), Msg::TrustScript);
+        }
+        Msg::TrustScript(o) => {
+            let v = o.json().unwrap_or(Value::Null);
+            let cmd: Vec<String> = v.get("run").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let script = v.get("script").and_then(Value::as_str).unwrap_or("").to_string();
+            if !o.ok || cmd.is_empty() || script.is_empty() {
+                st.cert_busy = "";
+                st.cert_error = why(&o, "Hearth Link didn't answer, so it couldn't be made trusted. Update Hearth Link in the Hearth Store, then try again");
+                return ask();
+            }
+            return Task::perform(crate::cats::system::job(vec![cmd], script, 180), Msg::Trusted);
+        }
+        Msg::Trusted(o) => {
+            st.cert_busy = "";
+            if o.ok {
+                st.said = "This PC trusts your Hearth certificate authority".into();
+            } else {
+                st.cert_error = match o.code {
+                    126 => "The admin password wasn't given, so nothing was changed".into(),
+                    127 => "There was no way to ask for the admin password here, so nothing was changed".into(),
+                    _ => format!("It couldn't be made trusted: {}", why(&o, "it stopped")),
+                };
+            }
+            return ask();
+        }
+        Msg::Issue(make) => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            st.cert_busy = if make { "make" } else { "renew" };
+            return Task::perform(run::spawn(call("net.cert.issue", json!({"make": make}))), Msg::Issued);
+        }
+        Msg::Issued(o) => {
+            st.cert_busy = "";
+            if o.ok {
+                st.cert = o.json();
+                st.said = "This PC's certificate is ready".into();
+            } else {
+                st.cert_error = why(&o, "Hearth Link didn't answer");
+            }
+            return ask();
+        }
+        Msg::Save => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            st.cert_busy = "save";
+            return Task::perform(run::spawn(call("net.cert.ca.save", json!({}))), Msg::Saved);
+        }
+        Msg::Saved(o) => {
+            st.cert_busy = "";
+            match o.json().filter(|_| o.ok).and_then(|v| v.get("file").and_then(Value::as_str).map(str::to_string)) {
+                Some(f) => st.said = format!("Saved to {f}"),
+                None => st.cert_error = why(&o, "It couldn't be saved"),
+            }
+        }
     }
     Task::none()
+}
+
+/// The secure addresses rows (board 3): trusted here, this PC's own certificate, and your phone.
+fn cert_rows<'a>(p: &Pal, st: &'a State, pc: &str, mut col: Column<'a, Msg>) -> Column<'a, Msg> {
+    col = col.push(head(p, "Secure addresses (https)"));
+    if !st.cert_error.is_empty() {
+        col = col.push(note(p, st.cert_error.clone(), true));
+    }
+    let Some(c) = st.cert.as_ref() else {
+        return col.push(note(p, "Asking Hearth Link…", false));
+    };
+    if c.is_null() {
+        return col.push(srow(p, G::Shield, "Secure addresses", "Hearth Link couldn't say how they are right now", btn(p, "Try again", BtnKind::Normal, false, Some(Msg::Tick))));
+    }
+    let busy = st.cert_busy;
+    let known = c.pointer("/ca/known").and_then(Value::as_bool) == Some(true);
+    let trusted = c.get("trusted").and_then(Value::as_bool);
+    let holder = c.pointer("/ca/holder").and_then(Value::as_str).unwrap_or("").to_string();
+    let (sub, right): (String, E<'a, Msg>) = if !known {
+        (
+            "None of your devices has a Hearth certificate authority yet. It's made the first time one of them serves https (like Vaultwarden), or now".into(),
+            btn(p, if busy == "make" { "Making it…" } else { "Make it now" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Issue(true)) } else { None }),
+        )
+    } else if trusted == Some(true) {
+        (
+            format!("Yes: browsers and apps here trust your Hearth certificate authority{}", if holder.is_empty() { String::new() } else { format!(" (it's kept on {holder})") }),
+            chip(p, "Yes".into(), true),
+        )
+    } else {
+        (
+            "No: https addresses of your PCs show a warning here. Making it trusted asks for your admin password once".into(),
+            row![chip(p, "No".into(), false), btn(p, if busy == "trust" { "Asking…" } else { "Make it trusted" }, BtnKind::Primary, false, if busy.is_empty() { Some(Msg::Trust) } else { None })].spacing(10.0).align_y(iced::Center).into(),
+        )
+    };
+    col = col.push(srow(p, G::Shield, format!("Trusted on this {pc}"), sub, right));
+    let leaf = c.get("cert").cloned().unwrap_or(Value::Null);
+    let there = leaf.get("there").and_then(Value::as_bool) == Some(true);
+    let valid = leaf.get("valid").and_then(Value::as_bool) == Some(true);
+    let (sub, right): (String, E<'a, Msg>) = if !there {
+        ("None: only a PC that serves https (like Vaultwarden) needs one, and it's made then".into(), Space::new().into())
+    } else if valid {
+        let mut names: Vec<String> = leaf.get("names").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        names.extend(leaf.get("ips").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default());
+        let left = leaf.get("daysLeft").and_then(Value::as_i64).unwrap_or(0);
+        (format!("{} · renews by itself, {left} days left", names.join(" and ")), chip(p, "Good".into(), true))
+    } else {
+        (
+            format!("It needs making again ({}). It's tried by itself; Renew now does it at once", text_of(&leaf, "why")),
+            btn(p, if busy == "renew" { "Renewing…" } else { "Renew now" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Issue(false)) } else { None }),
+        )
+    };
+    col = col.push(srow(p, G::Shield, format!("This {pc}'s certificate"), sub, right));
+    if known {
+        col = col.push(srow(
+            p,
+            G::Down,
+            "Your phone",
+            "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings",
+            btn(p, if busy == "save" { "Saving…" } else { "Save it" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Save) } else { None }),
+        ));
+    }
+    col
 }
 
 fn s(st: &State) -> &Value {
@@ -491,6 +653,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             col = col.push(srow(&p, G::Home, text_of(d, "name"), if fam { "A family member's PC: not on your network" } else { "A friend's device: not on your network" }, chip(&p, "Not on it".into(), false)));
         }
     }
+    col = cert_rows(&p, st, pc, col);
     col = col.push(head(&p, "Use it"));
     col = col.push(srow(&p, G::Folder, "Open another PC's files", "Hearth Files › Network shows each of your PCs by its .hearth name", btn(&p, "Open Hearth Files", BtnKind::Normal, false, Some(Msg::Files))));
     let checked_line = if st.checking {

@@ -1659,6 +1659,12 @@ var ENTRIES = [
 "i": "wifi"
 },
 {
+"t": "Your phone",
+"p": "hearth-network",
+"d": "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings",
+"i": "phone"
+},
+{
 "t": "Open another PC's files",
 "p": "hearth-network",
 "d": "Hearth Files › Network shows each of your PCs by its .hearth name",
@@ -1949,6 +1955,11 @@ var ENTRIES = [
 "t": "Shut down cleanly on battery",
 "p": "hs-alerts",
 "i": "batt"
+},
+{
+"t": "Secure address on the Hearth network",
+"p": "hs-apps",
+"i": "lock"
 },
 {
 "t": "I accept Minecraft's EULA",
