@@ -181,6 +181,8 @@ pub enum Msg {
     OpenFlathub,
     OpenFolder,
     OpenHearthUpdates,
+    /// A page of Settings (hearth-settings-app --page <id>): a built-in part's own page (Hearth Link: "link").
+    OpenSettings(String),
     TryAgain,
     Checked(Box<Seen>, bool),
     Reconciled(String, Option<Installed>),
@@ -322,7 +324,8 @@ pub enum State {
 /// installed (Open), with Update when a newer copy for this Hearth OS is out. Not made for this Hearth OS: coming.
 pub fn store_state(p: &catalog::Part, have: Option<&parts::Have>, hearth: &str) -> State {
     let rel = Rel { version: p.version.clone(), url: p.url.clone(), size: p.size, sha256: p.sha256.clone(), notes: p.notes.clone(), ..Default::default() };
-    match have {
+    // A part.json whose program is gone isn't installed (red flag 18): Get puts it back.
+    match have.filter(|h| !h.missing) {
         None if parts::fits(&p.os, hearth) => State::Get(rel),
         None => State::Coming,
         Some(h) => {
@@ -337,6 +340,11 @@ pub fn store_state(p: &catalog::Part, have: Option<&parts::Have>, hearth: &str) 
 
 fn this_pc() -> (String, String) {
     hearth_store::this_pc()
+}
+
+/// The built-in entries really on this PC (looked at by catalog::look_here).
+fn here_ids(apps: &[Entry]) -> BTreeSet<String> {
+    apps.iter().filter(|e| e.kind == Kind::BuiltIn && e.here == catalog::Here::Yes).map(|e| e.id.clone()).collect()
 }
 
 fn which(cmd: &str) -> bool {
@@ -376,8 +384,8 @@ impl App {
     fn new() -> (App, Task<Msg>) {
         let cat = catalog::load();
         let (hearth, edition) = this_pc();
-        // Mantel has no program to open: it's here when its desktop is (Quickshell and its shell).
-        let here = cat.apps.iter().filter(|e| e.kind == Kind::BuiltIn && (which(&e.open) || (e.id == "mantel" && which("quickshell")))).map(|e| e.id.clone()).collect();
+        // Each built-in one that's really on this PC, looked at live (catalog::look_here; read_installed looks again).
+        let here = here_ids(&cat.apps);
         let mut a = App {
             describe: hearth_ui::describe::Describe::new("store", "Hearth Store").with_pages(view::BLOCKS).with_kit(&view::KIT),
             p: hearth_ui::theme::load(),
@@ -576,9 +584,15 @@ impl App {
         })
     }
 
-    /// It's on this PC: an app the Store installed (an AppImage, or a Store app's copy).
+    /// It's on this PC: an app the Store installed (an AppImage, or a Store app's copy whose program is really there:
+    /// a part.json alone isn't an app).
     pub fn got(&self, e: &Entry) -> bool {
-        self.inst.contains_key(&e.id) || (e.kind == Kind::Store && self.parts.contains_key(&e.id))
+        self.inst.contains_key(&e.id) || (e.kind == Kind::Store && self.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false))
+    }
+
+    /// A Store app whose part.json is here but whose program isn't (Get puts it back).
+    pub fn broken_copy(&self, e: &Entry) -> bool {
+        e.kind == Kind::Store && self.parts.get(&e.id).map(|h| h.missing).unwrap_or(false)
     }
 
     /// The version of a Hearth part in use now (the Hearth parts page): the Store's copy, the system part, the Decky
@@ -636,6 +650,10 @@ impl App {
     }
 
     fn read_installed(&mut self) {
+        // Built-in ones: looked at again (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT SHOW ITS
+        // INSTALLED").
+        catalog::look_here(&mut self.cat.apps);
+        self.here = here_ids(&self.cat.apps);
         self.sys_parts = parts::system_status();
         self.parts.clear();
         for e in self.cat.apps.iter() {
@@ -978,20 +996,27 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             if e.kind == Kind::Store {
                 match e.part.as_ref() {
-                    Some(p) if a.parts.contains_key(&id) => {
+                    Some(p) if a.got(&e) => {
                         if !parts::store_launch(p) {
                             a.say(format!("{} couldn't start. Check and repair can put it right.", e.name), true);
                         }
                     }
+                    _ if a.broken_copy(&e) => a.say(format!("{}'s files aren't on this PC any more: Get puts them back.", e.name), true),
                     _ => a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true),
                 }
             } else if e.kind == Kind::BuiltIn {
-                if e.id == "mantel" {
-                    a.say("Mantel is Hearth's own desktop: Settings › Your desktop picks it.", false);
-                } else if which(&e.open) {
-                    detached(&e.open);
-                } else {
-                    a.say(format!("{} isn't on this PC.", e.name), true);
+                // What it really is on this PC (catalog::act): its program, its own Settings page (a service with no
+                // window, like Hearth Link), or Hearth OS updates when it isn't here. Never "Open" that fails.
+                match catalog::act(&e) {
+                    catalog::Act::Open if which(&e.open) => detached(&e.open),
+                    catalog::Act::Open => {
+                        // gone since the Store looked: look again, and say so
+                        a.read_installed();
+                        a.say(format!("{} isn't on this PC any more. Hearth OS updates (Settings › Updates & recovery) bring it back.", e.name), true);
+                    }
+                    catalog::Act::Settings(pg) => return update(a, Msg::OpenSettings(pg)),
+                    catalog::Act::Updates => return update(a, Msg::OpenSettings("updates".into())),
+                    catalog::Act::Nothing => a.say(format!("{} has no window of its own: it works in the background, as part of Hearth OS.", e.name), false),
                 }
             } else if a.inst.contains_key(&id) {
                 if !files::start(&e) {
@@ -1058,7 +1083,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if store {
                 // Its Store copy (checked against the signed list's SHA-256, made for this Hearth OS), then its menu
                 // entry, icon and command, so it's in Mantel's menus.
-                let had = a.parts.contains_key(&id);
+                let had = a.parts.get(&id).map(|h| !h.missing).unwrap_or(false);
                 let done = if had { format!("{} is on {}: it opens with it next time.", e.name, pt.version) } else { format!("{} {} is installed: open it here or from the app menu.", e.name, pt.version) };
                 let e2 = e.clone();
                 return Task::perform(
@@ -1651,9 +1676,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let _ = std::fs::create_dir_all(&d);
             run::detached(&["xdg-open", &d.to_string_lossy()]);
         }
-        Msg::OpenHearthUpdates => {
+        Msg::OpenHearthUpdates => return update(a, Msg::OpenSettings("updates".into())),
+        Msg::OpenSettings(pg) => {
             if which("hearth-settings-app") {
-                run::detached(&["hearth-settings-app", "--page", "updates"]);
+                run::detached(&["hearth-settings-app", "--page", pg.as_str()]);
+            } else {
+                a.say("Settings isn't on this PC, so that page can't open. Hearth OS updates bring it back.", true);
             }
         }
         Msg::TryAgain => {
@@ -2065,5 +2093,47 @@ mod store_app_tests {
         let e = Entry::from_json(&serde_json::json!({"id": "forge", "name": "Hearth Forge", "kind": "app"}), false).unwrap();
         assert_eq!(view::open_label(&e, &store_state(&forge(), Some(&h), "1.18")), "Open");
         assert!(matches!(view::primary(&e, &store_state(&forge(), None, "1.18")), Some(Msg::Start(_, JobKind::Install))));
+    }
+
+    /// The owner, Dec 10, 2026: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED". A Store app whose
+    /// part.json is there but whose program isn't: Get (which puts it back), never "Installed" / Open.
+    #[test]
+    fn a_store_app_whose_program_is_gone_is_get_again() {
+        let broken = parts::Have { version: "1.18.1".into(), os: "1.18".into(), installed: 5, missing: true, ..Default::default() };
+        let st = store_state(&forge(), Some(&broken), "1.18");
+        assert!(matches!(st, State::Get(ref r) if r.version == "1.18.1"), "{st:?}");
+        let e = Entry::from_json(&serde_json::json!({"id": "forge", "name": "Hearth Forge", "kind": "app"}), false).unwrap();
+        assert_eq!(view::open_label(&e, &st), "Install");
+        assert!(matches!(view::primary(&e, &st), Some(Msg::Start(_, JobKind::Install))), "Get puts it back (a Store app's Start is PartGet)");
+    }
+
+    /// Built-in entries' buttons say and do what's true on this PC (red flags 17 and 18).
+    #[test]
+    fn built_in_buttons_are_what_is_really_on_this_pc() {
+        use hearth_store::catalog::Here;
+        let link = Entry::from_json(&serde_json::json!({"id": "hearth-link", "name": "Hearth Link", "kind": "builtin", "partId": "hearth-link",
+            "part": {"id": "hearth-link", "version": "1.18.6", "os": "1.18", "path": "hearth-link", "url": "https://x/y", "sha256": "0".repeat(64)}}), false).unwrap();
+        // The screenshot: Hearth Link on this PC, a service with no window. Its button is Settings (Settings › Hearth ›
+        // Your devices), never an "Open" that says it isn't on this PC.
+        let here = Entry { here: Here::Yes, ..link.clone() };
+        assert_eq!(view::open_label(&here, &State::BuiltIn), "Settings");
+        assert!(matches!(view::primary(&here, &State::BuiltIn), Some(Msg::Launch(ref id)) if id == "hearth-link"));
+        assert_eq!(catalog::act(&here), catalog::Act::Settings("link".into()));
+        assert_eq!(view::built_word(&here), "Built in");
+        // Not on this PC: it says so, and its button opens Hearth OS updates.
+        let gone = Entry { here: Here::No, ..link.clone() };
+        assert_eq!(view::built_word(&gone), "Not on this PC");
+        assert_eq!(view::open_label(&gone, &State::BuiltIn), "Hearth OS updates");
+        assert_eq!(catalog::act(&gone), catalog::Act::Updates);
+        // An app with a window: Open only when its program is here.
+        let cal = Entry::from_json(&serde_json::json!({"id": "calendar", "name": "Calendar", "kind": "builtin", "open": "hearth-calendar"}), false).unwrap();
+        assert_eq!(view::open_label(&Entry { here: Here::Yes, ..cal.clone() }, &State::BuiltIn), "Open");
+        assert_eq!(view::open_label(&Entry { here: Here::No, ..cal.clone() }, &State::BuiltIn), "Hearth OS updates");
+        assert_eq!(view::built_word(&Entry { here: Here::No, ..cal.clone() }), "Not on this PC");
+        // Nothing to open and no Settings page: no button at all, and it says it can't tell.
+        let odd = Entry::from_json(&serde_json::json!({"id": "something", "name": "Something", "kind": "builtin"}), false).unwrap();
+        assert!(view::primary(&odd, &State::BuiltIn).is_none());
+        assert!(view::built_button(&odd).is_none());
+        assert_eq!(view::built_word(&odd), "Built in · can't check");
     }
 }

@@ -77,6 +77,10 @@ json.dump(d, open(os.path.join(w, "catalog.json"), "w"), indent=1)
 for name, have in (("parts-a", {"hearth-g15-app": ("1.17.1", 2)}), ("parts-b", {"hearth-files-app": ("1.17.2", 0)})):
     for pid, (v, fails) in have.items():
         os.makedirs(os.path.join(w, name, "parts", pid, v), exist_ok=True)
+        # its program, as hearth-part leaves it (a part.json alone isn't an installed copy: parts.rs Have.missing)
+        with open(os.path.join(w, name, "parts", pid, v, pid), "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(os.path.join(w, name, "parts", pid, v, pid), 0o755)
         json.dump({"id": pid, "version": v, "os": "1.17", "path": pid, "installed": 1795305600}, open(os.path.join(w, name, "parts", pid, "part.json"), "w"))
         os.makedirs(os.path.join(w, name, "state"), exist_ok=True)
         json.dump({"version": v, "fails": fails}, open(os.path.join(w, name, "state", pid + ".json"), "w"))

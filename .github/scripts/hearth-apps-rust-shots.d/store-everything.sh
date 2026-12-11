@@ -38,6 +38,9 @@ for a in d["apps"]:
         a["part"] = part("mantel", "1.18.1", ["Searching the app menu: a result always opens on the first click."], "shell")
     if a["id"] == "home-server-helper":
         a["part"] = part("hearth-home-server-helper", "1.18.1", ["fixes Ollama on Debian"], system=True)
+    # Hearth Link as the signed list has it (the owner's Dec 10 screenshot): a service with no window
+    if a["id"] == "hearth-link":
+        a["part"] = part("hearth-link", "1.18.0", ["The Hearth network: a private address and a .hearth name for each of your own devices"])
 d["system"] = {"date": "2026-11-23", "packages": 43, "fixes": "security fixes for the kernel, Mesa and Firefox", "size": 214000000,
                "changes": ["linux-image 6.12.57 → 6.12.58", "mesa 25.0.7 → 25.0.8", "firefox-esr 140.5 → 140.6", "network-manager 1.52.1 → 1.52.2",
                            "openssl 3.5.1 → 3.5.4", "libc6 2.41-12 → 2.41-13"], "next": {"version": "", "out": False}}
@@ -64,6 +67,21 @@ store_home home-a everything-world
 export HEARTH_STORE_CATALOG="$EW/catalog.json"
 run store-e1-hearth-parts hearth-store 0 "$BIN/hearth-store-app" --page parts
 run store-e2-hearth-os hearth-store 0 "$BIN/hearth-store-app" --page system
+# Hearth Link's page (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED"): on this
+# PC, with no window, so its button is Settings (Settings › Hearth › Your devices), never an Open that fails.
+run store-e5-hearth-link hearth-store 0 "$BIN/hearth-store-app" --page built-in --app hearth-link
+run store-e5-hearth-link-w11 hearth-store 0 "$BIN/hearth-store-app" --page parts --app hearth-link
+store_done
+# The same PC without Hearth Link, Calendar and Hearth Sync's plugin (catalog.rs look_here reads "not-on-pc" in the
+# pretend world): each says "Not on this PC", with Hearth OS updates as its button, and none is in Your apps.
+mkdir -p "$EW/missing"
+for f in catalog.json decky-status.json system-parts.json history.json this-pc.json system-base system-status.json releases.json fuse; do [ -e "$EW/$f" ] && cp -a "$EW/$f" "$EW/missing/"; done
+printf 'hearth-link\nhearth-calendar\ndecky-hearth-sync\n' > "$EW/missing/not-on-pc"
+store_home home-a everything-world/missing
+export HEARTH_STORE_CATALOG="$EW/catalog.json"
+run store-e6-not-on-this-pc hearth-store 0 "$BIN/hearth-store-app" --page built-in
+run store-e6-hearth-link-not-here hearth-store 0 "$BIN/hearth-store-app" --page built-in --app hearth-link
+run store-e6-library-not-here hearth-store 0 "$BIN/hearth-store-app" --page library
 store_done
 store_home home-a everything-world/updating
 export HEARTH_STORE_CATALOG="$EW/catalog.json"

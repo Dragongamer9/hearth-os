@@ -945,7 +945,10 @@ fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
     let st = a.state(e);
     match &st {
         State::Ready(..) => upd_btn(view::primary(e, &st)),
-        State::UpToDate(_) | State::BuiltIn => installed_chip(&p),
+        // a built-in one is "Installed" only when it's really on this PC (red flag 18; looked at live)
+        State::BuiltIn if e.here == hearth_store::catalog::Here::Yes => installed_chip(&p),
+        State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
+        State::UpToDate(_) => installed_chip(&p),
         State::Coming => look::chip(&p, "Coming", Chip::Coming),
         State::Get(_) => get_btn(EMBER, "Get", false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
