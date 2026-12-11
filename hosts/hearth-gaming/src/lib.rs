@@ -28,6 +28,7 @@ pub mod wabbajack;
 pub mod organizer;
 pub mod guided;
 pub mod accounts;
+pub mod loverslab;
 pub mod games;
 pub mod browse;
 pub mod launch;
