@@ -1931,10 +1931,16 @@ def hearth_exit(a, b):
         st = a.call('net.exit.use', {'peer': None})
         if st['use']['state'] != 'off' or exit_rules('hfA') or not ns_py('hfA', probe).stdout.strip().startswith('no:'):
             fail('A turning it off: %s; rules %s' % (st, exit_rules('hfA')))
-        b.call('net.exit.offer', {'on': False})
+        before_off = b.call('net.exit.status')
+        off = b.call('net.exit.offer', {'on': False})
         fwd = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
         if fwd != '0' or subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True).returncode == 0:
-            fail('B turning it off: ip_forward %s, its table still there' % fwd)
+            mark = os.path.join(ROOT, 'B', 'exit-run', 'exit-offer.json')
+            helper = subprocess.run(['ip', 'netns', 'exec', 'hfB', sys.executable, EXIT_HELPER, 'status'], capture_output=True, text=True,
+                                    env=dict(os.environ, HEARTH_NET_EXIT_STATE=os.path.join(ROOT, 'B', 'exit-run')))
+            fail('B turning it off: ip_forward %s, its table still there; before %s; off said %s; mark %s; helper status %s %s; B log: %s'
+                 % (fwd, before_off.get('offer'), off.get('offer'), open(mark).read() if os.path.exists(mark) else 'none',
+                    helper.stdout.strip()[-300:], helper.stderr.strip()[-300:], tail(os.path.join(ROOT, 'B.log'), 1500)))
         notice('use my home internet: fail-safe', 'A killed with its routes in place: its next start cleaned them, then went back to B by itself; B killed: A\'s own routes came back by themselves in %.1f s ("%s"); B back: A went back to it by itself; off on both: no rules left, ip_forward back to 0, B\'s table gone' % (back, st.get('use', {}).get('reason', '') or 'B stopped answering'))
     finally:
         for p in srv:

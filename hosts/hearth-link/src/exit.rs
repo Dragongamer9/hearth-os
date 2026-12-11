@@ -764,7 +764,9 @@ impl Node {
                     // Off is always remembered, then taken away (red flag 2: turning it off always works).
                     let _one = offer_lock().lock().await;
                     self.exit_save(Some(false), None)?;
-                    let was = crate::lock(ex()).offer || std::path::Path::new(&mark()).exists();
+                    // Taken away whenever this PC has the helper, whatever this run remembers (CI, Dec 11: B off after
+                    // a restart left ip_forward 1 and its table): off on a PC that never offered changes nothing.
+                    let was = crate::lock(ex()).offer || std::path::Path::new(&mark()).exists() || crate::net::file_state(&helper(), 0, HELPER_PY) == "ready";
                     if was {
                         if let Err(e) = self.exit_offer_set_now(false).await {
                             return Err(format!("It's off, but forwarding couldn't be taken away yet: {e}. Restarting this PC takes it away"));
