@@ -196,6 +196,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     a device).
   - [x] Game Mode's picture: gamescope's own PipeWire stream when the desktop isn't there (built ahead of the next
     update; needs testing on a device).
+  - [x] Playing on the TV (the owner, Dec 10: "Also want the ability to Stream to it in the PC remote app like i can
+    do on all my PCs"): PC Remote Play's My PCs › Your TV › Play <PC> / Play this PC; Hearth TV's own Hearth Stream
+    player (MediaCodec picture and Opus sound, the remote and controllers, each step's error with Try again).
+    docs/HEARTH-STREAM.md "Playing on the TV". Built on `feature/tv-stream` (needs testing on a device: the TV).
   - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
     switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired

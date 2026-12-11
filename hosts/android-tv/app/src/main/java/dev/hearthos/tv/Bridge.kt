@@ -131,6 +131,8 @@ class Bridge(private val a: MainActivity) {
     // Hearth Link (pairing, your devices).
     @JavascriptInterface fun link(id: String, cmd: String, args: String) = later(id) { Link.call(a, cmd, JSONObject(args.ifBlank { "{}" })) }
     @JavascriptInterface fun linkAvailable(): Boolean = Link.available(a)
+    /** One of your PCs (its Hearth Link id and name) played full screen with Hearth Stream (StreamActivity). */
+    @JavascriptInterface fun streamPc(id: String, name: String) { a.runOnUiThread { StreamActivity.open(a, id, name) } }
 
     // Waking the PC (Wake-on-LAN magic packet to the whole network) before My Media plays.
     @JavascriptInterface fun wake(mac: String): Boolean {

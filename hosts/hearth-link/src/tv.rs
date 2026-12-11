@@ -8,6 +8,9 @@
 //! - **On the TV** (`tv.play` from the PC; `tv.inbox` from Hearth TV's app, every few seconds): what was sent waits
 //!   here until Hearth TV takes it. A file's item gets a local address (127.0.0.1 only, Hearth Storage's media links,
 //!   storage.rs) that the TV's player plays with seeking, each piece read from the PC over Hearth Link.
+//! - **A PC to play** (`tv.send {peer, stream: {pc}}` from PC Remote Play, docs/HEARTH-STREAM.md "Playing on the TV"):
+//!   the TV gets `{kind: "stream", stream: {pc}}` and Hearth TV opens its Hearth Stream player for that PC (the same
+//!   moonlight.app.connect, kind "stream", PC Remote Play uses). Only a PC that's yours on both the sender and the TV.
 //! - Only your own devices: a friend's device can't send to your TV or read a shared file (family.rs).
 //!
 //! Between devices: tv.play {item}, tv.read {token, offset, len} (a stream like storage.read). From the UI:
@@ -83,7 +86,25 @@ pub fn check_item(v: &Value) -> Result<Value, String> {
             let what = match m["type"].as_str().unwrap_or("") { t @ ("show" | "movie" | "episode") => t, _ => "movie" };
             Ok(json!({"kind": "media", "title": title, "media": {"id": id, "type": what}}))
         }
+        "stream" => {
+            // One of your PCs, played on the TV with Hearth Stream (docs/HEARTH-STREAM.md, "Playing on the TV").
+            let pc = v["stream"]["pc"].as_str().unwrap_or("");
+            if !crate::moonlight::valid_id(pc) { return Err("That isn't one of your PCs".into()); }
+            Ok(json!({"kind": "stream", "title": if title.is_empty() { "your PC".to_string() } else { title }, "stream": {"pc": pc.to_ascii_lowercase()}}))
+        }
         _ => Err("The TV doesn't know what to do with that".into()),
+    }
+}
+
+/// What PC Remote Play asks for with `tv.send {peer, stream: {pc}}`: the PC to play on the TV (`pc` empty or "me": this
+/// PC itself), only one of your own devices. Gives (its id, its name).
+pub fn stream_pc(a: &Value, me: &str, my_name: &str, mine: impl Fn(&str) -> Option<String>) -> Result<(String, String), String> {
+    let pc = a["stream"]["pc"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+    if pc.is_empty() || pc == "me" || pc == me { return Ok((me.to_string(), my_name.to_string())); }
+    if !crate::moonlight::valid_id(&pc) { return Err("That isn't one of your PCs".into()); }
+    match mine(&pc) {
+        Some(name) => Ok((pc, name)),
+        None => Err("Only your own PCs can be played on the TV".into()),
     }
 }
 
@@ -146,6 +167,11 @@ impl Node {
             "tv.play" => {
                 if self.kind != "tv" { return Err(format!("{} isn't a Hearth TV", self.name())); }
                 let mut item = check_item(&req["item"])?;
+                // A PC to play here: one of this TV's own devices (Hearth Link's tunnel only opens to those).
+                if item["kind"] == "stream" {
+                    let pc = item["stream"]["pc"].as_str().unwrap_or("").to_string();
+                    if !crate::lock(&self.peers).is_mine(&pc) { return Err(format!("{} doesn't know that PC as one of yours (pair it with the TV first)", self.name())); }
+                }
                 let from = crate::lock(&self.peers).get(peer).map(|p| p.name.clone()).unwrap_or_else(|| "your PC".into());
                 item["id"] = json!(crate::hex(&crate::random_bytes::<6>()));
                 item["peer"] = json!(peer);
@@ -190,7 +216,14 @@ impl Node {
                 };
                 let name = crate::lock(&self.peers).get(&peer).map(|p| p.name.clone()).unwrap_or_else(|| "the TV".into());
                 let title = clean(a["title"].as_str().unwrap_or(""), 200);
-                let item = if let Some(p) = a["path"].as_str().filter(|p| !p.is_empty()) {
+                let item = if a["stream"].is_object() {
+                    let my_name = self.name();
+                    let (pc, pc_name) = {
+                        let peers = crate::lock(&self.peers);
+                        stream_pc(a, &self.me, &my_name, |id| peers.get(id).filter(|p| p.mine()).map(|p| p.name.clone()))?
+                    };
+                    json!({"kind": "stream", "title": pc_name, "stream": {"pc": pc}})
+                } else if let Some(p) = a["path"].as_str().filter(|p| !p.is_empty()) {
                     let (full, fname, size) = check_file(Path::new(p))?;
                     let token = share_file(&peer, full, size);
                     json!({"kind": "file", "title": if title.is_empty() { fname.clone() } else { title }, "file": {"token": token, "name": fname, "size": size}})
@@ -274,6 +307,25 @@ mod tests {
         assert_eq!(m["media"]["type"], "show");
         assert!(check_item(&json!({"kind": "media", "media": {"id": "../../x"}})).is_err());
         assert!(check_item(&json!({"kind": "app", "url": "https://x.y"})).is_err());
+    }
+
+    #[test]
+    fn a_pc_to_play_on_the_tv_is_checked() {
+        let pc = "a".repeat(64);
+        let s = check_item(&json!({"kind": "stream", "title": "Nvidia PC", "stream": {"pc": pc.to_uppercase()}})).unwrap();
+        assert_eq!(s["stream"]["pc"], pc.as_str(), "ids are kept lowercase");
+        assert_eq!(s["title"], "Nvidia PC");
+        assert_eq!(check_item(&json!({"kind": "stream", "stream": {"pc": pc}})).unwrap()["title"], "your PC");
+        assert!(check_item(&json!({"kind": "stream", "stream": {"pc": "../x"}})).is_err());
+        assert!(check_item(&json!({"kind": "stream"})).is_err());
+        // On the PC: this PC itself, one of your own, never someone else's.
+        let me = "b".repeat(64);
+        let mine = |id: &str| (id == pc).then(|| "Nvidia PC".to_string());
+        assert_eq!(stream_pc(&json!({"stream": {}}), &me, "Laptop", mine).unwrap(), (me.clone(), "Laptop".to_string()));
+        assert_eq!(stream_pc(&json!({"stream": {"pc": "me"}}), &me, "Laptop", mine).unwrap().0, me);
+        assert_eq!(stream_pc(&json!({"stream": {"pc": pc}}), &me, "Laptop", mine).unwrap(), (pc.clone(), "Nvidia PC".to_string()));
+        assert!(stream_pc(&json!({"stream": {"pc": "c".repeat(64)}}), &me, "Laptop", mine).unwrap_err().contains("your own"));
+        assert!(stream_pc(&json!({"stream": {"pc": "zz"}}), &me, "Laptop", mine).is_err());
     }
 
     #[test]

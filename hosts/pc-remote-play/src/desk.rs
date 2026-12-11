@@ -244,9 +244,46 @@ fn pcs(a: &App) -> E<'_, Msg> {
     .padding(24.0)
     .width(Length::Fixed(560.0))
     .style(bx(CARD, 16.0, None));
-    let body = row![column![card, sec("Your other PCs", 22.0), others].width(Length::Fill), gap(26.0, 1.0), right_now];
+    let mut left = column![card, sec("Your other PCs", 22.0), others].width(Length::Fill);
+    if let Some(tv) = tv_section(a, 14.0) {
+        left = left.push(sec("Your TV", 22.0)).push(tv);
+    }
+    let body = row![left, gap(26.0, 1.0), right_now];
     col = col.push(body);
     frame(a, true, page_pad(col), vec![hint(&["A"], "Play", 16.0), hint(&["X"], "Desktop", 16.0), hint(&["Y"], "Games", 16.0), hint(&["☰"], "Settings", 16.0)], vec![lbrb()])
+}
+
+/// "Your TV" on My PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): each of your Hearth TVs, with a button to play
+/// the picked PC on it and one for this device. A TV that's off says how to bring it in (no button that can't work).
+/// `size` is the buttons' text size (the Game Mode pages use bigger).
+pub fn tv_section<'a>(a: &'a App, size: f32) -> Option<E<'a, Msg>> {
+    let tvs = a.tvs();
+    if tvs.is_empty() {
+        return None;
+    }
+    let plays = a.tv_plays();
+    let base = a.tv_focus_base();
+    let mut col = Column::new().spacing(8.0);
+    for tv in tvs {
+        let (line, end): (String, E<'a, Msg>) = if tv.online {
+            let mut r = Row::new().spacing(10.0).align_y(iced::Center);
+            let mine: Vec<(usize, &crate::TvPlay)> = plays.iter().enumerate().filter(|(_, p)| p.tv == tv.id).collect();
+            for (j, p) in &mine {
+                let label = if p.pc == a.me_id { "Play this PC".to_string() } else { format!("Play {}", p.pc_name) };
+                r = r.push(btn(&label, Some(G::Play), B::Normal, false, size, a.ring && a.focus == base + j, Some(Msg::ToTv((*p).clone()))));
+            }
+            let line = if mine.is_empty() {
+                "Pick one of your PCs that's on, or turn on Settings › This PC › Let my devices play on this PC".to_string()
+            } else {
+                "Hearth TV · plays your PCs with Hearth Stream (the remote or a controller)".to_string()
+            };
+            (line, r.into())
+        } else {
+            ("Turn the TV on and open Hearth TV to play your PCs on it".to_string(), power_chip(Power::Off, 13.0))
+        };
+        col = col.push(srow(Some(ri(G::Desktop, 40.0)), &tv.name, Some(t(line, 14.0, MUT).into()), Some(end), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false));
+    }
+    Some(col.into())
 }
 
 /// A game's tile: its art on top, its name and store under it, on a card (rung when picked).

@@ -77,6 +77,31 @@ pub struct Conn {
     pub since: Instant,
 }
 
+/// One button of My PCs' "Your TV": play this PC on that TV.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TvPlay {
+    pub tv: String,
+    pub tv_name: String,
+    pub pc: String,
+    pub pc_name: String,
+}
+
+/// My PCs' TV buttons: for each TV that's on, the picked PC (when it's on and your own; a family member's PC isn't
+/// sent to your TV) and this device (when it lets your devices play on it).
+pub fn tv_plays_of(tvs: &[&Device], picked: Option<&Device>, me_id: &str, me: &str, this_on: bool) -> Vec<TvPlay> {
+    let mut out = Vec::new();
+    let picked = picked.filter(|d| d.online && d.relation == "mine" && !d.id.starts_with("ts:"));
+    for tv in tvs.iter().filter(|t| t.online) {
+        if let Some(d) = picked {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: d.id.clone(), pc_name: d.name.clone() });
+        }
+        if !me_id.is_empty() && this_on {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: me_id.to_string(), pc_name: if me.is_empty() { "This PC".into() } else { me.to_string() } });
+        }
+    }
+    out
+}
+
 /// One step of "Can't reach" (board 6): its title, what was found, and whether it's fine, needs you, or wasn't checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Check {
@@ -99,6 +124,8 @@ pub struct App {
     pub page: Page,
     pub prefs: prefs::Prefs,
     pub me: String,
+    /// This device's Hearth Link id (Play this PC on your TV).
+    pub me_id: String,
     pub ts: Ts,
     pub net: Net,
     pub devices: Load<Vec<Device>>,
@@ -178,6 +205,9 @@ pub enum Msg {
     /// Hearth Store's Updates page (an old Hearth Link: its update is there).
     OpenStore,
     Woke(String, Result<(), String>),
+    /// Your TV plays a PC (docs/HEARTH-STREAM.md, "Playing on the TV"): the TV, then the PC.
+    ToTv(TvPlay),
+    ToTvSent(TvPlay, Result<(), String>),
     Cancel,
     End,
     Tick,
@@ -382,6 +412,7 @@ impl App {
             page,
             prefs: prefs::load(),
             me: String::new(),
+            me_id: String::new(),
             ts: Ts::default(),
             net: Net::default(),
             devices: Load::Loading,
@@ -438,6 +469,25 @@ impl App {
         let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "watch")).filter(|d| d.relation != "friend").collect();
         l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
         l
+    }
+
+    /// Your Hearth TVs (Hearth Link devices that said they're a TV), on first.
+    pub fn tvs(&self) -> Vec<&Device> {
+        let Load::Ready(v) = &self.devices else { return Vec::new() };
+        let mut l: Vec<&Device> = v.iter().filter(|d| d.kind == "tv" && d.relation == "mine" && !d.id.starts_with("ts:")).collect();
+        l.sort_by_key(|d| (!d.online, d.name.to_lowercase()));
+        l
+    }
+
+    /// The TV buttons on My PCs, in the order the controller reaches them: for each TV that's on, the picked PC (when
+    /// it's on and your own) and this device (when it lets your devices play on it).
+    pub fn tv_plays(&self) -> Vec<TvPlay> {
+        tv_plays_of(&self.tvs(), self.picked(), &self.me_id, &self.me, self.this_pc.on)
+    }
+
+    /// Where the TV buttons start in My PCs' focus order (after Play, Desktop, Big Picture and your other PCs).
+    pub fn tv_focus_base(&self) -> usize {
+        3 + self.pcs().len().saturating_sub(1)
     }
 
     pub fn picked(&self) -> Option<&Device> {
@@ -1005,7 +1055,7 @@ fn cols(a: &App) -> usize {
 /// How many things the page can focus.
 fn focusable(a: &App) -> usize {
     match a.page {
-        Page::Pcs => 3 + a.pcs().len().saturating_sub(1),
+        Page::Pcs => a.tv_focus_base() + a.tv_plays().len(),
         Page::Games => a.shown_games().len().max(1),
         Page::Settings => 13,
         Page::Trouble => 3,
@@ -1033,6 +1083,9 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
     match (a.page, b) {
         (Page::Pcs, 0) => {
             let others: Vec<String> = a.pcs().iter().skip(1).map(|d| d.id.clone()).collect();
+            if let Some(p) = a.focus.checked_sub(a.tv_focus_base()).and_then(|j| a.tv_plays().get(j).cloned()) {
+                return update(a, Msg::ToTv(p));
+            }
             match a.focus {
                 0 => update(a, Msg::PlayLast),
                 1 => update(a, Msg::Play(What::Desktop, false)),
@@ -1175,6 +1228,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match st {
                 Ok(s) => {
                     a.me = s.me.clone();
+                    a.me_id = s.me_id.clone();
                     a.devices = Load::Ready(link::merge_tailscale(s.devices, &a.ts.peers, &s.me));
                     if a.pick.is_empty() {
                         a.pick = a.picked().map(|d| d.id.clone()).unwrap_or_default();
@@ -1265,6 +1319,17 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Wake(id) => {
             a.note = Some("Waking it…".into());
             work(move || (id.clone(), link::wake(&id)), |(i, r)| Msg::Woke(i, r))
+        }
+        Msg::ToTv(p) => {
+            a.note = Some(format!("Asking {} to play {}…", p.tv_name, p.pc_name));
+            work(move || { let r = link::play_on_tv(&p.tv, &p.tv_name, &p.pc); (p, r) }, |(p, r)| Msg::ToTvSent(p, r))
+        }
+        Msg::ToTvSent(p, r) => {
+            a.note = Some(match r {
+                Ok(()) => format!("{} is starting {}: pick up the TV's remote or a controller there", p.tv_name, p.pc_name),
+                Err(e) => e,
+            });
+            Task::none()
         }
         Msg::Woke(_, r) => {
             a.note = Some(match r {
@@ -1552,6 +1617,24 @@ mod tests {
         let t = super::reach_checks(true, false, "", &d("ts:chris-ally.tail1.ts.net"), 10);
         assert_eq!((t[0].title.as_str(), t[0].state), ("Tailscale on here", 1));
         assert_eq!(t[1].title, "chris-hearth is on Tailscale");
+    }
+
+    #[test]
+    fn your_tv_plays_the_picked_pc_and_this_one_only_when_each_can() {
+        use super::{tv_plays_of, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let tv = dev("tv1", "Living room TV", "tv", "mine", true);
+        let off_tv = dev("tv2", "Bedroom TV", "tv", "mine", false);
+        let pc = dev("pc1", "Nvidia PC", "pc", "mine", true);
+        let l = tv_plays_of(&[&tv, &off_tv], Some(&pc), "me0", "Laptop", true);
+        assert_eq!(l.iter().map(|p| (p.tv.as_str(), p.pc.as_str())).collect::<Vec<_>>(), [("tv1", "pc1"), ("tv1", "me0")], "a TV that's off gets no button");
+        assert_eq!(l[1].pc_name, "Laptop");
+        // This device doesn't let your devices play on it: no button for it.
+        assert_eq!(tv_plays_of(&[&tv], Some(&pc), "me0", "Laptop", false).len(), 1);
+        // A family member's PC, one that's off or a Tailscale-only one isn't sent to your TV.
+        for p in [dev("pc2", "Dad's PC", "pc", "family", true), dev("pc3", "Off PC", "pc", "mine", false), dev("ts:x", "x", "pc", "mine", true)] {
+            assert!(tv_plays_of(&[&tv], Some(&p), "", "", false).is_empty(), "{}", p.name);
+        }
     }
 
     #[test]
