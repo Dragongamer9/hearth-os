@@ -678,6 +678,27 @@
    "do": "adb",
    "timeout": 180,
    "cmd": "cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null > d3.txt; cat > a.awk <<'AWK'\n/\\|\\[[0-9a-f]+\\] /{ if (keep && body!=\"\") print body; m=$0; sub(/.*\\|\\[[0-9a-f]+\\] /,\"\",m); body=\"== \" m \"\\n\"; keep=0; next }\n{ if (m!=\"\") { if ($0 ~ /invoke|const-string|if-|iput|sput|iget-boolean|sget-boolean|return/) { line=$0; sub(/^[^|]*\\|/,\"\",line); body=body substr(line,1,170) \"\\n\" } ; if ($0 ~ PAT) keep=1 } }\nEND { if (keep) print body }\nAWK\nawk -v PAT='iput-boolean.*(TimeOutWatchBase|AccessMonitor);\\.isWifiOn|ucapp\\.wifi(un)?block|WifiNetTrigger|LOCAL_USER_WIFI_(DIS)?CONNECTED|getWifiStateSubject|WIFI_STATE_CHANGE' -f a.awk d3.txt | head -c 120000; rm -f d3.txt a.awk; echo; ls"
+  },
+  {
+   "id": "routea-1",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "T=/data/local/tmp/obdt\nst() { echo \"$(date +%T) wifi_on=$(settings get global wifi_on) wlan0=$(ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' ')state=$(cat /sys/class/net/wlan0/operstate 2>/dev/null || echo gone) sim=$(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | awk '{print $2\"@\"$5}' | tr '\\n' ' ')\"; }\nmkdir -p $T; rm -f $T/undone $T/wpa.pid; W=$(settings get global wifi_on); echo $W > $T/wifi_on; echo \"start, wifi_on was $W\"\ncat > $T/undo.sh <<'U'\nT=/data/local/tmp/obdt\n[ -f $T/wpa.pid ] && kill $(cat $T/wpa.pid) 2>/dev/null; rm -f $T/wpa.pid\nip rule del to 192.168.0.0/24 lookup 777 prio 9000 2>/dev/null\nip route flush table 777 2>/dev/null\nip addr del 192.168.0.77/24 dev wlan0 2>/dev/null\nW=$(cat $T/wifi_on)\nif [ \"$(settings get global wifi_on)\" != \"$W\" ]; then if [ \"$W\" = 1 ]; then svc wifi enable; else svc wifi disable; fi; fi\n[ \"$W\" != 1 ] && ip link set wlan0 down 2>/dev/null\ndate > $T/undone\nU\nprintf 'sleep 60\\n[ -f /data/local/tmp/obdt/undone ] || sh /data/local/tmp/obdt/undo.sh\\n' > $T/safe.sh\nsetsid sh $T/safe.sh </dev/null >/dev/null 2>&1 &\necho 'safety armed (60 s)'; st\nsvc wifi disable; sleep 3; st\n"
+  },
+  {
+   "id": "routea-2",
+   "do": "cloudsim",
+   "send": [
+    "088f011002fa08020800",
+    "08e9071002"
+   ],
+   "wait": 6
+  },
+  {
+   "id": "routea-3",
+   "do": "adb",
+   "timeout": 70,
+   "cmd": "T=/data/local/tmp/obdt\nst() { echo \"$(date +%T) wifi_on=$(settings get global wifi_on) wlan0=$(ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' ')state=$(cat /sys/class/net/wlan0/operstate 2>/dev/null || echo gone) sim=$(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | awk '{print $2\"@\"$5}' | tr '\\n' ' ')\"; }\nst\nif [ ! -e /sys/class/net/wlan0 ]; then echo 'wlan0 is gone while Android Wi-Fi is off: stopping'; else\nip link set wlan0 up; st\nprintf 'ctrl_interface=/data/local/tmp/obdt/ctrl\\nnetwork={\\n ssid=\"WiFi_OBDII\"\\n key_mgmt=NONE\\n scan_ssid=1\\n}\\n' > $T/obd.conf\n/vendor/bin/hw/wpa_supplicant -i wlan0 -D nl80211 -c $T/obd.conf -B -P $T/wpa.pid -f $T/wpa.log 2>&1 | head -5\nfor i in 1 2 3 4 5 6 7 8; do sleep 2; s=$(/vendor/bin/wpa_cli -p $T/ctrl -i wlan0 status 2>&1 | grep -E 'wpa_state|^ssid|rror' | tr '\\n' ' '); echo \"$(date +%T) $s\"; case \"$s\" in *COMPLETED*) break;; esac; done\nip addr add 192.168.0.77/24 dev wlan0; ip route add 192.168.0.0/24 dev wlan0 table 777; ip rule add to 192.168.0.0/24 lookup 777 prio 9000\nst; ip route get 192.168.0.10; ip route get 8.8.8.8\necho '--ATZ'; (printf 'ATZ\\r'; sleep 3) | toybox nc -w 4 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -5\necho '--ATRV'; (printf 'ATRV\\r'; sleep 2) | toybox nc -w 3 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -3\nfor i in 1 2 3; do sleep 2; st; done\nfi\necho '--log'; logcat -d -b all -t 4000 | grep -i -E 'isWifiOn|SmartCloud|needStop' | grep -v HearthTruck | tail -15 | cut -c1-220\ntail -12 $T/wpa.log 2>/dev/null | cut -c1-200\necho '--undo'; [ -f $T/undone ] && echo 'safety timer already undid it' || sh $T/undo.sh; sleep 6; st; cat $T/undone\n"
   }
  ]
 }
