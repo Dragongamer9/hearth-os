@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 183,
+  "serial": 184,
   "apps": [
     {
       "id": "command-center",
@@ -465,14 +465,14 @@
       "open": "hearth-resmon-app",
       "part": {
         "id": "hearth-resmon-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-resmon-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.3/hearth-resmon-app-1.18.3.tar.gz",
-        "sha256": "9f9ec273e568ac95c83b870010bb10c0ec60b0d76a34b45d32529465cf797f4f",
-        "size": 7523645,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-resmon-app-1.18.4/hearth-resmon-app-1.18.4.tar.gz",
+        "sha256": "d350f7f796dda6ff62847f3cd72832740a9885afb8bb63fc5c3f36a88279067e",
+        "size": 7572096,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "The Hearth network shows as its own adapter"
         ]
       },
       "group": "apps"
