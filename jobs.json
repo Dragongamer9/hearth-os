@@ -1,16 +1,220 @@
 {
  "jobs": [
   {
-   "id": "model4",
-   "do": "adb",
-   "timeout": 240,
-   "cmd": "A=/product/app/CustomerUI/CustomerUI.apk; unzip -v $A 'assets/poly/*' 2>&1; echo '--sizes'; for e in Chevrolet SilveradoGyroscope Colorado2017 GMCSierra2020; do f=assets/poly/Lamborghini/$e.glb; echo \"$e raw=$(unzip -p $A $f | wc -c) gz=$(unzip -p $A $f | gzip -9 | wc -c) sha=$(unzip -p $A $f | sha256sum | cut -d' ' -f1)\"; done; echo '--dex refs'; for d in $(unzip -l $A 'classes*.dex' | awk '{print $4}' | grep dex); do unzip -p $A $d | grep -a -o -E '[A-Za-z0-9_/]*(Chevrolet|Silverado|Sierra|Colorado|Yukon|Tremor)[A-Za-z0-9_./]*' | sort -u | head -40; done"
-  },
-  {
-   "id": "model5",
+   "id": "model6",
    "do": "adb",
    "timeout": 90,
-   "cmd": "A=/product/app/CustomerUI/CustomerUI.apk; for e in Chevrolet SilveradoGyroscope; do echo \"== $e\"; unzip -p $A assets/poly/Lamborghini/$e.glb | head -c 40000 | tr -c '[:print:]' '.' | head -c 40000; echo; done"
+   "cmd": "A=/product/app/CustomerUI/CustomerUI.apk; unzip -p $A assets/poly/Lamborghini/config.json; echo; echo '--so refs'; unzip -p $A lib/arm64-v8a/librender_lib.so | grep -a -o -E '[A-Za-z0-9_/.]*\\.glb' | sort -u | head -60; echo '--dex glb refs'; for d in $(unzip -l $A 'classes*.dex' | awk '{print $4}' | grep dex); do unzip -p $A $d | grep -a -o -E '[A-Za-z0-9_/]*(\\.glb|Gyroscope)[A-Za-z0-9_]*' | sort -u; done | sort -u | head -120"
+  },
+  {
+   "id": "m-Chevrolet-01of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-02of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +105001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-03of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +210001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-04of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +315001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-05of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +420001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-06of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +525001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-07of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +630001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-08of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +735001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-09of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +840001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-10of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +945001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-11of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1050001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-12of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1155001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-13of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1260001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-14of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1365001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-15of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1470001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-16of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1575001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-17of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1680001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-18of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1785001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-19of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1890001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-20of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +1995001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-21of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2100001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-22of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2205001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-23of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2310001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-Chevrolet-24of24",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/Chevrolet.glb | gzip -9 | tail -c +2415001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-01of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-02of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +105001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-03of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +210001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-04of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +315001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-05of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +420001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-06of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +525001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-07of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +630001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-08of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +735001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-09of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +840001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-10of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +945001 | head -c 105000 | base64 -w 0; echo"
+  },
+  {
+   "id": "m-SilveradoGyroscope-11of11",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "unzip -p /product/app/CustomerUI/CustomerUI.apk assets/poly/Lamborghini/SilveradoGyroscope.glb | gzip -9 | tail -c +1050001 | head -c 105000 | base64 -w 0; echo"
   }
  ]
 }
