@@ -145,7 +145,7 @@ fn stream(a: &App) -> E<'_, Msg> {
     let c = a.conn.as_ref();
     let f = |i: usize| a.menu_focus == i;
     let head = column![one(t6(c.map(|c| format!("{} · {}", c.pc, c.game)).unwrap_or_default(), 22.0, TX)), one(t(info, 15.5, MUT))].spacing(4.0);
-    let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother"))], 15.0, 6.0, 14.0, false);
+    let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother")), ("Low signal".into(), a.prefs.quality == "low", Msg::Quality("low"))], 15.0, 6.0, 14.0, false);
     let item = |i: usize, g: G, l: &str, end: Option<E<'static, Msg>>, bg: Color, m: Option<Msg>| -> E<'static, Msg> {
         let r = row![container(glyph(g, SOFT, 20.0)).center_x(Length::Fixed(40.0)), one(t(l.to_string(), 19.0, TX)), fill()].spacing(14.0).align_y(iced::Center);
         let r = match end { Some(e) => r.push(e), None => r };

@@ -469,7 +469,7 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let place = if s.lan { "At home".to_string() } else { format!("Away from home · {}", s.path().to_lowercase()) };
         let sep = || container(Space::new()).width(Length::Fixed(1.0)).height(Length::Fixed(30.0)).style(bx(LINE, 0.0, None));
         let ms = container(one(t7(format!("{} ms", s.rtt_ms.unwrap_or(0)), 13.5, OK))).padding(pad(3.0, 8.0, 3.0, 8.0)).style(bx(Color { a: 0.18, ..OK }, 6.0, None));
-        let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother"))], 14.0, 5.0, 11.0, false);
+        let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother")), ("Low signal".into(), a.prefs.quality == "low", Msg::Quality("low"))], 14.0, 5.0, 11.0, false);
         let flat = |g: G, l: &str, on: bool, m: Msg| -> E<'_, Msg> { click(container(row![glyph(g, if on { TX } else { SOFT }, 18.0), one(t(l.to_string(), 15.0, if on { TX } else { SOFT }))].spacing(8.0).align_y(iced::Center)).padding(pad(9.0, 12.0, 9.0, 12.0)).style(bx(if on { CARD2 } else { Color::TRANSPARENT }, 8.0, None)), Some(m)) };
         let stats_btn = column![
             if a.shows("stats") || a.stats_on { container(one(t("What the stream is doing", 13.0, INK))).padding(pad(4.0, 10.0, 4.0, 10.0)).style(bx(SOFT, 6.0, None)).into() } else { gap(1.0, 1.0) },
@@ -586,7 +586,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     }
     left = left.push(column![
         set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")),
-        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother")], &p.quality, "quality")),
+        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes; Low signal: 720p at 30 fps and about 1 Mbps, for a weak connection", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother"), ("low", "Low signal")], &p.quality, "quality")),
         set_row(a, 3, G::Sun, "HDR", "When both screens can", tog(p.hdr, "hdr")),
         set_row(a, 4, G::Bolt, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 200.0, false, Msg::Dd(Some("codec")))),
     ].spacing(8.0));

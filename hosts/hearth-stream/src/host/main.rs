@@ -144,7 +144,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     // The screen: Desktop Mode's (labwc's screen copy; its first picture tells its size and form), else Game Mode's
     // (gamescope's own stream). Each encoder is tried in turn until one sets up (HEVC's, then H.264's).
     let fps = fps.clamp(10, 240);
-    let kbps_max = kbps.clamp(1000, 150_000);
+    let kbps_max = kbps.clamp(500, 150_000);  // Low signal asks for about 1 Mbps (the owner, Dec 11, 2026)
     // A nearly full graphics card: idle AI tools are asked to let go of their memory first (gpu.rs).
     if let Some((u, total)) = gpu::nvidia_memory().filter(|(u, t)| gpu::tight(*u, *t)) {
         let did = gpu::free_idle_ai();
@@ -345,7 +345,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                 // Losing pictures: a fifth less. A clean half minute: a tenth more, up to what the player asked for.
                 let next = if lost > 0 {
                     clean_since = Instant::now();
-                    (kbps_now * 4 / 5).max(2000)
+                    (kbps_now * 4 / 5).max(500)
                 } else if clean_since.elapsed() > Duration::from_secs(30) {
                     clean_since = Instant::now();
                     (kbps_now * 11 / 10).min(kbps_max)

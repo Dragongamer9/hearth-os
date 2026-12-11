@@ -910,9 +910,9 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                 Nav::Up if a.menu => a.menu_focus = a.menu_focus.saturating_sub(1),
                 Nav::Down if a.menu => a.menu_focus = (a.menu_focus + 1).min(4),
                 Nav::Left | Nav::Right if a.menu && a.menu_focus == 0 => {
-                    let q = ["auto", "sharper", "smoother"];
+                    let q = ["auto", "sharper", "smoother", "low"];
                     let i = q.iter().position(|x| *x == a.prefs.quality).unwrap_or(0) as i32 + if n == Nav::Right { 1 } else { -1 };
-                    return update(a, Msg::Quality(q[i.rem_euclid(3) as usize]));
+                    return update(a, Msg::Quality(q[i.rem_euclid(q.len() as i32) as usize]));
                 }
                 Nav::A if a.menu => return menu_act(a),
                 Nav::B if a.menu => {
@@ -1202,7 +1202,7 @@ fn settings_act(a: &mut App, i: usize) -> Task<Msg> {
             let n = all[(all.iter().position(|x| *x == p.fps).unwrap_or(3) + 1) % 4];
             update(a, Msg::Set("fps", json!(n)))
         }
-        Some("quality") => update(a, Msg::Set("quality", json!(next_of(&p.quality, &["auto", "sharper", "smoother"])))),
+        Some("quality") => update(a, Msg::Set("quality", json!(next_of(&p.quality, &["auto", "sharper", "smoother", "low"])))),
         Some("hdr") => update(a, Msg::Set("hdr", json!(!p.hdr))),
         Some("codec") => update(a, Msg::Set("codec", json!(next_of(&p.codec, &["best", "av1", "hevc", "h264"])))),
         Some("awayLower") => update(a, Msg::Set("awayLower", json!(!p.away_lower))),
