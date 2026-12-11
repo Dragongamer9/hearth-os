@@ -56,7 +56,7 @@ class RootPart(Stage3):
         self.assertEqual(hh.services_plan({}, USER)['ports'], {'tcp': [], 'udp': []}, 'off: no rule')
         hh.apply({'shares': [], 'pictures': {'on': True}})
         self.assertIn('tcp dport { 8188 } counter drop', open(hh.NFT_FILE).read())
-        self.assertIn('iifname { "lo", "tailscale0" } accept', open(hh.NFT_FILE).read())
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', open(hh.NFT_FILE).read())
         plan = json.load(open(hh.PLAN))
         self.assertEqual(plan['pictures'], {'on': True, 'pause': True})
         self.assertEqual(plan['voices'], {'on': False, 'pause': False})
