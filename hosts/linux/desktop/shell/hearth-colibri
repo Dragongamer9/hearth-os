@@ -92,7 +92,7 @@ ENGINE = os.path.join(DATA, 'engine')                 # the unpacked release: co
 SETUP_HOME = os.path.join(DATA, 'setup')              # COLI_SETUP_HOME: coli setup's own files (setup.json, logs)
 STATE = os.path.join(STATE_HOME, 'nimbus', 'colibri.json')
 FIXTURE = os.environ.get('HEARTH_COLIBRI_FIXTURE', '')   # tests and CI screenshots only
-TS_NETS = (ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
+TS_NETS = (ipaddress.ip_network('10.77.0.0/16'), ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
 ID_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{0,63}$')
 GB = 1_000_000_000
 
@@ -1113,10 +1113,18 @@ def run():
         print('hearth-colibri: no model picked and downloaded yet (Settings › Home server › AI engine)', flush=True)
         return 0
     ip = ts_ip4()
+    hip = ''
+    try:  # this PC's Hearth network address too (docs/TAILSCALE-MOVE.md)
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import hearth_net
+        hip = hearth_net.hearth_ip4_safe()
+    except Exception:  # noqa: BLE001 - Colibri always starts
+        hip = ''
     host = socket.gethostname().split('.')[0]
-    argv, env = run_argv(mid, rec, [ip, host] if ip else [])
+    names = [x for x in (ip, hip) if x]
+    argv, env = run_argv(mid, rec, names + [host] + ([host + '.hearth'] if hip else []) if names else [])
     try:
-        state_set(listen=['127.0.0.1'] + ([ip] if ip else []))
+        state_set(listen=['127.0.0.1'] + names)
     except OSError:
         pass
     child = subprocess.Popen(argv, env=coli_env(env), cwd=ENGINE, stdin=subprocess.DEVNULL)
@@ -1130,8 +1138,8 @@ def run():
             pass
     signal.signal(signal.SIGTERM, end)
     signal.signal(signal.SIGINT, end)
-    if ip:
-        threading.Thread(target=forward, args=(ip, COLIBRI_PORT, stop), daemon=True).start()
+    for a in names:
+        threading.Thread(target=forward, args=(a, COLIBRI_PORT, stop), daemon=True).start()
     code = child.wait()
     stop.set()
     return code

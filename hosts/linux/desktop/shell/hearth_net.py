@@ -122,6 +122,24 @@ def me():
     return {}
 
 
+def hearth_ip4():
+    """This device's own Hearth network address (10.77.x.x), or '' when the Hearth network isn't running here."""
+    st = hearth_status()
+    a = str(st.get('address') or '') if st.get('running') is True else ''
+    try:
+        return a if ipaddress.ip_address(a) in MINE[0] else ''
+    except ValueError:
+        return ''
+
+
+def hearth_ip4_safe():
+    """hearth_ip4() for a service: never raises (a service always starts)."""
+    try:
+        return hearth_ip4()
+    except Exception:  # noqa: BLE001
+        return ''
+
+
 def reach_ok(addr):
     """An address on one of your own networks (what "Your devices only" lets in)."""
     try:

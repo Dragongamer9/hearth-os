@@ -86,7 +86,7 @@ LABEL_MODEL = 'speechbrain/spkrec-ecapa-voxceleb'
 SESSION_DAYS = 30
 PIN_RE = re.compile(r'^[0-9]{4,12}$')
 ID_RE = re.compile(r'^[a-f0-9]{12}$')
-TS_NETS = (ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
+TS_NETS = (ipaddress.ip_network('10.77.0.0/16'), ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
 SR = 24000                     # the studio's own sample rate (OmniVoice speaks at 24 kHz)
 MAX_JSON = 2 << 20
 MAX_CLIP = 40 << 20            # a recording to learn a voice from
@@ -448,8 +448,17 @@ def ts_name():
 
 
 def listen_addresses():
-    ip = ts_ip4()
-    return ['127.0.0.1'] + ([ip] if ip else [])
+    return ['127.0.0.1'] + [ip for ip in dict.fromkeys((ts_ip4(), hearth_ip4())) if ip]
+
+def hearth_ip4():
+    """This PC's Hearth network address too (docs/TAILSCALE-MOVE.md): '' without it."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import hearth_net
+        return hearth_net.hearth_ip4_safe()
+    except Exception:  # noqa: BLE001 - a service always starts
+        return ''
+
 
 
 # ------------------------------------------------------------------ audio helpers (standard library; ffmpeg when there)

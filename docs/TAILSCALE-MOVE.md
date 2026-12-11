@@ -50,8 +50,8 @@ setting never changes by itself); new choices are saved as "mine".
 |---|---|---|
 | Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending (xfer.rs), already there |
 | Wake from away | hearth-home-server (wakeFromAway) | Hearth Link's wake (apps.rs WAKE_TRIES: a PC on the home network wakes the one asleep) |
-| Exit node | hearth-home-server (exitNode) | the Hearth network has none yet: **ask the owner** (keep, build one, or drop) |
-| HTTPS address (Bitwarden server app) | hearth-server-apps | a certificate for the `.hearth` name: **ask the owner** (Bitwarden's apps need https) |
+| Exit node | hearth-home-server (exitNode) | **the owner, Dec 10: "Build our own"**: the Hearth network's own "use my home internet" (a PC of yours carries another device's internet) |
+| HTTPS address (Bitwarden server app) | hearth-server-apps | **the owner, Dec 10: "Hearth makes the certificate"**: your own Hearth certificate authority, trusted by your devices, signs each PC's `<pc>.hearth` name |
 | Sign in, accounts | SetHomeTailscale.qml, hearth-home-server ts-signin, sections.rs "hs-tailscale" page | the page goes when the list is empty; Settings › Your devices › Hearth network is the one place |
 
 ### 4. Only shows or logs it
@@ -67,7 +67,7 @@ follows its feature above; Send logs lists the Hearth network instead.
 3. The AI servers: hearth-ai-share, Ollama and the home server's AI found by `.hearth` name, listening there.
 4. The home server's services and shares, Theater's Jellyfin, Files' network places.
 5. Remote desktop, Task Manager, Resource Monitor, logs.
-6. Taildrop and wake from away to Hearth Link's own; the owner's answers on exit node and HTTPS.
+6. Taildrop and wake from away to Hearth Link's own; the exit node and HTTPS built (the owner's answers, Dec 10).
 7. The owner tries it with Tailscale off on his PCs; then Tailscale's pages, services and package go (a Store update
    for what's on PCs now; the image at the next ISO).
 
