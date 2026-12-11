@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 170,
+  "serial": 171,
   "apps": [
     {
       "id": "command-center",
@@ -1702,15 +1702,15 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.11",
+        "version": "1.18.12",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.11/hearth-pc-remote-play-1.18.11.tar.gz",
-        "sha256": "e92d8216b9b7961d21473d87e07867fc030312184dd1ec01b823647914d83bd9",
-        "size": 9771060,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.12/hearth-pc-remote-play-1.18.12.tar.gz",
+        "sha256": "2f6ab5b328fdc6216bb98d8f27d5215e3289b4e1d9619b738db28a40a2efee45",
+        "size": 9787994,
         "notes": [
-          "Only one mouse pointer while you play: this device's pointer hides over the picture (the PC's own pointer is in it)",
-          "When the picture can't start, it says 'Couldn't play on' your PC and which step failed"
+          "My PCs shows Your truck next to your TVs: play any PC on the truck's screen",
+          "Play a PC on Hearth TV with Hearth Stream"
         ]
       },
       "group": "apps",
