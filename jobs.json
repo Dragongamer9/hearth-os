@@ -590,6 +590,12 @@
    "do": "adb",
    "timeout": 90,
    "cmd": "cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null | awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /ConnectivityManagerApiBase|SmartCloudCheckUnit/) && (m ~ /[Ww]ifi|needStop/)' | grep -v -E '^ *(0x|catches|positions|locals|  *registers|  *ins|  *outs|  *insns size)' | cut -c1-200 | head -400"
+  },
+  {
+   "id": "net-b4",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null > /data/local/tmp/ud/dump.txt; ls -l dump.txt; awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /devicemonitor\\/DeviceState;/) && (m ~ /[Ww]ifi/)' dump.txt | grep -E 'name  |invoke|[ig]et-|sput|sget|const-string|return' | cut -c40-230 | head -120; echo '--who sets it'; grep -n -E 'DeviceState;\\.(set[A-Za-z]*[Ww]ifi|[A-Za-z]*[Ww]ifi[A-Za-z]*:\\(Z\\)V)' dump.txt | cut -c40-230 | head -20; echo '--isNeedStop'; awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /SmartCloudCheckUnit;/) && (m ~ /isNeedStop/)' dump.txt | grep -E 'invoke|[ig]et-|const-string|return|if-' | cut -c40-230 | head -40"
   }
  ]
 }
