@@ -623,6 +623,27 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys wifi | grep -i -E 'setWifiEnabled|WIFI_DISABLED|WIFI_ENABLED|wifi toggle|SettingsStore|persistWifiState' | tail -25 | cut -c1-260; echo '--log'; logcat -d -b all -t 20000 | grep -i -E 'setWifiEnabled|changeWifi|disable ?wifi|enable cloud when wifi|CardSelect|wifi connected, |isWifiOn changed' | tail -30 | cut -c1-280; echo '--now'; settings get global wifi_on; dumpsys connectivity | grep -E 'NetworkAgentInfo\\{' | cut -c1-200; date"
+  },
+  {
+   "id": "simwifi-a1",
+   "do": "adb",
+   "timeout": 100,
+   "cmd": "W=$(settings get global wifi_on); echo \"wifi_on=$W\" > /data/local/tmp/nt_wifi; rm -f /data/local/tmp/nt_safety_ran; echo \"start $(date +%T), wifi_on was $W\"; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; printf '%s\\n' 'sleep 60' 'cmd wifi remove-request WiFi_OBDII' 'cmd wifi network-requests-set-user-approved android no' 'W=$(cut -d= -f2 /data/local/tmp/nt_wifi)' '[ \"$(settings get global wifi_on)\" != \"$W\" ] && { [ \"$W\" = 1 ] && svc wifi enable || svc wifi disable; }' 'date > /data/local/tmp/nt_safety_ran' > /data/local/tmp/nt_safe.sh; setsid sh /data/local/tmp/nt_safe.sh </dev/null >/dev/null 2>&1 & echo 'safety timer armed (60 s)'; svc wifi enable; for i in 1 2 3 4 5; do sleep 2; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; done; cmd wifi network-requests-set-user-approved android yes; cmd wifi add-request WiFi_OBDII open 2>&1 | head -1 | cut -c1-120; echo \"$(date +%T) request added\"; for i in $(seq 1 20); do sleep 2; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; done; dumpsys connectivity | grep -E 'NetworkAgentInfo\\{' | cut -c1-260; echo '--restore'; cmd wifi remove-request WiFi_OBDII | cut -c1-60; cmd wifi network-requests-set-user-approved android no; [ \"$(settings get global wifi_on)\" != \"$W\" ] && { [ \"$W\" = 1 ] && svc wifi enable || svc wifi disable; }; sleep 3; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; echo '--when Wi-Fi went on/off'; dumpsys wifi | grep -E '^[0-9-]+ [0-9:.]+ WIFI_(DISABLED|ENABLED)' | tail -6 | cut -c1-120; echo '--log'; logcat -d -b all -t 30000 | grep -i -E 'CardSelect|disable ?wifi|setWifiEnabled|isWifiOn changed|SmartCloud|needStop|wifi connected' | grep -v HearthTruck | tail -40 | cut -c1-260"
+  },
+  {
+   "id": "simwifi-a2",
+   "do": "cloudsim",
+   "send": [
+    "088f011002fa08020800",
+    "08e9071002"
+   ],
+   "wait": 10
+  },
+  {
+   "id": "simwifi-a3",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "sleep 20; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; ls /data/local/tmp/nt_safety_ran 2>&1"
   }
  ]
 }
