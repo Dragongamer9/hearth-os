@@ -54,6 +54,8 @@ data class TruckSettings(
     /** Hearth Truck's bar over every other app (needs "Display over other apps"). On (the owner, Dec 11: "any app
      *  that I open uses the stock 2 bottom bars instead of ours"); kept as he leaves it once he changes it. */
     val overlayBar: Boolean = true,
+    /** Hides the stereo's own bars in every app while our bar is showing (StockBars; root stereos only; his tap). */
+    val hideStockBarsEverywhere: Boolean = false,
     /** Turns the stereo's own door pop-up off (its setting, put back when this is off; StereoDoorPopup). */
     val hideStereoDoorPopup: Boolean = true,
 ) {
@@ -66,7 +68,7 @@ data class TruckSettings(
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
-        put("hideStereoDoorPopup", hideStereoDoorPopup)
+        put("hideStereoDoorPopup", hideStereoDoorPopup); put("hideStockBarsEverywhere", hideStockBarsEverywhere)
     }
 
     companion object {
@@ -91,6 +93,7 @@ data class TruckSettings(
                 hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
                 mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
                 hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
+                hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
             )
         }
     }

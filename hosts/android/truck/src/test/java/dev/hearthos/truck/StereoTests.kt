@@ -185,3 +185,50 @@ class StereoModelTest {
         assertFalse(File("src/main/assets").walkTopDown().any { it.name.equals("Chevrolet.glb", true) })
     }
 }
+
+/** The stereo's own bars hidden in every app (root stereo), and always brought back. */
+class StockBarsTest {
+    private val B = dev.hearthos.truck.data.StockBars
+
+    @Test fun onlyWhileOurBarIsReallyThere() {
+        assertTrue(B.allowed(switchOn = true, permission = true, barShowing = true, truckInFront = false))
+        assertTrue(B.allowed(switchOn = true, permission = true, barShowing = false, truckInFront = true))
+        assertFalse(B.allowed(switchOn = false, permission = true, barShowing = true, truckInFront = true))
+        assertFalse(B.allowed(switchOn = true, permission = false, barShowing = true, truckInFront = true))
+        assertFalse(B.allowed(switchOn = true, permission = true, barShowing = false, truckInFront = false))
+    }
+
+    @Test fun backWhenTheyMayNotStayHidden() {
+        val hidden = dev.hearthos.truck.data.StockBars.State("1", "restart")
+        assertEquals(dev.hearthos.truck.data.StockBars.Action.Restore, B.decide(hidden, ok = false, learnedLive = false))
+        assertEquals(dev.hearthos.truck.data.StockBars.Action.None, B.decide(hidden, ok = true, learnedLive = false))
+        // never hidden by itself the first time (that's his tap, the screen flashes); again without a flash only when live
+        assertEquals(dev.hearthos.truck.data.StockBars.Action.None, B.decide(dev.hearthos.truck.data.StockBars.State(), ok = true, learnedLive = false))
+        assertEquals(dev.hearthos.truck.data.StockBars.Action.HideLive, B.decide(dev.hearthos.truck.data.StockBars.State(), ok = true, learnedLive = true))
+        assertEquals(dev.hearthos.truck.data.StockBars.Action.None, B.decide(dev.hearthos.truck.data.StockBars.State(), ok = false, learnedLive = true))
+    }
+
+    @Test fun putBackIsNeverOff() {
+        assertEquals("1", B.putBack("1")); assertEquals("1", B.putBack(null)); assertEquals("1", B.putBack("0")); assertEquals("1", B.putBack(" "))
+        assertEquals("setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui", B.restoreCommand("0"))
+        assertEquals(B.restoreCommand("1"), B.BY_HAND)
+    }
+
+    @Test fun theWatchdogRestoresAfter20sWithoutOurBar() {
+        val w = B.watchdogScript("1")
+        assertTrue(w.contains("sleep 5")); assertTrue(w.contains("-ge 20"))
+        assertTrue(w.contains(B.WINDOW)); assertTrue(w.contains("dev.hearthos.truck"))
+        assertTrue(w.contains(B.restoreCommand("1")))
+        assertTrue(w.contains(B.STOP_FILE))
+        assertTrue(B.barWindowShown("  Window #3 Window{d128626 u0 NavigationBar0}:"))
+        assertFalse(B.barWindowShown("Window{1 u0 StatusBar}"))
+        // our bar's window carries the name the watchdog looks for
+        assertTrue(File("src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt").readText().contains("title = dev.hearthos.truck.data.StockBars.WINDOW"))
+    }
+
+    @Test fun offByDefaultAndRemembered() {
+        assertFalse(dev.hearthos.truck.data.TruckSettings().hideStockBarsEverywhere)
+        val on = dev.hearthos.truck.data.TruckSettings(hideStockBarsEverywhere = true)
+        assertTrue(dev.hearthos.truck.data.TruckSettings.from(on.toJson()).hideStockBarsEverywhere)
+    }
+}
