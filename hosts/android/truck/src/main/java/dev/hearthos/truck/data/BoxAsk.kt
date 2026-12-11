@@ -32,9 +32,15 @@ object BoxAsk {
 
     /**
      * The kinds Hearth Truck may ask for: the ones the stereo's GM handler reads or asks for itself (0x03, 0x04, 0x13,
-     * 0x24, 0x30, 0x60 are its own start-up requests), plus the dashboard and vehicle-info kinds.
+     * 0x24, 0x30, 0x60 are its own start-up requests), the dashboard and vehicle-info kinds, and the other GM kinds the
+     * same app reads for this box family.
      */
-    val ASKABLE: Set<Int> = setOf(0x03, 0x04, 0x0B, 0x13, 0x14, 0x15, 0x22, 0x23, 0x24, 0x26, 0x28, 0x29, 0x30, 0x31, 0x36, 0x5E, 0x60)
+    val ASKABLE: Set<Int> = setOf(
+        0x03, 0x04, 0x0B, 0x13, 0x14, 0x15, 0x22, 0x23, 0x24, 0x26, 0x28, 0x29, 0x30, 0x31, 0x36, 0x5E, 0x60,
+        // the same box family's other GM kinds (the CAN app's GMOld/GMCanService reads them): engine speed with
+        // instant fuel use, tire pressures (two layouts), vehicle settings state, seatbelts
+        0x32, 0x33, 0x43, 0x61, 0x65,
+    )
 
     /** The box's data request for `kind` (2E 90 01 kind checksum). */
     fun request(kind: Int): ByteArray {

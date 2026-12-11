@@ -52,7 +52,8 @@ object CanBox {
         0x15 to "Turn signals", 0x22 to "Rear parking sensors", 0x23 to "Front parking sensors", 0x24 to "Doors",
         0x26 to "Steering angle", 0x28 to "Rear climate", 0x29 to "Climate (2)", 0x30 to "Box version",
         0x31 to "Vehicle info", 0x36 to "Dashboard (oil, temperatures)", 0x5E to "Volume and camera", 0x60 to "Car type",
-        0x62 to "Rear buttons",
+        0x62 to "Rear buttons", 0x32 to "Engine speed and fuel use", 0x33 to "Tire pressures (raw)", 0x43 to "Vehicle settings",
+        0x61 to "Seatbelts (raw)", 0x65 to "Tire pressures (raw, 2)", 0x04 to "Asked at start (0x04)",
     )
 
     /** The data of every whole Raise message in `b` (2E kind len data… checksum), as (kind, data). */
@@ -103,6 +104,8 @@ object CanBox {
             val names = listOfNotNull(oil?.let { "oil" }, oilT?.let { "oiltemp" }, trans?.let { "trans" }, cool?.let { "coolant" })
             if (names.isEmpty()) null else change({ copy(oilPsi = oil ?: oilPsi, oilTempF = oilT ?: oilTempF, transF = trans ?: transF, coolantF = cool ?: coolantF) }, names)
         } else null
+        // GMCanService's layout: rpm d0 d1, then instant fuel use d2 d3 (its unit isn't known yet: kept raw)
+        0x32 -> if (d.size >= 2) change({ copy(rpm = (u(d, 0) * 256 + u(d, 1)).toDouble()) }, listOf("rpm")) else null
         0x22 -> if (d.size >= 4) change({ copy(parkRear = (0..3).map { u(d, it).coerceIn(0, 7) }) }, listOf("park")) else null
         else -> null
     }
