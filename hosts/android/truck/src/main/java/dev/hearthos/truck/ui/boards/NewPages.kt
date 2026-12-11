@@ -129,7 +129,10 @@ private fun CardBody(app: TruckApp, b: Board, id: String, go: (Page) -> Unit, ed
             Row(Modifier.padding(top = 14.dp)) { Column(Modifier.weight(1f)) { Lab("Coolant"); Big(r.coolantF?.let { "${it.roundToInt()}°" } ?: "--", 58.sp) }; Column(Modifier.weight(1f)) { Lab("Trans"); Big(r.transF?.let { "${it.roundToInt()}°" } ?: "--", 58.sp) } }
             Row(Modifier.padding(top = 8.dp)) { Column(Modifier.weight(1f)) { Lab("Oil"); Row(verticalAlignment = Alignment.Bottom) { Big(n(r.oilPsi), 58.sp); Lab(" psi", 24.sp) } }; Column(Modifier.weight(1f)) { Lab("RPM"); Big(n(r.rpm), 58.sp) } }
         }
-        "fuel" -> Column(Modifier.padding(26.dp)) { lab("Fuel"); Big(r.fuelPct?.let { "${it.roundToInt()}%" } ?: "--", 80.sp); Lab(b.rangeMi?.let { "%,d mi left".format(it) } ?: "-- mi left", 23.sp) }
+        "fuel" -> Column(Modifier.padding(26.dp)) {
+            // Fueling up, one tap, on the fuel card (the owner, Dec 11); not while arranging the cards
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { lab("Fuel"); Spacer(Modifier.weight(1f)); if (!editing) FuelUpButton(app, short = true, size = 18.sp, height = 48.dp) }
+            Big(r.fuelPct?.let { "${it.roundToInt()}%" } ?: "--", 80.sp); Lab(b.rangeMi?.let { "%,d mi left".format(it) } ?: "-- mi left", 23.sp) }
         "warnings" -> Column(Modifier.padding(26.dp)) {
             lab("Warnings")
             Text(when (b.clear) { true -> "All clear"; false -> "${b.warnings.size + (b.codes?.size ?: 0)} to see"; null -> "Not read yet" }, color = when (b.clear) { true -> l.good; false -> l.warn; null -> l.soft }, fontSize = 36.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 20.dp))
@@ -265,7 +268,11 @@ fun CardsBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1738) {
                         }
                     }
                 }
-            } else Box(Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.Center) { ChipButton("Edit layout") { editing = true } }
+            } else Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                // Fueling up stays one tap away when the fuel card is taken off
+                if (cards.none { it.id == "fuel" }) FuelUpButton(app, height = 62.dp)
+                ChipButton("Edit layout") { editing = true }
+            }
         }
     }
 }

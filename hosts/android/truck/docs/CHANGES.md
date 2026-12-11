@@ -36,6 +36,14 @@ Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › He
 Wake), and PC Remote Play's My PCs › Your truck sends a PC here. Touch is the PC's mouse (tap, drag, hold to
 right-click, two fingers to scroll); ⋯ opens the menu.
 
+Fueling up (test builds): a one-tap Fueling up button on the main screen in every layout. Tap it at the pump: it keeps
+the fuel level (live from the OBD adapter, or the last level saved, with its time), the miles and where, on disk, so
+the stereo powering off at the pump loses nothing. Tap Done fueling, or just drive off (or let the level settle): the
+gallons are worked out from the level before and after and your tank, the fill-up is saved, and a sheet asks the price
+(total or per gallon). No fuel reading: it says why and you type the gallons. The tank size can be changed in
+Settings › Your truck. The last fuel level is saved too, so a fill-up made while the stereo was off is still spotted
+by itself, and the two never save the same fill-up. (Needs testing on the truck.)
+
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

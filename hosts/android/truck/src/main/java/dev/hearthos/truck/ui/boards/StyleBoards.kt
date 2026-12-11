@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -147,6 +148,8 @@ fun OrbitBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1780) {
         }
         val pod = RoundedCornerShape(topStart = 40.dp, bottomStart = 40.dp, topEnd = 150.dp, bottomEnd = 150.dp)
         NowPlayingBlock(Modifier.at(820, 1290, 340, 300).clip(pod).background(Brush.linearGradient(listOf(Color(0xFF3A1D3A), mix(l.bg, l.text, 0.05f)))).border(2.dp, l.soft.copy(alpha = 0.3f), pod).padding(30.dp), hot)
+        // Fueling up, one tap, beside the round switches (the owner, Dec 11)
+        FuelUpButton(app, Modifier.at(40, 1610, 310, 96), lines = 2, short = true, size = 22.sp, height = 96.dp, radius = 48.dp, fill = mix(l.bg, l.text, 0.06f))
         // the three round switches
         switches(app, b.s).forEachIndexed { i, (_, _, sw) ->
             val short = listOf("BARS" to "hidden", "NIGHT" to "dim", "SAY" to "warnings")[i]
@@ -288,7 +291,11 @@ fun RailBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1060, 1
         }
         p(180, 1610, 850, 270) {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp).clickable { go(Page.Trip) }) {
-                k("Trip & fuel")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    k("Trip & fuel"); Spacer(Modifier.weight(1f))
+                    // Fueling up, one tap (the owner, Dec 11)
+                    FuelUpButton(app, lines = 2, size = 21.sp, height = 64.dp, radius = 8.dp, fill = mix(l.bg, Color.Black, 0.25f), activeFill = l.accent, activeFg = mix(l.bg, Color.Black, 0.3f))
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf("%.0f".format(b.miToday) to "mi today", (b.tripMpg?.let { "%.1f".format(it) } ?: "--") to "mpg", (b.rangeMi?.toString() ?: "--") to "mi left", (monthCost(app)?.let { "$%,.0f".format(it) } ?: "--") to "this month").forEach { (v, w) ->
                         Column { Text(v, color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold); k(w) }
@@ -372,6 +379,8 @@ fun LanesBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1680) {
             }
         }
         band(1160, 300, "04 Truck") {
+            // Fueling up, one tap, above the fuel (the owner, Dec 11)
+            FuelUpButton(app, Modifier.offset(700.dp, 6.dp).width(460.dp), lines = 2, size = 20.sp, height = 56.dp, radius = 26.dp, fg = ink, edge = ink, fill = Color.Transparent, activeFill = ink, activeFg = l.bg)
             Row(Modifier.offset(40.dp, 66.dp).width(1100.dp)) {
                 listOf(deg(r.coolantF) to "Coolant", deg(r.transF) to "Transmission", n(r.oilPsi) to "Oil psi", deg(r.fuelPct, "%") to "Fuel · ${b.rangeMi?.let { "%,d mi".format(it) } ?: "-- mi"}", (r.batteryV?.let { "%.1f".format(it) } ?: "--") to "Battery V").forEach { (v, w) ->
                     Column(Modifier.weight(1f)) { Text(v, color = ink, fontSize = 76.sp, fontWeight = heavy); Text(w, color = grey, fontSize = 22.sp) }
@@ -446,6 +455,8 @@ fun OutrunBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1675) {
                 ).forEach { (name, v, s) ->
                     Row { Text(name, color = l.text, fontSize = 30.sp, fontFamily = mono, maxLines = 1); Text(v, color = yellow, fontSize = 30.sp, fontFamily = mono); Text(" $s", color = if (s == "HOT" || s == "LOW" || s == "CHECK") pink else cyan, fontSize = 30.sp, fontFamily = mono) }
                 }
+                // Fueling up, one tap, under the fuel line (the owner, Dec 11)
+                FuelUpButton(app, Modifier.padding(top = 12.dp), short = true, size = 24.sp, height = 54.dp, mono = true, upper = true, radius = 0.dp, fg = yellow, edge = pink, fill = Color.Transparent, activeFill = pink.copy(alpha = 0.3f), activeFg = Color.White)
             }
         }
         box(616, 930, 548, 330) {
@@ -584,13 +595,23 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
         // the toggle switches
         Column(Modifier.at(744, 874, 432, 420).clip(RoundedCornerShape(18.dp)).background(METAL).padding(24.dp)) {
             Text("SWITCHES", color = LABEL, fontSize = 20.sp, fontWeight = bold, letterSpacing = 3.sp)
-            Row(Modifier.fillMaxWidth().padding(top = 26.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceAround) {
                 switches(app, b.s).forEach { (_, name, sw) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { sw.second(!sw.first) }) {
                         Toggle(sw.first, name == "Stereo's bars hidden", orange)
                         Spacer(Modifier.height(20.dp))
                         Text(when (name) { "Stereo's bars hidden" -> "BARS OFF"; "Darker at night" -> "NIGHT DIM"; else -> "SAY WARN" }, color = LABEL, fontSize = 18.sp, fontWeight = bold, letterSpacing = 2.sp)
                     }
+                }
+            }
+            // Fueling up, one tap, as a rubber key (the owner, Dec 11)
+            Spacer(Modifier.height(12.dp))
+            val fs by app.fueling.active.collectAsState()
+            val (fw, _) = dev.hearthos.truck.data.fuelButtonWords(fs, true) { clock(it) }
+            dev.hearthos.truck.ui.bar.RugKey(384, 66, click = { app.fuelTap() }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon("pump", orange, 36.dp)
+                    Text((if (fs != null) "$fw · DONE" else fw).uppercase(), color = if (fs != null) orange else CREAM, fontSize = 23.sp, fontWeight = bold, letterSpacing = 1.sp, maxLines = 1)
                 }
             }
         }

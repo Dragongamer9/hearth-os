@@ -177,7 +177,12 @@ fun DriveBoard(app: TruckApp, go: (Page) -> Unit) {
                     Column {
                         Lab("Fuel · " + (b.rangeMi?.let { "%,d mi left".format(it) } ?: "-- mi left"))
                         FillBar(r.fuelPct?.let { (it / 100).toFloat() }, modifier = Modifier.padding(top = 12.dp))
-                        Row(verticalAlignment = Alignment.Bottom) { Big(n(r.fuelPct), 40.sp); Text(" %", color = l.soft, fontSize = 24.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.Bottom) { Big(n(r.fuelPct), 40.sp); Text(" %", color = l.soft, fontSize = 24.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+                            Spacer(Modifier.weight(1f))
+                            // Fueling up, one tap, beside the fuel level (the owner, Dec 11)
+                            FuelUpButton(app, lines = 2, size = 21.sp, height = 64.dp)
+                        }
                     }
                 }
             }

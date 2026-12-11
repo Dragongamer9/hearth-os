@@ -52,6 +52,10 @@ WAIT=14 nl main-cockpit Main --ez demo true --es layout cockpit
 nl main-night Main --ez demo true --es layout night
 nl main-drive-waiting Main --es layout drive
 for lay in cards orbit rail lanes outrun rugged; do nl main-$lay Main --ez demo true --es layout $lay; done
+# the Fueling up button while fueling, in every layout (the pictures above show it before), and the sheet after
+for lay in drive map cockpit night cards orbit rail lanes outrun rugged; do WAIT=8 nl main-$lay-fueling Main --ez demo true --es layout $lay --es fueling active; done
+WAIT=8 nl fueling-price-sheet Main --ez demo true --es layout drive --es fueling sheet
+WAIT=8 nl fueling-gallons-sheet Main --ez demo true --es layout drive --es fueling ask
 WAIT=14 nl your-truck Truck --ez demo true
 WAIT=14 nl truck-3d Truck3D --ez demo true
 nl trip-fuel Trip --ez demo true
