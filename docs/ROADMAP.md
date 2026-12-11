@@ -183,6 +183,19 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   never let in twice; stream the screen Hearth's own screen settings name (Sunshine had none set and wouldn't have
   picked the TV); take setting changes without a restart; never hold a request open waiting on a second step; and say
   on the playing device which step failed (reaching the PC, the trust step, starting the stream).
+  Dec 10, 2026 (the owner: "work on it now and get it out"; first release Desktop Mode first; family without Hearth
+  through Hearth devices and a web page): **Hearth Stream** (docs/HEARTH-STREAM.md). Built on `feature/hearth-stream`:
+  - [x] The protocol (hosts/hearth-stream: control messages, picture and sound as datagrams with Reed-Solomon
+    parity, keys), unit-tested.
+  - [x] The host, hearth-stream-host: labwc's screen copy, GStreamer's encoders (NVENC, VA-API, else x264), Opus
+    sound, virtual controller/mouse/keyboard (uinput). CI end to end on a headless desktop: 240 whole pictures in 8
+    seconds, a keyframe on request, the stream decodes (hearth-stream.yml).
+  - [x] Hearth Link starts it for a session (moonlight.ask kind stream, its own ports, stopped with the session; an
+    older PC is played with Sunshine), and it ships inside Hearth Link's Store part.
+  - [x] PC Remote Play plays with it first, no PIN; Sunshine and Moonlight only for a PC without it (needs testing on
+    a device).
+  - [ ] Game Mode (gamescope's PipeWire picture), rumble, DMA-BUF capture, Settings › Remote play & desktop's own
+    switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.

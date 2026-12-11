@@ -1,6 +1,7 @@
 # Hearth Stream: Hearth's own game streaming (in place of Sunshine and Moonlight)
 
-Status: **approved, being built** (Dec 10, 2026, the owner's answers below).
+Status: **approved; first part built** (Dec 10, 2026): Desktop Mode end to end in CI. Needs both PCs' Hearth Link
+and PC Remote Play from the Store, then a try on the owner's PCs.
 
 The owner: "moonlight and sunshine were getting rid of" (Dec 9), "remember we are getting rid of sunshine and
 moonlight" and "work on it now and get it out" (Dec 10). Research: hearth-workspace issue #10 (Part C) and
