@@ -28,7 +28,7 @@ Release: next
 - [x] Mouse, touch, keyboard and controller all work (red flag 21) — ActivitySwitcher.qml: "Keys.onPressed", "acceptedButtons: Qt.LeftButton | Qt.RightButton"; Pad.qml: "case \"rooms\""
 
 ## 4: Settings › Hearth › Rooms
-- [ ] Its own section under Hearth in Settings, findable by search (red flag 24), in both Settings apps
+- [x] Its own section under Hearth in Settings, findable by search (red flag 24), in both Settings apps — Mantel: SetRooms.qml, settings-pages.js "rooms" (group hearth); Rust Settings: cats/couch.rs "Rooms" (pages_list.rs, registry.rs "rooms"); CI pictures settings-rooms-1, settings-rooms-2-walks-in (hearth-apps-rust 48710594752)
 - [x] The rooms listed on the left, each with its colour dot and icon; "+ New room" — SetRooms.qml: "HEARTH › ROOMS"
 - [x] The room's name (big) and its line; the colour choices (7) top right, the picked one ringed — SetRooms.qml: "[\"\"].concat(A.ROOM_COLORS)"
 - [x] Opens when you walk in: the apps, as a row that opens the picker — SetRooms.qml: "Add the apps open in "
