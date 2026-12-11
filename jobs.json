@@ -542,6 +542,30 @@
    "id": "boxprobe-115a",
    "do": "boxprobe",
    "wait": 1500
+  },
+  {
+   "id": "net-a1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo '--wifi'; settings get global wifi_on; cmd wifi status 2>&1 | head -20; echo '--conc'; dumpsys wifi | grep -i -E 'concurren|LocalOnly|StaSta|mClientModeManagers|role=|ROLE_' | head -40; echo '--links'; ip -o link | cut -c1-120; ip -o addr | grep -v inet6 | cut -c1-120; echo '--rules'; ip rule | head -40; echo '--default'; dumpsys connectivity | grep -E -i 'Active default network|NetworkAgentInfo\\{|Current Networks|mNetworkRequests' | head -30 | cut -c1-400"
+  },
+  {
+   "id": "net-a2",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys package com.ucloudlink.uservice | grep -E 'userId|sharedUser|android.permission.(NETWORK_SETTINGS|NETWORK_STACK|CONNECTIVITY_USE_RESTRICTED_NETWORKS|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_WIFI_STATE|NETWORK_SETUP_WIZARD|MAINLINE_NETWORK_STACK)' | head -20; echo '--log'; logcat -d -b main,system -t 3000 | grep -i -E 'SmartCloud|needStop|isWifi|CardSelect|QCCloudSim|enable_cloud' | tail -40 | cut -c1-300; echo '--tools'; ls /apex/com.android.art/bin/ 2>/dev/null | tr '\\n' ' '; ls -l /data/local/tmp/ud/ 2>/dev/null | head; echo '--wpa'; ls /vendor/bin/hw/ | grep -i -E 'wpa|wifi|supplicant'; ls /vendor/bin | grep -i -E 'iw$|wpa|wl$'; ls /system/bin | grep -E '^(iw|ip|wpa_cli|dhcpcd|udhcpc|toybox)$'; getprop | grep -i -E 'wifi.interface|wlan|init.svc.(wpa|vendor.wpa|wificond|vendor.wifi)' | head -20"
+  },
+  {
+   "id": "net-a3",
+   "do": "cloudsim",
+   "query": true,
+   "wait": 5
+  },
+  {
+   "id": "net-a4",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "grep -o -E '\"(obdSsid|obdWifi|obdAddress)\":\"[^\"]*\"' /data/data/dev.hearthos.truck/files/settings.json /data/user/0/dev.hearthos.truck/files/settings.json 2>&1 | head; dumpsys wifi | grep -E '^ *(SSID|mWifiInfo|mLastNetworkCapabilities)' | head -10 | cut -c1-300"
   }
  ]
 }
