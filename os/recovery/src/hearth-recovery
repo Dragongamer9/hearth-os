@@ -872,10 +872,49 @@ def keep_owner(path, ref):
 DESKTOP_NOTE = '# Hearth Recovery: start in Desktop Mode (Settings › Sign-in › Start in changes it back)'
 
 
+# The screen-mode options in NIMBUS_GAMESCOPE_ARGS (the same as nimbus-session's MODE_ARGS_RE).
+MODE_ARGS = re.compile(r"(^|[\s\"'])(-[WHr]\s+|--(output-width|output-height|nested-refresh|framerate-limit)[=\s]+)[^\s\"']+")
+
+
+def gamescope_line(line):
+    """A NIMBUS_GAMESCOPE_ARGS line without its resolution and refresh rate; None when nothing else was on it. Other
+    gamescope options on the same line stay (bug hunt #113)."""
+    m = re.match(r'^(\s*(?:export\s+)?NIMBUS_GAMESCOPE_ARGS=)(.*)$', line)
+    if not m:
+        return line
+    rest = m.group(2)
+    prev = None
+    while prev != rest:
+        prev, rest = rest, MODE_ARGS.sub(r'\1', rest)
+    if not re.sub(r"[\"'\s]", '', rest):
+        return None
+    q = re.sub(r'\s{2,}', ' ', rest.strip())
+    q = re.sub(r"^([\"'])\s+", r'\1', re.sub(r"\s+([\"'])$", r'\1', q))
+    return m.group(1) + q
+
+
+def write_atomic(path, text, uid, gid):
+    """Written beside it, flushed, then put in place in one step: an interruption leaves the old file or the new
+    one, never half of one (bug hunt #112)."""
+    tmp = path + '.recovery-new'
+    with open(tmp, 'w') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        os.chown(tmp, uid, gid)
+    except OSError:
+        pass
+    if read(tmp) != text:
+        os.remove(tmp)
+        raise Fail("couldn't write " + os.path.basename(path) + ': nothing was changed in it')
+    os.replace(tmp, path)
+
+
 def session_conf_text(old, desktop):
-    """session.conf without Game Mode's screen options (NIMBUS_GAMESCOPE_ARGS: resolution, refresh rate) and, with
+    """session.conf without Game Mode's screen options (resolution, refresh rate in NIMBUS_GAMESCOPE_ARGS) and, with
     desktop, starting in Desktop Mode. Everything else stays."""
-    lines = [l for l in old.splitlines() if not re.match(r'^\s*(export\s+)?NIMBUS_GAMESCOPE_ARGS=', l)]
+    lines = [x for x in (gamescope_line(l) for l in old.splitlines()) if x is not None]
     if desktop:
         lines = [l for l in lines if not re.match(r'^\s*(export\s+)?NIMBUS_START_MODE=', l) and l != DESKTOP_NOTE]
         # The note goes on its own line: Settings › Sign-in (and hearth-core) read NIMBUS_START_MODE only when
@@ -903,17 +942,14 @@ def reset_user_display(home, uid, gid, desktop, stamp):
     new = session_conf_text(old, desktop)
     if new != old:
         save(conf)
-        with open(conf, 'w') as f:
-            f.write(new)
-        os.chown(conf, uid, gid)
+        write_atomic(conf, new, uid, gid)
         changed.append('session.conf' + (' (starts in Desktop Mode)' if desktop else ' (Game Mode resolution back to automatic)'))
     ren = os.path.join(cfg, 'renderer')
     if read(ren).strip() not in ('', 'auto'):
         save(ren)
         changed.append(f'renderer ({read(ren).strip()} → automatic)')
-    with open(ren, 'w') as f:
-        f.write('auto')
-    os.chown(ren, uid, gid)
+    if read(ren) != 'auto':
+        write_atomic(ren, 'auto', uid, gid)
     for n in DISPLAY_FILES:
         p = os.path.join(cfg, n)
         if os.path.lexists(p):
@@ -923,7 +959,7 @@ def reset_user_display(home, uid, gid, desktop, stamp):
     if os.path.isdir(backup):
         for p in [backup] + [os.path.join(backup, x) for x in os.listdir(backup)]:
             os.chown(p, uid, gid)
-    return changed
+    return changed, os.path.isdir(backup)
 
 
 def reset_display(sid, desktop=False, user=None):
@@ -939,9 +975,11 @@ def reset_display(sid, desktop=False, user=None):
         for u in people:
             home = s.host_path(u['home'])
             if not os.path.isdir(home):
-                out.append({'user': u['name'], 'changed': [], 'note': 'no home folder'})
+                out.append({'user': u['name'], 'changed': [], 'skipped': True, 'note': "its home folder couldn't be found, so nothing was changed for it"})
                 continue
-            out.append({'user': u['name'], 'changed': reset_user_display(home, u['uid'], u['gid'], desktop, stamp), 'backup': '~/.config/nimbus/recovery-backup-' + stamp})
+            changed, backed = reset_user_display(home, u['uid'], u['gid'], desktop, stamp)
+            # The backup is named only when one was made (bug hunt #115).
+            out.append({'user': u['name'], 'changed': changed, 'backup': '~/.config/nimbus/recovery-backup-' + stamp if backed else ''})
         sh(['sync'], check=False)
         return {'ok': True, 'desktop': desktop, 'users': out}
 

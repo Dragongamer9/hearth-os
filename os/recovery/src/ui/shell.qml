@@ -150,8 +150,11 @@ ShellRoot {
                 else if (work.kind === "previous") body = "Next time it starts " + depName(r["default"]) + (r["default"].deployedText ? " (installed " + r["default"].deployedText + ")" : "") + ". The boot menu was read back and starts that version first." + (r.grubMenu && r.grubMenu.length ? "\n\nBoot menu: " + r.grubMenu.join(" · ") : "");
                 else if (work.kind === "desktop" || work.kind === "resetdisplay") {
                     const lines = [];
-                    for (const u of r.users) lines.push(u.user + ": " + (u.changed.length ? u.changed.join(", ") : "nothing needed changing"));
-                    body = (work.kind === "desktop" ? "Hearth starts in Desktop Mode from now on. Once it works again, Settings › Sign-in › Start in › Game Mode switches back.\n\n" : "Game Mode's display settings are back to automatic.\n\n") + lines.join("\n") + (r.users.length && r.users[0].backup ? "\n\nThe old files are in " + r.users[0].backup : "");
+                    // Skipped accounts are named with why, and the Desktop Mode heading only when it was set (bug hunt #114).
+                    for (const u of r.users) lines.push(u.user + ": " + (u.skipped ? (u.note || "skipped") : u.changed.length ? u.changed.join(", ") : "nothing needed changing"));
+                    const done = r.users.filter(u => !u.skipped);
+                    const bk = done.filter(u => u.backup);
+                    body = !done.length ? "Nothing was changed: no account's home folder could be found on that drive.\n\n" + lines.join("\n") : (work.kind === "desktop" ? "Hearth starts in Desktop Mode from now on. Once it works again, Settings › Sign-in › Start in › Game Mode switches back.\n\n" : "Game Mode's display settings are back to automatic.\n\n") + lines.join("\n") + (bk.length ? "\n\nThe old files are in " + bk[0].backup + " (" + bk.map(u => u.user).join(", ") + ")" : "");
                 }
                 else if (work.kind === "update") body = (r.same ? "The newest " + r.image + " is the version you already had; it was installed again fresh and starts next time." : "Installed " + depName(r["new"]) + (r["new"].builtText ? " (built " + r["new"].builtText + ")" : "") + ". It starts next time.")
                     + " The " + (r.kept === 1 ? "version that was there stays" : r.kept + " versions that were there stay") + " on the drive: Start the previous version brings one back." + (r.lost ? " (" + r.lost + " older version" + (r.lost === 1 ? " was" : "s were") + " removed by ostree.)" : "");
