@@ -1847,7 +1847,7 @@ fn loverslab_card<'a>(a: &'a App, st: &Value) -> Column<'a, Msg> {
             _ => "The sign-in hasn't been checked with LoversLab yet.".to_string(),
         };
         let can_check = !a.ll_checking;
-        return r.push(k::mu(&p, check, 11.0)).push(row![
+        return r.push(k::para(p.muted, check, 11.0)).push(row![
             crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut("loverslab"))),
             crate::nav::chip(&p, if a.ll_checking { "Checking…" } else { "Check again" }, Ch::Plain, Sz::Md, can_check.then_some(Msg::LlCheck))
         ].spacing(8.0));
@@ -1858,12 +1858,12 @@ fn loverslab_card<'a>(a: &'a App, st: &Value) -> Column<'a, Msg> {
         "Sign in once and LoversLab files download by themselves, here and for modlists, like Nexus Premium. Your password goes to LoversLab once and is never kept; only LoversLab's sign-in is kept, readable by you only."
     };
     r = r.push(k::para(p.muted, words, 12.0));
-    r = r.push(row![
-        container(crate::nav::field(k::input(&p, "LoversLab name or email", &a.ll_sign.0, Msg::LlName), "mods-ll-name", "LoversLab name or email")).width(Length::Fill),
-        container(crate::nav::field(hearth_oss::w::secret_input(&p, "LoversLab password", &a.ll_sign.1, Msg::LlPass, Msg::LlGo), "mods-ll-pass", "LoversLab password")).width(Length::Fill),
-        crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, (!a.ll_sign.0.trim().is_empty() && !a.ll_sign.1.is_empty()).then_some(Msg::LlGo))
-    ].spacing(8.0));
-    r = r.push(row![k::mu(&p, "Signed in on loverslab.com in Hearth Browser, or use two-step sign-in?", 11.0), k::fill(), crate::nav::chip(&p, "Use Hearth Browser's sign-in", Ch::Plain, Sz::Md, Some(Msg::LlBrowser))].spacing(8.0).align_y(iced::Center));
+    // One field a line and the two ways in on their own line, so nothing runs out of the card on a handheld's
+    // narrow column (CI picture mods-07e-handheld-accounts). Sign in with a field empty says what's missing.
+    r = r.push(container(crate::nav::field(k::input(&p, "LoversLab name or email", &a.ll_sign.0, Msg::LlName), "mods-ll-name", "LoversLab name or email")).width(Length::Fill));
+    r = r.push(container(crate::nav::field(hearth_oss::w::secret_input(&p, "LoversLab password", &a.ll_sign.1, Msg::LlPass, Msg::LlGo), "mods-ll-pass", "LoversLab password")).width(Length::Fill));
+    r = r.push(row![crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::LlGo)), crate::nav::chip(&p, "Use Hearth Browser's sign-in", Ch::Plain, Sz::Md, Some(Msg::LlBrowser))].spacing(8.0).align_y(iced::Center));
+    r = r.push(k::para(p.muted, "Use Hearth Browser's sign-in when you're signed in on loverslab.com there, or your account uses two-step sign-in.", 11.0));
     if site["waiting"] == true {
         r = r.push(k::mu(&p, "Waiting for you to sign in to LoversLab in Hearth Browser (keep \"Remember me\" ticked); it's taken by itself.", 11.0));
     }
