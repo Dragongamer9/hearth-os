@@ -275,7 +275,7 @@ class TailscaleOnly(Base):
         self.assertIn('hosts deny = 0.0.0.0/0 ::/0', work)
         self.assertNotIn('hosts allow', text.split('[Games]')[1])
         everything = hh.conf_text(good, USER, True)
-        self.assertEqual(everything.count('hosts allow = 100.64.0.0/10'), 2)
+        self.assertEqual(everything.count('hosts allow = 10.77.0.0/16 100.64.0.0/10'), 2)
 
     def test_apply_loads_the_rules_and_keeps_them_for_samba_s_next_start(self):
         hh.apply({'shares': [self.share('Work', 'Work files')], 'tsOnly': True})
