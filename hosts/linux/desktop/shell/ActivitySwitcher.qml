@@ -36,7 +36,7 @@ PanelWindow {
     // Everything fits the screen at any scale (red flag 16): the cards' row (the one you're in 1.17 times as wide, New
     // room narrower) and their height within the space between the title and the hints.
     readonly property real k: Math.max(0.45, Math.min(1.3, width / 1280, height / 800,
-                                                      (width - 120) / ((rooms.length + 0.17) * 328 + 144), (height - 330) / 560))
+                                                      (width - 120) / ((rooms.length + 0.17) * 328 + 144), (height - 120) / 900))
     onShownChanged: if (shown) keys.forceActiveFocus()
 
     function colorOf(r) { return r && A.color(r.color) ? r.color : Theme.ownAccent; }
@@ -252,47 +252,46 @@ PanelWindow {
                     }
                 }
             }
-        }
-
-        // The controller's hints (and the keys that do the same)
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Math.max(DeskState.bottomInset, 0) + 70 * sw.k
-            spacing: 30 * sw.k
-            Repeater {
-                model: [
-                    { b: ["◀", "▶"], c: ["#3a3a3e", "#3a3a3e"], t: "Turn", act: "" },
-                    { b: ["A"], c: ["#2fa84f"], t: "Walk in", act: "in" },
-                    { b: ["Y"], c: ["#d9a514"], t: "Change this room", act: "change" },
-                    { b: ["B"], c: ["#d8434a"], t: "Back", act: "back" }
-                ]
-                delegate: Row {
-                    id: hint
-                    required property var modelData
-                    spacing: 8 * sw.k
-                    Repeater {
-                        model: hint.modelData.b.length
-                        delegate: Rectangle {
-                            required property int index
-                            width: 34 * sw.k; height: width; radius: width / 2
-                            color: hint.modelData.c[index]
-                            Text { anchors.centerIn: parent; text: hint.modelData.b[index]; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(14 * sw.k); font.bold: true }
+            // The controller's hints (and the keys that do the same)
+            Row {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 44 * sw.k
+                spacing: 30 * sw.k
+                Repeater {
+                    model: [
+                        { b: ["◀", "▶"], c: ["#3a3a3e", "#3a3a3e"], t: "Turn", act: "" },
+                        { b: ["A"], c: ["#2fa84f"], t: "Walk in", act: "in" },
+                        { b: ["Y"], c: ["#d9a514"], t: "Change this room", act: "change" },
+                        { b: ["B"], c: ["#d8434a"], t: "Back", act: "back" }
+                    ]
+                    delegate: Row {
+                        id: hint
+                        required property var modelData
+                        spacing: 8 * sw.k
+                        Repeater {
+                            model: hint.modelData.b.length
+                            delegate: Rectangle {
+                                required property int index
+                                width: 34 * sw.k; height: width; radius: width / 2
+                                color: hint.modelData.c[index]
+                                Text { anchors.centerIn: parent; text: hint.modelData.b[index]; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(14 * sw.k); font.bold: true }
+                            }
                         }
-                    }
-                    Text {
-                        text: hint.modelData.t
-                        height: 34 * sw.k; verticalAlignment: Text.AlignVCenter
-                        color: Qt.rgba(0.95, 0.92, 0.89, 0.85); font.family: Theme.font; font.pixelSize: Math.round(18 * sw.k)
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: hint.modelData.act !== ""
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: hint.modelData.act === "in" ? sw.walkIn() : hint.modelData.act === "change" ? sw.change() : sw.close()
+                        Text {
+                            text: hint.modelData.t
+                            height: 34 * sw.k; verticalAlignment: Text.AlignVCenter
+                            color: Qt.rgba(0.95, 0.92, 0.89, 0.85); font.family: Theme.font; font.pixelSize: Math.round(18 * sw.k)
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: hint.modelData.act !== ""
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: hint.modelData.act === "in" ? sw.walkIn() : hint.modelData.act === "change" ? sw.change() : sw.close()
+                            }
                         }
                     }
                 }
             }
         }
+
     }
 }
