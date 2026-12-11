@@ -675,11 +675,19 @@ PanelWindow {
     }
     Component {
         id: cShelfClock
-        Text {   // Console: the big clock sits next to the mark
+        Row {   // Console: the big clock sits next to the mark (AM / PM inside its width, so nothing after it covers it)
             readonly property bool wanted: isl.shelf
-            text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm")
-            color: Theme.text; font.family: Theme.font; font.pixelSize: 38; font.weight: Font.DemiBold
-            Text { anchors { left: parent.right; leftMargin: 6; baseline: parent.baseline } visible: !Settings.clock24; text: Qt.formatTime(clock.date, "AP"); color: Theme.muted; font.family: Theme.font; font.pixelSize: 18 }
+            spacing: 6
+            Text {
+                id: bigClock
+                text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm")
+                color: Theme.text; font.family: Theme.font; font.pixelSize: 38; font.weight: Font.DemiBold
+            }
+            Text {
+                visible: !Settings.clock24
+                anchors.baseline: bigClock.baseline
+                text: Qt.formatTime(clock.date, "AP"); color: Theme.muted; font.family: Theme.font; font.pixelSize: 18
+            }
         }
     }
     Component {
