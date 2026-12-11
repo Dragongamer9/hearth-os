@@ -8,6 +8,25 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] A game in front has the controller to itself (the owner, Dec 11: with NEFARAM in front "the controller drives
+  Hearth and the game at the same time"): one rule, hearth-pad's game_reason (a Steam game `steam_app_*`, a Wine /
+  Proton window `*.exe` / wine / gamescope, a game Mods started (`$XDG_RUNTIME_DIR/hearth/game-running/`), or any
+  full-screen window that isn't Hearth's): hearth-pad sends nothing then but Guide (the Hearth menu, its chords) and
+  Menu + R3 (Hearth Overlay), says it in `$XDG_RUNTIME_DIR/hearth/game-front.json`, and Mantel's bar and dock step
+  aside like auto-hide; every Rust app's pad reader (hearth_ui::focus) ignores presses then, and Remap's Desktop
+  profile doesn't apply to it. Back when the game leaves the front. docs/CONTROLLER-FOCUS.md; tests
+  test_hearth_pad_focus.py GameInFrontTest, hearth-ui focus.rs. Ships as Mantel and Mods Store updates (needs testing
+  on a device). Super+F / Super+F11 full screen (labwc) already went out in Mantel 1.18.18.
+- [x] Mods: Play modded after the Store updated Mods underneath an open window ("No such file or directory (os error
+  2)"): it finds the current Mods at the moment it starts (util::app_exe: /usr/bin/hearth-mods, the Store's copy, the
+  built-in one) and, when it still fails, says "Mods was updated while this window was open" with Restart Mods; kept
+  paths (Steam shortcuts, menu entries) name /usr/bin/hearth-mods. Tests in util.rs, launch.rs, mods main.rs
+  (needs testing on a device).
+- [x] Mods: the save folder a modlist's INIs name (NEFARAM: SkyrimCustom.ini's sLocalSavePath=__MO_Saves\, "New save
+  procedure failed, NEFARAM_Start save not found"): on Play, My Games/<game>/<that folder> links to the profile's
+  saves beside Saves (the Custom ini wins; any Bethesda game's INIs); what was there is set aside under a dated name
+  and put back after, saves in it kept and said. Tests in organizer/tests.rs (needs testing on a device).
+
 - [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
   640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
   cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,

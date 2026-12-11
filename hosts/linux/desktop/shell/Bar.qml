@@ -46,10 +46,11 @@ PanelWindow {
     anchors { bottom: true; left: true; right: !portrait; top: portrait }
     implicitHeight: portrait ? 0 : thickness
     implicitWidth: portrait ? thickness : 0
-    exclusiveZone: thickness
+    // A game in front (DeskState.gameFront): no space kept and under the windows, so the game isn't covered.
+    exclusiveZone: DeskState.gameFront ? 0 : thickness
     color: "transparent"
     WlrLayershell.namespace: "hearth-bar"
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: DeskState.gameFront ? WlrLayer.Bottom : WlrLayer.Top
 
     // ------------------------------------------------------------------ apps on the taskbar
     // Hearth's own windows (Settings, Files, Task Manager...) are part of this shell: Quickshell's app id.

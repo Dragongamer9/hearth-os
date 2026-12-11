@@ -369,6 +369,54 @@ pub fn run_logged(title: &str, cmd: &str, args: &[String], env: &[(String, Strin
     run_watched(title, cmd, args, env, cwd, game_dir, false).map(|(code, _)| code)
 }
 
+/// A game Mods started is running: $XDG_RUNTIME_DIR/hearth/game-running/<pid>.json while it does (gone when this is
+/// dropped; a file whose pid is gone counts for nothing). hearth-pad (Desktop Mode's controller helper) reads it: a
+/// window whose app id is one of `names` is the game, so Hearth's controller controls stand aside for it (the owner,
+/// Dec 11, 2026: the controller drove Hearth and NEFARAM at the same time).
+pub struct GameRunning(Option<PathBuf>);
+
+pub fn game_running_dir() -> PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(format!("/run/user/{}", libc_getuid()))).join("hearth").join("game-running")
+}
+fn libc_getuid() -> u32 {
+    std::fs::metadata("/proc/self").map(|m| { use std::os::unix::fs::MetadataExt; m.uid() }).unwrap_or(1000)
+}
+
+/// The window names a game started this way can have: Wine names a window after its program (skyrimse.exe), so every
+/// program in the game's folder and the ones on the command line, lowercase.
+pub fn game_window_names(cmd: &str, args: &[String], game_dir: Option<&Path>) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    let mut add = |n: &str| { let n = n.to_ascii_lowercase(); if !n.is_empty() && !v.contains(&n) { v.push(n); } };
+    for a in std::iter::once(cmd).chain(args.iter().map(|s| s.as_str())) {
+        let n = a.rsplit(['/', '\\']).next().unwrap_or("");
+        if n.to_ascii_lowercase().ends_with(".exe") { add(n); }
+    }
+    if let Some(d) = game_dir {
+        if let Ok(rd) = std::fs::read_dir(d) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.to_ascii_lowercase().ends_with(".exe") { add(&n); }
+            }
+        }
+    }
+    v
+}
+
+impl GameRunning {
+    pub fn start(title: &str, cmd: &str, args: &[String], game_dir: Option<&Path>) -> GameRunning {
+        GameRunning::start_in(&game_running_dir(), title, cmd, args, game_dir)
+    }
+    pub fn start_in(dir: &Path, title: &str, cmd: &str, args: &[String], game_dir: Option<&Path>) -> GameRunning {
+        let f = dir.join(format!("{}.json", std::process::id()));
+        let v = json!({"pid": std::process::id(), "title": title, "names": game_window_names(cmd, args, game_dir), "since": util::now_ms()});
+        if std::fs::create_dir_all(dir).is_err() || util::write_atomic(&f, v.to_string().as_bytes()).is_err() { return GameRunning(None); }
+        GameRunning(Some(f))
+    }
+}
+impl Drop for GameRunning {
+    fn drop(&mut self) { if let Some(f) = self.0.take() { let _ = std::fs::remove_file(f); } }
+}
+
 /// The same, and whether the game left Wine's helpers behind that had to be stopped (it crashed, or was closed
 /// without the prefix closing): once the game's own programs have been seen and are gone, helpers that stay longer
 /// than [`LEFT_BEHIND_GRACE`] are stopped, so the wait always ends and the mods come off.
@@ -386,6 +434,8 @@ pub fn run_watched(title: &str, cmd: &str, args: &[String], env: &[(String, Stri
     c.env_remove("LD_LIBRARY_PATH");
     let t0 = std::time::Instant::now();
     let mut child = c.spawn().map_err(|e| { let m = format!("Couldn't start {title} ({e})"); log(&format!("{title}: {m}")); m })?;
+    // While it runs, Hearth's desktop knows a game is playing (hearth-pad: its window in front gets the controller alone).
+    let _playing = GameRunning::start(title, cmd, args, game_dir);
     let name = Path::new(cmd).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let Some(d) = game_dir else {
         let code = child.wait().ok().and_then(|s| s.code());
@@ -552,13 +602,25 @@ pub fn run_mo2(inst: &crate::organizer::Instance) -> Result<Value, String> {
 
 /// Starts `hearth-mods <args>` on its own (the window's Play, Game Mode's): its steps go to the logs; when it ends
 /// within a few seconds with a problem, that problem is the answer, so a start that fails is never silent.
+/// Why a start failed, in plain words. When Mods itself was updated underneath this window, it says so first (the
+/// window shows Restart Mods for that: util::UPDATED_UNDERNEATH).
+pub fn started_error(e: &str, updated: bool) -> String {
+    if updated {
+        format!("{}. Restart Mods to finish the update, then press Play modded again. ({e})", util::UPDATED_UNDERNEATH)
+    } else {
+        format!("Couldn't start it ({e})")
+    }
+}
+
 pub fn spawn_watched(what: &str, args: &[String]) -> Result<Value, String> {
-    let me = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("hearth-mods"));
-    log(&format!("{what}: starting hearth-mods {}", args.join(" ")));
+    // Found now, not where this window started from: the Store may have replaced Mods since (util::app_exe).
+    let found = util::app_exe("hearth-mods");
+    let me = found.path.clone();
+    log(&format!("{what}: starting {} {}{}", me.display(), args.join(" "), if found.updated { " (Mods was updated since this window opened)" } else { "" }));
     let mut c = std::process::Command::new(me);
     c.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
     c.env_remove("LD_LIBRARY_PATH");
-    let mut child = c.spawn().map_err(|e| format!("Couldn't start it ({e})"))?;
+    let mut child = c.spawn().map_err(|e| started_error(&e.to_string(), found.updated))?;
     let t0 = std::time::Instant::now();
     while t0.elapsed().as_secs() < 6 {
         if let Ok(Some(st)) = child.try_wait() {
@@ -566,7 +628,7 @@ pub fn spawn_watched(what: &str, args: &[String]) -> Result<Value, String> {
             if let Some(mut o) = child.stdout.take() { use std::io::Read; let _ = o.read_to_string(&mut s); }
             let v: Value = serde_json::from_str(s.trim()).ok().or_else(|| s.lines().rev().find_map(|l| serde_json::from_str(l).ok())).unwrap_or(Value::Null);
             let err = v["error"].as_str().map(str::to_string).or_else(|| if !st.success() { Some(format!("It stopped at once (exit code {}).\n{}", st.code().unwrap_or(-1), log_tail(6))) } else { None });
-            if let Some(e) = err { log(&format!("{what}: failed: {e}")); return Err(e); }
+            if let Some(e) = err { log(&format!("{what}: failed: {e}")); return Err(if found.updated { started_error(&e, true) } else { e }); }
             return Ok(json!({"started": true, "ended": true}));
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -628,6 +690,34 @@ pub fn in_steam(file: &Path, game_id: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_running_game_is_marked_for_the_desktop_while_it_runs() {
+        let t = tempfile::tempdir().unwrap();
+        let game = t.path().join("Skyrim Special Edition");
+        std::fs::create_dir_all(&game).unwrap();
+        for n in ["SkyrimSE.exe", "skse64_loader.exe", "readme.txt"] { std::fs::write(game.join(n), b"x").unwrap(); }
+        let names = super::game_window_names("/usr/bin/umu-run", &["Z:\\games\\SKSE64_Loader.exe".to_string()], Some(&game));
+        assert!(names.contains(&"skyrimse.exe".to_string()) && names.contains(&"skse64_loader.exe".to_string()), "{names:?}");
+        assert!(!names.iter().any(|n| n.contains("readme")));
+        let dir = t.path().join("run/hearth/game-running");
+        let f = dir.join(format!("{}.json", std::process::id()));
+        {
+            let _g = super::GameRunning::start_in(&dir, "organizer NEFARAM: SKSE", "umu-run", &[], Some(&game));
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
+            assert_eq!(v["pid"], std::process::id());
+            assert!(v["names"].as_array().unwrap().iter().any(|n| n == "skyrimse.exe"));
+        }
+        assert!(!f.exists(), "gone when the game ends");
+    }
+
+    #[test]
+    fn a_start_after_mods_was_updated_says_so_in_plain_words() {
+        let e = super::started_error("No such file or directory (os error 2)", true);
+        assert!(e.starts_with(crate::util::UPDATED_UNDERNEATH), "{e}");
+        assert!(e.contains("Restart Mods"), "{e}");
+        assert_eq!(super::started_error("x", false), "Couldn't start it (x)");
+    }
+
     #[test]
     fn which_steam_a_process_is() {
         assert_eq!(steam_process_kind("0::/user.slice/app.slice/app-steam.scope", "/home/s/.local/share/Steam/ubuntu12_32/steam", "steam"), Some("native"));

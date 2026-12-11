@@ -259,7 +259,7 @@ pub fn dispatch(name: &str, a: &Value) -> Result<Value, String> {
             let g = game(&s(a, "id"))?;
             let inst = organizer::gamemode::for_game(&organizer::Ctx::system(Vec::new()), &g.id).map(|i| i.rec.id.clone());
             let kinds: Vec<String> = a["kinds"].as_array().map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-            let me = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("/usr/bin/hearth-mods"));
+            let me = util::app_exe_kept("hearth-mods");
             launch::add_to_steam(&launch::shortcuts_file(), &me, &g, inst.as_deref(), &kinds.iter().map(|k| k.as_str()).collect::<Vec<_>>())
         }
         "remove_from_steam" => launch::remove_from_steam(&launch::shortcuts_file(), &s(a, "id")),
@@ -453,7 +453,7 @@ pub fn cli(args: &[String]) -> Option<i32> {
         let f = inbox().join(format!("{}-{}.nxm", util::now_ms(), std::process::id()));
         if let Err(e) = std::fs::write(&f, &v[0]) { eprintln!("{e}"); return Some(1); }
         if !window_open() && !service::alive() {
-            let me = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("hearth-mods"));
+            let me = util::app_exe("hearth-mods").path;
             let _ = std::process::Command::new(me).arg("--page").arg("downloads").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
         }
         return Some(0);

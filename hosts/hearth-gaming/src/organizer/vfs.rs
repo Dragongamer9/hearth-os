@@ -472,23 +472,95 @@ fn swap_profile_files(inst: &Instance, a: &mut Active) {
     if set.local_inis {
         for ini in k.inis { if let Some(src) = ci_find(&prof, ini) { if src.is_file() { swap_file(inst, a, &hd, &src, &ci_join(&mygames, ini), Some(src.clone())); } } }
     }
-    if set.local_saves {
+    // The saves folder the game really uses: My Games/<game>/Saves, and the one the INIs name with sLocalSavePath when
+    // it's another (Wabbajack lists like NEFARAM set sLocalSavePath=__MO_Saves\, MO2's own folder for the profile's
+    // saves; the owner, Dec 11: "New save procedure failed, NEFARAM_Start save not found"). Read after the INIs above
+    // were given to the game, so it's what the game reads. __MO_Saves only ever means the profile's saves.
+    let named = local_save_path_in(&[mygames.clone(), prof.clone()], k.inis);
+    let mo = named.as_deref().map(|n| n.to_ascii_lowercase().starts_with("__mo_saves")).unwrap_or(false);
+    if set.local_saves || mo {
         let saves = prof.join("saves");
-        let dest = ci_join(&mygames, "Saves");
-        let r = (|| -> Result<Swap, String> {
-            std::fs::create_dir_all(&saves).map_err(|e| e.to_string())?;
-            if let Some(d) = dest.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
-            let backup = if std::fs::symlink_metadata(&dest).is_ok() {
-                let b = dest.with_file_name(format!("Saves.hearth-{}", util::now_ms()));
-                std::fs::rename(&dest, &b).map_err(|e| e.to_string())?;
-                Some(b)
-            } else { None };
-            #[cfg(unix)]
-            if let Err(e) = std::os::unix::fs::symlink(&saves, &dest) { if let Some(b) = &backup { let _ = std::fs::rename(b, &dest); } return Err(e.to_string()); }
-            Ok(Swap { path: dest.clone(), backup, back_to: None, link: true })
-        })();
-        match r { Ok(s) => { a.swaps.push(s); let _ = write_active(inst, a); } Err(e) => a.notes.push(format!("The profile's own saves couldn't be used ({e}).")) }
+        let mut rels: Vec<String> = Vec::new();
+        if set.local_saves { rels.push("Saves".into()); }
+        // (a folder inside Saves is the profile's already, through the Saves link)
+        if let Some(n) = named.filter(|n| !(set.local_saves && n.to_ascii_lowercase().starts_with("saves/"))) { rels.push(n); }
+        for rel in rels {
+            match link_saves(&saves, &mygames, &rel) {
+                Ok((s, note)) => { a.swaps.push(s); if let Some(n) = note { a.notes.push(n); } let _ = write_active(inst, a); }
+                Err(e) => a.notes.push(format!("The profile's own saves couldn't be used for {rel} ({e}).")),
+            }
+        }
     }
+}
+
+/// My Games/<game>/<rel> becomes a link to the profile's saves for this start. Whatever was there is set aside under a
+/// dated name and comes back afterwards (restore_swap): an empty folder or an old link quietly, a folder with saves in
+/// it with a note saying where they are (red flag 22: nothing of the person's is ever lost).
+pub fn link_saves(saves: &Path, mygames: &Path, rel: &str) -> Result<(Swap, Option<String>), String> {
+    let dest = ci_join(mygames, rel);
+    std::fs::create_dir_all(saves).map_err(|e| e.to_string())?;
+    if let Some(d) = dest.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+    let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Saves".into());
+    let mut note = None;
+    let backup = match std::fs::symlink_metadata(&dest) {
+        Ok(m) => {
+            let full = m.is_dir() && std::fs::read_dir(&dest).map(|mut r| r.next().is_some()).unwrap_or(true);
+            let b = dest.with_file_name(format!("{name}.hearth-{}", util::now_ms()));
+            std::fs::rename(&dest, &b).map_err(|e| e.to_string())?;
+            if full && !rel.eq_ignore_ascii_case("Saves") {
+                note = Some(format!("The saves already in My Games › {rel} were kept as {} while the game runs (it uses the profile's saves); they're put back when it closes.",
+                                    b.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+            }
+            Some(b)
+        }
+        Err(_) => None,
+    };
+    #[cfg(unix)]
+    if let Err(e) = std::os::unix::fs::symlink(saves, &dest) { if let Some(b) = &backup { let _ = std::fs::rename(b, &dest); } return Err(e.to_string()); }
+    Ok((Swap { path: dest, backup, back_to: None, link: true }, note))
+}
+
+/// sLocalSavePath from the game's INIs (in `dirs`, the first that has any of them): its [General] value, the
+/// <Game>Custom.ini's winning over the others, as the game reads them. A relative folder with / between its parts and
+/// no trailing slash; None when it's unset, the default Saves, or points outside My Games.
+pub fn local_save_path_in(dirs: &[PathBuf], inis: &[&str]) -> Option<String> {
+    for d in dirs {
+        let mut texts: Vec<(String, String)> = Vec::new();
+        for ini in inis {
+            if let Some(f) = ci_find(d, ini).filter(|f| f.is_file()) {
+                if let Ok(b) = std::fs::read(&f) { texts.push((ini.to_string(), String::from_utf8_lossy(&b).to_string())); }
+            }
+        }
+        if !texts.is_empty() {
+            let refs: Vec<(&str, &str)> = texts.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            if let Some(v) = local_save_path(&refs) { return Some(v); }
+        }
+    }
+    None
+}
+
+/// The same from the INIs' texts: (file name, text).
+pub fn local_save_path(inis: &[(&str, &str)]) -> Option<String> {
+    let rank = |n: &str| { let l = n.to_ascii_lowercase(); if l.ends_with("custom.ini") { 2 } else if l.ends_with("prefs.ini") { 1 } else { 0 } };
+    let mut sorted: Vec<&(&str, &str)> = inis.iter().collect();
+    sorted.sort_by_key(|(n, _)| rank(n));
+    let mut found: Option<String> = None;
+    for (_, text) in sorted {
+        let mut general = false;
+        for line in text.lines() {
+            let l = line.trim().trim_start_matches('\u{feff}');
+            if l.starts_with('[') { general = l.trim_start_matches('[').trim_end_matches(']').trim().eq_ignore_ascii_case("General"); continue; }
+            if !general || l.starts_with(';') || l.starts_with('#') { continue; }
+            let Some((k, v)) = l.split_once('=') else { continue };
+            if k.trim().eq_ignore_ascii_case("sLocalSavePath") { found = Some(v.trim().trim_matches('"').to_string()); }
+        }
+    }
+    let v = found?.replace('\\', "/");
+    if v.starts_with('/') || v.get(1..2) == Some(":") { return None; }
+    let parts: Vec<&str> = v.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+    if parts.is_empty() || parts.iter().any(|p| *p == "..") { return None; }
+    let rel = parts.join("/");
+    if rel.eq_ignore_ascii_case("Saves") { None } else { Some(rel) }
 }
 
 fn swap_file(inst: &Instance, a: &mut Active, store: &Path, src: &Path, dest: &Path, back_to: Option<PathBuf>) {
@@ -508,7 +580,7 @@ fn swap_file(inst: &Instance, a: &mut Active, store: &Path, src: &Path, dest: &P
     }
 }
 
-fn restore_swap(s: &Swap) -> Result<(), String> {
+pub fn restore_swap(s: &Swap) -> Result<(), String> {
     if s.link {
         if std::fs::symlink_metadata(&s.path).map(|m| m.file_type().is_symlink()).unwrap_or(false) { std::fs::remove_file(&s.path).map_err(|e| e.to_string())?; }
         if let Some(b) = &s.backup { if b.exists() { std::fs::rename(b, &s.path).map_err(|e| format!("{} ({e})", s.path.display()))?; } }
