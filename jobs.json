@@ -502,6 +502,18 @@
   {
    "do": "picture",
    "id": "demo1-18"
+  },
+  {
+   "id": "can-evsvc1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys package com.szchoiceway.eventcenter | grep -n -E 'EventService|exported|permission=|Service' | head -60; echo '--resolve'; cmd package query-services --components -a com.szchoiceway.eventcenter.EventService 2>&1 | head; cmd package query-services --components -a com.szchoiceway.eventcenter.IEventService 2>&1 | head"
+  },
+  {
+   "id": "can-evsvc2",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "A=/product/app/EventCenter/EventCenter.apk; ls -l $A; for d in $(unzip -l $A 'classes*.dex' | awk '{print $4}' | grep dex); do unzip -p $A $d | grep -a -o -E '[A-Za-z0-9_.]*(SEND_CAN|SendCan|sendCan|CAN_SEND|CANBUS_SEND|CanbusData|CAN_DATA|CMD_TO_CAN|ToCan|TO_CAN)[A-Za-z0-9_.]*' ; done | sort | uniq -c | sort -rn | head -80"
   }
  ]
 }
