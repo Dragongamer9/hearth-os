@@ -57,6 +57,9 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 
+/** The pages from before the new look that no tile opens, listed in Settings › More. */
+val MORE_PAGES = listOf(Page.Gauges, Page.Maps)
+
 /** Paint colours GM offered on the 2020 2500 HD (the owner's is Summit White). */
 val PAINTS = listOf(
     "Summit White" to "#F2F2EE", "Black" to "#0E0F11", "Silver Ice" to "#A9ADB1", "Satin Steel" to "#6C6F72",
@@ -124,7 +127,6 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }) { Pill("Change", ember = true) { go(Page.Style) } }
             Row2("Hide the stereo's bars", "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
             Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
-            Row2("The gauges from before", "The Drive screen of the 1.18 looks") { Pill("Open") { go(Page.Gauges) } }
         }
 
         Card(Modifier.fillMaxWidth()) {
@@ -197,6 +199,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Label("More")
+            MORE_PAGES.forEach { p -> Row2(p.tabName + " (from before the new look)", p.subtitle(s)) { Pill("Open") { go(p) } } }
             Row2("Remote start", "Needs a remote start module in the truck") { Pill("Open") { go(Page.RemoteStart) } }
             Row2("Laptop", "Your laptop's screen on this one") { Pill("Open") { go(Page.Laptop) } }
             Row2("Xbox", "Through the Elgato, from the laptop") { Pill("Open") { go(Page.Xbox) } }

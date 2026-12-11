@@ -483,7 +483,8 @@ class LatestFileTest {
     fun gaugeStripOverTheMap() {
         assertEquals("58 mph   1,543 rpm   183°F", dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings(speedMph = 58.2, rpm = 1543.0, coolantF = 183.4)))
         assertEquals("— mph   — rpm   —°F", dev.hearthos.truck.data.MapsOverlay.text(dev.hearthos.truck.data.Readings()))
-        assertTrue(dev.hearthos.truck.ui.Page.Maps in dev.hearthos.truck.TABS)
+        // the Maps page (the gauge strip over Maps) is still there, from Settings › More since the new look's bar
+        assertTrue(dev.hearthos.truck.ui.Page.Maps in dev.hearthos.truck.ui.pages.MORE_PAGES)
     }
 
     // Google Maps' navigation notification becomes the next turn; its other notifications don't.
