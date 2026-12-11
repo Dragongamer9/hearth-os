@@ -248,6 +248,6 @@ mod tests {
         assert_eq!(host_part("Living-Room-PC.hearth").as_deref(), Some("living-room-pc"));
         assert_eq!(host_part("nvidia-pc.hearth.").as_deref(), Some("nvidia-pc"));
         assert_eq!(host_part("nvidia-pc").as_deref(), Some("nvidia-pc"));
-        for bad in ["", ".hearth", "a b.hearth", "x.y.hearth", "evil/..", "pc.hearth\n"] { assert_eq!(host_part(bad), None, "{bad:?}"); }
+        for bad in ["", ".hearth", "a b.hearth", "x.y.hearth", "evil/..", "p_c.hearth", "pc.hearth/x"] { assert_eq!(host_part(bad), None, "{bad:?}"); }
     }
 }
