@@ -70,7 +70,7 @@ class BarCtl(
     val volStep: (Int) -> Unit,
     val mute: () -> Unit,
     val setVol: (Int) -> Unit,
-    /** Android's own Recents (all open apps), or the in-app Open apps list. */
+    /** Recents: always Hearth Truck's own Open apps page (never Android's Recents: the stereo's stock bars come with it). */
     val recents: () -> Unit = {},
     /** Sets where the air goes (one of the five toggles; see driveAirMode). */
     val air: (dev.hearthos.truck.data.AirMode) -> Unit = {},

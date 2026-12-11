@@ -285,9 +285,10 @@ val MAPS_CHOICES = listOf(MapsApps.GOOGLE to "Google Maps", MapsApps.WAZE to "Wa
  * Board 1's live Maps card: Google Maps (or Waze, Apple Maps through CarPlay) running on its own display inside the
  * card, touched here (LiveMaps, through Shizuku). Without Shizuku: why, and Maps opened beside Hearth Truck instead.
  * `buttons`: Full screen and Maps ▾ over it (the mockups' corner buttons); `extra` draws more over it (a next turn).
+ * `stock`: the Stock stereo button in its bottom-left corner (layouts with no slider; the slider has its own card).
  */
 @Composable
-fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttonsAt: Alignment = Alignment.TopEnd, buttonsTop: Dp = 180.dp, extra: @Composable BoxScope.() -> Unit = {}) {
+fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttonsAt: Alignment = Alignment.TopEnd, buttonsTop: Dp = 180.dp, stock: Boolean = true, extra: @Composable BoxScope.() -> Unit = {}) {
     val l = LocalLook.current
     val ctx = LocalContext.current
     val s by app.settings.value.collectAsState()
@@ -372,6 +373,7 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
             }
         }
         extra()
+        if (stock) StockStereoButton(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 20.dp))
         if (buttons) Column(Modifier.align(buttonsAt).padding(top = if (buttonsAt == Alignment.TopEnd) buttonsTop else 0.dp, end = 24.dp, bottom = if (buttonsAt == Alignment.BottomEnd) 24.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End) {
             MapButton("⤢ Full screen", enabled = installed) { said = MapsApps.open(ctx, pkg, beside = false) }
             Box {

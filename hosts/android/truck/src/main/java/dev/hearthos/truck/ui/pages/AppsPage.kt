@@ -92,6 +92,9 @@ fun AppsPage(go: (Page) -> Unit) {
                     Text("Apps", color = l.text, fontSize = 56.sp)
                     Lab(if (beside) "Pick the app to open beside Hearth Truck" else "Everything on the stereo; Hearth Truck stays open behind it", 23.sp)
                 }
+                // the stock stereo's own home screen (the stereo's launcher), always here
+                dev.hearthos.truck.ui.boards.StockStereoButton()
+                Spacer(Modifier.width(14.dp))
                 // only while Shizuku is running (they need its rights); not shown otherwise
                 if (shizuku) {
                     ChipButton("Screenshot") {
@@ -143,8 +146,22 @@ fun AppsPage(go: (Page) -> Unit) {
 }
 
 /**
- * Open apps (the bar's Recents, when Android's own can't be shown): the stereo's open apps from Shizuku, tap to go
- * back to one, × to close it (stops the app). Without Shizuku it says why, with the button to turn it on.
+ * What the Open apps page needs to show the list, from Shizuku's state (Bridge.shizuku()): null when ready, else the
+ * plain words and the one button that fixes it.
+ */
+data class OpenAppsFix(val words: String, val button: String, val action: String)
+
+fun openAppsFix(shizuku: String): OpenAppsFix? = when {
+    shizuku == "Ready" -> null
+    shizuku.contains("isn't allowed") -> OpenAppsFix("Shizuku is running, but Hearth Truck isn't allowed to use it yet, so it can't see your open apps.", "Allow Hearth Truck", "allow")
+    shizuku.contains("isn't running") -> OpenAppsFix("Seeing, switching and closing your open apps needs Shizuku, and it isn't running on the stereo right now. Open Shizuku and tap Start, then Refresh.", "Open Shizuku", "open")
+    else -> OpenAppsFix("Seeing, switching and closing your open apps needs the Shizuku app, which isn't on the stereo. Get it, start it, then Refresh.", "Get Shizuku", "get")
+}
+
+/**
+ * Open apps (the bar's Recents, every bar style and the bar over other apps; never Android's own Recents, which brings
+ * the stereo's stock bars back): the stereo's open apps from Shizuku, tap one to switch to it, × to close it (stops the
+ * app). Without Shizuku it says why, with the button that fixes it.
  */
 @Composable
 fun OpenAppsPage(go: (Page) -> Unit) {
@@ -152,13 +169,16 @@ fun OpenAppsPage(go: (Page) -> Unit) {
     val ctx = LocalContext.current
     val r by TruckData.readings.collectAsState()
     var tick by remember { mutableStateOf(0) }
-    var shizuku by remember { mutableStateOf<Boolean?>(null) }
-    var tasks by remember { mutableStateOf<List<dev.hearthos.truck.data.OpenTask>>(emptyList()) }
+    var state by remember { mutableStateOf<String?>(null) }
+    var tasks by remember { mutableStateOf<List<dev.hearthos.truck.data.OpenTask>?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(tick) {
-        shizuku = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoKeys.shizuku() }
-        if (shizuku == true) tasks = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoKeys.openTasks() }.filter { it.pkg != ctx.packageName }
+        state = withContext(Dispatchers.IO) { Bridge.shizuku() }
+        tasks = if (state == "Ready") withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoKeys.openTasks() }.filter { it.pkg != ctx.packageName } else null
     }
+    // checked again every few seconds while it's waiting on Shizuku, so it comes up by itself once Shizuku starts
+    LaunchedEffect(state) { if (state != null && state != "Ready") { delay(4000); tick++ } }
     val pm = ctx.packageManager
     Column(Modifier.fillMaxSize()) {
         TopStrip(r, { go(Page.Quick) }, signals = false, outside = false)
@@ -167,34 +187,42 @@ fun OpenAppsPage(go: (Page) -> Unit) {
                 .border(1.dp, l.fx?.edge ?: l.line, RoundedCornerShape(40.dp)).padding(horizontal = 40.dp, vertical = 34.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Open apps", color = l.text, fontSize = 56.sp); Lab("Tap one to go back to it; × closes it", 23.sp) }
-                ChipButton("Refresh") { tick++ }
+                Column(Modifier.weight(1f)) { Text("Open apps", color = l.text, fontSize = 56.sp); Lab("Tap one to switch to it; × closes it", 23.sp) }
+                ChipButton("Refresh") { note = null; tick++ }
             }
             note?.let { Lab(it, 21.sp, l.warn) }
             Spacer(Modifier.height(24.dp))
+            val s = state
+            val fix = s?.let { openAppsFix(it) }
             when {
-                shizuku == null -> Lab("Looking…", 25.sp)
-                shizuku == false -> {
-                    Lab("Seeing and closing your open apps needs Shizuku running on the stereo (or turn on screen control in Settings › Bridge for Android's own Recents).", 25.sp)
+                s == null -> Lab("Looking…", 25.sp)
+                fix != null -> {
+                    Lab(fix.words, 25.sp)
                     Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ChipButton("Open Shizuku", prime = true) {
-                            val open = pm.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-                            runCatching { ctx.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    ChipButton(fix.button, prime = true) {
+                        when (fix.action) {
+                            "allow" -> { Bridge.askShizuku(); scope.launch { delay(1500); tick++ } }
+                            "open" -> runCatching { ctx.startActivity(pm.getLaunchIntentForPackage("moe.shizuku.privileged.api")!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { note = "Couldn't open Shizuku: ${it.message}" }
+                            else -> runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                .onFailure { note = "Couldn't open the browser: ${it.message}" }
                         }
-                        ChipButton("Screen control settings") { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                     }
                 }
-                tasks.isEmpty() -> Lab("No other apps are open.", 25.sp)
-                else -> tasks.forEach { t ->
-                    val label = remember(t.pkg) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(t.pkg, 0)).toString() }.getOrDefault(t.pkg) }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(20.dp)).background(mix(l.bg, l.text, 0.05f)).clickable {
-                        runCatching { ctx.startActivity(pm.getLaunchIntentForPackage(t.pkg)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { note = "Couldn't open $label" }
-                    }.padding(horizontal = 26.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = l.text, fontSize = 28.sp, modifier = Modifier.weight(1f))
-                        Text("✕", color = l.soft, fontSize = 34.sp, modifier = Modifier.clickable {
-                            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { val e = dev.hearthos.truck.data.StereoKeys.close(t.pkg); withContext(Dispatchers.Main) { note = e?.let { "Couldn't close $label: $it" }; tick++ } }
-                        }.padding(10.dp))
+                tasks == null -> Lab("Looking…", 25.sp)
+                tasks!!.isEmpty() -> Lab("No other apps are open.", 25.sp)
+                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                    items(tasks!!.size, key = { tasks!![it].id }) { n ->
+                        val t = tasks!![n]
+                        val label = remember(t.pkg) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(t.pkg, 0)).toString() }.getOrDefault(t.pkg) }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(20.dp)).background(mix(l.bg, l.text, 0.05f)).clickable {
+                            scope.launch { val e = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoKeys.bringBack(ctx, t.pkg) }; note = e?.let { "Couldn't switch to $label: $it" } }
+                        }.padding(horizontal = 26.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, color = l.text, fontSize = 28.sp, modifier = Modifier.weight(1f))
+                            Box(Modifier.size(72.dp).clip(RoundedCornerShape(36.dp)).clickable {
+                                scope.launch { val e = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoKeys.close(t.pkg) }; note = e?.let { "Couldn't close $label: $it" }; tick++ }
+                            }, contentAlignment = Alignment.Center) { Text("✕", color = l.soft, fontSize = 34.sp) }
+                        }
                     }
                 }
             }

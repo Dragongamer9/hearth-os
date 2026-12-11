@@ -99,6 +99,19 @@ object StereoNav {
         ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(ComponentName(a.pkg, a.activity)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
 
+    /**
+     * The stock stereo's own home screen (the Stock stereo card): the stereo's launcher, com.szchoiceway.customerui, when
+     * there's more than one other home; with none, why not. Checked live each time.
+     */
+    fun stockHome(ctx: Context): Pair<StereoApp?, String?> {
+        val homes = otherHomes(ctx)
+        val system = homes.filter { h ->
+            runCatching { (ctx.packageManager.getApplicationInfo(h.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }.getOrDefault(false)
+        }.map { it.pkg }.toSet()
+        val pick = pickStockHome(homes, system)
+        return pick to (if (pick != null) null else if (homes.isEmpty()) "The stereo's own home screen wasn't found on this stereo." else "There's more than one other home screen and none is the stereo's own.")
+    }
+
     /** Android's App info page for an app (long press in Apps). */
     fun info(ctx: Context, pkg: String) = runCatching {
         ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -128,6 +141,19 @@ object StereoNav {
         runCatching { ctx.packageManager.getActivityIcon(ComponentName(a.pkg, a.activity)) }.getOrNull()
 }
 
+/** The stereo maker's launcher (its stock home screen with the radio, settings and car pages). */
+const val STOCK_LAUNCHER = "com.szchoiceway.customerui"
+
+/**
+ * Which of the other home screens is the stock stereo's: its own launcher first, then another of the maker's
+ * (com.szchoiceway.*), then the only one there is, then a system one; never a 3rd-party launcher when there's a choice.
+ */
+fun pickStockHome(homes: List<StereoApp>, system: Set<String>): StereoApp? =
+    homes.firstOrNull { it.pkg == STOCK_LAUNCHER }
+        ?: homes.firstOrNull { it.pkg.startsWith("com.szchoiceway.") }
+        ?: homes.singleOrNull()
+        ?: homes.firstOrNull { it.pkg in system }
+
 /** A task on the stereo's recents list (Shizuku's dumpsys activity recents). */
 data class OpenTask(val id: Int, val pkg: String)
 
@@ -139,13 +165,20 @@ object StereoKeys {
     fun screen(): Boolean = dev.hearthos.truck.bridge.ScreenService.running != null
 
     /**
-     * Android's own Recents (all open apps): through the screen control service, or Shizuku's APP_SWITCH key. Null when
-     * it opened; otherwise why it can't (the in-app Open apps list is shown instead). Call off the main thread.
+     * Brings an open app back to the front (its launcher entry, which Android brings to front without restarting it;
+     * Shizuku's monkey for apps with no launcher entry). Null when it opened, or why not. Never Android's own Recents:
+     * the stereo's SystemUI shows its stock bars with that (the owner, Dec 11), so the bar's Recents is always
+     * Hearth Truck's own Open apps page.
      */
-    fun recents(): String? = when {
-        dev.hearthos.truck.bridge.ScreenService.running?.key("recents") == true -> null
-        shizuku() -> dev.hearthos.truck.bridge.Bridge.adb("input keyevent KEYCODE_APP_SWITCH", 10).let { if (it.contains("rror")) it else null }
-        else -> "Showing your open apps needs Shizuku running, or screen control on (Settings › Bridge)."
+    fun bringBack(ctx: Context, pkg: String): String? {
+        val pm = ctx.packageManager
+        val launch = runCatching { pm.getLaunchIntentForPackage(pkg) ?: pm.getLeanbackLaunchIntentForPackage(pkg) }.getOrNull()
+        if (launch != null && runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return null
+        if (shizuku()) {
+            val out = dev.hearthos.truck.bridge.Bridge.adb("monkey -p '${pkg.replace("'", "")}' 1", 15)
+            if (!out.contains("No activities found") && !out.contains("rror")) return null
+        }
+        return "it has no screen Android can open from here"
     }
 
     /** Back in whatever app is in front (the bar over other apps). Null when sent, or why not. Off the main thread. */

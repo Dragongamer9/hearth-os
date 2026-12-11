@@ -96,7 +96,6 @@ class ScreenService : AccessibilityService() {
     fun key(which: String): Boolean = performGlobalAction(
         when (which) {
             "home" -> GLOBAL_ACTION_HOME
-            "recents" -> GLOBAL_ACTION_RECENTS
             "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
             "settings" -> GLOBAL_ACTION_QUICK_SETTINGS
             else -> GLOBAL_ACTION_BACK

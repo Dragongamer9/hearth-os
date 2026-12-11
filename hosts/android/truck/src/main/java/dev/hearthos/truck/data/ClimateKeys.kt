@@ -17,7 +17,9 @@ enum class ClimateKey(val code: Int, val words: String, val short: String, val t
     DriverUp(3, "Driver temperature up", "Driver +", repeats = true),
     PassengerDown(4, "Passenger temperature down", "Passenger −", repeats = true),
     PassengerUp(5, "Passenger temperature up", "Passenger +", repeats = true),
-    // the air directions: each one's own code is tried once, then MODE steps until the truck shows it (AirMode)
+    // the air directions: each one's own code is tried once, then MODE steps until the truck shows it (AirMode).
+    // 7, 8 and 32 are what both of the stereo's GM climate pages send (checked again Dec 11); the truck's reading is
+    // compared by GM's mode code (GmAir), not by words
     Face(7, "Air to face", "Face", tried = false),
     Feet(8, "Air to feet", "Feet", tried = false),
     FanDown(9, "Fan down", "Fan −", repeats = true),
@@ -45,19 +47,53 @@ enum class ClimateKey(val code: Int, val words: String, val short: String, val t
 }
 
 /**
- * Where the air goes, as one row of toggles (the owner, Dec 11): one lit at a time from the truck's real state.
- * Windshield alone is front defrost. `key` is its own code, tried first.
+ * GM's air mode codes, as the CAN box sends them (climate message kind 0x03, data byte 2, low 4 bits) and as the
+ * stereo's CAN app turns them into its three direction lights (GMOld/GMCanService and carair/CarAirService
+ * refreshBuickAirInfor, the same table in both; read Dec 11 from the CAN app's dex). The lights, from the stereo's
+ * own climate page's view ids: bFunDirectHead = the windshield button (btnFWndDefrost), Level = face (btnFanMid),
+ * Foot = feet (btnFanDown). The truck's own logged message (Dec 11, can-all1): A5 2E 03 07 C3 06 3C 3C 00 00 04 →
+ * mode 6.
  */
-enum class AirMode(val words: String, val blowing: String, val key: ClimateKey, val icon: String) {
-    Face("Face", "Face", ClimateKey.Face, "face"),
-    FaceFeet("Face + feet", "Face and feet", ClimateKey.FaceFeet, "facefeet"),
-    Feet("Feet", "Feet", ClimateKey.Feet, "feet"),
-    FeetWindshield("Feet + windshield", "Windshield and feet", ClimateKey.WindshieldFeet, "winfeet"),
-    Windshield("Windshield", "Windshield", ClimateKey.FrontDefrost, "defrost");
+object GmAir {
+    /** (windshield, face, feet) for each code: 0 nothing, 1 auto direction, 2 MAX defrost (its own light). */
+    val lights: Map<Int, Triple<Boolean, Boolean, Boolean>> = mapOf(
+        0 to Triple(false, false, false), 1 to Triple(false, false, false), 2 to Triple(false, false, false),
+        3 to Triple(false, false, true), 4 to Triple(false, true, true), 5 to Triple(false, true, false),
+        6 to Triple(true, true, false), 7 to Triple(true, false, false), 8 to Triple(false, false, true),
+        9 to Triple(true, true, true),
+    )
+
+    /** The mode code in a climate message's data (byte 2, low 4 bits), or -1. */
+    fun ofData(data: ByteArray): Int = if (data.size >= 2) data[1].toInt() and 0x0F else -1
+
+    /** The code back from the stereo's lights (3 for feet: 3 and 8 light the same); -1 when no code lights that way. */
+    fun fromFlags(head: Boolean, level: Boolean, foot: Boolean, maxFront: Boolean = false, auto: Boolean = false): Int = when {
+        maxFront && !head && !level && !foot -> 2
+        auto && !head && !level && !foot -> 1
+        else -> lights.entries.firstOrNull { it.key >= 3 && it.value == Triple(head, level, foot) }?.key ?: if (!head && !level && !foot) 0 else -1
+    }
+}
+
+/**
+ * Where the air goes, as one row of toggles (the owner, Dec 11): one lit at a time from the truck's real state.
+ * Windshield alone is front defrost. `key` is its own code, tried first. `codes`: the GM mode codes (GmAir) that are
+ * this direction on the truck. The 2020 Silverado has five (vent, bi-level, floor, defog, defrost) and no windshield +
+ * face, so the codes with the windshield and something else (6, 9) are defog, feet + windshield; windshield alone (7)
+ * is defrost; 3 and 8 are both feet. Compared by code, never by the words (the words for 6 used to say "Windshield",
+ * so Feet + windshield never matched and Windshield lit instead).
+ */
+enum class AirMode(val words: String, val blowing: String, val key: ClimateKey, val icon: String, val codes: Set<Int>) {
+    Face("Face", "Face", ClimateKey.Face, "face", setOf(5)),
+    FaceFeet("Face + feet", "Face and feet", ClimateKey.FaceFeet, "facefeet", setOf(4)),
+    Feet("Feet", "Feet", ClimateKey.Feet, "feet", setOf(3, 8)),
+    FeetWindshield("Feet + windshield", "Windshield and feet", ClimateKey.WindshieldFeet, "winfeet", setOf(6, 9)),
+    Windshield("Windshield", "Windshield", ClimateKey.FrontDefrost, "defrost", setOf(7));
 
     companion object {
-        /** The mode the truck shows now, or null (off, not read, or a mode it doesn't say). */
-        fun of(c: Climate?): AirMode? = c?.let { cl -> entries.firstOrNull { it.blowing == cl.blowing } }
+        fun ofCode(code: Int): AirMode? = entries.firstOrNull { code in it.codes }
+
+        /** The mode the truck shows now, or null (off, not read, or a mode it doesn't say): by GM's code when known. */
+        fun of(c: Climate?): AirMode? = c?.let { cl -> if (cl.airMode >= 0) ofCode(cl.airMode) else entries.firstOrNull { it.blowing == cl.blowing } }
         /** The next one round (the bar's Air button). */
         fun next(m: AirMode?): AirMode = entries[((m?.ordinal ?: -1) + 1) % entries.size]
     }
@@ -66,22 +102,34 @@ enum class AirMode(val words: String, val blowing: String, val key: ClimateKey, 
 /** What happened when Hearth Truck set an air direction or matched the temperatures (said and logged). */
 data class Outcome(val ok: Boolean, val words: String, val presses: List<Int>)
 
+/** Where the air goes as one comparable value: GM's mode code (3 and 8 are both feet), else the stereo's words. */
+fun airKey(c: Climate?): String? = c?.let { if (it.airMode >= 0) "code ${if (it.airMode == 8) 3 else it.airMode}" else it.blowing.ifBlank { null } }
+
 /**
  * Sets the air direction: nothing if it's already that; otherwise its own code once, and if the truck's state
- * doesn't show it, MODE steps (at most 6), reading the state after each press and stopping when a press changes
- * nothing. `press` sends a code and waits for the truck to answer; `read` is the truck's state now. Never blind repeats.
+ * doesn't show it, MODE steps, reading the state after each press and stopping when a press changes where the air
+ * goes not at all (only the mode counts: a fan or temperature change in between no longer reads as "MODE worked"),
+ * when the modes have come all the way round without it, or after `maxSteps`. `press` sends a code and waits for the
+ * truck to answer; `read` is the truck's state now. Never blind repeats.
  */
 fun driveAirMode(target: AirMode, read: () -> Climate?, press: (Int) -> Unit, maxSteps: Int = 6): Outcome {
     val sent = mutableListOf<Int>()
-    if (AirMode.of(read()) == target) return Outcome(true, "${target.words} is already on", sent)
+    val start = read()
+    if (AirMode.of(start) == target) return Outcome(true, "${target.words} is already on", sent)
     press(target.key.code); sent += target.key.code
-    if (AirMode.of(read()) == target) return Outcome(true, "${target.words} on (code ${target.key.code})", sent)
+    val afterOwn = read()
+    if (AirMode.of(afterOwn) == target) return Outcome(true, "${target.words} on (code ${target.key.code})", sent)
+    val seen = mutableListOf<String?>(airKey(afterOwn))
     repeat(maxSteps) {
-        val before = read()
+        val before = airKey(read())
         press(ClimateKey.ModeUp.code); sent += ClimateKey.ModeUp.code
         val now = read()
-        if (AirMode.of(now) == target) return Outcome(true, "${target.words} on (MODE ×${sent.count { it == ClimateKey.ModeUp.code }})", sent)
-        if (now == before) return Outcome(false, "The truck didn't change when MODE was pressed, so Hearth Truck stopped. ${target.words} isn't on.", sent)
+        val mode = sent.count { it == ClimateKey.ModeUp.code }
+        if (AirMode.of(now) == target) return Outcome(true, "${target.words} on (MODE ×$mode)", sent)
+        val k = airKey(now)
+        if (k == null || k == before) return Outcome(false, "The air direction didn't change when MODE was pressed, so Hearth Truck stopped. ${target.words} isn't on.", sent)
+        if (k in seen) return Outcome(false, "MODE went all the way round (${seen.joinToString(" → ") { it ?: "?" }}) without ${target.words}, so Hearth Truck stopped.", sent)
+        seen += k
     }
     return Outcome(false, "${target.words} didn't come up after $maxSteps MODE presses, so Hearth Truck stopped.", sent)
 }
@@ -113,13 +161,13 @@ fun ClimateKey.lit(c: Climate?): Boolean? = c?.let {
         ClimateKey.Power -> it.on
         ClimateKey.Ac -> it.ac
         ClimateKey.Recirculate -> it.recirculate
-        ClimateKey.FrontDefrost -> it.blowing == "Windshield" || it.defrost
+        ClimateKey.FrontDefrost -> AirMode.of(it) == AirMode.Windshield || it.defrost
         ClimateKey.MaxDefrost -> it.maxDefrost
         ClimateKey.RearDefrost -> it.rearDefrost
-        ClimateKey.Face -> it.blowing == "Face"
-        ClimateKey.Feet -> it.blowing == "Feet"
-        ClimateKey.FaceFeet -> it.blowing == "Face and feet"
-        ClimateKey.WindshieldFeet -> it.blowing == "Windshield and feet"
+        ClimateKey.Face -> AirMode.of(it) == AirMode.Face
+        ClimateKey.Feet -> AirMode.of(it) == AirMode.Feet
+        ClimateKey.FaceFeet -> AirMode.of(it) == AirMode.FaceFeet
+        ClimateKey.WindshieldFeet -> AirMode.of(it) == AirMode.FeetWindshield
         else -> false
     }
 }
@@ -163,12 +211,14 @@ object ClimateDriver {
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    private fun pressAndWait(ctx: Context, code: Int) {
-        val before = TruckData.readings.value.climate
+    /** Presses and waits for what `watch` picks out of the climate to change (the air direction for MODE). */
+    private fun pressAndWait(ctx: Context, code: Int, watch: (Climate?) -> Any? = { it }) {
+        val before = watch(TruckData.readings.value.climate)
         val k = ClimateKey.byCode(code) ?: return
         ClimateSender.press(ctx, k)
-        val until = System.currentTimeMillis() + 1500
-        while (System.currentTimeMillis() < until && TruckData.readings.value.climate == before) Thread.sleep(100)
+        // the truck can take a moment to answer a MODE press: up to 2.5 s
+        val until = System.currentTimeMillis() + 2500
+        while (System.currentTimeMillis() < until && watch(TruckData.readings.value.climate) == before) Thread.sleep(100)
         Thread.sleep(250)
     }
 
@@ -176,7 +226,7 @@ object ClimateDriver {
     fun setAir(ctx: Context, target: AirMode, done: (Outcome) -> Unit) {
         if (!busy.compareAndSet(false, true)) return
         pool.execute {
-            val o = runCatching { driveAirMode(target, { TruckData.readings.value.climate }, { pressAndWait(ctx, it) }) }.getOrElse { Outcome(false, "Couldn't: ${it.message}", emptyList()) }
+            val o = runCatching { driveAirMode(target, { TruckData.readings.value.climate }, { pressAndWait(ctx, it, ::airKey) }) }.getOrElse { Outcome(false, "Couldn't: ${it.message}", emptyList()) }
             TruckLog.log("climate air ${target.words}: ${o.words}; codes ${o.presses}")
             busy.set(false); done(o)
         }

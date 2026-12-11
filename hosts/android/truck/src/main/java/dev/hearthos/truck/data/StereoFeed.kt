@@ -114,7 +114,10 @@ object StereoFeed {
         val head = flags["bFunDirectHead"] == true
         val level = flags["bFunDirectLevel"] == true
         val feet = flags["bFunDirectFoot"] == true
-        val blowing = when {
+        // GM's mode code, worked back from the flags exactly as the stereo's CAN app set them (GmAir); the air
+        // directions compare this code, not the words
+        val airMode = GmAir.fromFlags(head, level, feet, maxFront = flags["bMaxFrontOn"] == true, auto = flags["bFanDirection"] == true)
+        val blowing = AirMode.ofCode(airMode)?.blowing ?: when {
             head && feet -> "Windshield and feet"
             head -> "Windshield"
             level && feet -> "Face and feet"
@@ -131,6 +134,7 @@ object StereoFeed {
             sync = flags["bDualOn"] == true, eco = flags["bECOOn"] == true,
             seatHeatLeft = numbers["bLeftSeatHotLevel"] ?: 0, seatHeatRight = numbers["bRightSeatHotLevel"] ?: 0,
             seatCoolLeft = numbers["byLeftColdLevel"] ?: 0, seatCoolRight = numbers["byRightColdLevel"] ?: 0,
+            airMode = airMode,
             fanMax = (numbers["bMaxFanLevel"] ?: 0).takeIf { it in 1..12 } ?: (numbers["byMaxFunStrengthStall"] ?: 0).takeIf { it in 1..12 } ?: 8,
         )
     }

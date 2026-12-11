@@ -116,7 +116,7 @@ fun SwitchRow(app: TruckApp, s: TruckSettings, modifier: Modifier) {
     }
 }
 
-/** The page dots under the top card (Maps · Music); tap one to go there. */
+/** The page dots under the top card (Maps · Stock stereo · Music); tap one to go there. */
 @Composable
 fun Dots(count: Int, on: Int, modifier: Modifier, pick: (Int) -> Unit) {
     val l = LocalLook.current
@@ -128,25 +128,27 @@ fun Dots(count: Int, on: Int, modifier: Modifier, pick: (Int) -> Unit) {
 }
 
 /**
- * Board 1's top card: live Maps, swiped (or a dot tapped) to Music. On the map, sideways drags pan the map, so the
+ * Board 1's top card: live Maps, swiped (or a dot tapped) to Stock stereo (the stereo's own launcher) and Music. On the map, sideways drags pan the map, so the
  * card only swipes from Music back to Maps; the dots work both ways.
  */
 @Composable
 fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
     val l = LocalLook.current
-    val pager = rememberPagerState(initialPage = if (startOnMusic) 1 else 0) { 2 }
+    val pager = rememberPagerState(initialPage = if (startOnMusic) 2 else if (startOnStock) 1 else 0) { 3 }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(34.dp)
     Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage == 1) { p ->
-            if (p == 0) MapsCard(app, Modifier.fillMaxSize()) else MusicCard(Modifier.fillMaxSize())
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != 0) { p ->
+            when (p) { 0 -> MapsCard(app, Modifier.fillMaxSize(), stock = false); 1 -> StockStereoCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
         }
     }
-    Dots(2, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
+    Dots(3, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
 }
 
 /** CI's pictures of board 1b open the top card on Music (debug builds, --es card music). */
 var startOnMusic = false
+/** CI's picture of the Stock stereo card (debug builds, --es card stock). */
+var startOnStock = false
 
 /** Board 1: Drive, the new main screen. */
 @Composable

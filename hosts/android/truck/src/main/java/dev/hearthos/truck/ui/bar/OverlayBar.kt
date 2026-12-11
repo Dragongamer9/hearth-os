@@ -103,7 +103,7 @@ object OverlayBar {
                     volStep = { d -> StereoVolume.step(app, d) },
                     mute = { StereoVolume.toggleMute(app) },
                     setVol = { v -> StereoVolume.set(app, v) },
-                    recents = { app.scope.launch(Dispatchers.IO) { if (StereoKeys.recents() != null) main.post { open(app, "OpenApps") } } },
+                    recents = { open(app, "OpenApps") }, // Hearth Truck's own Open apps page, never Android's Recents
                     air = { m -> if (why != null) say(app, why) else ClimateDriver.setAir(app, m) { out -> if (!out.ok) say(app, out.words) } },
                     sync = st.syncTemps,
                     toggleSync = { val on = !st.syncTemps; if (app.settings.change { copy(syncTemps = on) } && on) ClimateDriver.sync(app) },

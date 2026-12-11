@@ -141,8 +141,9 @@ fun OrbitBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1780) {
         }
         // the live map lens and now playing
         val lens = RoundedCornerShape(topStart = 150.dp, bottomStart = 150.dp, topEnd = 40.dp, bottomEnd = 40.dp)
-        MapsCard(app, Modifier.at(40, 1290, 760, 300).clip(lens).border(2.dp, l.soft.copy(alpha = 0.3f), lens), buttons = false) {
+        MapsCard(app, Modifier.at(40, 1290, 760, 300).clip(lens).border(2.dp, l.soft.copy(alpha = 0.3f), lens), buttons = false, stock = false) {
             b.turn?.let { t -> TurnChip(t, Modifier.offset(150.dp, 20.dp)) }
+            StockStereoButton(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 20.dp))
         }
         val pod = RoundedCornerShape(topStart = 40.dp, bottomStart = 40.dp, topEnd = 150.dp, bottomEnd = 150.dp)
         NowPlayingBlock(Modifier.at(820, 1290, 340, 300).clip(pod).background(Brush.linearGradient(listOf(Color(0xFF3A1D3A), mix(l.bg, l.text, 0.05f)))).border(2.dp, l.soft.copy(alpha = 0.3f), pod).padding(30.dp), hot)
@@ -228,7 +229,7 @@ fun RailBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1060, 1
         }
         // the live map (or Music), the next turn, Maps ▾ ⤢, and now playing along its bottom
         p(180, 110, 850, 640) {
-            if (music) MusicCard(Modifier.fillMaxSize()) else MapsCard(app, Modifier.fillMaxSize(), buttons = false) {
+            if (music) MusicCard(Modifier.fillMaxSize()) else MapsCard(app, Modifier.fillMaxSize(), buttons = false, stock = false) {
                 b.turn?.let { t ->
                     Row(Modifier.padding(20.dp).clip(RoundedCornerShape(8.dp)).background(l.accent).padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         TurnArrow(t.left(), mix(l.bg, Color.Black, 0.3f), 40.dp)
@@ -236,6 +237,7 @@ fun RailBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1060, 1
                     }
                 }
                 Row(Modifier.align(Alignment.TopEnd).padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StockStereoButton()
                     MapButton("⤢") { fullMaps(app) }
                 }
                 val (nn, _) = nowPlaying()
@@ -560,18 +562,22 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
                 Text(when (clear) { true -> "ALL CLEAR"; false -> "${b.warnings.size + (b.codes?.size ?: 0)} TO SEE"; null -> "NO DATA" }, color = if (clear == null) Color(0xFF888888) else Color(0xFF062B10), fontSize = 26.sp, fontWeight = bold, letterSpacing = 2.sp)
             }
         }
-        // the live map in a bezel (swipe it for Music)
+        // the live map in a bezel (swipe it for Stock stereo and Music)
         Box(Modifier.at(24, 874, 700, 420).clip(RoundedCornerShape(18.dp)).background(Color(0xFF111111)).padding(16.dp)) {
-            val pager = rememberPagerState { 2 }
+            val pager = rememberPagerState { 3 }
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
-                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage == 1) { p ->
-                    if (p == 0) MapsCard(app, Modifier.fillMaxSize(), buttons = false) {
-                        b.turn?.let { t -> TurnChip(t, Modifier.padding(14.dp), upper = true) }
-                    } else MusicCard(Modifier.fillMaxSize())
+                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != 0) { p ->
+                    when (p) {
+                        0 -> MapsCard(app, Modifier.fillMaxSize(), buttons = false, stock = false) {
+                            b.turn?.let { t -> TurnChip(t, Modifier.padding(14.dp), upper = true) }
+                        }
+                        1 -> StockStereoCard(Modifier.fillMaxSize())
+                        else -> MusicCard(Modifier.fillMaxSize())
+                    }
                 }
                 Row(Modifier.align(Alignment.BottomEnd).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val scope = androidx.compose.runtime.rememberCoroutineScope()
-                    repeat(2) { i -> Box(Modifier.size(if (pager.currentPage == i) 26.dp else 8.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) orange else Color(0xFF888888)).clickable { scope.launchPage(pager, i) }) }
+                    repeat(3) { i -> Box(Modifier.size(if (pager.currentPage == i) 26.dp else 8.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) orange else Color(0xFF888888)).clickable { scope.launchPage(pager, i) }) }
                 }
             }
         }

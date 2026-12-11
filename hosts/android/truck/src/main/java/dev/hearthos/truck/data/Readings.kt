@@ -42,6 +42,8 @@ data class Climate(
     val seatCoolRight: Int = 0,
     /** The fan's top step (the stereo says; 8 when it doesn't). */
     val fanMax: Int = 8,
+    /** GM's air mode code (GmAir: 0–9, as the CAN box sends it), worked back from the stereo's flags; -1 not known. */
+    val airMode: Int = -1,
 )
 
 /**

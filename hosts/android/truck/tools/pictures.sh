@@ -46,6 +46,7 @@ nl() { # name page [extra am args...]
 }
 WAIT=14 nl main-drive Main --ez demo true --es layout drive
 nl main-drive-music Main --ez demo true --es layout drive --es card music
+nl main-drive-stock Main --ez demo true --es layout drive --es card stock
 nl main-map-first Main --ez demo true --es layout map
 WAIT=14 nl main-cockpit Main --ez demo true --es layout cockpit
 nl main-night Main --ez demo true --es layout night
@@ -63,6 +64,7 @@ nl climate-waiting Climate
 nl quick Quick --ez demo true
 nl style Style --ez demo true
 nl apps Apps
+nl open-apps OpenApps
 for p in carbon hud daylight hearth; do nl one-bar-$p Climate --ez demo true --es colors preset:$p; done
 adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"

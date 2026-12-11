@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false))
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnMusic = intent.getStringExtra("card") == "music"
+        if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
         dev.hearthos.truck.data.StereoVolume.start(this)
         // Hide the stereo's own two bottom bars (its Android navigation bar) while this is in front, when that's on.
         lifecycleScope.launch { app.settings.value.collect { applyBars(it.hideStereoBars) } }
@@ -172,8 +173,8 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         volStep = { d -> dev.hearthos.truck.data.StereoVolume.step(context, d) },
         mute = { dev.hearthos.truck.data.StereoVolume.toggleMute(context) },
         setVol = { v -> dev.hearthos.truck.data.StereoVolume.set(context, v) },
-        // all open apps: Android's own Recents (screen control or Shizuku), else the in-app list that says why
-        recents = { app.scope.launch(kotlinx.coroutines.Dispatchers.IO) { if (dev.hearthos.truck.data.StereoKeys.recents() != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { page = Page.OpenApps } } },
+        // all open apps: always Hearth Truck's own Open apps page, never Android's Recents (the stereo shows its stock bars with it)
+        recents = { page = Page.OpenApps },
         air = { m ->
             if (climateWhyNot != null) note = dev.hearthos.truck.ui.bar.pressClimate(context, m.key, climateWhyNot, readings.climate)
             else dev.hearthos.truck.data.ClimateDriver.setAir(context, m) { o -> main.post { if (!o.ok || !m.key.tried) note = dev.hearthos.truck.ui.bar.Note(o.words + if (!m.key.tried) " (please try: tell Claude if it did something else)" else "") } }

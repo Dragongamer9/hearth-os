@@ -102,7 +102,7 @@ fun MapFirstBoard(app: TruckApp, go: (Page) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         // the map (or Music, from ♪) edge to edge
         Box(Modifier.at(0, 0, 1200, 1260)) {
-            if (music) MusicCard(Modifier.fillMaxSize()) else MapsCard(app, Modifier.fillMaxSize(), buttons = false)
+            if (music) MusicCard(Modifier.fillMaxSize()) else MapsCard(app, Modifier.fillMaxSize(), buttons = false, stock = false)
         }
         Box(Modifier.fillMaxWidth().height(92.dp).background(Brush.verticalGradient(listOf(l.bg.copy(alpha = 0.85f), Color.Transparent))))
         TopStrip(r, { go(Page.Quick) }, signals = false)
@@ -121,6 +121,7 @@ fun MapFirstBoard(app: TruckApp, go: (Page) -> Unit) {
             }
             MapButton("⤢") { dev.hearthos.truck.ui.pages.MapsApps.open(ctx, s.mapsApp, beside = false) }
             MapButton(if (music) "Map" else "♪ Music") { music = !music }
+            StockStereoButton()
         }
         // the slim gauge strip on the map
         Row(
@@ -324,6 +325,8 @@ fun NightBoard(app: TruckApp, go: (Page) -> Unit) {
     Box(Modifier.fillMaxSize().clickable { full = true }) {
         Row(Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(clock(nowMillis()), color = l.text, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.weight(1f))
+            // Night has no map or slider: the Stock stereo button sits in its top line
+            StockStereoButton(Modifier.padding(end = 30.dp))
             Text(r.outsideF?.let { "${it.roundToInt()} °F" } ?: "-- °F", color = l.soft, fontSize = 25.sp, fontFamily = mono)
         }
         Column(Modifier.offset(0.dp, 150.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
