@@ -215,6 +215,35 @@ pub fn fraction(got: Option<u64>, size: u64) -> Option<f32> {
     }
 }
 
+/// Apps that were archived (taken off the Hearth Store's list): a copy still installed is moved out of the way, so
+/// what starts Desktop Mode can never pick it again. Mantel in Rust (archived Dec 9, 2026): the labwc autostart built
+/// into Hearth OS 1.18.0 starts its Store copy whenever there is one, and on the owner's dad's PC it took over and
+/// fell into a gamescope error (Dec 10). Nothing is deleted (it goes to ~/.local/share/hearth/parts-archived) and no
+/// setting is changed (red flag 9).
+pub const RETIRED: &[&str] = &["mantel-rust"];
+
+/// Moves the retired apps' copies aside; the ones it moved.
+pub fn retire_archived() -> Vec<String> {
+    retire_in(&root(), RETIRED)
+}
+
+pub fn retire_in(parts: &std::path::Path, ids: &[&str]) -> Vec<String> {
+    let mut moved = Vec::new();
+    let Some(base) = parts.parent() else { return moved };
+    let keep = base.join("parts-archived");
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    for id in ids {
+        let from = parts.join(id);
+        if !from.is_dir() || std::fs::symlink_metadata(&from).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+            continue;
+        }
+        if std::fs::create_dir_all(&keep).is_ok() && std::fs::rename(&from, keep.join(format!("{id}-{ts}"))).is_ok() {
+            moved.push(id.to_string());
+        }
+    }
+    moved
+}
+
 /// Back to the built-in one for good (the copy goes to the Trash).
 pub fn remove(id: &str) -> Result<(), String> {
     helper_run(&["remove", id])?;
@@ -577,6 +606,20 @@ fn restart_mantel() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_archived_apps_copy_is_moved_aside_never_deleted() {
+        let d = tempfile::tempdir().unwrap();
+        let parts = d.path().join("parts");
+        std::fs::create_dir_all(parts.join("mantel-rust/1.18.1")).unwrap();
+        std::fs::create_dir_all(parts.join("mantel/1.18.16")).unwrap();
+        assert_eq!(retire_in(&parts, RETIRED), vec!["mantel-rust".to_string()]);
+        assert!(!parts.join("mantel-rust").exists());
+        assert!(parts.join("mantel").exists(), "only the archived one");
+        let kept: Vec<_> = std::fs::read_dir(d.path().join("parts-archived")).unwrap().collect();
+        assert_eq!(kept.len(), 1);
+        assert!(retire_in(&parts, RETIRED).is_empty(), "nothing the second time");
+    }
+
     use super::*;
 
     #[test]
