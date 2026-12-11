@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Services.Pipewire
 
 SetPage {
     id: page
@@ -34,6 +35,10 @@ SetPage {
                 required property string modelData
                 Layout.fillWidth: true
                 spacing: 3
+                // The output this app really plays on now (its stream's link), not the last choice made (#106).
+                readonly property var firstNode: page.mixer.fix ? null : (page.mixer.nodesOf(app.modelData)[0] || null)
+                PwNodeLinkTracker { id: outLinks; node: app.firstNode }
+                readonly property string out: page.mixer.outLive(app.modelData, outLinks.linkGroups, app.firstNode)
                 SetSlider {
                     Layout.fillWidth: true
                     icon: page.mixer.mutedOf(app.modelData) ? "vol-mute" : "vol"
@@ -44,10 +49,10 @@ SetPage {
                 SetDropdown {
                     Layout.fillWidth: true
                     visible: page.outs.length > 1
-                    icon: page.mixer.devIcon(page.mixer.outOf(app.modelData)); title: "Plays on"
+                    icon: page.mixer.devIcon(app.out); title: "Plays on"
                     sub: "Send " + app.modelData + " to other speakers or headphones; the rest stays where it is"
                     options: page.outs.map(o => ({ value: o.name, label: o.name }))
-                    current: page.mixer.outOf(app.modelData)
+                    current: app.out
                     boxWidth: 300
                     onChosen: v => { const o = page.outs.find(x => x.name === v); if (o) page.mixer.sendTo(app.modelData, o); }
                 }
@@ -68,10 +73,14 @@ SetPage {
                 id: rec
                 required property string modelData
                 Layout.fillWidth: true
+                // The microphone this app really records from now (its stream's link), not the last choice made (#107).
+                readonly property var firstNode: page.mixer.fix ? null : (page.mixer.recNodesOf(rec.modelData)[0] || null)
+                PwNodeLinkTracker { id: inLinks; node: rec.firstNode }
+                readonly property string mic: page.mixer.inLive(rec.modelData, inLinks.linkGroups, rec.firstNode)
                 icon: "mic"; title: modelData
-                sub: page.mixer.inOf(modelData) === "" ? "Records from the default microphone (" + page.mixer.defaultIn + ")" : "Records from " + page.mixer.inOf(modelData) + "; other apps stay as they are"
+                sub: rec.mic === "" ? "Records from the default microphone (" + page.mixer.defaultIn + ")" : "Records from " + rec.mic + "; other apps stay as they are"
                 options: [{ value: "", label: "The default microphone" }].concat(page.ins.map(o => ({ value: o.name, label: o.name })))
-                current: page.mixer.inOf(modelData)
+                current: rec.mic
                 boxWidth: 300
                 onChosen: v => page.mixer.takeFrom(rec.modelData, v === "" ? null : page.ins.find(x => x.name === v) || null)
             }

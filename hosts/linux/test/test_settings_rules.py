@@ -162,5 +162,62 @@ class SleepAnyway(unittest.TestCase):
         self.assertNotIn('Buttons.sleep(', src)
 
 
+@unittest.skipUnless(NODE, 'node runs the pages\' rules')
+class SoundRules(unittest.TestCase):
+    def test_106_107_the_routes_shown_are_the_live_ones(self):
+        r = js('''
+            const node = {id: 1}, spk = {id: 2}, mic = {id: 3};
+            console.log(JSON.stringify([
+                linkedPeer([{source: node, target: spk}], node, false) === spk,
+                linkedPeer([{source: mic, target: node}], node, true) === mic,
+                linkedPeer([], node, false),
+                shownOut("Headphones", "Speakers", "TV"), shownOut("", "Speakers", "TV"), shownOut("", "", "TV"),
+                shownMic("USB mic", "", "Webcam"), shownMic("Webcam", "", "Webcam"), shownMic("Webcam", "Webcam", "Webcam"), shownMic("", "USB mic", "Webcam")]));''')
+        self.assertEqual(r, [True, True, None, 'Headphones', 'Speakers', 'TV', 'USB mic', '', 'Webcam', 'USB mic'])
+        mixer = code('Mixer.qml')
+        # a move asked for while one runs waits its turn; the label changes only once a move worked; failures are said
+        self.assertIn('if (mover.running) { mover.next = { key: key, o: o }; return; }', mixer)
+        self.assertIn('if (j && code === 0) { const s = Object.assign({}, mx.sent); s[j.key] = j.name; mx.sent = s; }', mixer)
+        self.assertIn('SettingsNav.toast("Couldn\'t move " + j.key', mixer)
+        self.assertIn('if (inMover.running) { inMover.next = { key: key, o: o }; return; }', mixer)
+        self.assertIn('if (j && code === 0 && !t.startsWith("error: "))', mixer)
+        # sendTo no longer changes `sent` before the move (only the stand-in for the test pictures does)
+        send = mixer[mixer.index('function sendTo('):mixer.index('Process {', mixer.index('function sendTo('))]
+        self.assertEqual(send.count('sent = s'), 1)
+        self.assertIn('if (mx.fix) {', send.split('sent = s')[0])
+        apps = code('SetSoundApps.qml')
+        self.assertIn('PwNodeLinkTracker { id: outLinks; node: app.firstNode }', apps)
+        self.assertIn('current: app.out', apps)
+        self.assertIn('PwNodeLinkTracker { id: inLinks; node: rec.firstNode }', apps)
+        self.assertIn('current: rec.mic', apps)
+        self.assertNotIn('page.mixer.inOf(', apps)
+        self.assertNotIn('page.mixer.outOf(', apps)
+
+
+class Speakers(unittest.TestCase):
+    def setUp(self):
+        self.src = code('SetSoundSpeakers.qml')
+
+    def test_108_a_waiting_balance_goes_to_the_output_it_was_moved_on(self):
+        self.assertIn('page.balFor = page.cur.name; page.balValue = v; balApply.restart();', self.src)
+        self.assertIn('const name = page.balFor, n = Math.round(page.balValue * 200 - 100);', self.src)
+        self.assertIn('setter.run(["balance", name, String(n)]', self.src)
+        self.assertNotIn('setter.run(["balance", page.cur.name, String(', self.src)
+
+    def test_109_centre_shows_once_the_balance_is_off_centre(self):
+        # The page's copy of the output takes the balance that was set, then the outputs are read again.
+        self.assertIn('Object.assign({}, o, { balance: r.balance })', self.src)
+        self.assertIn('r => page.took(r)', self.src)
+        self.assertIn("return {'ok': True, 'sink': sink, 'balance': value}", (SHELL / 'hearth-sound').read_text())
+
+    def test_110_a_speaker_lights_when_its_tone_starts(self):
+        test = self.src[self.src.index('function test(id)'):]
+        test = test[:test.index('\n    }\n') + 6]
+        self.assertIn('() => { page.playing = id; stopGlow.restart(); }', test)
+        self.assertIn('if (page.playing === id) page.playing = "";', test)
+        # nothing lights a speaker before the helper answered
+        self.assertEqual(len(re.findall(r'page\.playing = (?:modelData|c)\.id', self.src)), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

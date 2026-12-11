@@ -75,3 +75,26 @@ function powerReply(args, text) {
     out.again = what !== "status" && (!r.mode || !r.tdp);
     return out;
 }
+
+// ------------------------------------------------------------------ Sound › Apps' sound
+// The device an app's stream is linked to right now (PwNodeLinkTracker's linkGroups for that stream): a player's
+// link goes to the output (its target), a recorder's comes from the microphone (its source). null: not linked.
+function linkedPeer(groups, node, recording) {
+    var g = groups || [];
+    for (var i = 0; i < g.length; i++) {
+        var l = g[i];
+        if (!l) continue;
+        var peer = recording ? l.source : l.target;
+        if (peer && peer !== node) return peer;
+    }
+    return null;
+}
+// What "Plays on" names: the output the app really plays on (LIVE, a name), else the one a move was confirmed to,
+// else the output in use (bug hunt #106).
+function shownOut(live, confirmed, deflt) { return live || confirmed || deflt || ""; }
+// What "Records from" has picked ("" = The default microphone): the microphone the app really records from (#107).
+// The default one shows as "The default microphone" unless it was picked by name.
+function shownMic(live, confirmed, deflt) {
+    if (live) return live === deflt && !confirmed ? "" : live;
+    return confirmed || "";
+}

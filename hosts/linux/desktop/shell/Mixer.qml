@@ -16,6 +16,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import "mixer.js" as M
+import "settings-rules.js" as R
 
 Scope {
     id: mx
@@ -147,12 +148,18 @@ Scope {
         if (mx.fix) setFix(key, a => { a.muted = m; });
         else for (const n of nodesOf(key)) if (n.audio) n.audio.muted = m;
     }
-    // Where an app plays (Settings › Sound › Apps' sound, 1.14): the output it was sent to in this session, else the
-    // output in use (an app follows the default output until it's sent somewhere).
+    // Where an app plays (Settings › Sound › Apps' sound, 1.14): the output it was moved to in this session (only once
+    // the move worked), else the output in use. The rows themselves show the live route (outLive: the output its
+    // stream is linked to now, from a PwNodeLinkTracker), so a label never names speakers it isn't playing on (#106).
     property var sent: ({})
     function outOf(key) {
         if (mx.fix) { const a = fixApp(key); return a && a.out ? a.out : defaultOut; }
         return sent[key] || defaultOut;
+    }
+    function outLive(key, groups, node) {
+        if (mx.fix) return outOf(key);
+        const peer = R.linkedPeer(groups, node, false);
+        return R.shownOut(peer ? devName(peer) : "", sent[key] || "", defaultOut);
     }
     // Scrolling on an app's dock icon (Dock.qml, 1.14): the app playing sound whose name matches one of NAMES (its
     // window's app id, its menu name) gets 5% louder or quieter, remembered like its slider. True when one matched.
@@ -176,23 +183,37 @@ Scope {
         SettingsNav.toast(k + " · " + Math.round(volOf(k) * 100) + "%");
         return true;
     }
-    // "Play on…": WirePlumber moves the app's sound when its target changes (pw-metadata, part of PipeWire).
+    // "Play on…": WirePlumber moves the app's sound when its target changes (pw-metadata, part of PipeWire). A move
+    // asked for while another runs waits its turn (the last one asked for wins; it was dropped while the label
+    // changed anyway), `sent` changes only once the move worked, and every failure is said (bug hunt #106).
     function sendTo(key, o) {
-        if (o && o.name) { const s = Object.assign({}, sent); s[key] = o.name; sent = s; }
-        if (mx.fix) { setFix(key, a => { a.out = o.name; }); return; }
+        if (mx.fix) { if (o && o.name) { const s = Object.assign({}, sent); s[key] = o.name; sent = s; } setFix(key, a => { a.out = o.name; }); return; }
         const out = o ? o.node : null;
         if (!out) return;
+        if (mover.running) { mover.next = { key: key, o: o }; return; }
         const serial = out.properties && out.properties["object.serial"] ? String(out.properties["object.serial"]) : out.name;
         const ids = nodesOf(key).map(n => String(n.id));
-        if (!ids.length || mover.running) return;
+        if (!ids.length) { SettingsNav.toast(key + " isn't playing any more"); return; }
         // Every stream of the app at once (a browser's tabs): its target is the output's serial (WirePlumber 0.5) and id
-        // (older WirePlumber).
-        mover.command = ["sh", "-c", 'out=$1; sid=$2; shift 2; for i; do pw-metadata "$i" target.object "$out" >/dev/null; pw-metadata "$i" target.node "$sid" >/dev/null; done', "sh", serial, String(out.id)].concat(ids);
+        // (older WirePlumber). The first pw-metadata that fails stops it and says why.
+        mover.job = { key: key, name: o.name };
+        mover.command = ["sh", "-c", 'out=$1; sid=$2; shift 2; for i; do pw-metadata "$i" target.object "$out" >/dev/null || exit $?; pw-metadata "$i" target.node "$sid" >/dev/null || exit $?; done', "sh", serial, String(out.id)].concat(ids);
         mover.running = true;
     }
     Process {
         id: mover
-        onExited: code => { if (code === 127) SettingsNav.toast("Moving an app's sound needs pw-metadata (PipeWire's tools)"); }
+        property var job: null
+        property var next: null
+        property string said: ""
+        stderr: SplitParser { onRead: l => { if (l.trim()) mover.said = l.trim(); } }
+        onExited: code => {
+            const j = mover.job, t = mover.said;
+            mover.job = null; mover.said = "";
+            if (j && code === 0) { const s = Object.assign({}, mx.sent); s[j.key] = j.name; mx.sent = s; }
+            else if (j && code === 127) SettingsNav.toast("Moving an app's sound needs pw-metadata (PipeWire's tools)");
+            else if (j) SettingsNav.toast("Couldn't move " + j.key + " to " + j.name + (t ? ": " + t : ""));
+            if (mover.next) { const n = mover.next; mover.next = null; Qt.callLater(() => mx.sendTo(n.key, n.o)); }
+        }
     }
 
     // ------------------------------------------------ which microphone each app records from (1.14, Apps' sound)
@@ -212,24 +233,43 @@ Scope {
     readonly property var inList: mx.fix ? (mx.fix.inputs || []).map(o => ({ name: o.name, node: null }))
         : inputs.map(n => ({ name: devName(n), node: n }))
     readonly property string defaultIn: mx.fix ? String(mx.fix.defaultIn || "") : (source ? devName(source) : "No microphone")
-    property var taken: ({})            // {app: microphone name} chosen in this session; "" = the default
+    // {app: microphone name} moved to in this session, once hearth-sound said it worked; "" = the default. What the
+    // rows show is the live route (inLive: the microphone the app's stream is linked to now), so another mixer's
+    // change or a move that didn't work never leaves the wrong microphone named (bug hunt #107).
+    property var taken: ({})
     function inOf(key) {
         if (mx.fix) { const a = (mx.fix.recording || []).find(x => x.name === key); return a && a.in ? a.in : ""; }
         return taken[key] || "";
     }
+    function inLive(key, groups, node) {
+        if (mx.fix) return inOf(key);
+        const peer = R.linkedPeer(groups, node, true);
+        return R.shownMic(peer ? devName(peer) : "", taken[key] || "", defaultIn);
+    }
     function takeFrom(key, o) {
-        const t = Object.assign({}, taken); t[key] = o && o.name ? o.name : ""; taken = t;
-        if (mx.fix) { const f = JSON.parse(JSON.stringify(mx.fix)); const a = (f.recording || []).find(x => x.name === key); if (a) a.in = o && o.name ? o.name : ""; mx.fix = f; return; }
+        if (mx.fix) { const t = Object.assign({}, taken); t[key] = o && o.name ? o.name : ""; taken = t; const f = JSON.parse(JSON.stringify(mx.fix)); const a = (f.recording || []).find(x => x.name === key); if (a) a.in = o && o.name ? o.name : ""; mx.fix = f; return; }
+        if (inMover.running) { inMover.next = { key: key, o: o }; return; }
         const ids = recNodesOf(key).map(n => String(n.id));
-        if (!ids.length) return;
+        if (!ids.length) { SettingsNav.toast(key + " isn't recording any more"); return; }
         const dev = o ? o.node : null;
         const serial = dev ? String(dev.properties && dev.properties["object.serial"] ? dev.properties["object.serial"] : dev.id) : "-1";
+        inMover.job = { key: key, name: o && o.name ? o.name : "" };
         inMover.command = ["python3", Quickshell.shellDir + "/hearth-sound", "route", serial, dev ? String(dev.id) : "-1"].concat(ids);
         inMover.running = true;
     }
     Process {
         id: inMover
-        stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t.startsWith("error: ")) SettingsNav.toast(t.slice(7)); } }
+        property var job: null
+        property var next: null
+        property string said: ""
+        stdout: SplitParser { onRead: l => { if (l.startsWith("error: ")) inMover.said = l.trim(); } }
+        onExited: code => {
+            const j = inMover.job, t = inMover.said;
+            inMover.job = null; inMover.said = "";
+            if (j && code === 0 && !t.startsWith("error: ")) { const m = Object.assign({}, mx.taken); m[j.key] = j.name; mx.taken = m; }
+            else if (j) SettingsNav.toast("Couldn't move " + j.key + "'s microphone" + (t.startsWith("error: ") ? ": " + t.slice(7) : code === 127 ? ": python3 is missing" : ""));
+            if (inMover.next) { const n = inMover.next; inMover.next = null; Qt.callLater(() => mx.takeFrom(n.key, n.o)); }
+        }
     }
 
     // The outputs (the picker and "Play on…"): [{name, node}]

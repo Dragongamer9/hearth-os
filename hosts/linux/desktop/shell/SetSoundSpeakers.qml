@@ -17,6 +17,20 @@ SetPage {
     readonly property var cur: outs ? (outs.find(o => o.name === pick) || outs.find(o => o.default) || outs[0] || null) : null
     readonly property bool stereo: !!cur && cur.channels.some(c => /left/.test(c.id)) && cur.channels.some(c => /right/.test(c.id))
     function say(t, bad) { message = t; messageBad = !!bad; }
+    // The balance being moved: which output (balFor) and where the slider is (0..1).
+    property string balFor: ""
+    property real balValue: 0.5
+    function saveBalance() {
+        if (page.balFor === "") return;
+        const name = page.balFor, n = Math.round(page.balValue * 200 - 100);
+        setter.run(["balance", name, String(n)], r => page.took(r), e => { page.say(e, true); page.load(); });
+    }
+    // A balance that was set: the page's copy of that output has it at once (so Centre the balance shows as soon as
+    // it's off centre, bug hunt #109), then the outputs are read again for what PipeWire really has.
+    function took(r) {
+        if (r && r.sink && page.outs) page.outs = page.outs.map(o => o.name === r.sink ? Object.assign({}, o, { balance: r.balance }) : o);
+        if (!balApply.running) { page.balFor = ""; page.load(); }
+    }
     function load() { job.run(["outputs"], r => page.outs = r.outputs || [], e => { page.outs = []; page.say(e, true); }); }
     Component.onCompleted: load()
     SetJob { id: job; helper: "hearth-sound" }
@@ -51,16 +65,23 @@ SetPage {
             id: bal
             icon: "vol"; title: "Left and right"
             sub: "Moves the sound towards the left or the right speaker"
-            value: page.cur ? (page.cur.balance + 100) / 200 : 0.5
+            // The output being moved is kept with the move (balFor), so a save that waits its 250 ms goes to those
+            // speakers even if another output is picked meanwhile (bug hunt #108). The slider shows the move only
+            // for that output; otherwise the output's own balance.
+            value: page.cur && page.balFor === page.cur.name ? page.balValue : page.cur ? (page.cur.balance + 100) / 200 : 0.5
             step: 0.025
             valueText: { const b = Math.round(value * 200 - 100); return b === 0 ? "Centre" : b < 0 ? (-b) + "% left" : b + "% right"; }
-            onMoved: v => { value = v; balApply.restart(); }
-            Timer { id: balApply; interval: 250; onTriggered: if (page.cur) setter.run(["balance", page.cur.name, String(Math.round(bal.value * 200 - 100))], () => {}, e => page.say(e, true)) }
+            onMoved: v => {
+                if (!page.cur) return;
+                if (page.balFor !== "" && page.balFor !== page.cur.name && balApply.running) { balApply.stop(); page.saveBalance(); }
+                page.balFor = page.cur.name; page.balValue = v; balApply.restart();
+            }
+            Timer { id: balApply; interval: 250; onTriggered: page.saveBalance() }
         }
         SetRow {
             icon: "undo"; title: "Centre the balance"; chevron: false
             visible: !!page.cur && page.cur.balance !== 0
-            onActivated: setter.run(["balance", page.cur.name, "0"], () => page.load(), e => page.say(e, true))
+            onActivated: { balApply.stop(); page.balFor = ""; setter.run(["balance", page.cur.name, "0"], r => page.took(r), e => page.say(e, true)); }
         }
     }
     SetCardGroup {
@@ -97,10 +118,7 @@ SetPage {
                     activeFocusOnTab: true
                     Keys.onReturnPressed: spk.play()
                     Keys.onSpacePressed: spk.play()
-                    function play() {
-                        page.playing = modelData.id; stopGlow.restart();
-                        setter.run(["speaker-test", page.cur.name, modelData.id], () => {}, e => page.say(e, true));
-                    }
+                    function play() { page.test(modelData.id); }
                     Column {
                         anchors.centerIn: parent
                         spacing: 3
@@ -119,14 +137,22 @@ SetPage {
         }
     }
     property int turn: -1
+    // A speaker lights up when its tone starts (hearth-sound speaker-test answered: pw-play is playing it), not when
+    // it's asked for, and a test that failed lights nothing (bug hunt #110). Tests have their own helper, so a
+    // balance being saved doesn't hold them up.
+    SetJob { id: tester; helper: "hearth-sound" }
+    function test(id) {
+        if (!page.cur) return;
+        tester.run(["speaker-test", page.cur.name, id], () => { page.playing = id; stopGlow.restart(); },
+                   e => { if (page.playing === id) page.playing = ""; page.say(e, true); });
+    }
     Timer {
         id: turnTimer
         interval: 1500
         onTriggered: {
             if (!page.cur || page.turn < 0 || page.turn >= page.cur.channels.length) { page.turn = -1; return; }
             const c = page.cur.channels[page.turn];
-            page.playing = c.id; stopGlow.restart();
-            setter.run(["speaker-test", page.cur.name, c.id], () => {}, e => page.say(e, true));
+            page.test(c.id);
             page.turn++;
             turnTimer.restart();
         }
