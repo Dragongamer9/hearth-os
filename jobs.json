@@ -711,6 +711,27 @@
    "do": "adb",
    "timeout": 240,
    "cmd": "echo '--tools'; ls /system/bin/dexdump /apex/com.android.art/bin/dexdump /apex/com.android.art/bin/oatdump 2>&1; echo '--who sends SHOW_NAV_BAR'; dumpsys activity broadcasts history | grep -i -B6 -A12 -E 'SHOW_NAV_BAR|SHOW_HIDE_NAV_BAR' | grep -i -E 'BroadcastRecord|caller|act=|extras|enq' | head -40; echo '--code'; D=$(ls /apex/com.android.art/bin/dexdump /system/bin/dexdump 2>/dev/null | head -1); if [ -n \"$D\" ]; then unzip -p /product/app/EventCenter/EventCenter.apk classes.dex > /data/local/tmp/ec-read.dex && $D -d /data/local/tmp/ec-read.dex 2>/dev/null | grep -n -B30 -A70 -E 'SHOW_NAV_BAR_EXTRA|ACTION_SHOW_HIDE_NAV_BAR' | cut -c1-200 | head -400; rm -f /data/local/tmp/ec-read.dex; fi; echo end"
+  },
+  {
+   "id": "routes-1",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "T=/data/local/tmp/obdt\nst() { echo \"$(date +%T) wifi_on=$(settings get global wifi_on) wlan0=$(ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' ')state=$(cat /sys/class/net/wlan0/operstate 2>/dev/null || echo gone) sim=$(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | awk '{print $2\"@\"$5}' | tr '\\n' ' ')\"; }\nmkdir -p $T; rm -f $T/undone $T/wpa.pid; W=$(settings get global wifi_on); S=$(settings get global wifi_scan_always_enabled); echo $W > $T/wifi_on; echo $S > $T/scan_always; echo \"start, wifi_on was $W, scan_always was $S\"\ncat > $T/undo.sh <<'U'\nT=/data/local/tmp/obdt\n[ -f $T/wpa.pid ] && kill $(cat $T/wpa.pid) 2>/dev/null; rm -f $T/wpa.pid\nip rule del to 192.168.0.0/24 lookup 777 prio 9000 2>/dev/null\nip route flush table 777 2>/dev/null\nip addr del 192.168.0.77/24 dev wlan0 2>/dev/null\nS=$(cat $T/scan_always); [ \"$S\" = null ] && S=0\n[ \"$(settings get global wifi_scan_always_enabled)\" != \"$S\" ] && settings put global wifi_scan_always_enabled $S\nW=$(cat $T/wifi_on)\nif [ \"$(settings get global wifi_on)\" != \"$W\" ]; then if [ \"$W\" = 1 ]; then svc wifi enable; else svc wifi disable; fi; fi\ndate > $T/undone\nU\nprintf 'sleep 60\\n[ -f /data/local/tmp/obdt/undone ] || sh /data/local/tmp/obdt/undo.sh\\n' > $T/safe.sh\nsetsid sh $T/safe.sh </dev/null >/dev/null 2>&1 &\necho 'safety armed (60 s)'; st\nsettings put global wifi_scan_always_enabled 1; svc wifi disable; sleep 4; st; cmd wifi status 2>&1 | head -3\n"
+  },
+  {
+   "id": "routes-2",
+   "do": "cloudsim",
+   "send": [
+    "088f011002fa08020800",
+    "08e9071002"
+   ],
+   "wait": 5
+  },
+  {
+   "id": "routes-3",
+   "do": "adb",
+   "timeout": 75,
+   "cmd": "T=/data/local/tmp/obdt\nst() { echo \"$(date +%T) wifi_on=$(settings get global wifi_on) wlan0=$(ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' ')state=$(cat /sys/class/net/wlan0/operstate 2>/dev/null || echo gone) sim=$(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | awk '{print $2\"@\"$5}' | tr '\\n' ' ')\"; }\nst; ip link show wlan0 | head -1\nip link set wlan0 up 2>&1; sleep 1; st\nprintf 'ctrl_interface=/data/local/tmp/obdt/ctrl\\nnetwork={\\n ssid=\"WiFi_OBDII\"\\n key_mgmt=NONE\\n scan_ssid=1\\n}\\n' > $T/obd.conf\nsetsid /vendor/bin/hw/wpa_supplicant -i wlan0 -D nl80211 -c $T/obd.conf -d > $T/wpa.log 2>&1 < /dev/null &\necho $! > $T/wpa.pid; echo \"our supplicant pid $(cat $T/wpa.pid)\"\nfor i in 1 2 3 4 5 6 7 8; do sleep 2; s=$(/vendor/bin/wpa_cli -p $T/ctrl -i wlan0 status 2>&1 | grep -E 'wpa_state|^ssid|rror' | tr '\\n' ' '); echo \"$(date +%T) $s\"; case \"$s\" in *COMPLETED*) break;; esac; done\nip addr add 192.168.0.77/24 dev wlan0; ip route add 192.168.0.0/24 dev wlan0 table 777; ip rule add to 192.168.0.0/24 lookup 777 prio 9000\nst; ip route get 192.168.0.10\necho '--ATZ'; (printf 'ATZ\\r'; sleep 3) | toybox nc -w 4 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -5\necho '--ATRV'; (printf 'ATRV\\r'; sleep 2) | toybox nc -w 3 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -3\nfor i in 1 2 3; do sleep 2; st; done\necho '--log'; logcat -d -b all -t 4000 | grep -i -E 'isWifiOn|SmartCloud|needStop' | grep -v HearthTruck | tail -10 | cut -c1-220\necho '--our supplicant'; grep -v -E '^\\s*$' $T/wpa.log | grep -i -E 'fail|error|could not|nl80211:.*(err|fail)|CTRL-EVENT|state:|Trying|Associated|rfkill|interface' | head -25 | cut -c1-200\necho '--undo'; [ -f $T/undone ] && echo 'safety timer already undid it' || sh $T/undo.sh; sleep 6; st; echo \"scan_always=$(settings get global wifi_scan_always_enabled)\"; cat $T/undone\n"
   }
  ]
 }
