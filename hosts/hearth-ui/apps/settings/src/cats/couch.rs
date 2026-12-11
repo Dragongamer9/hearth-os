@@ -350,7 +350,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         dots = dots.push(mouse_area(dot).on_press(Msg::Set("color", json!(c))).interaction(mouse::Interaction::Pointer));
     }
     let line = if r.line.is_empty() { "Add a line under its name in Mantel's Settings".to_string() } else { r.line.clone() };
-    right = right.push(row![column![name, t(line, sz(17.0), p.muted)].spacing(2.0).width(Length::Fill), dots].align_y(iced::Start));
+    right = right.push(row![column![name, t(line, sz(17.0), p.muted)].spacing(2.0).width(Length::Fill), dots].align_y(iced::alignment::Vertical::Top));
 
     let opens: Vec<String> = r.raw.get("opens").and_then(Value::as_array).map(|l| l.iter().filter_map(|x| x.as_str().map(|s| s.trim_end_matches(".desktop").to_string())).collect()).unwrap_or_default();
     let opens_sub = if opens.is_empty() { "Nothing: the room's windows are as you left them".to_string() } else { opens.join(", ") };
@@ -403,7 +403,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         .spacing(12.0)
         .align_y(iced::Center),
     );
-    col = col.push(row![list, right].spacing(26.0).align_y(iced::Start));
+    col = col.push(row![list, right].spacing(26.0).align_y(iced::alignment::Vertical::Top));
 
     col = col.push(head(&p, "The desktop's accent"));
     let acc = if a.sh.d_str("roomAccent") == "own" { "own" } else { "" };
