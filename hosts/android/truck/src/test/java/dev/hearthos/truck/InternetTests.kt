@@ -147,6 +147,9 @@ class InternetTest {
         assertTrue(start.contains("select_network 0") && start.contains("reconnect"))
         assertTrue(start.contains("ip rule add to 192.168.0.0/24 lookup ${L.TABLE} prio ${L.PRIO}"))
         assertTrue(start.indexOf("wifi_on.old") < start.indexOf("svc wifi disable"))
+        // Dec 11 on the stereo: its supplicant isn't root (a 600 config failed), and it must wait for Android's to stop
+        assertTrue(start.contains("chmod 644") && !start.contains("chmod 600"))
+        assertTrue(start.indexOf("init.svc.wpa_supplicant") in start.indexOf("svc wifi disable") until start.indexOf("wpa_supplicant -i wlan0"))
         // both scripts are valid shell (checked with sh -n where the test machine has it)
         if (java.io.File("/bin/sh").exists()) for (script in listOf(start, L.stopScript("192.168.0.77/24", true))) {
             val f = java.io.File.createTempFile("own", ".sh"); f.writeText(script)

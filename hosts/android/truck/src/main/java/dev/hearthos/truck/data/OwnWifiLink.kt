@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
  * an address on the adapter's subnet, and one routing rule sends only that subnet over wlan0. Everything else (music,
  * maps) stays on the cloud SIM. Proven on his stereo Dec 11 16:23 CT (ATZ "OBDII v1.5", ATRV 13.6 V with the SIM up).
  *
+ * The stereo's wpa_supplicant doesn't run as root, so its folder and config must be readable by it (a root-only
+ * config failed with Permission denied on his stereo, Dec 11 16:46).
+ *
  * Needs the stereo's root shell (through Shizuku). Every change is undone when the switch goes off, when Android's
  * Wi-Fi is turned on by anyone (ours steps aside first), and at app start if the switch is off; the two Android
  * values it changes (Wi-Fi on, Wi-Fi scanning) are kept in its folder and put back. A reboot clears the rest.
@@ -67,15 +70,16 @@ object OwnWifiLink {
         val conf = java.util.Base64.getEncoder().encodeToString(config(ssid, pass).toByteArray())
         val undo = stopScript(address, putWifiBack = true)
         return """
-            D=$DIR; mkdir -p ${'$'}D; chmod 700 ${'$'}D
+            D=$DIR; mkdir -p ${'$'}D; chmod 777 ${'$'}D
             [ -f ${'$'}D/wpa.pid ] && kill ${'$'}(cat ${'$'}D/wpa.pid) 2>/dev/null; rm -f ${'$'}D/wpa.pid
             [ -f ${'$'}D/wifi_on.old ] || settings get global wifi_on > ${'$'}D/wifi_on.old
             [ -f ${'$'}D/scan.old ] || settings get global wifi_scan_always_enabled > ${'$'}D/scan.old
             settings put global wifi_scan_always_enabled 1
             svc wifi disable
+            for i in 1 2 3 4 5 6 7 8 9 10; do [ "${'$'}(getprop init.svc.wpa_supplicant)" = running ] || break; sleep 1; done
             ok=0; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; ip link set wlan0 up 2>/dev/null && ip link show wlan0 | grep -q ',UP' && { ok=1; break; }; done
             if [ ${'$'}ok != 1 ]; then echo "RESULT fail the Wi-Fi chip didn't come up for Hearth Truck's own link"; ${undo.replace("echo RESULT stopped", "true")}; exit 0; fi
-            echo $conf | base64 -d > ${'$'}D/obd.conf; chmod 600 ${'$'}D/obd.conf
+            echo $conf | base64 -d > ${'$'}D/obd.conf; chmod 644 ${'$'}D/obd.conf
             setsid /vendor/bin/hw/wpa_supplicant -i wlan0 -D nl80211 -c ${'$'}D/obd.conf < /dev/null > /dev/null 2>&1 &
             echo ${'$'}! > ${'$'}D/wpa.pid
             sleep 2
