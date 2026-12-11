@@ -644,6 +644,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "sleep 20; echo \"$(date +%T) wifi_on=$(settings get global wifi_on) | $(cmd wifi status | grep -m1 -E 'connected to|not connected|Wifi is') | sim: $(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | tr '\\n' ' ')\"; ls /data/local/tmp/nt_safety_ran 2>&1"
+  },
+  {
+   "id": "net-d1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "settings get global wifi_on; ls /sys/class/net | tr '\\n' ' '; echo; ip link show wlan0; ip -4 addr show wlan0; echo '--svc'; getprop | grep -E 'init.svc.(wpa|vendor.wifi|wificond|vendor.wlan)|wlan.driver|ctrl.interface'; ls -l /vendor/bin/hw/wpa_supplicant /vendor/bin/wpa_cli; ls /vendor/etc/wifi /data/vendor/wifi /data/vendor/wifi/wpa 2>&1 | head -30; echo '--se'; getenforce; id -Z; echo '--rules'; ip rule | head -8; echo '--fw'; iptables -S OUTPUT 2>&1 | head; iptables -S INPUT 2>&1 | head"
   }
  ]
 }
