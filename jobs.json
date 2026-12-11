@@ -372,6 +372,30 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "logcat -d -v time -s BuickCanService:I CanbusRecDataService:I GMCanService:I GMCXPCan:I BuickCanParase:I | tail -400; echo '--carType'; logcat -d | grep -i -E 'cartype|Sys_CarType|canbus.*start|Service.*create' | tail -40"
+  },
+  {
+   "id": "nav-props1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "getprop | grep -i -E 'nav|systemui|statusbar|zxw|customer' | head -80; echo '--settings'; for t in global secure system; do echo \"== $t\"; settings list $t | grep -i -E 'nav|bar|policy_control|immersive|gesture|zxw' ; done"
+  },
+  {
+   "id": "nav-overlay1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "cmd overlay list | grep -i -E 'nav|gestur|bar|systemui|zxw' | head -60; echo '--home'; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME; pm query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | head -20"
+  },
+  {
+   "id": "nav-who1",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "for a in $(pm list packages -f | grep -i -E 'systemui|settings|zxw|szchoice|launcher|customer|factory' | sed 's/package://; s/=.*//'); do n=$(unzip -p \"$a\" 'classes*.dex' 2>/dev/null | grep -a -c -E 'show_navigationbar|navigation_bar_height|NavigationBarShow'); [ \"$n\" != 0 ] && echo \"$n $a\"; done; echo done"
+  },
+  {
+   "id": "nav-who2",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "a=$(pm path com.android.systemui | sed 's/package://'); unzip -p \"$a\" 'classes*.dex' 2>/dev/null | strings -n 6 | grep -i -E 'show_navigationbar|navigationbar|navi_bar|hide_nav|NAV_BAR|persist.sys.*nav' | sort -u | head -60"
   }
  ]
 }
