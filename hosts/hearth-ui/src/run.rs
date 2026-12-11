@@ -369,16 +369,30 @@ pub fn portable(word: &str, home: &str, shell: &str) -> String {
     w
 }
 
-/// Hearth Link's program (the Hearth Store's copy when there is one: `hearth-part run`).
+/// Hearth Link's program (the Hearth Store's copy when there is one). Asked with `hearth-part path`, never `hearth-part
+/// run`: `run` is for starting the service, and counts a quick non-zero exit as the update not starting. A command
+/// on another PC that simply failed (that PC asleep, a program that said no) marked Hearth Link's update as broken
+/// twice and put the built-in one back (the owner, Dec 10: "the hearth link update stopped working").
 fn link_cmd() -> Vec<String> {
     if let Ok(b) = std::env::var("HEARTH_LINK_BIN") {
         return vec![b];
     }
     let part = std::env::var("HEARTH_PART").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-part".into());
-    if std::path::Path::new(&part).exists() {
-        vec![part, "run".into(), "hearth-link".into(), "/usr/bin/hearth-link".into()]
-    } else {
-        vec!["/usr/bin/hearth-link".into()]
+    vec![link_program(&part, "/usr/bin/hearth-link")]
+}
+
+/// The Store's Hearth Link when hearth-part picks it, else the built-in one (whatever goes wrong asking).
+pub fn link_program(part: &str, builtin: &str) -> String {
+    if !std::path::Path::new(part).exists() {
+        return builtin.into();
+    }
+    let out = std::process::Command::new(part).args(["path", "hearth-link", builtin]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+    match out {
+        Ok(o) if o.status.success() => {
+            let p = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if !p.is_empty() && std::path::Path::new(&p).is_file() { p } else { builtin.into() }
+        }
+        _ => builtin.into(),
     }
 }
 
@@ -601,5 +615,28 @@ mod target_tests {
         set_target(None);
         changing("change Night light", || ());
         assert!(row_note("Night light").is_none(), "on this PC nothing is noted");
+    }
+}
+
+#[cfg(test)]
+mod link_program_tests {
+    /// The owner's Dec 10 bug: one-off Hearth Link commands went through `hearth-part run`, which marks the Store's
+    /// copy as broken when a command fails quickly. They must ask `hearth-part path` and run the program directly.
+    #[test]
+    fn one_off_commands_never_go_through_hearth_part_run() {
+        let src = include_str!("run.rs");
+        let body = src.split("fn link_cmd()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!body.contains("\"run\""), "link_cmd must not use hearth-part run");
+        let d = std::env::temp_dir().join(format!("hl-part-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let store = d.join("hearth-link");
+        std::fs::write(&store, "").unwrap();
+        let part = d.join("hearth-part");
+        std::fs::write(&part, format!("#!/bin/sh\n[ \"$1\" = path ] && echo {}\n", store.display())).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(super::link_program(part.to_str().unwrap(), "/usr/bin/hearth-link"), store.to_string_lossy());
+        assert_eq!(super::link_program("/nonexistent/hearth-part", "/usr/bin/hearth-link"), "/usr/bin/hearth-link");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
