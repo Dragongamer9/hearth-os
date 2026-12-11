@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 177,
+  "serial": 178,
   "apps": [
     {
       "id": "command-center",
@@ -1040,16 +1040,15 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.10",
+        "version": "1.18.11",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.10/hearth-link-1.18.10.tar.gz",
-        "sha256": "aeb9b4a290467b0eafaf260af92ab60b05ec6a13a626cf8dcc090a0ae71eb0f5",
-        "size": 10994996,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.11/hearth-link-1.18.11.tar.gz",
+        "sha256": "6eab64ce4dfd9392e21abb541cdc5b750c9adabbb8e12eb2efa16d886db431b4",
+        "size": 11391442,
         "notes": [
-          "Hearth Stream tries every encoder in turn, so a full graphics card falls back to H.264 instead of showing no picture",
-          "When the graphics card is nearly full, idle AI tools (ComfyUI, Ollama) are asked to let go of their memory first, and the error says the card is out of video memory",
-          "Low signal: streams down to 0.5 Mbps on a weak connection"
+          "Use my home internet: a PC of yours carries another device's internet (Hearth's own exit node)",
+          "Hearth makes the certificate: https for your server apps on their .hearth names"
         ]
       }
     },
