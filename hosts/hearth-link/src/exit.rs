@@ -311,6 +311,11 @@ struct Ex {
     restore_failed: u64,
 }
 
+fn offer_lock() -> &'static tokio::sync::Mutex<()> {
+    static L: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    L.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
 fn ex() -> &'static Mutex<Ex> {
     static S: OnceLock<Mutex<Ex>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(Ex { phase: "off", ..Ex::default() }))
@@ -516,7 +521,15 @@ impl Node {
         r
     }
 
+    /// One change of the offer at a time (the tick, the switch, Hearth Link stopping): a switch turned off while the
+    /// tick was still turning it on found nothing to take away yet, and the tick's "on" landed after it (CI, Dec 11:
+    /// B off, yet ip_forward 1 and its table still there).
     async fn exit_offer_set(&self, on: bool) -> Result<(), String> {
+        let _one = offer_lock().lock().await;
+        self.exit_offer_set_now(on).await
+    }
+
+    async fn exit_offer_set_now(&self, on: bool) -> Result<(), String> {
         let r = self.exit_helper(vec!["offer".into(), if on { "on" } else { "off" }.into()], 40).await;
         let mut e = crate::lock(ex());
         match &r {
@@ -584,14 +597,19 @@ impl Node {
         let running = crate::net::is_running();
         let now = crate::now_ms();
         // Offering: in place while it's wanted and the network runs; tried again each minute when it failed.
-        let (offer, tried) = {
-            let e = crate::lock(ex());
-            (e.offer, e.offer_tried)
-        };
-        if offer_want && running && !offer && now.saturating_sub(tried) > 60_000 {
-            let _ = self.exit_offer_set(true).await;
-        } else if offer && !(offer_want && running) {
-            let _ = self.exit_offer_set(false).await;
+        {
+            // Looked at again under the offer's lock: the switch may have changed it meanwhile.
+            let _one = offer_lock().lock().await;
+            let offer_want = { let c = crate::lock(&self.cfg); c.exit_offer && c.network } && offer_want;
+            let (offer, tried) = {
+                let e = crate::lock(ex());
+                (e.offer, e.offer_tried)
+            };
+            if offer_want && running && !offer && now.saturating_sub(tried) > 60_000 {
+                let _ = self.exit_offer_set_now(true).await;
+            } else if offer && !(offer_want && running) {
+                let _ = self.exit_offer_set_now(false).await;
+            }
         }
         // Using a PC.
         let mine = !use_want.is_empty() && crate::lock(&self.peers).is_mine(&use_want);
@@ -744,10 +762,11 @@ impl Node {
                 let on = a["on"].as_bool().ok_or("on: true or false")?;
                 if !on {
                     // Off is always remembered, then taken away (red flag 2: turning it off always works).
+                    let _one = offer_lock().lock().await;
                     self.exit_save(Some(false), None)?;
                     let was = crate::lock(ex()).offer || std::path::Path::new(&mark()).exists();
                     if was {
-                        if let Err(e) = self.exit_offer_set(false).await {
+                        if let Err(e) = self.exit_offer_set_now(false).await {
                             return Err(format!("It's off, but forwarding couldn't be taken away yet: {e}. Restarting this PC takes it away"));
                         }
                     }
@@ -760,8 +779,13 @@ impl Node {
                 if using {
                     return Err("This PC uses another PC's internet right now: stop that first, then it can share its own".into());
                 }
-                self.exit_offer_set(true).await.map_err(|e| format!("This PC's internet couldn't be shared: {e}"))?;
-                self.exit_save(Some(true), None)?;
+                let _one = offer_lock().lock().await;
+                self.exit_offer_set_now(true).await.map_err(|e| format!("This PC's internet couldn't be shared: {e}"))?;
+                if let Err(e) = self.exit_save(Some(true), None) {
+                    // Not remembered: not left on either.
+                    let _ = self.exit_offer_set_now(false).await;
+                    return Err(e);
+                }
                 Ok(self.exit_status())
             }
             "net.exit.use" => {
