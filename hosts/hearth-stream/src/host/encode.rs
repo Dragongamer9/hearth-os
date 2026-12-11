@@ -58,6 +58,8 @@ pub fn encoder_for(codec: &str, present: &dyn Fn(&str) -> bool) -> Option<Enc> {
 /// The pipeline's text: raw pictures in, the encoded stream out (byte-stream, one picture per buffer).
 pub fn video_desc(enc: &Enc, src_format: &str, sw: u32, sh: u32, w: u32, h: u32, fps: u32, flipped: bool, present: &dyn Fn(&str) -> bool) -> String {
     let flip = if flipped { "videoflip method=vertical-flip ! " } else { "" };
+    // 24-bit pixels (the NVIDIA desktop's BGR888) become 32-bit first: every encoder's upload takes those.
+    let widen = if matches!(src_format, "RGB" | "BGR") { "videoconvert n-threads=4 ! video/x-raw,format=BGRx ! " } else { "" };
     let convert = if present("videoconvertscale") { "videoconvertscale" } else { "videoconvert ! videoscale" };
     let prep = match enc.kind {
         Kind::Nvidia if present("cudaupload") && present("cudaconvertscale") => {
@@ -74,7 +76,7 @@ pub fn video_desc(enc: &Enc, src_format: &str, sw: u32, sh: u32, w: u32, h: u32,
     };
     format!(
         "appsrc name=src is-live=true format=time do-timestamp=true block=false max-buffers=2 leaky-type=downstream \
-         caps=\"video/x-raw,format={src_format},width={sw},height={sh},framerate={fps}/1\" ! {flip}{prep} ! {e} name=enc ! {parse} ! {caps} ! \
+         caps=\"video/x-raw,format={src_format},width={sw},height={sh},framerate={fps}/1\" ! {widen}{flip}{prep} ! {e} name=enc ! {parse} ! {caps} ! \
          appsink name=out sync=false max-buffers=8 drop=false",
         e = enc.element
     )
@@ -230,6 +232,8 @@ mod tests {
         assert!(d.contains("cudaupload ! cudaconvertscale"), "{d}");
         assert!(d.contains("nvh265enc name=enc ! h265parse config-interval=-1"), "{d}");
         assert!(d.contains("width=2560,height=1440,framerate=60/1"), "{d}");
+        let d24 = video_desc(&e, "RGB", 2560, 1440, 1920, 1080, 60, false, &nv);
+        assert!(d24.contains("format=RGB,width=2560") && d24.contains("videoconvert n-threads=4 ! video/x-raw,format=BGRx ! cudaupload"), "{d24}");
         let cpu = |n: &str| n == "x264enc";
         assert_eq!(codecs(&cpu), vec!["h264"]);
         let d = video_desc(&encoder_for("h264", &cpu).unwrap(), "BGRx", 1280, 800, 1280, 800, 30, true, &cpu);

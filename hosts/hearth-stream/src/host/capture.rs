@@ -128,15 +128,19 @@ pub struct Shape {
     pub flipped: bool,
 }
 
-/// wl_shm's pixel formats GStreamer can take as they are (little-endian: XRGB8888 is B, G, R, X in memory).
-pub fn gst_format(f: u32) -> Option<&'static str> {
+/// wl_shm's pixel formats GStreamer can take as they are, and bytes per pixel (little-endian: XRGB8888 is B, G, R, X
+/// in memory; the 24-bit ones too: BGR888 is R, G, B in memory). The owner's NVIDIA PC's desktop gives BGR888
+/// (0x34324742; Dec 11, "The screen's pixels are in a form Hearth Stream doesn't read yet").
+pub fn gst_format(f: u32) -> Option<(&'static str, usize)> {
     Some(match f {
-        0 => "BGRA",           // ARGB8888
-        1 => "BGRx",           // XRGB8888
-        0x34324241 => "RGBA",  // ABGR8888
-        0x34324258 => "RGBx",  // XBGR8888
-        0x34325241 => "BGRA",  // ARGB8888 (fourcc spelling)
-        0x34325258 => "BGRx",  // XRGB8888 (fourcc spelling)
+        0 => ("BGRA", 4),           // ARGB8888
+        1 => ("BGRx", 4),           // XRGB8888
+        0x34324241 => ("RGBA", 4),  // ABGR8888
+        0x34324258 => ("RGBx", 4),  // XBGR8888
+        0x34325241 => ("BGRA", 4),  // ARGB8888 (fourcc spelling)
+        0x34325258 => ("BGRx", 4),  // XRGB8888 (fourcc spelling)
+        0x34324742 => ("RGB", 3),   // BGR888
+        0x34324752 => ("BGR", 3),   // RGB888
         _ => return None,
     })
 }
@@ -210,7 +214,7 @@ impl Capture {
         }
         let f = &self.state.frame;
         let fmt = match f.format { Some(WEnum::Value(v)) => u32::from(v), Some(WEnum::Unknown(u)) => u, None => 0 };
-        let gfmt = gst_format(fmt).ok_or_else(|| format!("The screen's pixels are in a form Hearth Stream doesn't read yet ({fmt:#x})"))?;
+        let (gfmt, bpp) = gst_format(fmt).ok_or_else(|| format!("The screen's pixels are in a form Hearth Stream doesn't read yet ({fmt:#x})"))?;
         let key = (fmt, f.w, f.h, f.stride);
         if self.mapped.as_ref().map(|m| m.key != key).unwrap_or(true) {
             self.mapped = None;
@@ -227,13 +231,16 @@ impl Capture {
         }
         let (w, h, stride) = (key.1 as usize, key.2 as usize, key.3 as usize);
         let src = unsafe { std::slice::from_raw_parts(m.ptr, m.size) };
-        let row = w * 4;
-        let mut px = Vec::with_capacity(row * h);
-        if stride == row {
+        let row = w * bpp;
+        // GStreamer's rows are padded to 4 bytes (matters for 24-bit pixels at widths like 1366).
+        let out_row = (row + 3) & !3;
+        let mut px = Vec::with_capacity(out_row * h);
+        if stride == row && out_row == row {
             px.extend_from_slice(&src[..row * h]);
         } else {
             for y in 0..h {
                 px.extend_from_slice(&src[y * stride..y * stride + row]);
+                px.resize(px.len() + (out_row - row), 0);
             }
         }
         let flipped = self.state.frame.flags & 1 != 0;
@@ -301,8 +308,10 @@ mod tests {
 
     #[test]
     fn pixel_forms() {
-        assert_eq!(gst_format(1), Some("BGRx"));
-        assert_eq!(gst_format(0), Some("BGRA"));
+        assert_eq!(gst_format(1), Some(("BGRx", 4)));
+        assert_eq!(gst_format(0), Some(("BGRA", 4)));
+        assert_eq!(gst_format(0x34324742), Some(("RGB", 3)), "the owner's NVIDIA desktop");
+        assert_eq!(gst_format(0x34324752), Some(("BGR", 3)));
         assert_eq!(gst_format(0x30335258), None);
     }
 }
