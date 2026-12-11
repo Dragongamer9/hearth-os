@@ -43,7 +43,9 @@ pub struct S {
     pub dpi: i64,
     pub mode: String,
     pub source: String,
-    pub pages: Vec<(String, image::Handle)>,
+    /// The pages so far, in the helper's order: a page whose picture can't be read keeps its place (None), so Up and
+    /// Remove always name the page you see (bug hunt #116).
+    pub pages: Vec<(String, Option<image::Handle>)>,
     pub name: String,
     pub saved: String,
     pub open: &'static str,
@@ -77,7 +79,8 @@ pub enum M {
     Tested(Res),
     Look,
     Pdf(&'static str),
-    Options(Res),
+    /// A scanner's options, with the scanner they're for (a late answer for another one is dropped, bug hunt #119).
+    Options(String, Res),
     Pages(Res),
     Device(String),
     Dpi(i64),
@@ -141,6 +144,8 @@ pub fn open(_sh: &mut Shared, s: &mut S, page: &'static str, part: &str) -> Task
         "scan-pdf" => {
             s.scanners = None;
             s.saved.clear();
+            // The scanner from last time is found again (or not) before it can be used (bug hunt #120).
+            forget_scanner(s);
             if s.dpi == 0 {
                 s.dpi = 150;
             }
@@ -219,10 +224,40 @@ fn run_admin(s: &mut S, args: Vec<String>, label: &'static str, ok: String) -> T
     Task::perform(kit::admin(args), move |r| M::AdminDone(label, ok.clone(), r))
 }
 
+fn forget_scanner(s: &mut S) {
+    s.device.clear();
+    s.opts = None;
+    s.mode.clear();
+    s.source.clear();
+    if matches!(s.open, "scanner" | "dpi" | "mode" | "source") {
+        s.open = "";
+    }
+}
+
+/// The helper's pages, each in its own place: one whose picture can't be read is still that page (None).
+fn page_list(v: &Value, read: impl Fn(&str) -> Option<image::Handle>) -> Vec<(String, Option<image::Handle>)> {
+    kit::ar(v, "pages").iter().map(|p| { let path = kit::st(p, "path"); let h = read(&path); (path, h) }).collect()
+}
+
+/// What to say after a scan or a change of the pages: a feeder that stopped early (#118), a list put back (#117).
+fn pages_said(v: &Value) -> Option<(bool, String)> {
+    let inc = kit::st(v, "incomplete");
+    if !inc.is_empty() {
+        return Some((true, inc));
+    }
+    let note = kit::st(v, "note");
+    (!note.is_empty()).then_some((false, note))
+}
+
 fn got_pages(s: &mut S, r: &Res) {
     match r {
         Res::Ok(v) => {
-            s.pages = kit::ar(v, "pages").iter().filter_map(|p| { let path = kit::st(p, "path"); handle(&path).map(|h| (path, h)) }).collect();
+            s.pages = page_list(v, handle);
+            match pages_said(v) {
+                Some((true, t)) => s.say.bad(t),
+                Some((false, t)) => s.say.ok(t),
+                None => {}
+            }
         }
         Res::Err(e) => s.say.bad(e.clone()),
     }
@@ -322,11 +357,17 @@ pub fn update(sh: &mut Shared, s: &mut S, m: M) -> Task<M> {
                 }
             };
             if s.page == "scan-pdf" {
-                if let Some(first) = l.first() {
-                    let d = kit::st(first, "device");
-                    s.scanners = Some(l);
-                    return update(sh, s, M::Device(d));
+                // The scanner picked before stays picked if it's still there; else the first found; none: nothing to
+                // scan with (bug hunt #120).
+                let keep = l.iter().any(|x| !s.device.is_empty() && kit::st(x, "device") == s.device);
+                let next = if keep { Some(s.device.clone()) } else { l.first().map(|x| kit::st(x, "device")) };
+                s.scanners = Some(l);
+                match next {
+                    Some(d) if !keep || s.opts.is_none() => return update(sh, s, M::Device(d)),
+                    Some(_) => {}
+                    None => forget_scanner(s),
                 }
+                return Task::none();
             }
             let first = l.first().map(|x| kit::st(x, "device"));
             s.scanners = Some(l);
@@ -368,9 +409,10 @@ pub fn update(sh: &mut Shared, s: &mut S, m: M) -> Task<M> {
             s.opts = None;
             s.source.clear();
             s.mode.clear();
-            return Task::perform(kit::job(SC, vec!["options".into(), d], String::new()), M::Options);
+            return Task::perform(kit::job(SC, vec!["options".into(), d.clone()], String::new()), move |r| M::Options(d.clone(), r));
         }
-        M::Options(r) => match r {
+        M::Options(d, _) if d != s.device => {}
+        M::Options(_, r) => match r {
             Res::Ok(v) => {
                 let modes = kit::strs(&v, "modes");
                 let sources = kit::strs(&v, "sources");
@@ -401,7 +443,7 @@ pub fn update(sh: &mut Shared, s: &mut S, m: M) -> Task<M> {
             s.open = "";
         }
         M::Scan => {
-            if !s.what.is_empty() {
+            if !s.what.is_empty() || !can_scan(s) {
                 return Task::none();
             }
             s.say.clear();
@@ -451,6 +493,11 @@ pub fn update(sh: &mut Shared, s: &mut S, m: M) -> Task<M> {
         M::Wrote(o) => sh.result("Couldn't save that", &o),
     }
     Task::none()
+}
+
+/// A scan can start only with a scanner that was just found and its options read for it.
+fn can_scan(s: &S) -> bool {
+    !s.device.is_empty() && s.opts.is_some() && s.scanners.as_ref().map(|l| l.iter().any(|x| kit::st(x, "device") == s.device)).unwrap_or(false)
 }
 
 fn feeder(source: &str) -> bool {
@@ -683,7 +730,7 @@ fn pdf_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     }
     let n = s.pages.len();
     c = c.push(head(&p, if n == 0 { "Pages".to_string() } else { format!("{n} {} so far", if n == 1 { "page" } else { "pages" }) }));
-    if s.opts.is_some() {
+    if can_scan(s) {
         let fd = feeder(&s.source);
         c = c.push(press(&p, G::Plus, if s.what == "scan" { "Scanning…" } else if fd { "Scan every page in the feeder" } else if n > 0 { "Scan the next page" } else { "Scan a page" }, if fd { "All the paper in the feeder, one page after another" } else { "Put the page on the glass, then press. Repeat for each page" }, Some(M::Scan)));
     }
@@ -692,6 +739,10 @@ fn pdf_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
         for (ci, chunk) in s.pages.chunks(5).enumerate() {
             let mut r = Row::new().spacing(12.0);
             for (j, (_path, h)) in chunk.iter().enumerate() {
+                let pic: E<'a, M> = match h {
+                    Some(h) => container(image(h.clone()).width(Length::Fixed(130.0)).height(Length::Fixed(172.0))).center_x(Length::Fill).into(),
+                    None => container(t("This page's picture can't be shown. It's still in the PDF; remove it if it's wrong.", sz(12.0), p.muted)).padding(8.0).width(Length::Fixed(150.0)).height(Length::Fixed(172.0)).into(),
+                };
                 let i = ci * 5 + j;
                 let mut acts = Row::new().spacing(4.0).push(Space::new().width(Length::Fill));
                 if i > 0 {
@@ -699,7 +750,7 @@ fn pdf_view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
                 }
                 acts = acts.push(btn(&p, "Remove", Kind::Normal, false, Some(M::Drop(i))));
                 r = r.push(container(column![
-                    container(image(h.clone()).width(Length::Fixed(130.0)).height(Length::Fixed(172.0))).center_x(Length::Fill),
+                    pic,
                     tm(format!("Page {}", i + 1), sz(13.0), p.text),
                     acts,
                 ].spacing(6.0)).padding(10.0).width(Length::Fixed(170.0)).style(ui::boxed(p.panel2, 10.0, None)));
@@ -800,5 +851,43 @@ mod tests {
         assert!(!host_ok("a b") && !host_ok("-x"));
         assert_eq!(kind_of("usb://HP"), "USB");
         assert_eq!(kb(2048.0), "2 KB");
+    }
+
+    #[test]
+    fn a_page_that_cant_be_shown_keeps_its_place() {
+        // Bug hunt #116: the first page's picture couldn't be read, so the others were numbered from 0 and Remove on
+        // the last one removed the one before it.
+        let v = json!({"pages": [{"path": "/r/page-1.jpg"}, {"path": "/r/page-2.jpg"}, {"path": "/r/page-3.jpg"}]});
+        let l = page_list(&v, |p| if p.ends_with("page-1.jpg") { None } else { Some(image::Handle::from_bytes(vec![0u8])) });
+        assert_eq!(l.len(), 3);
+        assert!(l[0].1.is_none());
+        assert_eq!(l[2].0, "/r/page-3.jpg");
+    }
+
+    #[test]
+    fn a_stopped_feeder_and_a_list_put_back_are_said() {
+        // Bug hunt #118 and #117.
+        assert_eq!(pages_said(&json!({"pages": [], "incomplete": "2 pages scanned, then the scanner stopped"})).map(|x| x.0), Some(true));
+        assert_eq!(pages_said(&json!({"pages": [], "note": "put back"})), Some((false, "put back".to_string())));
+        assert_eq!(pages_said(&json!({"pages": []})), None);
+    }
+
+    #[test]
+    fn scanner_options_and_the_scanner_found() {
+        let mut s = S::default();
+        let mut sh = crate::shared::Shared::new();
+        // Bug hunt #119: a late answer for the scanner picked before is dropped.
+        s.device = "net:b".into();
+        let _ = update(&mut sh, &mut s, M::Options("usb:a".into(), Res::Ok(json!({"sources": ["ADF"], "modes": ["Gray"], "resolutions": [150]}))));
+        assert!(s.opts.is_none());
+        let _ = update(&mut sh, &mut s, M::Options("net:b".into(), Res::Ok(json!({"sources": ["Flatbed"], "modes": ["Color"], "resolutions": [300]}))));
+        assert_eq!(s.source, "Flatbed");
+        // Bug hunt #120: no scanner found this time, so nothing can be scanned with the one from before.
+        s.page = "scan-pdf";
+        s.scanners = Some(vec![json!({"device": "net:b"})]);
+        assert!(can_scan(&s));
+        let _ = update(&mut sh, &mut s, M::Scanners(Res::Ok(json!({"scanners": []}))));
+        assert!(!can_scan(&s));
+        assert!(s.device.is_empty() && s.opts.is_none());
     }
 }

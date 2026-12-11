@@ -7,7 +7,10 @@ page a JPEG in the PDF, its size from the resolution). Programs always run with 
   hearth-scan options DEVICE        JSON: {sources: [...], modes: [...], resolutions: [...], feeder}
   hearth-scan page DEVICE DPI MODE SOURCE     one page (SOURCE "" = the scanner's own choice)
   hearth-scan feeder DEVICE DPI MODE SOURCE   every page in the feeder
-  hearth-scan pages                 JSON: {pages: [{file, dpi}]}
+  hearth-scan pages                 JSON: {pages: [{file, dpi, path}], note?}: note when the list had to be put back
+                                    from the scanned images (pages.json couldn't be read)
+                                    page and feeder answer the same; feeder adds incomplete when the scanner stopped
+                                    with a fault (the pages that came are kept)
   hearth-scan remove N | up N | clear
   hearth-scan save NAME             JSON: {file}: ~/Documents/NAME.pdf (never over a file that's there)
 Output: one JSON line; failures print "error: ..." and exit 1.
@@ -83,22 +86,91 @@ def options(device):
     return parse_options(out)
 
 
-def pages():
+SCAN_RE = re.compile(r'^(page-(\d+)|feed-(\d+)-(\d+))\.jpg$')     # what page and feeder name the pictures
+FILE_RE = re.compile(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$')
+
+
+def _read_list(path):
+    with open(path) as f:
+        ps = json.load(f)
+    if not isinstance(ps, list):
+        raise ValueError('not a list')
+    return [p for p in ps if isinstance(p, dict) and isinstance(p.get('file'), str) and FILE_RE.match(p['file'])]
+
+
+def _order(name):
+    m = SCAN_RE.match(name)
+    return (int(m.group(2) or m.group(3)), int(m.group(4) or 0)) if m else (0, 0)
+
+
+def recover(base):
+    """The pages when pages.json couldn't be read: its .bak's list, then every page scanned since (the images are
+    still here) in the order they were scanned, each at the resolution of the page before it. The unreadable file is
+    kept as pages.json.damaged. Raises Fail when the folder itself can't be read."""
     try:
-        with open(LIST) as f:
-            ps = json.load(f)
+        names = os.listdir(RUN)
+    except OSError as e:
+        raise Fail("the pages scanned so far couldn't be read (%s)" % (e.strerror or e))
+    listed = {p['file'] for p in base}
+    out = [p for p in base if p['file'] in names]
+    dpi = int(out[-1].get('dpi') or 150) if out else 150
+    for n in sorted((n for n in names if SCAN_RE.match(n) and n not in listed), key=_order):
+        if jpeg_size(os.path.join(RUN, n)):
+            out.append({'file': n, 'dpi': dpi})
+    return out
+
+
+NOTE = ''
+
+
+def pages():
+    """The pages so far. No list yet: none (or the images already here). A list that can't be read is never taken as
+    "none" (the next scan would write only itself and the earlier pages would be gone, bug hunt #117): they're put
+    back from its .bak and the images, and NOTE says so."""
+    global NOTE
+    damaged = False
+    if os.path.exists(LIST):
+        try:
+            return [p for p in _read_list(LIST) if os.path.isfile(os.path.join(RUN, p['file']))]
+        except (OSError, ValueError):
+            damaged = True
+    if not os.path.isdir(RUN):
+        return []
+    try:
+        base = _read_list(LIST + '.bak')
     except (OSError, ValueError):
-        ps = []
-    return [p for p in ps if isinstance(p, dict) and os.path.isfile(os.path.join(RUN, p.get('file', '')))]
+        base = []
+    ps = recover(base)
+    if damaged:
+        try:
+            os.replace(LIST, LIST + '.damaged')
+        except OSError:
+            pass
+        NOTE = "The list of pages couldn't be read, so it was put back from the pages scanned: check their order."
+    return ps
 
 
-def save_list(ps):
+def shown(ps, **more):
+    r = {'pages': [dict(p, path=os.path.join(RUN, p['file'])) for p in ps]}
+    if NOTE:
+        r['note'] = NOTE
+    r.update(more)
+    return r
+
+
+def save_list(ps, **more):
+    """Writes the list (atomically, the one before kept as .bak) and answers it."""
     os.makedirs(RUN, mode=0o700, exist_ok=True)
     tmp = LIST + '.tmp'
     with open(tmp, 'w') as f:
         json.dump(ps, f)
+    if os.path.exists(LIST):
+        try:
+            shutil.copyfile(LIST, LIST + '.bak')
+        except OSError:
+            pass
     os.replace(tmp, LIST)
-    return {'pages': [dict(p, path=os.path.join(RUN, p['file'])) for p in ps]}
+    return shown(ps, **more)
 
 
 def scan_args(device, dpi, mode, source):
@@ -115,30 +187,68 @@ def page(device, dpi, mode, source):
     check(device, dpi, mode, source)
     os.makedirs(RUN, mode=0o700, exist_ok=True)
     name = 'page-%d.jpg' % int(time.time() * 1000)
+    before = pages()
     code, out, err = run(scan_args(device, dpi, mode, source) + ['-o', os.path.join(RUN, name)])
     if code != 0 or not os.path.isfile(os.path.join(RUN, name)) or not jpeg_size(os.path.join(RUN, name)):
+        try:
+            os.remove(os.path.join(RUN, name))
+        except OSError:
+            pass
         raise Fail("the scanner didn't scan: " + ((err or out).strip().splitlines() or ['no answer'])[-1][:160])
-    return save_list(pages() + [{'file': name, 'dpi': int(dpi)}])
+    return save_list(before + [{'file': name, 'dpi': int(dpi)}])
 
 
 def feeder(device, dpi, mode, source):
     need()
     check(device, dpi, mode, source)
     os.makedirs(RUN, mode=0o700, exist_ok=True)
+    before = pages()
     stamp = int(time.time() * 1000)
     code, out, err = run(scan_args(device, dpi, mode, source) + ['--batch=' + os.path.join(RUN, 'feed-%d-%%03d.jpg' % stamp)], timeout=1800)
-    got = sorted(n for n in os.listdir(RUN) if n.startswith('feed-%d-' % stamp) and jpeg_size(os.path.join(RUN, n)))
+    mine = [n for n in os.listdir(RUN) if n.startswith('feed-%d-' % stamp)]
+    got = sorted(n for n in mine if jpeg_size(os.path.join(RUN, n)))
+    for n in set(mine) - set(got):          # a sheet the jam cut short
+        try:
+            os.remove(os.path.join(RUN, n))
+        except OSError:
+            pass
+    said = ((err or out).strip().splitlines() or [''])[-1][:160]
     if not got:
-        raise Fail('no pages came: is there paper in the feeder? ' + ((err or out).strip().splitlines() or [''])[-1][:120])
-    return save_list(pages() + [{'file': n, 'dpi': int(dpi)} for n in got])
+        raise Fail('no pages came: is there paper in the feeder? ' + said)
+    # The pages that came are kept; when the scanner stopped with a fault (a jam), it's said (bug hunt #118).
+    more = {}
+    why = feeder_fault(code, err or out)
+    if why:
+        more['incomplete'] = '%d %s scanned, then the scanner stopped: %s. The pages that scanned are kept: clear the paper and scan the rest.' % (
+            len(got), 'page' if len(got) == 1 else 'pages', why)
+    return save_list(before + [{'file': n, 'dpi': int(dpi)} for n in got], **more)
+
+
+def feeder_fault(code, text):
+    """Why a feeder batch ended early, or '' when it simply ran out of paper (scanimage ends a batch with 0 then, and
+    some drivers say "out of documents")."""
+    if code == 0:
+        return ''
+    lines = [l.strip() for l in (text or '').splitlines() if l.strip()]
+    last = lines[-1] if lines else ''
+    if re.search(r'out of documents|no more documents|document feeder out|feeder (is )?empty', last, re.I):
+        return ''
+    if code == 127 and not last:
+        return 'scanimage stopped'
+    m = re.sub(r'^scanimage:\s*', '', last)
+    return m[:160] or 'it reported a fault (code %d)' % code
 
 
 def change(what, n=None):
     ps = pages()
     if what == 'clear':
-        for p in ps:
+        try:
+            names = os.listdir(RUN)
+        except OSError:
+            names = []
+        for n in set([p['file'] for p in ps] + [n for n in names if SCAN_RE.match(n)]):
             try:
-                os.remove(os.path.join(RUN, p['file']))
+                os.remove(os.path.join(RUN, n))
             except OSError:
                 pass
         return save_list([])
@@ -250,7 +360,8 @@ def main(argv):
         elif argv[:1] in (['page'], ['feeder']) and len(argv) == 5:
             r = (page if argv[0] == 'page' else feeder)(*argv[1:])
         elif argv[:1] == ['pages']:
-            r = {'pages': [dict(p, path=os.path.join(RUN, p['file'])) for p in pages()]}
+            ps = pages()
+            r = save_list(ps) if NOTE else shown(ps)
         elif argv[:1] == ['clear']:
             r = change('clear')
         elif argv[:1] and argv[0] in ('remove', 'up') and len(argv) == 2:

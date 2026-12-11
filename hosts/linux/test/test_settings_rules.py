@@ -219,5 +219,82 @@ class Speakers(unittest.TestCase):
         self.assertEqual(len(re.findall(r'page\.playing = (?:modelData|c)\.id', self.src)), 0)
 
 
+class ScanPages(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.s = load(SHELL / 'hearth-scan', 'hearth_scan_rules')
+        self.s.RUN = os.path.join(self.home, 'hearth-scan')
+        self.s.LIST = os.path.join(self.s.RUN, 'pages.json')
+        os.makedirs(self.s.RUN)
+        self.jpg = (FIX / 'scan-page-1.jpg').read_bytes()
+
+    def put(self, name, data=None):
+        with open(os.path.join(self.s.RUN, name), 'wb') as f:
+            f.write(self.jpg if data is None else data)
+
+    def test_117_a_list_that_cant_be_read_keeps_the_pages(self):
+        for n in ('page-1000.jpg', 'page-2000.jpg'):
+            self.put(n)
+        self.s.save_list([{'file': 'page-1000.jpg', 'dpi': 300}])
+        self.s.save_list([{'file': 'page-1000.jpg', 'dpi': 300}, {'file': 'page-2000.jpg', 'dpi': 300}])   # the first is the .bak
+        with open(self.s.LIST, 'w') as f:
+            f.write('{"half a list')                     # damaged
+        self.put('page-3000.jpg')
+        scanned = os.path.join(self.s.RUN, 'page-9000.jpg')
+
+        def fake_run(cmd, timeout=300):
+            with open(scanned, 'wb') as f:
+                f.write(self.jpg)
+            return 0, '', ''
+        with mock.patch.object(self.s, 'need'), mock.patch.object(self.s, 'run', side_effect=fake_run), \
+                mock.patch.object(self.s.time, 'time', return_value=9.0):
+            r = self.s.page('dev', '300', '', '')
+        self.assertEqual([p['file'] for p in r['pages']], ['page-1000.jpg', 'page-2000.jpg', 'page-3000.jpg', 'page-9000.jpg'])
+        self.assertTrue(all(p['dpi'] == 300 for p in r['pages']))
+        self.assertIn("couldn't be read", r['note'])
+        self.assertTrue(os.path.exists(self.s.LIST + '.damaged'))
+        self.s.NOTE = ''
+        self.assertEqual(len(self.s.pages()), 4)        # the new list is whole again
+
+    def test_116_remove_takes_the_page_shown(self):
+        # A page whose picture can't be read keeps its place in the helper's list (Settings keeps it too, bt_print.rs).
+        self.put('page-1.jpg', b'not a picture')
+        self.put('page-2.jpg')
+        self.put('page-3.jpg')
+        self.s.save_list([{'file': 'page-%d.jpg' % i, 'dpi': 150} for i in (1, 2, 3)])
+        self.assertEqual(len(self.s.pages()), 3)
+        r = self.s.change('remove', '2')
+        self.assertEqual([p['file'] for p in r['pages']], ['page-1.jpg', 'page-2.jpg'])
+
+    def test_118_a_jam_keeps_the_pages_and_says_so(self):
+        def jam(cmd, timeout=300):
+            pat = [a for a in cmd if a.startswith('--batch=')][0][8:]
+            with open(pat % 1, 'wb') as f:
+                f.write(self.jpg)
+            with open(pat % 2, 'wb') as f:
+                f.write(self.jpg[:40])                  # cut short by the jam
+            return 7, '', 'scanimage: sane_read: Document feeder jammed\n'
+        with mock.patch.object(self.s, 'need'), mock.patch.object(self.s, 'run', side_effect=jam):
+            r = self.s.feeder('dev', '150', '', 'ADF')
+        self.assertEqual(len(r['pages']), 1)
+        self.assertIn('Document feeder jammed', r['incomplete'])
+        self.assertIn('The pages that scanned are kept', r['incomplete'])
+        self.assertEqual(len([n for n in os.listdir(self.s.RUN) if n.startswith('feed-')]), 1)   # the cut one is gone
+        self.assertEqual(self.s.feeder_fault(0, ''), '')
+        self.assertEqual(self.s.feeder_fault(7, 'scanimage: sane_start: Document feeder out of documents'), '')
+
+    def test_118_the_pages_say_it(self):
+        src = code('SetScanPdf.qml')
+        self.assertIn('if (r.incomplete) say(r.incomplete, true);', src)
+        self.assertIn('else if (r.note) say(r.note, false);', src)
+
+    def test_119_120_only_the_scanner_picked_and_found(self):
+        src = code('SetScanPdf.qml')
+        self.assertIn('if (page.device !== d) return;', src)
+        self.assertIn('readonly property bool canScan: !!opts && device !== "" && !!scanners && scanners.some(s => s.device === device)', src)
+        self.assertIn('visible: page.canScan', src)
+
+
 if __name__ == '__main__':
     unittest.main()

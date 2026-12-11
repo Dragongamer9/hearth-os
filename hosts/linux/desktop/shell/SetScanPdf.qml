@@ -23,22 +23,31 @@ SetPage {
     function say(t, bad) { message = t; messageBad = !!bad; }
     SetJob { id: find; helper: "hearth-printq" }
     SetJob { id: job; helper: "hearth-scan" }
-    function got(r) { pages = r.pages || []; stamp++; }
+    // After a scan or a change: the pages, and what to say about them: a feeder that stopped with a fault keeps the
+    // pages that came and says why the rest are missing (bug hunt #118); a list that had to be put back says so (#117).
+    function got(r) {
+        pages = r.pages || []; stamp++;
+        if (r.incomplete) say(r.incomplete, true);
+        else if (r.note) say(r.note, false);
+    }
     function pick(d) {
         device = d; opts = null; source = ""; mode = "";
         job.run(["options", d], r => {
+            if (page.device !== d) return;      // a late answer for the scanner picked before (bug hunt #119)
             page.opts = r;
             page.mode = r.modes.indexOf("Color") >= 0 ? "Color" : (r.modes[0] || "");
             page.source = r.sources.find(s => /flatbed/i.test(s)) || (r.sources[0] || "");
             if (r.resolutions.indexOf(page.dpi) < 0) page.dpi = r.resolutions.indexOf(300) >= 0 ? 300 : r.resolutions[0];
-        }, e => page.say(e, true));
+        }, e => { if (page.device === d) page.say(e, true); });
     }
     Component.onCompleted: {
-        job.run(["pages"], r => page.got(r));
-        find.run(["scanners"], r => { page.scanners = r.scanners || []; if (page.scanners.length) page.pick(page.scanners[0].device); },
-                 e => { page.scanners = []; page.say(e, true); });
+        job.run(["pages"], r => page.got(r), e => page.say(e, true));
+        find.run(["scanners"], r => { page.scanners = r.scanners || []; if (page.scanners.length) page.pick(page.scanners[0].device); else page.device = ""; },
+                 e => { page.scanners = []; page.device = ""; page.opts = null; page.say(e, true); });
     }
     readonly property bool feederPicked: /adf|feeder|duplex/i.test(source)
+    // Scanning needs a scanner that was just found and its options read for it (bug hunt #120).
+    readonly property bool canScan: !!opts && device !== "" && !!scanners && scanners.some(s => s.device === device)
 
     SetCardGroup {
         title: page.scanners === null ? "Looking for scanners…" : page.scanners.length ? "Scanner" : "No scanners found"
@@ -78,11 +87,11 @@ SetPage {
     SetCardGroup {
         title: page.pages.length ? page.pages.length + (page.pages.length === 1 ? " page" : " pages") + " so far" : "Pages"
         SetRow {
-            visible: !!page.opts
+            visible: page.canScan
             icon: "plus"; chevron: false
             title: job.what === "scan" ? "Scanning…" : page.feederPicked ? "Scan every page in the feeder" : page.pages.length ? "Scan the next page" : "Scan a page"
             sub: page.feederPicked ? "All the paper in the feeder, one page after another" : "Put the page on the glass, then press. Repeat for each page"
-            onActivated: if (!job.busy) { page.say(""); page.saved = "";
+            onActivated: if (!job.busy && page.canScan) { page.say(""); page.saved = "";
                 job.run([page.feederPicked ? "feeder" : "page", page.device, String(page.dpi), page.mode, page.source], r => page.got(r), e => page.say(e, true), "", "scan"); }
         }
         Flow {
@@ -105,8 +114,8 @@ SetPage {
                     Row {
                         anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 8 }
                         spacing: 4
-                        SetButton { visible: th.index > 0; icon: "chevu"; text: ""; ghost: true; onActivated: job.run(["up", String(th.index)], r => page.got(r)) }
-                        SetButton { icon: "trash"; text: ""; ghost: true; onActivated: job.run(["remove", String(th.index)], r => page.got(r)) }
+                        SetButton { visible: th.index > 0; icon: "chevu"; text: ""; ghost: true; onActivated: job.run(["up", String(th.index)], r => page.got(r), e => page.say(e, true)) }
+                        SetButton { icon: "trash"; text: ""; ghost: true; onActivated: job.run(["remove", String(th.index)], r => page.got(r), e => page.say(e, true)) }
                     }
                 }
             }
@@ -129,7 +138,7 @@ SetPage {
         SetRow {
             visible: page.pages.length > 0
             icon: "close"; danger: true; chevron: false; title: "Start again"; sub: "Clears the pages here (a saved PDF stays)"
-            onActivated: job.run(["clear"], r => { page.got(r); page.saved = ""; })
+            onActivated: job.run(["clear"], r => { page.got(r); page.saved = ""; }, e => page.say(e, true))
         }
     }
     Text {
