@@ -99,3 +99,18 @@ fun Icon(name: String, color: Color, size: Dp = 44.dp, stroke: Float = 1.9f, mod
         }
     }
 }
+
+/**
+ * A main screen drawn at its mockup size (w × h units) and fitted into the room the chosen bar leaves (smaller, and
+ * centered, when the bar takes more room than the board was drawn for), so a board works with every bar.
+ */
+@Composable
+fun BoardFit(w: Int, h: Int, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        val k = minOf(constraints.maxWidth / (w * d.density), constraints.maxHeight / (h * d.density), 1f).coerceAtLeast(0.3f)
+        CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale)) {
+            androidx.compose.foundation.layout.Box(Modifier.size(w.dp, h.dp)) { content() }
+        }
+    }
+}

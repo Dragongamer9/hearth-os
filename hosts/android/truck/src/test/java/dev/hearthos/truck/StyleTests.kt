@@ -10,12 +10,13 @@ import dev.hearthos.truck.data.SettingsStore
 import dev.hearthos.truck.data.Sun
 import dev.hearthos.truck.data.TruckSettings
 import dev.hearthos.truck.data.argbToHsv
-import dev.hearthos.truck.data.cardOrder
 import dev.hearthos.truck.data.hexOf
 import dev.hearthos.truck.data.hsvToArgb
 import dev.hearthos.truck.data.lit
 import dev.hearthos.truck.data.parseHex
 import dev.hearthos.truck.data.tempWords
+import dev.hearthos.truck.ui.boards.left
+import dev.hearthos.truck.ui.boards.parts
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,13 +33,13 @@ class StyleTest {
     @Test fun layoutBarAndColorsAreRememberedAcrossRestarts() {
         val d = dir()
         val a = SettingsStore(d)
-        assertTrue(a.change { copy(layout = "cockpit", bar = "pill", colors = "preset:rail", hideStereoBars = false, cardOrder = "music,maps") })
+        assertTrue(a.change { copy(layout = "cockpit", bar = "pill", colors = "preset:rail", hideStereoBars = false, cardOrder = "music:half,maps:wide") })
         val b = SettingsStore(d) // a restart: read from the file again
         assertEquals("cockpit", b.value.value.layout)
         assertEquals("pill", b.value.value.bar)
         assertEquals("preset:rail", b.value.value.colors)
         assertFalse(b.value.value.hideStereoBars)
-        assertEquals("music,maps", b.value.value.cardOrder)
+        assertEquals("music:half,maps:wide", b.value.value.cardOrder)
     }
 
     @Test fun newSettingsStartAsTheNewLookWithTheStereoBarsHidden() {
@@ -166,9 +167,19 @@ class StyleTest {
         assertEquals("--", tempWords(null))
     }
 
-    @Test fun cardsKeepTheirOrder() {
-        assertEquals(listOf("music", "maps", "speed", "truck", "readings", "warnings", "tiles", "switches"), cardOrder("music,maps,nonsense,music"))
-        assertEquals(dev.hearthos.truck.data.CARD_IDS, cardOrder(""))
+    @Test fun cardsKeepTheirOrderAndSize() {
+        val d = dev.hearthos.truck.data.parseCards("")
+        assertEquals(listOf("maps", "speed", "music", "truck", "engine", "fuel", "warnings", "pc"), d.map { it.id })
+        assertEquals("wide", d[0].size)
+        val mine = dev.hearthos.truck.data.parseCards("music:wide:tall,nonsense:half,maps:huge,music:third,clock:third")
+        assertEquals(listOf(dev.hearthos.truck.data.CardSpot("music", "wide", true), dev.hearthos.truck.data.CardSpot("maps", "half"), dev.hearthos.truck.data.CardSpot("clock", "third")), mine)
+        assertEquals("music:wide:tall,maps:half,clock:third", dev.hearthos.truck.data.encodeCards(mine))
+        // packed in rows of six sixths, as the mockup: wide | half half | half half | third third third
+        assertEquals(listOf(1, 2, 2, 3), dev.hearthos.truck.data.cardRows(d).map { it.size })
+        // saved and read back
+        val dir = dir()
+        assertTrue(SettingsStore(dir).change { copy(cardOrder = dev.hearthos.truck.data.encodeCards(mine)) })
+        assertEquals(mine, dev.hearthos.truck.data.parseCards(SettingsStore(dir).value.value.cardOrder))
     }
 
     @Test fun darkerAtNightKnowsWhenTheSunIsDown() {
@@ -179,5 +190,54 @@ class StyleTest {
         // without a GPS fix: 7 pm to 7 am
         assertTrue(Sun.isNight(null, 0L, 22))
         assertFalse(Sun.isNight(null, 0L, 13))
+    }
+}
+
+/** Stage 2 of the new look: the next turn, the music card's times. */
+class BoardsTest {
+    @Test fun theNextTurnSplitsIntoDistanceAndRoad() {
+        val a = dev.hearthos.truck.data.NextTurn("0.4 mi", "Turn right onto US-287 N", "Google Maps")
+        assertEquals("0.4 mi" to "Turn right onto US-287 N", a.parts())
+        assertFalse(a.left())
+        val b = dev.hearthos.truck.data.NextTurn("Turn left onto Main St", "0.2 mi · 6:12 PM", "Waze")
+        assertEquals("0.2 mi" to "Turn left onto Main St", b.parts())
+        assertTrue(b.left())
+    }
+
+    @Test fun musicTimes() {
+        assertEquals("1:41", dev.hearthos.truck.data.mmss(101_000))
+        assertEquals("0:00", dev.hearthos.truck.data.mmss(-5))
+        val n = dev.hearthos.truck.data.NowPlaying("p", "Spotify", "Long Way Home", "The Open Road Band", null, true, 100_000, 242_000, 1_000, 1f)
+        assertEquals(103_000L, n.position(4_000))
+        assertEquals(100_000L, n.copy(playing = false).position(4_000))
+        assertEquals(242_000L, n.position(1_000_000))
+    }
+}
+
+/** The owner's truck model: what's open and what's lit, sent to it as JSON. */
+class TruckModelTest {
+    @Test fun lampsAndOpenPartsAreSentFromTheRealReadings() {
+        val r = dev.hearthos.truck.data.Readings(lowBeams = true, turnSignal = "left", tailgateOpen = true, doors = mapOf(dev.hearthos.truck.data.Door.FrontLeft to true))
+        val j = JSONObject(dev.hearthos.truck.ui.pages.openState(r, "#F2F2EE"))
+        assertTrue(j.getBoolean("low"))
+        assertEquals("left", j.getString("signal"))
+        assertTrue(j.getBoolean("fl"))
+        assertFalse(j.getBoolean("fr"))
+        assertTrue(j.getBoolean("tail"))
+        assertFalse(j.getBoolean("brake")) // no brake reading yet: never lit as a guess
+        assertEquals("#F2F2EE", j.getString("paint"))
+        // nothing read: everything off
+        val none = JSONObject(dev.hearthos.truck.ui.pages.openState(dev.hearthos.truck.data.Readings()))
+        assertFalse(none.getBoolean("low")); assertEquals("", none.getString("signal")); assertFalse(none.has("paint"))
+    }
+
+    @Test fun theModelIsTheOwnersAndHasEveryLamp() {
+        val glb = java.io.File("src/main/assets/truck/truck.glb")
+        assertTrue("truck.glb is in the app's assets", glb.isFile)
+        val b = glb.readBytes()
+        val len = java.nio.ByteBuffer.wrap(b, 12, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+        val names = JSONObject(String(b, 20, len)).getJSONArray("materials").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
+        for (m in listOf("paint", "glass", "trim", "headlight_left", "headlight_right", "taillight_left", "taillight_right", "turn_signal_front_left", "turn_signal_front_right", "turn_signal_rear_left", "turn_signal_rear_right", "brake_light"))
+            assertTrue("material $m", m in names)
     }
 }

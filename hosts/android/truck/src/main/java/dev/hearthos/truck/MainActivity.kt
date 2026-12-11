@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         val start = intent.getStringExtra("screen")?.let { s -> Page.entries.firstOrNull { it.name.equals(s, true) } }
         val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false))
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
+        if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnMusic = intent.getStringExtra("card") == "music"
         dev.hearthos.truck.data.StereoVolume.start(this)
         // Hide the stereo's own two bottom bars (its Android navigation bar) while this is in front, when that's on.
         lifecycleScope.launch { app.settings.value.collect { applyBars(it.hideStereoBars) } }
@@ -178,6 +179,8 @@ private fun NewPage(app: TruckApp, page: Page, go: (Page) -> Unit, ctl: dev.hear
         Page.Quick -> dev.hearthos.truck.ui.pages.QuickPage(app, go, ctl)
         Page.Style -> dev.hearthos.truck.ui.pages.StylePage(app, go)
         Page.Apps -> dev.hearthos.truck.ui.pages.AppsPage(go)
+        Page.Truck -> dev.hearthos.truck.ui.boards.TruckNewPage(app, go)
+        Page.Trip -> dev.hearthos.truck.ui.boards.TripNewPage(app, go)
         else -> {}
     }
 }
@@ -197,7 +200,7 @@ private fun OldPage(app: TruckApp, page: Page, go: (Page) -> Unit, back: () -> U
                     Text(page.title(settings), color = look.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(page.subtitle(settings), color = look.muted, fontSize = 12.sp)
                 }
-                if (page in listOf(Page.Gauges, Page.Truck, Page.Codes, Page.Trip, Page.Maps, Page.Towing)) {
+                if (page in listOf(Page.Gauges, Page.Truck3D, Page.Codes, Page.TripLog, Page.Maps, Page.Towing)) {
                     val src = readings.from.values.firstOrNull()
                     Chip(if (src != null) "● Truck data: ${src.words}" else "● No truck data yet", if (src != null) look.good else look.warn)
                     Spacer(Modifier.width(10.dp))
@@ -207,9 +210,9 @@ private fun OldPage(app: TruckApp, page: Page, go: (Page) -> Unit, back: () -> U
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when (page) {
                     Page.Gauges -> GaugesPage(app, go)
-                    Page.Truck -> TruckPage(app, go)
+                    Page.Truck3D -> TruckPage(app, go)
                     Page.Codes -> CodesPage(app, go)
-                    Page.Trip -> TripPage(app, go)
+                    Page.TripLog -> TripPage(app, go)
                     Page.Settings -> SettingsPage(app, go)
                     Page.FindData -> FindDataPage(app, go)
                     Page.FirstStart -> FirstStartPage(app, go)

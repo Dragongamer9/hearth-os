@@ -157,6 +157,13 @@ class TripMeter {
         return done.takeIf { it.miles > 0.1 }
     }
 
+    /** Reset trip (Trip & fuel): the trip so far is given back to be kept (when it went anywhere) and a new one starts. */
+    fun restart(): Trip? {
+        val done = current()
+        reset()
+        return done.takeIf { it.miles > 0.1 }
+    }
+
     private fun reset() {
         miles = 0.0; gallons = 0.0; start = 0; last = 0; path.clear()
     }

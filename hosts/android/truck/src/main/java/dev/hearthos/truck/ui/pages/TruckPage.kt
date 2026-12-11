@@ -43,14 +43,15 @@ import dev.hearthos.truck.ui.Pair2
 import dev.hearthos.truck.ui.Pill
 import kotlin.math.roundToInt
 
-/** What's open, as the 3D truck wants it. */
-fun openState(r: Readings): String =
-    """{"fl":${r.doors[Door.FrontLeft] == true},"fr":${r.doors[Door.FrontRight] == true},"rl":${r.doors[Door.RearLeft] == true},"rr":${r.doors[Door.RearRight] == true},"tail":${r.tailgateOpen == true},"hood":${r.hoodOpen == true}}"""
+/** What's open and what's lit, as the 3D truck wants it (the owner's model: lamps lit from the truck's real data). */
+fun openState(r: Readings, paint: String? = null): String =
+    """{"fl":${r.doors[Door.FrontLeft] == true},"fr":${r.doors[Door.FrontRight] == true},"rl":${r.doors[Door.RearLeft] == true},"rr":${r.doors[Door.RearRight] == true},"tail":${r.tailgateOpen == true},"hood":${r.hoodOpen == true},""" +
+        """"low":${r.lowBeams == true},"brake":false,"signal":"${r.turnSignal.orEmpty()}"""" + (paint?.let { ""","paint":"$it"""" } ?: "") + "}"
 
 /** The 3D truck (assets/truck/truck.html, three.js): painted the person's colour, doors swinging as they open. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Modifier) {
+fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Modifier, view: String = "front3q") {
     val context = LocalContext.current
     val loader = remember { WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build() }
     val view = remember {
@@ -61,11 +62,11 @@ fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Mod
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             }
-            val q = "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=front3q&w=900&h=520&dpr=1"
+            val q = "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=$view&w=900&h=520&dpr=1"
             loadUrl("https://appassets.androidplatform.net/assets/truck/truck.html?$q")
         }
     }
-    val state = openState(r)
+    val state = openState(r, paint)
     LaunchedEffect(state) { view.evaluateJavascript("window.setTruck && window.setTruck($state)", null) }
     AndroidView({ view }, modifier)
 }

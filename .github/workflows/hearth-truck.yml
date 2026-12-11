@@ -141,6 +141,8 @@ jobs:
           cp truck/build/outputs/apk/release/truck-release.apk out/hearth-truck.apk
           cp truck/build/outputs/apk/debug/truck-debug.apk out/hearth-truck-debug.apk
           unzip -l out/hearth-truck.apk | grep -q 'assets/truck/three/three.module.js' || { echo "::error title=APK::three.js isn't in the APK (the 3D truck would be blank)"; exit 1; }
+          unzip -l out/hearth-truck.apk | grep -q 'assets/truck/truck.glb' || { echo "::error title=APK::the owner's truck model (truck.glb) isn't in the APK"; exit 1; }
+          unzip -l out/hearth-truck.apk | grep -q 'assets/truck/three/addons/loaders/GLTFLoader.js' || { echo "::error title=APK::three's glTF loader isn't in the APK (the truck model couldn't load)"; exit 1; }
           for abi in arm64-v8a armeabi-v7a; do
             unzip -l out/hearth-truck.apk | grep -q "lib/$abi/libmoonlight-core.so" || { echo "::error title=APK::Moonlight's core for $abi isn't in the APK (the Laptop page couldn't stream)"; exit 1; }
           done

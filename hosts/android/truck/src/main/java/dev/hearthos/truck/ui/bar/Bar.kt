@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -207,15 +208,52 @@ fun OneBar(ctl: BarCtl) {
 }
 
 /**
- * Lays the page out with the chosen bar: along the bottom for most, up the right edge for Side, floating for Pill.
- * Every bar style ends up here, so a page never has to know which one is in use.
+ * Lays the page out with the chosen bar: along the bottom (One, Knobs, Slim), with the raised Home over the page's
+ * edge (Curved), up the right edge (Side), or floating with its climate tab (Pill), and each bar's climate panel over
+ * the page when it's open. Every bar style ends up here, so a page never has to know which one is in use.
  */
 @Composable
 fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.remember(style) { mutableStateOf(false) }
+    var knob by androidx.compose.runtime.remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val night = dev.hearthos.truck.ui.LocalStyle.current.layout == dev.hearthos.truck.data.Layout.Night
+    val dim = Modifier.alpha(if (night) 0.85f else 1f)
     when (style) {
-        else -> Column(Modifier.fillMaxSize()) {
+        BarStyle.One -> Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            OneBar(ctl)
+            // Night keeps the bar, dimmed
+            Box(dim) { OneBar(ctl) }
+        }
+        BarStyle.Curved -> Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(bottom = 140.dp)) { content() }
+            if (open) CurvedFan(ctl) { open = false }
+            Box(Modifier.align(Alignment.BottomCenter).then(dim)) { CurvedBar(ctl, open) { open = it } }
+        }
+        BarStyle.Side -> Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxSize()) {
+                content()
+                if (open) SidePanel(ctl, Modifier.align(Alignment.TopEnd).padding(top = 400.dp, end = 20.dp).width(850.dp)) { open = false }
+            }
+            Box(dim) { SideBar(ctl, sideNav(), open) { open = it } }
+        }
+        BarStyle.Knobs -> Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                Box(dim) { KnobsBar(ctl) { which, steps -> knob = steps?.let { which to it } } }
+            }
+            knob?.let { (which, steps) -> KnobPopup(which, steps, if (which == "Driver") ctl.driver else ctl.passenger, which == "Driver") }
+        }
+        BarStyle.Pill -> Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                Spacer(Modifier.height(245.dp))
+            }
+            if (open) PillSheet(ctl, Modifier.align(Alignment.BottomCenter).padding(bottom = 260.dp).width(1080.dp)) { open = false }
+            Box(Modifier.align(Alignment.BottomCenter).then(dim)) { PillBar(ctl, open) { open = it } }
+        }
+        BarStyle.Slim -> Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Box(dim) { SlimBar(ctl) }
         }
     }
 }
@@ -258,6 +296,11 @@ fun NoteBanner(n: Note, close: () -> Unit) {
 @Composable
 fun BarOnly(style: BarStyle, ctl: BarCtl) {
     when (style) {
-        else -> OneBar(ctl)
+        BarStyle.One -> OneBar(ctl)
+        BarStyle.Curved -> CurvedBar(ctl, false) {}
+        BarStyle.Side -> Box(Modifier.fillMaxHeight()) { SideBar(ctl, true, false) {} }
+        BarStyle.Knobs -> KnobsBar(ctl) { _, _ -> }
+        BarStyle.Pill -> PillBar(ctl, false) {}
+        BarStyle.Slim -> SlimBar(ctl)
     }
 }

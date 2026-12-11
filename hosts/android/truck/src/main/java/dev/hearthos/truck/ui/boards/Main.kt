@@ -25,6 +25,16 @@ fun MainBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
     val style = LocalStyle.current
     val r by TruckData.readings.collectAsState()
     when (style.layout) {
+        dev.hearthos.truck.data.Layout.Drive -> DriveBoard(app, go)
+        dev.hearthos.truck.data.Layout.MapFirst -> MapFirstBoard(app, go)
+        dev.hearthos.truck.data.Layout.Cockpit -> CockpitBoard(app, go)
+        dev.hearthos.truck.data.Layout.Night -> NightBoard(app, go)
+        dev.hearthos.truck.data.Layout.Cards -> CardsBoard(app, go)
+        dev.hearthos.truck.data.Layout.Orbit -> OrbitBoard(app, go)
+        dev.hearthos.truck.data.Layout.Rail -> RailBoard(app, go, ctl)
+        dev.hearthos.truck.data.Layout.Lanes -> LanesBoard(app, go)
+        dev.hearthos.truck.data.Layout.Outrun -> OutrunBoard(app, go)
+        dev.hearthos.truck.data.Layout.Rugged -> RuggedBoard(app, go)
         else -> Column(Modifier.fillMaxSize()) {
             TopStrip(r, { go(Page.Quick) })
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {

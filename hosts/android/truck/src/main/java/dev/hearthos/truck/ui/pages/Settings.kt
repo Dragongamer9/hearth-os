@@ -58,7 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 
 /** The pages from before the new look that no tile opens, listed in Settings › More. */
-val MORE_PAGES = listOf(Page.Gauges, Page.Maps)
+val MORE_PAGES = listOf(Page.Gauges, Page.Maps, Page.Truck3D, Page.TripLog)
 
 /** Paint colours GM offered on the 2020 2500 HD (the owner's is Summit White). */
 val PAINTS = listOf(

@@ -32,17 +32,32 @@ adb shell wm size reset
 # The new look (docs/mockups/hearth-truck-new-look), at the head unit's own size (1200 × 1920) so each picture lies
 # beside its mockup; example readings (debug build only) so the numbers match the mockups' too.
 adb shell wm size 1200x1920
+# Android shows "Viewing full screen" once when an app first hides the bars; it isn't the app's page, so CI says it's seen
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 nl() { # name page [extra am args...]
   local name="$1" page="$2"; shift 2
   adb shell am force-stop $pkg
   adb shell am start -W -n $pkg/dev.hearthos.truck.MainActivity --es screen "$page" --ez nodim true "$@" >/dev/null
-  sleep 5
+  sleep "${WAIT:-5}"
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
   sleep 1
   adb exec-out screencap -p > "$out/new-$name.png"
   echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
 }
-nl main-drive Main --ez demo true --es layout drive
+WAIT=14 nl main-drive Main --ez demo true --es layout drive
+nl main-drive-music Main --ez demo true --es layout drive --es card music
+nl main-map-first Main --ez demo true --es layout map
+WAIT=14 nl main-cockpit Main --ez demo true --es layout cockpit
+nl main-night Main --ez demo true --es layout night
+nl main-drive-waiting Main --es layout drive
+for lay in cards orbit rail lanes outrun rugged; do nl main-$lay Main --ez demo true --es layout $lay; done
+WAIT=14 nl your-truck Truck --ez demo true
+WAIT=14 nl truck-3d Truck3D --ez demo true
+nl trip-fuel Trip --ez demo true
+# each bar on the Drive screen (and the Orbit layout with Drive's one bar: any layout takes any bar)
+for bar in curved side knobs pill slim; do nl bar-$bar Main --ez demo true --es layout drive --es bar $bar; done
+nl orbit-with-one-bar Main --ez demo true --es layout orbit --es bar one
+nl drive-in-rail-colors Main --ez demo true --es layout drive --es colors preset:rail
 nl climate Climate --ez demo true
 nl climate-waiting Climate
 nl quick Quick --ez demo true

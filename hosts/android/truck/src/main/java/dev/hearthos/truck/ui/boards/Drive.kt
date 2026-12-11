@@ -1,0 +1,191 @@
+package dev.hearthos.truck.ui.boards
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.TruckSettings
+import dev.hearthos.truck.ui.Icon
+import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.Page
+import dev.hearthos.truck.ui.mix
+import kotlinx.coroutines.launch
+
+/** A big reading: its name over the number and unit ("Coolant", "196 °F"). */
+@Composable
+fun Reading(name: String, value: String, unit: String, size: TextUnit = 58.sp, modifier: Modifier = Modifier) {
+    val l = LocalLook.current
+    Column(modifier) {
+        Lab(name)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Big(value, size)
+            Text(unit, color = l.soft, fontSize = 24.sp, modifier = Modifier.padding(start = 6.dp, bottom = (size.value * 0.16f).dp))
+        }
+    }
+}
+
+/** A thin bar filled to a share (fuel), in the look's light. */
+@Composable
+fun FillBar(share: Float?, height: Dp = 14.dp, modifier: Modifier = Modifier, color: Brush? = null) {
+    val l = LocalLook.current
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(l.soft.copy(alpha = 0.18f))) {
+        if (share != null) Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(height / 2)).background(color ?: Brush.horizontalGradient(listOf(l.fx?.glow ?: l.accent, l.accent))))
+    }
+}
+
+/** The warnings strip: All clear (or how many need you) and each item with its icon, good in green. */
+@Composable
+fun WarnStrip(b: Board, modifier: Modifier, icons: Boolean = true, size: TextUnit = 22.sp, gap: Dp = 28.dp) {
+    val l = LocalLook.current
+    GlassPanel(modifier, radius = 26.dp) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Text(when (b.clear) { true -> "All clear"; false -> "${b.warnings.size + (b.codes?.size ?: 0)} to see"; null -> "Not read yet" }, color = when (b.clear) { true -> l.good; false -> l.warn; null -> l.soft }, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+            b.items.forEach { w ->
+                val c = when (w.ok) { true -> l.good; false -> l.warn; null -> l.soft }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (icons) Icon(w.icon, c, 44.dp)
+                    Text(w.text, color = c, fontSize = size, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** A one-tap tile (board 1): icon, name, the line under it; lit when it's live (a PC that's on). */
+@Composable
+fun TileCard(t: TileItem, modifier: Modifier, okSub: Boolean = false) {
+    val l = LocalLook.current
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier.clip(shape).background(l.fx?.glass ?: l.panel).border(if (t.hot) 1.5.dp else 1.dp, if (t.hot) l.accent.copy(alpha = 0.55f) else (l.fx?.edge ?: l.line), shape)
+            .clickable(onClick = t.go).padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(t.icon, l.accent, 44.dp)
+        Spacer(Modifier.height(2.dp))
+        Text(t.title, color = l.text, fontSize = 25.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (t.hot) { Text("● ", color = l.good, fontSize = 21.sp) }
+            Text(t.sub, color = if (okSub) l.good else l.soft, fontSize = 21.sp, maxLines = 1)
+        }
+    }
+}
+
+/** The three quick switches in a row (board 1). */
+@Composable
+fun SwitchRow(app: TruckApp, s: TruckSettings, modifier: Modifier) {
+    val l = LocalLook.current
+    GlassPanel(modifier, radius = 26.dp) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            switches(app, s).forEach { (icon, name, sw) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon(icon, if (sw.first && icon == "hide") l.accent else l.soft, 44.dp)
+                    Text(name, color = l.text, fontSize = 22.sp)
+                    BigSwitch(sw.first) { v -> sw.second(v) }
+                }
+            }
+        }
+    }
+}
+
+/** The page dots under the top card (Maps · Music); tap one to go there. */
+@Composable
+fun Dots(count: Int, on: Int, modifier: Modifier, pick: (Int) -> Unit) {
+    val l = LocalLook.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { k ->
+            Box(Modifier.padding(vertical = 10.dp).size(if (k == on) 34.dp else 10.dp, 10.dp).clip(RoundedCornerShape(5.dp)).background(if (k == on) l.accent else l.muted).clickable { pick(k) })
+        }
+    }
+}
+
+/**
+ * Board 1's top card: live Maps, swiped (or a dot tapped) to Music. On the map, sideways drags pan the map, so the
+ * card only swipes from Music back to Maps; the dots work both ways.
+ */
+@Composable
+fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
+    val l = LocalLook.current
+    val pager = rememberPagerState(initialPage = if (startOnMusic) 1 else 0) { 2 }
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(34.dp)
+    Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage == 1) { p ->
+            if (p == 0) MapsCard(app, Modifier.fillMaxSize()) else MusicCard(Modifier.fillMaxSize())
+        }
+    }
+    Dots(2, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
+}
+
+/** CI's pictures of board 1b open the top card on Music (debug builds, --es card music). */
+var startOnMusic = false
+
+/** Board 1: Drive, the new main screen. */
+@Composable
+fun DriveBoard(app: TruckApp, go: (Page) -> Unit) {
+    dev.hearthos.truck.ui.BoardFit(1200, 1738) {
+    val l = LocalLook.current
+    val b = rememberBoard(app, go)
+    val r = b.r
+    Box(Modifier.fillMaxSize()) {
+        TopStrip(r, { go(Page.Quick) })
+        TopCard(app, Modifier.at(20, 100, 1160, 650), Modifier.offset(0.dp, 756.dp).fillMaxWidth().height(30.dp))
+        // speed, the truck, the engine
+        GlassPanel(Modifier.at(20, 796, 1160, 390), radius = 30.dp) {
+            Box(Modifier.fillMaxSize()) {
+                SpeedRing(r, 380.dp, Modifier.offset(10.dp, 5.dp))
+                TruckTopLive(app, r, Modifier.at(410, 15, 210, 360))
+                Column(Modifier.offset(650.dp, 26.dp).width(480.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Row {
+                        Reading("Coolant", n(r.coolantF), "°F", modifier = Modifier.weight(1f))
+                        Reading("Transmission", n(r.transF), "°F", modifier = Modifier.weight(1f))
+                    }
+                    Row {
+                        Reading("Oil pressure", n(r.oilPsi), "psi", modifier = Modifier.weight(1f))
+                        Reading("Battery", r.batteryV?.let { "%.1f".format(it) } ?: "--", "V", modifier = Modifier.weight(1f))
+                    }
+                    Column {
+                        Lab("Fuel · " + (b.rangeMi?.let { "%,d mi left".format(it) } ?: "-- mi left"))
+                        FillBar(r.fuelPct?.let { (it / 100).toFloat() }, modifier = Modifier.padding(top = 12.dp))
+                        Row(verticalAlignment = Alignment.Bottom) { Big(n(r.fuelPct), 40.sp); Text(" %", color = l.soft, fontSize = 24.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+                    }
+                }
+            }
+        }
+        WarnStrip(b, Modifier.at(20, 1202, 1160, 96))
+        b.tiles.forEachIndexed { k, t ->
+            TileCard(t, Modifier.at(20 + (k % 4) * 294, 1314 + (k / 4) * 176, 278, 160), okSub = t.icon == "codes" && b.codes?.isEmpty() == true)
+        }
+        SwitchRow(app, b.s, Modifier.at(20, 1666, 1160, 72))
+    }
+}
+}
+

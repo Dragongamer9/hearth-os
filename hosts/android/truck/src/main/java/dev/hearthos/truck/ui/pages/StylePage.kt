@@ -106,13 +106,15 @@ fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Un
 @Composable
 fun MiniBar(width: Dp, bar: BarStyle, look: Look, onPick: () -> Unit) {
     val d = LocalDensity.current
-    val k = width.value / 1200f
     val r by TruckData.readings.collectAsState()
     val vol by dev.hearthos.truck.data.StereoVolume.now.collectAsState()
-    val tall = if (bar == BarStyle.Side) 1920 else 300
-    Box(Modifier.size(width, width * (tall / 1200f)).clip(RoundedCornerShape(12.dp)).clipToBounds()) {
+    val side = bar == BarStyle.Side
+    val dw = if (side) 140 else 1200
+    val dh = if (side) 1920 else 300
+    val k = width.value / dw
+    Box(Modifier.size(width, width * (dh.toFloat() / dw)).clip(RoundedCornerShape(12.dp)).clipToBounds()) {
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, 1f), LocalPreview provides true, LocalLook provides look) {
-            Box(Modifier.requiredSize(1200.dp, tall.dp).then(if (look.fx != null) Modifier.futureBackground(look.fx) else Modifier.background(look.bg)), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.requiredSize(dw.dp, dh.dp).then(if (look.fx != null) Modifier.futureBackground(look.fx) else Modifier.background(look.bg)), contentAlignment = Alignment.BottomCenter) {
                 BarOnly(bar, previewCtl(r.climate, vol))
             }
         }
@@ -174,7 +176,7 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                         val on = if (b == null) auto else !auto && s.bar == b.id
                         val pick = { set { copy(bar = b?.id ?: "auto") } }
                         Column(Modifier.width(530.dp).clip(RoundedCornerShape(24.dp)).border(if (on) 4.dp else 1.dp, if (on) l.accent else (l.fx?.edge ?: l.line), RoundedCornerShape(24.dp)).clickable(onClick = pick).padding(20.dp)) {
-                            if (shown == BarStyle.Side) Row { MiniBar(120.dp, shown, l, pick); Spacer(Modifier.width(16.dp)); BarWords(b, shown, on) }
+                            if (shown == BarStyle.Side) Row { MiniBar(28.dp, shown, l, pick); Spacer(Modifier.width(16.dp)); BarWords(b, shown, on) }
                             else { MiniBar(490.dp, shown, l, pick); Spacer(Modifier.height(12.dp)); BarWords(b, shown, on) }
                         }
                     }

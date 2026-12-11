@@ -8,15 +8,15 @@ package dev.hearthos.truck.data
  */
 enum class Layout(val id: String, val label: String, val about: String, /** its own colors (a look id) */ val palette: String, /** its own bar */ val bar: String, /** built yet (the menu only offers built ones) */ val built: Boolean = true) {
     Drive("drive", "Drive (classic)", "Live Maps or Music on top, speed, the truck, readings, warnings, tiles", "aurora", "one"),
-    MapFirst("map", "Map first", "The map takes two thirds, a slim gauge strip, tiles in a drawer", "aurora", "one", built = false),
-    Cockpit("cockpit", "Cockpit", "The truck on the road, a big speed ring, Maps and Music as small cards", "carbon", "one", built = false),
-    Cards("cards", "Cards", "Cards you arrange yourself", "daylight", "one", built = false),
-    Night("night", "Night", "Next turn, huge speed, only warnings", "hud", "one", built = false),
-    Orbit("orbit", "Orbit", "A round watch face with everything around it", "orbit", "curved", built = false),
-    Rail("rail", "Rail", "Side rails, graphite and lime", "rail", "side", built = false),
-    Lanes("lanes", "Lanes", "Bands like a magazine page, on paper", "lanes", "knobs", built = false),
-    Outrun("outrun", "Outrun", "80s synth on a glowing screen", "outrun", "pill", built = false),
-    Rugged("rugged", "Rugged", "A brushed-metal panel with needles", "rugged", "slim", built = false);
+    MapFirst("map", "Map first", "The map takes two thirds, a slim gauge strip, tiles in a drawer", "aurora", "one"),
+    Cockpit("cockpit", "Cockpit", "The truck on the road, a big speed ring, Maps and Music as small cards", "carbon", "one"),
+    Cards("cards", "Cards", "Cards you arrange yourself", "daylight", "one"),
+    Night("night", "Night", "Next turn, huge speed, only warnings", "hud", "one"),
+    Orbit("orbit", "Orbit", "A round watch face with everything around it", "orbit", "curved"),
+    Rail("rail", "Rail", "Side rails, graphite and lime", "rail", "side"),
+    Lanes("lanes", "Lanes", "Bands like a magazine page, on paper", "lanes", "knobs"),
+    Outrun("outrun", "Outrun", "80s synth on a glowing screen", "outrun", "pill"),
+    Rugged("rugged", "Rugged", "A brushed-metal panel with needles", "rugged", "slim");
 
     companion object {
         fun of(id: String?): Layout = entries.firstOrNull { it.id == id } ?: Drive
@@ -26,11 +26,11 @@ enum class Layout(val id: String, val label: String, val about: String, /** its 
 /** The bar along the bottom (the stereo's button bar and climate bar folded into one). */
 enum class BarStyle(val id: String, val label: String, val about: String, val built: Boolean = true) {
     One("one", "One bar", "Home, Back, Apps, the climate and volume in one bar"),
-    Curved("curved", "Curved", "Icons curving up around a big Home; the climate fans out", built = false),
-    Side("side", "Side", "The climate stands up the right edge", built = false),
-    Knobs("knobs", "Knobs", "Temperature knobs at each end", built = false),
-    Pill("pill", "Pill", "A floating pill with a climate tab you swipe up", built = false),
-    Slim("slim", "Slim", "Slim while driving, big when touched", built = false);
+    Curved("curved", "Curved", "Icons curving up around a big Home; the climate fans out"),
+    Side("side", "Side", "The climate stands up the right edge"),
+    Knobs("knobs", "Knobs", "Temperature knobs at each end"),
+    Pill("pill", "Pill", "A floating pill with a climate tab you swipe up"),
+    Slim("slim", "Slim", "Slim while driving, big when touched");
 
     companion object {
         /** "auto" (or anything unknown) is the layout's own bar. */
@@ -122,11 +122,39 @@ fun argbToHsv(argb: Int): FloatArray {
     return floatArrayOf(h, if (max == 0f) 0f else d / max, max)
 }
 
-/** The Cards layout's cards, in the order you arranged them (Edit layout). */
-val CARD_IDS = listOf("maps", "music", "speed", "truck", "readings", "warnings", "tiles", "switches")
+/** One card on the Cards layout: which card, how wide (a third, half or the whole width), and whether it's tall. */
+data class CardSpot(val id: String, val size: String = "half", val tall: Boolean = false) {
+    /** Its width in sixths of the screen. */
+    val units: Int get() = when (size) { "third" -> 2; "wide" -> 6; else -> 3 }
+    fun encode(): String = "$id:$size" + if (tall) ":tall" else ""
+}
 
-/** A saved card order ("maps,music,speed") with any card it doesn't name added at the end, unknown ones dropped. */
-fun cardOrder(saved: String): List<String> {
-    val named = saved.split(",").map { it.trim() }.filter { it in CARD_IDS }.distinct()
-    return named + CARD_IDS.filter { it !in named }
+/** Every card the Cards layout can hold (Add a card), in the mockup's order. */
+val CARD_IDS = listOf("maps", "speed", "music", "truck", "engine", "fuel", "warnings", "pc", "trip", "codes", "towing", "laptop", "claude", "switches", "climate", "tires", "battery", "clock", "upkeep")
+
+/** The cards as the mockup lays them out (and Reset puts them back). */
+const val DEFAULT_CARDS = "maps:wide,speed:half,music:half,truck:half,engine:half,fuel:third,warnings:third,pc:third"
+
+/** A saved card layout ("maps:wide,speed:half,…"; "" the usual one): unknown cards and repeats dropped, a bad size is half. */
+fun parseCards(saved: String): List<CardSpot> {
+    val src = saved.ifBlank { DEFAULT_CARDS }
+    return src.split(",").mapNotNull { part ->
+        val bits = part.trim().split(":")
+        val id = bits[0]
+        if (id !in CARD_IDS) null
+        else CardSpot(id, bits.getOrNull(1)?.takeIf { it in listOf("third", "half", "wide") } ?: "half", bits.getOrNull(2) == "tall")
+    }.distinctBy { it.id }
+}
+
+fun encodeCards(list: List<CardSpot>): String = list.joinToString(",") { it.encode() }
+
+/** The cards packed into rows of six sixths, in order (a card that doesn't fit starts the next row). */
+fun cardRows(list: List<CardSpot>): List<List<CardSpot>> {
+    val rows = mutableListOf<MutableList<CardSpot>>()
+    var used = 6
+    for (c in list) {
+        if (used + c.units > 6) { rows += mutableListOf<CardSpot>(); used = 0 }
+        rows.last() += c; used += c.units
+    }
+    return rows
 }

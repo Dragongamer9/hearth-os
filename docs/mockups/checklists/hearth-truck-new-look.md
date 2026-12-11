@@ -65,78 +65,100 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] Screenshot and Split screen only while Shizuku is running (Apps) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "only while Shizuku is running"
 
 ## Board 1: Drive (the first new-look board)
-- [ ] The top: turn signals at each end, time and date, CAN box + OBD, outside temperature, Quick
-- [ ] Live Google Maps card on top (Shizuku virtual display: touch, pan and search it), Search here and the rest are Maps' own
-- [ ] Full screen and Maps ▾ (Waze, or Apple Maps through CarPlay)
-- [ ] Without Shizuku: the reason, and Maps opened beside Hearth Truck (split screen) instead
-- [ ] The dots: swipe the top card to Music
-- [ ] Speed on its ring, mph, gear · rpm
-- [ ] The truck from above with tire pressures at the corners
-- [ ] Coolant, Transmission, Oil pressure, Battery, Fuel with miles left and its bar
-- [ ] The warnings strip: All clear, No codes, Doors shut, Tires OK, Oil life, Lights on
-- [ ] Eight one-tap tiles: Play a PC, Trouble codes, Your truck, Trip & fuel, Towing, Laptop & Xbox, Talk to Claude, Quick settings
-- [ ] Three quick switches: Stereo's bars hidden, Darker at night, Say warnings
+- [x] The top: turn signals at each end, time and date, CAN box + OBD, outside temperature, Quick — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Common.kt: "if (signals) SignalArrow(true, sig == \"left\" || sig == \"hazards\", l.good)"
+- [x] Live Google Maps card on top: a virtual display of its own through a Shizuku user service, touched there (Search here and the rest are Maps' own) — hosts/android/truck/src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt: "dm.createVirtualDisplay(\"Hearth Truck Maps\", w, h, dpi, surface, basic)"
+- [x] Touches on the card go to that display (injectInputEvent with its display id) — hosts/android/truck/src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt: "ev.javaClass.getMethod(\"setDisplayId\", Int::class.javaPrimitiveType).invoke(ev, id)"
+- [x] Maps started on it (setLaunchDisplayId through am start --display) — hosts/android/truck/src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt: "\"am\", \"start\", \"--display\", id.toString()"
+- [x] Full screen and Maps ▾ (Google Maps, Waze, Apple Maps through CarPlay) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "val MAPS_CHOICES = listOf(MapsApps.GOOGLE to \"Google Maps\", MapsApps.WAZE to \"Waze\", MapsApps.CARPLAY to \"Apple Maps (CarPlay)\")"
+- [x] Without Shizuku: the reason, and Maps opened beside Hearth Truck (split screen) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "ChipButton(\"Open beside (split screen)\", prime = true)"
+- [x] The dots: swipe the top card to Music (or tap a dot) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "fun Dots(count: Int, on: Int"
+- [x] Speed on its ring (0–120 mph), RPM on the outer ring, mph, gear · rpm — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun SpeedRing(r: Readings, size: Dp"
+- [x] The truck from above with tire pressures at the corners (lit by pressure), doors lit when open — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun TruckAbove(r: Readings"
+- [x] Coolant, Transmission, Oil pressure, Battery, Fuel with miles left and its bar — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "Lab(\"Fuel · \" + (b.rangeMi?.let { \"%,d mi left\".format(it) } ?: \"-- mi left\"))"
+- [x] The warnings strip: All clear, No codes, Doors shut, Tires OK, Oil life, Lights on — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "fun WarnStrip(b: Board"
+- [x] Eight one-tap tiles: Play a PC, Trouble codes, Your truck, Trip & fuel, Towing, Laptop & Xbox, Talk to Claude, Quick settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "TileItem(\"gear\", \"Quick settings\", \"Quick settings\", \"Look, bars, night…\", false)"
+- [x] Play a PC is one tap: the PC that's on plays straight away — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "if (on.size == 1) HearthLink.play("
+- [x] Three quick switches: Stereo's bars hidden, Darker at night, Say warnings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "Triple(\"speak\", \"Say warnings\""
 
 ## Board 1b: Drive, swiped to Music
-- [ ] Now playing from any player (its art, the app · playing, title, artist)
-- [ ] The progress line with the time and length
-- [ ] Previous, play/pause, next
-- [ ] Open (the player) and Other player ▾
-- [ ] Without notification access: the button to allow it
+- [x] Now playing from any player: its art, the app · playing, title, artist (MediaSessionManager through the notification listener) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Music.kt: "msm.getActiveSessions(comp(ctx))"
+- [x] The progress line with the time and length — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "Lab(if (n != null) mmss(pos) else \"--:--\""
+- [x] Previous, play/pause, next — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "MediaIcon(if (n?.playing == true) \"pause\" else \"play\", Color(0xFF0A0E2C), 56.dp)"
+- [x] Open (the player) and Other player ▾ — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "ChipButton(\"Other player ▾\")"
+- [x] Without notification access: the button to allow it — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "ChipButton(\"Allow it\", prime = true) { openNotificationAccess(ctx) }"
+- [x] Any player that shows "now playing" — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "Lab(\"Any player that shows \\\"now playing\\\"\", 22.sp)"
 
 ## Board A: Map first
-- [ ] The map two thirds of the screen, the next turn over it, Maps ▾, full screen, Music
-- [ ] The slim gauge strip: speed · gear, RPM, Coolant, Trans, Oil, Fuel
-- [ ] The drawer: the warnings line, Swipe up for more, the eight tiles
+- [x] The map two thirds of the screen, the next turn card over it, Maps ▾, ⤢, ♪ Music — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "MapButton(if (music) \"Map\" else \"♪ Music\")"
+- [x] The slim gauge strip: speed · gear, RPM, Coolant, Trans, Oil, Fuel — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "StripValue(\"Fuel\", r.fuelPct"
+- [x] The drawer: the warnings line, Swipe up for more, the eight tiles, the quick switches under them — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "Lab(if (open) \"Swipe down to close\" else \"Swipe up for more\")"
 
 ## Board B: Cockpit
-- [ ] The truck on the road (like the stereo's Sports mode) under the big speed ring, mph · gear · rpm
-- [ ] Coolant and Trans with bars at the left, Oil and Fuel (miles left) at the right
-- [ ] Maps and Music as small cards
-- [ ] The warnings line, the eight tiles, the three switches as words
+- [x] The truck on the road in its own paint (like the stereo's Sports mode) under the big speed ring, mph · gear · rpm — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "// the truck, from behind (translate 600, 630)"
+- [x] Coolant and Trans with bars at the left, Oil and Fuel (miles left) at the right — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "SideGauge(\"Fuel\", r.fuelPct"
+- [x] Maps and Music as small cards — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "fun SmallMusic(modifier: Modifier)"
+- [x] The warnings line, the eight tiles, the three switches as words — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "Text(if (sw.first) \"On\" else \"Off\""
 
 ## Board C: Cards you arrange
-- [ ] Cards in your own order, Edit layout (move, hide, the handles)
+- [x] Cards in your own order and sizes, saved and remembered — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Style.kt: "const val DEFAULT_CARDS = \"maps:wide,speed:half,music:half,truck:half,engine:half,fuel:third,warnings:third,pc:third\""
+- [x] Editing your layout: Reset and Done (saved when Done is tapped) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "Lab(\"Editing your layout\", 25.sp"
+- [x] Hold a card to move it, Drop here on another card's place — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "detectDragGesturesAfterLongPress("
+- [x] − takes a card off; the corner (⋮⋮) makes it wider, narrower or tall — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "if (kotlin.math.abs(dy) > 60) next = next.copy(tall = dy > 0)"
+- [x] Add a card: Trip & fuel, Trouble codes, Towing, Laptop & Xbox, Talk to Claude, Quick switches, Outside & climate, Tires, Battery, Clock, Upkeep — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "Text(\"＋ Add a card\""
 
 ## Board D: Night
-- [ ] The next turn (arrow, distance, road), huge speed, MPH · gear, the RPM line
-- [ ] Only warnings (a warning card when one is on); nothing else until something needs you; tap for the full screen
+- [x] The next turn (arrow, distance, road), huge speed, MPH · gear, the RPM line — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "fontSize = 420.sp, fontFamily = mono"
+- [x] Only a warning when one is on (rising per minute, what to do, tap to see it) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "\"Rising ${it.roundToInt()}° a minute · \""
+- [x] Nothing else until something needs you; tap anywhere for the full screen; the bar stays dimmed — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/MoreBoards.kt: "Text(\"Nothing else until something needs you · tap anywhere for the full screen\""
 
 ## Your truck and Trip & fuel in the new look
-- [ ] Your truck (new look)
-- [ ] Trip & fuel (new look)
+- [x] Your truck: the truck from above, each tire's card (psi, °F), doors, lights, battery, oil life, outside, rear sensors, odometer, four tiles, health — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "fun TruckNewPage(app: TruckApp"
+- [x] Trip & fuel: this trip (Reset trip, Trips on the map, Recordings), mpg over the last 10 drives (towing in amber), fuel, this month, fill-ups (Add a fill-up) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewPages.kt: "fun TripNewPage(app: TruckApp"
+- [x] The pages from before stay in Settings › More (3D truck, the trip log, the gauges, the Maps page) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "val MORE_PAGES = listOf(Page.Gauges, Page.Maps, Page.Truck3D, Page.TripLog)"
 
 ## Orbit
-- [ ] The round watch face: speed, mph · gear · rpm, coolant, trans, oil, all clear, fuel arc
-- [ ] The ring of satellites: Maps, Music, Play a PC, Codes, Your truck, Trip & fuel, Towing, Laptop, Claude, Quick
-- [ ] The map and now-playing cards, the three round switches
+- [x] The round watch face: speed, rpm on the orange ring, mph · gear · rpm, coolant, trans, oil, all clear, fuel arc — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// fuel along the bottom of the face"
+- [x] The ring of satellites: Maps, Music, Play a PC, Codes, Your truck, Trip & fuel, Towing, Laptop, Claude, Quick — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// the satellites round the dial"
+- [x] The map lens and now playing, the three round switches — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// the three round switches"
 
 ## Rail
-- [ ] The left rail: Drive, Maps, Music, Truck, Codes, Trip, Tow, Play PC, Laptop, Quick; Home, Back, Apps
-- [ ] The map with the next turn and now playing, Speed, the four readings, Your truck, Quick, Trip & fuel
+- [x] The left rail: Drive, Maps, Music, Truck, Codes, Trip, Tow, Play PC, Laptop, Quick; Home, Back, Apps — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "ri(\"home\", \"Home\", click = ctl.home)"
+- [x] The map with the next turn and now playing, Speed, the four readings, Your truck, Quick, Trip & fuel — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "(monthCost(app)?.let { \"$%,.0f\".format(it) } ?: \"--\") to \"this month\""
 
 ## Lanes
-- [ ] 01 Drive (huge speed and the next turn), 02 Map, 03 Music, 04 Truck, 05 Go (the chips)
+- [x] 01 Drive (huge speed and the next turn), 02 Map, 03 Music, 04 Truck, 05 Go (the chips), the lane index — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "band(1460, 220, \"05 Go\")"
 
 ## Outrun
-- [ ] The sun with the speed, the grid floor, MPH · gear, the RPM blocks
-- [ ] The readings box, the map box, the now playing line, the numbered menus
+- [x] The sun with the speed, the grid floor, MPH · gear, the RPM blocks — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// rpm as glowing blocks (the last four the red zone)"
+- [x] The readings printout, the wireframe map, the now playing line, the numbered menus with [X] switches, scan lines — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// scan lines over everything (drawn only, never touched)"
 
 ## Rugged
-- [ ] The speedometer and tachometer with needles, fuel, coolant, oil and trans gauges
-- [ ] The warning lamps and All clear, the map, the switches, the tiles, now playing
+- [x] The speedometer and tachometer with needles, fuel, coolant, oil and trans gauges — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "private fun DrawScope.rugDial("
+- [x] The warning lamps (lit only when something's wrong) and All clear, the map in a bezel (swipe for Music), the switches, the rubber buttons, now playing — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/StyleBoards.kt: "// the lamps: lit only when something's wrong; ALL CLEAR otherwise"
 
 ## Bar 1: curved, with a raised Home
-- [ ] Icons curving up around a big Home; the climate fans out when a temperature is tapped
+- [x] Icons curving up around a big raised Home: Back, Apps, driver temperature, air, fan; A/C, defrost, recirculate, passenger, volume — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun CurvedBar(ctl: BarCtl"
+- [x] Tap a temperature: the climate fans out of the bar (every button on two arcs, the temperature with − and +) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun CurvedFan(ctl: BarCtl"
 
 ## Bar 2: the side bar
-- [ ] The climate up the right edge; the panel to its left for everything else
+- [x] The climate up the right edge (temperatures with ▲▼, power, A/C, defrost, air, recirculate, fan, volume); Home, Back and Apps on it unless the layout has a rail — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun SideBar(ctl: BarCtl, nav: Boolean"
+- [x] The panel to its left for everything else (every button, the fan) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "Text(\"CLIMATE · OPENS FROM THE SIDE BAR\""
 
 ## Bar 3: knobs
-- [ ] Temperature knobs at each end (turned a degree at a time), the buttons and fan, Home, Back, Apps and volume
+- [x] Temperature knobs at each end, turned a degree at a time (each step the truck's own button), with the temperature shown while turning — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun KnobPopup(which: String"
+- [x] A/C, Defrost, Recirc, Air and the fan between; Home, Back, Apps and volume — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun KnobsBar(ctl: BarCtl"
 
 ## Bar 4: floating pill and climate tab
-- [ ] The floating pill (Back, Home, Apps, volume) and the climate tab, swiped up as a sheet
+- [x] The floating pill (Back, Home, Apps, volume) and the climate tab on top — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun PillBar(ctl: BarCtl"
+- [x] Swipe the tab up (or tap it) for the climate sheet; swipe down to put it away — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "fun PillSheet(ctl: BarCtl"
 
 ## Bar 5: slim while driving
-- [ ] Slim while the truck moves, grows when touched, slims again after a few seconds (snaps with Reduce motion)
+- [x] Slim while the truck moves, grows when touched, slims again after 5 seconds; stays big when parked; snaps with Reduce motion — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "val h by animateDpAsState(if (big) 300.dp else 96.dp, if (snapIt) snap() else tween(250), label = \"slim\")"
+- [x] The grown bar: both temperatures with ▲▼, A/C, defrost, air, recirculate, Home, Back, Apps, fan and volume; holding a temperature opens the climate page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "RugKey(200, 110, click = null, hold = ctl.openClimate)"
+
+## The owner's truck model (Dec 11: his own truck, one piece; only colours and lights change)
+- [x] His model (truck.glb) in the app, through three's glTF loader — hosts/android/truck/src/main/assets/truck/truck.html: "new GLTFLoader().load('./truck.glb'"
+- [x] Painted his colour (the paint material tinted) — hosts/android/truck/src/main/assets/truck/truck.html: "if (m.name === 'paint') { paintMat = m; m.color.set(paint); }"
+- [x] Each lamp lit from the truck: headlights, tail and brake lights, turn signals blinking with the signal — hosts/android/truck/src/main/assets/truck/truck.html: "lamp('turn_signal_front_left', COL.amber, L)"
+- [x] Open doors, hood and tailgate as glowing outlines with a label (nothing moves) — hosts/android/truck/src/main/assets/truck/truck.html: "new THREE.Box3Helper(g, new THREE.Color(warn))"
+- [x] Everywhere the new look shows the truck: Cockpit (from behind on the road), Your truck (from above), Drive's truck card, the Cards and Rail truck cards, the 3D truck page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun TruckModel(app: TruckApp, r: Readings, view: String"

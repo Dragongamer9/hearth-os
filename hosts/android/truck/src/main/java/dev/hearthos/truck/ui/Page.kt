@@ -20,7 +20,8 @@ import dev.hearthos.truck.data.TruckSettings
 /** Every page; `tab` is the page Back goes to (the main screen when it's null); `showsTabs`: the bar shows on it. */
 enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boolean = true, /** draws its own top (the new look) */ val ownTop: Boolean = false) {
     Main("Home", ownTop = true), Climate("Climate", ownTop = true), Quick("Quick settings", ownTop = true), Style("Style", ownTop = true), Apps("Apps", ownTop = true), Claude("Talk to Claude"),
-    Gauges("Gauges"), Truck("Truck"), Codes("Codes"), Trip("Trip"), Maps("Maps"), Settings("Settings"),
+    Gauges("Gauges"), Truck("Truck", ownTop = true), Codes("Codes"), Trip("Trip", ownTop = true), Maps("Maps"), Settings("Settings"),
+    Truck3D("3D truck", Truck), TripLog("Trip log", Trip),
     FindData("Find truck data", Settings), FirstStart("First start", showsTabs = false),
     Towing("Towing", Truck), Upkeep("Upkeep", Truck), Map("Map", Trip), Recordings("Recordings", Trip),
     Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings);
@@ -32,9 +33,9 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Style -> "Style"
         Apps -> "Apps"
         Claude -> "Talk to Claude"
-        Truck -> "Your truck"
+        Truck, Truck3D -> "Your truck"
         Codes -> "Trouble codes"
-        Trip -> "Trip & fuel"
+        Trip, TripLog -> "Trip & fuel"
         Settings -> "Settings"
         FindData -> "Find truck data"
         Towing -> "Towing"
@@ -55,9 +56,9 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Apps -> "Everything on the stereo"
         Claude -> "Ask anything; the bridge"
         Gauges -> "${s.truck} · Crew Cab · 8 ft bed"
-        Truck -> "Doors, tires, lights and drive"
+        Truck, Truck3D -> "Doors, tires, lights and drive"
         Codes -> "What the check engine light means"
-        Trip -> "US gallons and miles"
+        Trip, TripLog -> "US gallons and miles"
         Settings -> "Hearth Truck"
         FindData -> "Where this screen gets your truck's readings"
         FirstStart -> "First start"
