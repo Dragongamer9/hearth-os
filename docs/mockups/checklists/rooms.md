@@ -13,9 +13,9 @@ Release: next
 - [x] The room you're in at the start of the bar, after the Hearth button: its icon, its name and a ^, filled with the room's colour — ActivityChip.qml: "name: \"chevu\"", Islands.qml: "out.push(\"activity\")"
 - [x] Always shown (not only with two or more rooms) — ActivityChip.qml: "readonly property bool wanted: true"
 - [x] Pressing it opens "Where are you?"; scrolling on it steps through the rooms — ActivityChip.qml: "onClicked: Activities.openSwitcher()"
-- [ ] The room's colour is the accent: selected items, buttons, the open-app marks under the taskbar icons, window edges (when "Accent" is "each room's colour")
+- [x] The room's colour is the accent: selected items, buttons, the open-app marks under the taskbar icons, window edges (when "Accent" is "each room's colour") — Theme.accent (every part that uses it; window frames through theme/apply.sh on Theme.key); picture rooms-settings (48701157592)
 - [x] Each room keeps its own open windows (Couch's stay open, hidden, while you're at Desk) and its own pinned apps — Activities.qml: "A.planSwitch(ws, current, id, hidden)"
-- [ ] Same bar, windows and ember as Mantel today; nothing else moves
+- [x] Same bar, windows and ember as Mantel today; nothing else moves — Islands.qml: the room is the only block added; pictures desk-bar, couch-bar
 
 ## 3: "Where are you?"
 - [x] Opens from the room in the bar, Super + Tab and the controller's View button — labwc/rc.xml: "hearth-mantel-ipc call activities switcher"; hearth-pad: "self.out.send({'t': 'rooms'})"
@@ -25,15 +25,15 @@ Release: next
 - [x] The room you're in is larger, outlined, with "You are here" — ActivitySwitcher.qml: "You are here"
 - [x] A "New room" card at the end — ActivitySwitcher.qml: "New room"
 - [x] Controller hints along the bottom: ◀ ▶ Turn · A Walk in · Y Change this room · B Back (keys: ← → Enter F2 Esc) — ActivitySwitcher.qml: "Change this room"
-- [ ] Mouse, touch, keyboard and controller all work (red flag 21)
+- [x] Mouse, touch, keyboard and controller all work (red flag 21) — ActivitySwitcher.qml: "Keys.onPressed", "acceptedButtons: Qt.LeftButton | Qt.RightButton"; Pad.qml: "case \"rooms\""
 
 ## 4: Settings › Hearth › Rooms
 - [ ] Its own section under Hearth in Settings, findable by search (red flag 24), in both Settings apps
 - [x] The rooms listed on the left, each with its colour dot and icon; "+ New room" — SetRooms.qml: "HEARTH › ROOMS"
 - [x] The room's name (big) and its line; the colour choices (7) top right, the picked one ringed — SetRooms.qml: "[\"\"].concat(A.ROOM_COLORS)"
-- [ ] Opens when you walk in: the apps, as a row that opens the picker
-- [ ] Picture goes to: a screen, its resolution and text size
-- [ ] Sound goes to: an output; volume as you left it in that room
+- [x] Opens when you walk in: the apps, as a row that opens the picker — SetRooms.qml: "Add the apps open in "
+- [x] Picture goes to: a screen, its resolution and text size — SetRooms.qml: "function screenWords(n)"; MainScreen.qml: "SettingsNav.roomScreen"
+- [x] Sound goes to: an output; volume as you left it in that room — Activities.qml: "function keepVolume(id)"
 - [x] Who can reach you: everyone / family only / nobody (Do Not Disturb with exceptions) — SetRooms.qml: "Who can reach you"; NotifyHub.qml: "? \"room\""
 - [x] Night light in this room: a switch (and its time) — SetRooms.qml: "Night light in this room"; shell.qml: "SettingsNav.roomNight"
 - [x] "Hearth walks in for you when": a controller wakes up · the TV turns on · after a time of day (switches) — Activities.qml: "function autoWalk(why, detail)"
