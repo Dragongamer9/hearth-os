@@ -32,6 +32,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+/** A finished fueling on its sheet: whether its fill-up is saved (false: he types the gallons), and what went wrong. */
+data class FuelSheet(val done: dev.hearthos.truck.data.FuelDone, val saved: Boolean, val error: String?)
+
 /** A warning the screens show (and say out loud when that's on). */
 data class Warning(val key: String, val title: String, val about: String, val serious: Boolean)
 
@@ -61,6 +64,35 @@ class TruckApp : Application() {
     val meter = TripMeter()
     /** Spots a fill-up from the fuel level (see FillUpDetector). */
     val fills = dev.hearthos.truck.data.FillUpDetector()
+    /** The last fuel level, kept on disk; and the Fueling up button's fueling (see Fueling). */
+    lateinit var fuelMemory: dev.hearthos.truck.data.FuelMemory
+    lateinit var fueling: dev.hearthos.truck.data.Fueling
+    /** A finished fueling waiting for its price (or its gallons): the sheet over every page shows it. */
+    val fuelSheet = MutableStateFlow<FuelSheet?>(null)
+    private var fuelNotedAt = 0L
+
+    /** The Fueling up button: starts a fueling, or (while one runs) finishes it. */
+    fun fuelTap() {
+        val r = TruckData.readings.value
+        val now = System.currentTimeMillis()
+        val live = r.fuelPct?.takeIf { r.fuelAt > 0 && now - r.fuelAt in 0L..60_000L }?.let { dev.hearthos.truck.data.FuelLevel(it, r.fuelAt) }
+        if (fueling.active.value == null) {
+            val s = fueling.start(now, live, fuelMemory.last, r.odometerMi, place.value)
+            dev.hearthos.truck.data.TruckLog.log("fueling started at ${s.beforePct?.let { "%.0f%%".format(it) } ?: "no reading"}${if (s.beforeLive) " (live)" else " (last saved)"}")
+        } else fueling.done(now, live, settings.value.value.tankGal)?.let { finishFueling(it) }
+    }
+
+    /** A fueling ended: the fill-up is saved (when the gallons are known) and the sheet opens for the price. */
+    fun finishFueling(d: dev.hearthos.truck.data.FuelDone) {
+        // the detector stays quiet for 30 minutes, so the same fill-up is never saved twice
+        fills.saved(d.at)
+        dev.hearthos.truck.data.TruckLog.log("fueling ended (${d.how}): ${d.gallons?.let { "%.1f gal".format(it) } ?: d.whyNoGallons}")
+        if (d.gallons == null) { fuelSheet.value = FuelSheet(d, saved = false, error = null); return }
+        val f = dev.hearthos.truck.data.FillUp(d.at, d.gallons, 0.0, d.session.odometerMi ?: TruckData.readings.value.odometerMi, place = d.session.place ?: place.value, button = true)
+        val res = logbook.addFillUp(f)
+        fuelSheet.value = FuelSheet(d, saved = res.isSuccess, error = res.exceptionOrNull()?.let { "Couldn't save the fill-up: ${it.message}" })
+        if (res.isSuccess && settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons.".format(d.gallons))
+    }
     val canFound = MutableStateFlow<CanProbe.Found?>(null)
     val codes = MutableStateFlow<List<String>?>(null)
     val codesReadAt = MutableStateFlow(0L)
@@ -101,6 +133,10 @@ class TruckApp : Application() {
         dev.hearthos.truck.data.TruckLog.log("Hearth Truck ${BuildConfig.VERSION_NAME} started on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         settings = SettingsStore(filesDir)
         logbook = Logbook(filesDir)
+        fuelMemory = dev.hearthos.truck.data.FuelMemory(filesDir)
+        fueling = dev.hearthos.truck.data.Fueling(filesDir)
+        // the level from before this start, so a fill-up made while the stereo was off is still spotted
+        fills.remember(fuelMemory.last)
         obd = ObdLink(scope)
         recorder = Recorder(java.io.File(filesDir, "recordings"))
         laptop = dev.hearthos.truck.stream.Laptop(this)
@@ -189,12 +225,25 @@ class TruckApp : Application() {
             TruckData.readings.collect { r ->
                 if (!r.hasAnything) return@collect
                 dev.hearthos.truck.data.TruckHistory.sample(r)
-                // a fill-up, saved by itself when the fuel jumps while parked (fuel comes from the OBD-II adapter)
-                fills.step(r.updatedAt, r.fuelPct, r.speedMph)?.let { pct ->
-                    val gal = pct / 100 * settings.value.value.tankGal
-                    logbook.addFillUp(dev.hearthos.truck.data.FillUp(r.updatedAt, gal, 0.0, r.odometerMi, auto = true, place = place.value))
-                    dev.hearthos.truck.data.TruckLog.log("fill-up saved by itself: %.1f gal".format(gal))
-                    if (settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
+                // a new fuel level (not the same one again): kept on disk (cheaply), for the button and the detector
+                val fuel = r.fuelPct
+                val newFuel = fuel != null && r.fuelAt > fuelNotedAt
+                if (newFuel) { fuelNotedAt = r.fuelAt; runCatching { fuelMemory.note(fuel!!, r.fuelAt) } }
+                if (fueling.active.value != null) {
+                    // the Fueling up button's fueling: ends by itself on driving off, or when the level rose and stayed
+                    fueling.step(r.updatedAt, fuel, r.fuelAt, r.speedMph ?: r.gpsMph, settings.value.value.tankGal)?.let { finishFueling(it) }
+                } else if (newFuel) {
+                    // a fill-up, saved by itself when the fuel jumps while parked (fuel comes from the OBD-II adapter); quiet
+                    // while the button's fueling runs, so the same fill-up is never saved twice
+                    fills.step(r.fuelAt, fuel, r.speedMph ?: r.gpsMph)?.let { pct ->
+                        val tank = settings.value.value.tankGal
+                        if (dev.hearthos.truck.data.tankSet(tank)) {
+                            val gal = pct / 100 * tank
+                            logbook.addFillUp(dev.hearthos.truck.data.FillUp(r.fuelAt, gal, 0.0, r.odometerMi, auto = true, place = place.value))
+                            dev.hearthos.truck.data.TruckLog.log("fill-up saved by itself: %.1f gal".format(gal))
+                            if (settings.value.value.speakWarnings) say("Fill-up saved, %.0f gallons. Add the price on the Trip page.".format(gal))
+                        } else dev.hearthos.truck.data.TruckLog.log("fill-up seen (%.0f points) but the tank size isn't set".format(pct))
+                    }
                 }
                 synchronized(meter) { meter.step(r.updatedAt, r.speedMph, r.fuelGph, place.value) }?.let { done -> logbook.addTrip(done.copy(trailer = logbook.activeTrailer.value)) }
                 val s = settings.value.value

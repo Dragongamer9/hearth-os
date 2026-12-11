@@ -122,6 +122,8 @@ fun MapFirstBoard(app: TruckApp, go: (Page) -> Unit) {
             MapButton("⤢") { dev.hearthos.truck.ui.pages.MapsApps.open(ctx, s.mapsApp, beside = false) }
             MapButton(if (music) "Map" else "♪ Music") { music = !music }
             StockStereoButton()
+            // Fueling up, one tap (the owner, Dec 11)
+            FuelUpButton(app, lines = 2, height = 72.dp, fill = mix(l.bg, Color.Black, 0.2f).copy(alpha = 0.82f))
         }
         // the slim gauge strip on the map
         Row(
@@ -247,6 +249,8 @@ fun CockpitBoard(app: TruckApp, go: (Page) -> Unit) {
                 Row(verticalAlignment = Alignment.Bottom) { Big(n(r.oilPsi), 54.sp); Text(" psi", color = l.soft, fontSize = 24.sp, modifier = Modifier.padding(bottom = 8.dp)) }
             }
             SideGauge("Fuel", r.fuelPct?.let { "${it.roundToInt()}%" } ?: "--", null, false, end = true, under = b.rangeMi?.let { "%,d mi".format(it) } ?: "-- mi")
+            // Fueling up, one tap, under the fuel level (the owner, Dec 11)
+            FuelUpButton(app, Modifier.width(180.dp), lines = 2, short = true, size = 19.sp, height = 76.dp, icon = false)
         }
         // Maps and Music as small cards
         MapsCard(app, Modifier.at(24, 930, 568, 300).clip(RoundedCornerShape(28.dp)).border(1.dp, l.fx?.edge ?: l.line, RoundedCornerShape(28.dp)), buttons = false) {
@@ -326,7 +330,9 @@ fun NightBoard(app: TruckApp, go: (Page) -> Unit) {
         Row(Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(clock(nowMillis()), color = l.text, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.weight(1f))
             // Night has no map or slider: the Stock stereo button sits in its top line
-            StockStereoButton(Modifier.padding(end = 30.dp))
+            StockStereoButton(Modifier.padding(end = 20.dp))
+            // Fueling up, one tap (the owner, Dec 11)
+            FuelUpButton(app, Modifier.padding(end = 30.dp), short = true, size = 21.sp, height = 56.dp, mono = true)
             Text(r.outsideF?.let { "${it.roundToInt()} °F" } ?: "-- °F", color = l.soft, fontSize = 25.sp, fontFamily = mono)
         }
         Column(Modifier.offset(0.dp, 150.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

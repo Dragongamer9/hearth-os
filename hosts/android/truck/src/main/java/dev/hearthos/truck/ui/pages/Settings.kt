@@ -37,6 +37,7 @@ import dev.hearthos.truck.BuildConfig
 import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.TruckSettings
 import dev.hearthos.truck.data.TruckLog
+import dev.hearthos.truck.data.tankSet
 import dev.hearthos.truck.bridge.Bridge
 import dev.hearthos.truck.bridge.ScreenService
 import dev.hearthos.truck.ui.Card
@@ -101,7 +102,13 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             Pair2("Truck", s.truck)
             Pair2("Cab and bed", s.cabBed)
             Pair2("Engine", s.engine)
-            Pair2("Tank", "${s.tankGal.toInt()} gal")
+            // the tank: Fueling up and the fill-ups work the gallons out from it (one gallon a tap)
+            val tankOk = dev.hearthos.truck.data.tankSet(s.tankGal)
+            Row2("Tank", if (tankOk) "${s.tankGal.toInt()} gal · fill-ups work the gallons out from it" else "Not set: fill-ups can't work out the gallons until it is") {
+                Pill("−", enabled = tankOk && s.tankGal > 5) { set { copy(tankGal = (tankGal - 1).coerceAtLeast(5.0)) } }
+                Text(if (tankOk) "${s.tankGal.toInt()} gal" else "--", color = l.text, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                Pill("+", enabled = !tankOk || s.tankGal < 100) { set { copy(tankGal = if (tankSet(tankGal)) (tankGal + 1).coerceAtMost(100.0) else 36.0) } }
+            }
             Row2("Paint", PAINTS.firstOrNull { it.second.equals(s.paint, true) }?.first ?: s.paint) {}
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PAINTS.forEach { (name, hex) ->

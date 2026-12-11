@@ -114,6 +114,8 @@ data class Readings(
     val from: Map<String, Source> = emptyMap(),
     /** When anything last came in (ms since 1970), 0 for never. */
     val updatedAt: Long = 0,
+    /** When the fuel level was last read (ms since 1970), 0 for never: the Fueling up button tells live from old by it. */
+    val fuelAt: Long = 0,
 ) {
     val anyDoorOpen: Boolean get() = doors.values.any { it } || tailgateOpen == true || hoodOpen == true
     val hasAnything: Boolean get() = updatedAt > 0
@@ -128,7 +130,8 @@ object TruckData {
     fun put(source: Source, change: Readings.() -> Readings, names: List<String>) {
         state.update { r ->
             val next = r.change()
-            next.copy(from = r.from + names.associateWith { source }, updatedAt = System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            next.copy(from = r.from + names.associateWith { source }, updatedAt = now, fuelAt = if ("fuel" in names) now else r.fuelAt)
         }
     }
 

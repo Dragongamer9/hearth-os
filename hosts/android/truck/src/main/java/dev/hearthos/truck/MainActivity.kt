@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnMusic = intent.getStringExtra("card") == "music"
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
+        // CI's pictures of the Fueling up button while fueling, and of the sheet after (never saved)
+        if (BuildConfig.DEBUG) intent.getStringExtra("fueling")?.let { demoFueling(app, it) }
         dev.hearthos.truck.data.StereoVolume.start(this)
         // Hide the stereo's own two bottom bars (its Android navigation bar) while this is in front, when that's on.
         lifecycleScope.launch { app.settings.value.collect { applyBars(it.hideStereoBars) } }
@@ -132,6 +134,20 @@ class MainActivity : ComponentActivity() {
         @Volatile var inFront = false
         /** A page asked for from outside (the bar over other apps). */
         val goTo = MutableStateFlow<Page?>(null)
+    }
+}
+
+/** CI's pictures (debug builds): "active" a fueling started at 23 %, "sheet" the price sheet, "ask" the sheet asking for gallons. */
+private fun demoFueling(app: TruckApp, what: String) {
+    val now = System.currentTimeMillis()
+    val s = dev.hearthos.truck.data.FuelSession(now - 4 * 60_000, 23.0, now - 4 * 60_000, true, 48210.0)
+    when (what) {
+        "active" -> app.fueling.demo(s)
+        "sheet" -> app.fuelSheet.value = FuelSheet(dev.hearthos.truck.data.FuelDone(s, now, 82.0, 21.2, "drove off", null), saved = true, error = null)
+        "ask" -> {
+            val none = s.copy(beforePct = null, beforeAt = null, beforeLive = false)
+            app.fuelSheet.value = FuelSheet(dev.hearthos.truck.data.FuelDone(none, now, 80.0, null, "button", dev.hearthos.truck.data.fuelGallons(null, 80.0, 36.0).second), saved = false, error = null)
+        }
     }
 }
 
@@ -206,6 +222,12 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
                 if (page == Page.FirstStart) body()
                 else dev.hearthos.truck.ui.bar.BarFrame(barStyle, ctl) { body() }
                 note?.let { n -> dev.hearthos.truck.ui.bar.NoteBanner(n) { note = null } }
+                // a finished fueling (the Fueling up button): its price, or its gallons, over every page
+                val fuelSheet by app.fuelSheet.collectAsState()
+                fuelSheet?.let { fs -> dev.hearthos.truck.ui.boards.FuelSheetView(app, fs) { page = Page.Settings } }
+                // the fueling couldn't be kept on disk: say so (it still runs)
+                val fuelProblem by app.fueling.problem.collectAsState()
+                fuelProblem?.let { p -> androidx.compose.runtime.LaunchedEffect(p) { note = dev.hearthos.truck.ui.bar.Note(p, "OK", run = { app.fueling.problem.value = null }) } }
             }
             // Darker at night: the whole screen dimmed after sunset where the truck is (7 pm–7 am without a GPS fix)
             val place by app.place.collectAsState()
