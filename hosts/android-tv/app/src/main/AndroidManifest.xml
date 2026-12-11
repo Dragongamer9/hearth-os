@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Hearth Stream: the PC's rumble on your controller. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Hearth TV updating itself from inside the app (About › Check for updates). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- A home screen lists every app on the TV (Apps). -->
@@ -71,6 +73,16 @@
             android:windowSoftInputMode="adjustPan|stateUnchanged"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+            android:theme="@style/Theme.HearthTV" />
+
+        <!-- Hearth Stream: one of your PCs played on the TV (docs/HEARTH-STREAM.md, "Playing on the TV"). -->
+        <activity
+            android:name=".StreamActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+            android:windowSoftInputMode="stateAlwaysHidden"
             android:theme="@style/Theme.HearthTV" />
 
         <!-- Runs Hearth Link, the input watcher, TV Cleanup's check and Theater's add-a-link page. -->

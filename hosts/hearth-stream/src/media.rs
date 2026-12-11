@@ -364,6 +364,20 @@ mod tests {
     }
 
     #[test]
+    fn parity_is_what_the_tv_player_expects() {
+        // Hearth TV's own Reed-Solomon (hosts/android-tv .../stream/ReedSolomon.kt, ReedSolomonTest) checks these same
+        // numbers: a picture this host protects is rebuilt the same way on the TV.
+        let mut s: Vec<Vec<u8>> = vec![vec![7, 38, 69, 100], vec![131, 162, 193, 224], vec![255, 30, 61, 92], vec![0; 4], vec![0; 4]];
+        ReedSolomon::new(3, 2).unwrap().encode(&mut s).unwrap();
+        assert_eq!(s[3], vec![123, 154, 185, 216]);
+        assert_eq!(s[4], vec![121, 226, 28, 160]);
+        // And the header, byte for byte (HsMediaTest.theHeaderIsTheHostsByteForByte).
+        let d = packetize(&bytes(2500), KIND_VIDEO, FLAG_KEY, 0x0102_0304, 0x0102_0304_0506_0708, 20);
+        assert_eq!(d.len(), 4);
+        assert_eq!(&d[3][..HEADER], &[b'H', b'S', 1, 1, 1, 2, 3, 4, 0, 1, 3, 3, 1, 0, 0, 0, 0x09, 0xC4, 1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
     fn junk_is_ignored() {
         let mut a = Assembler::default();
         assert!(a.push(b"nonsense").is_none());
