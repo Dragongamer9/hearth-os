@@ -1765,12 +1765,24 @@ SHIM
   [ "$rc" -ne 0 ] && [ "$s_retry" = 1 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
     && command -v has_mode_args >/dev/null 2>&1 && has_mode_args "$NIMBUS_GAMESCOPE_ARGS" || break
   s_retry=0
-  log "steam game mode: gamescope couldn't start with the chosen screen mode (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode"
-  strip_mode_args "$NIMBUS_GAMESCOPE_ARGS"
-  rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+  # Tried once more without the chosen mode, but your setting is only taken out once that start works: a failure
+  # with some other cause (a driver, a crash) must never cost you a screen mode that was fine (bug hunt #98; red flag 9).
+  log "steam game mode: gamescope ended right away (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode (your setting stays unless that works)"
+  s_mode_was="$NIMBUS_GAMESCOPE_ARGS"
   NIMBUS_GAMESCOPE_ARGS="$(printf ' %s' "$NIMBUS_GAMESCOPE_ARGS" | sed -E "s/$MODE_ARGS_RE/\\1/g")"
   has_mode_args "$NIMBUS_GAMESCOPE_ARGS" && break
   done
+  if [ -n "${s_mode_was:-}" ]; then
+    if [ $(( $(date +%s) - started )) -ge "$STEAM_MODE_MIN_SECS" ]; then
+      log "steam game mode: it worked at the screen's own mode, so the chosen screen mode goes (kept for Try again)"
+      strip_mode_args "$s_mode_was"
+      rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+    else
+      log "steam game mode: it failed at the screen's own mode too, so the screen mode wasn't the cause; your setting stays"
+    fi
+    NIMBUS_GAMESCOPE_ARGS="$s_mode_was"
+    s_mode_was=""
+  fi
   rm -f "$RUN/hearth-steam-mode.pid" "$RUN/hearth-steam-game-active"
   command -v steam_game_unwatch >/dev/null 2>&1 && steam_game_unwatch
   steam_core_stop
