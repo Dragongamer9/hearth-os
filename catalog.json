@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 163,
+  "serial": 164,
   "apps": [
     {
       "id": "command-center",
@@ -1730,15 +1730,18 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.2",
+        "version": "1.18.3",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.2/hearth-session-1.18.2.tar.gz",
-        "sha256": "341029f7dff2b9788a9c605e2a8c4ee60268b1c6d9328d0c8f99eb881119d2e1",
-        "size": 48500,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.3/hearth-session-1.18.3.tar.gz",
+        "sha256": "6b186f3d5644dd6d4591a5833d979e24255cf1b12496c5b6fb681c81f84f3501",
+        "size": 49116,
         "notes": [
-          "Mantel in Rust is archived: an installed copy is no longer started",
-          "Steam Game Mode keeps gamescope's own messages for Send logs"
+          "Steam Game Mode keeps your screen mode unless it really was the problem",
+          "No more back-and-forth loops between desktops and Steam Game Mode",
+          "A Session update counts as working only after its mode stays up 20 seconds",
+          "Game Mode never waits for SteamOS Manager",
+          "Leaving Steam Game Mode closes only its own gamescope"
         ]
       },
       "group": "gamemode",
