@@ -400,7 +400,7 @@ pub fn forward_dns(sock: &std::net::UdpSocket, q: Vec<u8>, from: SocketAddr) {
 }
 
 impl Node {
-    fn peer_name(&self, id: &str) -> String {
+    fn exit_peer_name(&self, id: &str) -> String {
         crate::lock(&self.peers).get(id).map(|p| p.name.clone()).unwrap_or_else(|| "That PC".into())
     }
 
@@ -632,7 +632,7 @@ impl Node {
             let e = crate::lock(ex());
             (e.last_answer, e.offering, e.phase, e.apply_failed, e.restore_failed)
         };
-        let name = self.peer_name(&use_want);
+        let name = self.exit_peer_name(&use_want);
         match watch(crate::now_ms(), applied.is_some(), last, offering, running, &name) {
             Watch::Apply => {
                 if phase != "on" && now.saturating_sub(apply_failed) > 30_000 {
@@ -685,12 +685,12 @@ impl Node {
         let now = crate::now_ms();
         let hosts = self.net_hosts();
         let host = |id: &str| hosts.iter().find(|(i, _)| i == id).map(|(_, h)| format!("{h}.hearth")).unwrap_or_default();
-        let clients: Vec<Value> = e.clients.iter().filter(|(_, at)| now.saturating_sub(**at) < 120_000).map(|(id, at)| json!({"id": id, "name": self.peer_name(id), "host": host(id), "at": at})).collect();
+        let clients: Vec<Value> = e.clients.iter().filter(|(_, at)| now.saturating_sub(**at) < 120_000).map(|(id, at)| json!({"id": id, "name": self.exit_peer_name(id), "host": host(id), "at": at})).collect();
         // What it says is what's really in place: "on" only while the routes are there.
         let state = if use_id.is_empty() { "off" } else if e.phase == "on" && !live { "fallback" } else { e.phase };
         let reason = if state == "fallback" && e.phase == "on" { "its routes went away; Hearth puts them back when the PC answers".to_string() } else { e.reason.clone() };
         let choices: Vec<Value> = crate::lock(&self.peers).mine().map(|p| json!({"id": p.id, "name": p.name, "host": host(&p.id)})).collect();
-        let (use_name, use_addr) = if use_id.is_empty() { (String::new(), String::new()) } else { (self.peer_name(&use_id), addr_of_id(&use_id).to_string()) };
+        let (use_name, use_addr) = if use_id.is_empty() { (String::new(), String::new()) } else { (self.exit_peer_name(&use_id), addr_of_id(&use_id).to_string()) };
         json!({
             "setup": crate::net::file_state(&helper(), 0, HELPER_PY),
             "network": {"on": net_on, "running": running},
@@ -781,7 +781,7 @@ impl Node {
                 if !crate::lock(&self.peers).is_mine(&id) {
                     return Err("Only your own devices can carry your internet (paired as Mine in Your devices)".into());
                 }
-                let name = self.peer_name(&id);
+                let name = self.exit_peer_name(&id);
                 if !(crate::lock(&self.cfg).network && crate::net::is_running()) {
                     return Err("Turn on the Hearth network on this device first: your internet goes over it".into());
                 }
