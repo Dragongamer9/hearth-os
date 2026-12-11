@@ -146,6 +146,68 @@ pub const GAMES: [(&str, u64, &str, &str); 13] = [
     ("Cyberpunk2077", 1091500, "modern", "Cyberpunk 2077"),
     ("BaldursGate3", 1086940, "modern", "Baldur's Gate 3"),
 ];
+/// Windows parts winetricks fetches from a slow mirror (files.holarse-linuxgaming.de: ~27 KB/s, an hour for DirectX on
+/// the owner's PC, Dec 11, 2026): fetched first from Microsoft's own server into winetricks' shared cache (one copy for
+/// every list), checked against winetricks' own checksum. If that fails, winetricks fetches it its usual way.
+const FAST_PARTS: [(&str, &str, &str); 1] = [(
+    "directx9/directx_Jun2010_redist.exe",
+    "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe",
+    "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d",
+)];
+
+/// winetricks verbs that unpack DirectX Jun 2010.
+fn needs_directx(v: &str) -> bool {
+    ["d3dx", "xact", "xinput", "x3daudio", "xaudio", "directx9", "d3dcompiler_42", "d3dcompiler_43"].iter().any(|p| v.starts_with(p))
+}
+
+/// winetricks' own cache folder: W_CACHE, else $XDG_CACHE_HOME/winetricks, else ~/.cache/winetricks.
+fn winetricks_cache() -> std::path::PathBuf {
+    if let Some(c) = std::env::var_os("W_CACHE").filter(|c| !c.is_empty()) { return c.into(); }
+    let base = std::env::var_os("XDG_CACHE_HOME").filter(|c| !c.is_empty()).map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"));
+    base.join("winetricks")
+}
+
+fn file_sha256(p: &std::path::Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut f = std::fs::File::open(p).ok()?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop { let n = f.read(&mut buf).ok()?; if n == 0 { break; } h.update(&buf[..n]); }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn curl_fetch(url: &str, out: &std::path::Path) -> Result<(), String> {
+    let st = std::process::Command::new("curl")
+        .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "--connect-timeout", "30", "--speed-limit", "20000", "--speed-time", "60", "-o"])
+        .arg(out).arg(url).stdin(std::process::Stdio::null()).status().map_err(|e| format!("couldn't start curl ({e})"))?;
+    if st.success() { Ok(()) } else { Err(format!("curl ended with code {}", st.code().unwrap_or(-1))) }
+}
+
+/// Puts the parts these verbs need into winetricks' cache from the fast source; what it did, for the list's log.
+fn fast_parts(verbs: &[&str], cache: &std::path::Path, fetch: &dyn Fn(&str, &std::path::Path) -> Result<(), String>) -> Vec<String> {
+    let mut said = Vec::new();
+    if !verbs.iter().any(|v| needs_directx(v)) { return said; }
+    for (rel, url, sha) in FAST_PARTS {
+        let dest = cache.join(rel);
+        let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if file_sha256(&dest).as_deref() == Some(sha) { said.push(format!("{name}: already in the shared cache")); continue; }
+        if let Some(d) = dest.parent() { let _ = std::fs::create_dir_all(d); }
+        let part = dest.with_extension("exe.hearth-part");
+        match fetch(url, &part) {
+            Ok(()) if file_sha256(&part).as_deref() == Some(sha) => {
+                if std::fs::rename(&part, &dest).is_ok() { said.push(format!("{name}: fetched from Microsoft into the shared cache")); continue; }
+            }
+            Ok(()) => said.push(format!("{name}: Microsoft's copy didn't match winetricks' checksum")),
+            Err(e) => said.push(format!("{name}: Microsoft's download didn't work ({e})")),
+        }
+        let _ = std::fs::remove_file(&part);
+        said.push(format!("{name}: winetricks fetches it its usual way"));
+    }
+    said
+}
+
 const WT_BASE: [&str; 4] = ["fontsmooth=rgb", "xact", "xact_x64", "vcrun2022"];
 const WT_MODERN: [&str; 7] = ["d3dcompiler_47", "d3dx11_43", "d3dcompiler_43", "dotnet6", "dotnet7", "dotnet8", "dotnetdesktop6"];
 const WT_LEGACY: [&str; 4] = ["d3dx9_43", "d3dx9", "d3dcompiler_43", "d3dcompiler_47"];
@@ -823,6 +885,10 @@ fn set_up(j: &Job) -> Result<Vec<String>, String> {
                     Some((a, b)) => (std::process::Stdio::from(a), std::process::Stdio::from(b)),
                     None => (std::process::Stdio::null(), std::process::Stdio::null()),
                 };
+                // DirectX Jun 2010 from Microsoft's own server into winetricks' shared cache first, not the slow mirror.
+                for line in fast_parts(&verbs, &winetricks_cache(), &curl_fetch) {
+                    if let Some(mut f) = log.as_ref().and_then(|f| f.try_clone().ok()) { use std::io::Write; let _ = writeln!(f, "{line}"); }
+                }
                 let st = std::process::Command::new(runner).arg("winetricks").arg("-q").args(&verbs)
                     .env("WINEPREFIX", prefix.join("pfx")).env("STEAM_COMPAT_DATA_PATH", &prefix).env("GAMEID", &gameid).env("PROTONPATH", &proton)
                     .env_remove("LD_LIBRARY_PATH")
@@ -891,6 +957,25 @@ const PROBLEM: &str = "Problem: ";
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn directx_comes_from_microsoft_into_the_shared_cache_once() {
+        // The owner, Dec 11, 2026: DirectX Jun 2010 from winetricks' mirror took an hour at 27 KB/s.
+        let dir = std::env::temp_dir().join(format!("hearth-fastparts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let calls = std::cell::Cell::new(0);
+        let bad = |_: &str, out: &std::path::Path| -> Result<(), String> { calls.set(calls.get() + 1); std::fs::write(out, b"wrong").map_err(|e| e.to_string()) };
+        let said = fast_parts(&["xact", "d3dx9"], &dir, &bad);
+        assert_eq!(calls.get(), 1);
+        assert!(said.last().unwrap().contains("usual way"), "{said:?}");
+        assert!(!dir.join("directx9/directx_Jun2010_redist.exe").exists(), "a copy that doesn't match is never kept");
+        assert!(!dir.join("directx9/directx_Jun2010_redist.exe.hearth-part").exists());
+        assert!(fast_parts(&["vcrun2022", "dotnet8"], &dir, &bad).is_empty(), "no DirectX, nothing fetched");
+        assert!(FAST_PARTS[0].1.starts_with("https://download.microsoft.com/"));
+        assert_eq!(FAST_PARTS[0].2, "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d", "winetricks' own checksum");
+        assert!(WT_BASE.iter().any(|v| needs_directx(v)), "every list's setup needs it (xact)");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
