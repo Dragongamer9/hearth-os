@@ -239,6 +239,32 @@ class Client(unittest.TestCase):
         self.assertEqual(s.get('server'), '')
         self.assertEqual(self.calls, [])
 
+class HearthNetworkCandidates(unittest.TestCase):
+    """docs/TAILSCALE-MOVE.md: the DNS client finds a Hearth DNS server on the Hearth network, Tailscale after."""
+    def test_hearth_network_devices_first_then_tailscale(self):
+        def fake(cmd, timeout=10):
+            if cmd[0] == client.LOGINCTL:
+                return 0, "1000 chris no active\n981 gdm no -\n"
+            if cmd[0] == client.RUNUSER:
+                assert cmd[:3] == [client.RUNUSER, '-u', 'chris'] and 'XDG_RUNTIME_DIR=/run/user/1000' in cmd
+                return 0, json.dumps({'running': True, 'address': '10.77.1.2', 'peers': [
+                    {'address': '10.77.3.4', 'connected': True}, {'address': '10.77.9.9', 'connected': False}]})
+            if cmd[0] == client.TAILSCALE:
+                return 0, json.dumps({'Self': {'TailscaleIPs': ['100.64.0.2']}, 'Peer': {'a': {'Online': True, 'TailscaleIPs': ['100.64.0.3', 'fd7a::3']}}})
+            return 127, ''
+        client.run = fake
+        try:
+            self.assertEqual(client.candidates(), ['10.77.1.2', '10.77.3.4', '100.64.0.2', '100.64.0.3'])
+        finally:
+            client.run = ORIG_RUN
+
+    def test_neither_network(self):
+        client.run = lambda cmd, timeout=10: (127, '')
+        try:
+            self.assertEqual(client.candidates(), [])
+        finally:
+            client.run = ORIG_RUN
+
 
 if __name__ == '__main__':
     unittest.main()
