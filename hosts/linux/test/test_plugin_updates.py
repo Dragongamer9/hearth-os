@@ -92,6 +92,7 @@ class Base(unittest.TestCase):
         os.environ['HEARTH_SETTINGS_IO_DIR'] = str(ROOT / 'hosts/linux/desktop/shell')
         os.environ.pop('XDG_STATE_HOME', None)
         self.m = load_decky()
+        self.m.is_admin_account = lambda home: True   # the tests' account is an administrator (bug hunt #57 below)
         self.w('usr/share/nimbus/version', '1.1.0\n')
         self.w('usr/lib/hearth-decky/version', 'v3.3.1\n')
         self.w('usr/lib/hearth-decky/PluginLoader', 'x')
@@ -333,6 +334,15 @@ class Applying(Base):
             f.write('import os; os.system("bad")\n')
         r = self.prepare()
         self.assertIn('changed since it was checked', r.get('pluginUpdate', ''))
+        self.assertEqual(self.installed('decky-hearth-sync'), '1.1.0')
+
+    def test_a_standard_accounts_download_is_never_put_in_place(self):
+        # bug hunt #57: Decky runs as root, so a fake update in a standard account's home folder was root's code
+        self.prepare()
+        self.update_to('1.1.1')
+        self.m.is_admin_account = lambda home: False
+        r = self.prepare()
+        self.assertIn("only an administrator's account", r.get('pluginUpdate', ''))
         self.assertEqual(self.installed('decky-hearth-sync'), '1.1.0')
 
     def mark(self, version):
@@ -812,6 +822,7 @@ class AutoSwitch(Base):
         self.assertEqual(json.load(open(p)), {'other': 1, 'auto': True})
         self.assertTrue(os.path.exists(p + '.bak'))
         self.m = load_decky()
+        self.m.is_admin_account = lambda home: True   # the tests' account is an administrator (bug hunt #57 below)
         self.assertTrue(self.m.auto_on(self.home))
         # Checks, downloads and rollbacks never change it.
         self.m.plugins_update(None, self.home, self.get)

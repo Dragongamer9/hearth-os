@@ -269,7 +269,9 @@ def run(pid, builtin, args):
         if time.monotonic() - started < QUICK:
             # The built-in one does what was asked (a helper's request that the copy couldn't carry out).
             os.execv(builtin, [builtin] + args)
-    else:
+    elif code == 0:
+        # Only a clean finish clears earlier failures (bug hunt #88): an ordinary error (exit 1 and its own message) may
+        # be a helper's real answer, so it isn't counted as a failure, but it never wipes out failures already counted.
         ok(pid, v)
     sys.exit(code if code >= 0 else 128 - code)
 
@@ -368,7 +370,8 @@ def install(pid, extra=None, opener=None, test=False):
         raise SystemExit("hearth-system-part: the list's copy isn't for this Hearth OS")
     if ".." in inner.strip("/").split("/"):
         raise SystemExit("hearth-system-part: a bad name")
-    old = (info(pid) or {}).get("version")
+    old_i = info(pid) or {}
+    old = old_i.get("version")
     if old and not newer(version, old):
         raise SystemExit("hearth-system-part: it's up to date")
     base = os.path.join(ROOT, pid)
@@ -412,14 +415,23 @@ def install(pid, extra=None, opener=None, test=False):
         if allowed()[pid].get("decky") and not decky_plugin_ok(prog, version):
             shutil.rmtree(dest, ignore_errors=True)
             raise SystemExit("hearth-system-part: the download isn't a whole Decky plugin of that version, so nothing changed")
+        # The one kept to fall back on is the last copy that worked (bug hunt #87): when the installed version was
+        # marked broken and the one before it was in use, that one stays, not the broken one.
+        st = state(pid)
+        bad_now = st.get("bad") if isinstance(st.get("bad"), list) else []
+        keep = old
+        if old and old in bad_now:
+            before = old_i.get("previous")
+            keep = before if isinstance(before, str) and before and before not in bad_now and os.path.isdir(os.path.join(base, before)) else None
+        if keep == version:
+            keep = None
         _write_json(os.path.join(base, "part.json"),
                     {"id": pid, "version": version, "os": made_for, "path": inner, "sha256": sha.lower(), "url": url,
-                     "installed": int(time.time()), "previous": old if old != version else None})
-        # A new version starts with a clean slate; keep only it and the one before.
-        st = state(pid)
+                     "installed": int(time.time()), "previous": keep})
+        # A new version starts with a clean slate; keep only it and the last one that worked.
         _write_json(os.path.join(base, "state.json"), {"fails": {}, "bad": [b for b in (st.get("bad") or []) if b != version], "at": int(time.time())})
         for d in os.listdir(base):
-            if d not in (version, old, "part.json", "state.json") and not d.startswith("."):
+            if d not in (version, keep, "part.json", "state.json") and not d.startswith("."):
                 shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     finally:
         try:

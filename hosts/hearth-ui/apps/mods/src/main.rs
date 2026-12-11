@@ -85,6 +85,8 @@ fn page_named(s: &str) -> Option<Page> {
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    /// A second `hearth-mods --page X | --game Y` asked this open window to go there: (page, game)
+    OpenRequest(String, String),
     Describe(hearth_ui::describe::DMsg),
     /// Whole-game conversions (conv.rs)
     Conv(conv::Act),
@@ -753,6 +755,17 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Page::Conversions => return Task::batch([conv::refresh_task(), Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists)]),
                 _ => {}
             }
+        }
+        Msg::OpenRequest(page, game) => {
+            let raise = iced::window::latest().and_then(iced::window::gain_focus);
+            if !game.is_empty() {
+                return Task::batch([raise, update(a, Msg::PickGame(game))]);
+            }
+            if let Some(p) = page_named(&page) {
+                return Task::batch([raise, update(a, Msg::Go(p))]);
+            }
+            a.said = format!("There's no page called \"{page}\" in Mod Manager.");
+            return raise;
         }
         Msg::PickGame(key) => {
             a.pick = key;
@@ -2090,10 +2103,32 @@ fn subscription(a: &App) -> Subscription<Msg> {
             _ => None,
         }));
     }
+    // a second start's --page / --game (open_requests): only sends when one is there
+    s.push(Subscription::run(open_requests).map(|(p, g)| Msg::OpenRequest(p, g)));
     if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
+}
+
+/// Waits for a second start's request (main below), takes it and hands it on; sends nothing while there's none.
+fn open_requests() -> impl futures::Stream<Item = (String, String)> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let _ = std::thread::Builder::new().name("mods-open".into()).spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        let f = hearth_gaming::mods_app::open_request_file();
+        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let _ = std::fs::remove_file(&f);
+        let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let pair = (v["page"].as_str().unwrap_or("").to_string(), v["game"].as_str().unwrap_or("").to_string());
+        if pair.0.is_empty() && pair.1.is_empty() {
+            continue;
+        }
+        if tx.unbounded_send(pair).is_err() {
+            break;
+        }
+    });
+    rx
 }
 
 fn main() -> iced::Result {
@@ -2119,6 +2154,24 @@ fn main() -> iced::Result {
     }
     if app::handle_cli("hearth-mods", &format!("Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n\n{}", hearth_gaming::mods_app::help_text())) {
         return Ok(());
+    }
+    // No screen to open a window on (started from a background shell or a service): say so and end cleanly, so the
+    // Hearth Store never counts it as an update that failed to start (the owner's Legion Go, Dec 9, 2026: the Store's
+    // copy panicked, hearth-part marked it failed and the old built-in Mods opened until the next sign-in).
+    if !app::display_named(std::env::var("WAYLAND_DISPLAY").ok().as_deref(), std::env::var("DISPLAY").ok().as_deref()) {
+        eprintln!("Mod Manager's window needs a screen, and none is open here. Open it from the desktop, or use its commands without a window: hearth-mods --help");
+        return Ok(());
+    }
+    // A window is already open: it goes to the page or game asked for, and is brought to the front (open_requests).
+    let (page, game) = (app::arg("--page").unwrap_or_default(), app::arg("--game").unwrap_or_default());
+    if (!page.is_empty() || !game.is_empty()) && hearth_gaming::mods_app::window_open() {
+        let req = json!({"page": page, "game": game});
+        let f = hearth_gaming::mods_app::open_request_file();
+        let tmp = f.with_extension("json.part");
+        if std::fs::write(&tmp, req.to_string()).and_then(|_| std::fs::rename(&tmp, &f)).is_ok() {
+            println!("Mod Manager is already open: it's going there now.");
+            return Ok(());
+        }
     }
     // This window is the worker (the queue, the installs, nxm links) unless one is already running (Game Mode's).
     let _ = std::fs::create_dir_all(hearth_gaming::mods_app::data_root().join("mods"));

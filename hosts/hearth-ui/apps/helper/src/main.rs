@@ -19,6 +19,13 @@ use hearth_helper::{ai_setup, claude_setup, connector, journal, tools};
 use serde_json::{json, Value};
 
 fn main() {
+    // No HOME (an AI app can start the connector without one: the owner's Legion Go, Dec 9, 2026): it's the user's own
+    // folder, so the helper's lists and the Hearth Store's copies of apps are found as usual.
+    if std::env::var_os("HOME").map(|h| h.is_empty()).unwrap_or(true) {
+        if let Some(h) = hearth_helper::tools::session::passwd_home() {
+            std::env::set_var("HOME", h);
+        }
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = match args.first().map(String::as_str) {
         None | Some("window") => {

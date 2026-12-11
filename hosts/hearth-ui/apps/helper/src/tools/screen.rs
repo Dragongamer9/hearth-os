@@ -110,7 +110,7 @@ pub fn screenshot(_: &Value) -> Result<Value, String> {
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return no(format!("couldn't make room for the picture: {e}"));
     }
-    let (full, pic) = (dir.join("full.png"), dir.join("screen.jpg"));
+    let (full, pic, png) = (dir.join("full.png"), dir.join("screen.jpg"), dir.join("screen.png"));
     let full_s = full.to_string_lossy().to_string();
     let o = match tool("grim", &["-t", "png", "-l", "1", full_s.as_str()]) {
         Ok(o) => o,
@@ -125,11 +125,23 @@ pub fn screenshot(_: &Value) -> Result<Value, String> {
     let (sw, sh, scale) = shown(w, h);
     let pic_s = pic.to_string_lossy().to_string();
     let scale_s = format!("{scale:.4}");
-    match tool("grim", &["-t", "jpeg", "-q", "80", "-s", scale_s.as_str(), pic_s.as_str()]) {
-        Ok(o) if o.status.success() => {}
+    // A small JPEG; a grim made without JPEG ("jpeg support disabled", the owner's Legion Go, Dec 9, 2026) gives a PNG
+    // instead, so a picture always comes back and click has one to go by.
+    let _ = std::fs::remove_file(&pic);
+    let _ = std::fs::remove_file(&png);
+    let pic = match tool("grim", &["-t", "jpeg", "-q", "80", "-s", scale_s.as_str(), pic_s.as_str()]) {
+        Ok(o) if o.status.success() => pic,
+        Ok(o) if said(&o).to_lowercase().contains("jpeg") => {
+            let png_s = png.to_string_lossy().to_string();
+            match tool("grim", &["-t", "png", "-l", "3", "-s", scale_s.as_str(), png_s.as_str()]) {
+                Ok(o) if o.status.success() => png,
+                Ok(o) => return no(format!("The screen couldn't be pictured ({}).", said(&o))),
+                Err(e) => return no(e),
+            }
+        }
         Ok(o) => return no(format!("The screen couldn't be pictured ({}).", said(&o))),
         Err(e) => return no(e),
-    }
+    };
     let state = json!({"shown_width": sw, "shown_height": sh, "screen_width": w, "screen_height": h, "at": hearth_ui::time::now()});
     if let Err(e) = std::fs::write(dir.join("last.json"), state.to_string()) {
         return no(format!("the picture's size couldn't be kept: {e}"));
@@ -168,6 +180,22 @@ pub fn to_pointer(x: f64, y: f64, w: f64, h: f64) -> Option<(i32, i32)> {
     Some((f(x, w), f(y, h)))
 }
 
+/// Mantel's answer as JSON. `qs ipc call` can print the object as it is, as a JSON string holding it, or with a line
+/// of its own before it (the owner's Legion Go, Dec 9, 2026: "Mantel's answer couldn't be read"): all three are read.
+pub fn mantel_json(text: &str) -> Option<Value> {
+    let t = text.trim();
+    let obj = |v: Value| if v.is_object() { Some(v) } else { None };
+    if let Ok(v) = serde_json::from_str::<Value>(t) {
+        if let Some(s) = v.as_str() {
+            return serde_json::from_str::<Value>(s).ok().and_then(obj);
+        }
+        return obj(v);
+    }
+    let start = t.find('{')?;
+    let end = t.rfind('}')?;
+    serde_json::from_str::<Value>(t.get(start..=end)?).ok().and_then(obj)
+}
+
 pub fn list_windows(_: &Value) -> Result<Value, String> {
     let o = match tool("hearth-mantel-ipc", &["call", "winlist", "state"]) {
         Ok(o) if o.status.success() => o,
@@ -175,7 +203,7 @@ pub fn list_windows(_: &Value) -> Result<Value, String> {
         Err(e) => return Ok(json!({"found": false, "why": e, "windows": []})),
     };
     let text = String::from_utf8_lossy(&o.stdout);
-    let v: Value = serde_json::from_str(text.trim()).map_err(|_| "Mantel's answer couldn't be read.".to_string())?;
+    let v = mantel_json(&text).ok_or_else(|| format!("Mantel's answer couldn't be read (it said: {}).", text.trim().chars().take(160).collect::<String>()))?;
     let windows: Vec<Value> = v["windows"]
         .as_array()
         .cloned()
@@ -562,6 +590,16 @@ pub fn scroll(args: &Value) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn mantels_answer_is_read_in_every_form_qs_prints_it() {
+        let want = json!({"windows": [{"title": "Steam"}]});
+        assert_eq!(mantel_json(r#"{"windows":[{"title":"Steam"}]}"#), Some(want.clone()));
+        assert_eq!(mantel_json(r#""{\"windows\":[{\"title\":\"Steam\"}]}""#), Some(want.clone()), "a JSON string holding it");
+        assert_eq!(mantel_json("ipc: calling winlist.state\n{\"windows\":[{\"title\":\"Steam\"}]}\n"), Some(want));
+        assert_eq!(mantel_json("no such target"), None);
+        assert_eq!(mantel_json("[1,2]"), None);
+    }
     use super::*;
 
     #[test]

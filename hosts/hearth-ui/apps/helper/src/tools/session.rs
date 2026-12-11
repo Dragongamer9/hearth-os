@@ -13,6 +13,22 @@ use std::process::{Command, Stdio};
 /// The session's variables that are missing here, worked out from the folders given: the runtime folder
 /// (`/run/user/<id>`), its Wayland socket, the X display, the session's message bus. One that is already set is
 /// left alone.
+/// This user's home folder from the system's list of users (when HOME isn't set: an AI app can start the helper
+/// without it).
+pub fn passwd_home() -> Option<PathBuf> {
+    // SAFETY: getpwuid gives a pointer into libc's own storage, or null; the folder's name is copied out at once and
+    // nothing else here calls into the users list meanwhile.
+    let dir = unsafe {
+        let pw = libc::getpwuid(libc::getuid());
+        if pw.is_null() || (*pw).pw_dir.is_null() {
+            return None;
+        }
+        std::ffi::CStr::from_ptr((*pw).pw_dir).to_string_lossy().to_string()
+    };
+    let p = PathBuf::from(dir);
+    (p.is_dir() && p != Path::new("/")).then_some(p)
+}
+
 pub fn env_from(runtime: &Path, x11: &Path, set: &dyn Fn(&str) -> Option<String>) -> Vec<(String, String)> {
     let has = |k: &str| set(k).map(|v| !v.trim().is_empty()).unwrap_or(false);
     let mut out = Vec::new();
@@ -39,6 +55,13 @@ pub fn env_from(runtime: &Path, x11: &Path, set: &dyn Fn(&str) -> Option<String>
     if !has("DISPLAY") {
         if let Some(x) = names(x11).into_iter().find(|n| n.starts_with('X') && n.len() > 1 && n[1..].chars().all(|c| c.is_ascii_digit())) {
             out.push(("DISPLAY".into(), format!(":{}", &x[1..])));
+        }
+    }
+    // HOME and USER too (the owner's Legion Go, Dec 9, 2026: an AI app started the helper with no HOME, so apps it opened
+    // didn't find the Hearth Store's copies in the home folder and fell back to the built-in ones).
+    if !has("HOME") {
+        if let Some(h) = passwd_home() {
+            out.push(("HOME".into(), h.to_string_lossy().to_string()));
         }
     }
     if !has("DBUS_SESSION_BUS_ADDRESS") && run.join("bus").exists() {
