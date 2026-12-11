@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 162,
+  "serial": 163,
   "apps": [
     {
       "id": "command-center",
@@ -1753,14 +1753,17 @@
       "kind": "app",
       "part": {
         "id": "hearth-helper",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.3/hearth-helper-1.18.3.tar.gz",
-        "sha256": "c90f9087d09438bc8e8c3bc5aab6e105aa2c38f3217784a610d9650b3e862c6f",
-        "size": 7420253,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-helper-1.18.4/hearth-helper-1.18.4.tar.gz",
+        "sha256": "65fd0e090273aa92b163d79647c7e97d044f9786aeafffcb5059e6c4af7a71d5",
+        "size": 7430130,
         "notes": [
-          "Connect ChatGPT and Grok to the Hearth Helper, the way Claude connects"
+          "Screenshots work where grim can't make a JPEG",
+          "Commands work even when started without a home folder",
+          "Long commands run as a job you can check on instead of timing out",
+          "Window lists read Mantel's answer in every form"
         ]
       },
       "group": "apps",
