@@ -30,8 +30,9 @@ pub fn decode(b: &[u8]) -> Option<Announce> {
     Some(Announce { id, name, port, pairing: v["pairing"] == true, kind, edition: short_text(&v["edition"], 24) })
 }
 
-/// What kind of device this is: shown next to its name on the other devices.
-pub const KINDS: [&str; 5] = ["handheld", "laptop", "desktop", "tablet", "tv"];
+/// What kind of device this is: shown next to its name on the other devices. "truck": Hearth Truck, the head unit app
+/// (it plays your PCs with Hearth Stream like a Hearth TV does: tv.rs).
+pub const KINDS: [&str; 6] = ["handheld", "laptop", "desktop", "tablet", "tv", "truck"];
 
 /// $HEARTH_LINK_KIND, else from the firmware: handhelds by name (their chassis type says laptop or tablet), then the
 /// chassis type (SMBIOS: 8-10, 14 laptops; 30-32 tablets), desktop otherwise.
@@ -109,6 +110,9 @@ mod tests {
         assert_eq!((old.kind.as_str(), old.edition.as_str()), ("", ""));
         let odd = decode(format!(r#"{{"hearthLink":1,"id":"{}","port":1,"kind":"toaster"}}"#, "cd".repeat(32)).as_bytes()).unwrap();
         assert_eq!(odd.kind, "");
+        // Hearth Truck says it's a truck (PC Remote Play lists it beside your TVs).
+        let truck = Announce { kind: "truck".into(), edition: "Hearth Truck".into(), ..a.clone() };
+        assert_eq!(decode(&encode(&truck)).unwrap().kind, "truck");
         assert_eq!(decode(br#"{"hearthLink":1,"id":"zz","port":1}"#), None);
         assert_eq!(decode(br#"{"id":"abab","port":1}"#), None);
         assert_eq!(decode(b"not json"), None);

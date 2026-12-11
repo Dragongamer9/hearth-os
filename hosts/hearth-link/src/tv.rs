@@ -11,6 +11,8 @@
 //! - **A PC to play** (`tv.send {peer, stream: {pc}}` from PC Remote Play, docs/HEARTH-STREAM.md "Playing on the TV"):
 //!   the TV gets `{kind: "stream", stream: {pc}}` and Hearth TV opens its Hearth Stream player for that PC (the same
 //!   moonlight.app.connect, kind "stream", PC Remote Play uses). Only a PC that's yours on both the sender and the TV.
+//! - **Hearth Truck** (the head unit app, Hearth Link kind "truck") takes the same `tv.play`, but only a PC to play
+//!   (`plays_here`); it reads its inbox the same way (`tv.inbox`) and opens its own Hearth Stream player.
 //! - Only your own devices: a friend's device can't send to your TV or read a shared file (family.rs).
 //!
 //! Between devices: tv.play {item}, tv.read {token, offset, len} (a stream like storage.read). From the UI:
@@ -108,6 +110,16 @@ pub fn stream_pc(a: &Value, me: &str, my_name: &str, mine: impl Fn(&str) -> Opti
     }
 }
 
+/// Whether this device takes what was sent: a Hearth TV takes everything; Hearth Truck (the head unit app, kind
+/// "truck") only a PC to play with Hearth Stream (it has no player for links, files or shows).
+pub fn plays_here(my_kind: &str, item_kind: &str, my_name: &str) -> Result<(), String> {
+    match (my_kind, item_kind) {
+        ("tv", _) | ("truck", "stream") => Ok(()),
+        ("truck", _) => Err(format!("{my_name} (Hearth Truck) only plays your PCs")),
+        _ => Err(format!("{my_name} isn't a Hearth TV")),
+    }
+}
+
 /// A file on this PC that can be sent: a regular file (links followed), a video or music.
 pub fn check_file(path: &Path) -> Result<(PathBuf, String, u64), String> {
     let full = std::fs::canonicalize(path).map_err(|_| "That file isn't there".to_string())?;
@@ -165,8 +177,8 @@ impl Node {
     pub async fn tv_answer(self: Arc<Self>, peer: &str, op: &str, req: &Value) -> Result<Value, String> {
         match op {
             "tv.play" => {
-                if self.kind != "tv" { return Err(format!("{} isn't a Hearth TV", self.name())); }
                 let mut item = check_item(&req["item"])?;
+                plays_here(&self.kind, item["kind"].as_str().unwrap_or(""), &self.name())?;
                 // A PC to play here: one of this TV's own devices (Hearth Link's tunnel only opens to those).
                 if item["kind"] == "stream" {
                     let pc = item["stream"]["pc"].as_str().unwrap_or("").to_string();
@@ -326,6 +338,17 @@ mod tests {
         assert_eq!(stream_pc(&json!({"stream": {"pc": pc}}), &me, "Laptop", mine).unwrap(), (pc.clone(), "Nvidia PC".to_string()));
         assert!(stream_pc(&json!({"stream": {"pc": "c".repeat(64)}}), &me, "Laptop", mine).unwrap_err().contains("your own"));
         assert!(stream_pc(&json!({"stream": {"pc": "zz"}}), &me, "Laptop", mine).is_err());
+    }
+
+    #[test]
+    fn the_truck_takes_only_a_pc_to_play() {
+        assert!(plays_here("tv", "link", "TV").is_ok());
+        assert!(plays_here("tv", "stream", "TV").is_ok());
+        assert!(plays_here("truck", "stream", "Truck").is_ok());
+        assert!(plays_here("truck", "link", "Truck").unwrap_err().contains("only plays your PCs"));
+        assert!(plays_here("truck", "file", "Truck").is_err());
+        assert!(plays_here("laptop", "stream", "Laptop").unwrap_err().contains("isn't a Hearth TV"));
+        assert!(plays_here("", "stream", "PC").is_err());
     }
 
     #[test]

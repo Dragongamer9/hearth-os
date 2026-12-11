@@ -1,7 +1,7 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
 import android.view.KeyEvent
-import dev.hearthos.tv.stream.HsMedia.Pad
+import dev.hearthos.stream.HsMedia.Pad
 
 /**
  * The TV's remote and a controller as Hearth Stream's controller (Pad messages): the remote's D-pad is the

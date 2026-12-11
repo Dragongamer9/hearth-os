@@ -1,6 +1,5 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -10,9 +9,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import android.view.Surface
-import dev.hearthos.tv.Link
-import dev.hearthos.tv.Logs
-import dev.hearthos.tv.stream.HsProto.Msg
+import dev.hearthos.stream.HsProto.Msg
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.DataInputStream
@@ -33,8 +30,21 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
- * One Hearth Stream session on the TV (docs/HEARTH-STREAM.md, "Playing on the TV"), the same protocol as PC Remote
- * Play's player (hosts/pc-remote-play/src/stream/hs.rs): Hearth Link on this TV opens the session to the PC
+ * What a Hearth Stream player needs from the app it's in (Hearth TV, Hearth Truck): its own Hearth Link (the service
+ * running on this device, one JSON request at a time) and its log.
+ */
+interface HsLink {
+    /** Hearth Link is in this build and can run here (Android 9 and newer). */
+    fun available(): Boolean
+    /** One request to this device's Hearth Link: {ok, data} or {ok: false, error}. Blocking. */
+    fun call(cmd: String, args: JSONObject, timeoutMs: Int): JSONObject
+    fun log(line: String)
+}
+
+/**
+ * One Hearth Stream session on a Hearth TV or Hearth Truck (docs/HEARTH-STREAM.md, "Playing on the TV and the truck"),
+ * the same protocol as PC Remote Play's player (hosts/pc-remote-play/src/stream/hs.rs): Hearth Link on this device
+ * opens the session to the PC
  * (moonlight.app.connect, kind "stream": the PC starts hearth-stream-host for it, and its ports appear here at
  * 127.77.x.y), then Hello → Ready on the control stream, hello datagrams every half second to the picture's and sound's
  * ports, the picture decoded by MediaCodec onto the screen in low-latency mode, the sound (Opus) by MediaCodec into an
@@ -42,7 +52,19 @@ import kotlin.concurrent.thread
  *
  * Everything runs off the window's thread; [Listener] is called from the session's threads.
  */
-class HsSession(private val ctx: Context, val pc: String, val pcName: String, private var me: String, private val l: Listener) {
+class HsSession(
+    private val link: HsLink,
+    val pc: String,
+    val pcName: String,
+    private var me: String,
+    /** This device in words, for its errors: "This TV", "This screen". */
+    private val here: String,
+    private val l: Listener,
+    /** What it asks for: 1080p at 60 fps, 20 Mbps (the PC lowers the bitrate by itself when the link is slow). */
+    private val want: Want = Want(),
+) {
+    data class Want(val width: Int = W, val height: Int = H, val fps: Int = FPS, val kbps: Int = KBPS)
+
     interface Listener {
         /** A step (HsProto.STEP_*): [state] 0 working on it, 1 done, 2 didn't work; [line] says what in plain words. */
         fun step(step: Int, state: Int, line: String)
@@ -96,7 +118,7 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
 
     private fun fail(step: Int, why: String) {
         if (stop.getAndSet(true)) return
-        Logs.add("hearth stream: $why (step $step)")
+        link.log("hearth stream: $why (step $step)")
         l.step(step, 2, why)
         l.failed(step, why)
         thread(name = "hs-end", isDaemon = true) { cleanup(true) }
@@ -115,12 +137,12 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
         try { track?.stop() } catch (_: Exception) {}
         try { track?.release() } catch (_: Exception) {}
         video = null; audio = null; track = null
-        if (linkOpen.getAndSet(false)) Link.call(ctx, "moonlight.disconnect", JSONObject(), 10_000)
+        if (linkOpen.getAndSet(false)) link.call("moonlight.disconnect", JSONObject(), 10_000)
     }
 
     private fun run() {
         try { session() } catch (e: Exception) {
-            Logs.add("hearth stream: $e")
+            link.log("hearth stream: $e")
             fail(HsProto.STEP_PICTURE, "The stream stopped (${e.message ?: e.javaClass.simpleName})")
         }
     }
@@ -128,12 +150,12 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
     private fun session() {
         // 1. Reaching the PC: Hearth Link on this TV asks it, and opens the session's ports here.
         l.step(HsProto.STEP_REACH, 0, "Asking $pcName through Hearth Link")
-        if (!Link.available(ctx)) return fail(HsProto.STEP_REACH, "Hearth Link isn't on this TV (it needs Android 9 or newer)")
-        var r = Link.call(ctx, "moonlight.app.connect", JSONObject().put("id", pc).put("kind", "stream"), 200_000)
+        if (!link.available()) return fail(HsProto.STEP_REACH, "Hearth Link isn't on ${here.replaceFirstChar { it.lowercase() }} (it needs Android 9 or newer)")
+        var r = link.call("moonlight.app.connect", JSONObject().put("id", pc).put("kind", "stream"), 200_000)
         // A session left open (Hearth TV closed without ending it): ended, and asked once more.
         if (r.optBoolean("ok") != true && r.optString("error").contains("connected to another one already")) {
-            Link.call(ctx, "moonlight.disconnect", JSONObject(), 10_000)
-            r = Link.call(ctx, "moonlight.app.connect", JSONObject().put("id", pc).put("kind", "stream"), 200_000)
+            link.call("moonlight.disconnect", JSONObject(), 10_000)
+            r = link.call("moonlight.app.connect", JSONObject().put("id", pc).put("kind", "stream"), 200_000)
         }
         if (stop.get()) return
         if (r.optBoolean("ok") != true) {
@@ -141,8 +163,8 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
             return fail(if (e.contains("Hearth Stream") || e.contains("Turn on")) HsProto.STEP_START else HsProto.STEP_REACH, e)
         }
         linkOpen.set(true)
-        // The name the PC shows for who's connected: this TV's own name in Hearth Link.
-        Link.call(ctx, "status", JSONObject(), 5_000).optJSONObject("data")?.optJSONObject("me")?.optString("name")?.takeIf { it.isNotBlank() }?.let { me = it }
+        // The name the PC shows for who's connected: this device's own name in Hearth Link.
+        link.call("status", JSONObject(), 5_000).optJSONObject("data")?.optJSONObject("me")?.optString("name")?.takeIf { it.isNotBlank() }?.let { me = it }
         val data = r.optJSONObject("data") ?: JSONObject()
         val hostPort = data.optString("host")
         val relay = data.optBoolean("relay")
@@ -158,13 +180,13 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
         }
         val sock = s ?: return fail(HsProto.STEP_START, "$pcName didn't start its Hearth Stream")
         socket = sock
-        val hevc = Decoders.hardware("video/hevc", W, H)
-        val h264 = Decoders.any("video/avc", W, H)
+        val hevc = Decoders.hardware("video/hevc", want.width, want.height)
+        val h264 = Decoders.any("video/avc", want.width, want.height)
         val codecs = HsProto.codecOrder(hevc, h264)
-        if (codecs.isEmpty()) return fail(HsProto.STEP_PICTURE, "This TV can't decode a picture (no H.264 or HEVC decoder)")
+        if (codecs.isEmpty()) return fail(HsProto.STEP_PICTURE, "$here can't decode a picture (no H.264 or HEVC decoder)")
         val os = sock.getOutputStream()
         try {
-            synchronized(this) { HsProto.write(os, Msg.Hello(HsProto.VERSION, me, W, H, FPS, KBPS, codecs, 2)) }
+            synchronized(this) { HsProto.write(os, Msg.Hello(HsProto.VERSION, me, want.width, want.height, want.fps, want.kbps, codecs, 2)) }
         } catch (e: Exception) { return fail(HsProto.STEP_START, "$pcName stopped answering (${e.message})") }
         sock.soTimeout = 40_000
         val ins = DataInputStream(BufferedInputStream(sock.getInputStream()))
@@ -176,22 +198,22 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
             if (stop.get()) return
         }
         val ready: Msg.Ready = got ?: return
-        Logs.add("hearth stream from $pcName: ${ready.codec} ${ready.width}x${ready.height} at ${ready.fps} (${ready.screen}, ${ready.encoder})")
+        link.log("hearth stream from $pcName: ${ready.codec} ${ready.width}x${ready.height} at ${ready.fps} (${ready.screen}, ${ready.encoder})")
         l.step(HsProto.STEP_START, 1, "$pcName is sending ${if (ready.codec == "hevc") "HEVC" else "H.264"} ${ready.width}×${ready.height} at ${ready.fps} fps")
         sock.soTimeout = 0
 
         // 3. The picture: MediaCodec onto the screen.
         l.step(HsProto.STEP_PICTURE, 0, "Waiting for the first picture")
-        if (!surfaceReady.await(10, TimeUnit.SECONDS) || surface == null) return fail(HsProto.STEP_PICTURE, "The TV's screen wasn't ready for the picture")
+        if (!surfaceReady.await(10, TimeUnit.SECONDS) || surface == null) return fail(HsProto.STEP_PICTURE, "The screen wasn't ready for the picture")
         val mime = if (ready.codec == "hevc") "video/hevc" else "video/avc"
         video = try { openVideo(mime, ready.width, ready.height, surface!!) } catch (e: Exception) {
-            return fail(HsProto.STEP_PICTURE, "This TV's decoder couldn't start (${e.message ?: e.javaClass.simpleName})")
+            return fail(HsProto.STEP_PICTURE, "$here's decoder couldn't start (${e.message ?: e.javaClass.simpleName})")
         }
         // 4. The sound (a stream with no sound still plays).
         l.step(HsProto.STEP_SOUND, 0, "Starting the sound")
         try { openAudio() ; l.step(HsProto.STEP_SOUND, 1, "Sound from $pcName") } catch (e: Exception) {
-            Logs.add("hearth stream: no sound: $e")
-            l.step(HsProto.STEP_SOUND, 2, "This TV couldn't play the PC's sound (${e.message ?: "no Opus decoder"}); the picture plays on")
+            link.log("hearth stream: no sound: $e")
+            l.step(HsProto.STEP_SOUND, 2, "$here couldn't play the PC's sound (${e.message ?: "no Opus decoder"}); the picture plays on")
         }
 
         val host = at.address
@@ -217,7 +239,7 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
         thread(name = "hs-writer", isDaemon = true) { writer(os) }
         thread(name = "hs-control", isDaemon = true) { control(ins) }
         // 5. The controls: the control stream is open, so the remote and the controller go to the PC.
-        l.step(HsProto.STEP_CONTROLS, 1, "The remote and your controller play on $pcName")
+        l.step(HsProto.STEP_CONTROLS, 1, "Your controls play on $pcName")
 
         // Once a second: what arrived, to the PC (it sets the bitrate from it) and to the window.
         var lastD = 0L; var lastB = 0L; var lastL = 0L; var waited = 0
@@ -255,12 +277,12 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
             when (m) {
                 is Msg.Pong -> rtt.set((System.currentTimeMillis() - m.ms).coerceAtLeast(0))
                 is Msg.Fail -> {
-                    Logs.add("hearth stream: ${m.why} (step ${m.step})")
+                    link.log("hearth stream: ${m.why} (step ${m.step})")
                     // The controls not working isn't the end of the picture: said, and it plays on.
                     if (m.step >= HsProto.STEP_CONTROLS) l.step(HsProto.STEP_CONTROLS, 2, m.why)
                     else return fail(m.step.coerceIn(1, 5), m.why)
                 }
-                is Msg.Bitrate -> Logs.add("hearth stream: $pcName moved to ${m.kbps} kbps")
+                is Msg.Bitrate -> link.log("hearth stream: $pcName moved to ${m.kbps} kbps")
                 is Msg.Rumble -> l.rumble(m.low, m.high)
                 Msg.Bye -> { if (!stop.get()) fail(HsProto.STEP_PICTURE, "$pcName ended the stream"); return }
                 else -> {}
@@ -327,7 +349,7 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
                 b.clear(); b.put(f.data)
                 c.queueInputBuffer(i, 0, f.data.size, f.ptsUs, if (f.key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
             } catch (e: Exception) {
-                if (!stop.get()) fail(HsProto.STEP_PICTURE, "This TV's decoder stopped (${e.message ?: e.javaClass.simpleName})")
+                if (!stop.get()) fail(HsProto.STEP_PICTURE, "$here's decoder stopped (${e.message ?: e.javaClass.simpleName})")
                 return
             }
         }
@@ -348,7 +370,7 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
                     }
                 }
             } catch (e: Exception) {
-                if (!stop.get()) fail(HsProto.STEP_PICTURE, "This TV's decoder stopped (${e.message ?: e.javaClass.simpleName})")
+                if (!stop.get()) fail(HsProto.STEP_PICTURE, "$here's decoder stopped (${e.message ?: e.javaClass.simpleName})")
                 return
             }
         }
@@ -416,7 +438,7 @@ class HsSession(private val ctx: Context, val pc: String, val pcName: String, pr
                     c.releaseOutputBuffer(o, false)
                 }
             } catch (e: Exception) {
-                if (!stop.get()) { Logs.add("hearth stream: sound stopped: $e"); l.step(HsProto.STEP_SOUND, 2, "The sound stopped on this TV; the picture plays on") }
+                if (!stop.get()) { link.log("hearth stream: sound stopped: $e"); l.step(HsProto.STEP_SOUND, 2, "The sound stopped on ${here.replaceFirstChar { it.lowercase() }}; the picture plays on") }
                 return
             }
         }

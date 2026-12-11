@@ -1,4 +1,4 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
 /**
  * Reed-Solomon erasure coding over GF(2^8), written to match the Rust crate Hearth Stream's host uses

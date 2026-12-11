@@ -105,7 +105,7 @@ not installed, so Desktop Mode capture is Hearth Stream's own (labwc's screen co
 program. gpu-screen-recorder couldn't list screens from a service. VA-API encoders (AMD, Intel): checked on those PCs
 when they host.
 
-## Playing on the TV
+## Playing on the TV and the truck
 
 The owner (Dec 10, 2026): "Also want the ability to Stream to it in the PC remote app like i can do on all my PCs",
 "it" being Hearth TV. Built on `feature/tv-stream`; needs testing on the TV.
@@ -130,7 +130,7 @@ can't work). The same section is on the Game Mode pages, reachable with the cont
   (empty or "me"). The item `{kind: "stream", title: <PC's name>, stream: {pc}}` goes to the TV as Send to TV's other
   items do (`tv.play`, only from your own devices: family.rs). The TV's Hearth Link checks the PC is one of the TV's
   own devices too, then keeps it for Hearth TV (`tv.inbox`).
-- Hearth TV (`SendToTv.kt`) opens `StreamActivity` for it. Its player (`hosts/android-tv/.../stream/`) speaks exactly
+- Hearth TV (`SendToTv.kt`) opens `StreamActivity` for it. Its player (`hosts/android-shared/hearth-stream`) speaks exactly
   PC Remote Play's protocol (hs.rs): `moonlight.app.connect {id, kind: "stream"}` on the TV's own Hearth Link (the
   PC starts its host; the session's ports open on the TV at that PC's 127.77.x.y), then the control stream: Hello
   (1920×1080, 60 fps, 20 Mbps, the codecs the TV's chip decodes: HEVC first when it has a hardware HEVC decoder, then
@@ -154,7 +154,39 @@ can't work). The same section is on the Game Mode pages, reachable with the cont
 - Nothing plays behind another app: leaving the stream (End stream, Home) sends Bye and closes Hearth Link's
   connection. Hearth TV's page can start it too (`Bridge.streamPc(id, name)`), for a Play button on the TV itself.
 
-**How it ships.** Hearth TV's own update (its APK, version from the owner), Hearth Link's Store update (both the PC's
-and the TV's carry the new `stream` item; the TV's Hearth Link is inside the APK), and PC Remote Play's Store update.
-An older Hearth TV or Hearth Link is told apart and the words say which to update. No Hearth OS release, no restart.
+**One player, two apps.** The player is shared code, `hosts/android-shared/hearth-stream` (package
+`dev.hearthos.stream`: HsProto, HsMedia, ReedSolomon, PadMap, TouchMap, HsSession and the window, HsPlayerActivity,
+with their tests). Hearth TV and Hearth Truck each add it to their own build (a second source folder in Gradle, so
+their CI runs its tests too) and have a two-line `StreamActivity` that says which Hearth Link is theirs and what the
+device is called ("on this TV", "on this truck"). A fix to the player is made once and goes into both.
+
+**Touch** (the truck's head unit, a TV with touch): the picture is the PC's mouse (`TouchMap`): a tap clicks where you
+tapped, a finger that moves drags, a finger held still for 0.6 s right-clicks, two fingers up or down scroll, a quick
+two-finger tap right-clicks. A small ⋯ button at the top opens the menu (Keep playing, End stream) on a touch screen.
+
+### The truck
+
+The owner (Dec 11, 2026): "i also want the Hearth truck to be able to do it as well". Built on
+`feature/truck-stream` (Hearth Truck lives on `feature/hearth-truck`; this branch is that plus `feature/tv-stream`).
+
+- **Hearth Link in Hearth Truck.** The APK carries Hearth Link for Android (built by hearth-truck.yml, as Hearth TV's
+  is), run by the app with `HEARTH_LINK_KIND=truck` and edition "Hearth Truck". `truck` is a new Hearth Link kind
+  (discovery.rs KINDS), so your PCs list it as the truck, never as a PC to play.
+- **Pairing**: Hearth Truck › Laptop › Hearth Stream › Pair a PC shows a 6-digit code to type on the PC (Hearth Link ›
+  Add a device), or types the PC's code. Your paired PCs are listed there with Play (on) or why not (off), checked live.
+- **From PC Remote Play**: My PCs › **Your truck** (or "Your TV and truck") › Play <PC> / Play this PC. The truck's
+  Hearth Link takes `tv.play` only for a PC to play (`plays_here` in tv.rs; links, files and shows stay the TV's), and
+  Hearth Truck reads `tv.inbox` every 2 seconds while it runs and opens the player. A truck that's off says to start
+  the truck and open Hearth Truck; an older Hearth Truck is told apart ("needs Hearth Truck's update").
+- **Playing**: the same player as the TV's; touch is the mouse (above), a controller paired to the head unit is the
+  PC's controller, the sound plays through the head unit's speakers. The screen is portrait: the PC's 16:9 picture is
+  fitted to its width.
+- The Laptop page's Sunshine card stays for now (until Sunshine and Moonlight are taken out, step 6 above), below
+  Hearth Stream.
+
+**How it ships.** Hearth TV's own update (its APK, version from the owner), Hearth Truck's own update (its APK,
+Settings › Updates on the truck; version from the owner), Hearth Link's Store update (the PC's, which knows the
+`truck` kind and the `stream` item; the TV's and the truck's Hearth Link are inside their APKs), and PC Remote Play's
+Store update. An older Hearth TV, Hearth Truck or Hearth Link is told apart and the words say which to update. No Hearth
+OS release, no restart.
 

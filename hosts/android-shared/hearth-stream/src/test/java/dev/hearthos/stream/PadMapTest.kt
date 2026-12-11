@@ -1,7 +1,7 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
 import android.view.KeyEvent
-import dev.hearthos.tv.stream.HsMedia.Pad
+import dev.hearthos.stream.HsMedia.Pad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

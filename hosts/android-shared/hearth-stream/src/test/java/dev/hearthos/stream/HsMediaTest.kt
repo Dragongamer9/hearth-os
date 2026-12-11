@@ -1,6 +1,6 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
-import dev.hearthos.tv.stream.HsMedia.Assembler
+import dev.hearthos.stream.HsMedia.Assembler
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

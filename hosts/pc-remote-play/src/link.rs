@@ -431,8 +431,20 @@ pub fn launch(id: &str, game: &str) -> Result<(), String> {
 /// Your Hearth TV plays one of your PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): Hearth Link sends the TV
 /// `tv.play {kind: "stream", stream: {pc}}` and Hearth TV opens its Hearth Stream player for that PC. `pc` is a PC's
 /// Hearth Link id, or this device's own. The TV then asks that PC itself, the same way this app does.
-pub fn play_on_tv(tv: &str, tv_name: &str, pc: &str) -> Result<(), String> {
-    call("tv.send", json!({"peer": tv, "stream": {"pc": pc}}), 45).map(|_| ()).map_err(|e| tv_words(&e, tv_name))
+/// Hearth Truck (`truck`) takes the same `tv.send` and plays the PC on the truck's screen.
+pub fn play_on_tv(tv: &str, tv_name: &str, pc: &str, truck: bool) -> Result<(), String> {
+    call("tv.send", json!({"peer": tv, "stream": {"pc": pc}}), 45).map(|_| ()).map_err(|e| if truck { truck_words(&e, tv_name) } else { tv_words(&e, tv_name) })
+}
+
+/// What went wrong sending a PC to the truck, in words that say what to do.
+pub fn truck_words(e: &str, truck: &str) -> String {
+    if e.contains("isn't a Hearth TV") || e.contains("doesn't know what to do with that") {
+        format!("{truck} needs Hearth Truck's update to play your PCs: on the truck's screen, open Settings › Updates, then Try again")
+    } else if e.contains("didn't answer") {
+        format!("{truck} didn't answer: start the truck (or wake its screen) and open Hearth Truck, then Try again")
+    } else {
+        tv_words(e, truck)
+    }
 }
 
 /// What went wrong sending a PC to the TV, in words that say what to do (an older Hearth TV or Hearth Link).
@@ -488,6 +500,17 @@ mod tests {
         assert!(tv_words("Unknown command: tv.send", "TV").contains("Hearth Store"));
         // Anything else is said as it is (Hearth Link's own words are plain already).
         assert_eq!(tv_words("Living room TV didn't answer (is it on?)", "Living room TV"), "Living room TV didn't answer (is it on?)");
+    }
+
+    #[test]
+    fn sending_a_pc_to_the_truck_says_what_to_do() {
+        // An older Hearth Link on the truck's screen (it doesn't take "truck" yet) or an older Hearth Truck.
+        let w = truck_words("Couldn't send it to Truck: Truck isn't a Hearth TV", "Truck");
+        assert!(w.starts_with("Truck needs Hearth Truck's update") && w.contains("Settings › Updates"), "{w}");
+        assert!(truck_words("Truck didn't answer (is it on?)", "Truck").contains("start the truck"));
+        // An older Hearth Link here: its own words.
+        assert!(truck_words("Unknown command: tv.send", "Truck").contains("Hearth Store"));
+        assert_eq!(truck_words("That isn't one of your paired devices", "Truck"), "That isn't one of your paired devices");
     }
 
     #[test]

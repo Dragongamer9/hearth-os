@@ -457,6 +457,8 @@ pub enum G {
     Bolt,
     Phone,
     Arrows,
+    /// Hearth Truck (the head unit in the truck).
+    Truck,
 }
 
 /// Each icon: paths (SVG d), rectangles (x, y, w, h, rx), circles (cx, cy, r, filled), as remote-play.html has them.
@@ -500,6 +502,7 @@ fn def(g: G) -> (&'static [&'static str], &'static [(f32, f32, f32, f32, f32)], 
         G::Check => (&["M5 12.5l4.5 4.5L19 7.5"], &[], &[]),
         G::Bolt => (&["M13 2.5L5 13.5h6.5L10.5 21.5 19 10h-6.5z"], &[], &[]),
         G::Phone => (&["M10.5 18h3"], &[(7.0, 2.5, 10.0, 19.0, 2.5)], &[]),
+        G::Truck => (&["M2.5 16.5V10.5L6 6.5h6.5v4h7.5l1.5 2.5v3.5h-2", "M6.5 16.5h7.5", "M5 10.5h7.5"], &[], &[(6.5, 17.0, 1.8, false), (16.5, 17.0, 1.8, false)]),
         G::Arrows => (&["M8 4v16M4.5 7.5L8 4l3.5 3.5M16 20V4M12.5 16.5L16 20l3.5-3.5"], &[], &[]),
         G::Moon => (&["M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z"], &[], &[]),
         G::Shield => (&["M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z", "M8.8 12l2.2 2.2 4.2-4.4"], &[], &[]),

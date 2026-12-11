@@ -1,6 +1,6 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
-import dev.hearthos.tv.stream.HsProto.Msg
+import dev.hearthos.stream.HsProto.Msg
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

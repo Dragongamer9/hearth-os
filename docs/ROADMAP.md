@@ -199,7 +199,13 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   - [x] Playing on the TV (the owner, Dec 10: "Also want the ability to Stream to it in the PC remote app like i can
     do on all my PCs"): PC Remote Play's My PCs › Your TV › Play <PC> / Play this PC; Hearth TV's own Hearth Stream
     player (MediaCodec picture and Opus sound, the remote and controllers, each step's error with Try again).
-    docs/HEARTH-STREAM.md "Playing on the TV". Built on `feature/tv-stream` (needs testing on a device: the TV).
+    docs/HEARTH-STREAM.md "Playing on the TV and the truck". Built on `feature/tv-stream` (needs testing on a device:
+    the TV). The player is now shared code (`hosts/android-shared/hearth-stream`), touch is the PC's mouse (tap,
+    drag, hold to right-click, two fingers to scroll) and a ⋯ button opens the menu on a touch screen.
+  - [x] Playing on the truck (the owner, Dec 11: "i also want the Hearth truck to be able to do it as well"): Hearth
+    Truck carries Hearth Link (kind `truck`) and the same player; Laptop › Hearth Stream pairs and plays your PCs;
+    PC Remote Play's My PCs › Your truck › Play <PC> / Play this PC. Built on `feature/truck-stream` (Hearth Truck's
+    branch plus `feature/tv-stream`; needs testing on a device: the head unit).
   - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
     switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired

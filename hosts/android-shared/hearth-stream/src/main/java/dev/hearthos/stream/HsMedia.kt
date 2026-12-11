@@ -1,4 +1,4 @@
-package dev.hearthos.tv.stream
+package dev.hearthos.stream
 
 import java.util.TreeMap
 

@@ -86,6 +86,30 @@ pub struct TvPlay {
     pub pc_name: String,
 }
 
+/// The PCs My PCs lists (not phones, tablets, TVs, the truck or watches; not a friend's).
+pub fn pcs_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "truck" | "watch")).filter(|d| d.relation != "friend").collect();
+    l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
+    l
+}
+
+/// Your screens that play your PCs (Hearth TV, kind "tv"; Hearth Truck, kind "truck"): your own Hearth Link devices
+/// only (not a Tailscale-only one, not a family member's), the ones that are on first, then by name.
+pub fn screens_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| matches!(d.kind.as_str(), "tv" | "truck") && d.relation == "mine" && !d.id.starts_with("ts:")).collect();
+    l.sort_by_key(|d| (!d.online, d.kind != "tv", d.name.to_lowercase()));
+    l
+}
+
+/// The heading over My PCs' screens: "Your TV", "Your truck" or "Your TV and truck".
+pub fn screens_title(kinds: &[&str]) -> &'static str {
+    match (kinds.contains(&"tv"), kinds.contains(&"truck")) {
+        (true, true) => "Your TV and truck",
+        (false, true) => "Your truck",
+        _ => "Your TV",
+    }
+}
+
 /// My PCs' TV buttons: for each TV that's on, the picked PC (when it's on and your own; a family member's PC isn't
 /// sent to your TV) and this device (when it lets your devices play on it).
 pub fn tv_plays_of(tvs: &[&Device], picked: Option<&Device>, me_id: &str, me: &str, this_on: bool) -> Vec<TvPlay> {
@@ -466,17 +490,14 @@ impl App {
     /// Your PCs: yours first (on before sleeping before offline), then family members' that let you play.
     pub fn pcs(&self) -> Vec<&Device> {
         let Load::Ready(v) = &self.devices else { return Vec::new() };
-        let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "watch")).filter(|d| d.relation != "friend").collect();
-        l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
-        l
+        pcs_of(v)
     }
 
-    /// Your Hearth TVs (Hearth Link devices that said they're a TV), on first.
+    /// Your Hearth TVs and Hearth Truck (Hearth Link devices that said they're a TV or the truck's head unit), on
+    /// first: each plays your PCs with its own Hearth Stream player.
     pub fn tvs(&self) -> Vec<&Device> {
         let Load::Ready(v) = &self.devices else { return Vec::new() };
-        let mut l: Vec<&Device> = v.iter().filter(|d| d.kind == "tv" && d.relation == "mine" && !d.id.starts_with("ts:")).collect();
-        l.sort_by_key(|d| (!d.online, d.name.to_lowercase()));
-        l
+        screens_of(v)
     }
 
     /// The TV buttons on My PCs, in the order the controller reaches them: for each TV that's on, the picked PC (when
@@ -1322,10 +1343,13 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         }
         Msg::ToTv(p) => {
             a.note = Some(format!("Asking {} to play {}…", p.tv_name, p.pc_name));
-            work(move || { let r = link::play_on_tv(&p.tv, &p.tv_name, &p.pc); (p, r) }, |(p, r)| Msg::ToTvSent(p, r))
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
+            work(move || { let r = link::play_on_tv(&p.tv, &p.tv_name, &p.pc, truck); (p, r) }, |(p, r)| Msg::ToTvSent(p, r))
         }
         Msg::ToTvSent(p, r) => {
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
             a.note = Some(match r {
+                Ok(()) if truck => format!("{} is starting {}: play it with touch or a controller on the truck's screen", p.tv_name, p.pc_name),
                 Ok(()) => format!("{} is starting {}: pick up the TV's remote or a controller there", p.tv_name, p.pc_name),
                 Err(e) => e,
             });
@@ -1617,6 +1641,28 @@ mod tests {
         let t = super::reach_checks(true, false, "", &d("ts:chris-ally.tail1.ts.net"), 10);
         assert_eq!((t[0].title.as_str(), t[0].state), ("Tailscale on here", 1));
         assert_eq!(t[1].title, "chris-hearth is on Tailscale");
+    }
+
+    #[test]
+    fn the_truck_is_listed_with_your_tvs_never_as_a_pc() {
+        use super::{screens_of, screens_title, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let v = vec![
+            dev("pc1", "Nvidia PC", "desktop", "mine", true),
+            dev("tr1", "Truck", "truck", "mine", true),
+            dev("tv1", "Living room TV", "tv", "mine", true),
+            dev("tv2", "Bedroom TV", "tv", "mine", false),
+            dev("tr2", "Dad's truck", "truck", "family", true),
+            dev("ts:tr", "truck", "truck", "mine", true),
+        ];
+        let l: Vec<&str> = screens_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(l, ["tv1", "tr1", "tv2"], "on first, TVs before the truck; a family member's or Tailscale-only one isn't yours to send to");
+        assert_eq!(screens_title(&["tv"]), "Your TV");
+        assert_eq!(screens_title(&["truck"]), "Your truck");
+        assert_eq!(screens_title(&["tv", "truck"]), "Your TV and truck");
+        // My PCs never offers to play the truck (or a TV) itself.
+        let pcs: Vec<&str> = super::pcs_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(pcs, ["pc1"]);
     }
 
     #[test]

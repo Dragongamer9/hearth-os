@@ -65,6 +65,16 @@
           "kind": "tv",
           "canWake": false,
           "lastSeen": -20
+        },
+        {
+          "id": "tr1",
+          "name": "Truck",
+          "online": true,
+          "lan": false,
+          "relation": "mine",
+          "kind": "truck",
+          "canWake": false,
+          "lastSeen": -30
         }
       ]
     },
