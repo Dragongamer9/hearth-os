@@ -37,6 +37,7 @@ SetPage {
             sub: "Videos, games and downloads that need it awake show up here while they do"
         }
         SetRow {
+            // @noindex (only there when the check failed)
             visible: page.failed !== ""
             icon: "warn"; chevron: false; title: "Check again"
             sub: "The check didn't work (" + page.failed + "), so apps may still be keeping it awake"
@@ -72,8 +73,9 @@ SetPage {
         // sleep, and it says why when the PC stayed awake (bug hunt #102: the plain sleep ran in the background, could
         // be blocked or ignored just after waking, and nothing was shown).
         SetRow {
-            icon: "sleep"; title: sleeper.busy ? "Going to sleep…" : "Sleep now"; chevron: false
+            icon: "sleep"; title: "Sleep now"; chevron: false
             sub: "Puts the PC to sleep even while apps ask to keep it awake"
+            value: sleeper.busy ? "Going to sleep…" : ""
             onActivated: if (!sleeper.busy) { page.sleepSaid = ""; sleeper.run(["sleep-anyway", "Desktop Mode: Settings › Power › Apps keeping it awake"], () => {}, e => page.sleepSaid = e); }
         }
         Text {
