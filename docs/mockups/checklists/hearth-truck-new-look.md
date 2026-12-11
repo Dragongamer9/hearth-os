@@ -34,7 +34,7 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] Volume ‹ 18 ›: the real level (the steering wheel too), tap the number to mute — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "android.media.VOLUME_CHANGED_ACTION"
 - [x] Lit = on in the truck right now, with the glowing line under it — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "Box(Modifier.size(30.dp, 4.dp)"
 - [x] Climate not read yet: the temperatures show -- (never a guess) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "if (s.isEmpty()) return \"--\""
-- [x] A button that can't work is greyed and says why, with a button to open the stereo's climate page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "Note(whyNot, \"Open the stereo's climate page\")"
+- [x] A button that can't work is greyed and says why, with a button to open the stereo's climate page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "Note(whyNot, \"Open the stereo's climate page\", run = openStereo)"
 - [x] In every look (Carbon & ember, Night HUD, Daylight glass, Hearth and the rest) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "fun barBrush(l: Look): Brush"
 - [x] On every Hearth Truck page — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "dev.hearthos.truck.ui.bar.BarFrame(barStyle, ctl) { body() }"
 - [x] The stereo's own two bars hidden while Hearth Truck is in front (Hide the stereo's bars, on) — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "c.hide(WindowInsetsCompat.Type.systemBars())"

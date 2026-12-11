@@ -225,8 +225,9 @@ data class Note(val text: String, val action: String? = null, val run: (() -> Un
 
 /** Presses a climate button: says why when it can't, and says so when its code hasn't been tried on the truck yet. */
 fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, climate: Climate?): Note? {
-    if (whyNot != null) return Note(whyNot, "Open the stereo's climate page") { dev.hearthos.truck.data.ClimateSender.openStereoClimate(ctx) }
-    if (!dev.hearthos.truck.data.ClimateSender.press(ctx, k)) return Note("Couldn't send ${k.words} to the stereo. Try again, or use the stereo's own climate page.", "Open the stereo's climate page") { dev.hearthos.truck.data.ClimateSender.openStereoClimate(ctx) }
+    val openStereo: () -> Unit = { dev.hearthos.truck.data.ClimateSender.openStereoClimate(ctx) }
+    if (whyNot != null) return Note(whyNot, "Open the stereo's climate page", run = openStereo)
+    if (!dev.hearthos.truck.data.ClimateSender.press(ctx, k)) return Note("Couldn't send ${k.words} to the stereo. Try again, or use the stereo's own climate page.", "Open the stereo's climate page", run = openStereo)
     return when {
         !k.tried -> Note("${k.words} sent (code ${k.code}). This code isn't tried on your truck yet: if it did something else, tell Claude.")
         climate == null -> Note("${k.words} sent. Waiting for the truck's climate to show what it did.")
