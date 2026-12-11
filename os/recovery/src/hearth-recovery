@@ -824,13 +824,17 @@ def swap_bls(boot, first_file):
         os.replace(tmp, p)
 
 
-def set_default(sid, index):
+def set_default(sid, index, checksum=None, serial=None):
+    """`checksum`/`serial`: the version the person confirmed. Its place in the list is only how it's found; if the
+    version there isn't the one confirmed, nothing changes (bug hunt #111)."""
     s = get_system(sid)
     index = int(index)
     with s.open(rw=True, boot=True):
         if index < 0 or index >= len(s.deps):
             raise Fail('that version is gone: go back and look again')
         target = s.deps[index]
+        if checksum and (target['checksum'] != checksum or (serial not in (None, '', 'undefined') and str(target['serial']) != str(serial))):
+            raise Fail("the versions on this drive changed since you looked, so nothing was changed: go back and look again")
         how = 'already'
         if index != 0:
             how = 'ostree'
@@ -1711,8 +1715,8 @@ def main(argv):
             res = scan()
         elif cmd == 'health' and len(a) == 1:
             res = health(a[0])
-        elif cmd == 'set-default' and len(a) == 2:
-            res = set_default(a[0], a[1])
+        elif cmd == 'set-default' and len(a) in (2, 4):
+            res = set_default(a[0], a[1], *a[2:4])
         elif cmd == 'reset-display' and a:
             user = a[a.index('--user') + 1] if '--user' in a and a.index('--user') + 1 < len(a) else None
             res = reset_display(a[0], '--desktop' in a, user)

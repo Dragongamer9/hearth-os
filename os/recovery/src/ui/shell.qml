@@ -297,7 +297,7 @@ ShellRoot {
         const d = dep(i);
         ask({ kind: "previous", title: "Start " + depName(d) + " next time?", confirm: "Start " + depName(d), doneTitle: "The previous version starts next",
               body: "The drive starts " + depName(d) + (d.deployedText ? " (installed " + d.deployedText + ")" : "") + " instead of " + depName(dep(0)) + (dep(0).deployedText ? " (installed " + dep(0).deployedText + ")" : "") + ". Nothing is deleted: the newer version stays on the drive, and the next update replaces it. Your games, files and settings stay.",
-              run: ["set-default", sys.id, String(i)] });
+              run: ["set-default", sys.id, String(i), String(d.checksum || ""), String(d.serial)] });
     }
     function ask(d) { dialog = d; go("confirm"); }
     // Factory reset: factory-check says what would be erased, then two confirmations, the second "hold A".
