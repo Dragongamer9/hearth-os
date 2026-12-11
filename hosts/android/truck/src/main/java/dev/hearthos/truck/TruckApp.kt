@@ -108,6 +108,8 @@ class TruckApp : Application() {
         }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
+        // ask the CAN box for the readings it doesn't send by itself (its data request only; the owner, Dec 11)
+        dev.hearthos.truck.data.BoxAsk.start(this, scope)
         // The head unit's own car service (ZXW/KSW): its carData becomes readings while it has them.
         scope.launch(Dispatchers.IO) {
             val first = runCatching { dev.hearthos.truck.data.HeadUnit.mcuJson() }.getOrNull()

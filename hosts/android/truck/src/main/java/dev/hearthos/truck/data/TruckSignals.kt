@@ -10,6 +10,7 @@ object TruckSignals {
 
     fun sourceWords(s: Source?): String = when (s) {
         Source.CanBox -> "CAN box"
+        Source.CanBoxAsked -> "CAN box (asked)"
         Source.CanSniff -> "OBD sniff"
         Source.Obd -> "OBD PID"
         Source.UsbCan -> "USB CAN"

@@ -64,6 +64,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
     val box by CanBox.kinds.collectAsState()
     val boxHeard by CanBox.heard.collectAsState()
     val boxVersion by CanBox.version.collectAsState()
+    val ask by dev.hearthos.truck.data.BoxAsk.status.collectAsState()
     val usb by Slcan.status.collectAsState()
     var usbDevices by remember { mutableStateOf(Slcan.devices(context)) }
     var usbSpeed by remember { mutableStateOf(500_000) }
@@ -81,6 +82,9 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
                 else "The box's own message stream hasn't come in yet: it comes when the truck is on, if the stereo shares it with other apps.",
                 l.soft, 12.sp,
             )
+            Pair2("Asking the box", "${ask.state}${if (ask.asked > 0) " · ${ask.asked} asked" else ""}")
+            if (ask.answered.isNotEmpty()) Pair2("It answers", ask.answered.sorted().joinToString(" ") { "%02X".format(it) })
+            if (ask.silent.isNotEmpty()) Pair2("No answer to", ask.silent.sorted().joinToString(" ") { "%02X".format(it) }, l.muted)
             box.values.sortedBy { it.kind }.forEach { k ->
                 Mono("%02X %-26s %s".format(k.kind, k.words.take(26), k.hex), 12.sp)
             }
@@ -147,7 +151,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(row.words, 14.sp, modifier = Modifier.weight(1f))
                     Words(row.value, 14.sp, if (row.source == "—") l.muted else null, FontWeight.Medium)
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box" -> l.good; "OBD PID" -> l.warn; else -> l.muted })
+                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box", "CAN box (asked)" -> l.good; "OBD PID" -> l.warn; else -> l.muted })
                 }
             }
         }

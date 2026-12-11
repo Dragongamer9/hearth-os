@@ -129,7 +129,8 @@ object CanBox {
         }
         for ((kind, d) in msgs) {
             if (kind == 0x30 && d.size > 1) version.value = String(d, Charsets.ISO_8859_1).filter { it in ' '..'~' }.trim()
-            toReadings(kind, d)?.let { (c, names) -> TruckData.put(Source.CanBox, c, names) }
+            val asked = BoxAsk.isAnswer(kind, now)
+            toReadings(kind, d)?.let { (c, names) -> TruckData.put(if (asked) Source.CanBoxAsked else Source.CanBox, c, names) }
         }
     }
 
@@ -149,6 +150,22 @@ object CanBox {
             receiver = r
             TruckLog.log("can box: listening for the box's own messages (MCU_MSG_CAN_ALL_INFO)")
         }.onFailure { TruckLog.log("can box: couldn't listen: ${it.message}") }
+    }
+
+    /**
+     * The bridge's "boxprobe" job: asks for each kind in turn (the data request only), waits, and says what came back.
+     */
+    fun probe(kinds: List<Int>, waitMs: Long = 1500): String = buildString {
+        appendLine("Hearth Truck · asking the CAN box for each kind (data request 2E 90 01 kind only)")
+        for (k in kinds) {
+            val t0 = System.currentTimeMillis()
+            val sent = BoxAsk.send(k)
+            Thread.sleep(waitMs)
+            val back = _kinds.value.values.filter { it.lastAt >= t0 }.sortedBy { it.kind }
+            appendLine("asked 0x%02X: %s".format(k, if (!sent) "not sent (event service not reachable, or refused)" else if (back.isEmpty()) "nothing came back" else back.joinToString(" | ") { "0x%02X %s".format(it.kind, it.hex) }))
+        }
+        appendLine()
+        append(report())
     }
 
     /** The box's messages as text (for Copy, the log and the bridge). */

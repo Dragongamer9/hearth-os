@@ -1,6 +1,8 @@
 package dev.hearthos.truck
 
+import dev.hearthos.truck.data.BoxAsk
 import dev.hearthos.truck.data.CanBox
+import dev.hearthos.truck.data.CanListen
 import dev.hearthos.truck.data.CanBus
 import dev.hearthos.truck.data.Slcan
 import dev.hearthos.truck.data.Dbc
@@ -294,6 +296,51 @@ class CanBusTests {
         CanBox.took(hx("A5 2E 30 10 38 33 62 4D 5F 73 5F 36 4C 32 36 30 38 31 35 20 9C 17"))
         assertEquals("83bM_s_6L260815", CanBox.version.value)
         assertEquals(listOf(0x29), CanBox.messages(hx("A5 2E 29 04 00 00 00 00 D2 23")).map { it.first })
+    }
+
+
+    // ---- asking the box (its data request only) ----
+
+    @Test fun boxRequestFraming() {
+        // the CAN app's own start-up request for the doors (0x24): 2E 90 01 24 cs, cs = (90+01+24) xor FF = 4A
+        assertEquals(listOf(0x2E, 0x90, 0x01, 0x24, 0x4A), BoxAsk.request(0x24).map { it.toInt() and 0xFF })
+        assertEquals(listOf(0x0D, 0x08, 0x2E, 0x90, 0x01, 0x36, 0x38), BoxAsk.wrapped(0x36).map { it.toInt() and 0xFF })
+        // the same checksum rule the box's own messages use (0xFF − sum)
+        val r = BoxAsk.request(0x30)
+        assertEquals(0xFF - ((0x90 + 0x01 + 0x30) and 0xFF), r[4].toInt() and 0xFF)
+        assertNotNull(CanListen.raiseAt(r, 0))
+    }
+
+    @Test fun boxAskOnlyEverSendsTheDataRequest() {
+        for (k in BoxAsk.ASKABLE) assertNull("may ask for 0x%02X".format(k), BoxAsk.refuse(BoxAsk.wrapped(k)))
+        fun b(vararg x: Int) = x.map { it.toByte() }.toByteArray()
+        // climate key (2E E0 02 code press), a wrong checksum, another command, a kind not on the list, unwrapped
+        assertNotNull(BoxAsk.refuse(b(0x0D, 0x08, 0x2E, 0xE0, 0x02, 0x01, 0x01, 0x1B)))
+        assertNotNull(BoxAsk.refuse(b(0x0D, 0x08, 0x2E, 0x90, 0x01, 0x24, 0x00)))
+        assertNotNull(BoxAsk.refuse(b(0x0D, 0x08, 0x2E, 0x91, 0x01, 0x24, 0x49)))
+        assertNotNull(BoxAsk.refuse(BoxAsk.wrapped(0x7F)))
+        assertNotNull(BoxAsk.refuse(BoxAsk.request(0x24)))
+        assertNotNull(BoxAsk.refuse(b(0x0D, 0x08, 0xFF)))
+        val src = File("src/main/java/dev/hearthos/truck/data/BoxAsk.kt").readText()
+        assertEquals("one transact, and it's sendCanbusData", 1, Regex("""\.transact\(""").findAll(src).count())
+        assertTrue(src.contains("b.transact(SEND_CANBUS_DATA, data, reply, 0)"))
+        assertTrue("the guard runs before sending", src.indexOf("refuse(bytes)?.let") < src.indexOf("b.transact("))
+    }
+
+    @Test fun askingInTurn() {
+        // first every kind once, then only the ones that answered
+        assertEquals(BoxAsk.ASKABLE.min(), BoxAsk.next(0, emptySet(), emptySet()))
+        val all = BoxAsk.ASKABLE
+        assertEquals(0x24, BoxAsk.next(0, setOf(0x24, 0x36), all)); assertEquals(0x36, BoxAsk.next(1, setOf(0x24, 0x36), all))
+        assertNull(BoxAsk.next(0, emptySet(), all))
+    }
+
+    @Test fun askedAnswersAreMarked() {
+        TruckData.clear()
+        // nothing asked: the box's own message stays "CAN box"
+        CanBox.took(raise(0x31, 0, 0, 5))
+        assertEquals(Source.CanBox, TruckData.readings.value.from["outside"])
+        assertFalse(BoxAsk.isAnswer(0x60))
     }
 
 }
