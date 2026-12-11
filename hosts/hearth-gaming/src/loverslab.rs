@@ -360,7 +360,7 @@ fn request(url: &str, cookies: &[(String, String)], form: Option<&str>) -> Resul
         let is_page = r.content_type.is_empty() || r.content_type.contains("html") || r.content_type.contains("json") || r.content_type.contains("text/plain");
         if is_page && !r.too_big {
             let mut b = Vec::new();
-            if let Ok(mut f) = std::fs::File::open(&body_file) { let _ = f.by_ref().take(PAGE_MAX).read_to_end(&mut b); }
+            if let Ok(mut f) = std::fs::File::open(&body_file) { let _ = Read::take(&mut f, PAGE_MAX).read_to_end(&mut b); }
             r.body = String::from_utf8_lossy(&b).to_string();
         }
         r
