@@ -243,7 +243,22 @@ pub fn remote(id: &str) -> Result<Remote, String> {
 /// then at the address this gives, on this device itself. No Tailscale and no router port, the same at home and away
 /// (the owner, Dec 5, 2026: "hearth link already links my devices, can we piggyback on that for the pc remoteplay").
 pub fn tunnel(id: &str) -> Result<Remote, String> {
-    let ask = || call("moonlight.app.connect", json!({"id": id}), 200);
+    tunnel_kind(id, false)
+}
+
+/// The same connection for Hearth Stream (docs/HEARTH-STREAM.md): that PC starts Hearth's own streaming host instead
+/// of Sunshine, on Hearth Stream's ports. No PIN and no pairing step: Hearth Link already knows the device.
+pub fn tunnel_stream(id: &str) -> Result<Remote, String> {
+    tunnel_kind(id, true)
+}
+
+/// That PC can't do Hearth Stream yet (it doesn't have it, or its Hearth Link is older): play the old way (Sunshine).
+pub fn no_stream_there(e: &str) -> bool {
+    ["doesn't have Hearth Stream", "Unknown request", "Unknown command", "needs a Hearth OS update"].iter().any(|w| e.contains(w))
+}
+
+fn tunnel_kind(id: &str, stream: bool) -> Result<Remote, String> {
+    let ask = || call("moonlight.app.connect", json!({"id": id, "kind": if stream { "stream" } else { "sunshine" }}), 200);
     let v = match ask() {
         // A session left open (the app closed without ending it): ended, and asked once more.
         Err(e) if e.contains("connected to another one already") => {

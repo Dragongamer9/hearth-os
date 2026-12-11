@@ -382,6 +382,11 @@ pub fn vk(named: Option<&str>, ch: Option<char>) -> Option<i16> {
     })
 }
 
+/// Hearth Stream, Hearth's own streaming (docs/HEARTH-STREAM.md): tried first; Sunshine and Moonlight only when that
+/// PC doesn't have it yet.
+#[cfg(feature = "stream")]
+mod hs;
+
 #[cfg(feature = "stream")]
 mod real {
     use super::*;
@@ -407,12 +412,16 @@ mod real {
     static GPU: AtomicBool = AtomicBool::new(false);
 
     pub fn end() {
+        super::hs::end();
         if let Some(s) = STREAM.lock().unwrap().take() {
             s.stop();
         }
     }
 
     pub fn send(s: Send) {
+        if super::hs::playing() {
+            return super::hs::send(s);
+        }
         let g = STREAM.lock().unwrap();
         let Some(st) = g.as_ref() else { return };
         let _ = match s {
@@ -470,6 +479,29 @@ mod real {
             link::wake(&ask.id).map_err(|e| (format!("Couldn't wake {}: {e}", ask.pc), 1))?;
         }
         let t0 = std::time::Instant::now();
+        // Hearth Stream first: Hearth's own streaming, no PIN, no Sunshine (docs/HEARTH-STREAM.md). A PC that doesn't
+        // have it yet is played the old way below.
+        if !ask.id.starts_with("ts:") {
+            loop {
+                if ctl.stop.load(Ordering::Relaxed) {
+                    return Ok(());
+                }
+                match link::tunnel_stream(&ask.id) {
+                    Ok(r) => {
+                        TUNNELED.store(true, Ordering::Relaxed);
+                        crate::log(&format!("to {}: Hearth Stream, through Hearth Link's own connection after {} ms", ask.pc, t0.elapsed().as_millis()));
+                        tx.send(Event::Step(Step::Found { lan: ask.lan, relay: r.relay, ms: (t0.elapsed().as_millis() as u32 / 8).max(1) }));
+                        return super::hs::run(ask, tx, ctl, &r);
+                    }
+                    Err(e) if link::no_stream_there(&e) => {
+                        crate::log(&format!("{} has no Hearth Stream yet ({e}): Sunshine instead", ask.pc));
+                        break;
+                    }
+                    Err(e) if ask.wake && t0.elapsed() < Duration::from_secs(120) && (e.contains("didn't answer") || e.contains("Couldn't reach")) => std::thread::sleep(Duration::from_secs(3)),
+                    Err(e) => return Err((e, 1)),
+                }
+            }
+        }
         // Through Hearth Link's own connection to that PC first (no Tailscale, no router port). Only when Hearth Link
         // can't open it (an older one on either PC) is the PC reached the old way, at the address it gives.
         let via = if ask.id.starts_with("ts:") {

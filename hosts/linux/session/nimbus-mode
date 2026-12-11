@@ -30,6 +30,22 @@ plasma_up() { [ -n "$plasma_pid" ] && kill -0 "$plasma_pid" 2>/dev/null; }
 # Steam Game Mode (nimbus-session's run_steam_mode) leaves the session's process id here while it runs.
 steam_pid=$(cat "$RUN/hearth-steam-mode.pid" 2>/dev/null)
 steam_up() { [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2>/dev/null; }
+# The gamescope that Steam Game Mode started (under its session, not inside it): only that one is closed when
+# leaving it, never a separate gamescope window or a game's own gamescope (bug hunt #97).
+mode_gamescopes() {
+  todo="$steam_pid"; out=""
+  while [ -n "$todo" ]; do
+    # shellcheck disable=SC2086
+    set -- $todo; p=$1; shift; todo="$*"
+    for c in $(pgrep -P "$p" 2>/dev/null); do
+      case "$(cat "/proc/$c/comm" 2>/dev/null)" in
+        gamescope*) out="$out $c" ;;
+        *) todo="$todo $c" ;;
+      esac
+    done
+  done
+  echo $out
+}
 # ---- Game Mode on this PC (On unless you turned it off; missing = On, so nothing changes for anyone who doesn't).
 # The live USB (its installer is Hearth's app) and extra multi-seat players always have it.
 gm_json() { echo "${HEARTH_DESKTOP_JSON:-${XDG_DATA_HOME:-$HOME/.local/share}/nimbus/desktop.json}"; }
@@ -124,7 +140,8 @@ case "$1" in
       # Steam Game Mode: Steam closes properly first (its settings and cloud saves), then its gamescope ends, by
       # force after 8 seconds so the switch can't hang.
       me=$(id -u)
-      setsid sh -c "timeout 6 steam -shutdown >/dev/null 2>&1; sleep 2; pkill -TERM -u $me -x gamescope; pkill -TERM -u $me -f gamescope-wl; sleep 3; pkill -KILL -u $me -x gamescope" >/dev/null 2>&1 </dev/null &
+      gs="$(mode_gamescopes)"
+      setsid sh -c "timeout 6 steam -shutdown >/dev/null 2>&1; sleep 2; [ -n '$gs' ] && kill -TERM $gs 2>/dev/null; sleep 3; [ -n '$gs' ] && kill -KILL $gs 2>/dev/null" >/dev/null 2>&1 </dev/null &
     else
       # In Game Mode, Nimbus quits itself after writing the file; this is the fallback for scripts. Run from
       # somewhere that didn't inherit HEARTH_DESKTOP_PID (an SSH login, a systemd user service, an app started over

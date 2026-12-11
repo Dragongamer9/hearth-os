@@ -179,7 +179,12 @@ class SessionPrecheck(unittest.TestCase):
         src = SESSION.read_text()
         steam = re.search(r'^run_steam_mode\(\) \{\n.*?^\}\n', src, re.M | re.S).group(0)
         self.assertIn('mode_not_listed "$NIMBUS_GAMESCOPE_ARGS"', steam)
-        self.assertIn('strip_mode_args "$NIMBUS_GAMESCOPE_ARGS"', steam)
+        # bug hunt #98: the setting is only taken out once Game Mode has worked without it
+        self.assertIn('strip_mode_args "$s_mode_was"', steam)
+        self.assertNotIn('strip_mode_args "$NIMBUS_GAMESCOPE_ARGS"', steam)
+        keep = steam.index('if [ $(( $(date +%s) - started )) -ge "$STEAM_MODE_MIN_SECS" ]; then')
+        self.assertLess(keep, steam.index('strip_mode_args "$s_mode_was"'), 'only after a start that lasted')
+        self.assertIn("the screen mode wasn't the cause; your setting stays", steam)
         self.assertIn('[ ! -s "$NEXT" ]', steam)          # a Switch you asked for is never retried
         game = re.search(r'^run_game\(\) \{\n.*?^\}\n', src, re.M | re.S).group(0)
         self.assertIn('mode_not_listed "$NIMBUS_GAMESCOPE_ARGS"', game)

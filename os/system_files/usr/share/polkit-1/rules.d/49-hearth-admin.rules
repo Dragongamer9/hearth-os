@@ -27,6 +27,13 @@ polkit.addRule(function (action, subject) {
         /^\S+\s+user-type(\s|$)/.test(action.lookup("command_line") || "")) {
         return polkit.Result.AUTH_ADMIN;
     }
+    // Adding a new administrator account (bug hunt #58: a program could make one with a password it chose, then sudo)
+    // and removing an account together with its files (bug hunt #59) always ask too.
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/libexec/nimbus/hearth-admin" &&
+        /^\S+\s+(user-add\s+\S+\s+admin|user-remove\s+\S+\s+delete-home)(\s|$)/.test(action.lookup("command_line") || "")) {
+        return polkit.Result.AUTH_ADMIN;
+    }
     if (action.id == "org.freedesktop.policykit.exec" &&
         action.lookup("program") == "/usr/libexec/nimbus/hearth-admin" &&
         /^\S+\s+usb-\S+(\s[\s\S]*)?\s--allow-internal(\s|$)/.test(action.lookup("command_line") || "")) {

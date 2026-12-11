@@ -28,6 +28,10 @@ pub fn pid_file() -> PathBuf { data_root().join("mods").join("hearth-mods.pid") 
 /// What happened to nxm links taken from the inbox (shown by the page, then cleared).
 pub static NOTICES: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 
+/// Where a second start leaves its --page / --game for the window that's already open (the owner's Legion Go, Dec 9,
+/// 2026: `hearth-mods --page conversions` only raised the open window on the page it was on).
+pub fn open_request_file() -> PathBuf { data_root().join("mods").join("open-request.json") }
+
 /// Is a Hearth Mods window open (its pid file names a live hearth-mods)?
 pub fn window_open() -> bool {
     let Ok(t) = std::fs::read_to_string(pid_file()) else { return false };

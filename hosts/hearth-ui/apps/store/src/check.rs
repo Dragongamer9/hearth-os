@@ -89,7 +89,7 @@ pub fn ready(cat: &Catalog, seen: &Seen) -> Vec<(String, String, bool)> {
     let mut v = Vec::new();
     for e in cat.apps.iter().filter(|e| e.kind == Kind::Install) {
         let (Some(i), Some(r)) = (crate::files::read_installed(&e.id), seen.rel(&e.id)) else { continue };
-        if crate::newer(&r.version, &i.version) {
+        if crate::app_newer(&r.version, &i.version, &e.old_numbers_up_to) {
             v.push((e.name.clone(), r.version.clone(), e.self_updates));
         }
     }

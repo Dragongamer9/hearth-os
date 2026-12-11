@@ -135,6 +135,9 @@ pub struct App {
     pub touch_mouse: bool,
     pub full: bool,
     pub trouble: Option<(String, Vec<Check>, String)>,
+    /// The step the last try failed at (1 reaching the PC, 2 letting this device in, 3 starting, 4 the picture, 5 the
+    /// sound, 6 the controls); 0 when none.
+    pub fail_step: u8,
     pub this_pc: ThisPc,
     pub note: Option<String>,
     pub size: (f32, f32),
@@ -412,6 +415,7 @@ impl App {
             touch_mouse: true,
             full: false,
             trouble: None,
+            fail_step: 0,
             this_pc: ThisPc::default(),
             note: None,
             size: (1920.0, 1080.0),
@@ -681,6 +685,7 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
+    a.fail_step = 0;
     a.page = Page::Connecting;
     stream::start(ask);
     Task::none()
@@ -696,6 +701,26 @@ pub fn link_check(note: Option<&str>, name: &str) -> Option<Check> {
     } else {
         None
     }
+}
+
+/// A try that reached the PC and failed later (starting, the picture, the sound, the controls) is its own step on the
+/// list, saying what went wrong: never four green ticks under "Can't reach" (the owner, Dec 11: the picture's
+/// "pixels in a form Hearth Stream doesn't read yet" showed as "Can't reach chris-hearth").
+pub fn played_check(step: u8, why: Option<&str>) -> Option<Check> {
+    let why = why?;
+    let title = match step {
+        3 => "Starting the stream",
+        4 => "The picture",
+        5 => "The sound",
+        6 => "The controls",
+        _ => return None,
+    };
+    Some(Check { title: title.into(), line: why.into(), state: 1 })
+}
+
+/// The page's title: "Couldn't play on …" once the PC was reached, "Can't reach …" before.
+pub fn trouble_title(step: u8, name: &str) -> String {
+    if step >= 3 { format!("Couldn't play on {name}") } else { format!("Can't reach {name}") }
 }
 
 /// The line under "Can't reach …": what the checks found, never "one needs you" over all green ones.
@@ -752,6 +777,8 @@ fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
     // The step that failed is always on the list (the owner, Dec 5: four green ticks and "one needs you").
     if let Some(c) = link_check(a.note.as_deref(), &d.name) {
         l.push(c);
+    } else if let Some(c) = played_check(a.fail_step, a.note.as_deref()) {
+        l.push(c);
     }
     a.trouble = Some((d.name.clone(), l, d.id.clone()));
     a.page = Page::Trouble;
@@ -804,7 +831,8 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
             a.stats = s;
             Task::none()
         }
-        SEv::Failed { why, .. } => {
+        SEv::Failed { why, step } => {
+            a.fail_step = step;
             a.note = Some(why);
             if let Some(d) = a.picked().cloned() {
                 if a.page == Page::Connecting {
@@ -1539,6 +1567,29 @@ fn main() -> iced::Result {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn this_devices_pointer_hides_over_the_picture_while_the_mouse_plays() {
+        // The owner, Dec 11: two pointers (the laptop's and the PC's in the picture).
+        assert!(crate::desk::hide_pointer(true));
+        assert!(!crate::desk::hide_pointer(false));
+        let src = include_str!("desk.rs");
+        assert!(src.contains("vec![over_picture(picture, a.mouse_on)]"));
+        assert!(include_str!("ally.rs").contains("crate::desk::over_picture(picture, a.mouse_on)"));
+    }
+
+    #[test]
+    fn a_failed_picture_says_couldnt_play_and_names_the_step() {
+        // The owner, Dec 11: "Can't reach chris-hearth" over four green ticks, when it was the picture that failed.
+        let why = "The screen's pixels are in a form Hearth Stream doesn't read yet (0x34324742)";
+        let c = super::played_check(4, Some(why)).unwrap();
+        assert_eq!((c.title.as_str(), c.state), ("The picture", 1));
+        assert_eq!(c.line, why);
+        assert_eq!(super::trouble_title(4, "chris-hearth"), "Couldn't play on chris-hearth");
+        assert_eq!(super::trouble_title(1, "chris-hearth"), "Can't reach chris-hearth");
+        assert!(super::played_check(1, Some("x")).is_none());
+        assert!(super::played_check(4, None).is_none());
+    }
+
     #[test]
     fn the_hearth_link_step_that_failed_is_on_the_list_and_never_all_green_with_one_needs_you() {
         // The owner, Dec 5: four green ticks under "One needs you; the rest are fine", the real reason only in a note.

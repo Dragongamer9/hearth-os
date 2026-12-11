@@ -193,6 +193,12 @@ pub fn run_command(args: &Value) -> Result<Value, String> {
     if in_background(args) {
         return start_job(command);
     }
+    // Longer than an AI app waits for an answer: it runs as a job instead, and the answer comes at once.
+    if seconds > WAIT_MAX {
+        let mut v = start_job(command)?;
+        v["why_a_job"] = json!(format!("It may take up to {seconds} seconds, longer than the AI app waits for an answer (about 100), so it runs in the background; job_status shows how it's going"));
+        return Ok(v);
+    }
     let mut c = Command::new("/bin/sh");
     c.arg("-c").arg(command).current_dir(hearth_ui::paths::home()).envs(super::session::env());
     let (status, timed_out, output, errors) = run_and_wait(c, seconds, false)?;
@@ -308,6 +314,11 @@ pub fn admin_command(args: &Value) -> Result<Value, String> {
 }
 
 // ------------------------------------------------------------------ long jobs, in the background
+
+/// How long run_command waits for an answer itself. AI apps drop the link to a tool that hasn't answered in about
+/// 100 seconds (the owner's Legion Go, Dec 9, 2026: the Claude app's link dropped three times, each while a command
+/// ran longer), so anything allowed longer runs as a job.
+pub const WAIT_MAX: u64 = 80;
 
 fn in_background(args: &Value) -> bool {
     match args.get("background") {
@@ -459,6 +470,19 @@ mod tests {
         assert_eq!(r["stopped_after_seconds"], 1);
         assert_eq!(r["worked"], false);
         assert_eq!(r["output"], "started\n");
+    }
+
+    #[test]
+    fn a_command_allowed_longer_than_an_ai_app_waits_runs_as_a_job() {
+        let home = std::env::temp_dir().join(format!("hearth-helper-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        std::env::set_var("HOME", &home);
+        let r = run_command(&json!({"command": "echo hi", "seconds": WAIT_MAX + 1, "why": "x"})).unwrap();
+        assert!(r["job"].as_str().is_some(), "{r}");
+        assert!(r["why_a_job"].as_str().unwrap().contains("about 100"));
+        let r = run_command(&json!({"command": "echo hi", "seconds": 5, "why": "x"})).unwrap();
+        assert!(r["job"].is_null() && r["output"].as_str().unwrap().contains("hi"), "{r}");
     }
 
     #[test]

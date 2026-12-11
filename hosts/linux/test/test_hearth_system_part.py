@@ -153,6 +153,29 @@ class SystemPart(unittest.TestCase):
         r = subprocess.run([sys.executable, str(TOOL), "run", "helper", str(self.t / "builtin"), "a"], capture_output=True, text=True, env=dict(os.environ))
         self.assertEqual(r.stdout.strip(), "store a")
 
+    def test_an_error_exit_never_clears_failures_already_counted(self):
+        # bug hunt #88: exit 1 with its own message went to ok(), which wiped the failure count
+        self.put(body="#!/bin/sh\necho 'no such thing' >&2\nexit 1\n")
+        self.m.failed("helper", "1.18.1")
+        r = subprocess.run([sys.executable, str(TOOL), "run", "helper", str(self.t / "builtin"), "a"], capture_output=True, text=True, env=dict(os.environ))
+        self.assertEqual(r.returncode, 1)
+        st = json.loads((self.t / "sys/parts/helper/state.json").read_text())
+        self.assertEqual(st["fails"], {"1.18.1": 1})
+
+    def test_installing_keeps_the_last_copy_that_worked(self):
+        # bug hunt #87: 1.18.1 marked broken, 1.18.0 in use; installing 1.18.2 must keep 1.18.0, not 1.18.1
+        self.put(version="1.18.0")
+        self.put(version="1.18.1", previous="1.18.0")
+        self.m.failed("helper", "1.18.1")
+        self.m.failed("helper", "1.18.1")
+        data = tarball({"helper": (b"#!/bin/sh\necho new\n", 0o755)})
+        self.catalog({"id": "helper", "system": True, "version": "1.18.2", "os": "1.18", "path": "helper", "url": "https://x/h.tar.gz", "sha256": hashlib.sha256(data).hexdigest()})
+        self.m.install("helper", opener=lambda url, timeout: Resp(data))
+        base = self.t / "sys/parts/helper"
+        self.assertTrue((base / "1.18.0").is_dir(), "the working copy stays to fall back on")
+        self.assertFalse((base / "1.18.1").exists())
+        self.assertEqual(json.loads((base / "part.json").read_text())["previous"], "1.18.0")
+
     # ---- installing
     def test_install_takes_only_the_signed_lists_copy(self):
         data = tarball({"helper": (b"#!/bin/sh\necho new\n", 0o4777)})

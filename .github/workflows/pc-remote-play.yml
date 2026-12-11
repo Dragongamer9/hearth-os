@@ -9,8 +9,8 @@ name: Hearth PC Remote Play
 
 on:
   push:
-    branches: ['feature/pc-remote-play', 'bughunt']
-    paths: ['hosts/pc-remote-play/**', 'hosts/hearth-ui/src/**', 'hosts/hearth-link/src/family.rs', 'hosts/hearth-link/src/games.rs',
+    branches: ['feature/pc-remote-play', 'feature/hearth-stream', 'bughunt']
+    paths: ['hosts/pc-remote-play/**', 'hosts/hearth-stream/src/**', 'hosts/hearth-ui/src/**', 'hosts/hearth-link/src/family.rs', 'hosts/hearth-link/src/games.rs',
             '.github/workflows/pc-remote-play.yml', '.github/scripts/pc-remote-play-*']
   workflow_dispatch:
 

@@ -189,6 +189,10 @@ jobs:
             docker pull -q "$base"
             docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/hearth-link-build.sh 2>&1 | tail -40
             mkdir -p /tmp/part && install -m755 /tmp/out/hearth-link /tmp/part/hearth-link
+            # Hearth Stream's host (hosts/hearth-stream, docs/HEARTH-STREAM.md) comes with Hearth Link, which starts it
+            # for a session: every PC that has Hearth Link can be played on (red flag 15: nothing new in the image).
+            docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/cargo-part-build.sh hearth-stream hearth-stream-host stream 2>&1 | tail -40
+            install -m755 /tmp/out/hearth-stream-host /tmp/part/hearth-stream-host
             echo "INNER=hearth-link" >> "$GITHUB_ENV"
           else
             # Hearth's pure-Rust apps (hosts/hearth-ui), the Mod Manager (hearth-mods, apps/mods: the new Hearth Mods,
