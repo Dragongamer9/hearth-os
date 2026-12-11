@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 159,
+  "serial": 160,
   "apps": [
     {
       "id": "command-center",
@@ -1246,15 +1246,16 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.6/hearth-mods-1.18.6.tar.gz",
-        "sha256": "9f0954b834d7a41f57f7106f23bcfd2114120abd3f137904928481e9bdc4fb14",
-        "size": 12788332,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.7/hearth-mods-1.18.7.tar.gz",
+        "sha256": "d33494d4f72c7893afd64c9c0051f443282fb9fa0a2b3d565f86f365e0999bd9",
+        "size": 12778419,
         "notes": [
-          "Fallout 34 uses the newest installer Hearth hosts (0.9.195 now)",
-          "Starting with no screen no longer leaves a graphics-card mark"
+          "Downloads whose file names have spaces or brackets (Fallout 4's F4SE) work again",
+          "Opening a page from another app brings Mods' window forward instead of starting a second one",
+          "A clear message instead of a crash when there's no screen"
         ]
       }
     },
