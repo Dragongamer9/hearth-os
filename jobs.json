@@ -705,6 +705,12 @@
    "do": "adb",
    "timeout": 180,
    "cmd": "echo '--fabricate'; cmd overlay help 2>&1 | grep -i -A3 fabricate | head -12; echo '--dimens'; cmd overlay lookup android android:dimen/navigation_bar_height 2>&1; cmd overlay lookup android android:dimen/navigation_bar_frame_height 2>&1; cmd overlay lookup android android:dimen/navigation_bar_height_landscape 2>&1; echo '--receivers for the firmware bar broadcasts'; dumpsys activity broadcasts | grep -n -i -B3 -A6 -E 'SHOW_HIDE_NAV_BAR|SHOW_NAV_BAR|TOOL_NAVI_BAR' | head -60; echo '--bar windows and owners'; dumpsys window windows | grep -E '^  Window #|ty=|mOwnerUid|package=' | grep -i -B1 -A2 -E 'NavigationBar|eventcenter|navi' | head -40; echo '--eventcenter'; pm path com.szchoiceway.eventcenter; a=$(pm path com.szchoiceway.eventcenter | sed 's/package://'); ls -l \"$a\"; unzip -l \"$a\" 'classes*.dex'; echo end"
+  },
+  {
+   "id": "navopt3",
+   "do": "adb",
+   "timeout": 240,
+   "cmd": "echo '--tools'; ls /system/bin/dexdump /apex/com.android.art/bin/dexdump /apex/com.android.art/bin/oatdump 2>&1; echo '--who sends SHOW_NAV_BAR'; dumpsys activity broadcasts history | grep -i -B6 -A12 -E 'SHOW_NAV_BAR|SHOW_HIDE_NAV_BAR' | grep -i -E 'BroadcastRecord|caller|act=|extras|enq' | head -40; echo '--code'; D=$(ls /apex/com.android.art/bin/dexdump /system/bin/dexdump 2>/dev/null | head -1); if [ -n \"$D\" ]; then unzip -p /product/app/EventCenter/EventCenter.apk classes.dex > /data/local/tmp/ec-read.dex && $D -d /data/local/tmp/ec-read.dex 2>/dev/null | grep -n -B30 -A70 -E 'SHOW_NAV_BAR_EXTRA|ACTION_SHOW_HIDE_NAV_BAR' | cut -c1-200 | head -400; rm -f /data/local/tmp/ec-read.dex; fi; echo end"
   }
  ]
 }
