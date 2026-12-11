@@ -425,6 +425,8 @@ fn net_layout() -> Vec<Net> {
         let d = format!("/sys/class/net/{n}");
         let kind = if std::path::Path::new(&format!("{d}/wireless")).exists() || n.starts_with("wl") {
             "Wi-Fi"
+        } else if n == "hearth0" {
+            "Hearth network"
         } else if n.starts_with("tailscale") {
             "Tailscale"
         } else if n.starts_with("wg") || n.starts_with("tun") {
@@ -432,7 +434,7 @@ fn net_layout() -> Vec<Net> {
         } else {
             "Ethernet"
         };
-        let up = read(&format!("{d}/operstate")).trim() == "up" || kind == "Tailscale";
+        let up = read(&format!("{d}/operstate")).trim() == "up" || kind == "Tailscale" || kind == "Hearth network";
         let speed = read(&format!("{d}/speed")).trim().parse::<i64>().ok().filter(|s| *s > 0).map(|s| s as u64).unwrap_or(0);
         out.push(Net { name: n, kind: kind.into(), up, speed, ..Net::default() });
     }

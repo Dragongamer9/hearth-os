@@ -1069,7 +1069,7 @@ fn devices(a: &App, s: &Sample) -> Vec<Dev> {
         let h = a.net_hist.get(&n.name).map(|x| x.0.iter().zip(x.1.iter()).map(|(r, s)| r + s).collect()).unwrap_or_default();
         let peak = a.net_hist.get(&n.name).map(|x| x.0.iter().chain(x.1.iter()).fold(1.0f32, |m, v| m.max(*v) * 1.0)).unwrap_or(1.0);
         // Tailscale: its other devices (mockup tm-5: "Tailscale · 3 devices")
-        let sub = if n.kind == "Tailscale" {
+        let sub = if n.kind == "Tailscale" || n.kind == "Hearth network" {
             if a.ts_peers >= 0 { format!("{} device{}", a.ts_peers, if a.ts_peers == 1 { "" } else { "s" }) } else { "Connected".into() }
         } else {
             format!("S: {} R: {}", kbps(n.send), kbps(n.recv))
