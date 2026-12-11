@@ -1,16 +1,22 @@
 {
  "jobs": [
   {
-   "id": "air1",
-   "do": "app",
-   "timeout": 60,
-   "cmd": "ls -l /product/app/AirProtocol.xml /product/app/CarType.xml /product/app/carType.xml; echo '--AirProtocol'; head -c 60000 /product/app/AirProtocol.xml"
+   "id": "model1",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "echo '--home'; cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>&1 | tail -3; H=$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | tail -1 | cut -d/ -f1); echo \"pkg=$H\"; echo '--paths'; pm path \"$H\"; echo '--pkgs'; pm list packages -f 2>&1 | grep -iE 'launch|szchoice|zxw|choiceway|home|car|3d|sport|theme|ui' | head -80; echo '--focus'; dumpsys window 2>&1 | grep -E 'mCurrentFocus|mFocusedApp' | head -4; echo '--dumpsys'; dumpsys package \"$H\" 2>&1 | grep -E 'versionName|codePath|resourcePath|legacyNativeLibraryDir|primaryCpuAbi|dataDir|splits' | head -20"
   },
   {
-   "id": "air2",
-   "do": "app",
-   "timeout": 60,
-   "cmd": "grep -n -i -E 'chev|silverado|gm|buick|2500|sierra' /product/app/CarType.xml /product/app/carType.xml 2>&1 | head -80; getprop | grep -iE 'cartype|car_type|canbus|logo' | head -20"
+   "id": "model2",
+   "do": "adb",
+   "timeout": 180,
+   "cmd": "H=$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | tail -1 | cut -d/ -f1); for a in $(pm path \"$H\" | cut -d: -f2); do echo \"== $a\"; ls -l \"$a\"; unzip -l \"$a\" 2>&1 | grep -iE '\\.(glb|gltf|obj|fbx|dae|3ds|bin|unity3d|assets|ressource|resS|pak|mesh|ktx|ktx2|filamat|filamesh|mtl|stl|ply|pvr|astc|dat|car|model|m3d|pod|so)$|assets/|car|model|3d|sport' | head -300; echo '-- biggest'; unzip -l \"$a\" 2>/dev/null | sort -k1 -n -r | head -40; done; D=$(dirname $(pm path \"$H\" | head -1 | cut -d: -f2)); echo \"== dir $D\"; ls -lR \"$D\" 2>&1 | head -60"
+  },
+  {
+   "id": "model3",
+   "do": "adb",
+   "timeout": 240,
+   "cmd": "H=$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | tail -1 | cut -d/ -f1); echo \"pkg=$H\"; for d in /sdcard/Android/data/$H /sdcard/Android/obb/$H /sdcard/Android/media/$H; do echo \"== $d\"; ls -laR \"$d\" 2>&1 | head -80; done; echo '== model files on sdcard'; find /sdcard/ /storage/emulated/0/ /data/local/tmp -xdev \\( -iname '*.glb' -o -iname '*.gltf' -o -iname '*.obj' -o -iname '*.fbx' -o -iname '*.dae' -o -iname '*.3ds' -o -iname '*.unity3d' -o -iname '*.filamat' -o -iname '*.ktx' -o -iname '*.pak' -o -iname '*.mesh' -o -iname '*car*' -o -iname '*model*' \\) 2>/dev/null | grep -v '/Android/data/com.google' | head -100; echo '== big files on sdcard'; find /sdcard/ -xdev -type f -size +1000k 2>/dev/null | head -60; echo '== system model files'; find /system /system_ext /product /vendor /odm -xdev \\( -iname '*.glb' -o -iname '*.gltf' -o -iname '*.obj' -o -iname '*.fbx' -o -iname '*.filamat' -o -iname '*.unity3d' -o -iname '*.pak' \\) 2>/dev/null | head -60"
   }
  ]
 }
