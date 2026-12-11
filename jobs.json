@@ -408,6 +408,100 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys window | grep -i -E 'navigationbar|NavigationBar|mNavBar|navbar' | head -40; echo '--sepolicy'; getprop -Z persist.sys.show_navigationbar; ls -Z /system_ext/priv-app/SystemUI/ | head -3"
+  },
+  {
+   "do": "open",
+   "package": "dev.hearthos.truck",
+   "id": "demo1-00"
+  },
+  {
+   "do": "wait",
+   "seconds": 4,
+   "id": "demo1-01"
+  },
+  {
+   "do": "press",
+   "label": "Your truck",
+   "id": "demo1-02"
+  },
+  {
+   "do": "wait",
+   "seconds": 7,
+   "id": "demo1-03"
+  },
+  {
+   "do": "key",
+   "key": "back",
+   "id": "demo1-04"
+  },
+  {
+   "do": "wait",
+   "seconds": 2,
+   "id": "demo1-05"
+  },
+  {
+   "do": "press",
+   "label": "Trip & fuel",
+   "id": "demo1-06"
+  },
+  {
+   "do": "wait",
+   "seconds": 7,
+   "id": "demo1-07"
+  },
+  {
+   "do": "key",
+   "key": "back",
+   "id": "demo1-08"
+  },
+  {
+   "do": "wait",
+   "seconds": 2,
+   "id": "demo1-09"
+  },
+  {
+   "do": "press",
+   "label": "Quick settings",
+   "id": "demo1-10"
+  },
+  {
+   "do": "wait",
+   "seconds": 7,
+   "id": "demo1-11"
+  },
+  {
+   "do": "key",
+   "key": "back",
+   "id": "demo1-12"
+  },
+  {
+   "do": "wait",
+   "seconds": 2,
+   "id": "demo1-13"
+  },
+  {
+   "do": "press",
+   "label": "Driver",
+   "id": "demo1-14"
+  },
+  {
+   "do": "wait",
+   "seconds": 7,
+   "id": "demo1-15"
+  },
+  {
+   "do": "key",
+   "key": "back",
+   "id": "demo1-16"
+  },
+  {
+   "do": "wait",
+   "seconds": 2,
+   "id": "demo1-17"
+  },
+  {
+   "do": "picture",
+   "id": "demo1-18"
   }
  ]
 }
