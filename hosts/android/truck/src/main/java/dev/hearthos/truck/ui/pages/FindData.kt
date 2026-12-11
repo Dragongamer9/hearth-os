@@ -102,6 +102,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                 Pair2("Serial lines", if (f.ports.isEmpty()) "None" else "${f.ports.count { it.readable }} readable of ${f.ports.size}")
                 Pair2("Box settings", if (f.properties.isEmpty()) "None" else "${f.properties.size} found")
             }
+            Pill("Truck data: every reading live, and where it comes from", modifier = Modifier.fillMaxWidth()) { go(Page.AllData) }
             Cols {
                 Pill("Copy the report", enabled = report != null, modifier = Modifier.weight(1f)) {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Hearth Truck report", report))

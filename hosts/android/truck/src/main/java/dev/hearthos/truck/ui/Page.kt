@@ -22,7 +22,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
     Main("Home", ownTop = true), Climate("Climate", ownTop = true), Quick("Quick settings", ownTop = true), Style("Style", ownTop = true), Apps("Apps", ownTop = true), Claude("Talk to Claude"),
     Gauges("Gauges"), Truck("Truck", ownTop = true), Codes("Codes"), Trip("Trip", ownTop = true), Maps("Maps"), Settings("Settings"),
     Truck3D("3D truck", Truck), TripLog("Trip log", Trip),
-    FindData("Find truck data", Settings), FirstStart("First start", showsTabs = false),
+    FindData("Find truck data", Settings), AllData("Truck data", Settings), FirstStart("First start", showsTabs = false),
     Towing("Towing", Truck), Upkeep("Upkeep", Truck), Map("Map", Trip), Recordings("Recordings", Trip),
     Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings);
 
@@ -38,6 +38,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Trip, TripLog -> "Trip & fuel"
         Settings -> "Settings"
         FindData -> "Find truck data"
+        AllData -> "Truck data"
         Towing -> "Towing"
         Upkeep -> "Upkeep"
         Map -> "Trips on the map"
@@ -61,6 +62,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Trip, TripLog -> "US gallons and miles"
         Settings -> "Hearth Truck"
         FindData -> "Where this screen gets your truck's readings"
+        AllData -> "Everything the truck tells, live, and where from"
         FirstStart -> "First start"
         Towing -> "Trailers and how the truck is coping"
         Upkeep -> "Reminders by miles"

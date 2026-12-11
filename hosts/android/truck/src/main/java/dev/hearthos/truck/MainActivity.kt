@@ -52,6 +52,7 @@ import dev.hearthos.truck.ui.TabIcon
 import dev.hearthos.truck.ui.lookFor
 import dev.hearthos.truck.ui.pages.CodesPage
 import dev.hearthos.truck.ui.pages.FindDataPage
+import dev.hearthos.truck.ui.pages.TruckDataPage
 import dev.hearthos.truck.ui.pages.FirstStartPage
 import dev.hearthos.truck.ui.pages.GaugesPage
 import dev.hearthos.truck.ui.pages.HomePage
@@ -215,6 +216,7 @@ private fun OldPage(app: TruckApp, page: Page, go: (Page) -> Unit, back: () -> U
                     Page.TripLog -> TripPage(app, go)
                     Page.Settings -> SettingsPage(app, go)
                     Page.FindData -> FindDataPage(app, go)
+                    Page.AllData -> TruckDataPage(app, go)
                     Page.FirstStart -> FirstStartPage(app, go)
                     Page.Towing -> TowingPage(app, go)
                     Page.Upkeep -> UpkeepPage(app, go)
