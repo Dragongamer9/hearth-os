@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 164,
+  "serial": 165,
   "apps": [
     {
       "id": "command-center",
@@ -1036,15 +1036,15 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.6",
+        "version": "1.18.7",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.6/hearth-link-1.18.6.tar.gz",
-        "sha256": "a32fa5590f7c11faa2951dc887fb1ca87174f4f4441e7a587150e8b78d838a4c",
-        "size": 10491817,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.7/hearth-link-1.18.7.tar.gz",
+        "sha256": "2aa7e65fc7e7a10a22a0f5267597d4981e8abd0886820a3b39ecfeebb6a21677",
+        "size": 11017934,
         "notes": [
-          "The Hearth network: a private address and a .hearth name for each of your own devices",
-          "Check the network"
+          "Hearth Stream: Hearth's own streaming, so your devices can play this PC without Sunshine (no PIN, no sign-in)",
+          "Hearth Stream runs only while someone is playing and stops when they're done"
         ]
       }
     },
