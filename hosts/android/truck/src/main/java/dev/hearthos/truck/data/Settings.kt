@@ -56,6 +56,8 @@ data class TruckSettings(
     val overlayBar: Boolean = true,
     /** Hides the stereo's own bars in every app while our bar is showing (StockBars; root stereos only; his tap). */
     val hideStockBarsEverywhere: Boolean = false,
+    /** The stereo's own bars switched off from the next restart (StockBars.offAtRestart; his tap; he restarts it). */
+    val stockBarsOffAtRestart: Boolean = false,
     /** Turns the stereo's own door pop-up off (its setting, put back when this is off; StereoDoorPopup). */
     val hideStereoDoorPopup: Boolean = true,
 ) {
@@ -68,7 +70,7 @@ data class TruckSettings(
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
-        put("hideStereoDoorPopup", hideStereoDoorPopup); put("hideStockBarsEverywhere", hideStockBarsEverywhere)
+        put("hideStereoDoorPopup", hideStereoDoorPopup); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
     }
 
     companion object {
@@ -94,6 +96,7 @@ data class TruckSettings(
                 mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
                 hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
                 hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
+                stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
             )
         }
     }

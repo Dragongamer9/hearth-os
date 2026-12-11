@@ -154,6 +154,70 @@ object StockBars {
         return "Hidden. The stereo's own setting is back as it was, so restarting the stereo always brings its bars back."
     }
 
+    // ---- Off from the next restart (the owner, Dec 11, 15:39: yes to restarting the stereo once) ----
+    // On this stereo SystemUI only reads the setting at power-on (test 126: a SystemUI restart brought them back). So
+    // his tap sets persist.sys.show_navigationbar 0 and he restarts the stereo himself; Hearth Truck never restarts it.
+
+    /** What to do at start-up with "Turn off the stereo's bars" on. */
+    enum class Startup { None, Keep, PutBack, Noted }
+
+    /**
+     * At start-up (once Shizuku answers): switch off: nothing. On and the stereo's setting is 0: keep it while Hearth
+     * Truck's own bar can come up (watchdog started), else put it back to 1 and say so. On but the setting isn't 0
+     * (the watchdog or someone put it back): the switch goes off and says so.
+     */
+    fun startup(switchOn: Boolean, prop: String?, ourBarCan: Boolean): Startup = when {
+        !switchOn -> Startup.None
+        prop?.trim() != "0" -> Startup.Noted
+        ourBarCan -> Startup.Keep
+        else -> Startup.PutBack
+    }
+
+    fun bootWas(dir: File): String? = (file(dir).load() as? SafeFile.Loaded.Good)?.json?.optString("bootWas")?.ifBlank { null }
+
+    /** His tap: the stereo's bar setting off from the next restart. Off the main thread. */
+    @Synchronized
+    fun offAtRestart(dir: File): String {
+        root()?.let { return "Couldn't: $it." }
+        val was = prop().ifBlank { "1" }
+        if (bootWas(dir) == null) file(dir).save(JSONObject().put("bootWas", putBack(was)))
+        sh("setprop $PROP 0", 10)
+        val now = prop()
+        TruckLog.log("stock bars: $PROP $was → 0 for the next restart (read back $now)")
+        if (now != "0") return "The stereo didn't take the change (it reads ${now.ifBlank { "nothing" }})."
+        startWatchdog(putBack(was))
+        return OFF_WORDS
+    }
+
+    /** His tap off: the setting back to what it was; the bars come back after a restart. Off the main thread. */
+    @Synchronized
+    fun onAtRestart(dir: File): String {
+        root()?.let { return "Couldn't: $it. By hand: $BY_HAND" }
+        val back = putBack(bootWas(dir))
+        sh("setprop $PROP $back", 10)
+        stopWatchdog()
+        file(dir).save(JSONObject().put("bootWas", JSONObject.NULL))
+        TruckLog.log("stock bars: $PROP back to $back (read back ${prop()})")
+        return ON_WORDS
+    }
+
+    /** Start-up check (TruckApp): the words to show, or null. Off the main thread. */
+    @Synchronized
+    fun startupCheck(dir: File, switchOn: Boolean, ourBarCan: Boolean): Pair<Startup, String?> {
+        if (!switchOn) return Startup.None to null
+        if (root() != null) return Startup.None to null
+        return when (val d = startup(true, prop(), ourBarCan)) {
+            Startup.Keep -> { startWatchdog(putBack(bootWas(dir))); d to null }
+            Startup.PutBack -> { sh("setprop $PROP ${putBack(bootWas(dir))}", 10); file(dir).save(JSONObject().put("bootWas", JSONObject.NULL)); TruckLog.log("stock bars: put back at start (our bar can't come up)")
+                d to "Hearth Truck's own bar can't come up (Display over other apps isn't allowed), so the stereo's bars are switched back on. Restart the stereo to see them." }
+            Startup.Noted -> { file(dir).save(JSONObject().put("bootWas", JSONObject.NULL)); d to "The stereo's bars were switched back on (Hearth Truck's bar was gone for a while), so this is off. Turn it on again if you like." }
+            Startup.None -> d to null
+        }
+    }
+
+    const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck's bar is gone for 20 s. By hand: $BY_HAND, then restart the stereo."
+    const val ON_WORDS = "The stereo's bars are switched back on: restart the stereo to see them again."
+
     /** Brings the stock bars back (property as it was, SystemUI restarted). Off the main thread. */
     @Synchronized
     fun restore(dir: File, why: String): String {

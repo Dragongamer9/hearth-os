@@ -250,3 +250,34 @@ class StockBarsMessageTest {
         assertTrue(settings.contains("Row2(\"Hide the stereo's bars in every app\", barsWords ?:"))
     }
 }
+
+/** "Turn off the stereo's bars" from the next restart (the owner, Dec 11, 15:39). */
+class StockBarsAtRestartTest {
+    private val B = dev.hearthos.truck.data.StockBars
+
+    @Test fun startUpKeepsPutsBackOrSays() {
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.None, B.startup(false, "0", true))
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Keep, B.startup(true, "0", true))
+        // our bar can't come up (no Display over other apps): the stereo's bars go back on
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.PutBack, B.startup(true, "0", false))
+        // the watchdog (or anyone) put them back on: the switch goes off and says so
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Noted, B.startup(true, "1", true))
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Noted, B.startup(true, null, true))
+    }
+
+    @Test fun theWordsSayRestartAndTheUndo() {
+        assertTrue(B.OFF_WORDS.contains("restart the stereo"))
+        assertTrue(B.OFF_WORDS.contains("never restarts it"))
+        assertTrue(B.OFF_WORDS.contains("setprop persist.sys.show_navigationbar 1"))
+        assertTrue(B.ON_WORDS.contains("restart the stereo"))
+        // never restarts the stereo itself
+        val src = File("src/main/java/dev/hearthos/truck/data/StockBars.kt").readText()
+        assertFalse(src.contains("svc power reboot")); assertFalse(Regex("""\breboot\b""").containsMatchIn(src.replace("never restarts", "")))
+    }
+
+    @Test fun rememberedAndOffByDefault() {
+        assertFalse(dev.hearthos.truck.data.TruckSettings().stockBarsOffAtRestart)
+        val on = dev.hearthos.truck.data.TruckSettings(stockBarsOffAtRestart = true)
+        assertTrue(dev.hearthos.truck.data.TruckSettings.from(on.toJson()).stockBarsOffAtRestart)
+    }
+}

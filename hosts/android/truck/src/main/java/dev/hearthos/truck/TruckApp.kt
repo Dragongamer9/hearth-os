@@ -135,6 +135,21 @@ class TruckApp : Application() {
                 }.onFailure { dev.hearthos.truck.data.TruckLog.log("stock bars: ${it.message}") }
             }
         }
+        // "Turn off the stereo's bars" (from the next restart): checked once at start-up, after Hearth Truck's own bar
+        // has had 20 s to come up; the root watchdog brings the stock bars back if our bar is gone.
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(20_000)
+            repeat(20) {
+                if (dev.hearthos.truck.data.StereoKeys.shizuku()) {
+                    val s = settings.value.value
+                    val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
+                    if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack || d == dev.hearthos.truck.data.StockBars.Startup.Noted) settings.change { copy(stockBarsOffAtRestart = false) }
+                    if (words != null) stockBars.value = words
+                    return@launch
+                }
+                kotlinx.coroutines.delay(15_000)
+            }
+        }
         // The stereo's own door pop-up matches Settings' switch (once Shizuku is up; tries for a few minutes after start)
         scope.launch(Dispatchers.IO) {
             repeat(20) {

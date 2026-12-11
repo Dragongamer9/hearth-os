@@ -159,6 +159,21 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                     }
                 }
             }
+            // this stereo reads its bar setting only at power-on: off from the next restart (he restarts it himself)
+            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once. By hand: ${dev.hearthos.truck.data.StockBars.BY_HAND}, then restart.") {
+                Toggle(s.stockBarsOffAtRestart) { v ->
+                    if (!canHide && v) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
+                    else {
+                        set { copy(stockBarsOffAtRestart = v) }
+                        app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val words = if (v) dev.hearthos.truck.data.StockBars.offAtRestart(app.filesDir) else dev.hearthos.truck.data.StockBars.onAtRestart(app.filesDir)
+                            app.stockBars.value = words
+                            // it didn't take: the switch shows the real state, the words say why
+                            if (v && words != dev.hearthos.truck.data.StockBars.OFF_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false) }
+                        }
+                    }
+                }
+            }
         }
 
         Card(Modifier.fillMaxWidth()) {
