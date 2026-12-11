@@ -48,7 +48,7 @@ setting never changes by itself); new choices are saved as "mine".
 ### 3. Tailscale's own features
 | Feature | Where | Moves to |
 |---|---|---|
-| Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending (xfer.rs), already there |
+| Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending. **Not there yet**: xfer.rs copies games only; a general "send a file to my device" in Hearth Link is still to build. Home server alerts' notes already go over Hearth Link (peer.note) |
 | Wake from away | hearth-home-server (wakeFromAway) | Hearth Link's wake (apps.rs WAKE_TRIES: a PC on the home network wakes the one asleep) |
 | Exit node | hearth-home-server (exitNode) | **the owner, Dec 10: "Build our own"**: the Hearth network's own "use my home internet" (a PC of yours carries another device's internet): built, see "Exit node on the Hearth network" below |
 | HTTPS address (Bitwarden server app) | hearth-server-apps | **the owner, Dec 10: "Hearth makes the certificate"**: your own Hearth certificate authority, trusted by your devices, signs each PC's `<pc>.hearth` name (built: see "HTTPS on the Hearth network" below) |
@@ -193,6 +193,31 @@ home server's helpers (hearth-server-apps, hearth-link-settings): no Hearth OS r
 trusting the CA on a PC (the password box), Vaultwarden at `https://<pc>.hearth:8223` from Bitwarden on another PC
 and on a phone with the CA installed, and a renewal (or Renew now) while it runs. The firewall's Hearth network row
 (list item 2) must let 8223 in on `hearth0` on a PC whose firewall is on.
+
+## Where it stands (Dec 11, 2026)
+
+The owner, Dec 11: "Everthing that uses tail scale needs to be replace with hearth network, Ithil ai command center
+ect, all need to just auto connect as well". Done on feature/hearth-net-move (each with tests; Tailscale stays as the
+fallback in hearth_net.py / hearth_ui::net until step 7):
+- **AI connects by itself**: hearth-ai-share gives your devices this PC's `.hearth` address (its services' URLs too),
+  finds your devices on the Hearth network, says "over the Hearth network" for them, and "Let the Command Center find
+  my devices here" follows Share this device's AI until you choose it (a saved choice stays). AI pictures and voices,
+  Voice Studio, Files on the web, server apps (Minecraft, Vaultwarden, ...), the open-source servers (Nextcloud, Home
+  Assistant, Vaultwarden) and Hearth Forge listen on this PC's Hearth network address too; Ollama already listened
+  behind the rule that now lets hearth0 in. The home server's addresses (AI, Jellyfin, Files on the web) are its
+  `.hearth` name first.
+- **Store copies reach the services**: their user units named the built-in Mantel copy, so a Mantel Store update never
+  changed them. hearth-store-units (run by Mantel at start) gives each a drop-in that starts the Store's copy when
+  there is one (else the built-in one).
+- **"Your devices only"** is what Settings shows for every "Tailscale only" choice (Mantel and Rust Settings); the saved
+  word stays "tailscale" (red flag 9) and means the Hearth network and Tailscale while it's there.
+- Folder sync (Syncthing), backups to another device and the alerts' device list use your Hearth network devices;
+  alerts go to your devices as Hearth Link notes; Remote desktop's link check uses Hearth Link for a 10.77 device;
+  Send logs lists the Hearth network; the firewall (hearth-firewall, image) trusts hearth0 like tailscale0.
+- Use my home internet (exit.rs) and HTTPS (cert.rs) merged here.
+
+Still to do: Hearth Link file sending (Taildrop's replacement), the ad blocker's DNS server (hearth-server-dns lists
+and answers devices by Tailscale), the Hearth network switched on by itself (it's off until turned on, and its one-time setup needs the admin password once), then step 7.
 
 ## Order (the owner's: PC Remote Play first, then the AI servers connecting by themselves)
 

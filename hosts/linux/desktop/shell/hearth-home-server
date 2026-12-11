@@ -3719,7 +3719,7 @@ def status():
             'applied': sio.load_json(APPLIED, {}, repair=False), 'tailscale': tss, 'seen': seen_state(data), 'hiddenCount': hidden_count,
             'playing': bool(mod and mod.game_running()), 'wired': wired_cards(), 'helper': os.path.exists(ROOT_HELPER),
             'people': accounts_state(data['people']), 'backups': backups_state(data), 'alerts': alerts, 'power': power,
-            'ups': ups, 'resumed': resumed(), 'services': svc}
+            'ups': ups, 'resumed': resumed(), 'services': svc, 'devices': my_devices()}
 
 
 # ------------------------------------------------------------------

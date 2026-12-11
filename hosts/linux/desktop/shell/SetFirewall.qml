@@ -53,8 +53,17 @@ SetPage {
             current: page.st ? page.st.incoming : "deny"
             onChosen: v => { if (v !== page.st.incoming) page.act(["firewall-incoming", v], "", v === "allow" ? "Everything is let in now." : "Only what's listed is let in."); }
         }
+        // Your own devices (the Hearth network; Tailscale while it's there). An older hearth-firewall doesn't say
+        // hearthNet: then the Tailscale row as before (turning it off and on wouldn't trust the Hearth network yet).
         SetRow {
-            visible: !!page.st && !page.none && page.st.on
+            visible: !!page.st && !page.none && page.st.on && page.st.hearthNet !== undefined
+            interactive: false; chevron: false; icon: "globe"
+            title: page.st && page.st.hearthNet ? "Your devices are trusted" : "Your devices"
+            sub: page.st && page.st.hearthNet ? "Your own devices reach this PC over the Hearth network" + (page.st.tailscale ? " and Tailscale" : "") + " whatever the rules say"
+                 : "Turn the firewall off and on again to trust the Hearth network"
+        }
+        SetRow {
+            visible: !!page.st && !page.none && page.st.on && page.st.hearthNet === undefined
             interactive: false; chevron: false; icon: "tailscale"
             title: page.st && page.st.tailscale ? "Tailscale is trusted" : "Tailscale"
             sub: page.st && page.st.tailscale ? "Your own devices reach this PC through Tailscale whatever the rules say" : "Turn the firewall off and on again to trust it"

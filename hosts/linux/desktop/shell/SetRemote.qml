@@ -195,7 +195,7 @@ SetPage {
     SetRow { chevron: true;
         visible: page.rdOn
         icon: "power"; title: "Wake this PC from away"
-        sub: "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power"
+        sub: "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power"
         onActivated: SettingsNav.openPage("hs-alerts")
     }
     Text {

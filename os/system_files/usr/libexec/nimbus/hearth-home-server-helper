@@ -2137,8 +2137,46 @@ def notify(user, text, urgent=False):
     return code == 0
 
 
+def short_name(n):
+    """'ROG Ally', 'rog-ally.hearth' and 'rog-ally.tail4f2a.ts.net' are all 'rog-ally'."""
+    return re.sub(r'[^a-z0-9]+', '-', str(n or '').strip().split('.')[0].lower()).strip('-')
+
+
+def link_alert(user, peers, text):
+    """The alert as a note on each device you picked that's one of yours on Hearth Link (the owner, Dec 11: everything
+    on the Hearth network; no Tailscale needed): shown there as a notification (Hearth Link's peer.note, asked as you,
+    never as root's own). Returns the names it reached; the rest get Taildrop while Tailscale is there."""
+    want = {short_name(p): p for p in peers if isinstance(p, str) and PEER_RE.fullmatch(p)}
+    if not want or not isinstance(user, str) or not ACCOUNT_RE.fullmatch(user) or not which('runuser'):
+        return []
+    pw = getpw(user)
+    link = which('hearth-link')
+    if not pw or pw.pw_uid == 0 or not link:
+        return []
+    rt = USER_RUN % pw.pw_uid
+    base = ['runuser', '-u', user, '--', 'env', 'XDG_RUNTIME_DIR=' + rt, link, 'call']
+
+    def call(cmd, args):
+        code, out = run(base + [cmd, json.dumps(args)], timeout=30)
+        try:
+            v = json.loads((out or '').strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return None
+        return v if code == 0 and isinstance(v, dict) and 'error' not in v else None
+    st = call('status', {}) or {}
+    sent = []
+    for p in st.get('peers') or []:
+        if not isinstance(p, dict) or not isinstance(p.get('id'), str) or p.get('relation', 'mine') not in ('mine', None):
+            continue
+        key = short_name(p.get('name'))
+        if key in want and want[key] not in sent and call('peer.note', {'id': p['id'], 'text': ('Home server (%s): %s' % (hostname(), text))[:200]}):
+            sent.append(want[key])
+    return sent
+
+
 def taildrop_alert(peers, text, now):
-    """The alert as a small text file to your Tailscale devices (Taildrop). Only to the devices you picked."""
+    """The alert as a small text file to your Tailscale devices (Taildrop), while Tailscale is there. Only to the devices
+    you picked."""
     if not peers or not which('tailscale'):
         return []
     d = '/run/hearth/alerts'
@@ -2255,7 +2293,9 @@ def alerts_run(now=None, test=False):
         if now - told.get(f['key'], 0) >= ALERT_AGAIN:
             notify(user, f['text'], urgent=f['kind'] in ('smart', 'mirror'))
             if a['tailscale']:
-                sent += taildrop_alert(a['peers'], f['text'], now)
+                # Hearth Link first (your devices, no Tailscale needed); Taildrop only for the ones it didn't reach.
+                got = link_alert(user, a['peers'], f['text'])
+                sent += got + taildrop_alert([p for p in a['peers'] if p not in got], f['text'], now)
             told[f['key']] = int(now)
     if not test:
         state_write(ALERT_STATE, {'at': int(now), 'active': found, 'told': told})

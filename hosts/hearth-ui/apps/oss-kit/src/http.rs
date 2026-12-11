@@ -1,6 +1,7 @@
 //! A small HTTP/1.1 client (std only) for the services Hearth runs on the person's own PC: ComfyUI, Vaultwarden,
-//! Nextcloud, Home Assistant, Voice Studio. They listen on 127.0.0.1 and this PC's Tailscale address only, so the
-//! link is either inside the PC or WireGuard's (Tailscale encrypts it); plain http:// only. Each request is one short
+//! Nextcloud, Home Assistant, Voice Studio. They listen on 127.0.0.1 and this PC's addresses for your own devices only
+//! (the Hearth network's, Tailscale's while it's there), so the link is either inside the PC or encrypted by Hearth Link
+//! (or WireGuard's); plain http:// only. Each request is one short
 //! thread; nothing polls. Bodies up to 64 MB.
 
 use serde_json::Value;
@@ -113,7 +114,7 @@ pub fn split(url: &str) -> Result<(String, u16, String), String> {
     let rest = if let Some(r) = url.strip_prefix("http://") {
         r
     } else if url.starts_with("https://") {
-        return Err("Hearth reaches this over Tailscale or on this PC with http:// (Tailscale already encrypts it)".into());
+        return Err("Hearth reaches this over the Hearth network or on this PC with http:// (the Hearth network already encrypts it)".into());
     } else {
         return Err(format!("not an http:// address: {url}"));
     };

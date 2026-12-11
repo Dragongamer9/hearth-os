@@ -322,7 +322,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
             ]));
             let ka = gb(rd, "keepAwake");
             v.push(sw(&p, G::Moon, "Stay awake while connected", "This PC doesn't sleep or go idle while a device streams, and can again 2 minutes after it disconnects", ka, Some(M::RdRun(vec!["set".into(), "keepAwake".into(), if ka { "off" } else { "on" }.into()], if ka { "It can sleep as usual.".into() } else { "Stays awake while connected.".into() }, "awake"))));
-            v.push(r(G::Power, "Wake this PC from away", "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power").chev().on(M::Go("hs-alerts")).view(&p));
+            v.push(r(G::Power, "Wake this PC from away", "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power").chev().on(M::Go("hs-alerts")).view(&p));
             v.push(small(&p, format!("{}Moonlight's Desktop shows this PC's screen as it is: in Desktop Mode your desktop, in Game Mode Steam (and a game you start there). Work computers may not allow installing Moonlight or remote access: ask before you do.", if gb(rd, "gameMode") { "Game Mode is running: whoever is connected sees and controls Steam's Game Mode, and the stream goes on. " } else { "" })));
         }
         opt(&mut v, say_view(&p, &st.rd_say));

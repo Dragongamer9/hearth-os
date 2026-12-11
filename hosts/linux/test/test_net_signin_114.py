@@ -278,9 +278,12 @@ class Firewall(unittest.TestCase):
             flat = [' '.join(c) for c in calls]
             i_ssh = next(i for i, c in enumerate(flat) if c.startswith('ufw allow proto tcp from any to any port 22'))
             i_ts = next(i for i, c in enumerate(flat) if c.startswith('ufw allow in on tailscale0'))
+            # Your own devices on the Hearth network stay trusted too (the owner, Dec 11: everything on it).
+            i_hn = next(i for i, c in enumerate(flat) if c.startswith('ufw allow in on hearth0'))
             i_on = flat.index('ufw --force enable')
             self.assertLess(i_ssh, i_on)
             self.assertLess(i_ts, i_on)
+            self.assertLess(i_hn, i_on)
             with self.assertRaises(self.f.Fail):
                 self.f.remove({'id': 'ufw:22/tcp@any'})
             # Hearth Link always, VNC because it listens (ss), only from local networks, all before ufw is enabled.

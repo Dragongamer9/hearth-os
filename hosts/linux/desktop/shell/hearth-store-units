@@ -1,0 +1,118 @@
+#!/usr/bin/python3
+"""hearth-store-units: Hearth's own user services that run one of Mantel's helpers (AI sharing, the home server's AI
+pictures and voices, Voice Studio, Colibri, Files on the web, Server mode's page, Remote desktop, the open-source
+servers) start the Mantel in use: the Hearth Store's copy when there is one that may be used (hearth-part, as Mantel
+itself starts), else the one built into Hearth OS. Their units in the image name the built-in copy, so a Store update
+of Mantel never reached them (the owner, Dec 11, 2026: the move to the Hearth network has to ship through the Store,
+red flags 13 and 14).
+
+  hearth-store-units          (Mantel runs it a few seconds after it starts) each unit's drop-in in
+                              ~/.config/systemd/user/UNIT.d/hearth-store.conf, written only when missing or different;
+                              a unit that's running and whose drop-in changed is restarted once so it uses it now
+  hearth-store-units show     the drop-ins it would write, as JSON (nothing written)
+
+The drop-in only changes which copy of the same helper starts: the same program, arguments, timers and switches. It
+needs no file of its own (no launcher that could go missing): the unit's own line asks hearth-part and falls back to the
+built-in copy when anything is missing, so a service always starts (red flag 2). Nothing here is a setting; nothing
+is ever turned on or off. Never raises: it can't stop Mantel's start.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+BUILTIN = '/usr/share/nimbus/desktop/shell'
+PART = '/usr/libexec/hearth/hearth-part'
+CONFIG_HOME = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+UNIT_DIR = os.path.join(CONFIG_HOME, 'systemd', 'user')
+NAME = 'hearth-store.conf'
+# unit → (the helper in Mantel's folder, its arguments), as the image's unit runs it.
+UNITS = {
+    'hearth-ai-share': ('hearth-ai-share', ['serve']),
+    'hearth-comfyui': ('hearth-home-server', ['ai-run', 'comfyui']),
+    'hearth-kokoro': ('hearth-home-server', ['ai-run', 'kokoro']),
+    'hearth-voice-studio': ('hearth-home-server', ['ai-run', 'voicestudio']),
+    'hearth-colibri': ('hearth-colibri', ['run']),
+    'hearth-home-server-web': ('hearth-home-server-web', []),
+    'hearth-server-mode-web': ('hearth-server-mode', ['serve']),
+    'hearth-vnc': ('hearth-vnc', ['serve']),
+    'hearth-vaultwarden': ('hearth-oss-server', ['run', 'vaultwarden']),
+    'hearth-nextcloud': ('hearth-oss-server', ['run', 'nextcloud']),
+    'hearth-home-assistant': ('hearth-oss-server', ['run', 'homeassistant']),
+}
+SAFE = re.compile(r'^[A-Za-z0-9_.-]+$')
+
+
+def dropin(script, args):
+    """The unit's new ExecStart: the Store's Mantel copy of `script` when hearth-part says one may be used and it has the
+    script, else the built-in one. ($$ is a plain $ for systemd.)"""
+    if not SAFE.fullmatch(script) or not all(SAFE.fullmatch(a) for a in args):
+        raise ValueError('not a plain name')
+    sh = ('d=%s; p=$$(%s path mantel "$$d" 2>/dev/null) && [ -f "$$p/%s" ] && d="$$p"; exec /usr/bin/python3 "$$d/%s"%s'
+          % (BUILTIN, PART, script, script, ''.join(' ' + a for a in args)))
+    return ('# Hearth (hearth-store-units): starts the Mantel in use, the Hearth Store\'s copy or the built-in one.\n'
+            '# Made again whenever it differs; deleting this folder goes back to the built-in copy.\n'
+            '[Service]\nExecStart=\nExecStart=/bin/sh -c \'%s\'\n' % sh)
+
+
+def plan():
+    return {u: dropin(s, a) for u, (s, a) in UNITS.items()}
+
+
+def systemctl(*args):
+    try:
+        return subprocess.run(['systemctl', '--user'] + list(args), capture_output=True, text=True, timeout=30,
+                              stdin=subprocess.DEVNULL).returncode
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
+def write_atomic(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.new'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def apply(run=systemctl):
+    changed = []
+    for unit, text in plan().items():
+        path = os.path.join(UNIT_DIR, unit + '.service.d', NAME)
+        try:
+            with open(path, encoding='utf-8') as f:
+                same = f.read() == text
+        except OSError:
+            same = False
+        if same:
+            continue
+        try:
+            write_atomic(path, text)
+            changed.append(unit)
+        except OSError as e:
+            print('hearth-store-units: %s: %s' % (unit, e), file=sys.stderr)
+    if changed:
+        run('daemon-reload')
+        for unit in changed:
+            # Only one that's running now (try-restart starts nothing that's off: no switch is ever changed).
+            run('try-restart', unit + '.service')
+    return {'changed': changed}
+
+
+def main(argv):
+    try:
+        if argv[1:] == ['show']:
+            print(json.dumps(plan(), indent=1))
+        elif argv[1:] == []:
+            print(json.dumps(apply()))
+        else:
+            print('hearth-store-units [show]', file=sys.stderr)
+            return 2
+    except Exception as e:  # noqa: BLE001 - never stops Mantel's start
+        print('hearth-store-units: %s' % e, file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

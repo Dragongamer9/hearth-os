@@ -111,19 +111,21 @@ SetPage {
     SetSwitch {
         visible: !!page.al && page.al.on
         icon: "globe"; title: "Also send them to my devices"
-        sub: page.al && page.al.peers.length ? "Through Taildrop to " + page.al.peers.join(", ") + " (a small note in their Taildrop files). Nothing goes anywhere else"
-             : "Through Taildrop (Tailscale), to the devices you pick below. Nothing goes anywhere else"
+        sub: page.al && page.al.peers.length ? "As a notification on " + page.al.peers.join(", ") + " (Hearth Link; Taildrop for a device that isn't on Hearth Link). Nothing goes anywhere else"
+             : "As a notification on the devices you pick below (Hearth Link). Nothing goes anywhere else"
         checked: !!page.al && page.al.tailscale
         onToggled: v => { page.set("alertTailscale", v ? "on" : "off"); if (v) page.peersOpen = true; }
     }
     Repeater {
-        model: page.al && page.al.on && page.al.tailscale && page.st && page.st.tailscale ? (page.st.tailscale.peers || []) : []
+        // Your devices: the Hearth network's (by .hearth name), then Tailscale's while it's there (hearth-home-server status).
+        model: page.al && page.al.on && page.al.tailscale && page.st ? (page.st.devices || (page.st.tailscale ? page.st.tailscale.peers || [] : [])) : []
         delegate: SetSwitch {
             required property var modelData
-            icon: modelData.os === "android" || modelData.os === "iOS" ? "cam" : "desktops"; title: modelData.name
-            sub: (modelData.online ? "Online" : "Offline") + " · " + modelData.os
-            checked: page.al.peers.indexOf(modelData.dns || modelData.name) >= 0
-            onToggled: v => act.run(["alert-peer", modelData.dns || modelData.name, v ? "on" : "off"], () => page.refresh(), e => page.say(e, true))
+            readonly property string key: modelData.peer || modelData.dns || modelData.name
+            icon: "desktops"; title: modelData.label || modelData.name
+            sub: (modelData.online ? "Online" : "Offline") + " · " + (modelData.via === "hearth" ? "Hearth network" : modelData.via === "tailscale" ? "Tailscale" : (modelData.os || ""))
+            checked: page.al.peers.indexOf(key) >= 0
+            onToggled: v => act.run(["alert-peer", key, v ? "on" : "off"], () => page.refresh(), e => page.say(e, true))
         }
     }
     SetRow {

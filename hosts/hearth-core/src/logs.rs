@@ -100,11 +100,26 @@ for f in "$d"/*/part.json; do
 done
 "##;
 
-/// Hearth Link's status (each PC it knows, reachable or not, and why), Tailscale's peers (names only, no addresses),
-/// and Hearth Link's and PC Remote Play's lines in this start's journal.
-const LINK_SH: &str = r##"
+/// Hearth Link's status (each PC it knows, reachable or not, and why), the Hearth network (on, running, its setup and
+/// each of your devices: connected, direct or relay; names only, no addresses), Tailscale's peers while it's there
+/// (names only, no addresses), and Hearth Link's and PC Remote Play's lines in this start's journal.
+pub const LINK_SH: &str = r##"
 if command -v hearth-link >/dev/null 2>&1; then timeout 6 hearth-link status | head -c 20000; else echo "Hearth Link isn't installed"; fi
-echo; echo "--- Tailscale"
+echo; echo "--- The Hearth network"
+if command -v hearth-link >/dev/null 2>&1; then
+  timeout 6 hearth-link call net.status 2>/dev/null | python3 -c '
+import json, sys
+try:
+    v = json.loads(sys.stdin.read().strip().splitlines()[-1])
+except Exception:
+    print("Hearth Link did not answer about the Hearth network"); sys.exit(0)
+print("on: %s, running: %s, setup: %s, names: %s, clash: %s" % (v.get("on"), v.get("running"), v.get("setup"), v.get("names"), v.get("clash")))
+for p in v.get("peers") or []:
+    print("  %s: %s%s" % (p.get("host") or p.get("name"), "connected" if p.get("connected") else "not connected",
+                          "" if p.get("relay") is None else (" (relay)" if p.get("relay") else " (direct)")))
+' 2>/dev/null || echo "Hearth Link did not answer about the Hearth network"
+else echo "Hearth Link isn't installed"; fi
+echo; echo "--- Tailscale (while it's there)"
 if command -v tailscale >/dev/null 2>&1; then timeout 4 tailscale status 2>&1 | awk '{ $1=""; print }' | head -40; else echo "Tailscale isn't installed"; fi
 echo; echo "--- Hearth Link and PC Remote Play (this start)"
 journalctl --user -b --no-pager -n 150 -t hearth-link -t hearth-pc-remote-play 2>/dev/null | tail -n 150
@@ -338,8 +353,9 @@ pub fn report(version: &str) -> String {
     // Store copy each one runs (the owner's Remote Play log, Dec 4, showed only the built-in Hearth version).
     section("Hearth Store updates in use", sh(STORE_PARTS_SH));
     // Hearth Link and PC Remote Play (the owner's "couldn't reach" logs, Dec 4): Hearth Link's own view of each PC,
-    // Tailscale's, and Hearth Link's journal this start.
-    section("Hearth Link, Tailscale and PC Remote Play", cap(&sh(LINK_SH), 60_000));
+    // the Hearth network's (the owner, Dec 11: everything on the Hearth network), Tailscale's while it's there, and Hearth
+    // Link's journal this start.
+    section("Hearth Link, the Hearth network and PC Remote Play", cap(&sh(LINK_SH), 60_000));
     // Decky plugin updates (hearth-decky plugins-*, docs/PLUGIN-UPDATES.md): installed versions, built-in or downloaded,
     // the last check, the last error and any plugin that was put back because it didn't load.
     section("Decky plugin updates", decky_plugin_updates());

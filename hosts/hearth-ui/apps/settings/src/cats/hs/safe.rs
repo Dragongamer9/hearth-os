@@ -669,13 +669,16 @@ pub fn alerts<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             rs.add(r("restart", "A mirror is missing a drive").sub("A mirrored drive (Drives & undo) lost one of its drives or has read or write errors").switch(p, mir, Some(flip("alertMirror", mir))).el(p));
             let tsn = b(al, "tailscale");
             let peers_on: Vec<String> = arr(al, "peers").iter().map(vs).collect();
-            rs.add(r("globe", "Also send them to my devices").sub(if peers_on.is_empty() { "Through Taildrop (Tailscale), to the devices you pick below. Nothing goes anywhere else".to_string() } else { format!("Through Taildrop to {} (a small note in their Taildrop files). Nothing goes anywhere else", peers_on.join(", ")) }).switch(p, tsn, Some(flip("alertTailscale", tsn))).el(p));
+            rs.add(r("globe", "Also send them to my devices").sub(if peers_on.is_empty() { "As a notification on the devices you pick below (Hearth Link). Nothing goes anywhere else".to_string() } else { format!("As a notification on {} (Hearth Link; Taildrop for a device that isn't on Hearth Link). Nothing goes anywhere else", peers_on.join(", ")) }).switch(p, tsn, Some(flip("alertTailscale", tsn))).el(p));
             if tsn {
-                for pe in arr(stv, "tailscale.peers") {
-                    let id = if s(pe, "dns").is_empty() { s(pe, "name") } else { s(pe, "dns") };
+                // Your devices: the Hearth network's (by .hearth name), then Tailscale's while it's there.
+                let devs = if stv.get("devices").map(|v| v.is_array()).unwrap_or(false) { arr(stv, "devices") } else { arr(stv, "tailscale.peers") };
+                for pe in devs {
+                    let id = [s(pe, "peer"), s(pe, "dns"), s(pe, "name")].into_iter().find(|x| !x.is_empty()).unwrap_or_default();
                     let picked = peers_on.contains(&id);
-                    let os = s(pe, "os");
-                    rs.add(r(if os == "android" || os == "iOS" { "cam" } else { "desktops" }, s(pe, "name")).sub(format!("{} · {os}", if b(pe, "online") { "Online" } else { "Offline" })).switch(p, picked, Some(act_v(H::Hs, vec!["alert-peer".into(), id.clone(), if picked { "off" } else { "on" }.into()]).msg())).el(p));
+                    let via = match s(pe, "via").as_str() { "hearth" => "Hearth network".to_string(), "tailscale" => "Tailscale".to_string(), _ => s(pe, "os") };
+                    let label = if s(pe, "label").is_empty() { s(pe, "name") } else { s(pe, "label") };
+                    rs.add(r("desktops", label).sub(format!("{} · {via}", if b(pe, "online") { "Online" } else { "Offline" })).switch(p, picked, Some(act_v(H::Hs, vec!["alert-peer".into(), id.clone(), if picked { "off" } else { "on" }.into()]).msg())).el(p));
                 }
             }
             rs.add(r("bell", "Send a test alert").sub("A notification here (and a note to the devices you picked)").on(act(H::Hs, &["alerts-test"]).ok("Sent ✓").no_reload().msg()).el(p));

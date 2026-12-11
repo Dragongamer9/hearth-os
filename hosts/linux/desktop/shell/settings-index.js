@@ -4668,7 +4668,7 @@ var ENTRIES = [
 {
 "t": "Wake this PC from away",
 "p": "remote",
-"d": "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power",
+"d": "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power",
 "i": "power"
 },
 {
