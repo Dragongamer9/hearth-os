@@ -70,6 +70,9 @@ object OverlayBar {
 
     fun allowed(ctx: Context) = Settings.canDrawOverlays(ctx)
 
+    /** Our bar is on screen now (checked live: the window is added). */
+    val showing: Boolean get() = view != null
+
     private fun open(ctx: Context, screen: String) = runCatching {
         ctx.startActivity(Intent(ctx, MainActivity::class.java).putExtra("screen", screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
@@ -125,6 +128,8 @@ object OverlayBar {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = if (side) Gravity.END else Gravity.BOTTOM
+            // the root watchdog (StockBars) looks for this window's name to know our bar is up
+            title = dev.hearthos.truck.data.StockBars.WINDOW
             // sits just above the stereo's own bars (never under them): this stereo keeps its bars switch
             // (persist.sys.show_navigationbar) to system apps, so they can't be hidden for other apps without root
             if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.statusBars())
