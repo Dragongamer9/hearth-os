@@ -45,4 +45,4 @@ Release: next
 - [x] The look keeps its own shapes, surfaces, bar and sub theme; the room only gives the colour the look uses as its accent — Theme.qml: "readonly property color accent: roomColor !== \"\" ? roomColor : ownAccent"
 - [x] Rooms work in every desktop layout: Hearth, Steam-, Plasma-, GNOME-, Windows 11-, macOS-style, your own (the room sits where that layout's bar puts it) — Islands.qml: "function roomPlaced()"; pictures win11-bottom-bar, left-bar (48703651834)
 - [x] With "my own accent" picked, one accent everywhere whatever the room — theme.rs: "pub fn room_color"
-- [ ] A CI picture of each look with rooms, at 100 % and 150 %
+- [x] A CI picture of each look with rooms, at 100 % and 150 % — mantel-shots 48701157592, 48703651834 (100 %), 48704561431 and 48707184762 (hh-*: 150 %)
