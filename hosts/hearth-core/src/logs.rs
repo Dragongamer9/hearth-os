@@ -270,8 +270,9 @@ journalctl -b -1 --no-pager -o short-precise -u systemd-logind -u systemd-suspen
 true
 "##;
 
-/// Personal details out: the user name and home folder, sign-in tokens, e-mail addresses, Steam account ids,
-/// Wi-Fi passwords.
+/// Personal details out: the home folder's path (as ~), sign-in tokens, e-mail addresses, Steam account ids, Wi-Fi
+/// passwords. The user name stays (the owner, Dec 10, 2026: "needs to show username now", after he couldn't find his
+/// dad's username to sign in at the console), and it's also in "About this device".
 pub fn redact(text: &str, user: &str, home: &str) -> String {
     let mut t = text.to_string();
     if home.len() > 1 { t = t.replace(home, "~"); }
@@ -289,9 +290,6 @@ pub fn redact(text: &str, user: &str, home: &str) -> String {
         (r"(?i)(ssid[\s:=]+)\S+", "$1[wifi]"),
     ];
     for (re, to) in rules { if let Ok(r) = regex::Regex::new(re) { t = r.replace_all(&t, to).to_string(); } }
-    if user.len() >= 3 {
-        if let Ok(r) = regex::Regex::new(&format!(r"\b{}\b", regex::escape(user))) { t = r.replace_all(&t, "[user]").to_string(); }
-    }
     t
 }
 
@@ -325,6 +323,10 @@ pub fn report(version: &str) -> String {
     let data = crate::paths::data_dir();
     let run = PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into()));
     let mut info = crate::sysinfo::info(Path::new("/")); info["version"] = json!(version); info["host"] = json!("rust");
+    // The account's user name (what to type at a sign-in prompt), and its full name when it has one.
+    let user = std::env::var("USER").unwrap_or_default();
+    info["user"] = json!(user);
+    if let Some(full) = full_name(&user) { info["userFullName"] = json!(full); }
     let mut out = format!("Hearth logs · {} · Hearth {version}\n\n", chrono::Local::now().format("%Y-%m-%d %H:%M"));
     let mut section = |title: &str, body: String| { out.push_str(&format!("\n===== {title} =====\n{}\n", body.trim_end())); };
     section("About this device", serde_json::to_string_pretty(&info).unwrap_or_default());
@@ -640,8 +642,16 @@ pub fn report(version: &str) -> String {
     section("System journal: controllers, power, display (this boot)", cap(&sh("journalctl -b --no-pager -n 400 -u inputplumber -u hhd -u steamos-manager -u powerstation -u bluetooth -u tuned -u tuned-ppd"), 80_000));
     section("System journal: errors (this boot)", cap(&without_dump_details(&sh("journalctl -b --no-pager -p err -n 400")), 80_000));
     section("Your session's journal (this boot)", cap(&without_dump_details(&sh("journalctl --user -b --no-pager -n 800")), 150_000));
-    let user = std::env::var("USER").unwrap_or_default();
     redact(&out, &user, &crate::paths::home().to_string_lossy())
+}
+
+/// The account's full name from /etc/passwd (the comment field before the first comma), if it has one.
+fn full_name(user: &str) -> Option<String> {
+    let pw = std::fs::read_to_string("/etc/passwd").ok()?;
+    pw.lines().find_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        (f.len() > 4 && f[0] == user).then(|| f[4].split(',').next().unwrap_or("").trim().to_string()).filter(|n| !n.is_empty())
+    })
 }
 
 /// Saves the report in the home folder: Hearth-logs-<date>.txt
@@ -762,7 +772,8 @@ mod tests {
                        "sam", "/home/sam");
         assert!(!t.contains("/home/sam"), "{t}");
         assert!(!t.contains("abcdef123456") && !t.contains("gmail") && !t.contains("76561198012345678") && !t.contains("abcdefghijkl") && !t.contains("CasaWifi"), "{t}");
-        assert!(t.contains("[user] logged in"), "{t}");
+        // The user name stays in (the owner, Dec 10: he needed his dad's to sign in); only the home path becomes ~.
+        assert!(t.contains("sam logged in") && !t.contains("[user]"), "{t}");
         assert_eq!(tail("a\nb\nc", 2), "[… 1 older lines left out …]\nb\nc");
         let t = redact("steam at /home/jo/.steam and /var/home/jo/Games, not /home/joan", "jo", "/var/home/jo");
         assert_eq!(t, "steam at ~/.steam and ~/Games, not /home/joan");
