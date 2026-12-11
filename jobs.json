@@ -744,6 +744,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "ls -l /data/local/tmp/obdt/; logcat -d -b all -t 60000 | grep -E 'wpa_supplicant|wificond|WifiScanningService|ScanOnlyMode' | grep -E ' 15:(4[6-9]|5[0-9]):' | grep -v -E 'p2p0' | head -80 | cut -c1-220"
+  },
+  {
+   "id": "scan-obd3",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "logcat -d -b all -t 80000 | grep -E ' 8451 ' | grep -v -E 'Supported|cipher|vendor command' | grep -E ' 15:5[89]:' | head -120 | cut -c1-200"
   }
  ]
 }
