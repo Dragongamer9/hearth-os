@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower
+import "settings-rules.js" as R
 
 SetPage {
     id: page
@@ -34,11 +35,20 @@ SetPage {
     readonly property var modeChoices: [{ value: "off", label: "Don't change" }, { value: "performance", label: "Performance" }, { value: "balanced", label: "Balanced" }, { value: "power-saver", label: "Battery saver" }]
     readonly property var lidChoices: [{ value: "suspend", label: "Sleep" }].concat(canHib ? [{ value: "hibernate", label: "Hibernate" }] : [])
         .concat([{ value: "lock", label: "Lock the screen" }, { value: "poweroff", label: "Shut down" }, { value: "ignore", label: "Nothing" }])
+    // Each change sends all three lid actions. A second change made before the first was read back builds on the
+    // first (lidPending: the last set asked for), not on the old reading, so it can't undo it (bug hunt #101). The
+    // page shows what's on its way until the last save is read back; a failed save reads the real ones again.
+    property var lidPending: null
+    property int lidSaving: 0
+    function lidShown(k, d) { const l = page.lidPending || (page.st ? page.st.lid : null); return l && l[k] ? l[k] : d; }
     function setLid(k, v) {
-        const l = Object.assign({ battery: "suspend", ac: "suspend", docked: "ignore" }, page.st ? page.st.lid : {});
-        l[k] = v;
+        const l = R.lidNext(page.lidPending, page.st ? page.st.lid : null, k, v);
+        page.lidPending = l;
+        page.lidSaving++;
         say("");
-        admin.run(["lid", l.battery, l.ac, l.docked], r => { page.say(r.afterRestart ? "Saved. It's used from the next start." : "Saved."); page.load(); }, e => page.say(e, true), "", "lid");
+        const done = () => { if (--page.lidSaving === 0) { page.lidPending = null; page.load(); } };
+        admin.run(["lid", l.battery, l.ac, l.docked], r => { page.say(r.afterRestart ? "Saved. It's used from the next start." : "Saved."); done(); },
+                  e => { page.say(e, true); done(); }, "", "lid");
     }
 
     // The two columns: plugged in, on battery.
@@ -110,16 +120,16 @@ SetPage {
         title: "When the lid is closed"
         visible: !!page.st && (page.st.lid.present || page.hasBattery)
         SetDropdown {
-            icon: "batt"; title: "On battery"; options: page.lidChoices; current: page.st ? page.st.lid.battery : "suspend"; boxWidth: 220
+            icon: "batt"; title: "On battery"; options: page.lidChoices; current: page.lidShown("battery", "suspend"); boxWidth: 220
             onChosen: v => page.setLid("battery", v)
         }
         SetDropdown {
-            icon: "power"; title: "Plugged in"; options: page.lidChoices; current: page.st ? page.st.lid.ac : "suspend"; boxWidth: 220
+            icon: "power"; title: "Plugged in"; options: page.lidChoices; current: page.lidShown("ac", "suspend"); boxWidth: 220
             onChosen: v => page.setLid("ac", v)
         }
         SetDropdown {
             icon: "display"; title: "With another screen attached"; sub: "Docked, or an external monitor plugged in"
-            options: page.lidChoices; current: page.st ? page.st.lid.docked : "ignore"; boxWidth: 220
+            options: page.lidChoices; current: page.lidShown("docked", "ignore"); boxWidth: 220
             onChosen: v => page.setLid("docked", v)
         }
         Text {

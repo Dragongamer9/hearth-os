@@ -5,7 +5,8 @@ hearth-admin lid, which writes only /etc/systemd/logind.conf.d/60-hearth-lid.con
 awake (logind's inhibitors), whether this PC can hibernate (and why not), and the battery's health, charge cycles and
 energy history (UPower). Reads only; nothing here writes a file.
 
-  hearth-powerset status                  JSON: {lid, inhibitors, hibernate, hybrid, batteries}
+  hearth-powerset status                  JSON: {lid, inhibitors, inhibitorsOk (false: the check failed, with
+                                          inhibitorsWhy), hibernate, hybrid, batteries}
   hearth-powerset history PATH KIND HOURS JSON: {points: [[time, value, state]]}: UPower's history of a battery
                                           (KIND charge | rate; HOURS 1..168)
 Output: one JSON line; failures print "error: ..." and exit 1.
@@ -110,14 +111,21 @@ def app_of(pid):
 
 
 def inhibitors():
+    """(list, None) when logind answered, else ([], why): a check that failed is never "nothing keeps it awake"
+    (bug hunt #103)."""
     if not shutil.which('busctl'):
-        return []
+        return [], "busctl isn't on this system"
     code, out = run(['busctl', '--json=short', 'call', 'org.freedesktop.login1', '/org/freedesktop/login1',
                      'org.freedesktop.login1.Manager', 'ListInhibitors'])
+    if code != 0:
+        return [], "the system didn't answer (logind)"
     try:
-        return parse_inhibitors(json.loads(out)) if code == 0 else []
+        js = json.loads(out)
     except ValueError:
-        return []
+        return [], "the system's answer couldn't be read"
+    if not isinstance(js, dict) or not isinstance(js.get('data'), list):
+        return [], "the system's answer couldn't be read"
+    return parse_inhibitors(js), None
 
 
 # ------------------------------------------------------------------ hibernate
@@ -269,8 +277,11 @@ def parse_history(text):
 
 def status():
     hib = hibernate_check()
-    r = {'lid': dict(lid(), present=has_lid()), 'inhibitors': inhibitors(), 'hibernate': hib,
+    inh, why = inhibitors()
+    r = {'lid': dict(lid(), present=has_lid()), 'inhibitors': inh, 'inhibitorsOk': why is None, 'hibernate': hib,
          'hybrid': hybrid_check(hib), 'batteries': batteries()}
+    if why:
+        r['inhibitorsWhy'] = why
     # The Desktop Mode test's pictures only (desktop-test.yml): a stand-in answer for Hibernate and Hybrid sleep from a
     # file in your own runtime folder, read only under Hearth's checks (HEARTH_CHECKS=1, as `hearth-portal cast`), so a
     # stray file on a real PC can't change what Power shows. Even then logind still decides what the PC can do.

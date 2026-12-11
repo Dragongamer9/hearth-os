@@ -349,7 +349,7 @@ class HybridSleep(Home):
 
     def test_status_and_the_tests_preview(self):
         with mock.patch.object(self.p, 'lid', return_value={}), mock.patch.object(self.p, 'has_lid', return_value=False), \
-                mock.patch.object(self.p, 'inhibitors', return_value=[]), mock.patch.object(self.p, 'batteries', return_value=[]), \
+                mock.patch.object(self.p, 'inhibitors', return_value=([], None)), mock.patch.object(self.p, 'batteries', return_value=[]), \
                 mock.patch.object(self.p, 'hibernate_check', return_value={'can': False, 'why': 'no'}):
             r = self.p.status()
             self.assertFalse(r['hybrid']['can'])

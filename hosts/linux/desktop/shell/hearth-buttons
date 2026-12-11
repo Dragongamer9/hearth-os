@@ -24,6 +24,8 @@ hook's /run/hearth-resumed says so) power presses are reported as "ignored" and 
 (hearth-sleep, shown in Send logs' Sleep section) and runs systemctl suspend, unless the device woke up less than
 WAKE_GRACE seconds ago (then it writes that it ignored it and exits 3): a press that woke the device and reached
 something else too (labwc's key binding) can't put it back to sleep.
+`hearth-buttons sleep-anyway WHO` is Settings' Sleep now: the same, even while apps ask to keep the PC awake, and it
+says ("error: ...") when the PC stayed awake.
 
 Needs python3-evdev and read access to the devices (Hearth's udev rule 70-hearth-buttons.rules).
 Exit 2: python3-evdev missing.
@@ -199,6 +201,36 @@ def sleep(who, since=since_resume, run=os.execvp, log=journal):
     return 0
 
 
+def _call(cmd):
+    import subprocess
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    return p.returncode, (p.stderr or p.stdout or '').strip()
+
+
+def sleep_anyway(who, since=since_resume, call=_call, log=journal, out=print):
+    """`hearth-buttons sleep-anyway WHO`: Settings' Sleep now (Apps keeping it awake): suspend even while apps ask to
+    keep the PC awake (systemctl suspend --check-inhibitors=no), and say why when it didn't (bug hunt #102: it ran the
+    plain sleep in the background, which apps can block and which is ignored just after waking, and showed nothing).
+    Prints {"ok": true}, or "error: ..." and exits 3 (it only just woke up) or 1 (the system said no)."""
+    s = since()
+    if s is not None and 0 <= s < WAKE_GRACE:
+        log(f'{who}: sleep anyway ignored, the device woke up {round(s, 1)} s ago')
+        out(f'error: It woke up only {round(s, 1)} s ago, so it stayed awake. Press Sleep now again.')
+        return 3
+    log(f'{who} → sleep (even while apps keep it awake)')
+    try:
+        code, said = call(['systemctl', 'suspend', '--check-inhibitors=no'])
+    except Exception as e:       # systemctl missing, or it hung
+        code, said = 1, str(e)
+    if code != 0:
+        why = (said.splitlines() or [''])[-1][:200] or f'systemctl said no (code {code})'
+        log(f'{who}: systemctl suspend failed: {why}')
+        out(f'error: The PC stayed awake: {why}')
+        return 1
+    out(json.dumps({'ok': True}))
+    return 0
+
+
 def main():
     try:
         import evdev
@@ -302,6 +334,8 @@ def main():
 if __name__ == '__main__':
     if len(sys.argv) >= 2 and sys.argv[1] == 'sleep':
         sys.exit(sleep(' '.join(sys.argv[2:]) or 'someone'))
+    if len(sys.argv) >= 2 and sys.argv[1] == 'sleep-anyway':
+        sys.exit(sleep_anyway(' '.join(sys.argv[2:]) or 'someone'))
     try:
         main()
     except KeyboardInterrupt:

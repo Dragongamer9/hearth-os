@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "settings-rules.js" as R
 
 SetPage {
     id: page
@@ -33,30 +34,33 @@ SetPage {
     readonly property var hybrid: more ? more.hybrid : null
     SetJob { id: moreJob; helper: "hearth-powerset" }
     readonly property var hib: more ? more.hibernate : null
-    readonly property int awake: more ? more.inhibitors.filter(i => i.mode === "block").length : 0
+    readonly property var awakeNow: R.awakeState(more)
+    readonly property int awake: awakeNow.list.filter(i => i.mode === "block").length
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-power").toString().replace(/^file:\/\//, ""))
 
     // Power mode and power limit through hearth-power (the same as Hearth's Game Mode settings).
     // One at a time; one asked for while another runs goes next (it was dropped: a power limit picked while the
     // page was still reading the status never got set, and a failed change never showed the real mode again).
+    // Whatever it answers (R.powerReply): a change that failed, or answered nothing or something unreadable, says so
+    // and reads the real mode back, so a mode that didn't take never stays picked (bug hunt #105).
     function power(args) {
         if (pw.running) { pw.next = args; return; }
+        pw.ran = args;
         pw.command = ["python3", helper].concat(args); pw.running = true;
     }
     Process {
         id: pw
         property var next: null
+        property var ran: []
         onExited: if (next) { const a = next; next = null; Qt.callLater(() => page.power(a)); }
         stdout: StdioCollector {
             onStreamFinished: {
-                const line = text.trim().split("\n").pop() || "";
-                if (line.startsWith("error: ")) { page.powerError = line.slice(7); page.power(["status"]); return; }
-                try {
-                    const r = JSON.parse(line);
-                    if (r.mode) { page.profiles = r.mode.supported ? r.mode.available : []; page.profile = r.mode.active; }
-                    if (r.tdp) page.tdp = r.tdp;
-                    if (!r.mode || !r.tdp) page.power(["status"]);
-                } catch (e) {}
+                const r = R.powerReply(pw.ran, text);
+                if (r.error) page.powerError = r.error;
+                if (r.unknown) page.profile = "";
+                if (r.mode) { page.profiles = r.mode.supported ? r.mode.available : []; page.profile = r.mode.active; }
+                if (r.tdp) page.tdp = r.tdp;
+                if (r.again) page.power(["status"]);
             }
         }
     }
@@ -83,8 +87,9 @@ SetPage {
             visible: !!page.bat && page.bat.canLimit
             icon: "batt"; title: "Stop charging at"
             sub: (page.bat && page.bat.health ? "Battery health " + page.bat.health + "%" + (page.bat.cycles ? " after " + page.bat.cycles + " charges" : "") + ". " : "") + "A limit keeps the battery healthy longer if it's plugged in a lot"
-            options: [{ value: 60, label: "60%" }, { value: 80, label: "80%" }, { value: 100, label: "100% (no limit)" }]
-            current: page.bat && page.bat.limit ? (page.bat.limit >= 95 ? 100 : page.bat.limit <= 70 ? 60 : 80) : 100
+            // The battery's real limit, even one set elsewhere (95 %): never rounded to a preset (bug hunt #104).
+            options: R.chargeLimitOptions(page.bat ? page.bat.limit : null)
+            current: R.chargeLimitCurrent(page.bat ? page.bat.limit : null)
             onChosen: v => hwJob.run(["set", "battery.limit", String(v)], () => hwStatus.run(["status"], r => page.hw = r), e => page.powerError = e)
         }
         SetChoice {
@@ -121,7 +126,9 @@ SetPage {
         SetRow { icon: "batt"; title: "Plugged in, battery & lid"; sub: "Different times and power mode on battery, and what closing the lid does"; chevron: true; onActivated: SettingsNav.openPage("power-profiles") }
         SetRow {
             icon: "sleep"; title: "Apps keeping it awake"; chevron: true
-            sub: page.awake ? page.awake + (page.awake === 1 ? " app is" : " apps are") + " keeping the screen on or the PC awake" : "Nothing is keeping it awake right now"
+            sub: page.more && !page.awakeNow.ok ? "Couldn't check right now (" + page.awakeNow.why + ")"
+                : !page.more ? "Checking…"
+                : page.awake ? page.awake + (page.awake === 1 ? " app is" : " apps are") + " keeping the screen on or the PC awake" : "Nothing is keeping it awake right now"
             onActivated: SettingsNav.openPage("power-awake")
         }
         SetRow { icon: "bolt"; title: "Battery health & history"; sub: "Charge cycles, how much it holds, graphs of charge and power, your devices' batteries"; chevron: true; onActivated: SettingsNav.openPage("battery") }

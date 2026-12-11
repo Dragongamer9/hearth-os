@@ -103,6 +103,27 @@ fn button_action(v: &str) -> &'static str {
         _ => "1",
     }
 }
+/// The three lid actions to save when WHICH changes to V: the other two from the page's copy of the lid (CUR).
+fn lid_next(cur: &Value, which: &str, v: &str) -> (String, String, String) {
+    let g = |k: &str, d: &str| -> String { let x = vs(cur, k); if x.is_empty() { d.into() } else { x } };
+    let (mut b, mut ac, mut dk) = (g("battery", "suspend"), g("ac", "suspend"), g("docked", "ignore"));
+    match which {
+        "battery" => b = v.to_string(),
+        "ac" => ac = v.to_string(),
+        _ => dk = v.to_string(),
+    }
+    (b, ac, dk)
+}
+
+/// The page's copy of the lid with these actions (what else it says, present and setBy, stays).
+fn lid_with(cur: &Value, b: &str, ac: &str, dk: &str) -> Value {
+    let mut l = if cur.is_object() { cur.clone() } else { Value::Object(Default::default()) };
+    l["battery"] = Value::String(b.into());
+    l["ac"] = Value::String(ac.into());
+    l["docked"] = Value::String(dk.into());
+    l
+}
+
 fn lid_action(v: &str) -> &'static str {
     match v {
         "ignore" => "0",
@@ -174,11 +195,11 @@ fn power(a: &App) -> El<'_> {
         c = c.push(srow(&p, G::Power, "Battery", bat_line(b), bar_of(&p, vf(b, "percentage", 0.0), 100.0)));
     }
     if vb(&hwb, "canLimit") {
-        let lim = vf(&hwb, "limit", 100.0) as i64;
-        let now = if lim >= 95 { 100 } else if lim <= 70 { 60 } else { 80 };
+        // The battery's real limit, even one set elsewhere (95 %): never rounded to a preset (bug hunt #104).
+        let now = limit_now(&hwb);
         let health = if present(&hwb, "health") { format!("Battery health {}%{}. ", vf(&hwb, "health", 0.0).round(), if present(&hwb, "cycles") { format!(" after {} charges", vf(&hwb, "cycles", 0.0)) } else { String::new() }) } else { String::new() };
         let set = |v: i64| Msg::Exec(Ex::new(adm("hearth-hwset", vec!["set".into(), "battery.limit".into(), v.to_string()])).re("hw").fail("Couldn't set the charge limit"));
-        c = c.push(srow(&p, G::Power, "Stop charging at", format!("{health}A limit keeps the battery healthy longer if it's plugged in a lot"), choice(&p, vec![("60%".into(), now == 60, set(60)), ("80%".into(), now == 80, set(80)), ("100% (no limit)".into(), now == 100, set(100))])));
+        c = c.push(srow(&p, G::Power, "Stop charging at", format!("{health}A limit keeps the battery healthy longer if it's plugged in a lot"), choice(&p, limit_choices(now).into_iter().map(|(v, l)| (l, now == v, set(v))).collect())));
     }
     if profiles.len() > 1 {
         let opts: Vec<(String, bool, Msg)> = PROFILE_NAMES
@@ -199,7 +220,8 @@ fn power(a: &App) -> El<'_> {
     c = c.push(head(&p, "More power settings"));
     c = c.push(link_row(&p, G::Power, "Plugged in, battery & lid", "Different times and power mode on battery, and what closing the lid does", Msg::Go("power-profiles")));
     let awake = va(pset, "inhibitors").iter().filter(|i| vs(i, "mode") == "block").count();
-    c = c.push(link_row(&p, G::Moon, "Apps keeping it awake", if awake > 0 { format!("{awake} {} keeping the screen on or the PC awake", if awake == 1 { "app is" } else { "apps are" }) } else { "Nothing is keeping it awake right now".to_string() }, Msg::Go("power-awake")));
+    let checked = awake_check(st);
+    c = c.push(link_row(&p, G::Moon, "Apps keeping it awake", if let Some(why) = checked.as_ref().err() { format!("Couldn't check right now ({why})") } else if !st.read("pset") { "Checking…".to_string() } else if awake > 0 { format!("{awake} {} keeping the screen on or the PC awake", if awake == 1 { "app is" } else { "apps are" }) } else { "Nothing is keeping it awake right now".to_string() }, Msg::Go("power-awake")));
     c = c.push(link_row(&p, G::Power, "Battery health & history", "Charge cycles, how much it holds, graphs of charge and power, your devices' batteries", Msg::Go("battery")));
 
     c = c.push(head(&p, "When you're away"));
@@ -350,14 +372,9 @@ fn profiles(a: &App) -> El<'_> {
             opts.push((v.into(), l.into()));
         }
         let cur = |k: &str, d: &str| -> String { let v = vs(lid, k); if v.is_empty() { d.into() } else { v } };
-        let (b, ac, dk) = (cur("battery", "suspend"), cur("ac", "suspend"), cur("docked", "ignore"));
+        let now = lid.clone();
         let set = move |which: &'static str, v: String| -> Msg {
-            let (mut nb, mut na, mut nd) = (b.clone(), ac.clone(), dk.clone());
-            match which {
-                "battery" => nb = v,
-                "ac" => na = v,
-                _ => nd = v,
-            }
+            let (nb, na, nd) = lid_next(&now, which, &v);
             let mut ex = Ex::new(adm("hearth-admin", vec!["lid".into(), nb.clone(), na.clone(), nd.clone()])).ok("Saved.").re("pset").fail("Couldn't save what the lid does");
             // PowerDevil handles the lid while Plasma runs: its own LidAction, and "with another screen" as its
             // "do nothing when an external monitor is connected".
@@ -370,7 +387,9 @@ fn profiles(a: &App) -> El<'_> {
                     .and(reparse())
                     .re("k-power");
             }
-            Msg::Exec(ex)
+            // The page's copy of the lid changes at once (bug hunt #101): a second change made before this one is read
+            // back builds on it instead of the old reading, so it can't undo it. The read after saving shows the real one.
+            Msg::Seq(vec![Msg::Draft("pset", "lid".into(), lid_with(&now, &nb, &na, &nd)), Msg::Exec(ex)])
         };
         let s1 = set.clone();
         let s2 = set.clone();
@@ -410,12 +429,18 @@ fn awake(a: &App) -> El<'_> {
     let blocking: Vec<&Value> = list.iter().filter(|i| vs(i, "mode") == "block").collect();
     let delaying: Vec<&Value> = list.iter().filter(|i| vs(i, "mode") != "block").collect();
     let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
-    if let Some(w) = waiting(a, "pset", "what's keeping it awake") {
-        c = c.push(w);
-    }
-    c = c.push(head(&p, if blocking.is_empty() { "Nothing is keeping it awake" } else { "Keeping it awake now" }));
-    if blocking.is_empty() && st.has("pset") {
-        c = c.push(info_row(&p, G::Check, "The PC can sleep and the screen can turn off on time", "Videos, games and downloads that need it awake show up here while they do"));
+    // A check that failed is said, never shown as "Nothing is keeping it awake" (bug hunt #103).
+    let checked = awake_check(st);
+    if let Err(why) = &checked {
+        c = c.push(head(&p, "Couldn't check what's keeping it awake"));
+        c = c.push(act_row(&p, G::Update, "Check again", format!("The check didn't work ({why}), so apps may still be keeping it awake"), "Check again", Some(Msg::Reread("pset"))));
+    } else if !st.read("pset") {
+        c = c.push(head(&p, "Checking…"));
+    } else {
+        c = c.push(head(&p, if blocking.is_empty() { "Nothing is keeping it awake" } else { "Keeping it awake now" }));
+        if blocking.is_empty() {
+            c = c.push(info_row(&p, G::Check, "The PC can sleep and the screen can turn off on time", "Videos, games and downloads that need it awake show up here while they do"));
+        }
     }
     for i in &blocking {
         let who = vs(i, "who");
@@ -433,8 +458,48 @@ fn awake(a: &App) -> El<'_> {
         }
     }
     c = c.push(head(&p, "Sleep anyway"));
-    c = c.push(act_row(&p, G::Moon, "Sleep now", "Puts the PC to sleep even while apps ask to keep it awake", "Sleep", Some(Msg::App(sv(&["systemctl", "suspend", "--check-inhibitors=no"])))));
+    c = c.push(act_row(&p, G::Moon, "Sleep now", "Puts the PC to sleep even while apps ask to keep it awake", "Sleep", Some(Msg::Exec(sleep_anyway()))));
     c.into()
+}
+
+/// Sleep now (Apps keeping it awake): run and waited for, so a PC that stayed awake says why (bug hunt #102: it was
+/// started in the background and a refusal was never shown).
+fn sleep_anyway() -> Ex {
+    Ex::new(sv(&["systemctl", "suspend", "--check-inhibitors=no"])).fail("The PC stayed awake")
+}
+
+/// Whether the check of what keeps the PC awake worked (hearth-powerset's inhibitorsOk; a read that failed is a
+/// failed check too). Ok also while it's still being read.
+fn awake_check(st: &State) -> Result<(), String> {
+    if !st.read("pset") {
+        return Ok(());
+    }
+    if !st.has("pset") {
+        let why = st.raw("pset").trim().to_string();
+        return Err(if why.is_empty() { "Hearth's power helper didn't answer".into() } else { why });
+    }
+    let v = st.j("pset");
+    if v.get("inhibitorsOk").and_then(|b| b.as_bool()) == Some(false) {
+        let why = vs(v, "inhibitorsWhy");
+        return Err(if why.is_empty() { "the system didn't say".into() } else { why });
+    }
+    Ok(())
+}
+
+/// The battery's charge limit as it is (100 when it has none or says something odd).
+fn limit_now(bat: &Value) -> i64 {
+    let l = vf(bat, "limit", 100.0);
+    if l > 0.0 && l <= 100.0 { l.round() as i64 } else { 100 }
+}
+
+/// The charge limit's choices: 60, 80 and 100, and the battery's own limit when it's none of those.
+fn limit_choices(now: i64) -> Vec<(i64, String)> {
+    let mut v = vec![(60, "60%".to_string()), (80, "80%".to_string()), (100, "100% (no limit)".to_string())];
+    if ![60, 80, 100].contains(&now) {
+        v.push((now, format!("{now}% (set outside Hearth)")));
+        v.sort_by_key(|x| x.0);
+    }
+    v
 }
 
 /// The battery's health as a ring.
@@ -574,6 +639,51 @@ mod tests {
         assert_eq!(d[0].0, "mouse_hidpp_battery");
         assert_eq!(d[0].1, "MX Master 3");
         assert_eq!(lid_action("lock"), "32");
+    }
+
+    #[test]
+    fn lid_changes_build_on_the_last_one() {
+        // Bug hunt #101: a second change before the first was read back kept the first.
+        let read = json!({"battery": "suspend", "ac": "suspend", "docked": "ignore", "present": true});
+        let (b, ac, dk) = lid_next(&read, "battery", "hibernate");
+        assert_eq!((b.as_str(), ac.as_str(), dk.as_str()), ("hibernate", "suspend", "ignore"));
+        let mid = lid_with(&read, &b, &ac, &dk);
+        assert_eq!(mid["present"], json!(true));
+        let (b2, ac2, dk2) = lid_next(&mid, "ac", "lock");
+        assert_eq!((b2.as_str(), ac2.as_str(), dk2.as_str()), ("hibernate", "lock", "ignore"));
+        assert_eq!(lid_next(&Value::Null, "docked", "suspend"), (String::from("suspend"), String::from("suspend"), String::from("suspend")));
+    }
+
+    #[test]
+    fn charge_limit_is_shown_as_it_is() {
+        // Bug hunt #104: 95 % showed as "100% (no limit)", 75 % as 80 %.
+        assert_eq!(limit_now(&json!({"limit": 95})), 95);
+        assert_eq!(limit_now(&json!({"limit": null})), 100);
+        assert_eq!(limit_now(&json!({})), 100);
+        let c = limit_choices(95);
+        assert_eq!(c.iter().map(|x| x.0).collect::<Vec<_>>(), vec![60, 80, 95, 100]);
+        assert!(c[2].1.contains("95%"));
+        assert_eq!(limit_choices(80).len(), 3);
+    }
+
+    #[test]
+    fn a_failed_awake_check_is_not_nothing() {
+        // Bug hunt #103.
+        let mut st = State::default();
+        assert_eq!(awake_check(&st), Ok(()));
+        st.read_ok.insert("pset", true);
+        st.v.insert("pset", json!({"inhibitors": [], "inhibitorsOk": false, "inhibitorsWhy": "busctl isn't on this system"}));
+        assert_eq!(awake_check(&st), Err("busctl isn't on this system".into()));
+        st.v.insert("pset", json!({"inhibitors": [], "inhibitorsOk": true}));
+        assert_eq!(awake_check(&st), Ok(()));
+        st.v.insert("pset", Value::Null);
+        st.read_ok.insert("pset", false);
+        st.raw.insert("pset", "hearth-powerset: not found".into());
+        assert!(awake_check(&st).is_err());
+        // Bug hunt #102: Sleep now is waited for and says when it failed.
+        let ex = sleep_anyway();
+        assert_eq!(ex.cmds[0], vec!["systemctl", "suspend", "--check-inhibitors=no"]);
+        assert!(!ex.fail.is_empty());
         assert_eq!(button_action("menu"), "16");
     }
 }
