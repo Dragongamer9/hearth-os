@@ -18,5 +18,12 @@ class PlasmaNoLoop(unittest.TestCase):
         self.assertIn('echo logout >"$NEXT"', tail, 'nothing else can start: it stops instead of going round')
 
 
+class PowerServiceNeverWaitedFor(unittest.TestCase):
+    def test_game_mode_never_waits_for_steamos_manager(self):
+        # bug hunt #99
+        self.assertIn('systemctl --user --no-block start steamos-manager.service', SESSION)
+        self.assertNotIn('systemctl --user start steamos-manager.service', SESSION)
+
+
 if __name__ == '__main__':
     unittest.main()

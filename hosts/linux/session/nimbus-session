@@ -457,7 +457,8 @@ run_game() {
   export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
   # SteamOS Manager sets the power limit and power modes on Bazzite (what Steam's Game Mode uses); it normally
   # starts with Steam's session, so start it for Hearth's too.
-  [ -z "$HEARTH_SEAT" ] && { systemctl --user start steamos-manager.service >/dev/null 2>&1 || true; }
+  # Never waited for (bug hunt #99: a slow start held Game Mode back): asked to start without waiting, and noted.
+  [ -z "$HEARTH_SEAT" ] && { systemctl --user --no-block start steamos-manager.service >/dev/null 2>&1 || log "game mode: SteamOS Manager (power modes) couldn't be asked to start; Game Mode starts without it"; }
   # Multi-seat (Settings › Multi-seat): with one graphics card and several screens, or one screen split into
   # parts, player 1's Game Mode shares them out (falls back to normal Game Mode by itself, exit code 3; on a split
   # screen hearth-seats makes player 1's gamescope a window the size of its part); with a card per player,
