@@ -31,6 +31,11 @@ through `hearth-link call` (its socket, only this user's).
   hearth-link-settings net-set on|off         the Hearth network's switch (kept by Hearth Link once it really started)
   hearth-link-settings net-setup              its one-time setup (asks for the admin password here, once), then on
   hearth-link-settings net-remove             its part taken off this PC again (the password once more), then off
+  hearth-link-settings exit-status | exit-find "Use my home internet" (hosts/hearth-link/src/exit.rs): both halves
+                                              now; which of your devices share their internet
+  hearth-link-settings exit-offer on|off      "Let my devices use this PC's internet"
+  hearth-link-settings exit-use ID|off        "Use <PC>'s internet" (your own device ID), or back to your own
+                                              (turning either on the first time asks for the admin password once)
   hearth-link-settings sync
   hearth-link-settings pause|resume|cancel ID   a copy
   hearth-link-settings storage-set KEY on|off Hearth Storage (KEY: server, away, smb, archive, backups, media,
@@ -109,6 +114,15 @@ def request(argv, stdin=''):
         return 'net.check', {}
     if cmd == 'net-set' and rest in (['on'], ['off']):
         return 'net.set', {'on': rest[0] == 'on'}
+    # Use my home internet (Settings › Hearth network; hosts/hearth-link/src/exit.rs).
+    if cmd in ('exit-status', 'exit-find') and not rest:
+        return 'net.exit.' + cmd[5:], {}
+    if cmd == 'exit-offer' and rest in (['on'], ['off']):
+        return 'net.exit.offer', {'on': rest[0] == 'on'}
+    if cmd == 'exit-use' and rest == ['off']:
+        return 'net.exit.use', {'peer': None}
+    if cmd == 'exit-use' and len(rest) == 1:
+        return 'net.exit.use', {'peer': device(rest[0])}
     if cmd == 'make-friend' and len(rest) == 1:
         return 'peer.set', {'id': device(rest[0]), 'friend': True}
     if cmd in ('make-family', 'make-mine') and len(rest) == 1:
@@ -227,8 +241,34 @@ def net_admin(what):
     return link('net.set', {'on': what == 'net-setup'})
 
 
+def exit_admin(cmd, args):
+    """Turning on either half of Use my home internet: its one-time setup first when this PC doesn't have it (the
+    admin password once, polkit's own box here in your session; the script from Hearth Link on bash's stdin), then
+    the switch."""
+    got = link('net.exit.setup.script', {})
+    script = got.get('script')
+    if got.get('run') != NET_RUN or not isinstance(script, str) or not script.strip():
+        raise Fail('Hearth Link is too old for this: update it in the Hearth Store')
+    if got.get('setup') != 'ready':
+        r = subprocess.run(NET_RUN, input=script, capture_output=True, text=True, timeout=180)
+        if r.returncode == 126:
+            raise Fail('The admin password wasn\'t given, so nothing was changed')
+        if r.returncode == 127:
+            raise Fail('There was no way to ask for the admin password here, so nothing was changed')
+        if r.returncode != 0:
+            said = [l.strip() for l in (r.stderr or '').splitlines() if l.strip()]
+            raise Fail('That didn\'t work: %s' % (said[-1] if said else 'the setup stopped'))
+    return link(cmd, args)
+
+
 def main(argv):
     try:
+        if argv[1:2] in (['exit-offer'], ['exit-use']) and argv[2:] != ['off']:
+            cmd, args = request(argv[1:])
+            if not os.path.exists(BIN):
+                raise Fail('Hearth Link comes with the next Hearth OS update')
+            print(json.dumps(exit_admin(cmd, args)))
+            return 0
         if argv[1:] in (['net-setup'], ['net-remove']):
             if not os.path.exists(BIN):
                 raise Fail('Hearth Link comes with the next Hearth OS update')

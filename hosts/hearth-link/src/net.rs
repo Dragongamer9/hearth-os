@@ -115,16 +115,22 @@ pub fn remover(helper: &str, rule: &str, dev: &str) -> String {
 /// `owner` (root) and writable by no one else, in a folder that's the same), "old" (there but another version or not
 /// safely owned: set up again) or "needed" (not there).
 pub fn setup_state(helper: &str, owner: u32) -> &'static str {
+    file_state(helper, owner, SETUP_SH)
+}
+
+/// Whether root's copy of a helper whose text should be `text` is in place: "ready", "old" or "needed" (as
+/// `setup_state`; exit.rs's hearth-net-exit is looked up the same way).
+pub fn file_state(helper: &str, owner: u32, text: &str) -> &'static str {
     use std::os::unix::fs::MetadataExt;
     let p = std::path::Path::new(helper);
     let Ok(m) = std::fs::symlink_metadata(p) else { return "needed" };
     let safe = |m: &std::fs::Metadata| m.uid() == owner && m.mode() & 0o022 == 0;
     let folder = p.parent().and_then(|d| std::fs::symlink_metadata(d).ok()).map(|d| d.is_dir() && safe(&d)).unwrap_or(false);
-    if m.is_file() && safe(&m) && folder && std::fs::read_to_string(p).map(|t| t == SETUP_SH).unwrap_or(false) { "ready" } else { "old" }
+    if m.is_file() && safe(&m) && folder && std::fs::read_to_string(p).map(|t| t == text).unwrap_or(false) { "ready" } else { "old" }
 }
 
 /// Runs `program args` and waits at most `secs` (then it's stopped): its last line, or why it didn't work.
-fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Result<String, String> {
+pub(crate) fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Result<String, String> {
     use std::process::Stdio;
     let mut c = std::process::Command::new(program).args(args)
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped())
@@ -155,7 +161,7 @@ fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Res
         Err(match o.status.code() {
             Some(126) => "the administrator's password wasn't given".into(),
             Some(127) if last(&o.stderr).is_empty() => "there was no way to ask for the administrator's password here".into(),
-            _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { e.replace("hearth-net-setup: ", "") } }
+            _ => { let e = last(&o.stderr); if e.is_empty() { "it didn't work".into() } else { e.replace("hearth-net-setup: ", "").replace("hearth-net-exit: ", "") } }
         })
     }
 }
@@ -330,6 +336,16 @@ fn running() -> Option<Arc<Net>> {
     crate::lock(slot()).clone()
 }
 
+/// The network runs on this device now.
+pub fn is_running() -> bool {
+    running().is_some()
+}
+
+/// The network's open connection to one of your devices (exit.rs: its paths stay on the real network).
+pub(crate) fn conn_of(id: &str) -> Option<Connection> {
+    running().and_then(|n| crate::lock(&n.conns).get(id).filter(|c| c.close_reason().is_none()).cloned())
+}
+
 /// Opens the network's device (made by root for this user): whole IP packets, no extra header.
 fn open_tun(name: &str) -> std::io::Result<std::fs::File> {
     #[repr(C)]
@@ -455,6 +471,16 @@ impl Node {
             let mut buf = [0u8; 600];
             while !net.stop.load(Ordering::Relaxed) {
                 let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+                // While this PC carries your devices' internet ("Use my home internet", exit.rs), a name that
+                // isn't .hearth, asked by one of your own devices (never this one), goes on to this PC's own DNS.
+                if crate::exit::asks_hearth(&buf[..n]) == Some(false) && crate::exit::offering() {
+                    let theirs = match from.ip() { std::net::IpAddr::V4(a) => Some(a), _ => None };
+                    let mine = theirs.map(|a| a != node.net_addr() && crate::lock(&node.peers).mine().any(|p| addr_of_id(&p.id) == a)).unwrap_or(false);
+                    if mine {
+                        crate::exit::forward_dns(&sock, buf[..n].to_vec(), from);
+                    }
+                    continue;
+                }
                 let hosts = node.net_hosts();
                 let find = |name: &str| hosts.iter().find(|(_, h)| h == name).map(|(id, _)| addr_of_id(id));
                 if let Some(r) = dns_answer(&buf[..n], &find) {
@@ -530,14 +556,22 @@ impl Node {
         });
     }
 
-    /// A packet leaving this device: to the one of your own devices whose address it's for (anything else is dropped:
-    /// only your devices are on this network).
+    /// A packet leaving this device: to the one of your own devices whose address it's for; while this device uses
+    /// a PC's internet, anything for the internet to that PC; while this PC carries your devices' internet, the
+    /// internet's answers to the device they're for (exit.rs `route_out`). Anything else is dropped: only your devices
+    /// are on this network.
     fn net_out(self: &Arc<Self>, net: &Arc<Net>, p: Vec<u8>) {
         let Some((src, dst)) = ends(&p) else { return };
-        if src != self.net_addr() || p.len() > MTU + 100 {
+        if p.len() > MTU + 100 {
             return;
         }
-        let Some(id) = crate::lock(&self.peers).mine().find(|x| addr_of_id(&x.id) == dst).map(|x| x.id.clone()) else { return };
+        let (using, offering) = crate::exit::modes();
+        let id = match crate::exit::route_out(src, dst, self.net_addr(), using.is_some(), offering) {
+            crate::exit::Out::Peer => crate::lock(&self.peers).mine().find(|x| addr_of_id(&x.id) == dst).map(|x| x.id.clone()),
+            crate::exit::Out::Exit => using.map(|(id, _)| id),
+            crate::exit::Out::Drop => None,
+        };
+        let Some(id) = id else { return };
         let conn = crate::lock(&net.conns).get(&id).filter(|c| c.close_reason().is_none()).cloned();
         match conn {
             Some(c) => {
@@ -587,11 +621,22 @@ impl Node {
         crate::lock(&net.conns).insert(id.clone(), conn.clone());
         let (me, theirs) = (self.net_addr(), addr_of_id(&id));
         tokio::spawn(async move {
+            let mut seen = 0u64;
             while let Ok(d) = conn.read_datagram().await {
                 if net.stop.load(Ordering::Relaxed) {
                     break;
                 }
-                if may_come_in(&d, theirs, me) {
+                // "Use my home internet" (exit.rs): this device's internet through `id`, or `id`'s through this PC.
+                let (using, offering) = crate::exit::modes();
+                let carries_mine = using.as_ref().map(|(u, _)| *u == id).unwrap_or(false);
+                if may_come_in(&d, theirs, me) || crate::exit::may_come_in(&d, theirs, me, carries_mine, offering) {
+                    if offering && ends(&d).map(|(_, dst)| dst != me).unwrap_or(false) {
+                        let now = crate::now_ms();
+                        if now.saturating_sub(seen) > 5_000 {
+                            seen = now;
+                            crate::exit::client_seen(&id);
+                        }
+                    }
                     net.got.fetch_add(1, Ordering::Relaxed);
                     let _ = net.to_tun.send(d.to_vec());
                 }
@@ -619,6 +664,7 @@ impl Node {
             return Err("Only your own devices are on the Hearth network".into());
         }
         match op {
+            "net.exit.hello" => Ok(self.exit_answer(peer, _req)),
             "net.info" => {
                 let storage_on = self.st().server;
                 let off = tokio::task::spawn_blocking(move || offers(storage_on)).await.map_err(|e| e.to_string())?;
@@ -710,10 +756,12 @@ impl Node {
     /// while nothing runs); turning it off always is.
     pub(crate) async fn net_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
         match cmd {
+            c if c.starts_with("net.exit.") => self.exit_command(c, a).await,
             "net.status" => Ok(self.net_status()),
             "net.check" => Ok(self.net_check().await),
             // For Settings to run itself (`run` with `script` on its standard input), then net.set {on}.
-            "net.setup.script" => Ok(json!({"run": ["pkexec", "/bin/bash", "-s"], "script": installer(HELPER, RULE), "remove": remover(HELPER, RULE, &device()), "setup": setup_state(HELPER, 0)})),
+            // Taking it off takes "Use my home internet"'s part off too (its routes back first, while hearth0 is there).
+            "net.setup.script" => Ok(json!({"run": ["pkexec", "/bin/bash", "-s"], "script": installer(HELPER, RULE), "remove": format!("{}{}", crate::exit::remover(crate::exit::HELPER, crate::exit::RULE), remover(HELPER, RULE, &device())), "setup": setup_state(HELPER, 0)})),
             "net.set" => {
                 let on = a["on"].as_bool().ok_or("on: true or false")?;
                 if on {
@@ -724,6 +772,8 @@ impl Node {
                     }
                     self.net_start()?;
                 } else {
+                    // This device's own routes back (and this PC's offer off) before the tunnel goes (red flag 2).
+                    self.exit_down("the Hearth network was turned off").await;
                     self.net_stop();
                 }
                 let mut c = crate::lock(&self.cfg).clone();
@@ -741,6 +791,7 @@ impl Node {
             }
             "net.setup.remove" => {
                 // Off first (and remembered), so nothing keeps trying to start it.
+                self.exit_down("the Hearth network was taken off this device").await;
                 self.net_stop();
                 let mut c = crate::lock(&self.cfg).clone();
                 if c.network {
@@ -748,7 +799,7 @@ impl Node {
                     c.save(&self.dir)?;
                     *crate::lock(&self.cfg) = c;
                 }
-                let script = remover(HELPER, RULE, &device());
+                let script = format!("{}{}", crate::exit::remover(crate::exit::HELPER, crate::exit::RULE), remover(HELPER, RULE, &device()));
                 tokio::task::spawn_blocking(move || run_wait("pkexec", &["/bin/bash", "-s"], Some(&script), 60)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Removing the Hearth network's setup didn't work: {e}"))?;
                 Ok(self.net_status())
             }

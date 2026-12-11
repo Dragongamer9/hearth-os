@@ -7,6 +7,12 @@
 // network really started. Turning it on the first time asks for the admin password once (net-setup: polkit's own
 // box, here in your session); "Turn it off" on the problem board takes its part off again (net-remove).
 // Opening the page writes nothing. The Rust Settings app's page is hosts/hearth-ui/apps/settings/src/cats/hnet.rs.
+//
+// "Your home internet, anywhere" (hosts/hearth-link/src/exit.rs; docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
+// network"): this PC lets your own devices use its internet (exit-offer), or this device uses one of your PCs'
+// (exit-use). Both off unless turned on; turning either on the first time asks for the admin password once. What it
+// shows is Hearth Link's answer now (exit-status), asked again every 5 seconds only while one of them is on, so the
+// fail-safe ("went back to normal by itself") shows as it happens.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -34,14 +40,50 @@ SetPage {
     readonly property var others: link && link.peers ? link.peers.filter(d => d.relation === "family" || d.relation === "friend") : []
     readonly property var checked: check && check.devices ? check.devices : []
 
+    // Your home internet, anywhere (exit.rs)
+    property var ex: null             // exit-status's answer; {} when this Hearth Link can't say
+    property var found: null          // exit-find: which of your devices share their internet
+    property bool finding: false
+    property bool exBusy: false
+    property string exError: ""
+    readonly property bool board3: page.answered && page.step === 0 && page.on && page.running
+    readonly property bool exKnown: ex !== null && ex.offer !== undefined
+    readonly property bool offerOn: exKnown && ex.offer.on === true
+    readonly property string usePeer: exKnown && ex.use.peer ? ex.use.peer : ""
+    readonly property string useName: exKnown ? (ex.use.host || ex.use.name || "that PC") : ""
+    readonly property var sharing: found && found.devices ? found.devices.filter(d => d.offering === true && d.id !== page.usePeer) : []
+
     SetJob { id: job; helper: "hearth-link-settings" }
     SetJob { id: linkJob; helper: "hearth-link-settings" }
+
+    SetJob { id: exJob; helper: "hearth-link-settings" }
+    SetJob { id: findJob; helper: "hearth-link-settings" }
+    SetJob { id: exAct; helper: "hearth-link-settings" }
 
     function load() {
         job.run(["net-status"], r => page.st = r, e => { page.st = ({}); if (!page.error) page.error = e; });
         linkJob.run(["status"], r => page.link = r, () => {});
+        exJob.run(["exit-status"], r => page.ex = r, () => page.ex = ({}));
+    }
+    function find() {
+        if (page.finding) return;
+        page.finding = true;
+        findJob.run(["exit-find"], r => { page.finding = false; page.found = r; }, () => { page.finding = false; page.found = ({ devices: [] }); });
+    }
+    // Turning either on may ask for the admin password once (hearth-link-settings sets it up first).
+    function exDo(args, said) {
+        if (page.exBusy) return;
+        page.exBusy = true; page.exError = "";
+        exAct.run(args, r => { page.exBusy = false; page.ex = r; if (said) SettingsNav.toast(said); page.find(); },
+                  e => { page.exBusy = false; page.exError = e; exJob.run(["exit-status"], r => page.ex = r, () => {}); });
     }
     Component.onCompleted: load()
+    onBoard3Changed: if (board3 && page.found === null) page.find()
+    Timer {
+        interval: 5000; repeat: true
+        running: page.board3 && page.exKnown && (page.offerOn || page.usePeer !== "")
+        onTriggered: exJob.run(["exit-status"], r => page.ex = r, () => {})
+    }
     Timer {
         interval: 2000; repeat: true; running: page.settle > 0
         onTriggered: { page.settle -= 1; page.load(); if (page.settle === 0 && page.step === 3) page.step = 0; }
@@ -294,5 +336,96 @@ SetPage {
              : "Asks each of your devices and says which answer, how fast, and whether it's direct or through a relay"
         value: page.checking ? "Checking…" : "Check now"
         onActivated: page.checkNow()
+    }
+    // ---- Your home internet, anywhere (exit.rs)
+    SetHeader { text: "Your home internet, anywhere"; visible: page.board3 }
+    Text {
+        visible: page.board3 && page.ex !== null && !page.exKnown
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "Using your home PC's internet while you're away needs a newer Hearth Link."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetRow {
+        visible: page.board3 && page.ex !== null && !page.exKnown
+        icon: "update"; title: "Update Hearth Link"; sub: "Hearth Store › Updates › Hearth Link"
+        value: "Open the Hearth Store"
+        onActivated: Quickshell.execDetached(["hearth-store-app"])
+    }
+    Text {
+        visible: page.board3 && page.exError !== ""
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: page.exError; color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetSwitch {
+        visible: page.board3 && page.exKnown
+        icon: "wifi"; boxed: true
+        title: "Let my devices use this " + page.pc + "'s internet"
+        sub: !page.offerOn ? "Off. Your own devices away from home can send their internet through this " + page.pc + ", as if they were at home. Only yours: never family or friends"
+             : page.ex.offer.running !== true ? "On, but it isn't in place right now" + (page.ex.offer.error ? ": " + page.ex.offer.error : "") + ". It tries again by itself"
+             : page.ex.offer.clients && page.ex.offer.clients.length ? "On · used now by " + page.ex.offer.clients.map(c => c.host || c.name).join(", ")
+             : "On · none of your devices is using it right now"
+        checked: page.offerOn
+        onToggled: v => page.exDo(["exit-offer", v ? "on" : "off"], v ? "Your devices can use this " + page.pc + "'s internet" : "")
+    }
+    SetRow {
+        visible: page.board3 && page.offerOn && page.ex.offer.running !== true
+        icon: "warn"; title: "Try again now"; sub: "Puts this " + page.pc + "'s part back in place"
+        value: page.exBusy ? "Trying…" : "Try again"
+        onActivated: page.exDo(["exit-offer", "on"], "")
+    }
+    // Using one of your PCs' internet: on, waiting for it, or back to normal by itself (the fail-safe), with why.
+    SetRow {
+        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "on"
+        icon: "globe"; boxed: true
+        title: "Your internet goes through " + page.useName
+        sub: "Everything this " + page.pc + " sends to the internet goes, encrypted, through " + page.useName
+             + (page.ex.use.dns === true ? ", and so do the names it looks up" : ". Names are still looked up on the network you're on")
+             + ". If it stops answering, your own internet comes back by itself within " + page.ex.use.failsafeSeconds + " seconds"
+        chip: "On"; chipKind: "ok"
+        value: page.exBusy ? "Stopping…" : "Stop"
+        onActivated: page.exDo(["exit-use", "off"], "Your internet goes the normal way again")
+    }
+    SetRow {
+        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "waiting"
+        icon: "globe"; boxed: true
+        title: "Waiting for " + page.useName
+        sub: "Your internet stays as it is until " + page.useName + " answers"
+        chip: "Waiting"; chipKind: "new"
+        value: "Stop"
+        onActivated: page.exDo(["exit-use", "off"], "")
+    }
+    SetBanner {
+        visible: page.board3 && page.usePeer !== "" && page.ex.use.state === "fallback"
+        kind: "warn"; icon: "warn"
+        title: "Your internet went back to normal by itself"
+        sub: (page.ex.use.reason ? page.ex.use.reason.charAt(0).toUpperCase() + page.ex.use.reason.slice(1) + ". " : "")
+             + "Hearth goes back to " + page.useName + " when it answers again." + (page.ex.use.error ? " " + page.ex.use.error : "")
+        action: "Stop using it"
+        onActivated: page.exDo(["exit-use", "off"], "Your internet goes the normal way again")
+    }
+    Repeater {
+        model: page.board3 && page.exKnown && !page.offerOn ? page.sharing : []
+        delegate: SetRow {
+            required property var modelData
+            icon: "display"; title: modelData.host || modelData.name
+            sub: "Shares its internet with your devices"
+            value: page.exBusy ? "…" : "Use its internet"
+            onActivated: page.exDo(["exit-use", modelData.id], "Your internet goes through " + (modelData.host || modelData.name) + " now")
+        }
+    }
+    SetRow {
+        visible: page.board3 && page.exKnown && !page.offerOn && page.usePeer === ""
+        icon: "speed"; title: page.finding ? "Looking for your PCs that share their internet…"
+               : page.sharing.length ? "Your PCs that share their internet" : "None of your PCs shares its internet right now"
+        sub: page.sharing.length || page.finding ? "Asks each of your devices again"
+             : "On the PC at home: Settings › Hearth network › Let my devices use this PC's internet. Then select Look again"
+        value: page.finding ? "Looking…" : "Look again"
+        onActivated: page.find()
+    }
+    Text {
+        visible: page.board3 && page.offerOn
+        Layout.fillWidth: true; Layout.leftMargin: 4
+        text: "This " + page.pc + " shares its own internet, so it doesn't use another PC's."
+        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 }
