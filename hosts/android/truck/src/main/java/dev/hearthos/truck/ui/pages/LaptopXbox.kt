@@ -90,6 +90,9 @@ fun LaptopPage(app: TruckApp, go: (Page) -> Unit) {
     val context = LocalContext.current
     val ready = state as? LaptopState.Ready
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Hearth Stream first (Hearth's own, replacing Sunshine and Moonlight); the Sunshine pairing below until it goes.
+        HearthStreamCard(go)
+        Label("Sunshine (older): the laptop's Sunshine, until Hearth Stream replaces it", l.muted, 13.sp)
         LaptopCard(app)
         Card(Modifier.fillMaxWidth()) {
             Label("Stream")

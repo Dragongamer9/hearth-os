@@ -97,6 +97,8 @@ class TruckApp : Application() {
         obd = ObdLink(scope)
         recorder = Recorder(java.io.File(filesDir, "recordings"))
         laptop = dev.hearthos.truck.stream.Laptop(this)
+        // Hearth Link (kind "truck"): Hearth Stream from your PCs, and PC Remote Play's My PCs › Your truck.
+        runCatching { dev.hearthos.truck.link.HearthLink.start(this) }.onFailure { dev.hearthos.truck.data.TruckLog.log("hearth link: ${it.message}") }
         updater = Updater(this, BuildConfig.VERSION_NAME.substringBefore("-"), BuildConfig.BUILD_NUMBER)
         // Look for the CAN box once at start (and again from Find truck data).
         scope.launch(Dispatchers.IO) {

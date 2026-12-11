@@ -52,11 +52,20 @@ android {
     }
 
     // Moonlight's streaming core for the Laptop and Xbox pages (tools/fetch-moonlight.sh puts it in moonlight/; GPL-3.0).
-    sourceSets { getByName("main") { java.srcDir("moonlight/java") } }
+    // Hearth Stream's player, shared with Hearth TV (hosts/android-shared/hearth-stream), with its tests.
+    sourceSets {
+        getByName("main") { java.srcDir("moonlight/java"); java.srcDir("../../android-shared/hearth-stream/src/main/java") }
+        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java") }
+    }
     ndkVersion = "27.2.12479018"
     externalNativeBuild { ndkBuild { path = file("moonlight/jni/Android.mk") } }
     defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
-    packaging { resources { excludes += listOf("/META-INF/*.md", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF") } }
+    packaging {
+        resources { excludes += listOf("/META-INF/*.md", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
+        // Hearth Link for Android (lib/<abi>/libhearthlink.so, built by CI from hosts/hearth-link) runs as its own
+        // program, so it's unpacked into the app's native library folder at install.
+        jniLibs { useLegacyPackaging = true }
+    }
 
     buildFeatures {
         buildConfig = true

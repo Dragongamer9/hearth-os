@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Installing its own updates (Android asks you to confirm each one). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Hearth Stream: the PC's rumble on a controller paired to the head unit. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Open when the truck starts (Settings › Screen). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -93,6 +95,15 @@
             android:name=".stream.StreamActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <!-- Hearth Stream: one of your PCs on this screen (docs/HEARTH-STREAM.md, "The truck"); the shared player. -->
+        <activity
+            android:name=".stream.HearthStreamActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+            android:windowSoftInputMode="stateAlwaysHidden"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <receiver android:name=".BootReceiver" android:exported="true">

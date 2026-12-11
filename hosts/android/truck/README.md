@@ -11,7 +11,11 @@ Android 14 screen, in Hearth OS's looks. Part of [Hearth OS](https://hearthos.fu
 - **Towing** and **Upkeep** (reminders by miles).
 - **Settings**: 11 Hearth OS looks, warnings, home screen, and updates.
 
-- **Laptop** and **Xbox**: the laptop's screen full screen on the head unit, from its Sunshine (Settings › Remote play
+- **Hearth Stream** (Laptop page, top): any of your PCs full screen on the head unit, through Hearth Link (carried in
+  the APK, kind `truck`): pair once with a 6-digit code typed on the PC, then Play; or from a PC, PC Remote Play ›
+  My PCs › Your truck. Touch is the PC's mouse, a controller paired to the screen plays. The player is shared with
+  Hearth TV (`hosts/android-shared/hearth-stream`). See docs/HEARTH-STREAM.md, "The truck".
+- **Laptop** and **Xbox** (older, until Sunshine is taken out): the laptop's screen full screen on the head unit, from its Sunshine (Settings › Remote play
   on the laptop), with Moonlight's own streaming core (GPL-3.0, fetched at build time by `truck/tools/fetch-moonlight.sh`).
   Pair once with a PIN typed on the laptop. The Xbox comes through the Elgato on the laptop.
 

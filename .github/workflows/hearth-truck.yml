@@ -6,7 +6,7 @@ name: Hearth Truck
 
 on:
   push:
-    paths: ['hosts/android/truck/**', 'hosts/android/build.gradle.kts', 'hosts/android/settings.gradle.kts', '.github/workflows/hearth-truck.yml']
+    paths: ['hosts/android/truck/**', 'hosts/android-shared/**', 'hosts/hearth-link/**', 'hosts/android/build.gradle.kts', 'hosts/android/settings.gradle.kts', '.github/workflows/hearth-truck.yml']
   pull_request:
     paths: ['hosts/android/truck/**', '.github/workflows/hearth-truck.yml']
   workflow_dispatch:
@@ -26,7 +26,42 @@ env:
   THREE: '0.169.0'
 
 jobs:
+  # Hearth Link for Android (the same build as Hearth TV's): Hearth Stream from your PCs, and PC Remote Play's
+  # My PCs › Your truck (docs/HEARTH-STREAM.md, "The truck"). The head unit is arm64; 32-bit arm too, as Hearth TV.
+  link:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hosts/hearth-link
+          key: android
+      - name: Hearth Link for Android
+        working-directory: hosts/hearth-link
+        run: |
+          set -o pipefail
+          cargo install cargo-ndk --locked >/dev/null 2>&1 || cargo install cargo-ndk
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+          if ! cargo ndk -t arm64-v8a -t armeabi-v7a --platform 28 build --release --bin hearth-link 2>&1 | tee build.log; then
+            echo "::error title=Hearth Link for Android::$( (grep -E -B2 -A12 '^error' build.log | head -80; echo ===; tail -20 build.log) | tr '\n' '|' | cut -c1-3900)"
+            exit 1
+          fi
+          mkdir -p out/arm64-v8a out/armeabi-v7a
+          cp target/aarch64-linux-android/release/hearth-link out/arm64-v8a/libhearthlink.so
+          cp target/armv7-linux-androideabi/release/hearth-link out/armeabi-v7a/libhearthlink.so
+          echo "::notice title=Hearth Link for Android::$(du -h out/*/libhearthlink.so | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-link-android-truck
+          path: hosts/hearth-link/out/
+          if-no-files-found: error
+
   build:
+    needs: link
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -50,6 +85,15 @@ jobs:
           v=$(tr -d '[:space:]' < truck/VERSION)
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "::notice title=Hearth Truck::version $v"
+      - name: Hearth Link for Android (from the link job)
+        uses: actions/download-artifact@v4
+        with:
+          name: hearth-link-android-truck
+          path: hosts/android/truck/src/main/jniLibs
+      - name: Hearth Link in the APK
+        run: |
+          chmod +x truck/src/main/jniLibs/*/libhearthlink.so
+          echo "::notice title=Hearth Link::in the APK ($(ls truck/src/main/jniLibs | tr '\n' ' '))"
       - name: three.js for the 3D truck
         run: truck/tools/fetch-three.sh
       - name: Moonlight's streaming core for the Laptop and Xbox pages
@@ -99,6 +143,9 @@ jobs:
           unzip -l out/hearth-truck.apk | grep -q 'assets/truck/three/three.module.js' || { echo "::error title=APK::three.js isn't in the APK (the 3D truck would be blank)"; exit 1; }
           for abi in arm64-v8a armeabi-v7a; do
             unzip -l out/hearth-truck.apk | grep -q "lib/$abi/libmoonlight-core.so" || { echo "::error title=APK::Moonlight's core for $abi isn't in the APK (the Laptop page couldn't stream)"; exit 1; }
+          done
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -l out/hearth-truck.apk | grep -q "lib/$abi/libhearthlink.so" || { echo "::error title=APK::Hearth Link for $abi isn't in the APK (Hearth Stream and Your truck wouldn't work)"; exit 1; }
           done
           echo "::notice title=Hearth Truck APK::$(du -h out/hearth-truck.apk | cut -f1)"
       - uses: actions/upload-artifact@v4
