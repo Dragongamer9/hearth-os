@@ -20,7 +20,8 @@ own 3D Silverado keeps its body (the hidden tap spots were hiding it) and Your t
 Internet (Settings › Internet, and two switches in Quick settings): shows live which way the internet goes (Cloud SIM
 or Wi-Fi), whether the cloud SIM is on, the stereo's Wi-Fi and Hearth Truck's own Wi-Fi. "Keep the cloud SIM on with
 Wi-Fi": Hearth Truck joins the OBD adapter's Wi-Fi for itself (Find truck data › Join privately) and watches the SIM;
-if the SIM stops anyway it lets go of that Wi-Fi within a minute so the internet comes back, and says so with a button.
+on this stereo the SIM still stops whenever Wi-Fi is on (being worked on), so after a minute without internet Hearth
+Truck lets go of that Wi-Fi and starts the SIM again, and says so with a button.
 "Switch back to the cloud SIM when Wi-Fi drops": when a Wi-Fi with internet drops, the cloud SIM is started again at
 once through its own service (never GlocalMe's Start button, which turns Wi-Fi off). Both on; remembered as you leave
 them. (Needs testing on the truck.)

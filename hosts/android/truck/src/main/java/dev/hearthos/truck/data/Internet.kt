@@ -80,7 +80,7 @@ object InternetRules {
     fun explain(n: NetNow, keep: Boolean, simInstalled: Boolean): Pair<String, String?> = when {
         n.way == Way.CloudSim && n.working && n.privateWifi != null -> "Cloud SIM, with Hearth Truck on ${n.privateWifi} at the same time" to null
         n.way == Way.CloudSim && n.working -> "Cloud SIM" to null
-        n.way == Way.Wifi && n.working -> "Wi-Fi (${n.stereoWifi ?: "Wi-Fi"}); the cloud SIM rests while it's on" to null
+        n.way == Way.Wifi && n.working -> "Wi-Fi (${n.stereoWifi ?: "Wi-Fi"}); the cloud SIM rests while Wi-Fi is on" to null
         n.working -> n.way.words to null
         n.stereoWifi != null && !n.stereoWifiInternet && simInstalled ->
             "No internet: the stereo is on ${n.stereoWifi}, which has none, and the cloud SIM stops whenever the stereo is on Wi-Fi." +

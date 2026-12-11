@@ -92,7 +92,7 @@ fun InternetCard(app: TruckApp, s: TruckSettings, set: (TruckSettings.() -> Truc
         }
         Row2(
             "Keep the cloud SIM on with Wi-Fi",
-            if (s.keepSimWithWifi) "On: Hearth Truck joins your OBD adapter's Wi-Fi for itself, so the stereo stays on the cloud SIM. If the SIM stops anyway, Hearth Truck lets go of that Wi-Fi within a minute so your internet comes back."
+            if (s.keepSimWithWifi) "On: Hearth Truck joins your OBD adapter's Wi-Fi for itself and watches the cloud SIM. On this stereo the SIM still stops while Wi-Fi is on (being worked on), so if your internet is gone for a minute Hearth Truck lets go of that Wi-Fi and starts the SIM again."
             else "Off: the OBD adapter's Wi-Fi is used as it is, and the cloud SIM may stop while Hearth Truck is on it",
         ) { Toggle(s.keepSimWithWifi) { v -> set { copy(keepSimWithWifi = v) } } }
         Row2(
