@@ -567,7 +567,7 @@ fn settings(a: &App) -> E<'_, Msg> {
 
 fn trouble(a: &App) -> E<'_, Msg> {
     let Some((name, checks, id)) = &a.trouble else { return pcs(a) };
-    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
+    let mut col = Column::new().spacing(10.0).push(h1(&crate::trouble_title(a.fail_step, name))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
     let mut first = true;
     for (i, c) in checks.iter().enumerate() {
         let needs = c.state == 1;
