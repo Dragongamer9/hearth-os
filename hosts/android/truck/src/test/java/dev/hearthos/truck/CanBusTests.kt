@@ -275,4 +275,25 @@ class CanBusTests {
         assertFalse("never opens normally", Regex("""send\([^)]*"O""").containsMatchIn(src))
     }
 
+
+    /** The owner's truck idling, Dec 11 10:17 (bridge job can-all1: MCU_MSG_CAN_ALL_INFO reaches Hearth Truck). */
+    @Test fun realBoxFramesFromTheOwnersTruck() {
+        fun hx(h: String) = h.split(' ').map { it.toInt(16).toByte() }.toByteArray()
+        TruckData.clear()
+        // the event center puts A5 before the message and one byte after it
+        CanBox.took(hx("A5 2E 14 02 02 2B BC 25"))
+        assertEquals(555.0, TruckData.readings.value.rpm!!, 0.0)
+        CanBox.took(hx("A5 2E 36 07 01 00 00 7F 7B 00 00 C7 20"))
+        val r = TruckData.readings.value
+        assertEquals(25.6, r.oilPsi!!, 0.001)
+        assertEquals(188.6, r.transF!!, 0.01)
+        assertEquals(181.4, r.coolantF!!, 0.01)
+        assertNull("oil temp isn't reported on his truck (raw 0)", r.oilTempF)
+        CanBox.took(hx("A5 2E 24 03 00 04 80 54 24"))
+        assertEquals(false, TruckData.readings.value.doors[Door.FrontLeft]); assertEquals(false, TruckData.readings.value.hoodOpen)
+        CanBox.took(hx("A5 2E 30 10 38 33 62 4D 5F 73 5F 36 4C 32 36 30 38 31 35 20 9C 17"))
+        assertEquals("83bM_s_6L260815", CanBox.version.value)
+        assertEquals(listOf(0x29), CanBox.messages(hx("A5 2E 29 04 00 00 00 00 D2 23")).map { it.first })
+    }
+
 }
