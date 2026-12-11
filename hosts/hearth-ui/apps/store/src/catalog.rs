@@ -105,6 +105,37 @@ pub struct Entry {
     /// The list's "inImage" (false: one of Hearth's apps that isn't in the Hearth OS image, a Store app). Only a hint:
     /// whether its program is really on this PC decides (settle).
     pub in_image: Option<bool>,
+    /// Hearth's name for its program or part ("partId" in the image's list, else its part's id): what's looked for on
+    /// this PC when it has no program to open (a service like Hearth Link, a helper).
+    pub part_id: String,
+    /// The Settings page that is its own (Hearth Link: "link", Settings › Hearth › Your devices): what its button
+    /// opens when it has no window. The list's "settings", else `default_settings_page`.
+    pub settings: String,
+    /// Whether it's really on this PC, looked at live when the list is read (`look_here`); never the list's word.
+    pub here: Here,
+}
+
+/// Whether a built-in entry is on this PC, looked at on this PC (red flag 18): its program, its service, its folder.
+/// Unknown: nothing to look for (the Store says it can't tell, and never "Open").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Here {
+    Yes,
+    No,
+    Unknown,
+}
+
+/// What a built-in entry's button does on this PC (red flag 17: never a button that does nothing or says something
+/// untrue).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Act {
+    /// Open its program (it has a window, and it's here).
+    Open,
+    /// Open its own page in Settings (a service or a part with no window of its own, like Hearth Link).
+    Settings(String),
+    /// It isn't on this PC: Settings › Updates & recovery, where Hearth OS updates bring it.
+    Updates,
+    /// Nothing to open (no window and no Settings page of its own): no button at all.
+    Nothing,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -186,7 +217,19 @@ impl Entry {
             .then(|| Part { id: pid, version, os, path, url, sha256: sha, size: p.get("size").and_then(Value::as_u64).unwrap_or(0), notes: list(p, "notes"), missing: list(p, "missing"), system: p.get("system").and_then(Value::as_bool).unwrap_or(false) })
         });
         let short = s(v, "short");
+        let part_id = {
+            let p = v.get("part").and_then(|p| p.get("id")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| s(v, "partId"));
+            if p.len() <= 64 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { p } else { String::new() }
+        };
+        let settings = {
+            let p = s(v, "settings");
+            let p = if p.is_empty() { default_settings_page(&id, &part_id).to_string() } else { p };
+            if p.len() <= 48 && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { p } else { String::new() }
+        };
         Some(Entry {
+            part_id,
+            settings,
+            here: Here::Unknown,
             in_image: v.get("inImage").and_then(Value::as_bool),
             group: s(v, "group"),
             with: s(v, "with"),
@@ -296,8 +339,162 @@ pub fn in_image(e: &Entry) -> bool {
         return false;
     }
     let first = e.open.split_whitespace().next().unwrap_or("");
-    let sys = |n: &str| !n.is_empty() && !n.contains("..") && ["/usr/libexec/hearth/apps", "/usr/bin", "/usr/local/bin", "/usr/games"].iter().any(|d| Path::new(d).join(n).exists());
-    (first.starts_with("/usr/") && Path::new(first).exists()) || sys(&prog) || sys(&pid)
+    // (a two-line start whose program was left out of the image doesn't count: real_program_or_copy)
+    let root = Path::new("/");
+    let sys = |n: &str| !n.is_empty() && !n.contains("..") && ["/usr/libexec/hearth/apps", "/usr/bin", "/usr/local/bin", "/usr/games"].iter().any(|d| real_program_or_copy(&Path::new(d).join(n), root, &pid, false));
+    (first.starts_with("/usr/") && real_program_or_copy(Path::new(first), root, &pid, false)) || sys(&prog) || sys(&pid)
+}
+
+/// The Settings page that is a windowless built-in part's own (pages_list.rs ids in hosts/hearth-ui/apps/settings):
+/// Hearth Link's is Settings › Hearth › Your devices ("link"). Empty: it has none.
+pub fn default_settings_page(id: &str, pid: &str) -> &'static str {
+    match (id, pid) {
+        ("hearth-link", _) | (_, "hearth-link") => "link",
+        ("mantel", _) | (_, "mantel") | (_, "mantel-rust") => "your-desktop",
+        ("home-server-helper", _) | (_, "hearth-home-server-helper") => "hs-overview",
+        ("storage-helper", _) | (_, "hearth-storage-helper") => "hs-shares",
+        ("ai-share-helper", _) | (_, "hearth-ai-share-helper") => "hs-aidevices",
+        ("ai-engines", _) => "hs-aiengine",
+        ("game-mode", _) | (_, "hearth-game-mode") | ("hearth-core", _) => "game-mode",
+        ("steam-engine", _) | (_, "hearth-steam") => "steam",
+        ("controller", _) | (_, "hearth-pad-host") => "controller",
+        ("desktop-layouts", _) | (_, "hearth-layout") => "desktop-layout",
+        ("colour-filter", _) | (_, "hearth-gamma") => "accessibility",
+        ("looks", _) => "my-looks",
+        ("sounds", _) => "sounds",
+        ("recovery", _) => "updates",
+        ("store", _) | (_, "hearth-store-app") => "store",
+        (_, p) if p.starts_with("decky-hearth-") => "steam",
+        (i, _) if i.starts_with("decky-hearth-") => "steam",
+        _ => "",
+    }
+}
+
+/// A program that's really there: a file, and when it's one of Hearth's two-line starts (/usr/bin/<app> that runs
+/// hearth-part, else `exec <the built-in program>`), only when the program it starts is there too or the Store's copy
+/// of it can run. A start whose program was left out of the image is not the app.
+fn real_program(f: &Path, root: &Path, pid: &str) -> bool {
+    real_program_or_copy(f, root, pid, true)
+}
+
+/// The same; `copies`: the Store's copy counts too (false: only what's in the image).
+fn real_program_or_copy(f: &Path, root: &Path, pid: &str, copies: bool) -> bool {
+    if !f.is_file() {
+        return false;
+    }
+    let mut head = vec![0u8; 2048];
+    let n = std::fs::File::open(f).and_then(|mut x| std::io::Read::read(&mut x, &mut head)).unwrap_or(0);
+    let text = String::from_utf8_lossy(&head[..n]);
+    if !text.starts_with("#!") || !text.contains("hearth-part") {
+        return true;
+    }
+    let target = text.lines().rev().find_map(|l| l.trim().strip_prefix("exec ")).and_then(|r| r.split_whitespace().next()).unwrap_or("");
+    let target = target.trim_matches('"');
+    if target.starts_with('/') && !target.contains("hearth-part") {
+        if under(root, target).exists() {
+            return true;
+        }
+    } else if !target.is_empty() {
+        // a start we can't read: it's there, as it always was
+        return true;
+    }
+    let p = f.file_name().and_then(|x| x.to_str()).unwrap_or("");
+    copies && (crate::parts::usable(if pid.is_empty() { p } else { pid }) || (!pid.is_empty() && crate::parts::usable(p)))
+}
+
+/// A system path inside `root` ("/" on a PC; a folder in the tests).
+fn under(root: &Path, abs: &str) -> std::path::PathBuf {
+    root.join(abs.trim_start_matches('/'))
+}
+
+/// Whether a built-in entry is on this PC: `root` is "/" on a PC, `path` the PATH's folders (looked in only on a PC),
+/// `all` the whole list (looks and sounds are Mantel's, Hearth Core is Game Mode's).
+pub fn here_at(e: &Entry, root: &Path, path: &[std::path::PathBuf], all: &[Entry]) -> Here {
+    here_depth(e, root, path, all, 0)
+}
+
+fn here_depth(e: &Entry, root: &Path, path: &[std::path::PathBuf], all: &[Entry], depth: u8) -> Here {
+    let yes = |b: bool| if b { Here::Yes } else { Here::No };
+    let pid = e.part_id.as_str();
+    let safe = |n: &str| !n.is_empty() && !n.contains("..") && !n.contains('/');
+    // A Decky plugin: the image keeps it in /usr/share/hearth/<folder> (hearth-decky's built-in ones).
+    if !e.decky.is_empty() {
+        return yes(under(root, "/usr/share/hearth").join(&e.decky).is_dir());
+    }
+    // Something with a window: its program.
+    let first = e.open.split_whitespace().next().unwrap_or("");
+    if !first.is_empty() {
+        if first.starts_with('/') {
+            return yes(!first.contains("..") && real_program(&under(root, first), root, pid));
+        }
+        if !safe(first) {
+            return Here::No;
+        }
+        let sys = ["/usr/libexec/hearth/apps", "/usr/bin", "/usr/local/bin", "/usr/games", "/bin"];
+        let found = sys.iter().any(|d| real_program(&under(root, d).join(first), root, pid)) || path.iter().any(|d| real_program(&d.join(first), root, pid));
+        return yes(found || crate::parts::usable(first) || (safe(pid) && crate::parts::usable(pid)));
+    }
+    // Mantel: its desktop (Quickshell and its shell, or Mantel's own start).
+    if e.id == "mantel" || pid == "mantel" {
+        let q = ["/usr/bin/quickshell", "/usr/bin/hearth-mantel", "/usr/libexec/hearth/apps/hearth-mantel"].iter().any(|f| under(root, f).is_file())
+            || path.iter().any(|d| d.join("quickshell").is_file());
+        return yes(q || under(root, "/usr/share/nimbus/desktop/shell").is_dir() || crate::parts::usable("mantel"));
+    }
+    // It comes with something else (the looks and sounds are Mantel's): it's here when that is.
+    if !e.with.is_empty() && e.with != "system" && depth < 3 {
+        if let Some(c) = all.iter().find(|x| x.id != e.id && (x.id == e.with || x.part_id == e.with)) {
+            return here_depth(c, root, path, all, depth + 1);
+        }
+    }
+    // A service or helper with no window (Hearth Link, the home server helper): its program or its service.
+    let pid = if pid.is_empty() && e.id == "recovery" { "hearth-recovery" } else { pid };
+    if safe(pid) {
+        let files = ["/usr/bin", "/usr/libexec/hearth/apps", "/usr/libexec/hearth", "/usr/libexec/nimbus", "/usr/local/bin"];
+        if files.iter().any(|d| real_program(&under(root, d).join(pid), root, pid)) {
+            return Here::Yes;
+        }
+        let dirs = ["/usr/lib", "/usr/share/nimbus/desktop/shell", "/usr/share/hearth"];
+        if dirs.iter().any(|d| under(root, d).join(pid).exists()) {
+            return Here::Yes;
+        }
+        // (a service's unit alone isn't it: Hearth Link's unit stays in the image when its program was left out)
+        return yes(crate::parts::usable(pid));
+    }
+    Here::Unknown
+}
+
+/// Whether each built-in entry is on this PC, looked at now (CI's pretend world: everything is, except what its
+/// "not-in-image" or "not-on-pc" files name).
+pub fn look_here(apps: &mut [Entry]) {
+    let fixture = crate::paths::fixture();
+    let all: Vec<Entry> = apps.to_vec();
+    let path: Vec<std::path::PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let root = std::env::var_os("HEARTH_STORE_SYSROOT").filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    for e in apps.iter_mut() {
+        if e.kind != Kind::BuiltIn {
+            continue;
+        }
+        e.here = match (&root, &fixture) {
+            (Some(r), _) => here_at(e, r, &[], &all),
+            (None, Some(f)) => {
+                let out = [f.join("not-in-image"), f.join("not-on-pc")].iter().map(|p| std::fs::read_to_string(p).unwrap_or_default()).collect::<Vec<_>>().join("\n");
+                let prog = e.program();
+                if out.lines().map(str::trim).any(|l| !l.is_empty() && (l == e.id || l == prog || l == e.part_id)) { Here::No } else { Here::Yes }
+            }
+            (None, None) => here_at(e, Path::new("/"), &path, &all),
+        };
+    }
+}
+
+/// What a built-in entry's button does here: Open when its program is here, its own Settings page when it has no
+/// window (Hearth Link: Settings › Hearth › Your devices), Updates when it isn't on this PC, else no button.
+pub fn act(e: &Entry) -> Act {
+    match e.here {
+        Here::No => Act::Updates,
+        _ if !e.open.trim().is_empty() && e.here == Here::Yes => Act::Open,
+        _ if !e.settings.is_empty() => Act::Settings(e.settings.clone()),
+        _ => Act::Nothing,
+    }
 }
 
 /// What each entry is on this PC: one of Hearth's apps whose program isn't in this Hearth OS is a Store app to Get
@@ -468,6 +665,9 @@ pub fn load() -> Catalog {
     }
     // Hearth's apps that aren't in this Hearth OS: Store apps to Get, never "built in" (the owner, Nov 27).
     settle(&mut cat.apps, in_image);
+    // Each built-in one: is it really on this PC (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT
+    // SHOW ITS INSTALLED")?
+    look_here(&mut cat.apps);
     // Test versions: only with "Get test versions" on, or while one is installed (so it can be removed).
     let test = crate::prefs::load().test;
     cat.apps.retain(|e| !e.test || test || e.part.as_ref().map(|p| crate::parts::have(&p.id).is_some()).unwrap_or(false));
@@ -574,5 +774,181 @@ mod tests {
         assert_eq!(a[0].kind, Kind::Coming);
         std::fs::write(&p, "not json").unwrap();
         assert!(private_apps(&p).is_empty());
+    }
+}
+
+/// Built-in entries are shown as on this PC only when they really are (the owner, Dec 10, 2026: "IF AN APP ISNT
+/// INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED"; red flags 17, 18 and 23). Every case is looked at in a
+/// pretend system folder (`root`), never this PC's.
+#[cfg(test)]
+mod on_this_pc {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn entry(j: serde_json::Value) -> Entry {
+        Entry::from_json(&j, false).unwrap()
+    }
+    fn file(root: &Path, rel: &str, body: &str) {
+        let p = root.join(rel.trim_start_matches('/'));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, body).unwrap();
+    }
+    /// No Store copies anywhere (HEARTH_PARTS in a folder of its own, empty; set back when it's dropped).
+    struct Copies(tempfile::TempDir);
+    impl Copies {
+        fn path(&self) -> &Path {
+            self.0.path()
+        }
+    }
+    impl Drop for Copies {
+        fn drop(&mut self) {
+            std::env::remove_var("HEARTH_PARTS");
+            std::env::remove_var("HEARTH_PARTS_STATE");
+        }
+    }
+    fn no_copies() -> Copies {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("HEARTH_PARTS", d.path());
+        std::env::set_var("HEARTH_PARTS_STATE", d.path().join("state"));
+        Copies(d)
+    }
+    /// Hearth Link's entry exactly as the signed list on hearthos.fun has it (Dec 10, 2026).
+    fn hearth_link() -> Entry {
+        entry(serde_json::json!({"id": "hearth-link", "name": "Hearth Link", "card": "pairing, sharing AI and files", "partId": "hearth-link", "group": "services", "kind": "builtin",
+            "part": {"id": "hearth-link", "version": "1.18.6", "os": "1.18", "path": "hearth-link", "size": 10491817, "notes": ["The Hearth network"],
+                     "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.6/hearth-link-1.18.6.tar.gz", "sha256": "a32fa5590f7c11faa2951dc887fb1ca87174f4f4441e7a587150e8b78d838a4c"}}))
+    }
+
+    #[test]
+    fn hearth_link_on_this_pc_opens_its_settings_page_never_a_failing_open() {
+        // The owner's screenshot (Dec 10): Hearth Link's page said "Built into Hearth OS" with "Open", and Open said
+        // "Hearth Link isn't on this PC." although it is (a background service with no window).
+        let _c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        file(root.path(), "/usr/bin/hearth-link", "\x7fELF");
+        file(root.path(), "/usr/lib/systemd/user/hearth-link.service", "[Service]\nExecStart=/usr/bin/hearth-link serve\n");
+        let mut e = hearth_link();
+        assert_eq!(e.kind, Kind::BuiltIn);
+        assert_eq!(e.part_id, "hearth-link");
+        assert_eq!(e.settings, "link", "Settings › Hearth › Your devices");
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(e.here, Here::Yes, "its program is here, so it's on this PC");
+        assert_eq!(act(&e), Act::Settings("link".into()), "no window: its button opens its Settings page, never Open");
+        assert_ne!(act(&e), Act::Open);
+    }
+
+    #[test]
+    fn hearth_link_not_on_this_pc_says_so() {
+        let _c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        // its service file alone isn't Hearth Link (the image keeps it when the program was left out)
+        file(root.path(), "/usr/lib/systemd/user/hearth-link.service", "[Service]\nExecStart=/usr/bin/hearth-link serve\n");
+        let mut e = hearth_link();
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(e.here, Here::No);
+        assert_eq!(act(&e), Act::Updates, "not here: Hearth OS updates, not Open and not its Settings page");
+    }
+
+    #[test]
+    fn a_built_in_app_whose_program_is_missing_is_not_installed() {
+        let _c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        let mut e = entry(serde_json::json!({"id": "calendar", "name": "Calendar", "kind": "builtin", "open": "hearth-calendar", "inImage": true}));
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(e.here, Here::No, "the list says built in, but its program isn't on this PC");
+        assert_eq!(act(&e), Act::Updates);
+        file(root.path(), "/usr/bin/hearth-calendar", "\x7fELF");
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(e.here, Here::Yes);
+        assert_eq!(act(&e), Act::Open, "here and has a window: Open");
+        // a program with arguments, and one found only on the PATH
+        let mut d = entry(serde_json::json!({"id": "disk-usage", "name": "Disk usage", "kind": "builtin", "open": "hearth-tools --app disk-usage"}));
+        d.here = here_at(&d, root.path(), &[], &[]);
+        assert_eq!(d.here, Here::No);
+        let bin = tempfile::tempdir().unwrap();
+        file(bin.path(), "/hearth-tools", "#!/bin/sh\n");
+        d.here = here_at(&d, root.path(), &[bin.path().to_path_buf()], &[]);
+        assert_eq!(d.here, Here::Yes);
+    }
+
+    #[test]
+    fn a_two_line_start_whose_program_was_left_out_is_not_the_app() {
+        // /usr/bin/<app> is Hearth's start (hearth-part, else exec the built-in program); build.sh leaves the program
+        // out when it can't run: the start alone isn't the app.
+        let c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        let start = "#!/bin/sh\n# Hearth hearth-files-app: the Hearth Store's newer copy when one is installed (hearth-part), else the built-in program.\n[ -n \"$HOME\" ] && [ -e \"$HOME/.local/share/hearth/parts/hearth-files-app/part.json\" ] && [ -x /usr/libexec/hearth/hearth-part ] && exec /usr/libexec/hearth/hearth-part run hearth-files-app /usr/libexec/hearth/apps/hearth-files-app \"$@\"\nexec /usr/libexec/hearth/apps/hearth-files-app \"$@\"\n";
+        file(root.path(), "/usr/bin/hearth-files-app", start);
+        let mut e = entry(serde_json::json!({"id": "files", "name": "Hearth Files", "kind": "builtin", "open": "hearth-files-app"}));
+        e.here = here_at(&e, root.path(), &[], &[]);
+        assert_eq!(e.here, Here::No, "the start is there, its program isn't");
+        // its Store copy (as hearth-part leaves it) makes it here
+        let v = c.path().join("hearth-files-app/1.18.2");
+        std::fs::create_dir_all(&v).unwrap();
+        std::fs::write(v.join("hearth-files-app"), "#!/bin/sh\n").unwrap();
+        std::fs::write(c.path().join("hearth-files-app/part.json"), r#"{"id": "hearth-files-app", "version": "1.18.2", "os": "1.18", "path": "hearth-files-app"}"#).unwrap();
+        assert_eq!(here_at(&e, root.path(), &[], &[]), Here::Yes, "the Store's copy runs");
+        std::fs::remove_file(v.join("hearth-files-app")).unwrap();
+        assert_eq!(here_at(&e, root.path(), &[], &[]), Here::No, "a part.json without its program is nothing");
+        file(root.path(), "/usr/libexec/hearth/apps/hearth-files-app", "\x7fELF");
+        assert_eq!(here_at(&e, root.path(), &[], &[]), Here::Yes, "the built-in program is here");
+    }
+
+    #[test]
+    fn services_desktops_and_plugins_are_looked_for_where_the_image_puts_them() {
+        let _c = no_copies();
+        let root = tempfile::tempdir().unwrap();
+        let mantel = entry(serde_json::json!({"id": "mantel", "name": "Mantel", "kind": "builtin", "partId": "mantel", "group": "desktop"}));
+        let looks = entry(serde_json::json!({"id": "looks", "name": "Looks", "kind": "builtin", "with": "mantel"}));
+        let helper = entry(serde_json::json!({"id": "home-server-helper", "name": "Home server helper", "kind": "builtin", "partId": "hearth-home-server-helper"}));
+        let sync = entry(serde_json::json!({"id": "decky-hearth-sync", "name": "Hearth Sync", "kind": "builtin", "decky": "decky-hearth-sync"}));
+        let recovery = entry(serde_json::json!({"id": "recovery", "name": "Recovery", "kind": "builtin", "with": "system"}));
+        let all = vec![mantel.clone(), looks.clone(), helper.clone(), sync.clone(), recovery.clone()];
+        for e in &all {
+            assert_eq!(here_at(e, root.path(), &[], &all), Here::No, "{} isn't in an empty system", e.id);
+        }
+        file(root.path(), "/usr/bin/quickshell", "\x7fELF");
+        file(root.path(), "/usr/libexec/nimbus/hearth-home-server-helper", "#!/usr/bin/python3\n");
+        file(root.path(), "/usr/share/hearth/decky-hearth-sync/plugin.json", "{}");
+        file(root.path(), "/usr/libexec/nimbus/hearth-recovery", "#!/bin/sh\n");
+        for e in &all {
+            assert_eq!(here_at(e, root.path(), &[], &all), Here::Yes, "{} is here", e.id);
+        }
+        // each one's button: its own Settings page (no window of its own)
+        let with_here = |e: &Entry| Entry { here: Here::Yes, ..e.clone() };
+        assert_eq!(act(&with_here(&mantel)), Act::Settings("your-desktop".into()));
+        assert_eq!(act(&with_here(&helper)), Act::Settings("hs-overview".into()));
+        assert_eq!(act(&with_here(&sync)), Act::Settings("steam".into()));
+        // nothing to look for and no page: no button at all (never a dead one)
+        let odd = entry(serde_json::json!({"id": "something", "name": "Something", "kind": "builtin"}));
+        assert_eq!(here_at(&odd, root.path(), &[], &all), Here::Unknown);
+        assert_eq!(act(&odd), Act::Nothing);
+    }
+
+    /// Units and names where parts meet: every Settings page a built-in entry opens is a real page of Settings
+    /// (hosts/hearth-ui/apps/settings/src/pages_list.rs), and no built-in part without a window says "Open".
+    #[test]
+    fn every_built_in_entry_in_the_image_has_a_working_button() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let list = std::fs::read(dir.join("../../../../os/system_files/usr/share/hearth/store/catalog.json")).unwrap();
+        let pages = std::fs::read_to_string(dir.join("../settings/src/pages_list.rs")).unwrap();
+        let (_, apps) = parse(&list).unwrap();
+        let mut checked = 0;
+        for e in apps.iter().filter(|e| e.kind == Kind::BuiltIn) {
+            if !e.settings.is_empty() {
+                assert!(pages.contains(&format!("id: \"{}\"", e.settings)), "{}: Settings has no page {:?}", e.id, e.settings);
+            }
+            let here = Entry { here: Here::Yes, ..e.clone() };
+            if e.open.trim().is_empty() {
+                assert_ne!(act(&here), Act::Open, "{} has no window: never Open", e.id);
+            } else {
+                assert_eq!(act(&here), Act::Open, "{} has a window", e.id);
+            }
+            assert_eq!(act(&Entry { here: Here::No, ..e.clone() }), Act::Updates, "{} not on this PC: never Open", e.id);
+            checked += 1;
+        }
+        assert!(checked > 20);
+        let link = apps.iter().find(|e| e.id == "hearth-link").unwrap();
+        assert_eq!(link.settings, "link");
     }
 }
