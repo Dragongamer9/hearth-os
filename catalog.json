@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 168,
+  "serial": 169,
   "apps": [
     {
       "id": "command-center",
@@ -479,15 +479,17 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.7",
+        "version": "1.18.8",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.7/hearth-store-app-1.18.7.tar.gz",
-        "sha256": "33a6104c7c25239d87837ebfaed37e9c6ddf0723932af01a262533b98dd1b886",
-        "size": 8199925,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.8/hearth-store-app-1.18.8.tar.gz",
+        "sha256": "833fdb06e46ebd1d8a0a0de6f42843e78668521cd15b588d5f514eeb826f9ce2",
+        "size": 8215909,
         "notes": [
-          "Renumbered apps (the AI Command Center: 3.16 then 1.18.1) show their update",
-          "Apps that have been retired are moved aside instead of starting (kept, never deleted)"
+          "An app shows as installed only when it's really on this PC",
+          "Built-in apps are checked on this PC: Hearth Link opens its Settings page",
+          "An app whose file went missing says Needs repair, with a Repair button",
+          "When Flatpak doesn't answer, the Store says it can't tell instead of showing Get"
         ]
       },
       "open": "hearth-store-app",
