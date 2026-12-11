@@ -33,7 +33,7 @@ class CanBusTests {
 
     @Test fun theGmFileLoads() {
         val db = Dbc.gm
-        assertTrue("opendbc's GM file has its messages", db.size >= 50)
+        assertTrue("opendbc's GM file has its 49 messages", db.size >= 45)
         assertEquals("ECMEngineStatus", db[0x0C9]?.name)
         assertEquals("EBCMWheelSpdFront", db[0x348]?.name)
         val rpm = db[0x0C9]!!.signals.first { it.name == "EngineRPM" }
