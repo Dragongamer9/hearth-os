@@ -44,10 +44,10 @@ class HsProtoTest {
         assertEquals("""{"t":"keyframe"}""", HsProto.toJson(Msg.Keyframe).toString())
         assertEquals("""{"t":"bye"}""", HsProto.toJson(Msg.Bye).toString())
         val h = HsProto.toJson(Msg.Hello(1, "TV", 1920, 1080, 60, 20000, listOf("hevc", "h264"), 2))
-        assertEquals(setOf("t", "v", "name", "width", "height", "fps", "kbps", "codecs", "channels"), h.keySet())
+        assertEquals(setOf("t", "v", "name", "width", "height", "fps", "kbps", "codecs", "channels"), h.keys().asSequence().toSet())
         assertEquals("hello", h.getString("t"))
-        assertEquals(setOf("t", "buttons", "lt", "rt", "lx", "ly", "rx", "ry"), HsProto.toJson(Msg.Pad(0, 0, 0, 0, 0, 0, 0)).keySet())
-        assertEquals(setOf("t", "frames", "lost", "kbps"), HsProto.toJson(Msg.Stats(0, 0, 0)).keySet())
+        assertEquals(setOf("t", "buttons", "lt", "rt", "lx", "ly", "rx", "ry"), HsProto.toJson(Msg.Pad(0, 0, 0, 0, 0, 0, 0)).keys().asSequence().toSet())
+        assertEquals(setOf("t", "frames", "lost", "kbps"), HsProto.toJson(Msg.Stats(0, 0, 0)).keys().asSequence().toSet())
         // What the host sends, exactly as Rust writes it.
         assertEquals(Msg.Ready("h264", 1280, 720, 60, 15000, "Game Mode", "vah264enc"),
             HsProto.fromJson(JSONObject("""{"t":"ready","codec":"h264","width":1280,"height":720,"fps":60,"kbps":15000,"screen":"Game Mode","encoder":"vah264enc"}""")))
