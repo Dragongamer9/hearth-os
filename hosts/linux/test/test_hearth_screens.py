@@ -876,5 +876,74 @@ class Wiring(unittest.TestCase):
             hs.KWIN_CAST = old
 
 
+class GamesScreen(Base):
+    """The owner's PC, Dec 11, 2026: Xwayland had no primary, so Wine/Proton games opened on the cooler's 640x480 LCD
+    at 0,0 (DP-3) and Skyrim kept drawing at 640 px on the TV. Hearth makes the games screen X's primary."""
+    LIVE = [
+        {'name': 'DP-3', 'description': 'Cooler LCD (DP-3)', 'model': 'cooler', 'serial': '', 'enabled': True, 'cooler': True, 'main': False},
+        {'name': 'HDMI-A-1', 'description': 'TCL TV', 'model': 'TCL', 'serial': '1', 'enabled': True, 'cooler': False, 'main': True},
+        {'name': 'DP-1', 'description': 'LG', 'model': 'LG 27GP850', 'serial': '', 'enabled': True, 'cooler': False, 'main': False},
+    ]
+
+    def xr(self, rc=0):
+        calls = []
+        def run(cmd, timeout=10, env=None):
+            calls.append((list(cmd), (env or {}).get('DISPLAY')))
+            return (rc, '', 'no' if rc else '') if cmd[0] == 'xrandr' else (127, '', '')
+        return run, calls
+
+    def test_the_main_screen_not_the_cooler_is_x_primary(self):
+        run, calls = self.xr()
+        with mock.patch.object(hs, 'RUN', run):
+            r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertEqual(r['screen'], 'HDMI-A-1')
+        self.assertTrue(r['done'])
+        self.assertEqual(calls[0][0], ['xrandr', '--output', 'HDMI-A-1', '--primary'])
+        self.assertTrue(calls[0][1], 'a DISPLAY is always given')
+
+    def test_your_pick_wins_and_a_cooler_is_never_used(self):
+        self.assertEqual(hs.games_screen(self.LIVE, {'gamesScreen': {'name': 'DP-1', 'model': 'LG 27GP850', 'serial': ''}})[0], 'DP-1')
+        self.assertEqual(hs.games_screen(self.LIVE, {'gamesScreen': {'name': 'DP-3', 'model': 'cooler', 'serial': ''}})[0], 'HDMI-A-1')
+        only_cooler = [dict(self.LIVE[0])]
+        self.assertEqual(hs.games_screen(only_cooler, {})[0], '')
+
+    def test_a_pick_found_again_on_another_port(self):
+        moved = [dict(o) for o in self.LIVE]
+        moved[2]['name'] = 'DP-2'
+        self.assertEqual(hs.games_screen(moved, {'gamesScreen': {'name': 'DP-1', 'model': 'LG 27GP850', 'serial': ''}})[0], 'DP-2')
+
+    def test_kwin_is_left_to_its_main_screen(self):
+        run, calls = self.xr()
+        with mock.patch.object(hs, 'RUN', run):
+            self.assertTrue(hs.xprimary('kwin', live=self.LIVE)['done'])
+        self.assertEqual(calls, [])
+
+    def test_no_xrandr_says_so_and_never_hangs(self):
+        run, calls = self.xr(rc=127)
+        with mock.patch.object(hs, 'RUN', run):
+            r = hs.xprimary('labwc', live=self.LIVE)
+        self.assertFalse(r['done'])
+        self.assertEqual(len(calls), 1)
+
+    def test_the_pick_is_saved_and_auto_clears_it(self):
+        run, _ = self.xr()
+        with mock.patch.object(hs, 'RUN', run), mock.patch.object(hs, 'read', return_value=self.LIVE), \
+                mock.patch.object(hs, 'info', return_value={}):
+            hs.set_games('DP-1', 'labwc')
+            self.assertEqual(hs.saved()['gamesScreen']['name'], 'DP-1')
+            with self.assertRaises(hs.Refused):
+                hs.set_games('DP-3', 'labwc')
+            hs.set_games('auto', 'labwc')
+            self.assertIsNone(hs.saved()['gamesScreen'])
+
+    def test_desktop_modes_start_sets_it(self):
+        run, calls = self.xr()
+        with mock.patch.object(hs, 'RUN', run), mock.patch.object(hs, 'read', return_value=self.LIVE), \
+                mock.patch.object(hs, 'restore_plan', return_value=({}, [])):
+            r = hs.restore()
+        self.assertEqual(r['games']['screen'], 'HDMI-A-1')
+        self.assertIn(['xrandr', '--output', 'HDMI-A-1', '--primary'], [c[0] for c in calls])
+
+
 if __name__ == '__main__':
     unittest.main()
