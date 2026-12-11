@@ -216,8 +216,11 @@ fallback in hearth_net.py / hearth_ui::net until step 7):
   Send logs lists the Hearth network; the firewall (hearth-firewall, image) trusts hearth0 like tailscale0.
 - Use my home internet (exit.rs) and HTTPS (cert.rs) merged here.
 
-Still to do: Hearth Link file sending (Taildrop's replacement), the ad blocker's DNS server (hearth-server-dns lists
-and answers devices by Tailscale), the Hearth network switched on by itself (it's off until turned on, and its one-time setup needs the admin password once), then step 7.
+The ad blocker's DNS server (hearth-server-dns, image) answers on its Hearth network address too (hearth-dns-client
+finds it there first) and "everything else on your Wi-Fi" never includes your Hearth network devices.
+
+Still to do: Hearth Link file sending (Taildrop's replacement), the ad blocker's per-device switches for Hearth
+network devices (they're named by Tailscale today), the Hearth network switched on by itself (it's off until turned on, and its one-time setup needs the admin password once), then step 7.
 
 ## Order (the owner's: PC Remote Play first, then the AI servers connecting by themselves)
 

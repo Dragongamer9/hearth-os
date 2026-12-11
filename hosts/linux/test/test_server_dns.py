@@ -6,7 +6,9 @@ import sys
 sys.dont_write_bytecode = True
 import importlib.machinery
 import importlib.util
+import ipaddress
 import json
+import re
 import os
 import pathlib
 import shutil
@@ -74,6 +76,17 @@ class Config(Base):
         y = dns.adguard_yaml(self.conf(), '192.168.1.10', '')
         self.assertNotIn('steamcontent', y)
 
+    def test_it_answers_your_devices_on_the_hearth_network_with_no_tailscale(self):
+        y = dns.adguard_yaml(self.conf(cache={'on': True}), '192.168.1.10', '', hearth='10.77.4.9')
+        self.assertIn('    - 192.168.1.10\n    - 10.77.4.9', y)
+        self.assertIn('"hearth-dns.hearth"\n      answer: "10.77.4.9"', y)
+        saved = dns.run
+        self.addCleanup(setattr, dns, 'run', saved)
+        dns.run = lambda cmd, timeout=20, inp=None: (0, '7: hearth0    inet 10.77.4.9/16 scope global hearth0\\       valid_lft forever\n', '')
+        self.assertEqual(dns.hearth_ip(), '10.77.4.9')
+        dns.run = lambda cmd, timeout=20, inp=None: (1, '', 'Device "hearth0" does not exist.')
+        self.assertEqual(dns.hearth_ip(), '')
+
     def test_blocking_pauses_and_devices(self):
         now = time.time()
         c = self.conf(ads={'on': True, 'allow': ['shop.example.com'],
@@ -83,7 +96,13 @@ class Config(Base):
         self.assertIn('"@@||shop.example.com^"', y)
         self.assertIn("\"@@||*^$client='100.64.0.9'\"", y)           # the Ally, paused for a while
         self.assertNotIn('100.64.0.7', y)                            # the TV keeps blocking
-        self.assertIn('$client=10.0.0.0/8|172.16.0.0/12|192.168.0.0/16', y)   # everything else on your Wi-Fi: off
+        # everything else on your Wi-Fi: off, but never your own devices on the Hearth network (10.77.0.0/16)
+        lan = re.search(r'\$client=([0-9./|]+)"', y).group(1).split('|')
+        self.assertIn('192.168.0.0/16', lan)
+        self.assertIn('172.16.0.0/12', lan)
+        nets = [ipaddress.ip_network(n) for n in lan]
+        self.assertTrue(any(ipaddress.ip_address('10.1.2.3') in n for n in nets))
+        self.assertFalse(any(ipaddress.ip_address('10.77.4.9') in n for n in nets))
         c['ads']['pausedUntil'] = now + 60
         self.assertIn('filters:\n  - enabled: false', dns.adguard_yaml(c, '192.168.1.10', '', {}, now))
         self.assertIn('filters:\n  - enabled: true', dns.adguard_yaml(c, '192.168.1.10', '', {}, now + 120))   # it ends by itself

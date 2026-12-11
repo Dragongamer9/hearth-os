@@ -50,7 +50,7 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     Dec 11 (the owner: "all need to just auto connect"): AI sharing, the home server's AI, its services, server apps,
     folder sync, alerts, Remote desktop's check, Send logs and the firewall moved, "Your devices only" in Settings,
     the services started from the Store's Mantel copy (docs/TAILSCALE-MOVE.md, "Where it stands"); still to do there:
-    Hearth Link file sending, the ad blocker's DNS server, the network on by itself (needs testing on a device)
+    Hearth Link file sending, the ad blocker's per-device switches, the network on by itself (needs testing on a device)
   - [x] Your home internet, anywhere (the owner, Dec 10: "Build our own" exit node): one of your PCs lets your own
     devices use its internet, another of yours uses it while away; routes back by themselves when that PC stops
     answering; Settings › Hearth network in both Settings apps (docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
