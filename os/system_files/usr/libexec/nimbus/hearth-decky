@@ -134,6 +134,25 @@ def copy_others(home):
     return {n: copy_plugin(home, name=n) for n in PLUGINS[1:] if shipped(n)}
 
 
+def is_admin_account(home):
+    """Whether the account that owns HOME is an administrator (sudo or wheel). Only an administrator's own downloads are
+    put in Decky's folder (which runs as root): a standard account could otherwise get its own code run as root with a
+    fake update in its home folder (bug hunt #57). An administrator can already change the system."""
+    try:
+        pw = pwd.getpwuid(os.stat(home).st_uid)
+    except (OSError, KeyError):
+        return False
+    import grp
+    for g in ('sudo', 'wheel'):
+        try:
+            gr = grp.getgrnam(g)
+        except KeyError:
+            continue
+        if pw.pw_name in gr.gr_mem or pw.pw_gid == gr.gr_gid:
+            return True
+    return False
+
+
 def refresh_plugins(home, out, say_missing=False):
     """Every plugin in PLUGINS that isn't the one this image ships is replaced by it (after a Hearth OS update Decky would
     otherwise keep the old one). out gets 'plugin' for Hearth Sync and the folder name for the others.
@@ -159,7 +178,10 @@ def refresh_plugins(home, out, say_missing=False):
         except (OSError, ValueError) as e:
             out[key + 'Test'] = 'test version not used (%s)' % e
         try:
-            if apply_downloaded(home, n, out, key):
+            if not is_admin_account(home):
+                if os.path.isdir(os.path.join(store_dir(home), n)):
+                    out[key + 'Update'] = "downloaded copy not used: only an administrator's account takes plugin updates"
+            elif apply_downloaded(home, n, out, key):
                 continue
         except (OSError, ValueError) as e:
             out[key + 'Update'] = 'downloaded copy not used (%s)' % e
