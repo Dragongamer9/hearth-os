@@ -143,6 +143,10 @@ object Elm {
         "CRA", "CRA[0-9A-FX]{3}", "CRA[0-9A-FX]{8}", "CF[0-9A-F]{3}", "CF[0-9A-F]{8}", "CM[0-9A-F]{3}", "CM[0-9A-F]{8}",
     )
     private val ST_OK = listOf("STI", "STDI", "STMA", "STM", "STFAC", "STFCP", "STFAP[0-9A-F]{3},[0-9A-F]{3}")
-    /** The functional request id and the engine/transmission modules' request ids. */
-    private val HEADERS_OK = setOf("7DF", "7E0", "7E1", "7E2", "7E3", "7E4", "7E5", "7E6", "7E7")
+    /**
+     * The functional request id, the engine/transmission modules' request ids, and GM's body-module request ids
+     * (0x240–0x25F; the body control module, which keeps the tire pressures, is 0x241, answering on 0x641). A header
+     * only says who's asked; the service byte (22 = read) is what refuse() checks.
+     */
+    private val HEADERS_OK = setOf("7DF", "7E0", "7E1", "7E2", "7E3", "7E4", "7E5", "7E6", "7E7") + (0x240..0x25F).map { "%03X".format(it) }
 }

@@ -9,6 +9,7 @@ import dev.hearthos.truck.data.Dbc
 import dev.hearthos.truck.data.Door
 import dev.hearthos.truck.data.Elm
 import dev.hearthos.truck.data.GmCan
+import dev.hearthos.truck.data.GmTires
 import dev.hearthos.truck.data.Obd
 import dev.hearthos.truck.data.Pids
 import dev.hearthos.truck.data.Readings
@@ -341,6 +342,38 @@ class CanBusTests {
         CanBox.took(raise(0x31, 0, 0, 5))
         assertEquals(Source.CanBox, TruckData.readings.value.from["outside"])
         assertFalse(BoxAsk.isAnswer(0x60))
+    }
+
+
+    // ---- tire pressures from the body module (OBD (GM)) ----
+
+    @Test fun tireReadsFraming() {
+        assertEquals("22248E", GmTires.command(0x248E))
+        assertEquals(listOf("ATSH241", "ATCRA641"), GmTires.TO_BCM)
+        assertEquals(listOf("ATCRA", "ATAR", "ATSH7DF"), GmTires.BACK)
+        (GmTires.TO_BCM + GmTires.BACK + GmTires.CANDIDATES.map { GmTires.command(it.id) } + GmTires.SCAN.map { GmTires.command(it) })
+            .forEach { assertNull("$it must be a read", Elm.refuse(it)) }
+        assertEquals(128, GmTires.SCAN.size)
+    }
+
+    @Test fun tireDecoding() {
+        val lf = GmTires.CANDIDATES.first { it.wheel == Wheel.FrontLeft }
+        assertEquals(60.0, GmTires.psi(GmTires.data(lf.id, listOf(0x62, 0x24, 0x8E, 60)))!!, 0.0)
+        assertNull("another identifier's answer", GmTires.data(lf.id, listOf(0x62, 0x24, 0x8F, 60)))
+        assertNull("a refusal is no reading", GmTires.data(lf.id, Obd.bytes("7F 22 31")))
+        assertNull("NO DATA", GmTires.data(lf.id, Obd.bytes("NO DATA")))
+        assertNull("255 = no sensor", GmTires.psi(listOf(255)))
+        assertNull("0 = no sensor", GmTires.psi(listOf(0)))
+        assertEquals("OBD (GM)", TruckSignals.sourceWords(Source.ObdGm))
+    }
+
+    @Test fun tireReadsStayReadOnly() {
+        // the body module may be addressed, but only ever read
+        assertNull(Elm.refuse("ATSH241")); assertNull(Elm.refuse("ATSH25F")); assertNotNull(Elm.refuse("ATSH260"))
+        for (bad in listOf("2E248E3C", "3101FF00", "2703", "1003", "1101", "14FFFFFF", "2F248E0300", "AE01"))
+            assertNotNull("must refuse $bad", Elm.refuse(bad))
+        val src = File("src/main/java/dev/hearthos/truck/data/GmTires.kt").readText()
+        assertFalse(Regex(""""2[EF]|"31|"27|"10""").containsMatchIn(src))
     }
 
 }
