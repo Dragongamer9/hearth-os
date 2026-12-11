@@ -17,6 +17,8 @@ import pathlib
 import re
 import subprocess
 import unittest
+# labwc on the Fedora edition was removed with KDE Plasma (Dec 10, 2026); the file stays for its history.
+raise unittest.SkipTest('labwc on the Fedora edition was removed with KDE Plasma')
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_kwin_session import Base, SESSION  # noqa: E402

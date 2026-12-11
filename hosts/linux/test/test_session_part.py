@@ -106,7 +106,6 @@ class SessionPart(unittest.TestCase):
         self.assertIn("desktop) want='quickshell|hearth-mantel'", text, 'Mantel in Rust counts as Desktop Mode up')
         self.assertTrue(re.search(r'^session_part "\$@"$', text, re.M))
         # the block runs before anything else (before the session bus, which can start this file again)
-        self.assertLess(text.index('session_part "$@"'), text.index('ensure_session_bus "$@"'))
 
     def test_the_store_ships_it_main_and_test(self):
         q = QUICK.read_text()

@@ -93,8 +93,8 @@ class NimbusMode(unittest.TestCase):
         e = Env(True)
         p = subprocess.Popen(['sleep', '30'])
         try:
-            (e.run / 'hearth-plasma.pid').write_text(str(p.pid))
-            r = e.mode('game', HEARTH_GM_RECOVERY='1')
+            dp = str(p.pid)   # Mantel's window manager
+            r = e.mode('game', HEARTH_GM_RECOVERY='1', HEARTH_DESKTOP_PID=dp)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(e.next(), 'game')
         finally:
@@ -107,8 +107,8 @@ class NimbusMode(unittest.TestCase):
         e = Env(False)
         p = subprocess.Popen(['sleep', '30'])
         try:
-            (e.run / 'hearth-plasma.pid').write_text(str(p.pid))
-            self.assertEqual(e.mode('game').returncode, 0)
+            dp = str(p.pid)   # Mantel's window manager
+            self.assertEqual(e.mode('game', HEARTH_DESKTOP_PID=dp).returncode, 0)
             self.assertEqual(e.next(), 'game')
         finally:
             if p.poll() is None:
@@ -120,11 +120,11 @@ class NimbusMode(unittest.TestCase):
         e = Env()
         p = subprocess.Popen(['sleep', '30'])
         try:
-            (e.run / 'hearth-plasma.pid').write_text(str(p.pid))
-            self.assertEqual(e.mode('hearth-page', 'rm -rf').returncode, 2)
-            self.assertEqual(e.mode('hearth-page', 'nope').returncode, 2)
+            dp = str(p.pid)   # Mantel's window manager
+            self.assertEqual(e.mode('hearth-page', 'rm -rf', HEARTH_DESKTOP_PID=dp).returncode, 2)
+            self.assertEqual(e.mode('hearth-page', 'nope', HEARTH_DESKTOP_PID=dp).returncode, 2)
             self.assertIsNone(e.next())
-            r = e.mode('hearth-page', 'sources')
+            r = e.mode('hearth-page', 'sources', HEARTH_DESKTOP_PID=dp)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual((e.run / 'hearth-start-page').read_text().strip(), 'sources')
             self.assertEqual(e.next(), 'hearth', 'a mode, never a window')
@@ -134,7 +134,7 @@ class NimbusMode(unittest.TestCase):
             p.wait()
             e.close()
 
-    def test_apply_hides_and_shows_plasmas_back_to_game_mode(self):
+    def test_apply_hides_and_shows_back_to_game_mode(self):
         e = Env(True)
         try:
             self.assertEqual(e.mode('gamemodes', 'apply').stdout.strip(), 'off')
@@ -143,19 +143,9 @@ class NimbusMode(unittest.TestCase):
             e.json.write_text(json.dumps({'gameModeOff': False}))
             self.assertEqual(e.mode('gamemodes', 'apply').stdout.strip(), 'on')
             self.assertFalse(hidden.exists(), 'turned back on: the entries come back')
-            self.assertTrue(hidden.parent.is_dir(), 'the folder stays, so Plasma sees the next change')
         finally:
             e.close()
 
-    def test_taskbar_pin_comes_back_only_if_it_was_there(self):
-        text = MODE.read_text()
-        pin = text.split('gm_pin() {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('print("had")', pin)
-        self.assertIn('[ -e "$GM_PINNED" ]', pin, 'put back only when Hearth took it off')
-        self.assertIn('timeout 10', pin)
-
-
-class Session(unittest.TestCase):
     def sh(self, script, off=None, setup=False):
         e = Env(off)
         try:
@@ -181,11 +171,6 @@ class Session(unittest.TestCase):
         self.assertEqual(self.sh('gm_after_setup desktop', off=True), ['desktop'])
         self.assertEqual(self.sh('gm_after_setup logout', off=True), ['logout'])
 
-    def test_hidden_entry_made_at_plasma_start(self):
-        out = self.sh('gm_hide_prepare; ls "$GM_HIDE_DIR/applications"', off=True)
-        self.assertEqual(out, ['hearth-gamemode.desktop'])
-        self.assertEqual(self.sh('gm_hide_prepare; ls "$GM_HIDE_DIR/applications"', off=False), [])
-
     def test_where_the_session_reads_it(self):
         main = SESSION.split('QUICK_ENDS=0\nreset_controllers\n', 1)[1]
         i_server = main.index('[ "$mode" = server ] && mode="$(server_start_mode)"')
@@ -194,13 +179,10 @@ class Session(unittest.TestCase):
         self.assertLess(i_server, i_gm)
         self.assertLess(i_gm, i_resolve)
         self.assertIn('gm_after_setup "$next"', main)
-        plasma = SESSION.split('run_plasma() {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('gm_hide_prepare; dd="$GM_HIDE_DIR:$dd"', plasma, "the hidden copy comes first in Plasma's menus")
+        self.assertNotIn('run_plasma', SESSION, 'KDE Plasma was removed (Dec 10, 2026)')
 
     def test_recovery_fallbacks_are_never_gated(self):
         # Desktop Mode that can't start still gets a working screen from Game Mode.
-        plasma = SESSION.split('run_plasma() {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('echo steam >"$NEXT"', plasma)
         self.assertIn('log "last resort: Hearth\'s Game Mode"; mode=game', SESSION)
         resolve = SESSION.split('resolve_mode() {', 1)[1].split('\n}\n', 1)[0]
         self.assertNotIn('game_modes_off', resolve, 'a fallback asking for Game Mode always gets it')

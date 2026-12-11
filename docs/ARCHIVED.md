@@ -46,6 +46,7 @@ instead. Hearth's own store didn't show apps reliably.
 | `archive/app-store/hosts/linux/desktop/shell/hearth-apps` | Its helper: Flathub's catalog (appstream), popular apps, flatpak install/update/remove with progress |
 | `archive/app-store/.github/scripts/hearth-store-check.sh` | The image check that the store lists apps offline |
 | `archive/app-store/hosts/linux/test/test_hearth_apps_*.py` | Its tests (run them from `archive/app-store/hosts/linux`: `python3 -m unittest discover -s test`) |
+| KDE Plasma as Desktop Mode (the Fedora edition's), Firehold on Plasma, labwc on the Fedora edition | 2026-12-10 (the owner: "yes the KDE plasma needs to be removed") | removed from the session (`nimbus-session`: run_plasma, the Fedora session-bus check, labwc-on-Fedora), the mode switch (`nimbus-mode`), Settings › Your desktop and labwc's autostart; their tests skip. The Plasma-style *layout* (Mantel's own, `desktop/layouts/plasma.json`) stays. The leftover folders (`desktop/plasma`, `plasma-hearth`, `firehold-plasma`, `labwc-fedora`) and their CI go to `archive/` next. | the Dec 10 log |
 
 The image builds no longer install `hearth-apps.desktop`, and nothing outside `archive/` opens the store. The icon
 `branding/icons/apps/hearth-apps.svg` stays in the icon set.

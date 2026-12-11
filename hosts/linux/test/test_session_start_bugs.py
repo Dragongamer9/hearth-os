@@ -10,12 +10,10 @@ SESSION = (pathlib.Path(__file__).resolve().parents[3] / 'hosts/linux/session/ni
 
 
 class PlasmaNoLoop(unittest.TestCase):
-    def test_a_plasma_that_ends_at_once_never_goes_back_to_a_failed_steam_game_mode(self):
-        plasma = re.search(r'^run_plasma\(\) \{\n.*?^\}\n', SESSION, re.M | re.S).group(0)
-        tail = plasma[plasma.index('KDE Plasma ended within 20 s of starting; Steam Game Mode instead') - 200:]
-        self.assertIn('[ ! -s "$RUN/hearth-steam-mode-failed" ] && ! steam_paused', tail)
-        self.assertIn('last resort: Hearth\'s Game Mode', tail)
-        self.assertIn('echo logout >"$NEXT"', tail, 'nothing else can start: it stops instead of going round')
+    def test_kde_plasma_is_gone_so_it_can_never_loop_with_steam_game_mode(self):
+        # bug hunt #93 was KDE Plasma and Steam Game Mode sending each other round; Plasma was removed (Dec 10, 2026)
+        self.assertNotIn('startplasma-wayland', SESSION)
+        self.assertNotIn('run_plasma', SESSION)
 
 
 class PowerServiceNeverWaitedFor(unittest.TestCase):
