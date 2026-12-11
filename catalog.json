@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 165,
+  "serial": 166,
   "apps": [
     {
       "id": "command-center",
@@ -1700,14 +1700,16 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.9/hearth-pc-remote-play-1.18.9.tar.gz",
-        "sha256": "ac19f74304c5d3e29316ae11138a288307a2789a6d4c24528edc3c072d89f039",
-        "size": 9613810,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.10/hearth-pc-remote-play-1.18.10.tar.gz",
+        "sha256": "6166174d290ce0d5ae184a7831e7eb4306198e84aab21e3fad599b0941a2af56",
+        "size": 9770082,
         "notes": [
-          "Send logs now says which Remote play step failed and why"
+          "Plays your PCs with Hearth Stream, Hearth's own streaming: no PIN and no Sunshine",
+          "A PC that doesn't have Hearth Stream yet is played the old way, and that works again (the 'empty answer' when letting this device in is fixed)",
+          "Game Mode's picture too, when the PC is in Game Mode"
         ]
       },
       "group": "apps",
