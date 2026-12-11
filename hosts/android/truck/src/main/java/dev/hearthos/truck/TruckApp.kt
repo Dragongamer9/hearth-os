@@ -216,6 +216,8 @@ class TruckApp : Application() {
                 .distinctUntilChanged()
                 .collect { left -> if (left != null) dev.hearthos.truck.data.ClimateDriver.sync(this@TruckApp) }
         }
+        // Settings › Internet: which way the internet goes, the cloud SIM kept going (the owner, Dec 11)
+        dev.hearthos.truck.data.Internet.start(this, scope, { settings.value.value }, obd)
         startGps()
         // The OBD-II adapter it was last paired with reconnects by itself.
         val addr = settings.value.value.obdAddress

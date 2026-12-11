@@ -40,6 +40,7 @@ import dev.hearthos.truck.ui.Page
 import dev.hearthos.truck.ui.Pair2
 import dev.hearthos.truck.ui.Pill
 import dev.hearthos.truck.ui.Words
+import kotlinx.coroutines.launch
 
 /**
  * Truck data (the owner, Dec 11: "the Truck app needs to read Everything thru the can bus", "i want to be able not to
@@ -63,6 +64,10 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
     val boxHeard by CanBox.heard.collectAsState()
     val boxVersion by CanBox.version.collectAsState()
     val ask by dev.hearthos.truck.data.BoxAsk.status.collectAsState()
+    val tireState by CanBus.tires.collectAsState()
+    val tireScan by CanBus.tireScan.collectAsState()
+    var looking by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(Modifier.fillMaxWidth()) {
@@ -121,9 +126,21 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(row.words, 14.sp, modifier = Modifier.weight(1f))
                     Words(row.value, 14.sp, if (row.source == "—") l.muted else null, FontWeight.Medium)
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box", "CAN box (asked)" -> l.good; "OBD PID" -> l.warn; else -> l.muted })
+                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box", "CAN box (asked)" -> l.good; "OBD PID", "OBD (GM)" -> l.warn; else -> l.muted })
                 }
             }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("Tire pressures over the OBD-II adapter (OBD (GM): the body module; not tested on the truck yet)")
+            Words(tireState, 14.sp)
+            r.tires.takeIf { it.isNotEmpty() && r.from["tires"] == dev.hearthos.truck.data.Source.ObdGm }?.forEach { (w, t) -> Pair2(w.words, "%.0f psi".format(t.psi)) }
+            Pill(if (looking) "Looking…" else "Look for tire pressures (reads only)", enabled = link is LinkState.Reading && !looking) {
+                looking = true
+                scope.launch { said = app.obd.lookForTires(); looking = false }
+            }
+            if (link !is LinkState.Reading) Label("Needs the OBD-II adapter linked.", l.muted)
+            tireScan.forEach { (did, hex) -> Mono("%04X  %s".format(did, hex), 12.sp) }
         }
 
         Card(Modifier.fillMaxWidth()) {

@@ -17,6 +17,15 @@ pop-up (Settings; on): turns the stereo's own door pop-up setting off, back as i
 every app is on (it sits just above the stereo's bars; asks for Display over other apps with one button). Hide the stereo's bars in every app (Settings, off until he turns it on; this stereo's shell is root): the bottom of the screen flashes once, and the stock bars come back by themselves when it's off, Display over other apps is lost, our bar isn't up, or Hearth Truck stops (a root watchdog). By hand: `setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui`. The stereo's
 own 3D Silverado keeps its body (the hidden tap spots were hiding it) and Your truck says which model it shows.
 
+Internet (Settings › Internet, and two switches in Quick settings): shows live which way the internet goes (Cloud SIM
+or Wi-Fi), whether the cloud SIM is on, the stereo's Wi-Fi and Hearth Truck's own Wi-Fi. "Keep the cloud SIM on with
+Wi-Fi": Hearth Truck joins the OBD adapter's Wi-Fi for itself (Find truck data › Join privately) and watches the SIM;
+on this stereo the SIM still stops whenever Wi-Fi is on (being worked on), so after a minute without internet Hearth
+Truck lets go of that Wi-Fi and starts the SIM again, and says so with a button.
+"Switch back to the cloud SIM when Wi-Fi drops": when a Wi-Fi with internet drops, the cloud SIM is started again at
+once through its own service (never GlocalMe's Start button, which turns Wi-Fi off). Both on; remembered as you leave
+them. (Needs testing on the truck.)
+
 Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › Hearth Stream: pair with a code, Play or
 Wake), and PC Remote Play's My PCs › Your truck sends a PC here. Touch is the PC's mouse (tap, drag, hold to
 right-click, two fingers to scroll); ⋯ opens the menu.

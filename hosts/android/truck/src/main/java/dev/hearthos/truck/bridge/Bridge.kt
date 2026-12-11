@@ -197,6 +197,14 @@ object Bridge {
                 C.talk(context, msgs, j.optLong("wait", 6))
             }
             "service" -> dev.hearthos.truck.data.HeadUnit.report(context)
+            // the internet now (Settings › Internet), and the private Wi-Fi test (the guard brings the SIM back)
+            "internet" -> (context.applicationContext as? dev.hearthos.truck.TruckApp)?.let { dev.hearthos.truck.data.InternetTest.report(context, it.obd) } ?: "no app"
+            "simstart" -> dev.hearthos.truck.data.Internet.startSim(context, "bridge") ?: "asked"
+            "nettest" -> (context.applicationContext as? dev.hearthos.truck.TruckApp)?.let { app ->
+                val st = app.settings.value.value
+                val ssid = j.optString("ssid").ifEmpty { st.obdSsid }
+                dev.hearthos.truck.data.InternetTest.privateJoin(context, app.obd, ssid, if (ssid == st.obdSsid) st.obdPass else "", j.optLong("seconds", 40), j.optBoolean("stay"), { c -> adb(c, 30) })
+            } ?: "no app"
             "say" -> { addChat(context, true, j.optString("text")); "said" }
             "listen" -> listen(context, j.optJSONArray("actions"), j.optLong("seconds", 10))
             "broadcast" -> runCatching {

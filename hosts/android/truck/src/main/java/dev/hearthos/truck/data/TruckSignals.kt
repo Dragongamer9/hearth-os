@@ -13,6 +13,7 @@ object TruckSignals {
         Source.CanBoxAsked -> "CAN box (asked)"
         Source.CanSniff -> "OBD sniff"
         Source.Obd -> "OBD PID"
+        Source.ObdGm -> "OBD (GM)"
         Source.UsbCan -> "USB CAN"
         Source.Gps -> "GPS"
         else -> "not read yet"

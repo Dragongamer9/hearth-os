@@ -188,6 +188,30 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                 SwitchCard("speak", "Say warnings out loud", if (s.speakWarnings) "On" else "Off", s.speakWarnings, Modifier.weight(1f)) { v -> set { copy(speakWarnings = v) } }
                 SwitchCard("power", "Open when the truck starts", if (s.openOnStart) "On" else "Off", s.openOnStart, Modifier.weight(1f)) { v -> set { copy(openOnStart = v) } }
             }
+            Spacer(Modifier.height(20.dp))
+            // Internet: which way it goes now, and the cloud SIM kept on with Wi-Fi (Settings › Internet has the rest)
+            val net by dev.hearthos.truck.data.Internet.now.collectAsState()
+            val netNote by dev.hearthos.truck.data.Internet.note.collectAsState()
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                val n = net
+                SwitchCard("wifi", "Cloud SIM with Wi-Fi", when {
+                    n == null -> "Looking…"
+                    netNote?.bad == true -> netNote!!.words.substringBefore(". ")
+                    n.working -> "Internet: ${n.way.words}" + (n.privateWifi?.let { " · OBD on $it" } ?: "")
+                    else -> "No internet now"
+                }, s.keepSimWithWifi, Modifier.weight(1f), if (n != null && !n.working || netNote?.bad == true) l.warn else null) { v -> set { copy(keepSimWithWifi = v) } }
+                SwitchCard("signal", "Back to the SIM when Wi-Fi drops", if (s.simBackOnWifiDrop) "On" else "Off", s.simBackOnWifiDrop, Modifier.weight(1f)) { v -> set { copy(simBackOnWifiDrop = v) } }
+            }
+            if (net?.working == false || netNote?.bad == true) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val fix = netNote?.fix ?: net?.let { dev.hearthos.truck.data.InternetRules.explain(it, s.keepSimWithWifi, dev.hearthos.truck.data.CloudSim.installed(ctx)).second }
+                    val whyNot = if (fix == "sim") simButtonWhyNot(net, dev.hearthos.truck.data.CloudSim.installed(ctx)) else null
+                    if (fix != null) ChipButton(internetFixLabel(fix, s.obdSsid), prime = true, enabled = whyNot == null) { runInternetFix(app, fix, go) }
+                    ChipButton("Internet settings ›") { go(Page.Settings) }
+                    whyNot?.let { Lab(it, 21.sp) }
+                }
+            }
             Spacer(Modifier.height(40.dp))
             // Style: the layout, the bar, the colors (Settings › Style has the previews and the color editor)
             Lab("Style")

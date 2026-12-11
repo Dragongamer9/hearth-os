@@ -117,6 +117,9 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             Row2("Where readings come from", found?.words?.let { "CAN box: $it · OBD-II: ${link.words}" } ?: "Looking for the CAN box…") { Pill("Find truck data") { go(Page.FindData) } }
         }
 
+        // Internet: its own section (the cloud SIM and Wi-Fi together; the owner, Dec 11)
+        InternetCard(app, s, { f -> set(f) }, go)
+
         Card(Modifier.fillMaxWidth()) {
             Label("Style")
             val lay = dev.hearthos.truck.data.Layout.of(s.layout)

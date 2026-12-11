@@ -62,6 +62,44 @@ object CloudSim {
 
     fun keepOnWithWifi(on: Boolean) = message(REQ_SET_CLOUD_ENABLE_CONFIG, WHEN_WIFI, if (on) "1" else "0")
 
+    const val VSIM_FORBIDDEN = 143
+    const val REQ_ENABLE_CLOUD_CARD = 1001
+
+    /** 143 WEB_REQ_VSIM_FORBIDDEN { enable 0 } ("the cloud SIM isn't forbidden"): sent before 1001. */
+    fun allowMessage(): ByteArray {
+        val out = ByteArrayOutputStream()
+        int(out, 1, VSIM_FORBIDDEN)
+        int(out, 2, 2)
+        val c = ByteArrayOutputStream()
+        int(c, 1, 0)
+        bytes(out, VSIM_FORBIDDEN, c.toByteArray())
+        return out.toByteArray()
+    }
+
+    /**
+     * Starts the cloud SIM the way that worked on the owner's stereo (Dec 7: 143 {enable 0} then 1001), straight
+     * through the service and never through GlocalMe's own Start button, which turns the stereo's Wi-Fi off first.
+     */
+    fun startMessages(): List<ByteArray> = listOf(allowMessage(), message(REQ_ENABLE_CLOUD_CARD))
+
+    /**
+     * Why the service said no, in plain words, from its answers (exception 204 {1 state, 2 err_code}); null when none
+     * of its answers was a refusal. 1061: it won't start while the stereo is on Wi-Fi (seen Dec 7). Progress
+     * answers (204 with err_code 0) aren't refusals.
+     */
+    fun refusal(answers: String): String? {
+        // 204 also reports progress while it starts (err_code 0, run step 10..100: Dec 11); only a non-zero code is a no
+        val m = Regex("""204=\{([^}]*)\}""").findAll(answers).firstOrNull { f ->
+            Regex("""(?:^| )2=(\d+)""").find(f.groupValues[1])?.groupValues?.get(1).let { it == null || it != "0" }
+        } ?: return null
+        val code = Regex("""(?:^| )2=(\d+)""").find(m.groupValues[1])?.groupValues?.get(1)
+        return when (code) {
+            "1061" -> "the cloud SIM service won't start while the stereo is on Wi-Fi"
+            null -> "the cloud SIM service said no (${m.groupValues[1].trim()})"
+            else -> "the cloud SIM service said no (error $code)"
+        }
+    }
+
     /** Reads a reply's fields as "field=value" (nested messages shown in {}); enough to see what the service said. */
     fun describe(b: ByteArray, depth: Int = 0): String {
         val sb = StringBuilder(); var i = 0

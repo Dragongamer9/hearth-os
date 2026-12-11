@@ -143,6 +143,10 @@ object CanBus {
     val status = MutableStateFlow(SniffStatus())
     /** Standard and GM readings asked by number (mode 01 / 22) beyond the ones the screens use: key → value. */
     val pids = MutableStateFlow<Map<String, GmCan.Value>>(emptyMap())
+    /** Tire pressures from the body control module: what happened ("not asked yet", "no module answered", …). */
+    val tires = MutableStateFlow("Not asked yet (needs the OBD-II adapter)")
+    /** What the tire look-up found: identifier → raw answer bytes. */
+    val tireScan = MutableStateFlow<Map<Int, String>>(emptyMap())
 
     /** Frames heard in one listening window on the given ids, `ms` long. */
     fun heard(frames: List<Pair<Int, ByteArray>>, ms: Long, now: Long = System.currentTimeMillis(), source: Source = Source.CanSniff) {

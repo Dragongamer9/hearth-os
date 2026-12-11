@@ -12,7 +12,9 @@ enum class Source(val words: String) { None("Not read yet"), CanBox("CAN box"), 
     /** A USB CAN adapter (slcan) on the CAN wires behind the stereo: no OBD port needed. */
     UsbCan("USB CAN adapter"),
     /** The CAN box, answering Hearth Truck's request for a reading (its data request; nothing else is sent). */
-    CanBoxAsked("CAN box (asked)") }
+    CanBoxAsked("CAN box (asked)"),
+    /** GM's own reads (service 22) to a body module over the OBD-II adapter (tire pressures from the BCM). */
+    ObdGm("OBD (GM)") }
 
 enum class Wheel(val words: String) { FrontLeft("Front left"), FrontRight("Front right"), RearLeft("Rear left"), RearRight("Rear right") }
 enum class Door(val words: String) { FrontLeft("Front left door"), FrontRight("Front right door"), RearLeft("Rear left door"), RearRight("Rear right door") }
