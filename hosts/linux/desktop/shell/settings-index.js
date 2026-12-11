@@ -1142,6 +1142,11 @@ var ENTRIES = [
 "i": "mouse"
 },
 {
+"t": "Games open on",
+"p": "display",
+"i": "pad"
+},
+{
 "t": "Virtual desktops",
 "p": "display",
 "i": "desktops"
