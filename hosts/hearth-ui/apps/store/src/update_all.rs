@@ -1,0 +1,98 @@
+//! `hearth-store-app --update-all`: Update all Hearth apps with no window (the owner, Dec 5, 2026: "i also want a button
+//! that updates all the hearth apps"; mockup docs/mockups/settings-other-pcs/settings-7-updates.png). Hearth Link
+//! runs it on each of your PCs (apps.rs there) when you press Update all Hearth apps in Settings, on this PC or for all
+//! of them. The same quick updates as the Store's Update all: the newest signed list, each Hearth app's own copy in
+//! your home folder (hearth-part checks its SHA-256), the main or test version as you chose in the Store. Apps that
+//! need the admin password (system parts) are left for the Store on that PC, and nothing restarts by itself: an app
+//! running now uses its new version from its next start, Mantel and services from the next sign-in or restart.
+//!
+//! One JSON line per change, for Hearth Link and Settings' bars:
+//!   {"app": ID, "name": NAME, "from": V, "to": V, "state": "waiting|downloading|installing|done|error|skipped", "pct": N, "note": TEXT}
+//! and last {"done": true, "updated": N, "failed": N}.
+
+use crate::{catalog, check, parts, App};
+use serde_json::json;
+use std::io::Write;
+
+fn say(v: serde_json::Value) {
+    let mut o = std::io::stdout().lock();
+    let _ = writeln!(o, "{v}");
+    let _ = o.flush();
+}
+
+/// Hearth Link last (it's what carries this report), Mantel and the Store just before it.
+pub fn order(id: &str) -> u8 {
+    match id {
+        "hearth-link" => 3,
+        "hearth-store-app" => 2,
+        "mantel" | "mantel-rust" => 1,
+        _ => 0,
+    }
+}
+
+pub fn run() -> i32 {
+    let (mut a, _) = App::new();
+    if check::refresh_catalog(&a.cat) {
+        a.cat = catalog::load();
+    }
+    a.read_installed();
+    let mut offers = a.part_offers();
+    offers.sort_by_key(|(e, _)| order(&e.id));
+    for (e, p) in &offers {
+        let from = a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_else(|| "built in".into());
+        say(json!({"app": e.id, "name": e.name, "from": from, "to": p.version, "state": "waiting", "pct": 0}));
+    }
+    let (mut updated, mut failed) = (0, 0);
+    for (e, p) in offers {
+        if p.system {
+            say(json!({"app": e.id, "name": e.name, "to": p.version, "state": "skipped", "note": "Needs the admin password: update it in the Hearth Store on that PC"}));
+            continue;
+        }
+        let (stop, id, size) = (std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)), e.id.clone(), p.size);
+        let (stop2, pid, name) = (stop.clone(), p.id.clone(), e.name.clone());
+        let watcher = std::thread::spawn(move || {
+            let mut last = -1i64;
+            while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
+                if let Some(f) = parts::fraction(parts::downloaded(&pid), size) {
+                    let pct = (f * 100.0).round() as i64;
+                    if pct != last {
+                        last = pct;
+                        say(json!({"app": id, "name": name, "state": if pct >= 100 { "installing" } else { "downloading" }, "pct": pct}));
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(400));
+            }
+        });
+        say(json!({"app": e.id, "name": e.name, "state": "downloading", "pct": 0}));
+        let r = parts::install_quiet(&p, e.test);
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        let _ = watcher.join();
+        match r {
+            Ok(()) => {
+                updated += 1;
+                let note = match e.id.as_str() {
+                    "mantel" | "mantel-rust" => "Used from your next sign-in",
+                    "hearth-link" | "hearth-session" => "Used after the next restart",
+                    _ => "Used from its next start",
+                };
+                say(json!({"app": e.id, "name": e.name, "to": p.version, "state": "done", "pct": 100, "note": note}));
+            }
+            Err(why) => {
+                failed += 1;
+                say(json!({"app": e.id, "name": e.name, "to": p.version, "state": "error", "note": why}));
+            }
+        }
+    }
+    say(json!({"done": true, "updated": updated, "failed": failed}));
+    if failed > 0 { 1 } else { 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn hearth_link_goes_last() {
+        let mut v = vec!["hearth-link", "hearth-files-app", "mantel", "hearth-store-app", "hearth-notes-app"];
+        v.sort_by_key(|x| super::order(x));
+        assert_eq!(v, ["hearth-files-app", "hearth-notes-app", "mantel", "hearth-store-app", "hearth-link"]);
+    }
+}

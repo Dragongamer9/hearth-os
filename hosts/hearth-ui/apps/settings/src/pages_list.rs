@@ -18,22 +18,25 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("gamemode", "Game Mode", "game-mode"),
     ("remote", "Remote play & desktop", "remote-play-desktop"),
     ("link", "Your devices", "link"),
+    ("hnet", "Hearth network", "hearth-network"),
     ("ai", "AI", "ai"),
     ("hs", "Home server", "hs-overview"),
     ("couch", "Couch, Desk and Away", "couch-desk-away"),
     ("memory", "Memory", "memory"),
     ("store", "Hearth Store", "store"),
     ("g15", "Logitech G15", "g15"),
+    ("cooler", "Cooler screen", "cooler-screen"),
+    ("helper", "Hearth Helper", "hearth-helper"),
     ("help", "Help & logs", "help"),
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "ai", "hs", "couch", "memory", "store", "g15", "help"];
+pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "couch", "memory", "store", "g15", "cooler", "helper", "help"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
     Page { id: "time-language", cat: "time", label: "Time & language", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
-    Page { id: "game-mode", cat: "gamemode", label: "Game Mode", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "game-mode", cat: "gamemode", label: "Game Mode", desc: "", words: "steam game mode hearth game mode which start in start this pc switch decky", parent: "", hidden: false, landing: true, live: false },
     Page { id: "remote-play-desktop", cat: "remote", label: "Remote play & desktop", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
     Page { id: "help", cat: "help", label: "Help & logs", desc: "", words: "", parent: "", hidden: false, landing: true, live: false },
     Page { id: "home", cat: "home", label: "Home", desc: "", words: "device name rename status recommended start", parent: "", hidden: false, landing: true, live: false },
@@ -101,7 +104,10 @@ pub const PAGES: &[Page] = &[
     Page { id: "scanners", cat: "bt", label: "Scanners", desc: "The scanners found, and a test scan", words: "scanner scan sane airscan test", parent: "printers", hidden: false, landing: false, live: false },
     Page { id: "scan-pdf", cat: "bt", label: "Scan to PDF", desc: "Scan several pages into one PDF", words: "scan scanner pdf multi page pages document feeder adf flatbed", parent: "printers", hidden: false, landing: false, live: false },
     Page { id: "ink-levels", cat: "bt", label: "Ink & toner", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer", parent: "printers", hidden: false, landing: false, live: false },
+    Page { id: "hearth-network", cat: "hnet", label: "Hearth network", desc: "A private address and a .hearth name for each of your own devices, over Hearth Link", words: "hearth network private address vpn tailscale own lan hearth0 10.77 .hearth names dns file shares remote desktop devices mine", parent: "", hidden: false, landing: true, live: false },
     Page { id: "g15", cat: "g15", label: "Logitech G15", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "cooler-screen", cat: "cooler", label: "Cooler screen", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "hearth-helper", cat: "helper", label: "Hearth Helper", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", parent: "", hidden: false, landing: true, live: false },
     Page { id: "usb-devices", cat: "bt", label: "USB devices & drives", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block", parent: "", hidden: false, landing: false, live: false },
     Page { id: "thunderbolt", cat: "bt", label: "Thunderbolt", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security", parent: "", hidden: false, landing: false, live: false },
     Page { id: "link", cat: "link", label: "Hearth Link", desc: "", words: "phone devices sync pair storage backups saves", parent: "", hidden: false, landing: true, live: false },
@@ -132,7 +138,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "kwin-rules", cat: "apps", label: "Window rules", desc: "Make an app's windows open where, how big and how you want", words: "kwin window rules position size desktop keep above no border opacity tearing app class", parent: "", hidden: false, landing: false, live: false },
     Page { id: "browser", cat: "apps", label: "Web browser", desc: "Hearth's browser and its settings", words: "web firefox", parent: "", hidden: false, landing: false, live: false },
     Page { id: "claude", cat: "ai", label: "Claude", desc: "Claude on this PC", words: "ai assistant", parent: "", hidden: false, landing: false, live: false },
-    Page { id: "gaming", cat: "gaming", label: "Gaming", desc: "", words: "game mode start in steam", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "gaming", cat: "gaming", label: "Gaming", desc: "", words: "games stores saves discord", parent: "", hidden: false, landing: true, live: false },
     Page { id: "savedgames", cat: "gaming", label: "Saved games", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games", parent: "", hidden: false, landing: false, live: false },
     Page { id: "gameperf", cat: "gamemode", label: "Performance", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope", parent: "", hidden: false, landing: false, live: false },
     Page { id: "steam", cat: "gamemode", label: "Steam Game Mode and Decky", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", parent: "", hidden: false, landing: false, live: false },

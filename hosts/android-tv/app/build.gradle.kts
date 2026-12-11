@@ -63,6 +63,13 @@ android {
     // Hearth Link for Android (lib/<abi>/libhearthlink.so, built by CI from hosts/hearth-link) runs as its own
     // program, so it must be unpacked into the app's native library folder at install.
     packaging { jniLibs { useLegacyPackaging = true } }
+
+    // Hearth Stream's player, shared with Hearth Truck (hosts/android-shared/hearth-stream): the protocol, the picture
+    // and sound, the controls and the player's window, with their tests.
+    sourceSets {
+        getByName("main") { java.srcDir("../../android-shared/hearth-stream/src/main/java") }
+        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java") }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }

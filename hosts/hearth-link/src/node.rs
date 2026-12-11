@@ -131,7 +131,7 @@ fn relay_mode(cfg: &Config) -> (RelayMode, bool) {
 async fn bind(key: iroh::SecretKey, cfg: &Config, port: u16) -> Result<Endpoint, String> {
     let (mode, lookup) = relay_mode(cfg);
     let b = if lookup && std::env::var_os("HEARTH_LINK_NO_DNS").is_none() { Endpoint::builder(presets::N0) } else { Endpoint::builder(presets::Minimal) };
-    let b = b.secret_key(key).alpns(vec![crate::ALPN_PAIR.to_vec(), crate::ALPN_LINK.to_vec(), crate::moonlight::ALPN.to_vec()]).transport_config(transport()).relay_mode(mode);
+    let b = b.secret_key(key).alpns(vec![crate::ALPN_PAIR.to_vec(), crate::ALPN_LINK.to_vec(), crate::moonlight::ALPN.to_vec(), crate::net::ALPN.to_vec()]).transport_config(transport()).relay_mode(mode);
     let b = b.bind_addr(SocketAddr::from(([0, 0, 0, 0], port))).map_err(|e| e.to_string())?;
     b.bind().await.map_err(|e| e.to_string())
 }
@@ -185,6 +185,7 @@ impl Node {
         self.status_start();
         self.family_start();
         self.tailnet_start();
+        self.net_boot();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
         // Hearth's polkit rule lets it run without a prompt). Over the internet nothing needs opening: hole
         // punching starts from both sides.
@@ -380,6 +381,8 @@ impl Node {
         if alpn == crate::ALPN_PAIR { return self.host_pair(conn).await; }
         // Moonlight's tunnel: only from a paired device this PC said yes to just now (moonlight.rs).
         if alpn == crate::moonlight::ALPN { return self.moon_tunnel_in(conn).await; }
+        // The Hearth network: only your own devices, only while it's on here (net.rs).
+        if alpn == crate::net::ALPN { return self.net_in(conn).await; }
         if alpn != crate::ALPN_LINK || !crate::lock(&self.peers).is_paired(&remote) {
             conn.close(VarInt::from_u32(403), b"not paired");
             return;
@@ -648,12 +651,15 @@ impl Node {
             o if o.starts_with("saves.") => self.clone().saves_answer(peer, op, req).await,
             o if o.starts_with("device.") || o.starts_with("devices.") => self.clone().health_answer(peer, op, req).await,
             o if o.starts_with("bench.") => self.clone().bench_answer(peer, op, req).await,
+            o if o.starts_with("net.") => self.clone().net_answer(peer, op, req).await,
             o if o.starts_with("handoff.") => self.clone().handoff_answer(peer, op, req).await,
             o if o.starts_with("input.") => self.clone().inputs_answer(peer, op, req).await,
             o if o.starts_with("update.") => self.clone().fleet_answer(peer, op, req).await,
             o if o.starts_with("ai.") => self.clone().ai_answer(peer, op, req).await,
             o if o.starts_with("tv.") => self.clone().tv_answer(peer, op, req).await,
             o if o.starts_with("clip.") => self.clone().clipboard_answer(peer, op, req).await,
+            "settings.run" => self.clone().remote_settings_answer(peer, req).await,
+            o if o.starts_with("apps.") => self.clone().apps_answer(o).await,
             o if o.starts_with("status.") => self.clone().status_answer(peer, op, req).await,
             o if o.starts_with("decky.") => self.clone().decky_answer(peer, op, req).await,
             o if o.starts_with("storage.") || o.starts_with("archive.") || o.starts_with("backup.") || o.starts_with("cache.") || o.starts_with("updates.") => self.clone().storage_answer(peer, op, req).await,
@@ -1136,6 +1142,13 @@ impl Node {
                 }
                 Ok(json!({"tailnet": self.tailnet_list()}))
             }
+            "settings.remote" => self.remote_settings_call(a).await,
+            "settings.changes" => Ok(crate::remote_settings::changes(&self.dir)),
+            // Stop allowing a family member's helper to change this PC's settings without asking.
+            "settings.allow.stop" => {
+                let peer = a["peer"].as_str().filter(|x| !x.is_empty()).ok_or_else(|| "Missing 'peer'".to_string())?;
+                crate::remote_settings::always_stop(&self.dir, peer).map(|had| json!({"stopped": had}))
+            }
             "settings.set" => {
                 let before = { let c = crate::lock(&self.cfg); (c.relay.clone(), c.relay_url.clone()) };
                 let mut c = crate::lock(&self.cfg).clone();
@@ -1234,6 +1247,8 @@ impl Node {
             c if c.starts_with("handoff.") => self.handoff_command(c, a).await,
             c if c.starts_with("input.") => self.inputs_command(c, a).await,
             c if c.starts_with("fleet.") => self.fleet_command(c, a).await,
+            c if c.starts_with("apps.") => self.apps_command(c, a).await,
+            c if c.starts_with("net.") => self.net_command(c, a).await,
             c if c.starts_with("ai.") => self.ai_command(c, a).await,
             c if c.starts_with("tv.") => self.tv_command(c, a).await,
             c if c.starts_with("status.") => self.status_command(c, a).await,

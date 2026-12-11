@@ -80,10 +80,14 @@ fn pcs(a: &App) -> E<'_, Msg> {
                 };
                 others = others.push(click(ring0(f(3 + i.saturating_sub(1)), 14.0, CARD, srow(Some(ri(G::Pc, 40.0)), &o.name, Some(t(line, 16.0, MUT).into()), Some(power_chip(op, 14.0)), 20.0, Color::TRANSPARENT, pad(14.0, 18.0, 14.0, 18.0), false)), Some(Msg::Pick(o.id.clone()))));
             }
-            scrollable(column![card, gap(1.0, 14.0), others]).height(Length::Fill).into()
+            let mut list = column![card, gap(1.0, 14.0), others];
+            if let Some(tv) = crate::desk::tv_section(a, 16.0) {
+                list = list.push(gap(1.0, 14.0)).push(tv);
+            }
+            scrollable(list).height(Length::Fill).into()
         }
         (Load::Failed(e), _) => t(e.clone(), 16.0, WARN).into(),
-        (Load::Ready(_), None) => t("None of your PCs is on Tailscale yet.", 16.0, MUT).into(),
+        (Load::Ready(_), None) => t("None of your PCs is paired with this device yet.", 16.0, MUT).into(),
         _ => t("Looking for your PCs…", 16.0, MUT).into(),
     };
     page(a, Some(0), body, vec![hint(&["A"], "Play", 15.0), hint(&["X"], "Desktop", 15.0), hint(&["Y"], "Wake", 15.0)], vec![hint(&["B"], "Back", 15.0)])

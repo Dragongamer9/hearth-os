@@ -174,5 +174,66 @@ class Wiring(unittest.TestCase):
             self.assertIn('default.target.wants/hearth-link.service', b)
 
 
+
+class HearthNetwork(unittest.TestCase):
+    """Settings › Hearth network (docs/mockups/hearth-network): the switch, the check, and the one-time setup run in
+    the person's session with the script on stdin."""
+
+    def test_the_calls(self):
+        self.assertEqual(hls.request(['net-status']), ('net.status', {}))
+        self.assertEqual(hls.request(['net-check']), ('net.check', {}))
+        self.assertEqual(hls.request(['net-set', 'on']), ('net.set', {'on': True}))
+        self.assertEqual(hls.request(['net-set', 'off']), ('net.set', {'on': False}))
+        for bad in (['net-set'], ['net-set', 'maybe'], ['net-status', 'x']):
+            with self.assertRaises(hls.Fail):
+                hls.request(bad)
+
+    def run_admin(self, what, got, rc=0, err=''):
+        calls = []
+
+        def fake(cmd, args, timeout=120):
+            calls.append((cmd, args))
+            return got if cmd == 'net.setup.script' else {'on': args.get('on'), 'running': args.get('on')}
+
+        ran = []
+
+        def fake_run(argv, **kw):
+            ran.append((argv, kw.get('input')))
+            return subprocess.CompletedProcess(argv, rc, '', err)
+
+        with mock.patch.object(hls, 'link', fake), mock.patch.object(hls.subprocess, 'run', fake_run):
+            return hls.net_admin(what), calls, ran
+
+    GOT = {'run': ['pkexec', '/bin/bash', '-s'], 'script': 'set -eu\necho up\n', 'remove': 'echo gone\n', 'setup': 'needed'}
+
+    def test_setup_runs_the_script_on_stdin_then_turns_it_on(self):
+        out, calls, ran = self.run_admin('net-setup', self.GOT)
+        self.assertEqual(ran, [(['pkexec', '/bin/bash', '-s'], 'set -eu\necho up\n')])
+        self.assertEqual(calls[-1], ('net.set', {'on': True}))
+        self.assertTrue(out['running'])
+        # Already set up: no password box at all, only the switch.
+        out, calls, ran = self.run_admin('net-setup', dict(self.GOT, setup='ready'))
+        self.assertEqual(ran, [])
+        self.assertEqual(calls[-1], ('net.set', {'on': True}))
+
+    def test_remove_runs_the_other_script_then_turns_it_off(self):
+        out, calls, ran = self.run_admin('net-remove', dict(self.GOT, setup='ready'))
+        self.assertEqual(ran, [(['pkexec', '/bin/bash', '-s'], 'echo gone\n')])
+        self.assertEqual(calls[-1], ('net.set', {'on': False}))
+
+    def test_nothing_else_is_ever_run_as_admin(self):
+        # Another command from the service's side is refused, never run.
+        for got in (dict(self.GOT, run=['pkexec', '/bin/sh', '-c', 'id']), dict(self.GOT, run=['sudo', 'bash']), dict(self.GOT, script=''), {}):
+            with self.assertRaises(hls.Fail):
+                self.run_admin('net-setup', got)
+
+    def test_a_closed_password_box_changes_nothing_and_says_so(self):
+        with self.assertRaises(hls.Fail) as e:
+            self.run_admin('net-setup', self.GOT, rc=126)
+        self.assertIn("password wasn't given", str(e.exception))
+        with self.assertRaises(hls.Fail) as e:
+            self.run_admin('net-setup', self.GOT, rc=1, err='hearth-net: no room\n')
+        self.assertIn('no room', str(e.exception))
+
 if __name__ == '__main__':
     unittest.main()

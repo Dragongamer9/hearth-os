@@ -664,7 +664,7 @@ impl App {
             conflict: None,
             new_item: None,
             settings_sec: 0,
-            pad: app::flag("--controller"),
+            pad: false,
             pad_fixed: app::flag("--controller") || app::flag("--mouse"),
             pad_page: PadPage::Notes,
             pad_note: 0,

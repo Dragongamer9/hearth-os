@@ -346,6 +346,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
 }
 
 pub fn set_look(a: &mut App, pad_on: bool) -> Task<Msg> {
+    // The owner, Dec 5, 2026: "remove the controller look from all the apps they just suck". A controller still moves
+    // around the normal look (red flag 21); it never switches to the controller look any more.
+    let _ = pad_on;
+    let pad_on = false;
     if a.pad == pad_on {
         return Task::none();
     }

@@ -548,7 +548,7 @@ pub fn desk_cmd(d: &Desk, pick: &str) -> Vec<String> {
     // >>> labwc on the Fedora edition: its picks, and KDE Plasma's pick moves off them (hearth-firehold-plasma alone
     // writes nothing when its reader already says plasma)
     let lw = |w: &str| if d.labwc { format!("hearth-labwc-desktop choose {w}") } else { "true".into() };
-    if pick == "mantel" || pick == "rust" {
+    if pick == "mantel" {
         return sh(&format!("y=/usr/share/nimbus/desktop/shell/hearth-your-desktop; [ -f \"$y\" ] || y=/usr/local/share/nimbus/desktop/shell/hearth-your-desktop; python3 \"$y\" mantel {pick} >/dev/null"));
     }
     let s = match pick {
@@ -567,7 +567,7 @@ pub fn session_conf() -> std::path::PathBuf {
 }
 
 pub fn start_mode() -> String {
-    let t = std::fs::read_to_string(session_conf()).unwrap_or_default();
+    let t = hearth_ui::run::read_text(&session_conf()).unwrap_or_default();
     let mut mode = "game".to_string();
     for l in t.lines() {
         let l = l.trim().trim_start_matches("export ").trim();

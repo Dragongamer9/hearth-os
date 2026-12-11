@@ -254,6 +254,8 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
             if !gb(rd, "running") {
                 v.push(r(G::Update, "Start again", "Sunshine was stopped (Remote play's switch below, or it couldn't start). Start it with Hearth's settings again").on(M::RdRun(vec!["start".into()], "Started again.".into(), "start")).view(&p));
             }
+            // Your own Hearth PCs come in through Hearth Link (the owner, Dec 5, 2026): Tailscale is for the rest.
+            v.push(r(G::Link, "Your Hearth PCs need no Tailscale", "Your own Hearth PCs play on this PC through Hearth Link, at home and away. Tailscale is only for devices without Hearth (a phone, a work PC) using Moonlight").view(&p));
             let ts = go(rd, "tailscale");
             if !ts.is_null() && !gb(ts, "running") {
                 v.push(r(G::Link, "Tailscale isn't connected", "Away from home, Moonlight finds this PC through Tailscale. Sign in on this PC and on the other device").chev().on(M::Go("hs-tailscale")).view(&p));

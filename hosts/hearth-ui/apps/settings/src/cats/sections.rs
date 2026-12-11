@@ -90,7 +90,7 @@ const SECS: &[Sec] = &[
             ]),
             ("Starting and the desktop", &[
                 r("startup", "Startup", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
-                r("your-desktop", "Your desktop", "Mantel or Mantel in Rust", V::K("your_desktop")),
+                r("your-desktop", "Your desktop", "Mantel", V::K("your_desktop")),
                 r("boot", "Boot splash", "While Hearth OS starts", V::K("boot_splash")),
             ]),
             ("Clipboard and search", &[
@@ -702,8 +702,7 @@ fn vrow<'a>(p: &Pal, title: &str, sub: &str, right: Element<'a, Msg>, open: Opti
 
 fn rows_of<'a>(p: &Pal, v: &'a Map<String, Value>, list: &'static [R], kde: bool) -> Vec<Element<'a, Msg>> {
     let live = v.contains_key("live");
-    let kw = crate::shared::kwin_desktop();
-    let shown: Vec<&R> = list.iter().filter(|x| (!x.kde || kde) && (x.go != "install" || live) && (kw || !crate::shared::kwin_page(x.go))).collect();
+    let shown: Vec<&R> = list.iter().filter(|x| (!x.kde || kde) && (x.go != "install" || live) && !crate::shared::unused_page(x.go)).collect();
     let n = shown.len();
     shown
         .into_iter()
@@ -964,7 +963,13 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             }
             ("gamemode", "Starting") => {
                 // board 4: "Start this PC in" as a drop-down with the three modes
-                let cur = s(v, "startup");
+                // What's saved, never a guess (the owner's report, Dec 9, 2026: this row said Game Mode while session.conf
+                // had NIMBUS_START_MODE=desktop, because the values helper hadn't given "startup" and Game Mode was the
+                // stand-in): without the helper's word, session.conf itself is read, as the chooser page does.
+                let cur = match s(v, "startup") {
+                    c if c.is_empty() => start_word(&crate::data::start_mode()).to_string(),
+                    c => c,
+                };
                 let opts: Vec<(String, bool, Msg)> = ["game", "desktop", "server"].iter().map(|m| (start_word(m).to_string(), cur == start_word(m), Msg::StartIn(m))).collect();
                 if !l.is_empty() {
                     l[0] = crate::cats::net::kit::dropdown(&p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);

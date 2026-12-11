@@ -267,11 +267,9 @@ fn move_key(a: &mut App, dr: i32, dc: i32) {
 pub fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as P;
     pad::ctrl_used();
-    if !a.pad && !a.pad_fixed {
-        a.pad = true;
-        pad::PAD_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
-        return Task::none();
-    }
+    // The owner, Dec 5, 2026: "remove the controller look from all the apps they just suck". A controller still moves
+    // around the normal look (red flag 21); it never switches to the controller look any more.
+    let _ = a.pad_fixed;
     if !a.pad {
         return mouse_layout(a, b);
     }

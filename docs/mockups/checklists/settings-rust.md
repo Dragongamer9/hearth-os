@@ -9,7 +9,7 @@ Manager (hosts/hearth-ui/apps/settings). It follows the Global Theme picked in K
 ## The frame
 - [x] left list: you (picture, name, Administrator · PC name) — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Administrator\" } else { \"Standard account\" }"
 - [x] Search settings, finding pages by name and words — hosts/hearth-ui/apps/settings/src/frame.rs: "text_input(\"Search settings\", &a.query).id(nav::SEARCH)"
-- [x] the 13 categories with the picked one marked (14 since the approved Settings cleanup added AI, Nov 23; 22 since every Hearth feature got its own section, Dec 3) — hosts/hearth-ui/apps/settings/src/registry.rs: "assert_eq!(CATEGORIES.len(), 22);"
+- [x] the 13 categories with the picked one marked (14 since the approved Settings cleanup added AI, Nov 23; 22 since every Hearth feature got its own section, Dec 3; 24 with Cooler screen, Dec 9; 25 with Hearth Helper, Dec 9) — hosts/hearth-ui/apps/settings/src/registry.rs: "assert_eq!(CATEGORIES.len(), 25);"
 - [x] the page's path as its title (System › Display) — hosts/hearth-ui/apps/settings/src/frame.rs: "fn crumbs(a: &App)"
 - [x] button hints: A Select, B Back, Y Search, LB/RB categories, Close (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28) — hosts/hearth-ui/apps/settings/src/frame.rs: "\"Previous / next section\""
 - [x] follows the Global Theme picked in KDE's System Settings, Hearth's looks or any other — hosts/hearth-ui/src/theme.rs: "fn from_plasma() -> Option<Pal>"
@@ -113,10 +113,10 @@ part below names where it is now.
 - [x] Claude: Claude Desktop (state, unofficial on this edition, sandbox, Get Claude, Open, Check / Update, Remove) and Claude Code (Get, Open in the Terminal, Remove), with progress — hosts/hearth-ui/apps/settings/src/cats/apps/claude.rs: "\"Unofficial on this edition\""
 
 ## Gaming (Mantel's Gaming category, for the Fedora edition)
-- [x] Gaming: the Game Mode card with Switch to Game Mode — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Switch to Game Mode\""
-- [x] Gaming: which Game Mode (the two picture cards, In use, can't start here), Switch now, Play Steam games in Steam Game Mode, Hearth Game Mode didn't start / is paused — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Play Steam games in Steam Game Mode\""
-- [x] Gaming: Start in (Game Mode, Desktop Mode, Server mode when it's on), Decky with its state, Startup animation with the one in use — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"What this PC opens when it turns on or you sign in\""
-- [x] Gaming: Your games, Controls & performance, Light mode while you play, and the pages Mantel reaches elsewhere (Performance, Saved games, Full-screen games, Discord) — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Light mode while you play\""
+- [x] Game Mode (Hearth › Game Mode since Dec 9, 2026; it was on Gaming): Switch to Game Mode, beside the chooser — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Switch to Game Mode\""
+- [x] Game Mode: which Game Mode (the two picture cards, In use, can't start here), Switch now, Play Steam games in Steam Game Mode, Hearth Game Mode didn't start / is paused — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Play Steam games in Steam Game Mode\""
+- [x] Game Mode: Start this PC in (Game Mode, Desktop Mode, Server mode when it's on; what's saved is what's shown), Decky with its state, Startup animation with the one in use — hosts/hearth-ui/apps/settings/src/cats/gaming/landing.rs: "\"Start this PC in\""
+- [x] Gaming: Game Mode has its own page (one row opens it), Your games, Light mode while you play, Discord; Performance, Controller and Handheld are on Hearth › Game Mode — hosts/hearth-ui/apps/settings/src/cats/gaming/ghome.rs: "\"Light mode while you play\""
 - [x] Saved games: Back up all saves, Restore all saves, each game (backed up or not, only in the backup) backing up or restoring just it — hosts/hearth-ui/apps/settings/src/cats/gaming/saves.rs: "\"Restore all saves\""
 - [x] Performance (gameperf): Resolution, Refresh rate, Frame limit, HDR, Used the next time Game Mode starts — hosts/hearth-ui/apps/settings/src/cats/gaming/perf.rs: "\"Used the next time Game Mode starts\""
 - [x] Steam Game Mode and Decky: Switch to Steam Game Mode, why it didn't start, beside the desktop (test), Decky Loader and Hearth Sync with Install (after a yes) / Remove — hosts/hearth-ui/apps/settings/src/cats/gaming/steam.rs: "\"Keep Steam Game Mode running beside the desktop (test)\""

@@ -8,8 +8,9 @@ import kotlin.concurrent.thread
 /**
  * Send to TV (docs/HEARTH-TV.md): what a Hearth PC sends over Hearth Link (hosts/hearth-link/src/tv.rs) or a phone
  * shares (LocalServer's /send), played here. A link is saved in Theater and played; a video or music file plays in
- * Hearth TV's player from Hearth Link's own address on this TV; a show opens in My Media. Hearth TV comes to the
- * front for it, from whatever app is on.
+ * Hearth TV's player from Hearth Link's own address on this TV; a show opens in My Media; one of your PCs ("stream",
+ * PC Remote Play's Play on <TV>) plays full screen with Hearth Stream (StreamActivity). Hearth TV comes to the front for
+ * it, from whatever app is on.
  */
 object SendToTv {
     private val queue = mutableListOf<JSONObject>()
@@ -38,6 +39,12 @@ object SendToTv {
         when (kind) {
             "link" -> Theater.add(ctx, it.optString("url"), "pc", play = true, by = from, title = it.optString("title"))
             "file", "media" -> deliver(JSONObject().put("type", "sent").put("item", it))
+            // PC Remote Play's "Play on <TV>": one of your PCs, played here with Hearth Stream (StreamActivity).
+            "stream" -> {
+                val pc = it.optJSONObject("stream")?.optString("pc").orEmpty()
+                StreamActivity.open(ctx, pc, it.optString("title").ifBlank { "your PC" })
+                return
+            }
             else -> return
         }
         front(ctx)

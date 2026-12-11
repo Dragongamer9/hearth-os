@@ -29,19 +29,22 @@ var CATEGORIES = [
     { id: "gamemode", icon: "gaming", label: "Game Mode", landing: "game-mode", group: "hearth" },
     { id: "remote", icon: "desktops", label: "Remote play & desktop", landing: "remote-play-desktop", group: "hearth" },
     { id: "link", icon: "link", label: "Your devices", landing: "link", group: "hearth" },
+    { id: "hnet", icon: "globe", label: "Hearth network", landing: "hearth-network", group: "hearth" },
     { id: "ai", icon: "ai", label: "AI", landing: "ai", group: "hearth" },
     { id: "hs", icon: "server", label: "Home server", landing: "hs-overview", group: "hearth" },
     { id: "couch", icon: "gaming", label: "Couch, Desk and Away", landing: "couch-desk-away", group: "hearth" },
     { id: "memory", icon: "cpu", label: "Memory", landing: "memory", group: "hearth" },
     { id: "store", icon: "store", label: "Hearth Store", landing: "store", group: "hearth" },
     { id: "g15", icon: "kbd", label: "Logitech G15", landing: "g15", group: "hearth" },
+    { id: "cooler", icon: "display", label: "Cooler screen", landing: "cooler-screen", group: "hearth" },
+    { id: "helper", icon: "help", label: "Hearth Helper", landing: "hearth-helper", group: "hearth" },
     { id: "help", icon: "info", label: "Help & logs", landing: "help", group: "hearth" }
 ];
 
 var PAGES = [
     // ---- Section front pages for Time & language, Game Mode, Remote play & desktop, Help & logs (red flag 24)
     { id: "time-language", file: "SetCategory.qml", cat: "time", label: "Time & language", icon: "clock", landing: true },
-    { id: "game-mode", file: "SetCategory.qml", cat: "gamemode", label: "Game Mode", icon: "gaming", landing: true },
+    { id: "game-mode", file: "SetCategory.qml", cat: "gamemode", label: "Game Mode", icon: "gaming", words: "steam game mode hearth game mode which start in start this pc switch decky", landing: true },
     { id: "remote-play-desktop", file: "SetCategory.qml", cat: "remote", label: "Remote play & desktop", icon: "desktops", landing: true },
     { id: "help", file: "SetCategory.qml", cat: "help", label: "Help & logs", icon: "info", landing: true },
 
@@ -123,7 +126,13 @@ var PAGES = [
     { id: "scan-pdf", file: "SetScanPdf.qml", cat: "bt", parent: "printers", label: "Scan to PDF", icon: "file", desc: "Scan several pages into one PDF", words: "scan scanner pdf multi page pages document feeder adf flatbed" },
     { id: "ink-levels", file: "SetInkLevels.qml", cat: "bt", parent: "printers", label: "Ink & toner", icon: "printer", desc: "How full each cartridge is, and a notice when one runs low", words: "ink toner level low cartridge marker notice printer" },
     // Logitech G15 (docs/G15.md): one row here; everything else is in its own app (hearth-g15-app).
+    { id: "hearth-network", file: "SetHearthNet.qml", cat: "hnet", label: "Hearth network", icon: "globe", desc: "A private address and a .hearth name for each of your own devices, over Hearth Link", words: "hearth network private address vpn tailscale own lan hearth0 10.77 .hearth names dns file shares remote desktop devices mine", landing: true },
     { id: "g15", file: "SetG15.qml", cat: "g15", label: "Logitech G15", icon: "kbd", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", landing: true },
+    // Hearth Cooler Screen (a Hearth Store app, docs/mockups/cooler-screen): its settings here too (board 6: "the same
+    // choices, findable by searching cooler"); the faces are in the app.
+    { id: "cooler-screen", file: "SetCoolerScreen.qml", cat: "cooler", label: "Cooler screen", icon: "display", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", landing: true },
+    // Hearth Helper (a Hearth Store app, docs/mockups/hearth-helper board 1): its own section; what the helper itself says.
+    { id: "hearth-helper", file: "SetHearthHelper.qml", cat: "helper", label: "Hearth Helper", icon: "help", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", landing: true },
     { id: "usb-devices", file: "SetUsbDevices.qml", cat: "bt", label: "USB devices & drives", icon: "drive", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block" },
     { id: "thunderbolt", file: "SetThunderbolt.qml", cat: "bt", label: "Thunderbolt", icon: "link", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security" },
 
@@ -162,7 +171,7 @@ var PAGES = [
     { id: "claude", file: "SetClaude.qml", cat: "ai", label: "Claude", icon: "chat", desc: "Claude on this PC", words: "ai assistant", old: "Claude" },
 
     // ---- Gaming
-    { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "game mode start in steam", landing: true, ownList: true },
+    { id: "gaming", file: "SetGaming.qml", cat: "gaming", label: "Gaming", icon: "pad", words: "games stores saves discord", landing: true, ownList: true },
     { id: "savedgames", file: "SetSavedGames.qml", cat: "gaming", label: "Saved games", icon: "sync", desc: "Every game's saves, backed up and put back (Ludusavi)", words: "saves save games backup restore ludusavi cloud saves appdata documents my games" },
     { id: "gameperf", file: "SetGamePerf.qml", cat: "gamemode", label: "Performance", icon: "rocket", desc: "Game Mode's resolution, refresh rate, frame limit and HDR", words: "game mode resolution refresh hz frame limit fps cap hdr gamescope" },
     { id: "steam", file: "SetSteam.qml", cat: "gamemode", label: "Steam Game Mode and Decky", icon: "steam", desc: "Steam's big-screen mode, Decky Loader and Hearth Sync", words: "game mode decky plugins steam", old: "Steam Game Mode" },
@@ -236,7 +245,7 @@ var TABS = [
     { id: "look", label: "Look", cats: ["pers"] },
     { id: "accounts", label: "Accounts", cats: ["accounts", "privacy"] },
     // Hearth's own sections (red flag 24), and the home server
-    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "ai", "couch", "memory", "store", "g15", "help"] },
+    { id: "hearth", label: "Hearth", cats: ["gamemode", "remote", "link", "hnet", "ai", "couch", "memory", "store", "g15", "cooler", "helper", "help"] },
     { id: "server", label: "Server", cats: ["hs"] }
 ];
 function tabOf(pageId) {

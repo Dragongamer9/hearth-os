@@ -1707,7 +1707,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     let head = row![
         column![title("Library", f(72.0), tn.text), t(format!("{n_apps} apps, {n_up} updates, {checked}."), f(19.0), tn.muted)].spacing(z(10.0)),
         Space::new().width(Length::Fill),
-        look::btn(&p, "Check now", look::B::Normal, false, false, Some(Msg::One(M::CheckNow))),
+        look::btn(&p, if a.checking { crate::w11::checking_word(a) } else { "Check now" }, look::B::Normal, false, false, (!a.checking).then_some(Msg::One(M::CheckNow))),
         gap(z(12.0), 1.0),
         fring(a, "update-all", z(9.0), get_btn(EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
     ]
@@ -2068,6 +2068,11 @@ pub fn pad_frame(a: &App) -> E<'_, Msg> {
         Page::HubApp(s) => hub_app(a, s),
         Page::Find(w) => find(a, w),
         _ => home(a),
+    };
+    // Looking for updates and every update under way, on top (as with the mouse).
+    let body: E<Msg> = match crate::w11::updating_strip(a) {
+        Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
+        None => body,
     };
     let first = match &a.page {
         Page::Flatpak | Page::Home => "Get",

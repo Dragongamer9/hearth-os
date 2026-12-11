@@ -219,9 +219,13 @@ class EveryPlacePointsAtTheRelease(unittest.TestCase):
         ids = {e['id']: e for e in cat['entries']}
         self.assertNotIn('hearth-peppermint', ids)
         self.assertEqual(ids['hearth-fedora']['resolve']['url'], r2)
+        # The website's download is the Debian edition again (the owner, Dec 7, 2026, afternoon: "leave the download as
+        # the debian version", with "more updates coming soon" for our own Linux); the Recovery USB stays too.
         site = (REPO / 'site' / 'index.html').read_text()
         self.assertIn('href="' + r2 + '"', site)
         self.assertIn('data-file="hearth-os-anatase.iso"', site)
+        self.assertIn('hearth-recovery.iso', site)
+        self.assertIn('More updates coming soon', site)
         docs = (REPO / 'tools' / 'build-docs.py').read_text()
         self.assertIn('{R2}hearth-os-anatase.iso', docs)
 
@@ -237,7 +241,9 @@ class EveryPlacePointsAtTheRelease(unittest.TestCase):
             self.assertNotIn('Fedora-based', t, p)
             self.assertNotIn('Debian (archived)', t, p)
             self.assertNotIn('Debian edition has been merged into it and archived', t, p)
+        # Dec 7, 2026: Debian today, and our own Linux, compiled from source, on the way.
         self.assertIn('Debian-based', pages[0].read_text())
+        self.assertIn('our own version of Linux', pages[0].read_text())
         self.assertIn('moves itself', pages[0].read_text())
 
 if __name__ == '__main__':

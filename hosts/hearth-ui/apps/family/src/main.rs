@@ -130,7 +130,9 @@ impl App {
     fn new() -> (App, Task<Msg>) {
         let mode = if app::flag("--ask") { Mode::Ask } else if app::flag("--notice") { Mode::Notice } else { Mode::Friends };
         let layout = app::arg("--layout").or_else(|| std::env::var("HEARTH_FAMILY_LAYOUT").ok()).unwrap_or_default();
-        let big = matches!(layout.as_str(), "b" | "controller" | "pad");
+        // The owner, Dec 5, 2026: "remove the controller look from all the apps": always the normal look.
+        let _ = layout;
+        let big = false;
         let name: String = app::arg("--name").unwrap_or_else(|| "Someone".into()).chars().filter(|c| !c.is_control()).take(40).collect();
         let a = App {
             describe: hearth_ui::describe::Describe::new("family", "Family and friends")
@@ -671,8 +673,8 @@ fn main() -> iced::Result {
         return Ok(());
     }
     let mode = if app::flag("--ask") { Mode::Ask } else if app::flag("--notice") { Mode::Notice } else { Mode::Friends };
-    let big = matches!(app::arg("--layout").or_else(|| std::env::var("HEARTH_FAMILY_LAYOUT").ok()).unwrap_or_default().as_str(), "b" | "controller" | "pad");
-    let k = if big { 1.35 } else { 1.0 };
+    // the normal look only (the owner, Dec 5: "remove the controller look from all the apps")
+    let k = 1.0;
     let (size, min) = match mode {
         Mode::Ask => ((600.0 * k, 290.0 * k), (480.0, 260.0)),
         Mode::Notice => ((460.0 * k, 200.0 * k), (380.0, 170.0)),

@@ -525,6 +525,30 @@ pub fn progress<'a, M: 'a>(p: &Pal, frac: f32, h: f32, width: Length) -> E<'a, M
     container(r).width(width).height(Length::Fixed(h)).clip(true).style(bx(Pal::mix(tn.card2, tn.text, 0.05), h / 2.0, None)).into()
 }
 
+/// A bar for work whose size isn't known yet (looking for updates, putting one in place): a short piece sliding
+/// across, `phase` 0..1 (still, filled a third, with Reduce motion).
+pub fn sweep<'a, M: 'a>(p: &Pal, phase: f32, h: f32, width: Length) -> E<'a, M> {
+    let tn = tone(p);
+    // The piece's start and end in thousandths of the width (it slides in from the left and out at the right).
+    let (from, to) = if hearth_ui::motion::reduced() {
+        (0i32, 333i32)
+    } else {
+        let pos = (hearth_ui::motion::ease(phase.fract()) * 1250.0) as i32 - 250;
+        (pos.max(0), (pos + 250).min(1000))
+    };
+    let mut r = Row::new();
+    if from > 0 {
+        r = r.push(Space::new().width(Length::FillPortion(from as u16)).height(Length::Fixed(h)));
+    }
+    if to > from {
+        r = r.push(container(Space::new()).width(Length::FillPortion((to - from) as u16)).height(Length::Fixed(h)).style(grad(90.0, ORANGE, ORANGE2, h / 2.0, None)));
+    }
+    if to < 1000 {
+        r = r.push(Space::new().width(Length::FillPortion((1000 - to.max(from)) as u16)).height(Length::Fixed(h)));
+    }
+    container(r).width(width).height(Length::Fixed(h)).clip(true).style(bx(Pal::mix(tn.card2, tn.text, 0.05), h / 2.0, None)).into()
+}
+
 /// A mono line (file names in What's wrong).
 pub fn mono<'a, M: 'a>(s: impl Into<String>, size: f32, c: Color) -> E<'a, M> {
     text(s.into()).size(size).color(c).font(Font::MONOSPACE).wrapping(text::Wrapping::None).into()

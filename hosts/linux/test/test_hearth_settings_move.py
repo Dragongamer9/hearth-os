@@ -103,13 +103,15 @@ class Hidden(unittest.TestCase):
     def test_mantel_never_offers_the_old_game_mode(self):
         # Hearth Game Mode is back in 1.10 as a choice (docs/HEARTH-GAME-MODE.md): only the Game Mode choice and its
         # notices name it. Settings pages still never send you into the old Game Mode's own pages for a setting.
-        choice = {'GameModeChoice.qml', 'SteamFallback.qml', 'SetGaming.qml', 'SetPower.qml', 'SetStartup.qml'}
+        choice = {'GameModeChoice.qml', 'SteamFallback.qml', 'SetGaming.qml', 'SetPower.qml', 'SetStartup.qml',
+                  'SetCategory.qml'}   # Hearth › Game Mode: the one Game Mode page (Dec 9, 2026) has the chooser
         bad = re.compile(r"Hearth'?s? (own )?Game Mode|Game Mode's (Friends|Settings|Library)|Picked in Game Mode|in Game Mode \(Settings")
         old_pages = re.compile(r"Game Mode's (Friends|Settings|Library)|Picked in Game Mode|in Game Mode \(Settings")
         for f in sorted(SHELL.glob('*.qml')):
             for s in qml_strings(f.read_text()):
                 self.assertIsNone((old_pages if f.name in choice else bad).search(s), '%s: "%s"' % (f.name, s))
-        self.assertIn('GameModeChoice { id: gmChoice }', (SHELL / 'SetGaming.qml').read_text())
+        self.assertIn('sourceComponent: Component { GameModeChoice {} }', (SHELL / 'SetCategory.qml').read_text())
+        self.assertNotIn('GameModeChoice', (SHELL / 'SetGaming.qml').read_text(), 'one Game Mode page: the chooser left Gaming')
 
     def test_the_docs_say_it_is_archived(self):
         d = (ROOT / 'tools' / 'build-docs.py').read_text()

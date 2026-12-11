@@ -62,8 +62,10 @@ pub fn exec_blocking(cmd: &[String], input: &str, secs: u32) -> Output {
     if cmd.is_empty() {
         return Output { ok: false, code: -1, out: String::new(), err: "nothing to run".into() };
     }
-    let mut c = Command::new("timeout");
-    c.arg("-k").arg("5").arg(secs.to_string()).args(cmd);
+    let mut full = vec!["timeout".to_string(), "-k".into(), "5".into(), secs.to_string()];
+    full.extend(cmd.iter().cloned());
+    // On the PC picked in Settings when it's another one (hearth_ui::run::wrap).
+    let mut c = hearth_ui::run::command(&full, true);
     c.env("HEARTH_INPUT", input);
     plasma_env(&mut c);
     c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());

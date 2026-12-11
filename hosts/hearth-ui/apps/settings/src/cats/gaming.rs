@@ -12,6 +12,7 @@ mod controller;
 mod discord;
 mod family;
 mod games;
+mod ghome;
 mod handheld;
 mod kwingames;
 mod landing;
@@ -58,7 +59,9 @@ macro_rules! pages {
 }
 
 pages! {
-    ("gaming", landing, Landing, landing),
+    ("gaming", ghome, Ghome, ghome),
+    // Hearth › Game Mode: the one Game Mode page (the chooser moved here from Gaming, Dec 9, 2026)
+    ("game-mode", landing, Landing, landing),
     ("savedgames", saves, Saves, saves),
     ("gameperf", perf, Perf, perf),
     ("steam", steam, Steam, steam),

@@ -155,7 +155,7 @@ SKIP_PARTS = ('os-bases/ubuntu', 'os-bases/cachyos', '/test/', '/tests/', 'hosts
 ALLOWED = {
     # CI's pictures: each run starts Mantel in a throwaway home made for that run (no one's settings to lose).
     '.github/scripts/layouts-run.sh',
-    '.github/scripts/mantel-rust-run.sh',
+    'archive/.github/scripts/mantel-rust-run.sh',
     '.github/scripts/hearth-apps-rust-shots.d/settings-layout.sh',
     '.github/scripts/hearth-apps-rust-shots.d/app-blocks-b.sh',     # CI pictures: a throwaway home's look
     # The recovery menu (reached from the boot menu): a booting file, left for the owner to change.

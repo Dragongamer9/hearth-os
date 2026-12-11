@@ -28,6 +28,10 @@ pub fn pid_file() -> PathBuf { data_root().join("mods").join("hearth-mods.pid") 
 /// What happened to nxm links taken from the inbox (shown by the page, then cleared).
 pub static NOTICES: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 
+/// Where a second start leaves its --page / --game for the window that's already open (the owner's Legion Go, Dec 9,
+/// 2026: `hearth-mods --page conversions` only raised the open window on the page it was on).
+pub fn open_request_file() -> PathBuf { data_root().join("mods").join("open-request.json") }
+
 /// Is a Hearth Mods window open (its pid file names a live hearth-mods)?
 pub fn window_open() -> bool {
     let Ok(t) = std::fs::read_to_string(pid_file()) else { return false };
@@ -381,6 +385,33 @@ pub fn route(name: &str, a: &Value) -> Result<Value, String> {
 }
 
 // ------------------------------------------------------------------ without a window
+
+/// Every command line `hearth-mods` takes, for `--help` (the owner's Tuxborn test, Dec 8, 2026: the help listed three
+/// options and "every command of Hearth Mods (…)"). The commands print JSON.
+pub fn help_text() -> String {
+    let mut t = String::from("Commands (each prints JSON):\n");
+    for (c, w) in [
+        ("--list", "the games"),
+        ("--mods <game>", "one game's mods"),
+        ("--install <game> <zip|folder> [--name N] [--target game] [--sub Folder] [--off]", "installs a mod on a game's own list"),
+        ("--enable | --disable | --remove <game> <mod>", "turns a mod on or off, or removes it"),
+        ("--move <game> <mod> <-1|1>", "moves a mod up or down"),
+        ("--deploy <game> <hardlink|copy|overlay>", "how the game's mods are put in place"),
+        ("--play-modded <game>", "starts a game with its mods"),
+        ("--nxm <nxm://…>", "a Nexus Mods \"Mod Manager Download\" link"),
+        ("--nexus-key <key>", "signs in to Nexus Mods"),
+        ("--downloads", "the download queue"),
+        ("--modlists", "the Wabbajack gallery"),
+        ("--wabbajack-engine", "downloads the Wabbajack engine"),
+        ("--remount", "puts the mods back in place (at sign-in)"),
+        ("--run-mo2 <instance>", "opens Mod Organizer 2 itself for an instance"),
+        ("--check-updates", "looks for newer versions of installed mods"),
+        ("--serve", "the worker without a window (Game Mode asks it)"),
+        ("--organizer <command…>", "the Hearth Mod Organizer:"),
+    ] { t.push_str(&format!("  {c}\n      {w}\n")); }
+    for (c, w) in organizer::COMMANDS { t.push_str(&format!("    --organizer {c}\n        {w}\n")); }
+    t
+}
 
 pub fn cli(args: &[String]) -> Option<i32> {
     let print = |v: &Value| println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());

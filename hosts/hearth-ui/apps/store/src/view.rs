@@ -445,6 +445,11 @@ pub fn view(a: &App) -> E<'_, Msg> {
         },
         _ => page_body(a),
     };
+    // Looking for updates and every update under way, on top of whatever page you're on (Update all stays here).
+    let body: E<Msg> = match w11::updating_strip(a).filter(|_| !matches!(a.page, Page::Work)) {
+        Some(strip) => column![container(strip).padding(look::pad(0.0, 0.0, z(16.0), 0.0)), body].into(),
+        None => body,
+    };
     let body: E<Msg> = if a.note.is_empty() || matches!(a.page, Page::App(_) | Page::Work | Page::Repair(_) | Page::Settings | Page::BuiltIn) {
         body
     } else {

@@ -9,13 +9,13 @@
 use crate::link;
 use moonlight_common::crypto::rustcrypto::RustCryptoBackend;
 use moonlight_common::high::std::MoonlightHost;
-use moonlight_common::http::client::std::StdClient;
 use moonlight_common::http::pair::{PairPin, PairingCryptoBackend};
 use moonlight_common::http::{ClientIdentifier, ClientSecret, ServerIdentifier, DEFAULT_HTTP_PORT};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub type Host = MoonlightHost<StdClient>;
+/// Through Hearth's own client (client.rs): it reads the streamer's answer to the end (the Dec 9 "empty answer").
+pub type Host = MoonlightHost<crate::client::HearthClient>;
 
 /// The folder for one PC's identity. The PC's Hearth Link id, kept to safe characters.
 pub fn dir_for(id: &str) -> PathBuf {
@@ -118,27 +118,50 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
     let (c, k) = crypto.generate_client_identity().map_err(|e| format!("Couldn't make this device's key: {e:?}"))?;
     let (d, pin_text) = random_pin();
     let pin = PairPin::new(d[0], d[1], d[2], d[3]).ok_or("Couldn't make a PIN")?;
+    // Your own PCs never show a PIN (the owner, Dec 5: "i dont want any pins for connections to my own PCs"): the PIN
+    // always goes over Hearth Link, never on screen. Only a family member's PC that won't take it over Hearth Link
+    // shows it, to type there (the owner, Dec 3: remote play to his dad's PC sat "waiting" forever).
+    let family = !id.starts_with("ts:") && link::relation_of(id).is_some_and(|r| r != "mine");
+    let target = match id.strip_prefix("ts:") {
+        // One of your own Tailscale PCs under its Tailscale name: its Hearth Link self (Hearth Link pairs your
+        // Tailscale devices by themselves within a minute, so a new one is waited for). An old Hearth Link here can't
+        // pair it at all: that's said at once, with the fix, instead of after 75 seconds.
+        Some(addr) => {
+            let answer = link::tailnet_now();
+            if link::too_old_for_tailscale(&answer) {
+                return Err(link::OLD_LINK.to_string());
+            }
+            answer.ok().and_then(|v| link::paired_id(&v, addr)).or_else(|| wait_for_hearth_link(addr))
+        }
+        None => Some(id.to_string()),
+    };
+    if target.is_none() {
+        let pc = id.trim_start_matches("ts:").split('.').next().unwrap_or("That PC");
+        return Err(format!("{pc} isn't paired in Hearth Link yet. On {pc}, update Hearth Store (Updates) and open it once: Hearth Link restarts with its update and pairs your Tailscale devices by itself. Then Try again."));
+    }
     // Sunshine takes the PIN only while our request waits there, so it goes over Hearth Link a moment after we ask.
-    // A PC Hearth Link isn't paired with (a "ts:" one, or one that won't take the PIN over Hearth Link) gets the PIN
-    // shown on screen instead, to type on it (the owner, Dec 3: remote play to his dad's PC sat "waiting" forever).
-    let (id2, me2) = (id.to_string(), me.to_string());
-    let sender = std::thread::spawn(move || {
+    let me2 = me.to_string();
+    let (sent_tx, sent_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
         let mut last = String::new();
-        if !id2.starts_with("ts:") {
+        if let Some(target) = target {
             for _ in 0..4 {
                 std::thread::sleep(Duration::from_millis(1500));
-                match link::send_pin(&id2, &pin_text, &me2) {
-                    Ok(()) => return Ok(()),
+                match link::send_pin(&target, &pin_text, &me2) {
+                    Ok(()) => { let _ = sent_tx.send(Ok(())); return; }
                     Err(e) => last = e,
                 }
             }
         }
-        on_pin(pin_text);
-        Err(if last.is_empty() { "the PIN was shown here to type on it".to_string() } else { last })
+        if family {
+            on_pin(pin_text);
+        }
+        let _ = sent_tx.send(Err(if last.is_empty() { "Hearth Link couldn't reach it".to_string() } else { last }));
     });
     // The pairing waits on the PC (for the PIN): at most PIN_WAIT, never forever.
     // (on its own connection, in its own thread, so it can be given up on)
     let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let at_name = at.0.clone();
     let me3 = me.to_string();
     std::thread::spawn(move || {
         let r = match Host::new(at.0, at.1, Some(unique_id())) {
@@ -150,19 +173,57 @@ fn pair(at: (String, u16), id: &str, dir: &Path, me: &str, on_pin: impl Fn(Strin
         };
         let _ = done_tx.send(r);
     });
-    let paired = done_rx.recv_timeout(PIN_WAIT).unwrap_or_else(|_| Err("timeout".into()));
-    let sent = sender.join().unwrap_or_else(|_| Err("stopped".into()));
+    let started = std::time::Instant::now();
+    let mut sent: Option<Result<(), String>> = None;
+    let paired = loop {
+        if let Ok(r) = done_rx.recv_timeout(Duration::from_millis(300)) {
+            break r;
+        }
+        if sent.is_none() {
+            sent = sent_rx.try_recv().ok();
+        }
+        // Your own PC that Hearth Link couldn't hand the PIN to: say so now (no PIN shown, nothing to wait for).
+        if let Some(Err(why)) = &sent {
+            if !family {
+                return Err(format!("That PC didn't take this device through Hearth Link ({why}). Check Hearth Link and Remote play are on there, then Try again."));
+            }
+        }
+        if started.elapsed() > PIN_WAIT {
+            break Err("timeout".into());
+        }
+    };
     let (c, k, s) = match paired {
         Ok(x) => x,
         Err(e) => {
             return Err(match (e.as_str(), sent) {
-                ("timeout", _) => "Nobody typed the PIN on that PC in time. Try again and type the 4 numbers there: Settings › Remote play › Type Moonlight's PIN".to_string(),
-                (_, Err(why)) => format!("That PC didn't take this device ({why})"),
-                (_, Ok(())) => format!("That PC didn't take this device ({e})"),
+                ("timeout", _) if family => "Nobody typed the PIN on that PC in time. Try again and type the 4 numbers there: Settings › Remote play › Type Moonlight's PIN".to_string(),
+                ("timeout", _) => "That PC didn't finish letting this device in. Check Remote play is on there, then Try again.".to_string(),
+                // Plain words, never Moonlight's raw code (the owner's Dec 5 "Other(NoRootNode)")
+                (_, Some(Err(why))) => format!("That PC didn't take this device through Hearth Link ({why}). Check Hearth Link and Remote play are on there, then Try again."),
+                _ => {
+                    crate::log(&format!("pairing failed: {e}"));
+                    let name = link::name_of(id);
+                    crate::pairing::failed(&e, &crate::pairing::pc_word(id, name.as_deref(), &at_name))
+                }
             })
         }
     };
     save_identity(dir, &c, &k, &s).map_err(|e| format!("Couldn't keep this device's pairing: {e}"))
+}
+
+/// Your own Tailscale PC's Hearth Link id, waiting up to 75 seconds for Hearth Link to pair it (it pairs your
+/// Tailscale devices by itself every minute).
+fn wait_for_hearth_link(addr: &str) -> Option<String> {
+    let started = std::time::Instant::now();
+    loop {
+        if let Some(id) = link::pair_now(addr).or_else(|| link::hearth_link_id_for(addr)) {
+            return Some(id);
+        }
+        if started.elapsed() > Duration::from_secs(75) {
+            return None;
+        }
+        std::thread::sleep(Duration::from_secs(8));
+    }
 }
 
 /// One of the games a PC's Sunshine offers (Desktop and Steam Big Picture are Sunshine's own two).

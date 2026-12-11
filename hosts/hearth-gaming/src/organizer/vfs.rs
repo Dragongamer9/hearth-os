@@ -611,13 +611,36 @@ pub fn run(inst: &Instance, ex: &Executable) -> Result<Value, String> {
     // A Steam game started with Proton needs the regular Steam running (Steam DRM), before the mods go on.
     #[cfg(target_os = "linux")]
     if planned.is_ok() && ex.windows() && app.is_some() { crate::launch::ensure_reachable_steam(&t)?; }
+    // Before the start (start.rs; the owner's Tuxborn test, Dec 8, 2026): drive letters for drives that aren't
+    // plugged in are set aside, Microsoft's shader compiler is put next to the game when the list needs it, and the
+    // game's size follows the screen when this instance was told to.
+    let mut before: Vec<String> = Vec::new();
+    if ex.windows() {
+        let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+        let (aside, back) = super::start::drive_links(&inst.wine_prefix(), &mounts);
+        for a in &aside { before.push(format!("Drive {a} isn't plugged in: left out of this start so the game doesn't wait on it.")); }
+        for b in &back { before.push(format!("Drive {b} is back: the game can use it again.")); }
+        if let Some(n) = super::start::ensure_shader_compiler(inst) { before.push(n); }
+        if let Some(n) = super::start::follow_screen(inst, super::start::screen()) { before.push(n); }
+    }
+    for n in &before { log(&format!("{t}: {n}")); }
+    let debug = ex.windows() && crate::launch::debug_log_wanted();
+    let began = std::time::SystemTime::now();
     // The deploy-mode switch (Mod Manager › the game folder): links instead of the layer when it says so.
     let a = deploy(inst, std::process::id(), !links_only(inst)).map_err(|e| { log(&format!("{t}: couldn't lay the mods over the game: {e}")); e })?;
     log(&format!("{t}: the mods are laid over the game ({})", a.mode));
     let game_dir = inst.game_dir.clone().unwrap_or_else(|| a.target.clone());
-    let mut result = json!({"ok": true, "title": ex.title, "mode": a.mode, "notes": a.notes});
+    let mut notes = a.notes.clone();
+    notes.extend(before);
+    let mut result = json!({"ok": true, "title": ex.title, "mode": a.mode, "notes": notes});
+    let mut left_behind = false;
     let started = match planned {
-        Ok((cmd, args, env, cwd)) => crate::launch::run_logged(&format!("{t}: {}", ex.title), &cmd, &args, &env, &cwd, Some(&game_dir)),
+        Ok((cmd, args, env, cwd)) => {
+            let r = crate::launch::run_watched(&format!("{t}: {}", ex.title), &cmd, &args, &env, &cwd, Some(&game_dir), true);
+            // the debug log was for this start only
+            if debug { let _ = crate::launch::set_debug_log(false); }
+            r.map(|(code, stopped)| { left_behind = stopped; code })
+        }
         Err(_) => {
             let app = app.unwrap_or(0);
             log(&format!("{t}: starting it through Steam (steam -applaunch {app}): without a Proton launcher, Steam starts the game's own program"));
@@ -633,11 +656,52 @@ pub fn run(inst: &Instance, ex: &Executable) -> Result<Value, String> {
         Ok(code) => result["exit"] = json!(code),
         Err(e) => { result["ok"] = json!(false); result["error"] = json!(e); }
     }
+    // A crash: the script extender's crash log from this run, or Wine's helpers had to be stopped after the game went.
+    let crash = super::start::crash_log(inst, began);
+    if crash.is_some() || left_behind {
+        result["crashed"] = json!(true);
+        result["crashLog"] = json!(crash);
+        let words = match &crash {
+            Some(p) => format!("{} stopped unexpectedly. The mods were taken off the game. Crash log: {}", inst.rec.title, p.display()),
+            None => format!("{} ended without closing properly. What it left running was stopped and the mods were taken off the game.", inst.rec.title),
+        };
+        log(&format!("{t}: {words}"));
+        tell(&inst.rec.title, &words);
+    }
     match undeploy(inst, true) {
         Ok(u) => { log(&format!("{t}: the mods are taken away again")); result["undeploy"] = u }
         Err(e) => { log(&format!("{t}: couldn't take the mods away: {e}")); result["undeploy"] = json!({"undeployed": false, "error": e}); }
     }
     Ok(result)
+}
+
+/// A desktop notification, when there's a desktop to show one (the library's Play has no window of its own).
+fn tell(title: &str, words: &str) {
+    if !has("notify-send") { return; }
+    let _ = std::process::Command::new("notify-send").args(["-a", "Mod Manager", "-i", "hearth-mods", title, words]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+}
+
+/// `hearth-mods --organizer <instance> stop`: asks the running game to close (as closing its window would), so the
+/// organizer that started it takes the mods off. Force only after it hasn't gone in `patience`.
+pub fn stop(inst: &Instance, patience: std::time::Duration) -> Result<Value, String> {
+    let a = read_active(inst).filter(running).ok_or("The game isn't running through the organizer.")?;
+    let dir = inst.game_dir.clone().unwrap_or_else(|| a.target.clone());
+    let games = crate::launch::game_programs_in(&dir);
+    if games.is_empty() { return Ok(json!({"ok": true, "stopped": 0, "note": "The game's own program isn't running any more; the organizer is tidying up."})); }
+    #[cfg(target_os = "linux")]
+    for p in &games {
+        // SAFETY: a plain signal to the game's own processes; no memory is touched.
+        unsafe { libc::kill(*p as i32, libc::SIGTERM); }
+    }
+    let t = std::time::Instant::now();
+    while !crate::launch::game_programs_in(&dir).is_empty() && t.elapsed() < patience { std::thread::sleep(std::time::Duration::from_millis(500)); }
+    let left = crate::launch::game_programs_in(&dir);
+    #[cfg(target_os = "linux")]
+    for p in &left {
+        // SAFETY: as above.
+        unsafe { libc::kill(*p as i32, libc::SIGKILL); }
+    }
+    Ok(json!({"ok": true, "stopped": games.len(), "forced": !left.is_empty(), "note": "The organizer takes the mods off the game once it has gone (up to half a minute)."}))
 }
 
 /// At sign-in (hearth-mods --remount) and before a run: a view left by a crash or by hand is taken away.

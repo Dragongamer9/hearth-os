@@ -1,5 +1,7 @@
 # Firehold on Plasma (a test): mockups 1–6 built on KDE Plasma and KWin
 
+**Retired Dec 5, 2026 (the owner: "yes"): Firehold and KDE Plasma are retired desktops (Mantel on labwc and Mantel in Rust are the only two), so its 23 open parts are not to be built. Its pictures stay in docs/mockups/firehold (checklist docs/mockups/checklists/firehold.md, for 2.0).**
+
 Mockups: firehold/1-couch-home.png, firehold/2-desk.png, firehold/3-in-game.png, firehold/4-switcher.png, firehold/5-library.png, firehold/6-settings-couch-desk.png
 Release: next
 

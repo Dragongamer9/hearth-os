@@ -75,7 +75,13 @@ fn sidebar<'a>(a: &'a App) -> E<'a, Msg> {
         nav_item(G::Gear, "Settings", cur == 2, gap(1.0, 1.0), Msg::Go(Page::Settings)),
     ]
     .spacing(4.0);
-    let acct = if a.ts.on { format!("{} · Tailscale", if a.ts.account.is_empty() { "Signed in" } else { &a.ts.account }) } else { "Tailscale is off here".into() };
+    // What links your PCs here: Hearth Link (and Tailscale as well when it's on; it isn't needed).
+    let acct = match (crate::link_on(a), a.ts.on) {
+        (true, true) => format!("Hearth Link · Tailscale too ({})", if a.ts.account.is_empty() { "signed in" } else { &a.ts.account }),
+        (true, false) => "Hearth Link is on".to_string(),
+        (false, true) => "Hearth Link isn't running here · Tailscale is on".to_string(),
+        (false, false) => "Hearth Link isn't running here".to_string(),
+    };
     let mut foot = Column::new().spacing(6.0).push(one(t6(acct, 14.0, SOFT2)));
     if let Some(d) = a.picked() {
         let p = a.power(d);
@@ -153,8 +159,8 @@ pub fn view(a: &App) -> E<'_, Msg> {
 
 fn pcs(a: &App) -> E<'_, Msg> {
     let away = a.picked().map(|d| !d.lan).unwrap_or(true);
-    let head = row![h1("My PCs"), fill(), chip(&format!("Tailscale {} · {}", if a.ts.on { "on" } else { "off" }, if away { "away from home" } else { "at home" }), if a.ts.on { Ch::Ok } else { Ch::Warn }, Some(if a.ts.on { OK } else { WARN }), 14.0)].align_y(iced::Center);
-    let mut col = Column::new().push(head).push(sub("Your Hearth PCs on your Tailscale account, paired by themselves (Hearth Link). No PIN, no router settings: the same at home or away."));
+    let head = row![h1("My PCs"), fill(), chip(&format!("Hearth Link {} · {}", if crate::link_on(a) { "on" } else { "off" }, if away { "away from home" } else { "at home" }), if crate::link_on(a) { Ch::Ok } else { Ch::Warn }, Some(if crate::link_on(a) { OK } else { WARN }), 14.0)].align_y(iced::Center);
+    let mut col = Column::new().push(head).push(sub("Your Hearth PCs, linked by Hearth Link. No PIN, no Tailscale, no router settings: the same at home or away."));
     if let Some(n) = note(a) {
         col = col.push(n).push(gap(1.0, 16.0));
     }
@@ -164,7 +170,7 @@ fn pcs(a: &App) -> E<'_, Msg> {
         _ => {}
     }
     let Some(d) = a.picked() else {
-        return frame(a, true, page_pad(col.push(t("None of your PCs is on Tailscale yet. Turn on Settings › Remote play › Use this PC from anywhere on one.", 16.0, MUT))), vec![], vec![lbrb()]);
+        return frame(a, true, page_pad(col.push(t("None of your PCs is paired with this device yet. Pair one in Settings › Your devices, then turn on Settings › Remote play › Use this PC from anywhere on it.", 16.0, MUT))), vec![], vec![lbrb()]);
     };
     let p = a.power(d);
     let r = a.remote.get(&d.id);
@@ -238,9 +244,53 @@ fn pcs(a: &App) -> E<'_, Msg> {
     .padding(24.0)
     .width(Length::Fixed(560.0))
     .style(bx(CARD, 16.0, None));
-    let body = row![column![card, sec("Your other PCs", 22.0), others].width(Length::Fill), gap(26.0, 1.0), right_now];
+    let mut left = column![card, sec("Your other PCs", 22.0), others].width(Length::Fill);
+    if let Some(tv) = tv_section(a, 14.0) {
+        let kinds: Vec<&str> = a.tvs().iter().map(|d| d.kind.as_str()).collect();
+        left = left.push(sec(crate::screens_title(&kinds), 22.0)).push(tv);
+    }
+    let body = row![left, gap(26.0, 1.0), right_now];
     col = col.push(body);
     frame(a, true, page_pad(col), vec![hint(&["A"], "Play", 16.0), hint(&["X"], "Desktop", 16.0), hint(&["Y"], "Games", 16.0), hint(&["☰"], "Settings", 16.0)], vec![lbrb()])
+}
+
+/// "Your TV" on My PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): each of your Hearth TVs and Hearth Truck, with a button to play
+/// the picked PC on it and one for this device. A TV that's off says how to bring it in (no button that can't work).
+/// `size` is the buttons' text size (the Game Mode pages use bigger).
+pub fn tv_section<'a>(a: &'a App, size: f32) -> Option<E<'a, Msg>> {
+    let tvs = a.tvs();
+    if tvs.is_empty() {
+        return None;
+    }
+    let plays = a.tv_plays();
+    let base = a.tv_focus_base();
+    let mut col = Column::new().spacing(8.0);
+    for tv in tvs {
+        let truck = tv.kind == "truck";
+        let (line, end): (String, E<'a, Msg>) = if tv.online {
+            let mut r = Row::new().spacing(10.0).align_y(iced::Center);
+            let mine: Vec<(usize, &crate::TvPlay)> = plays.iter().enumerate().filter(|(_, p)| p.tv == tv.id).collect();
+            for (j, p) in &mine {
+                let label = if p.pc == a.me_id { "Play this PC".to_string() } else { format!("Play {}", p.pc_name) };
+                r = r.push(btn(&label, Some(G::Play), B::Normal, false, size, a.ring && a.focus == base + j, Some(Msg::ToTv((*p).clone()))));
+            }
+            let line = if mine.is_empty() {
+                "Pick one of your PCs that's on, or turn on Settings › This PC › Let my devices play on this PC".to_string()
+            } else if truck {
+                "Hearth Truck · plays your PCs with Hearth Stream (touch or a controller)".to_string()
+            } else {
+                "Hearth TV · plays your PCs with Hearth Stream (the remote or a controller)".to_string()
+            };
+            (line, r.into())
+        } else if truck {
+            ("Start the truck (or wake its screen) and open Hearth Truck to play your PCs on it".to_string(), power_chip(Power::Off, 13.0))
+        } else {
+            ("Turn the TV on and open Hearth TV to play your PCs on it".to_string(), power_chip(Power::Off, 13.0))
+        };
+        let icon = if truck { G::Truck } else { G::Desktop };
+        col = col.push(srow(Some(ri(icon, 40.0)), &tv.name, Some(t(line, 14.0, MUT).into()), Some(end), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false));
+    }
+    Some(col.into())
 }
 
 /// A game's tile: its art on top, its name and store under it, on a card (rung when picked).
@@ -362,7 +412,13 @@ fn heading<'a>(title: String, line: String) -> E<'a, Msg> {
 
 fn connecting(a: &App) -> E<'_, Msg> {
     let Some(c) = &a.conn else { return pcs(a) };
-    let path = if c.lan { "At home · on your home network, straight to the PC" } else { "Away from home · over Tailscale, straight to the PC" };
+    // How it really goes (asked now, never assumed): Hearth Link's own connection, or straight to the PC's address.
+    let path = match (prp::stream::tunneled(), c.lan) {
+        (true, true) => "At home · through Hearth Link",
+        (true, false) => "Away from home · through Hearth Link, no Tailscale needed",
+        (false, true) => "At home · on your home network, straight to the PC",
+        (false, false) => "Away from home · over Tailscale, straight to the PC",
+    };
     let found_line = match c.found {
         Some((lan, ms)) => if lan { format!("On your home network, {ms} ms") } else { format!("Direct connection, {ms} ms (not through a relay)") },
         None if c.waking => "Waking it first (about 15 seconds)".into(),
@@ -380,7 +436,7 @@ fn connecting(a: &App) -> E<'_, Msg> {
         match &c.pin {
             // Hearth Link couldn't hand the PIN over (a PC it isn't paired with yet): type it there, once.
             Some(pin) => step(2, 1, format!("Type {pin} on {}", c.pc), format!("On {}: Settings › Remote play › Type Moonlight's PIN. Once, then never again", c.pc), None, None),
-            None => step(2, if c.paired.is_some() { 0 } else if c.found.is_some() { 1 } else { 2 }, "Your own device: no PIN".into(), "Hearth Link knows it's yours (same Tailscale account) and paired the stream by itself".into(), None, None),
+            None => step(2, if c.paired.is_some() { 0 } else if c.found.is_some() { 1 } else { 2 }, "Your own device: no PIN".into(), "Hearth Link knows it's yours and paired the stream by itself".into(), None, None),
         },
         step(3, starting, "Starting the game".into(), if c.game == "Desktop" { "Opening the PC's desktop".into() } else { format!("Steam is opening {} on the PC", c.game) }, None, if starting == 1 { Some(progress(c.starting)) } else { None }),
         step(4, if c.picture.is_some() { 0 } else { 2 }, "Picture on".into(), pic, None, None),
@@ -456,7 +512,7 @@ fn stream_view(a: &App) -> E<'_, Msg> {
             line("Bitrate", format!("{} of {} Mbps", s.kbps / 1000, total)),
             line("Dropped frames", format!("{:.1} %", s.dropped as f32 * 100.0 / (fps_now as f32 * 60.0).max(1.0))),
             line("Decoding", if s.gpu { "Graphics card".to_string() } else { "Processor".to_string() }),
-            line("Path", format!("{} (Tailscale)", s.path())),
+            line("Path", format!("{} ({})", s.path(), if prp::stream::tunneled() { "Hearth Link" } else { "Tailscale" })),
         ]
         .spacing(10.0)
         .width(Length::Fixed(300.0));
@@ -555,13 +611,16 @@ fn settings(a: &App) -> E<'_, Msg> {
 
 fn trouble(a: &App) -> E<'_, Msg> {
     let Some((name, checks, id)) = &a.trouble else { return pcs(a) };
-    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t("Hearth checked each step. One needs you; the rest are fine.", 16.0, MUT)).push(gap(1.0, 12.0));
+    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
     let mut first = true;
     for (i, c) in checks.iter().enumerate() {
         let needs = c.state == 1;
         let end: Option<E<'_, Msg>> = if needs && first && c.title.starts_with("It's asleep") {
             first = false;
             Some(btn("Try waking it", None, B::Normal, false, 15.0, a.ring && a.focus == 0, Some(Msg::Wake(id.clone()))))
+        } else if needs && first && c.line.contains("update Hearth Store") {
+            first = false;
+            Some(btn("Open Hearth Store", None, B::Normal, false, 15.0, a.ring && a.focus == 0, Some(Msg::OpenStore)))
         } else {
             None
         };

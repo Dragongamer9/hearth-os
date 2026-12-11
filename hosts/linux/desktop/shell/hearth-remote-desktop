@@ -42,6 +42,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import ssl
@@ -73,6 +74,11 @@ ROOT_HELPER = os.environ.get('HEARTH_HOME_SERVER_ROOT', '/usr/libexec/nimbus/hea
 FW_MARK = os.environ.get('HEARTH_REMOTE_FW_MARK', '/run/hearth/remote-desktop-fw')
 AWAKE_UNIT = 'hearth-remote-desktop-awake'
 DROPIN_NAME = 'hearth-remote-desktop.conf'
+# Sunshine's start rule, its prep command and the stay-awake job call this, never this copy's own path: a Store copy
+# of Mantel lives in a folder named for its version, and the Store removes older ones, so a rule naming 1.18.8's
+# folder left Sunshine unable to start after two Mantel updates (the owner's laptop, Dec 7, log AW43-ANUP-G8).
+BUILTIN_DIR = '/usr/share/nimbus/desktop/shell'
+LAUNCHER = os.path.join(DATA_HOME, 'hearth', 'bin', 'hearth-remote-desktop')
 UNITS = ('app-dev.lizardbyte.app.Sunshine.service', 'sunshine.service')
 SUNSHINE_PORT = 47989
 DEFAULTS = {'on': False, 'reach': 'tailscale', 'keepAwake': True, 'screenOff': False}
@@ -294,9 +300,36 @@ def gpu():
     return ''
 
 
+def launcher_text():
+    """A small script in your home folder that starts the hearth-remote-desktop in use now: the Hearth Store's Mantel
+    copy when there's one that may be used (hearth-part, as Mantel itself starts), else the one built into Hearth OS."""
+    return ('#!/bin/sh\n'
+            '# Hearth: starts the hearth-remote-desktop in use now (the Hearth Store\'s Mantel copy, or the one built into\n'
+            '# Hearth OS). Sunshine\'s start rule and prep command call this, so a Mantel update can\'t leave them pointing\n'
+            '# at a copy that was removed. Made by hearth-remote-desktop; made again whenever it differs.\n'
+            'd=%s\n'
+            'if [ -x /usr/libexec/hearth/hearth-part ]; then\n'
+            '  p=$(/usr/libexec/hearth/hearth-part path mantel "$d" 2>/dev/null) && [ -f "$p/hearth-remote-desktop" ] && d="$p"\n'
+            'fi\n'
+            '[ -f "$d/hearth-remote-desktop" ] || d=%s\n'
+            'exec /usr/bin/python3 "$d/hearth-remote-desktop" "$@"\n') % (BUILTIN_DIR, shlex.quote(HERE))
+
+
+def ensure_launcher():
+    """The launcher, written (atomically) only when it's missing or different. Returns its path."""
+    want = launcher_text()
+    try:
+        with open(LAUNCHER) as f:
+            same = f.read() == want
+    except OSError:
+        same = False
+    if not same or not os.access(LAUNCHER, os.X_OK):
+        sio.write_text(LAUNCHER, want, mode=0o755)
+    return LAUNCHER
+
+
 def prep_entry():
-    py = '/usr/bin/python3'
-    return {'do': '%s %s session start' % (py, SELF), 'undo': '%s %s session end' % (py, SELF)}
+    return {'do': '%s session start' % LAUNCHER, 'undo': '%s session end' % LAUNCHER}
 
 
 def prep_list(raw):
@@ -322,6 +355,7 @@ def tuned(text, kind):
         want['encoder'] = 'vaapi'
     cur = prep_list(conf_get(text, 'global_prep_cmd'))
     if cur is not None:
+        ensure_launcher()
         want['global_prep_cmd'] = json.dumps([e for e in cur if not ours(e)] + [prep_entry()])
     return want
 
@@ -565,7 +599,7 @@ def session(what):
                                            'hdr': e.get('SUNSHINE_CLIENT_HDR') == 'true', 'at': int(now())})
             if load().get('keepAwake') and run(['systemctl', '--user', 'is-active', '--quiet', AWAKE_UNIT + '.service'], 5)[0] != 0:
                 run(['systemd-run', '--user', '--unit=' + AWAKE_UNIT, '--collect', '--property=RuntimeMaxSec=86400',
-                     '/usr/bin/python3', SELF, 'awake'], 10)
+                     ensure_launcher(), 'awake'], 10)
             if load().get('screenOff') and not fam:
                 screens_dark(True)
             if which('notify-send') and not fam:
@@ -798,7 +832,7 @@ def dropin_text():
     return ('# Hearth: Use this PC from anywhere (Settings > Remote play) or Family and friends (Settings > Gaming).\n'
             '# Sunshine starts only once Hearth\'s rule is loaded (Tailscale only, or this PC only; hearth-remote-desktop\n'
             '# gate waits up to 30 s for it). Both off: this file goes.\n'
-            '[Service]\nExecStartPre=/usr/bin/python3 %s gate\n' % SELF)
+            '[Service]\nExecStartPre=%s gate\n' % LAUNCHER)
 
 
 def wants_link(unit):
@@ -845,6 +879,7 @@ def turn_on(cfg=None):
     st = state()
     if cfg['reach'] == 'tailscale':
         root(['remote-fw', 'tailscale', str(port)])
+        ensure_launcher()
         sio.write_text(dropin_path(unit), dropin_text())
     else:
         if fw_state() == 'tailscale-only' or os.path.exists(dropin_path(unit)):
@@ -959,6 +994,7 @@ def family_cmd(a):
         st = state()
         # The rule first: if Sunshine can't be kept to this PC, nothing else changes.
         root(['remote-fw', 'local', str(port)])
+        ensure_launcher()
         sio.write_text(dropin_path(unit), dropin_text())
         was_active = unit_active(unit)
         st['unit'] = unit
@@ -1100,8 +1136,46 @@ def quick():
     return {'on': True, 'streaming': bool(ls.get('connected')), 'who': sess.get('who') or '', 'since': ls.get('since') or 0}
 
 
+def repair():
+    """Sunshine's start rule and prep command made by an older Hearth named that copy's own folder; once that copy is
+    gone (a Store update removed it) Sunshine can't start. Each run puts them on the launcher (only Hearth's own lines
+    change; your settings and your own prep commands stay), and if Use this PC from anywhere is on and Sunshine had
+    stopped because of it, starts it again. Never raises."""
+    fixed = []
+    try:
+        for unit in UNITS:
+            p = dropin_path(unit)
+            if os.path.exists(p) and read_text(p) != dropin_text():
+                ensure_launcher()
+                sio.write_text(p, dropin_text())
+                fixed.append(unit)
+        if os.path.exists(SUN_CONF):
+            cur = prep_list(conf_get(read_text(SUN_CONF), 'global_prep_cmd'))
+            if cur and any(ours(e) and e != prep_entry() for e in cur):
+                ensure_launcher()
+
+                def change(text):
+                    lst = prep_list(conf_get(text, 'global_prep_cmd'))
+                    if not lst:
+                        return text
+                    return conf_set(text, 'global_prep_cmd', json.dumps([prep_entry() if ours(e) else e for e in lst]))
+                sio.update_text(SUN_CONF, change)
+        if fixed:
+            run(['systemctl', '--user', 'daemon-reload'], 30)
+            unit = sunshine_unit()
+            if unit in fixed and load()['on'] and not unit_active(unit):
+                run(['systemctl', '--user', 'reset-failed', unit], 10)
+                run(['systemctl', '--user', 'start', unit], 30)
+            sio.log_event('hearth-remote-desktop: Sunshine\'s start rule pointed at a Mantel copy that was removed; fixed')
+    except Exception:  # noqa: BLE001 - a repair never stops the command it runs before
+        pass
+    return fixed
+
+
 def main(argv):
     a = argv[1:]
+    if a and a[0] not in ('gate', 'session', 'awake', 'quick'):
+        repair()
     try:
         if a == ['status']:
             res = status()

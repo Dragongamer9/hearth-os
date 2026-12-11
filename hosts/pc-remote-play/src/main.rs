@@ -77,6 +77,55 @@ pub struct Conn {
     pub since: Instant,
 }
 
+/// One button of My PCs' "Your TV": play this PC on that TV.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TvPlay {
+    pub tv: String,
+    pub tv_name: String,
+    pub pc: String,
+    pub pc_name: String,
+}
+
+/// The PCs My PCs lists (not phones, tablets, TVs, the truck or watches; not a friend's).
+pub fn pcs_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "truck" | "watch")).filter(|d| d.relation != "friend").collect();
+    l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
+    l
+}
+
+/// Your screens that play your PCs (Hearth TV, kind "tv"; Hearth Truck, kind "truck"): your own Hearth Link devices
+/// only (not a Tailscale-only one, not a family member's), the ones that are on first, then by name.
+pub fn screens_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| matches!(d.kind.as_str(), "tv" | "truck") && d.relation == "mine" && !d.id.starts_with("ts:")).collect();
+    l.sort_by_key(|d| (!d.online, d.kind != "tv", d.name.to_lowercase()));
+    l
+}
+
+/// The heading over My PCs' screens: "Your TV", "Your truck" or "Your TV and truck".
+pub fn screens_title(kinds: &[&str]) -> &'static str {
+    match (kinds.contains(&"tv"), kinds.contains(&"truck")) {
+        (true, true) => "Your TV and truck",
+        (false, true) => "Your truck",
+        _ => "Your TV",
+    }
+}
+
+/// My PCs' TV buttons: for each TV that's on, the picked PC (when it's on and your own; a family member's PC isn't
+/// sent to your TV) and this device (when it lets your devices play on it).
+pub fn tv_plays_of(tvs: &[&Device], picked: Option<&Device>, me_id: &str, me: &str, this_on: bool) -> Vec<TvPlay> {
+    let mut out = Vec::new();
+    let picked = picked.filter(|d| d.online && d.relation == "mine" && !d.id.starts_with("ts:"));
+    for tv in tvs.iter().filter(|t| t.online) {
+        if let Some(d) = picked {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: d.id.clone(), pc_name: d.name.clone() });
+        }
+        if !me_id.is_empty() && this_on {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: me_id.to_string(), pc_name: if me.is_empty() { "This PC".into() } else { me.to_string() } });
+        }
+    }
+    out
+}
+
 /// One step of "Can't reach" (board 6): its title, what was found, and whether it's fine, needs you, or wasn't checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Check {
@@ -99,6 +148,8 @@ pub struct App {
     pub page: Page,
     pub prefs: prefs::Prefs,
     pub me: String,
+    /// This device's Hearth Link id (Play this PC on your TV).
+    pub me_id: String,
     pub ts: Ts,
     pub net: Net,
     pub devices: Load<Vec<Device>>,
@@ -175,7 +226,12 @@ pub enum Msg {
     Play(What, bool),
     PlayLast,
     Wake(String),
+    /// Hearth Store's Updates page (an old Hearth Link: its update is there).
+    OpenStore,
     Woke(String, Result<(), String>),
+    /// Your TV plays a PC (docs/HEARTH-STREAM.md, "Playing on the TV"): the TV, then the PC.
+    ToTv(TvPlay),
+    ToTvSent(TvPlay, Result<(), String>),
     Cancel,
     End,
     Tick,
@@ -380,6 +436,7 @@ impl App {
             page,
             prefs: prefs::load(),
             me: String::new(),
+            me_id: String::new(),
             ts: Ts::default(),
             net: Net::default(),
             devices: Load::Loading,
@@ -433,9 +490,25 @@ impl App {
     /// Your PCs: yours first (on before sleeping before offline), then family members' that let you play.
     pub fn pcs(&self) -> Vec<&Device> {
         let Load::Ready(v) = &self.devices else { return Vec::new() };
-        let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "watch")).filter(|d| d.relation != "friend").collect();
-        l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
-        l
+        pcs_of(v)
+    }
+
+    /// Your Hearth TVs and Hearth Truck (Hearth Link devices that said they're a TV or the truck's head unit), on
+    /// first: each plays your PCs with its own Hearth Stream player.
+    pub fn tvs(&self) -> Vec<&Device> {
+        let Load::Ready(v) = &self.devices else { return Vec::new() };
+        screens_of(v)
+    }
+
+    /// The TV buttons on My PCs, in the order the controller reaches them: for each TV that's on, the picked PC (when
+    /// it's on and your own) and this device (when it lets your devices play on it).
+    pub fn tv_plays(&self) -> Vec<TvPlay> {
+        tv_plays_of(&self.tvs(), self.picked(), &self.me_id, &self.me, self.this_pc.on)
+    }
+
+    /// Where the TV buttons start in My PCs' focus order (after Play, Desktop, Big Picture and your other PCs).
+    pub fn tv_focus_base(&self) -> usize {
+        3 + self.pcs().len().saturating_sub(1)
     }
 
     pub fn picked(&self) -> Option<&Device> {
@@ -666,12 +739,53 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
     Task::none()
 }
 
+/// The Hearth Link step, when that's what stopped it (an old Hearth Link here, or the PC not paired in it).
+pub fn link_check(note: Option<&str>, name: &str) -> Option<Check> {
+    let n = note?;
+    if n == link::OLD_LINK {
+        Some(Check { title: "Hearth Link on this device is up to date".into(), line: "Older version: update Hearth Store and open it once".into(), state: 1 })
+    } else if n.contains("isn't paired in Hearth Link") {
+        Some(Check { title: format!("{name} is paired in Hearth Link"), line: format!("Not yet: update Hearth Store on {name} and open it once"), state: 1 })
+    } else {
+        None
+    }
+}
+
+/// The line under "Can't reach …": what the checks found, never "one needs you" over all green ones.
+pub fn trouble_line(checks: &[Check]) -> String {
+    match checks.iter().filter(|c| c.state == 1).count() {
+        0 => "Hearth checked each step and they all look fine. Check again, or send logs so it can be looked at.".into(),
+        1 => "Hearth checked each step. One needs you; the rest are fine.".into(),
+        n => format!("Hearth checked each step. {n} need you."),
+    }
+}
+
+/// Hearth Link answered on this device (it's what links your PCs; Tailscale isn't needed).
+pub(crate) fn link_on(a: &App) -> bool {
+    !a.me.is_empty()
+}
+
+/// The first two checks of board 6: how this device reaches that PC. One of your Hearth Link devices: Hearth Link
+/// here, and that PC paired with it (Tailscale isn't needed and isn't asked about: the owner, Dec 5, 2026, "we have
+/// had nothing but problems with Tailscale"). A PC that's only on your Tailscale: Tailscale here, and that PC on it.
+fn reach_checks(link_on: bool, ts_on: bool, ts_account: &str, d: &Device, now: u64) -> Vec<Check> {
+    let seen = if d.online { "On now".to_string() } else if d.last_seen > 0 { format!("Seen {}", prp::ago(d.last_seen, now)) } else { "Not seen yet".into() };
+    let seen_state = if d.last_seen > 0 || d.online { 0 } else { 1 };
+    if d.id.starts_with("ts:") {
+        return vec![
+            Check { title: "Tailscale on here".into(), line: if ts_on { if ts_account.is_empty() { "Signed in".into() } else { format!("Signed in as {ts_account}") } } else { "Off: turn on Tailscale on this device".into() }, state: if ts_on { 0 } else { 1 } },
+            Check { title: format!("{} is on Tailscale", d.name), line: seen, state: seen_state },
+        ];
+    }
+    vec![
+        Check { title: "Hearth Link on here".into(), line: if link_on { "Running".into() } else { "Not running: sign out and in again, or open Hearth Store › Updates".into() }, state: if link_on { 0 } else { 1 } },
+        Check { title: format!("{} is paired with this device", d.name), line: seen, state: seen_state },
+    ]
+}
+
 /// Board 6: each step checked, the one that needs you with its fix.
 fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
-    let mut l = Vec::new();
-    l.push(Check { title: "Tailscale on here".into(), line: if a.ts.on { if a.ts.account.is_empty() { "Signed in".into() } else { format!("Signed in as {}", a.ts.account) } } else { "Off: turn on Tailscale on this device".into() }, state: if a.ts.on { 0 } else { 1 } });
-    let seen = if d.online { "On now".to_string() } else if d.last_seen > 0 { format!("Seen {}", prp::ago(d.last_seen, prp::now())) } else { "Not seen yet".into() };
-    l.push(Check { title: format!("{} is on Tailscale", d.name), line: seen, state: if d.last_seen > 0 || d.online { 0 } else { 1 } });
+    let mut l = reach_checks(link_on(a), a.ts.on, &a.ts.account, d, prp::now());
     if !d.online {
         let line = if d.can_wake {
             "Hearth can try waking it: a device at that house that's awake passes it on.".to_string()
@@ -688,6 +802,10 @@ fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
         Some(_) => Check { title: "Let my devices play on this PC".into(), line: format!("Off: turn it on in Settings › Remote play on {}", d.name), state: 1 },
         None => Check { title: "Let my devices play on this PC".into(), line: "Checked once it's awake".into(), state: 2 },
     });
+    // The step that failed is always on the list (the owner, Dec 5: four green ticks and "one needs you").
+    if let Some(c) = link_check(a.note.as_deref(), &d.name) {
+        l.push(c);
+    }
     a.trouble = Some((d.name.clone(), l, d.id.clone()));
     a.page = Page::Trouble;
     a.focus = 0;
@@ -958,7 +1076,7 @@ fn cols(a: &App) -> usize {
 /// How many things the page can focus.
 fn focusable(a: &App) -> usize {
     match a.page {
-        Page::Pcs => 3 + a.pcs().len().saturating_sub(1),
+        Page::Pcs => a.tv_focus_base() + a.tv_plays().len(),
         Page::Games => a.shown_games().len().max(1),
         Page::Settings => 13,
         Page::Trouble => 3,
@@ -986,6 +1104,9 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
     match (a.page, b) {
         (Page::Pcs, 0) => {
             let others: Vec<String> = a.pcs().iter().skip(1).map(|d| d.id.clone()).collect();
+            if let Some(p) = a.focus.checked_sub(a.tv_focus_base()).and_then(|j| a.tv_plays().get(j).cloned()) {
+                return update(a, Msg::ToTv(p));
+            }
             match a.focus {
                 0 => update(a, Msg::PlayLast),
                 1 => update(a, Msg::Play(What::Desktop, false)),
@@ -1015,9 +1136,17 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
         (Page::Games, 2) => update(a, Msg::SearchToggle),
         (Page::Settings, 0 | 1) => settings_act(a, a.focus),
         (Page::Trouble, 0) => match a.focus {
+            // The first step that needs you: its own button (wake it, or open Hearth Store), else Check again.
             0 => {
-                let id = a.trouble.as_ref().map(|t| t.2.clone()).unwrap_or_default();
-                update(a, Msg::Wake(id))
+                let needs = a.trouble.as_ref().and_then(|t| t.1.iter().find(|c| c.state == 1).map(|c| (c.title.clone(), c.line.clone())));
+                match needs {
+                    Some((title, _)) if title.starts_with("It's asleep") => {
+                        let id = a.trouble.as_ref().map(|t| t.2.clone()).unwrap_or_default();
+                        update(a, Msg::Wake(id))
+                    }
+                    Some((_, line)) if line.contains("update Hearth Store") => update(a, Msg::OpenStore),
+                    _ => update(a, Msg::CheckAgain),
+                }
             }
             1 => update(a, Msg::CheckAgain),
             _ => update(a, Msg::SendLogs),
@@ -1120,6 +1249,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match st {
                 Ok(s) => {
                     a.me = s.me.clone();
+                    a.me_id = s.me_id.clone();
                     a.devices = Load::Ready(link::merge_tailscale(s.devices, &a.ts.peers, &s.me));
                     if a.pick.is_empty() {
                         a.pick = a.picked().map(|d| d.id.clone()).unwrap_or_default();
@@ -1210,6 +1340,20 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Wake(id) => {
             a.note = Some("Waking it…".into());
             work(move || (id.clone(), link::wake(&id)), |(i, r)| Msg::Woke(i, r))
+        }
+        Msg::ToTv(p) => {
+            a.note = Some(format!("Asking {} to play {}…", p.tv_name, p.pc_name));
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
+            work(move || { let r = link::play_on_tv(&p.tv, &p.tv_name, &p.pc, truck); (p, r) }, |(p, r)| Msg::ToTvSent(p, r))
+        }
+        Msg::ToTvSent(p, r) => {
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
+            a.note = Some(match r {
+                Ok(()) if truck => format!("{} is starting {}: play it with touch or a controller on the truck's screen", p.tv_name, p.pc_name),
+                Ok(()) => format!("{} is starting {}: pick up the TV's remote or a controller there", p.tv_name, p.pc_name),
+                Err(e) => e,
+            });
+            Task::none()
         }
         Msg::Woke(_, r) => {
             a.note = Some(match r {
@@ -1340,6 +1484,12 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             let id = a.pick.clone();
             Task::batch([update(a, Msg::Refresh), work(move || (id.clone(), link::remote(&id)), |(i, r)| Msg::Remote(i, r))])
         }
+        Msg::OpenStore => {
+            if std::process::Command::new("hearth-store-app").args(["--page", "updates"]).spawn().is_err() {
+                a.note = Some("Hearth Store couldn't open. Open it from the app menu, then Updates.".into());
+            }
+            Task::none()
+        }
         Msg::SendLogs => {
             let note = format!("PC Remote Play: couldn't reach {}", a.trouble.as_ref().map(|t| t.0.clone()).unwrap_or_default());
             Task::perform(hearth_ui::run::spawn(vec!["hearth-send-logs".into(), note]), |o| Msg::Sent(o.ok))
@@ -1460,6 +1610,79 @@ fn main() -> iced::Result {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_hearth_link_step_that_failed_is_on_the_list_and_never_all_green_with_one_needs_you() {
+        // The owner, Dec 5: four green ticks under "One needs you; the rest are fine", the real reason only in a note.
+        let ok = |t: &str| super::Check { title: t.into(), line: "fine".into(), state: 0 };
+        let mut l = vec![ok("Tailscale on here"), ok("chris-hearth is on Tailscale"), ok("It's awake"), ok("Let my devices play on this PC")];
+        assert!(!super::trouble_line(&l).contains("One needs you"), "all green: no step is said to need you");
+        let note = "chris-hearth isn't paired in Hearth Link yet. On chris-hearth, update Hearth Store (Updates) and open it once: Hearth Link restarts with its update and pairs your Tailscale devices by itself. Then Try again.";
+        let c = super::link_check(Some(note), "chris-hearth").expect("the Hearth Link step is listed");
+        assert_eq!((c.state, c.title.as_str()), (1, "chris-hearth is paired in Hearth Link"));
+        assert!(c.line.contains("update Hearth Store"), "its fix button is Open Hearth Store");
+        l.push(c);
+        assert!(super::trouble_line(&l).contains("One needs you"));
+        let old = super::link_check(Some(prp::link::OLD_LINK), "chris-hearth").unwrap();
+        assert_eq!(old.state, 1);
+        assert!(super::link_check(Some("Logs sent"), "chris-hearth").is_none());
+        assert!(super::link_check(None, "chris-hearth").is_none());
+    }
+
+    #[test]
+    fn a_hearth_link_pc_is_never_told_to_turn_on_tailscale() {
+        // The owner, Dec 5, 2026: Remote play rides on Hearth Link; Tailscale off must not count as something wrong.
+        let d = |id: &str| prp::link::Device { id: id.into(), name: "chris-hearth".into(), online: true, lan: false, relation: "mine".into(), kind: "pc".into(), can_wake: true, last_seen: 5 };
+        let l = super::reach_checks(true, false, "", &d("nv"), 10);
+        assert_eq!(l.iter().map(|c| (c.title.as_str(), c.state)).collect::<Vec<_>>(), vec![("Hearth Link on here", 0), ("chris-hearth is paired with this device", 0)]);
+        assert!(!super::trouble_line(&l).contains("need"), "Tailscale being off needs nothing from you");
+        // Hearth Link not running here is what needs you.
+        assert_eq!(super::reach_checks(false, true, "chris@", &d("nv"), 10)[0].state, 1);
+        // A PC that's only on your Tailscale still goes over Tailscale, so that's what's checked for it.
+        let t = super::reach_checks(true, false, "", &d("ts:chris-ally.tail1.ts.net"), 10);
+        assert_eq!((t[0].title.as_str(), t[0].state), ("Tailscale on here", 1));
+        assert_eq!(t[1].title, "chris-hearth is on Tailscale");
+    }
+
+    #[test]
+    fn the_truck_is_listed_with_your_tvs_never_as_a_pc() {
+        use super::{screens_of, screens_title, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let v = vec![
+            dev("pc1", "Nvidia PC", "desktop", "mine", true),
+            dev("tr1", "Truck", "truck", "mine", true),
+            dev("tv1", "Living room TV", "tv", "mine", true),
+            dev("tv2", "Bedroom TV", "tv", "mine", false),
+            dev("tr2", "Dad's truck", "truck", "family", true),
+            dev("ts:tr", "truck", "truck", "mine", true),
+        ];
+        let l: Vec<&str> = screens_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(l, ["tv1", "tr1", "tv2"], "on first, TVs before the truck; a family member's or Tailscale-only one isn't yours to send to");
+        assert_eq!(screens_title(&["tv"]), "Your TV");
+        assert_eq!(screens_title(&["truck"]), "Your truck");
+        assert_eq!(screens_title(&["tv", "truck"]), "Your TV and truck");
+        // My PCs never offers to play the truck (or a TV) itself.
+        let pcs: Vec<&str> = super::pcs_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(pcs, ["pc1"]);
+    }
+
+    #[test]
+    fn your_tv_plays_the_picked_pc_and_this_one_only_when_each_can() {
+        use super::{tv_plays_of, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let tv = dev("tv1", "Living room TV", "tv", "mine", true);
+        let off_tv = dev("tv2", "Bedroom TV", "tv", "mine", false);
+        let pc = dev("pc1", "Nvidia PC", "pc", "mine", true);
+        let l = tv_plays_of(&[&tv, &off_tv], Some(&pc), "me0", "Laptop", true);
+        assert_eq!(l.iter().map(|p| (p.tv.as_str(), p.pc.as_str())).collect::<Vec<_>>(), [("tv1", "pc1"), ("tv1", "me0")], "a TV that's off gets no button");
+        assert_eq!(l[1].pc_name, "Laptop");
+        // This device doesn't let your devices play on it: no button for it.
+        assert_eq!(tv_plays_of(&[&tv], Some(&pc), "me0", "Laptop", false).len(), 1);
+        // A family member's PC, one that's off or a Tailscale-only one isn't sent to your TV.
+        for p in [dev("pc2", "Dad's PC", "pc", "family", true), dev("pc3", "Off PC", "pc", "mine", false), dev("ts:x", "x", "pc", "mine", true)] {
+            assert!(tv_plays_of(&[&tv], Some(&p), "", "", false).is_empty(), "{}", p.name);
+        }
+    }
+
     #[test]
     fn a_big_answer_is_read_whole() {
         // tailscale status --json bigger than a pipe holds (64 KB) came back empty: every PC looked asleep.

@@ -9,6 +9,51 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 ## Planned next
 
 - [x] Hearth Truck, the head unit app for the owner's 2020 Silverado 2500 HD (the owner, Dec 4: "Can we make a head unit app? That shows my truck ect like the built in stuff does?", then "Add it under the android app we did"): its own app beside Hearth for Android (`hosts/android/truck`, Actions › Hearth Truck): gauges, the 3D truck with doors that open, trouble codes, trip and fuel, towing, upkeep, map, recordings, Find truck data (the CAN box report, the OBD-II adapter), 11 Hearth OS looks, a home screen, updates from this repo's `truck-` releases (Main and Test, never marked latest). Laptop, Xbox and Remote start greyed with the reason. Mockups in hearth-workspace `hearth-truck/mockups/2026-12-04-head-unit`, checklist `hosts/android/truck/docs/MOCKUPS.md` (needs testing in the truck)
+- [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
+  640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
+  cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,
+  Ithil), game stats while you play, warnings when something gets hot (the pump stopping always), brightness, dim at
+  night, off when locked; its own section in both Settings apps (Hearth › Cooler screen). Shown in Desktop Mode by
+  the user service `hearth-cooler-screen-app --show` (a layer-shell surface on the cooler's screen only, which is
+  kept apart from the desktop's screens). Still to do: Steam's Game Mode (gamescope drives one screen; the service
+  writes each picture to $XDG_RUNTIME_DIR/hearth/cooler-frame for a Hearth gamescope part to show), and Hearth AI
+  writing what Ithil says for it ($XDG_RUNTIME_DIR/hearth/ithil-says.json). Ships as a new Store app, plus Settings
+  and Mantel Store updates (needs testing on a device).
+- [ ] Hearth Helper: ask an AI why something isn't working, and let it fix it (the owner, Dec 7: "the Helper is the
+  way to go, since it can controll my entire PC"; approved boards `docs/mockups/hearth-helper`, checklist
+  `docs/mockups/checklists/hearth-helper.md`: 40 parts, none built yet; `docs/HELPER.md`). A Hearth Store app
+  (`hosts/hearth-ui/apps/helper`, never built in). In its first Store version: it looks at the PC (what it is,
+  graphics and drivers, free space, the Steam games with each one's Proton and launch options, Hearth's log); it sets
+  a game's Proton or launch options, written down before it's made and undone exactly; it runs a command as the
+  person (never admin; restarting, how the PC starts and disk wiping are refused); nothing changes until the person
+  turns changes on; Connect Claude adds Hearth's tools to the Claude app and Claude Code on the PC (found through the
+  Store's starter, so an update never breaks it); a first window with the switch, Connect Claude and What the helper
+  changed with Undo. Still to come: the boards' own pages and its Settings section, "Fix it" on a game, admin changes
+  through Hearth's password window, seeing the screen and using the mouse and keyboard, keys and other AIs, fix
+  notes (the first version needs testing on a device)
+- [x] PC Remote Play reaches a PC again after Mantel updates (the owner, Dec 7, log AW43-ANUP-G8: "couldn't reach
+  chris-hearth"). Sunshine's start rule and prep command named the Store copy of Mantel that turned them on
+  (`parts/mantel/1.18.8/...`); a later Mantel update removed that folder, so Sunshine failed to start. They now call a
+  small launcher in the home folder that finds the Mantel in use (the Store's copy or the built-in one), and every run
+  of hearth-remote-desktop fixes an old rule and starts Sunshine again if Use this PC from anywhere is on. Tests in
+  `test_hearth_remote_desktop.py`. Ships as a Mantel Store update (needs testing on a device).
+- [ ] The Hearth network (the owner, Dec 5: "is there a way we can make our own version and intigrate it into Hearth
+  Link?"): a private address (10.77) and a `.hearth` name for each of your own devices, over Hearth Link, with its
+  own section in Settings (docs/mockups/checklists/hearth-network.md: 20 parts built, 3 open: Hearth Files › Network
+  by .hearth name, Mantel's page pictured, tried on the owner's PCs). Ships as Hearth Link and Settings Store updates
+  (needs testing on a device). Tailscale stays until its other uses are moved over (file sending, wake from away,
+  shared folders, the phone).
+  - [ ] Everything that used Tailscale uses the Hearth network instead (the owner, Dec 9: "EVERYTHING that used the
+    Tailscale need to use the New hearth link"; to start after the Helper, the Mod Manager fixes and the cooler screen
+    are out): file sending, wake from away, shared folders, the phone, PC Remote Play and Remote desktop, AI sharing,
+    Your devices in Settings, the server's services. First step: list every place the code asks Tailscale for
+    something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it
+  - [ ] Every server service runs over the Hearth network and connects by itself (the owner, Dec 8: "all my server
+    services are going to run and auto connect on the new hearth link as well correct"): Jellyfin, the AI engines,
+    the game servers, backups, the ad blocker, Hearth Cloud and the rest are found by the server's `.hearth` name from
+    every one of your devices with no address, code or key typed, and keep working when Tailscale is off
+- [x] PC Remote Play writes each step and a failure's step and reason into Hearth's log, so Send logs says why (the
+  owner, Dec 7). First step of "when I click something it needs to happen immediately": every app, worst first.
 - [x] Mantel's lock screen always lets an account with no password back in (the owner, Dec 4: locked his laptop by
   accident with no password and couldn't unlock it). The password is checked first the way the rest of Hearth checks
   it (pam_unix's helper with nullok; nothing typed passes for an account with no password), then by PAM; `loginctl
@@ -69,9 +114,11 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   what removed apps and games left with their saves kept, bigger things you decide on), big and old files, copies of
   the same file, cleaning by itself when space runs low, and a controller view it switches to by itself. Your things
   go to the Trash first; never the Hearth OS you can go back to, saves or settings. A Store app people Get.
-- [ ] A controller view for every Hearth app that didn't have one (the owner, Dec 1: "make mockups of all the apps that
+- Retired Dec 5, 2026, not to be built (the owner had the controller look removed from every app, "they just suck",
+  and said yes to retiring its checklist, now docs/archive/checklists/controller-views.md). Was: a controller view for
+  every Hearth app that didn't have one (the owner, Dec 1: "make mockups of all the apps that
   don't have a controller mode", then the rest, "Ok looks good"; 38 boards approved; checklist
-  docs/mockups/checklists/controller-views.md): Forge to Studio, then Family and friends to Hearth Buddy, each in the
+  docs/archive/checklists/controller-views.md): Forge to Studio, then Family and friends to Hearth Buddy, each in the
   style of Memory, Cleanup and Mod Manager's (LB/RB pages, big tiles, the lit ring, the hints, ⧉ Close), switching on by
   itself when a controller is used, only the app in front reacting, the page following the selection. Each ships in
   that app's own Hearth Store update.
@@ -82,6 +129,24 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   graphics may use more of the shared memory (a start-up setting: restart asked for, the old one kept in the boot
   menu) and games are told the real amount; over Hearth Link only caches that can be remade, and heavy work sent to
   the strong PC; a controller view. Off until turned on. A Store app people Get.
+- [ ] Hearth Storage's game cache keeps itself in check and can be seen (to start after everything is off Tailscale: the owner, Dec 9, "After"; his PC, Dec 9, 2026: 160 GB of kept games and 29 GB of old Hearth OS images on a drive that was 90 % full, and nobody knew what they were). Settings › Home server shows Kept games with each game's size, when it was last used and Remove, the total, Clear all, a size limit, and where it's kept; a copy that was never finished (a folder with no game.json) is cleared; a game this PC has installed itself is served from that install and not kept twice; Updates/ is cleared of images no device needs (with everything going through the Hearth Store there are no new ones); the cache makes room before the drive is nearly full, not only when a new copy doesn't fit (today: it only keeps 20 GB free). Ships as Hearth Link, Settings and Mantel Store updates
+- [ ] Every built-in app updates from the Hearth Store (red flag 13; the owner's Store checks of Dec 8 and 9, 2026: 58 built-in entries in the Store's list have no update of their own). The list itself is complete now (serial 137: every menu app has an entry; `tools/store-builtin-apps.py`, `test_store_lists_every_app.py`). In three groups:
+  - [ ] Already buildable as Store updates, never sent (each needs the owner's go-ahead): Controller Lab, Saves, Hearth Games, the Controller, the File chooser, Mantel in Rust, the three Decky plugins, the home server, storage and AI sharing helpers
+  - [ ] Programs to make into Store parts (start through hearth-part with the built-in copy as the fallback, added to quick-update.yml, main and test): hearth-time (Clock, Calendar, Notes, Weather), hearth-tools (Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers & Scanner, System Info, Welcome & Tips), hearth-office (Write, Sheets, Slides), and one each for Calculator, Camera, Contacts, Disks (with the USB maker), Documents, Emoji & Symbols, Fonts, Browser, Connect, Player, Maps, Nearby Share, Paint, Photos, Recorder, Share Screen, Terminal, Text Editor, Theater, Windows App, Beacon
+  - Update with something else, by design, and say so in the Store: Wallpapers and looks, Hearth sounds and the AI engines (with Mantel), Accessibility (with Settings), Hearth core (with the Game Mode host), Recovery and Safe start (only with a system update, so the PC can always start), Colour filter and the Steam engine (to be checked), Reader (KDE's Okular, not Hearth's program)
+- [x] The file index can't be stopped by one file, and says when it has stopped (the owner's PC, Dec 8, 2026: a name that wasn't UTF-8 crashed hearth-search three times, the system gave up, and search went stale with no word). Any error on one file or folder is logged with its path and stepped over; the service now runs the hearth-search in use (the Store's Mantel copy, falling back to the built-in one: the Dec 4 fix had never reached the service, which only ran the built-in copy); Mantel starts it again at sign-in even after the system gave up; Settings › Search says "stopped working" with Start again, in both Settings apps. Tests in `test_hearth_search.py`. Ships as Mantel and Settings Store updates (needs testing on a device)
+- [ ] Mod Manager: fixes from the owner's Tuxborn test (Dec 8, 2026, "Fixes that need to be done to mod manager"; his list is in hearth-workspace `hearth/research/2026-12-08-mods-tuxborn-test`; ships as Hearth Store updates of hearth-mods; branch `feature/mods-tuxborn-fixes`)
+  - [x] Community Shaders compiles: when the list has it, Microsoft's d3dcompiler_47.dll (the list's own copy, never Wine's stand-in) is put next to the game before the start; a list that brings none says so on the game's page (`organizer/start.rs`, `<instance> checks`) (needs testing on a device)
+  - [x] A crash no longer leaves the mods laid over the game: once the game's own program has gone, Wine's helpers that stay 30 seconds are stopped, the mods come off, and a notification says it crashed with the crash log's path (`launch::run_watched`, `watch_step`) (needs testing on a device)
+  - [x] The game's size against the screen's: the game's page says when they differ, with Match my screen (follows the screen at every start) and Keep the list's; `<instance> resolution` (needs testing on a device)
+  - [x] A drive that isn't plugged in can't stall a start: its drive letter is set aside before the start (told from the mount list, never by looking at the folder) and put back when the drive is there (needs testing on a device)
+  - [x] Proton's debug log is off by default; "Write a debug log next start" on the Crashes page (and `--organizer debug-log on`) turns it on for one start (needs testing on a device)
+  - [x] `hearth-mods --help` lists every command; `--organizer <instance> stop` closes a running game cleanly (needs testing on a device)
+  - [ ] The same unplugged-drive check in Hearth Files (its places list waited on the same drive)
+  - [ ] Commands for whole-game conversions (status, install, pause, go on, stop and undo, progress), as JSON
+  - [ ] Measure how much of a load waits on fuse-overlayfs, then decide on a kernel overlay
+  - [ ] LOOT's masterlist used for sorting
+  - Never raised by Hearth: Community Shaders' compiler threads (24 and 12 crashed the game mid-compile on his PC; 9 and 6 finished)
 - [ ] The new Mod Manager (the owner, Nov 26: "We need to update our Mod manager as well to make it way better", on the boards: "thoes look good"): our Mod Manager (today's Hearth Mods, still `hearth-mods` in the Hearth Store) remade in pure Rust and made of blocks, built completely as the 8 approved boards show (mockups docs/mockups/mod-manager, checklist docs/mockups/checklists/mod-manager.md; as a Hearth Store update of hearth-mods)
   - [x] Whole-game conversions (the owner, Nov 30: "add a section for the Fallout 34 mod ... and can we add tale of 2
     wastelands as well"; board approved "Looks good"; checklist docs/mockups/checklists/mods-conversions.md, complete):
@@ -100,6 +165,50 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   hearth-vnc (VeNCrypt, the portal's screen, ZRLE tiles, the virtual keyboard and mouse) rewritten in Rust for a
   faster screen, same settings file (remote-vnc.json) and the same rules (Tailscale or home only, lockout, your own
   Tailscale devices with no password). Ships as a Store part with the Python one kept as its fallback (red flag 2).
+- [ ] Hearth's own streaming host, in place of Sunshine (the owner, Dec 9, 2026: "Yes it needs to be replace, it needs to
+  be tied in close to our PC remote play"): the part on the PC being played. Captures the screen (Game Mode and Desktop
+  Mode), encodes on Nvidia, AMD and Intel, sends the sound, takes the controller, keyboard and mouse back in. Made
+  together with Hearth PC Remote Play as one thing: your own PCs paired by themselves through Hearth Link (no PIN, no
+  separate login or web page), the same quality choices and stats on both ends, Wake, and its steps in Hearth's log.
+  Everything that turns Sunshine on today moves to it: Use this PC from anywhere, Play together and streamed players,
+  the home server's and Game Mode's streaming. A Store part with a built-in fallback (red flags 2, 13, 14); Sunshine
+  stays as the fallback only until the owner has tried the new host on his PCs. Both go (the owner, Dec 9: "moonlight
+  and sunshine were getting rid of"): once the host and PC Remote Play do the job, Sunshine and Moonlight are taken
+  out of Hearth, and family and friends play through Hearth PC Remote Play instead of Moonlight ("Family and friends
+  with Moonlight", Play together, Join from Discord). Needs a design (what protocol, which encoders first, how a
+  family member or friend without Hearth joins) shown to the owner before building. Order (the owner, Dec 9: "order is
+  fine"): after the Hearth network move (it reaches PCs over the Hearth network).
+  From the owner's Dec 9 report (laptop couldn't pair with chris-hearth; hearth-workspace
+  `hearth/research/2026-12-09-remote-play-pairing-empty-answer`), the host must: trust a device because Hearth Link
+  says it's the person's (no PIN step at all); know each device by one fixed name (its "Hearth <8 hex>" key) so it's
+  never let in twice; stream the screen Hearth's own screen settings name (Sunshine had none set and wouldn't have
+  picked the TV); take setting changes without a restart; never hold a request open waiting on a second step; and say
+  on the playing device which step failed (reaching the PC, the trust step, starting the stream).
+  Dec 10, 2026 (the owner: "work on it now and get it out"; first release Desktop Mode first; family without Hearth
+  through Hearth devices and a web page): **Hearth Stream** (docs/HEARTH-STREAM.md). Built on `feature/hearth-stream`:
+  - [x] The protocol (hosts/hearth-stream: control messages, picture and sound as datagrams with Reed-Solomon
+    parity, keys), unit-tested.
+  - [x] The host, hearth-stream-host: labwc's screen copy, GStreamer's encoders (NVENC, VA-API, else x264), Opus
+    sound, virtual controller/mouse/keyboard (uinput). CI end to end on a headless desktop: 240 whole pictures in 8
+    seconds, a keyframe on request, the stream decodes (hearth-stream.yml).
+  - [x] Hearth Link starts it for a session (moonlight.ask kind stream, its own ports, stopped with the session; an
+    older PC is played with Sunshine), and it ships inside Hearth Link's Store part.
+  - [x] PC Remote Play plays with it first, no PIN; Sunshine and Moonlight only for a PC without it (needs testing on
+    a device).
+  - [x] Game Mode's picture: gamescope's own PipeWire stream when the desktop isn't there (built ahead of the next
+    update; needs testing on a device).
+  - [x] Playing on the TV (the owner, Dec 10: "Also want the ability to Stream to it in the PC remote app like i can
+    do on all my PCs"): PC Remote Play's My PCs › Your TV › Play <PC> / Play this PC; Hearth TV's own Hearth Stream
+    player (MediaCodec picture and Opus sound, the remote and controllers, each step's error with Try again).
+    docs/HEARTH-STREAM.md "Playing on the TV and the truck". Built on `feature/tv-stream` (needs testing on a device:
+    the TV). The player is now shared code (`hosts/android-shared/hearth-stream`), touch is the PC's mouse (tap,
+    drag, hold to right-click, two fingers to scroll) and a ⋯ button opens the menu on a touch screen.
+  - [x] Playing on the truck (the owner, Dec 11: "i also want the Hearth truck to be able to do it as well"): Hearth
+    Truck carries Hearth Link (kind `truck`) and the same player; Laptop › Hearth Stream pairs and plays your PCs;
+    PC Remote Play's My PCs › Your truck › Play <PC> / Play this PC. Built on `feature/truck-stream` (Hearth Truck's
+    branch plus `feature/tv-stream`; needs testing on a device: the head unit).
+  - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
+    switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.
@@ -175,8 +284,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 - [ ] Might do later: Hearth for SteamOS (the owner, Dec 1: "mark that as a might do later"; Nov 29: "build Hearth on SteamOS so we get all the benefits of Steam game mode but with our desktop"; decided: on top of Valve's own SteamOS, after more Hearth from scratch work): Hearth's desktop (Mantel, Firehold, Files, Settings, the Store) in the home folder of a stock SteamOS PC, started when switching to Desktop; Game Mode, updates and SteamOS's system files stay Valve's. AMD PCs only (SteamOS 3.8)
 - [ ] Might add: GPU Unlock (the owner, Nov 28: "add it to the road map then as a might add"; github.com/zagitta/gpu-unlock, GPL-2.0): a boot-time kernel module that removes NVIDIA's GeForce limit on FP16/BF16/TF32 tensor maths (about 25-55% faster image generation and AI prompt reading; games unchanged). RTX 30 stable, RTX 20/40 experimental, RTX 50 not supported (so not the owner's RTX 5070), laptops only while the GPU stays powered. If built: an opt-in Hearth Store part shown only on supported cards, installed through hearth-admin with the kernel setting, the previous boot entry kept, a restart asked for, and removable (red flag 2)
 - [ ] Hearth's own Qt look (the owner, Nov 23, keeping qt6ct for 1.18): a small Qt look add-on that reads your look from Settings, so qt6ct and the last KDE libraries can go without Qt apps losing Hearth's look
-- [ ] Mantel in Rust, a test in the Hearth Store, opt in (the owner, Nov 22: "have a Rust Mantel as a Test version in the Hearth Store so it is opt in for now, Start working on it"): docs/MANTEL-RUST.md, hosts/mantel-rs, built and pictured in mantel-rust.yml; piece 1 (bar, dock, wallpaper, app menu, session) built; the release it goes in is the owner's pick
+- [ ] ~~Mantel in Rust~~ (archived Dec 9, 2026, the owner: "Archive mantel in rust"; docs/ARCHIVED.md; not being worked on): Mantel in Rust, a test in the Hearth Store, opt in (the owner, Nov 22: "have a Rust Mantel as a Test version in the Hearth Store so it is opt in for now, Start working on it"): docs/MANTEL-RUST.md, hosts/mantel-rs, built and pictured in mantel-rust.yml; piece 1 (bar, dock, wallpaper, app menu, session) built; the release it goes in is the owner's pick
 - [ ] Desktop layouts and Describe it in both Mantels (QML and Rust) and Hearth's apps (approved mockups, checklist `docs/mockups/checklists/desktop-layouts.md`): Plasma-, GNOME-, Windows 11- and macOS-style layouts, the layout editor, Describe it (layouts and new features, any AI), ideas sent to the owner and the Hearth Ideas app
+- [ ] Mantel in glass, and Mantel's look refreshed (the owner, Dec 8: "Both that looks damn good, all apps get the look as well correct"; 12 approved boards `docs/mockups/mantel-glass`, checklist `docs/mockups/checklists/mantel-glass.md`: none built yet). Three looks to pick in Settings › Personalization › Look: Glass (see-through surfaces that blur what is behind them, light on the rim, round floating controls; Hearth's own glass, never a copy of Apple's design), Mantel (the dark surfaces, rounder, with a floating bar) and Solid (no see-through). A new Home board (what needs you, your PCs, your games). Every Hearth app follows the chosen look. Glass is measured on the ROG Ally and the laptop first and falls back to Solid by itself on a PC too slow to blur, saying so. To find out before building: labwc does not blur behind windows, so see-through app windows need either blur in the compositor or each app drawing the blurred wallpaper itself. Ships as Mantel and app updates in the Hearth Store
+- [ ] More looks for Mantel: the major Linux desktops and the PC desktop by era (the owner, Dec 7: "Make mantel look like every version of windows like a 1 to 1 and manny of the other linux Distros like Niri hyperland ect"; on seeing the boards: "cool cool, mark them on the raod map"). 15 mockups drawn, not built: sources in hearth-workspace `hearth/mockups/2026-12-07-mantel-looks` (they move to `docs/mockups/` with a checklist when the owner says which to build). Linux ways of working (8): top bar with an overview (GNOME's way), one bottom panel with a menu (Plasma's way), scrolling columns (Niri's way), self-tiling with gaps and glowing edges (Hyprland's way), the traditional desktop with named window buttons (Cinnamon, XFCE), top bar, dock and a tiling switch (COSMIC's way), keyboard-first tiling with tabs (Sway, i3), see-through top bar and a centered dock (elementary's way). The PC desktop by era (7), Hearth's own drawings of each era's layout, never copies of Microsoft's artwork, logo, icons, wallpapers or names: early 1990s app groups, mid 1990s raised grey bar with a cascading menu, early 2000s rounded colored bar with a two-column menu, late 2000s frosted glass, 2012 full-screen tiles, 2015 dark flat bar with search and tiles, 2021 centered (Mantel has this one). Each is new machinery in Mantel, not a skin (three kinds of tiling, an overview, a tile screen, cascading menus), picked in Settings › Personalization beside the Desktop layouts above. Waits behind Hearth Helper; ships as Mantel updates in the Hearth Store
 - [ ] Hearth Ideas, the owner's app for the ideas Describe it sends (approved mockups, checklist `docs/mockups/checklists/hearth-ideas.md`): build an idea with his AI team, watch it built, ship it with his version number
 
 - [ ] Hearth's settings inside KDE's System Settings on the Fedora edition (the owner, Nov 18: "Can we modify KDEs? And add our stuff to it?" / "Add it to the road map"): a Hearth section of System Settings pages (KCMs: QML screens, the logic in Rust through cxx-qt) for Gaming and Game Mode, Controllers, Hearth Link, Updates (test channel, Switch edition, unlock), Memory, Boot & startup, Logs and Hearth's looks, next to KDE's display, sound, Wi-Fi and Bluetooth pages; one Settings app for everything, each setting saved in one place (docs/SETTINGS-PERSISTENCE.md); Hearth Settings stays its own app until then

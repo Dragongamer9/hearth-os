@@ -672,6 +672,9 @@ ShellRoot {
 
     Component.onCompleted: {
         SettingsNav.pad = pad; SettingsNav.help = help;
+        // The file index on the hearth-search in use now (this Mantel's), started again if it had crashed and the
+        // system had given up on it (the owner's PC, Dec 8, 2026). Never waited for; it skips itself when indexing is off.
+        Quickshell.execDetached(["python3", Quickshell.shellDir + "/hearth-search", "start"]);
         console.info("Mantel: loaded in " + (Date.now() - loadStartedAt) + " ms (" + (Quickshell.env("HEARTH_WM") || "labwc") + ")");
     }
     // 1.14: "Mantel is up", for nimbus-session's safe start on KWin (run_kwin waits for $XDG_RUNTIME_DIR/hearth-shell-up and

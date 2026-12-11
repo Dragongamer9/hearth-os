@@ -457,7 +457,8 @@ run_game() {
   export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
   # SteamOS Manager sets the power limit and power modes on Bazzite (what Steam's Game Mode uses); it normally
   # starts with Steam's session, so start it for Hearth's too.
-  [ -z "$HEARTH_SEAT" ] && { systemctl --user start steamos-manager.service >/dev/null 2>&1 || true; }
+  # Never waited for (bug hunt #99: a slow start held Game Mode back): asked to start without waiting, and noted.
+  [ -z "$HEARTH_SEAT" ] && { systemctl --user --no-block start steamos-manager.service >/dev/null 2>&1 || log "game mode: SteamOS Manager (power modes) couldn't be asked to start; Game Mode starts without it"; }
   # Multi-seat (Settings › Multi-seat): with one graphics card and several screens, or one screen split into
   # parts, player 1's Game Mode shares them out (falls back to normal Game Mode by itself, exit code 3; on a split
   # screen hearth-seats makes player 1's gamescope a window the size of its part); with a card per player,
@@ -685,8 +686,18 @@ run_plasma() {
   rm -f "$RUN/hearth-plasma.pid"
   log "desktop mode: KDE Plasma ended (code $code)"
   if [ ! -s "$NEXT" ] && [ $(( $(date +%s) - started )) -lt 20 ]; then
-    log "desktop: KDE Plasma ended within 20 s of starting; Steam Game Mode instead"
-    echo steam >"$NEXT"
+    # Never back and forth (bug hunt #93: Plasma and Steam Game Mode sent each other round every 1 to 3 s on two
+    # devices): Steam Game Mode that already failed this sign-in isn't tried again, as in the no-KDE branch above.
+    if [ ! -s "$RUN/hearth-steam-mode-failed" ] && ! steam_paused; then
+      log "desktop: KDE Plasma ended within 20 s of starting; Steam Game Mode instead"
+      echo steam >"$NEXT"
+    elif can_game && [ ! -s "$HGM_NOTE" ]; then
+      log "desktop: KDE Plasma ended within 20 s of starting and Steam Game Mode failed this sign-in; last resort: Hearth's Game Mode"
+      echo game >"$NEXT"
+    else
+      log "desktop: KDE Plasma ended within 20 s of starting and nothing else can start; signing out instead of going round"
+      echo logout >"$NEXT"
+    fi
   fi
   return 0
 }
@@ -882,6 +893,25 @@ desktop_wm_choice() {
   # used (desktop_wm tells the person once).
   echo labwc
 }
+# Mantel in Rust is archived (the owner, Dec 9, 2026: "Archive mantel in rust"; docs/ARCHIVED.md). The labwc autostart
+# built into Hearth OS 1.18 still starts its Hearth Store copy when one is installed, so before the desktop starts
+# that copy is marked "not for this sign-in" (the mark hearth-part itself reads; it lives in the sign-in's own folder).
+# Nothing is removed and session.conf isn't touched (red flag 9). Whoever was using it is told once. Never stops the
+# desktop from starting (red flag 2): every step is allowed to fail.
+mantel_rust_archived() {
+  [ -x "$HEARTH_PART_TOOL" ] || return 0
+  mr=$("$HEARTH_PART_TOOL" path mantel-rust "" 2>/dev/null) || mr=""
+  [ -n "$mr" ] || return 0
+  mrun="${XDG_RUNTIME_DIR:-/tmp/hearth-$(id -u)}"
+  { mkdir -p "$mrun" && : >"$mrun/hearth-part-mantel-rust.failed"; } 2>/dev/null || return 0
+  mpick=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_MANTEL=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  log "desktop: Mantel in Rust is archived; its Store copy isn't started (Mantel opens)"
+  if [ "$mpick" != mantel ] && [ ! -e "$DESK_STATE/mantel-rust-archived-told" ]; then
+    mkdir -p "$DESK_STATE" 2>/dev/null; : >"$DESK_STATE/mantel-rust-archived-told" 2>/dev/null; desk_notice mantel-rust archived
+  fi
+  return 0
+}
+
 desktop_wm_picked() {   # what session.conf says (kwin, firehold, labwc or nothing): only for telling the person
   sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_DESKTOP_WM=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1
 }
@@ -1012,6 +1042,7 @@ run_labwc() {
   LABWC_LOG="$(dirname "$LOG")/labwc.log"
   [ -f "$LABWC_LOG" ] && [ "$(wc -c <"$LABWC_LOG")" -gt 1000000 ] && mv -f "$LABWC_LOG" "$LABWC_LOG.old"
   echo "--- $(date '+%F %T') Desktop Mode" >>"$LABWC_LOG"
+  mantel_rust_archived
   # HEARTH_DESKTOP_PID: labwc's own process id ($$ of the sh that becomes labwc).
   HEARTH_WM=labwc sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM; exec labwc -C "$1"' sh "$CONF" >>"$LABWC_LOG" 2>&1
 }
@@ -1357,13 +1388,19 @@ switch_watch() {
     *) return 0 ;;
   esac
   (
-    t0=$(date +%s); i=0; up=0; asked=0
+    # The Store's session is only called working once the mode has stayed up for 20 s (bug hunt #100: a mode that
+    # appeared for a moment and crashed counted as working, and a broken session kept being used).
+    t0=$(date +%s); i=0; up=0; asked=0; okd=0; upat=-1
     while [ $i -lt 7200 ]; do
       if [ "$up" = 0 ] && pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then
-        up=1; log "$1 mode: running after $(( $(date +%s) - t0 ))s"; session_part_ok
+        up=1; upat=$i; log "$1 mode: running after $(( $(date +%s) - t0 ))s"
+      fi
+      if [ "$okd" = 0 ] && [ "$upat" -ge 0 ] && [ $((i - upat)) -ge 40 ]; then
+        okd=1
+        if pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then session_part_ok; else log "$1 mode: ended within 20 s of starting"; fi
       fi
       if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
-      [ "$up" = 1 ] && [ "$asked" = 1 ] && exit 0
+      [ "$up" = 1 ] && [ "$asked" = 1 ] && { [ "$okd" = 1 ] || [ "$upat" -lt 0 ]; } && exit 0
       [ "$up" = 0 ] && [ $i -ge 180 ] && { up=1; log "$1 mode: not running after 90s (only noted)"; }
       sleep 0.5; i=$((i+1))
     done
@@ -1697,6 +1734,11 @@ SHIM
   # A chosen screen mode gamescope can't start with (it ends within seconds): that mode goes, as in Hearth's Game Mode
   # (strip_mode_args: kept in display-reverted.json, Game Mode says so with "Try again"), and Steam Game Mode starts
   # once more at the screen's own mode, instead of counting as Steam failing.
+  # gamescope's own messages (the owner's Dec 9, 2026 report: it crashed within a second and nothing said why): kept in
+  # ~/.local/share/nimbus/gamescope.log, which Send logs includes; the one before is gamescope.log.old.
+  GS_LOG="$(dirname "$LOG")/gamescope.log"
+  [ -f "$GS_LOG" ] && [ "$(wc -c <"$GS_LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv -f "$GS_LOG" "$GS_LOG.old" 2>/dev/null
+  { echo "--- $(date '+%F %T') Steam Game Mode: gamescope -e -f --xwayland-count 2 $NIMBUS_GAMESCOPE_ARGS" >>"$GS_LOG"; } 2>/dev/null || GS_LOG=/dev/null
   s_retry=1
   while :; do
   started=$(date +%s)
@@ -1728,20 +1770,36 @@ SHIM
       [ "$hrc" -ne 3 ] && exit "$hrc"
       log "steam game mode: multi-seat host couldn't start; Steam Game Mode without it"
     fi
-    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg
+    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
   )
   rc=$?
+  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
+    gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
+    [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
+  fi
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
      && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
   [ "$rc" -ne 0 ] && [ "$s_retry" = 1 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
     && command -v has_mode_args >/dev/null 2>&1 && has_mode_args "$NIMBUS_GAMESCOPE_ARGS" || break
   s_retry=0
-  log "steam game mode: gamescope couldn't start with the chosen screen mode (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode"
-  strip_mode_args "$NIMBUS_GAMESCOPE_ARGS"
-  rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+  # Tried once more without the chosen mode, but your setting is only taken out once that start works: a failure
+  # with some other cause (a driver, a crash) must never cost you a screen mode that was fine (bug hunt #98; red flag 9).
+  log "steam game mode: gamescope ended right away (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode (your setting stays unless that works)"
+  s_mode_was="$NIMBUS_GAMESCOPE_ARGS"
   NIMBUS_GAMESCOPE_ARGS="$(printf ' %s' "$NIMBUS_GAMESCOPE_ARGS" | sed -E "s/$MODE_ARGS_RE/\\1/g")"
   has_mode_args "$NIMBUS_GAMESCOPE_ARGS" && break
   done
+  if [ -n "${s_mode_was:-}" ]; then
+    if [ $(( $(date +%s) - started )) -ge "$STEAM_MODE_MIN_SECS" ]; then
+      log "steam game mode: it worked at the screen's own mode, so the chosen screen mode goes (kept for Try again)"
+      strip_mode_args "$s_mode_was"
+      rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+    else
+      log "steam game mode: it failed at the screen's own mode too, so the screen mode wasn't the cause; your setting stays"
+    fi
+    NIMBUS_GAMESCOPE_ARGS="$s_mode_was"
+    s_mode_was=""
+  fi
   rm -f "$RUN/hearth-steam-mode.pid" "$RUN/hearth-steam-game-active"
   command -v steam_game_unwatch >/dev/null 2>&1 && steam_game_unwatch
   steam_core_stop

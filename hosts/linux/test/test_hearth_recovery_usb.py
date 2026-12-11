@@ -484,6 +484,32 @@ class InstallerReuse(unittest.TestCase):
 
 
 class SessionConf(unittest.TestCase):
+    def test_other_gamescope_options_on_the_line_stay(self):
+        # bug hunt #113: the whole line went, with options that have nothing to do with the screen mode
+        old = 'NIMBUS_GAMESCOPE_ARGS="-W 1920 --adaptive-sync -H 1080 -r 120"\n'
+        self.assertEqual(R.session_conf_text(old, False), 'NIMBUS_GAMESCOPE_ARGS="--adaptive-sync"\n')
+
+    def test_the_file_is_never_half_written(self):
+        # bug hunt #112: written beside it, then put in place in one step
+        import inspect
+        src = inspect.getsource(R.reset_user_display)
+        self.assertIn('write_atomic(conf, new, uid, gid)', src)
+        self.assertNotIn("open(conf, 'w')", src)
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, 'session.conf')
+        R.write_atomic(p, 'A=1\n', os.getuid(), os.getgid())
+        self.assertEqual(open(p).read(), 'A=1\n')
+        self.assertEqual(os.listdir(d), ['session.conf'])
+
+    def test_the_screen_names_only_a_backup_that_exists_and_any_skipped_account(self):
+        # bug hunt #114 and #115
+        qml = (pathlib.Path(__file__).resolve().parents[3] / 'os/recovery/src/ui/shell.qml').read_text()
+        self.assertIn('u.skipped ? (u.note || "skipped")', qml)
+        self.assertIn("Nothing was changed: no account's home folder could be found", qml)
+        self.assertNotIn('r.users[0].backup', qml)
+        src = (pathlib.Path(__file__).resolve().parents[3] / 'os/recovery/src/hearth-recovery').read_text()
+        self.assertIn("'backup': '~/.config/nimbus/recovery-backup-' + stamp if backed else ''", src)
+
     def test_other_lines_stay(self):
         old = '# mine\nexport NIMBUS_GAMESCOPE_ARGS="-W 1"\nNIMBUS_START_MODE=game\nFOO=1\n'
         self.assertEqual(R.session_conf_text(old, True), '# mine\nFOO=1\n' + R.DESKTOP_NOTE + '\nNIMBUS_START_MODE=desktop\n')

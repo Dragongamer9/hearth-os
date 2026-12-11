@@ -61,6 +61,44 @@ pub fn is_op(op: &str) -> bool { OPS.contains(&op) }
 /// Sunshine's port (its `port` setting) and the others from it: TCP HTTPS (-5), HTTP (0), RTSP (+21); UDP video
 /// (+9), control (+10), audio (+11).
 pub const BASE: u16 = 47989;
+/// Hearth Stream's own ports (docs/HEARTH-STREAM.md), laid out the same way from this base: its control stream on the
+/// base itself, its picture and sound on +9 and +11. Away from Sunshine's, so both can run while Sunshine is the
+/// fallback.
+pub const STREAM_BASE: u16 = 47789;
+
+/// Whether this PC lets your own devices play on it with Hearth Stream: Settings › Remote play & desktop's switch
+/// (~/.config/hearth/stream.json "on"); before that switch was saved, the Remote play switch it replaces.
+pub fn stream_on() -> bool {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let f = std::path::Path::new(&home).join(".config/hearth/stream.json");
+    if let Some(v) = std::fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+        if let Some(on) = v["on"].as_bool() { return on; }
+    }
+    helper(&["status"], 12).map(|s| s["on"] == true).unwrap_or(false)
+}
+
+/// Hearth Stream's host program: next to this Hearth Link (it comes in Hearth Link's Store part), else the Store's
+/// own copy (hearth-part), else one installed on this PC.
+pub fn stream_host() -> Option<String> {
+    if let Ok(p) = std::env::var("HEARTH_STREAM_HOST") { return Some(p); }
+    // Next to this Hearth Link (the Store's Hearth Link part carries it).
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        let exe = d.join("hearth-stream-host");
+        if exe.is_file() { return Some(exe.to_string_lossy().to_string()); }
+    }
+    let tool = std::env::var("HEARTH_PART_TOOL").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-part".into());
+    if let Ok(o) = std::process::Command::new(&tool).args(["path", "hearth-stream-host", "/usr/libexec/hearth"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output() {
+        let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        let exe = std::path::Path::new(&dir).join("hearth-stream-host");
+        if o.status.success() && !dir.is_empty() && exe.is_file() { return Some(exe.to_string_lossy().to_string()); }
+    }
+    let home = std::env::var("HOME").unwrap_or_default();
+    for d in [format!("{home}/.local/share/hearth/parts/hearth-stream-host/current"), "/usr/libexec/hearth".into(), "/usr/bin".into()] {
+        let exe = std::path::Path::new(&d).join("hearth-stream-host");
+        if exe.is_file() { return Some(exe.to_string_lossy().to_string()); }
+    }
+    None
+}
 const TCP_OFF: [i32; 3] = [-5, 0, 21];
 const UDP_OFF: [i32; 3] = [9, 10, 11];
 pub fn ports(base: u16) -> ([u16; 3], [u16; 3]) {
@@ -541,6 +579,8 @@ pub struct Grant {
     pub conns: Vec<Connection>,
     pub used: bool,
     pub notice: Option<std::process::Child>,
+    /// Hearth Stream's host, started for this session (none for Sunshine).
+    pub stream: Option<std::process::Child>,
 }
 
 /// This PC connected to another (Moonlight running here).
@@ -559,6 +599,67 @@ pub struct Moon {
 }
 
 fn runtime_file() -> PathBuf { crate::socket_path().with_file_name("moonlight-session.json") }
+
+// ------------------------------------------------------------------ the tunnel alone, for an app that streams itself
+
+/// Sunshine's user unit, by either of its names (hearth-remote-desktop's UNITS).
+const SUNSHINE_UNITS: [&str; 2] = ["app-dev.lizardbyte.app.Sunshine.service", "sunshine.service"];
+/// What an app is told when the tunnel's ports can't be opened on this PC (it then goes the old way, to the address).
+pub const PORTS_BUSY: &str = "Something else on this PC is using Remote play's ports, so the connection couldn't be opened here";
+
+/// Which of this PC's own Sunshine units was paused for a session this PC started (its name inside).
+fn paused_file() -> PathBuf { crate::socket_path().with_file_name("moonlight-own-sunshine-paused") }
+
+fn systemctl_user(args: &[&str]) -> bool {
+    std::process::Command::new("systemctl").arg("--user").args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+}
+
+/// This PC's own Sunshine started again after a session this PC started paused it (and when Hearth Link starts, in
+/// case it stopped in between). Your Remote play setting was never changed: only the program was stopped meanwhile.
+pub fn resume_own_sunshine() {
+    let f = paused_file();
+    let Ok(unit) = std::fs::read_to_string(&f) else { return };
+    let unit = unit.trim().to_string();
+    if SUNSHINE_UNITS.contains(&unit.as_str()) {
+        let ok = systemctl_user(&["start", unit.as_str()]);
+        eprintln!("hearth-link: moonlight: this PC's own Remote play is {} (it was paused while this PC played on another one)", if ok { "running again" } else { "still stopped: it starts with your next sign-in" });
+    }
+    let _ = std::fs::remove_file(f);
+}
+
+/// Sunshine's ports for one PC's tunnel, on this PC itself at that PC's own loopback address (`host_addr`).
+fn bind_here(addr: Ipv4Addr, base: u16) -> std::io::Result<(Vec<std::net::TcpListener>, Vec<std::net::UdpSocket>)> {
+    let (tcp, udp) = ports(base);
+    let mut ls = Vec::new();
+    let mut us = Vec::new();
+    for p in tcp { ls.push(std::net::TcpListener::bind((addr, p))?); }
+    for p in udp { us.push(std::net::UdpSocket::bind((addr, p))?); }
+    Ok((ls, us))
+}
+
+/// `bind_here`; when this PC's own Sunshine holds those ports (its Remote play is on), that Sunshine is paused for
+/// the session: a PC playing on another one isn't being played on. Never while someone IS playing on this PC.
+fn bind_or_pause(addr: Ipv4Addr, base: u16) -> Result<(Vec<std::net::TcpListener>, Vec<std::net::UdpSocket>), String> {
+    match bind_here(addr, base) {
+        Ok(x) => return Ok(x),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {}
+        Err(e) => return Err(format!("{PORTS_BUSY} ({e})")),
+    }
+    let st = helper(&["status"], 12).unwrap_or(Value::Null);
+    if st["stream"]["connected"] == true { return Err("Someone is playing on this PC right now, so it can't play on another PC at the same time".into()); }
+    let Some(unit) = SUNSHINE_UNITS.iter().copied().find(|u| systemctl_user(&["is-active", "--quiet", *u])) else { return Err(PORTS_BUSY.into()) };
+    // Written first: if Hearth Link stops in between, its next start puts Sunshine back.
+    let _ = crate::write_atomic(&paused_file(), unit.as_bytes());
+    if !systemctl_user(&["stop", unit]) { let _ = std::fs::remove_file(paused_file()); return Err(PORTS_BUSY.into()); }
+    eprintln!("hearth-link: moonlight: this PC's own Remote play is paused while this PC plays on another one");
+    for _ in 0..25 {
+        if let Ok(x) = bind_here(addr, base) { return Ok(x); }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    resume_own_sunshine();
+    Err(PORTS_BUSY.into())
+}
 
 fn grant_json(g: &Grant) -> Value {
     json!({"peer": g.peer, "who": g.name, "what": g.what, "until": g.until, "started": g.started, "connected": g.used})
@@ -672,6 +773,7 @@ impl Node {
         let Some(mut g) = g else { return };
         for c in &g.conns { c.close(VarInt::from_u32(0), b"sharing stopped"); }
         if let Some(mut n) = g.notice.take() { let _ = n.kill(); std::thread::spawn(move || n.wait()); }
+        if let Some(mut s) = g.stream.take() { let _ = s.kill(); std::thread::spawn(move || s.wait()); }
         let _ = std::fs::remove_file(runtime_file());
         eprintln!("hearth-link: moonlight: {} ({}): session ended: {why}", g.name, g.peer.get(..8).unwrap_or(""));
         self.moon_said(format!("{}: {why}", g.name));
@@ -711,7 +813,7 @@ impl Node {
                 if let Some(p) = ps.get_mut(peer) { if !p.moonlight.is_empty() { p.moonlight.clear(); ps.save()?; } }
                 Ok(json!({"ok": true}))
             }
-            "moonlight.ask" => self.moon_ask(peer).await,
+            "moonlight.ask" => self.moon_ask(peer, req["kind"] == "stream").await,
             "moonlight.pin" => {
                 let pin: String = req["pin"].as_str().unwrap_or("").chars().filter(|c| c.is_ascii_digit()).collect();
                 if pin.len() != 4 { return Err("Moonlight's PIN is 4 numbers".into()); }
@@ -742,11 +844,28 @@ impl Node {
     /// "Can I connect?" from a device: only while the switch is on and only from a person on the list; asked on this
     /// PC's screen unless they're set to Always allow. A yes starts Sunshine (only this PC can reach it) and lets
     /// that device's tunnel in.
-    async fn moon_ask(self: &Arc<Self>, peer: &str) -> Result<Value, String> {
+    ///
+    /// **One of your own devices** (Mine) needs neither: it's let in with no question while this PC's Remote play
+    /// (Settings › Remote play › Use this PC from anywhere) is on, whole desktop, no time limit, no notice over the
+    /// game. That's Remote play between your own PCs over Hearth Link alone (the owner, Dec 5, 2026: "hearth link
+    /// already links my devices, can we piggyback on that for the pc remoteplay"; it went straight to the PC's
+    /// Tailscale address before, so your own PCs needed Tailscale and a family member's didn't).
+    ///
+    /// **Hearth Stream** (`stream`, docs/HEARTH-STREAM.md): the same yes, but Hearth's own streaming host is started
+    /// for the session instead of Sunshine (no PIN, no Sunshine login), on its own ports, and stopped with it.
+    async fn moon_ask(self: &Arc<Self>, peer: &str, stream: bool) -> Result<Value, String> {
         let me = self.name();
+        let mine = crate::lock(&self.peers).get(peer).map(|p| p.mine()).unwrap_or(false);
         let sh = load();
-        if !sh.on { return Err(format!("{me} isn't letting anyone connect right now")); }
-        let person = sh.person(peer).cloned().ok_or_else(|| format!("{me} hasn't added this PC to its family and friends"))?;
+        if stream && stream_host().is_none() { return Err(format!("{me} doesn't have Hearth Stream yet: on {me}, get it in the Hearth Store")); }
+        let person = if mine {
+            let st = if stream { json!({"on": tokio::task::spawn_blocking(stream_on).await.unwrap_or(false)}) } else { tokio::task::spawn_blocking(|| helper(&["status"], 12)).await.map_err(|e| e.to_string())?? };
+            if st["on"] != true { return Err(format!("Turn on Settings › Remote play › Use this PC from anywhere on {me} first")); }
+            Person { name: self.moon_name(peer), always: true, what: "desktop".into(), limit: 0 }
+        } else {
+            if !sh.on { return Err(format!("{me} isn't letting anyone connect right now")); }
+            sh.person(peer).cloned().ok_or_else(|| format!("{me} hasn't added this PC to its family and friends"))?
+        };
         let who = { let n = self.moon_name(peer); if n.is_empty() { person.name.clone() } else { n } };
         if let Some(g) = crate::lock(&self.moon.grant).as_ref() {
             if g.peer != peer { return Err(format!("Someone else is connected to {me} right now. Try again later")); }
@@ -765,7 +884,7 @@ impl Node {
                 let _ = save(|m| { let _ = change_person(m, &id, &json!({"always": true})); });
                 eprintln!("hearth-link: moonlight: {who}: allowed, and always from now on (the person here chose that)");
             }
-            "allow" => eprintln!("hearth-link: moonlight: {who}: allowed{}", if person.always { " (Always allow)" } else { "" }),
+            "allow" => eprintln!("hearth-link: moonlight: {who}: allowed{}", if mine { " (one of your own devices; Remote play is on)" } else if person.always { " (Always allow)" } else { "" }),
             _ => {
                 eprintln!("hearth-link: moonlight: {who}: not allowed{}", if answer.1.is_empty() { String::new() } else { format!(" ({})", answer.1) });
                 self.moon_said(format!("Said no to {who}"));
@@ -773,17 +892,28 @@ impl Node {
             }
         }
         // The switch could have been turned off while the question showed.
-        if !load().on { return Err(format!("{me} stopped letting anyone connect")); }
-        let st = tokio::task::spawn_blocking(|| helper(&["family", "start"], 90)).await.map_err(|e| e.to_string())??;
-        let port = st["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
-        let key = client_key(peer);
-        let k2 = key.clone();
-        let paired = tokio::task::spawn_blocking(move || helper(&["family", "paired", k2.as_str()], 20)).await.ok().and_then(|r| r.ok()).map(|v| v["paired"] == true).unwrap_or(false);
+        if !mine && !load().on { return Err(format!("{me} stopped letting anyone connect")); }
+        let (port, paired, child) = if stream {
+            // Hearth Stream: its host for this one session, on this PC only (127.0.0.1); it ends with the session.
+            let exe = stream_host().ok_or_else(|| format!("{me} doesn't have Hearth Stream yet"))?;
+            let who2 = who.clone();
+            let child = std::process::Command::new(&exe).args(["serve", "--port", &STREAM_BASE.to_string(), "--for", &who2])
+                .stdin(std::process::Stdio::null()).spawn().map_err(|e| format!("Hearth Stream couldn't start on {me} ({e})"))?;
+            eprintln!("hearth-link: moonlight: {who}: Hearth Stream started for them (pid {})", child.id());
+            (STREAM_BASE, true, Some(child))
+        } else {
+            let st = tokio::task::spawn_blocking(|| helper(&["family", "start"], 90)).await.map_err(|e| e.to_string())??;
+            let port = st["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
+            let k2 = client_key(peer);
+            let paired = tokio::task::spawn_blocking(move || helper(&["family", "paired", k2.as_str()], 20)).await.ok().and_then(|r| r.ok()).map(|v| v["paired"] == true).unwrap_or(false);
+            (port, paired, None)
+        };
         let now = crate::now_ms();
         let until = if person.limit > 0 { now + person.limit as u64 * minute_ms() } else { 0 };
         let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
-        let notice = { let (w, wh) = (who.clone(), person.what.clone()); tokio::task::spawn_blocking(move || show_notice(&w, &wh, until)).await.ok().flatten() };
-        let g = Grant { gen, peer: peer.to_string(), name: who.clone(), what: person.what.clone(), until, started: now, port, conns: Vec::new(), used: false, notice };
+        // (Your own device: no notice. It would sit over the game you're playing from the other PC.)
+        let notice = if mine { None } else { let (w, wh) = (who.clone(), person.what.clone()); tokio::task::spawn_blocking(move || show_notice(&w, &wh, until)).await.ok().flatten() };
+        let g = Grant { gen, peer: peer.to_string(), name: who.clone(), what: person.what.clone(), until, started: now, port, conns: Vec::new(), used: false, notice, stream: child };
         let _ = crate::write_atomic(&runtime_file(), grant_json(&g).to_string().as_bytes());
         *crate::lock(&self.moon.grant) = Some(g);
         if until > 0 {
@@ -796,7 +926,7 @@ impl Node {
             let unused = crate::lock(&n.moon.grant).as_ref().map(|g| g.gen == gen && !g.used).unwrap_or(false);
             if unused { n.moon_end("Moonlight never connected"); }
         });
-        Ok(json!({"ok": true, "what": person.what, "app": app_for(&person.what), "port": port, "paired": paired, "until": until, "name": me}))
+        Ok(json!({"ok": true, "what": person.what, "app": app_for(&person.what), "port": port, "paired": paired, "until": until, "name": me, "stream": stream}))
     }
 
     /// The tunnel from a device this PC said yes to (anything else is closed at once).
@@ -811,7 +941,9 @@ impl Node {
             }
         };
         let Some((gen, port)) = gen_port else { conn.close(VarInt::from_u32(403), b"not now"); return; };
-        if !load().on { conn.close(VarInt::from_u32(403), b"not sharing"); self.moon_end_if(gen, "sharing is off"); return; }
+        // (Family and friends' switch is for them; one of your own devices came in by Remote play being on.)
+        let mine = crate::lock(&self.peers).get(&remote).map(|p| p.mine()).unwrap_or(false);
+        if !mine && !load().on { conn.close(VarInt::from_u32(403), b"not sharing"); self.moon_end_if(gen, "sharing is off"); return; }
         if let Some(g) = crate::lock(&self.moon.grant).as_mut() { let _ = crate::write_atomic(&runtime_file(), grant_json(g).to_string().as_bytes()); }
         eprintln!("hearth-link: moonlight: {}: connected", self.moon_name(&remote));
         serve_tunnel(conn.clone(), port).await;
@@ -828,16 +960,72 @@ impl Node {
         if let Some(o) = o {
             if let Some(c) = &o.conn { c.close(VarInt::from_u32(0), b"done"); }
             if o.pid > 0 { unsafe { libc::kill(o.pid as i32, libc::SIGTERM); } }
+            // (This PC's own Sunshine, if this session paused it: back now, off this thread.)
+            if paused_file().exists() { std::thread::spawn(resume_own_sunshine); }
             eprintln!("hearth-link: moonlight: connection to {} ended: {why}", o.name);
             *crate::lock(&self.moon.last) = Some((crate::now_ms(), format!("{}: {why}", o.name)));
         }
     }
 
+    /// The tunnel alone, for an app that streams by itself (Hearth PC Remote Play, whose streaming core runs inside
+    /// the app): ask that PC, open the tunnel, and open Sunshine's ports for it on this PC at that PC's own address
+    /// (127.77.x.y). The app then plays from "host" as if the PC were there. No Tailscale, no router port; the same at
+    /// home and away (the owner, Dec 5, 2026). Ends with moonlight.disconnect, or when the connection ends.
+    pub(crate) async fn moon_app_connect(self: &Arc<Self>, id: &str, stream: bool) -> Result<Value, String> {
+        let name = self.moon_name(id);
+        if crate::lock(&self.peers).get(id).map(|p| !p.mine() && p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
+        if crate::lock(&self.moon.out).is_some() { return Err("This PC is connected to another one already: disconnect first".into()); }
+        let g = match tokio::time::timeout(ANSWER_WAIT + Duration::from_secs(60), self.request(id, &json!({"op": "moonlight.ask", "kind": if stream { "stream" } else { "sunshine" }}))).await {
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) if e.contains("Unknown request") => return Err(format!("{name} needs a Hearth OS update for this")),
+            Ok(Err(e)) => return Err(e.trim_start_matches("connection: ").to_string()),
+            Err(_) => return Err(format!("{name} didn't answer")),
+        };
+        // An older Hearth Link there doesn't know Hearth Stream and started Sunshine instead: that's undone, and the
+        // app plays the old way.
+        if stream && g["stream"] != true {
+            let _ = tokio::time::timeout(Duration::from_secs(8), self.request(id, &json!({"op": "moonlight.end"}))).await;
+            return Err(format!("{name} doesn't have Hearth Stream yet (its Hearth Link needs the Store's update)"));
+        }
+        let port = g["port"].as_u64().map(|p| p as u16).filter(|p| *p > 1024).unwrap_or(BASE);
+        let addr = self.addr_of(id, None)?;
+        let conn = match tokio::time::timeout(Duration::from_secs(25), self.ep.connect(addr, ALPN)).await {
+            Ok(Ok(c)) => c,
+            Ok(Err(e)) => return Err(format!("Couldn't reach {name}: {e}")),
+            Err(_) => return Err(format!("Couldn't reach {name}")),
+        };
+        let relay = !conn.paths().iter().any(|p| p.is_selected() && matches!(p.remote_addr(), iroh::TransportAddr::Ip(_)));
+        if conn.max_datagram_size().is_none() { conn.close(VarInt::from_u32(0), b"no datagrams"); return Err(format!("The connection to {name} can't carry the picture")); }
+        let host = host_addr(id);
+        let (tcp, udp) = match tokio::task::spawn_blocking(move || bind_or_pause(host, port)).await.map_err(|e| e.to_string())? {
+            Ok(x) => x,
+            Err(e) => { conn.close(VarInt::from_u32(0), b"no ports"); let _ = self.request(id, &json!({"op": "moonlight.end"})).await; return Err(e); }
+        };
+        let mut ls = Vec::new();
+        let mut us = Vec::new();
+        for l in tcp { let _ = l.set_nonblocking(true); if let Ok(l) = tokio::net::TcpListener::from_std(l) { ls.push(l); } }
+        for u in udp { let _ = u.set_nonblocking(true); if let Ok(u) = tokio::net::UdpSocket::from_std(u) { us.push(u); } }
+        let gen = self.moon.gen.fetch_add(1, Ordering::SeqCst) + 1;
+        *crate::lock(&self.moon.out) = Some(Out { gen, peer: id.to_string(), name: name.clone(), conn: Some(conn.clone()), pid: 0, started: crate::now_ms(),
+                                                    until: g["until"].as_u64().unwrap_or(0), relay });
+        eprintln!("hearth-link: moonlight: an app here plays on {name}{}", if relay { " through the relay" } else { "" });
+        let c2 = conn.clone();
+        tokio::spawn(async move { run_tunnel(c2, ls, us).await; });
+        let n = self.clone();
+        tokio::spawn(async move {
+            let _ = conn.closed().await;
+            let ours = crate::lock(&n.moon.out).as_ref().map(|o| o.gen == gen).unwrap_or(false);
+            if ours { n.moon_disconnect("the connection ended"); }
+        });
+        Ok(json!({"ok": true, "name": name, "host": format!("{host}:{port}"), "relay": relay, "what": g["what"], "until": g["until"], "stream": g["stream"] == true}))
+    }
+
     /// Connect to a PC that lets this one: ask it, open the tunnel, start Moonlight in its own network (pairing it
     /// first with a one-time PIN when that PC's Sunshine doesn't know it yet). Answers once Moonlight is starting.
-    async fn moon_connect(self: &Arc<Self>, id: &str) -> Result<Value, String> {
+    pub(crate) async fn moon_connect(self: &Arc<Self>, id: &str) -> Result<Value, String> {
         let name = self.moon_name(id);
-        if crate::lock(&self.peers).get(id).map(|p| p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
+        // (One of your own PCs lets this one in by itself while its Remote play is on: moon_ask there.)
+        if crate::lock(&self.peers).get(id).map(|p| !p.mine() && p.moonlight.is_empty()).unwrap_or(true) { return Err(format!("{name} hasn't let this PC connect")); }
         if crate::lock(&self.moon.out).is_some() { return Err("This PC is connected to another one already: disconnect first".into()); }
         let ml = moonlight_cmd().ok_or("Moonlight isn't installed: Settings › Remote play › Moonlight › Install")?;
         drop(ml);
@@ -1032,6 +1220,7 @@ impl Node {
             "moonlight.stop" => { self.moon_end("stopped on this PC"); Ok(self.moon_status()) }
             "moonlight.friends" => Ok(self.moon_friends(a["check"] == true).await),
             "moonlight.connect" => { let id = id()?; self.moon_connect(&id).await }
+            "moonlight.app.connect" => { let id = id()?; self.moon_app_connect(&id, a["kind"] == "stream").await }
             "moonlight.disconnect" => {
                 let peer = crate::lock(&self.moon.out).as_ref().map(|o| o.peer.clone());
                 self.moon_disconnect("disconnected here");

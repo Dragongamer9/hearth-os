@@ -30,6 +30,9 @@ run store-10-app-hearth-ai hearth-store 0 "$BIN/hearth-store-app" --page app:hea
 run store-11-your-apps hearth-store 0 "$BIN/hearth-store-app" --page yours
 run store-12-built-in hearth-store 0 "$BIN/hearth-store-app" --page built-in
 run store-13-controller-updates hearth-store 0 "$BIN/hearth-store-app" --controller --page updates
+# Looking for updates (the bar sliding) and Update all's bars, on the page you're on (the owner, Dec 5).
+run store-14-updating-home hearth-store 0 "$BIN/hearth-store-app" --demo-updating
+run store-15-updating-library hearth-store 0 "$BIN/hearth-store-app" --demo-updating --page updates
 # Opening it wrote none of your settings (red flag 9), and the daily check runs without a window.
 [ -e "$XDG_CONFIG_HOME/nimbus/hearth-store.json" ] && echo "::error title=store::opening the Store wrote hearth-store.json: $(cat "$XDG_CONFIG_HOME/nimbus/hearth-store.json")"
 "$BIN/hearth-store-app" --check > /tmp/store-check.log 2>&1 || echo "::error title=store --check::$(tail -c 800 /tmp/store-check.log | tr '\n' '|')"

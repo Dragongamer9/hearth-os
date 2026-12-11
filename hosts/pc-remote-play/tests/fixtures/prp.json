@@ -15,7 +15,8 @@
   "link": {
     "status": {
       "me": {
-        "name": "chris-hearth-laptop"
+        "name": "chris-hearth-laptop",
+        "id": "me0"
       },
       "peers": [
         {
@@ -54,6 +55,26 @@
           "online": true,
           "relation": "mine",
           "kind": "phone"
+        },
+        {
+          "id": "tv1",
+          "name": "Living room TV",
+          "online": true,
+          "lan": true,
+          "relation": "mine",
+          "kind": "tv",
+          "canWake": false,
+          "lastSeen": -20
+        },
+        {
+          "id": "tr1",
+          "name": "Truck",
+          "online": true,
+          "lan": false,
+          "relation": "mine",
+          "kind": "truck",
+          "canWake": false,
+          "lastSeen": -30
         }
       ]
     },

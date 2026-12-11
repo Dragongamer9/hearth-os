@@ -85,6 +85,8 @@ fn page_named(s: &str) -> Option<Page> {
 
 #[derive(Debug, Clone)]
 pub enum Msg {
+    /// A second `hearth-mods --page X | --game Y` asked this open window to go there: (page, game)
+    OpenRequest(String, String),
     Describe(hearth_ui::describe::DMsg),
     /// Whole-game conversions (conv.rs)
     Conv(conv::Act),
@@ -230,6 +232,10 @@ pub enum Msg {
     WjTick,
     // Health, the lens
     UpdateExt,
+    /// The game's size: "match" follows this screen at every start, "keep" leaves the list's (organizer resolution)
+    Screen(&'static str),
+    /// Proton's debug log for the next start, on or off
+    DebugLog(bool),
     MakePatch,
     Patched(Result<String, String>),
     // board 2
@@ -542,11 +548,9 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             // A controller used on the desktop: the controller view (board 7), as Hearth's other apps do; the mouse,
             // touch or a key brings the desktop layout back (Msg::Pointer)
             pad::ctrl_used();
-            if !a.tv && !a.tv_fixed {
-                a.tv = true;
-                pad::PAD_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
-                a.said = "A controller was found: the controller view · the mouse, touch or a key switches back".into();
-            }
+            // The owner, Dec 5, 2026: "remove the controller look from all the apps": the controller moves around the
+            // desktop layout; it never switches to the controller view any more.
+            let _ = a.tv_fixed;
             let (places, dialog) = nav::places();
             let (lo, hi) = nav::range(places.len(), dialog);
             if a.focus < lo || a.focus >= hi.max(lo + 1) {
@@ -751,6 +755,17 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Page::Conversions => return Task::batch([conv::refresh_task(), Task::perform(back::call("wj_gallery", json!({"refresh": false})), Msg::Modlists)]),
                 _ => {}
             }
+        }
+        Msg::OpenRequest(page, game) => {
+            let raise = iced::window::latest().and_then(iced::window::gain_focus);
+            if !game.is_empty() {
+                return Task::batch([raise, update(a, Msg::PickGame(game))]);
+            }
+            if let Some(p) = page_named(&page) {
+                return Task::batch([raise, update(a, Msg::Go(p))]);
+            }
+            a.said = format!("There's no page called \"{page}\" in Mod Manager.");
+            return raise;
         }
         Msg::PickGame(key) => {
             a.pick = key;
@@ -1453,6 +1468,18 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             return Task::perform(back::call("set_deploy", json!({"id": g, "mode": m})), Msg::Said);
         }
         Msg::WjTick => return Task::batch([Task::perform(back::call("wj_jobs", Value::Null), Msg::Sets), Task::perform(back::call("accounts_list", Value::Null), Msg::Accounts)]),
+        Msg::Screen(mode) => {
+            let t = a.org(&["resolution", mode]);
+            a.said = if mode == "match" { "The game is set to this screen's size, and follows it at every start.".into() } else { "The list's own size is kept.".into() };
+            return t;
+        }
+        Msg::DebugLog(on) => {
+            a.said = match hearth_gaming::launch::set_debug_log(on) {
+                Ok(()) if on => "The next start writes Proton's debug log (it makes the game a little slower), then it's off again.".into(),
+                Ok(()) => "Debug log off.".into(),
+                Err(e) => format!("Couldn't save that: {e}"),
+            };
+        }
         Msg::UpdateExt => {
             let kind = a.inst()["game"].as_str().unwrap_or("").to_string();
             let Some((d, m)) = more::extender_page(&kind) else { return Task::none() };
@@ -2076,10 +2103,32 @@ fn subscription(a: &App) -> Subscription<Msg> {
             _ => None,
         }));
     }
+    // a second start's --page / --game (open_requests): only sends when one is there
+    s.push(Subscription::run(open_requests).map(|(p, g)| Msg::OpenRequest(p, g)));
     if a.page == Page::Downloads || a.page == Page::Modlists || a.page == Page::Conversions || a.sets_pending || a.tv {
         s.push(Subscription::run(sources::ticks).map(|_| Msg::Tick));
     }
     Subscription::batch(s)
+}
+
+/// Waits for a second start's request (main below), takes it and hands it on; sends nothing while there's none.
+fn open_requests() -> impl futures::Stream<Item = (String, String)> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let _ = std::thread::Builder::new().name("mods-open".into()).spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        let f = hearth_gaming::mods_app::open_request_file();
+        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let _ = std::fs::remove_file(&f);
+        let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let pair = (v["page"].as_str().unwrap_or("").to_string(), v["game"].as_str().unwrap_or("").to_string());
+        if pair.0.is_empty() && pair.1.is_empty() {
+            continue;
+        }
+        if tx.unbounded_send(pair).is_err() {
+            break;
+        }
+    });
+    rx
 }
 
 fn main() -> iced::Result {
@@ -2103,8 +2152,26 @@ fn main() -> iced::Result {
     if let Some(code) = hearth_gaming::mods_app::cli(&args) {
         std::process::exit(code);
     }
-    if app::handle_cli("hearth-mods", "Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n  and every command of Hearth Mods (--nxm, --play-modded, --organizer, --serve, …)") {
+    if app::handle_cli("hearth-mods", &format!("Mod Manager: every game's mods in one place.\n  --game ID        open that game\n  --page NAME      every, find, conversions, downloads, updates, crashes, describe, modlists, organizer, accounts, settings\n  --fullscreen     the controller view (Game Mode; --tv too)\n\n{}", hearth_gaming::mods_app::help_text())) {
         return Ok(());
+    }
+    // No screen to open a window on (started from a background shell or a service): say so and end cleanly, so the
+    // Hearth Store never counts it as an update that failed to start (the owner's Legion Go, Dec 9, 2026: the Store's
+    // copy panicked, hearth-part marked it failed and the old built-in Mods opened until the next sign-in).
+    if !app::display_named(std::env::var("WAYLAND_DISPLAY").ok().as_deref(), std::env::var("DISPLAY").ok().as_deref()) {
+        eprintln!("Mod Manager's window needs a screen, and none is open here. Open it from the desktop, or use its commands without a window: hearth-mods --help");
+        return Ok(());
+    }
+    // A window is already open: it goes to the page or game asked for, and is brought to the front (open_requests).
+    let (page, game) = (app::arg("--page").unwrap_or_default(), app::arg("--game").unwrap_or_default());
+    if (!page.is_empty() || !game.is_empty()) && hearth_gaming::mods_app::window_open() {
+        let req = json!({"page": page, "game": game});
+        let f = hearth_gaming::mods_app::open_request_file();
+        let tmp = f.with_extension("json.part");
+        if std::fs::write(&tmp, req.to_string()).and_then(|_| std::fs::rename(&tmp, &f)).is_ok() {
+            println!("Mod Manager is already open: it's going there now.");
+            return Ok(());
+        }
     }
     // This window is the worker (the queue, the installs, nxm links) unless one is already running (Game Mode's).
     let _ = std::fs::create_dir_all(hearth_gaming::mods_app::data_root().join("mods"));

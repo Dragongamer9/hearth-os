@@ -19,6 +19,22 @@ class StoreParts(unittest.TestCase):
                 if name not in NOT_APPS:
                     self.assertIn(name, opts, f"{name} ({cargo.parent.name}) can't get a quick update: add it to quick-update.yml")
 
+    def test_a_service_runs_the_stores_copy(self):
+        """The owner's Dec 5 bug: Hearth Link 1.18.4 was installed from the Store but its user service kept starting the
+        built-in 1.18.0 (/usr/bin/hearth-link is the program itself, not a hearth-part start). Every user service in the
+        image that starts a Store part directly must be in the Store's SERVICE_PARTS (its drop-in starts the copy)."""
+        q = (ROOT / ".github/workflows/quick-update.yml").read_text()
+        opts = {x.strip() for x in re.search(r"options: \[([^\]]*)\]", q, re.S).group(1).replace("\n", " ").split(",")}
+        build = (ROOT / "os-bases/peppermint/build.sh").read_text()
+        parts = (ROOT / "hosts/hearth-ui/apps/store/src/parts.rs").read_text()
+        listed = set(re.findall(r'\("([a-z0-9-]+)", "[a-z0-9-]+\.service", "', parts))
+        self.assertIn("hearth-link", listed)
+        for prog in set(re.findall(r"^ExecStart=/usr/bin/([a-z0-9-]+)", build, re.M)):
+            # /usr/bin/<prog> made as a hearth-part start: hearth_part_start, or one of the loops that write one
+            wrapped = re.search(r'hearth_part_start "?%s\b' % re.escape(prog), build) or re.search(r"^for \w+ in [^\n]*\b%s\b[^\n]*; do\n(?:(?!^done)[^\n]*\n)*?[^\n]*hearth.part" % re.escape(prog), build, re.M)
+            if prog in opts and not wrapped:
+                self.assertIn(prog, listed, f"{prog}'s user service starts the built-in program, so its Store copy never runs: add it to SERVICE_PARTS in the Store's parts.rs")
+
     def test_shortcuts_find_the_mantel_thats_running(self):
         rc = (ROOT / "hosts/linux/desktop/labwc/rc.xml").read_text()
         self.assertNotIn("quickshell ipc -p $NIMBUS_SHARE/desktop/shell", rc)

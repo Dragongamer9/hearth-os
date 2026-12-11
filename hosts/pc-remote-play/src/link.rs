@@ -37,7 +37,7 @@ pub fn call(cmd: &str, args: Value, timeout_s: u64) -> Result<Value, String> {
     if let Some(f) = fixture() {
         let id = args["id"].as_str().or(args["peer"].as_str()).unwrap_or("");
         let key = match cmd { "peer.remote" => format!("remote:{id}"), "games" => format!("games:{id}"), c => c.to_string() };
-        if matches!(cmd, "peer.wake" | "peer.launch" | "peer.remote.pin" | "peer.note") {
+        if matches!(cmd, "peer.wake" | "peer.launch" | "peer.remote.pin" | "peer.note" | "tv.send") {
             return Ok(json!({"ok": true}));
         }
         return f.get("link").and_then(|l| l.get(&key)).cloned().ok_or_else(|| format!("{cmd} isn't in the fixture"));
@@ -71,12 +71,19 @@ pub struct Device {
 #[derive(Debug, Clone, Default)]
 pub struct Status {
     pub me: String,
+    /// This device's own Hearth Link id (to play this PC on your TV).
+    pub me_id: String,
     pub devices: Vec<Device>,
 }
 
 pub fn status() -> Result<Status, String> {
     let v = call("status", json!({}), 8)?;
     Ok(parse_status(&v))
+}
+
+/// A device's name in Hearth Link ("Nvidia PC"), if it knows it.
+pub fn name_of(id: &str) -> Option<String> {
+    status().ok()?.devices.into_iter().find(|d| d.id == id).map(|d| d.name)
 }
 
 pub fn parse_status(v: &Value) -> Status {
@@ -93,7 +100,7 @@ pub fn parse_status(v: &Value) -> Status {
             last_seen: when(&p["lastSeen"]),
         })
     }).collect()).unwrap_or_default();
-    Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), devices }
+    Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), me_id: v["me"]["id"].as_str().unwrap_or("").to_string(), devices }
 }
 
 /// One of your devices on Tailscale (`tailscale status --json`): signed in with this device's own account.
@@ -234,6 +241,53 @@ pub fn remote(id: &str) -> Result<Remote, String> {
     Ok(Remote { on: v["on"] == true, running: v["running"] == true, host, tailscale: v["tailscale"] == true, relay: v["relay"] == true, gpu: v["gpu"].as_str().unwrap_or("").to_string(), screen_off: v["screenOff"] == true })
 }
 
+/// Hearth Link's own connection to one of your PCs, opened for this app (moonlight.app.connect): its remote play is
+/// then at the address this gives, on this device itself. No Tailscale and no router port, the same at home and away
+/// (the owner, Dec 5, 2026: "hearth link already links my devices, can we piggyback on that for the pc remoteplay").
+pub fn tunnel(id: &str) -> Result<Remote, String> {
+    tunnel_kind(id, false)
+}
+
+/// The same connection for Hearth Stream (docs/HEARTH-STREAM.md): that PC starts Hearth's own streaming host instead
+/// of Sunshine, on Hearth Stream's ports. No PIN and no pairing step: Hearth Link already knows the device.
+pub fn tunnel_stream(id: &str) -> Result<Remote, String> {
+    tunnel_kind(id, true)
+}
+
+/// That PC can't do Hearth Stream yet (it doesn't have it, or its Hearth Link is older): play the old way (Sunshine).
+pub fn no_stream_there(e: &str) -> bool {
+    ["doesn't have Hearth Stream", "Unknown request", "Unknown command", "needs a Hearth OS update"].iter().any(|w| e.contains(w))
+}
+
+fn tunnel_kind(id: &str, stream: bool) -> Result<Remote, String> {
+    let ask = || call("moonlight.app.connect", json!({"id": id, "kind": if stream { "stream" } else { "sunshine" }}), 200);
+    let v = match ask() {
+        // A session left open (the app closed without ending it): ended, and asked once more.
+        Err(e) if e.contains("connected to another one already") => {
+            tunnel_close();
+            ask()?
+        }
+        r => r?,
+    };
+    let host = v["host"].as_str().unwrap_or("").to_string();
+    if host.is_empty() {
+        return Err("Hearth Link didn't say where the connection is".into());
+    }
+    Ok(Remote { on: true, running: true, host, relay: v["relay"] == true, ..Remote::default() })
+}
+
+/// Ends the connection `tunnel` opened (nothing happens when there's none).
+pub fn tunnel_close() {
+    let _ = call("moonlight.disconnect", json!({}), 10);
+}
+
+/// Hearth Link can't open its own connection for this app here or there (an older Hearth Link on either PC, or the
+/// ports are taken): the PC is then reached the old way, at the address it gives. Anything else it says is shown.
+pub fn tunnel_unavailable(e: &str) -> bool {
+    ["Unknown command", "isn't in the fixture", "isn't letting anyone connect right now", "hasn't added this PC", "hasn't let this PC connect",
+     "needs a Hearth OS update", "using Remote play's ports", "isn't running on this device"].iter().any(|w| e.contains(w))
+}
+
 /// Asks Hearth Link to pair your Tailscale devices now (tailnet.now) and gives the Hearth Link id of the one at `addr`
 /// (its MagicDNS name or Tailscale address), when it's a Hearth device and is paired: then remote play needs no PIN.
 pub fn pair_now(addr: &str) -> Option<String> {
@@ -241,12 +295,71 @@ pub fn pair_now(addr: &str) -> Option<String> {
     paired_id(&v, addr)
 }
 
+/// tailnet.now, answered as is (to tell an old Hearth Link from one that simply hasn't paired the PC).
+pub fn tailnet_now() -> Result<Value, String> {
+    call("tailnet.now", json!({}), 30)
+}
+
+/// Whether the Hearth Link running here is too old to pair your Tailscale devices on request (it answers "Unknown
+/// command" to tailnet.now: 1.18.0, the one built into Hearth OS). The owner's Dec 5 case: the Store's newer copy was
+/// installed but never started, so PC Remote Play waited 75 seconds for a pairing that couldn't happen.
+pub fn too_old_for_tailscale(answer: &Result<Value, String>) -> bool {
+    matches!(answer, Err(e) if e.contains("Unknown command") || e.contains("Unknown request"))
+}
+
+/// The message for it, with what to do (no terminal: Hearth Store's update restarts Hearth Link with its new copy).
+pub const OLD_LINK: &str = "Hearth Link on this device is an older version that can't pair your Tailscale PCs. Update Hearth Store (Updates), open it once, and Hearth Link restarts with its update; then Try again.";
+
 /// tailnet.now's answer: the paired id of the device at `addr`.
 pub fn paired_id(v: &Value, addr: &str) -> Option<String> {
     let host = addr.split('.').next().unwrap_or("").to_lowercase();
     v["tailnet"].as_array()?.iter()
         .find(|d| d["host"].as_str() == Some(host.as_str()) || d["ips"].as_array().map(|a| a.iter().any(|x| x.as_str() == Some(addr))).unwrap_or(false))
         .and_then(|d| d["paired"]["id"].as_str().map(str::to_string))
+}
+
+/// Whether two addresses name the same machine: "chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"
+/// and "chris-hearth" all do (ports, a trailing dot and letter case aside; a bare name matches its first label).
+pub fn same_host(a: &str, b: &str) -> bool {
+    let clean = |s: &str| {
+        let s = s.trim().to_lowercase();
+        // an IPv6 address in brackets keeps its colons; otherwise ":port" goes
+        let s = if s.starts_with('[') { s.split(']').next().unwrap_or("").trim_start_matches('[').to_string() } else { s.split(':').next().unwrap_or("").to_string() };
+        s.trim_end_matches('.').to_string()
+    };
+    let (a, b) = (clean(a), clean(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let first = |s: &str| s.split('.').next().unwrap_or("").to_string();
+    let ip = |s: &str| s.parse::<std::net::IpAddr>().is_ok();
+    a == b || (!ip(&a) && !ip(&b) && (!a.contains('.') || !b.contains('.')) && first(&a) == first(&b))
+}
+
+/// Your own PC, as Hearth Link knows it, behind a Tailscale-only entry ("ts:<address>"): its Hearth Link id, so the
+/// PIN goes over Hearth Link instead of being shown (the owner, Dec 5: "the Hearth PC remote play keeps asking me for
+/// a moonlight pin": his Nvidia PC was picked under its Tailscale name before Hearth Link had answered for it).
+pub fn hearth_link_id_for(ts_addr: &str) -> Option<String> {
+    let s = status().ok()?;
+    // The Tailscale name's addresses too (MagicDNS), for a PC whose remote play gives its number instead of its name.
+    let ips: Vec<std::net::IpAddr> = std::net::ToSocketAddrs::to_socket_addrs(&(ts_addr.trim_end_matches('.'), 47989u16)).map(|a| a.map(|x| x.ip()).collect()).unwrap_or_default();
+    let mine = |d: &&Device| !d.id.starts_with("ts:") && d.relation == "mine";
+    // Its name first (no network), then what each of your PCs' remote play says its address is.
+    if let Some(d) = s.devices.iter().filter(mine).find(|d| same_name(&d.name, ts_addr.split('.').next().unwrap_or(""))) {
+        return Some(d.id.clone());
+    }
+    s.devices.iter().filter(mine).find_map(|d| {
+        let v = call("peer.remote", json!({"id": d.id}), 25).ok()?;
+        let named = ["host", "name", "ip"].iter().filter_map(|k| v[*k].as_str()).any(|a| {
+            same_host(a, ts_addr) || a.parse::<std::net::IpAddr>().is_ok_and(|ip| ips.contains(&ip))
+        });
+        named.then(|| d.id.clone())
+    })
+}
+
+/// How Hearth Link knows a device: "mine", "family" or "friend" (None when it doesn't know it).
+pub fn relation_of(id: &str) -> Option<String> {
+    status().ok()?.devices.into_iter().find(|d| d.id == id).map(|d| d.relation)
 }
 
 /// The PIN this app made, to that PC's Sunshine (it accepts it once our pairing request is waiting there).
@@ -315,6 +428,36 @@ pub fn launch(id: &str, game: &str) -> Result<(), String> {
     call("peer.launch", json!({"id": id, "game": game}), 65).map(|_| ())
 }
 
+/// Your Hearth TV plays one of your PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): Hearth Link sends the TV
+/// `tv.play {kind: "stream", stream: {pc}}` and Hearth TV opens its Hearth Stream player for that PC. `pc` is a PC's
+/// Hearth Link id, or this device's own. The TV then asks that PC itself, the same way this app does.
+/// Hearth Truck (`truck`) takes the same `tv.send` and plays the PC on the truck's screen.
+pub fn play_on_tv(tv: &str, tv_name: &str, pc: &str, truck: bool) -> Result<(), String> {
+    call("tv.send", json!({"peer": tv, "stream": {"pc": pc}}), 45).map(|_| ()).map_err(|e| if truck { truck_words(&e, tv_name) } else { tv_words(&e, tv_name) })
+}
+
+/// What went wrong sending a PC to the truck, in words that say what to do.
+pub fn truck_words(e: &str, truck: &str) -> String {
+    if e.contains("isn't a Hearth TV") || e.contains("doesn't know what to do with that") {
+        format!("{truck} needs Hearth Truck's update to play your PCs: on the truck's screen, open Settings › Updates, then Try again")
+    } else if e.contains("didn't answer") {
+        format!("{truck} didn't answer: start the truck (or wake its screen) and open Hearth Truck, then Try again")
+    } else {
+        tv_words(e, truck)
+    }
+}
+
+/// What went wrong sending a PC to the TV, in words that say what to do (an older Hearth TV or Hearth Link).
+pub fn tv_words(e: &str, tv: &str) -> String {
+    if e.contains("doesn't know what to do with that") {
+        format!("{tv} needs Hearth TV's update to play your PCs: on the TV, open Settings › About › Check for updates, then Try again")
+    } else if e.contains("isn't a web link") || e.contains("Unknown command") {
+        "Hearth Link on this device needs its update to send a PC to the TV: open Hearth Store › Updates, then Try again".into()
+    } else {
+        e.to_string()
+    }
+}
+
 /// A short note to a family member's devices ("Message Dad").
 pub fn note(id: &str, text: &str) -> Result<(), String> {
     call("peer.note", json!({"id": id, "text": text}), 30).map(|_| ())
@@ -327,6 +470,67 @@ pub fn wake(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_hearth_link_is_told_apart_from_one_that_hasnt_paired_the_pc() {
+        // The owner, Dec 5: the built-in Hearth Link 1.18.0 kept running and has no tailnet.now.
+        assert!(too_old_for_tailscale(&Err("Unknown command: tailnet.now".into())));
+        assert!(!too_old_for_tailscale(&Err("Hearth Link isn't running on this device".into())));
+        assert!(!too_old_for_tailscale(&Ok(json!({"tailnet": []}))));
+        assert!(OLD_LINK.contains("Hearth Store"), "it says what to do, no terminal");
+    }
+
+    #[test]
+    fn an_older_hearth_link_means_the_old_way_and_a_real_no_is_shown() {
+        assert!(tunnel_unavailable("Unknown command: moonlight.app.connect"), "this device's Hearth Link is older");
+        assert!(tunnel_unavailable("chris-hearth isn't letting anyone connect right now"), "that PC's Hearth Link is older");
+        assert!(tunnel_unavailable("Something else on this PC is using Remote play's ports, so the connection couldn't be opened here"));
+        assert!(!tunnel_unavailable("Turn on Settings › Remote play › Use this PC from anywhere on chris-hearth first"));
+        assert!(!tunnel_unavailable("chris-hearth didn't answer"));
+        assert!(!tunnel_unavailable("Someone is playing on this PC right now, so it can't play on another PC at the same time"));
+    }
+
+    #[test]
+    fn sending_a_pc_to_the_tv_says_what_to_do_when_either_end_is_older() {
+        // An older Hearth TV (its Hearth Link doesn't know "stream" yet).
+        let w = tv_words("Couldn't send it to Living room TV: The TV doesn't know what to do with that", "Living room TV");
+        assert!(w.starts_with("Living room TV needs Hearth TV's update") && w.contains("Check for updates"), "{w}");
+        // An older Hearth Link here reads a stream as a link.
+        assert!(tv_words("That isn't a web link (it has to start with https://)", "TV").contains("Hearth Store"));
+        assert!(tv_words("Unknown command: tv.send", "TV").contains("Hearth Store"));
+        // Anything else is said as it is (Hearth Link's own words are plain already).
+        assert_eq!(tv_words("Living room TV didn't answer (is it on?)", "Living room TV"), "Living room TV didn't answer (is it on?)");
+    }
+
+    #[test]
+    fn sending_a_pc_to_the_truck_says_what_to_do() {
+        // An older Hearth Link on the truck's screen (it doesn't take "truck" yet) or an older Hearth Truck.
+        let w = truck_words("Couldn't send it to Truck: Truck isn't a Hearth TV", "Truck");
+        assert!(w.starts_with("Truck needs Hearth Truck's update") && w.contains("Settings › Updates"), "{w}");
+        assert!(truck_words("Truck didn't answer (is it on?)", "Truck").contains("start the truck"));
+        // An older Hearth Link here: its own words.
+        assert!(truck_words("Unknown command: tv.send", "Truck").contains("Hearth Store"));
+        assert_eq!(truck_words("That isn't one of your paired devices", "Truck"), "That isn't one of your paired devices");
+    }
+
+    #[test]
+    fn this_devices_own_id_is_read_for_playing_it_on_the_tv() {
+        let s = parse_status(&json!({"me": {"id": "abc", "name": "Nvidia PC"}, "peers": [
+            {"id": "tv1", "name": "Living room TV", "online": true, "relation": "mine", "kind": "tv"}]}));
+        assert_eq!((s.me_id.as_str(), s.me.as_str()), ("abc", "Nvidia PC"));
+        assert_eq!(s.devices[0].kind, "tv");
+        assert_eq!(parse_status(&json!({})).me_id, "");
+    }
+
+    #[test]
+    fn the_same_pc_under_its_tailscale_names() {
+        assert!(same_host("chris-hearth.tail1234.ts.net.", "chris-hearth.tail1234.ts.net:47989"));
+        assert!(same_host("CHRIS-HEARTH", "chris-hearth.tail1234.ts.net"));
+        assert!(same_host("100.64.0.2:47989", "100.64.0.2"));
+        assert!(!same_host("100.64.0.2", "100.64.0.3"));
+        assert!(!same_host("chris-hearth.tail1.ts.net", "chris-ally.tail1.ts.net"));
+        assert!(!same_host("", "chris-hearth"));
+    }
 
     #[test]
     fn devices_from_status() {

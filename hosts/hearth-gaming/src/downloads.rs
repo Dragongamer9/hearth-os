@@ -239,9 +239,11 @@ enum Fetch { Stopped, Expired, Failed(String) }
 fn fetch(it: &Item, stop: &Arc<Mutex<Option<String>>>) -> Result<(), Fetch> {
     use std::io::Write;
     let part = it.part();
-    let cfg = format!("url = {}\noutput = {}\n", nexus::curl_quote(&it.url), nexus::curl_quote(&part.to_string_lossy()));
+    // The address is made safe for curl when it's used, not when it's saved, so a download that failed on a name with
+    // spaces or brackets works with Retry (the owner's Legion Go, Dec 9, 2026). --globoff: [ ] and { } are never curl ranges.
+    let cfg = format!("url = {}\noutput = {}\n", nexus::curl_quote(&nexus::curl_url(&it.url)), nexus::curl_quote(&part.to_string_lossy()));
     let mut child = std::process::Command::new("curl")
-        .args(["-sS", "-L", "-f", "--proto", "=https", "--proto-redir", "=https", "-C", "-", "--retry", "3", "--retry-delay", "2", "--connect-timeout", "30",
+        .args(["-sS", "-L", "-f", "--globoff", "--proto", "=https", "--proto-redir", "=https", "-C", "-", "--retry", "3", "--retry-delay", "2", "--connect-timeout", "30",
                "--speed-limit", "1", "--speed-time", "120", "-A", concat!("Hearth/", env!("CARGO_PKG_VERSION")), "-w", "%{http_code}", "-K", "-"])
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped())
         .spawn().map_err(|e| Fetch::Failed(format!("Couldn't start curl ({e})")))?;

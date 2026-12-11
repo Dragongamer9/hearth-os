@@ -4,7 +4,9 @@ Each approved mockup in docs/mockups/ is listed in a checklist (docs/mockups/che
 - [x] a part that's built, with its proof: — path/to/file: "text in that file"
 - [ ] a part that isn't built yet
 A checklist's "Release:" is the update it ships in. Once that version is released in docs/ROADMAP.md, no part may be
-open, so a release with a mockup half built fails here (release.yml runs these tests). Every mockup picture must be
+open, so a release with a mockup half built fails here (release.yml runs these tests). "Release: later" is a mockup
+the owner moved to a later update with no number yet (he picks every number): it never blocks a release, and it gets a
+number or "next" before it's built. Every mockup picture must be
 in a checklist, and a ticked roadmap item that says "mockup" (1.12 on) must name its checklist, which must be complete.
 """
 import json
@@ -31,7 +33,7 @@ def checklists():
     out = {}
     for p in sorted(LISTS.glob('*.md')):
         text = p.read_text()
-        rel = re.search(r'^Release: *([\d.]+|next)\s*$', text, re.M)
+        rel = re.search(r'^Release: *([\d.]+|next|later)\s*$', text, re.M)
         mocks = re.search(r'^Mockups: *(.+)$', text, re.M)
         items = []
         for n, line in enumerate(text.splitlines(), 1):

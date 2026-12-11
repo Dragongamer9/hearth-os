@@ -11,7 +11,7 @@ use iced::widget::{column, container, mouse_area, row, Column, Row, Space};
 use iced::{mouse, Color, Element, Length, Padding, Task};
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// What a running helper sends: a progress line (0..1, or -1 when it gave no number), then its end.
 #[derive(Debug, Clone)]
@@ -81,7 +81,7 @@ fn fixture(cmd: &[String]) -> Option<Value> {
         name.push_str(r);
     }
     let name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "-._".contains(c) { c } else { '_' }).collect();
-    let t = std::fs::read_to_string(std::path::Path::new(&dir).join(format!("{name}.json"))).ok()?;
+    let t = hearth_ui::run::read_text(&std::path::Path::new(&dir).join(format!("{name}.json")))?;
     serde_json::from_str(&t).ok()
 }
 
@@ -97,8 +97,8 @@ fn run_lines(cmd: Vec<String>, input: Option<String>, tx: futures::channel::mpsc
     if cmd.is_empty() {
         return done(Res { ok: false, v: Value::Null, err: "Nothing to run".into(), out: String::new() });
     }
-    let mut c = Command::new(&cmd[0]);
-    c.args(&cmd[1..]).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut c = hearth_ui::run::command(&cmd, input.is_some());
+    c.stdout(Stdio::piped()).stderr(Stdio::piped());
     c.env("HEARTH_INPUT", input.clone().unwrap_or_default());
     c.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
     let mut child = match c.spawn() {

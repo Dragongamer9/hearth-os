@@ -421,3 +421,19 @@ fn replace_merge_and_one_mod_back() {
     let l = ctx.open("skyrimse").unwrap().modlist();
     assert_eq!(l.iter().find(|m| m.name == "SkyUI").unwrap().state, '-');
 }
+
+#[test]
+fn help_lists_every_organizer_command() {
+    // the owner's Tuxborn test (Dec 8, 2026): "--help lists only --game, --page, --fullscreen ... No full list"
+    let text = crate::mods_app::help_text();
+    for word in ["--organizer <instance> run", "--organizer <instance> stop", "--organizer <instance> resolution", "--organizer debug-log", "--organizer <instance> checks", "--play-modded", "--nxm", "--remount"] {
+        assert!(text.contains(word), "{word} is missing from --help");
+    }
+    // every command the organizer answers to is in the list (its first word, or the word after <instance>)
+    let listed: String = COMMANDS.iter().map(|(c, _)| c.to_string()).collect::<Vec<_>>().join(" | ");
+    for sub in ["instances", "games", "create", "import", "recover", "debug-log", "summary", "mods", "plugins", "archives", "executables", "profiles", "status", "warnings", "checks", "conflicts", "enable", "disable",
+                "move", "remove", "hide", "unhide", "plugin-enable", "plugin-disable", "plugin-move", "sort", "profile", "profile-create", "profile-settings", "install", "fomod", "fomod-eval", "cancel", "versions",
+                "version-use", "deploy", "undeploy", "deploy-mode", "run", "stop", "resolution", "launcher", "forget"] {
+        assert!(listed.split(|c: char| c == ' ' || c == '|').any(|w| w == sub), "{sub} is a command but isn't in the help");
+    }
+}

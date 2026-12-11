@@ -188,13 +188,29 @@ pub fn icon_box<'a, M: 'a>(p: &Pal, g: G) -> E<'a, M> {
 
 /// A setting's row: its icon, name, the line under it, and its control on the right. The controller look's rows are
 /// bigger and have no icon (settings-B2); a slider's value shows next to it there, not under the name.
+/// The words under a setting changed on another PC from here ("Waiting for their OK on …", "Changed from this PC
+/// just now"; pcs::row_line), on that setting's own row.
+pub fn pc_note<'a, M: 'a>(p: &Pal, title: &str) -> Option<E<'a, M>> {
+    let (words, tone) = crate::pcs::row_line(title)?;
+    let c = match tone {
+        0 => p.accent,
+        1 => p.good,
+        _ => p.danger,
+    };
+    Some(t1(words, sz(13.0), c).into())
+}
+
 pub fn srow<'a, M: 'a>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
     let (title, sub): (String, String) = (title.into(), sub.into());
     let r = nav::item(&title, &sub, false);
     let b = big();
+    let note = pc_note(p, &title);
     let mut words = Column::new().spacing(if b { 4.0 } else { 3.0 }).push(tm(title, if b { 18.0 } else { 15.0 }, p.text));
     if !sub.is_empty() && !(b && r.slider_value.as_deref() == Some(sub.as_str())) {
         words = words.push(t(sub, if b { 14.0 } else { 13.0 }, p.muted));
+    }
+    if let Some(n) = note {
+        words = words.push(n);
     }
     let line: E<'a, M> = if b { row![words.width(Length::Fill), control].spacing(18.0).align_y(iced::Center).into() } else { row![icon_box(p, g), words.width(Length::Fill), control].spacing(16.0).align_y(iced::Center).into() };
     let row = container(line)
@@ -341,7 +357,11 @@ pub fn fact<'a, M: 'a>(p: &Pal, k: impl Into<String>, v: impl Into<String>) -> E
 pub fn inner_row<'a, M: 'a>(p: &Pal, g: G, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
     let (title, sub): (String, String) = (title.into(), sub.into());
     let r = nav::item(&title, &sub, false);
-    let words = column![tm(title, sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(2.0).width(Length::Fill);
+    let note = pc_note(p, &title);
+    let mut words = column![tm(title, sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(2.0).width(Length::Fill);
+    if let Some(n) = note {
+        words = words.push(n);
+    }
     let line: E<'a, M> = if big() { row![words, control].spacing(16.0).align_y(iced::Center).into() } else { row![icon_box(p, g), words, control].spacing(16.0).align_y(iced::Center).into() };
     ring(p, r.lit, p.r(10.0), container(line).id(r.key).padding(Padding { top: 6.0, right: 8.0, bottom: 6.0, left: 8.0 }).width(Length::Fill).style(row_style(*p, Color::TRANSPARENT, p.r(10.0), r.lit)))
 }
@@ -443,6 +463,9 @@ pub fn wrow<'a, M: Clone + Send + 'static>(p: &Pal, g: Option<G>, title: &str, s
     if !sub.is_empty() {
         words = words.push(t(sub.to_string(), 13.0, p.muted));
     }
+    if let Some(n) = pc_note(p, title) {
+        words = words.push(n);
+    }
     let mut line = Row::new().spacing(16.0).align_y(iced::Center);
     if let Some(g) = g {
         line = line.push(icon_box(p, g));
@@ -465,6 +488,9 @@ pub fn vrow<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, sub: &str, righ
     let mut words = Column::new().spacing(3.0).push(tm(title.to_string(), 15.0, p.text));
     if !sub.is_empty() {
         words = words.push(t(sub.to_string(), 13.0, p.muted));
+    }
+    if let Some(n) = pc_note(p, title) {
+        words = words.push(n);
     }
     let line = row![words.width(Length::Fill), right].spacing(14.0).align_y(iced::Center);
     let c = container(line).id(r.key).padding(Padding { top: 0.0, right: 6.0, bottom: 0.0, left: 6.0 }).width(Length::Fill).center_y(Length::Fixed(64.0)).style(row_style(*p, Color::TRANSPARENT, p.r(8.0), r.lit));
