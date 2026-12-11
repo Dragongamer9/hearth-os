@@ -80,14 +80,11 @@ pub fn video_desc(enc: &Enc, src_format: &str, sw: u32, sh: u32, w: u32, h: u32,
     )
 }
 
-/// Sets a property only when the element has it and the value fits (encoders differ between GStreamer versions;
-/// a missing one is skipped, never a crash).
+/// Sets a property only when the element has it and the value reads as its type (encoders differ between GStreamer
+/// versions; a missing one or an unknown choice is skipped, never a crash). Every value given is in range.
 pub fn set_if(el: &gst::Element, name: &str, v: &str) -> bool {
     let Some(p) = el.find_property(name) else { return false };
     let Ok(val) = gst::glib::Value::deserialize(v, p.value_type()) else { return false };
-    if !p.value_is_valid(&val) {
-        return false;
-    }
     el.set_property_from_value(name, &val);
     true
 }

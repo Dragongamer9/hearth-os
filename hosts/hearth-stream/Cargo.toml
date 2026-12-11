@@ -23,7 +23,7 @@ required-features = ["host"]
 
 [features]
 default = []
-host = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:wayland-client", "dep:wayland-protocols-wlr", "dep:evdev", "dep:libc"]
+host = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:wayland-client", "dep:wayland-protocols-wlr", "dep:libc"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -34,7 +34,6 @@ gstreamer-app = { version = "0.24", optional = true }
 gstreamer-video = { version = "0.24", optional = true }
 wayland-client = { version = "0.31", optional = true }
 wayland-protocols-wlr = { version = "0.3", features = ["client"], optional = true }
-evdev = { version = "0.13", optional = true }
 libc = { version = "0.2", optional = true }
 
 [workspace]
