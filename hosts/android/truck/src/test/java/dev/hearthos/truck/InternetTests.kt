@@ -159,5 +159,8 @@ class InternetTest {
     @Test fun ownLinkOffByDefaultAndRemembered() {
         assertFalse(TruckSettings().obdOwnLink)
         assertTrue(TruckSettings.from(JSONObject(TruckSettings(obdOwnLink = true).toJson().toString())).obdOwnLink)
+        // the bridge's lasting link (Dec 11) wrote these keys by hand into his file: read as they are
+        val hand = TruckSettings.from(JSONObject("{ \"obdOwnLink\": true, \"obdLinkSsid\": \"WiFi_OBDII\", \"obdWifi\": \"192.168.0.10:35000\", \"obdSsid\": \"\" }"))
+        assertTrue(hand.obdOwnLink); assertEquals("WiFi_OBDII", hand.obdLinkSsid); assertEquals("", hand.obdSsid)
     }
 }

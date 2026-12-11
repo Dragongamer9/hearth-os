@@ -69,6 +69,8 @@ data class TruckSettings(
     /** The OBD adapter's Wi-Fi on Hearth Truck's own link (root), so the cloud SIM keeps running (OwnWifiLink). Off
      *  until he turns it on: it turns Android's Wi-Fi off while it's on. */
     val obdOwnLink: Boolean = false,
+    /** The adapter's Wi-Fi name for the own link when obdSsid is empty (set with the bridge's lasting link, Dec 11). */
+    val obdLinkSsid: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -80,7 +82,7 @@ data class TruckSettings(
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
         put("hideStereoDoorPopup", hideStereoDoorPopup); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
-        put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink)
+        put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
     }
 
     companion object {
@@ -107,7 +109,7 @@ data class TruckSettings(
                 hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
                 hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
                 stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
-                keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink),
+                keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink), obdLinkSsid = j.optString("obdLinkSsid", d.obdLinkSsid),
             )
         }
     }

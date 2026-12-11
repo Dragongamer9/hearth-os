@@ -97,6 +97,11 @@ fun InternetCard(app: TruckApp, s: TruckSettings, set: (TruckSettings.() -> Truc
             (if (s.obdOwnLink) own.words else "Off") + ". While it's on, Android's Wi-Fi is off and Hearth Truck joins " +
                 (s.obdSsid.ifEmpty { "your OBD adapter's Wi-Fi" }) + " on its own link (needs Shizuku with root), so the cloud SIM keeps your music and maps going. Turning it off, or turning Android's Wi-Fi on, puts everything back.",
         ) { Toggle(s.obdOwnLink) { v -> set { copy(obdOwnLink = v) } } }
+        val simData by dev.hearthos.truck.data.OwnWifiLink.simData.collectAsState()
+        if (s.obdOwnLink && own is dev.hearthos.truck.data.OwnWifiLink.State.Up) Pair2(
+            "Cloud SIM data", when (simData) { true -> "Working (1.1.1.1 answers)"; false -> "Not answering yet"; null -> "Checking…" },
+            when (simData) { true -> l.good; false -> l.warn; null -> null },
+        )
         val ownFailed = own as? dev.hearthos.truck.data.OwnWifiLink.State.Failed
         if (s.obdOwnLink && ownFailed != null) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.obdSsid.isEmpty()) Pill("Find truck data", ember = true) { go(Page.FindData) }

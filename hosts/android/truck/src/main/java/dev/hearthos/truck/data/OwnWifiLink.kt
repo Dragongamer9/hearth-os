@@ -103,6 +103,7 @@ object OwnWifiLink {
 
     @Volatile private var address = "192.168.0.77/24"
     @Volatile private var running = false
+    private var ticks = 0
 
     /** Joins the adapter on our own link, then starts the SIM if it's down and connects the OBD link. Off the main thread. */
     fun start(context: Context, obd: ObdLink, ssid: String, pass: String, hostPort: String) {
@@ -147,13 +148,24 @@ object OwnWifiLink {
                 when {
                     s.obdOwnLink && st is State.Up && androidWifiOn(context) ->
                         stop(obd, putWifiBack = false, why = State.Failed("Android's Wi-Fi was turned on, so Hearth Truck let go of its own OBD link (the cloud SIM stops while the stereo is on Wi-Fi)"))
-                    s.obdOwnLink && st is State.Off -> start(context, obd, s.obdSsid, s.obdPass, s.obdWifi)
+                    s.obdOwnLink && st is State.Off -> start(context, obd, s.obdSsid.ifEmpty { s.obdLinkSsid }, if (s.obdSsid.isEmpty()) "" else s.obdPass, s.obdWifi)
                     !s.obdOwnLink && (st is State.Up || st is State.Starting) -> stop(obd, putWifiBack = true)
                     !s.obdOwnLink && st is State.Failed -> state.value = State.Off
                 }
+                // every 30 s while the link is up: does the SIM really carry data?
+                if (state.value is State.Up && ++ticks % 10 == 0) simData.value = pingSim() else if (state.value !is State.Up) simData.value = null
                 delay(3000)
             }
         }
+    }
+
+    /** Whether the cloud SIM really has data while the link is up: 1.1.1.1 answered over the mobile interface (live). */
+    val simData = MutableStateFlow<Boolean?>(null)
+
+    /** The ping, through the root shell: "ok", "no" or why it couldn't look. */
+    fun pingSim(): Boolean? {
+        val out = dev.hearthos.truck.bridge.Bridge.adb("IF=${'$'}(ip -4 addr | grep -oE 'scope global rmnet[_a-z0-9]*' | awk '{print ${'$'}3}' | head -1); [ -z \"${'$'}IF\" ] && { echo PING none; exit 0; }; ping -I ${'$'}IF -c 1 -W 3 1.1.1.1 > /dev/null 2>&1 && echo PING ok || echo PING no", 10)
+        return when { out.contains("PING ok") -> true; out.contains("PING no") || out.contains("PING none") -> false; else -> null }
     }
 
     /** "Try again" after a failure: back to Off, so the watcher starts it again while the switch is on. */
