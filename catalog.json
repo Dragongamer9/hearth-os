@@ -17,6 +17,7 @@
       "sums": "SHA256SUMS.txt",
       "file": "Hearth-AI-Command-Center.AppImage",
       "selfUpdates": true,
+      "oldNumbersUpTo": "3.16.0",
       "data": [
         "~/.config/Hearth AI Command Center"
       ],
