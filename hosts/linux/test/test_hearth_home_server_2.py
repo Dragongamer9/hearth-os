@@ -377,6 +377,20 @@ class Receive(Stage2):
         with self.assertRaises(hh.Fail):
             hh.receive_apply({'on': True, 'path': '/etc'}, USER, self.home)
 
+    def test_it_listens_on_the_hearth_network_too_and_alone_without_tailscale(self):
+        # docs/TAILSCALE-MOVE.md: backups come over the Hearth network (hearth0's 10.77 address), first.
+        self.rec.tools |= {'rclone'}
+        orig = self.rec.run
+        def fake(cmd, stdin=None, timeout=60):
+            if cmd[:3] == ['ip', '-4', '-o']:
+                return 0, '7: hearth0    inet 10.77.218.148/16 scope global hearth0\n'
+            return orig(cmd, stdin, timeout)
+        self.rec.run = fake
+        hh.run = self.rec.run
+        r = hh.receive_apply({'on': True, 'path': os.path.join(self.home, 'Games')}, USER, self.home)
+        self.assertEqual(r['address'], '10.77.218.148:8095')
+        self.assertIn('--addr 10.77.218.148:8095', open(hh.RECEIVE_DROPIN).read())
+
 
 # ---------------------------------------------------------------------------------------------------- alerts
 

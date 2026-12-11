@@ -2052,7 +2052,12 @@ def receive_apply(rc, user, home):
     code, out = run(['tailscale', 'ip', '-4'], timeout=10) if which('tailscale') else (1, '')
     ip = out.strip().splitlines()[0] if code == 0 and out.strip() else ''
     if not re.fullmatch(r'100\.\d{1,3}\.\d{1,3}\.\d{1,3}', ip):
-        return {'receive': 'waiting', 'note': 'Turn on Tailscale and sign in first: backups come only over Tailscale'}
+        ip = ''
+    # The Hearth network's address too, and first (docs/TAILSCALE-MOVE.md).
+    hip = hearth_ip4()
+    addrs = [x for x in (hip, ip) if x]
+    if not addrs:
+        return {'receive': 'waiting', 'note': 'Turn on the Hearth network (Settings › Hearth › Your devices) first: backups come only from your own devices'}
     ensure_dir(RECEIVE_DIR, 0o750)
     ht = os.path.join(RECEIVE_DIR, 'htpasswd')
     if not os.path.exists(ht):
@@ -2064,12 +2069,19 @@ def receive_apply(rc, user, home):
     except (KeyError, OSError):
         pass
     write(RECEIVE_DROPIN, '# Hearth home server: backups from your other Hearth devices (hearth-home-server-helper).\n'
-                          '[Service]\nUser=%s\nExecStart=\nExecStart=/usr/bin/rclone serve restic --addr %s:%d --htpasswd %s --private-repos "%s"\n'
-          % (user, ip, RECEIVE_PORT, ht, real))
+                          '[Service]\nUser=%s\nExecStart=\nExecStart=/usr/bin/rclone serve restic %s --htpasswd %s --private-repos "%s"\n'
+          % (user, ' '.join('--addr %s:%d' % (a, RECEIVE_PORT) for a in addrs), ht, real))
     run(['systemctl', 'daemon-reload'])
     unit_switch(RECEIVE_TIMER, True)
     run(['systemctl', 'restart', RECEIVE_UNIT])
-    return {'receive': 'on', 'address': '%s:%d' % (ip, RECEIVE_PORT)}
+    return {'receive': 'on', 'address': '%s:%d' % (addrs[0], RECEIVE_PORT), 'addresses': ['%s:%d' % (a, RECEIVE_PORT) for a in addrs]}
+
+
+def hearth_ip4():
+    """This PC's Hearth network address (hearth0, 10.77.0.0/16), or ''."""
+    code, out = run(['ip', '-4', '-o', 'addr', 'show', 'dev', 'hearth0'], timeout=5)
+    m = re.search(r'inet (10\.77\.\d{1,3}\.\d{1,3})/', out or '') if code == 0 else None
+    return m.group(1) if m else ''
 
 
 # ------------------------------------------------------------------ alerts
