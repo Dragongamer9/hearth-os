@@ -232,3 +232,21 @@ class StockBarsTest {
         assertTrue(dev.hearthos.truck.data.TruckSettings.from(on.toJson()).hideStockBarsEverywhere)
     }
 }
+
+/** The owner's test 126: SystemUI restarted, the bars came back; the switch must say so (red flag 23). */
+class StockBarsMessageTest {
+    @Test fun saysTheStereoOnlyReadsItAtStart() {
+        val src = File("src/main/java/dev/hearthos/truck/data/StockBars.kt").readText()
+        // when the bars are still there after the SystemUI restart: the property goes back, then this message
+        val i = src.indexOf("still there after a SystemUI restart; put back")
+        assertTrue(i > 0)
+        val after = src.substring(i, i + 200)
+        assertTrue(after.contains("return STARTS_ONLY"))
+        assertTrue(src.substring(src.indexOf("if (barThere()) {"), i).contains("setprop \$PROP \${putBack(was)}"))
+        assertTrue(dev.hearthos.truck.data.StockBars.STARTS_ONLY.contains("only reads this setting when it starts"))
+        assertTrue(dev.hearthos.truck.data.StockBars.STARTS_ONLY.contains("back as it was"))
+        // and Settings shows what the last try said under the switch, before anything else
+        val settings = File("src/main/java/dev/hearthos/truck/ui/pages/Settings.kt").readText()
+        assertTrue(settings.contains("Row2(\"Hide the stereo's bars in every app\", barsWords ?:"))
+    }
+}

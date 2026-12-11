@@ -33,6 +33,9 @@ object StockBars {
     const val WINDOW = "HearthTruckBar"
     const val STOP_FILE = "/data/local/tmp/hearth-truck-bars.stop"
     const val PID_FILE = "/data/local/tmp/hearth-truck-bars.pid"
+    /** Said under the switch when even a SystemUI restart left the bars (seen on the owner's stereo, test 126). */
+    const val STARTS_ONLY = "The stereo only reads this setting when it starts, so Hearth Truck can't hide its bars (it won't restart the stereo). Everything is back as it was."
+
     /** What to type by hand to bring the stock bars back. */
     const val BY_HAND = "setprop $PROP 1; pkill -f com.android.systemui"
 
@@ -136,7 +139,7 @@ object StockBars {
         if (barThere()) {
             sh("setprop $PROP ${putBack(was)}", 10)
             TruckLog.log("stock bars: still there after a SystemUI restart; put back")
-            return "The stereo only reads this setting when it starts, so Hearth Truck can't hide its bars (it won't restart the stereo). Everything is back as it was."
+            return STARTS_ONLY
         }
         // hidden: the property goes straight back, so anything that restarts SystemUI brings the stock bars back
         sh("setprop $PROP ${putBack(was)}", 10)

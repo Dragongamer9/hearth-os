@@ -153,6 +153,8 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                         app.stockBars.value = if (v) "Hiding them… the bottom of the screen will flash once." else "Bringing them back…"
                         app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                             app.stockBars.value = if (v) dev.hearthos.truck.data.StockBars.hide(app.filesDir) else dev.hearthos.truck.data.StockBars.restore(app.filesDir, "switched off")
+                            // it couldn't hide them: the switch shows the real state (off), and the words above say why
+                            if (v && !dev.hearthos.truck.data.StockBars.load(app.filesDir).hidden) app.settings.change { copy(hideStockBarsEverywhere = false) }
                         }
                     }
                 }
