@@ -184,7 +184,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
             if (app.settings.change { copy(syncTemps = on) } && on) dev.hearthos.truck.data.ClimateDriver.sync(context) { o -> main.post { note = dev.hearthos.truck.ui.bar.Note(o.words) } }
         },
     )
-    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle)) {
+    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
             dev.hearthos.truck.ui.DesignUnits {
                 val body: @Composable () -> Unit = {

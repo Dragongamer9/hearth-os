@@ -181,3 +181,6 @@ MODE back are no longer buttons (used inside the toggles only).
 - [x] The chosen bar drawn over other apps (Display over other apps, asked with a button), hidden while Hearth Truck is in front — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt: "WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY"
 - [x] Home opens Hearth Truck, Back in the app in front (screen control or Shizuku), Apps, Recents, the climate and volume — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "input keyevent 4"
 - [ ] The stereo's own bar hidden everywhere through this firmware's own reversible switch (being looked into, read only; until then our bar sits over it and the stereo's bar is left alone)
+
+## Truck data, one tap away (every CAN / OBD signal live; the page from feature/truck-canbus)
+- [x] The readings' source in the top strip (CAN box + OBD) opens Truck data, on every new-look screen — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Common.kt: "StripPill(onClick = LocalOpenData.current)"

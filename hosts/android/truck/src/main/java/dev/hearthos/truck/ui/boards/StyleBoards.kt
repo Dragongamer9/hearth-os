@@ -224,7 +224,7 @@ fun RailBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1060, 1
         Row(Modifier.offset(180.dp, 30.dp).width(850.dp), verticalAlignment = Alignment.Bottom) {
             Text("Drive", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${clock(nowMillis())} · ${r.outsideF?.let { "${it.roundToInt()} °F" } ?: "-- °F"} · ", color = l.soft, fontSize = 17.sp, letterSpacing = 2.sp)
-            Text((sourceWords(r) ?: "NO DATA").replace("CAN box", "CAN").replace("OBD", "OBD").uppercase(), color = l.accent, fontSize = 17.sp, letterSpacing = 2.sp)
+            Text((sourceWords(r) ?: "NO DATA").replace("CAN box", "CAN").replace("OBD", "OBD").uppercase(), color = l.accent, fontSize = 17.sp, letterSpacing = 2.sp, modifier = Modifier.clickable { go(Page.AllData) })
         }
         // the live map (or Music), the next turn, Maps ▾ ⤢, and now playing along its bottom
         p(180, 110, 850, 640) {
@@ -327,7 +327,7 @@ fun LanesBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1680) {
         Row(Modifier.offset(40.dp, 26.dp).width(1120.dp)) {
             Text(clock(nowMillis(), "h:mm a · EEE"), color = ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("${r.outsideF?.let { "${it.roundToInt()} °F" } ?: "-- °F"} · ", color = ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text("● ", color = if (sourceWords(r) != null) red else grey, fontSize = 24.sp); Text("Truck data", color = ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+            Text("● ", color = if (sourceWords(r) != null) red else grey, fontSize = 24.sp); Text("Truck data", color = ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { go(Page.AllData) })
         }
         // the lane index
         Column(Modifier.offset(1166.dp, 200.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
