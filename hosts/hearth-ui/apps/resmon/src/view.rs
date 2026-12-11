@@ -1292,8 +1292,8 @@ fn graph_specs(a: &App) -> Vec<GSpec> {
                 .filter(|n| n.get("up").and_then(Value::as_bool).unwrap_or(false))
                 .take(2)
                 .map(|n| {
-                    let ts0 = s(n, "kind") == "Tailscale";
-                    let title = if ts0 { "Tailscale".to_string() } else { format!("{}{}", s(n, "kind"), a.ssid.get(s(n, "name")).map(|x| format!(" {x}")).unwrap_or_default()) };
+                    let ts0 = s(n, "kind") == "Tailscale" || s(n, "kind") == "Hearth network";
+                    let title = if ts0 { s(n, "kind").to_string() } else { format!("{}{}", s(n, "kind"), a.ssid.get(s(n, "name")).map(|x| format!(" {x}")).unwrap_or_default()) };
                     let tail = if ts0 { if a.ts_peers >= 0 { format!(" · {} devices", a.ts_peers) } else { String::new() } } else { fo(n, "speed").map(|sp| format!(" · {} Mbps link", sp as i64)).unwrap_or_default() };
                     gs(title, format!("{}{tail}", rate(f(n, "recv") + f(n, "send"))), if ts0 { TEAL } else { GREEN }, format!("net:{}", s(n, "name")), 0.0)
                 })
