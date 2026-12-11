@@ -1,16 +1,16 @@
 {
  "jobs": [
   {
-   "id": "bars1",
-   "do": "adb",
+   "id": "bars3",
+   "do": "app",
    "timeout": 60,
-   "cmd": "pm list packages 2>&1 | grep -iE 'szchoice|zxw|choiceway|launcher|systemui|canbus' ; echo '--wm'; wm size; wm density; echo '--focus'; dumpsys window 2>&1 | grep -iE 'mCurrentFocus|mFocusedApp|NavigationBar|navbar|StatusBar|immersive|mStableInsets|mDecorInsets' | head -40"
+   "cmd": "getprop 2>&1 | grep -iE 'nav|bar|air|full|hide|zxw|ui_num|chwy|customer|qemu.hw|systemui' | head -80"
   },
   {
-   "id": "bars2",
-   "do": "adb",
+   "id": "bars4",
+   "do": "app",
    "timeout": 60,
-   "cmd": "for t in global system secure; do echo \"--settings $t\"; settings list $t 2>&1 | grep -iE 'nav|bar|air|full|immersive|policy|hide|zxw|dock' | head -40; done; echo '--props'; getprop 2>&1 | grep -iE 'nav|bar|air|full|hide|zxw|ui_num|chwy|customer' | head -60"
+   "cmd": "for d in /system/priv-app /system/app /product/priv-app /product/app /system_ext/priv-app /system_ext/app /vendor/app; do echo \"--$d\"; ls $d 2>&1 | grep -iE 'ui|launch|zxw|choice|nav|bar|car|air|home|event|setting' ; done"
   }
  ]
 }
