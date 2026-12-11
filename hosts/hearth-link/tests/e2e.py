@@ -1867,6 +1867,9 @@ def hearth_exit(a, b):
         r = a.call('net.exit.use', {'peer': 'ab' * 32}, ok=False)
         if 'own devices' not in json.dumps(r):
             fail('using a device that isn\'t yours: %s' % r)
+        # What B's forwarding was before it ever shared (a new network namespace may start with it on, as the build
+        # machine's own): turning it off puts that back, whatever it was.
+        fwd_before = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
         sb = b.call('net.exit.offer', {'on': True})
         fwd = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
         nft = subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True, text=True)
@@ -1934,14 +1937,15 @@ def hearth_exit(a, b):
         before_off = b.call('net.exit.status')
         off = b.call('net.exit.offer', {'on': False})
         fwd = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
-        if fwd != '0' or subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True).returncode == 0:
+        table = subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True).returncode == 0
+        if fwd != fwd_before or table:
             mark = os.path.join(ROOT, 'B', 'exit-run', 'exit-offer.json')
             helper = subprocess.run(['ip', 'netns', 'exec', 'hfB', sys.executable, EXIT_HELPER, 'status'], capture_output=True, text=True,
                                     env=dict(os.environ, HEARTH_NET_EXIT_STATE=os.path.join(ROOT, 'B', 'exit-run')))
-            fail('B turning it off: ip_forward %s, its table still there; before %s; off said %s; mark %s; helper status %s %s; B log: %s'
-                 % (fwd, before_off.get('offer'), off.get('offer'), open(mark).read() if os.path.exists(mark) else 'none',
+            fail('B turning it off: ip_forward %s (it was %s before B shared), its table %s; before %s; off said %s; mark %s; helper status %s %s; B log: %s'
+                 % (fwd, fwd_before, 'still there' if table else 'gone', before_off.get('offer'), off.get('offer'), open(mark).read() if os.path.exists(mark) else 'none',
                     helper.stdout.strip()[-300:], helper.stderr.strip()[-300:], tail(os.path.join(ROOT, 'B.log'), 1500)))
-        notice('use my home internet: fail-safe', 'A killed with its routes in place: its next start cleaned them, then went back to B by itself; B killed: A\'s own routes came back by themselves in %.1f s ("%s"); B back: A went back to it by itself; off on both: no rules left, ip_forward back to 0, B\'s table gone' % (back, st.get('use', {}).get('reason', '') or 'B stopped answering'))
+        notice('use my home internet: fail-safe', 'A killed with its routes in place: its next start cleaned them, then went back to B by itself; B killed: A\'s own routes came back by themselves in %.1f s ("%s"); B back: A went back to it by itself; off on both: no rules left, ip_forward back to what it was (%s), B\'s table gone' % (back, st.get('use', {}).get('reason', '') or 'B stopped answering', fwd_before))
     finally:
         for p in srv:
             p.kill()
