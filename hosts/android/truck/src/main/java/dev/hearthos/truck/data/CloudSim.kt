@@ -84,10 +84,14 @@ object CloudSim {
 
     /**
      * Why the service said no, in plain words, from its answers (exception 204 {1 state, 2 err_code}); null when none
-     * of its answers was a refusal. 1061: it won't start while the stereo is on Wi-Fi (seen Dec 7).
+     * of its answers was a refusal. 1061: it won't start while the stereo is on Wi-Fi (seen Dec 7). Progress
+     * answers (204 with err_code 0) aren't refusals.
      */
     fun refusal(answers: String): String? {
-        val m = Regex("""204=\{([^}]*)\}""").find(answers) ?: return null
+        // 204 also reports progress while it starts (err_code 0, run step 10..100: Dec 11); only a non-zero code is a no
+        val m = Regex("""204=\{([^}]*)\}""").findAll(answers).firstOrNull { f ->
+            Regex("""(?:^| )2=(\d+)""").find(f.groupValues[1])?.groupValues?.get(1).let { it == null || it != "0" }
+        } ?: return null
         val code = Regex("""(?:^| )2=(\d+)""").find(m.groupValues[1])?.groupValues?.get(1)
         return when (code) {
             "1061" -> "the cloud SIM service won't start while the stereo is on Wi-Fi"

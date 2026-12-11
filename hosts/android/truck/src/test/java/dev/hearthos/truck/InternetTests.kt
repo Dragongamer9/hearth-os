@@ -31,6 +31,9 @@ class InternetTest {
         assertEquals("the cloud SIM service won't start while the stereo is on Wi-Fi", CloudSim.refusal("answer: 1=3 2=2 204={1=8 2=1061}"))
         assertTrue(CloudSim.refusal("answer: 204={1=8 2=7}")!!.contains("error 7"))
         assertNull(CloudSim.refusal("answer: 1=2001 2=2 2001={1=3}"))
+        // Dec 11 on the stereo: a start that worked answers 204 with err_code 0 and the run step (10, 20, … 65)
+        assertNull(CloudSim.refusal("answer: 1=204 2=20265 204={1=0 2=0 3=10 4=0 5={}}\nanswer: 1=204 2=20267 204={1=0 2=0 3=20 4=0 5={}}"))
+        assertEquals("the cloud SIM service won't start while the stereo is on Wi-Fi", CloudSim.refusal("answer: 204={1=0 2=0 3=10 4=0 5={}}\nanswer: 204={1=8 2=1061}"))
     }
 
     @Test fun wifiDropBringsTheSimBackAtOnce() {
