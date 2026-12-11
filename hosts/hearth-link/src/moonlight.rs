@@ -77,9 +77,15 @@ pub fn stream_on() -> bool {
     helper(&["status"], 12).map(|s| s["on"] == true).unwrap_or(false)
 }
 
-/// Hearth Stream's host program: the Store's copy when there is one (hearth-part), else one on PATH.
+/// Hearth Stream's host program: next to this Hearth Link (it comes in Hearth Link's Store part), else the Store's
+/// own copy (hearth-part), else one installed on this PC.
 pub fn stream_host() -> Option<String> {
     if let Ok(p) = std::env::var("HEARTH_STREAM_HOST") { return Some(p); }
+    // Next to this Hearth Link (the Store's Hearth Link part carries it).
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        let exe = d.join("hearth-stream-host");
+        if exe.is_file() { return Some(exe.to_string_lossy().to_string()); }
+    }
     let tool = std::env::var("HEARTH_PART_TOOL").unwrap_or_else(|_| "/usr/libexec/hearth/hearth-part".into());
     if let Ok(o) = std::process::Command::new(&tool).args(["path", "hearth-stream-host", "/usr/libexec/hearth"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output() {
         let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
