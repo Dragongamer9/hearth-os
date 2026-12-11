@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 181,
+  "serial": 182,
   "apps": [
     {
       "id": "command-center",
@@ -383,14 +383,15 @@
       "open": "hearth-server-app",
       "part": {
         "id": "hearth-server-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-server-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-server-app-1.18.3/hearth-server-app-1.18.3.tar.gz",
-        "sha256": "1009f63e94a9427a4b2ff55788a511147fe031d092ae3231a72f9023f0fbe2ca",
-        "size": 7423712,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-server-app-1.18.4/hearth-server-app-1.18.4.tar.gz",
+        "sha256": "691d5c8356a99d03886b78ed3bd01891522566f1dcdcc2f500dea26d1870a1c8",
+        "size": 7463160,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+          "Tailscale only is now Your devices only (your saved choice is kept)"
         ]
       },
       "group": "apps"
