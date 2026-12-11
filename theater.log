@@ -1,0 +1,57 @@
+1796962439690 [theater core] ===== Hearth Theater 0.1.0 starting (--read-catalogs) =====
+1796962439690 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1796962439690 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1796962448871 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41, reading catalogs; profile /home/runner/work/_temp/theater/chromium
+1796962448879 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1796962448884 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio --read-catalogs
+1796962448890 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1796962448890 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+1796962448891 [theater window] renderer: GPU vendor 0x1d0f device 0x1111; GL ? ((gl=none,angle=none))
+1796962448916 [theater window] reader: reading http://127.0.0.1:8761/ (catalog)
+[17769:1211/041410.209311:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1796962453054 [theater window] reader: read http://127.0.0.1:8761/ (3 rows, 0 results)
+1796962453063 [theater core] f1: 3 rows, 8 titles, search "", sources ["json-ld"], error ""
+1796962453067 [theater window] reader: reading http://127.0.0.1:8762/ (catalog)
+1796962455925 [theater window] reader: read http://127.0.0.1:8762/ (1 rows, 0 results)
+1796962455927 [theater core] f2: 1 rows, 4 titles, search "", sources ["cards", "open-graph"], error ""
+1796962455932 [theater window] reader: reading http://127.0.0.1:8763/ (catalog)
+1796962458789 [theater window] reader: read http://127.0.0.1:8763/ (2 rows, 0 results)
+1796962458792 [theater core] f3: 2 rows, 7 titles, search "", sources ["rss", "sitemap", "open-graph"], error ""
+1796962458796 [theater window] reader: reading http://127.0.0.1:8764/ (catalog)
+1796962461660 [theater window] reader: read http://127.0.0.1:8764/ (3 rows, 0 results)
+1796962461665 [theater core] f4: 3 rows, 12 titles, search "http://127.0.0.1:8764/search?q={searchTerms}", sources ["cards"], error ""
+1796962461665 [theater core] core: the window app closed; leaving
+1796962461666 [theater window] core: ended (0)
+1796962461763 [theater core] ===== Hearth Theater 0.1.0 starting (windowed) =====
+1796962461763 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1796962461763 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1796962461948 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41; profile /home/runner/work/_temp/theater/chromium
+1796962461956 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1796962461975 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio
+1796962461983 [theater window] renderer: GPU vendor 0x1d0f device 0x1111; GL ? ((gl=none,angle=none))
+1796962461984 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1796962461985 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+[17958:1211/041422.009950:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+[18031:1211/041422.090985:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1796962462154 [theater window] main window: home screen loaded
+1796962462192 [theater window] main window: shown
+1796962476209 [theater window] core: ended (null)
+1796962480223 [theater core] ===== Hearth Theater 0.1.0 starting (--fullscreen --open http://127.0.0.1:8770/) =====
+1796962480223 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1796962480223 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1796962480386 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41, full screen; profile /home/runner/work/_temp/theater/chromium
+1796962480392 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1796962480424 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio --fullscreen --open http://127.0.0.1:8770/
+1796962480431 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1796962480431 [theater window] renderer: GPU vendor 0x1d0f device 0x1111; GL ? ((gl=none,angle=none))
+1796962480432 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+1796962480432 [theater core] viewer: opening http://127.0.0.1:8770/
+[18162:1211/041440.444306:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1796962480446 [theater window] viewer: going to http://127.0.0.1:8770/
+1796962480594 [theater window] viewer: page title "Pointer test"
+1796962480606 [theater window] main window: shown
+1796962480642 [theater window] viewer: loaded http://127.0.0.1:8770/
+1796962480673 [theater window] main window: home screen loaded
+1796962483143 [theater window] test: pointer to the page's (400, 340), the screen's (440, 370), then A
+1796962483955 [theater window] viewer: page title "trusted-click-ok"
+1796962484296 [theater window] core: ended (null)
