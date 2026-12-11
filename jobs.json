@@ -520,6 +520,17 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys package providers | grep -i -E 'szchoiceway|choiceway' | head -30; for u in content://com.szchoiceway.providers.settings/system content://com.szchoiceway.providers.settings content://com.szchoiceway.providers.settings/record; do echo \"== $u\"; content query --uri $u 2>&1 | grep -i -E 'car|can|tpms|fuel|oil|unit|logo|cust|Sys_' | head -60; done"
+  },
+  {
+   "id": "ver-112",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "dumpsys package dev.hearthos.truck | grep -E 'versionName|versionCode|lastUpdateTime' | head"
+  },
+  {
+   "id": "boxprobe-112a",
+   "do": "boxprobe",
+   "wait": 1500
   }
  ]
 }
