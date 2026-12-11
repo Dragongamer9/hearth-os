@@ -1,0 +1,176 @@
+package dev.hearthos.truck.data
+
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Hides the stereo's own two bottom bars (its SystemUI navigation bar with the stock buttons and climate) in every app,
+ * while Hearth Truck's bar over every app is on and really showing (the owner, Dec 11: "any app that I open uses the
+ * stock 2 bottom bars instead of ours"). Only possible because this stereo's shell is root (bridge job root1: Shizuku
+ * runs as uid 0, ro.secure=0): the firmware's switch is the system property persist.sys.show_navigationbar (1 shows
+ * them). Untested on the stereo.
+ *
+ * How (only on the owner's tap, since the bottom of the screen flashes):
+ *  1. Remember the value (normally 1). Set it to 0 and look (dumpsys window) whether the stereo's bar window goes by
+ *     itself: if so the firmware follows it live ("live").
+ *  2. If not, restart SystemUI so it reads 0, then put the property straight back to what it was, so a restart of the
+ *     stereo, a SystemUI crash, or anything that goes wrong brings the stock bars back ("restart"). If the bars come
+ *     back when it's put back, the firmware follows it live after all: 0 again ("live").
+ *  3. If even a SystemUI restart doesn't take them away (the firmware decides at power-on), everything is put back
+ *     and it says so; Hearth Truck never restarts the stereo.
+ *
+ * Bringing them back (Restore): the property back to what it was, and SystemUI restarted so it shows its bars again.
+ * That happens by itself when the switch goes off, Display over other apps is lost, Hearth Truck's bar doesn't come up,
+ * or Hearth Truck crashes or stops: a small root watchdog (a shell loop started through Shizuku, outside Hearth
+ * Truck's own process) checks every 5 s that Hearth Truck's bar (window "HearthTruckBar") or Hearth Truck itself is
+ * on screen, and restores after 20 s without either; at power-on Hearth Truck checks again after 20 s.
+ *
+ * By hand, if it's ever needed (adb or a root shell on the stereo):
+ *   setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui
+ */
+object StockBars {
+    const val PROP = "persist.sys.show_navigationbar"
+    const val WINDOW = "HearthTruckBar"
+    const val STOP_FILE = "/data/local/tmp/hearth-truck-bars.stop"
+    const val PID_FILE = "/data/local/tmp/hearth-truck-bars.pid"
+    /** What to type by hand to bring the stock bars back. */
+    const val BY_HAND = "setprop $PROP 1; pkill -f com.android.systemui"
+
+    /** What Hearth Truck did: the value it found (to put back), and how the bars were hidden (null: not hidden). */
+    data class State(val was: String? = null, val mode: String? = null) {
+        val hidden get() = mode != null
+    }
+
+    enum class Action { None, Restore, HideLive }
+
+    /** The bars may stay hidden only while all of these hold. */
+    fun allowed(switchOn: Boolean, permission: Boolean, barShowing: Boolean, truckInFront: Boolean): Boolean =
+        switchOn && permission && (barShowing || truckInFront)
+
+    /**
+     * What to do now. Hidden but not allowed any more: Restore. Allowed, not hidden, and the firmware follows the
+     * property live (learned on an earlier tap): hide again without a flash. A first hide (or a "restart" one) always
+     * waits for his tap.
+     */
+    fun decide(s: State, ok: Boolean, learnedLive: Boolean): Action = when {
+        s.hidden && !ok -> Action.Restore
+        !s.hidden && ok && learnedLive -> Action.HideLive
+        else -> Action.None
+    }
+
+    /** The value to put back: what it was, or the stereo's normal 1 (never 0: that would leave no stock bars). */
+    fun putBack(was: String?): String = was?.trim()?.takeIf { it.isNotEmpty() && it != "0" } ?: "1"
+
+    /** The restore, as one shell line (also what the watchdog runs). */
+    fun restoreCommand(was: String?): String = "setprop $PROP ${putBack(was)}; pkill -f com.android.systemui"
+
+    /**
+     * The root watchdog: every 5 s it looks for Hearth Truck's bar window or Hearth Truck in front; 20 s without
+     * either restores and ends. The stop file means Hearth Truck stopped it on purpose (after its own restore).
+     */
+    fun watchdogScript(was: String?): String =
+        "echo \$\$ > $PID_FILE; rm -f $STOP_FILE; n=0; while true; do sleep 5; " +
+            "[ -f $STOP_FILE ] && { rm -f $STOP_FILE $PID_FILE; exit 0; }; " +
+            "if dumpsys window windows | grep -q -e '$WINDOW' -e 'mCurrentFocus=.*dev.hearthos.truck'; then n=0; else n=\$((n+5)); fi; " +
+            "if [ \$n -ge 20 ]; then ${restoreCommand(was)}; rm -f $PID_FILE; exit 0; fi; done"
+
+    /** The stereo's bar window is there (dumpsys window windows output). */
+    fun barWindowShown(dump: String): Boolean = dump.contains("NavigationBar0")
+
+    // ---- on the stereo (Shizuku; root on the owner's stereo) ----
+
+    private fun file(dir: File) = SafeFile(File(dir, "stock-bars.json"))
+
+    fun load(dir: File): State = (file(dir).load() as? SafeFile.Loaded.Good)?.json?.let {
+        State(it.optString("was").ifBlank { null }, it.optString("mode").ifBlank { null })
+    } ?: State()
+
+    private fun save(dir: File, s: State) {
+        file(dir).save(JSONObject().put("was", s.was ?: JSONObject.NULL).put("mode", s.mode ?: JSONObject.NULL))
+    }
+
+    /** The firmware followed the property live last time (so it can hide again without a flash). */
+    fun learnedLive(dir: File): Boolean = (file(dir).load() as? SafeFile.Loaded.Good)?.json?.optBoolean("live", false) ?: false
+
+    private fun sh(cmd: String, t: Long = 20) = dev.hearthos.truck.bridge.Bridge.adb(cmd, t)
+
+    /** Whether Hearth Truck's shell on this stereo is root (checked live), or why not. */
+    fun root(): String? {
+        if (!StereoKeys.shizuku()) return "needs Shizuku running"
+        return if (sh("id", 10).contains("uid=0")) null else "this stereo's shell isn't root, so its bars can only be hidden while Hearth Truck is in front"
+    }
+
+    private fun prop(): String = sh("getprop $PROP", 10).lines().drop(1).joinToString("").trim()
+    private fun barThere(): Boolean = barWindowShown(sh("dumpsys window windows | grep -c NavigationBar0; dumpsys window windows | grep NavigationBar0 | head -2", 15))
+    private fun systemUiUp(): Boolean = sh("pidof com.android.systemui", 10).lines().drop(1).any { it.trim().isNotEmpty() && it.trim().first().isDigit() }
+
+    fun startWatchdog(was: String?) {
+        sh("[ -f $PID_FILE ] && kill \$(cat $PID_FILE) 2>/dev/null; rm -f $STOP_FILE; setsid sh -c '${watchdogScript(was).replace("'", "'\\''")}' </dev/null >/dev/null 2>&1 &", 10)
+    }
+
+    private fun stopWatchdog() { sh("touch $STOP_FILE; [ -f $PID_FILE ] && kill \$(cat $PID_FILE) 2>/dev/null; rm -f $PID_FILE", 10) }
+
+    private fun waitFor(ms: Long, check: () -> Boolean): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) { if (check()) return true; Thread.sleep(700) }
+        return check()
+    }
+
+    /** His tap: hides the stock bars everywhere (steps above). The words say what happened. Off the main thread. */
+    @Synchronized
+    fun hide(dir: File): String {
+        root()?.let { return "Couldn't: $it." }
+        val was = prop().ifBlank { "1" }
+        if (was == "0" && !load(dir).hidden) return "The stereo's bars are already switched off by its own setting."
+        TruckLog.log("stock bars: hiding (was $PROP=$was)")
+        sh("setprop $PROP 0", 10)
+        if (waitFor(2500) { !barThere() }) {
+            save(dir, State(was, "live")); file(dir).save(JSONObject().put("live", true)); startWatchdog(was)
+            TruckLog.log("stock bars: hidden live")
+            return "Hidden. The stereo follows its setting straight away; they come back by themselves if Hearth Truck's bar goes away."
+        }
+        sh("pkill -f com.android.systemui", 10)
+        Thread.sleep(1500)
+        waitFor(15_000) { systemUiUp() }
+        Thread.sleep(2000)
+        if (barThere()) {
+            sh("setprop $PROP ${putBack(was)}", 10)
+            TruckLog.log("stock bars: still there after a SystemUI restart; put back")
+            return "The stereo only reads this setting when it starts, so Hearth Truck can't hide its bars (it won't restart the stereo). Everything is back as it was."
+        }
+        // hidden: the property goes straight back, so anything that restarts SystemUI brings the stock bars back
+        sh("setprop $PROP ${putBack(was)}", 10)
+        if (waitFor(2500) { barThere() }) {
+            sh("setprop $PROP 0", 10)
+            save(dir, State(was, "live")); file(dir).save(JSONObject().put("live", true)); startWatchdog(was)
+            TruckLog.log("stock bars: hidden (follows the setting live)")
+            return "Hidden. They come back by themselves if Hearth Truck's bar goes away."
+        }
+        save(dir, State(was, "restart")); startWatchdog(was)
+        TruckLog.log("stock bars: hidden until SystemUI restarts ($PROP back to ${putBack(was)})")
+        return "Hidden. The stereo's own setting is back as it was, so restarting the stereo always brings its bars back."
+    }
+
+    /** Brings the stock bars back (property as it was, SystemUI restarted). Off the main thread. */
+    @Synchronized
+    fun restore(dir: File, why: String): String {
+        val s = load(dir)
+        if (!s.hidden) return "The stereo's bars are showing."
+        stopWatchdog()
+        sh(restoreCommand(s.was), 15)
+        save(dir, State())
+        TruckLog.log("stock bars: back ($why)")
+        return "The stereo's bars are back ($why)."
+    }
+
+    /** Hides again without a flash, when the firmware follows the property live (learned on his tap). */
+    @Synchronized
+    fun hideLive(dir: File): String? {
+        if (root() != null) return null
+        val was = prop().ifBlank { "1" }
+        sh("setprop $PROP 0", 10)
+        save(dir, State(was, "live")); startWatchdog(was)
+        TruckLog.log("stock bars: hidden again (live)")
+        return null
+    }
+}

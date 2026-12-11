@@ -88,6 +88,9 @@ class TruckApp : Application() {
         return dev.hearthos.truck.data.TruckLog.report(BuildConfig.VERSION_NAME, device, extra)
     }
 
+    /** What hiding the stereo's bars everywhere did last (Settings shows it). */
+    val stockBars = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     /** What the stereo's door pop-up setting did last (Settings shows it); null until it's been tried. */
     val doorPopup = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -111,6 +114,27 @@ class TruckApp : Application() {
         }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
+        // The stereo's own bars, hidden in every app (StockBars): back by themselves the moment they may not stay hidden
+        // (switch off, Display over other apps lost, our bar not up for 20 s after start); the root watchdog covers
+        // Hearth Truck stopping or crashing.
+        scope.launch(Dispatchers.IO) {
+            val started = System.currentTimeMillis()
+            var dog = false
+            while (true) {
+                kotlinx.coroutines.delay(5000)
+                val st = dev.hearthos.truck.data.StockBars.load(filesDir)
+                val s = settings.value.value
+                val ok = dev.hearthos.truck.data.StockBars.allowed(s.overlayBar && s.hideStockBarsEverywhere, dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp), dev.hearthos.truck.ui.bar.OverlayBar.showing, MainActivity.inFront)
+                if (!ok && System.currentTimeMillis() - started < 20_000) continue
+                runCatching {
+                    when (dev.hearthos.truck.data.StockBars.decide(st, ok, dev.hearthos.truck.data.StockBars.learnedLive(filesDir))) {
+                        dev.hearthos.truck.data.StockBars.Action.Restore -> { stockBars.value = dev.hearthos.truck.data.StockBars.restore(filesDir, if (!s.hideStockBarsEverywhere || !s.overlayBar) "switched off" else "Hearth Truck's bar isn't up"); dog = false }
+                        dev.hearthos.truck.data.StockBars.Action.HideLive -> { dev.hearthos.truck.data.StockBars.hideLive(filesDir); dog = true }
+                        dev.hearthos.truck.data.StockBars.Action.None -> if (st.hidden && !dog && dev.hearthos.truck.data.StereoKeys.shizuku()) { dev.hearthos.truck.data.StockBars.startWatchdog(st.was); dog = true }
+                    }
+                }.onFailure { dev.hearthos.truck.data.TruckLog.log("stock bars: ${it.message}") }
+            }
+        }
         // The stereo's own door pop-up matches Settings' switch (once Shizuku is up; tries for a few minutes after start)
         scope.launch(Dispatchers.IO) {
             repeat(20) {

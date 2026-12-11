@@ -145,6 +145,21 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 if (!overlayOk) Pill("Allow it", ember = true) { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 else Toggle(s.overlayBar) { v -> set { copy(overlayBar = v) } }
             }
+            // the stereo's own bars hidden in every app too (root stereos; his tap, since the bottom flashes)
+            val barsWords by app.stockBars.collectAsState()
+            val canHide = overlayOk && s.overlayBar
+            Row2("Hide the stereo's bars in every app", barsWords ?: if (!canHide) "Needs \"Our bar over every app\" on first" else if (s.hideStockBarsEverywhere) "On: they come back by themselves if our bar goes away" else "Turning it on makes the bottom of the screen flash once. They come back by themselves if our bar goes away, and when you turn this off.") {
+                Toggle(s.hideStockBarsEverywhere && canHide) { v ->
+                    if (!canHide) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
+                    else {
+                        set { copy(hideStockBarsEverywhere = v) }
+                        app.stockBars.value = if (v) "Hiding them… the bottom of the screen will flash once." else "Bringing them back…"
+                        app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            app.stockBars.value = if (v) dev.hearthos.truck.data.StockBars.hide(app.filesDir) else dev.hearthos.truck.data.StockBars.restore(app.filesDir, "switched off")
+                        }
+                    }
+                }
+            }
         }
 
         Card(Modifier.fillMaxWidth()) {

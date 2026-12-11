@@ -96,12 +96,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
         // in front: our own bar is on the page, so the one over other apps goes
         dev.hearthos.truck.ui.bar.OverlayBar.hide(this)
     }
 
     override fun onPause() {
         super.onPause()
+        inFront = false
         dev.hearthos.truck.ui.bar.OverlayBar.show(application as TruckApp)
     }
 
@@ -126,6 +128,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Whether the stereo's bars are showing right now (null: couldn't tell), checked after each hide. */
         val stereoBarsShowing = MutableStateFlow<Boolean?>(null)
+        /** Hearth Truck is in front now (its own bar is on the page). */
+        @Volatile var inFront = false
         /** A page asked for from outside (the bar over other apps). */
         val goTo = MutableStateFlow<Page?>(null)
     }
