@@ -49,6 +49,10 @@ data class TruckSettings(
     val cardOrder: String = "",
     /** The live Maps card's app (Maps ▾): Google Maps, Waze, or Apple Maps through the stereo's CarPlay. */
     val mapsApp: String = "com.google.android.apps.maps",
+    /** Hearth Truck's own SYNC (the truck has none): keeps the passenger temperature matched to the driver's. */
+    val syncTemps: Boolean = false,
+    /** Hearth Truck's bar over every other app (needs "Display over other apps"); off until he turns it on. */
+    val overlayBar: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -58,7 +62,7 @@ data class TruckSettings(
         put("homeScreen", homeScreen); put("updates", updates); put("updateOnWifiOnly", updateOnWifiOnly); put("setupDone", setupDone)
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
-        put("mapsApp", mapsApp)
+        put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
     }
 
     companion object {
@@ -81,7 +85,7 @@ data class TruckSettings(
                 // is lost; he never picked one (no "look" in the file): the layout's own colors.
                 colors = if (j.has("colors")) j.optString("colors", d.colors) else if (j.has("look")) "preset:" + j.optString("look", d.look) else d.colors,
                 hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
-                mapsApp = j.optString("mapsApp", d.mapsApp),
+                mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
             )
         }
     }

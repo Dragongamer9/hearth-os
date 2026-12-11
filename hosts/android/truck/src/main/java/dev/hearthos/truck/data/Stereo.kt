@@ -86,9 +86,86 @@ object StereoNav {
         ctx.startActivity(i)
     }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
 
+    /** The other home screens on the stereo (its own launcher), so it can always be opened. */
+    fun otherHomes(ctx: Context): List<StereoApp> = runCatching {
+        val pm = ctx.packageManager
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .filter { it.activityInfo.packageName != ctx.packageName && it.activityInfo.packageName != "com.android.settings" }
+            .map { StereoApp(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name) }
+    }.getOrDefault(emptyList())
+
+    /** Opens a home screen (the stereo's own launcher). */
+    fun openHome(ctx: Context, a: StereoApp): String? = runCatching {
+        ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(ComponentName(a.pkg, a.activity)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
+
+    /** Android's App info page for an app (long press in Apps). */
+    fun info(ctx: Context, pkg: String) = runCatching {
+        ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Which home screen Android uses now ("pkg/activity"), checked live; null when it asks each time. */
+    fun currentHome(ctx: Context): String? = runCatching {
+        val r = ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+        r?.activityInfo?.takeIf { it.packageName != "android" }?.let { "${it.packageName}/${it.name}" }
+    }.getOrNull()
+
+    /**
+     * Makes this home screen the default: with Shizuku (cmd package set-home-activity); otherwise Android's own Home
+     * app picker opens (he taps it there). The stereo's launcher is never turned off, so there's always a home.
+     */
+    fun makeHome(ctx: Context, component: String): String? {
+        if (StereoKeys.shizuku()) {
+            val out = dev.hearthos.truck.bridge.Bridge.adb("cmd package set-home-activity --user 0 '$component'", 15)
+            if (!out.contains("rror") && !out.contains("xception")) return null
+            TruckLog.log("set home $component: $out")
+        }
+        return runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); "Pick it in Android's Home app list." }
+            .getOrElse { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; "Android's Home app list didn't open here: Settings › Apps › Default apps › Home app." }
+    }
+
     fun icon(ctx: Context, a: StereoApp): android.graphics.drawable.Drawable? =
         runCatching { ctx.packageManager.getActivityIcon(ComponentName(a.pkg, a.activity)) }.getOrNull()
 }
+
+/** A task on the stereo's recents list (Shizuku's dumpsys activity recents). */
+data class OpenTask(val id: Int, val pkg: String)
+
+object StereoKeys {
+    /** Shizuku is running and lets Hearth Truck use it (checked live). */
+    fun shizuku(): Boolean = dev.hearthos.truck.bridge.Bridge.shizuku() == "Ready"
+
+    /** The accessibility service (Settings › Bridge › Screen control) is on. */
+    fun screen(): Boolean = dev.hearthos.truck.bridge.ScreenService.running != null
+
+    /**
+     * Android's own Recents (all open apps): through the screen control service, or Shizuku's APP_SWITCH key. Null when
+     * it opened; otherwise why it can't (the in-app Open apps list is shown instead). Call off the main thread.
+     */
+    fun recents(): String? = when {
+        dev.hearthos.truck.bridge.ScreenService.running?.key("recents") == true -> null
+        shizuku() -> dev.hearthos.truck.bridge.Bridge.adb("input keyevent KEYCODE_APP_SWITCH", 10).let { if (it.contains("rror")) it else null }
+        else -> "Showing your open apps needs Shizuku running, or screen control on (Settings › Bridge)."
+    }
+
+    /** Back in whatever app is in front (the bar over other apps). Null when sent, or why not. Off the main thread. */
+    fun back(): String? = when {
+        dev.hearthos.truck.bridge.ScreenService.running?.key("back") == true -> null
+        shizuku() -> dev.hearthos.truck.bridge.Bridge.adb("input keyevent 4", 10).let { if (it.contains("rror")) it else null }
+        else -> "Back over other apps needs Shizuku running, or screen control on (Settings › Bridge)."
+    }
+
+    /** The stereo's open apps, newest first (Shizuku). */
+    fun openTasks(): List<OpenTask> = parseRecents(dev.hearthos.truck.bridge.Bridge.adb("dumpsys activity recents", 15))
+
+    /** Closes an app (stops it; Shizuku). */
+    fun close(pkg: String): String? = dev.hearthos.truck.bridge.Bridge.adb("am force-stop '${pkg.replace("'", "")}'", 10).takeIf { it.contains("rror") }
+}
+
+/** "* Recent #0: Task{3c1f2a #124 type=standard A=10156:com.google.android.apps.maps U=0 …}" lines as tasks. */
+fun parseRecents(out: String): List<OpenTask> = Regex("""Recent #\d+: Task\{\S+ #(\d+) type=(\w+) [AI]=(?:\d+:)?([\w.]+)""").findAll(out)
+    .filter { it.groupValues[2] == "standard" }
+    .map { OpenTask(it.groupValues[1].toInt(), it.groupValues[3]) }.distinctBy { it.pkg }.toList()
 
 /** "72°F", "LO", "HI" as the bar shows a temperature ("72°"), "--" when the climate hasn't been read. */
 fun tempWords(t: String?): String {

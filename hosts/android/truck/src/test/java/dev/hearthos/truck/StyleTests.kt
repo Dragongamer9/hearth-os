@@ -130,41 +130,101 @@ class StyleTest {
     }
 
     @Test fun climateCodesAreTheStereosGmKeys() {
+        // only what the owner's truck has (Dec 11): no AUTO, MAX A/C, SYNC code, seats, ECO or outside air
         val want = mapOf(
             ClimateKey.Power to 1, ClimateKey.DriverDown to 2, ClimateKey.DriverUp to 3, ClimateKey.PassengerDown to 4, ClimateKey.PassengerUp to 5,
-            ClimateKey.Face to 7, ClimateKey.Feet to 8, ClimateKey.FanDown to 9, ClimateKey.FanUp to 10,
-            ClimateKey.DriverSeatHeat to 11, ClimateKey.DriverSeatCool to 12, ClimateKey.PassengerSeatHeat to 13, ClimateKey.PassengerSeatCool to 14,
-            ClimateKey.Sync to 16, ClimateKey.FrontDefrost to 18, ClimateKey.MaxDefrost to 19, ClimateKey.RearDefrost to 20, ClimateKey.Auto to 21,
-            ClimateKey.Ac to 23, ClimateKey.MaxAc to 24, ClimateKey.Recirculate to 25, ClimateKey.Eco to 28, ClimateKey.WindshieldFeet to 32,
-            ClimateKey.FaceFeet to 33, ClimateKey.OutsideAir to 35, ClimateKey.ModeUp to 37, ClimateKey.ModeDown to 38,
+            ClimateKey.Face to 7, ClimateKey.Feet to 8, ClimateKey.FanDown to 9, ClimateKey.FanUp to 10, ClimateKey.FrontDefrost to 6,
+            ClimateKey.MaxDefrost to 19, ClimateKey.RearDefrost to 20, ClimateKey.Ac to 23, ClimateKey.Recirculate to 25,
+            ClimateKey.WindshieldFeet to 32, ClimateKey.FaceFeet to 33, ClimateKey.ModeUp to 37, ClimateKey.ModeDown to 38,
         )
         assertEquals(ClimateKey.entries.toSet(), want.keys)
         want.forEach { (k, code) -> assertEquals(k.name, code, k.code); assertEquals(k, ClimateKey.byCode(code)) }
+        for (gone in listOf(16, 21, 24, 11, 12, 13, 14, 28, 35, 18)) assertNull("code $gone isn't sent", ClimateKey.byCode(gone))
         assertEquals("UI_NUM_CHWY_UI4_NAVI_sendCarAirKey", ClimateKey.ACTION)
         assertEquals("CAN_KEY_CODE", ClimateKey.EXTRA)
-        // the two codes that differ between the stereo's GM pages aren't tried on the truck yet
-        assertEquals(setOf(ClimateKey.FrontDefrost, ClimateKey.FaceFeet), ClimateKey.entries.filter { !it.tried }.toSet())
+        // the air directions and front defrost aren't proven on the truck yet
+        assertEquals(setOf(ClimateKey.Face, ClimateKey.Feet, ClimateKey.FaceFeet, ClimateKey.WindshieldFeet, ClimateKey.FrontDefrost), ClimateKey.entries.filter { !it.tried }.toSet())
         assertTrue(ClimateKey.FanUp.repeats && ClimateKey.DriverUp.repeats && !ClimateKey.Ac.repeats)
     }
 
     @Test fun buttonsAreLitFromTheTrucksRealClimate() {
-        val c = Climate(on = true, ac = true, auto = false, fan = 3, left = "82°F", right = "82°F", recirculate = false, defrost = true, blowing = "Face and feet", seatHeatLeft = 2, sync = true)
+        val c = Climate(on = true, ac = true, auto = false, fan = 3, left = "82°F", right = "82°F", recirculate = false, defrost = false, blowing = "Face and feet", maxDefrost = true)
         assertEquals(true, ClimateKey.Ac.lit(c))
-        assertEquals(false, ClimateKey.MaxAc.lit(c))
-        assertEquals(true, ClimateKey.FrontDefrost.lit(c))
+        assertEquals(true, ClimateKey.MaxDefrost.lit(c))
+        assertEquals(false, ClimateKey.FrontDefrost.lit(c))
         assertEquals(true, ClimateKey.FaceFeet.lit(c))
         assertEquals(false, ClimateKey.Face.lit(c))
-        assertEquals(true, ClimateKey.DriverSeatHeat.lit(c))
-        assertEquals(false, ClimateKey.PassengerSeatHeat.lit(c))
-        assertEquals(true, ClimateKey.Sync.lit(c))
-        assertEquals(true, ClimateKey.OutsideAir.lit(c))
         assertEquals(false, ClimateKey.Recirculate.lit(c))
-        // not read yet: nothing is lit, and that's said as "not known" (null), never a guess
+        assertEquals(true, ClimateKey.FrontDefrost.lit(c.copy(blowing = "Windshield")))
+        assertEquals(dev.hearthos.truck.data.AirMode.FaceFeet, dev.hearthos.truck.data.AirMode.of(c))
+        assertNull(dev.hearthos.truck.data.AirMode.of(null))
         assertNull(ClimateKey.Ac.lit(null))
         assertEquals("82°", tempWords("82°F"))
         assertEquals("LO", tempWords("LO"))
         assertEquals("--", tempWords(""))
         assertEquals("--", tempWords(null))
+    }
+
+    /** A pretend truck: MODE steps round the five directions; some codes do nothing (as on the owner's truck). */
+    private class FakeTruck(var climate: Climate, val works: Set<Int>) {
+        val order = listOf("Face", "Face and feet", "Feet", "Windshield and feet", "Windshield")
+        val sent = mutableListOf<Int>()
+        fun press(code: Int) {
+            sent += code
+            if (code !in works) return
+            climate = when (code) {
+                37 -> climate.copy(blowing = order[(order.indexOf(climate.blowing) + 1) % order.size])
+                7 -> climate.copy(blowing = "Face"); 8 -> climate.copy(blowing = "Feet")
+                5 -> climate.copy(right = "${dev.hearthos.truck.data.tempNumber(climate.right)!! + 1}°F")
+                4 -> climate.copy(right = "${dev.hearthos.truck.data.tempNumber(climate.right)!! - 1}°F")
+                else -> climate
+            }
+        }
+    }
+
+    private val base = Climate(on = true, ac = true, auto = false, fan = 3, left = "82°F", right = "78°F", recirculate = false, defrost = false, blowing = "Face")
+
+    @Test fun anAirDirectionUsesItsCodeWhenItWorks() {
+        val t = FakeTruck(base, setOf(8, 37))
+        val o = dev.hearthos.truck.data.driveAirMode(dev.hearthos.truck.data.AirMode.Feet, { t.climate }, t::press)
+        assertTrue(o.ok); assertEquals(listOf(8), t.sent)
+    }
+
+    @Test fun anAirDirectionStepsModeWhenItsCodeDoesNothing() {
+        val t = FakeTruck(base, setOf(37))
+        val o = dev.hearthos.truck.data.driveAirMode(dev.hearthos.truck.data.AirMode.Windshield, { t.climate }, t::press)
+        assertTrue(o.words, o.ok)
+        assertEquals("Windshield", t.climate.blowing)
+        assertEquals(listOf(6, 37, 37, 37, 37), t.sent) // its own code once, then MODE until the truck shows it
+    }
+
+    @Test fun anAirDirectionStopsWhenNothingChanges() {
+        val t = FakeTruck(base, emptySet())
+        val o = dev.hearthos.truck.data.driveAirMode(dev.hearthos.truck.data.AirMode.Feet, { t.climate }, t::press)
+        assertFalse(o.ok)
+        assertEquals(listOf(8, 37), t.sent) // one MODE press that changed nothing: stopped, never blind repeats
+    }
+
+    @Test fun theLitDirectionIsLeftAlone() {
+        val t = FakeTruck(base, setOf(7, 8, 37))
+        assertTrue(dev.hearthos.truck.data.driveAirMode(dev.hearthos.truck.data.AirMode.Face, { t.climate }, t::press).ok)
+        assertTrue(t.sent.isEmpty())
+    }
+
+    @Test fun hearthsSyncStepsThePassengerToTheDriver() {
+        val t = FakeTruck(base, setOf(4, 5))
+        val o = dev.hearthos.truck.data.matchPassenger({ t.climate }, t::press)
+        assertTrue(o.words, o.ok)
+        assertEquals("82°F", t.climate.right)
+        assertEquals(List(4) { 5 }, t.sent)
+        assertFalse(16 in t.sent) // the truck has no SYNC: code 16 is never sent
+        // stops when the passenger's doesn't move; nothing when one isn't a number
+        val stuck = FakeTruck(base, emptySet())
+        assertFalse(dev.hearthos.truck.data.matchPassenger({ stuck.climate }, stuck::press).ok)
+        assertEquals(1, stuck.sent.size)
+        val lo = FakeTruck(base.copy(left = "LO"), setOf(4, 5))
+        assertFalse(dev.hearthos.truck.data.matchPassenger({ lo.climate }, lo::press).ok)
+        assertTrue(lo.sent.isEmpty())
     }
 
     @Test fun cardsKeepTheirOrderAndSize() {

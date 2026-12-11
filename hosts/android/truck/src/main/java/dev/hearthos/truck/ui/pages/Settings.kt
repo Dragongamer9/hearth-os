@@ -127,6 +127,13 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }) { Pill("Change", ember = true) { go(Page.Style) } }
             Row2("Hide the stereo's bars", "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
             Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
+            // our bar over every other app (the stereo's own bar is left as it is, so there's always a way back)
+            var overlayOk by remember { mutableStateOf(dev.hearthos.truck.ui.bar.OverlayBar.allowed(context)) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { overlayOk = dev.hearthos.truck.ui.bar.OverlayBar.allowed(context); kotlinx.coroutines.delay(2000) } }
+            Row2("Our bar over every app", if (!overlayOk) "Needs Android's \"Display over other apps\" for Hearth Truck (once)" else if (s.overlayBar) "On: shown while another app is in front" else "Off: other apps show the stereo's own bar") {
+                if (!overlayOk) Pill("Allow it", ember = true) { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                else Toggle(s.overlayBar) { v -> set { copy(overlayBar = v) } }
+            }
         }
 
         Card(Modifier.fillMaxWidth()) {
@@ -141,12 +148,29 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Label("Starting")
             Row2("Open when the truck starts", "When the head unit turns on") { Toggle(s.openOnStart) { v -> set { copy(openOnStart = v) } } }
-            Row2("Use as the home screen", if (home) "Press Home and pick Hearth Truck, Always" else "Off: the head unit's own home screen stays") {
-                Toggle(home) { v ->
-                    if (setHomeAlias(context, v)) { home = homeAliasOn(context); set { copy(homeScreen = home) } }
-                    else failed = "Couldn't change the home screen entry on this head unit."
+            // the home screen (the owner, Dec 11: "i want our Launcher to become the new default one"), read live
+            var homeNow by remember { mutableStateOf(dev.hearthos.truck.data.StereoNav.currentHome(context)) }
+            var homeSaid by remember { mutableStateOf<String?>(null) }
+            val ours = homeNow?.startsWith(context.packageName + "/") == true
+            val stock = remember { dev.hearthos.truck.data.StereoNav.otherHomes(context) }
+            Row2("Make Hearth Truck the home screen", if (ours) "On: Home opens Hearth Truck" else "Home opens ${stock.firstOrNull()?.label ?: "the stereo's launcher"} now") {
+                Pill(if (ours) "It is" else "Make it", ember = !ours, enabled = !ours) {
+                    setHomeAlias(context, true); home = homeAliasOn(context); set { copy(homeScreen = true) }
+                    scope.launch {
+                        homeSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoNav.makeHome(context, android.content.ComponentName(context, "dev.hearthos.truck.HomeScreen").flattenToString()) }
+                        kotlinx.coroutines.delay(800); homeNow = dev.hearthos.truck.data.StereoNav.currentHome(context)
+                    }
                 }
             }
+            Row2("Back to the stereo's launcher", if (stock.isEmpty()) "The stereo's own launcher wasn't found" else "${stock.first().label} (it's never turned off, so there's always a home)") {
+                Pill("Use it", enabled = stock.isNotEmpty() && ours) {
+                    scope.launch {
+                        homeSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.StereoNav.makeHome(context, "${stock.first().pkg}/${stock.first().activity}") }
+                        kotlinx.coroutines.delay(800); homeNow = dev.hearthos.truck.data.StereoNav.currentHome(context)
+                    }
+                }
+            }
+            homeSaid?.let { Label(it, l.soft, 13.sp) }
             Row2("Home screen layout") { Pill("Open") { go(Page.Home) } }
         }
 

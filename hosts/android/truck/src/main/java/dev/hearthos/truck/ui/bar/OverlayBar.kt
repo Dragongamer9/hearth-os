@@ -1,0 +1,139 @@
+package dev.hearthos.truck.ui.bar
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import dev.hearthos.truck.MainActivity
+import dev.hearthos.truck.TruckApp
+import dev.hearthos.truck.data.BarStyle
+import dev.hearthos.truck.data.ClimateDriver
+import dev.hearthos.truck.data.ClimateSender
+import dev.hearthos.truck.data.Layout
+import dev.hearthos.truck.data.StereoKeys
+import dev.hearthos.truck.data.StereoVolume
+import dev.hearthos.truck.data.TruckData
+import dev.hearthos.truck.data.TruckLog
+import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.LocalStyle
+import dev.hearthos.truck.ui.StyleNow
+import dev.hearthos.truck.ui.styleLook
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** What a window outside an activity needs for Compose (a lifecycle and saved state). */
+private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val saved = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+    fun start() { saved.performRestore(null); registry.currentState = Lifecycle.State.RESUMED }
+    fun stop() { registry.currentState = Lifecycle.State.DESTROYED }
+}
+
+/**
+ * Hearth Truck's bar over every other app (the owner, Dec 11: "i want our bottom bar to replace the stock one too"):
+ * a "Display over other apps" window at the bottom (the Side bar up the right edge) while another app is in front,
+ * hidden while Hearth Truck itself is. Home opens Hearth Truck, Back goes back in the app in front (screen control or
+ * Shizuku), Apps and Recents, the truck's climate and the volume. The stereo's own bar is left alone (nothing here
+ * hides it), so there's always a way back even if this window goes away. Off until he turns it on; untested on the
+ * stereo.
+ */
+object OverlayBar {
+    private var view: ComposeView? = null
+    private var owner: OverlayOwner? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    fun allowed(ctx: Context) = Settings.canDrawOverlays(ctx)
+
+    private fun open(ctx: Context, screen: String) = runCatching {
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).putExtra("screen", screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
+    private fun say(ctx: Context, words: String?) { if (words != null) main.post { Toast.makeText(ctx, words, Toast.LENGTH_LONG).show() } }
+
+    /** Shows it (when it's on and allowed); nothing when it's already there. */
+    fun show(app: TruckApp) {
+        val s = app.settings.value.value
+        if (view != null || !s.overlayBar || !allowed(app)) return
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val o = OverlayOwner().also { it.start() }
+        val layout0 = Layout.of(s.layout)
+        val side = BarStyle.of(s.bar, layout0) == BarStyle.Side
+        val cv = ComposeView(app).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setContent {
+                val st by app.settings.value.collectAsState()
+                val r by TruckData.readings.collectAsState()
+                val vol by StereoVolume.now.collectAsState()
+                val layout = Layout.of(st.layout)
+                val bar = BarStyle.of(st.bar, layout)
+                val why = androidx.compose.runtime.remember { ClimateSender.whyNot(app) }
+                val ctl = BarCtl(
+                    climate = r.climate, climateWhyNot = why, vol = vol, moving = (r.speedMph ?: r.gpsMph ?: 0.0) > 3.0,
+                    home = { open(app, "Main") },
+                    back = { app.scope.launch(Dispatchers.IO) { say(app, StereoKeys.back()) } },
+                    apps = { open(app, "Apps") },
+                    openClimate = { open(app, "Climate") },
+                    press = { k -> if (why != null) say(app, why) else ClimateSender.press(app, k) },
+                    volStep = { d -> StereoVolume.step(app, d) },
+                    mute = { StereoVolume.toggleMute(app) },
+                    setVol = { v -> StereoVolume.set(app, v) },
+                    recents = { app.scope.launch(Dispatchers.IO) { if (StereoKeys.recents() != null) main.post { open(app, "OpenApps") } } },
+                    air = { m -> if (why != null) say(app, why) else ClimateDriver.setAir(app, m) { out -> if (!out.ok) say(app, out.words) } },
+                    sync = st.syncTemps,
+                    toggleSync = { val on = !st.syncTemps; if (app.settings.change { copy(syncTemps = on) } && on) ClimateDriver.sync(app) },
+                )
+                val k = resources.displayMetrics.widthPixels / 1200f
+                CompositionLocalProvider(
+                    LocalDensity provides Density(k, 1f), LocalLook provides styleLook(st.colors, layout), LocalStyle provides StyleNow(layout, bar), LocalOverlay provides true,
+                ) {
+                    Box(if (bar == BarStyle.Side) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()) { BarOnly(bar, ctl) }
+                }
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            if (side) WindowManager.LayoutParams.WRAP_CONTENT else WindowManager.LayoutParams.MATCH_PARENT,
+            if (side) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = if (side) Gravity.END else Gravity.BOTTOM }
+        runCatching { wm.addView(cv, lp) }
+            .onSuccess { view = cv; owner = o; TruckLog.log("bar over other apps: shown") }
+            .onFailure { o.stop(); TruckLog.log("bar over other apps: couldn't show it: ${it.message}") }
+    }
+
+    fun hide(ctx: Context) {
+        val v = view ?: return
+        runCatching { (ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
+        owner?.stop(); view = null; owner = null
+    }
+}
+
+/** Whether a bar is drawn over other apps (its climate panels then open Hearth Truck's climate page instead). */
+val LocalOverlay = androidx.compose.runtime.staticCompositionLocalOf { false }

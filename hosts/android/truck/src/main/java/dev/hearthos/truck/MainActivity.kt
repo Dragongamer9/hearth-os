@@ -86,6 +86,23 @@ class MainActivity : ComponentActivity() {
         setContent { HearthTruck(app, start, o, this) }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Home, Apps, Recents and the climate from the bar over other apps open a page here
+        intent.getStringExtra("screen")?.let { s -> Page.entries.firstOrNull { it.name.equals(s, true) } }?.let { goTo.value = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // in front: our own bar is on the page, so the one over other apps goes
+        dev.hearthos.truck.ui.bar.OverlayBar.hide(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        dev.hearthos.truck.ui.bar.OverlayBar.show(application as TruckApp)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) applyBars((application as TruckApp).settings.value.value.hideStereoBars)
@@ -107,6 +124,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Whether the stereo's bars are showing right now (null: couldn't tell), checked after each hide. */
         val stereoBarsShowing = MutableStateFlow<Boolean?>(null)
+        /** A page asked for from outside (the bar over other apps). */
+        val goTo = MutableStateFlow<Page?>(null)
     }
 }
 
@@ -136,6 +155,9 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     }
     BackHandler(enabled = page != Page.Main && page != Page.FirstStart) { back() }
     val vol by dev.hearthos.truck.data.StereoVolume.now.collectAsState()
+    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    val asked by MainActivity.goTo.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { page = it; MainActivity.goTo.value = null } }
     var note by remember { mutableStateOf<dev.hearthos.truck.ui.bar.Note?>(null) }
     val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
     val ctl = dev.hearthos.truck.ui.bar.BarCtl(
@@ -149,6 +171,17 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         volStep = { d -> dev.hearthos.truck.data.StereoVolume.step(context, d) },
         mute = { dev.hearthos.truck.data.StereoVolume.toggleMute(context) },
         setVol = { v -> dev.hearthos.truck.data.StereoVolume.set(context, v) },
+        // all open apps: Android's own Recents (screen control or Shizuku), else the in-app list that says why
+        recents = { app.scope.launch(kotlinx.coroutines.Dispatchers.IO) { if (dev.hearthos.truck.data.StereoKeys.recents() != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { page = Page.OpenApps } } },
+        air = { m ->
+            if (climateWhyNot != null) note = dev.hearthos.truck.ui.bar.pressClimate(context, m.key, climateWhyNot, readings.climate)
+            else dev.hearthos.truck.data.ClimateDriver.setAir(context, m) { o -> main.post { if (!o.ok || !m.key.tried) note = dev.hearthos.truck.ui.bar.Note(o.words + if (!m.key.tried) " (please try: tell Claude if it did something else)" else "") } }
+        },
+        sync = settings.syncTemps,
+        toggleSync = {
+            val on = !settings.syncTemps
+            if (app.settings.change { copy(syncTemps = on) } && on) dev.hearthos.truck.data.ClimateDriver.sync(context) { o -> main.post { note = dev.hearthos.truck.ui.bar.Note(o.words) } }
+        },
     )
     CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle)) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
@@ -179,6 +212,7 @@ private fun NewPage(app: TruckApp, page: Page, go: (Page) -> Unit, ctl: dev.hear
         Page.Quick -> dev.hearthos.truck.ui.pages.QuickPage(app, go, ctl)
         Page.Style -> dev.hearthos.truck.ui.pages.StylePage(app, go)
         Page.Apps -> dev.hearthos.truck.ui.pages.AppsPage(go)
+        Page.OpenApps -> dev.hearthos.truck.ui.pages.OpenAppsPage(go)
         Page.Truck -> dev.hearthos.truck.ui.boards.TruckNewPage(app, go)
         Page.Trip -> dev.hearthos.truck.ui.boards.TripNewPage(app, go)
         else -> {}

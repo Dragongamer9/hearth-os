@@ -66,13 +66,15 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Every climate button the stereo has, in the order the bars' panels list them (key, short name). */
-val ALL_CLIMATE = listOf(
-    ClimateKey.Auto to "AUTO", ClimateKey.Ac to "A/C", ClimateKey.MaxAc to "MAX A/C", ClimateKey.Power to "Power", ClimateKey.Sync to "SYNC",
-    ClimateKey.Recirculate to "Recirculate", ClimateKey.OutsideAir to "Outside air", ClimateKey.FrontDefrost to "Front defrost", ClimateKey.MaxDefrost to "MAX defrost",
-    ClimateKey.RearDefrost to "Rear defrost", ClimateKey.Face to "Face", ClimateKey.FaceFeet to "Face + feet", ClimateKey.Feet to "Feet",
-    ClimateKey.WindshieldFeet to "Windshield + feet", ClimateKey.ModeUp to "MODE", ClimateKey.DriverSeatHeat to "Driver seat heat",
-    ClimateKey.DriverSeatCool to "Driver seat cool", ClimateKey.PassengerSeatHeat to "Pass. seat heat", ClimateKey.PassengerSeatCool to "Pass. seat cool", ClimateKey.Eco to "ECO",
+/** This truck's climate buttons (the owner, Dec 11: no AUTO, MAX A/C, seats, ECO or outside air): name, lit, what it does. */
+fun climateItems(ctl: BarCtl): List<Triple<String, Boolean, () -> Unit>> = listOf(
+    Triple("Power", ctl.lit(ClimateKey.Power), { ctl.press(ClimateKey.Power) }),
+    Triple("A/C", ctl.lit(ClimateKey.Ac), { ctl.press(ClimateKey.Ac) }),
+    Triple("Recirculate", ctl.lit(ClimateKey.Recirculate), { ctl.press(ClimateKey.Recirculate) }),
+    Triple("SYNC", ctl.sync, ctl.toggleSync),
+) + dev.hearthos.truck.data.AirMode.entries.map { m -> Triple(m.words, ctl.airMode == m, { ctl.air(m) }) } + listOf(
+    Triple("MAX defrost", ctl.lit(ClimateKey.MaxDefrost), { ctl.press(ClimateKey.MaxDefrost) }),
+    Triple("Rear defrost", ctl.lit(ClimateKey.RearDefrost), { ctl.press(ClimateKey.RearDefrost) }),
 )
 
 /** Whether Android's Reduce motion (animations off) is on: the slim bar then snaps instead of growing. */
@@ -83,8 +85,10 @@ fun reduceMotion(ctx: android.content.Context): Boolean =
 
 /** Bar 1: icons only, curving up around a big raised Home; a temperature tap fans the climate out of the bar. */
 @Composable
-fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan: (Boolean) -> Unit) {
+fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan0: (Boolean) -> Unit) {
     val l = LocalLook.current
+    val overlay = LocalOverlay.current
+    val setFan: (Boolean) -> Unit = { if (overlay) ctl.openClimate() else setFan0(it) }
     val home = l.fx?.rpmA ?: l.accent
     Box(Modifier.fillMaxWidth().height(210.dp)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -102,18 +106,19 @@ fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan: (Boolean) -> Unit) {
             Column(Modifier.offset(x.dp, 76.dp).size(w.dp, 100.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { body() }
         @Composable fun ic(name: String, on: Boolean) = Icon(name, if (on) l.accent else l.soft, 44.dp)
         @Composable fun small(t: String) = Text(t, color = l.soft, fontSize = 15.sp)
-        item(10, click = ctl.back) { ic("back", false) }
-        item(98, click = ctl.apps) { ic("apps", false) }
-        Column(Modifier.offset(196.dp, 76.dp).size(110.dp, 100.dp).clip(RoundedCornerShape(20.dp)).tempGesture({ setFan(!fan) }, { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        item(4, w = 76, click = ctl.back) { ic("back", false) }
+        item(80, w = 76, click = ctl.apps) { ic("apps", false) }
+        item(156, w = 76, click = ctl.recents) { ic("recents", false) }
+        Column(Modifier.offset(236.dp, 76.dp).size(110.dp, 100.dp).clip(RoundedCornerShape(20.dp)).tempGesture({ setFan(!fan) }, { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(ctl.driver, color = l.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold); small("driver")
         }
-        item(306, click = { ctl.press(ClimateKey.ModeUp) }) { ic("facefeet", false) }
-        item(396, click = { ctl.press(ClimateKey.FanUp) }) { ic("fan", false); small(ctl.fan) }
+        item(346, w = 80, click = { ctl.nextAir() }) { ic("facefeet", false) }
+        item(426, w = 92, click = { ctl.press(ClimateKey.FanUp) }) { ic("fan", false); small(ctl.fan) }
         Box(Modifier.offset(530.dp, 4.dp).size(140.dp).clip(CircleShape).background(Brush.radialGradient(listOf(mix(home, Color.White, 0.25f), home))).clickable(onClick = ctl.home), contentAlignment = Alignment.Center) {
             Icon("home", Color.White, 62.dp)
         }
         item(712, click = { ctl.press(ClimateKey.Ac) }) { ic("snow", ctl.lit(ClimateKey.Ac)) }
-        item(802, click = { ctl.press(ClimateKey.FrontDefrost) }) { ic("defrost", ctl.lit(ClimateKey.FrontDefrost)) }
+        item(802, click = { ctl.defrost() }) { ic("defrost", ctl.lit(ClimateKey.FrontDefrost)) }
         item(892, click = { ctl.press(ClimateKey.Recirculate) }) { ic("recirc", ctl.lit(ClimateKey.Recirculate)) }
         Column(Modifier.offset(982.dp, 76.dp).size(110.dp, 100.dp).clip(RoundedCornerShape(20.dp)).tempGesture({ setFan(!fan) }, { ctl.press(ClimateKey.PassengerUp) }, { ctl.press(ClimateKey.PassengerDown) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(ctl.passenger, color = l.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold); small("pass.")
@@ -129,8 +134,9 @@ fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan: (Boolean) -> Unit) {
 fun CurvedFan(ctl: BarCtl, close: () -> Unit) {
     val l = LocalLook.current
     // outer arc and inner arc, left to right (the mockup's order)
-    val outer = listOf(ClimateKey.Power to "Power", ClimateKey.Auto to "AUTO", ClimateKey.Ac to "A/C", ClimateKey.MaxAc to "MAX A/C", ClimateKey.Recirculate to "Recirc", ClimateKey.FrontDefrost to "Front def.", ClimateKey.MaxDefrost to "MAX def.", ClimateKey.RearDefrost to "Rear def.", ClimateKey.Sync to "SYNC")
-    val inner = listOf(ClimateKey.Face to "Face", ClimateKey.FaceFeet to "Face+feet", ClimateKey.Feet to "Feet", ClimateKey.WindshieldFeet to "Wind+feet", ClimateKey.DriverSeatHeat to "Seat L", ClimateKey.PassengerSeatHeat to "Seat R")
+    val all = climateItems(ctl).associateBy { it.first }
+    val outer = listOf("Power", "A/C", "Recirculate", "MAX defrost", "Rear defrost", "SYNC").mapNotNull { all[it] }.map { it.copy(first = it.first.replace("Recirculate", "Recirc").replace(" defrost", " def.")) }
+    val inner = dev.hearthos.truck.data.AirMode.entries.mapNotNull { all[it.words] }.map { it.copy(first = it.first.replace("Feet + windshield", "Feet+wind").replace("Face + feet", "Face+feet")) }
     Box(Modifier.fillMaxSize().clickable(onClick = close)) {
         Box(Modifier.align(Alignment.BottomCenter).offset(y = (-170).dp).size(1120.dp, 560.dp)) {
             Canvas(Modifier.fillMaxSize()) {
@@ -143,19 +149,18 @@ fun CurvedFan(ctl: BarCtl, close: () -> Unit) {
                 val a = Math.toRadians(180.0 + 180.0 * (i + 0.5) / n)
                 return (560f + radius * cos(a).toFloat()) to (560f + radius * sin(a).toFloat())
             }
-            (outer.mapIndexed { i, p -> Triple(p, place(outer.size, i, 470f), 0) } + inner.mapIndexed { i, p -> Triple(p, place(inner.size, i, 355f), 1) }).forEach { (kp, xy, _) ->
-                val (k, name) = kp
-                val on = ctl.lit(k)
+            (outer.mapIndexed { i, p -> p to place(outer.size, i, 470f) } + inner.mapIndexed { i, p -> p to place(inner.size, i, 355f) }).forEach { (item, xy) ->
+                val (name, on, act) = item
                 Box(
                     Modifier.offset((xy.first - 55f).dp, (xy.second - 35f).dp).size(110.dp, 70.dp).clip(RoundedCornerShape(35.dp))
                         .background(if (on) l.accent.copy(alpha = 0.18f) else Color.Transparent).border(2.dp, if (on) l.accent else l.soft.copy(alpha = 0.4f), RoundedCornerShape(35.dp))
-                        .clickable { ctl.press(k) },
+                        .clickable(onClick = act),
                     contentAlignment = Alignment.Center,
                 ) { Text(name, color = if (on) l.accent else l.text, fontSize = 18.sp, maxLines = 1) }
             }
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(ctl.driver, color = l.text, fontSize = 96.sp, fontWeight = FontWeight.ExtraLight)
-                Text("DRIVER" + if (ctl.lit(ClimateKey.Sync)) " · SYNC ON" else "", color = l.soft, fontSize = 24.sp, letterSpacing = 6.sp)
+                Text("DRIVER" + if (ctl.sync) " · SYNC ON" else "", color = l.soft, fontSize = 24.sp, letterSpacing = 6.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                     Box(Modifier.size(70.dp).repeatPress { ctl.press(ClimateKey.DriverDown) }, contentAlignment = Alignment.Center) { Text("−", color = l.accent, fontSize = 50.sp) }
                     Box(Modifier.size(70.dp).repeatPress { ctl.press(ClimateKey.DriverUp) }, contentAlignment = Alignment.Center) { Text("+", color = l.accent, fontSize = 50.sp) }
@@ -169,8 +174,10 @@ fun CurvedFan(ctl: BarCtl, close: () -> Unit) {
 
 /** Bar 2: the climate up the right edge; ▲▼ step a temperature, tapping its number opens the panel to its left. */
 @Composable
-fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel: (Boolean) -> Unit) {
+fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel0: (Boolean) -> Unit) {
     val l = LocalLook.current
+    val overlay = LocalOverlay.current
+    val setPanel: (Boolean) -> Unit = { if (overlay) ctl.openClimate() else setPanel0(it) }
     val edge = mix(l.bg, l.text, 0.12f)
     Column(Modifier.width(140.dp).fillMaxHeight().background(mix(l.bg, Color.Black, 0.35f)).border(1.dp, edge).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable fun b(icon: String, name: String, on: Boolean, click: () -> Unit) =
@@ -184,11 +191,11 @@ fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel: (Boolean) -> Un
                 Text(name.uppercase(), color = l.soft, fontSize = 14.sp, letterSpacing = 1.4.sp)
                 Text(if (plus) "－" else "▼", color = l.soft, fontSize = if (plus) 24.sp else 30.sp, modifier = Modifier.repeatPress(onPress = down))
             }
-        if (nav) { b("home", "Home", false, ctl.home); b("back", "Back", false, ctl.back); b("apps", "Apps", false, ctl.apps) }
+        if (nav) { b("home", "Home", false, ctl.home); b("back", "Back", false, ctl.back); b("apps", "Apps", false, ctl.apps); b("recents", "Recents", false, ctl.recents) }
         tv(ctl.driver, "Driver", { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }, tap = { setPanel(!panel) })
         b("power", if (ctl.climate?.on == false) "Off" else "On", ctl.lit(ClimateKey.Power)) { ctl.press(ClimateKey.Power) }
         b("snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
-        b("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.press(ClimateKey.FrontDefrost) }
+        b("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.defrost() }
         b("facefeet", "Air", false) { setPanel(!panel) }
         b("recirc", "Recirc", ctl.lit(ClimateKey.Recirculate)) { ctl.press(ClimateKey.Recirculate) }
         tv(ctl.fan, "Fan", { ctl.press(ClimateKey.FanUp) }, { ctl.press(ClimateKey.FanDown) }, plus = true)
@@ -209,11 +216,10 @@ fun SidePanel(ctl: BarCtl, modifier: Modifier, close: () -> Unit) {
             Text("✕", color = l.soft, fontSize = 30.sp, modifier = Modifier.clickable(onClick = close).padding(8.dp))
         }
         Spacer(Modifier.height(20.dp))
-        ALL_CLIMATE.chunked(3).forEach { row ->
+        climateItems(ctl).chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                row.forEach { (k, name) ->
-                    val on = ctl.lit(k)
-                    Box(Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(4.dp)).background(mix(l.bg, l.text, 0.04f)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(4.dp)).clickable { ctl.press(k) }, contentAlignment = Alignment.Center) {
+                row.forEach { (name, on, act) ->
+                    Box(Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(4.dp)).background(mix(l.bg, l.text, 0.04f)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(4.dp)).clickable(onClick = act), contentAlignment = Alignment.Center) {
                         Text(name, color = if (on) l.accent else l.text, fontSize = 23.sp, textAlign = TextAlign.Center)
                     }
                 }
@@ -292,9 +298,9 @@ fun KnobsBar(ctl: BarCtl, turning: (String, Int?) -> Unit) {
                 Icon(icon, if (lit) Color.White else Color(0xFFAAAAAA), 36.dp); Text(name, color = if (lit) Color.White else Color(0xFFAAAAAA), fontSize = 15.sp)
             }
         s(240, 30, "snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
-        s(340, 30, "defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.press(ClimateKey.FrontDefrost) }
+        s(340, 30, "defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.defrost() }
         s(440, 30, "recirc", "Recirc", ctl.lit(ClimateKey.Recirculate)) { ctl.press(ClimateKey.Recirculate) }
-        s(240, 132, "facefeet", "Air", false) { ctl.press(ClimateKey.ModeUp) }
+        s(240, 132, "facefeet", "Air", false) { ctl.nextAir() }
         @Composable fun step(x: Int, w: Int, value: String, name: String, down: () -> Unit, up: () -> Unit, tap: (() -> Unit)? = null) =
             Row(Modifier.offset(x.dp, 132.dp).size(w.dp, 84.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 Text("‹", color = Color(0xFFF3EFE6), fontSize = 30.sp, modifier = Modifier.repeatPress(onPress = down).padding(10.dp))
@@ -309,7 +315,7 @@ fun KnobsBar(ctl: BarCtl, turning: (String, Int?) -> Unit) {
             Column(Modifier.offset(x.dp, 30.dp).size(92.dp, 84.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(icon, Color(0xFFF3EFE6), 44.dp); Text(name, color = Color(0xFFF3EFE6), fontSize = 15.sp)
             }
-        n(580, "home", "Home", ctl.home); n(676, "back", "Back", ctl.back); n(772, "apps", "Apps", ctl.apps)
+        n(580, "home", "Home", ctl.home); n(676, "back", "Back", ctl.back); n(772, "apps", "Apps", ctl.apps); n(868, "recents", "Recents", ctl.recents)
         step(580, 284, ctl.volume, "vol", { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute)
         Box(Modifier.offset(980.dp, 22.dp)) { Knob(ctl.passenger, "Passenger", { ctl.press(ClimateKey.PassengerUp) }, { ctl.press(ClimateKey.PassengerDown) }, { turning("Passenger", it) }, l.light) }
     }
@@ -330,8 +336,10 @@ fun KnobPopup(which: String, steps: Int, value: String, left: Boolean) {
 
 /** Bar 4: a floating pill (Back, Home, Apps, volume) with the climate as a tab on top; swipe the tab up (or tap it) for the sheet. */
 @Composable
-fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet: (Boolean) -> Unit) {
+fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet0: (Boolean) -> Unit) {
     val l = LocalLook.current
+    val overlay = LocalOverlay.current
+    val setSheet: (Boolean) -> Unit = { if (overlay) ctl.openClimate() else setSheet0(it) }
     val cyan = l.fx?.glow ?: l.accent
     val pink = l.accent
     val mono = if (l.fx?.mono == true) FontFamily.Monospace else null
@@ -356,6 +364,7 @@ fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet: (Boolean) -> Unit) {
             Box(Modifier.size(80.dp).clickable(onClick = ctl.back), contentAlignment = Alignment.Center) { Icon("back", cyan, 44.dp) }
             Box(Modifier.size(96.dp).clip(CircleShape).border(3.dp, pink, CircleShape).clickable(onClick = ctl.home), contentAlignment = Alignment.Center) { Icon("home", pink, 44.dp) }
             Box(Modifier.size(80.dp).clickable(onClick = ctl.apps), contentAlignment = Alignment.Center) { Icon("apps", cyan, 44.dp) }
+            Box(Modifier.size(80.dp).clickable(onClick = ctl.recents), contentAlignment = Alignment.Center) { Icon("recents", cyan, 44.dp) }
             Box(Modifier.size(2.dp, 60.dp).background(cyan))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("‹", color = Color(0xFFFFE14D), fontSize = 30.sp, modifier = Modifier.repeatPress { ctl.volStep(-1) }.padding(14.dp))
@@ -381,21 +390,17 @@ fun PillSheet(ctl: BarCtl, modifier: Modifier, close: () -> Unit) {
                 Text(ctl.driver, color = yellow, fontSize = 90.sp, fontFamily = mono)
                 Row { Text("[−]", color = cyan, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.repeatPress { ctl.press(ClimateKey.DriverDown) }); Spacer(Modifier.width(30.dp)); Text("[+]", color = cyan, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.repeatPress { ctl.press(ClimateKey.DriverUp) }) }
             }
-            Text("[SYNC]", color = if (ctl.lit(ClimateKey.Sync)) cyan else l.muted, fontSize = 30.sp, fontFamily = mono, modifier = Modifier.clickable { ctl.press(ClimateKey.Sync) })
+            Text("[SYNC]", color = if (ctl.sync) cyan else l.muted, fontSize = 30.sp, fontFamily = mono, modifier = Modifier.clickable(onClick = ctl.toggleSync))
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Text(ctl.passenger, color = yellow, fontSize = 90.sp, fontFamily = mono)
                 Row { Text("[−]", color = cyan, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.repeatPress { ctl.press(ClimateKey.PassengerDown) }); Spacer(Modifier.width(30.dp)); Text("[+]", color = cyan, fontSize = 40.sp, fontFamily = mono, modifier = Modifier.repeatPress { ctl.press(ClimateKey.PassengerUp) }) }
             }
         }
         Spacer(Modifier.height(30.dp))
-        val list = listOf(ClimateKey.Power to "POWER", ClimateKey.Auto to "AUTO", ClimateKey.Ac to "A/C", ClimateKey.MaxAc to "MAX A/C", ClimateKey.Recirculate to "RECIRC", ClimateKey.FrontDefrost to "FRONT DEF", ClimateKey.MaxDefrost to "MAX DEF", ClimateKey.RearDefrost to "REAR DEF",
-            ClimateKey.Face to "FACE", ClimateKey.FaceFeet to "FACE+FEET", ClimateKey.Feet to "FEET", ClimateKey.WindshieldFeet to "WIND+FEET", ClimateKey.DriverSeatHeat to "SEAT HEAT L", ClimateKey.DriverSeatCool to "SEAT COOL L", ClimateKey.PassengerSeatHeat to "SEAT HEAT R", ClimateKey.PassengerSeatCool to "SEAT COOL R",
-            ClimateKey.Sync to "SYNC", ClimateKey.OutsideAir to "OUTSIDE AIR", ClimateKey.Eco to "ECO", ClimateKey.ModeUp to "MODE")
-        list.chunked(4).forEach { row ->
+        climateItems(ctl).filter { it.first != "SYNC" }.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                row.forEach { (k, name) ->
-                    val on = ctl.lit(k)
-                    Text((if (on) "[X] " else "[ ] ") + name, color = if (on) yellow else l.text, fontSize = 24.sp, fontFamily = mono, maxLines = 1, modifier = Modifier.weight(1f).clickable { ctl.press(k) })
+                row.forEach { (name, on, act) ->
+                    Text((if (on) "[X] " else "[ ] ") + name.uppercase().replace("FEET + WINDSHIELD", "FEET+WIND").replace("FACE + FEET", "FACE+FEET").replace("RECIRCULATE", "RECIRC").replace(" DEFROST", " DEF"), color = if (on) yellow else l.text, fontSize = 24.sp, fontFamily = mono, maxLines = 1, modifier = Modifier.weight(1f).clickable(onClick = act))
                 }
             }
         }
@@ -448,18 +453,19 @@ fun SlimBar(ctl: BarCtl) {
                 RugKey(200, 110, click = null, hold = ctl.openClimate) { Text("DRIVER", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); Text(ctl.driver, color = cream, fontSize = 52.sp, fontWeight = FontWeight.Bold) }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { RugKey(90, 50, repeat = { ctl.press(ClimateKey.DriverUp) }) { Text("▲", color = cream, fontSize = 30.sp) }; RugKey(90, 50, repeat = { ctl.press(ClimateKey.DriverDown) }) { Text("▼", color = cream, fontSize = 30.sp) } }
                 RugKey(130, 110, click = { ctl.press(ClimateKey.Ac) }) { Icon("snow", if (ctl.lit(ClimateKey.Ac)) orange else cream, 44.dp); Text("A/C", color = if (ctl.lit(ClimateKey.Ac)) orange else cream, fontSize = 20.sp) }
-                RugKey(130, 110, click = { ctl.press(ClimateKey.FrontDefrost) }) { Icon("defrost", if (ctl.lit(ClimateKey.FrontDefrost)) orange else cream, 44.dp); Text("DEFROST", color = if (ctl.lit(ClimateKey.FrontDefrost)) orange else cream, fontSize = 20.sp) }
-                RugKey(130, 110, click = { ctl.press(ClimateKey.ModeUp) }) { Icon("facefeet", cream, 44.dp); Text("AIR", color = cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = { ctl.defrost() }) { Icon("defrost", if (ctl.lit(ClimateKey.FrontDefrost)) orange else cream, 44.dp); Text("DEFROST", color = if (ctl.lit(ClimateKey.FrontDefrost)) orange else cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = { ctl.nextAir() }) { Icon("facefeet", cream, 44.dp); Text("AIR", color = cream, fontSize = 20.sp) }
                 RugKey(130, 110, click = { ctl.press(ClimateKey.Recirculate) }) { Icon("recirc", if (ctl.lit(ClimateKey.Recirculate)) orange else cream, 44.dp); Text("RECIRC", color = if (ctl.lit(ClimateKey.Recirculate)) orange else cream, fontSize = 20.sp) }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { RugKey(90, 50, repeat = { ctl.press(ClimateKey.PassengerUp) }) { Text("▲", color = cream, fontSize = 30.sp) }; RugKey(90, 50, repeat = { ctl.press(ClimateKey.PassengerDown) }) { Text("▼", color = cream, fontSize = 30.sp) } }
                 RugKey(150, 110, click = null, hold = ctl.openClimate) { Text("PASS.", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); Text(ctl.passenger, color = cream, fontSize = 52.sp, fontWeight = FontWeight.Bold) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                RugKey(150, 110, click = ctl.home) { Icon("home", orange, 44.dp); Text("HOME", color = cream, fontSize = 20.sp) }
-                RugKey(150, 110, click = ctl.back) { Icon("back", orange, 44.dp); Text("BACK", color = cream, fontSize = 20.sp) }
-                RugKey(150, 110, click = ctl.apps) { Icon("apps", orange, 44.dp); Text("APPS", color = cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = ctl.home) { Icon("home", orange, 44.dp); Text("HOME", color = cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = ctl.back) { Icon("back", orange, 44.dp); Text("BACK", color = cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = ctl.apps) { Icon("apps", orange, 44.dp); Text("APPS", color = cream, fontSize = 20.sp) }
+                RugKey(130, 110, click = ctl.recents) { Icon("recents", orange, 44.dp); Text("RECENTS", color = cream, fontSize = 20.sp) }
                 RugKey(250, 110) { Text("FAN", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); RugStep(ctl.fan, { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) }) }
-                RugKey(378, 110) { Text("VOLUME", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); RugStep(ctl.volume, { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute) }
+                RugKey(250, 110) { Text("VOLUME", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); RugStep(ctl.volume, { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute) }
             }
         }
     }

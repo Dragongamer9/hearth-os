@@ -61,8 +61,9 @@ scene.add(truck);
 
 const COL = { head: [1, 0.97, 0.9], red: [0.8, 0.02, 0.01], amber: [1, 0.55, 0.05] };
 function lamp(name, rgb, on, strength = 4) {
-  const m = lamps[name]; if (!m) return;
-  if (on) { m.emissive.setRGB(rgb[0], rgb[1], rgb[2]); m.emissiveIntensity = strength; } else { m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; }
+  for (const m of (lamps[name] || [])) {
+    if (on) { m.emissive.setRGB(rgb[0], rgb[1], rgb[2]); m.emissiveIntensity = strength; } else { m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; }
+  }
 }
 let blink = true;
 function applyLamps() {
@@ -72,6 +73,15 @@ function applyLamps() {
   const L = (state.signal === 'left' || state.signal === 'hazards') && blink, R = (state.signal === 'right' || state.signal === 'hazards') && blink;
   lamp('turn_signal_front_left', COL.amber, L); lamp('turn_signal_rear_left', COL.amber, L);
   lamp('turn_signal_front_right', COL.amber, R); lamp('turn_signal_rear_right', COL.amber, R);
+  // the stereo's model: its own lamp meshes
+  lamp('low', COL.head, state.low); lamp('tail', COL.red, state.low, 2.5); lamp('brake', COL.red, state.brake, 5);
+  lamp('turnL', COL.amber, L); lamp('turnR', COL.amber, R);
+  // and its doors and hood really open (about their hinges, in the model's own frame: front is -Z there)
+  const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  for (const [k, c] of Object.entries(ctrls)) {
+    const a = state[k] ? (k === 'hood' ? THREE.MathUtils.degToRad(50) : THREE.MathUtils.degToRad(k === 'fl' || k === 'rl' ? -65 : 65)) : 0;
+    c.node.quaternion.copy(c.q).premultiply(new THREE.Quaternion().setFromAxisAngle(k === 'hood' ? X : Y, a));
+  }
 }
 
 // The open parts: a glowing outline over where each one is, and a label (the truck itself is one piece).
@@ -98,7 +108,7 @@ function layoutParts() {
   part('tail', 'Tailgate open', [x0 + 0.15, 0.55, z0 - 0.02], [x1 - 0.15, top * 0.5, z0 + 0.08]);
 }
 function applyOpen() {
-  for (const k of Object.keys(outlines)) { const on = !!state[k]; outlines[k].visible = on; tags[k].el.style.display = on ? 'block' : 'none'; }
+  for (const k of Object.keys(outlines)) { const on = !!state[k]; outlines[k].visible = on && !(stereo && ctrls[k]); tags[k].el.style.display = on ? 'block' : 'none'; }
 }
 function placeTags() {
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
@@ -129,22 +139,54 @@ function fitView() {
 let dirty = true;
 function draw() { applyLamps(); applyOpen(); fitView(); renderer.render(scene, camera); placeTags(); }
 
-new GLTFLoader().load('./truck.glb', (g) => {
-  g.scene.traverse((o) => {
+// The stereo's own Silverado (its launcher's Chevrolet.glb, read from the installed launcher at run time by the app,
+// never shipped) is used first: its doors and hood really open (the *Ctrl nodes), each lamp is its own mesh. Without
+// it (another stereo, CI), the owner's own one-piece truck.glb. The stereo's model faces -Z, so it's turned round.
+const ctrls = {};
+let stereo = false;
+function setupStereo(root) {
+  stereo = true;
+  root.rotation.y = Math.PI;
+  root.traverse((o) => {
+    const n = o.name || '';
+    if (/^(Door(LF|RF|LB|RB)Ctrl|HoodCtrl)/.test(n)) { const k = { DoorLFCtrl: 'fl', DoorRFCtrl: 'fr', DoorLBCtrl: 'rl', DoorRBCtrl: 'rr', HoodCtrl: 'hood' }[n.replace(/\.$/, '').replace(/\.\d+$/, '')]; if (k) ctrls[k] = { node: o, q: o.quaternion.clone() }; }
+    if (/^PlaneLightMesh|^Sphere/.test(n)) o.visible = false;
+    if (!o.isMesh) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach((m) => { if (m.name === 'CarPaint_M.001') { paintMat = m; m.color.set(paint); } });
+    const lampName = (() => {
+      if (/fc_low_beam_light/.test(n)) return 'low';
+      if (/bc_brake_lamp_light/.test(n)) return 'brake';
+      if (/bc_driving_lamp_light/.test(n)) return 'tail';
+      if (/turn/i.test(n)) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); return c.x < 0 ? 'turnL' : 'turnR'; }
+      return null;
+    })();
+    if (lampName) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.emissive = new THREE.Color(0, 0, 0); (lamps[lampName] = lamps[lampName] || []).push(o.material); }
+  });
+}
+function setupOwn(root) {
+  root.traverse((o) => {
     if (!o.isMesh) return;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of ms) {
       if (m.name === 'paint') { paintMat = m; m.color.set(paint); }
-      if (m.name.startsWith('headlight') || m.name.startsWith('taillight') || m.name.startsWith('turn_signal') || m.name === 'brake_light') { m.emissive = new THREE.Color(0, 0, 0); lamps[m.name] = m; }
+      if (m.name.startsWith('headlight') || m.name.startsWith('taillight') || m.name.startsWith('turn_signal') || m.name === 'brake_light') { m.emissive = new THREE.Color(0, 0, 0); lamps[m.name] = [m]; }
     }
   });
+}
+function loaded(g, isStereo) {
+  if (isStereo) setupStereo(g.scene); else setupOwn(g.scene);
   truck.add(g.scene);
   box = new THREE.Box3().setFromObject(g.scene);
   layoutParts();
-  document.getElementById('msg').remove();
+  const msg = document.getElementById('msg'); if (msg) msg.remove();
+  window.__model = isStereo ? 'stereo' : 'own';
   draw();
   window.__done = true;
-}, undefined, (e) => { document.getElementById('msg').textContent = "Your truck's 3D model didn't load: " + (e && e.message || e); window.__done = true; });
+}
+const loader = new GLTFLoader();
+const own = () => loader.load('./truck.glb', (g) => loaded(g, false), undefined, (e) => { document.getElementById('msg').textContent = "Your truck's 3D model didn't load: " + (e && e.message || e); window.__done = true; });
+if (q.get('stereo') === '1') loader.load('/stereo/Chevrolet.glb', (g) => loaded(g, true), undefined, () => own()); else own();
 
 // Live (in the app): the app says what's open and what's lit; a drag turns the truck (only draws while something changes).
 window.setTruck = (s) => {

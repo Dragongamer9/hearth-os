@@ -70,7 +70,19 @@ class BarCtl(
     val volStep: (Int) -> Unit,
     val mute: () -> Unit,
     val setVol: (Int) -> Unit,
+    /** Android's own Recents (all open apps), or the in-app Open apps list. */
+    val recents: () -> Unit = {},
+    /** Sets where the air goes (one of the five toggles; see driveAirMode). */
+    val air: (dev.hearthos.truck.data.AirMode) -> Unit = {},
+    /** Hearth Truck's own SYNC (the truck has none): on, and turning it on or off. */
+    val sync: Boolean = false,
+    val toggleSync: () -> Unit = {},
 ) {
+    val airMode: dev.hearthos.truck.data.AirMode? get() = dev.hearthos.truck.data.AirMode.of(climate)
+    /** The bar's Air button: the next direction round. */
+    fun nextAir() = air(dev.hearthos.truck.data.AirMode.next(airMode))
+    /** The bar's Defrost button: the windshield (front defrost). */
+    fun defrost() = air(dev.hearthos.truck.data.AirMode.Windshield)
     fun lit(k: ClimateKey): Boolean = k.lit(climate) == true
     val driver: String get() = tempWords(climate?.left)
     val passenger: String get() = tempWords(climate?.right)
@@ -130,7 +142,7 @@ fun barBrush(l: Look): Brush =
 
 /** A bar key: an icon over its name; lit (the look's light, a short glowing line under it) when on in the truck. */
 @Composable
-fun BarKey(icon: String, name: String, lit: Boolean, enabled: Boolean = true, width: Dp = 78.dp, onClick: () -> Unit) {
+fun BarKey(icon: String, name: String, lit: Boolean, enabled: Boolean = true, width: Dp = 74.dp, onClick: () -> Unit) {
     val l = LocalLook.current
     val c = if (lit) l.accent else l.soft
     Column(
@@ -194,10 +206,11 @@ fun OneBar(ctl: BarCtl) {
         BarKey("home", "Home", false, onClick = ctl.home)
         BarKey("back", "Back", false, onClick = ctl.back)
         BarKey("apps", "Apps", false, onClick = ctl.apps)
+        BarKey("recents", "Recents", false, onClick = ctl.recents)
         BarSep()
         BarTemp(ctl.driver, "Driver", ctl, ClimateKey.DriverUp, ClimateKey.DriverDown)
-        BarKey("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.press(ClimateKey.FrontDefrost) }
-        BarKey("facefeet", "Air", false) { ctl.press(ClimateKey.ModeUp) }
+        BarKey("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.defrost() }
+        BarKey(ctl.airMode?.icon ?: "facefeet", "Air", false) { ctl.nextAir() }
         BarStep(ctl.fan, "fan", "fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) })
         BarKey("snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
         BarKey("recirc", "Recirc", ctl.lit(ClimateKey.Recirculate)) { ctl.press(ClimateKey.Recirculate) }

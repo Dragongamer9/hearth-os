@@ -26,7 +26,7 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] The look he had keeps working: it carries on as his color preset — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Settings.kt: "carries on as his colors"
 
 ## Board 2: the one bar
-- [x] Home (the stereo's home screen; Hearth Truck stays open behind it) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "Intent.CATEGORY_HOME"
+- [x] Home (the stereo's home screen, or Hearth Truck's main screen when it is the home screen) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "Intent.CATEGORY_HOME"
 - [x] Back (a page in Hearth Truck; on the main screen, back to the app you came from) — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "Page.Main -> activity.moveTaskToBack(true)"
 - [x] Apps (the stereo's apps, inside Hearth Truck) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "fun AppsPage("
 - [x] Driver and passenger temperatures: tap for the climate page, hold and slide to step — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "fun Modifier.tempGesture("
@@ -41,17 +41,20 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] Checked live: says when the stereo kept its bars — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "The stereo kept its bars showing"
 - [x] The climate buttons press the truck's own (the stereo's broadcast and GM key codes) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "const val ACTION = \"UI_NUM_CHWY_UI4_NAVI_sendCarAirKey\""
 
-## Board 3: the climate page
+## Board 3: the climate page (as the owner's truck has it: his decisions, Dec 11, after trying test 89)
+The owner: no AUTO, MAX A/C, heated or cooled seats, ECO or separate outside air on his truck (they're gone); the
+air direction is one row of toggles with Windshield (front defrost) added; SYNC stays as Hearth Truck's own; MODE and
+MODE back are no longer buttons (used inside the toggles only).
 - [x] Climate, live from the truck, the outside temperature (or waiting for the truck's climate) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "\"Live from the truck\""
 - [x] Power (On/Off) and close — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "\"power\", lit(ClimateKey.Power)"
-- [x] Driver and passenger temperatures with − and + (held: steps every 400 ms), SYNC between — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"SYNC\", \"sync\""
-- [x] AUTO, A/C, MAX A/C, Recirculate — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"MAX A/C\", \"snow\""
-- [x] Where the air goes: Face, Face + feet, Feet, Windshield + feet, MODE — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"Windshield + feet\", \"winfeet\""
+- [x] Driver and passenger temperatures with − and + (held: steps every 400 ms) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "TempBlock(\"Passenger\", ctl.passenger"
+- [x] SYNC: Hearth Truck's own (the truck has none): keeps the passenger matched to the driver, remembered — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "fun matchPassenger(read: () -> Climate?"
+- [x] A/C and Recirculate — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"Recirculate\", \"recirc\""
+- [x] Where the air goes: Face, Face + feet, Feet, Feet + windshield, Windshield, one lit at a time from the truck — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "enum class AirMode("
+- [x] Each sets that direction: its own code once, then MODE until the truck shows it (at most 6, stopping when nothing changes) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "fun driveAirMode(target: AirMode"
 - [x] Fan: − the rising bars lit to its speed, the number, + — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "fun FanBars("
-- [x] Defrost: front, MAX, rear — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"Rear defrost\", \"rdefrost\""
-- [x] Seats: driver and passenger, Heat 2 of 3, Heat and Cool — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "\"Heat $heat of 3\""
-- [x] The rest of the stereo's codes (outside air, ECO, MODE back) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"Outside air\""
-- [x] The line under it: every button the stereo's own, lit = on now — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "Every button is the stereo's own climate button"
+- [x] Defrost: MAX and rear (front defrost is the Windshield toggle) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/ClimatePage.kt: "ClimateBtn(\"Rear defrost\", \"rdefrost\""
+- [x] Every code sent goes in the log with the stereo's climate before and after — hosts/android/truck/src/main/java/dev/hearthos/truck/data/ClimateKeys.kt: "climate after ${key.words}"
 
 ## Board 4: Quick settings
 - [x] The top: time, date, where the readings come from, Quick — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Common.kt: "fun TopStrip("
@@ -157,8 +160,24 @@ Everything here still needs testing on the stereo (the climate codes, the stereo
 - [x] The grown bar: both temperatures with ▲▼, A/C, defrost, air, recirculate, Home, Back, Apps, fan and volume; holding a temperature opens the climate page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bars.kt: "RugKey(200, 110, click = null, hold = ctl.openClimate)"
 
 ## The owner's truck model (Dec 11: his own truck, one piece; only colours and lights change)
-- [x] His model (truck.glb) in the app, through three's glTF loader — hosts/android/truck/src/main/assets/truck/truck.html: "new GLTFLoader().load('./truck.glb'"
+- [x] His model (truck.glb) in the app, through three's glTF loader — hosts/android/truck/src/main/assets/truck/truck.html: "loader.load('./truck.glb'"
 - [x] Painted his colour (the paint material tinted) — hosts/android/truck/src/main/assets/truck/truck.html: "if (m.name === 'paint') { paintMat = m; m.color.set(paint); }"
 - [x] Each lamp lit from the truck: headlights, tail and brake lights, turn signals blinking with the signal — hosts/android/truck/src/main/assets/truck/truck.html: "lamp('turn_signal_front_left', COL.amber, L)"
 - [x] Open doors, hood and tailgate as glowing outlines with a label (nothing moves) — hosts/android/truck/src/main/assets/truck/truck.html: "new THREE.Box3Helper(g, new THREE.Color(warn))"
 - [x] Everywhere the new look shows the truck: Cockpit (from behind on the road), Your truck (from above), Drive's truck card, the Cards and Rail truck cards, the 3D truck page — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun TruckModel(app: TruckApp, r: Readings, view: String"
+- [x] The stereo's own Silverado first (read at run time from its launcher, never copied): doors and hood open on it, its lamps lit; the owner's truck.glb when it isn't there — hosts/android/truck/src/main/java/dev/hearthos/truck/data/StereoModel.kt: "const val ENTRY = \"assets/poly/Lamborghini/Chevrolet.glb\""
+
+## Recents (the owner, Dec 11: "needs a button that shows me all open apps")
+- [x] A Recents button on every bar, beside Home, Back and Apps — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "BarKey(\"recents\", \"Recents\", false, onClick = ctl.recents)"
+- [x] It opens Android's own Recents (screen control or Shizuku) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "input keyevent KEYCODE_APP_SWITCH"
+- [x] Otherwise Open apps: the open apps, tap to switch, × to close; without Shizuku it says why with the buttons to turn it on — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "fun OpenAppsPage(go: (Page) -> Unit)"
+
+## Hearth Truck as the home screen (the owner, Dec 11: "i want our Launcher to become the new default one")
+- [x] Make Hearth Truck the home screen: with Shizuku set directly, otherwise Android's Home app list — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "cmd package set-home-activity --user 0"
+- [x] Back to the stereo's launcher (never turned off, so there's always a home) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/Settings.kt: "Row2(\"Back to the stereo's launcher\""
+- [x] Apps lists every app with its icon, search, hold for App info, and the stereo's own launcher — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "The stereo's own launcher ("
+
+## Our bar over every app (the owner, Dec 11: "i want our bottom bar to replace the stock one too")
+- [x] The chosen bar drawn over other apps (Display over other apps, asked with a button), hidden while Hearth Truck is in front — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt: "WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY"
+- [x] Home opens Hearth Truck, Back in the app in front (screen control or Shizuku), Apps, Recents, the climate and volume — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "input keyevent 4"
+- [ ] The stereo's own bar hidden everywhere through this firmware's own reversible switch (being looked into, read only; until then our bar sits over it and the stereo's bar is left alone)

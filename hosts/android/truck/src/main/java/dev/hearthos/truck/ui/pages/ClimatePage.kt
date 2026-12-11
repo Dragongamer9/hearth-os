@@ -113,31 +113,27 @@ fun ClimatePage(ctl: BarCtl, close: () -> Unit) {
                 ClimateBtn("✕", null, false, true, Modifier.size(120.dp, 110.dp), size = 40, onClick = close)
             }
             Spacer(Modifier.height(36.dp))
-            // the two temperatures with − and +, SYNC between them
+            // the two temperatures with − and +, SYNC between them (Hearth Truck's own: the truck has none)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                 TempBlock("Driver", ctl.driver, works, { ctl.press(ClimateKey.DriverDown) }, { ctl.press(ClimateKey.DriverUp) })
-                ClimateBtn("SYNC", "sync", lit(ClimateKey.Sync), works, Modifier.padding(bottom = 10.dp).size(200.dp, 120.dp)) { ctl.press(ClimateKey.Sync) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 10.dp)) {
+                    ClimateBtn("SYNC", "sync", ctl.sync, works, Modifier.size(200.dp, 120.dp), onClick = ctl.toggleSync)
+                    Lab(if (ctl.sync) "Hearth Truck keeps them matched" else "Off", 17.sp)
+                }
                 TempBlock("Passenger", ctl.passenger, works, { ctl.press(ClimateKey.PassengerDown) }, { ctl.press(ClimateKey.PassengerUp) })
             }
             Spacer(Modifier.height(48.dp))
             Row4 {
-                ClimateBtn("AUTO", "auto", lit(ClimateKey.Auto), works, Modifier.weight(1f).height(140.dp)) { ctl.press(ClimateKey.Auto) }
                 ClimateBtn("A/C", "snow", lit(ClimateKey.Ac), works, Modifier.weight(1f).height(140.dp)) { ctl.press(ClimateKey.Ac) }
-                ClimateBtn("MAX A/C", "snow", lit(ClimateKey.MaxAc), works, Modifier.weight(1f).height(140.dp)) { ctl.press(ClimateKey.MaxAc) }
                 ClimateBtn("Recirculate", "recirc", lit(ClimateKey.Recirculate), works, Modifier.weight(1f).height(140.dp)) { ctl.press(ClimateKey.Recirculate) }
             }
             Spacer(Modifier.height(48.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Lab("Where the air goes", 22.sp)
-                Lab(" · MODE steps through them", 22.sp, l.muted)
-            }
+            Lab("Where the air goes · one at a time, as the truck shows it", 22.sp)
             Spacer(Modifier.height(16.dp))
             Row4 {
-                ClimateBtn("Face", "face", lit(ClimateKey.Face), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.Face) }
-                ClimateBtn("Face + feet", "facefeet", lit(ClimateKey.FaceFeet), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.FaceFeet) }
-                ClimateBtn("Feet", "feet", lit(ClimateKey.Feet), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.Feet) }
-                ClimateBtn("Windshield + feet", "winfeet", lit(ClimateKey.WindshieldFeet), works, Modifier.weight(1f).height(130.dp), size = 21) { ctl.press(ClimateKey.WindshieldFeet) }
-                ClimateBtn("MODE", "sync", false, works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.ModeUp) }
+                dev.hearthos.truck.data.AirMode.entries.forEach { m ->
+                    ClimateBtn(m.words, m.icon, ctl.airMode == m, works, Modifier.weight(1f).height(130.dp), size = if (m.words.length > 12) 19 else 22) { ctl.air(m) }
+                }
             }
             Spacer(Modifier.height(48.dp))
             Lab("Fan")
@@ -152,26 +148,11 @@ fun ClimatePage(ctl: BarCtl, close: () -> Unit) {
             Lab("Defrost")
             Spacer(Modifier.height(16.dp))
             Row4 {
-                ClimateBtn("Front defrost", "defrost", lit(ClimateKey.FrontDefrost), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.FrontDefrost) }
                 ClimateBtn("MAX defrost", "defrost", lit(ClimateKey.MaxDefrost), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.MaxDefrost) }
                 ClimateBtn("Rear defrost", "rdefrost", lit(ClimateKey.RearDefrost), works, Modifier.weight(1f).height(130.dp)) { ctl.press(ClimateKey.RearDefrost) }
             }
-            Spacer(Modifier.height(48.dp))
-            Lab("Seats")
-            Spacer(Modifier.height(16.dp))
-            Row4 {
-                SeatBox("Driver", c?.seatHeatLeft, c?.seatCoolLeft, works, Modifier.weight(1f), { ctl.press(ClimateKey.DriverSeatHeat) }, { ctl.press(ClimateKey.DriverSeatCool) })
-                SeatBox("Passenger", c?.seatHeatRight, c?.seatCoolRight, works, Modifier.weight(1f), { ctl.press(ClimateKey.PassengerSeatHeat) }, { ctl.press(ClimateKey.PassengerSeatCool) })
-            }
             Spacer(Modifier.height(30.dp))
-            // the rest of the stereo's climate buttons
-            Row4 {
-                ClimateBtn("Outside air", null, lit(ClimateKey.OutsideAir), works, Modifier.weight(1f).height(84.dp)) { ctl.press(ClimateKey.OutsideAir) }
-                ClimateBtn("ECO", null, lit(ClimateKey.Eco), works, Modifier.weight(1f).height(84.dp)) { ctl.press(ClimateKey.Eco) }
-                ClimateBtn("MODE back", null, false, works, Modifier.weight(1f).height(84.dp)) { ctl.press(ClimateKey.ModeDown) }
-            }
-            Spacer(Modifier.height(30.dp))
-            Lab(ctl.climateWhyNot ?: "Every button is the stereo's own climate button, sent to the truck the way the stereo sends it. Lit = on in the truck right now.", 21.sp)
+            Lab(ctl.climateWhyNot ?: "Every button is the stereo's own climate button, sent to the truck the way the stereo sends it. Lit = on in the truck right now. Windshield is front defrost.", 21.sp)
         }
     }
 }
@@ -206,32 +187,4 @@ fun FanBars(fan: Int?, max: Int, modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-/** A seat: its picture (warm when heating, cool when cooling), how it's set, Heat and Cool. */
-@Composable
-private fun SeatBox(name: String, heat: Int?, cool: Int?, works: Boolean, modifier: Modifier, onHeat: () -> Unit, onCool: () -> Unit) {
-    val l = LocalLook.current
-    val shape = RoundedCornerShape(26.dp)
-    Row(modifier.height(126.dp).clip(shape).background(l.fx?.glass ?: l.panel).border(1.dp, l.fx?.edge ?: l.line, shape).padding(horizontal = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon("seat", when { (heat ?: 0) > 0 -> HEAT; (cool ?: 0) > 0 -> COOL; else -> mix(l.text, COOL, 0.4f) }, 52.dp)
-        Spacer(Modifier.width(22.dp))
-        Column(Modifier.weight(1f)) {
-            Text(name, color = l.text, fontSize = 25.sp)
-            Lab(when { heat == null -> "--"; heat > 0 -> "Heat $heat of 3"; (cool ?: 0) > 0 -> "Cool $cool of 3"; else -> "Off" }, 23.sp)
-        }
-        SeatBtn("Heat", HEAT, (heat ?: 0) > 0, works, onHeat)
-        Spacer(Modifier.width(24.dp))
-        SeatBtn("Cool", COOL, (cool ?: 0) > 0, works, onCool)
-    }
-}
-
-@Composable
-private fun SeatBtn(name: String, tone: Color, on: Boolean, works: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(30.dp)
-    Box(
-        Modifier.size(104.dp, 84.dp).alpha(if (works) 1f else 0.35f).clip(shape).background(tone.copy(alpha = if (on) 0.18f else 0.06f))
-            .border(1.5.dp, tone.copy(alpha = if (on) 0.8f else 0.25f), shape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(name, color = tone, fontSize = 23.sp) }
 }

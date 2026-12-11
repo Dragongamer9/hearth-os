@@ -19,7 +19,7 @@ import dev.hearthos.truck.data.TruckSettings
 
 /** Every page; `tab` is the page Back goes to (the main screen when it's null); `showsTabs`: the bar shows on it. */
 enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boolean = true, /** draws its own top (the new look) */ val ownTop: Boolean = false) {
-    Main("Home", ownTop = true), Climate("Climate", ownTop = true), Quick("Quick settings", ownTop = true), Style("Style", ownTop = true), Apps("Apps", ownTop = true), Claude("Talk to Claude"),
+    Main("Home", ownTop = true), Climate("Climate", ownTop = true), Quick("Quick settings", ownTop = true), Style("Style", ownTop = true), Apps("Apps", ownTop = true), OpenApps("Open apps", ownTop = true), Claude("Talk to Claude"),
     Gauges("Gauges"), Truck("Truck", ownTop = true), Codes("Codes"), Trip("Trip", ownTop = true), Maps("Maps"), Settings("Settings"),
     Truck3D("3D truck", Truck), TripLog("Trip log", Trip),
     FindData("Find truck data", Settings), FirstStart("First start", showsTabs = false),
@@ -32,6 +32,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Quick -> "Quick settings"
         Style -> "Style"
         Apps -> "Apps"
+        OpenApps -> "Open apps"
         Claude -> "Talk to Claude"
         Truck, Truck3D -> "Your truck"
         Codes -> "Trouble codes"
@@ -54,6 +55,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Quick -> "What you change most"
         Style -> "Layout, bar and colors"
         Apps -> "Everything on the stereo"
+        OpenApps -> "The apps you have open"
         Claude -> "Ask anything; the bridge"
         Gauges -> "${s.truck} · Crew Cab · 8 ft bed"
         Truck, Truck3D -> "Doors, tires, lights and drive"
