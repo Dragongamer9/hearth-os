@@ -51,8 +51,11 @@ data class TruckSettings(
     val mapsApp: String = "com.google.android.apps.maps",
     /** Hearth Truck's own SYNC (the truck has none): keeps the passenger temperature matched to the driver's. */
     val syncTemps: Boolean = false,
-    /** Hearth Truck's bar over every other app (needs "Display over other apps"); off until he turns it on. */
-    val overlayBar: Boolean = false,
+    /** Hearth Truck's bar over every other app (needs "Display over other apps"). On (the owner, Dec 11: "any app
+     *  that I open uses the stock 2 bottom bars instead of ours"); kept as he leaves it once he changes it. */
+    val overlayBar: Boolean = true,
+    /** Turns the stereo's own door pop-up off (its setting, put back when this is off; StereoDoorPopup). */
+    val hideStereoDoorPopup: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -63,6 +66,7 @@ data class TruckSettings(
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
+        put("hideStereoDoorPopup", hideStereoDoorPopup)
     }
 
     companion object {
@@ -86,6 +90,7 @@ data class TruckSettings(
                 colors = if (j.has("colors")) j.optString("colors", d.colors) else if (j.has("look")) "preset:" + j.optString("look", d.look) else d.colors,
                 hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
                 mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
+                hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
             )
         }
     }

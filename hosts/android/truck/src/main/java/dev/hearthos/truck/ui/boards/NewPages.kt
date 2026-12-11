@@ -285,6 +285,9 @@ fun TruckNewPage(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1738) {
         Lab("${b.s.truck} · Crew Cab · 8 ft bed · " + (dev.hearthos.truck.ui.pages.PAINTS.firstOrNull { it.second.equals(b.s.paint, true) }?.first ?: "your paint"), 22.sp, modifier = Modifier.offset(42.dp, 188.dp))
         // the owner's truck from above, big (lamps lit, open parts outlined), and the rear sensors under it
         TruckModel(app, r, "top", Modifier.at(400, 270, 400, 860))
+        // which model it is: the stereo's own, or his own truck model and why the stereo's wasn't used
+        val shown by dev.hearthos.truck.data.StereoModel.shown.collectAsState()
+        Lab(shown?.second ?: "Loading the 3D truck…", 20.sp, modifier = Modifier.offset(42.dp, 226.dp))
         Canvas(Modifier.at(440, 290, 320, 870)) {
             val k = size.width / 320f
             // rear sensors: four marks, brighter the closer something is

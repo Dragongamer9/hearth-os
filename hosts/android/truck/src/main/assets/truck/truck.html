@@ -150,15 +150,18 @@ function setupStereo(root) {
   root.traverse((o) => {
     const n = o.name || '';
     if (/^(Door(LF|RF|LB|RB)Ctrl|HoodCtrl)/.test(n)) { const k = { DoorLFCtrl: 'fl', DoorRFCtrl: 'fr', DoorLBCtrl: 'rl', DoorRBCtrl: 'rr', HoodCtrl: 'hood' }[n.replace(/\.$/, '').replace(/\.\d+$/, '')]; if (k) ctrls[k] = { node: o, q: o.quaternion.clone() }; }
-    if (/^PlaneLightMesh|^Sphere/.test(n)) o.visible = false;
+    // the tap spots (Sphere…) and the beam planes are hidden by their own material only: the body hangs under a Sphere
+    // node (color_body1…), so hiding the node hid the whole body. three.js drops the dots from names (PlaneLightMesh001).
+    if (/^PlaneLightMesh|^Sphere/.test(n) && o.isMesh) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.visible = false; return; }
     if (!o.isMesh) return;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     ms.forEach((m) => { if (m.name === 'CarPaint_M.001') { paintMat = m; m.color.set(paint); } });
     const lampName = (() => {
-      if (/fc_low_beam_light/.test(n)) return 'low';
+      if (/fc_low_beam_light|fc_driving_lamp_light/.test(n)) return 'low';
       if (/bc_brake_lamp_light/.test(n)) return 'brake';
       if (/bc_driving_lamp_light/.test(n)) return 'tail';
-      if (/turn/i.test(n)) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); return c.x < 0 ? 'turnL' : 'turnR'; }
+      // turn signals by their names (TurnSignal_LM/LB, fl_turn_signal_doorchiml…: left; …_RM/RB, fr_…r: right)
+      if (/turn/i.test(n)) return (/TurnSignal_L|^fl_|chiml/i.test(n)) ? 'turnL' : 'turnR';
       return null;
     })();
     if (lampName) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.emissive = new THREE.Color(0, 0, 0); (lamps[lampName] = lamps[lampName] || []).push(o.material); }
@@ -181,12 +184,17 @@ function loaded(g, isStereo) {
   layoutParts();
   const msg = document.getElementById('msg'); if (msg) msg.remove();
   window.__model = isStereo ? 'stereo' : 'own';
+  // tell the app which model is showing (Your truck says so), and why not the stereo's
+  try { window.HearthTruck3D && window.HearthTruck3D.model(window.__model, isStereo ? '' : (stereoWhy || q.get('why') || '')); } catch (e) {}
   draw();
   window.__done = true;
 }
 const loader = new GLTFLoader();
 const own = () => loader.load('./truck.glb', (g) => loaded(g, false), undefined, (e) => { document.getElementById('msg').textContent = "Your truck's 3D model didn't load: " + (e && e.message || e); window.__done = true; });
-if (q.get('stereo') === '1') loader.load('/stereo/Chevrolet.glb', (g) => loaded(g, true), undefined, () => own()); else own();
+let stereoWhy = '';
+if (q.get('stereo') === '1') loader.load('/stereo/Chevrolet.glb', (g) => {
+  try { loaded(g, true); } catch (e) { truck.remove(g.scene); stereoWhy = "it didn't draw: " + (e && e.message || e); own(); }
+}, undefined, (e) => { stereoWhy = "it didn't load: " + (e && e.message || e); own(); }); else own();
 
 // Live (in the app): the app says what's open and what's lit; a drag turns the truck (only draws while something changes).
 window.setTruck = (s) => {

@@ -118,3 +118,68 @@ class AirDirectionTest {
         assertEquals(true, dev.hearthos.truck.data.ClimateKey.Feet.run { lit(cl(8)) })
     }
 }
+
+/** The stereo's door pop-up switch (the owner, Dec 11): its own setting off, and back as it was. */
+class DoorPopupTest {
+    private val P = dev.hearthos.truck.data.StereoDoorPopup
+
+    @Test fun readsTheStereosSetting() {
+        assertEquals("1", P.parse("Row: 0 keyname=Sys_set_show_door_state, keyvalue=1"))
+        assertEquals("0", P.parse("Row: 0 _id=7, keyname=Sys_set_show_door_state, keyvalue=0\n"))
+        assertNull(P.parse("No result found."))
+    }
+
+    @Test fun offRemembersAndOnPutsBack() {
+        // on: 1 → 0, remembering 1
+        assertEquals(P.Plan("0", "1"), P.plan(true, "1", null))
+        // on again (already 0): nothing written, what it was is kept
+        assertEquals(P.Plan(null, "1"), P.plan(true, "0", "1"))
+        // off: back to 1, then forgotten
+        assertEquals(P.Plan("1", null), P.plan(false, "0", "1"))
+        // off when he never had it on: nothing touched
+        assertEquals(P.Plan(null, null), P.plan(false, "1", null))
+        // the stereo had no such setting: write 0, and nothing to put back later
+        assertEquals(P.Plan("0", P.MISSING), P.plan(true, null, null))
+        assertEquals(P.Plan(null, null), P.plan(false, "0", P.MISSING))
+    }
+
+    @Test fun onlyThatOneSettingIsTouched() {
+        val src = File("src/main/java/dev/hearthos/truck/data/StereoDoorPopup.kt").readText()
+        assertTrue(Regex("""content (update|insert)""").findAll(src).count() == 2)
+        assertFalse(src.contains("settings put"))
+        assertFalse(src.contains("setprop"))
+        assertTrue(src.contains("--where \\\"keyname='\$KEY'\\\"") || src.contains("keyname:s:\$KEY"))
+    }
+
+    @Test fun newSwitchesStartOnAndAreRemembered() {
+        val d = dev.hearthos.truck.data.TruckSettings()
+        assertTrue(d.hideStereoDoorPopup); assertTrue(d.overlayBar)
+        val off = d.copy(hideStereoDoorPopup = false, overlayBar = false)
+        assertEquals(off, dev.hearthos.truck.data.TruckSettings.from(off.toJson()))
+        // a settings file from before keeps everything it had and gets the new switches on
+        val old = org.json.JSONObject().put("layout", "rail").put("overlayBar", false)
+        val s = dev.hearthos.truck.data.TruckSettings.from(old)
+        assertEquals("rail", s.layout); assertFalse(s.overlayBar); assertTrue(s.hideStereoDoorPopup)
+    }
+}
+
+/** The stereo's own 3D Silverado (the owner, Dec 11: "are we not using their truck model?"). */
+class StereoModelTest {
+    @Test fun yourTruckSaysWhichModel() {
+        assertEquals("The stereo's own model", dev.hearthos.truck.data.StereoModel.words(true, null))
+        assertEquals("Your truck model (the stereo's wasn't found: the launcher has no Chevrolet.glb)", dev.hearthos.truck.data.StereoModel.words(false, "the launcher has no Chevrolet.glb"))
+        assertTrue(dev.hearthos.truck.data.StereoModel.words(false, null).startsWith("Your truck model (the stereo's wasn't found: "))
+    }
+
+    @Test fun thePageKeepsTheBodyAndTellsTheApp() {
+        val html = File("src/main/assets/truck/truck.html").readText()
+        // the body hangs under a Sphere node: hiding the Sphere node hid the whole truck
+        assertFalse(html.contains("Sphere/.test(n)) o.visible = false"))
+        assertTrue(html.contains("HearthTruck3D.model("))
+        assertTrue(html.contains("CarPaint_M.001"))
+        for (c in listOf("DoorLFCtrl", "DoorRFCtrl", "DoorLBCtrl", "DoorRBCtrl", "HoodCtrl")) assertTrue(c, html.contains(c))
+        // the maker's model is never in the app or the repo
+        assertFalse(File("src/main/assets/truck/Chevrolet.glb").exists())
+        assertFalse(File("src/main/assets").walkTopDown().any { it.name.equals("Chevrolet.glb", true) })
+    }
+}

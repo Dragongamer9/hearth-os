@@ -126,6 +126,14 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 is dev.hearthos.truck.data.ColorChoice.Custom -> "your own colors"
             }) { Pill("Change", ember = true) { go(Page.Style) } }
             Row2("Hide the stereo's bars", "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
+            // the stereo's own door pop-up (its own setting, put back as it was when this is off)
+            val doorWords by app.doorPopup.collectAsState()
+            Row2("Hide the stereo's door pop-up", (doorWords ?: if (s.hideStereoDoorPopup) "On: needs Shizuku running to change the stereo's setting" else "Off: the stereo shows its own door pop-up") + " Hearth Truck shows open doors on its truck picture.") {
+                Toggle(s.hideStereoDoorPopup) { v ->
+                    set { copy(hideStereoDoorPopup = v) }
+                    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.doorPopup.value = dev.hearthos.truck.data.StereoDoorPopup.apply(app.filesDir, v) }
+                }
+            }
             Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
             // our bar over every other app (the stereo's own bar is left as it is, so there's always a way back)
             var overlayOk by remember { mutableStateOf(dev.hearthos.truck.ui.bar.OverlayBar.allowed(context)) }

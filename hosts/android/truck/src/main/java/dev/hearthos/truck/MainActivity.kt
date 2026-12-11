@@ -161,6 +161,13 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     val asked by MainActivity.goTo.collectAsState()
     androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { page = it; MainActivity.goTo.value = null } }
     var note by remember { mutableStateOf<dev.hearthos.truck.ui.bar.Note?>(null) }
+    // our bar over every app is on but Android hasn't allowed "Display over other apps" yet: one button to allow it
+    androidx.compose.runtime.LaunchedEffect(settings.overlayBar, settings.setupDone) {
+        if (settings.setupDone && settings.overlayBar && !dev.hearthos.truck.ui.bar.OverlayBar.allowed(context))
+            note = dev.hearthos.truck.ui.bar.Note("Our bar over every app needs Android's \"Display over other apps\" for Hearth Truck.", "Allow it", run = {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            })
+    }
     val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
     val ctl = dev.hearthos.truck.ui.bar.BarCtl(
         climate = readings.climate, climateWhyNot = climateWhyNot, vol = vol,

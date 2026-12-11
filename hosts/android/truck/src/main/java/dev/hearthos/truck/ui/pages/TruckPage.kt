@@ -48,6 +48,12 @@ fun openState(r: Readings, paint: String? = null): String =
     """{"fl":${r.doors[Door.FrontLeft] == true},"fr":${r.doors[Door.FrontRight] == true},"rl":${r.doors[Door.RearLeft] == true},"rr":${r.doors[Door.RearRight] == true},"tail":${r.tailgateOpen == true},"hood":${r.hoodOpen == true},""" +
         """"low":${r.lowBeams == true},"brake":false,"signal":"${r.turnSignal.orEmpty()}"""" + (paint?.let { ""","paint":"$it"""" } ?: "") + "}"
 
+/** What truck.html tells the app: which model it drew ("stereo" or "own") and why not the stereo's. */
+class Truck3DBridge {
+    @android.webkit.JavascriptInterface
+    fun model(which: String, why: String?) = dev.hearthos.truck.data.StereoModel.report(which, why)
+}
+
 /** The 3D truck (assets/truck/truck.html, three.js): painted the person's colour, doors swinging as they open. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -66,10 +72,12 @@ fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Mod
             setBackgroundColor(AColor.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.allowFileAccess = false
+            // the page says which model it drew (the stereo's, or his own and why), for Your truck's line
+            addJavascriptInterface(Truck3DBridge(), "HearthTruck3D")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             }
-            val q = "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=$view&w=900&h=520&dpr=1&stereo=${if (stereo) 1 else 0}"
+            val q = (if (!stereo) "why=${java.net.URLEncoder.encode(dev.hearthos.truck.data.StereoModel.why().orEmpty(), "UTF-8")}&" else "") + "live=1&paint=${java.net.URLEncoder.encode(paint, "UTF-8")}&accent=${java.net.URLEncoder.encode(accent, "UTF-8")}&view=$view&w=900&h=520&dpr=1&stereo=${if (stereo) 1 else 0}"
             loadUrl("https://appassets.androidplatform.net/assets/truck/truck.html?$q")
         }
     }
@@ -91,7 +99,12 @@ fun TruckPage(app: TruckApp, go: (Page) -> Unit) {
         // the picture takes at most about two fifths of the screen's height, so the rows under it still fit when it's wide and short
         val picH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.42f).coerceIn(160f, 380f).dp
         if (l.fx != null) Card(Modifier.fillMaxWidth(), pad = 4) { TruckOutline(r, codes.orEmpty(), Modifier.fillMaxWidth().height(picH)) }
-        else Card(Modifier.fillMaxWidth(), pad = 4) { Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(picH)) }
+        else Card(Modifier.fillMaxWidth(), pad = 4) {
+            Truck3D(r, s.paint, hex(l.ember), Modifier.fillMaxWidth().height(picH))
+            // which model it is (the stereo's own, or his own and why)
+            val shown by dev.hearthos.truck.data.StereoModel.shown.collectAsState()
+            shown?.let { (_, words) -> Label(words) }
+        }
         // battery, oil life and odometer in one row (docs/mockups/hearth-truck-fit, board 2)
         Cols {
             Card(Modifier.weight(1f)) { Label("Battery"); BigValue(r.batteryV?.let { "%.1f".format(it) }, "V", 24.sp); Label(r.batteryV?.let { if (it >= 13.2) "Charging" else "Not charging" } ?: "Not read yet", r.batteryV?.let { if (it >= 13.2) l.good else l.warn }) }

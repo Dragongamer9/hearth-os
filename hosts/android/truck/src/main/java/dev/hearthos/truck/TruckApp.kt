@@ -88,6 +88,9 @@ class TruckApp : Application() {
         return dev.hearthos.truck.data.TruckLog.report(BuildConfig.VERSION_NAME, device, extra)
     }
 
+    /** What the stereo's door pop-up setting did last (Settings shows it); null until it's been tried. */
+    val doorPopup = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     override fun onCreate() {
         super.onCreate()
         dev.hearthos.truck.data.TruckLog.init(java.io.File(filesDir, "logs"))
@@ -108,6 +111,16 @@ class TruckApp : Application() {
         }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
+        // The stereo's own door pop-up matches Settings' switch (once Shizuku is up; tries for a few minutes after start)
+        scope.launch(Dispatchers.IO) {
+            repeat(20) {
+                if (dev.hearthos.truck.data.StereoKeys.shizuku()) {
+                    doorPopup.value = dev.hearthos.truck.data.StereoDoorPopup.apply(filesDir, settings.value.value.hideStereoDoorPopup)
+                    return@launch
+                }
+                kotlinx.coroutines.delay(15_000)
+            }
+        }
         // The head unit's own car service (ZXW/KSW): its carData becomes readings while it has them.
         scope.launch(Dispatchers.IO) {
             val first = runCatching { dev.hearthos.truck.data.HeadUnit.mcuJson() }.getOrNull()

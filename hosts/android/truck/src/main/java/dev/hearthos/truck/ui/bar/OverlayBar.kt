@@ -58,9 +58,10 @@ private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
  * Hearth Truck's bar over every other app (the owner, Dec 11: "i want our bottom bar to replace the stock one too"):
  * a "Display over other apps" window at the bottom (the Side bar up the right edge) while another app is in front,
  * hidden while Hearth Truck itself is. Home opens Hearth Truck, Back goes back in the app in front (screen control or
- * Shizuku), Apps and Recents, the truck's climate and the volume. The stereo's own bar is left alone (nothing here
- * hides it), so there's always a way back even if this window goes away. Off until he turns it on; untested on the
- * stereo.
+ * Shizuku), Apps and Recents (Open apps), the truck's climate and the volume. The stereo's own bars are left alone
+ * and this one sits just above them: the stereo's switch for its bars (persist.sys.show_navigationbar, a system
+ * property) can only be changed with root, so nothing here can hide them for other apps, and there's always a way
+ * back even if this window goes away. On by default since Dec 11 (the owner asked); untested on the stereo.
  */
 object OverlayBar {
     private var view: ComposeView? = null
@@ -120,9 +121,14 @@ object OverlayBar {
             if (side) WindowManager.LayoutParams.WRAP_CONTENT else WindowManager.LayoutParams.MATCH_PARENT,
             if (side) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = if (side) Gravity.END else Gravity.BOTTOM }
+        ).apply {
+            gravity = if (side) Gravity.END else Gravity.BOTTOM
+            // sits just above the stereo's own bars (never under them): this stereo keeps its bars switch
+            // (persist.sys.show_navigationbar) to system apps, so they can't be hidden for other apps without root
+            if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.statusBars())
+        }
         runCatching { wm.addView(cv, lp) }
             .onSuccess { view = cv; owner = o; TruckLog.log("bar over other apps: shown") }
             .onFailure { o.stop(); TruckLog.log("bar over other apps: couldn't show it: ${it.message}") }
