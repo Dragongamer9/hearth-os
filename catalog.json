@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 185,
+  "serial": 186,
   "apps": [
     {
       "id": "command-center",
@@ -2344,6 +2344,37 @@
       "group": "apps",
       "open": "hearth-winapps",
       "inImage": true
+    },
+    {
+      "id": "part-hearth-passwords-app",
+      "name": "Hearth Passwords",
+      "kind": "app",
+      "part": {
+        "id": "hearth-passwords-app",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-passwords-app",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-passwords-app-1.18.1/hearth-passwords-app-1.18.1.tar.gz",
+        "sha256": "63c7bf397194cf152c725efa17000e8570da658b39fc70305a02d142abb19dd0",
+        "size": 7674844,
+        "notes": [
+          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+          "Tailscale only is now Your devices only (your saved choice is kept)"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-passwords-app",
+      "inImage": false,
+      "short": "Passwords",
+      "card": "Your vault, kept on your own server",
+      "icon": "PW",
+      "from": "#ffb27a",
+      "to": "#d85a2a",
+      "partId": "hearth-passwords-app",
+      "builtOn": "Vaultwarden and KeePassXC",
+      "licence": "AGPL-3 / GPL-3",
+      "tagline": "Your vault, kept on your own server",
+      "about": "Your passwords, 2-step codes and cards in a vault on your own server, locked copies on each device, the password maker and the security check. Built on Vaultwarden (AGPL-3) and KeePassXC (GPL-3). Get it from the Hearth Store, which keeps it up to date."
     }
   ],
   "tests": [
