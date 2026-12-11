@@ -572,6 +572,24 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "pm list packages -f | grep -i -E 'szchoiceway|choiceway|zxw|original|oem|yuanche|factory|avin|carinfo|lvds|camera' ; echo '--launchable'; cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -E 'packageName=|name=' | grep -i -E 'szchoiceway|choiceway|zxw|original|oem|yuanche|factory|avin|carinfo' | sort -u | head -60; echo '--labels'; for p in $(pm list packages | sed 's/package://' | grep -i -E 'szchoiceway|choiceway|zxw'); do echo \"$p: $(dumpsys package $p | grep -m1 -E 'versionName')\"; done; echo done"
+  },
+  {
+   "id": "net-b1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "cmd wifi help 2>&1 | grep -i -A4 -E 'add-request|remove-request|list-requests|network-requests|auto-approve|connect-network' | head -60; echo '--saved'; cmd wifi list-networks 2>&1 | head -20; echo '--truck settings keys'; F=/data/data/dev.hearthos.truck/files/settings.json; ls -l $F; sed -E 's/\"obdPass\":\"[^\"]*\"/\"obdPass\":\"(hidden)\"/' $F | tr ',' '\\n' | grep -E 'obd|keep|bridge' "
+  },
+  {
+   "id": "net-b2",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "D=/data/data/com.ucloudlink.uservice; ls $D $D/shared_prefs 2>&1 | head -40; echo '--keys'; grep -r -I -o -i -E '.{0,60}(when_wifi|WHEN_WIFI|when_phy|cloud_when|enable_cloud)[^<]{0,80}' $D/shared_prefs $D/files 2>/dev/null | cut -c1-260 | head -30"
+  },
+  {
+   "id": "net-b3",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "cd /data/local/tmp/ud && /apex/com.android.art/bin/dexdump -d best.dex 2>/dev/null | awk '/Class descriptor/{c=$0} /^      name/{m=$0} (c ~ /ConnectivityManagerApiBase|SmartCloudCheckUnit/) && (m ~ /[Ww]ifi|needStop/)' | grep -v -E '^ *(0x|catches|positions|locals|  *registers|  *ins|  *outs|  *insns size)' | cut -c1-200 | head -400"
   }
  ]
 }
