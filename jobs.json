@@ -732,6 +732,12 @@
    "do": "adb",
    "timeout": 75,
    "cmd": "T=/data/local/tmp/obdt\nst() { echo \"$(date +%T) wifi_on=$(settings get global wifi_on) wlan0=$(ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}' | tr '\\n' ' ')state=$(cat /sys/class/net/wlan0/operstate 2>/dev/null || echo gone) sim=$(ip -4 addr | grep -oE 'inet [0-9.]+/[0-9]+ scope global rmnet[_a-z0-9]*' | awk '{print $2\"@\"$5}' | tr '\\n' ' ')\"; }\nst; ip link show wlan0 | head -1\nip link set wlan0 up 2>&1; sleep 1; st\nprintf 'ctrl_interface=/data/local/tmp/obdt/ctrl\\nnetwork={\\n ssid=\"WiFi_OBDII\"\\n key_mgmt=NONE\\n scan_ssid=1\\n}\\n' > $T/obd.conf\nsetsid /vendor/bin/hw/wpa_supplicant -i wlan0 -D nl80211 -c $T/obd.conf -d > $T/wpa.log 2>&1 < /dev/null &\necho $! > $T/wpa.pid; echo \"our supplicant pid $(cat $T/wpa.pid)\"\nfor i in 1 2 3 4 5 6 7 8; do sleep 2; s=$(/vendor/bin/wpa_cli -p $T/ctrl -i wlan0 status 2>&1 | grep -E 'wpa_state|^ssid|rror' | tr '\\n' ' '); echo \"$(date +%T) $s\"; case \"$s\" in *COMPLETED*) break;; esac; done\nip addr add 192.168.0.77/24 dev wlan0; ip route add 192.168.0.0/24 dev wlan0 table 777; ip rule add to 192.168.0.0/24 lookup 777 prio 9000\nst; ip route get 192.168.0.10\necho '--ATZ'; (printf 'ATZ\\r'; sleep 3) | toybox nc -w 4 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -5\necho '--ATRV'; (printf 'ATRV\\r'; sleep 2) | toybox nc -w 3 192.168.0.10 35000 2>&1 | tr '\\r' '\\n' | head -3\nfor i in 1 2 3; do sleep 2; st; done\necho '--log'; logcat -d -b all -t 4000 | grep -i -E 'isWifiOn|SmartCloud|needStop' | grep -v HearthTruck | tail -10 | cut -c1-220\necho '--our supplicant'; grep -v -E '^\\s*$' $T/wpa.log | grep -i -E 'fail|error|could not|nl80211:.*(err|fail)|CTRL-EVENT|state:|Trying|Associated|rfkill|interface' | head -25 | cut -c1-200\necho '--undo'; [ -f $T/undone ] && echo 'safety timer already undid it' || sh $T/undo.sh; sleep 6; st; echo \"scan_always=$(settings get global wifi_scan_always_enabled)\"; cat $T/undone\n"
+  },
+  {
+   "id": "scan-obd1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "settings get global wifi_on; cmd wifi status | grep -m2 -E 'connected to|Wifi is'; cmd wifi start-scan; sleep 6; cmd wifi list-scan-results | grep -i -E 'obd|ssid' | cut -c1-160; echo '--our last supplicant log'; grep -i -E 'fail|error|could not|nl80211|CTRL-EVENT|State:|Trying|Associat|rfkill|scan' /data/local/tmp/obdt/wpa.log 2>/dev/null | tail -40 | cut -c1-200"
   }
  ]
 }
