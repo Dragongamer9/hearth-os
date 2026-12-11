@@ -612,6 +612,20 @@
    "do": "wait",
    "ms": 2000,
    "id": "demo2-21"
+  },
+  {
+   "id": "demo3-tree",
+   "do": "open",
+   "package": "dev.hearthos.truck"
+  },
+  {
+   "id": "demo3-wait",
+   "do": "wait",
+   "ms": 3000
+  },
+  {
+   "id": "demo3-screen",
+   "do": "screen"
   }
  ]
 }
