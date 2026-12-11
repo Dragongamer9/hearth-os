@@ -174,6 +174,26 @@ pub fn tailscale_spots(status: &Value, home: &[String]) -> Vec<Spot> {
     out
 }
 
+/// The Hearth network's devices (Hearth Link's net.status: a 10.77 address and a .hearth name each; docs/TAILSCALE-MOVE.md)
+/// as places to try, this device too, with `home` the home servers' names. Tried before Tailscale's (it's on its way out).
+pub fn hearth_spots(net: &Value, home: &[String]) -> Vec<Spot> {
+    let mut out = Vec::new();
+    if net["running"] != true { return out; }
+    if let Some(a) = net["address"].as_str().filter(|a| a.parse::<std::net::Ipv4Addr>().is_ok()) {
+        out.push(Spot { url: format!("http://{a}:{PORT}/"), where_: "on this device".into(), rank: 2 });
+    }
+    for p in net["peers"].as_array().into_iter().flatten() {
+        if p["connected"] != true { continue; }
+        let Some(ip) = p["address"].as_str().filter(|a| a.parse::<std::net::Ipv4Addr>().is_ok()) else { continue };
+        let name = p["name"].as_str().unwrap_or("").to_string();
+        let host = p["host"].as_str().unwrap_or("").split('.').next().unwrap_or("").to_string();
+        let is_home = home.iter().any(|h| h.eq_ignore_ascii_case(&name) || h.eq_ignore_ascii_case(&host));
+        let where_ = if is_home { "your home server, over the Hearth network".to_string() } else { format!("{name}, over the Hearth network") };
+        out.push(Spot { url: format!("http://{ip}:{PORT}/"), where_, rank: if is_home { 0 } else { 1 } });
+    }
+    out
+}
+
 /// The name to keep in the address instead of a Tailscale number, when this device can look it up (MagicDNS).
 pub fn ts_name(status: &Value, ip: &str) -> Option<String> {
     let all = std::iter::once(&status["Self"]).chain(status["Peer"].as_object().into_iter().flatten().map(|(_, v)| v));
@@ -347,6 +367,13 @@ mod tests {
         let st = json!({"Self": {"HostName": "ally", "DNSName": "ally.tail.ts.net.", "TailscaleIPs": ["100.64.0.2", "fd7a::2"]},
             "Peer": {"k1": {"HostName": "chris-hearth", "DNSName": "chris-hearth.tail.ts.net.", "TailscaleIPs": ["100.64.0.1"], "Online": true},
                      "k2": {"HostName": "phone", "DNSName": "phone.tail.ts.net.", "TailscaleIPs": ["100.64.0.3"], "Online": false}}});
+        let net = json!({"running": true, "address": "10.77.0.2", "peers": [
+            {"name": "chris-hearth", "host": "chris-hearth.hearth", "address": "10.77.0.1", "connected": true},
+            {"name": "phone", "host": "phone.hearth", "address": "10.77.0.3", "connected": false}]});
+        let h = hearth_spots(&net, &["Chris-Hearth".to_string()]);
+        assert_eq!(h.iter().map(|s| (s.url.as_str(), s.rank)).collect::<Vec<_>>(), [("http://10.77.0.2:8096/", 2), ("http://10.77.0.1:8096/", 0)]);
+        assert_eq!(h[1].where_, "your home server, over the Hearth network");
+        assert!(hearth_spots(&json!({"running": false, "peers": []}), &[]).is_empty());
         let s = tailscale_spots(&st, &["Chris-Hearth".to_string()]);
         assert_eq!(s.len(), 2);
         let home = s.iter().find(|x| x.rank == 0).unwrap();

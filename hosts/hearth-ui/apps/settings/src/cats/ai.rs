@@ -716,7 +716,7 @@ fn shared_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
             if let Some(w) = d["words"].as_f64() {
                 bits.push(format!("about {} words a second", w.round() as i64));
             }
-            bits.push(match s(d, "via").as_str() { "tailscale" => "through Tailscale".to_string(), "hearth link" => "over Hearth Link".to_string(), _ => String::new() });
+            bits.push(match s(d, "via").as_str() { "hearth network" => "over the Hearth network".to_string(), "tailscale" => "through Tailscale".to_string(), "hearth link" => "over Hearth Link".to_string(), _ => String::new() });
             bits.retain(|x| !x.is_empty());
             let right: Element<'a, Msg> = if b(d, "canUse") && !b(d, "inUse") { btn(p, "Use this for Describe it", BtnKind::Normal, false, if st.busy { None } else { Some(Msg::UseShared(dev.clone())) }) } else { Space::new().into() };
             (t(bits.join(" · "), 13.0, p.muted).into(), right)

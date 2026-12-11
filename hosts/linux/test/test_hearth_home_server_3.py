@@ -680,6 +680,27 @@ class Mantel(unittest.TestCase):
 
 # ---------------------------------------------------------------------------------------------------- the web server
 
+class WebAddresses(unittest.TestCase):
+    """Files on the web listens for your devices on the Hearth network (no Tailscale needed), Tailscale's too while it's
+    there, and on every address only when you chose the home network."""
+    def test_where_it_listens(self):
+        import hearth_net
+        saved = (hearth_net.hearth_ip4_safe, web.shutil.which, web.subprocess.run)
+        self.addCleanup(lambda: (setattr(hearth_net, 'hearth_ip4_safe', saved[0]), setattr(web.shutil, 'which', saved[1]),
+                                 setattr(web.subprocess, 'run', saved[2])))
+        hearth_net.hearth_ip4_safe = lambda: '10.77.4.9'
+        web.shutil.which = lambda n: None
+        self.assertEqual(web.addresses({'web': {'reach': 'tailscale'}}), ['127.0.0.1', '10.77.4.9'], 'no Tailscale at all')
+        web.shutil.which = lambda n: '/usr/bin/' + n
+        web.subprocess.run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': '100.72.99.97\n'})()
+        self.assertEqual(web.addresses({}), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        self.assertEqual(web.addresses({'web': {'reach': 'home'}}), ['0.0.0.0'])
+        self.assertEqual(web.addresses({'web': {'reach': 'home'}, 'tsOnly': True}), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        hearth_net.hearth_ip4_safe = lambda: ''
+        web.shutil.which = lambda n: None
+        self.assertEqual(web.addresses({}), ['127.0.0.1'])
+
+
 class WebServer(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()

@@ -325,6 +325,10 @@ pictures (`family-*`, mouse and controller looks).
   `canWake` and `introducedBy` (a name). `status.devices` lists your devices and family members' devices (each with
   `relation` and `canWake`).
 
+- `net.exit.status`, `net.exit.find`, `net.exit.offer {on}`, `net.exit.use {peer | null}`, `net.exit.setup.script`:
+  "Your home internet, anywhere" on the Hearth network (exit.rs; docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
+  network"). Between your own devices: `net.exit.hello {using?}` → `{offering}`.
+
 Devices from 0.6.5 still pair with newer ones with the 6-digit code (they show no kind or edition, and can't use
 short codes). A device from before My device / A friend's device doesn't say which it is: it pairs as one of yours,
 unless this side picked A friend's or a family member's device. One from before family devices only says mine or not

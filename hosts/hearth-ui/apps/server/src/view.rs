@@ -756,7 +756,7 @@ fn right_column<'a>(a: &'a App, d: &Value, k: f32) -> Vec<(&'static str, E<'a>)>
         if let Some(q) = &a.qr {
             r = r.push(draw::canvas(draw::QrCode { qr: q.clone(), fg: rgb(0xffe9c7), bg: rgb(0x0c0702) }, Length::Fixed(72.0 * k), Length::Fixed(72.0 * k)));
         }
-        r = r.push(column![txs(url, 16.0 * k, G::hi()), txw(format!("{}Tailscale only · your PIN", if a.qr.is_some() { "Scan to open this dashboard on your phone · " } else { "Open it on your phone · " }), 13.5 * k, G::muted())].spacing(3.0 * k).width(Length::Fill));
+        r = r.push(column![txs(url, 16.0 * k, G::hi()), txw(format!("{}Your devices only · your PIN", if a.qr.is_some() { "Scan to open this dashboard on your phone · " } else { "Open it on your phone · " }), 13.5 * k, G::muted())].spacing(3.0 * k).width(Length::Fill));
         col.push(("phone", panel(k, "Your phone", r.into(), Length::Fixed(128.0 * k))));
     }
     col
@@ -961,7 +961,7 @@ fn detail<'a>(a: &App, d: &Value, t: &Value, k: f32) -> E<'a> {
 
     // Right: who can reach it.
     let mut right = Column::new().push(txs("Who can reach it", 17.0 * k, G::text()));
-    for (ic, t1, t2, on) in [("tailscale", "Your devices on Tailscale", "Only devices signed in to your Tailscale", true), ("server", "This PC", "Apps on this PC itself", true), ("globe", "The internet", "Never: Hearth's firewall only lets Tailscale in", false)] {
+    for (ic, t1, t2, on) in [("tailscale", "Your devices", "Your own devices on the Hearth network (and Tailscale while it's there)", true), ("server", "This PC", "Apps on this PC itself", true), ("globe", "The internet", "Never: Hearth's firewall only lets your devices in", false)] {
         right = right.push(row![icon(ic, G::muted(), 20.0 * k), column![tx(t1, 15.0 * k, G::text()), tx(t2, 13.0 * k, G::muted())].width(Length::Fill).clip(true), txs(if on { "On" } else { "Off" }, 14.0 * k, if on { G::ok() } else { G::muted() })].spacing(12.0 * k).align_y(iced::Center));
     }
     right = right.push(container(txs("Connected now", 15.0 * k, G::text())).padding(Padding { top: 10.0 * k, ..Padding::ZERO }));

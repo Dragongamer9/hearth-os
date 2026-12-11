@@ -594,7 +594,8 @@ fn write_lines(l: &HashMap<String, u32>) {
     }
 }
 
-/// The round trip to a PC through Tailscale (`tailscale ping`, which also says whether it went through a relay).
+/// The round trip to a PC: over the Hearth network (a `.hearth` name or 10.77 address, docs/TAILSCALE-MOVE.md) a plain
+/// ping; else Tailscale's own ping while it's there, then a plain ping when Tailscale is off.
 fn ping(host: &str) -> Option<u32> {
     if let Some(f) = fixture() {
         return f["rtt"].as_u64().map(|v| v as u32);
@@ -603,8 +604,25 @@ fn ping(host: &str) -> Option<u32> {
     if !h.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)) {
         return None;
     }
-    let out = output(&["tailscale", "ping", "-c", "1", "--timeout", "3s", h], 6);
-    parse_ping(&out)
+    if !on_hearth_network(h) {
+        if let Some(ms) = parse_ping(&output(&["tailscale", "ping", "-c", "1", "--timeout", "3s", h], 6)) {
+            return Some(ms);
+        }
+    }
+    parse_plain_ping(&output(&["ping", "-c", "1", "-W", "3", h], 6))
+}
+
+/// A `.hearth` name or a Hearth network address (10.77.0.0/16).
+pub fn on_hearth_network(h: &str) -> bool {
+    let h = h.trim_end_matches('.').to_ascii_lowercase();
+    h.ends_with(".hearth") || h.parse::<std::net::Ipv4Addr>().map(|a| a.octets()[..2] == [10, 77]).unwrap_or(false)
+}
+
+/// "64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=18.4 ms" → 18.
+pub fn parse_plain_ping(out: &str) -> Option<u32> {
+    let i = out.find("time=")?;
+    let ms: String = out[i + 5..].chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    ms.parse::<f32>().ok().map(|v| v.round() as u32)
 }
 
 /// "pong from pc (100.64.1.2) via 192.168.1.20:41641 in 18ms" → 18.
@@ -1746,5 +1764,9 @@ mod tests {
         assert_eq!(super::parse_ping("pong from chris-hearth (100.64.1.2) via 203.0.113.9:41641 in 18ms\n"), Some(18));
         assert_eq!(super::parse_ping("pong from pc (100.64.1.2) via DERP(dfw) in 42.6ms"), Some(43));
         assert_eq!(super::parse_ping("timeout waiting for ping reply"), None);
+        assert_eq!(super::parse_plain_ping("64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=18.4 ms\n"), Some(18));
+        assert_eq!(super::parse_plain_ping("1 packets transmitted, 0 received, 100% packet loss"), None);
+        assert!(super::on_hearth_network("chris-hearth.hearth") && super::on_hearth_network("10.77.3.4"));
+        assert!(!super::on_hearth_network("chris-hearth.tail0e2082.ts.net") && !super::on_hearth_network("10.7.1.1"));
     }
 }

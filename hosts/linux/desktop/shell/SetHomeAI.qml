@@ -1,5 +1,5 @@
 // Hearth Settings › Home server › AI (docs/HOME-SERVER.md): the AI service (Ollama) on this PC's graphics card for the
-// Hearth AI Command Center's "Your own GPU server" teammate. Reachable only through Tailscale or on this PC. Ready-made
+// Hearth AI Command Center's "Your own GPU server" teammate. Reachable only by your devices (the Hearth network) or on this PC. Ready-made
 // models sized for an RTX 5070 (12 GB) with 32 GB RAM, downloaded only when you pick one; the address to paste into the
 // Command Center; Light mode (models unloaded, or the service stopped, while Game Mode or a game runs). Command Center
 // items are hidden until it was seen on one of your devices within your window (Overview › Show hidden items shows
@@ -54,14 +54,14 @@ SetPage {
 
     Text {
         Layout.fillWidth: true
-        text: "A local AI on this PC's graphics card for the Hearth AI Command Center. It answers only your own devices (through Tailscale) and this PC. Nothing leaves your home."
+        text: "A local AI on this PC's graphics card for the Hearth AI Command Center. It answers only your own devices (over the Hearth network, by themselves) and this PC. Nothing leaves your home."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
 
     // ---- Share this device's AI (docs/AI-SHARE.md): its own page, SetHomeAIDevices.qml
     SetRow {
         icon: "desktops"; title: "Share this device's AI · AI devices"
-        sub: "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list"
+        sub: "Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list"
         onActivated: SettingsNav.openPage("hs-aidevices")
     }
     // ---- end Share this device's AI
@@ -92,12 +92,12 @@ SetPage {
              : page.svc.active ? "Running · Ollama " + (page.svc.version || "") + (page.ai.loaded.length ? " · loaded now: " + page.ai.loaded.join(", ") : " · graphics card idle")
              : "Starting…"
         checked: !!page.svc && page.svc.on
-        onToggled: v => page.set("aiOn", v ? "on" : "off", v ? "AI service on: reachable through Tailscale and on this PC only" : "AI service off")
+        onToggled: v => page.set("aiOn", v ? "on" : "off", v ? "AI service on: reachable by your devices and on this PC only" : "AI service off")
     }
     SetRow {
         visible: page.shown && !!page.svc && page.svc.on
         icon: "lock"; chevron: false; interactive: false; title: "Who can reach it"
-        sub: "Your devices through Tailscale, and this PC. Never your home network or the internet: Hearth's firewall rule lets only Tailscale in, and without it the service listens on this PC only"
+        sub: "Your devices (the Hearth network), and this PC. Never your home network or the internet: Hearth's firewall rule lets only your devices in, and without it the service listens on this PC only"
     }
 
     // ---------------------------------------------------------------- models
@@ -182,7 +182,7 @@ SetPage {
     SetRow { chevron: true;
         visible: !!page.pic
         icon: "palette"; title: "AI pictures (ComfyUI)"
-        sub: page.appLine(page.pic) + ". Pictures on the graphics card, from your devices through Tailscale"
+        sub: page.appLine(page.pic) + ". Pictures on the graphics card, from your devices over the Hearth network"
              + (page.pic && page.pic.installed ? " · " + page.pic.modelFiles.length + (page.pic.modelFiles.length === 1 ? " model" : " models") : "")
         value: page.pic && page.pic.on ? "On" : ""
         onActivated: SettingsNav.openPage("hs-services")
@@ -216,7 +216,7 @@ SetPage {
     SetRow {
         visible: !!page.voi && page.voi.installed
         icon: "clipboard"; title: "Voices address for the Command Center"
-        sub: page.voi && page.voi.url ? page.voi.url + " · Settings › Voice › Speech servers › Kokoro-FastAPI" : "Turn on Tailscale for the address; on this PC: " + (page.voi ? page.voi.local : "")
+        sub: page.voi && page.voi.url ? page.voi.url + " · Settings › Voice › Speech servers › Kokoro-FastAPI" : "Turn on the Hearth network for the address; on this PC: " + (page.voi ? page.voi.local : "")
         value: page.voi && page.voi.url ? "Copy" : ""
         onActivated: if (page.voi && page.voi.url) { Quickshell.execDetached(["wl-copy", page.voi.url]); page.say("Copied ✓"); }
     }
@@ -248,7 +248,7 @@ SetPage {
         visible: page.ccShown && !!page.ai
         icon: "globe"; title: "Paste this into the Command Center"
         sub: page.ai && page.ai.address ? page.ai.address + " · in Settings › Accounts › Your own GPU server: type \"OpenAI-compatible chat\", no key, model " + (page.askModel || "qwen3:30b-a3b")
-             : "Turn on Tailscale and sign in (Tailscale page) to get the address for your other devices. On this PC: " + (page.ai ? page.ai.local : "")
+             : "Turn on the Hearth network (Settings › Hearth network) to get the address for your other devices. On this PC: " + (page.ai ? page.ai.local : "")
         value: page.ai && page.ai.address ? "Copy" : ""
         onActivated: if (page.ai && page.ai.address) { Quickshell.execDetached(["wl-copy", page.ai.address]); page.say("Copied ✓"); }
     }

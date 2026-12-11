@@ -594,7 +594,7 @@ PanelWindow {
                     Image { visible: !!(dash.d && dash.d.qr); source: dash.d && dash.d.qr ? "file://" + dash.d.qr : ""; Layout.preferredWidth: 72 * dash.k; Layout.preferredHeight: 72 * dash.k; sourceSize.width: 144; sourceSize.height: 144; smooth: false; fillMode: Image.PreserveAspectFit }
                     Column { Layout.fillWidth: true; spacing: 3 * dash.k
                         Text { text: dash.d && dash.d.web ? dash.d.web.url : ""; color: dash.gHi; font.family: Theme.font; font.pixelSize: 16 * dash.k; font.weight: Font.DemiBold }
-                        Text { width: parent.width; text: (dash.d && dash.d.qr ? "Scan to open this dashboard on your phone · " : "Open it on your phone · ") + "Tailscale only · your PIN"; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 13.5 * dash.k; wrapMode: Text.WordWrap } }
+                        Text { width: parent.width; text: (dash.d && dash.d.qr ? "Scan to open this dashboard on your phone · " : "Open it on your phone · ") + "Your devices only · your PIN"; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 13.5 * dash.k; wrapMode: Text.WordWrap } }
                 }
             }
             Item { Layout.fillHeight: true }

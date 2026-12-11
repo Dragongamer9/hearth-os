@@ -174,6 +174,23 @@ class Running(Base):
         argv = self.m.run_argv('minecraft', cfg, {}, '')
         self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'], ['127.0.0.1:25565:25565/tcp'])
 
+    def test_your_devices_only_is_the_hearth_network_with_or_without_tailscale(self):
+        # The owner, Dec 11: everything on the Hearth network. "Your devices only" (saved as 'tailscale', unchanged)
+        # listens on this PC's Hearth network address, and Tailscale's only while it's there.
+        cfg = dict(self.m.settings()['apps']['minecraft'], reach='tailscale')
+        self.m.hearth_ip = lambda: '10.77.4.9'
+        self.m.ts_ip4 = lambda: ''
+        self.assertEqual(self.m.mine_ips(), ['10.77.4.9'])
+        argv = self.m.run_argv('minecraft', cfg, {})
+        self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'], ['127.0.0.1:25565:25565/tcp', '10.77.4.9:25565:25565/tcp'])
+        self.m.ts_ip4 = lambda: '100.84.12.7'
+        argv = self.m.run_argv('minecraft', cfg, {})
+        self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-p'],
+                         ['127.0.0.1:25565:25565/tcp', '10.77.4.9:25565:25565/tcp', '100.84.12.7:25565:25565/tcp'])
+        got = self.m.address('minecraft', cfg, '', '192.168.1.20', 'nvidia-pc', ('nvidia-pc.hearth', '10.77.4.9'))
+        self.assertEqual([a['where'] for a in got], ['Your devices', 'This PC'])
+        self.assertIn('nvidia-pc.hearth:25565', got[0]['url'])
+
     def test_passwords_never_in_settings_or_on_a_command_line(self):
         self.install('valheim')
         self.m.set_password('valheim', 'odinrules')

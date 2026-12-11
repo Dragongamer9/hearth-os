@@ -738,8 +738,10 @@ def net_adapters(sys_root=SYS):
         return out
     for n in names:
         base = os.path.join(sys_root, 'class/net', n)
-        if n.startswith('tailscale'):              # Tailscale too, as its own adapter (1.12, mockup tm-5)
-            out.append({'name': n, 'kind': 'Tailscale', 'speed': None,
+        # Tailscale too, as its own adapter (1.12, mockup tm-5), and the Hearth network that replaces it (hearth0,
+        # docs/TAILSCALE-MOVE.md).
+        if n.startswith('tailscale') or n == 'hearth0':
+            out.append({'name': n, 'kind': 'Hearth network' if n == 'hearth0' else 'Tailscale', 'speed': None,
                         'up': (read(os.path.join(base, 'operstate')) or '').strip() in ('up', 'unknown')})
             continue
         if n == 'lo' or not os.path.exists(os.path.join(base, 'device')):

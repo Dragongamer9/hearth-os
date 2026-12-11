@@ -15,7 +15,7 @@ SetPage {
     readonly property var guard: sf ? sf.guard : null
     function say(t, b) { msg = t; bad = !!b; }
     function refresh() { job.run(["safety"], r => page.sf = r, e => page.sf = { error: e, findings: [], reach: [], ports: [], done: [], smb: {}, guard: null }); }
-    function where(w) { return w === "tailscale" ? "Tailscale only" : w === "local" ? "This PC only" : w === "home" ? "Home network and Tailscale" : "Every network"; }
+    function where(w) { return w === "tailscale" ? "Your devices only" : w === "local" ? "This PC only" : w === "home" ? "Home network and your devices" : "Every network"; }
     function doneFix(id) { return page.sf ? page.sf.done.find(d => d.id === id) : null; }
     Component.onCompleted: refresh()
     Timer { interval: 8000; running: page.visible; repeat: true; onTriggered: if (!job.busy && !act.busy) page.refresh() }
@@ -70,7 +70,7 @@ SetPage {
         model: page.sf ? page.sf.done : []
         delegate: SetRow {
             required property var modelData
-            icon: "restart"; title: "Undo: " + ({ "ts-only": "Everything Tailscale only", "guard": "Ransomware guard on", "media-ts": "Media server Tailscale only", "snapshots": "Snapshots on" }[modelData.id] || modelData.id)
+            icon: "restart"; title: "Undo: " + ({ "ts-only": "Everything: your devices only", "guard": "Ransomware guard on", "media-ts": "Media server: your devices only", "snapshots": "Snapshots on" }[modelData.id] || modelData.id)
             sub: "Done " + new Date(modelData.at).toLocaleString(Qt.locale(), "d MMM h:mm AP") + " · puts back exactly what was there (" + modelData.steps.length + (modelData.steps.length === 1 ? " change)" : " changes)")
             onActivated: act.run(["fix-undo", modelData.id], () => { page.say("Undone"); page.refresh(); }, e => page.say(e, true))
         }
@@ -80,7 +80,7 @@ SetPage {
     SetHeader { text: "At a glance" }
     SetRow {
         visible: !!page.sf
-        icon: "globe"; chevron: false; interactive: false; title: page.sf && page.sf.tsOnly ? "Only reachable through Tailscale" : "Home network and Tailscale"
+        icon: "globe"; chevron: false; interactive: false; title: page.sf && page.sf.tsOnly ? "Only reachable by your devices" : "Home network and your devices"
         sub: page.sf ? "Tailscale: " + (page.sf.tailscale === "Running" ? "connected" : (page.sf.tailscale || "off")) + (page.sf.firewall ? " · firewall rule: " + page.sf.firewall : "") : ""
     }
     SetRow { chevron: true;

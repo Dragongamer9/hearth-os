@@ -33,7 +33,7 @@ SetPage {
         if (d.models && d.models.length) bits.push(d.models.slice(0, 2).join(", ") + (d.models.length > 2 ? " +" + (d.models.length - 2) : ""));
         if (d.gpu) bits.push(gpuWord(d.gpu) + (d.vramMB ? " · " + Math.round(d.vramMB / 1024) + " GB" : ""));
         if (d.words) bits.push("about " + Math.round(d.words) + " words a second");
-        if (d.via === "tailscale") bits.push("through Tailscale"); else if (d.via === "hearth link") bits.push("over Hearth Link");
+        if (d.via === "hearth network") bits.push("over the Hearth network"); else if (d.via === "tailscale") bits.push("through Tailscale"); else if (d.via === "hearth link") bits.push("over Hearth Link");
         return bits.join(" · ");
     }
     function lookShared() { page.looking = true; look.run(["shared"], r => { page.shared = r; page.looking = false; }, e => { page.msg = e; page.looking = false; }); }

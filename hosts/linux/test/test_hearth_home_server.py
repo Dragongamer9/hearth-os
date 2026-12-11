@@ -252,7 +252,7 @@ class TailscaleOnly(Base):
         self.assertIn('table inet hearth_home_server', text)
         self.assertIn('delete table inet hearth_home_server', text, 'loading it again replaces the old rules')
         self.assertIn('type filter hook input priority -10; policy accept;', text)
-        accept = text.index('iifname { "lo", "tailscale0" } accept')
+        accept = text.index('iifname { "lo", "tailscale0", "hearth0" } accept')
         drop = text.index('tcp dport { 139, 445 } counter drop')
         self.assertLess(accept, drop, 'Tailscale is let in before everything else is dropped')
         self.assertIn('udp dport { 137, 138 } counter drop', text)
@@ -271,11 +271,11 @@ class TailscaleOnly(Base):
         good, _ = hh.check_shares([self.share('Work', 'Work files', reach='tailscale'), self.share('Games', 'Games')], USER, self.home, set())
         text = hh.conf_text(good, USER, False)
         work = text.split('[Work]')[1].split('[Games]')[0]
-        self.assertIn('hosts allow = 100.64.0.0/10 fd7a:115c:a1e0::/48', work)
+        self.assertIn('hosts allow = 10.77.0.0/16 100.64.0.0/10 fd7a:115c:a1e0::/48', work)
         self.assertIn('hosts deny = 0.0.0.0/0 ::/0', work)
         self.assertNotIn('hosts allow', text.split('[Games]')[1])
         everything = hh.conf_text(good, USER, True)
-        self.assertEqual(everything.count('hosts allow = 100.64.0.0/10'), 2)
+        self.assertEqual(everything.count('hosts allow = 10.77.0.0/16 100.64.0.0/10'), 2)
 
     def test_apply_loads_the_rules_and_keeps_them_for_samba_s_next_start(self):
         hh.apply({'shares': [self.share('Work', 'Work files')], 'tsOnly': True})

@@ -1065,9 +1065,9 @@ FocusScope {
                                 ["Swapping in / out", s.swapIO ? ((s.swapIO.in / 1048576).toFixed(0) + " / " + (s.swapIO.out / 1048576).toFixed(0) + " MB/s") : "0 / 0 MB/s", "#f2c14e", v.hist.swapio, 0, ""]];
                             if (v.tab === "disk") return (s.disks || []).slice(0, 3).map(x => [x.label, v.pct(x.active) + " busy", "#f2a54e", v.hist["disk:" + x.name], 100, ""])
                                 .concat([["Response time", last("resp") ? last("resp") + " ms" : "–", "#7fe0a4", v.hist.resp, -1, ""]]);
-                            if (v.tab === "network") return (s.nets || []).filter(n => n.up).slice(0, 2).map(n => [n.kind === "Tailscale" ? "Tailscale" : n.kind + (n.ssid ? " " + n.ssid : ""),
-                                    v.rate((n.recv || 0) + (n.send || 0)) + (n.kind === "Tailscale" ? (v.tsPeers >= 0 ? " · " + v.tsPeers + " devices" : "") : n.speed ? " · " + n.speed + " Mbps link" : ""),
-                                    n.kind === "Tailscale" ? "#3fd0e0" : "#7fe0a4", v.hist["net:" + n.name], 0, ""])
+                            if (v.tab === "network") return (s.nets || []).filter(n => n.up).slice(0, 2).map(n => [(n.kind === "Tailscale" || n.kind === "Hearth network") ? n.kind : n.kind + (n.ssid ? " " + n.ssid : ""),
+                                    v.rate((n.recv || 0) + (n.send || 0)) + ((n.kind === "Tailscale" || n.kind === "Hearth network") ? (v.tsPeers >= 0 ? " · " + v.tsPeers + " devices" : "") : n.speed ? " · " + n.speed + " Mbps link" : ""),
+                                    (n.kind === "Tailscale" || n.kind === "Hearth network") ? "#3fd0e0" : "#7fe0a4", v.hist["net:" + n.name], 0, ""])
                                 .concat([["Ping", last("ping") ? Math.round(last("ping")) + " ms" : "–", "#f2c14e", v.hist.ping, -1, ""]]);
                             if (v.tab === "gpu") return [["3D", v.pct(last("g3d")), "#ff6fb1", v.hist.g3d, 100, gpu0.name || ""],
                                 ["Video decode", v.pct(last("gdec")), "#3fb8c9", v.hist.gdec, 100, "Videos playing through the graphics card"],

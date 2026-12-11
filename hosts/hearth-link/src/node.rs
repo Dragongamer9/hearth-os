@@ -186,6 +186,8 @@ impl Node {
         self.family_start();
         self.tailnet_start();
         self.net_boot();
+        self.exit_boot();
+        self.cert_boot();
         // The firewall (Anatase has firewalld): our two UDP ports, to the local network only (hearth-link-firewall;
         // Hearth's polkit rule lets it run without a prompt). Over the internet nothing needs opening: hole
         // punching starts from both sides.
@@ -1264,6 +1266,8 @@ impl Node {
         for _ in 0..50 { if !jobs.iter().any(|j| j.running.load(Ordering::SeqCst)) { break; } tokio::time::sleep(Duration::from_millis(100)).await; }
         // Paused by the service stopping, not by the person: they carry on next time.
         for j in &jobs { if j.state() == "paused" && !j.cancel.load(Ordering::SeqCst) { *crate::lock(&j.state) = "copying".into(); let _ = j.save(); } }
+        // "Use my home internet": this device's own routes back, this PC's offer off (they come back at the next start).
+        self.exit_down("Hearth Link stopped").await;
         self.ep.close().await;
     }
 }

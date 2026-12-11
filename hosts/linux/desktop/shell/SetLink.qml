@@ -116,7 +116,7 @@ SetPage {
     SetRow {
         visible: !!page.st && !!page.st.me
         icon: "mic"; title: "Share this device's AI"
-        sub: "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, through Tailscale"
+        sub: "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, over the Hearth network"
         onActivated: SettingsNav.openPage("hs-aidevices")
     }
     // ---- end Share this device's AI

@@ -193,6 +193,24 @@ def ts_status():
         return {}
 
 
+IP = E('HEARTH_DNS_IP', 'ip')
+HEARTH_DEV = 'hearth0'
+
+
+def hearth_ip():
+    """This PC's Hearth network address (hearth0, 10.77.x.y: your own devices, docs/TAILSCALE-MOVE.md), or ''. Read from
+    the device itself (root can't ask a person's Hearth Link, and needn't)."""
+    rc, out, _ = run([IP, '-4', '-o', 'addr', 'show', 'dev', HEARTH_DEV], timeout=5)
+    m = re.search(r'\binet (10\.77\.\d{1,3}\.\d{1,3})/', out or '') if rc == 0 else None
+    return m.group(1) if m else ''
+
+
+# "Everything else on your Wi-Fi" (the lan switch): home networks' ranges without the Hearth network's 10.77.0.0/16,
+# whose devices are yours and keep their own switch.
+LAN_NETS = sorted([str(n) for n in ipaddress.ip_network('10.0.0.0/8').address_exclude(ipaddress.ip_network('10.77.0.0/16'))]
+                  + ['172.16.0.0/12', '192.168.0.0/16'], key=lambda n: ipaddress.ip_network(n))
+
+
 def ts_ip(st=None):
     st = st if st is not None else ts_status()
     for ip in (st.get('Self') or {}).get('TailscaleIPs') or []:
@@ -222,24 +240,28 @@ def adguard_rules(conf, names, now=None):
         if not off:
             continue
         if name == 'lan':
-            rules.append('@@||*^$client=10.0.0.0/8|172.16.0.0/12|192.168.0.0/16')
+            rules.append('@@||*^$client=' + '|'.join(LAN_NETS))
             continue
         for ip in sorted(ip for ip, n in names.items() if n == name) or dv.get('ids') or []:
             rules.append("@@||*^$client='%s'" % ip)
     return rules
 
 
-def adguard_yaml(conf, lan, ts, names=None, now=None):
-    """The parts of AdGuardHome.yaml Hearth decides; AdGuard fills in the rest the first time it starts."""
+def adguard_yaml(conf, lan, ts, names=None, now=None, hearth=''):
+    """The parts of AdGuardHome.yaml Hearth decides; AdGuard fills in the rest the first time it starts. It answers on
+    the home network, the Hearth network (your devices, hearth-dns-client finds it there first) and Tailscale's address
+    while it's there."""
     now = now or time.time()
     names = names if names is not None else {}
     cache, ads = conf['cache'], conf['ads']
-    binds = [ip for ip in (lan, ts) if ip] or ['127.0.0.1']
-    rewrites = [(MARKER, ts or lan or '127.0.0.1')]
+    binds = [ip for ip in (lan, hearth, ts) if ip] or ['127.0.0.1']
+    rewrites = [(MARKER, hearth or ts or lan or '127.0.0.1')]
     if lan:
         rewrites.append(('lan.' + MARKER, lan))
     if ts:
         rewrites.append(('ts.' + MARKER, ts))
+    if hearth:
+        rewrites.append(('net.' + MARKER, hearth))
     if cache['on'] and lan:
         for sid, s in STORES.items():
             if cache['stores'].get(sid):
@@ -273,7 +295,7 @@ def write_adguard(conf):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     os.makedirs(os.path.join(STATE, 'adguard', 'work'), exist_ok=True)
     st = ts_status()
-    text = adguard_yaml(conf, lan_ip(), ts_ip(st), device_names(st))
+    text = adguard_yaml(conf, lan_ip(), ts_ip(st), device_names(st), hearth=hearth_ip())
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(text)
@@ -331,7 +353,7 @@ def cmd_run_cache():
     ensure_image(CACHE_IMAGE)
     lan, ts = lan_ip(), ts_ip()
     ports = []
-    for ip in [x for x in (lan, ts) if x] or ['127.0.0.1']:
+    for ip in [x for x in (lan, hearth_ip(), ts) if x] or ['127.0.0.1']:
         ports += ['-p', '%s:80:80' % ip]
     run([PODMAN, 'rm', '-f', 'hearth-lancache'], timeout=60)
     # Its own lookups go straight to the internet (never back to Hearth's DNS, which sends the stores here).

@@ -89,15 +89,46 @@ def avahi_servers(timeout=4):
 
 
 def tailscale_state():
-    """{running, self, peers: [{name, dns, online}]} from `tailscale status --json` ({} without Tailscale)."""
-    if not shutil.which('tailscale'):
-        return {}
-    try:
-        r = subprocess.run(['tailscale', 'status', '--json'], capture_output=True, text=True, timeout=5)
-        j = json.loads(r.stdout or '{}')
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return {}
-    return parse_tailscale(j)
+    """{running, self, peers: [{name, dns, online, ip}]}: your devices away from home. The Hearth network's first
+    (hearth_net.py: Hearth Link, a <device>.hearth name and a 10.77 address each; docs/TAILSCALE-MOVE.md), then
+    Tailscale's while it's there. ({} with neither.)"""
+    ts = {}
+    if shutil.which('tailscale') and not os.environ.get('HEARTH_NET_FIXTURE'):
+        try:
+            r = subprocess.run(['tailscale', 'status', '--json'], capture_output=True, text=True, timeout=5)
+            ts = parse_tailscale(json.loads(r.stdout or '{}'))
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            ts = {}
+    elif os.environ.get('HEARTH_NET_FIXTURE'):
+        import hearth_net
+        ts = parse_tailscale(hearth_net.tailscale_status())
+    return with_hearth_network(ts)
+
+
+def with_hearth_network(ts, hn=None):
+    """Tailscale's state with the Hearth network's devices added (and first). A device on both keeps one entry, and a
+    Tailscale name it shares a device name with is reached at its Hearth network address while Tailscale is off."""
+    if hn is None:
+        try:
+            import hearth_net
+            hn = hearth_net.hearth_status()
+        except Exception:  # noqa: BLE001 - a share list never fails over this
+            hn = {}
+    ts = dict(ts or {})
+    ts.setdefault('peers', [])
+    ts['tsRunning'] = bool(ts.get('running'))
+    if not isinstance(hn, dict) or hn.get('running') is not True or not isinstance(hn.get('peers'), list):
+        return ts if ts.get('peers') or ts.get('running') else {}
+    short = lambda n: str(n or '').strip().rstrip('.').split('.')[0].lower()  # noqa: E731
+    hp = [{'name': str(p.get('name') or ''), 'dns': str(p.get('host') or '').rstrip('.'), 'online': p.get('connected') is True,
+           'ip': str(p.get('address') or ''), 'via': 'hearth'} for p in hn['peers'] if isinstance(p, dict)]
+    names = {short(p['name']) for p in hp}
+    ts['hearth'] = {short(p['name']): p['ip'] for p in hp if p['ip']}
+    ts['tsNames'] = [p.get('dns') for p in ts['peers'] if p.get('dns')]
+    ts['peers'] = hp + [p for p in ts['peers'] if short(p.get('name')) not in names]
+    ts['running'] = True
+    ts['self'] = ts.get('self') or str(hn.get('host') or '')
+    return ts
 
 
 def parse_tailscale(j):
@@ -116,9 +147,18 @@ def _ipv4(ips):
 
 
 def tailscale_ips(ts):
-    """{MagicDNS name: Tailscale IPv4} of the peers: when this device can't look the name up (MagicDNS off here), the
-    address still works."""
-    return {p['dns'].lower(): p['ip'] for p in (ts or {}).get('peers', []) if p.get('dns') and p.get('ip')}
+    """{name: IPv4} of your devices away from home: when this device can't look the name up (MagicDNS off here, or a
+    .hearth name), the address still works. With Tailscale off, a device's Tailscale name (a share saved before the
+    Hearth network) gives its Hearth network address, found by the device's name."""
+    ts = ts or {}
+    out = {p['dns'].lower(): p['ip'] for p in ts.get('peers', []) if p.get('dns') and p.get('ip')}
+    hearth = ts.get('hearth') or {}
+    if hearth and not ts.get('tsRunning'):
+        for d in ts.get('tsNames') or []:
+            d = (d or '').lower()
+            if d.endswith('.ts.net') and d.split('.')[0] in hearth:
+                out[d] = hearth[d.split('.')[0]]
+    return out
 
 
 def answers_smb(host, port=SMB_PORT, timeout=0.8):

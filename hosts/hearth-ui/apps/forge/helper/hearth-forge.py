@@ -7,7 +7,7 @@ Built into the app (include_str!, so a Hearth Store update of the app updates th
 On the Nvidia PC it is Hearth Forge's own user service (hearth-forge.service, as you, written by the app into
 ~/.config/systemd/user only when you set it up; no [Install], started by its timer only while it's on, never part of
 starting the PC, the session or Game Mode; low priority; waits while you play). It listens on 127.0.0.1 and this PC's
-Tailscale address only (port 8191), and it:
+addresses for your own devices only (its Hearth network address, Tailscale's while it's there; port 8191), and it:
   - gets a model only when you press Get: each file from the model's own Hugging Face repo at its pinned revision,
     checked against the SHA-256 Hugging Face lists for it (git's own hash for the small files), kept in
     ~/Hearth/Forge/models (Hugging Face's own folder layout, so each model's code finds it with nothing downloaded);
@@ -2698,7 +2698,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def allowed(self):
         ip = self.client_address[0]
-        return ip.startswith('127.') or ip == '::1' or TS_IP_RE.fullmatch(ip) is not None
+        return ip.startswith('127.') or ip == '::1' or TS_IP_RE.fullmatch(ip) is not None or HEARTH_IP_RE.fullmatch(ip) is not None
 
     def send(self, code, body, ctype='application/json'):
         b = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -2724,7 +2724,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allowed():
-            return self.send(403, {'error': 'only this PC and your Tailscale devices'})
+            return self.send(403, {'error': 'only this PC and your own devices'})
         try:
             parts = [urllib.parse.unquote(x) for x in urllib.parse.urlparse(self.path).path.strip('/').split('/')]
             if parts == ['status']:
@@ -2747,7 +2747,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.allowed():
-            return self.send(403, {'error': 'only this PC and your Tailscale devices'})
+            return self.send(403, {'error': 'only this PC and your own devices'})
         try:
             parts = [urllib.parse.unquote(x) for x in urllib.parse.urlparse(self.path).path.strip('/').split('/')]
             if len(parts) == 3 and parts[0] == 'models' and parts[2] in ('get', 'remove'):
@@ -2785,8 +2785,25 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+HEARTH_IP_RE = re.compile(r'10\.77\.\d{1,3}\.\d{1,3}')
+
+
+def hearth_ip():
+    """This PC's Hearth network address (your own devices, the owner's Dec 11 move off Tailscale), or ''."""
+    if not shutil.which('hearth-link'):
+        return ''
+    try:
+        code, o = cmd(['hearth-link', 'call', 'net.status'], 8)
+        st = json.loads(o.strip().splitlines()[-1]) if code == 0 and o.strip() else {}
+    except (ValueError, IndexError, Fail):
+        return ''
+    ip = str(st.get('address') or '') if isinstance(st, dict) and st.get('running') is True else ''
+    return ip if HEARTH_IP_RE.fullmatch(ip) else ''
+
+
 def listen_addrs():
-    out = ['127.0.0.1']
+    """This PC, its Hearth network address, and Tailscale's while it's there."""
+    out = ['127.0.0.1'] + [x for x in (hearth_ip(),) if x]
     if shutil.which('tailscale'):
         code, o = cmd(['tailscale', 'ip', '-4'], 8)
         ip = o.strip().splitlines()[0].strip() if code == 0 and o.strip() else ''

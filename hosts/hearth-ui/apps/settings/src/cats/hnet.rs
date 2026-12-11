@@ -12,6 +12,19 @@
 //! With another PC picked (Pick a PC), the page shows and switches that PC's network through Hearth Link like every
 //! other page; only the one-time setup and taking its part off again must be done at that PC (its admin password is
 //! asked on its own screen), and the page says so instead of trying.
+//!
+//! "Your home internet, anywhere" (hosts/hearth-link/src/exit.rs; docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
+//! network"): "Let my devices use this PC's internet" (`net.exit.offer`) and "Use <PC>'s internet" (`net.exit.use`),
+//! both off unless turned on; the first time either is turned on, its one-time setup runs here like the network's
+//! (`net.exit.setup.script`, the admin password once). What it shows is `net.exit.status` now, asked again every 5
+//! seconds only while one of them is on, so the fail-safe ("went back to normal by itself") shows as it happens. The
+//! same section is in Mantel's page (SetHearthNet.qml).
+//!
+//! Secure addresses (https; docs/TAILSCALE-MOVE.md "HTTPS on the Hearth network", hosts/hearth-link/src/cert.rs): your
+//! own Hearth certificate authority signs each PC's .hearth name. Whether this PC trusts it, this PC's own certificate
+//! and which device keeps the certificate authority are asked from Hearth Link each time (`net.cert.status`), never
+//! remembered. "Make it trusted" runs the short root script Hearth Link gives (`net.cert.trust.script`) here, with the
+//! admin password once (polkit's own box), like the network's own setup.
 
 use crate::shared::Shared;
 use crate::widgets::*;
@@ -57,6 +70,22 @@ pub struct State {
     /// The screen is small for this scale (a handheld, or 150 % and up on a laptop): a device's state and its Copy
     /// name go under its name and address instead of beside them (red flag 16). Looked up when the page opens.
     pub narrow: bool,
+    /// Your home internet, anywhere: Hearth Link's net.exit.status (None until it answered; Some(Null): it can't say).
+    pub ex: Option<Value>,
+    /// net.exit.find: which of your devices share their internet.
+    pub found: Option<Value>,
+    pub finding: bool,
+    pub ex_busy: bool,
+    pub ex_error: String,
+    /// What to do once the one-time setup has run (the command and its arguments).
+    pub ex_then: Option<(&'static str, Value)>,
+    /// `--page hearth-network:end`: scrolls to the end once your PCs were asked (CI's pictures of this section).
+    pub want_end: bool,
+    /// Hearth Link's answer to net.cert.status (None until it answered; Some(Null) when it couldn't be asked).
+    pub cert: Option<Value>,
+    /// What's being done about https right now ("trust", "make", "renew", "save"), or "".
+    pub cert_busy: &'static str,
+    pub cert_error: String,
 }
 
 #[derive(Debug, Clone)]
@@ -81,6 +110,29 @@ pub enum Msg {
     RmScript(run::Output),
     Removed(run::Output),
     Tick,
+    /// Your home internet, anywhere.
+    ExStatus(run::Output),
+    ExFind,
+    ExFound(run::Output),
+    ExOffer(bool),
+    ExUse(Option<String>),
+    ExScript(run::Output),
+    ExSetUp(run::Output),
+    ExDone(run::Output),
+    ExTick,
+    Store,
+    End,
+    Cert(run::Output),
+    /// Make it trusted: the script arrived, then it ran (polkit's own password box).
+    Trust,
+    TrustScript(run::Output),
+    Trusted(run::Output),
+    /// Make it now (a certificate authority on this PC when none of yours has one) / Renew now.
+    Issue(bool),
+    Issued(run::Output),
+    /// The certificate authority into Downloads, for a phone.
+    Save,
+    Saved(run::Output),
 }
 
 fn call(cmd: &str, a: Value) -> Vec<String> {
@@ -90,7 +142,48 @@ fn call(cmd: &str, a: Value) -> Vec<String> {
 }
 
 fn ask() -> Task<Msg> {
-    Task::batch([Task::perform(run::spawn(call("net.status", json!({}))), Msg::Status), Task::perform(run::spawn(call("status", json!({}))), Msg::Link)])
+    Task::batch([
+        Task::perform(run::spawn(call("net.status", json!({}))), Msg::Status),
+        Task::perform(run::spawn(call("status", json!({}))), Msg::Link),
+        Task::perform(run::spawn(call("net.exit.status", json!({}))), Msg::ExStatus),
+        Task::perform(run::spawn(call("net.cert.status", json!({}))), Msg::Cert),
+    ])
+}
+
+/// Turning on one half of "Your home internet, anywhere": its one-time setup first when this PC doesn't have it.
+fn ex_on(st: &mut State, cmd: &'static str, a: Value) -> Task<Msg> {
+    if st.ex_busy {
+        return Task::none();
+    }
+    st.ex_error.clear();
+    let ready = st.ex.as_ref().and_then(|v| v.get("setup")).and_then(Value::as_str) == Some("ready");
+    st.ex_busy = true;
+    if ready {
+        return Task::perform(run::spawn(call(cmd, a)), Msg::ExDone);
+    }
+    if let Some(t) = run::target() {
+        st.ex_busy = false;
+        st.ex_error = format!("{} isn't set up for this yet. Turn it on once at that PC (Settings › Hearth network): it asks for its admin password there", t.name);
+        return Task::none();
+    }
+    st.ex_then = Some((cmd, a));
+    Task::perform(run::spawn(call("net.exit.setup.script", json!({}))), Msg::ExScript)
+}
+
+/// Turning one half off: straight to Hearth Link (no setup, no password).
+fn ex_off(st: &mut State, cmd: &'static str, a: Value) -> Task<Msg> {
+    if st.ex_busy {
+        return Task::none();
+    }
+    st.ex_error.clear();
+    st.ex_busy = true;
+    Task::perform(run::spawn(call(cmd, a)), Msg::ExDone)
+}
+
+/// The part of a name that's shown: its .hearth name, else its name.
+fn shown(v: &Value) -> String {
+    let h = text_of(v, "host");
+    if h.is_empty() { text_of(v, "name") } else { h }
 }
 
 /// What a failed call said, in its own words (Hearth Link prints {"error": "…"} or a plain line).
@@ -102,7 +195,10 @@ fn why(o: &run::Output, fallback: &str) -> String {
     }
 }
 
-pub fn open(_sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
+pub fn open(sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
+    st.want_end = sh.part == "end";
+    st.found = None;
+    st.ex_error.clear();
     st.error.clear();
     st.said.clear();
     st.check = None;
@@ -283,8 +379,221 @@ pub fn update(_sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             st.settle = st.settle.saturating_sub(1);
             return ask();
         }
+        Msg::ExStatus(o) => {
+            st.ex = Some(if o.ok { o.json().unwrap_or(Value::Null) } else { Value::Null });
+            // Your PCs that share their internet: asked once the network is on here.
+            let running = s(st).get("running").and_then(Value::as_bool).unwrap_or(false);
+            if running && st.found.is_none() && !st.finding && st.ex.as_ref().map(|v| !v.is_null()).unwrap_or(false) {
+                st.finding = true;
+                return Task::perform(run::spawn(call("net.exit.find", json!({}))), Msg::ExFound);
+            }
+        }
+        Msg::ExFind => {
+            if st.finding {
+                return Task::none();
+            }
+            st.finding = true;
+            return Task::perform(run::spawn(call("net.exit.find", json!({}))), Msg::ExFound);
+        }
+        Msg::ExFound(o) => {
+            st.finding = false;
+            st.found = Some(o.json().filter(|_| o.ok).unwrap_or_else(|| json!({"devices": []})));
+            if std::mem::take(&mut st.want_end) {
+                return Task::perform(run::after(400), |_| Msg::End);
+            }
+        }
+        Msg::End => {
+            return iced::widget::operation::scroll_to(iced::widget::Id::new(crate::nav::PAGE), iced::widget::operation::AbsoluteOffset { x: None, y: Some(1.0e6) });
+        }
+        Msg::ExOffer(true) => return ex_on(st, "net.exit.offer", json!({"on": true})),
+        Msg::ExUse(Some(id)) => return ex_on(st, "net.exit.use", json!({"peer": id})),
+        // Off never needs the setup or a password.
+        Msg::ExOffer(false) => return ex_off(st, "net.exit.offer", json!({"on": false})),
+        Msg::ExUse(None) => return ex_off(st, "net.exit.use", json!({"peer": null})),
+        Msg::ExScript(o) => {
+            let v = o.json().unwrap_or(Value::Null);
+            let cmd: Vec<String> = v.get("run").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let script = v.get("script").and_then(Value::as_str).unwrap_or("").to_string();
+            if !o.ok || cmd.is_empty() || script.is_empty() {
+                st.ex_busy = false;
+                st.ex_then = None;
+                st.ex_error = why(&o, "Hearth Link didn't answer, so this can't be set up right now. Update Hearth Link in the Hearth Store, then try again");
+                return Task::none();
+            }
+            if v.get("setup").and_then(Value::as_str) == Some("ready") {
+                return update(_sh, st, Msg::ExSetUp(run::Output { ok: true, code: 0, out: String::new(), err: String::new() }));
+            }
+            // The password box is polkit's own; the script goes in on standard input, never on a command line.
+            return Task::perform(crate::cats::system::job(vec![cmd], script, 180), Msg::ExSetUp);
+        }
+        Msg::ExSetUp(o) => {
+            let Some((cmd, a)) = st.ex_then.take() else {
+                st.ex_busy = false;
+                return Task::none();
+            };
+            if !o.ok {
+                st.ex_busy = false;
+                st.ex_error = match o.code {
+                    126 => "The admin password wasn't given, so nothing was changed".into(),
+                    127 => "There was no way to ask for the admin password here, so nothing was changed".into(),
+                    _ => format!("Setting it up didn't work: {}", why(&o, "the setup stopped")),
+                };
+                return ask();
+            }
+            return Task::perform(run::spawn(call(cmd, a)), Msg::ExDone);
+        }
+        Msg::ExDone(o) => {
+            st.ex_busy = false;
+            if o.ok {
+                if let Some(v) = o.json() {
+                    st.ex = Some(v);
+                }
+            } else {
+                st.ex_error = why(&o, "Hearth Link didn't answer");
+            }
+            st.found = None;
+            return ask();
+        }
+        Msg::Store => run::detached(&["hearth-store-app"]),
+        Msg::ExTick => return Task::perform(run::spawn(call("net.exit.status", json!({}))), Msg::ExStatus),
+        Msg::Cert(o) => {
+            if st.cert_busy.is_empty() {
+                st.cert = Some(if o.ok { o.json().unwrap_or(Value::Null) } else { Value::Null });
+            }
+        }
+        Msg::Trust => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            if let Some(t) = run::target() {
+                st.cert_error = format!("Making {} trust it is done at that PC (Settings › Hearth network there): it asks for its admin password on its own screen", t.name);
+                return Task::none();
+            }
+            st.cert_busy = "trust";
+            return Task::perform(run::spawn(call("net.cert.trust.script", json!({}))), Msg::TrustScript);
+        }
+        Msg::TrustScript(o) => {
+            let v = o.json().unwrap_or(Value::Null);
+            let cmd: Vec<String> = v.get("run").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let script = v.get("script").and_then(Value::as_str).unwrap_or("").to_string();
+            if !o.ok || cmd.is_empty() || script.is_empty() {
+                st.cert_busy = "";
+                st.cert_error = why(&o, "Hearth Link didn't answer, so it couldn't be made trusted. Update Hearth Link in the Hearth Store, then try again");
+                return ask();
+            }
+            return Task::perform(crate::cats::system::job(vec![cmd], script, 180), Msg::Trusted);
+        }
+        Msg::Trusted(o) => {
+            st.cert_busy = "";
+            if o.ok {
+                st.said = "This PC trusts your Hearth certificate authority".into();
+            } else {
+                st.cert_error = match o.code {
+                    126 => "The admin password wasn't given, so nothing was changed".into(),
+                    127 => "There was no way to ask for the admin password here, so nothing was changed".into(),
+                    _ => format!("It couldn't be made trusted: {}", why(&o, "it stopped")),
+                };
+            }
+            return ask();
+        }
+        Msg::Issue(make) => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            st.cert_busy = if make { "make" } else { "renew" };
+            return Task::perform(run::spawn(call("net.cert.issue", json!({"make": make}))), Msg::Issued);
+        }
+        Msg::Issued(o) => {
+            st.cert_busy = "";
+            if o.ok {
+                st.cert = o.json();
+                st.said = "This PC's certificate is ready".into();
+            } else {
+                st.cert_error = why(&o, "Hearth Link didn't answer");
+            }
+            return ask();
+        }
+        Msg::Save => {
+            if !st.cert_busy.is_empty() {
+                return Task::none();
+            }
+            st.cert_error.clear();
+            st.cert_busy = "save";
+            return Task::perform(run::spawn(call("net.cert.ca.save", json!({}))), Msg::Saved);
+        }
+        Msg::Saved(o) => {
+            st.cert_busy = "";
+            match o.json().filter(|_| o.ok).and_then(|v| v.get("file").and_then(Value::as_str).map(str::to_string)) {
+                Some(f) => st.said = format!("Saved to {f}"),
+                None => st.cert_error = why(&o, "It couldn't be saved"),
+            }
+        }
     }
     Task::none()
+}
+
+/// The secure addresses rows (board 3): trusted here, this PC's own certificate, and your phone.
+fn cert_rows<'a>(p: &Pal, st: &'a State, pc: &str, mut col: Column<'a, Msg>) -> Column<'a, Msg> {
+    col = col.push(head(p, "Secure addresses (https)"));
+    if !st.cert_error.is_empty() {
+        col = col.push(note(p, st.cert_error.clone(), true));
+    }
+    let Some(c) = st.cert.as_ref() else {
+        return col.push(note(p, "Asking Hearth Link…", false));
+    };
+    if c.is_null() {
+        return col.push(srow(p, G::Shield, "Secure addresses", "Hearth Link couldn't say how they are right now", btn(p, "Try again", BtnKind::Normal, false, Some(Msg::Tick))));
+    }
+    let busy = st.cert_busy;
+    let known = c.pointer("/ca/known").and_then(Value::as_bool) == Some(true);
+    let trusted = c.get("trusted").and_then(Value::as_bool);
+    let holder = c.pointer("/ca/holder").and_then(Value::as_str).unwrap_or("").to_string();
+    let (sub, right): (String, E<'a, Msg>) = if !known {
+        (
+            "None of your devices has a Hearth certificate authority yet. It's made the first time one of them serves https (like Vaultwarden), or now".into(),
+            btn(p, if busy == "make" { "Making it…" } else { "Make it now" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Issue(true)) } else { None }),
+        )
+    } else if trusted == Some(true) {
+        (
+            format!("Yes: browsers and apps here trust your Hearth certificate authority{}", if holder.is_empty() { String::new() } else { format!(" (it's kept on {holder})") }),
+            chip(p, "Yes".into(), true),
+        )
+    } else {
+        (
+            "No: https addresses of your PCs show a warning here. Making it trusted asks for your admin password once".into(),
+            row![chip(p, "No".into(), false), btn(p, if busy == "trust" { "Asking…" } else { "Make it trusted" }, BtnKind::Primary, false, if busy.is_empty() { Some(Msg::Trust) } else { None })].spacing(10.0).align_y(iced::Center).into(),
+        )
+    };
+    col = col.push(srow(p, G::Shield, format!("Trusted on this {pc}"), sub, right));
+    let leaf = c.get("cert").cloned().unwrap_or(Value::Null);
+    let there = leaf.get("there").and_then(Value::as_bool) == Some(true);
+    let valid = leaf.get("valid").and_then(Value::as_bool) == Some(true);
+    let (sub, right): (String, E<'a, Msg>) = if !there {
+        ("None: only a PC that serves https (like Vaultwarden) needs one, and it's made then".into(), Space::new().into())
+    } else if valid {
+        let mut names: Vec<String> = leaf.get("names").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        names.extend(leaf.get("ips").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default());
+        let left = leaf.get("daysLeft").and_then(Value::as_i64).unwrap_or(0);
+        (format!("{} · renews by itself, {left} days left", names.join(" and ")), chip(p, "Good".into(), true))
+    } else {
+        (
+            format!("It needs making again ({}). It's tried by itself; Renew now does it at once", text_of(&leaf, "why")),
+            btn(p, if busy == "renew" { "Renewing…" } else { "Renew now" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Issue(false)) } else { None }),
+        )
+    };
+    col = col.push(srow(p, G::Shield, format!("This {pc}'s certificate"), sub, right));
+    if known {
+        col = col.push(srow(
+            p,
+            G::Down,
+            "Your phone",
+            "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings",
+            btn(p, if busy == "save" { "Saving…" } else { "Save it" }, BtnKind::Normal, false, if busy.is_empty() { Some(Msg::Save) } else { None }),
+        ));
+    }
+    col
 }
 
 fn s(st: &State) -> &Value {
@@ -491,6 +800,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             col = col.push(srow(&p, G::Home, text_of(d, "name"), if fam { "A family member's PC: not on your network" } else { "A friend's device: not on your network" }, chip(&p, "Not on it".into(), false)));
         }
     }
+    col = cert_rows(&p, st, pc, col);
     col = col.push(head(&p, "Use it"));
     col = col.push(srow(&p, G::Folder, "Open another PC's files", "Hearth Files › Network shows each of your PCs by its .hearth name", btn(&p, "Open Hearth Files", BtnKind::Normal, false, Some(Msg::Files))));
     let checked_line = if st.checking {
@@ -502,13 +812,111 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "Asks each of your devices and says which answer, how fast, and whether it's direct or through a relay".to_string()
     };
     col = col.push(srow(&p, G::Pulse, "Check the network", checked_line, btn(&p, if st.checking { "Checking…" } else { "Check now" }, BtnKind::Normal, false, if st.checking { None } else { Some(Msg::Check) })));
+    col = exit_view(a, col, pc);
     Some(col.into())
+}
+
+/// "Your home internet, anywhere" (exit.rs), under the network's own rows while it's on.
+fn exit_view<'a>(a: &'a App, mut col: Column<'a, Msg>, pc: &'static str) -> Column<'a, Msg> {
+    let p = a.sh.p;
+    let st = &a.hnet;
+    col = col.push(head(&p, "Your home internet, anywhere"));
+    let Some(ex) = st.ex.as_ref() else {
+        return col.push(note(&p, "Asking Hearth Link…", false));
+    };
+    if ex.get("offer").is_none() {
+        col = col.push(note(&p, "Using your home PC's internet while you're away needs a newer Hearth Link.", false));
+        return col.push(srow(&p, G::Update, "Update Hearth Link", "Hearth Store › Updates › Hearth Link", btn(&p, "Open the Hearth Store", BtnKind::Normal, false, Some(Msg::Store))));
+    }
+    if !st.ex_error.is_empty() {
+        col = col.push(note(&p, st.ex_error.clone(), true));
+    }
+    let busy = st.ex_busy;
+    let offer = &ex["offer"];
+    let offer_on = offer.get("on").and_then(Value::as_bool).unwrap_or(false);
+    let offer_running = offer.get("running").and_then(Value::as_bool).unwrap_or(false);
+    let clients: Vec<String> = offer.get("clients").and_then(Value::as_array).map(|l| l.iter().map(shown).collect()).unwrap_or_default();
+    let sub = if !offer_on {
+        format!("Off. Your own devices away from home can send their internet through this {pc}, as if they were at home. Only yours: never family or friends")
+    } else if !offer_running {
+        let e = text_of(offer, "error");
+        format!("On, but it isn't in place right now{}. It tries again by itself", if e.is_empty() { String::new() } else { format!(": {e}") })
+    } else if clients.is_empty() {
+        "On · none of your devices is using it right now".to_string()
+    } else {
+        format!("On · used now by {}", clients.join(", "))
+    };
+    col = col.push(srow(&p, G::Wifi, format!("Let my devices use this {pc}'s internet"), sub, switch(&p, offer_on, if busy { None } else { Some(Msg::ExOffer(!offer_on)) })));
+    if offer_on && !offer_running {
+        col = col.push(srow(&p, G::Info, "Try again now", format!("Puts this {pc}'s part back in place"), btn(&p, if busy { "Trying…" } else { "Try again" }, BtnKind::Normal, false, if busy { None } else { Some(Msg::ExOffer(true)) })));
+    }
+    if offer_on {
+        return col.push(note(&p, format!("This {pc} shares its own internet, so it doesn't use another PC's."), false));
+    }
+    // Using one of your PCs: on, waiting for it, or back to normal by itself (the fail-safe), with why.
+    let u = &ex["use"];
+    let peer = text_of(u, "peer");
+    let name = { let n = shown(u); if n.is_empty() { "that PC".to_string() } else { n } };
+    let stop = |label: &'static str| btn(&p, if busy { "Stopping…" } else { label }, BtnKind::Normal, false, if busy { None } else { Some(Msg::ExUse(None)) });
+    if !peer.is_empty() {
+        match u.get("state").and_then(Value::as_str).unwrap_or("") {
+            "on" => {
+                let dns = if u.get("dns").and_then(Value::as_bool) == Some(true) { ", and so do the names it looks up" } else { ". Names are still looked up on the network you're on" };
+                let secs = u.get("failsafeSeconds").and_then(Value::as_u64).unwrap_or(20);
+                let right: E<'a, Msg> = row![chip(&p, "On".into(), true), stop("Stop")].spacing(10.0).align_y(iced::Center).into();
+                col = col.push(srow(&p, G::Globe, format!("Your internet goes through {name}"), format!("Everything this {pc} sends to the internet goes, encrypted, through {name}{dns}. If it stops answering, your own internet comes back by itself within {secs} seconds"), right));
+            }
+            "fallback" => {
+                let reason = text_of(u, "reason");
+                let mut why_ = String::new();
+                if let Some(c) = reason.chars().next() {
+                    why_ = format!("{}{}. ", c.to_uppercase(), &reason[c.len_utf8()..]);
+                }
+                let err = text_of(u, "error");
+                let top = row![
+                    glyph(G::Info, p.warn, sz(18.0), 2.0),
+                    column![tm("Your internet went back to normal by itself".to_string(), sz(15.0), p.text), t(format!("{why_}Hearth goes back to {name} when it answers again.{}", if err.is_empty() { String::new() } else { format!(" {err}") }), sz(13.0), p.muted)].spacing(3.0).width(Length::Fill),
+                    stop("Stop using it"),
+                ]
+                .spacing(12.0)
+                .align_y(iced::Center);
+                col = col.push(container(top).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.warn, 0.16), p.r(10.0), None)));
+            }
+            _ => {
+                let right: E<'a, Msg> = row![chip(&p, "Waiting".into(), false), stop("Stop")].spacing(10.0).align_y(iced::Center).into();
+                col = col.push(srow(&p, G::Globe, format!("Waiting for {name}"), format!("Your internet stays as it is until {name} answers"), right));
+            }
+        }
+    }
+    let sharing: Vec<Value> = st.found.as_ref().and_then(|f| f.get("devices")).and_then(Value::as_array).map(|l| l.iter().filter(|d| d.get("offering").and_then(Value::as_bool) == Some(true) && text_of(d, "id") != peer).cloned().collect()).unwrap_or_default();
+    for d in &sharing {
+        let id = text_of(d, "id");
+        col = col.push(srow(&p, G::Display, shown(d), "Shares its internet with your devices", btn(&p, "Use its internet", BtnKind::Primary, false, if busy { None } else { Some(Msg::ExUse(Some(id))) })));
+    }
+    if peer.is_empty() {
+        let (title, sub) = if st.finding {
+            ("Looking for your PCs that share their internet…".to_string(), "Asks each of your devices".to_string())
+        } else if !sharing.is_empty() {
+            ("Your PCs that share their internet".to_string(), "Asks each of your devices again".to_string())
+        } else {
+            ("None of your PCs shares its internet right now".to_string(), "On the PC at home: Settings › Hearth network › Let my devices use this PC's internet. Then press Look again".to_string())
+        };
+        col = col.push(srow(&p, G::Pulse, title, sub, btn(&p, if st.finding { "Looking…" } else { "Look again" }, BtnKind::Normal, false, if st.finding { None } else { Some(Msg::ExFind) })));
+    }
+    col
 }
 
 pub fn subscription(st: &State) -> Subscription<Msg> {
     // Only for a few seconds after it was turned on (your devices connect a moment later); nothing at rest.
     if st.settle > 0 {
-        iced::time::every(std::time::Duration::from_secs(2)).map(|_| Msg::Tick)
+        return iced::time::every(std::time::Duration::from_secs(2)).map(|_| Msg::Tick);
+    }
+    // While this PC shares its internet or uses another's: its state every 5 seconds (the fail-safe shows as it happens).
+    let ex = st.ex.as_ref();
+    let live = ex.and_then(|v| v.get("offer")).and_then(|o| o.get("on")).and_then(Value::as_bool).unwrap_or(false)
+        || !ex.and_then(|v| v.get("use")).map(|u| text_of(u, "peer")).unwrap_or_default().is_empty();
+    if live {
+        iced::time::every(std::time::Duration::from_secs(5)).map(|_| Msg::ExTick)
     } else {
         Subscription::none()
     }

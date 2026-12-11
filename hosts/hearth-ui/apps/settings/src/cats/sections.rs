@@ -409,7 +409,7 @@ const SECS: &[Sec] = &[
         cards: &[
             ("Play this PC from elsewhere", &[
                 r("remote", "Remote play", "Your devices play this PC's games", V::S("remote_on", "remote_play")),
-                r("remote", "Who can connect", "Your Tailscale devices only, or your home network too", V::K("remote_reach")),
+                r("remote", "Who can connect", "Your devices only, or your home network too", V::K("remote_reach")),
                 r("remote", "Turn the screen off while I play", "The TV here goes dark while you play from another room", V::S("remote_screen", "remote_screen_off")),
             ]),
             ("Use this PC's desktop", &[
@@ -809,7 +809,7 @@ fn top<'a>(p: &Pal, st: &'a State, sec: &str) -> Option<Element<'a, Msg>> {
             let line = [g("help_problems"), g("help_sent")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
             sec_banner(p, sec_dot(if ok { p.good } else { p.warn }), or(g("help_title"), "Checking…"), line, vec![b(0, "Send logs", true)])
         }
-        "link" => sec_banner(p, sec_dot(p.good), format!("{} paired", or(g("link_count"), "No devices")), "Encrypted over your home network and Tailscale · nothing opened to the internet".into(), vec![b(0, "Pair a device", true)]),
+        "link" => sec_banner(p, sec_dot(p.good), format!("{} paired", or(g("link_count"), "No devices")), "Encrypted, at home and away · nothing opened to the internet".into(), vec![b(0, "Pair a device", true)]),
         "pers" => {
             let sw = container(Space::new()).width(Length::Fixed(42.0)).height(Length::Fixed(42.0)).style(hearth_ui::ui::boxed(p.accent, 10.0, None));
             sec_banner(p, sw.into(), or(g("look"), "Hearth"), format!("Your desktop: {}{}", or(g("layout"), "Mantel"), if g("wallpaper").is_empty() { String::new() } else { format!(" · wallpaper: {}", g("wallpaper")) }), vec![b(0, "My looks", false), b(1, "Change the look", true)])

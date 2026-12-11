@@ -1785,6 +1785,176 @@ def hearth_net(a, b, c):
     notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; %s answered with B\'s address by both; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged, host_b))
 
 
+NET_EXIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'system', 'hearth-net-exit')
+EXIT_HELPER = '/tmp/hl-exit/hearth-net-exit'
+
+
+def exit_helper_in_place():
+    """Root's copy of hearth-net-exit, as Settings puts it in place (root's, 755, in a root folder): Hearth Link only
+    runs it when it's exactly its own text (exit.rs helper_run). Here Hearth Link runs as root, so it runs it itself."""
+    os.makedirs(os.path.dirname(EXIT_HELPER), exist_ok=True)
+    os.chmod(os.path.dirname(EXIT_HELPER), 0o755)
+    shutil.copy(NET_EXIT, EXIT_HELPER)
+    os.chmod(EXIT_HELPER, 0o755)
+
+
+def exit_rules(ns):
+    return [l for l in sh('ip -n %s -4 rule show' % ns).splitlines() if l.split(':')[0].strip().isdigit() and 7700 <= int(l.split(':')[0]) < 7800]
+
+
+def hearth_exit(a, b):
+    """Use my home internet (exit.rs): B (the PC at home) lets A (yours, away) use its internet. "The internet" is a
+    namespace only B can reach (hfX, 198.51.100.2: a web server that says who it saw, and a DNS server). A can't reach
+    it at all until it uses B's internet; then it can, as B (masquerade), and names are asked through B; leftovers
+    after A is killed are cleaned at its next start; B killed: A's own routes come back by themselves within the
+    fail-safe and A says why; B back: A goes back to it by itself; off: everything as it was."""
+    sh('ip netns del hfX', check=False)
+    sh('ip netns add hfX && ip -n hfX link set lo up')
+    sh('ip link add hxB type veth peer name hxX')
+    sh('ip link set hxB netns hfB && ip link set hxX netns hfX')
+    sh('ip -n hfB addr add 198.51.100.1/24 dev hxB && ip -n hfB link set hxB up')
+    sh('ip -n hfX addr add 198.51.100.2/24 dev hxX && ip -n hfX link set hxX up')
+    web = ("import socket\n"
+           "s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+           "s.bind(('198.51.100.2', 5078)); s.listen(8)\n"
+           "while True:\n"
+           "    c, who = s.accept()\n"
+           "    n = 0\n"
+           "    c.settimeout(20)\n"
+           "    try:\n"
+           "        while True:\n"
+           "            x = c.recv(65536)\n"
+           "            if not x:\n"
+           "                break\n"
+           "            n += len(x)\n"
+           "        c.sendall(('%d from %s' % (n, who[0])).encode())\n"
+           "    except Exception:\n"
+           "        pass\n"
+           "    c.close()\n")
+    dns = ("import socket\n"
+           "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(('198.51.100.2', 53))\n"
+           "while True:\n"
+           "    q, who = s.recvfrom(600)\n"
+           "    end = 12\n"
+           "    while q[end]: end += q[end] + 1\n"
+           "    end += 5\n"
+           "    s.sendto(q[:2] + b'\\x81\\x80\\x00\\x01\\x00\\x01\\x00\\x00\\x00\\x00' + q[12:end] + b'\\xc0\\x0c\\x00\\x01\\x00\\x01\\x00\\x00\\x00\\x1e\\x00\\x04' + socket.inet_aton('198.51.100.2'), who)\n")
+    srv = [subprocess.Popen(['ip', 'netns', 'exec', 'hfX', sys.executable, '-c', code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for code in (web, dns)]
+    probe = ("import socket, sys\n"
+             "try:\n"
+             "    s = socket.create_connection(('198.51.100.2', 5078), timeout=6)\n"
+             "    s.sendall(b'x' * 100000); s.shutdown(socket.SHUT_WR)\n"
+             "    print(s.recv(100).decode())\n"
+             "except Exception as e:\n"
+             "    print('no: %r' % e)\n")
+    try:
+        for d, ns in ((a, 'hfA'), (b, 'hfB')):
+            subprocess.run(['ip', 'netns', 'exec', ns, 'bash', NET_SETUP, 'up', '0', d.call('net.status')['address']], capture_output=True, text=True, check=True)
+            if not d.call('net.set', {'on': True}).get('running'):
+                fail('the network on %s for Use my home internet: %s' % (d.name, d.call('net.status')))
+        addr_a, addr_b = a.call('net.status')['address'], b.call('net.status')['address']
+        before = ns_py('hfA', probe).stdout.strip()
+        if not before.startswith('no:'):
+            fail('A reached "the internet" before using B\'s: %r' % before)
+        st = a.call('net.exit.status')
+        if st['offer']['on'] or st['use']['peer'] or st['use']['state'] != 'off' or st.get('setup') != 'ready':
+            fail('Use my home internet should be off (and set up) at first: %s' % st)
+        # B doesn't share yet: A says so in words, and nothing moves.
+        r = a.call('net.exit.use', {'peer': b.id}, ok=False)
+        if "isn't sharing its internet" not in json.dumps(r) or exit_rules('hfA'):
+            fail('using B before it shares: %s / %s' % (r, exit_rules('hfA')))
+        # A friend's or an unknown device can't carry it.
+        r = a.call('net.exit.use', {'peer': 'ab' * 32}, ok=False)
+        if 'own devices' not in json.dumps(r):
+            fail('using a device that isn\'t yours: %s' % r)
+        # What B's forwarding was before it ever shared (a new network namespace may start with it on, as the build
+        # machine's own): turning it off puts that back, whatever it was.
+        fwd_before = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
+        sb = b.call('net.exit.offer', {'on': True})
+        fwd = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
+        nft = subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True, text=True)
+        if not sb['offer']['running'] or fwd != '1' or nft.returncode != 0 or 'masquerade' not in nft.stdout:
+            fail('B sharing its internet: %s; ip_forward %s; %s' % (sb, fwd, nft.stderr[-300:]))
+        found = a.call('net.exit.find')
+        if not any(d['id'] == b.id and d['offering'] is True for d in found['devices']):
+            fail('A finding the PCs that share their internet: %s' % found)
+        t0 = time.time()
+        sa = a.call('net.exit.use', {'peer': b.id})
+        if sa['use']['state'] != 'on' or not sa['use']['routes'] or not any(l.startswith('7750:') for l in exit_rules('hfA')):
+            fail('A using B\'s internet: %s; rules %s' % (sa, exit_rules('hfA')))
+        got = ns_py('hfA', probe).stdout.strip()
+        if got != '100000 from 198.51.100.1':
+            fail('A to "the internet" through B: %r (should be 100000 from 198.51.100.1, B\'s own address); A: %s' % (got, a.call('net.exit.status')))
+        took = time.time() - t0
+        # Names: asked of B, which passes them to its own DNS; .hearth names still answered.
+        ask = ("import socket, sys\n"
+               "name, server = sys.argv[1], sys.argv[2]\n"
+               "q = b'\\x12\\x34\\x01\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00' + b''.join(bytes([len(l)]) + l.encode() for l in name.split('.')) + b'\\x00\\x00\\x01\\x00\\x01'\n"
+               "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(5)\n"
+               "out = 'no answer'\n"
+               "for i in range(4):\n"
+               "    try:\n"
+               "        s.sendto(q, (server, 5354)); r = s.recv(600)\n"
+               "        out = socket.inet_ntoa(r[-4:]) if r[7] == 1 else 'rcode %d' % (r[3] & 15)\n"
+               "        break\n"
+               "    except Exception as e:\n"
+               "        out = repr(e)\n"
+               "print(out)\n")
+        got = ns_py('hfA', ask, 'shop.example', addr_b).stdout.strip()
+        if got != '198.51.100.2':
+            fail('a name asked through B: %r' % got)
+        host_b = b.call('net.status')['host']
+        if ns_py('hfA', ask, host_b, addr_b).stdout.strip() != addr_b:
+            fail('a .hearth name asked of B while A uses its internet')
+        if not any(c['id'] == a.id for c in b.call('net.exit.status')['offer']['clients']):
+            fail('B should say A uses its internet: %s' % b.call('net.exit.status'))
+        notice('use my home internet', 'A reached "the internet" only through B: 100,000 bytes over TCP in %.1f s (picking B included), seen as B\'s own address; names asked through B; B lists A as using it' % took)
+        # Killed with its routes in place: the rules are still there (the kernel's), and the next start takes them
+        # away before anything else, then goes back to B by itself (the choice is kept).
+        a.kill()
+        if not exit_rules('hfA'):
+            fail('the test needs A\'s routes still there after it was killed')
+        a.start()
+        wait_for('A\'s next start to clean what was left', lambda: 'were left from before' in tail(os.path.join(ROOT, 'A.log'), 20000), 30)
+        wait_for('A to go back to B\'s internet by itself', lambda: a.call('net.exit.status')['use']['state'] == 'on' and ns_py('hfA', probe).stdout.strip().startswith('100000'), 60)
+        # B stops answering (killed): A's own routes come back by themselves within the fail-safe, and it says why.
+        b.kill()
+        t0 = time.time()
+        st = wait_for('A\'s own routes back after B stopped answering', lambda: (lambda s: s if s['use']['state'] == 'fallback' and not exit_rules('hfA') else None)(a.call('net.exit.status')), 60)
+        back = time.time() - t0
+        if 'stopped answering' not in st['use']['reason'] or st['use']['peer'] != b.id:
+            fail('A after B stopped answering: %s' % st)
+        if not ns_py('hfA', probe).stdout.strip().startswith('no:'):
+            fail('A still sent its internet somewhere after B went away')
+        # B back: it shares again by itself (its switch is on), and A goes back to it by itself.
+        b.start()
+        wait_for('B to share its internet again after its restart', lambda: b.call('net.exit.status')['offer']['running'], 60)
+        wait_for('A to go back to B by itself', lambda: a.call('net.exit.status')['use']['state'] == 'on', 60)
+        # Off: everything as it was, on both.
+        st = a.call('net.exit.use', {'peer': None})
+        if st['use']['state'] != 'off' or exit_rules('hfA') or not ns_py('hfA', probe).stdout.strip().startswith('no:'):
+            fail('A turning it off: %s; rules %s' % (st, exit_rules('hfA')))
+        before_off = b.call('net.exit.status')
+        off = b.call('net.exit.offer', {'on': False})
+        fwd = sh('ip netns exec hfB cat /proc/sys/net/ipv4/ip_forward').strip()
+        table = subprocess.run(['ip', 'netns', 'exec', 'hfB', 'nft', 'list', 'table', 'inet', 'hearth_exit'], capture_output=True).returncode == 0
+        if fwd != fwd_before or table:
+            mark = os.path.join(ROOT, 'B', 'exit-run', 'exit-offer.json')
+            helper = subprocess.run(['ip', 'netns', 'exec', 'hfB', sys.executable, EXIT_HELPER, 'status'], capture_output=True, text=True,
+                                    env=dict(os.environ, HEARTH_NET_EXIT_STATE=os.path.join(ROOT, 'B', 'exit-run')))
+            fail('B turning it off: ip_forward %s (it was %s before B shared), its table %s; before %s; off said %s; mark %s; helper status %s %s; B log: %s'
+                 % (fwd, fwd_before, 'still there' if table else 'gone', before_off.get('offer'), off.get('offer'), open(mark).read() if os.path.exists(mark) else 'none',
+                    helper.stdout.strip()[-300:], helper.stderr.strip()[-300:], tail(os.path.join(ROOT, 'B.log'), 1500)))
+        notice('use my home internet: fail-safe', 'A killed with its routes in place: its next start cleaned them, then went back to B by itself; B killed: A\'s own routes came back by themselves in %.1f s ("%s"); B back: A went back to it by itself; off on both: no rules left, ip_forward back to what it was (%s), B\'s table gone' % (back, st.get('use', {}).get('reason', '') or 'B stopped answering', fwd_before))
+    finally:
+        for p in srv:
+            p.kill()
+        for ns in ('hfA', 'hfB'):
+            subprocess.run(['ip', 'netns', 'exec', ns, 'python3', EXIT_HELPER, 'use', 'off'], capture_output=True)
+            subprocess.run(['ip', 'netns', 'exec', ns, 'python3', EXIT_HELPER, 'offer', 'off'], capture_output=True)
+        sh('ip netns del hfX', check=False)
+
+
 def moon_family(a, b, c):
     """C is a friend's PC that lets A connect: off until C turns it on; A added with a code; asked every time."""
     sun = fake_sunshine('hfC', 'C')
@@ -1918,7 +2088,11 @@ def family():
            'FAKE_HOST_PIN': os.path.join(ROOT, 'C', 'home', 'pin-got.json')}
     env.update(moon_env())
     # C is a Hearth TV (Hearth TV runs Hearth Link with kind tv): Send to TV is tried on it (send_to_tv()).
-    a, b, c = Dev('A', 'hfA', dict(env, HEARTH_LINK_KIND='desktop')), Dev('B', 'hfB', dict(env, HEARTH_LINK_KIND='handheld')), Dev('C', 'hfC', dict(env, HEARTH_LINK_KIND='tv', HEARTH_LINK_EDITION='Hearth TV'))
+    # Use my home internet (exit.rs): each device runs root's helper itself (they run as root here), each with its own
+    # mark; B passes names on to "the internet"'s DNS (hearth_exit()).
+    exit_helper_in_place()
+    ex = lambda n: {'HEARTH_NET_EXIT_HELPER': EXIT_HELPER, 'HEARTH_NET_EXIT_STATE': os.path.join(ROOT, n, 'exit-run')}
+    a, b, c = Dev('A', 'hfA', dict(env, HEARTH_LINK_KIND='desktop', **ex('A'))), Dev('B', 'hfB', dict(env, HEARTH_LINK_KIND='handheld', HEARTH_NET_EXIT_UPSTREAM='198.51.100.2:53', **ex('B'))), Dev('C', 'hfC', dict(env, HEARTH_LINK_KIND='tv', HEARTH_LINK_EDITION='Hearth TV', **ex('C')))
     for d in (a, b, c):
         d.start()
     wait_for('the three to hear each other', lambda: all(any(n['id'] == o.id for n in d.status()['nearby']) for d in (a, b, c) for o in (a, b, c) if o is not d), 40)
@@ -1970,6 +2144,7 @@ def family():
     moon_family(a, b, c)
     moon_own(a, b)
     hearth_net(a, b, c)
+    hearth_exit(a, b)
     for d in (a, b, c):
         d.kill(signal.SIGTERM)
     pk.terminate()
@@ -1996,5 +2171,5 @@ if __name__ == '__main__':
             import traceback
             fail('%s: %s\n%s' % (type(e).__name__, e, traceback.format_exc()[-1500:]))
     finally:
-        for p in ('hlA', 'hlB', 'hiA', 'natA', 'inet', 'natB', 'hiB', 'hfA', 'hfB', 'hfC', 'hfBr'):
+        for p in ('hlA', 'hlB', 'hiA', 'natA', 'inet', 'natB', 'hiB', 'hfA', 'hfB', 'hfC', 'hfBr', 'hfX'):
             subprocess.run('ip netns pids %s 2>/dev/null | xargs -r kill -9' % p, shell=True)
