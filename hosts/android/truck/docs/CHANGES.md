@@ -1,6 +1,6 @@
 # Changes
 
-## Next (its number the owner's)
+## 1.18.2
 
 Hearth Stream: your PCs on the truck's screen through Hearth Link (Laptop › Hearth Stream: pair with a code, Play or
 Wake), and PC Remote Play's My PCs › Your truck sends a PC here. Touch is the PC's mouse (tap, drag, hold to
