@@ -1670,6 +1670,17 @@ var ENTRIES = [
 "i": "speed"
 },
 {
+"t": "Update Hearth Link",
+"p": "hearth-network",
+"d": "Hearth Store › Updates › Hearth Link",
+"i": "update"
+},
+{
+"t": "Try again now",
+"p": "hearth-network",
+"i": "warn"
+},
+{
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
 "d": "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list",

@@ -51,6 +51,7 @@
 //! - apps.rs: Update all Hearth apps, here and on all your PCs (the Store's own Update all on each)
 //! - remote_settings.rs: another PC's settings from this one's Settings app (your devices; a family member's asks first)
 //! - net.rs: the Hearth network (a private address for each of your own devices, carried over Hearth Link; off until turned on)
+//! - exit.rs: "Use my home internet" on it (one of your PCs carries another device's internet; off until turned on)
 //! - ipc.rs: the UI's (and `hearth-link call`'s) way in: a Unix socket only this user can open
 
 pub mod ai;
@@ -58,6 +59,7 @@ pub mod apps;
 pub mod clipboard;
 pub mod remote_settings;
 pub mod net;
+pub mod exit;
 pub mod decky;
 pub mod discovery;
 pub mod family;

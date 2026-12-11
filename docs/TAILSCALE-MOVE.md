@@ -50,7 +50,7 @@ setting never changes by itself); new choices are saved as "mine".
 |---|---|---|
 | Receive files (Taildrop) | hearth-taildrop.service, SetHomeTailscale.qml, net_ts.rs | Hearth Link's file sending (xfer.rs), already there |
 | Wake from away | hearth-home-server (wakeFromAway) | Hearth Link's wake (apps.rs WAKE_TRIES: a PC on the home network wakes the one asleep) |
-| Exit node | hearth-home-server (exitNode) | **the owner, Dec 10: "Build our own"**: the Hearth network's own "use my home internet" (a PC of yours carries another device's internet) |
+| Exit node | hearth-home-server (exitNode) | **the owner, Dec 10: "Build our own"**: the Hearth network's own "use my home internet" (a PC of yours carries another device's internet): built, see "Exit node on the Hearth network" below |
 | HTTPS address (Bitwarden server app) | hearth-server-apps | **the owner, Dec 10: "Hearth makes the certificate"**: your own Hearth certificate authority, trusted by your devices, signs each PC's `<pc>.hearth` name |
 | Sign in, accounts | SetHomeTailscale.qml, hearth-home-server ts-signin, sections.rs "hs-tailscale" page | the page goes when the list is empty; Settings › Your devices › Hearth network is the one place |
 
@@ -59,6 +59,78 @@ hearth-core/src/logs.rs (Send logs lists Tailscale), hearth-tasks / hearth-resmo
 ServerDash.qml / ServerDetail.qml ("Tailscale and the web page"), passwords app (says "reached over Tailscale"),
 os/recovery/src/build.sh (masks tailscaled), CI: desktop-test.yml, base-peppermint.yml, remote-record.yml. Each
 follows its feature above; Send logs lists the Hearth network instead.
+
+## Exit node on the Hearth network ("Your home internet, anywhere")
+
+The owner, Dec 10, 2026, about Tailscale's exit node: "Build our own". Code: `hosts/hearth-link/src/exit.rs` (Hearth
+Link) and its root helper `hosts/hearth-link/system/hearth-net-exit`; Settings › Hearth network, section "Your home
+internet, anywhere" (Mantel's SetHearthNet.qml and the Rust Settings app's cats/hnet.rs).
+
+**What you see.** On a PC of yours (at home): "Let my devices use this PC's internet", off unless you turn it on.
+On another device of yours (away): each of your PCs that shares its internet is listed with "Use its internet"; once
+picked, "Your internet goes through chris-hearth.hearth" with Stop. Only your own devices (paired as Mine) can do
+either; family and friends never can (unless the owner says so later). A PC that shares doesn't use another's.
+
+**How the traffic goes.**
+- *The device using a PC* (root's helper, `use on`): a default route through `hearth0` in its own table (7710), picked
+  by a rule (7750) that comes after "the main table without its default route" (7740, `suppress_prefixlength 0`), so
+  this network, hearth0's own 10.77.0.0/16 and anything else close by keep going where they went; only what would have
+  gone to the internet goes into the tunnel. Kept on the real network (rules at 7700, `to <addr> lookup main`): every
+  real address Hearth Link reaches that PC by (its direct paths, its known addresses) and every relay's (this device's
+  home relay, that PC's, a custom one), or the tunnel would try to carry itself and collapse; Hearth Link brings that
+  list up to date every 15 seconds as its paths change (`use keep`, new ones added before old ones go). IPv6 to the
+  internet is *blocked* while it's on (an `unreachable` default in table 7710, same rules for IPv6), so nothing leaks
+  around the tunnel; apps fall back to IPv4. Names (DNS): systemd-resolved is pointed at that PC (`hearth0` gets the
+  PC's Hearth address, port 5354, domain `~.`), which answers .hearth names itself and passes every other name to its
+  own DNS; without systemd-resolved the page says names are still looked up on the network you're on. Hearth Link then
+  sends every packet from this device's Hearth address to outside 10.77 to that PC (`route_out`), and takes the
+  internet's answers back only from it.
+- *The PC carrying it* (root's helper, `offer on`): forwarding on (`net.ipv4.ip_forward`, what it was before is kept
+  and put back when it's off) and its own nftables table `inet hearth_exit`: hearth0's traffic from 10.77.0.0/16 out of
+  any other device with masquerade, only established/related answers back in, never from one of your devices to
+  another through here, never a new connection from outside into hearth0, TCP's packet size fitted to the route
+  (hearth0 carries 1,100 bytes). A firewall that drops passing traffic gets two accept rules (iptables FORWARD, marked
+  `hearth-exit`) or hearth0 in firewalld's trusted zone (runtime only), each taken away again. Hearth Link only takes a
+  packet for outside 10.77 from one of your own devices, from that device's own address (`may_come_in`).
+
+**Root, once.** Like hearth-net-setup: root's helper `/var/lib/hearth/net/hearth-net-exit` and the polkit rule
+`49-hearth-net-exit.rules` (only that file, only from a local active session, only for administrators) are put in
+place with the admin password the first time either half is turned on (`net.exit.setup.script`), outside the image
+so updates keep them. Hearth Link carries the helper's text, so the whole thing ships as a **Hearth Link Store update**
+(and the two Settings apps' Store updates), no Hearth OS release (red flag 14). Taking the Hearth network off a PC
+takes this off too (its routes back first).
+
+**Fails safe (red flag 2).**
+- The device using a PC asks it every 5 seconds whether it still shares (`net.exit.hello`, over Hearth Link's own
+  connection, which stays on the real network). No answer for 20 seconds, "no", or the Hearth network stopping here:
+  this device's own routes are put back by itself at once and the page says why ("Your internet went back to normal
+  by itself: chris-hearth stopped answering"). The choice stays the person's (red flag 9: a setting never changes by
+  itself): it goes back to that PC by itself when it answers again, and Stop always turns it off.
+- Turning it off always puts the routes back (and is remembered even when putting them back failed, which it says).
+- Nothing of it is written to disk: routes, rules, the nftables table and ip_forward are the kernel's and are gone
+  after a restart, so a restart never leaves routes pointing into a dead tunnel. Hearth Link only sets them again
+  once the PC has answered that it shares.
+- At every start Hearth Link first takes away any rule of its range (7700-7799) an earlier run left (killed, crashed)
+  and this PC's own offer, before anything else; stopping Hearth Link, turning the Hearth network off or taking it off
+  puts everything back first.
+- A step that fails while moving the routes takes away whatever it had put in place: the internet is never left
+  half moved.
+
+**Calls.** `net.exit.status` (both halves now: setup, offer {on, running, error, clients}, use {peer, name, host,
+state off/waiting/on/fallback, reason, routes (looked up now), dns, failsafeSeconds}), `net.exit.find` (your devices,
+each asked whether it shares), `net.exit.offer {on}`, `net.exit.use {peer | null}`, `net.exit.setup.script`. Between
+your devices: `net.exit.hello {using?}` → `{offering}`. Mantel: `hearth-link-settings exit-status | exit-find |
+exit-offer on|off | exit-use ID|off`.
+
+**Tests.** Rust (exit.rs): what goes where, the keep list, relays' hosts, the fail-safe's decisions, leftovers, DNS
+passing, the helper installed and removed. Python (test_hearth_net_exit.py): the helper against a pretend system (ip,
+nft, iptables, firewalld, resolved, /proc faked): the rules and their order, cleanup, a failed step leaving nothing,
+forwarding put back. e2e (hearth-link.yml, "Three devices"): two real Hearth Links in namespaces, "the internet" only
+the PC can reach: unreachable until used, reached as the PC, names through it, leftovers cleaned at the next start,
+the PC killed (routes back within the fail-safe), the PC back (it goes back by itself), off on both.
+
+**Still to do.** Tried on the owner's devices (needs testing on a device), then Tailscale's own exit node switch
+(SetHomeTailscale.qml, settings cats/net_ts.rs, hearth-home-server exitNode) goes with the rest of Tailscale's pages.
 
 ## Order (the owner's: PC Remote Play first, then the AI servers connecting by themselves)
 

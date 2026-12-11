@@ -1,0 +1,461 @@
+#!/usr/bin/python3
+"""hearth-net-exit: the root half of "Use my home internet" on the Hearth network (hosts/hearth-link/src/exit.rs;
+docs/TAILSCALE-MOVE.md, "Exit node on the Hearth network"). Installed once with the admin password, next to
+hearth-net-setup in /var/lib/hearth/net (outside the Hearth OS image, so updates keep it); a polkit rule lets the
+person signed in at the PC run exactly this file without being asked again. Nothing here stays running, nothing is
+written that survives a restart (routes, rules, nftables tables and ip_forward are all gone after one), and nothing
+that the PC needs to start is touched.
+
+  hearth-net-exit offer on            this PC carries your other devices' internet: forwarding on, and an nftables
+                                      table (inet hearth_exit) that passes hearth0's traffic out of this PC's own
+                                      internet (masquerade) and only the answers back in
+  hearth-net-exit offer off           all of that taken away again; ip_forward back to what it was
+  hearth-net-exit use on EXIT ME [KEEP...]
+                                      this device sends its internet to EXIT (that PC's 10.77 address) through hearth0:
+                                      a default route in table 7710, picked by a rule after "every route but the
+                                      default" of the main table (so this network, hearth0's own 10.77 and anything
+                                      else close by stay as they are); KEEP (the relay's and the other PC's real
+                                      addresses) stay on the real network, or the tunnel would carry itself; IPv6
+                                      to the internet is blocked while it's on (no leak around the tunnel); names
+                                      (DNS) are asked of EXIT
+  hearth-net-exit use keep EXIT ME [KEEP...]
+                                      the KEEP list brought up to date (new ones added before old ones go)
+  hearth-net-exit use off [ME]        every rule and route of it taken away (also anything left from before); names
+                                      back to what the Hearth network alone does (.hearth names only)
+  hearth-net-exit status              JSON: what's in place now
+
+Output: one JSON line. Failures: "hearth-net-exit: why" on stderr, exit 1 (2 when the request itself is wrong).
+A failed "use on" takes away whatever it had put in place, so the device's internet is never left half moved.
+"""
+import ipaddress
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+DEV = 'hearth0'
+RANGE = ipaddress.ip_network('10.77.0.0/16')
+TABLE = '7710'
+# Rule priorities: the real network for KEEP, then the main table without its default route, then table 7710.
+# Everything of ours is 7700-7799 (Tailscale's are 5210-5270; the main table's own rule is 32766).
+PRIO_KEEP, PRIO_MAIN, PRIO_EXIT = 7700, 7740, 7750
+PRIOS = range(7700, 7800)
+NAMES_PORT = 5354
+NFT_TABLE = 'hearth_exit'
+COMMENT = 'hearth-exit'
+STATE_DIR = os.environ.get('HEARTH_NET_EXIT_STATE', '/run/hearth-net')
+PROC = os.environ.get('HEARTH_NET_EXIT_PROC', '/proc')
+SYS_NET = os.environ.get('HEARTH_NET_EXIT_SYS', '/sys/class/net')
+MAX_KEEP = 32
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+def run(argv, input=None):
+    """One program (an argument list, never a shell): (code, out, err). Tests replace this."""
+    try:
+        r = subprocess.run(argv, input=input, capture_output=True, text=True, timeout=20)
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, '', str(e)
+
+
+def must(argv, what, input=None):
+    code, out, err = run(argv, input)
+    if code != 0:
+        said = [l.strip() for l in (err or out or '').splitlines() if l.strip()]
+        raise Fail('%s (%s)' % (what, said[-1] if said else 'it stopped'))
+    return out
+
+
+def have(prog):
+    """The program is on this PC (tests replace this)."""
+    return shutil.which(prog) is not None
+
+
+# ------------------------------------------------------------------ checks
+
+def hearth_addr(text):
+    """A device's own Hearth address (10.77.x.y, y never 0 or 255), or Fail."""
+    try:
+        a = ipaddress.IPv4Address(text)
+    except ValueError:
+        raise Fail("that isn't one of Hearth's own addresses (10.77.x.y)", 2)
+    if a not in RANGE or a.packed[3] in (0, 255):
+        raise Fail("that isn't one of Hearth's own addresses (10.77.x.y)", 2)
+    return str(a)
+
+
+def keep_addrs(words):
+    """The real addresses that stay on the real network: plain IPv4/IPv6 addresses, never Hearth's own, loopback,
+    multicast or "everything"; at most 32."""
+    out = []
+    for w in words:
+        try:
+            a = ipaddress.ip_address(w)
+        except ValueError:
+            raise Fail('%r is not an address' % w[:60], 2)
+        if a.is_unspecified or a.is_loopback or a.is_multicast or (a.version == 4 and a in RANGE):
+            raise Fail('%s can\'t be kept on the real network' % a, 2)
+        if str(a) not in out:
+            out.append(str(a))
+    if len(out) > MAX_KEEP:
+        raise Fail('too many addresses to keep (%d, at most %d)' % (len(out), MAX_KEEP), 2)
+    return out
+
+
+def device_is_callers():
+    """hearth0 is there and, when asked through pkexec, the asking account's own."""
+    if not os.path.exists(os.path.join(SYS_NET, DEV)):
+        raise Fail("the Hearth network's device (%s) isn't there: turn the Hearth network on first" % DEV)
+    uid = os.environ.get('PKEXEC_UID')
+    if uid is not None:
+        try:
+            with open(os.path.join(SYS_NET, DEV, 'owner')) as f:
+                owner = f.read().strip()
+        except OSError:
+            owner = ''
+        if owner != uid:
+            raise Fail("the Hearth network's device isn't yours", 2)
+
+
+def in_main_namespace():
+    """systemd-resolved names devices by number in the PC's own network namespace only (hearth-net-setup: a test
+    namespace once took the build machine's own card off its DNS)."""
+    try:
+        me, init = os.readlink(os.path.join(PROC, 'self/ns/net')), os.readlink(os.path.join(PROC, '1/ns/net'))
+    except OSError:
+        return False
+    return bool(me) and me == init
+
+
+def v6_on():
+    try:
+        with open(os.path.join(PROC, 'sys/net/ipv6/conf/all/disable_ipv6')) as f:
+            return f.read().strip() == '0'
+    except OSError:
+        return False
+
+
+# ------------------------------------------------------------------ using another PC's internet
+
+def rules(family):
+    """Our rules now: [(priority, dst or None)] from `ip -j rule`."""
+    code, out, _ = run(['ip', '-j', '-%s' % family, 'rule', 'list'])
+    if code != 0:
+        return []
+    try:
+        lst = json.loads(out or '[]')
+    except ValueError:
+        return []
+    got = []
+    for r in lst:
+        p = r.get('priority')
+        if isinstance(p, int) and p in PRIOS:
+            dst = r.get('dst')
+            if dst and r.get('dstlen') is not None:
+                dst = '%s/%s' % (dst, r['dstlen'])
+            got.append((p, dst))
+    return got
+
+
+def full(addr):
+    a = ipaddress.ip_address(addr)
+    return '%s/%d' % (a, 32 if a.version == 4 else 128)
+
+
+def clear_routes():
+    """Every rule of ours (7700-7799) and table 7710, both kinds of address: also what an older run left."""
+    for fam in ('4', '6'):
+        for _ in range(MAX_KEEP + 20):
+            left = rules(fam)
+            if not left:
+                break
+            p = left[0][0]
+            if run(['ip', '-%s' % fam, 'rule', 'del', 'priority', str(p)])[0] != 0:
+                break
+        run(['ip', '-%s' % fam, 'route', 'flush', 'table', TABLE])
+
+
+def names_through(exit_addr, me):
+    """Names asked of the other PC (it answers .hearth names too, and passes the rest to its own DNS)."""
+    if not (have('resolvectl') and in_main_namespace()):
+        return False
+    ok = run(['timeout', '10', 'resolvectl', 'dns', DEV, '%s:%d' % (exit_addr, NAMES_PORT)])[0] == 0
+    ok = ok and run(['timeout', '10', 'resolvectl', 'domain', DEV, '~.', '~hearth'])[0] == 0
+    ok = ok and run(['timeout', '10', 'resolvectl', 'default-route', DEV, 'yes'])[0] == 0
+    return ok
+
+
+def names_back(me):
+    """What hearth-net-setup set: this device's own Hearth address, for .hearth names only."""
+    if not (me and have('resolvectl') and in_main_namespace()):
+        return
+    run(['timeout', '10', 'resolvectl', 'dns', DEV, '%s:%d' % (me, NAMES_PORT)])
+    run(['timeout', '10', 'resolvectl', 'domain', DEV, '~hearth'])
+    run(['timeout', '10', 'resolvectl', 'default-route', DEV, 'no'])
+
+
+def my_addr():
+    """hearth0's own address, looked up (for use off without one given)."""
+    code, out, _ = run(['ip', '-j', '-4', 'addr', 'show', 'dev', DEV])
+    try:
+        for i in json.loads(out or '[]') if code == 0 else []:
+            for a in i.get('addr_info', []):
+                if a.get('family') == 'inet' and ipaddress.ip_address(a.get('local', '')) in RANGE:
+                    return a['local']
+    except ValueError:
+        pass
+    return ''
+
+
+def plan_use(exit_addr, me, keep, v6):
+    """Every command "use on" runs, in order (the last pair is what moves the traffic)."""
+    cmds = []
+    for k in keep:
+        fam = '6' if ':' in k else '4'
+        if fam == '6' and not v6:
+            continue
+        cmds.append(['ip', '-' + fam, 'rule', 'add', 'to', full(k), 'lookup', 'main', 'priority', str(PRIO_KEEP)])
+    cmds.append(['ip', '-4', 'route', 'replace', 'default', 'dev', DEV, 'table', TABLE, 'src', me])
+    if v6:
+        # IPv6 to the internet: nowhere while it's on, so nothing goes around the tunnel (apps fall back to IPv4).
+        cmds.append(['ip', '-6', 'route', 'replace', 'unreachable', 'default', 'table', TABLE])
+    for fam in (('4', '6') if v6 else ('4',)):
+        cmds.append(['ip', '-' + fam, 'rule', 'add', 'lookup', 'main', 'suppress_prefixlength', '0', 'priority', str(PRIO_MAIN)])
+    for fam in (('4', '6') if v6 else ('4',)):
+        cmds.append(['ip', '-' + fam, 'rule', 'add', 'lookup', TABLE, 'priority', str(PRIO_EXIT)])
+    return cmds
+
+
+def use_on(exit_addr, me, keep):
+    exit_addr, me = hearth_addr(exit_addr), hearth_addr(me)
+    if exit_addr == me:
+        raise Fail("a device can't use its own internet through itself", 2)
+    keep = keep_addrs(keep)
+    device_is_callers()
+    clear_routes()
+    v6 = v6_on()
+    try:
+        for c in plan_use(exit_addr, me, keep, v6):
+            must(c, "this device's internet couldn't be moved")
+    except Fail:
+        clear_routes()
+        raise
+    dns = names_through(exit_addr, me)
+    return {'use': True, 'exit': exit_addr, 'keep': keep, 'ipv6': 'blocked' if v6 else 'off', 'dns': dns}
+
+
+def use_keep(exit_addr, me, keep):
+    hearth_addr(exit_addr)
+    hearth_addr(me)
+    keep = keep_addrs(keep)
+    v6 = v6_on()
+    want = {full(k) for k in keep if ':' not in k or v6}
+    now = {}
+    for fam in ('4', '6'):
+        for p, dst in rules(fam):
+            if p == PRIO_KEEP and dst:
+                now[dst] = fam
+    if not any(p == PRIO_EXIT for p, _ in rules('4')):
+        raise Fail("this device isn't using another PC's internet right now")
+    # New ones first: the tunnel's own path is never without its way out.
+    for k in sorted(want - set(now)):
+        must(['ip', '-6' if ':' in k else '-4', 'rule', 'add', 'to', k, 'lookup', 'main', 'priority', str(PRIO_KEEP)], "an address couldn't be kept on the real network")
+    for k in sorted(set(now) - want):
+        run(['ip', '-' + now[k], 'rule', 'del', 'to', k, 'lookup', 'main', 'priority', str(PRIO_KEEP)])
+    return {'use': True, 'keep': sorted(want)}
+
+
+def use_off(me=''):
+    clear_routes()
+    me = hearth_addr(me) if me else my_addr()
+    names_back(me)
+    left = rules('4') + rules('6')
+    if left:
+        raise Fail("some of its routes couldn't be taken away (%d left)" % len(left))
+    return {'use': False}
+
+
+# ------------------------------------------------------------------ carrying your devices' internet
+
+MARK = lambda: os.path.join(STATE_DIR, 'exit-offer.json')
+
+
+def nft_ruleset():
+    """Passing hearth0's traffic out of this PC's own internet, and only the answers back: never from one of your
+    devices to another through here (Hearth Link doesn't pass those on either), never a new connection from outside
+    into your devices. TCP's packet size fitted to the route (hearth0 carries 1,100 bytes)."""
+    return (
+        'table inet %(t)s {}\n'
+        'delete table inet %(t)s\n'
+        'table inet %(t)s {\n'
+        '  chain forward {\n'
+        '    type filter hook forward priority -5; policy accept;\n'
+        '    iifname "%(d)s" oifname "%(d)s" drop\n'
+        '    iifname "%(d)s" tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu\n'
+        '    oifname "%(d)s" tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu\n'
+        '    iifname "%(d)s" ip saddr 10.77.0.0/16 accept\n'
+        '    oifname "%(d)s" ct state established,related accept\n'
+        '    iifname "%(d)s" drop\n'
+        '    oifname "%(d)s" drop\n'
+        '  }\n'
+        '  chain postrouting {\n'
+        '    type nat hook postrouting priority 100; policy accept;\n'
+        '    ip saddr 10.77.0.0/16 oifname != "%(d)s" masquerade\n'
+        '  }\n'
+        '}\n') % {'t': NFT_TABLE, 'd': DEV}
+
+
+IPT_RULES = [['-i', DEV, '!', '-o', DEV, '-s', '10.77.0.0/16'], ['-o', DEV, '-m', 'conntrack', '--ctstate', 'RELATED,ESTABLISHED']]
+
+
+def ipt_forward_drops():
+    """iptables' FORWARD chain drops by default here (Docker, ufw): our accept in nftables alone wouldn't get through."""
+    if not have('iptables'):
+        return False
+    code, out, _ = run(['iptables', '-S', 'FORWARD'])
+    return code == 0 and any(l.strip() in ('-P FORWARD DROP', '-P FORWARD REJECT') for l in out.splitlines())
+
+
+def ipt(op, spec):
+    return run(['iptables', op, 'FORWARD'] + (['1'] if op == '-I' else []) + spec + ['-m', 'comment', '--comment', COMMENT, '-j', 'ACCEPT'])
+
+
+def firewalld_running():
+    """firewalld runs and looks after this namespace's devices (it only ever looks after the PC's own)."""
+    return in_main_namespace() and have('firewall-cmd') and run(['firewall-cmd', '--state'])[0] == 0
+
+
+def read_proc(path):
+    try:
+        with open(os.path.join(PROC, path)) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def write_proc(path, value):
+    with open(os.path.join(PROC, path), 'w') as f:
+        f.write(value)
+
+
+def read_mark():
+    try:
+        with open(MARK()) as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_mark(v):
+    os.makedirs(STATE_DIR, mode=0o755, exist_ok=True)
+    tmp = MARK() + '.new'
+    with open(tmp, 'w') as f:
+        json.dump(v, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, MARK())
+
+
+def offer_on():
+    device_is_callers()
+    if not have('nft'):
+        raise Fail("this PC has no nftables (nft), which carrying your devices' internet needs: install the nftables package")
+    old = read_mark()
+    mark = {'forward': old.get('forward', read_proc('sys/net/ipv4/ip_forward') or '0'), 'iptables': bool(old.get('iptables')),
+            'firewalld': old.get('firewalld')}
+    try:
+        # Written first, so whatever happens next can be undone from it (offer off).
+        write_mark(mark)
+        must(['nft', '-f', '-'], "the rules that carry your devices' internet couldn't be added", input=nft_ruleset())
+        if old.get('iptables') or ipt_forward_drops():
+            mark['iptables'] = True
+            write_mark(mark)
+            for spec in IPT_RULES:
+                while ipt('-D', spec)[0] == 0:
+                    pass
+                if ipt('-I', spec)[0] != 0:
+                    raise Fail("this PC's firewall (iptables) wouldn't let your devices' internet through")
+        if firewalld_running():
+            code, out, _ = run(['firewall-cmd', '--get-zone-of-interface=' + DEV])
+            before = out.strip() if code == 0 else ''
+            if mark['firewalld'] is None:
+                mark['firewalld'] = before
+                write_mark(mark)
+            if before != 'trusted':
+                verb = '--change-interface=' if before else '--add-interface='
+                must(['firewall-cmd', '--zone=trusted', verb + DEV], "this PC's firewall (firewalld) wouldn't let your devices' internet through")
+        write_proc('sys/net/ipv4/ip_forward', '1')
+    except (Fail, OSError) as e:
+        offer_off()
+        raise e if isinstance(e, Fail) else Fail('forwarding couldn\'t be turned on (%s)' % e)
+    return {'offer': True, 'forwarding': read_proc('sys/net/ipv4/ip_forward') == '1', 'iptables': mark['iptables'], 'firewalld': mark['firewalld'] is not None}
+
+
+def offer_off():
+    mark = read_mark()
+    if have('nft'):
+        run(['nft', 'delete', 'table', 'inet', NFT_TABLE])
+    if mark.get('iptables') and have('iptables'):
+        for spec in IPT_RULES:
+            for _ in range(10):
+                if ipt('-D', spec)[0] != 0:
+                    break
+    if mark.get('firewalld') is not None and firewalld_running():
+        before = mark['firewalld']
+        if before and before != 'trusted':
+            run(['firewall-cmd', '--zone=' + before, '--change-interface=' + DEV])
+        elif not before:
+            run(['firewall-cmd', '--zone=trusted', '--remove-interface=' + DEV])
+    # Forwarding back to what it was before this PC first offered (left on when something else had it on).
+    if mark and mark.get('forward', '0') == '0':
+        try:
+            write_proc('sys/net/ipv4/ip_forward', '0')
+        except OSError:
+            pass
+    try:
+        os.remove(MARK())
+    except FileNotFoundError:
+        pass
+    return {'offer': False, 'forwarding': read_proc('sys/net/ipv4/ip_forward') == '1'}
+
+
+def status():
+    nft = have('nft') and run(['nft', 'list', 'table', 'inet', NFT_TABLE])[0] == 0
+    r4 = rules('4')
+    return {'offer': bool(read_mark()) and nft, 'forwarding': read_proc('sys/net/ipv4/ip_forward') == '1',
+            'use': any(p == PRIO_EXIT for p, _ in r4), 'rules': len(r4) + len(rules('6')), 'device': os.path.exists(os.path.join(SYS_NET, DEV))}
+
+
+def main(argv):
+    a = argv[1:]
+    try:
+        if a == ['offer', 'on']:
+            res = offer_on()
+        elif a == ['offer', 'off']:
+            res = offer_off()
+        elif len(a) >= 4 and a[:2] == ['use', 'on']:
+            res = use_on(a[2], a[3], a[4:])
+        elif len(a) >= 4 and a[:2] == ['use', 'keep']:
+            res = use_keep(a[2], a[3], a[4:])
+        elif a[:2] == ['use', 'off'] and len(a) <= 3:
+            res = use_off(a[2] if len(a) == 3 else '')
+        elif a == ['status']:
+            res = status()
+        else:
+            raise Fail('offer on|off | use on EXIT ME [KEEP...] | use keep EXIT ME [KEEP...] | use off [ME] | status', 2)
+    except Fail as e:
+        sys.stderr.write('hearth-net-exit: %s\n' % e)
+        return e.code
+    print(json.dumps(res))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

@@ -47,6 +47,10 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     are out): file sending, wake from away, shared folders, the phone, PC Remote Play and Remote desktop, AI sharing,
     Your devices in Settings, the server's services. First step: list every place the code asks Tailscale for
     something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it
+  - [x] Your home internet, anywhere (the owner, Dec 10: "Build our own" exit node): one of your PCs lets your own
+    devices use its internet, another of yours uses it while away; routes back by themselves when that PC stops
+    answering; Settings › Hearth network in both Settings apps (docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
+    network"). Ships as Hearth Link and Settings Store updates (needs testing on a device)
   - [ ] Every server service runs over the Hearth network and connects by itself (the owner, Dec 8: "all my server
     services are going to run and auto connect on the new hearth link as well correct"): Jellyfin, the AI engines,
     the game servers, backups, the ad blocker, Hearth Cloud and the rest are found by the server's `.hearth` name from

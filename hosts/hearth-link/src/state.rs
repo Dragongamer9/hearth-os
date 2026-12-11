@@ -113,6 +113,12 @@ pub struct Config {
     /// The Hearth network (net.rs): a private address for each of your own devices, carried over Hearth Link. Off
     /// until you turn it on.
     pub network: bool,
+    /// "Let my devices use this PC's internet" (exit.rs): off until you turn it on.
+    pub exit_offer: bool,
+    /// "Use <PC>'s internet" (exit.rs): the id of your own PC this device sends its internet through, "" for none.
+    /// Kept as you chose it: when that PC stops answering, this device's own routes come back by themselves and it
+    /// goes back to that PC when it answers again (the page says so); only you change it.
+    pub exit_use: String,
     /// config.json was there but couldn't be read (and had no good .bak): these are defaults, so saving writes only
     /// what the person changes and never defaults over their file (red flag 9; settings_file.rs keeps it aside).
     #[serde(skip)]
@@ -121,7 +127,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, unreadable: false }
+        Config { name: String::new(), relay: Relay::Default, relay_url: String::new(), always_accept: false, sync: true, compress: "auto".into(), streams: 16, clipboard: false, tailscale: true, kinds: Default::default(), remote_settings: true, network: false, exit_offer: false, exit_use: String::new(), unreadable: false }
     }
 }
 
