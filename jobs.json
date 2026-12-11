@@ -1,16 +1,16 @@
 {
  "jobs": [
   {
-   "id": "bars3",
+   "id": "air1",
    "do": "app",
    "timeout": 60,
-   "cmd": "getprop 2>&1 | grep -iE 'nav|bar|air|full|hide|zxw|ui_num|chwy|customer|qemu.hw|systemui' | head -80"
+   "cmd": "ls -l /product/app/AirProtocol.xml /product/app/CarType.xml /product/app/carType.xml; echo '--AirProtocol'; head -c 60000 /product/app/AirProtocol.xml"
   },
   {
-   "id": "bars4",
+   "id": "air2",
    "do": "app",
    "timeout": 60,
-   "cmd": "for d in /system/priv-app /system/app /product/priv-app /product/app /system_ext/priv-app /system_ext/app /vendor/app; do echo \"--$d\"; ls $d 2>&1 | grep -iE 'ui|launch|zxw|choice|nav|bar|car|air|home|event|setting' ; done"
+   "cmd": "grep -n -i -E 'chev|silverado|gm|buick|2500|sierra' /product/app/CarType.xml /product/app/carType.xml 2>&1 | head -80; getprop | grep -iE 'cartype|car_type|canbus|logo' | head -20"
   }
  ]
 }
