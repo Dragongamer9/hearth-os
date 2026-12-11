@@ -56,6 +56,12 @@ data class TruckSettings(
     val overlayBar: Boolean = true,
     /** Turns the stereo's own door pop-up off (its setting, put back when this is off; StereoDoorPopup). */
     val hideStereoDoorPopup: Boolean = true,
+    /** Internet (Settings › Internet): keep the cloud SIM's internet while Hearth Truck is on a no-internet Wi-Fi (the
+     *  OBD adapter's): that Wi-Fi is joined for Hearth Truck alone, and the SIM is watched (the owner, Dec 11: "we need
+     *  to figure out how to get the cloud sim and the wifi working at the same time"). */
+    val keepSimWithWifi: Boolean = true,
+    /** Start the cloud SIM again at once when a Wi-Fi with internet (home, a hotspot) drops, so music keeps playing. */
+    val simBackOnWifiDrop: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -67,6 +73,7 @@ data class TruckSettings(
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
         put("hideStereoDoorPopup", hideStereoDoorPopup)
+        put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop)
     }
 
     companion object {
@@ -91,6 +98,7 @@ data class TruckSettings(
                 hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
                 mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
                 hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
+                keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop),
             )
         }
     }

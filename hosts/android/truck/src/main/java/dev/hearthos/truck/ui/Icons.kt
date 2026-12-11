@@ -45,5 +45,8 @@ val ICONS: Map<String, List<String>> = mapOf(
     "turn" to listOf("M7 21V11a4 4 0 0 1 4-4h8", "M15 3l4 4-4 4"),
     "update" to listOf("M20 12a8 8 0 1 1-3-6.2", "M20 4v5h-5"),
     "vol" to listOf("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7", "M19 6a8.5 8.5 0 0 1 0 12"),
+    // drawn by hand for the Internet switches (Dec 11), in the mockups' line style
+    "wifi" to listOf("M2 9a15 15 0 0 1 20 0", "M5 12.5a10 10 0 0 1 14 0", "M8.5 16a5 5 0 0 1 7 0", "M11.2 19.5A0.8 0.8 0 1 1 12.8 19.5A0.8 0.8 0 1 1 11.2 19.5Z"),
+    "signal" to listOf("M4 20v-3M9 20v-7M14 20v-11M19 20V4"),
     "winfeet" to listOf("M7 7A2 2 0 1 1 11 7A2 2 0 1 1 7 7Z", "M9 10v5l-3 6M9 15h5l1 6", "M4 3c4-2 12-2 16 0", "M16 19h5"),
 )

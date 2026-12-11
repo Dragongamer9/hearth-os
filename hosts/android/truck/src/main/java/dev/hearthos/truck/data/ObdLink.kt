@@ -100,6 +100,12 @@ class ObdLink(private val scope: CoroutineScope) {
     @Volatile private var privateCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var privateNet: Network? = null
 
+    /** Hearth Truck's own (private) Wi-Fi to the adapter while it's joined; the Internet card tells it from the stereo's. */
+    val privateNetwork: Network? get() = privateNet
+    /** The adapter's Wi-Fi name while it's joined privately. */
+    @Volatile var privateName: String? = null
+        private set
+
     /**
      * Joins the adapter's Wi-Fi just for Hearth Truck (Android 10 and newer; Android asks once to allow it). A network
      * joined this way has no internet and isn't the stereo's Wi-Fi, so other apps (the cloud SIM's service) don't see
@@ -117,9 +123,9 @@ class ObdLink(private val scope: CoroutineScope) {
             .build()
         val got = java.util.concurrent.CountDownLatch(1)
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { privateNet = network; got.countDown() }
+            override fun onAvailable(network: Network) { privateNet = network; privateName = ssid; got.countDown() }
             override fun onUnavailable() { got.countDown() }
-            override fun onLost(network: Network) { if (privateNet == network) privateNet = null }
+            override fun onLost(network: Network) { if (privateNet == network) { privateNet = null; privateName = null } }
         }
         leavePrivate()
         privateCallback = cb
@@ -136,6 +142,7 @@ class ObdLink(private val scope: CoroutineScope) {
         val cb = privateCallback ?: return
         privateCallback = null
         privateNet = null
+        privateName = null
         runCatching { (appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(cb) }
     }
 
