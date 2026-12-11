@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 182,
+  "serial": 183,
   "apps": [
     {
       "id": "command-center",
@@ -302,14 +302,14 @@
       "open": "hearth-task-manager",
       "part": {
         "id": "hearth-task-manager",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-task-manager",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.3/hearth-task-manager-1.18.3.tar.gz",
-        "sha256": "22e17c1b132ea47a7b9f772386443d97698d903daf69b1b5cf50d715991b325d",
-        "size": 7648612,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-task-manager-1.18.4/hearth-task-manager-1.18.4.tar.gz",
+        "sha256": "1729dc9df2c299ba35791a783b727d8b8d226ad7b8ea64b9aabdcce9ffae9fd8",
+        "size": 7698901,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "The Hearth network shows as its own adapter with your devices"
         ]
       },
       "group": "apps"
