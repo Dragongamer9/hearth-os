@@ -1387,13 +1387,19 @@ switch_watch() {
     *) return 0 ;;
   esac
   (
-    t0=$(date +%s); i=0; up=0; asked=0
+    # The Store's session is only called working once the mode has stayed up for 20 s (bug hunt #100: a mode that
+    # appeared for a moment and crashed counted as working, and a broken session kept being used).
+    t0=$(date +%s); i=0; up=0; asked=0; okd=0; upat=-1
     while [ $i -lt 7200 ]; do
       if [ "$up" = 0 ] && pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then
-        up=1; log "$1 mode: running after $(( $(date +%s) - t0 ))s"; session_part_ok
+        up=1; upat=$i; log "$1 mode: running after $(( $(date +%s) - t0 ))s"
+      fi
+      if [ "$okd" = 0 ] && [ "$upat" -ge 0 ] && [ $((i - upat)) -ge 40 ]; then
+        okd=1
+        if pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then session_part_ok; else log "$1 mode: ended within 20 s of starting"; fi
       fi
       if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
-      [ "$up" = 1 ] && [ "$asked" = 1 ] && exit 0
+      [ "$up" = 1 ] && [ "$asked" = 1 ] && { [ "$okd" = 1 ] || [ "$upat" -lt 0 ]; } && exit 0
       [ "$up" = 0 ] && [ $i -ge 180 ] && { up=1; log "$1 mode: not running after 90s (only noted)"; }
       sleep 0.5; i=$((i+1))
     done
