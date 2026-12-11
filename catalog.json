@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 176,
+  "serial": 177,
   "apps": [
     {
       "id": "command-center",
@@ -1250,16 +1250,15 @@
       "about": "Install mods for your games, on and off, in order. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-mods",
-        "version": "1.18.8",
+        "version": "1.18.9",
         "os": "1.18",
         "path": "hearth-mods",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.8/hearth-mods-1.18.8.tar.gz",
-        "sha256": "26bc69442fcc38057d89ef440ff75b607844a0f667d0e9ba38eace2e16bf43b3",
-        "size": 13882099,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-mods-1.18.9/hearth-mods-1.18.9.tar.gz",
+        "sha256": "0c7b1ac9bb39d9dd7d85b820ac84153fd1a354a0aea95f1a1be4463f3acc0073",
+        "size": 13875382,
         "notes": [
-          "LoversLab mods download by themselves when you're signed in, like Nexus Premium",
-          "Setting up a modlist fetches DirectX from Microsoft's own server and keeps one shared copy, instead of an hour from a slow mirror",
-          "LoversLab's sign-in is checked live and says when it needs signing in again"
+          "Modlist setups set Wine's Direct3D to Vulkan, fixing Skyrim's crash before the menu (Repair adds it to a list set up before)",
+          "Health: 'off' only when a master really is off, and Fix it turns it on; a light plugin loading before its master is a plain note, not an error"
         ]
       }
     },
