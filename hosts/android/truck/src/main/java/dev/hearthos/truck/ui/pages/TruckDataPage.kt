@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.sp
 import dev.hearthos.truck.TruckApp
 import dev.hearthos.truck.data.CanBox
 import dev.hearthos.truck.data.CanBus
-import dev.hearthos.truck.data.Slcan
 import dev.hearthos.truck.data.LinkState
 import dev.hearthos.truck.data.TruckData
 import dev.hearthos.truck.data.TruckLog
@@ -43,11 +42,10 @@ import dev.hearthos.truck.ui.Pill
 import dev.hearthos.truck.ui.Words
 
 /**
- * Truck data (the owner, Dec 11: "the Truck app needs to read Everything thru the can bus", and "i want to be able not
- * to use the obd 2 port"): every reading live with where it came from. The stereo's CAN box comes first (no OBD port);
- * a USB CAN adapter on the wires behind the stereo is the no-OBD way to hear the whole bus; the OBD-II adapter is an
- * optional extra (OBD sniff = heard on the bus at the OBD port, OBD PID = asked by number). Raw messages and frames
- * for Find truck data.
+ * Truck data (the owner, Dec 11: "the Truck app needs to read Everything thru the can bus", "i want to be able not to
+ * use the obd 2 port", "I want everything to work and read through the stereo one"): every reading live with where
+ * it came from. The stereo's CAN box is the source (what it sends, and what it answers when asked); the OBD-II adapter
+ * is an optional extra. (The USB CAN reader, data/Slcan.kt, stays in the code but isn't offered here.)
  */
 @Composable
 fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
@@ -64,9 +62,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
     val box by CanBox.kinds.collectAsState()
     val boxHeard by CanBox.heard.collectAsState()
     val boxVersion by CanBox.version.collectAsState()
-    val usb by Slcan.status.collectAsState()
-    var usbDevices by remember { mutableStateOf(Slcan.devices(context)) }
-    var usbSpeed by remember { mutableStateOf(500_000) }
+    val ask by dev.hearthos.truck.data.BoxAsk.status.collectAsState()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(Modifier.fillMaxWidth()) {
@@ -81,10 +77,13 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
                 else "The box's own message stream hasn't come in yet: it comes when the truck is on, if the stereo shares it with other apps.",
                 l.soft, 12.sp,
             )
+            Pair2("Asking the box", "${ask.state}${if (ask.asked > 0) " · ${ask.asked} asked" else ""}")
+            if (ask.answered.isNotEmpty()) Pair2("It answers", ask.answered.sorted().joinToString(" ") { "%02X".format(it) })
+            if (ask.silent.isNotEmpty()) Pair2("No answer to", ask.silent.sorted().joinToString(" ") { "%02X".format(it) }, l.muted)
             box.values.sortedBy { it.kind }.forEach { k ->
                 Mono("%02X %-26s %s".format(k.kind, k.words.take(26), k.hex), 12.sp)
             }
-            Label("The box only carries what its maker decoded for GM: speed, rpm, turn signals, doors, hood and tailgate, steering angle, outside temperature, oil pressure, oil, transmission and coolant temperatures, climate, parking sensors and buttons. Fuel level, battery, odometer, tire pressures, gear and the rest aren't in it.", l.muted, 12.sp)
+            Label("The box sends what its maker decoded for GM: speed, rpm, turn signals, doors, hood and tailgate, steering angle, outside temperature, oil pressure, oil, transmission and coolant temperatures, climate, parking sensors and buttons. Hearth Truck also asks it (its data request only, one every 3 s) for the GM kinds it might have: fuel use, tire pressures, seatbelts; what it answers shows above.", l.muted, 12.sp)
             Cols {
                 Pill("Copy the box's messages", enabled = box.isNotEmpty(), modifier = Modifier.weight(1f)) {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Hearth Truck CAN box", CanBox.report()))
@@ -95,32 +94,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth()) {
-            Label("2 · A USB CAN adapter behind the stereo (no OBD port; not tested on the truck yet)")
-            Words(usb.state + if (usb.running) " · ${usb.frames} frames" else "", 15.sp, weight = FontWeight.Medium)
-            if (usb.device.isNotEmpty()) Pair2("Adapter", usb.device)
-            if (usb.errors > 0) Pair2("Errors", "${usb.errors} (a wrong speed, or the wires swapped)", l.warn)
-            Label("What it needs: a USB CAN adapter that speaks slcan (a CANable or CANable 2 with slcan firmware, about \$25–40) and a T-tap on the two CAN wires (CAN high and CAN low, a twisted pair) where the CAN box plugs into the truck's radio harness. CAN high to CANH, CAN low to CANL, ground to GND; no 120-ohm resistor (the truck has its own). Its USB goes into the stereo's USB port.", l.soft, 12.sp)
-            Label("It listens only: it never sends a frame or even answers one, so the truck can't tell it's there. If the box's wires are one single wire (GM's 33k body bus), this kind of adapter can't hear it.", l.muted, 12.sp)
-            Cols {
-                listOf(500_000 to "500k (GM high speed)", 250_000 to "250k", 125_000 to "125k").forEach { (sp, w) ->
-                    Pill(w, ember = usbSpeed == sp, modifier = Modifier.weight(1f)) { usbSpeed = sp }
-                }
-            }
-            if (usbDevices.isEmpty()) Label("No USB serial adapter is plugged in.", l.muted)
-            usbDevices.forEach { d ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Words(d.productName ?: d.deviceName, 14.sp, modifier = Modifier.weight(1f))
-                    Pill(if (usb.running) "Listening" else "Use this adapter", enabled = !usb.running) { Slcan.start(context, app.scope, d, usbSpeed) }
-                }
-            }
-            Cols {
-                Pill("Look again", modifier = Modifier.weight(1f)) { usbDevices = Slcan.devices(context) }
-                Pill("Stop", enabled = usb.running, modifier = Modifier.weight(1f)) { Slcan.stop() }
-            }
-        }
-
-        Card(Modifier.fillMaxWidth()) {
-            Label("3 · Optional: the OBD-II adapter (the CAN bus at the OBD port, and readings asked by number)")
+            Label("2 · Optional: the OBD-II adapter (the CAN bus at the OBD port, and readings asked by number)")
             Words(
                 when {
                     link !is LinkState.Reading -> "Not in use (${link.words}). Nothing here is needed: the CAN box above works without it."
@@ -147,7 +121,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Words(row.words, 14.sp, modifier = Modifier.weight(1f))
                     Words(row.value, 14.sp, if (row.source == "—") l.muted else null, FontWeight.Medium)
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box" -> l.good; "OBD PID" -> l.warn; else -> l.muted })
+                    Chip(row.source, when (row.source) { "OBD sniff" -> l.accent; "CAN box", "CAN box (asked)" -> l.good; "OBD PID" -> l.warn; else -> l.muted })
                 }
             }
         }
@@ -167,7 +141,7 @@ fun TruckDataPage(app: TruckApp, go: (Page) -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth()) {
-            Label("Raw CAN frames (USB CAN adapter or OBD sniff), for Find truck data")
+            Label("Raw CAN frames (OBD sniff), for Find truck data")
             if (frames.isEmpty()) Label("No frames yet.", l.muted)
             frames.values.sortedBy { it.id }.forEach { f ->
                 Mono("${f.idText} ${"%5.1f".format(f.perSecond)}/s ${f.hex}  ${f.name.ifEmpty { "?" }}", 12.sp)

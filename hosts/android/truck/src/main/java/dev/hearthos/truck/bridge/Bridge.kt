@@ -165,6 +165,8 @@ object Bridge {
             "app" -> run(arrayOf("sh", "-c", j.optString("cmd")), j.optLong("timeout", 30))
             "adb" -> adb(j.optString("cmd"), j.optLong("timeout", 30))
             // what Hearth Truck has heard on the CAN bus at the OBD port (read only: it waits and reports, sends nothing)
+            // ask the CAN box for each kind (its data request only, one at a time) and report what came back
+            "boxprobe" -> dev.hearthos.truck.data.CanBox.probe(j.optJSONArray("kinds")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: dev.hearthos.truck.data.BoxAsk.ASKABLE.sorted(), j.optLong("wait", 1500))
             "can" -> dev.hearthos.truck.data.CanBus.bridgeReport((context.applicationContext as? dev.hearthos.truck.TruckApp)?.obd?.linked == true, j.optLong("seconds", 20))
             // a whole file (any size, up to 30 MB packed) sent to Claude: packed with gzip and written as base64; the
             // loop sends it in pieces that each arrive on their own ("path", "gzip": false to send it as it is)
