@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 172,
+  "serial": 173,
   "apps": [
     {
       "id": "command-center",
@@ -1038,15 +1038,16 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.9",
+        "version": "1.18.10",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.9/hearth-link-1.18.9.tar.gz",
-        "sha256": "a498fd0973573c74cc8e62b7e1f9d204d9a557c25ff65d0e7161a493be8b2459",
-        "size": 10979398,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.10/hearth-link-1.18.10.tar.gz",
+        "sha256": "aeb9b4a290467b0eafaf260af92ab60b05ec6a13a626cf8dcc090a0ae71eb0f5",
+        "size": 10994996,
         "notes": [
-          "Hearth TV and Hearth Truck can play your PCs with Hearth Stream",
-          "Knows your truck as its own kind of device"
+          "Hearth Stream tries every encoder in turn, so a full graphics card falls back to H.264 instead of showing no picture",
+          "When the graphics card is nearly full, idle AI tools (ComfyUI, Ollama) are asked to let go of their memory first, and the error says the card is out of video memory",
+          "Low signal: streams down to 0.5 Mbps on a weak connection"
         ]
       }
     },
