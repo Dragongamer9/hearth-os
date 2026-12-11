@@ -691,6 +691,7 @@ fn install_page(a: &App) -> E<'_, Msg> {
     let mut links = Column::new().spacing(8.0).push(heading(&p, "From links", k::tag(&p, "nxm links on", Tag::Ok))).push(k::para(p.muted, "\"Mod Manager Download\" on a Nexus Mods page comes straight here, with the mod's page remembered for updates.", 11.0));
     for i in a.downloads["items"].as_array().cloned().unwrap_or_default().into_iter().take(5) {
         let st = s(&i["state"]);
+        let failed = st == "failed";
         let right: E<'static, Msg> = if st == "done" {
             k::tag(&p, "Ready", Tag::Ok)
         } else if st == "downloading" || st == "paused" {
@@ -702,7 +703,7 @@ fn install_page(a: &App) -> E<'_, Msg> {
         let src = if s(&i["source"]) == "loverslab" { "loverslab" } else if s(&i["domain"]).is_empty() { "yours" } else { "nexus" };
         links = links.push(row![src_tag(&p, src), t(ui::fit(&s(&i["name"]), 26), 12.0, p.text), k::fill(), right].spacing(8.0).align_y(iced::Center));
         // a download that stopped says why, with a way on (red flag 20)
-        if st == "failed" {
+        if failed {
             let err = s(&i["error"]);
             let mut fix = Row::new().spacing(6.0).push(crate::nav::chip(&p, "Try again", Ch::Acc, Sz::Sm, Some(Msg::DlRetry(s(&i["id"])))));
             if err == hearth_gaming::loverslab::SIGN_IN {
