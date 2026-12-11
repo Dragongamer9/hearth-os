@@ -1,0 +1,262 @@
+package dev.hearthos.truck.ui.bar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.hearthos.truck.data.BarStyle
+import dev.hearthos.truck.data.Climate
+import dev.hearthos.truck.data.ClimateKey
+import dev.hearthos.truck.data.Vol
+import dev.hearthos.truck.data.lit
+import dev.hearthos.truck.data.tempWords
+import dev.hearthos.truck.ui.Icon
+import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.Look
+import dev.hearthos.truck.ui.mix
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Everything a bar does (every bar style shares it): Home, Back, Apps, the truck's climate buttons (read live: lit =
+ * on in the truck right now, "--" until the stereo sends the climate), the climate page, and the stereo's volume.
+ */
+class BarCtl(
+    val climate: Climate?,
+    /** Why the climate buttons can't work on this stereo (no CAN app), or null. */
+    val climateWhyNot: String?,
+    val vol: Vol?,
+    /** The truck is moving (the slim bar slims down). */
+    val moving: Boolean,
+    val home: () -> Unit,
+    val back: () -> Unit,
+    val apps: () -> Unit,
+    val openClimate: () -> Unit,
+    val press: (ClimateKey) -> Unit,
+    val volStep: (Int) -> Unit,
+    val mute: () -> Unit,
+    val setVol: (Int) -> Unit,
+) {
+    fun lit(k: ClimateKey): Boolean = k.lit(climate) == true
+    val driver: String get() = tempWords(climate?.left)
+    val passenger: String get() = tempWords(climate?.right)
+    val fan: String get() = climate?.let { if (!it.on) "off" else it.fan.toString() } ?: "--"
+    val volume: String get() = vol?.let { if (it.muted) "mute" else it.level.toString() } ?: "--"
+}
+
+/** Whether this is drawn small inside Settings › Style (no live parts, nothing to tap). */
+val LocalPreview = staticCompositionLocalOf { false }
+
+/** Press-and-hold repeats (fan, temperature, volume steps every 400 ms, like the stereo's own climate page). */
+fun Modifier.repeatPress(enabled: Boolean = true, onPress: () -> Unit): Modifier = this.pointerInput(enabled) {
+    if (!enabled) return@pointerInput
+    kotlinx.coroutines.coroutineScope {
+        awaitEachGesture {
+            awaitFirstDown()
+            onPress()
+            val job: Job = launch { delay(500); while (true) { onPress(); delay(ClimateKey.REPEAT_MS) } }
+            // wait for every finger to lift
+            do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
+            job.cancel()
+        }
+    }
+}
+
+/**
+ * A temperature: tap opens the climate page; hold it and slide up (warmer) or down (cooler) to step it, a step each
+ * 40 units ("hold a temperature to step it").
+ */
+fun Modifier.tempGesture(onTap: () -> Unit, up: () -> Unit, down: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitEachGesture {
+        val first = awaitFirstDown()
+        val start = System.currentTimeMillis()
+        var held = false
+        var y0 = first.position.y
+        var lifted = false
+        while (!lifted) {
+            val e = awaitPointerEvent()
+            val c = e.changes.firstOrNull() ?: break
+            if (!c.pressed) { lifted = true; break }
+            if (!held && System.currentTimeMillis() - start > 400) { held = true; y0 = c.position.y }
+            if (held) {
+                val dy = c.position.y - y0
+                if (dy <= -40f) { up(); y0 = c.position.y }
+                if (dy >= 40f) { down(); y0 = c.position.y }
+                c.consume()
+            }
+        }
+        if (!held && System.currentTimeMillis() - start < 400) onTap()
+    }
+}
+
+/** The bar's glass for a look (the mockups' deep blue in Aurora, white in Daylight glass, and so on). */
+fun barBrush(l: Look): Brush =
+    if (l.light) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.92f), mix(l.bg, Color.White, 0.5f).copy(alpha = 0.95f)))
+    else Brush.linearGradient(listOf(mix(l.bg, l.accent, 0.20f).copy(alpha = 0.88f), mix(l.bg, Color.Black, 0.05f).copy(alpha = 0.94f)))
+
+/** A bar key: an icon over its name; lit (the look's light, a short glowing line under it) when on in the truck. */
+@Composable
+fun BarKey(icon: String, name: String, lit: Boolean, enabled: Boolean = true, width: Dp = 78.dp, onClick: () -> Unit) {
+    val l = LocalLook.current
+    val c = if (lit) l.accent else l.soft
+    Column(
+        Modifier.width(width).height(118.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, c.copy(alpha = if (enabled) 1f else 0.32f), 44.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(name, color = c.copy(alpha = if (enabled) 1f else 0.32f), fontSize = 17.sp, maxLines = 1)
+        if (lit) { Spacer(Modifier.height(6.dp)); Box(Modifier.size(30.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(l.accent)) }
+    }
+}
+
+@Composable
+fun BarSep() {
+    val l = LocalLook.current
+    Box(Modifier.padding(horizontal = 6.dp).size(2.dp, 84.dp).background(l.fx?.edge ?: l.line))
+}
+
+/** A temperature in the bar: "82°" over "Driver"; "--" until the climate is read. */
+@Composable
+fun BarTemp(value: String, name: String, ctl: BarCtl, up: ClimateKey, down: ClimateKey, width: Dp = 112.dp, size: Int = 46) {
+    val l = LocalLook.current
+    Column(
+        Modifier.width(width).height(118.dp).clip(RoundedCornerShape(22.dp)).tempGesture(ctl.openClimate, { ctl.press(up) }, { ctl.press(down) }),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(value, color = l.text, fontSize = size.sp, fontWeight = FontWeight.Light, maxLines = 1)
+        Spacer(Modifier.height(6.dp))
+        Text(name, color = l.soft, fontSize = 17.sp, maxLines = 1)
+    }
+}
+
+/** ‹ 3 › with a small icon and its name under the number (fan, volume); the arrows repeat while held. */
+@Composable
+fun BarStep(value: String, icon: String, name: String, down: () -> Unit, up: () -> Unit, onValue: (() -> Unit)? = null) {
+    val l = LocalLook.current
+    Row(Modifier.height(118.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(38.dp).fillMaxHeight().repeatPress(onPress = down), contentAlignment = Alignment.Center) { Text("‹", color = l.soft, fontSize = 40.sp, fontWeight = FontWeight.ExtraLight) }
+        Column(Modifier.width(64.dp).then(if (onValue != null) Modifier.clickable(onClick = onValue) else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, color = l.text, fontSize = if (value.length > 3) 26.sp else 44.sp, fontWeight = FontWeight.Light, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, l.soft, 20.dp, 2f)
+                Spacer(Modifier.width(4.dp))
+                Text(name, color = l.soft, fontSize = 16.sp)
+            }
+        }
+        Box(Modifier.width(38.dp).fillMaxHeight().repeatPress(onPress = up), contentAlignment = Alignment.Center) { Text("›", color = l.soft, fontSize = 40.sp, fontWeight = FontWeight.ExtraLight) }
+    }
+}
+
+/** Board 2: the one bar (the stereo's button bar and climate bar folded into one 150-unit bar). */
+@Composable
+fun OneBar(ctl: BarCtl) {
+    val l = LocalLook.current
+    val shape = RoundedCornerShape(36.dp)
+    Row(
+        Modifier.padding(16.dp).fillMaxWidth().height(150.dp).clip(shape).background(barBrush(l)).border(1.dp, l.fx?.edge ?: l.line, shape).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BarKey("home", "Home", false, onClick = ctl.home)
+        BarKey("back", "Back", false, onClick = ctl.back)
+        BarKey("apps", "Apps", false, onClick = ctl.apps)
+        BarSep()
+        BarTemp(ctl.driver, "Driver", ctl, ClimateKey.DriverUp, ClimateKey.DriverDown)
+        BarKey("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.press(ClimateKey.FrontDefrost) }
+        BarKey("facefeet", "Air", false) { ctl.press(ClimateKey.ModeUp) }
+        BarStep(ctl.fan, "fan", "fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) })
+        BarKey("snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
+        BarKey("recirc", "Recirc", ctl.lit(ClimateKey.Recirculate)) { ctl.press(ClimateKey.Recirculate) }
+        BarTemp(ctl.passenger, "Passenger", ctl, ClimateKey.PassengerUp, ClimateKey.PassengerDown)
+        BarSep()
+        BarStep(ctl.volume, "vol", "vol", { ctl.volStep(-1) }, { ctl.volStep(1) }, onValue = ctl.mute)
+    }
+}
+
+/**
+ * Lays the page out with the chosen bar: along the bottom for most, up the right edge for Side, floating for Pill.
+ * Every bar style ends up here, so a page never has to know which one is in use.
+ */
+@Composable
+fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
+    when (style) {
+        else -> Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            OneBar(ctl)
+        }
+    }
+}
+
+/** A short message over the bar (why a button can't work, a button not tried on the truck yet), with a button when there's something to do. */
+data class Note(val text: String, val action: String? = null, val run: (() -> Unit)? = null, val at: Long = System.currentTimeMillis())
+
+/** Presses a climate button: says why when it can't, and says so when its code hasn't been tried on the truck yet. */
+fun pressClimate(ctx: android.content.Context, k: ClimateKey, whyNot: String?, climate: Climate?): Note? {
+    if (whyNot != null) return Note(whyNot, "Open the stereo's climate page") { dev.hearthos.truck.data.ClimateSender.openStereoClimate(ctx) }
+    if (!dev.hearthos.truck.data.ClimateSender.press(ctx, k)) return Note("Couldn't send ${k.words} to the stereo. Try again, or use the stereo's own climate page.", "Open the stereo's climate page") { dev.hearthos.truck.data.ClimateSender.openStereoClimate(ctx) }
+    return when {
+        !k.tried -> Note("${k.words} sent (code ${k.code}). This code isn't tried on your truck yet: if it did something else, tell Claude.")
+        climate == null -> Note("${k.words} sent. Waiting for the truck's climate to show what it did.")
+        else -> null
+    }
+}
+
+/** The message over the bar; it goes away by itself after 6 seconds, or when tapped. */
+@Composable
+fun NoteBanner(n: Note, close: () -> Unit) {
+    val l = LocalLook.current
+    androidx.compose.runtime.LaunchedEffect(n.at) { delay(6000); close() }
+    Box(Modifier.fillMaxSize().padding(bottom = 190.dp, start = 40.dp, end = 40.dp), contentAlignment = Alignment.BottomCenter) {
+        Row(
+            Modifier.clip(RoundedCornerShape(26.dp)).background(mix(l.bg, l.text, 0.08f).copy(alpha = 0.97f)).border(1.dp, l.warn.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).clickable(onClick = close).padding(horizontal = 28.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(n.text, color = l.text, fontSize = 22.sp, modifier = Modifier.weight(1f, fill = false))
+            if (n.action != null && n.run != null) {
+                Spacer(Modifier.width(18.dp))
+                Text(n.action, color = l.accent, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, l.accent, RoundedCornerShape(18.dp)).clickable { n.run?.invoke(); close() }.padding(horizontal = 18.dp, vertical = 10.dp))
+            }
+        }
+    }
+}
+
+/** A bar on its own (Settings › Style's pictures of each bar). */
+@Composable
+fun BarOnly(style: BarStyle, ctl: BarCtl) {
+    when (style) {
+        else -> OneBar(ctl)
+    }
+}

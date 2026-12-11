@@ -25,6 +25,19 @@ data class Climate(
     val defrost: Boolean,
     /** Where the air goes: "Face", "Feet", "Face and feet", "Windshield and feet"… or "" when it doesn't say. */
     val blowing: String,
+    val maxAc: Boolean = false,
+    val maxDefrost: Boolean = false,
+    val rearDefrost: Boolean = false,
+    /** SYNC / Dual (the same button on GM). */
+    val sync: Boolean = false,
+    val eco: Boolean = false,
+    /** Seat heat and cool levels, 0 off … 3. */
+    val seatHeatLeft: Int = 0,
+    val seatHeatRight: Int = 0,
+    val seatCoolLeft: Int = 0,
+    val seatCoolRight: Int = 0,
+    /** The fan's top step (the stereo says; 8 when it doesn't). */
+    val fanMax: Int = 8,
 )
 
 /**

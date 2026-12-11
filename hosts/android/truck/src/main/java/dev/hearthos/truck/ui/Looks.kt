@@ -2,6 +2,7 @@ package dev.hearthos.truck.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /**
  * Hearth OS's looks (Mantel's, from hearth-os hosts/linux/desktop/theme/palettes.json, the dark side of each), so
@@ -16,10 +17,16 @@ data class Look(
     val chamfer: Boolean = false,
     /** The futuristic looks (docs/mockups/hearth-truck-future): glow, glass and their own Drive screen. */
     val fx: Fx? = null,
+    /** Your own warning color (Settings › Style › Colors), over the look's. */
+    val warnOverride: Color? = null,
 ) {
     val soft: Color get() = Color((muted.red + text.red) / 2f, (muted.green + text.green) / 2f, (muted.blue + text.blue) / 2f)
     val good: Color get() = fx?.good ?: Color(0xFF7FD69B)
-    val warn: Color get() = fx?.warn ?: Color(0xFFF0C06A)
+    val warn: Color get() = warnOverride ?: fx?.warn ?: Color(0xFFF0C06A)
+    /** The new look's lit color (lit buttons, the speed arc, the bar's on state). */
+    val accent: Color get() = fx?.glow2 ?: ember
+    /** Whether it's a light look (dark text on a light page). */
+    val light: Boolean get() = fx?.light == true || bg.luminance() > 0.5f
 }
 
 /**
@@ -66,8 +73,27 @@ private fun c(hex: String) = Color(android.graphics.Color.parseColor(hex))
 private fun black(id: String, label: String, ember: String, flame: String) = Look(id, label, c("#050505"), c("#0b0b0b"), c("#111111"), c("#191919"), c("#232323"), c("#2c2c2c"),
     c("#f2f2f2"), c("#a3a3a3"), c("#ff5d5d"), c(ember), c(flame), c("#000000"), radius = 10)
 
+/**
+ * The new look's five styles' own colors (docs/mockups/hearth-truck-new-look, more2.html): Orbit, Rail, Lanes, Outrun,
+ * Rugged. Also offered as color presets, beside the 17 looks from before.
+ */
+val STYLE_LOOKS: List<Look> by lazy {
+    listOf(
+        future("orbit", "Orbit", "#dfe6f0", "#8a93a8", Fx(c("#19e3c4"), c("#19e3c4"), c("#ff6b2c"), c("#ff6b2c"), c("#19e3c4"), c("#ff6b2c"),
+            a("#c9d1dc", .12f), a("#c9d1dc", .35f), c("#1a2440"), c("#0d1222"), c("#070a14"), a("#19e3c4", .06f), a("#1e2a46", .85f), a("#c9d1dc", .25f)), radius = 40),
+        future("rail", "Rail", "#f2f2f0", "#8b8f96", Fx(c("#c6ff3d"), c("#c6ff3d"), c("#c6ff3d"), c("#ff4d3d"), c("#c6ff3d"), c("#ffb000"),
+            c("#26282c"), c("#3a3d42"), c("#121315"), c("#121315"), c("#121315"), a("#000000", 0f), c("#1b1d21"), c("#2a2d32")), radius = 8),
+        future("lanes", "Lanes", "#111111", "#6b665c", Fx(c("#e63b2e"), c("#e63b2e"), c("#111111"), c("#e63b2e"), c("#1d7a3a"), c("#e63b2e"),
+            a("#111111", .12f), a("#111111", .35f), c("#f3efe6"), c("#f3efe6"), c("#f3efe6"), a("#000000", 0f), c("#e9e4d9"), c("#111111"), light = true), radius = 16),
+        future("outrun", "Outrun", "#ffd9f4", "#b07fa6", Fx(c("#2de2ff"), c("#ff2ea6"), c("#2de2ff"), c("#ff2ea6"), c("#2de2ff"), c("#ffe14d"),
+            a("#2de2ff", .14f), a("#2de2ff", .35f), c("#07010f"), c("#07010f"), c("#07010f"), a("#ff2ea6", .08f), a("#07010f", .75f), c("#2de2ff"), mono = true), radius = 0),
+        future("rugged", "Rugged", "#f1e8d0", "#a8a08a", Fx(c("#ff7b00"), c("#ff7b00"), c("#ff7b00"), c("#d42a1e"), c("#1fbf4c"), c("#ff7b00"),
+            c("#3b3e43"), c("#55585d"), c("#3b3e43"), c("#2b2d30"), c("#232528"), a("#000000", 0f), c("#1d1f22"), c("#55585d")), radius = 16),
+    )
+}
+
 val LOOKS: List<Look> by lazy {
-    FUTURE_LOOKS + listOf(
+    FUTURE_LOOKS + STYLE_LOOKS + listOf(
         Look("hearth", "Hearth", c("#0f0b09"), c("#17110e"), c("#1c1512"), c("#261d18"), c("#33271f"), c("#3b2e26"), c("#f4ece3"), c("#a69484"), c("#ff5d5d"), c("#ff8a3d"), c("#ffd166"), c("#2a1206"), radius = 16),
         Look("cabin", "Cabin", c("#130c08"), c("#1b120c"), c("#24170f"), c("#2f1f14"), c("#3d2819"), c("#4a321f"), c("#f6e8d6"), c("#b49a7e"), c("#ff6a5a"), c("#ff9440"), c("#ffc46b"), c("#2a1206"), radius = 12),
         Look("steam", "Steam-style", c("#171a21"), c("#1b2838"), c("#1e2633"), c("#24303f"), c("#2a475e"), c("#32404f"), c("#dce5ed"), c("#8f98a0"), c("#e5484d"), c("#1a9fff"), c("#66c0f4"), c("#06121d"), radius = 4),

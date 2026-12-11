@@ -115,24 +115,16 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth()) {
-            Label("Look")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                LOOKS.chunked(4).forEach { row ->
-                    Cols(8) {
-                        row.forEach { lk ->
-                            val on = lk.id == s.look
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(lk.panel).border(if (on) 2.dp else 1.dp, if (on) lk.ember else lk.line, RoundedCornerShape(10.dp)).clickable { set { copy(look = lk.id) } }.padding(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf(lk.bg, lk.panel3, lk.ember, lk.flame).forEach { c -> Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(c)) }
-                                }
-                                Words(lk.label, 12.sp, lk.text, modifier = Modifier.padding(top = 6.dp))
-                            }
-                        }
-                        repeat(4 - row.size) { Box(Modifier.weight(1f)) }
-                    }
-                }
-            }
+            Label("Style")
+            val lay = dev.hearthos.truck.data.Layout.of(s.layout)
+            Row2("Layout, bar and colors", "${lay.label} · ${dev.hearthos.truck.data.BarStyle.of(s.bar, lay).label} · " + when (val c = dev.hearthos.truck.data.ColorChoice.parse(s.colors)) {
+                dev.hearthos.truck.data.ColorChoice.Style -> "the layout's own colors"
+                is dev.hearthos.truck.data.ColorChoice.Preset -> "${dev.hearthos.truck.ui.lookFor(c.id).label} colors"
+                is dev.hearthos.truck.data.ColorChoice.Custom -> "your own colors"
+            }) { Pill("Change", ember = true) { go(Page.Style) } }
+            Row2("Hide the stereo's bars", "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
             Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
+            Row2("The gauges from before", "The Drive screen of the 1.18 looks") { Pill("Open") { go(Page.Gauges) } }
         }
 
         Card(Modifier.fillMaxWidth()) {
@@ -175,7 +167,55 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             (up as? UpdateState.Available)?.release?.notes?.takeIf { it.isNotBlank() }?.let { Label(it.take(600), l.soft, 13.sp) }
         }
 
-        // Bridge & chat: Claude working on this stereo (only while it's on), and talking to Claude from here.
+        ClaudeCards(app)
+
+        // Help & logs: the same "Send logs to the developer" as Hearth OS (the report lands in hearth-logs, with a code).
+        var note by remember { mutableStateOf("") }
+        var sending by remember { mutableStateOf(false) }
+        var sent by remember { mutableStateOf<String?>(null) }
+        var sendFailed by remember { mutableStateOf<String?>(null) }
+        Card(Modifier.fillMaxWidth()) {
+            Label("Help & logs")
+            Words("Send logs to the developer", 15.sp)
+            Label("Sends Hearth Truck's log, what it found of the CAN box and the last recording. No places, trips or accounts.", l.soft, 13.sp)
+            OutlinedTextField(note, { note = it.take(500) }, label = { Text("What happened? (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            Cols {
+                Pill(if (sending) "Sending…" else if (sendFailed != null) "Try again" else "Send logs", ember = true, enabled = !sending, modifier = Modifier.weight(1f)) {
+                    sending = true
+                    sendFailed = null
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { TruckLog.send(app.logReport(), BuildConfig.VERSION_NAME, note) } }
+                        sending = false
+                        r.onSuccess { code -> sent = code; note = ""; TruckLog.log("logs sent: $code") }
+                        r.onFailure { e -> sendFailed = e.message ?: "Sending didn't work. Check the internet connection and try again." }
+                    }
+                }
+            }
+            sent?.let { Words("Sent. Your code is $it: tell Claude this code.", 14.sp, l.good) }
+            sendFailed?.let { Label(it, l.warn, 13.sp) }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Label("More")
+            Row2("Remote start", "Needs a remote start module in the truck") { Pill("Open") { go(Page.RemoteStart) } }
+            Row2("Laptop", "Your laptop's screen on this one") { Pill("Open") { go(Page.Laptop) } }
+            Row2("Xbox", "Through the Elgato, from the laptop") { Pill("Open") { go(Page.Xbox) } }
+            Row2("Run first start again") { Pill("Start") { go(Page.FirstStart) } }
+        }
+        Words("Hearth Truck ${BuildConfig.VERSION_NAME}", 12.sp, l.muted, FontWeight.Normal, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        Box(Modifier.height(4.dp))
+    }
+}
+
+/** Talk to Claude (the chat) and the bridge (Claude working on this stereo): in Settings and on its own page. */
+@Composable
+fun ClaudeCards(app: TruckApp) {
+    val l = LocalLook.current
+    val s by app.settings.value.collectAsState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun set(f: TruckSettings.() -> TruckSettings) { app.settings.change(f) }
+    // Bridge & chat: Claude working on this stereo (only while it's on), and talking to Claude from here.
         val bridgeStatus by Bridge.status.collectAsState()
         val recent by Bridge.recent.collectAsState()
         val chat by Bridge.chat.collectAsState()
@@ -232,40 +272,10 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }
         }
 
-        // Help & logs: the same "Send logs to the developer" as Hearth OS (the report lands in hearth-logs, with a code).
-        var note by remember { mutableStateOf("") }
-        var sending by remember { mutableStateOf(false) }
-        var sent by remember { mutableStateOf<String?>(null) }
-        var sendFailed by remember { mutableStateOf<String?>(null) }
-        Card(Modifier.fillMaxWidth()) {
-            Label("Help & logs")
-            Words("Send logs to the developer", 15.sp)
-            Label("Sends Hearth Truck's log, what it found of the CAN box and the last recording. No places, trips or accounts.", l.soft, 13.sp)
-            OutlinedTextField(note, { note = it.take(500) }, label = { Text("What happened? (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-            Cols {
-                Pill(if (sending) "Sending…" else if (sendFailed != null) "Try again" else "Send logs", ember = true, enabled = !sending, modifier = Modifier.weight(1f)) {
-                    sending = true
-                    sendFailed = null
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { TruckLog.send(app.logReport(), BuildConfig.VERSION_NAME, note) } }
-                        sending = false
-                        r.onSuccess { code -> sent = code; note = ""; TruckLog.log("logs sent: $code") }
-                        r.onFailure { e -> sendFailed = e.message ?: "Sending didn't work. Check the internet connection and try again." }
-                    }
-                }
-            }
-            sent?.let { Words("Sent. Your code is $it: tell Claude this code.", 14.sp, l.good) }
-            sendFailed?.let { Label(it, l.warn, 13.sp) }
-        }
+}
 
-        Card(Modifier.fillMaxWidth()) {
-            Label("More")
-            Row2("Remote start", "Needs a remote start module in the truck") { Pill("Open") { go(Page.RemoteStart) } }
-            Row2("Laptop", "Your laptop's screen on this one") { Pill("Open") { go(Page.Laptop) } }
-            Row2("Xbox", "Through the Elgato, from the laptop") { Pill("Open") { go(Page.Xbox) } }
-            Row2("Run first start again") { Pill("Start") { go(Page.FirstStart) } }
-        }
-        Words("Hearth Truck ${BuildConfig.VERSION_NAME}", 12.sp, l.muted, FontWeight.Normal, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
-        Box(Modifier.height(4.dp))
-    }
+/** The Talk to Claude tile's page. */
+@Composable
+fun ClaudePage(app: TruckApp) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { ClaudeCards(app) }
 }

@@ -109,7 +109,7 @@ fun FirstStartPage(app: TruckApp, go: (Page) -> Unit) {
         Cols {
             Pill("Back", enabled = step > 0, modifier = Modifier.weight(1f)) { step-- }
             Pill(if (step == steps - 1) "Done" else "Next", ember = true, modifier = Modifier.weight(1f)) {
-                if (step < steps - 1) step++ else { save { copy(setupDone = true) }; if (failed == null) go(Page.Gauges) }
+                if (step < steps - 1) step++ else { save { copy(setupDone = true) }; if (failed == null) go(Page.Main) }
             }
         }
     }

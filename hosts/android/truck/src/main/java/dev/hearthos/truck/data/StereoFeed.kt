@@ -126,6 +126,12 @@ object StereoFeed {
             on = flags["bAirOn"] == true, ac = flags["bAcOn"] == true, auto = flags["bBigAutoOn"] == true || flags["bSmallAutoOn"] == true,
             fan = numbers["byFunStrength"] ?: 0, left = texts["m_byLeftTemp"].orEmpty(), right = texts["m_byRighTemp"].orEmpty(),
             recirculate = flags["bOutCircleOn"] == false && flags["bAirOn"] == true, defrost = flags["bMaxFrontOn"] == true, blowing = blowing,
+            // which packet flag is MAX defrost isn't proven on the truck yet (bFrontHotOn is the stereo's other front one)
+            maxAc = flags["bAcMax"] == true, maxDefrost = flags["bFrontHotOn"] == true, rearDefrost = flags["bRearOn"] == true,
+            sync = flags["bDualOn"] == true, eco = flags["bECOOn"] == true,
+            seatHeatLeft = numbers["bLeftSeatHotLevel"] ?: 0, seatHeatRight = numbers["bRightSeatHotLevel"] ?: 0,
+            seatCoolLeft = numbers["byLeftColdLevel"] ?: 0, seatCoolRight = numbers["byRightColdLevel"] ?: 0,
+            fanMax = (numbers["bMaxFanLevel"] ?: 0).takeIf { it in 1..12 } ?: (numbers["byMaxFunStrengthStall"] ?: 0).takeIf { it in 1..12 } ?: 8,
         )
     }
 

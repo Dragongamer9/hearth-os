@@ -38,6 +38,15 @@ data class TruckSettings(
     val speedFrom: String = "truck",
     /** The bridge (Claude working on this stereo): off unless the owner turns it on. */
     val bridge: Boolean = false,
+    /** The new look (Settings › Style): the main screen's layout (Layout ids), the bottom bar ("auto" = the layout's own,
+     *  or a BarStyle id), and the colors (ColorChoice: "" the layout's own, "preset:<look>", "custom:…"). */
+    val layout: String = "drive",
+    val bar: String = "auto",
+    val colors: String = "",
+    /** Hide the stereo's own two bottom bars (its Android navigation bar) while Hearth Truck is in front. */
+    val hideStereoBars: Boolean = true,
+    /** The Cards layout's order (CARD_IDS, comma separated; "" the usual order). */
+    val cardOrder: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -46,6 +55,7 @@ data class TruckSettings(
         put("speakWarnings", speakWarnings); put("openOnStart", openOnStart); put("darkerAtNight", darkerAtNight); put("look", look)
         put("homeScreen", homeScreen); put("updates", updates); put("updateOnWifiOnly", updateOnWifiOnly); put("setupDone", setupDone)
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
+        put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
     }
 
     companion object {
@@ -63,6 +73,11 @@ data class TruckSettings(
                 homeScreen = j.optBoolean("homeScreen", d.homeScreen), updates = j.optString("updates", d.updates),
                 updateOnWifiOnly = j.optBoolean("updateOnWifiOnly", d.updateOnWifiOnly), setupDone = j.optBoolean("setupDone", d.setupDone),
                 obdAddress = j.optString("obdAddress", d.obdAddress), obdWifi = j.optString("obdWifi", d.obdWifi), obdSsid = j.optString("obdSsid", d.obdSsid), obdPass = j.optString("obdPass", d.obdPass), speedFrom = j.optString("speedFrom", d.speedFrom), bridge = j.optBoolean("bridge", d.bridge),
+                layout = j.optString("layout", d.layout), bar = j.optString("bar", d.bar),
+                // A look he picked before the new look (Settings › Looks) carries on as his colors, so nothing he had
+                // is lost; he never picked one (no "look" in the file): the layout's own colors.
+                colors = if (j.has("colors")) j.optString("colors", d.colors) else if (j.has("look")) "preset:" + j.optString("look", d.look) else d.colors,
+                hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
             )
         }
     }

@@ -1,6 +1,13 @@
 package dev.hearthos.truck
 
 import android.os.Bundle
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -66,40 +73,131 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as TruckApp
-        // A page to open on (CI's pictures, the home screen's tiles): ?screen=gauges, &look=cabin.
+        // A page to open on (CI's pictures, the home screen's tiles): ?screen=gauges, &look=cabin; CI's pictures also
+        // pick a layout, a bar and colors (&layout=cockpit &bar=pill &colors=preset:rail), and debug builds can be
+        // given example readings (&demo=true) so a picture can be laid beside its mockup.
         val start = intent.getStringExtra("screen")?.let { s -> Page.entries.firstOrNull { it.name.equals(s, true) } }
-        val lookOverride = intent.getStringExtra("look")
-        setContent { HearthTruck(app, start, lookOverride) }
+        val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false))
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
+        dev.hearthos.truck.data.StereoVolume.start(this)
+        // Hide the stereo's own two bottom bars (its Android navigation bar) while this is in front, when that's on.
+        lifecycleScope.launch { app.settings.value.collect { applyBars(it.hideStereoBars) } }
+        setContent { HearthTruck(app, start, o, this) }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyBars((application as TruckApp).settings.value.value.hideStereoBars)
+    }
+
+    private fun applyBars(hide: Boolean) {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        if (hide) {
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c.hide(WindowInsetsCompat.Type.systemBars())
+        } else c.show(WindowInsetsCompat.Type.systemBars())
+        // checked live a moment later: the maker's SystemUI might not hide them (Quick settings says so)
+        window.decorView.postDelayed({
+            val shown = ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.navigationBars())
+            stereoBarsShowing.value = shown
+        }, 700)
+    }
+
+    companion object {
+        /** Whether the stereo's bars are showing right now (null: couldn't tell), checked after each hide. */
+        val stereoBarsShowing = MutableStateFlow<Boolean?>(null)
     }
 }
 
-/** The pages along the bottom (the rest open from them). */
-val TABS = listOf(Page.Gauges, Page.Truck, Page.Codes, Page.Trip, Page.Maps, Page.Settings)
+/** CI's choices for a picture (never saved). */
+data class Overrides(val look: String?, val layout: String?, val bar: String?, val colors: String?, val noDim: Boolean = false)
 
 @Composable
-fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
+fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentActivity) {
     val settings by app.settings.value.collectAsState()
-    val look = lookFor(lookOverride ?: settings.look)
-    var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Gauges else Page.FirstStart) }
+    val layout = dev.hearthos.truck.data.Layout.of(o.layout ?: settings.layout)
+    val barStyle = dev.hearthos.truck.data.BarStyle.of(o.bar ?: settings.bar, layout)
+    val look = when {
+        o.look != null -> lookFor(o.look)
+        else -> dev.hearthos.truck.ui.styleLook(o.colors ?: settings.colors, layout)
+    }
+    var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Main else Page.FirstStart) }
     val readings by TruckData.readings.collectAsState()
     val go: (Page) -> Unit = { page = it }
-    // A page under a tab goes back to it (Back, or the arrow at the top); the tabs themselves leave the app as usual.
-    val back: Page? = if (page in TABS || page == Page.FirstStart || page == Page.Home) null else page.tab ?: Page.Settings
-    BackHandler(enabled = back != null) { back?.let { page = it } }
-    CompositionLocalProvider(LocalLook provides look) {
-        Column((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
-            // The top: the flame, the page's name and what it's about, where the truck's data comes from, the time.
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (back != null) {
-                    Text("‹", color = look.text, fontSize = 34.sp, modifier = Modifier.clickable { page = back }.padding(end = 14.dp))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Back: a page goes back to the page it opens from, and the main screen to the app you came from.
+    val back: () -> Unit = {
+        when (page) {
+            Page.Main -> activity.moveTaskToBack(true)
+            Page.FirstStart -> {}
+            else -> page = page.tab ?: Page.Main
+        }
+    }
+    BackHandler(enabled = page != Page.Main && page != Page.FirstStart) { back() }
+    val vol by dev.hearthos.truck.data.StereoVolume.now.collectAsState()
+    var note by remember { mutableStateOf<dev.hearthos.truck.ui.bar.Note?>(null) }
+    val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
+    val ctl = dev.hearthos.truck.ui.bar.BarCtl(
+        climate = readings.climate, climateWhyNot = climateWhyNot, vol = vol,
+        moving = (readings.speedMph ?: readings.gpsMph ?: 0.0) > 3.0,
+        home = { if (!dev.hearthos.truck.data.StereoNav.home(context)) page = Page.Main },
+        back = back,
+        apps = { page = Page.Apps },
+        openClimate = { page = Page.Climate },
+        press = { k -> note = dev.hearthos.truck.ui.bar.pressClimate(context, k, climateWhyNot, readings.climate) },
+        volStep = { d -> dev.hearthos.truck.data.StereoVolume.step(context, d) },
+        mute = { dev.hearthos.truck.data.StereoVolume.toggleMute(context) },
+        setVol = { v -> dev.hearthos.truck.data.StereoVolume.set(context, v) },
+    )
+    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle)) {
+        Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
+            dev.hearthos.truck.ui.DesignUnits {
+                val body: @Composable () -> Unit = {
+                    if (page.ownTop) NewPage(app, page, go, ctl)
+                    else OldPage(app, page, go, back, settings, readings)
                 }
+                if (page == Page.FirstStart) body()
+                else dev.hearthos.truck.ui.bar.BarFrame(barStyle, ctl) { body() }
+                note?.let { n -> dev.hearthos.truck.ui.bar.NoteBanner(n) { note = null } }
+            }
+            // Darker at night: the whole screen dimmed after sunset where the truck is (7 pm–7 am without a GPS fix)
+            val place by app.place.collectAsState()
+            val t = dev.hearthos.truck.ui.boards.nowMillis()
+            if (!o.noDim && settings.darkerAtNight && dev.hearthos.truck.data.Sun.isNight(place, t, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+        }
+    }
+}
+
+/** The new look's pages (drawn in the mockups' units). */
+@Composable
+private fun NewPage(app: TruckApp, page: Page, go: (Page) -> Unit, ctl: dev.hearthos.truck.ui.bar.BarCtl) {
+    when (page) {
+        Page.Main -> dev.hearthos.truck.ui.boards.MainBoard(app, go, ctl)
+        Page.Climate -> dev.hearthos.truck.ui.pages.ClimatePage(ctl) { go(Page.Main) }
+        Page.Quick -> dev.hearthos.truck.ui.pages.QuickPage(app, go, ctl)
+        Page.Style -> dev.hearthos.truck.ui.pages.StylePage(app, go)
+        Page.Apps -> dev.hearthos.truck.ui.pages.AppsPage(go)
+        else -> {}
+    }
+}
+
+/** The pages from before the new look, with their own top (in the screen's own units). */
+@Composable
+private fun OldPage(app: TruckApp, page: Page, go: (Page) -> Unit, back: () -> Unit, settings: dev.hearthos.truck.data.TruckSettings, readings: dev.hearthos.truck.data.Readings) {
+    val look = LocalLook.current
+    dev.hearthos.truck.ui.NormalUnits {
+        Column(Modifier.fillMaxSize()) {
+            // The top: back, the flame, the page's name and what it's about, where the truck's data comes from, the time.
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (page != Page.FirstStart) Text("‹", color = look.text, fontSize = 34.sp, modifier = Modifier.clickable { back() }.padding(end = 14.dp))
                 FlameTile(30)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(page.title(settings), color = look.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(page.subtitle(settings), color = look.muted, fontSize = 12.sp)
                 }
-                if (page in TABS || page == Page.Towing) {
+                if (page in listOf(Page.Gauges, Page.Truck, Page.Codes, Page.Trip, Page.Maps, Page.Towing)) {
                     val src = readings.from.values.firstOrNull()
                     Chip(if (src != null) "● Truck data: ${src.words}" else "● No truck data yet", if (src != null) look.good else look.warn)
                     Spacer(Modifier.width(10.dp))
@@ -124,24 +222,8 @@ fun HearthTruck(app: TruckApp, start: Page?, lookOverride: String?) {
                     Page.Xbox -> XboxPage(app, go)
                     Page.Home -> HomePage(app, go)
                     Page.RemoteStart -> RemoteStartPage(app, go)
-                }
-            }
-            if (page.showsTabs) {
-                val dock = if (look.fx != null) Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(look.radius.dp)).background(look.fx.glass).border(1.dp, look.fx.edge, RoundedCornerShape(look.radius.dp)).padding(horizontal = 12.dp, vertical = 10.dp)
-                    else Modifier.fillMaxWidth().background(look.bg2).padding(horizontal = 12.dp, vertical = 10.dp)
-                Row(dock, horizontalArrangement = Arrangement.SpaceAround) {
-                    for (t in TABS) {
-                        val on = t == page || t == page.tab
-                        Column(
-                            // every tab gets an equal share of the bar, so all six fit a narrow screen too (red flag 16)
-                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) look.ember.copy(alpha = 0.14f) else Color.Transparent).clickable { page = t }.padding(horizontal = 4.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            TabIcon(t, if (on) look.flame else look.muted)
-                            Spacer(Modifier.height(4.dp))
-                            Text(t.tabName, color = if (on) look.flame else look.muted, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
-                        }
-                    }
+                    Page.Claude -> dev.hearthos.truck.ui.pages.ClaudePage(app)
+                    else -> {}
                 }
             }
         }

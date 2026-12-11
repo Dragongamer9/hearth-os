@@ -17,15 +17,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import dev.hearthos.truck.data.TruckSettings
 
-/** Every page; `tab` is the bottom tab it belongs to. */
-enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boolean = true) {
+/** Every page; `tab` is the page Back goes to (the main screen when it's null); `showsTabs`: the bar shows on it. */
+enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boolean = true, /** draws its own top (the new look) */ val ownTop: Boolean = false) {
+    Main("Home", ownTop = true), Climate("Climate", ownTop = true), Quick("Quick settings", ownTop = true), Style("Style", ownTop = true), Apps("Apps", ownTop = true), Claude("Talk to Claude"),
     Gauges("Gauges"), Truck("Truck"), Codes("Codes"), Trip("Trip"), Maps("Maps"), Settings("Settings"),
     FindData("Find truck data", Settings), FirstStart("First start", showsTabs = false),
     Towing("Towing", Truck), Upkeep("Upkeep", Truck), Map("Map", Trip), Recordings("Recordings", Trip),
     Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings);
 
     fun title(s: TruckSettings): String = when (this) {
-        Gauges, FirstStart, Home -> "Hearth Truck"
+        Main, Gauges, FirstStart, Home -> "Hearth Truck"
+        Climate -> "Climate"
+        Quick -> "Quick settings"
+        Style -> "Style"
+        Apps -> "Apps"
+        Claude -> "Talk to Claude"
         Truck -> "Your truck"
         Codes -> "Trouble codes"
         Trip -> "Trip & fuel"
@@ -42,6 +48,12 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
     }
 
     fun subtitle(s: TruckSettings): String = when (this) {
+        Main -> "${s.truck} · Crew Cab · 8 ft bed"
+        Climate -> "The truck's own climate buttons"
+        Quick -> "What you change most"
+        Style -> "Layout, bar and colors"
+        Apps -> "Everything on the stereo"
+        Claude -> "Ask anything; the bridge"
         Gauges -> "${s.truck} · Crew Cab · 8 ft bed"
         Truck -> "Doors, tires, lights and drive"
         Codes -> "What the check engine light means"

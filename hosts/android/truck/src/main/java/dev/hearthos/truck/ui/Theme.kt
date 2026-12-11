@@ -1,0 +1,101 @@
+package dev.hearthos.truck.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.hearthos.truck.data.BarStyle
+import dev.hearthos.truck.data.ColorChoice
+import dev.hearthos.truck.data.Colors5
+import dev.hearthos.truck.data.Layout
+
+/** The style in use: the main screen's layout and the bar (Settings › Style). */
+data class StyleNow(val layout: Layout, val bar: BarStyle)
+
+val LocalStyle = staticCompositionLocalOf { StyleNow(Layout.Drive, BarStyle.One) }
+
+/** Mixes two colors (t = 0 is a, 1 is b), keeping a's alpha. */
+fun mix(a: Color, b: Color, t: Float): Color = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, a.alpha)
+
+private fun opaque(c: Color, under: Color): Color = Color(c.red * c.alpha + under.red * (1 - c.alpha), c.green * c.alpha + under.green * (1 - c.alpha), c.blue * c.alpha + under.blue * (1 - c.alpha), 1f)
+
+/** A look's five colors, as the color editor shows them. */
+fun Look.colors5(): Colors5 = Colors5(accent.toArgb(), (fx?.bgMid ?: bg).toArgb(), opaque(fx?.glass ?: panel, fx?.bgMid ?: bg).toArgb(), text.toArgb(), warn.toArgb())
+
+/** The look with your own five colors over it: every page follows (cards, lines, the muted text, the speed light). */
+fun Look.withColors(c: Colors5): Look {
+    val acc = Color(c.accent); val bg = Color(c.background); val sf = Color(c.surface); val tx = Color(c.text); val wn = Color(c.warning)
+    val inkOn = if (acc.red * 0.3f + acc.green * 0.59f + acc.blue * 0.11f > 0.55f) Color(0xFF101010) else Color.White
+    return copy(
+        bg = bg, bg2 = mix(bg, sf, 0.5f), panel = sf, panel2 = mix(sf, tx, 0.06f), panel3 = mix(sf, tx, 0.12f), line = mix(sf, tx, 0.22f),
+        text = tx, muted = mix(tx, bg, 0.45f), ember = acc, flame = mix(acc, Color.White, 0.3f), ink = inkOn, warnOverride = wn,
+        fx = fx?.let { f -> f.copy(
+            glow = mix(acc, bg, 0.2f), glow2 = acc, warn = wn,
+            bgTop = mix(bg, Color.White, 0.04f), bgMid = bg, bgBot = mix(bg, Color.Black, 0.25f), halo = acc.copy(alpha = 0.10f),
+            glass = sf.copy(alpha = f.glass.alpha.coerceAtLeast(0.6f)), edge = mix(sf, tx, 0.25f).copy(alpha = 0.8f),
+            track = tx.copy(alpha = 0.12f), tick = tx.copy(alpha = 0.35f), grid = f.grid?.let { acc.copy(alpha = 0.05f) },
+        ) },
+    )
+}
+
+/** The look for a color choice on a layout: the layout's own, a preset (any look), or your own colors over one. */
+fun styleLook(colors: String, layout: Layout): Look = when (val ch = ColorChoice.parse(colors)) {
+    ColorChoice.Style -> lookFor(layout.palette)
+    is ColorChoice.Preset -> lookFor(ch.id)
+    is ColorChoice.Custom -> lookFor(ch.base.ifBlank { layout.palette }).withColors(ch.colors)
+}
+
+/**
+ * The new look is drawn in the mockups' own units: the head unit's portrait screen is 1200 × 1920, so 1 unit here is
+ * 1/1200 of the width (fitted to the height too, so nothing is cut off on a shorter screen; red flag 16). Inside,
+ * every size is the mockup's pixel size (`120.dp` is 120 mockup pixels).
+ */
+@Composable
+fun DesignUnits(content: @Composable () -> Unit) {
+    val base = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
+        val d = minOf(w / 1200f, h / 1920f).coerceAtLeast(0.3f)
+        CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalBaseDensity provides base) { content() }
+    }
+}
+
+/** The screen's own density (for the older pages inside the new look). */
+val LocalBaseDensity = staticCompositionLocalOf<Density?> { null }
+
+/** Back to the screen's own density (the older pages, inside DesignUnits). */
+@Composable
+fun NormalUnits(content: @Composable () -> Unit) {
+    val base = LocalBaseDensity.current
+    if (base == null) content() else CompositionLocalProvider(LocalDensity provides base) { content() }
+}
+
+private val parsed = HashMap<String, List<androidx.compose.ui.graphics.Path>>()
+
+/** One of the mockups' icons (ICONS), drawn in lines like theirs. */
+@Composable
+fun Icon(name: String, color: Color, size: Dp = 44.dp, stroke: Float = 1.9f, modifier: Modifier = Modifier) {
+    val paths = remember(name) { parsed.getOrPut(name) { ICONS[name].orEmpty().map { PathParser().parsePathString(it).toPath() } } }
+    Canvas(modifier.size(size)) {
+        val k = this.size.width / 24f
+        scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            paths.forEach { drawPath(it, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+        }
+    }
+}

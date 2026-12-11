@@ -15,7 +15,7 @@ Release: next
 - [x] Carbon & ember (board 8): carbon fiber, Hearth orange, bold italic numbers — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "if (fx.carbon)"
 - [x] Night HUD (board 9): green line art on black, amber warnings, monospace numbers — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "if (fx?.mono == true) FontFamily.Monospace"
 - [x] Liquid chrome (board 10): pearl and chrome glass — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Looks.kt: "future(\"chrome\", \"Liquid chrome\""
-- [x] Glass cards and the floating glass tab bar in every futuristic look — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "background(look.fx.glass).border(1.dp, look.fx.edge"
+- [x] Glass cards and the floating glass tab bar in every futuristic look (the tab bar is now the new look's bar, Dec 11) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "fun barBrush(l: Look): Brush"
 
 ## Board 1: Drive
 - [x] Turn signals lit at the top left and right, the outside temperature between them — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/Future.kt: "°F outside"

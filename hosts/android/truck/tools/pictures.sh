@@ -29,6 +29,27 @@ shot Maps hearth
 adb shell wm size 1920x1080
 for p in Gauges Truck Codes Trip Maps; do wait=4; [ "$p" = Truck ] && wait=10; shot "$p" aurora "$wait" "$p-aurora-wide"; done
 adb shell wm size reset
+# The new look (docs/mockups/hearth-truck-new-look), at the head unit's own size (1200 × 1920) so each picture lies
+# beside its mockup; example readings (debug build only) so the numbers match the mockups' too.
+adb shell wm size 1200x1920
+nl() { # name page [extra am args...]
+  local name="$1" page="$2"; shift 2
+  adb shell am force-stop $pkg
+  adb shell am start -W -n $pkg/dev.hearthos.truck.MainActivity --es screen "$page" --ez nodim true "$@" >/dev/null
+  sleep 5
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  sleep 1
+  adb exec-out screencap -p > "$out/new-$name.png"
+  echo "new-$name: $(stat -c %s "$out/new-$name.png") bytes"
+}
+nl main-drive Main --ez demo true --es layout drive
+nl climate Climate --ez demo true
+nl climate-waiting Climate
+nl quick Quick --ez demo true
+nl style Style --ez demo true
+nl apps Apps
+for p in carbon hud daylight hearth; do nl one-bar-$p Climate --ez demo true --es colors preset:$p; done
+adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then
   grep -A8 "FATAL EXCEPTION" "$out/crashes.txt" | head -20 | sed 's/^/::error::/'
