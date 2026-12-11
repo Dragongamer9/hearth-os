@@ -77,7 +77,7 @@ class Firewall(Patch):
     def test_the_rule_lets_in_only_this_pc_and_tailscale(self):
         t = hh.rd_nft_text()
         self.assertIn('table inet hearth_remote_desktop {', t)
-        self.assertIn('iifname { "lo", "tailscale0" } accept', t)
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', t)
         self.assertIn('tcp dport { 47984, 47989, 47990, 48010 } counter drop', t)
         self.assertIn('udp dport { 47998, 47999, 48000, 48002, 48010 } counter drop', t)
         self.assertNotIn('hearth_home_server', t, 'its own table: the home server\'s rules are never touched')

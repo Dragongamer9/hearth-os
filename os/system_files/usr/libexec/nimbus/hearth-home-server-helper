@@ -134,8 +134,11 @@ SNAP_DIR = '.hearth-snapshots'
 RECYCLE_DIR = '.hearth-recycle'
 RECYCLE_DAYS = 30
 # Tailscale's addresses (CGNAT range and its IPv6 prefix): what "Tailscale only" lets in.
-TAILSCALE_NETS = ['100.64.0.0/10', 'fd7a:115c:a1e0::/48']
+# "Your devices only" (docs/TAILSCALE-MOVE.md): the Hearth network (Hearth Link: 10.77.0.0/16 on hearth0) and, while
+# it's there, Tailscale. The saved word stays "tailscale" (red flag 9); the names stay for what reads them.
+TAILSCALE_NETS = ['10.77.0.0/16', '100.64.0.0/10', 'fd7a:115c:a1e0::/48']
 TAILSCALE_IFACE = 'tailscale0'
+HEARTH_IFACE = 'hearth0'
 SMB_PORTS_TCP = [139, 445]
 SMB_PORTS_UDP = [137, 138]
 
@@ -547,7 +550,7 @@ def nft_text(tcp_ports, udp_ports):
              'table inet %s {' % NFT_TABLE,
              '\tchain input {',
              '\t\ttype filter hook input priority -10; policy accept;',
-             '\t\tiifname { "lo", "%s" } accept' % TAILSCALE_IFACE]
+             '\t\tiifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE)]
     if tcp:
         lines.append('\t\ttcp dport { %s } counter drop' % tcp)
     if udp:
@@ -3508,7 +3511,7 @@ def rd_nft_text(base=SUNSHINE_PORT, local=False):
                       'table inet %s {' % RD_NFT_TABLE,
                       '\tchain input {',
                       '\t\ttype filter hook input priority -10; policy accept;',
-                      ('\t\tiifname "lo" accept' if local else '\t\tiifname { "lo", "%s" } accept' % TAILSCALE_IFACE),
+                      ('\t\tiifname "lo" accept' if local else '\t\tiifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE)),
                       '\t\ttcp dport { %s } counter drop' % ', '.join(str(p) for p in tcp),
                       '\t\tudp dport { %s } counter drop' % ', '.join(str(p) for p in udp),
                       '\t}', '}', ''])
