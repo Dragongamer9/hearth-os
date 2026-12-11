@@ -10,7 +10,14 @@
     L.loading = true; L.error = '';
     M.wake();
     M.library().then(function (list) { L.items = list; L.loading = false; if (T.cur === 'media') T.render(); })
-      .catch(function (e) { L.loading = false; L.error = M.error === 'signedOut' ? 'My Media signed out: sign in again in Settings › My Media' : 'Your PC didn\'t answer (' + e.message + '). Is it on?'; if (T.cur === 'media') T.render(); });
+      .catch(function (e) {
+        L.loading = false;
+        // In plain words, with the button that fixes it (route.js): wake the PC, pair again, or try again.
+        var why = M.route && M.route.error ? M.route.error : window.HearthRoute.explain(e, (M.route && M.route.pcName) || T.data.mediaName);
+        L.error = M.error === 'signedOut' ? 'My Media signed out: sign in again in Settings › My Media' : why.text;
+        L.fix = M.error === 'signedOut' ? { fix: 'setup', label: 'Sign in again' } : why;
+        if (T.cur === 'media') T.render();
+      });
   }
   function shown() {
     var list = L.items.filter(function (x) { return L.kind === 'All' || (L.kind === 'Shows' && x.kind === 'show') || (L.kind === 'Movies' && x.kind === 'movie') || (L.kind === 'Music' && x.kind === 'album'); });
@@ -48,7 +55,7 @@
       ['Recently added', 'A to Z', 'Unwatched'].forEach(function (k, i) { out += '<button data-f data-key="s' + i + '" data-act="sort" data-arg="' + k + '" style="height:44px;padding:0 18px;border-radius:var(--r);font-size:17px;' + (L.sort === k ? 'background:var(--panel2);font-weight:600' : 'color:var(--muted)') + '">' + k + '</button>'; });
       out += '</div>';
       if (!M.ready) out += emptyHtml('My Media isn\'t connected yet', 'Sign in to your PC\'s Jellyfin (Hearth Server) or Plex to see your shows, movies and music here.', 'Connect My Media', 'setup');
-      else if (L.error) out += emptyHtml('Can\'t reach your library', L.error, 'Try again', 'retry');
+      else if (L.error) out += emptyHtml('Can\'t reach your library', L.error, (L.fix && L.fix.label) || 'Try again', 'fix');
       else if (L.loading && !L.items.length) out += '<span class="muted" style="font-size:22px;padding-top:40px">Loading your library…</span>';
       else {
         out += '<div data-scrolly style="flex:1;overflow:hidden;min-height:0;padding:8px;margin:-8px"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 24px;padding-bottom:40px">';
@@ -72,6 +79,15 @@
       if (act === 'sort') { L.sort = arg; T.render(); return true; }
       if (act === 'setup') { T.go('settings', 'My Media'); return true; }
       if (act === 'retry') { loadLibrary(); T.render(); return true; }
+      if (act === 'fix') {
+        var f = (L.fix && L.fix.fix) || 'retry';
+        if (f === 'setup') { T.go('settings', 'My Media'); return true; }
+        if (f === 'pair') { T.go('settings', 'Hearth Link'); return true; }
+        if (f === 'link') { T.go('settings', 'Hearth network'); return true; }
+        if (f === 'wake') { T.toast('Waking your PC…'); M.wakeNow().then(function (r) { if (r && r.error) T.toast(r.error); }); }
+        M.reroute().then(function () { loadLibrary(); T.render(); });
+        return true;
+      }
       if (act === 'open' && grid[arg]) {
         var x = grid[arg];
         if (x.kind === 'show') T.go('show', x.id);

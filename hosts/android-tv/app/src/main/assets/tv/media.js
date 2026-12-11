@@ -12,12 +12,30 @@
     if (!id) { id = 'hearthtv-' + Math.random().toString(36).slice(2, 12); T.setState({ deviceId: id }); }
     return id;
   }
-  function session() {               // this profile's sign-in, or the TV's shared one
+  var R = window.HearthRoute;
+  function saved() {                 // this profile's sign-in, or the TV's shared one, as it was saved
     var p = T.currentProfile(), s = T.state.media || {};
     return (p && s['p:' + p.id]) || s.shared || null;
   }
+  function keyOf(sess) { return sess ? [sess.app, sess.peer || '', sess.server || '', sess.userId || ''].join('|') : ''; }
+  /** The sign-in with the address that reaches the PC right now (route.js): the Hearth network's local address while
+   *  that's how it's reached, else the saved one. The saved sign-in itself is never changed by this. */
+  function session() {
+    var s = saved();
+    if (!s) return null;
+    var r = M.route;
+    if (r && r.key === keyOf(s) && r.server) return Object.assign({}, s, { server: r.server });
+    return s;
+  }
   M.session = session;
+  M.saved = saved;
+  M.route = { state: 'none' };
+  M.linkServers = {};                // a Hearth network address found while signing in → which PC it is
   function saveSession(sess, forProfile) {
+    // Signed in through the Hearth network: the PC is saved (its Hearth Link id and .hearth name), never the TV's
+    // local address, which is only good while Hearth Link runs.
+    var via = M.linkServers[sess.server];
+    if (via && R.isLocalForward(sess.server)) sess = Object.assign({}, sess, { via: 'link', peer: via.peer, host: via.host, port: via.port, pcName: via.pcName, server: '' });
     var s = Object.assign({}, T.state.media || {});
     if (forProfile) s['p:' + T.currentProfile().id] = sess; else s.shared = sess;
     T.setState({ media: s });
@@ -114,7 +132,26 @@
   };
 
   // Jellyfin sign-in: Quick Connect (a code you approve in Jellyfin on the PC) or name and password.
-  M.jfServers = function () { return T.call('findJellyfin').then(function (r) { return (r || []).map(function (x) { return { name: x.Name, url: (x.Address || '').replace(/\/$/, ''), id: x.Id }; }); }); };
+  M.jfServers = function () {
+    // Your PCs through the Hearth network first (home or away), then Jellyfin servers on this network.
+    var lan = T.call('findJellyfin').then(function (r) { return (r || []).map(function (x) { return { name: x.Name, url: (x.Address || '').replace(/\/$/, ''), id: x.Id }; }); }).catch(function () { return []; });
+    return Promise.all([M.linkServersFor(R.PORTS.jellyfin), lan]).then(function (r) { return r[0].concat(r[1]); });
+  };
+  /** Your PCs that have this media server running, each with its Hearth network address (net.forward). */
+  M.linkServersFor = function (port) {
+    if (!T.n('linkAvailable')) return Promise.resolve([]);
+    return T.call('link', 'net.pcs', '{}').then(function (r) {
+      var pcs = (r && r.ok && r.data && r.data.pcs) || [];
+      var withIt = pcs.filter(function (pc) { return pc.answers === true && (pc.media || []).some(function (m) { return Number(m.port) === port; }); });
+      return Promise.all(withIt.map(function (pc) {
+        return T.call('link', 'net.forward', JSON.stringify({ peer: pc.id, port: port })).then(function (f) {
+          if (!f || !f.ok || !f.data || !R.isLocalForward(f.data.url)) return null;
+          M.linkServers[f.data.url] = { peer: pc.id, host: pc.host || f.data.host || '', port: port, pcName: pc.name };
+          return { name: pc.name, url: f.data.url, via: 'link', host: pc.host || '', relay: pc.relay };
+        }).catch(function () { return null; });
+      })).then(function (l) { return l.filter(Boolean); });
+    }).catch(function () { return []; });
+  };
   M.jfQuickStart = function (server) {
     return fetch(server + '/QuickConnect/Initiate', { method: 'POST', headers: { 'X-Emby-Authorization': J.auth(), 'Authorization': J.auth() } }).then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? 'Quick Connect is off on this server' : 'HTTP ' + r.status); return r.json(); });
   };
@@ -197,14 +234,71 @@
   // ---------------- The one My Media the screens use ----------------
   function api() { var s = session(); return s && s.app === 'plex' ? P : J; }
   ['resume', 'nextUp', 'latest', 'library', 'views', 'seasons', 'episodes', 'get', 'similar', 'tracks', 'search', 'setPlayed', 'audioUrl', 'playback', 'report'].forEach(function (k) {
-    M[k] = function () { if (!session()) return Promise.reject(new Error('My Media isn\'t set up')); var r = api()[k].apply(null, arguments); return r; };
+    M[k] = function () {
+      if (!saved()) return Promise.reject(new Error('My Media isn\'t set up'));
+      var args = arguments;
+      // Each ask waits for the way to the PC to be found (the Hearth network first), then goes the way that works.
+      return (M.routing || Promise.resolve()).then(function () {
+        if (!session().server) return Promise.reject(new Error(M.route.error ? M.route.error.text : 'Your PC can\'t be reached'));
+        return api()[k].apply(null, args);
+      });
+    };
   });
-  M.audioUrl = function (id) { return session() ? api().audioUrl(id) : ''; };
+  M.audioUrl = function (id) { return session() && session().server ? api().audioUrl(id) : ''; };
+
+  // ---------------- The way to the PC (route.js): the Hearth network first, the saved address as the fallback ----------------
+  function check(sess, server) {
+    // Only for a sign-in made before the Hearth network: is this PC's server the one signed in to? (Its own token
+    // only works on its own server.)
+    var url = sess.app === 'plex' ? server + '/library/sections?X-Plex-Token=' + encodeURIComponent(sess.token) : server + '/Users/' + encodeURIComponent(sess.userId);
+    var h = sess.app === 'plex' ? { Accept: 'application/json' } : { 'X-Emby-Authorization': J.auth(sess.token), Authorization: J.auth(sess.token) };
+    return fetch(url, { headers: h }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  M.resolve = function () {
+    var s = saved(), key = keyOf(s);
+    if (!s) { M.route = { state: 'none' }; return Promise.resolve(M.route); }
+    var port = R.portFor(s), lastErr = null;
+    var useSaved = function () {
+      var r;
+      if (s.server && !R.isLocalForward(s.server)) r = { state: 'ok', via: 'address', server: s.server, kind: R.kindOf(s.server), key: key, note: lastErr ? R.explain(lastErr, s.pcName).text : '' };
+      else r = { state: 'error', key: key, error: R.explain(lastErr || 'didn\'t answer', s.pcName || s.name), pcName: s.pcName || s.name };
+      if (keyOf(saved()) === key) M.route = r;
+      return r;
+    };
+    M.route = { state: 'checking', key: key };
+    if (!T.n('linkAvailable')) return Promise.resolve(useSaved());
+    return T.call('link', 'net.pcs', '{}').then(function (res) {
+      if (!res || !res.ok) { lastErr = res && res.error; return useSaved(); }
+      var list = R.candidates(s, res.data && res.data.pcs);
+      if (!list.length && s.via === 'link') lastErr = (res.data.pcs || []).some(function (p) { return p.id === s.peer && p.older; }) ? 'older:' : 'didn\'t answer';
+      var next = function (i) {
+        if (i >= list.length) return useSaved();
+        var pc = list[i];
+        return T.call('link', 'net.forward', JSON.stringify({ peer: pc.id, port: port })).then(function (f) {
+          if (!f || !f.ok || !f.data || !R.isLocalForward(f.data.url)) { lastErr = f && f.error; return next(i + 1); }
+          var ok = s.via === 'link' && s.peer === pc.id ? Promise.resolve(true) : check(s, f.data.url);
+          return ok.then(function (yes) {
+            if (!yes) return next(i + 1);
+            var r = { state: 'ok', via: 'link', server: f.data.url, key: key, peer: pc.id, pcName: pc.name, host: pc.host || f.data.host || '', relay: pc.relay, ms: pc.ms };
+            if (keyOf(saved()) === key) M.route = r;
+            return r;
+          });
+        });
+      };
+      return next(0);
+    }).catch(function (e) { lastErr = e; return useSaved(); });
+  };
+  /** Find the way again (Try again, a PC that was woken, Hearth Link that came back). */
+  M.reroute = function () {
+    M.routing = M.resolve().then(function (r) { M.cache = {}; if (!T.layer && T.render) T.render(); return r; });
+    return M.routing;
+  };
   M.init = function () {
-    var s = session();
+    var s = saved();
     M.ready = !!s; M.kind = s ? s.app : null; M.name = s ? (s.name || (s.app === 'plex' ? 'Plex' : 'Jellyfin')) : ''; M.error = '';
-    T.data.mediaName = M.ready ? 'Nvidia PC' : '';
+    T.data.mediaName = M.ready ? (s.pcName || 'Your PC') : '';
     M.cache = {};
+    M.routing = M.resolve().then(function (r) { if (r && r.pcName) T.data.mediaName = r.pcName; return r; });
   };
   /** Keep watching (resume + next episodes), newest first. Cached for a minute. */
   M.keepWatching = function () {
@@ -219,6 +313,15 @@
   // ---------------- Wake the PC first (Settings › My Media › Wake the PC when needed) ----------------
   M.wake = function () {
     if (!T.settings.media.wake) return;
-    var mac = T.state.pcMac; if (mac) T.n('wake', mac);
+    M.wakeNow();
+  };
+  /** Wake the PC now: through Hearth Link (the PC's own network cards, learned by Hearth Link) and by the address
+   *  Hearth TV learned. Then the way to it is found again. */
+  M.wakeNow = function () {
+    var s = saved(), peer = (s && s.peer) || (M.route && M.route.peer), sent = false;
+    var mac = T.state.pcMac; if (mac) { T.n('wake', mac); sent = true; }
+    var after = function () { setTimeout(function () { M.reroute(); }, 20000); return sent; };
+    if (peer && T.n('linkAvailable')) return T.call('link', 'peer.wake', JSON.stringify({ id: peer })).then(function (r) { if (r && r.ok) sent = true; else if (!sent) return { error: (r && r.error) || 'Hearth TV doesn\'t know how to wake it yet' }; return after(); });
+    return Promise.resolve(sent ? after() : { error: 'Hearth TV doesn\'t know how to wake your PC yet: it learns that the next time the PC is on' });
   };
 })();

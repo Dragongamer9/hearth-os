@@ -17,6 +17,7 @@
 //!   update.*                          update every device at once (fleet.rs)
 //!   ai.*                              local AI over Hearth Link (ai.rs)
 //!   tv.play, tv.read                  Send to TV (tv.rs)
+//!   net.tcp, net.media                the Hearth network for a Hearth TV (fwd.rs)
 //! A connection from a device that isn't paired is closed at once (except pairing, while a code is showing).
 //!
 //! Pairing (pair.rs) logs every step to the journal ("hearth-link: pairing: ..."), never a code.
@@ -524,6 +525,12 @@ impl Node {
             }
             let _ = s.finish();
             let _ = tokio::time::timeout(Duration::from_secs(30), s.stopped()).await;
+            return;
+        }
+        // The Hearth network for a device with no network device of its own (fwd.rs): one of your PC's media
+        // servers, carried on this stream.
+        if op == "net.tcp" {
+            self.fwd_serve(&peer, &req, s, r).await;
             return;
         }
         if op == "tv.read" {

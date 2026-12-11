@@ -1785,6 +1785,63 @@ def hearth_net(a, b, c):
     notice('the Hearth network', 'A and B (both yours) reached each other at %s and %s through Hearth Link alone: 200,000 bytes over TCP in %.1f s (the first connection included)%s; %s answered with B\'s address by both; off until turned on, a friend\'s device not on it, nothing through once off' % (addr_a, addr_b, took, pinged, host_b))
 
 
+def tv_forward(a, b, c):
+    """The Hearth network for a Hearth TV (fwd.rs): A asks for B's media server by B's id and by its .hearth name and
+    gets a local address that reaches it through Hearth Link alone (no network device, no Tailscale); a port that
+    isn't a media server, a server that isn't running and a friend's device are each refused in plain words."""
+    fake = ("import http.server, sys\n"
+            "class H(http.server.BaseHTTPRequestHandler):\n"
+            "    def do_GET(self):\n"
+            "        body = (('jellyfin on B ' + self.path) * 4000).encode()\n"
+            "        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)\n"
+            "    def log_message(self, *a): pass\n"
+            "http.server.ThreadingHTTPServer(('127.0.0.1', 8096), H).serve_forever()\n")
+    # Not running yet: said, not a page that never loads.
+    r = a.call('net.forward', {'peer': b.id, 'port': 8096}, ok=False)
+    if "isn't running" not in json.dumps(r):
+        fail('a media server that isn\'t running: %s' % r)
+    srv = subprocess.Popen(['ip', 'netns', 'exec', 'hfB', sys.executable, '-c', fake], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1.5)
+        pcs = a.call('net.pcs', timeout=60)
+        pb = [x for x in pcs.get('pcs', []) if x['id'] == b.id]
+        if not pb or pb[0].get('answers') is not True or not any(m.get('port') == 8096 for m in (pb[0].get('media') or [])) or not pb[0].get('host', '').endswith('.hearth'):
+            fail('net.pcs on A: %s' % pcs)
+        if any(x['id'] == c.id for x in pcs['pcs']):
+            fail('net.pcs listed a friend\'s device: %s' % pcs)
+        f1 = a.call('net.forward', {'peer': b.id, 'port': 8096})
+        f2 = a.call('net.forward', {'host': pb[0]['host'].upper(), 'port': 8096})
+        if not f1.get('url', '').startswith('http://127.0.0.1:') or f1['url'] != f2.get('url') or f1.get('what') != 'Jellyfin':
+            fail('net.forward by id and by .hearth name: %s / %s' % (f1, f2))
+        get = ("import sys, urllib.request\n"
+               "print(len(urllib.request.urlopen(sys.argv[1] + '/System/Info', timeout=30).read()))\n")
+        t0 = time.time()
+        got = ns_py('hfA', get, f1['url'], timeout=90)
+        want = len('jellyfin on B /System/Info') * 4000
+        if got.stdout.strip() != str(want):
+            fail('B\'s media server through the local address: %r %r' % (got.stdout, got.stderr[-300:]))
+        took = time.time() - t0
+        # Only on A itself: the local address isn't on A's network.
+        if ':' not in f1['url'][7:] or not f1['url'].startswith('http://127.0.0.1:'):
+            fail('the local address: %s' % f1)
+        for bad in ({'peer': b.id, 'port': 22}, {'peer': b.id, 'port': 5354}):
+            r = a.call('net.forward', bad, ok=False)
+            if 'media server' not in json.dumps(r):
+                fail('a port that isn\'t a media server: %s %s' % (bad, r))
+        r = a.call('net.forward', {'peer': c.id, 'port': 8096}, ok=False)
+        if 'paired devices' not in json.dumps(r):
+            fail('a friend\'s device through the Hearth network: %s' % r)
+        r = c.call('net.forward', {'peer': a.id, 'port': 8096}, ok=False)
+        if 'paired devices' not in json.dumps(r):
+            fail('a friend asking A for its media server: %s' % r)
+        r = a.call('net.forward', {'host': 'nobody-has-this.hearth', 'port': 8096}, ok=False)
+        if 'No device of yours' not in json.dumps(r):
+            fail('a .hearth name nobody has: %s' % r)
+    finally:
+        srv.kill()
+    notice('the Hearth network for a TV', "A reached B's media server (by id and as %s) at %s through Hearth Link alone: %d bytes in %.1f s; port 22, a server that isn't running and a friend's device were refused" % (pb[0]['host'], f1['url'], want, took))
+
+
 def moon_family(a, b, c):
     """C is a friend's PC that lets A connect: off until C turns it on; A added with a code; asked every time."""
     sun = fake_sunshine('hfC', 'C')
@@ -1970,6 +2027,7 @@ def family():
     moon_family(a, b, c)
     moon_own(a, b)
     hearth_net(a, b, c)
+    tv_forward(a, b, c)
     for d in (a, b, c):
         d.kill(signal.SIGTERM)
     pk.terminate()

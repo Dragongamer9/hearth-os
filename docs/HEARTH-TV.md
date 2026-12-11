@@ -81,6 +81,37 @@ whatever app is on).
   handheld, a text file and a friend's TV are refused), android-tv.yml (the TV's screens for it, in tv-ui-check.js),
   android.yml (the phone's unit tests) and files-extras.yml (Hearth Files' menu).
 
+## Your PCs through the Hearth network (no Tailscale)
+
+The owner, Dec 10, 2026: "it needs the update with the Hearth Network / link since we getting rid of tail scale".
+My Media reaches your PC through Hearth TV's own Hearth Link: at home directly, away through Hearth Link's relay,
+end-to-end encrypted, with no Tailscale and nothing to set up on the router.
+
+- **How**: Android lets an app make a network device only as a VPN, so the TV doesn't join the Hearth network with an
+  address of its own. Instead its Hearth Link asks one of your PCs, by the PC's Hearth Link id or its `.hearth` name,
+  for its media server and gets a local address for it (`net.forward {peer | host, port}` →
+  `http://127.0.0.1:<port>`, on the TV only). Each connection to it is carried to the PC on a stream of Hearth
+  Link's connection (`net.tcp`), and the PC connects it to Jellyfin or Plex on its own 127.0.0.1
+  (`hosts/hearth-link/src/fwd.rs`). Only your own devices, only the media servers (Jellyfin 8096, Plex 32400),
+  nothing else on the PC.
+- **Settings › Hearth network** (its own section): your PCs with their `.hearth` names, whether each answers (direct
+  or through a relay, how fast), which media server is running on it, and for each: Use its Jellyfin for My Media,
+  Wake it. Check again asks them all now (`net.pcs`); nothing is a saved guess.
+- **My Media** (`assets/tv/route.js`): every ask waits for the way to the PC, the Hearth network first. A sign-in made
+  through it saves the PC (id, `.hearth` name), never the local address. A sign-in made before (a home-network or
+  Tailscale address) is never changed by itself: Hearth TV finds the PC whose server takes that sign-in's own token
+  and goes through the Hearth network in memory, else through the saved address. Settings › My Media says which way
+  it goes right now. Errors say what's wrong in plain words with the button that fixes it (Wake the PC, Pair again,
+  Try again).
+- **Tailscale, the fallback** until the owner has tried it: a PC with an older Hearth Link (no `net.tcp`) is reached
+  at the saved address; Settings › Hearth network › The old way keeps "Turn on Tailscale when Hearth TV starts"
+  (only when Tailscale is on the TV).
+- **Ships as**: a Hearth TV update (the APK) plus Hearth Link's Store update on the PCs (for `net.tcp` and `net.media`).
+- Tests: `hosts/android-tv/test/route.test.js` (node --test: the order PCs are asked in, Tailscale addresses, every
+  error's words and button, what Settings says), fwd.rs's unit tests, hearth-link.yml's `e2e.py family`
+  (`tv_forward`: a PC's pretend Jellyfin reached by id and by `.hearth` name through Hearth Link alone; port 22, a
+  server that isn't running and a friend's device refused), and `tools/tv-ui-check.js` (`8-settings-hearth-network`).
+
 ## The remote's pointer on websites (1.2)
 
 A website from Theater (any saved link that isn't YouTube: it opens full screen in the viewer, `ViewerActivity.kt`)

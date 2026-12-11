@@ -161,7 +161,7 @@ fn run_wait(program: &str, args: &[&str], input: Option<&str>, secs: u64) -> Res
 }
 
 /// The connection goes through a relay (no direct path picked).
-fn relayed(conn: &Connection) -> bool {
+pub(crate) fn relayed(conn: &Connection) -> bool {
     !conn.paths().iter().any(|p| p.is_selected() && matches!(p.remote_addr(), iroh::TransportAddr::Ip(_)))
 }
 
@@ -624,6 +624,7 @@ impl Node {
                 let off = tokio::task::spawn_blocking(move || offers(storage_on)).await.map_err(|e| e.to_string())?;
                 Ok(json!({"on": crate::lock(&self.cfg).network, "running": running().is_some(), "address": self.net_addr().to_string(), "offers": off}))
             }
+            "net.media" => self.clone().fwd_media(peer).await,
             _ => Err(format!("Unknown request: {op}")),
         }
     }
@@ -711,6 +712,8 @@ impl Node {
     pub(crate) async fn net_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
         match cmd {
             "net.status" => Ok(self.net_status()),
+            // A device with no network device of its own (Hearth TV): a local address for a PC's service (fwd.rs).
+            "net.forward" | "net.forwards" | "net.pcs" => self.fwd_command(cmd, a).await,
             "net.check" => Ok(self.net_check().await),
             // For Settings to run itself (`run` with `script` on its standard input), then net.set {on}.
             "net.setup.script" => Ok(json!({"run": ["pkexec", "/bin/bash", "-s"], "script": installer(HELPER, RULE), "remove": remover(HELPER, RULE, &device()), "setup": setup_state(HELPER, 0)})),

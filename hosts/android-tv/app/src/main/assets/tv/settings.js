@@ -1,10 +1,10 @@
 /* Settings (mockup 8), every page: Home screen (with all of Hearth OS's looks), TV Cleanup, TV inputs, Profiles,
-   My Media, Hearth Link, Screensaver, Picture and sound, Remote and controllers, Set up again, About. */
+   My Media, Hearth Link, Hearth network (your PCs, how My Media reaches them: route.js), Screensaver, Picture and sound, Remote and controllers, Set up again, About. */
 (function () {
   'use strict';
   var T = window.hearthTV, E = T.esc;
-  var PAGES = ['Home screen', 'TV Cleanup', 'TV inputs', 'Profiles', 'My Media', 'Hearth Link', 'Screensaver', 'Picture and sound', 'Remote and controllers', 'Set up again', 'About'];
-  var ST = { page: 'TV Cleanup', clean: null, adb: null, checking: false, update: null, peers: null, ctrls: null, views: null };
+  var PAGES = ['Home screen', 'TV Cleanup', 'TV inputs', 'Profiles', 'My Media', 'Hearth Link', 'Hearth network', 'Screensaver', 'Picture and sound', 'Remote and controllers', 'Set up again', 'About'];
+  var ST = { page: 'TV Cleanup', pcs: null, pcsAt: 0, checkingPcs: false, clean: null, adb: null, checking: false, update: null, peers: null, ctrls: null, views: null };
 
   // ---------- Typing a name or a password with the remote ----------
   T.askText = function (title, initial, done, opts) {
@@ -146,7 +146,13 @@
     else if (page === 'My Media') {
       var M = T.Media, sess = M.session();
       head('Your library');
-      action(sess ? (sess.name || 'Nvidia PC') : 'Not connected', sess ? (sess.app === 'plex' ? 'Plex' : 'Jellyfin (Hearth Server)') + (sess.user ? ' · signed in as ' + sess.user : '') + ' · ' + sess.server.replace(/^https?:\/\//, '') : 'Sign in to see your PC\'s shows, movies and music', sess ? 'Connected' : 'Connect ›', function () { mediaSignIn(); }, { good: !!sess });
+      // How it reaches the PC right now (route.js), checked live: never a saved guess (red flag 18).
+      var how = window.HearthRoute.describe(M.route), rerr = M.route && M.route.state === 'error' ? M.route.error : null;
+      action(sess ? (sess.pcName || sess.name || 'Your PC') : 'Not connected', sess ? (sess.app === 'plex' ? 'Plex' : 'Jellyfin (Hearth Server)') + (sess.user ? ' · signed in as ' + sess.user : '') : 'Sign in to see your PC\'s shows, movies and music', sess ? 'Change ›' : 'Connect ›', function () { mediaSignIn(); }, { good: !!sess });
+      if (sess) {
+        if (rerr) action(rerr.text, 'How My Media reaches your PC', rerr.label + ' ›', function () { fixRoute(rerr); });
+        else action('Reached', how.line + (M.route && M.route.note ? ' · ' + M.route.note : ''), M.route && M.route.state === 'checking' ? 'Checking…' : 'Check again', function () { T.toast('Checking the way to your PC…'); M.reroute(); }, { good: how.good });
+      }
       choice('Library app on the PC', 'Hearth TV reads it directly; no app needed on the TV', s.media.app === 'plex' ? 'Plex' : 'Jellyfin', function () { T.set('media.app', s.media.app === 'plex' ? 'jellyfin' : 'plex'); T.toast('Now sign in to ' + (s.media.app === 'plex' ? 'Jellyfin' : 'Plex')); });
       var libs = s.media.libraries || {};
       ['Shows', 'Movies', 'Music'].forEach(function (k) { toggle(k, 'Show this kind of item in My Media', libs[k] !== false, function (v) { var all = Object.assign({}, libs); all[k] = v; T.set('media.libraries', all); }); });
@@ -154,7 +160,6 @@
       choice('Quality', 'Original plays the file as it is when the network allows', { original: 'Original (best)', '1080p': '1080p', '720p': '720p' }[s.media.quality], function () { cycle('media.quality', ['original', '1080p', '720p'], { original: 'Original (best)', '1080p': '1080p', '720p': '720p' }); });
       toggle('Lower quality when Wi-Fi is weak', 'The PC sends a smaller stream instead of stopping to load', s.media.autoQuality, function (v) { T.set('media.autoQuality', v); });
       choice('Subtitles by default', 'Each show remembers its own choice after that', { off: 'Off', english: 'English', spanish: 'Spanish' }[s.media.subs] || 'Off', function () { cycle('media.subs', ['off', 'english', 'spanish'], { off: 'Off', english: 'English', spanish: 'Spanish' }); });
-      if (T.n('tailscaleInstalled')) toggle('Turn on Tailscale when Hearth TV starts', 'So your PC is reachable after the TV restarts (TCL\'s TVs don\'t let Tailscale start by itself)', s.media.tailscale !== false, function (v) { T.set('media.tailscale', v); if (v) T.n('tailscaleConnect'); });
       toggle('Wake the PC when needed', T.state.pcMac ? 'Turns the PC on over the network when you press Play' : 'Turns the PC on over the network (Hearth TV learns the PC\'s address the first time it\'s on)', s.media.wake, function (v) { T.set('media.wake', v); if (v) learnMac(); });
       if (sess) action('Sign out', 'This TV forgets the sign-in; your library stays on the PC', '', function () { T.Media.signOut(); T.toast('Signed out of My Media'); T.render(); });
       note('Nothing is copied to the TV: shows stream from your PC.');
@@ -176,6 +181,28 @@
       var friends = (d.peers || []).filter(function (p) { return p.friend; });
       if (friends.length) { head('Friends\' devices'); friends.forEach(function (p) { action(p.name, 'A friend\'s device', p.online ? 'Online' : 'Offline', function () { deviceMenu(p); }); }); }
       note('A device paired as "my device" joins all your devices; a friend\'s device only sees this TV.');
+    }
+    else if (page === 'Hearth network') {
+      // Your PCs, reached through Hearth Link: by their .hearth names, home or away, no Tailscale (fwd.rs, route.js).
+      if (!T.n('linkAvailable')) { note('Hearth Link isn\'t in this build of Hearth TV, so the Hearth network can\'t be used here. Hearth TV uses your PC\'s saved address instead.'); return ROWS; }
+      head('Your PCs');
+      var pcs = ST.pcs, R = window.HearthRoute, cur = T.Media.route || {};
+      if (!pcs) note(ST.checkingPcs ? 'Asking your PCs…' : 'Not checked yet.');
+      else if (pcs.error) action(R.explain(pcs.error).text, '', 'Try again ›', function () { loadPcs(true); });
+      else if (!pcs.list.length) action('No PCs paired with this TV yet', 'Pair your PC once, and Hearth TV reaches it from anywhere', 'Pair a PC ›', pairDialog);
+      (pcs && pcs.list || []).forEach(function (pc) {
+        var media = (pc.media || []).map(function (m) { return m.name; }).join(' and ');
+        var state = pc.answers !== true ? 'Off or asleep' : pc.older ? 'Needs a newer Hearth Link' : (pc.relay === true ? 'Through a relay' : pc.relay === false ? 'Direct' : 'Online') + (pc.ms != null ? ' · ' + pc.ms + ' ms' : '');
+        var why = (pc.host || '') + ' · ' + (pc.answers !== true ? 'didn\'t answer just now' : pc.older ? 'update Hearth Link on it from the Hearth Store' : media ? media + ' running' : 'no media server running') + (cur.via === 'link' && cur.peer === pc.id ? ' · My Media uses it' : '');
+        action(pc.name, why, state + ' ›', function () { pcMenu(pc); }, { good: pc.answers === true && !pc.older });
+      });
+      action('Check again', ST.pcsAt ? 'Checked ' + ago(ST.pcsAt) : 'Asks each of your PCs now', ST.checkingPcs ? 'Checking…' : 'Check ›', function () { loadPcs(true); });
+      head('How it works');
+      note('Each of your PCs has a name ending in .hearth. Hearth TV reaches its shows through Hearth Link: at home directly, away through Hearth Link\'s relay, end to end encrypted. No Tailscale needed, and nothing to set up on your router.');
+      if (T.n('tailscaleInstalled')) {
+        head('The old way');
+        toggle('Turn on Tailscale when Hearth TV starts', 'Kept for now, in case the Hearth network can\'t reach a PC (TCL\'s TVs don\'t let Tailscale start by itself)', s.media.tailscale !== false, function (v) { T.set('media.tailscale', v); if (v) T.n('tailscaleConnect'); });
+      }
     }
     else if (page === 'Screensaver') {
       head('Screensaver');
@@ -242,7 +269,7 @@
   function wallName() { var w = T.settings.wallpaper; return w ? w.split('/').pop().replace(/^(builtin:|tv:)/, '').replace(/\.jpg$/, '').replace(/[-_]/g, ' ') : 'The look\'s own'; }
   function ago(t) { if (!t) return 'never'; var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; }
   function learnMac() {
-    var sess = T.Media.session(); if (!sess) return;
+    var sess = T.Media.session(); if (!sess || !sess.server || window.HearthRoute.isLocalForward(sess.server)) return;
     var host = sess.server.replace(/^https?:\/\//, '').split(/[:/]/)[0];
     T.call('learnMac', host).then(function (mac) { if (mac && /^[0-9a-f:]{17}$/i.test(mac)) { T.setState({ pcMac: mac }); T.toast('Hearth TV can now wake your PC'); } });
   }
@@ -283,9 +310,9 @@
       }).catch(function (e) { T.toast('Couldn\'t reach Plex: ' + e.message); });
       return;
     }
-    T.toast('Looking for Jellyfin on your network…');
+    T.toast('Looking for your PCs\' Jellyfin…');
     M.jfServers().then(function (servers) {
-      var list = servers.map(function (x) { return { id: x.url, label: x.name, desc: x.url }; });
+      var list = servers.map(function (x) { return { id: x.url, label: x.name, desc: x.via === 'link' ? (x.host ? x.host + ' · ' : '') + 'through the Hearth network (home or away)' : x.url + ' · on this network' }; });
       list.push({ id: 'type', label: 'Type the address', desc: 'Your PC\'s address, for example 192.168.1.20 (http:// and :8096 are added for you)' });
       T.pickFrom('Your PC\'s Jellyfin', list, '', function (x) {
         var go = function (server) { server = server.replace(/\/$/, ''); if (!/^https?:\/\//i.test(server)) server = 'http://' + server; if (!/:\d+$/.test(server.replace(/^https?:\/\//i, '')) && !/^https:/i.test(server)) server += ':8096'; M.serverName = x.label; signInJellyfin(server, forProfile); };
@@ -316,6 +343,57 @@
       T.askText('Password for ' + user, '', function (pw) {
         T.Media.jfLogin(server, user, pw, forProfile).then(function () { T.toast('Signed in as ' + user); learnMac(); T.render(); }).catch(function (e) { T.toast(e.message); });
       }, { secret: true, ok: 'Sign in' });
+    });
+  }
+
+  // ---------- Hearth network ----------
+  function loadPcs(say) {
+    if (ST.checkingPcs || !T.n('linkAvailable')) return;
+    ST.checkingPcs = true; if (T.cur === 'settings' && !T.layer) T.render();
+    T.call('link', 'net.pcs', '{}').then(function (r) {
+      ST.checkingPcs = false; ST.pcsAt = Date.now();
+      ST.pcs = r && r.ok ? { list: (r.data && r.data.pcs) || [] } : { list: [], error: (r && r.error) || 'Hearth Link didn\'t answer' };
+      if (say) T.toast(ST.pcs.error ? 'Couldn\'t ask your PCs' : 'Checked ' + ST.pcs.list.length + (ST.pcs.list.length === 1 ? ' PC' : ' PCs'));
+      if (T.cur === 'settings' && !T.layer) T.render();
+    });
+  }
+  T.loadPcs = loadPcs;
+  function fixRoute(err) {
+    var M = T.Media;
+    if (err.fix === 'pair') { ST.page = 'Hearth Link'; refreshLink(); T.render('nHearth Link'); return; }
+    if (err.fix === 'link') { ST.page = 'Hearth network'; loadPcs(); T.render('nHearth network'); return; }
+    if (err.fix === 'wake') { T.toast('Waking your PC…'); M.wakeNow().then(function (r) { if (r && r.error) T.toast(r.error); }); return; }
+    T.toast('Checking the way to your PC…'); M.reroute();
+  }
+  function pcMenu(pc) {
+    var M = T.Media, sess = M.saved(), jf = (pc.media || []).some(function (m) { return m.port === 8096; });
+    T.open({ id: 'pcm', first: jf && pc.answers === true ? 'pcUse' : pc.answers !== true ? 'pcWake' : 'pcBack',
+      render: function () {
+        var off = pc.answers !== true;
+        return '<div class="dim"><div class="dialog on-panel" style="width:760px"><span style="font-size:30px;font-weight:700">' + E(pc.name) + '</span>' +
+          '<span class="muted" style="font-size:18px">' + E(pc.host || '') + ' · ' + (off ? 'didn\'t answer' : pc.relay === true ? 'through Hearth Link\'s relay' : 'direct') + '</span>' +
+          (jf && !off ? '<button class="btn small primary" data-f data-key="pcUse" data-act="use">' + (sess && sess.peer === pc.id ? 'Sign in to its Jellyfin again' : 'Use its Jellyfin for My Media') + '</button>' :
+            '<button class="btn small" data-f data-key="pcUse" data-act="nojf" aria-disabled="true" style="opacity:.55">Use for My Media · ' + (off ? 'it\'s off or asleep' : 'Jellyfin isn\'t running on it') + '</button>') +
+          '<button class="btn small" data-f data-key="pcWake" data-act="wake">Wake ' + E(pc.name) + '</button>' +
+          '<button class="btn small" data-f data-key="pcBack" data-act="close">↩ Back</button></div></div>';
+      },
+      act: function (act) {
+        if (act === 'use') {
+          T.close(); T.toast('Opening ' + pc.name + '\'s Jellyfin…');
+          T.call('link', 'net.forward', JSON.stringify({ peer: pc.id, port: 8096 })).then(function (f) {
+            if (!f || !f.ok || !window.HearthRoute.isLocalForward(f.data && f.data.url)) { var x = window.HearthRoute.explain(f && f.error, pc.name); T.toast(x.text); return; }
+            M.linkServers[f.data.url] = { peer: pc.id, host: pc.host || f.data.host || '', port: 8096, pcName: pc.name };
+            M.serverName = pc.name; signInJellyfin(f.data.url);
+          });
+          return true;
+        }
+        if (act === 'nojf') { T.toast(pc.answers !== true ? 'Wake ' + pc.name + ' first' : 'Start Jellyfin (Hearth Server) on ' + pc.name + ', then Check again'); return true; }
+        if (act === 'wake') {
+          T.call('link', 'peer.wake', JSON.stringify({ id: pc.id })).then(function (r) { T.toast(r && r.ok ? 'Waking ' + pc.name + '… it can take a minute' : (r && r.error) || 'Couldn\'t wake it'); if (r && r.ok) setTimeout(function () { loadPcs(); }, 25000); });
+          return true;
+        }
+        return false;
+      }
     });
   }
 
@@ -415,6 +493,7 @@
       ST.clean = T.json('cleanupStatus'); ST.ctrls = T.json('controllers');
       T.call('adbReachable').then(function (r) { ST.adb = r === true; if (T.cur === 'settings' && ST.page === 'TV Cleanup' && !T.layer) T.render(); });
       if (T.n('linkAvailable')) refreshLink();
+      if (ST.page === 'Hearth network') loadPcs();
     },
     render: function () {
       var out = '<div class="screen"><div style="flex:1;display:flex;min-height:0"><nav aria-label="Settings" style="width:440px;flex:none;background:var(--bg2);padding:40px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px"><span style="font-size:34px;font-weight:700;padding:0 20px 20px">Settings</span>';
@@ -445,6 +524,7 @@
       if (act === 'page') {
         if (arg === 'Set up again') { T.go('setup', 'again'); return true; }
         ST.page = arg; if (arg === 'Hearth Link') refreshLink(); if (arg === 'Remote and controllers') ST.ctrls = T.json('controllers');
+        if (arg === 'Hearth network' && (!ST.pcs || Date.now() - ST.pcsAt > 30000)) loadPcs();
         T.render('n' + arg); return true;
       }
       if (act === 'row') {

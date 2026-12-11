@@ -92,8 +92,12 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
       controllers: () => JSON.stringify([{ name: 'TCL remote', pad: false }, { name: 'Xbox Wireless Controller', pad: true }]),
       theater: () => JSON.stringify(theater), theaterSave: () => {}, theaterAdd: () => {}, openViewer: () => {},
       addPage: () => JSON.stringify({ ok: false }), voice: () => true,
-      link: (id, cmd) => later(id, cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'Nvidia-PC', online: true, lan: true }, { id: '2', name: 'ROG Ally', online: false, lastSeen: Date.now() - 3600e3 }], nearby: [] } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
-      linkAvailable: () => true, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
+      // The Hearth network (fwd.rs): your PCs by their .hearth names, and a local address for a PC's Jellyfin (one that
+      // never answers here, so My Media falls back to the saved address, as it does with a PC's older Hearth Link).
+      link: (id, cmd) => later(id, cmd === 'net.pcs' ? { ok: true, data: { at: Date.now(), pcs: [{ id: '1', name: 'Nvidia-PC', kind: 'pc', host: 'nvidia-pc.hearth', answers: true, relay: false, ms: 6, media: [{ port: 8096, name: 'Jellyfin' }] }, { id: '2', name: 'ROG Ally', kind: 'handheld', host: 'rog-ally.hearth', answers: false }, { id: '3', name: 'Office PC', kind: 'pc', host: 'office-pc.hearth', answers: true, relay: true, ms: 48, media: [] }] } }
+        : cmd === 'net.forward' ? { ok: true, data: { url: 'http://127.0.0.1:9', port: 9, peer: '1', name: 'Nvidia-PC', host: 'nvidia-pc.hearth', what: 'Jellyfin' } }
+        : cmd === 'status' ? { ok: true, data: { name: 'Living room TV', peers: [{ id: '1', name: 'Nvidia-PC', online: true, lan: true }, { id: '2', name: 'ROG Ally', online: false, lastSeen: Date.now() - 3600e3 }], nearby: [] } } : cmd === 'pair.open' ? { ok: true, data: { code: '482913' } } : { ok: true, data: {} }),
+      linkAvailable: () => true, tailscaleInstalled: () => true, tailscaleConnect: () => {}, wake: () => true, findJellyfin: (id) => later(id, [{ Name: 'Nvidia-PC', Address: 'http://jf.test' }]),
       learnMac: (id) => later(id, ''), frameRate: () => {}, version: () => '1.0',
       device: () => JSON.stringify({ model: 'Smart TV Pro', maker: 'TCL', build: '[build]', android: '12', sdk: 31 }),
       updateCheck: (id) => later(id, { current: '1.0', latest: '1.0', newer: false }), updateInstall: (id) => later(id, { ok: true }),
@@ -129,7 +133,7 @@ const B = (n) => `/assets/tv/theme/backgrounds/${n}.jpg`;
   await ev("hearthTV.back(); hearthTV.onEvent(JSON.stringify({type:'sent', item:{kind:'media', title:'The Cisco Kid', media:{id:'show1', type:'show'}, from:'Nvidia-PC'}}))"); await shot('6-theater-sent-show', 1800);
   await ev("hearthTV.go('theater')");
   await ev("hearthTV.go('search'); hearthTV.screens.search.act('k','s'); hearthTV.screens.search.act('k','i')"); await shot('7-search', 1500);
-  for (const p of ['Home screen', 'TV Cleanup', 'TV inputs', 'Profiles', 'My Media', 'Hearth Link', 'Screensaver', 'Picture and sound', 'Remote and controllers', 'About']) {
+  for (const p of ['Home screen', 'TV Cleanup', 'TV inputs', 'Profiles', 'My Media', 'Hearth Link', 'Hearth network', 'Screensaver', 'Picture and sound', 'Remote and controllers', 'About']) {
     await ev(`hearthTV.go('settings', ${JSON.stringify(p)}); hearthTV.screens.settings.act('page', ${JSON.stringify(p)})`);
     await shot('8-settings-' + p.toLowerCase().replace(/ /g, '-'), 900);
   }
