@@ -1,0 +1,13 @@
+..................<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x72156ee97880>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..../__w/hearth-os/hearth-os/hosts/linux/test/test_hearth_search.py:343: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpm3bdgpn3/run/hearth-search-run' mode='r' encoding='utf-8'>
+  text = open(launcher).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/__w/hearth-os/hearth-os/hosts/linux/test/test_hearth_search.py:348: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpm3bdgpn3/unit.d/10-hearth-store.conf' mode='r' encoding='utf-8'>
+  d = open(dropin).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.
+----------------------------------------------------------------------
+Ran 23 tests in 1.956s
+
+OK

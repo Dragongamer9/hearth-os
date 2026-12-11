@@ -1,0 +1,9 @@
+total 32
+drwxr-xr-x 2 root root 4096 Dec 11 08:41 .
+drwxr-xr-x 3 root root 4096 Dec 11 08:43 ..
+-rw-r--r-- 1 root root 3519 Dec 11 08:41 Hearth.colors
+-rw-r--r-- 1 root root 1439 Dec 11 08:41 gtk3.css
+-rw-r--r-- 1 root root 3272 Dec 11 08:41 gtk4.css
+-rw-r--r-- 1 root root  873 Dec 11 08:41 hearth-qt.conf
+-rw-r--r-- 1 root root   37 Dec 11 08:36 labwc.json
+-rw-r--r-- 1 root root 2802 Dec 11 08:41 themerc-override

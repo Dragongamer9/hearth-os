@@ -1,0 +1,126 @@
+{
+ "idle": {
+  "quickshell shell": {
+   "cpu": 1.53,
+   "mb": 442.1,
+   "n": 9
+  },
+  "labwc": {
+   "cpu": 0.43,
+   "mb": 123.5,
+   "n": 1
+  },
+  "hearth-notifyd": {
+   "cpu": 0.17,
+   "mb": 34.8,
+   "n": 1
+  },
+  "perf-measure.py": {
+   "cpu": 0.07,
+   "mb": 17.2,
+   "n": 1
+  },
+  "python3": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 200
+  },
+  "hearth-buttons": {
+   "cpu": 0.0,
+   "mb": 23.1,
+   "n": 1
+  },
+  "nimbus": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-disks": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-text": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-portal": {
+   "cpu": 0.0,
+   "mb": 77.1,
+   "n": 2
+  }
+ },
+ "Settings (cold)": {
+  "first": 0.15,
+  "ready": null,
+  "mbBefore": 442.1,
+  "mbAfter": 455.1
+ },
+ "Settings \u203a Display (cold)": {
+  "first": 0.12,
+  "ready": null,
+  "mbBefore": 448.2,
+  "mbAfter": 459.2
+ },
+ "Hearth Files (cold)": {
+  "first": 0.16,
+  "ready": null,
+  "mbBefore": 452.2,
+  "mbAfter": 447.6
+ },
+ "Task Manager (cold)": {
+  "first": 0.08,
+  "ready": null,
+  "mbBefore": 447.6,
+  "mbAfter": 476.6
+ },
+ "App menu (cold)": {
+  "first": 0.09,
+  "ready": null,
+  "mbBefore": 469.3,
+  "mbAfter": 482.8
+ },
+ "Quick Access (cold)": {
+  "first": 0.07,
+  "ready": null,
+  "mbBefore": 482.8,
+  "mbAfter": 429.7
+ },
+ "Settings (warm)": {
+  "first": 0.13,
+  "ready": null,
+  "mbBefore": 449.0,
+  "mbAfter": 454.4
+ },
+ "Settings \u203a Display (warm)": {
+  "first": 0.09,
+  "ready": null,
+  "mbBefore": 438.1,
+  "mbAfter": 450.2
+ },
+ "Hearth Files (warm)": {
+  "first": 0.17,
+  "ready": null,
+  "mbBefore": 442.5,
+  "mbAfter": 437.9
+ },
+ "Task Manager (warm)": {
+  "first": 0.07,
+  "ready": null,
+  "mbBefore": 437.9,
+  "mbAfter": 462.9
+ },
+ "App menu (warm)": {
+  "first": 0.12,
+  "ready": null,
+  "mbBefore": 455.0,
+  "mbAfter": 466.0
+ },
+ "Quick Access (warm)": {
+  "first": 0.08,
+  "ready": null,
+  "mbBefore": 461.9,
+  "mbAfter": 421.4
+ }
+}
