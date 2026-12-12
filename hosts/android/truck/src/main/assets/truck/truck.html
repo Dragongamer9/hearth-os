@@ -137,6 +137,9 @@ function fitView() {
 }
 
 let dirty = true;
+// asks for a frame only while something needs drawing (live: set below); never a frame loop at rest, which kept the app's
+// one web page process busy and slowed Theater's pages beside it (the owner, Dec 12)
+let kick = () => {};
 function draw() { applyLamps(); applyOpen(); fitView(); renderer.render(scene, camera); placeTags(); }
 
 // The stereo's own Silverado (its launcher's Chevrolet.glb, read from the installed launcher at run time by the app,
@@ -188,6 +191,7 @@ function loaded(g, isStereo) {
   try { window.HearthTruck3D && window.HearthTruck3D.model(window.__model, isStereo ? '' : (stereoWhy || q.get('why') || '')); } catch (e) {}
   draw();
   window.__done = true;
+  kick();
 }
 const loader = new GLTFLoader();
 const own = () => loader.load('./truck.glb', (g) => loaded(g, false), undefined, (e) => { document.getElementById('msg').textContent = "Your truck's 3D model didn't load: " + (e && e.message || e); window.__done = true; });
@@ -204,13 +208,14 @@ window.setTruck = (s) => {
   if ('signal' in s) state.signal = s.signal || '';
   if ('paint' in s && paintMat) paintMat.color.set(s.paint);
   dirty = true;
+  kick();
 };
 let yaw = 0, dragging = false, lastX = 0;
 renderer.domElement.addEventListener('pointerdown', e => { dragging = view !== 'top' && view !== 'rear'; lastX = e.clientX; });
 addEventListener('pointerup', () => dragging = false);
-addEventListener('pointermove', e => { if (dragging) { yaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; truck.rotation.y = yaw; dirty = true; } });
+addEventListener('pointermove', e => { if (dragging) { yaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; truck.rotation.y = yaw; dirty = true; kick(); } });
 if (live) {
-  addEventListener('resize', () => { dirty = true; });
+  addEventListener('resize', () => { dirty = true; kick(); });
   let fitted = '', lastBlink = 0;
   const tick = (t) => {
     const size = innerWidth + 'x' + innerHeight;
@@ -218,9 +223,12 @@ if (live) {
     // a turn signal blinks (the only thing that draws by itself, and only while it's on)
     if (state.signal && t - lastBlink > 330) { blink = !blink; lastBlink = t; dirty = true; }
     if (!state.signal && !blink) { blink = true; dirty = true; }
-    if (dirty && paintMat) { dirty = false; draw(); }
-    requestAnimationFrame(tick);
+    if (dirty && window.__done) { dirty = false; draw(); }
+    // the next frame only while a signal blinks or a draw is still owed
+    if (state.signal || (dirty && window.__done)) requestAnimationFrame(tick); else ticking = false;
   };
-  requestAnimationFrame(tick);
+  let ticking = false;
+  kick = () => { if (!ticking) { ticking = true; requestAnimationFrame(tick); } };
+  kick();
 }
 </script></body></html>

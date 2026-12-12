@@ -238,7 +238,7 @@ fun LiveStockCard(modifier: Modifier = Modifier, expandedView: Boolean = false) 
                                     override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                                         st.setDefaultBufferSize(w, h); surface?.let { live.showComponent(c, it, w, h, dpi, comp) }
                                     }
-                                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean { live.hide(); surface?.release(); surface = null; return true }
+                                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean { live.hide(gone = true); surface?.release(); surface = null; return true }
                                     override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
                                 }
                                 setOnTouchListener { _, ev -> live.touch(ev); true }
