@@ -116,6 +116,9 @@ Singleton {
     property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
     property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
+    // a room's own look (desk-05): Font and text, Sounds. Missing = the look's own font, sounds.json's set
+    property string fontFamily: ""       // "" (the look's own) | a font family Mantel draws its text in
+    property string soundSet: ""         // "" (Sound's own choice) | "hearth" | "freedesktop" | "off"
     // A layout's keys go back to their default when the file doesn't have them (a layout put in place, or Undo), so the
     // desktop follows the file; every other key keeps what it had (the file is never written from this).
     readonly property var layoutKeys: ["barLayout", "barEdge", "dockFloat", "dockMode", "appMenu", "menuStyle", "barStyle", "layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"]
@@ -138,6 +141,7 @@ Singleton {
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
         .concat(["roomAccent", "quickHidden", "roomsOff"])
+        .concat(["fontFamily", "soundSet"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -171,6 +175,8 @@ Singleton {
     onDockModeChanged: save("dockMode")
     onBarScreensChanged: save("barScreens")
     onBarTvChanged: save("barTv")
+    onFontFamilyChanged: save("fontFamily")
+    onSoundSetChanged: save("soundSet")
     onDockIconSizeChanged: save("dockIconSize")
     onDockGrowChanged: save("dockGrow")
     onDeskClockChanged: save("deskClock")

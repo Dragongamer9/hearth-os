@@ -706,7 +706,7 @@ PanelWindow {
                 id: menuList
                 visible: root.menu !== ""
                 z: 5
-                readonly property var items: root.menu === "rooms" ? Activities.list.map(a => ({ id: a.id, t: a.name, icon: a.icon, on: a.id === Activities.current }))
+                readonly property var items: root.menu === "rooms" ? Activities.list.filter(a => a.quick !== false || a.id === Activities.current).map(a => ({ id: a.id, t: a.name, icon: a.icon, on: a.id === Activities.current }))
                     : root.menu === "perf" ? A.POWER.map(p => ({ id: p, t: A.POWER_WORDS[p], icon: "bolt", on: p === root.profile }))
                     : root.menu === "speakers" ? root.sinks.map(n => ({ id: String(n.id), t: root.sinkName(n), icon: "vol", on: n === Pipewire.defaultAudioSink, node: n }))
                     : []

@@ -102,6 +102,7 @@ Scope {
     Binding { target: SettingsNav; property: "roomScreen"; value: Activities.roomScreen }
     Binding { target: SettingsNav; property: "roomNight"; value: Activities.roomNight }
     Binding { target: SettingsNav; property: "roomReach"; value: Activities.roomReach }
+    Binding { target: SettingsNav; property: "roomThrough"; value: Activities.roomThrough }
 
     Binding { target: SettingsNav; property: "widgetsShown"; value: root.galleryOn !== "" || WidgetStore.arranging !== "" || WidgetStore.configuring !== "" || actSwitcher.shown }
 

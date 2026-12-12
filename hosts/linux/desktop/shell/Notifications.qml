@@ -20,6 +20,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
+import "activities.js" as A
 
 Scope {
     id: root
@@ -39,8 +40,10 @@ Scope {
         else if (rule.priority === "low" && !critical) pop = false;
         else if (DeskState.isMuted(n.appName) && !urgent) pop = false;
         else if (DeskState.dnd && !urgent) pop = false;
-        // Rooms: "Family only" lets through what you set to High priority (Settings › Notifications); "Nobody": only critical.
-        else if (NotifyHub.autoReason === "room" && SettingsNav.roomReach === "family" && rule.priority === "high") pop = true;
+        // Rooms: "Family only" lets through what you set to High priority (Settings › Notifications) and the room's own
+        // people and apps (Settings › Hearth › Rooms › Who can reach you, desk-05); "Nobody": only critical.
+        else if (NotifyHub.autoReason === "room" && SettingsNav.roomReach === "family" && (rule.priority === "high"
+                 || A.lets(SettingsNav.roomThrough, n.appName, n.summary, n.body, [Quickshell.env("USER") || ""]))) pop = true;
         else if (NotifyHub.autoReason !== "" && !critical) { pop = false; NotifyHub.noteMissed(); }
         if (!pop) { DeskState.markHeld(item.key, SettingsNav.activityName || "Desk"); return; }   // desk-07: "While you were in …, N waited"
         DeskState.popup(item.key);

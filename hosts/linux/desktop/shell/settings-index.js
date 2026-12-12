@@ -4776,27 +4776,17 @@ var ENTRIES = [
 "p": "rooms"
 },
 {
-"t": "Picture goes to",
-"p": "rooms",
-"i": "tv"
-},
-{
-"t": "Sound goes to",
-"p": "rooms",
-"i": "vol"
-},
-{
-"t": "Who can reach you",
-"p": "rooms",
-"i": "bell-off"
-},
-{
 "t": "Fan and power",
 "p": "rooms",
 "i": "fan"
 },
 {
-"t": "Night light in this room",
+"t": "Picture goes to",
+"p": "rooms",
+"i": "tv"
+},
+{
+"t": "Night light here",
 "p": "rooms",
 "i": "moon"
 },
@@ -4817,10 +4807,14 @@ var ENTRIES = [
 "p": "rooms"
 },
 {
-"t": "Font and text, and sounds",
+"t": "Font",
 "p": "rooms",
-"d": "The same in every room for now: apps take a new text size only after signing out, so a room can't change it as you walk in",
 "i": "file"
+},
+{
+"t": "Sounds",
+"p": "rooms",
+"i": "vol"
 },
 {
 "t": "All of Personalization",

@@ -79,6 +79,38 @@ function asList(v) {
 
 function str(x) { return typeof x === "string" ? x : ""; }
 
+// ---- who can reach you in a room (desk-05): with "Family only", the people and apps on its list come through too
+// ({ kind: "person", name } matched to who a message is from; { kind: "app", id, mentions } an app, or only when you're
+// mentioned). Hearth's own warnings always come through (Notifications.qml's isHearthWarning), whatever the room says.
+function throughList(x) {
+    if (!Array.isArray(x)) return [];
+    var out = [];
+    for (var i = 0; i < x.length; i++) {
+        var e = x[i];
+        if (!e || typeof e !== "object") continue;
+        if (e.kind === "person" && str(e.name).trim()) out.push({ kind: "person", name: str(e.name).trim() });
+        else if (e.kind === "app" && str(e.id).trim()) out.push({ kind: "app", id: str(e.id).trim(), name: str(e.name).trim() || str(e.id).trim(), mentions: e.mentions === true });
+    }
+    return out;
+}
+// Does a notification (its app's name, who/what it's about, its text) come through this list? me: your names
+// (the account's user name and real name) to find a mention.
+function lets(through, appName, summary, body, me) {
+    var app = String(appName || "").toLowerCase(), sum = String(summary || "").toLowerCase(), txt = (sum + " " + String(body || "")).toLowerCase();
+    var mine = (me || []).map(function (m) { return String(m || "").toLowerCase(); }).filter(function (m) { return m.length > 1; });
+    for (var i = 0; i < (through || []).length; i++) {
+        var e = through[i];
+        if (e.kind === "person") { var n = e.name.toLowerCase(); if (sum.indexOf(n) >= 0) return true; }
+        else if (e.kind === "app" && (app === e.id.toLowerCase() || app === String(e.name || "").toLowerCase())) {
+            if (!e.mentions) return true;
+            if (/@everyone|@here|mentioned you|replied to you/.test(txt)) return true;
+            for (var j = 0; j < mine.length; j++) if (txt.indexOf("@" + mine[j]) >= 0) return true;
+        }
+    }
+    return false;
+}
+function throughWords(e) { return e.kind === "person" ? e.name : (e.name || e.id) + (e.mentions ? ": only mentions" : ""); }
+
 function parse(obj) {
     var o = obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
     var list = [], seen = {};
@@ -97,11 +129,12 @@ function parse(obj) {
                     menuPins: asList(a.menuPins) ? strList(a.menuPins) : null,
                     order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a),
                     rules: rules(a), ask: askMode(a), back: str(a.back), windows: a.windows === "every" ? "every" : "",
-                    look: a.look && typeof a.look === "object" && !Array.isArray(a.look) ? a.look : {} });
+                    look: a.look && typeof a.look === "object" && !Array.isArray(a.look) ? a.look : {},
+                    through: throughList(a.through), quick: a.quick !== false });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
                                     reach: "all", night: false, auto: auto(null), power: "", wallpaper: "", pins: null, order: -1, recent: "own",
-                                    rules: [], ask: "ask", back: "", look: {}, menuPins: null, windows: "" });
+                                    rules: [], ask: "ask", back: "", look: {}, menuPins: null, windows: "", through: [], quick: true });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];
@@ -356,8 +389,8 @@ var LOOK_GROUPS = [
     { id: "appMenu", name: "App menu", keys: ["appMenu"] },
     { id: "rightClick", name: "Right-click menu", keys: ["menuStyle"] },
     { id: "glass", name: "Glass", keys: ["panelGlass", "glassClear", "glassTint"] },
-    { id: "text", name: "Font and text", keys: [] },
-    { id: "sounds", name: "Sounds", keys: [] }
+    { id: "text", name: "Font and text", keys: ["fontFamily"] },
+    { id: "sounds", name: "Sounds", keys: ["soundSet"] }
 ];
 function lookGroup(id) { for (var i = 0; i < LOOK_GROUPS.length; i++) if (LOOK_GROUPS[i].id === id) return LOOK_GROUPS[i]; return null; }
 // The room's own values, flat ({ look: "glass", barEdge: "left" }); only keys of known groups, only values of the

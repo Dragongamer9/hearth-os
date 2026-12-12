@@ -193,7 +193,7 @@ Singleton {
         return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
     }
 
-    readonly property string font: lookDef.font || "sans-serif"
+    readonly property string font: Settings.fontFamily || lookDef.font || "sans-serif"   // a room's own font (desk-05) first
     readonly property int radius: r(14)
     // A corner radius in this look: Hearth's soft corners as they are, Steam-style ones capped at 2–4 px.
     function r(n) { const cap = lookDef.corner || 0; return cap > 0 ? Math.min(n, cap) : n; }

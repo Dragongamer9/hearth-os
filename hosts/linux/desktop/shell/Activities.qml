@@ -152,6 +152,7 @@ Singleton {
     // nothing of yours in Settings is changed. Here: its sound output, the volume you left it at, and its apps.
     readonly property bool roomNight: !!cur && cur.night === true
     readonly property string roomReach: cur && cur.reach ? cur.reach : "all"
+    readonly property var roomThrough: cur && cur.through ? cur.through : []   // desk-05: who else comes through with Family only
     readonly property string roomScreen: cur && cur.screen ? cur.screen : ""
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
     function sinkNamed(n) {

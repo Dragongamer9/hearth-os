@@ -97,6 +97,7 @@ Singleton {
     property string roomScreen: ""
     property bool roomNight: false
     property string roomReach: "all"
+    property var roomThrough: []           // the room's people and apps that come through with Family only (desk-05)
     property var roomAutoWalk: null
     property string roomsAt: ""            // Settings › Hearth › Rooms opens on this room ("Change this room" in Where are you?)
     property string activityName: ""

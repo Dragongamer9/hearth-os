@@ -75,7 +75,7 @@ class Wiring(unittest.TestCase):
         pages = self.read('settings-pages.js')
         self.assertIn('{ id: "rooms", icon: "couch", label: "Rooms", landing: "rooms", group: "hearth" }', pages)
         page = self.read('SetRooms.qml')
-        for part in ('Opens when you walk in', 'Picture goes to', 'Sound goes to', 'Who can reach you', 'Night light in this room',
+        for part in ('Opens when you walk in', 'Picture goes to', 'Sound goes to', 'Who can reach you', 'Night light here',
                      'Walks you in when', 'A.RULE_WORDS[k]', 'A.ruleWords(modelData)', 'Its own look', 'Its own desktop',
                      'Walk in now', 'Copy this room', 'Each room\'s colour', 'My own accent', 'New room'):
             self.assertIn(part, page, part)
