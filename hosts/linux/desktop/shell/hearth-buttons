@@ -153,6 +153,106 @@ class Buttons:
             self.out({'t': 'power', 'press': 'long'})
 
 
+# Mantel's own long-running helpers (this one, and hearth-labwc-im, the keyboard-under-the-text input method): they
+# belong to the Mantel that started them. When that Mantel crashed (Dec 12, 2026: the Glass look segfaulting on an
+# Intel laptop) or a Store update replaced it, they used to go on running: Send logs listed hearth-buttons from
+# 1.18.16, 1.18.18, 1.18.20 and 1.18.21 at once, and the old input method kept the seat ("another input method has
+# this seat"), so the new Mantel's keyboard couldn't find the text cursor. Now each one ends with its Mantel, and a
+# Mantel that starts ends the ones an earlier Mantel left behind.
+HELPERS = ('hearth-buttons', 'hearth-labwc-im')
+
+
+def _read(path):
+    try:
+        with open(path, 'rb') as f:
+            return f.read()
+    except OSError:
+        return b''
+
+
+def _helper_of(cmdline):
+    """Which Mantel helper a process is (None: not one): hearth-labwc-im run itself, or python running hearth-buttons."""
+    args = [a.decode('utf-8', 'replace') for a in cmdline.split(b'\0') if a]
+    if not args:
+        return None
+    first = os.path.basename(args[0])
+    if first in HELPERS:
+        return first
+    if first.startswith('python') and len(args) >= 2:
+        script = next((a for a in args[1:] if not a.startswith('-')), '')
+        if os.path.basename(script) in HELPERS:
+            return os.path.basename(script)
+    return None
+
+
+def _parent(proc, pid):
+    """A process's parent id (None: gone or unreadable)."""
+    stat = _read(os.path.join(proc, str(pid), 'stat')).decode('utf-8', 'replace')
+    try:
+        return int(stat[stat.rindex(')') + 2:].split()[1])
+    except (ValueError, IndexError):
+        return None
+
+
+def left_behind(proc='/proc', uid=None, me=None):
+    """Mantel helpers whose Mantel is gone, as [(pid, name)]: this user's hearth-buttons and hearth-labwc-im that were
+    handed to init or to the user's systemd (that's where a process goes when the one that started it ends). A helper
+    whose starter still runs (this Mantel's, or Hearth's Game Mode's hearth-buttons) is never one."""
+    uid = os.getuid() if uid is None else uid
+    me = os.getpid() if me is None else me
+    found = []
+    try:
+        pids = [int(n) for n in os.listdir(proc) if n.isdigit()]
+    except OSError:
+        return found
+    for pid in pids:
+        if pid == me:
+            continue
+        try:
+            if os.stat(os.path.join(proc, str(pid))).st_uid != uid:
+                continue
+        except OSError:
+            continue
+        name = _helper_of(_read(os.path.join(proc, str(pid), 'cmdline')))
+        if not name:
+            continue
+        ppid = _parent(proc, pid)
+        if ppid is None:
+            continue
+        if ppid == 1 or _read(os.path.join(proc, str(ppid), 'comm')).strip() == b'systemd':
+            found.append((pid, name))
+    return found
+
+
+def end_left_behind(proc='/proc', kill=os.kill, log=None, uid=None, me=None):
+    """Ends the helpers an earlier Mantel left running (left_behind); says how many on stderr (Mantel's log)."""
+    ended = []
+    for pid, name in left_behind(proc, uid, me):
+        try:
+            kill(pid, 15)
+            ended.append('%s (%d)' % (name, pid))
+        except OSError:
+            pass
+    if ended:
+        (log or (lambda m: print(m, file=sys.stderr, flush=True)))(
+            'hearth-buttons: ended helpers an earlier Mantel left running: ' + ', '.join(ended))
+    return ended
+
+
+def end_with_parent():
+    """Ends this helper when what started it ends: the kernel sends SIGTERM (PR_SET_PDEATHSIG), and the loop in main()
+    also checks the parent (in case the kernel's way isn't there). Returns the parent id to check against."""
+    ppid = os.getppid()
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(1, 15, 0, 0, 0)     # PR_SET_PDEATHSIG, SIGTERM
+    except (OSError, AttributeError, ImportError):
+        pass
+    if os.getppid() != ppid:      # it ended just now, before the kernel was asked
+        sys.exit(0)
+    return ppid
+
+
 def emit(obj):
     try:
         sys.stdout.write(json.dumps(obj) + '\n')
@@ -206,6 +306,8 @@ def main():
         emit({'t': 'devices', 'list': [], 'problems': ['python3-evdev is not installed']})
         sys.exit(2)
 
+    parent = end_with_parent()
+    end_left_behind()
     b = Buttons(emit)
     devs = {}            # path → InputDevice
     power = set()        # the ones with the power button
@@ -269,6 +371,8 @@ def main():
 
     last_scan = 0.0
     while True:
+        if os.getppid() != parent:        # what started it is gone (a Mantel that crashed or was replaced)
+            sys.exit(0)
         now = time.monotonic()
         if now - last_scan > 5:
             rescan()

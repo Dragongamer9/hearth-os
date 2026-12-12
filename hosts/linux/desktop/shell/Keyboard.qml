@@ -68,9 +68,11 @@ PanelWindow {
         running: !root.onKwin
         stderr: SplitParser { onRead: line => console.info(line) }
         // 2: not here (an older Hearth OS or a failed build), 3: another input method has the seat: don't retry
-        onExited: code => { console.warn("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && code !== 3) imRestart.start(); }
+        // 3 once: maybe one an earlier Mantel left running, which hearth-buttons ends as Mantel starts; one more try
+        onExited: code => { console.warn("hearth-labwc-im ended (" + code + ")"); if (code !== 2 && (code !== 3 || !root.imSeatRetried)) { if (code === 3) root.imSeatRetried = true; imRestart.start(); } }
         onStarted: console.info("hearth-labwc-im: started " + root.imBin)
     }
+    property bool imSeatRetried: false
     Timer { id: imRestart; interval: 3000; onTriggered: imHelper.running = !root.onKwin }
     // Open by itself on a text box (Settings › Keyboard), right after using the controller; closes again when the
     // text box lets go of the keyboard, if it opened by itself
