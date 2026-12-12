@@ -92,7 +92,7 @@ Everything here still needs testing on the stereo.
 
 ## L6 Trail (bar: HVAC strip)
 - [x] The contour lines — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "private fun topoPaths("
-- [x] TRAIL, GPS fix · satellites (or waiting, or allow location), outside, Settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "\"GPS fix\" + (fix?.satellites?.let { \" · $it satellites\" } ?: \"\")"
+- [x] TRAIL, GPS fix · satellites (or waiting, or allow location), outside, Settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "\"GPS fix\" + (fix?.satellites?.takeIf { it > 0 }?.let { \" · $it satellites\" } ?: \"\")"
 - [x] The compass turning with the heading, the point and degrees (heading from the stereo's GPS) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/MoreLooks.kt: "fun compassPoint(deg: Double): String"
 - [x] Speed, altitude in ft, grade from GPS altitude, the truck on the slope — hosts/android/truck/src/main/java/dev/hearthos/truck/data/MoreLooks.kt: "class GradeMeter("
 - [x] Tires psi · doors from above — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "K(\"Tires psi · doors\")"
