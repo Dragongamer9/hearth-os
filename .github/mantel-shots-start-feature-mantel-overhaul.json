@@ -1,0 +1,448 @@
+{
+ "branch": "feature/mantel-overhaul",
+ "settings": {
+  "look": "glass"
+ },
+ "desk": {
+  "pins": [
+   "hearth-files",
+   "hearth-browser",
+   "hearth-controller-lab",
+   "hearth-gamestore",
+   "hearth-settings",
+   "hearth-notes",
+   "hearth-player"
+  ],
+  "recent": [
+   "hearth-notes",
+   "hearth-controller-lab",
+   "hearth-files",
+   "hearth-player"
+  ],
+  "recentAgoMin": {
+   "hearth-notes": 20,
+   "hearth-controller-lab": 1440,
+   "hearth-files": 90,
+   "hearth-player": 300
+  }
+ },
+ "apps": [
+  [
+   "hearth-files",
+   "Files"
+  ],
+  [
+   "hearth-browser",
+   "Browser"
+  ],
+  [
+   "hearth-controller-lab",
+   "Games"
+  ],
+  [
+   "hearth-gamestore",
+   "Store"
+  ],
+  [
+   "hearth-settings",
+   "Settings"
+  ],
+  [
+   "hearth-notes",
+   "Notes"
+  ],
+  [
+   "hearth-player",
+   "Music"
+  ],
+  [
+   "hearth-connect",
+   "Chat"
+  ],
+  [
+   "hearth-photos",
+   "Photos"
+  ],
+  [
+   "hearth-helper",
+   "Helper"
+  ],
+  [
+   "hearth-theater",
+   "Remote Play"
+  ],
+  [
+   "hearth-terminal",
+   "Terminal"
+  ]
+ ],
+ "weather": {
+  "place": "Springfield",
+  "temp": "38°",
+  "unit": "°F",
+  "text": "Clear tonight",
+  "day": false,
+  "line": "38° Clear tonight",
+  "hours": [
+   {
+    "time": "8 PM",
+    "temp": "36°"
+   },
+   {
+    "time": "9 PM",
+    "temp": "35°"
+   },
+   {
+    "time": "10 PM",
+    "temp": "33°"
+   },
+   {
+    "time": "11 PM",
+    "temp": "31°"
+   },
+   {
+    "time": "12 AM",
+    "temp": "30°"
+   }
+  ],
+  "days": [
+   {
+    "day": "Sun",
+    "hi": "47°",
+    "lo": "30°"
+   },
+   {
+    "day": "Mon",
+    "hi": "45°",
+    "lo": "32°"
+   },
+   {
+    "day": "Tue",
+    "hi": "41°",
+    "lo": "35°"
+   },
+   {
+    "day": "Wed",
+    "hi": "33°",
+    "lo": "24°"
+   },
+   {
+    "day": "Thu",
+    "hi": "39°",
+    "lo": "27°"
+   }
+  ]
+ },
+ "noTerminals": true,
+ "folders": [
+  "Desktop",
+  "Documents",
+  "Downloads",
+  "Games",
+  "Music",
+  "Pictures",
+  "Videos"
+ ],
+ "jump": {
+  "pictures": {
+   "Screens": 14
+  },
+  "files": [
+   {
+    "path": "Documents/Notes/Fix list.md",
+    "app": "Notes",
+    "agoMin": 20
+   },
+   {
+    "path": "Documents/Iron Horizon/build-notes.txt",
+    "app": "Text",
+    "agoMin": 180
+   }
+  ],
+  "notifications": [
+   {
+    "app": "Hearth Store",
+    "summary": "Mantel is ready",
+    "body": "Needs signing out.",
+    "icon": "hearth-gamestore",
+    "agoMin": 12
+   },
+   {
+    "app": "Hearth Helper",
+    "summary": "Set Elden Ring to Proton 10",
+    "body": "Undo is in the Helper.",
+    "icon": "hearth-helper",
+    "agoMin": 0
+   }
+  ]
+ },
+ "gl": true,
+ "files": {
+  ".config/nimbus/activities.json": {
+   "current": "default",
+   "act:default": {
+    "name": "Desk",
+    "icon": "display",
+    "color": "#ff8a3d",
+    "line": "Mouse and keyboard",
+    "order": 0,
+    "ask": "ask",
+    "rules": [
+     {
+      "id": "t",
+      "when": "time",
+      "on": true,
+      "from": "08:00",
+      "until": "18:00",
+      "days": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    ]
+   },
+   "act:couch": {
+    "name": "Couch",
+    "icon": "couch",
+    "color": "#f2b01e",
+    "line": "TV · controller",
+    "order": 1,
+    "screen": "HDMI-A-2",
+    "ask": "ask",
+    "opens": [
+     "hearth-controller-lab",
+     "hearth-player"
+    ],
+    "rules": [
+     {
+      "id": "tv",
+      "when": "tv",
+      "on": true
+     },
+     {
+      "id": "c",
+      "when": "controller",
+      "on": true
+     }
+    ]
+   },
+   "act:game": {
+    "name": "Game",
+    "icon": "pad",
+    "color": "#e8344e",
+    "line": "Steam",
+    "order": 2,
+    "ask": "tell",
+    "rules": [
+     {
+      "id": "g",
+      "when": "game",
+      "on": true
+     }
+    ]
+   },
+   "act:night": {
+    "name": "Night",
+    "icon": "moon",
+    "color": "#8b5cf6",
+    "line": "Quiet and warm",
+    "order": 3,
+    "reach": "none",
+    "ask": "ask",
+    "rules": [
+     {
+      "id": "n",
+      "when": "time",
+      "on": true,
+      "from": "22:30"
+     }
+    ]
+   }
+  },
+  ".config/nimbus/blocks.json": {
+   "b:default|desktop|clock": {
+    "kind": "clock",
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|next": {
+    "kind": "calendar",
+    "x": 0,
+    "y": 2,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|play": {
+    "kind": "media",
+    "x": 0,
+    "y": 4,
+    "w": 4,
+    "h": 1,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|dl": {
+    "kind": "downloads",
+    "x": 0,
+    "y": 5,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|pcs": {
+    "kind": "pcs",
+    "x": 13,
+    "y": 0,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|pc": {
+    "kind": "thispc",
+    "x": 13,
+    "y": 2,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:default|desktop|fix": {
+    "kind": "fixlist",
+    "x": 13,
+    "y": 4,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {
+     "items": [
+      {
+       "text": "Elden Ring: Proton 10",
+       "done": true
+      },
+      {
+       "text": "Shader cache on the Ally"
+      },
+      {
+       "text": "Couch: TV sound to HDMI"
+      },
+      {
+       "text": "Order the 2.4 GHz dongle"
+      }
+     ]
+    }
+   },
+   "b:default|desktop|w2": {
+    "kind": "weather",
+    "x": 0,
+    "y": 0,
+    "w": 3,
+    "h": 2,
+    "page": 1,
+    "cfg": {}
+   },
+   "b:couch|desktop|cont": {
+    "kind": "continue",
+    "x": 0,
+    "y": 0,
+    "w": 5,
+    "h": 3,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:couch|desktop|clock": {
+    "kind": "clock",
+    "x": 5,
+    "y": 0,
+    "w": 4,
+    "h": 3,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:couch|desktop|wx": {
+    "kind": "weather",
+    "x": 9,
+    "y": 0,
+    "w": 3,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:couch|desktop|fr": {
+    "kind": "friends",
+    "x": 9,
+    "y": 2,
+    "w": 3,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:couch|desktop|play": {
+    "kind": "media",
+    "x": 0,
+    "y": 3,
+    "w": 6,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:couch|desktop|rp": {
+    "kind": "remote",
+    "x": 6,
+    "y": 3,
+    "w": 6,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:game|desktop|cont": {
+    "kind": "continue",
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 3,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:game|desktop|pc": {
+    "kind": "thispc",
+    "x": 6,
+    "y": 0,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "b:night|desktop|clock": {
+    "kind": "clock",
+    "x": 6,
+    "y": 2,
+    "w": 4,
+    "h": 2,
+    "page": 0,
+    "cfg": {}
+   },
+   "s:default|desktop": {
+    "pages": 2,
+    "density": "snug"
+   },
+   "moved": {
+    "widgets.json": "2026-12-12T07:00:00"
+   }
+  },
+  "Downloads/mod.zip": "x",
+  "Downloads/tank.png": "x",
+  "Downloads/notes.pdf": "x",
+  "Downloads/loop.wav": "x"
+ }
+}

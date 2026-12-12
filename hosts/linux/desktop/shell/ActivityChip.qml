@@ -1,13 +1,17 @@
 // The room you're in (Rooms, docs/ROOMS.md; mockups docs/mockups/rooms/1-desk.png and 2-couch.png): at the start of the
 // bar, after the Hearth button, always. Its icon, its name and a ^, filled with the room's colour (the accent: the
-// room's own colour, or yours when you picked "my own accent" or the room has none). Press it for "Where are you?",
-// scroll on it to step through your rooms. Down a side of the screen (an upright bar) only its icon shows.
+// room's own colour, or yours when you picked "my own accent" or the room has none). The Mantel overhaul (desk-02): press
+// it for a peek at every room (RoomPeek.qml; "Super+Tab for all of them" opens "Where are you?"), scroll on it to step
+// through your rooms; after a rule walked you in by itself, "↶ Undo" sits beside it (walks you back). Down a side of the
+// screen (an upright bar) only its icon shows. Rooms turned off: nothing to show.
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 
 Rectangle {
     id: chip
     readonly property bool wanted: true
+    visible: !Settings.roomsOff
     property real pillSize: 24
     property bool portrait: false
     implicitWidth: portrait ? pillSize + 12 : row.implicitWidth + pillSize * 0.9
@@ -20,8 +24,10 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: "Room: " + Activities.name + ". Press to pick a room"
     activeFocusOnTab: true
-    Keys.onReturnPressed: Activities.openSwitcher()
-    Keys.onSpacePressed: Activities.openSwitcher()
+    Keys.onReturnPressed: chip.peek()
+    Keys.onSpacePressed: chip.peek()
+    // the peek opens above (or beside) the chip, from where it is on the screen
+    function peek() { const p = chip.mapToItem(null, 0, 0); Activities.openPeek(chip.Window.window ? chip.Window.window.screen : null, p.x + chip.width / 2); }
     RowLayout {
         id: row
         anchors.centerIn: parent
@@ -32,14 +38,22 @@ Rectangle {
             text: Activities.name
             color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.6); font.weight: Font.Bold
         }
-        Icon { visible: !chip.portrait; name: "chevu"; size: chip.pillSize * 0.5; color: Theme.accentInk }
+        Icon { visible: !chip.portrait; name: "chevd"; size: chip.pillSize * 0.5; color: Theme.accentInk }
+        // a rule walked you in (Walk in and tell me): Undo, right here
+        Rectangle {
+            id: undoPill
+            visible: !chip.portrait && SettingsNav.undoWalk !== null
+            implicitWidth: undoT.implicitWidth + 16; implicitHeight: chip.pillSize * 0.85; radius: height / 2
+            color: Qt.rgba(0, 0, 0, 0.18)
+            Text { id: undoT; anchors.centerIn: parent; text: "↶ Undo"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.5); font.weight: Font.DemiBold }
+        }
     }
     MouseArea {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: Activities.openSwitcher()
+        onClicked: m => { if (undoPill.visible && m.x >= undoPill.mapToItem(chip, 0, 0).x) SettingsNav.undoWalk(); else chip.peek(); }
         onWheel: wheel => Activities.step(wheel.angleDelta.y < 0 ? 1 : -1)
     }
 }

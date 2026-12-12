@@ -333,7 +333,7 @@ class Guards(unittest.TestCase):
 
     def test_hearth_pad_routes_only_while_the_couch_says_so(self):
         p = (SHELL / 'hearth-pad').read_text()
-        self.assertIn("return self.keys_ctx and self.keys_why == 'Firehold'", p)
+        self.assertIn("return self.keys_ctx and self.keys_why in ('Firehold', 'block editor')", p)
         self.assertIn("if name == 'guide' and self.firehold", p)
         self.assertIn("emit({'t': 'used'})", p)                           # Pad.qml reads m.t
         pad = (SHELL / 'Pad.qml').read_text()

@@ -88,6 +88,9 @@ Singleton {
     // 1.14: desktop widgets and activities (Widgets.qml sets these; Quick Access and the desktop's menu use them, so
     // they never depend on Widgets.qml having loaded).
     property var widgets: null        // Widgets.qml: openGallery(screen), startArrange(screen), openActivities()
+    property var blocks: null            // Blocks.qml (the Mantel overhaul: a room's desktop of blocks), when it loaded
+    property var blockEditor: null       // BlockEditor.qml while it's open
+    property var undoWalk: null         // a rule walked you into a room (Walk in and tell me): Undo in the bar walks you back
     // Rooms (docs/ROOMS.md), put here by Widgets.qml (Activities.qml) so nothing else depends on it loading: the room's
     // screen ("Picture goes to"), its night light, who can reach you, and walking in by itself (Pad.qml's controller).
     property string roomScreen: ""

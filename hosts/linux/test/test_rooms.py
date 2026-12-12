@@ -51,7 +51,7 @@ class Wiring(unittest.TestCase):
     def test_the_room_is_always_in_the_bar_after_the_hearth_button(self):
         chip = self.read('ActivityChip.qml')
         self.assertIn('readonly property bool wanted: true', chip)
-        self.assertIn('name: "chevu"', chip)
+        self.assertIn('name: "chevd"', chip)
         isl = self.read('Islands.qml')
         self.assertIn('if (room && !roomDone && T.baseId(id) === "menu") { out.push("activity"); roomDone = true; }', isl)
         self.assertNotIn('active: !isl.shelf\n            source: "ActivityChip.qml"', isl)

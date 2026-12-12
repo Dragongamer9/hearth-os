@@ -548,6 +548,8 @@ ShellRoot {
     // Desktop widgets and Activities (1.14, docs/WIDGETS.md): loaded by file name, so a problem in them only loses
     // widgets and activities, never the shell. IPC targets "widgets" and "activities".
     Loader { source: "Widgets.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: desktop widgets (Widgets.qml) couldn't load") }
+    // the Mantel overhaul: each room's own desktop of blocks (the one block system); a problem here only loses the blocks
+    Loader { source: "Blocks.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: a room's blocks (Blocks.qml) couldn't load; the 1.14 widgets draw the desktop") }
     // Firehold (a hidden preview of the 2.0 desktop: Couch and Desk, Firehold.qml): nothing of it shows or runs until it's
     // unlocked. Loaded by file name, so a problem in it only loses Firehold, never Desktop Mode or Game Mode.
     Loader {

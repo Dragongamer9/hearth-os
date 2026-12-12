@@ -1,0 +1,418 @@
+// What a block shows (the one block system; desk-02's blocks and the rest of the catalog in blocks.js). One face for
+// every place a block goes: the desktop, Today, the gallery's live previews, the room cards and the editor, so a block
+// looks the same everywhere. It reads its size and redraws for it (a weather block: 38° → the next hours → five days).
+// Everything is read live and only while the face is shown (red flags 18, 19); what can't be read says so.
+// A kind with no face of its own yet draws the 1.14 widget it grew from (Widget<Type>.qml); a "kept" block (one the
+// move found but this Mantel can't draw) says what it is, and nothing of it is lost.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
+import "blocks.js" as B
+
+Item {
+    id: face
+    property var block: null                 // { id, kind, w, h, cfg, items }
+    property bool preview: false             // in the gallery or a room card: drawn, nothing started
+    property bool live: visible && !preview
+    readonly property string kind: block ? block.kind : ""
+    readonly property var cfg: block && block.cfg ? block.cfg : ({})
+    readonly property var meta: B.info(kind)
+    // how big it's drawn: everything inside follows (k: 1 at a medium block on a 1080p screen)
+    readonly property real k: Math.max(0.55, Math.min(1.6, Math.min(width / 300, height / 200)))
+    readonly property bool wide: width > height * 1.7
+    readonly property bool tall: height > width * 1.2
+    readonly property bool big: width >= 360 && height >= 260
+    readonly property string shellDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "")).replace(/\/$/, "")
+    clip: true
+
+    function t(px) { return Math.round(px * k); }
+    component Line: Text { color: Theme.text; font.family: Theme.font; elide: Text.ElideRight; textFormat: Text.PlainText }
+    component Muted: Line { color: Theme.muted }
+
+    // ---- shared readings (each only while a face that needs it is shown)
+    property var weather: ({})
+    Process {
+        id: weatherRead
+        command: ["hearth-time", "--weather-summary"]
+        stdout: StdioCollector { onStreamFinished: { try { face.weather = JSON.parse(text.trim().split("\n").pop() || "{}"); } catch (e) { face.weather = {}; } } }
+    }
+    Timer { interval: 600000; repeat: true; triggeredOnStart: true; running: face.live && (face.kind === "clock" || face.kind === "weather" || face.kind === "stack"); onTriggered: weatherRead.running = true }
+    readonly property date now: clockTick.now
+    QtObject { id: clockTick; property date now: new Date() }
+    Timer { interval: 1000 * (60 - new Date().getSeconds()); repeat: true; running: face.live && face.kind === "clock"; onTriggered: { clockTick.now = new Date(); interval = 60000; } }
+
+    Loader {
+        id: body
+        anchors { fill: parent; margins: face.t(18) }
+        sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
+            : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
+            : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "jump" || face.kind === "continue" ? jumpFace
+            : face.kind === "stack" ? stackFace : face.kind === "kept" ? keptFace : face.meta && face.meta.widget ? widgetFace : keptFace
+    }
+
+    // ---- Clock and weather (desk-02): the time big, the date; the sky and °F; the next five hours when there's room
+    Component {
+        id: clockFace
+        Item {
+            Line { id: tm; text: Qt.formatTime(face.now, Settings.clock24 ? "HH:mm" : "h:mm"); font.pixelSize: face.t(64); font.weight: Font.Bold }
+            Muted { anchors { top: tm.bottom; topMargin: -face.t(4) }; text: Qt.formatDate(face.now, "dddd, MMMM d"); font.pixelSize: face.t(16); color: Theme.text; opacity: 0.85 }
+            Column {
+                anchors { right: parent.right; top: parent.top }
+                visible: !!face.weather.temp
+                spacing: 2
+                Icon { anchors.right: parent.right; name: face.weather.day === false ? "moon" : "cloud"; size: face.t(34); color: Theme.text }
+                Line { anchors.right: parent.right; text: (face.weather.temp || "") + (face.weather.unit && String(face.weather.temp || "").indexOf("°") >= 0 ? face.weather.unit.replace("°", "") : ""); font.pixelSize: face.t(16); font.weight: Font.DemiBold }
+                Muted { anchors.right: parent.right; text: face.weather.text || ""; font.pixelSize: face.t(13) }
+            }
+            Row {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: face.height > 200 && (face.weather.hours || []).length > 0
+                Repeater {
+                    model: (face.weather.hours || []).slice(0, 5)
+                    delegate: Column {
+                        required property var modelData
+                        width: parent.width / 5
+                        Muted { text: modelData.time || ""; font.pixelSize: face.t(12) }
+                        Line { text: modelData.temp || ""; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Weather: 38° small → the next hours (medium) → five days (tall, large)
+    Component {
+        id: weatherFace
+        ColumnLayout {
+            spacing: face.t(4)
+            Muted { text: face.weather.place || (face.weather.temp ? "" : "Pick a place in Hearth Weather"); font.pixelSize: face.t(13); Layout.fillWidth: true }
+            RowLayout {
+                Line { text: face.weather.temp || "—"; font.pixelSize: face.t(52); font.weight: Font.Bold }
+                Item { Layout.fillWidth: true }
+                Icon { name: face.weather.day === false ? "moon" : "cloud"; size: face.t(36); color: Theme.text }
+            }
+            Muted { text: face.weather.text || ""; color: Theme.text; font.pixelSize: face.t(14); Layout.fillWidth: true }
+            Repeater {
+                model: face.tall || face.big ? (face.weather.days || []).slice(0, 5) : []
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Line { text: modelData.day || ""; font.pixelSize: face.t(13); Layout.preferredWidth: face.t(50) }
+                    Item { Layout.fillWidth: true }
+                    Line { text: (modelData.hi || "") + " / " + (modelData.lo || ""); font.pixelSize: face.t(13) }
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+    // ---- Up next (desk-02): the next event big, when and how soon, the one after it
+    Component {
+        id: calendarFace
+        Item {
+            property var events: []
+            Process {
+                id: ev
+                command: ["python3", face.shellDir + "/hearth-widgets", "events"]
+                stdout: StdioCollector { onStreamFinished: { try { parent.events = JSON.parse(text.trim().split("\n").pop()).events || []; } catch (e) { parent.events = []; } } }
+            }
+            Timer { interval: 300000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ev.running = true }
+            readonly property var next: { const n = Date.now(); return events.filter(e => e.start ? new Date(e.start).getTime() > n - 1800000 : (e.date || "") >= Qt.formatDate(new Date(), "yyyy-MM-dd")).slice(0, 2); }
+            function soon(e) {
+                if (!e.start) return "All day";
+                const s = new Date(e.start), m = Math.round((s.getTime() - Date.now()) / 60000);
+                const at = Qt.formatTime(s, Settings.clock24 ? "HH:mm" : "h:mm AP") + (e.end ? " – " + Qt.formatTime(new Date(e.end), Settings.clock24 ? "HH:mm" : "h:mm AP") : "");
+                return at + (m > 0 && m < 1440 ? " · in " + (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min" : "");
+            }
+            RowLayout {
+                id: head
+                width: parent.width
+                Muted { text: "UP NEXT"; font.pixelSize: face.t(12); font.letterSpacing: 1.2; font.weight: Font.DemiBold }
+                Item { Layout.fillWidth: true }
+                Icon { name: "calendar"; size: face.t(14); color: Theme.muted }
+                Muted { text: "Calendar"; font.pixelSize: face.t(12) }
+            }
+            Column {
+                anchors { top: head.bottom; topMargin: face.t(8); left: parent.left; right: parent.right }
+                spacing: face.t(4)
+                Line { width: parent.width; text: parent.parent.next.length ? parent.parent.next[0].title : "Nothing coming up"; font.pixelSize: face.t(22); font.weight: Font.Bold }
+                Line { width: parent.width; visible: parent.parent.next.length > 0; text: parent.parent.next.length ? parent.parent.soon(parent.parent.next[0]) : ""; font.pixelSize: face.t(14); opacity: 0.85 }
+                Item { width: 1; height: face.t(8) }
+                Row {
+                    visible: parent.parent.next.length > 1
+                    spacing: face.t(10)
+                    Rectangle { width: 3; height: face.t(34); radius: 1.5; color: "#5aa8ff" }
+                    Column {
+                        Line { text: parent.parent.parent.parent.next.length > 1 ? parent.parent.parent.parent.next[1].title : ""; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
+                        Line { text: parent.parent.parent.parent.next.length > 1 ? parent.parent.parent.parent.soon(parent.parent.parent.parent.next[1]) : ""; font.pixelSize: face.t(12); opacity: 0.8 }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Now playing: cover, title, where from, back / pause / next (MPRIS)
+    Component {
+        id: mediaFace
+        RowLayout {
+            readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values.find(p => p.canControl) || null
+            spacing: face.t(14)
+            Rectangle {
+                Layout.preferredWidth: Math.min(parent.height, face.t(64)); Layout.preferredHeight: Layout.preferredWidth
+                radius: face.t(14)
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#ffb36b" } GradientStop { position: 1; color: "#7a4dff" } }
+                Image { anchors.fill: parent; source: parent.parent.player ? parent.parent.player.trackArtUrl || "" : ""; fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready; sourceSize.width: 128 }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Line { Layout.fillWidth: true; text: parent.parent.player ? (parent.parent.player.trackTitle || parent.parent.player.identity) : "Nothing playing"; font.pixelSize: face.t(17); font.weight: Font.Bold }
+                Muted { Layout.fillWidth: true; text: parent.parent.player ? [parent.parent.player.trackArtist, parent.parent.player.identity].filter(x => !!x).join(" · ") : "Play something and it shows here"; font.pixelSize: face.t(13); color: Theme.text; opacity: 0.8 }
+            }
+            Repeater {
+                model: [["back", "previous"], ["pause", "togglePlaying"], ["forward", "next"]]
+                delegate: Icon {
+                    required property var modelData
+                    name: modelData[0] === "pause" && parent.player && !parent.player.isPlaying ? "play" : modelData[0]
+                    size: face.t(18); color: Theme.text
+                    opacity: parent.player ? 1 : 0.35
+                    MouseArea { anchors.fill: parent; anchors.margins: -8; enabled: !face.preview && !!parent.parent.player; onClicked: parent.parent.player[modelData[1]]() }
+                }
+            }
+        }
+    }
+    // ---- Downloads / a folder: the newest files with their icons, "4 new"
+    Component {
+        id: filesFace
+        Item {
+            readonly property string dir: face.kind === "downloads" ? (Quickshell.env("HOME") + "/Downloads") : (face.cfg.folder || face.cfg.path || (Quickshell.env("HOME") + "/Downloads"))
+            property var files: []
+            property bool missing: false
+            Process {
+                id: ls
+                command: ["sh", "-c", 'cd "$1" 2>/dev/null || exit 3; ls -t -p | grep -v /$ | head -8; echo "--"; find . -maxdepth 1 -type f -newermt "-1 day" | wc -l', "sh", parent.dir]
+                stdout: StdioCollector { onStreamFinished: { const p = text.split("--"); parent.files = (p[0] || "").split("\n").filter(x => !!x); parent.fresh = parseInt((p[1] || "0").trim()) || 0; } }
+                onExited: code => parent.missing = code === 3
+            }
+            property int fresh: 0
+            Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ls.running = true }
+            function icon(n) { const e = (n.split(".").pop() || "").toLowerCase(); return ["png", "jpg", "jpeg", "webp", "gif"].indexOf(e) >= 0 ? "image" : ["mp3", "wav", "flac", "ogg"].indexOf(e) >= 0 ? "headphones" : ["zip", "7z", "rar", "gz", "xz"].indexOf(e) >= 0 ? "box" : "doc"; }
+            RowLayout {
+                id: hd
+                width: parent.width
+                Icon { name: "folder"; size: face.t(18); color: Theme.text }
+                Line { text: face.kind === "downloads" ? "Downloads" : (parent.parent.dir.split("/").pop() || "Folder"); font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
+                Muted { visible: parent.parent.fresh > 0; text: parent.parent.fresh + " new"; font.pixelSize: face.t(12) }
+            }
+            Muted { anchors.top: hd.bottom; anchors.topMargin: face.t(12); visible: parent.missing || parent.files.length === 0; text: parent.missing ? "This folder isn't there any more" : "Nothing here yet"; font.pixelSize: face.t(13) }
+            Grid {
+                anchors { top: hd.bottom; topMargin: face.t(14); left: parent.left; right: parent.right }
+                columns: Math.max(2, Math.floor(width / face.t(100)))
+                rowSpacing: face.t(10)
+                Repeater {
+                    model: parent.parent.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(100))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
+                    delegate: Column {
+                        required property string modelData
+                        width: parent.width / parent.columns
+                        spacing: 4
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: parent.parent.parent.parent.icon(modelData); size: face.t(30); color: Theme.text }
+                        Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: face.t(12) }
+                        MouseArea { anchors.fill: parent; enabled: !face.preview; onClicked: Quickshell.execDetached(["xdg-open", parent.parent.parent.parent.dir + "/" + modelData]) }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Your PCs: each with its live state (Hearth Link), "checked just now"
+    Component {
+        id: pcsFace
+        Item {
+            property var st: null
+            property bool down: false
+            property double at: 0
+            Process {
+                id: link
+                command: ["python3", face.shellDir + "/hearth-link-settings", "status"]
+                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); parent.st = r.error ? null : r; parent.down = !!r.error; } catch (e) { parent.st = null; parent.down = true; } parent.at = Date.now(); } }
+            }
+            Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: link.running = true }
+            readonly property var rows: {
+                if (!st) return [];
+                const me = st.me ? [{ name: st.me.name, line: "This PC", on: true }] : [];
+                return me.concat((st.peers || []).filter(p => p.paired !== false).map(p => ({ name: p.name || p.host || "PC", on: !!p.online,
+                    line: p.online ? "On" + (typeof p.rttMs === "number" ? " · " + Math.round(p.rttMs) + " ms" : "") + (p.away ? " · away" : "") : p.lastSeen ? "Asleep or off" : "Not reached yet" })));
+            }
+            RowLayout {
+                id: ph
+                width: parent.width
+                Line { text: "Your PCs"; font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
+                Muted { text: parent.parent.at ? "checked just now" : "checking…"; font.pixelSize: face.t(12) }
+            }
+            Muted { anchors.top: ph.bottom; anchors.topMargin: face.t(10); visible: parent.down; width: parent.width; wrapMode: Text.Wrap; text: "Hearth Link isn't running, so your PCs can't be checked. Settings › Hearth › Your devices"; font.pixelSize: face.t(13) }
+            Column {
+                anchors { top: ph.bottom; topMargin: face.t(10); left: parent.left; right: parent.right }
+                spacing: face.t(6)
+                Repeater {
+                    model: parent.parent.rows.slice(0, Math.max(1, Math.floor((face.height - face.t(70)) / face.t(26))))
+                    delegate: RowLayout {
+                        required property var modelData
+                        width: parent.width
+                        Rectangle { width: face.t(9); height: width; radius: width / 2; color: modelData.on ? "#5ad47a" : "#c9c4d6" }
+                        Line { text: modelData.name; font.pixelSize: face.t(14); font.weight: Font.DemiBold; Layout.fillWidth: true }
+                        Line { text: modelData.line; font.pixelSize: face.t(13); opacity: 0.85 }
+                    }
+                }
+            }
+        }
+    }
+    // ---- This PC: CPU, graphics, memory (Task Manager's numbers, hearth-tasks sample)
+    Component {
+        id: thisPcFace
+        Item {
+            property var last: null
+            Process {
+                id: sample
+                command: ["python3", face.shellDir + "/hearth-tasks", "sample"]
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        try {
+                            const o = JSON.parse(text.trim().split("\n").pop()), t = o.totals || {}, g = (o.gpus || [])[0];
+                            parent.last = { cpu: t.cpu || 0, gpu: g ? (t.gpu || g.busy || 0) : -1, memUsed: o.mem ? o.mem.used : 0, memPct: o.mem && o.mem.total ? o.mem.used / o.mem.total * 100 : 0 };
+                        } catch (e) {}
+                    }
+                }
+            }
+            Timer { interval: 4000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: sample.running = true }
+            RowLayout {
+                id: th
+                width: parent.width
+                Line { text: "This PC"; font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
+                Muted { text: "Task Manager's numbers"; font.pixelSize: face.t(12) }
+            }
+            Row {
+                anchors { top: th.bottom; topMargin: face.t(16); left: parent.left; right: parent.right }
+                Repeater {
+                    model: [["CPU", "cpu"], ["Graphics", "gpu"], ["Memory", "mem"]]
+                    delegate: Column {
+                        required property var modelData
+                        readonly property var l: parent.parent.last
+                        readonly property real pct: !l ? 0 : modelData[1] === "mem" ? l.memPct : Math.max(0, l[modelData[1]])
+                        width: parent.width / 3
+                        spacing: face.t(4)
+                        Row {
+                            spacing: face.t(3)
+                            Repeater {
+                                model: 8
+                                delegate: Rectangle {
+                                    required property int index
+                                    width: face.t(6); radius: width / 2
+                                    height: face.t(8) + face.t(22) * Math.min(1, Math.max(0.1, (pct / 100) * 1.2 - index * 0.02 + (index % 3) * 0.05))
+                                    anchors.bottom: parent.bottom
+                                    color: Theme.text; opacity: index / 8 < pct / 100 ? 0.95 : 0.35
+                                }
+                            }
+                        }
+                        Muted { text: modelData[0]; font.pixelSize: face.t(12) }
+                        Line {
+                            font.pixelSize: face.t(14); font.weight: Font.Bold
+                            text: !l ? "…" : modelData[1] === "mem" ? (l.memUsed / 1073741824).toFixed(1) + " GB" : modelData[1] === "gpu" && l.gpu < 0 ? "—" : Math.round(pct) + " %"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Fix list: a list you tick off (kept in the block's own settings)
+    Component {
+        id: fixFace
+        Column {
+            spacing: face.t(6)
+            readonly property var items: Array.isArray(face.cfg.items) ? face.cfg.items : []
+            Line { text: face.cfg.title || "Fix list"; font.pixelSize: face.t(17); font.weight: Font.Bold }
+            Muted { visible: parent.items.length === 0; text: "Nothing on the list. Add things in its options (X)"; font.pixelSize: face.t(13) }
+            Repeater {
+                model: parent.items
+                delegate: Row {
+                    required property var modelData
+                    required property int index
+                    spacing: face.t(8)
+                    Line { text: modelData.done ? "☑" : "☐"; font.pixelSize: face.t(15) }
+                    Line { text: modelData.text || ""; font.pixelSize: face.t(14); font.strikeout: !!modelData.done; opacity: modelData.done ? 0.6 : 1 }
+                    MouseArea {
+                        width: parent.width; height: parent.height
+                        enabled: !face.preview && !!face.block
+                        onClicked: { const l = parent.parent.items.map(x => Object.assign({}, x)); l[index].done = !l[index].done; face.setCfg("items", l); }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Jump back in / Continue: what you had last, with when
+    Component {
+        id: jumpFace
+        Item {
+            readonly property var recent: (DeskState.recent || []).slice(0, face.kind === "continue" ? 3 : 4)
+            RowLayout {
+                id: jh
+                width: parent.width
+                Line { text: face.kind === "continue" ? "Continue" : "Jump back in"; font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
+                Muted { text: face.kind === "continue" ? "" : "games, files, pictures"; font.pixelSize: face.t(12) }
+            }
+            Muted { anchors.top: jh.bottom; anchors.topMargin: face.t(10); visible: parent.recent.length === 0; text: "What you open shows here"; font.pixelSize: face.t(13) }
+            Grid {
+                anchors { top: jh.bottom; topMargin: face.t(12); left: parent.left; right: parent.right }
+                columns: face.kind === "continue" ? 3 : 2
+                columnSpacing: face.t(14); rowSpacing: face.t(10)
+                Repeater {
+                    model: parent.parent.recent
+                    delegate: Row {
+                        required property var modelData
+                        width: (parent.width - parent.columnSpacing * (parent.columns - 1)) / parent.columns
+                        spacing: face.t(10)
+                        AppIcon { size: face.t(28); appId: modelData }
+                        Line { width: parent.width - face.t(40); anchors.verticalCenter: parent.verticalCenter; text: { void AppEntries.rev; const e = AppEntries.byId(modelData); return e ? e.name : modelData; } font.pixelSize: face.t(14); font.weight: Font.DemiBold }
+                    }
+                }
+            }
+        }
+    }
+    // ---- Smart stack: takes turns by itself (blocks.js turn), the one showing drawn with the same face
+    Component {
+        id: stackFace
+        Item {
+            readonly property var items: face.block ? face.block.items || [] : []
+            readonly property int at: B.turn(items, { hour: face.now.getHours(), playing: Mpris.players.values.some(p => p.isPlaying) }, face.cfg)
+            Loader {
+                anchors { fill: parent; margins: -face.t(18) }
+                source: "BlockFace.qml"
+                onLoaded: { item.preview = Qt.binding(() => face.preview); item.block = Qt.binding(() => parent.at >= 0 ? { id: face.block.id + ":" + parent.at, kind: parent.items[parent.at].kind, w: face.block.w, h: face.block.h, cfg: parent.items[parent.at].cfg || {} } : null); }
+            }
+            Column {   // the stack's page dots, at the right edge
+                anchors { right: parent.right; rightMargin: -face.t(8); verticalCenter: parent.verticalCenter }
+                spacing: face.t(5)
+                Repeater { model: parent.parent.items.length; delegate: Rectangle { required property int index; width: face.t(5); height: index === parent.parent.parent.at ? face.t(14) : face.t(5); radius: width / 2; color: Theme.text; opacity: index === parent.parent.parent.at ? 0.95 : 0.4 } }
+            }
+            WheelHandler { enabled: !face.preview; onWheel: e => face.setCfg("at", ((face.cfg.at || 0) + (e.angleDelta.y < 0 ? 1 : -1) + parent.items.length) % Math.max(1, parent.items.length)) }
+        }
+    }
+    // ---- a 1.14 widget's own drawing (kinds that grew from one)
+    Component {
+        id: widgetFace
+        Loader {
+            source: face.meta && face.meta.widget ? "Widget" + face.meta.widget.charAt(0).toUpperCase() + face.meta.widget.slice(1).replace("notes", "Notes") + ".qml" : ""
+            onLoaded: { item.cfg = Qt.binding(() => face.cfg); item.live = Qt.binding(() => face.live); }
+        }
+    }
+    // ---- a kept block: what it is, and that nothing of it is lost
+    Component {
+        id: keptFace
+        Column {
+            spacing: face.t(4)
+            Line { text: face.block && face.block.from && face.block.from.rec ? (face.block.from.rec.type || face.block.from.rec.block || "A block") : (face.block ? face.block.wanted || "A block" : ""); font.pixelSize: face.t(16); font.weight: Font.Bold }
+            Muted { width: parent.width; wrapMode: Text.Wrap; text: "Kept from your old layout. This Mantel can't draw it yet; everything about it is kept."; font.pixelSize: face.t(12) }
+        }
+    }
+
+    // A block's own setting (its fix list, the stack's page): merged in through the store (only this block's key).
+    signal cfgChanged(string key, var value)
+    function setCfg(key, value) { cfgChanged(key, value); }
+}

@@ -7,8 +7,10 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass']
-    paths: ['.github/mantel-shots.txt']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'feature/mantel-overhaul']
+    # (a branch can keep its own list and start: .github/mantel-shots-<branch with / as ->.txt and
+    # .github/mantel-shots-start-<branch>.json, so two branches that merge each other keep their own pictures)
+    paths: ['.github/mantel-shots*']
   workflow_dispatch:
     inputs:
       shots:
@@ -52,15 +54,19 @@ jobs:
           DEMO_APPS: ${{ inputs.apps }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          export DEMO_NAMES="" DEMO_JUMP=""
-          [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
+          export DEMO_NAMES="" DEMO_JUMP="" DEMO_FILES=""
+          own=$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')
+          LIST=.github/mantel-shots.txt; [ -f ".github/mantel-shots-$own.txt" ] && LIST=".github/mantel-shots-$own.txt"
+          START=.github/mantel-shots-start.json; [ -f ".github/mantel-shots-start-$own.json" ] && START=".github/mantel-shots-start-$own.json"
+          export START
+          [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < "$LIST" | sed 's/;*$//')
           # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
           # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
           # in keeps its own pictures. A dispatch keeps whatever it was given, including an empty look (a new PC).
-          if [ "$EVENT_NAME" = "push" ] && [ -f .github/mantel-shots-start.json ]; then
+          if [ "$EVENT_NAME" = "push" ] && [ -f "$START" ]; then
             eval "$(python3 -c '
           import json, os, shlex
-          d = json.load(open(".github/mantel-shots-start.json"))
+          d = json.load(open(os.environ["START"]))
           if d.get("branch") == os.environ.get("GITHUB_REF_NAME"):
               def emit(key, val):
                   if val is None or val == "":
@@ -87,6 +93,7 @@ jobs:
                   print("NO_TERMINALS=1")
               if d.get("gl"):
                   print("PICTURES_GL=1")
+              emit("DEMO_FILES", d.get("files"))   # {path under the home folder: text or JSON}: settings files to start with
           ')"
           fi
           mkdir -p shots
@@ -102,6 +109,19 @@ jobs:
             n=$(A="$a" python3 -c 'import json, os; print(json.loads(os.environ.get("DEMO_NAMES") or "{}").get(os.environ["A"], os.environ["A"].replace("hearth-", "")))')
             printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$n" "$a" > "$HOME/.local/share/applications/$a.desktop"
           done
+          # Files to start with (the start file's "files": blocks.json, activities.json, a few downloads), under the home folder only.
+          if [ -n "$DEMO_FILES" ]; then
+            python3 - <<'FILES'
+          import json, os
+          home = os.environ["HOME"]
+          for rel, val in json.loads(os.environ["DEMO_FILES"]).items():
+              p = os.path.normpath(os.path.join(home, rel))
+              if not p.startswith(home + os.sep):
+                  continue
+              os.makedirs(os.path.dirname(p), exist_ok=True)
+              open(p, "w").write(val if isinstance(val, str) else json.dumps(val))
+          FILES
+          fi
           # A home folder's usual folders (a new account has them), for Hearth Files' Home page.
           for f in $DEMO_FOLDERS; do mkdir -p "$HOME/$f"; done
           # Things you had lately, for the menu (picture run only): files listed in the freedesktop recent list (as an
@@ -154,7 +174,7 @@ jobs:
             export QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 QSG_INFO=1
           fi
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
-          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+          if grep -qx '@im' "$LIST" 2>/dev/null; then
             dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
             bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
           fi
@@ -197,7 +217,12 @@ jobs:
             case "$s" in ''|'#'*|'@'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
             # hh-…: as on a 1920x1080 handheld (the ROG Ally, Legion Go S) at the 150% Hearth gives it
-            case "$name" in hh-*) wlr-randr --output HEADLESS-1 --scale 1.5 ;; *) wlr-randr --output HEADLESS-1 --scale 1 ;; esac; sleep 1
+            # hd-…: a 1280x800 handheld at 100 % (the boards' handheld size); the rest 1920x1080 at 100 %
+            case "$name" in
+              hh-*) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 --scale 1.5 ;;
+              hd-*) wlr-randr --output HEADLESS-1 --custom-mode 1280x800 --scale 1 ;;
+              *) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 --scale 1 ;;
+            esac; sleep 1
             # shellcheck disable=SC2086
             ipc $cmd > "shots/$name.cmd.txt"; sleep 2
             grim "shots/$name.png" || echo "no picture for $name"
@@ -207,7 +232,7 @@ jobs:
           done
           # @im: the keyboard under the text's input method on labwc (hearth-labwc-im): a GTK text field, where the
           # helper says its text cursor is, and text typed into it through the input method
-          if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
+          if grep -qx '@im' "$LIST" 2>/dev/null; then
             zenity --entry --title "Rename" --text "Rename the folder" --entry-text "Truck consol" >/dev/null 2>&1 &
             sleep 5
             { pgrep -a hearth-labwc-im; ls -la hosts/linux/desktop/bin "$XDG_RUNTIME_DIR/hearth"; quickshell log -p "$NIMBUS_SHARE/desktop/shell" > shots/qs.log 2>&1; grep -i -E "labwc|Keyboard|imHelper|Process" shots/qs.log | tail -15; } > shots/im-ps.txt 2>&1 || true

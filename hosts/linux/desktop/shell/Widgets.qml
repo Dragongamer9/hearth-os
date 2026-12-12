@@ -17,6 +17,9 @@ import "activities.js" as A
 Scope {
     id: root
     property string galleryOn: ""          // the screen the gallery is open on
+    // The Mantel overhaul: the desktop is the blocks' once the move is done (BlockStore.qml); read through SettingsNav so
+    // this file never depends on the blocks loading.
+    readonly property bool blocksOwn: !!SettingsNav.blocks && SettingsNav.blocks.owns === true
     readonly property string primaryName: MainScreen.name
     readonly property var screenNames: Quickshell.screens.map(s => s.name)
     function screenNamed(n) { return Quickshell.screens.find(s => s.name === n) || MainScreen.screen || null; }
@@ -88,7 +91,8 @@ Scope {
             Scope {
                 id: per
                 required property ShellScreen modelData
-                readonly property var ids: { void WidgetStore.rev; return L.forScreen(WidgetStore.widgets, per.modelData.name, root.screenNames, root.primaryName, Activities.current).map(w => w.id); }
+                // (once the one-time move has put them into the blocks, Blocks.qml draws the desktop: nothing is drawn twice)
+                readonly property var ids: { void WidgetStore.rev; if (root.blocksOwn) return []; return L.forScreen(WidgetStore.widgets, per.modelData.name, root.screenNames, root.primaryName, Activities.current).map(w => w.id); }
                 Variants {
                     model: per.ids
                     delegate: Component { WidgetWindow { screen: per.modelData; screenName: per.modelData.name } }
@@ -112,6 +116,8 @@ Scope {
         }
     }
     ActivitySwitcher { id: actSwitcher }
+    RoomPeek {}  // the room chip's peek (desk-02)
+    RoomAsk {}   // the walk-in question (a rule you turned on matched; the room asks first)
 
     IpcHandler {
         target: "widgets"
@@ -130,7 +136,8 @@ Scope {
     IpcHandler {
         target: "activities"
         function switcher(): void { actSwitcher.open(); }
-        function close(): void { actSwitcher.close(); }
+        function peek(): void { Activities.openPeek(MainScreen.screen, (MainScreen.screen ? MainScreen.screen.width : 1920) / 2 - 300); }
+        function close(): void { actSwitcher.close(); if (Activities.peeker) Activities.peeker.close(); }
         function change(): void { actSwitcher.open(); if (actSwitcher.sel) actSwitcher.editing = true; }   // the Change panel (X) of the one you're on
         function next(): void { Activities.step(1); }
         function previous(): void { Activities.step(-1); }
@@ -157,5 +164,8 @@ Scope {
             return p.name;
         }
         function list(): string { return JSON.stringify(Activities.list.map(a => ({ id: a.id, name: a.name, windows: Activities.windowsOn(a.id) }))); }
+        // A walk-in rule's event, as the PC would send it (checks and pictures): "tv HDMI-A-2", "game", "game-end", "time"
+        function event(kind: string, detail: string): string { Activities.ruleEvent({ kind: kind, detail: detail, ssid: detail, plugged: detail === "plugged" }); return JSON.stringify({ asking: Activities.asking, current: Activities.current }); }
+        function answer(walkIn: bool): void { Activities.answer(walkIn, ""); }
     }
 }

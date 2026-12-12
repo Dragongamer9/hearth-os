@@ -1,0 +1,735 @@
+// Build anything's ONE editor (the Mantel overhaul, boards desk-03, desk-04 and hand-3): the desktop steps back, every
+// block lifts with a − and a size grip, the gallery opens beside it (below it on a narrow screen). The same editor, the
+// same keys and the same undo/redo for a room's desktop, the lock screen, Game Mode's pages and an app's blocks.
+//   Mouse and touch: drag a block (it snaps; the others make room, with springs; dots and a line show while you drag),
+//   drag any side or corner (40 px for a finger: the size snaps to the block's own sizes, Alt: any size), drop one block
+//   on another to make a stack, drag a block in from the gallery or press it.
+//   Controller: A pick up / put down · D-pad a square (or the next block) · LB/RB smaller / bigger · X its options ·
+//   Y the blocks · View undo, hold: redo · B done, twice: put back.
+//   Keyboard: arrows, Shift+arrows size, Enter, Delete, Ctrl+Z, Ctrl+Shift+Z, Esc.
+// Nothing is written until Done (BlockStore.keep: only the blocks that changed); the undo history is kept until then.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import "blocks.js" as B
+
+PanelWindow {
+    id: ed
+    property var blocks: null                       // Blocks.qml
+    property string screenName: ""
+    property string pick: ""                        // the block it was opened on
+    screen: Quickshell.screens.find(s => s.name === screenName) || MainScreen.screen
+
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "hearth-block-editor"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    exclusionMode: ExclusionMode.Ignore
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+
+    // ---- what's being edited
+    property string room: Activities.current
+    property string surf: "desktop"
+    property var draft: []
+    property var hist: B.history()
+    property int page: BlockStore.page(room)
+    property int pages: 1
+    property string density: "snug"
+    property string picked: ""                      // the block with the ring
+    property bool holding: false                    // picked up (A): the D-pad moves it
+    property var heldFrom: null                     // where it was when picked up (B puts it back)
+    property bool galleryFocus: false               // Y: the focus is in the blocks sheet
+    property bool optionsOpen: false
+    property string slidNote: ""
+    function load() {
+        const s = BlockStore.surface(room, surf);
+        draft = s.blocks.map(b => Object.assign({}, b));
+        pages = Math.max(1, s.pages);
+        density = s.density;
+        page = Math.min(page, pages - 1);
+        hist = B.history();
+        if (!draft.some(b => b.id === picked)) picked = (B.onPage(draft, page)[0] || { id: "" }).id;
+    }
+    Component.onCompleted: { picked = pick; load(); SettingsNav.blockEditor = ed; shownAnim.start(); keys.forceActiveFocus(); }
+    Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
+    onRoomChanged: load()
+    onSurfChanged: load()
+
+    readonly property bool dirty: hist.past.length > 0
+    function change(next, note) {
+        hist = B.remember(hist, { d: draft, p: pages });
+        draft = next;
+        slidNote = note || "";
+        if (note) noteTimer.restart();
+    }
+    function undo() { const u = B.undo(hist, { d: draft, p: pages }); if (u) { hist = u.h; draft = u.state.d; pages = u.state.p; } }
+    function redo() { const r = B.redo(hist, { d: draft, p: pages }); if (r) { hist = r.h; draft = r.state.d; pages = r.state.p; } }
+    function finish() {
+        if (dirty || BlockStore.surface(room, surf).density !== density || BlockStore.surface(room, surf).pages !== pages)
+            BlockStore.keep(room, surf, draft, { pages: pages, density: density });
+        close();
+    }
+    function putBack() { close(); SettingsNav.toast("Put back as it was"); }
+    function close() { if (blocks) blocks.stopEdit(); }
+    Timer { id: noteTimer; interval: 2600; onTriggered: ed.slidNote = "" }
+
+    // ---- the grid: the real desktop's (fit to this screen), drawn smaller in the stage
+    readonly property var grid: B.fit(width, height, density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset })
+    readonly property var here: B.onPage(draft, page)
+    readonly property var cur: draft.find(b => b.id === picked) || null
+    function name(b) { const t = B.info(b.kind); return t ? t.name : "Block"; }
+    function place(kind, at) {
+        const t = B.info(kind); if (!t) return;
+        const s = t.sizes[0];
+        const spot = at ? { page: page, x: at.x, y: at.y } : B.findSpot(draft, s.w, s.h, grid.cols, grid.rows, page, pages);
+        const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: at && at.w ? at.w : s.w, h: at && at.h ? at.h : s.h, float: false, items: [], cfg: {}, from: null };
+        let next = draft.concat([b]), note = "";
+        if (at) { const r = B.makeRoom(next, b.id, grid.cols, grid.rows); next = r.blocks; note = r.slid.length ? r.slid.map(id => ed.name(next.find(x => x.id === id))).join(", ") + " slid over" : ""; }
+        change(next, note);
+        if (spot.page >= pages) pages = spot.page + 1;
+        page = spot.page; picked = b.id;
+        SettingsNav.toast(t.name + (spot.newPage ? " is on a new page" : " is on the desktop"));
+    }
+    function moveBy(dx, dy) {
+        if (!cur) return;
+        const r = B.moveTo(draft, cur.id, cur.x + dx, cur.y + dy, grid.cols, grid.rows);
+        change(r.blocks, r.slid.length ? r.slid.map(id => ed.name(r.blocks.find(x => x.id === id))).join(", ") + " slid over" : "");
+    }
+    function sizeBy(dir) {
+        if (!cur) return;
+        const s = B.sizeStep(cur.kind, cur.w, cur.h, dir);
+        if (s.last && s.w === cur.w && s.h === cur.h) { SettingsNav.toast(dir < 0 ? "That's the smallest it can be read at" : "That's its biggest size"); return; }
+        const r = B.resize(draft, cur.id, s.w, s.h, grid.cols, grid.rows);
+        change(r.blocks, "");
+    }
+    function remove(id) {
+        const b = draft.find(x => x.id === id); if (!b) return;
+        change(draft.filter(x => x.id !== id), "");
+        picked = (B.onPage(draft, page)[0] || { id: "" }).id;
+        SettingsNav.toast(ed.name(b) + " taken away · Undo brings it back");
+    }
+    function setOne(id, changes) { change(draft.map(b => b.id === id ? Object.assign({}, b, changes) : b), ""); }
+    function act(a) {
+        switch (a.act) {
+        case "pick": if (cur) { holding = true; heldFrom = { x: cur.x, y: cur.y, page: cur.page }; } else galleryFocus = true; break;
+        case "drop": holding = false; heldFrom = null; break;
+        case "move": moveBy(a.dx, a.dy); break;
+        case "focus": picked = B.nearest(here, picked, a.dx, a.dy); break;
+        case "size": sizeBy(a.dir); break;
+        case "options": if (cur) optionsOpen = !optionsOpen; break;
+        case "gallery": galleryFocus = !galleryFocus; galleryAt = 0; break;
+        case "undo": undo(); break;
+        case "redo": redo(); break;
+        case "remove": if (cur) remove(cur.id); break;
+        case "putback":
+            if (cur && heldFrom) setOne(cur.id, heldFrom);
+            holding = false; heldFrom = null; break;
+        case "done": bTwice.running ? (bTwice.stop(), putBack()) : bTwice.start(); break;
+        }
+    }
+    Timer { id: bTwice; interval: 450; onTriggered: ed.finish() }   // B: done; twice quickly: put back
+    // the controller (hearth-pad sends its buttons here as they are while the editor is open)
+    property double viewDown: 0
+    Timer { id: viewHold; interval: 600; onTriggered: { ed.viewDown = 0; ed.redo(); } }
+    function pad(b, down) {
+        if (b === "view" || b === "select" || b === "back") {
+            if (down) { viewDown = Date.now(); viewHold.restart(); }
+            else if (viewDown) { viewHold.stop(); viewDown = 0; undo(); }
+            return;
+        }
+        if (!down) return;
+        if (galleryFocus) { galleryPad(b); return; }
+        if (optionsOpen) { optionsPad(b); return; }
+        const m = { a: "a", b: "b", x: "x", y: "y", lb: "lb", rb: "rb", up: "up", down: "down", left: "left", right: "right" };
+        if (m[b]) act(B.keyAction(m[b], holding));
+    }
+
+    // ---- the gallery (desk-03's Blocks; hand-3's sheet)
+    property string kind: "suggested"
+    property string query: ""
+    property string sizesOf: "weather"            // the block whose sizes are shown
+    readonly property var list: B.gallery(kind, query)
+    property int galleryAt: 0
+    function galleryPad(b) {
+        const n = list.length;
+        if (b === "left" || b === "up") galleryAt = Math.max(0, galleryAt - (b === "up" ? 2 : 1));
+        else if (b === "right" || b === "down") galleryAt = Math.min(n - 1, galleryAt + (b === "down" ? 2 : 1));
+        else if (b === "lb" || b === "rb") { const i = B.KINDS.findIndex(k => k.id === kind); kind = B.KINDS[(i + (b === "rb" ? 1 : B.KINDS.length - 1)) % B.KINDS.length].id; galleryAt = 0; }
+        else if (b === "a" && list[galleryAt]) { place(list[galleryAt].id); galleryFocus = false; }
+        else if (b === "b" || b === "y") galleryFocus = false;
+        if (list[galleryAt]) sizesOf = list[galleryAt].id;
+    }
+    property int optionsAt: 0
+    readonly property var options: {
+        const b = cur; if (!b) return [];
+        const o = [];
+        const t = B.info(b.kind);
+        for (const s of (t ? t.sizes : [])) o.push({ t: B.sizeLabel(b.kind, s.w, s.h), on: s.w === b.w && s.h === b.h, run: () => { const r = B.resize(ed.draft, b.id, s.w, s.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); } });
+        if (b.kind === "stack") {
+            o.push({ t: b.cfg.turns === false ? "Take turns by itself" : "Stop taking turns", run: () => ed.setOne(b.id, { cfg: Object.assign({}, b.cfg, { turns: b.cfg.turns === false }) }) });
+            o.push({ t: "Take them out of the stack", run: () => ed.unstack(b.id) });
+        }
+        o.push({ t: b.float ? "Stay on the grid (others make room)" : "Float (may sit over others)", run: () => ed.setOne(b.id, { float: !b.float }) });
+        if (ed.pages > 1) o.push({ t: "Move to page " + ((b.page + 1) % ed.pages + 1), run: () => ed.setOne(b.id, { page: (b.page + 1) % ed.pages }) });
+        o.push({ t: "Remove", danger: true, run: () => ed.remove(b.id) });
+        return o;
+    }
+    function optionsPad(b) {
+        if (b === "up") optionsAt = Math.max(0, optionsAt - 1);
+        else if (b === "down") optionsAt = Math.min(options.length - 1, optionsAt + 1);
+        else if (b === "a" && options[optionsAt]) { options[optionsAt].run(); optionsOpen = false; }
+        else if (b === "b" || b === "x") optionsOpen = false;
+    }
+    function unstack(id) {
+        const st = draft.find(x => x.id === id); if (!st) return;
+        let next = draft.filter(x => x.id !== id);
+        for (let i = 0; i < st.items.length; i++) {
+            const it = st.items[i], s = B.info(it.kind).sizes[0];
+            const spot = i === 0 ? { page: st.page, x: st.x, y: st.y } : B.findSpot(next, s.w, s.h, grid.cols, grid.rows, st.page, pages);
+            next = next.concat([{ id: B.newId(Date.now() + i, Math.random()), kind: it.kind, page: spot.page, x: spot.x, y: spot.y, w: i === 0 ? st.w : s.w, h: i === 0 ? st.h : s.h, float: false, items: [], cfg: it.cfg || {}, from: null }]);
+        }
+        change(next, "");
+    }
+
+    // ---- look and size: a wide screen (desk-03) or a narrow one (hand-3: the sheet below); never smaller than readable
+    readonly property bool narrow: width < 1600
+    readonly property real u: narrow ? 1 : Math.min(1.25, width / 1920)
+    readonly property int pad: Math.round(28 * u)
+    readonly property int barH: Math.round(64 * u)
+    readonly property int galW: narrow ? 0 : Math.round(460 * u)
+    readonly property int sheetH: narrow ? (galleryFocus ? Math.round(height * 0.34) : 0) : 0
+    readonly property int hintsH: 52
+    readonly property rect stageBox: Qt.rect(pad, pad + barH + 14, width - 2 * pad - (narrow ? 0 : galW + pad), height - (pad + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
+    readonly property real k: Math.min(stageBox.width / width, stageBox.height / height)     // how far the desktop steps back
+    readonly property real sx: stageBox.x + (stageBox.width - width * k) / 2
+    readonly property real sy: stageBox.y + (stageBox.height - height * k) / 2
+    function toStage(r) { return Qt.rect(sx + r.x * k, sy + r.y * k, r.w * k, r.h * k); }
+    function cellFromStage(px, py) { return B.cellAt((px - sx) / k, (py - sy) / k, grid); }
+
+    // stepping back and lifting (Liquid Glass: a spring; Reduce motion: none)
+    property real enter: 0
+    NumberAnimation { id: shownAnim; target: ed; property: "enter"; from: 0; to: 1; duration: Settings.reduceMotion ? 1 : 420; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+
+    component Chip: Rectangle {
+        id: chip
+        property string text: ""
+        property bool on: false
+        property bool lit: false
+        property bool enabled2: true
+        property string why: ""
+        signal clicked()
+        implicitWidth: ct.implicitWidth + 30; implicitHeight: 38
+        radius: height / 2
+        color: on ? "#ffffff" : lit ? Theme.accent : Qt.rgba(1, 1, 1, ma.containsMouse ? 0.22 : 0.12)
+        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
+        opacity: enabled2 ? 1 : 0.45
+        scale: ma.pressed && enabled2 && !Settings.reduceMotion ? 0.94 : 1        // a gel press
+        Behavior on scale { SpringAnimation { spring: 5; damping: 0.28; epsilon: 0.003 } }
+        Text { id: ct; anchors.centerIn: parent; text: chip.text; color: chip.on ? "#1b1b22" : chip.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: chip.on || chip.lit ? Font.DemiBold : Font.Normal }
+        MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.enabled2 ? chip.clicked() : SettingsNav.toast(chip.why) }
+    }
+
+    // ---- the desktop behind, stepping back
+    Rectangle { anchors.fill: parent; color: "#000000"; opacity: 0.18 * ed.enter }
+    MouseArea { anchors.fill: parent; onClicked: { ed.optionsOpen = false; ed.galleryFocus = false; } }
+
+    Item {
+        id: stage
+        x: ed.sx; y: ed.sy
+        width: ed.width * ed.k; height: ed.height * ed.k
+        scale: 1 + (1 - ed.enter) * 0.12
+        Frame { anchors.fill: parent; rad: 34; solid: true }
+        // dots on the grid only while something is dragged (desk-04)
+        Repeater {
+            model: drag.active ? ed.grid.cols * ed.grid.rows : 0
+            delegate: Rectangle {
+                required property int index
+                readonly property var r: B.rect({ x: index % ed.grid.cols, y: Math.floor(index / ed.grid.cols), w: 1, h: 1 }, ed.grid)
+                x: (r.x + r.w / 2) * ed.k - 2; y: (r.y + r.h / 2) * ed.k - 2; width: 4; height: 4; radius: 2
+                color: Theme.text; opacity: 0.35
+            }
+        }
+        // the bar, small, where it is on the desktop
+        Rectangle {
+            visible: DeskState.bottomInset > 0
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 * ed.k }
+            width: Math.min(parent.width * 0.55, 1040 * ed.k); height: Math.max(20, DeskState.bottomInset * ed.k * 0.9); radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.14); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.3)
+            Row {
+                anchors.centerIn: parent
+                spacing: 6 * ed.k + 2
+                Rectangle { width: parent.parent.height * 0.7; height: width; radius: width / 2; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { width: parent.parent.height * 2.2; height: parent.parent.height * 0.62; radius: height / 2; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter
+                    Text { anchors.centerIn: parent; text: (Activities.cur ? Activities.cur.name : "Desk") + " ▾"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.max(8, parent.height * 0.5); font.weight: Font.DemiBold } }
+                Repeater { model: (DeskState.pins || []).slice(0, 8); delegate: AppIcon { required property var modelData; appId: modelData; size: parent.parent.height * 0.66; anchors.verticalCenter: parent.verticalCenter } }
+            }
+        }
+        // the empty space: drop a block or press here
+        Item {
+            readonly property var gap: B.biggestGap(ed.draft, ed.grid.cols, ed.grid.rows, ed.page)
+            readonly property var r: gap ? B.rect(gap, ed.grid) : null
+            visible: !!r && !drag.active
+            x: r ? r.x * ed.k : 0; y: r ? r.y * ed.k : 0; width: r ? r.w * ed.k : 0; height: r ? r.h * ed.k : 0
+            Rectangle { anchors.fill: parent; radius: 22; color: "transparent"; border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.35) }
+            Text { anchors.centerIn: parent; text: "+ empty: drop a block or press here"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 16 }
+            MouseArea { anchors.fill: parent; onClicked: { if (ed.narrow) ed.galleryFocus = true; else gsearch.forceActiveFocus(); } }
+        }
+        // where the dragged block will land (dashed)
+        Rectangle {
+            visible: drag.active && !!drag.target
+            readonly property var r: drag.target ? B.rect(drag.target, ed.grid) : null
+            x: r ? r.x * ed.k : 0; y: r ? r.y * ed.k : 0; width: r ? r.w * ed.k : 0; height: r ? r.h * ed.k : 0
+            radius: 22; color: Qt.rgba(1, 1, 1, 0.08); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.6)
+        }
+        // the line it lines up with (pink)
+        Repeater {
+            model: drag.active && drag.target ? B.alignLines(ed.here, drag.target).xs : []
+            delegate: Rectangle { required property int modelData; x: (ed.grid.x0 + modelData * (ed.grid.cell + ed.grid.gap) - ed.grid.gap / 2) * ed.k - 1; y: 0; width: 2; height: stage.height; color: "#ff5c9a"; opacity: 0.9 }
+        }
+
+        // the blocks, lifted
+        Repeater {
+            model: ed.here
+            delegate: Item {
+                id: bv
+                required property var modelData
+                required property int index
+                readonly property var r: B.rect(modelData, ed.grid)
+                readonly property bool isPicked: ed.picked === modelData.id
+                readonly property bool dragged: drag.active && drag.id === modelData.id
+                x: dragged ? drag.at.x - stage.x : r.x * ed.k
+                y: dragged ? drag.at.y - stage.y : r.y * ed.k
+                width: (resize.active && resize.id === modelData.id ? resize.w : r.w) * ed.k
+                height: (resize.active && resize.id === modelData.id ? resize.h : r.h) * ed.k
+                z: dragged ? 10 : isPicked ? 5 : 1
+                // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
+                Behavior on x { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                Behavior on y { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                rotation: bv.dragged && !Settings.reduceMotion ? -2 : 0
+                Behavior on rotation { NumberAnimation { duration: 160 } }
+                Frame { anchors.fill: parent; rad: 22; lit: bv.isPicked }
+                Item {
+                    anchors.fill: parent
+                    clip: true
+                    BlockFace { width: bv.r.w; height: bv.r.h; scale: ed.k; transformOrigin: Item.TopLeft; block: bv.modelData; preview: true }
+                }
+                Rectangle {   // the ring of the picked one
+                    anchors { fill: parent; margins: -4 }
+                    radius: 26; color: "transparent"
+                    visible: bv.isPicked
+                    border.width: 4; border.color: Theme.accent
+                }
+                // its label above: "Jump back in · Wide 8×2 · ⓧ Options"
+                Rectangle {
+                    visible: bv.isPicked
+                    anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
+                    width: lbl.implicitWidth + 26; height: 32; radius: 16
+                    color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
+                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.modelData) + " · " + B.sizeLabel(bv.modelData.kind, bv.modelData.w, bv.modelData.h) + (ed.narrow ? " · LB/RB size" : " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    MouseArea { anchors.fill: parent; onClicked: ed.optionsOpen = !ed.optionsOpen }
+                }
+                // body: press to pick, drag to move (drop on another block: a stack)
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: m => { ed.picked = bv.modelData.id; drag.begin(bv.modelData, mapToItem(null, m.x, m.y), Qt.point(m.x, m.y)); }
+                    onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
+                    onReleased: drag.end()
+                }
+                // − takes it away (Undo brings it back)
+                Rectangle {
+                    x: -14; y: -14; width: 34; height: 34; radius: 17
+                    color: "#f2f2f5"; border.width: 1; border.color: "#00000030"
+                    Rectangle { anchors.centerIn: parent; width: 14; height: 3; radius: 1.5; color: "#1b1b22" }
+                    MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: ed.remove(bv.modelData.id) }
+                }
+                // grips on every side and corner, 40 px for a finger (the picked one); the corner grip always shows
+                Repeater {
+                    model: bv.isPicked ? [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] : [[1, 1]]
+                    delegate: Item {
+                        required property var modelData
+                        width: 40; height: 40
+                        x: (modelData[0] + 1) / 2 * bv.width - 20
+                        y: (modelData[1] + 1) / 2 * bv.height - 20
+                        Rectangle {
+                            anchors.centerIn: parent
+                            readonly property bool corner: parent.modelData[0] === 1 && parent.modelData[1] === 1
+                            width: corner ? 34 : 18; height: width; radius: width / 2
+                            color: "#ffffff"; border.width: 1; border.color: "#00000030"
+                            Text { visible: parent.corner; anchors.centerIn: parent; text: "⤡"; color: "#1b1b22"; font.pixelSize: 16 }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.SizeFDiagCursor
+                            onPressed: m => resize.begin(bv.modelData, parent.modelData, mapToItem(null, m.x, m.y))
+                            onPositionChanged: m => resize.update(mapToItem(null, m.x, m.y), m.modifiers & Qt.AltModifier)
+                            onReleased: resize.end()
+                        }
+                    }
+                }
+            }
+        }
+        // "Others make room: nothing lands on top of another block" / what slid over
+        Rectangle {
+            visible: (drag.active && drag.slid.length > 0) || ed.slidNote !== ""
+            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 18 }
+            width: noteT.implicitWidth + 30; height: 40; radius: 12
+            color: "#000000c0"
+            Text { id: noteT; anchors.centerIn: parent; textFormat: Text.StyledText; text: drag.active ? "<b>Others make room</b>: nothing lands on top of another block" : ed.slidNote; color: "white"; font.family: Theme.font; font.pixelSize: 15 }
+        }
+    }
+
+    // moving a block (or one dragged in from the gallery)
+    QtObject {
+        id: drag
+        property bool active: false
+        property string id: ""
+        property string kind: ""                      // from the gallery: a new block of this kind
+        property point at: Qt.point(0, 0)             // its top-left, in the window
+        property point grab: Qt.point(0, 0)
+        property var target: null
+        property var slid: []
+        property var before: null
+        property bool moved: false
+        function begin(b, p, g) { id = b ? b.id : ""; kind = b ? "" : kind; grab = g; at = Qt.point(p.x - g.x, p.y - g.y); target = null; slid = []; moved = false; before = p; }
+        function update(p) {
+            if (!moved && Math.abs(p.x - before.x) + Math.abs(p.y - before.y) < 6) return;
+            moved = true; active = true;
+            at = Qt.point(p.x - grab.x, p.y - grab.y);
+            const b = id ? ed.draft.find(x => x.id === id) : null;
+            const s = b ? { w: b.w, h: b.h } : B.info(kind).sizes[0];
+            const c = ed.cellFromStage(at.x + 10, at.y + 10);
+            target = { id: id || "new", page: ed.page, x: Math.min(c.x, ed.grid.cols - s.w), y: Math.min(c.y, ed.grid.rows - s.h), w: s.w, h: s.h };
+            const tmp = (id ? ed.draft.map(x => x.id === id ? Object.assign({}, x, { x: target.x, y: target.y }) : x) : ed.draft.concat([Object.assign({ kind: kind, float: false, items: [], cfg: {} }, target)]));
+            slid = B.makeRoom(tmp, target.id, ed.grid.cols, ed.grid.rows).slid;
+        }
+        function end() {
+            if (!active) { active = false; return; }
+            active = false;
+            if (!target) return;
+            // dropped onto another block's middle: a stack
+            const onto = ed.here.find(x => x.id !== id && x.x <= target.x + 0.5 && target.x + 0.5 < x.x + x.w && x.y <= target.y + 0.5 && target.y + 0.5 < x.y + x.h
+                                         && Math.abs((target.x + target.w / 2) - (x.x + x.w / 2)) < x.w / 3 && Math.abs((target.y + target.h / 2) - (x.y + x.h / 2)) < x.h / 3);
+            if (onto && id) {
+                const st = B.makeStack(ed.draft, onto.id, id, B.newId(Date.now(), Math.random()));
+                if (st) { ed.change(st, "Made a stack: they take turns"); ed.picked = st[st.length - 1].id; return; }
+            }
+            if (id) {
+                const r = B.moveTo(ed.draft, id, target.x, target.y, ed.grid.cols, ed.grid.rows, ed.page);
+                ed.change(r.blocks, r.slid.length ? r.slid.map(i => ed.name(r.blocks.find(x => x.id === i))).join(", ") + " slid over" : "");
+            } else if (kind) ed.place(kind, target);
+            target = null;
+        }
+    }
+    // sizing from any side or corner
+    QtObject {
+        id: resize
+        property bool active: false
+        property string id: ""
+        property var side: [1, 1]
+        property var b0: null
+        property point p0: Qt.point(0, 0)
+        property real w: 0
+        property real h: 0
+        property var snapped: null
+        function begin(b, s, p) { id = b.id; side = s; b0 = b; p0 = p; const r = B.rect(b, ed.grid); w = r.w; h = r.h; active = true; }
+        function update(p, alt) {
+            if (!active) return;
+            const r = B.rect(b0, ed.grid), step = (ed.grid.cell + ed.grid.gap) * ed.k;
+            w = Math.max(40, r.w + (side[0] ? side[0] * (p.x - p0.x) / ed.k : 0));
+            h = Math.max(40, r.h + (side[1] ? side[1] * (p.y - p0.y) / ed.k : 0));
+            snapped = B.snapSize(b0.kind, (w + ed.grid.gap) / (ed.grid.cell + ed.grid.gap), (h + ed.grid.gap) / (ed.grid.cell + ed.grid.gap), !!alt, ed.grid);
+        }
+        function end() {
+            if (!active) return;
+            active = false;
+            if (!snapped) return;
+            const nx = side[0] < 0 ? b0.x + b0.w - snapped.w : b0.x, ny = side[1] < 0 ? b0.y + b0.h - snapped.h : b0.y;
+            const moved = B.moveTo(ed.draft.map(x => x.id === id ? Object.assign({}, x, { w: snapped.w, h: snapped.h }) : x), id, nx, ny, ed.grid.cols, ed.grid.rows);
+            ed.change(moved.blocks, "");
+            snapped = null;
+        }
+    }
+
+    // ---- the top bar: what you're editing, the room, the page, Undo, Redo, the grid, Done
+    Item {
+        id: top
+        x: ed.pad; y: ed.pad
+        width: ed.stageBox.width; height: ed.barH
+        opacity: ed.enter
+        Frame { anchors.fill: parent; rad: height / 2 }
+        Flickable {
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+            contentWidth: topRow.implicitWidth; clip: true
+            flickableDirection: Flickable.HorizontalFlick
+            RowLayout {
+                id: topRow
+                height: parent.height
+                spacing: 10
+                Rectangle {
+                    implicitWidth: tabs.implicitWidth + 12; implicitHeight: 48; radius: 24; color: Qt.rgba(1, 1, 1, 0.08)
+                    Row {
+                        id: tabs; anchors.centerIn: parent; spacing: 4
+                        Repeater {
+                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }, { id: "app", t: "An app ▾" }]
+                            delegate: Chip {
+                                required property var modelData
+                                text: modelData.t
+                                on: modelData.id === ed.surf || (modelData.id === "app" && ed.surf.indexOf("app.") === 0)
+                                onClicked: ed.openTab(modelData.id)
+                            }
+                        }
+                    }
+                }
+                Chip { lit: true; text: (ed.narrow ? "" : "Room: ") + (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
+                Chip { visible: ed.surf === "desktop"; text: "Page " + (ed.page + 1) + " of " + ed.pages + " · +"; onClicked: { ed.pages = Math.min(9, ed.pages + 1); ed.page = ed.pages - 1; } }
+                Item { Layout.fillWidth: true; implicitWidth: 10 }
+                Chip { text: "↶ " + (ed.narrow ? "View" : "Undo"); enabled2: ed.hist.past.length > 0; why: "Nothing to undo yet"; onClicked: ed.undo() }
+                Chip { visible: !ed.narrow; text: "↷ Redo"; enabled2: ed.hist.future.length > 0; why: "Nothing to redo"; onClicked: ed.redo() }
+                Chip { visible: !ed.narrow; text: "▦ Grid: " + ed.density + " ▾"; onClicked: ed.density = ed.density === "snug" ? "roomy" : "snug" }
+                Chip { on: true; text: ed.narrow ? "Done · B" : "Done"; color: Theme.accent; onClicked: ed.finish() }
+            }
+        }
+    }
+    property string menu: ""
+    function openTab(id) {
+        if (id === "bardock") { finish(); SettingsNav.openPage("bardock"); return; }
+        if (id === "app") { menu = menu === "app" ? "" : "app"; return; }
+        if (dirty) BlockStore.keep(room, surf, draft, { pages: pages, density: density });
+        surf = id;
+    }
+    // the room and app lists
+    Rectangle {
+        visible: ed.menu !== ""
+        x: ed.pad + 300; y: ed.pad + ed.barH + 6
+        width: 300; height: menuCol.implicitHeight + 20; radius: 18
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.96); border.width: 1; border.color: Theme.line
+        Column {
+            id: menuCol
+            x: 10; y: 10; width: parent.width - 20
+            Repeater {
+                model: ed.menu === "room" ? Activities.list.map(a => ({ t: a.name, id: a.id })) : ed.appSurfaces()
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuCol.width; height: 40; radius: 10
+                    color: ma2.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                    Text { anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter } text: modelData.t; color: Theme.text; font.family: Theme.font; font.pixelSize: 15 }
+                    MouseArea { id: ma2; anchors.fill: parent; hoverEnabled: true; onClicked: { if (ed.menu === "room") { if (ed.dirty) BlockStore.keep(ed.room, ed.surf, ed.draft, { pages: ed.pages, density: ed.density }); ed.room = modelData.id; } else if (modelData.id) ed.openTab(modelData.id); ed.menu = ""; } }
+                }
+            }
+        }
+    }
+    function appSurfaces() {
+        void BlockStore.rev;
+        const l = [];
+        for (const r in BlockStore.parsed.rooms) for (const s in BlockStore.parsed.rooms[r]) if (s.indexOf("app.") === 0 && !l.some(x => x.id === s)) l.push({ id: s, t: s.slice(4).replace(/^hearth-/, "").replace(".", " · ") });
+        return l.length ? l : [{ id: "", t: "No app has blocks yet (Hearth Files' Home comes first)" }];
+    }
+
+    // ---- the blocks gallery (desk-03, right; hand-3, a sheet below)
+    Item {
+        id: gallery
+        visible: !ed.narrow || ed.galleryFocus
+        x: ed.narrow ? ed.pad : ed.width - ed.galW - ed.pad
+        y: ed.narrow ? ed.height - ed.hintsH - 28 - ed.sheetH : ed.pad
+        width: ed.narrow ? ed.width - 2 * ed.pad : ed.galW
+        height: ed.narrow ? ed.sheetH : ed.height - 2 * ed.pad - ed.hintsH - 28
+        opacity: ed.enter
+        Frame { anchors.fill: parent; rad: 34; solid: true }
+        Flickable {
+            anchors { fill: parent; margins: 22 }
+            contentHeight: gcol.implicitHeight
+            clip: true
+            ColumnLayout {
+                id: gcol
+                width: parent.width
+                spacing: 14
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "Blocks"; color: Theme.text; font.family: Theme.font; font.pixelSize: 26; font.weight: Font.Bold }
+                    Item { Layout.fillWidth: true }
+                    Text { text: ed.narrow ? "LB/RB: kinds · stick: scroll · A: add" : "drag one in, or press it"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
+                }
+                Rectangle {
+                    visible: !ed.narrow
+                    Layout.fillWidth: true; implicitHeight: 48; radius: 24
+                    color: Qt.rgba(1, 1, 1, 0.14); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.3)
+                    Icon { id: sico; anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter } name: "search"; size: 18; color: Theme.muted }
+                    TextInput {
+                        id: gsearch
+                        anchors { left: sico.right; leftMargin: 10; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        color: Theme.text; font.family: Theme.font; font.pixelSize: 16
+                        onTextChanged: ed.query = text
+                        Keys.onEscapePressed: { text = ""; keys.forceActiveFocus(); }
+                        Text { visible: !parent.text; text: "Find a block: weather, a folder, a PC…"; color: Theme.muted; font: parent.font }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: B.KINDS
+                        delegate: Chip { required property var modelData; text: modelData.name; on: ed.kind === modelData.id && !ed.query; onClicked: { ed.kind = modelData.id; gsearch.text = ""; } }
+                    }
+                }
+                // its sizes, drawn live (desk-03: WEATHER · PICK A SIZE)
+                Text { visible: !ed.narrow; text: (B.info(ed.sizesOf) || { name: "" }).name.toUpperCase() + " · PICK A SIZE"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
+                Row {
+                    visible: !ed.narrow
+                    spacing: 12
+                    Repeater {
+                        model: (B.info(ed.sizesOf) || { sizes: [] }).sizes.filter(s => s.w <= 4 && s.h <= 3).slice(0, 3)
+                        delegate: Column {
+                            required property var modelData
+                            required property int index
+                            spacing: 6
+                            readonly property real cell: 52
+                            Item {
+                                width: modelData.w * parent.cell + (modelData.w - 1) * 6; height: modelData.h * parent.cell + (modelData.h - 1) * 6
+                                Frame { anchors.fill: parent; rad: 18; lit: index === 1 }
+                                Item { anchors.fill: parent; clip: true
+                                    BlockFace { width: parent.width / 0.55; height: parent.height / 0.55; scale: 0.55; transformOrigin: Item.TopLeft; preview: true; block: ({ id: "g", kind: ed.sizesOf, w: modelData.w, h: modelData.h, cfg: {} }) } }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onPressed: m => { drag.kind = ed.sizesOf; drag.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                    onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
+                                    onReleased: { if (drag.active) drag.end(); else { const s = B.findSpot(ed.draft, modelData.w, modelData.h, ed.grid.cols, ed.grid.rows, ed.page, ed.pages); ed.place(ed.sizesOf, { x: s.x, y: s.y, w: modelData.w, h: modelData.h }); } }
+                                }
+                            }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: B.sizeLabel(ed.sizesOf, modelData.w, modelData.h).replace("×", "×"); color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                        }
+                    }
+                }
+                Text { visible: !ed.narrow; text: ed.query ? "FOUND" : "MORE FOR YOU"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
+                Text { visible: ed.list.length === 0; text: "No block like that yet. Describe it below and your AI makes it."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: ed.narrow ? 6 : 2
+                    columnSpacing: 12; rowSpacing: 12
+                    Repeater {
+                        model: ed.list
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool foc: ed.galleryFocus && ed.galleryAt === index
+                            Layout.fillWidth: true
+                            implicitHeight: ed.narrow ? 150 : 60
+                            radius: ed.narrow ? 22 : 18
+                            color: foc ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : Qt.rgba(1, 1, 1, gma.containsMouse ? 0.2 : 0.12)
+                            border.width: foc ? 4 : 1; border.color: foc ? "#ffffff" : Qt.rgba(1, 1, 1, 0.25)
+                            scale: gma.pressed && !Settings.reduceMotion ? 0.95 : 1
+                            Behavior on scale { SpringAnimation { spring: 5; damping: 0.28; epsilon: 0.003 } }
+                            GridLayout {
+                                anchors { fill: parent; margins: 14 }
+                                columns: ed.narrow ? 1 : 2
+                                Icon { name: modelData.icon; size: ed.narrow ? 36 : 24; color: Theme.text }
+                                Column {
+                                    Layout.fillWidth: true
+                                    Text { width: parent.width; text: modelData.name; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                    Text { width: parent.width; text: modelData.line; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideRight }
+                                }
+                            }
+                            MouseArea {
+                                id: gma
+                                anchors.fill: parent; hoverEnabled: true
+                                onEntered: ed.sizesOf = modelData.id
+                                onPressed: m => { ed.sizesOf = modelData.id; drag.kind = modelData.id; drag.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
+                                onReleased: { if (drag.active) drag.end(); else ed.place(modelData.id); }
+                            }
+                        }
+                    }
+                }
+                // Describe a block that isn't here: your AI makes it, boxed in (DescribeIt.qml)
+                Rectangle {
+                    visible: !ed.narrow
+                    Layout.fillWidth: true; implicitHeight: 64; radius: 18
+                    color: Qt.rgba(1, 1, 1, 0.08); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.3)
+                    Column {
+                        anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+                        Text { text: "✨ Describe a block that isn't here"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Text { text: "“the camera on my 3D printer” · your AI makes it, boxed in"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "block"]) }
+                }
+                RowLayout {
+                    visible: !ed.narrow
+                    Layout.fillWidth: true
+                    Text { text: "Made by people ›"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 14; MouseArea { anchors.fill: parent; onClicked: { gsearch.text = ""; ed.kind = "ai"; } } }
+                    Item { Layout.fillWidth: true }
+                    Text { text: "From your apps ›"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 14; MouseArea { anchors.fill: parent; onClicked: { gsearch.text = ""; ed.kind = "apps"; } } }
+                }
+            }
+        }
+    }
+
+    // ---- its options (X): sizes, stack, float, page, remove
+    Rectangle {
+        visible: ed.optionsOpen && !!ed.cur
+        readonly property var r: ed.cur ? ed.toStage(B.rect(ed.cur, ed.grid)) : Qt.rect(0, 0, 0, 0)
+        x: Math.min(ed.width - width - 20, r.x + r.width + 14); y: Math.max(20, Math.min(ed.height - height - 80, r.y))
+        width: 320; height: optCol.implicitHeight + 20; radius: 20
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97); border.width: 1; border.color: Theme.line
+        Column {
+            id: optCol
+            x: 10; y: 10; width: parent.width - 20
+            Repeater {
+                model: ed.options
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    width: optCol.width; height: 40; radius: 10
+                    color: ed.optionsAt === index || oma.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                    Text { anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter } text: (modelData.on ? "✓ " : "") + modelData.t; color: modelData.danger ? Theme.danger : Theme.text; font.family: Theme.font; font.pixelSize: 15 }
+                    MouseArea { id: oma; anchors.fill: parent; hoverEnabled: true; onClicked: { modelData.run(); ed.optionsOpen = false; } }
+                }
+            }
+        }
+    }
+
+    // ---- the hints along the bottom (controller, as the boards)
+    Item {
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
+        width: hints.implicitWidth + 40; height: ed.hintsH
+        opacity: ed.enter
+        Frame { anchors.fill: parent; rad: height / 2 }
+        Row {
+            id: hints
+            anchors.centerIn: parent
+            spacing: 22
+            Repeater {
+                model: ed.narrow ? [["A", "#3fbf6a", "add / put down"], ["✥", "#ffffff", "move"], ["LB RB", "#ffffff", "size"], ["X", "#3b82f6", "options"], ["Y", "#f2c14e", "blocks"], ["B", "#e5484d", "done"]]
+                    : [["A", "#3fbf6a", "pick up / put down"], ["✥", "#ffffff", "move a square"], ["LB RB", "#ffffff", "smaller / bigger"], ["X", "#3b82f6", "its options"], ["Y", "#f2c14e", "blocks"], ["View", "#ffffff", "undo"], ["B", "#e5484d", "done"]]
+                delegate: Row {
+                    required property var modelData
+                    spacing: 8
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(28, kt.implicitWidth + 14); height: 28; radius: 14; color: modelData[1]
+                        Text { id: kt; anchors.centerIn: parent; text: modelData[0]; color: modelData[1] === "#ffffff" ? "#1b1b22" : "white"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold }
+                    }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData[2]; color: Theme.text; font.family: Theme.font; font.pixelSize: 16 }
+                }
+            }
+        }
+    }
+
+    // ---- keyboard (and a controller that types keys)
+    Item {
+        id: keys
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: e => {
+            const shift = (e.modifiers & Qt.ShiftModifier) !== 0, ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
+            const name = { [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Return]: "enter", [Qt.Key_Enter]: "enter",
+                           [Qt.Key_Space]: "space", [Qt.Key_Escape]: "escape", [Qt.Key_Delete]: "delete", [Qt.Key_Backspace]: "backspace", [Qt.Key_Menu]: "menu-key",
+                           [Qt.Key_Z]: "z", [Qt.Key_Y]: "y-key", [Qt.Key_Tab]: "rb", [Qt.Key_Backtab]: "lb" }[e.key];
+            if (!name) return;
+            if (ed.galleryFocus) ed.galleryPad({ up: "up", down: "down", left: "left", right: "right", enter: "a", space: "a", escape: "b" }[name] || "");
+            else if (ed.optionsOpen) ed.optionsPad({ up: "up", down: "down", enter: "a", space: "a", escape: "b", "menu-key": "x" }[name] || "");
+            else ed.act(B.keyAction(name, ed.holding, { shift: shift, ctrl: ctrl }));
+            e.accepted = true;
+        }
+    }
+}

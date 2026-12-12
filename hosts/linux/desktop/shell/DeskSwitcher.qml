@@ -34,7 +34,9 @@ Item {
         if (s && s.set.canActivate !== false) s.set.activate();
     }
 
-    readonly property bool wanted: sets.length > 1
+    // Rooms replace the 1 2 3 4 desktops (the Mantel overhaul, Dec 12): the bar shows the room; with rooms turned off
+    // (Settings › Hearth › Rooms) the desktops come back as before.
+    readonly property bool wanted: sets.length > 1 && Settings.roomsOff === true
     implicitWidth: wanted ? grid.implicitWidth + 8 : 0
     implicitHeight: wanted ? grid.implicitHeight + 8 : 0
 

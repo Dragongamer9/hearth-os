@@ -1,0 +1,115 @@
+// A room's own desktop of blocks (the Mantel overhaul, desk-02; the one block system: blocks.js, BlockStore.qml).
+// Each screen shows the blocks of the room you're in (and those on every room), on the page you're on, on a grid that
+// fits that screen at any scale (blocks.js fit). Windows open over them. A screen a block was put on that isn't plugged
+// in: shown on the main screen until it's back, never moved. The editor (BlockEditor.qml, desk-03/04) opens from a long
+// press on the desktop or a block, Super+E, or holding the controller's ☰.
+// Loaded by shell.qml by file name: a problem here only loses the blocks (the 1.14 widgets draw the desktop then).
+//   quickshell ipc -p <shell> call blocks list | edit | done | page <n> | ready <room> <desk|couch> | add <kind> | state
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import "blocks.js" as B
+
+Scope {
+    id: root
+    readonly property string room: Activities.current
+    readonly property var screenNames: Quickshell.screens.map(s => s.name)
+    property string editOn: ""                       // the screen the editor is open on
+    property string editPick: ""
+    readonly property bool owns: BlockStore.ownsDesktop     // (Widgets.qml reads this, never BlockStore itself)
+
+    function gridFor(scr) {
+        const s = BlockStore.surface(room, "desktop");
+        return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density,
+                     { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset });
+    }
+    function onScreen(b, name) {
+        const want = b.cfg && b.cfg.screen ? b.cfg.screen : "";
+        const home = want && screenNames.indexOf(want) >= 0 ? want : MainScreen.name;
+        return home === name;
+    }
+    function startEdit(scrName, pick) {
+        editPick = pick || "";
+        editOn = scrName || MainScreen.name;
+    }
+    function stopEdit() { editOn = ""; }
+    // A room's desktop, small (the room cards in "Where are you?", the room chip's peek, Settings › Rooms): its blocks on
+    // page 0 of the main screen, as fractions of the screen ({x, y, w, h, kind, name}).
+    function mini(r) {
+        void BlockStore.rev;
+        const scr = MainScreen.screen, g = gridFor(scr), W = scr ? scr.width : 1920, H = scr ? scr.height : 1080;
+        return BlockStore.shown(r, "desktop", 0).map(b => { const q = B.rect(b, g); const t = B.info(b.kind); return { x: q.x / W, y: q.y / H, w: q.w / W, h: q.h / H, kind: b.kind, name: t ? t.name : "" }; });
+    }
+    function count(r) { void BlockStore.rev; return { blocks: BlockStore.surface(r, "desktop").blocks.length, pages: BlockStore.pages(r, "desktop") }; }
+    function copyDesktop(from, to) { BlockStore.copyRoom(from, to, "desktop"); }
+    Binding { target: BlockStore; property: "editing"; value: root.editOn }
+    Component.onCompleted: SettingsNav.blocks = root
+    Component.onDestruction: if (SettingsNav.blocks === root) SettingsNav.blocks = null
+
+    Variants {
+        model: BlockStore.ownsDesktop ? MainScreen.desktops : []
+        delegate: Component {
+            Scope {
+                id: per
+                required property ShellScreen modelData
+                readonly property var grid: root.gridFor(per.modelData)
+                readonly property int page: BlockStore.page(root.room)
+                readonly property var ids: { void BlockStore.rev; return BlockStore.shown(root.room, "desktop", page).filter(b => root.onScreen(b, per.modelData.name)).map(b => b.id); }
+                Variants {
+                    model: per.ids
+                    delegate: Component { BlockWindow { screen: per.modelData; room: root.room; grid: per.grid; editor: root } }
+                }
+                // the page dots above the bar when the room has more than one page (desk-02); press one to go there
+                PanelWindow {
+                    screen: per.modelData
+                    visible: BlockStore.pages(root.room, "desktop") > 1 && per.modelData.name === MainScreen.name && root.editOn === ""
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    WlrLayershell.namespace: "hearth-block-pages"
+                    exclusionMode: ExclusionMode.Ignore
+                    anchors { bottom: true }
+                    margins { bottom: DeskState.bottomInset + 14 }
+                    implicitWidth: dots.implicitWidth + 24
+                    implicitHeight: 26
+                    color: "transparent"
+                    Frame { anchors.fill: parent; rad: 13 }
+                    Row {
+                        id: dots
+                        anchors.centerIn: parent
+                        spacing: 7
+                        Repeater {
+                            model: BlockStore.pages(root.room, "desktop")
+                            delegate: Rectangle {
+                                required property int index
+                                width: index === per.page ? 22 : 8; height: 8; radius: 4
+                                color: Theme.text; opacity: index === per.page ? 0.95 : 0.45
+                                Behavior on width { NumberAnimation { duration: Settings.reduceMotion ? 0 : Theme.calm; easing.type: Easing.OutCubic } }
+                                MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: BlockStore.setPage(root.room, index) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // the editor (desk-03, desk-04, hand-3), on the screen it was opened on
+    Loader {
+        active: root.editOn !== ""
+        source: "BlockEditor.qml"
+        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; }
+        onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the block editor (BlockEditor.qml) couldn't load"); root.editOn = ""; SettingsNav.toast("The editor couldn't open; nothing was changed"); }
+    }
+
+    IpcHandler {
+        target: "blocks"
+        function list(): string { return JSON.stringify(BlockStore.shown(root.room, "desktop", BlockStore.page(root.room)).map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, page: b.page }))); }
+        function edit(): void { root.startEdit("", ""); }
+        function done(): void { if (SettingsNav.blockEditor) SettingsNav.blockEditor.finish(); else root.stopEdit(); }
+        function page(n: int): void { BlockStore.setPage(root.room, n); }
+        function nextPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) + 1); }
+        function previousPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) - 1); }
+        function ready(room: string, name: string): void { BlockStore.useReady(room, name); }
+        function state(): string { return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop") }); }
+    }
+}

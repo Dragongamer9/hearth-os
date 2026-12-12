@@ -277,8 +277,10 @@ var DAY_WORDS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function clock12(t) { var h = parseInt(t.slice(0, 2), 10), m = t.slice(3); return (h % 12 || 12) + (m === "00" ? "" : ":" + m) + " " + (h < 12 ? "AM" : "PM"); }
 function ruleWords(r) {
     if (r.when === "time") {
-        var d = r.days.length && r.days.length < 7 ? " on " + r.days.map(function (x) { return DAY_WORDS[x]; }).join(r.days.length === 2 ? " and " : ", ") : "";
-        return r.from ? (r.until ? clock12(r.from) + " – " + clock12(r.until) : "After " + clock12(r.from)) + d : RULE_WORDS.time;
+        var ds = r.days.slice().sort().join(",");
+        var lead = ds === "1,2,3,4,5" ? "Weekdays " : ds === "0,6" ? "Weekends " : "";
+        var d = lead || !r.days.length || r.days.length === 7 ? "" : " on " + r.days.map(function (x) { return DAY_WORDS[x]; }).join(r.days.length === 2 ? " and " : ", ");
+        return r.from ? lead + (r.until ? clock12(r.from) + " – " + clock12(r.until) : (lead ? "after " : "After ") + clock12(r.from)) + d : RULE_WORDS.time;
     }
     if (r.when === "wifi") return r.ssid ? "On the Wi-Fi “" + r.ssid + "”" : RULE_WORDS.wifi;
     if (r.when === "game") return "You start a game in Game Mode";
@@ -291,4 +293,24 @@ function ruleLine(room) {
     var words = l.map(function (r) { return r.when === "game" ? "You start a game" : r.when === "tv" ? "The TV turns on" : r.when === "controller" ? "a controller wakes" : ruleWords(r); });
     var tail = l.some(function (r) { return r.out && r.when === "game"; }) ? "walks out after" : (room.ask || askMode(room)) === "ask" ? "asks first" : "walks in and tells you";
     return words.join(" · ") + " · " + tail;
+}
+
+// New room's starting points (desk-01: "Start from: Work · Study · Stream · Kids · Away · a copy of Desk").
+var STARTS = [
+    { name: "Work", icon: "doc", line: "Mouse and keyboard · quiet", color: "#2f6bff", reach: "family" },
+    { name: "Study", icon: "leaf", line: "Focus", color: "#16b97a", reach: "none" },
+    { name: "Stream", icon: "film", line: "Going live", color: "#8b5cf6", reach: "none" },
+    { name: "Kids", icon: "home", line: "Their own apps", color: "#14b8c6", reach: "family" },
+    { name: "Away", icon: "car", line: "Phone and laptop", color: "#16b97a", reach: "all" }
+];
+function start(name) {
+    for (var i = 0; i < STARTS.length; i++) if (STARTS[i].name === name) return STARTS[i];
+    return null;
+}
+// A room's name that isn't taken ("Work", then "Work 2"…).
+function freeName(list, name) {
+    var taken = {};
+    for (var i = 0; i < list.length; i++) taken[list[i].name.toLowerCase()] = true;
+    if (!taken[name.toLowerCase()]) return name;
+    for (var n = 2; ; n++) if (!taken[(name + " " + n).toLowerCase()]) return name + " " + n;
 }

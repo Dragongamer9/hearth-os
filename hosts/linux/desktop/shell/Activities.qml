@@ -20,6 +20,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import "activities.js" as A
 
 Singleton {
@@ -39,6 +40,8 @@ Singleton {
     signal switched(string id)
 
     function openSwitcher() { if (switcher) switcher.open(); }
+    property var peeker: null              // RoomPeek.qml (the room chip's peek, desk-02)
+    function openPeek(scr, x) { if (peeker) peeker.openAt(scr, x); else openSwitcher(); }
 
     // ------------------------------------------------ the windows (the window bridge's WinList under KWin, else
     // labwc's foreign-toplevel list through Quickshell)
@@ -109,7 +112,7 @@ Singleton {
     }
     Connections {
         target: WinList.toplevels
-        function onValuesChanged() { act.track(); }
+        function onValuesChanged() { act.track(); act.lookForGame(); }
     }
     // A missed change: looked at again every 30 s, and only while there's more than one activity (1.16: it ran every
     // 2 s all day, with only Main).
@@ -179,29 +182,87 @@ Singleton {
             if (en) en.execute();
         }
     }
-    // ------------------------------------------------ "Hearth walks in for you when" (each a switch you turn on per room)
-    // why: "controller" (a controller connects: Pad.qml), "tv" (a screen comes on: below), "time" (the minute below).
-    function autoWalk(why, detail) {
-        const r = list.find(x => x.auto && (why === "controller" ? x.auto.controller
-            : why === "tv" ? x.auto.tv && (!x.screen || x.screen === detail)
-            : why === "time" ? x.auto.time !== "" && x.auto.time === detail : false));
-        if (!r || r.id === current) return;
-        console.log("rooms: walking into " + r.name + " (" + why + ")");
-        switchTo(r.id);
+    // ------------------------------------------------ "Walks you in when" (the Mantel overhaul, desk-05; activities.js
+    // rules): each rule is a switch that's off until you turn it on (red flag 9). When an ON rule matches: Ask first (the
+    // question, RoomAsk.qml: Walk in / Not now) or Walk in and tell me (with Undo in the bar). When the rule stops being
+    // true (the game ends, the TV turns off, the Wi-Fi is left, unplugged, the time is over) and its "out" is on, Hearth
+    // walks you back to the room you came from, if you're still in that room.
+    // why: "controller" (Pad.qml), "tv" / "tv-off" (screens), "time", "game" / "game-end" (a game's window), "wifi", "power".
+    property var walked: null              // { room, rule, back }: the last walk-in a rule made (for Undo and walking out)
+    property var asking: null              // { room, rule, why }: the question shown now (RoomAsk.qml)
+    signal askChanged()
+    function ruleEvent(ev) {
+        if (Settings.roomsOff) return;                         // "Turn rooms off": nothing walks you anywhere
+        if (ev.day === undefined) { const d = new Date(); ev.day = d.getDay(); ev.now = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+        if (A.ruleStopped(walked, current, ev)) {
+            const back = walked.back;
+            console.log("rooms: the rule stopped; walking back to " + back);
+            walked = null;
+            if (A.find(list, back)) switchTo(back);
+            return;
+        }
+        const m = A.matchRule(list, current, ev);
+        if (!m) return;
+        if (m.mode === "tell") { walkInByRule(m); return; }
+        asking = { room: m.room, rule: m.rule, why: ev.kind };
     }
+    function walkInByRule(m) {
+        const back = current;
+        switchTo(m.room);
+        walked = { room: m.room, rule: m.rule, back: back };
+        SettingsNav.undoWalk = () => { if (A.find(list, back)) switchTo(back); walked = null; SettingsNav.undoWalk = null; };
+        SettingsNav.toast("Walked into " + name + " (" + A.ruleWords(m.rule) + ") · Undo in the bar");
+        undoGone.restart();
+    }
+    Timer { id: undoGone; interval: 120000; onTriggered: SettingsNav.undoWalk = null }
+    function answer(walkIn, always) {
+        const q = asking;
+        asking = null;
+        if (!q) return;
+        if (always === "tell") put(q.room, { ask: "tell" });
+        if (always === "off") { const r = A.find(list, q.room); if (r) put(q.room, { rules: r.rules.map(x => x.id === q.rule.id ? Object.assign({}, x, { on: false }) : x) }); }
+        if (walkIn) walkInByRule({ room: q.room, rule: q.rule });
+    }
+    // the old entry point (Pad.qml's controller, the screens below, the time)
+    function autoWalk(why, detail) { ruleEvent({ kind: why, detail: detail || "" }); }
+    // a game starts or ends (a Steam game's window: steam_app_<id>), plugged in or not, the Wi-Fi network: only
+    // looked at while a rule of that kind is on (nothing runs otherwise; red flag 19)
+    readonly property bool wantsGame: list.some(x => (x.rules || []).some(r => r.on && r.when === "game"))
+    readonly property bool wantsWifi: list.some(x => (x.rules || []).some(r => r.on && r.when === "wifi"))
+    property bool gameNow: false
+    function lookForGame() {
+        if (!wantsGame && !walked) return;
+        const g = wins().some(t => t && /^steam_app_\d+/.test(t.appId || ""));
+        if (g === gameNow) return;
+        gameNow = g;
+        ruleEvent({ kind: g ? "game" : "game-end" });
+    }
+    Connections {
+        target: UPower
+        function onOnBatteryChanged() { act.ruleEvent({ kind: "power", plugged: !UPower.onBattery }); }
+    }
+    property string ssid: ""
+    Process {
+        id: wifiRead
+        command: ["sh", "-c", "nmcli -t -f ACTIVE,SSID dev wifi 2>/dev/null | grep -m1 '^yes:' | cut -d: -f2-"]
+        stdout: StdioCollector { onStreamFinished: { const n = text.trim(); if (n !== act.ssid) { act.ssid = n; act.ruleEvent({ kind: "wifi", ssid: n }); } } }
+    }
+    Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: act.wantsWifi; onTriggered: wifiRead.running = true }
     property var screenNames: []
     Connections {
         target: Quickshell
         function onScreensChanged() {
             const now = Quickshell.screens.map(s => s.name);
             const added = now.filter(n => act.screenNames.indexOf(n) < 0);
+            const gone = act.screenNames.filter(n => now.indexOf(n) < 0);
             act.screenNames = now;
             for (const n of added) act.autoWalk("tv", n);
+            if (gone.length) act.ruleEvent({ kind: "tv-off", detail: gone[0] });
         }
     }
     Timer {
         interval: 20000; repeat: true
-        running: act.list.some(x => x.auto && x.auto.time !== "")
+        running: act.list.some(x => (x.rules || []).some(r => r.on && r.when === "time"))
         property string last: ""
         onTriggered: {
             const d = new Date(), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);

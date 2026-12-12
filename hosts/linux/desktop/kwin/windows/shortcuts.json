@@ -11,6 +11,27 @@
  ],
  "shortcuts": [
   {
+   "id": "blocks-edit",
+   "title": "Edit this room's desktop",
+   "keys": "Meta+Shift+E",
+   "labwc": "W-S-e",
+   "run": "sh -c 'hearth-mantel-ipc call blocks edit'"
+  },
+  {
+   "id": "blocks-next",
+   "title": "The room's next page",
+   "keys": "Meta+Next",
+   "labwc": "W-Next",
+   "run": "sh -c 'hearth-mantel-ipc call blocks nextPage'"
+  },
+  {
+   "id": "blocks-prev",
+   "title": "The room's page before",
+   "keys": "Meta+Prior",
+   "labwc": "W-Prior",
+   "run": "sh -c 'hearth-mantel-ipc call blocks previousPage'"
+  },
+  {
    "id": "launcher",
    "title": "Open the app menu",
    "keys": "Meta+Space",

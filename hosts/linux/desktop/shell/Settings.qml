@@ -65,6 +65,7 @@ Singleton {
     property string menuStyle: ""
     property var menuTiles: ({})
     property var quickHidden: []         // Quick settings › Edit: the tiles you hid there (ids), only changed by you
+    property bool roomsOff: false        // the Mantel overhaul: rooms replace the 1 2 3 4 desktops; true = "Turn rooms off" (one desktop, the desktops back)
     // ---- Sub themes (Settings › Personalisation; palettes.json "subThemes"). Missing = the default, never written by
     // itself: "" is the look's own colours (today's), so nobody's desktop changes until they pick one.
     property string subTheme: ""         // "" (the look's first: Firelight, Steam blue, Cyber…) | a sub theme's id
@@ -129,7 +130,7 @@ Singleton {
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
-        .concat(["roomAccent", "quickHidden"])
+        .concat(["roomAccent", "quickHidden", "roomsOff"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -179,6 +180,7 @@ Singleton {
     onAppMenuChanged: save("appMenu")
     onMenuTilesChanged: save("menuTiles")
     onQuickHiddenChanged: save("quickHidden")
+    onRoomsOffChanged: save("roomsOff")
     onShareStatusChanged: save("shareStatus")
     onMenuStyleChanged: save("menuStyle")
     onSubThemeChanged: save("subTheme")

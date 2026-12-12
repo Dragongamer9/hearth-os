@@ -858,8 +858,9 @@ class Pad:
         return self.desk_button(name, down, now)
 
     def fh_keys(self):
-        """Firehold's Couch is in front and has the keys: its buttons are its own (fhpad)."""
-        return self.keys_ctx and self.keys_why == 'Firehold'
+        """Firehold's Couch is in front and has the keys: its buttons are its own (fhpad). The block editor (the Mantel
+        overhaul: A pick up, LB/RB size, X options, Y blocks, View undo, hold View redo, B done) gets them the same way."""
+        return self.keys_ctx and self.keys_why in ('Firehold', 'block editor')
 
     def fh_stick_tick(self, now):
         """The left stick moves Firehold's focus like the D-pad: a push, then again every 0.28 s while held."""
