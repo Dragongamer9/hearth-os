@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'cursor/mantel-glass-*']
     paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
@@ -48,8 +48,27 @@ jobs:
           START_SETTINGS: ${{ inputs.settings }}
           START_DESK: ${{ inputs.desk }}
           DEMO_APPS: ${{ inputs.apps }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
+          # A push has no dispatch inputs. The companion file is the look, the pins and the stand-in apps for
+          # that push. A dispatch keeps whatever it was given, including an empty look (a new PC).
+          if [ "$EVENT_NAME" = "push" ] && [ -f .github/mantel-shots-start.json ]; then
+            eval "$(python3 - <<'PY'
+import json, shlex
+d = json.load(open(".github/mantel-shots-start.json"))
+def emit(key, val):
+    if val is None or val == "":
+        return
+    if not isinstance(val, str):
+        val = json.dumps(val, separators=(",", ":"))
+    print("%s=%s" % (key, shlex.quote(val)))
+emit("START_SETTINGS", d.get("settings"))
+emit("START_DESK", d.get("desk"))
+emit("DEMO_APPS", d.get("apps"))
+PY
+)"
+          fi
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"

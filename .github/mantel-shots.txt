@@ -1,2 +1,6 @@
-@im
-# 13
+# Board 1 (glass-01-desk): Files first, then Notes, so the desk picture has both open.
+# hh- is the same picture at 150 %. The foot windows (Notes, Files) are already up for the title bar.
+glass-01-files=filemanager home
+hh-glass-01-files=filemanager home
+glass-01-desk=glassnote open
+hh-glass-01-desk=glassnote open

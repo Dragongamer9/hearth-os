@@ -1,0 +1,5 @@
+{
+  "settings": {"look": "glass"},
+  "desk": {"pins": ["files", "notes", "settings", "firefox"]},
+  "apps": "files notes settings firefox"
+}
