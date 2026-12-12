@@ -900,7 +900,10 @@ Scope {
     // any app, a download, the terminal or another PC on a share), and Files lists it again quietly: the selection,
     // the marks and where you scrolled stay. While you're renaming something it waits until you're done. "gone": the
     // folder itself was deleted or moved, so Files goes up to the nearest folder that's still there.
-    readonly property string watchPath: (shown && listing && !listing.error && found === null && !onSpecial && !onHome && path === listing.path) ? listing.path : ""
+    // Only a real folder (a path from /) or a Hearth Link folder (hearth://) is watched: a C:\ name the view shows has
+    // no folder of that name, so the watch said "gone" at once and Files jumped to the whole computer (Dec 11).
+    readonly property string watchPath: (shown && listing && !listing.error && found === null && !onSpecial && !onHome && path === listing.path
+        && (String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""
     property bool refreshWaiting: false
     property int quietSeq: 0
     onWatchPathChanged: { folderWatch.running = false; if (watchPath !== "") watchStart.restart(); }

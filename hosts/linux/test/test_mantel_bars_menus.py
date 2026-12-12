@@ -327,6 +327,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         fm = read('FileManager.qml')
         ev = fm[fm.index('function folderEvent(word)'):]
         self.assertLess(ev.index('if (watchPath === "") return;'), ev.index('if (word === "gone")'))
+        self.assertIn('&& (String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""', fm)
         self.assertIn('if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }', read('TaskStrip.qml'))
         names = json.loads(re.search(r'var names = (\{.*\});', read('glass-icons.js')).group(1))
         self.assertIn('hearth-files', names)
