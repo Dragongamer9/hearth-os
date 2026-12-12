@@ -213,6 +213,12 @@ fn job_view(j: &trivet::jobs::Job, now: i64) -> Value {
             json!({"who": who, "text": format!("{} is {}", name(who), low.trim_start_matches("working: ")), "min": ((now - b.since) / 60000).max(0), "short": format!("{}: {}", name(who), j.steps.iter().find(|s| s.who == *who && s.state == "now").map(|s| s.name.to_lowercase()).unwrap_or_else(|| "busy".into()))})
         });
         o.insert("bar".into(), bar.unwrap_or(Value::Null));
+        if let Some(b) = o.get_mut("busy").and_then(|b| b.as_object_mut()) {
+            for (_, x) in b.iter_mut() {
+                let d = protocol::doing(x["task"].as_str().unwrap_or(""));
+                x["doing"] = json!(d);
+            }
+        }
         if let Some(n) = j.next.first() {
             o.insert("nextIn".into(), json!(((n.due - now) / 1000).max(0)));
         }

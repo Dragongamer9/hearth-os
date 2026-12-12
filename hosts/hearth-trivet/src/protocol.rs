@@ -174,7 +174,8 @@ pub fn read_answer(text: &str, blocks: &[Block]) -> Answer {
         if let Some(r) = after_key(&l, &["step"]) {
             // "STEP: Card — ChatGPT — build it" (also "STEP 2: …")
             let r = r.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ':').trim();
-            let parts: Vec<&str> = r.split(['—', '–']).map(|x| x.trim()).collect();
+            // the parts are split at spaced dashes only ("presets 1–6" keeps its own)
+            let parts: Vec<&str> = [" — ", " – ", " - "].iter().map(|sep| r.split(sep).map(|x| x.trim()).collect::<Vec<&str>>()).find(|p| p.len() >= 2).unwrap_or_else(|| vec![r]);
             if parts.len() >= 2 {
                 let who = crate::sites::by_name(parts[1]).map(|s| s.id.to_string()).unwrap_or_default();
                 a.steps.push(Step { name: short(parts[0], 24), who, what: parts.get(2).map(|x| x.to_string()).unwrap_or_default(), state: "todo".into(), at: 0 });
@@ -223,13 +224,14 @@ mod tests {
 
     #[test]
     fn hand_offs_done_and_steps_are_read() {
-        let t = "Here's the plan. I'll lead and review.\nSTEP: Plan — Claude — read the radio\nSTEP: Card — ChatGPT — build StereoCard.kt\nSTEP 3: Tests — Grok — FM, AM\n\n**HAND TO:** ChatGPT — build StereoCard.kt in the Futuristic look, presets 1–6";
+        let t = "Here's the plan. I'll lead and review.\nSTEP: Plan — Claude — read the radio\nSTEP: Card — ChatGPT — build StereoCard.kt, presets 1–6\nSTEP 3: Tests — Grok — FM, AM\n\n**HAND TO:** ChatGPT — build StereoCard.kt in the Futuristic look, presets 1–6";
         let a = read_answer(t, &[]);
         assert_eq!(a.summary, "Here's the plan. I'll lead and review.");
         assert_eq!(a.hand_offs, vec![HandOff { to: "chatgpt".into(), task: "build StereoCard.kt in the Futuristic look, presets 1–6".into() }]);
         assert_eq!(a.steps.len(), 3);
         assert_eq!(a.steps[1].name, "Card");
         assert_eq!(a.steps[1].who, "chatgpt");
+        assert_eq!(a.steps[1].what, "build StereoCard.kt, presets 1–6");
         assert_eq!(a.steps[2].who, "grok");
         assert!(a.done.is_none());
         let d = read_answer("Looks right.\nJOB DONE: Looks right. Ready for Dragon.", &[]);

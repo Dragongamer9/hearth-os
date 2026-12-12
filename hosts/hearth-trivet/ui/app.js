@@ -85,8 +85,8 @@ function signedPill(sp) {
 }
 function shdr(sp, side) {
   const hand = HAND();
-  const role = hand ? '' : `<span class="pill role">${esc(side ? sp.roleShort : sp.role)}</span>`;
-  const status = hand || (side && V.team) ? sp.short : sp.status;
+  const role = hand || S.setup ? '' : `<span class="pill role">${esc(side ? sp.roleShort : sp.role)}</span>`;
+  const status = hand ? sp.short : sp.status;
   const exp = S.expanded === sp.id;
   return `<div class="shdr">${markOf(sp.id)}<span class="who">${esc(sp.name)}</span>${hand ? '' : `<span class="site">${esc(sp.host)}</span>`}${signedPill(sp)}${role}
     <span class="sp"></span><span class="light"><span class="dot ${sp.light}"></span><span>${esc(status)}</span></span>
@@ -196,7 +196,7 @@ function feed(j) {
     }
   }
   for (const [who, b] of Object.entries(j.busy || {})) {
-    out.push(`<div class="ev">${markOf(who)}<div class="tx"><div class="hd"><b>${NAME[who]}</b><time>now</time></div><div class="sum" style="color:var(--muted-1)">${esc(b.task)}… ${b.lines ? `reading as it comes (${b.lines} lines)` : 'Trivet typed it; waiting for the answer'}</div></div></div>`);
+    out.push(`<div class="ev">${markOf(who)}<div class="tx"><div class="hd"><b>${NAME[who]}</b><time>now</time></div><div class="sum" style="color:var(--muted-1)">${esc(b.doing || b.task)}… ${b.lines ? `reading as it comes (${b.lines} lines)` : 'Trivet typed it; waiting for the answer'}</div></div></div>`);
   }
   const n = (j.next || [])[0];
   if (n) {
@@ -294,7 +294,7 @@ function jobPage() {
   const done = j.state === 'done' || j.state === 'approved';
   const meta = `Started ${esc(j.startedText)}${j.finishedText ? ' · finished ' + esc(j.finishedText) : ''} · ${ais} AI${ais === 1 ? '' : 's'} · ${j.hand_offs} hand-off${j.hand_offs === 1 ? '' : 's'} · ${j.branch && j.branch.merged ? 'merged, nothing released' : 'nothing released'}`;
   const statePill = { done: `<span class="pill good">${ck}Ready for you</span>`, approved: `<span class="pill good">${ck}Approved</span>`, running: '<span class="pill warn">Running</span>', paused: '<span class="pill">Paused</span>', waiting: '<span class="pill acc">Waiting for you</span>', stopped: '<span class="pill">Stopped</span>' }[j.state] || '';
-  const plan = j.steps.map((s) => `<div class="pl"><span class="ck" style="${s.state === 'done' ? '' : s.state === 'now' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--panel-2);color:var(--faint-1)'}">${s.state === 'done' ? ck : s.state === 'now' ? '<span class="dot busy" style="box-shadow:none"></span>' : ''}</span><div>${esc(s.name)}${s.what ? ': ' + esc(s.what) : ''}<div class="who">${esc(nm(s.who))}${s.at ? ' · ' + esc(clockOf(s.at)) : ''}</div></div></div>`).join('');
+  const plan = j.steps.filter((s, i) => !(i === 0 && s.name === 'Plan' && j.steps.length > 1)).map((s) => `<div class="pl"><span class="ck" style="${s.state === 'done' ? '' : s.state === 'now' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--panel-2);color:var(--faint-1)'}">${s.state === 'done' ? ck : s.state === 'now' ? '<span class="dot busy" style="box-shadow:none"></span>' : ''}</span><div>${esc(s.name)}${s.what ? ': ' + esc(s.what) : ''}<div class="who">${esc(nm(s.who))}${s.at ? ' · ' + esc(clockOf(s.at)) : ''}</div></div></div>`).join('');
   const lead = j.lead;
   const rows = [];
   for (const e of j.events) {
@@ -369,7 +369,6 @@ function settingsPage() {
       sr('Ask me before hand-offs to', 'Pauses first and shows you the message', `<button class="sel" data-act="askmenu">${esc(ask)}${I.down}</button>`, 'ask confirm'),
       sr('Most hand-offs per job', 'Then it stops and asks you', `<button class="sel" data-act="maxmenu">${s.maxHandOffs}${I.down}</button>`, 'limit max'),
       sr('When I type in a chat', 'Trivet waits for that spot until I give it back', sw(s.waitWhileTyping, 'toggle', 'data-key="waitWhileTyping"'), 'step in typing wait'),
-      sr('Pause before each hand-off', 'So you can see it coming and Hold it', `<button class="sel" data-act="pausemenu">${s.pause} seconds${I.down}</button>`, 'pause wait seconds pace'),
     ]),
     hand && !q ? '' : card('Spots and chats', [
       sr('Layout', 'How the three chats sit', `<button class="sel" data-act="layoutmenu">${s.layout === 'stacked' ? 'Stacked' : 'Side by side'}${I.down}</button>`, 'side by side stacked parallel'),
@@ -458,7 +457,7 @@ function render() {
     const hintsList = V.team ? [['LB/RB', 'Next spot'], ['A', 'Select'], ['Y', 'Type to the team'], ['X', 'Close team room'], ['Start', 'Pause all'], ['B', 'Back']]
       : setup ? [['A', 'Select'], ['X', 'Sign in'], ['Y', 'Keyboard'], ['LB/RB', 'Next spot'], ['B', 'Back']]
       : [['LB/RB', 'Next spot'], ['A', 'Select'], ['Y', 'Type to the team'], ['X', 'Team room'], ['☰', 'Settings'], ['B', 'Back']];
-    body = (setup ? setupBar() : '') + `<div class="body">${spotsArea()}${V.team ? room() : setup ? sidePanel() : ''}</div>` + (setup ? '' : jbar()) + hints(hintsList);
+    body = (setup ? setupBar() : '') + `<div class="body">${spotsArea()}${V.team ? room() : setup ? sidePanel() : ''}</div>` + (setup || V.team ? '' : jbar()) + hints(hintsList);
   }
   app.innerHTML = edges() + tbar() + body + menuHtml() + dlgHtml() + (V.said || S.said ? `<div class="toast">${I.info}<span>${esc(V.said || S.said)}</span><button class="ibtn" data-act="saidclose">${I.x}</button></div>` : '');
   const nf = $('#feed'); if (nf && atBottom) nf.scrollTop = nf.scrollHeight;

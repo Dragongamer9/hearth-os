@@ -56,38 +56,59 @@
     (document.documentElement || document.body).appendChild(layer);
     return layer;
   }
+  // the part of the page an element can be seen in: the window, cut by every scrolling box around it (a chat's
+  // thread scrolls under its own message box: tags never sit over that)
+  function clipOf(el) {
+    let c = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+    for (let p = el.parentElement; p && p !== document.documentElement && p !== document.body; p = p.parentElement) {
+      const st = getComputedStyle(p);
+      if (/(auto|scroll|hidden|clip)/.test(st.overflowY + ' ' + st.overflowX)) {
+        const r = p.getBoundingClientRect();
+        c = { top: Math.max(c.top, r.top), left: Math.max(c.left, r.left), bottom: Math.min(c.bottom, r.bottom), right: Math.min(c.right, r.right) };
+      }
+    }
+    return c;
+  }
   function draw() {
     if (!marks.length && !pointing) { if (layer) layer.querySelectorAll('.t-tag,.t-line').forEach((n) => n.remove()); return; }
     const L = ensureLayer();
     L.querySelectorAll('.t-tag,.t-line').forEach((n) => n.remove());
-    const H = innerHeight, W = innerWidth;
     for (const m of marks) {
       if (!m.el || !m.el.isConnected) continue;
       const r = m.el.getBoundingClientRect();
-      if (r.bottom < -40 || r.top > H + 40 || r.width === 0) continue;
+      if (r.width === 0) continue;
+      const c = clipOf(m.el);
+      if (r.bottom < c.top + 4 || r.top > c.bottom - 4) continue;
       const tag = document.createElement('span');
       tag.className = 't-tag';
       tag.innerHTML = (ICON[m.icon] || ICON.type) + '<span></span>';
       tag.lastChild.textContent = m.text;
       L.appendChild(tag);
-      const tw = tag.offsetWidth || 160;
+      const tw = tag.offsetWidth || 160, th = 22;
+      let x, y;
       if (m.kind === 'user') {
-        // beside the bubble, at its foot, as the mockups show it
-        let x = r.left - tw - 10;
-        if (x < 4) x = Math.max(4, r.left);
-        tag.style.left = x + 'px';
-        tag.style.top = Math.min(H - 26, Math.max(2, (x === r.left ? r.top - 26 : r.bottom - 22))) + 'px';
+        // beside the bubble, at its foot, as the mockups show it; above its right end when there's no room beside it
+        x = r.left - tw - 10;
+        y = r.bottom - th;
+        if (x < c.left + 4) { x = r.right - tw; y = r.top - th - 4; if (y < c.top + 2) y = r.bottom + 4; }
       } else {
-        if (m.line) {
+        const top = Math.max(r.top, c.top), bot = Math.min(r.bottom, c.bottom);
+        if (m.line && bot - top > 8) {
           const ln = document.createElement('span');
           ln.className = 't-line';
-          ln.style.left = (r.left - 6) + 'px'; ln.style.top = (r.top - 6) + 'px';
-          ln.style.width = (r.width + 12) + 'px'; ln.style.height = (r.height + 12) + 'px';
+          const t0 = r.top >= c.top ? r.top - 6 : c.top, b0 = r.bottom <= c.bottom ? r.bottom + 6 : c.bottom;
+          ln.style.left = (r.left - 6) + 'px'; ln.style.top = t0 + 'px';
+          ln.style.width = (r.width + 12) + 'px'; ln.style.height = Math.max(0, b0 - t0) + 'px';
+          if (r.top < c.top) ln.style.borderTopLeftRadius = ln.style.borderTopRightRadius = '0';
           L.appendChild(ln);
         }
-        tag.style.left = Math.max(4, Math.min(W - tw - 6, r.right - tw)) + 'px';
-        tag.style.top = Math.min(H - 26, r.bottom + 10) + 'px';
+        x = Math.min(c.right - tw - 6, r.right - tw);
+        y = Math.min(r.bottom + 10, c.bottom - th - 4);
       }
+      x = Math.max(c.left + 2, Math.min(c.right - tw - 2, x));
+      if (y < c.top || y + th > c.bottom + 2) { tag.remove(); continue; }
+      tag.style.left = x + 'px';
+      tag.style.top = y + 'px';
     }
   }
   let drawQueued = false;

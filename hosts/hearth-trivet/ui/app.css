@@ -115,3 +115,16 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .hidden { display: none !important; }
 .sr .tx span.bad { color: var(--bad); }
 .loading-msg { color: var(--faint-1); }
+
+/* the spot's header: the status line keeps its words; the site and the role give way first */
+.shdr .light { flex-shrink: 0; max-width: 55%; }
+.shdr .site, .shdr .pill.role { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shdr .who { flex-shrink: 0; }
+.shdr .ibtn { flex-shrink: 0; }
+/* Send back (the job's page) */
+.sendback { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sendback .inp { flex: 1; min-width: 0; min-height: 34px; padding: 4px 6px 4px 12px; }
+.rcomp .row { flex-wrap: nowrap; }
+.rcomp .row .btn.sm { padding: 0 9px; }
+html.hand .preview .cipic { max-width: 62%; }
+.preview .note2 { min-width: 160px; }

@@ -127,7 +127,10 @@ fn name(id: &str) -> &'static str {
 
 impl Job {
     pub fn new(id: u64, text: &str, lead: &str, now: i64) -> Job {
-        let title = protocol::short(text.lines().next().unwrap_or(""), 90);
+        // the title: its first sentence ("Hearth Truck: add a Stock stereo card. Band, station…" → the part before ". ")
+        let first = text.trim().lines().next().unwrap_or("");
+        let first = first.find(". ").map(|i| &first[..i]).unwrap_or(first).trim_end_matches('.');
+        let title = protocol::short(first, 90);
         Job {
             id,
             title,
@@ -250,7 +253,11 @@ impl Job {
         if n.hand_off {
             self.hand_offs += 1;
             self.events.push(Event { kind: "handoff".into(), at: now, from: n.from.clone(), to: n.to.clone(), text: n.task.clone(), ..Default::default() });
-            match self.steps.iter_mut().find(|s| s.who == n.to && s.state == "todo") {
+            // the step this hand-off is: one of its AI's that names what it's asked ("review" → Review), else its first
+            let word = n.task.split_whitespace().next().unwrap_or("").to_lowercase();
+            let pick = self.steps.iter().position(|s| s.who == n.to && s.state == "todo" && !word.is_empty() && (s.name.to_lowercase().contains(&word) || s.what.to_lowercase().starts_with(&word)))
+                .or_else(|| self.steps.iter().position(|s| s.who == n.to && s.state == "todo"));
+            match pick.map(|i| &mut self.steps[i]) {
                 Some(s) => {
                     s.state = "now".into();
                     s.at = now;
@@ -334,7 +341,8 @@ impl Job {
     fn finish(&mut self, now: i64) {
         self.state = "done".into();
         self.finished = now;
-        for s in self.steps.iter_mut().filter(|s| s.state == "now") {
+        // JOB DONE: the lead says the whole job is finished and checked
+        for s in self.steps.iter_mut().filter(|s| s.state != "done") {
             s.state = "done".into();
         }
         self.events.push(Event { kind: "note".into(), at: now, from: self.lead.clone(), text: format!("{}: “{}”", name(&self.lead), self.summary), ..Default::default() });
@@ -496,6 +504,8 @@ mod tests {
         assert_eq!(j.state, "done");
         assert_eq!(j.summary, "Looks right. Ready for Dragon.");
         assert_eq!(j.hand_offs, 3);
+        assert!(j.steps.iter().all(|s| s.state == "done"));
+        assert_eq!(j.title, "Hearth Truck: add a Stock stereo card");
     }
 
     #[test]
