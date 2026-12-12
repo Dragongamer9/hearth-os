@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 193,
+  "serial": 194,
   "apps": [
     {
       "id": "command-center",
@@ -2402,6 +2402,45 @@
       "licence": "AGPL-3",
       "tagline": "Your own cloud, on your Nvidia PC",
       "about": "Your own cloud on your Nvidia PC: files, calendar and contacts on your phone and laptop, and links you share that end by themselves. Built on Nextcloud (AGPL-3). Get it from the Hearth Store, which keeps it up to date."
+    },
+    {
+      "id": "part-hearth-trivet",
+      "name": "Trivet",
+      "kind": "app",
+      "part": {
+        "id": "hearth-trivet",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-trivet",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-trivet-1.18.1/hearth-trivet-1.18.1.tar.gz",
+        "sha256": "d68e044a93264e9754fc3e2b27f7d04674169629dea72b3b73532ceccd3f698c",
+        "size": 2789247,
+        "notes": [
+          "New: Trivet, Claude, ChatGPT and Grok working together side by side, each in its own chat on your own account",
+          "Give the team a job: the lead plans it, Trivet hands parts between them at your pace, you can Hold, step in, pause or stop",
+          "A job's page with its plan, who did what, its branch and CI, Approve (never main) and Send back",
+          "Its own section in Settings › Hearth › Trivet"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-trivet",
+      "inImage": false,
+      "short": "Trivet",
+      "card": "Claude, ChatGPT and Grok working together",
+      "icon": "TV",
+      "from": "#ffb26b",
+      "to": "#b8401a",
+      "partId": "hearth-trivet",
+      "builtOn": "each AI's own web chat, on your own accounts",
+      "licence": "GPL-3.0",
+      "tagline": "Claude, ChatGPT and Grok working together, side by side",
+      "about": "Claude, ChatGPT and Grok in their own real chats (claude.ai, chatgpt.com, grok.com), side by side, signed in with your own accounts: your plans, no API keys or bills. Give the team a job: the lead plans it, Trivet types each hand-off into the next AI's own chat and reads the answer back, and code from the answers can be saved to a branch of your own git checkout. You see every step, can hold or step in at any time, and approve the result. Get it from the Hearth Store, which keeps it up to date.",
+      "data": [
+        "~/.local/share/hearth-trivet",
+        "~/.config/nimbus/trivet.json"
+      ],
+      "dataNote": "Your sign-ins to the three sites, your jobs and Trivet's settings",
+      "keepNote": "Your sign-ins, jobs and settings stay in your home folder ({size}) and are there again if you install it later"
     }
   ],
   "tests": [
