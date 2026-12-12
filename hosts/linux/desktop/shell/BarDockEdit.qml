@@ -55,7 +55,8 @@ PanelWindow {
         { id: "dock", t: "Dock only", s: "status lives in the dock", set: { barLayout: "one", barEdge: "bottom", barStyle: "floating", dockFloat: "off" } },
         { id: "side", t: "Down the side", s: "for wide screens", set: { barLayout: "one", barEdge: "left", barStyle: "", dockFloat: "off" } }
     ]
-    readonly property string layoutNow: Settings.barLayout === "one" ? (Settings.barEdge === "left" || Settings.barEdge === "right" ? "side" : Settings.barStyle === "floating" ? "dock" : "one") : "split"
+    // what's in use now, the look's own included (Theme: the bar's layout, edge and style as they're drawn)
+    readonly property string layoutNow: Theme.oneBar ? (Theme.barEdge === "left" || Theme.barEdge === "right" ? "side" : Theme.islandStyle === "floating" ? "dock" : "one") : "split"
 
     // ---- Things for the bar: an item's id, or always there (fixed), or your own
     readonly property var things: [
@@ -85,7 +86,7 @@ PanelWindow {
     property var dragThing: null
     property point dragAt: Qt.point(0, 0)
     readonly property bool barAtTop: DeskState.barEdge === "top" && !DeskState.classicBar
-    readonly property int barBand: Math.max(64, barAtTop ? DeskState.topInset : DeskState.bottomInset) + 40
+    readonly property int barBand: Math.max(64, barAtTop ? DeskState.topInset : DeskState.bottomInset) + 110   // the bar and just above it
     readonly property bool overBar: dragging !== "" && (barAtTop ? dragAt.y < barBand : dragAt.y > height - barBand)
     readonly property string dropZone: dragAt.x < width * 0.42 ? "start" : "end"
     readonly property string dropHint: dropZone === "start" ? "Drop it after the room" : "Drop it between the apps and the tray"
@@ -335,6 +336,8 @@ PanelWindow {
         property string title
         default property alias body: cdCol.data
         Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignTop
         Layout.preferredWidth: 1
         implicitHeight: cdCol.implicitHeight + 36
         radius: 24

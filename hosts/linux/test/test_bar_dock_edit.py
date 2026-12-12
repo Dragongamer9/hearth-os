@@ -49,6 +49,8 @@ class Sheet(unittest.TestCase):
     def test_the_real_bar_in_edit_state_and_the_drop(self):
         self.assertIn('BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep', ISL, 'the Hearth button cannot be removed')
         self.assertIn('BarLayout.editRemove(slot.modelData)', ISL)
+        self.assertIn('T.baseId(slot.modelData) !== "activity"', ISL, 'the room chip always stays, so it has no −')
+        self.assertIn('onClicked: DeskState.unpin(task.modelData.id)', (SHELL / 'TaskStrip.qml').read_text(), 'a − on each app too')
         self.assertIn('"Drop it between the apps and the tray"', ED)
         self.assertIn('function editAdd(id, zone, at)', BL)
         self.assertIn('function undo()', BL)

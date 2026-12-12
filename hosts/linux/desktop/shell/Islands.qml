@@ -646,7 +646,7 @@ PanelWindow {
         // Editing the bar and dock (desk-09, BarDockEdit.qml): a − on each item takes it out of the bar (the Hearth
         // button can't be taken out; Game Mode isn't one of these and always stays)
         Rectangle {
-            readonly property bool can: BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep
+            readonly property bool can: BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep && T.baseId(slot.modelData) !== "activity"   // (Rooms: the room chip always stays)
             visible: can
             z: 20
             width: 22; height: 22; radius: 11

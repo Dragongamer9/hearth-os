@@ -120,6 +120,10 @@ class Sheet(unittest.TestCase):
         self.assertIn('"call", "keyboard", "open"', SHEET, 'Y brings the on-screen keyboard with a controller')
         self.assertIn('onPressAndHold', SHEET, 'touch: hold for the menu')
 
+    def test_fits_a_short_screen(self):
+        self.assertIn('menu.jumpBack.slice(0, roomy ? 3 : 2)', SHEET, 'you and Power always fit at 150 % (red flag 16)')
+        self.assertIn('clip: true', SHEET)
+
 
 class TheAppsMenu(unittest.TestCase):
     def test_board_items_in_order(self):

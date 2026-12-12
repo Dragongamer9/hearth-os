@@ -59,7 +59,9 @@ Item {
         for (const e of menu.pinnedFirst) add(e.id);
         return out;
     }
-    readonly property var jump: menu ? menu.jumpBack.slice(0, 3) : []
+    // a short screen (a handheld, 150 %): two of Jump back in, so you and Power always fit (red flag 16)
+    readonly property bool roomy: panel.height >= 760
+    readonly property var jump: menu ? menu.jumpBack.slice(0, roomy ? 3 : 2) : []
     readonly property var allSorted: {
         if (!menu) return [];
         if (sortBy === "az") return menu.allApps;
@@ -137,6 +139,8 @@ Item {
                     visible: !st.searching
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    clip: true
                     columns: st.narrow ? 1 : 3
                     columnSpacing: 22
                     rowSpacing: 12
@@ -319,8 +323,8 @@ Item {
                                         readonly property bool has: !!st.menu && st.menu.letters.indexOf(modelData) >= 0
                                         width: 16; height: Math.max(12, Math.min(16, (allList.height) / 27))
                                         horizontalAlignment: Text.AlignHCenter
-                                        text: modelData; color: has ? Theme.text : Theme.muted; opacity: has ? 0.9 : 0.4
-                                        font.family: Theme.font; font.pixelSize: 10
+                                        text: modelData; color: has ? Theme.text : Theme.muted; opacity: has ? 1 : 0.4
+                                        font.family: Theme.font; font.pixelSize: 11; font.weight: has ? Font.DemiBold : Font.Normal
                                         MouseArea { anchors.fill: parent; enabled: parent.has; cursorShape: Qt.PointingHandCursor; onClicked: st.jumpTo(parent.modelData) }
                                     }
                                 }
@@ -425,7 +429,7 @@ Item {
         property bool showMinus: false
         signal picked()
         signal options()
-        implicitHeight: 104
+        implicitHeight: st.roomy ? 104 : 94
         Rectangle {
             anchors.fill: parent; radius: 20
             color: c.lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.tileOver : "transparent"
