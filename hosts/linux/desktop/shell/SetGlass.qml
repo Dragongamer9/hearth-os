@@ -64,7 +64,7 @@ SetPage {
                 clearValue: page.clear
                 Text {
                     anchors.centerIn: parent
-                    text: Qt.formatTime(new Date(), Settings.clock24 ? "HH:mm" : "h:mm")
+                    text: page.blur === 0 ? "Clear" : page.blur >= 100 ? "Frosted" : "Glass"
                     color: Theme.text; font.family: Theme.font; font.pixelSize: 40; font.weight: Font.DemiBold
                 }
             }

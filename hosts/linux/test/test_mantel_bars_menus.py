@@ -804,6 +804,9 @@ class LiquidGlassMotion(unittest.TestCase):
         self.assertIn('yScale: 1 - 0.04 * shown', gel)     # 0.96 as tall when pressed
         self.assertIn('xScale: 1 + 0.02 * shown', gel)     # a little wider
         self.assertIn('if (Theme.still) { amount = 0; return; }', gel)
+        # (a Scale takes no children: run 26 said "Cannot assign to non-existent default property" and the demo didn't load)
+        self.assertIn('property NumberAnimation squish: NumberAnimation {', gel)
+        self.assertNotIn('\n    NumberAnimation {', gel)
         frag = read('shaders/glass.frag')
         self.assertIn('return mix(b, a, h) - k * h * (1.0 - h);', frag)   # liquid merge: a smooth union
         self.assertIn('float tl = max(0.0, dot(n, ld));', frag)          # moving light

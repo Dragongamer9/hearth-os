@@ -25,7 +25,8 @@ Scale {
         else { squish.stop(); from = amount; back = 0; springBack.restart(); }
     }
     property real from: 1
-    NumberAnimation { id: squish; target: gel; property: "amount"; to: 1; duration: 90; easing.type: Easing.OutCubic }
-    NumberAnimation { id: springBack; target: gel; property: "back"; from: 0; to: 1; duration: Theme.spring }
+    // (Scale takes no children: the two animations are its properties)
+    property NumberAnimation squish: NumberAnimation { target: gel; property: "amount"; to: 1; duration: 90; easing.type: Easing.OutCubic }
+    property NumberAnimation springBack: NumberAnimation { target: gel; property: "back"; from: 0; to: 1; duration: Theme.spring }
     onBackChanged: if (springBack.running || back >= 1) amount = from * (1 - Theme.springAt(back))
 }
