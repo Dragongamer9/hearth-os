@@ -238,6 +238,60 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))
 
+    def test_glass_window_buttons(self):
+        # Glass's minimize, maximize and close as one pill: labwc only reads button pictures from a theme folder (not
+        # from themerc keys), so hearth-theme writes ~/.local/share/themes/Hearth-Glass/labwc and labwc.json names it;
+        # hearth-system names it in rc.xml only when the folder is there (labwc never starts without buttons).
+        def load(name, path):
+            loader = importlib.machinery.SourceFileLoader(name, str(path))
+            mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+            loader.exec_module(mod)
+            return mod
+        with tempfile.TemporaryDirectory() as d:
+            old = dict(os.environ)
+            try:
+                os.environ.update(HOME=d, XDG_DATA_HOME=d + '/data', XDG_CONFIG_HOME=d + '/config')
+                theme = load('hearth_theme_glass', ROOT / 'hosts/linux/desktop/theme/hearth-theme')
+                self.assertTrue(theme.write_glass_buttons('dark'))
+                folder = pathlib.Path(d, 'data', 'themes', 'Hearth-Glass', 'labwc')
+                for kind in ('iconify', 'max', 'max_toggled', 'close'):
+                    for state in ('active', 'inactive'):
+                        self.assertTrue((folder / ('%s-%s.svg' % (kind, state))).is_file())
+                        self.assertTrue((folder / ('%s_hover-%s.svg' % (kind, state))).is_file())
+                self.assertFalse(theme.write_glass_buttons('dark'))          # unchanged: nothing rewritten
+                self.assertIn('#17203a', theme.glass_button_svg('close', True))   # dark marks on light glass
+                rc = theme.glass_window_theme('window.label.text.justify: center\n', 'dark')
+                self.assertIn('window.label.text.justify: left', rc)
+                self.assertIn('window.button.spacing: 0', rc)
+                self.assertNotIn('.image:', rc)                               # no keys labwc doesn't read
+                hs = load('hearth_system_glass', SHELL / 'hearth-system')
+                os.makedirs(hs.THEME_DIR, exist_ok=True)
+                with open(os.path.join(hs.THEME_DIR, 'labwc.json'), 'w') as f:
+                    json.dump({'theme': 'Hearth-Glass', 'titleSize': 12, 'titlebar': ':iconify,max,close'}, f)
+                base = (ROOT / 'hosts/linux/desktop/labwc/rc.xml').read_text()
+                out = hs.rc_with_theme(base)
+                self.assertIn('<theme>\n    <name>Hearth-Glass</name>', out)
+                self.assertIn('<font place="ActiveWindow"><name>sans</name><size>12</size>', out)
+                self.assertIn('<layout>:iconify,max,close</layout>', out)
+                import shutil
+                shutil.rmtree(folder.parent)
+                self.assertNotIn('<name>Hearth-Glass</name>', hs.rc_with_theme(base))   # no folder: labwc's own
+                with open(os.path.join(hs.THEME_DIR, 'labwc.json'), 'w') as f:
+                    json.dump({'theme': '../../etc'}, f)
+                self.assertEqual(hs.rc_with_theme(base).count('<name>'), base.count('<name>'))
+            finally:
+                os.environ.clear()
+                os.environ.update(old)
+
+    def test_glass_pictures_start_only_on_their_branch(self):
+        # .github/mantel-shots-start.json gives push runs the Glass look; only on the branch it names, so another
+        # branch's pictures never change because it merged the file in. No Cursor branches start pictures.
+        wf = (ROOT / '.github/workflows/mantel-shots.yml').read_text()
+        self.assertNotIn('cursor/', wf)
+        self.assertIn('if d.get("branch") == os.environ.get("GITHUB_REF_NAME"):', wf)
+        start = json.loads((ROOT / '.github/mantel-shots-start.json').read_text())
+        self.assertEqual(start['branch'], 'feature/mantel-glass')
+
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
         # the date under the clock, coloured folder tiles, a glass title on the left, an ember Ask the Helper.
@@ -254,13 +308,29 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         ts = read('TaskStrip.qml')
         self.assertIn('readonly property bool glassIcon: Theme.lookBar.mark === "dot"', ts)
         self.assertIn('visible: Theme.lookBar.mark !== "dot"', ts)
-        self.assertIn('degreesF', read('DeskClock.qml'))
-        self.assertIn('top: parent.top', read('DeskClock.qml'))
+        dc = read('DeskClock.qml')
+        self.assertIn('top: parent.top', dc)
+        # The temperature in the person's own unit from Hearth Weather (never forced to one), and the "not set" state
+        # has a pill that fixes it; the desktop's layer above the wallpaper takes that click (red flags 17, 20).
+        self.assertIn('(weather.unit || "°")', dc)
+        self.assertNotIn('9 / 5 + 32', dc)
+        self.assertIn('"Choose a place"', dc)
+        self.assertIn('DeskState.clockCard = ', dc)
+        self.assertIn('onClicked: if (card && card.click) card.click()', read('Desktop.qml'))
+        # Glass icons: Hearth's own apps only, and only in the Glass look; every name has its picture.
+        ai = read('AppIcons.qml')
+        self.assertIn('if (Theme.look === "glass" && GlassIcons.names[i])', ai)
+        names = json.loads(re.search(r'var names = (\{.*\});', read('glass-icons.js')).group(1))
+        self.assertIn('hearth-files', names)
+        for n in names:
+            self.assertTrue((SHELL / 'images' / 'glass-icons' / (n + '.svg')).is_file(), n)
         self.assertIn('"Search this PC"', read('FileManager.qml'))
         self.assertIn('readonly property bool glassTile: Theme.clearTiles', read('FileManager.qml'))
         self.assertIn('Theme.clearTiles ? Theme.tile : Theme.panel3', read('FileManager.qml'))
-        self.assertIn('label: note.helperMissing ? "Get Hearth Helper" : "Ask the Helper"', read('GlassNote.qml'))
-        self.assertIn('source: "Frame.qml"', read('GlassNote.qml'))
+        # No stand-in Notes window in the shell: board 1's Notes is Hearth's own Notes app in glass (board 4's
+        # "every Hearth app follows the look"), never a second notes app only pictures can open.
+        self.assertFalse((SHELL / 'GlassNote.qml').exists())
+        self.assertNotIn('glassnote', read('shell.qml'))
         theme = (ROOT / 'hosts/linux/desktop/theme/hearth-theme').read_text()
         self.assertIn('def glass_window_theme', theme)
         self.assertIn("labwc_json['titlebar'] = ':iconify,max,close'", theme)
@@ -271,37 +341,6 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         frame = read('Frame.qml')
         self.assertIn('f.kind === "frost" && !f.flat ? 3 : 0', frame)
         self.assertIn('soft glow inside', frame)
-
-    def test_glass_notes_leave_a_bad_file_alone(self):
-        import importlib.util
-        path = SHELL / 'hearth_glass_notes.py'
-        spec = importlib.util.spec_from_file_location('hearth_glass_notes', path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        with tempfile.TemporaryDirectory() as d:
-            empty = mod.read_notes(d + '/nope')
-            self.assertTrue(empty['ok'] and empty['missing'] and empty['notes'] == [])
-            os.makedirs(os.path.join(d, 'Notes'))
-            folder = os.path.join(d, 'Notes')
-            saved = mod.save_note(folder, 'Fix list\nElden Ring shader cache\n')
-            self.assertTrue(saved['ok'], saved)
-            again = mod.save_note(folder, 'Fix list\n')
-            self.assertFalse(again['ok'])
-            self.assertIn('already there', again['error'])
-            bad = os.path.join(folder, 'broken.md')
-            with open(bad, 'wb') as f:
-                f.write(b'\xff\xfe not text')
-            got = mod.read_notes(folder)
-            self.assertTrue(got['unreadable'])
-            self.assertTrue(any(n['title'] == 'Fix list' for n in got['notes']))
-            self.assertNotIn('broken.md', [n['name'] for n in got['notes']])
-            blocked = mod.save_note(folder, 'broken\n')
-            # "broken" is a new name, not the unreadable file. The unreadable file is never the save target
-            # unless the title sanitizes to that name. A title of "broken" would try broken.md and must refuse.
-            self.assertFalse(blocked['ok'])
-            self.assertIn('left as it is', blocked['error'])
-            with open(bad, 'rb') as f:
-                self.assertEqual(f.read(), b'\xff\xfe not text')
 
 
 class BarOnEveryEdge(unittest.TestCase):

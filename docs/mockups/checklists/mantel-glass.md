@@ -22,10 +22,10 @@ Release: next
 
 ## 1 desk: the desktop in glass
 - [x] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date — hosts/linux/desktop/shell/Islands.qml: "a hairline between the Hearth button and the apps, on the one pill"
-- [x] App icons as rounded squares with their own colour and a lit top edge — hosts/linux/desktop/shell/TaskStrip.qml: "the icon itself is the rounded square"
-- [x] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right — hosts/linux/desktop/theme/hearth-theme: "minimize, maximize and close as one pill"
+- [x] App icons as rounded squares with their own colour and a lit top edge — hosts/linux/desktop/shell/AppIcons.qml: "Hearth's own apps as white glyphs on a tile of their own colour"
+- [x] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right — hosts/linux/desktop/theme/hearth-theme: "so the three read as one glass pill"
 - [x] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles — hosts/linux/desktop/shell/FileManager.qml: "Search this PC"
-- [x] A second window (Notes) with an ember glass button — hosts/linux/desktop/shell/GlassNote.qml: "Ask the Helper"
+- [ ] A second window (Notes) with an ember glass button (Hearth's own Notes app in glass, with Ask the Helper: comes with board 4's "every Hearth app follows the chosen look"; Dec 11: a stand-in Notes window inside Mantel that only pictures could open was taken out)
 - [x] A glass clock and weather card, top right (time, day and date, weather, temperature in °F) — hosts/linux/desktop/shell/DeskClock.qml: "a glass card at the top right"
 
 ## 2 menu: the Hearth menu

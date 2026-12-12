@@ -7,7 +7,7 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass', 'cursor/mantel-glass-*']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass']
     paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
@@ -51,21 +51,26 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
-          # A push has no dispatch inputs. The companion file is the look, the pins and the stand-in apps for
-          # that push. A dispatch keeps whatever it was given, including an empty look (a new PC).
+          # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
+          # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
+          # in keeps its own pictures. A dispatch keeps whatever it was given, including an empty look (a new PC).
           if [ "$EVENT_NAME" = "push" ] && [ -f .github/mantel-shots-start.json ]; then
             eval "$(python3 -c '
-          import json, shlex
+          import json, os, shlex
           d = json.load(open(".github/mantel-shots-start.json"))
-          def emit(key, val):
-              if val is None or val == "":
-                  return
-              if not isinstance(val, str):
-                  val = json.dumps(val, separators=(",", ":"))
-              print("%s=%s" % (key, shlex.quote(val)))
-          emit("START_SETTINGS", d.get("settings"))
-          emit("START_DESK", d.get("desk"))
-          emit("DEMO_APPS", d.get("apps"))
+          if d.get("branch") == os.environ.get("GITHUB_REF_NAME"):
+              def emit(key, val):
+                  if val is None or val == "":
+                      return
+                  if not isinstance(val, str):
+                      val = json.dumps(val, separators=(",", ":"))
+                  print("%s=%s" % (key, shlex.quote(val)))
+              emit("START_SETTINGS", d.get("settings"))
+              emit("START_DESK", d.get("desk"))
+              emit("DEMO_APPS", d.get("apps"))
+              emit("DEMO_WEATHER", d.get("weather"))
+              if d.get("noTerminals"):
+                  print("NO_TERMINALS=1")
           ')"
           fi
           mkdir -p shots
@@ -76,8 +81,18 @@ jobs:
           mkdir -p "$HOME/.local/share/applications"
           for a in $DEMO_APPS; do
             case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
-            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$a" "$a" > "$HOME/.local/share/applications/$a.desktop"
+            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "${a#hearth-}" "$a" > "$HOME/.local/share/applications/$a.desktop"
           done
+          # Hearth's icon set, where the image installs it (hicolor), so pinned Hearth apps show their own pictures.
+          mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps" && cp branding/icons/apps/*.svg "$HOME/.local/share/icons/hicolor/scalable/apps/"
+          # Stand-in weather for the pictures only (Hearth Weather isn't built here): hearth-time --weather-summary.
+          if [ -n "$DEMO_WEATHER" ]; then
+            mkdir -p "$HOME/.local/bin"
+            printf '%s' "$DEMO_WEATHER" > "$HOME/.local/bin/weather.json"
+            printf '#!/bin/sh\n[ "$1" = --weather-summary ] && cat "%s/.local/bin/weather.json"\nexit 0\n' "$HOME" > "$HOME/.local/bin/hearth-time"
+            chmod +x "$HOME/.local/bin/hearth-time"
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
@@ -106,7 +121,7 @@ jobs:
           wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
           sleep 20
           # a couple of windows to switch between
-          foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 &
+          [ -n "$NO_TERMINALS" ] || { foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 & }
           sleep 5
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"

@@ -71,7 +71,9 @@ Item {
         anchors.fill: parent
         visible: f.kind === "frost" && (Theme.dark || Theme.glassOff)
         radius: f.rad
-        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? 0.38 : 0.14)
+        // Your Panel transparency still counts (Settings › Appearance): the look's own is the board's light wash.
+        readonly property real wash: Settings.panelGlass === "solid" ? 0.5 : Settings.panelGlass === "frosted" ? 0.3 : Settings.panelGlass === "clear" ? 0.08 : 0.14
+        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.max(0.38, wash) : wash)
     }
     Rectangle {                            // the tint, and the soft glow inside: brighter along the top
         anchors.fill: parent

@@ -354,39 +354,77 @@ def write_apps(pal, look, mode, accent):
     write(os.path.join(APP_DIR, 'theme.css'), app_css(t))
 
 
-def glass_window_theme(themerc, mode):
-    """Board 1: a see-through title bar, the title on the left, and minimize, maximize and close as one pill.
+GLASS_THEME = 'Hearth-Glass'   # labwc's theme folder for Glass's window buttons (~/.local/share/themes/Hearth-Glass/labwc)
 
-    The three button pictures sit against each other (spacing 0): a rounded left cap, a square middle and a
-    rounded right cap, so they read as one glass pill. labwc draws them; the paths are absolute so they are
-    found from Desktop Mode's labwc folder."""
+
+def glass_button_svg(kind, light, hover=False, inactive=False):
+    """One part of Glass's window-button pill (board 1): minimize is the rounded left end, maximize the middle and
+    close the rounded right end. labwc puts them side by side with no gap, so the three read as one glass pill."""
+    w, h, r = 36, 30, 15
+    fill_a = (0.62 if light else 0.16) + (0.18 if hover else 0)
+    glyph = '#17203a' if light else '#ffffff'
+    glyph_a = 0.55 if inactive else 1.0
+    if kind == 'iconify':
+        shape = 'M%d 0H%d V%d H%d A%d %d 0 0 1 %d 0Z' % (r, w, h, r, r, r, r)
+        mark = '<path d="M13 15h10" stroke-width="1.7"/>'
+    elif kind == 'close':
+        shape = 'M0 0H%d A%d %d 0 0 1 %d %d H0Z' % (w - r, r, r, w - r, h)
+        mark = '<path d="M13.5 10.5l9 9M22.5 10.5l-9 9" stroke-width="1.7"/>'
+    elif kind == 'max_toggled':
+        shape = 'M0 0H%dV%dH0Z' % (w, h)
+        mark = '<rect x="13" y="12.5" width="8" height="8" rx="1.5" stroke-width="1.5"/><path d="M15.5 10.5h5.5a2 2 0 0 1 2 2V18" stroke-width="1.5"/>'
+    else:  # max
+        shape = 'M0 0H%dV%dH0Z' % (w, h)
+        mark = '<rect x="13" y="10" width="10" height="10" rx="2" stroke-width="1.6"/>'
+    top = '<path d="M%d 0.75H%d" stroke="#ffffff" stroke-opacity="%.2f" stroke-width="1.5"/>' % (
+        r if kind == 'iconify' else 0, w - r if kind == 'close' else w, 0.9 if light else 0.55)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
+            '<path d="%s" fill="#ffffff" fill-opacity="%.2f"/>%s'
+            '<g fill="none" stroke="%s" stroke-opacity="%.2f" stroke-linecap="round" stroke-linejoin="round">%s</g></svg>\n'
+            % (w, h, w, h, shape, fill_a, top, glyph, glyph_a, mark))
+
+
+def write_glass_buttons(mode):
+    """Glass's labwc theme folder: an empty themerc (Hearth's colours come from themerc-override) and the button
+    pictures for the light or dark glass. True if anything changed. Other looks don't use the folder (no <name> in
+    rc.xml), and labwc falls back to its own buttons if the folder is ever missing."""
+    folder = os.path.join(DATA, 'themes', GLASS_THEME, 'labwc')
+    light = mode == 'light'
+    changed = write(os.path.join(folder, 'themerc'), '# Hearth Glass: the window buttons only (theme/hearth-theme). Colours: ~/.config/labwc/themerc-override.\n')
+    for kind in ('iconify', 'max', 'max_toggled', 'close'):
+        for state in ('active', 'inactive'):
+            changed |= write(os.path.join(folder, '%s-%s.svg' % (kind, state)), glass_button_svg(kind, light, inactive=state == 'inactive'))
+            changed |= write(os.path.join(folder, '%s_hover-%s.svg' % (kind, state)), glass_button_svg(kind, light, hover=True, inactive=state == 'inactive'))
+    return changed
+
+
+def glass_window_theme(themerc, mode):
+    """Board 1: a see-through title bar with the title on the left, and minimize, maximize and close as one glass
+    pill on the right (the pictures come from write_glass_buttons; these are only sizes and colours)."""
     themerc = re.sub(r'(?m)^window\.label\.text\.justify:\s*\S+', 'window.label.text.justify: left', themerc)
     light = mode == 'light'
     colors = {
-        'window.active.title.bg.color': '#ffffff66' if light else '#ffffff38',
-        'window.inactive.title.bg.color': '#ffffff44' if light else '#ffffff22',
-        'window.active.border.color': '#ffffffcc' if light else '#ffffff88',
-        'window.inactive.border.color': '#ffffff88' if light else '#ffffff44',
+        'window.label.text.justify': 'left',
+        'window.active.title.bg.color': '#ffffff66' if light else '#ffffff2e',
+        'window.inactive.title.bg.color': '#ffffff44' if light else '#ffffff1c',
+        'window.active.border.color': '#ffffffcc' if light else '#ffffff70',
+        'window.inactive.border.color': '#ffffff88' if light else '#ffffff38',
         'window.active.label.text.color': '#17203a' if light else '#ffffff',
-        'window.inactive.label.text.color': '#17203a' if light else '#ffffff',
-        'window.active.button.unpressed.image.color': '#17203a' if light else '#ffffff',
-        'window.inactive.button.unpressed.image.color': '#5b6685' if light else '#ffffff',
+        'window.inactive.label.text.color': '#5b6685' if light else '#d8dbe6',
+        'window.button.width': '36',
+        'window.button.height': '30',
+        'window.button.spacing': '0',
+        'window.titlebar.padding.width': '14',
+        'window.titlebar.padding.height': '9',
+        'window.button.hover.bg.color': '#00000000',
     }
     for key, value in colors.items():
         line = '%s: %s' % (key, value)
         if re.search(r'(?m)^%s:' % re.escape(key), themerc):
             themerc = re.sub(r'(?m)^%s:.*$' % re.escape(key), line, themerc)
         else:
-            themerc += '\n' + line
-    buttons = os.path.join(DESKTOP, 'labwc', 'glass')
-    pics = (('iconify', 'min.svg'), ('max', 'max.svg'), ('close', 'close.svg'))
-    extra = ['window.button.width: 26', 'window.button.height: 22', 'window.button.spacing: 0', 'padding.width: 12']
-    for state in ('active', 'inactive'):
-        for name, fn in pics:
-            path = os.path.join(buttons, fn)
-            for press in ('unpressed', 'hover', 'pressed'):
-                extra.append('window.%s.button.%s.%s.image: %s' % (state, name, press, path))
-    return themerc.rstrip() + '\n' + '\n'.join(extra) + '\n'
+            themerc = themerc.rstrip() + '\n' + line
+    return themerc.rstrip() + '\n'
 
 
 def main():
@@ -423,8 +461,14 @@ def main():
                   'font': lk.get('font') if lk.get('font') not in (None, 'sans-serif') else 'sans'}
     if look == 'glass':
         # Title on the left; minimize, maximize and close together on the right (hearth-system applies this
-        # only when you haven't chosen your own window buttons).
+        # only when you haven't chosen your own window buttons), drawn as one glass pill from Glass's theme folder.
         labwc_json['titlebar'] = ':iconify,max,close'
+        labwc_json['titleSize'] = 12
+        try:
+            labwc_changed |= write_glass_buttons(mode)
+            labwc_json['theme'] = GLASS_THEME
+        except OSError as e:   # no folder: labwc keeps its own buttons, the rest of the look still applies
+            print('hearth-theme: glass buttons: %s' % e, file=sys.stderr)
     labwc_changed |= write(os.path.join(OUT, 'themerc-override'), themerc)
     labwc_changed |= write(os.path.join(OUT, 'labwc.json'), json.dumps(labwc_json) + '\n')
     # KWin (Mantel on KWin): Hearth's own Aurorae window frames, the same colours, corners and buttons as labwc's

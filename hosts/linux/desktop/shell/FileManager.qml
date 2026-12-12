@@ -3794,9 +3794,12 @@ Scope {
                                 width: Math.min(240, Math.max(150, tabLabel.implicitWidth + 82))
                                 height: 38
                                 radius: Theme.r(9)
-                                color: on ? Theme.bg : tabMouse.containsMouse ? Theme.panel2 : "transparent"
+                                // Glass: the open tab is a clear-glass pill (no dark band under it).
+                                color: on ? (Theme.clearTiles ? Theme.tile : Theme.bg) : tabMouse.containsMouse ? (Theme.clearTiles ? Theme.tileOver : Theme.panel2) : "transparent"
+                                border.width: Theme.clearTiles && on ? 1 : 0
+                                border.color: Theme.tileEdge
                                 // Square bottom corners: the open tab runs into the bar below it.
-                                Rectangle { visible: tabChip.on; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                Rectangle { visible: tabChip.on && !Theme.clearTiles; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                     height: parent.radius; color: Theme.bg
                                 }
                                 PlaceIcon {
@@ -3897,10 +3900,11 @@ Scope {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
-                        radius: Theme.r(10)
-                        color: Theme.panel2
-                        border.width: 2
-                        border.color: app.editingPath || app.toolLit("edit") ? Theme.accent : "transparent"
+                        // Glass: the address is a clear-glass pill like the search box beside it.
+                        radius: Theme.clearTiles ? height / 2 : Theme.r(10)
+                        color: Theme.clearTiles ? Theme.tile : Theme.panel2
+                        border.width: Theme.clearTiles && !(app.editingPath || app.toolLit("edit")) ? 1 : 2
+                        border.color: app.editingPath || app.toolLit("edit") ? Theme.accent : (Theme.clearTiles ? Theme.tileEdge : "transparent")
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.IBeamCursor
@@ -4053,7 +4057,7 @@ Scope {
                     id: cmdBar
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
-                    color: Theme.bg
+                    color: Theme.clearTiles ? "transparent" : Theme.bg   // Glass: the window's own glass shows through
                     RowLayout {
                         id: cmdRow
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12; bottomMargin: 8 }
@@ -4417,7 +4421,7 @@ Scope {
                                 Text { visible: !Theme.clearTiles; text: "Quick access"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
                                 Flow {
                                     width: parent.width
-                                    spacing: 8
+                                    spacing: Theme.clearTiles ? 14 : 8
                                     Repeater {
                                         model: app.quickAccess
                                         delegate: Rectangle {
@@ -4433,8 +4437,8 @@ Scope {
                                                 for (let i = 0; i < n.length; i++) h = (h * 33 + n.charCodeAt(i)) >>> 0;
                                                 return colors[h % colors.length];
                                             }
-                                            width: glassTile ? 108 : 196
-                                            height: glassTile ? 112 : 58
+                                            width: glassTile ? 150 : 196
+                                            height: glassTile ? 120 : 58
                                             radius: glassTile ? 0 : Theme.r(10)
                                             color: glassTile ? "transparent" : (qaDrop.containsDrag ? Theme.panel3 : qaMouse.containsMouse ? Theme.panel3 : Theme.panel2)
                                             border.width: glassTile ? 0 : (qaDrop.containsDrag ? 2 : 0)
@@ -4443,7 +4447,7 @@ Scope {
                                                 visible: qa.glassTile
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 y: 2
-                                                width: 78; height: 64; radius: 16
+                                                width: 136; height: 82; radius: 20
                                                 color: qaMouse.containsMouse ? Qt.lighter(qa.own, 1.12) : qa.own
                                                 border.width: qaDrop.containsDrag ? 2 : 0
                                                 border.color: Theme.accent
@@ -4456,7 +4460,7 @@ Scope {
                                                 text: qa.modelData.label
                                                 color: Theme.text
                                                 elide: Text.ElideRight
-                                                font.family: Theme.font; font.pixelSize: 12
+                                                font.family: Theme.font; font.pixelSize: 14
                                             }
                                             RowLayout {
                                                 visible: !qa.glassTile
@@ -4682,7 +4686,8 @@ Scope {
                                     width: ListView.view.width
                                     height: 34
                                     z: 2
-                                    color: Theme.bg
+                                    // Glass: a frosted strip (rows scroll under it), not a dark band.
+                                    color: Theme.clearTiles ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.55) : Theme.bg
                                     RowLayout {
                                         anchors { fill: parent; leftMargin: 56; rightMargin: 16 }
                                         spacing: 12
@@ -5007,7 +5012,7 @@ Scope {
                             id: statusBar
                             Layout.fillWidth: true
                             Layout.preferredHeight: app.job ? 66 : 44
-                            color: Theme.panel
+                            color: Theme.clearTiles ? "transparent" : Theme.panel
 
                             RowLayout {
                                 visible: !app.job

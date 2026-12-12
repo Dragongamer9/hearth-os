@@ -503,19 +503,13 @@ ShellRoot {
     // polkit agent; hearth-polkit-fallback starts the classic one when this isn't registered). Loaded by file name, so a
     // problem in either (or a Quickshell without its Polkit module) only loses that one.
     Loader { source: "Capture.qml" }
-    // Glass (board 1): the Notes window. By file name, so a problem here only loses that window.
-    Loader {
-        id: glassNotes
-        source: "GlassNote.qml"
-        onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the glass notes window (GlassNote.qml) couldn't load")
-    }
     // 1.14: SSH and GPG passphrases in Hearth's look (hearth-askpass, pinentry-hearth): by file name too; without it
     // they ask the classic way.
     Loader { source: "AskPass.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the SSH/GPG passphrase prompt (AskPass.qml) couldn't load; the classic askpass and pinentry ask") }
     Loader { active: Quickshell.env("HEARTH_POLKIT") !== "classic"; source: "PolkitPrompt.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the password prompt (PolkitPrompt.qml) couldn't load; the classic agent asks (hearth-polkit-fallback)") }
     // 1.11: the shell watches its own memory and CPU (hearth-shell-health) and refreshes itself only while nobody is
     // looking and none of its own windows (Settings, Task Manager, Files) is open.
-    Loader { source: "ShellHealth.qml"; onLoaded: item.inUse = Qt.binding(() => settings.shown || tasks.shown || files.shown || (glassNotes.item && glassNotes.item.shown)) }
+    Loader { source: "ShellHealth.qml"; onLoaded: item.inUse = Qt.binding(() => settings.shown || tasks.shown || files.shown) }
     Loader { source: "SpaceWatch.qml"; onLoaded: { item.dialog = deskDialog; item.openStorage = () => settings.open("storage"); } }   // 1.11: main drive almost full
     Loader { source: "StoreWatch.qml"; onLoaded: item.openStore = part => settings.open("store:" + part) }   // 1.14: app updates notice
     Loader { source: "BatteryWatch.qml" }   // 1.11: low battery warnings, then hibernate (where proven) or a clean shutdown
@@ -772,12 +766,6 @@ ShellRoot {
         function home(): void { files.open(Quickshell.env("HOME")); }
         function toggle(): void { files.toggle(); }
         function close(): void { files.close(); }
-    }
-    IpcHandler {
-        target: "glassnote"
-        function open(): void { if (glassNotes.item) glassNotes.item.open(); }
-        function close(): void { if (glassNotes.item) glassNotes.item.close(); }
-        function toggle(): void { if (glassNotes.item) glassNotes.item.toggle(); }
     }
     IpcHandler {
         target: "launcher"

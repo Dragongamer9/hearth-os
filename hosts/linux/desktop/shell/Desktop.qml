@@ -470,6 +470,16 @@ PanelWindow {
         onClicked: mouse => { if (mouse.button === Qt.RightButton) root.backgroundMenu(mouse.x, mouse.y); }
         onPressAndHold: mouse => { if (mouse.button === Qt.LeftButton && !banding) root.backgroundMenu(mouse.x, mouse.y); }
     }
+    // Glass's clock and weather card sits on the wallpaper under this layer: a click on it opens Hearth Weather (or,
+    // without it, the Hearth Store), so the card's "Choose a place" pill is never a dead button (red flag 17).
+    MouseArea {
+        readonly property var card: root.primary ? DeskState.clockCard : null
+        visible: !!card
+        x: card ? card.x : 0; y: card ? card.y : 0
+        width: card ? card.w : 0; height: card ? card.h : 0
+        cursorShape: Qt.PointingHandCursor
+        onClicked: if (card && card.click) card.click()
+    }
     Rectangle {                            // the selection box
         visible: bg.banding
         x: bg.band.x; y: bg.band.y; width: bg.band.width; height: bg.band.height

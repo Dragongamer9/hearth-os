@@ -738,6 +738,17 @@ def rc_with_theme(text):
     tb = look.get('titlebar')
     if isinstance(tb, str) and tb.startswith(':') and 'close' in tb and not window_buttons_saved():
         text = rc_with_titlebar(text, tb)
+    # Glass: its own labwc theme folder for the window-button pill (written by hearth-theme). Only a folder that is
+    # there is named, so labwc never starts without buttons; without it labwc keeps its own.
+    name = look.get('theme')
+    if isinstance(name, str) and re.fullmatch(r'Hearth-[A-Za-z]{1,20}', name):
+        data = os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')
+        if os.path.isfile(os.path.join(data, 'themes', name, 'labwc', 'themerc')) and '<theme>' in text and '<theme>\n    <name>' not in text:
+            text = text.replace('<theme>', '<theme>\n    <name>%s</name>' % name, 1)
+    size = look.get('titleSize')
+    if isinstance(size, int) and not isinstance(size, bool) and 8 <= size <= 16:
+        text = re.sub(r'(<font place="(?:Active|Inactive)Window"><name>[^<]*</name><size>)\d+(</size>)',
+                      lambda m: m.group(1) + str(size) + m.group(2), text)
     font = look.get('font')
     if isinstance(font, str) and re.fullmatch(r'[A-Za-z0-9 _-]{1,40}', font):
         text = re.sub(r'(<font place="[A-Za-z]+"><name>)sans(</name>)', lambda m: m.group(1) + font + m.group(2), text)

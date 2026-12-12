@@ -1,5 +1,27 @@
 {
-  "settings": {"look": "glass"},
-  "desk": {"pins": ["files", "notes", "settings", "firefox"]},
-  "apps": "files notes settings firefox"
+ "branch": "feature/mantel-glass",
+ "settings": {
+  "look": "glass"
+ },
+ "desk": {
+  "pins": [
+   "hearth-files",
+   "hearth-browser",
+   "hearth-controller-lab",
+   "hearth-gamestore",
+   "hearth-settings",
+   "hearth-notes",
+   "hearth-player"
+  ]
+ },
+ "apps": "hearth-files hearth-browser hearth-controller-lab hearth-gamestore hearth-settings hearth-notes hearth-player",
+ "weather": {
+  "place": "Picture stand-in",
+  "temp": "38°",
+  "unit": "°F",
+  "text": "Partly cloudy",
+  "day": true,
+  "line": "38° Partly cloudy"
+ },
+ "noTerminals": true
 }

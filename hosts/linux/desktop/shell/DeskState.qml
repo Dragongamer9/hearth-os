@@ -22,6 +22,9 @@ Singleton {
     property double seq: Date.now()       // history keys: increasing across restarts too
     property bool overlayShown: false      // a menu, dialog or the clock's panel is open (Pad.qml: the controller types keys)
     property var mainDesktop: null         // the main screen's Desktop (for `quickshell ipc ... call desktop menu`)
+    // Glass's clock and weather card (DeskClock.qml, on the wallpaper): where it is on the main screen and what a click
+    // on it does. The desktop's layer is above the wallpaper, so it takes that click (Desktop.qml).
+    property var clockCard: null
     property var mainBar: null             // the main screen's taskbar (Super+1-9): the dock (Dock.qml), or the classic Bar.qml
     // ---- Mantel 2026: where the main bar and the dock are, so panels open next to them (Islands.qml, Dock.qml).
     // The main bar can be on any edge (Settings › Appearance › Bar layout); the classic bar (Bar.qml, the safe
