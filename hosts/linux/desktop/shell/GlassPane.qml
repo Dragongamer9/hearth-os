@@ -41,8 +41,8 @@ Item {
     property int checks: 0
     // (its window opening counts too: quick settings and the menu are windows that open and close)
     readonly property bool shownNow: visible && (gp.Window.window ? gp.Window.window.visible : true)
-    onShownNowChanged: if (shownNow) { checks = 0; settle.restart(); }
-    Timer { id: settle; interval: 150; repeat: true; running: gp.shownNow && gp.checks < 8; onTriggered: { gp.checks++; gp.place(); if (gp.useShader && gp.checks % 3 === 0) backTex.scheduleUpdate(); } }
+    onShownNowChanged: if (shownNow) { checks = 0; settle.restart(); refresh(); }
+    Timer { id: settle; interval: 150; repeat: true; running: gp.shownNow && gp.checks < 8; onTriggered: { gp.checks++; gp.place(); } }
 
     readonly property real sw: screenSize.width > 0 ? screenSize.width : (gp.Window.window ? gp.Window.window.width : 1920)
     readonly property real sh: screenSize.height > 0 ? screenSize.height : (gp.Window.window ? gp.Window.window.height : 1080)
@@ -87,7 +87,7 @@ Item {
                 source: gp.useShader ? gp.picture : ""
                 // (and once more a moment later: a window that isn't on screen yet drops the first one)
                 onStatusChanged: {
-                    if (status === Image.Ready) { backTex.scheduleUpdate(); gp.checks = 0; settle.restart(); }
+                    if (status === Image.Ready) { gp.refresh(); gp.checks = 0; settle.restart(); }
                     if (Quickshell.env("HEARTH_CHECKS")) console.info("glass: backdrop " + status + " " + source + " at " + gp.ox + "," + gp.oy + " screen " + gp.sw + "x" + gp.sh + " size " + gp.width + "x" + gp.height);
                 }
             }
@@ -97,11 +97,16 @@ Item {
         id: backTex
         sourceItem: gp.useShader ? backdrop : null
         hideSource: true
-        live: false
+        // live only for a moment after something changes (so a window that wasn't on screen yet still gets it),
+        // then still: nothing is drawn again at rest (red flag 19)
+        live: gp.refreshing
         smooth: true
     }
     readonly property string backKey: gp.ox + "," + gp.oy + "/" + width + "x" + height + "/" + picture + "/" + Theme.dark + "/" + Theme.bg
-    onBackKeyChanged: if (useShader) backTex.scheduleUpdate()
+    onBackKeyChanged: if (useShader) refresh()
+    property bool refreshing: false
+    function refresh() { refreshing = true; stillAgain.restart(); }
+    Timer { id: stillAgain; interval: 1500; onTriggered: gp.refreshing = false }
     ShaderEffect {
         id: fx
         anchors.fill: parent

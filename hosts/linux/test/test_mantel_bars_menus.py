@@ -384,8 +384,15 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         gp = read('GlassPane.qml')
         self.assertIn('fragmentShader: "shaders/glass.frag.qsb"', gp)
         self.assertIn('readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error', gp)
-        self.assertIn('live: false', gp)                      # drawn again only on change (red flag 19)
+        self.assertIn('live: gp.refreshing', gp)              # live only a moment after a change (red flag 19)
+        self.assertIn('Timer { id: stillAgain; interval: 1500; onTriggered: gp.refreshing = false }', gp)
         self.assertIn('visible: !gp.useShader', gp)          # the plain glass when the shader can't draw
+
+    def test_picture_list_notes_have_no_semicolons(self):
+        # the picture list is split at ";" (a run took a note's words as a picture's name, Dec 12)
+        for line in (ROOT / '.github/mantel-shots.txt').read_text().splitlines():
+            if line.startswith('#'):
+                self.assertNotIn(';', line)
 
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
