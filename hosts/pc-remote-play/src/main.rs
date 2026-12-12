@@ -904,6 +904,7 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                     a.video = Some(std::sync::Arc::new(video::Pic { w: f.w, h: f.h, rgba: f.rgba, n: a.frame_n, made: f.made }));
                     return Task::none();
                 }
+                a.video = None;
                 let h = image::Handle::from_rgba(f.w, f.h, f.rgba);
                 if a.allocating {
                     a.next_frame = Some(h);

@@ -148,7 +148,7 @@ fn run(port: u16, secs: u64, loss: f64, label: &str) -> Result<serde_json::Value
                 for (k, v) in hearth_stream::player::decoder_props(&n) {
                     set_if(e, k, v);
                 }
-                if n.ends_with("dec") {
+                if hearth_stream::player::is_decoder(&n) {
                     *d.lock().unwrap() = n;
                 }
             }

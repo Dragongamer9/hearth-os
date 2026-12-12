@@ -312,7 +312,21 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     let sent_bytes = Arc::new(AtomicU32::new(0));
     {
         let (sink, sock, peer, stop, sent) = (video.sink.clone(), vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone(), sent_bytes.clone());
-        let pipeline = video.pipeline.clone();
+        // When each frame leaves the source for the encoder (this PC's clock), in order: the encoder gives every frame
+        // back in the same order (no B-frames, nothing dropped after the source), so the first one waiting is the
+        // frame that just came out. (A frame's own time can't be used for this: encoders and parsers may change it.)
+        let entered: Arc<Mutex<std::collections::VecDeque<u64>>> = Arc::new(Mutex::new(std::collections::VecDeque::new()));
+        if let Some(pad) = video.pipeline.by_name("src").or_else(|| video.pipeline.by_name("pw")).and_then(|e| e.static_pad("src")) {
+            let entered = entered.clone();
+            let _ = pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                let mut q = entered.lock().unwrap();
+                q.push_back(clock::now_us());
+                while q.len() > 16 {
+                    q.pop_front();
+                }
+                gst::PadProbeReturn::Ok
+            });
+        }
         let mut first = first_sample;
         std::thread::Builder::new().name("video-out".into()).spawn(move || {
             let mut n = 0u32;
@@ -330,14 +344,11 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                 // How long since it went into the encoder (its time is the pipeline's when it was pushed in), and
                 // so this PC's clock then: the datagrams carry that, so the player can time the frame end to end.
                 let now_us = clock::now_us();
-                let in_enc = match (pipeline.current_running_time(), buf.pts()) {
-                    (Some(now), Some(pts)) if now >= pts => (now - pts).useconds(),
-                    _ => 0,
-                };
-                ENCODE.add(in_enc);
+                let went_in = entered.lock().unwrap().pop_front().filter(|t| *t <= now_us).unwrap_or(now_us);
+                ENCODE.add(now_us - went_in);
                 let t_send = Instant::now();
                 n = n.wrapping_add(1);
-                let ds = media::packetize(&map, KIND_VIDEO, if key { media::FLAG_KEY } else { 0 }, n, now_us.saturating_sub(in_enc), 20);
+                let ds = media::packetize(&map, KIND_VIDEO, if key { media::FLAG_KEY } else { 0 }, n, went_in, 20);
                 sent.fetch_add(send_all(&sock, &peer, &ds) as u32, Ordering::Relaxed);
                 SEND.add(t_send.elapsed().as_micros() as u64);
             }

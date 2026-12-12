@@ -169,7 +169,9 @@ impl shader::Pipeline for Pipe {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        crate::video::WORKS.store(true, std::sync::atomic::Ordering::Relaxed);
+        if !WORKS.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("hearth-pc-remote-play: the picture is drawn on the graphics card (its own texture, {format:?})");
+        }
         Pipe { pipeline, layout, sampler, uniform, format, tex: None, last: u64::MAX }
     }
 }
@@ -244,14 +246,36 @@ pub fn widget<'a, M: 'a>(v: Arc<Pic>) -> iced::Element<'a, M> {
     iced::widget::Shader::<M, Video>::new(Video(v)).width(iced::Length::Fill).height(iced::Length::Fill).into()
 }
 
-/// Draws with the graphics card's path: iced is drawing with wgpu here (hearth-ui says the graphics card started).
+/// Frames given to the graphics card's path before it has drawn once.
+static TRIED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Draws with the graphics card's path: it has drawn (iced is drawing with wgpu), or this app was told to draw with
+/// the graphics card and the path gets its first 30 frames to show it works. If it hasn't drawn by then (iced fell
+/// back to the CPU), the image widget shows the picture from then on: never a black screen.
 pub fn gpu() -> bool {
-    hearth_ui::app::gpu_started() || WORKS.load(std::sync::atomic::Ordering::Relaxed)
+    use std::sync::atomic::Ordering::Relaxed;
+    if WORKS.load(Relaxed) {
+        return true;
+    }
+    decide(false, hearth_ui::app::renderer("hearth-pc-remote-play") == "gpu", TRIED.fetch_add(1, Relaxed))
+}
+
+/// The choice, from whether the path has drawn, whether the graphics card was picked, and the frames tried so far.
+pub fn decide(works: bool, gpu_picked: bool, tried: u32) -> bool {
+    works || (gpu_picked && tried < 30)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cpu_never_gets_a_black_picture() {
+        assert!(decide(true, false, 1000), "it drew: keep drawing");
+        assert!(decide(false, true, 0) && decide(false, true, 29), "the graphics card's first 30 frames");
+        assert!(!decide(false, true, 30), "never drew: the image widget from then on");
+        assert!(!decide(false, false, 0), "drawing with the CPU: the image widget straight away");
+    }
 
     #[test]
     fn the_picture_keeps_its_shape() {

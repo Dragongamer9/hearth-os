@@ -25,7 +25,7 @@ for i in $(seq 1 100); do ls "$XDG_RUNTIME_DIR"/wayland-* >/dev/null 2>&1 && bre
 export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-* | grep -v lock | head -1)")
 # A picture that changes every frame.
 gst-launch-1.0 -q videotestsrc is-live=true pattern=ball motion=sweep background-color=0xff1a4f8b ! \
-  video/x-raw,width=1920,height=1080,framerate=60/1 ! waylandsink fullscreen=true sync=false >/tmp/ball.log 2>&1 &
+  video/x-raw,width=1920,height=1080,framerate=60/1 ! videoconvert ! waylandsink fullscreen=true sync=false >/tmp/ball.log 2>&1 &
 BALL=$!
 sleep 2
 kill -0 $BALL 2>/dev/null || echo "::warning title=bench screen::the moving picture didn't start ($(tail -2 /tmp/ball.log | tr '\n' '|')); the desktop's own picture is used"

@@ -167,7 +167,7 @@ fn video_pipeline(codec: &str, out: (u32, u32), tx: &Tx, pic: Step, started: Arc
                 for (k, v) in hearth_stream::player::decoder_props(&n) {
                     set_if(e, k, v);
                 }
-                if n.ends_with("dec") {
+                if hearth_stream::player::is_decoder(&n) {
                     GPU.store(n.starts_with("va") || n.starts_with("nv"), Ordering::Relaxed);
                     crate::log(&format!("Hearth Stream: decoding with {n}"));
                 }

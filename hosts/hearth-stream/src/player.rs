@@ -37,6 +37,11 @@ pub fn decoder_props(factory: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
+/// The element decodebin added is the decoder itself (not a parser, a queue or decodebin's own parts).
+pub fn is_decoder(factory: &str) -> bool {
+    (factory.ends_with("dec") || factory.starts_with("avdec_")) && !factory.starts_with("decodebin") && !factory.contains("parse")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,5 +64,7 @@ mod tests {
         assert!(decoder_props("avdec_h265").contains(&("thread-type", "slice")));
         assert!(decoder_props("avdec_h264").contains(&("thread-type", "slice")));
         assert!(decoder_props("vah265dec").is_empty());
+        assert!(is_decoder("avdec_h264") && is_decoder("vah265dec") && is_decoder("openh264dec"));
+        assert!(!is_decoder("decodebin") && !is_decoder("h265parse") && !is_decoder("multiqueue"));
     }
 }

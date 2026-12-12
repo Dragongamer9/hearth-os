@@ -512,7 +512,7 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let st = column![
             sec("Stats", 0.0),
             line("Latency", match s.lat.total() { Some(t) => format!("{} ms end to end", prp::stream::ms_words(t)), None => "Measuring…".to_string() }),
-            one(t(s.lat.stages().unwrap_or_else(|| "Each stage shows once it's measured".to_string()), 13.0, MUT)),
+            t(s.lat.stages().unwrap_or_else(|| "Each stage shows once it's measured".to_string()), 13.0, MUT).width(Length::Fill),
             line("Round trip", format!("{} ms", s.rtt_ms.unwrap_or(0))),
             line("Picture", format!("{} × {} · {} fps", s.w, s.h, s.fps)),
             line("Bitrate", format!("{} of {} Mbps", s.kbps / 1000, total)),
