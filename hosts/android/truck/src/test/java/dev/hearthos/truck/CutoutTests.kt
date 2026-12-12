@@ -64,6 +64,9 @@ class CutoutTests {
         // the cutout is only made or removed by Settings' buttons and the picked bar changing (never by itself)
         val callers = File("src/main/java/dev/hearthos/truck").walkTopDown().filter { it.extension == "kt" && it.readText().contains("BarCutout.apply(") }.map { it.name }.toSet()
         assertEquals(setOf("TruckApp.kt"), callers)
+        // the stereo drops the cutout at every restart: made again at start only when he picked Above our bar
+        val app = File("src/main/java/dev/hearthos/truck/TruckApp.kt").readText()
+        assertTrue(app.contains("if (settings.value.value.appsUnderBar == \"above\" && dev.hearthos.truck.data.BarCutout.state() == false)"))
     }
 
     @Test fun afterEveryRestartTheStereosBarsStayOff() {

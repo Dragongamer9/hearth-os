@@ -152,6 +152,14 @@ class TruckApp : Application() {
         }
         // Shizuku's state, live: whatever needs it fills in the moment it starts (no restart; the owner, Dec 12)
         dev.hearthos.truck.bridge.ShizukuWatch.start()
+        // "Apps stop above our bar": the stereo drops the cutout at every restart (seen Dec 12), so it's made again once
+        // Shizuku is up and our bar has its real size
+        scope.launch(Dispatchers.IO) {
+            dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
+            kotlinx.coroutines.delay(4000)
+            if (settings.value.value.appsUnderBar == "above" && dev.hearthos.truck.data.BarCutout.state() == false)
+                applyBarCutout()?.let { stockBars.value = "Apps above our bar: $it" }
+        }
         // the picked bar or its side changed: our bar over other apps is laid out again, and with "Apps stop above our bar"
         // the cutout moves with it (the owner, Dec 12: "have the cutout move as well")
         scope.launch {
