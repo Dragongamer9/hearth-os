@@ -900,6 +900,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "echo \"== overlay help\"; cmd overlay help 2>&1 | grep -A12 -i fabricate | head -30\necho \"== overlays on android\"; cmd overlay list android 2>&1 | head -30\necho \"== cutout\"; dumpsys display | grep -iE 'cutout' | head -5 | cut -c1-200; dumpsys window | grep -iE 'DisplayCutout|cutout=' | head -3 | cut -c1-200"
+  },
+  {
+   "id": "strip1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "for w in 'com.szchoiceway.btsuite}' 'com.szchoiceway.eventcenter}' 'HearthTruckBar}' 'ScreenDecorOverlay}' 'ScreenDecorOverlayBottom}'; do echo \"== $w\"; dumpsys window windows | grep -F -A40 \"$w:\" | grep -E 'mFrame=|frame=|isVisible|mViewVisibility|mHasSurface|isOnScreen|ty=|mAlpha|mShownAlpha|mAttrs' | head -8 | cut -c1-220; done\necho \"== focus\"; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -4"
   }
  ]
 }
