@@ -222,6 +222,8 @@ pub fn overview<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         // Its pages in four groups.
         let svc_on: Vec<&str> = [("media", "Media"), ("web", "Web"), ("ai", "AI"), ("pictures", "Pictures"), ("voices", "Voices")].iter().filter(|(k, _)| b(svc, &format!("{k}.on"))).map(|x| x.1).collect();
         let ai_shown = b(stv, "seen.commandCenter") && (b(stv, "seen.commandCenter.shown") || b(svc, "ai.on"));
+        // A service that's on but failing to start (hearth-home-server status checks it live): never shown as fine.
+        let svc_failing: Vec<&str> = [("media", "The media server"), ("ai", "The AI service")].iter().filter(|(k, _)| b(svc, &format!("{k}.failing"))).map(|x| x.1).collect();
         let people = arr(stv, "people").len() as f64;
         let links = n(svc, "links");
         let apps_on = n(st.get("appsq"), "on");
@@ -234,7 +236,7 @@ pub fn overview<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
                 link_card(p, "hs-family", "", Some(format!("A Family folder{}", if b(stv, "seen.camera.shown") { ", calendar and cameras" } else { " and calendar" })), None),
             ]),
             group(p, "On this server", vec![
-                link_card(p, "hs-services", &if svc_on.is_empty() { String::new() } else { format!("{} on", svc_on.len()) }, Some(format!("Media server, files on the web, AI pictures and voices{}", if ai_shown { ", AI chat" } else { "" })), None),
+                link_card(p, "hs-services", &if !svc_failing.is_empty() { "Not running".to_string() } else if svc_on.is_empty() { String::new() } else { format!("{} on", svc_on.len()) }, Some(if !svc_failing.is_empty() { format!("{}: on, but failing to start. Open it to try again or see why", svc_failing.join(" and ")) } else { format!("Media server, files on the web, AI pictures and voices{}", if ai_shown { ", AI chat" } else { "" }) }), None),
                 link_card(p, "hs-apps", &if apps_on > 0.0 { format!("{apps_on} on") } else { String::new() }, None, None),
                 link_card(p, "hs-server", "", None, None),
                 link_card(p, "hs-gaming", "", None, None),

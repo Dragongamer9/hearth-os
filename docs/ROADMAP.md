@@ -8,6 +8,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
+  every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
+  Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
+  only when it stays up, and both Settings apps show "On, but failing to start: <why>" with Try again and Show log.
+  "Only reachable through Hearth Link" (was "…through Tailscale"): the firewall rule lets hearth0 in too, older saved
+  rules are fixed on disk at the helper's next run, and each service's .hearth address is shown with Copy and Open.
+  Ships as Store updates of the Home server helper, Mantel and Hearth Settings; the generator's own fix
+  (fix/etc-guard-generator) waits for the owner (needs testing on a device). Tests: test_home_server_failing.py.
 - [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
   (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";
   side by side is the main layout, stacked the other). Jobs with a lead, hand-offs typed into each chat's own box and

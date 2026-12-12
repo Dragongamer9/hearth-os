@@ -114,10 +114,10 @@ SetPage {
     SetHeader { text: "Settings" }
     SetSwitch {
         visible: !!page.cfg
-        icon: "lock"; title: "Only reachable through Tailscale"
-        sub: "Your shares can't be opened from your home network, only from your devices on Tailscale (at home or away). The firewall lets sharing in only through Tailscale."
+        icon: "lock"; title: "Only reachable through Hearth Link"
+        sub: "Your shares and the media server can't be opened from your home network, only from your devices through Hearth Link (and Tailscale while this PC still has it), at home or away. The firewall lets them in only that way."
         checked: !!page.cfg && page.cfg.tsOnly
-        onToggled: v => page.set("tsOnly", v ? "on" : "off", v ? "Only through Tailscale now" : "Your home network can open your shares again")
+        onToggled: v => page.set("tsOnly", v ? "on" : "off", v ? "Only through Hearth Link now" : "Your home network can open your shares again")
     }
     SetSwitch {
         visible: !!page.cfg

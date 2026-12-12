@@ -87,7 +87,8 @@ class Base(unittest.TestCase):
         self.saved_fns = {k: getattr(hh, k) for k in ('run', 'which', 'mount_source', 'disks_of', 'system_disks', 'mount_info', 'is_subvol_root',
                                                       'game_running', 'lsblk', 'smb_unit', 'caller', 'drive_bases', 'user_settings',
                                                       'light_resumed', 'getpw', 'hearth_people', 'run_env', 'hostname',
-                                                      'smb_sessions', 'jobs_running', 'someone_using')}
+                                                      'smb_sessions', 'jobs_running', 'someone_using', 'settle')}
+        hh.settle = lambda: None
         hh.user_settings = lambda home: {}
         hh.light_resumed = lambda now=None: False
         for k, v in (('BACKUP_DIR', 'hearth/backup'), ('BACKUP_STATE', 'state/home-server-backups.json'), ('BACKUP_CACHE', 'cache/restic'),
@@ -95,7 +96,8 @@ class Base(unittest.TestCase):
                      ('RECEIVE_DROPIN', 'systemd/system/hearth-home-server-receive.service.d/hearth.conf'),
                      ('ALERT_STATE', 'state/home-server-alerts.json'), ('POWER_STATE', 'run/home-server-power.json'),
                      ('WAKE_DROPIN', 'systemd/system/hearth-home-server-wake.timer.d/hearth.conf'), ('NUT_DIR', 'nut'),
-                     ('NUT_STARTED', 'nut/.hearth-started')):
+                     ('NUT_STARTED', 'nut/.hearth-started'), ('RD_NFT_FILE', 'hearth/remote-desktop.nft'),
+                     ('GUARD_EARLY', 'run/systemd/generator.early')):
             self.saved[k] = getattr(hh, k)
             setattr(hh, k, os.path.join(self.etc, v))
         hh.run = self.rec.run

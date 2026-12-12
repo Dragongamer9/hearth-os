@@ -48,7 +48,9 @@ Storage's shares in /etc/samba/hearth-storage.conf, the home server's in /etc/sa
                         (in its own transient unit; only when you ask, never at build or boot)
   app-remove NAME       the app goes; its data (models, libraries) stays
   app-fix NAME          Settings › AI's Fix it: an installed app that couldn't start (Fedora's SELinux keeping it from
-                        running its program) marked as a program again, its failures cleared, started (1.18)
+                        running its program) marked as a program again, its failures cleared, started (1.18); a drop-in
+                        hearth-etc-guard left out at this start loaded again first; ok only if it stays running
+  app-log NAME          the last lines ollama's or jellyfin's service printed (Settings' Show log)
   services run          the services timer: Light mode for the AI service and the media server, the Command Center
                         noted when it uses the AI service, the ransomware guard, the Tailscale-only rule kept loaded;
                         also Light mode for AI pictures (ComfyUI), AI voices (Kokoro) and Voice Studio, your own user services
@@ -538,25 +540,54 @@ def lan_blocked(shares, ts_only, storage_smb_on):
 
 
 def nft_text(tcp_ports, udp_ports):
-    """nftables rules: these ports only through Tailscale (and this PC itself). A table of Hearth's own: a drop here is
-    final whatever other firewall runs, and deleting the table takes every rule away again."""
+    """nftables rules: these ports only through your devices (Hearth Link's network hearth0, Tailscale while a PC still
+    has it) and this PC itself. A table of Hearth's own: a drop here is final whatever other firewall runs, and deleting
+    the table takes every rule away again."""
     tcp = ', '.join(str(p) for p in sorted(set(tcp_ports)))
     udp = ', '.join(str(p) for p in sorted(set(udp_ports)))
     lines = ['#!/usr/sbin/nft -f',
-             '# Hearth home server: "Only reachable through Tailscale" (Settings > Home server). Written by',
+             '# Hearth home server: "Only reachable through Hearth Link" (Settings > Home server). Written by',
              '# hearth-home-server-helper; turning it off deletes this table.',
              'table inet %s' % NFT_TABLE,
              'delete table inet %s' % NFT_TABLE,
              'table inet %s {' % NFT_TABLE,
              '\tchain input {',
              '\t\ttype filter hook input priority -10; policy accept;',
-             '\t\tiifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE)]
+             '\t\t' + let_in_line()]
     if tcp:
         lines.append('\t\ttcp dport { %s } counter drop' % tcp)
     if udp:
         lines.append('\t\tudp dport { %s } counter drop' % udp)
     lines += ['\t}', '}', '']
     return '\n'.join(lines)
+
+
+LET_IN_OLD = re.compile(r'iifname \{ "lo", "%s" \} accept' % TAILSCALE_IFACE)
+
+
+def let_in_line():
+    return 'iifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE)
+
+
+def nft_refresh():
+    """Rules written before the Hearth network was let in (Dec 10, 2026) accepted only lo and tailscale0, so paired
+    devices couldn't reach Jellyfin, ComfyUI or the AI service through Hearth Link (the owner's PC, Dec 12). Each saved
+    rule (the home server's and Use this PC from anywhere's) gets hearth0 too, on disk, so it stays after restarts, and
+    is loaded again if nft is there. Ports and everything else stay as they were. Returns the files changed."""
+    changed = []
+    for path in (NFT_FILE, RD_NFT_FILE):
+        try:
+            text = read(path)
+        except OSError:
+            continue
+        if let_in_line() in text or not LET_IN_OLD.search(text):
+            continue
+        new = LET_IN_OLD.sub(let_in_line(), text).replace('"Only reachable through Tailscale"', '"Only reachable through Hearth Link"')
+        write(path, new)
+        changed.append(path)
+        if which('nft'):
+            run(['nft', '-f', path])
+    return changed
 
 
 def dropin_text():
@@ -2990,9 +3021,32 @@ def app_fix(name):
         raise Fail('%s isn\'t installed' % APPS[name]['label'])
     label_program(dest)
     unit = APP_UNITS[name] + '.service'
+    healed, still = heal_guard([name])
+    if still:
+        return {'ok': False, 'fixed': name, 'error': "Hearth's start-up check still leaves out its settings: a program "
+                "it runs is missing (%s). Turn it off and on again in Settings › Home server" % ', '.join(
+                    p for p in dropin_programs(APP_DROPIN % APP_UNITS[name]) if not os.path.exists(p))[:300]}
     run(['systemctl', 'reset-failed', unit])
     code, out = run(['systemctl', 'restart', unit], timeout=90)
-    return {'ok': code == 0, 'fixed': name, 'error': '' if code == 0 else out.strip()[-200:]}
+    if code != 0:
+        return {'ok': False, 'fixed': name, 'error': out.strip()[-200:] or "it didn't start"}
+    settle()
+    h = app_health(name)
+    if not h['active']:
+        return {'ok': False, 'fixed': name, 'error': 'It started but stopped again: %s. Show log says why' % (h['reason'] or 'it stopped')}
+    return {'ok': True, 'fixed': name, 'reloaded': bool(healed), 'error': ''}
+
+
+def app_log(name, lines=40):
+    """The last lines the service printed (journalctl), for Settings' Show log. Only Hearth's two services."""
+    caller()
+    if name not in APPS:
+        raise Fail('unknown app')
+    code, out = run(['journalctl', '-u', APP_UNITS[name] + '.service', '-n', str(int(lines)), '--no-pager', '-o', 'short-iso'], timeout=20)
+    got = [l[:300] for l in (out or '').splitlines() if l.strip()][-int(lines):]
+    if code != 0 and not got:
+        raise Fail("The system log couldn't be read")
+    return {'ok': True, 'app': name, 'lines': got or ['Nothing in the log yet']}
 
 
 def app_install(name):
@@ -3172,8 +3226,21 @@ def bring_back(plan, playing, paused, did, st, now):
         unit = APP_UNITS[name] + '.service'
         if want and name not in paused and app_installed(name) and os.path.exists(APP_DROPIN % APP_UNITS[name]) \
                 and not unit_active(unit) and may(name):
+            healed, _ = heal_guard([name])
+            if healed:
+                did.append("loaded %s's settings again (Hearth's start-up check had left them out)" % name)
+            run(['systemctl', 'reset-failed', unit])
             run(['systemctl', 'start', unit])
-            did.append('started %s again (it was on)' % name)
+            settle()
+            h = app_health(name)
+            fails = st.setdefault('failing', {})
+            if h['active']:
+                fails.pop(name, None)
+                did.append('started %s again (it was on)' % name)
+            else:
+                # Never "started again" for a start that didn't stay up (the owner, Dec 12, 2026).
+                fails[name] = {'reason': h['reason'] or "it didn't stay running", 'at': int(now)}
+                did.append("tried to start %s again, but it didn't stay running: %s" % (name, h['reason'] or 'it stopped'))
     user = plan.get('user')
     for name, (key, unit, pdef) in USER_APPS.items():
         cfg = clean_user_app(plan.get(key), pdef)
@@ -3239,6 +3306,107 @@ def small_model_unload(name=SMALL_MODEL):
 
 def unit_active(unit):
     return run(['systemctl', 'is-active', '--quiet', unit])[0] == 0
+
+
+# The hearth-etc-guard generator (os-bases/peppermint, at every start) leaves out an /etc drop-in whose program isn't
+# there yet by putting an empty file of the same name in generator.early, which comes before /etc. Jellyfin's program is
+# in /var/lib/hearth/apps, which isn't there that early: on the owner's PC (Dec 12, 2026) its real drop-in was left out
+# at every start and the unit's ExecStart=/bin/false ran, while Settings said it was starting. A reload runs the
+# generators again, and once the program is there the guard leaves the drop-in alone.
+GUARD_EARLY = '/run/systemd/generator.early'
+SETTLE = 3            # seconds a service is given after a start before Hearth says whether it stayed up
+
+
+def settle():
+    """Tests replace this."""
+    time.sleep(SETTLE)
+
+
+def dropin_programs(path):
+    """The absolute programs a drop-in's Exec…= lines run (as hearth-etc-guard reads them)."""
+    out = []
+    try:
+        lines = read(path).splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        line = line.strip()
+        if not line.startswith('Exec') or '=' not in line:
+            continue
+        v = line.split('=', 1)[1].lstrip('-@:+!')
+        p = v.split(' ', 1)[0]
+        if p.startswith('/'):
+            out.append(p)
+    return out
+
+
+def guard_hidden(unit):
+    """Hearth's own drop-in for UNIT (hearth-jellyfin) is there, and hearth-etc-guard's empty file of the same name in
+    generator.early hides it."""
+    real = APP_DROPIN % unit
+    early = os.path.join(GUARD_EARLY, unit + '.service.d', os.path.basename(real))
+    try:
+        if not os.path.isfile(real) or not os.path.isfile(early):
+            return False
+        return not [l for l in read(early).splitlines() if l.strip() and not l.lstrip().startswith(('#', ';'))]
+    except OSError:
+        return False
+
+
+def heal_guard(names=None):
+    """Each of Hearth's services whose drop-in hearth-etc-guard left out at this start while its programs are there now:
+    one daemon-reload (the generators run again and leave it alone). Returns (healed, still hidden) names."""
+    hidden = [n for n in (names or APP_UNITS) if n in APP_UNITS and guard_hidden(APP_UNITS[n])]
+    ready = [n for n in hidden if all(os.path.exists(p) for p in dropin_programs(APP_DROPIN % APP_UNITS[n]))]
+    if not ready:
+        return [], hidden
+    run(['systemctl', 'daemon-reload'], timeout=120)
+    still = [n for n in hidden if guard_hidden(APP_UNITS[n])]
+    return [n for n in ready if n not in still], still
+
+
+def unit_show(unit):
+    """systemctl show's few lines Hearth reads: {Key: value}."""
+    out = run(['systemctl', 'show', '-p', 'LoadState,ActiveState,SubState,Result,NRestarts,ExecMainStatus,ExecStart', unit], timeout=10)[1]
+    props = {}
+    for line in (out or '').splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            props[k.strip()] = v.strip()
+    return props
+
+
+def fail_reason(props, hidden=False):
+    """Why a service that's on isn't running, in plain words ('' when it isn't failing: running, or just starting).
+    The same words as hearth-home-server's (Settings), tested together."""
+    act, sub, res = props.get('ActiveState', ''), props.get('SubState', ''), props.get('Result', '')
+    if act in ('active', 'reloading'):
+        return ''
+    if hidden:
+        return "Hearth's start-up check left out its settings when the PC started"
+    if '/bin/false' in props.get('ExecStart', '') and (act == 'failed' or sub == 'auto-restart' or res not in ('', 'success')):
+        return "its settings weren't loaded, so it couldn't start"
+    if act == 'activating' and sub != 'auto-restart':
+        return ''
+    if res == 'start-limit-hit':
+        return 'it failed to start 5 times in a row, so it was stopped'
+    if res in ('signal', 'core-dump', 'watchdog'):
+        return 'it crashed'
+    if res == 'timeout':
+        return 'it took too long to start'
+    if res == 'exit-code' or act == 'failed' or sub == 'auto-restart':
+        st = props.get('ExecMainStatus', '')
+        return 'it stopped with an error' + (' (exit code %s)' % st if st and st != '0' else '')
+    return ''
+
+
+def app_health(name):
+    """{active, failing, reason} for ollama or jellyfin, checked now (red flag 18: never a saved guess)."""
+    unit = APP_UNITS[name]
+    props = unit_show(unit + '.service')
+    reason = fail_reason(props, guard_hidden(unit))
+    return {'active': props.get('ActiveState') in ('active', 'reloading'), 'failing': bool(reason), 'reason': reason,
+            'restarts': int(props.get('NRestarts') or 0) if (props.get('NRestarts') or '0').isdigit() else 0}
 
 
 def ai_clients(port=OLLAMA_PORT):
@@ -3486,6 +3654,8 @@ def services_run(now=None):
     st['at'] = int(now)
     if guard['on']:
         st['guard'] = guard_check(plan, guard, now)
+    if nft_refresh():
+        did.append('your devices on the Hearth network let in by the firewall rule (it was Tailscale only)')
     if os.path.exists(NFT_FILE) and which('nft') and run(['nft', 'list', 'table', 'inet', NFT_TABLE])[0] != 0:
         run(['nft', '-f', NFT_FILE])
         did.append('Tailscale-only rule put back')
@@ -3599,6 +3769,7 @@ def rd_base(raw):
 def rd_load():
     """Loads the saved rule; the mark says so only when nft took it."""
     remove(RD_MARK)
+    nft_refresh()
     if not os.path.exists(RD_NFT_FILE):
         return {'ok': True, 'firewall': 'open'}
     if not which('nft'):
@@ -3794,6 +3965,8 @@ def main(argv):
             res = app_remove(a[1])
         elif len(a) == 2 and a[0] == 'app-fix':
             res = app_fix(a[1])
+        elif len(a) == 2 and a[0] == 'app-log':
+            res = app_log(a[1])
         elif a == ['services', 'run']:
             res = services_run()
         elif len(a) == 3 and a[0] == 'svc':
@@ -3811,7 +3984,7 @@ def main(argv):
                        'snapshot run | tailscale start|stop | exit-node on|off | wol IFACE | person-add | person-password | '
                        'person-remove NAME | person-folder | backup-secret ID | backup-forget ID | backup run [--now ID] | '
                        'backup-now ID | backup-snapshots ID | backup-restore | receive-add NAME | receive-remove USER | '
-                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | services run | guard-reset | '
+                       'alerts run|test | power run | ups-status | app-install NAME | app-remove NAME | app-fix NAME | app-log NAME | services run | guard-reset | '
                        'svc stop|start|restart ollama|jellyfin | gpu-limit WATTS|reset | '
                        'remote-fw tailscale|local [PORT]|off|load')
         print(json.dumps(res))
