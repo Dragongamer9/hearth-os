@@ -25,6 +25,8 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
     }
 
     private val ui = Handler(Looper.getMainLooper())
+    /** This reader's own timeout (the catalog reader's and the searcher's never cancel each other's). */
+    private val TOKEN = Any()
     private var web: WebView? = null
     private var finished = true
 
@@ -42,6 +44,7 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
         // a page needs a size to lay its cards out (reader.js looks at what's shown)
         w.layout(0, 0, 1200, 1920)
         TheaterWeb.setup(w, ctx)
+        TheaterWeb.background(w)
         val everyFrame = if (blockAds()) TheaterWeb.cleanEveryFrame(w) else false
         fun finish(r: Result) {
             if (finished) return
@@ -78,14 +81,15 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
         w.loadUrl(url)
     }
 
-    /** Stops a reading (its answer never comes). */
+    /** Stops a reading (its answer never comes, and its timeout is called off). */
     fun stop() {
+        finished = true
+        ui.removeCallbacksAndMessages(TOKEN)
         web?.let { w -> try { w.stopLoading(); w.removeJavascriptInterface("HearthReader"); w.destroy() } catch (_: Exception) {} }
         web = null
     }
 
     companion object {
-        private val TOKEN = Any()
         /** The same signs of a bot check as the PC Theater's rules (hosts/hearth-theater/electron/rules.js). */
         const val CHALLENGE_JS = "(function(){var t=(document.title||'').toLowerCase();return /just a moment|attention required|checking your browser|ddos-guard|please wait while we verify/.test(t)||!!document.querySelector('#challenge-form,#cf-challenge-running,.cf-browser-verification,iframe[src*=\"challenges.cloudflare.com\"],iframe[src*=\"hcaptcha.com\"]')})()"
     }

@@ -22,6 +22,9 @@ object DriveGate {
     const val STILL_MPH = 1.5
     /** Without the gear, standing still this long counts as parked. */
     const val HOLD_MS = 3_000L
+    /** When the viewer opens with no speed yet: this long to hear from the CAN box, the OBD adapter or the GPS (the GPS
+     *  is asked every second then) before the card says the speed isn't read. */
+    const val CHECK_MS = 10_000L
 
     enum class Why(val words: String) {
         Off("Pause video while driving is off"),
@@ -29,6 +32,7 @@ object DriveGate {
         Moving("Moving"),
         InGear("Stopped, not in Park"),
         Settling("Stopped"),
+        Checking("Checking the speed"),
         NoSpeed("Speed not read"),
     }
 
@@ -55,11 +59,11 @@ object DriveGate {
      * The state now. [stillSince]: when the truck was first seen standing still with no gear read (null: it wasn't);
      * gives back the state and the new stillSince.
      */
-    fun decide(on: Boolean, i: Input, now: Long, stillSince: Long?): Pair<State, Long?> {
+    fun decide(on: Boolean, i: Input, now: Long, stillSince: Long?, openedAt: Long? = null): Pair<State, Long?> {
         val sp = speed(i, now)
         val gear = i.gear?.takeIf { now - i.gearAt <= GEAR_FRESH_MS }
         if (!on) return State(true, Why.Off, sp?.first, gear, sp?.second) to null
-        if (sp == null) return State(false, Why.NoSpeed, null, gear, null) to null
+        if (sp == null) return State(false, if (openedAt != null && now - openedAt < CHECK_MS) Why.Checking else Why.NoSpeed, null, gear, null) to null
         val (mph, from) = sp
         if (mph > STILL_MPH) return State(false, Why.Moving, mph, gear, from) to null
         if (gear != null) return (if (isPark(gear)) State(true, Why.Parked, mph, gear, from) else State(false, Why.InGear, mph, gear, from)) to null
@@ -75,10 +79,10 @@ object DriveGate {
     )
 
     /** Keeps the standing-still clock between looks (one per viewer). */
-    class Gate {
+    class Gate(private val openedAt: Long = System.currentTimeMillis()) {
         private var stillSince: Long? = null
         fun now(on: Boolean, r: Readings, now: Long = System.currentTimeMillis()): State {
-            val (s, since) = decide(on, input(r), now, stillSince)
+            val (s, since) = decide(on, input(r), now, stillSince, openedAt)
             stillSince = since
             return s
         }
@@ -86,6 +90,7 @@ object DriveGate {
 
     /** The card's line: "Moving · 38 mph · D · from the CAN box", "Speed not read · …". */
     fun line(s: State): String = when (s.why) {
+        Why.Checking -> "Checking the speed · CAN box, OBD, then GPS"
         Why.NoSpeed -> "Speed not read · CAN box, OBD and GPS quiet"
         else -> listOfNotNull(s.why.words, s.mph?.let { "${Math.round(it)} mph" }, s.gear, s.from?.let { if (it == "GPS") "from GPS" else "from the $it" }).joinToString(" · ")
     }

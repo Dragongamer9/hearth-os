@@ -80,4 +80,12 @@ class CatalogTest {
         val opened = mapOf("a" to 1L, "c" to 5L)
         assertEquals(listOf("c", "a"), CatalogRules.stale(listOf("a", "b", "c"), { upd[it] ?: 0 }, { opened[it] ?: 0 }, now))
     }
+
+    // Dec 12: a site that never listed was read again (90 s in a hidden page) each time Theater's home came back,
+    // slowing the page being watched; after a failed read it waits an hour before Theater tries it by itself
+    @Test fun aSiteThatFailedWaitsBeforeItsReadAgainByItself() {
+        val now = 100L * 3600 * 1000
+        val failed = mapOf("a" to now - 60_000L, "c" to now - CatalogRules.RETRY_MS - 1)
+        assertEquals(listOf("c", "b"), CatalogRules.stale(listOf("a", "b", "c"), { 0L }, { if (it == "c") 2L else 1L }, now) { failed[it] ?: 0L })
+    }
 }
