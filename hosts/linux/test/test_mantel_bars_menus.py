@@ -371,6 +371,22 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('if (!moreOpen) return g;', q)
         self.assertIn('case "more": moreOpen = !moreOpen; break;', q)
 
+    def test_liquid_glass_shader(self):
+        # Liquid Glass's shader (shaders/glass.frag) is built for every graphics API into glass.frag.qsb (qsb, by
+        # tools/build-glass-shaders.sh): the built file is newer than its source's last change in git terms (same
+        # commit), and the plain-item glass stays as the automatic fallback.
+        sh = SHELL / 'shaders'
+        self.assertTrue((sh / 'glass.frag').is_file() and (sh / 'glass.frag.qsb').is_file())
+        self.assertGreater((sh / 'glass.frag.qsb').stat().st_size, 1000)
+        frag = (sh / 'glass.frag').read_text()
+        for word in ('refraction', 'blurred(', 'adaptive contrast', 'specular rim', 'clamp(0.5 - d, 0.0, 1.0)'):
+            self.assertIn(word, frag)
+        gp = read('GlassPane.qml')
+        self.assertIn('fragmentShader: "shaders/glass.frag.qsb"', gp)
+        self.assertIn('readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error', gp)
+        self.assertIn('live: false', gp)                      # drawn again only on change (red flag 19)
+        self.assertIn('visible: !gp.useShader', gp)          # the plain glass when the shader can't draw
+
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
         # the date under the clock, coloured folder tiles, a glass title on the left, an ember Ask the Helper.

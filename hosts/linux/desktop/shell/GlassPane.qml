@@ -25,8 +25,12 @@ Item {
     clip: true
 
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
-    // On the graphics card the glass is cut to its round corners; drawn by the processor it is held inside them.
-    readonly property var corners: gpu ? Qt.createComponent("GlassMask.qml") : null
+    // On the graphics card: the real thing, one shader pass (shaders/glass.frag): smooth refraction at the rim, a
+    // light blur, adaptive contrast and the specular rim. If the shader can't load (or drawing is on the processor)
+    // the plain-item glass below draws instead, by itself.
+    readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error && picture !== ""
+    // The plain glass on the graphics card is cut to its round corners; drawn by the processor it is held inside them.
+    readonly property var corners: gpu && !useShader ? Qt.createComponent("GlassMask.qml") : null
     layer.enabled: !!corners && corners.status === Component.Ready
     layer.effect: corners
 
@@ -94,9 +98,73 @@ Item {
     readonly property real lensW: Math.max(0, Math.min(20, Math.min(width, height) / 4))
     readonly property bool lens: lensW >= 6 && picture !== ""
 
+    // ---- the shader: the backdrop (the wallpaper around this surface, `margin` past every side), drawn once into a
+    // texture and again only when the place, the size, the wallpaper or the look changes (nothing at rest)
+    readonly property real margin: 48
+    Item {
+        id: backdrop
+        x: -gp.margin; y: -gp.margin
+        width: gp.width + 2 * gp.margin; height: gp.height + 2 * gp.margin
+        clip: true
+        visible: false
+        Rectangle { anchors.fill: parent; color: Theme.bg }
+        Item {
+            x: gp.ox + gp.margin; y: gp.oy + gp.margin
+            width: gp.sw; height: gp.sh
+            Loader {
+                anchors.fill: parent
+                active: gp.useShader && ["neon", "zen", "glass", "synth"].indexOf(gp.scene) >= 0
+                source: "Scene.qml"
+                onLoaded: item.name = Qt.binding(() => gp.scene)
+            }
+            Image {
+                id: backImg
+                anchors.fill: parent
+                visible: status === Image.Ready
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                sourceSize.width: 1920
+                source: gp.useShader ? gp.picture : ""
+                onStatusChanged: if (status === Image.Ready) backTex.scheduleUpdate()
+            }
+        }
+    }
+    ShaderEffectSource {
+        id: backTex
+        sourceItem: gp.useShader ? backdrop : null
+        hideSource: true
+        live: false
+        smooth: true
+    }
+    readonly property string backKey: gp.ox + "," + gp.oy + "/" + width + "x" + height + "/" + picture + "/" + Theme.dark + "/" + Theme.bg
+    onBackKeyChanged: if (useShader) backTex.scheduleUpdate()
+    ShaderEffect {
+        id: fx
+        anchors.fill: parent
+        visible: gp.useShader
+        property variant src: backTex
+        property size size: Qt.size(width, height)
+        property real margin: gp.margin
+        property real rad: Math.min(gp.rad, width / 2, height / 2)
+        property real edge: Math.min(28, Math.min(width, height) / 3)
+        property real strength: Math.min(18, Math.min(width, height) / 6)
+        property real blur: gp.body ? 4 : 2.5
+        property real dark: Theme.dark ? 1 : 0
+        // a very light veil (4-10 %): the board's clear glass; "How clear the glass is" moves it; a window's body is
+        // mostly solid (labwc can't show what's behind a window)
+        readonly property real clearness: Settings.panelGlass === "" ? Math.max(0, Math.min(100, Settings.glassClear)) : Settings.panelGlass === "clear" ? 80 : Settings.panelGlass === "frosted" ? 15 : 50
+        property real veil: gp.body ? 0.62 : (gp.solid ? 0.08 : 0.05) + (50 - clearness) / 50 * 0.06
+        property real tint: Settings.glassTint ? 1 : 0
+        property color accent: Theme.accent
+        fragmentShader: "shaders/glass.frag.qsb"
+        onStatusChanged: if (status === ShaderEffect.Error) console.warn("Mantel: Liquid Glass's shader couldn't load; the plain glass draws instead: " + log)
+    }
+
     // The wallpaper parts sit in here: on the processor held inside the round corners (no square corner past the rim)
     Item {
         id: sceneBox
+        visible: !gp.useShader
         anchors.fill: parent
         anchors.margins: gp.gpu ? 0 : Math.ceil(Math.min(gp.rad, gp.width / 2, gp.height / 2) * 0.3)
         clip: true
@@ -120,7 +188,7 @@ Item {
     }
     // a hair of colour split at the very rim (warm one side, cool the other), the cheap way
     Rectangle {
-        visible: gp.lens
+        visible: gp.lens && !gp.useShader
         anchors.fill: parent; anchors.margins: 1.5
         radius: Math.max(0, gp.rad - 1.5)
         color: "transparent"
@@ -130,6 +198,7 @@ Item {
 
     // the veil: very light, so the wallpaper reads through; more for a big panel; mostly solid for an app's body
     Rectangle {
+        visible: !gp.useShader   // (the shader draws its own)
         anchors.fill: parent
         radius: gp.rad
         readonly property real clear: Settings.panelGlass === "" ? Math.max(0, Math.min(100, Settings.glassClear)) : Settings.panelGlass === "clear" ? 80 : Settings.panelGlass === "frosted" ? 15 : 50
@@ -139,6 +208,7 @@ Item {
     }
     // the soft glow inside the rim, brighter at the top
     Rectangle {
+        visible: !gp.useShader
         anchors.fill: parent; anchors.margins: 1
         radius: Math.max(0, gp.rad - 1)
         color: "transparent"
@@ -150,6 +220,7 @@ Item {
         anchors.fill: parent
         readonly property string key: width + "x" + height + "/" + gp.rad + "/" + Theme.dark
         onKeyChanged: requestPaint()
+        visible: !gp.useShader
         onVisibleChanged: if (visible) requestPaint()
         onPaint: {
             const c = getContext("2d"), w = width, h = height;

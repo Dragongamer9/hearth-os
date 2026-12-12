@@ -38,6 +38,8 @@ jobs:
           dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
             google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme breeze-icon-theme dbus-daemon wl-clipboard wtype foot >/dev/null
           dnf -y install rsms-inter-fonts >/dev/null || true
+          # Mesa's software OpenGL (llvmpipe), for pictures drawn the graphics card's way (shaders; mantel-shots-start.json "gl")
+          dnf -y install mesa-dri-drivers mesa-libEGL mesa-libGL >/dev/null || true
           dnf -y copr enable errornointernet/quickshell >/dev/null
           dnf -y install quickshell >/dev/null
       - uses: actions/checkout@v4
@@ -83,12 +85,16 @@ jobs:
               emit("DEMO_FOLDERS", " ".join(f for f in d.get("folders", []) if f.isalnum()))
               if d.get("noTerminals"):
                   print("NO_TERMINALS=1")
+              if d.get("gl"):
+                  print("PICTURES_GL=1")
           ')"
           fi
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
           if [ -n "$START_SETTINGS" ]; then mkdir -p "$HOME/.local/share/nimbus" && printf '%s' "$START_SETTINGS" > "$HOME/.local/share/nimbus/desktop.json"; fi
+          # "Pick your browser" was answered already (a once-after-updating question; it covered a picture on Dec 12)
+          printf '{"asked": true}' > "$HOME/.config/nimbus/browser-choice.json"
           if [ -n "$START_DESK" ]; then printf '%s' "$START_DESK" > "$HOME/.config/nimbus/desk.json"; fi
           mkdir -p "$HOME/.local/share/applications"
           for a in $DEMO_APPS; do
@@ -141,6 +147,12 @@ jobs:
           fi
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
+          # Drawn with OpenGL through Mesa's llvmpipe (no graphics card needed), so shaders show in the pictures; the
+          # processor's way again by itself if Mantel doesn't come up that way.
+          if [ -n "$PICTURES_GL" ]; then
+            unset QT_QUICK_BACKEND
+            export QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 QSG_INFO=1
+          fi
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
           if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
             dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
@@ -166,6 +178,16 @@ jobs:
           export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
           wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
           sleep 20
+          if [ -n "$PICTURES_GL" ] && ! pgrep -x quickshell >/dev/null && ! pgrep -f "qs .*shell.qml" >/dev/null; then
+            echo "::warning title=Pictures::Mantel didn't come up with OpenGL (llvmpipe); taking the pictures the processor's way"
+            pkill -x labwc || true; sleep 2
+            export QT_QUICK_BACKEND=software; unset QSG_RHI_BACKEND
+            labwc -C "$LABWC_DIR" >>shots/labwc.log 2>&1 &
+            for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
+            sleep 20
+          fi
           # a couple of windows to switch between
           [ -n "$NO_TERMINALS" ] || { foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 & }
           sleep 5
