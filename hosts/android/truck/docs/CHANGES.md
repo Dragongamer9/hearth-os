@@ -2,6 +2,18 @@
 
 ## 1.18.2
 
+Six more layouts, six more bars and Settings › Look (test builds; the owner, Dec 12: "that's fine, add them all"):
+Tow & haul (the rig from above with every tire, transmission temperature huge, towing range at your towing mpg), Calm
+(plain sentences on warm paper), Co-pilot (the driver's half and the passenger's half, with Find on the way that
+sends a search to Google Maps), Tiles (widgets and app icons you move, resize, take off and add, on three pages),
+Glass (the 3D truck as the hero) and Trail (compass, altitude and grade from the stereo's GPS). The bars: Hard keys
+(with a volume knob you turn), Tab bar, Split corners, Icon dock, Glass (what's playing inside) and HVAC strip; each
+works over other apps too. Settings › Look shows all 16 layouts and 12 bars as real pictures (NEW on the six), eight
+accents and your own color, Dark / Light / Day & night, and the text size (A, A+, A++). Stock stereo sits right before
+Maps on every new layout and bar. Only real readings: transmission temperature and oil pressure say "needs the OBD
+adapter" when it isn't linked, the trailer's tires and lights say "No trailer sensors", and the trailer brake gain
+says why it can't be set here.
+
 The new look (test builds): Settings › Style and Quick settings pick the main screen's layout, the bar along the
 bottom and the colors, each on its own, with live pictures; your own colors from a color wheel, swatches or a hex code
 (the look you had stays as your colors). One bar for Home, Back, Apps, the truck's climate and the volume, and the

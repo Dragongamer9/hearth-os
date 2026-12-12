@@ -140,6 +140,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 dev.hearthos.truck.data.ColorChoice.Style -> "the layout's own colors"
                 is dev.hearthos.truck.data.ColorChoice.Preset -> "${dev.hearthos.truck.ui.lookFor(c.id).label} colors"
                 is dev.hearthos.truck.data.ColorChoice.Custom -> "your own colors"
+                is dev.hearthos.truck.data.ColorChoice.Accent -> (dev.hearthos.truck.data.ACCENTS.firstOrNull { it.second == c.argb }?.first ?: "your") + " accent"
             }) { Pill("Change", ember = true) { go(Page.Style) } }
             Row2("Hide the stereo's bars", spot = "hide-bars", about = "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
             // the stereo's own door pop-up (its own setting, put back as it was when this is off)

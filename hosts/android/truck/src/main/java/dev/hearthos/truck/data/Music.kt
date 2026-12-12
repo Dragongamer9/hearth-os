@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class NowPlaying(
     val pkg: String, val app: String, val title: String, val artist: String, val art: Bitmap?,
     val playing: Boolean, val positionMs: Long, val durationMs: Long, val at: Long, val speed: Float,
+    /** What's next (title, artist), as the player shares it; empty when it doesn't (Co-pilot's Up next says so). */
+    val queue: List<Pair<String, String>> = emptyList(),
 ) {
     /** Where it is now (it moves on by itself while playing). */
     fun position(now: Long = android.os.SystemClock.elapsedRealtime()): Long =
@@ -44,6 +46,7 @@ object Music {
         override fun onMetadataChanged(metadata: MediaMetadata?) = refresh()
         override fun onPlaybackStateChanged(state: PlaybackState?) = refresh()
         override fun onSessionDestroyed() = refresh()
+        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) = refresh()
     }
     private var appContext: Context? = null
 
@@ -97,8 +100,17 @@ object Music {
             art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
             playing = st?.state == PlaybackState.STATE_PLAYING, positionMs = st?.position ?: 0, durationMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0,
             at = st?.lastPositionUpdateTime ?: 0, speed = st?.playbackSpeed ?: 1f,
+            queue = upNext(c),
         )
     }
+
+    /** The next three in the player's queue (after the one playing), when it shares its queue. */
+    private fun upNext(c: MediaController): List<Pair<String, String>> = runCatching {
+        val q = c.queue ?: return emptyList()
+        val at = c.playbackState?.activeQueueItemId ?: -1L
+        val from = q.indexOfFirst { it.queueId == at }.let { if (it < 0) 0 else it + 1 }
+        q.drop(from).take(3).map { (it.description.title?.toString().orEmpty()) to (it.description.subtitle?.toString().orEmpty()) }.filter { it.first.isNotBlank() }
+    }.getOrDefault(emptyList())
 
     fun pick(pkg: String) { picked = pkg; refresh() }
 

@@ -78,8 +78,11 @@ class MainActivity : ComponentActivity() {
         // pick a layout, a bar and colors (&layout=cockpit &bar=pill &colors=preset:rail), and debug builds can be
         // given example readings (&demo=true) so a picture can be laid beside its mockup.
         val start = intent.getStringExtra("screen")?.let { s -> Page.entries.firstOrNull { it.name.equals(s, true) } }
-        val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false))
+        val o = Overrides(intent.getStringExtra("look"), intent.getStringExtra("layout"), intent.getStringExtra("bar"), intent.getStringExtra("colors"), intent.getBooleanExtra("nodim", false), intent.getStringExtra("background"))
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) dev.hearthos.truck.data.Demo.fill()
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false) && intent.getStringExtra("layout") == "towhaul") dev.hearthos.truck.data.Demo.towing()
+        // CI's pictures of a bar's panel (the Tab bar's climate, Split corners' open apps, the players, HVAC's mode)
+        if (BuildConfig.DEBUG) dev.hearthos.truck.ui.bar.demoPanel = intent.getStringExtra("panel")
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnMusic = intent.getStringExtra("card") == "music"
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
         // CI's pictures of the Fueling up button while fueling, and of the sheet after (never saved)
@@ -154,16 +157,19 @@ private fun demoFueling(app: TruckApp, what: String) {
 }
 
 /** CI's choices for a picture (never saved). */
-data class Overrides(val look: String?, val layout: String?, val bar: String?, val colors: String?, val noDim: Boolean = false)
+data class Overrides(val look: String?, val layout: String?, val bar: String?, val colors: String?, val noDim: Boolean = false, val background: String? = null)
 
 @Composable
 fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentActivity) {
     val settings by app.settings.value.collectAsState()
     val layout = dev.hearthos.truck.data.Layout.of(o.layout ?: settings.layout)
     val barStyle = dev.hearthos.truck.data.BarStyle.of(o.bar ?: settings.bar, layout)
+    // Settings › Look › Background: Day & night draws a light layout dark after sunset (where the truck is)
+    val placeNow by app.place.collectAsState()
+    val nightNow = dev.hearthos.truck.data.Sun.isNight(placeNow, dev.hearthos.truck.ui.boards.nowMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
     val look = when {
         o.look != null -> lookFor(o.look)
-        else -> dev.hearthos.truck.ui.styleLook(o.colors ?: settings.colors, layout)
+        else -> dev.hearthos.truck.ui.pageLook(o.colors ?: settings.colors, layout, dev.hearthos.truck.data.BgMode.of(o.background ?: settings.background), nightNow && !o.noDim)
     }
     var page by remember { mutableStateOf(start ?: if (settings.setupDone) Page.Main else Page.FirstStart) }
     val readings by TruckData.readings.collectAsState()
@@ -213,10 +219,15 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
             val on = !settings.syncTemps
             if (app.settings.change { copy(syncTemps = on) } && on) dev.hearthos.truck.data.ClimateDriver.sync(context) { o -> main.post { note = dev.hearthos.truck.ui.bar.Note(o.words) } }
         },
+        maps = { dev.hearthos.truck.ui.boards.openMapsApp(app, context) },
+        music = { dev.hearthos.truck.ui.boards.openPlayerApp(context) },
+        stock = { dev.hearthos.truck.ui.bar.openStockNow(app) },
+        outsideF = readings.outsideF,
+        here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; else -> "" },
     )
     CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
-            dev.hearthos.truck.ui.DesignUnits {
+            dev.hearthos.truck.ui.DesignUnits(dev.hearthos.truck.data.TextSize.of(settings.textSize).scale) {
                 val body: @Composable () -> Unit = {
                     if (page.ownTop) NewPage(app, page, go, ctl)
                     else OldPage(app, page, go, back, settings, readings)

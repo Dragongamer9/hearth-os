@@ -111,10 +111,14 @@ object OverlayBar {
                     air = { m -> if (why != null) say(app, why) else ClimateDriver.setAir(app, m) { out -> if (!out.ok) say(app, out.words) } },
                     sync = st.syncTemps,
                     toggleSync = { val on = !st.syncTemps; if (app.settings.change { copy(syncTemps = on) } && on) ClimateDriver.sync(app) },
+                    maps = { dev.hearthos.truck.ui.boards.openMapsApp(app, app) },
+                    music = { dev.hearthos.truck.ui.boards.openPlayerApp(app) },
+                    stock = { openStockNow(app) },
+                    outsideF = r.outsideF,
                 )
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides styleLook(st.colors, layout), LocalStyle provides StyleNow(layout, bar), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))), LocalStyle provides StyleNow(layout, bar), LocalOverlay provides true,
                 ) {
                     Box(if (bar == BarStyle.Side) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()) { BarOnly(bar, ctl) }
                 }

@@ -89,6 +89,19 @@ val STYLE_LOOKS: List<Look> by lazy {
             a("#2de2ff", .14f), a("#2de2ff", .35f), c("#07010f"), c("#07010f"), c("#07010f"), a("#ff2ea6", .08f), a("#07010f", .75f), c("#2de2ff"), mono = true), radius = 0),
         future("rugged", "Rugged", "#f1e8d0", "#a8a08a", Fx(c("#ff7b00"), c("#ff7b00"), c("#ff7b00"), c("#d42a1e"), c("#1fbf4c"), c("#ff7b00"),
             c("#3b3e43"), c("#55585d"), c("#3b3e43"), c("#2b2d30"), c("#232528"), a("#000000", 0f), c("#1d1f22"), c("#55585d")), radius = 16),
+        // the six more (docs/mockups/hearth-truck-more-layouts): Tow & haul, Calm, Co-pilot, Tiles, Glass, Trail
+        future("towhaul", "Tow & haul", "#ece8df", "#9a968c", Fx(c("#ffb000"), c("#ffb000"), c("#ffb000"), c("#ff5a36"), c("#8bd450"), c("#ff5a36"),
+            c("#34363b"), c("#45484e"), c("#16171a"), c("#16171a"), c("#16171a"), a("#000000", 0f), c("#202226"), c("#2e3035")), radius = 14),
+        future("calm", "Calm", "#2a2824", "#8b8478", Fx(c("#3d7a5f"), c("#3d7a5f"), c("#3d7a5f"), c("#c0392b"), c("#3d7a5f"), c("#c0392b"),
+            a("#2a2824", .10f), a("#2a2824", .30f), c("#f4f1ea"), c("#f4f1ea"), c("#f4f1ea"), a("#000000", 0f), c("#ebe6db"), c("#d9d3c6"), light = true), radius = 36),
+        future("copilot", "Co-pilot", "#eef1f7", "#93a0b8", Fx(c("#7fb2ff"), c("#ff8a3d"), c("#e3a3ff"), c("#ff5d7a"), c("#5cd68a"), c("#ffb000"),
+            a("#ffffff", .10f), a("#ffffff", .30f), c("#0f1828"), c("#0d1522"), c("#0b111d"), a("#000000", 0f), a("#ffffff", .06f), a("#ffffff", .09f)), radius = 22),
+        future("tiles", "Tiles", "#1d1d2b", "#6b6b80", Fx(c("#0a84ff"), c("#0a84ff"), c("#ff9f0a"), c("#ff375f"), c("#34c759"), c("#ff9500"),
+            a("#1d1d2b", .12f), a("#1d1d2b", .30f), c("#7ec8f8"), c("#8f8cf2"), c("#d78bd8"), a("#000000", 0f), a("#ffffff", .62f), a("#ffffff", .45f), light = true), radius = 52),
+        future("frost", "Glass", "#ffffff", "#aab4c8", Fx(c("#7fd8ff"), c("#7fd8ff"), c("#ff8a3d"), c("#ff3d7f"), c("#5cf2b0"), c("#ffb000"),
+            a("#ffffff", .20f), a("#ffffff", .35f), c("#0e2238"), c("#141a34"), c("#1a1030"), a("#c2547a", .30f), a("#ffffff", .12f), a("#ffffff", .28f)), radius = 36),
+        future("trail", "Trail", "#e8e4d0", "#a6a68a", Fx(c("#ff7a1a"), c("#ff7a1a"), c("#ff7a1a"), c("#ff4d3d"), c("#8bd450"), c("#ffb000"),
+            a("#e8e4d0", .12f), a("#e8e4d0", .35f), c("#1e2419"), c("#1e2419"), c("#1e2419"), a("#000000", 0f), a("#12160f", .88f), c("#3a4630")), radius = 10),
     )
 }
 

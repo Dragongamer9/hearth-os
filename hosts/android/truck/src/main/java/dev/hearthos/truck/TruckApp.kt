@@ -284,6 +284,9 @@ class TruckApp : Application() {
             val speedFrom = TruckData.readings.value.from["speed"]
             if (mph != null) TruckData.put(Source.Gps, { copy(gpsMph = mph) }, listOf("gpsspeed"))
             if (mph != null && (speedFrom == null || speedFrom == Source.Gps || speedFrom == Source.None)) TruckData.put(Source.Gps, { copy(speedMph = mph) }, listOf("speed"))
+            // the Trail layout's compass, altitude and grade (from the stereo's own GPS; nothing made up when it has none)
+            val sats = runCatching { loc.extras?.takeIf { it.containsKey("satellites") }?.getInt("satellites") }.getOrNull()
+            dev.hearthos.truck.data.Gps.take(p, if (loc.hasAltitude()) loc.altitude else null, if (loc.hasBearing()) loc.bearing.toDouble() else null, mph, sats, System.currentTimeMillis())
         }
         gpsOn.value = runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, listener, Looper.getMainLooper()) }.isSuccess
         if (gpsOn.value) gpsListener = listener

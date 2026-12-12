@@ -83,8 +83,10 @@ class StyleTest {
         assertEquals(BarStyle.Pill, BarStyle.of("auto", Layout.Outrun))
         assertEquals(BarStyle.Slim, BarStyle.of("auto", Layout.Rugged))
         assertEquals(BarStyle.Pill, BarStyle.of("pill", Layout.Drive))
-        assertEquals(10, Layout.entries.size)
-        assertEquals(6, BarStyle.entries.size)
+        assertEquals(16, Layout.entries.size)
+        assertEquals(12, BarStyle.entries.size)
+        assertEquals(BarStyle.Keys, BarStyle.of("auto", Layout.TowHaul))
+        assertEquals(BarStyle.Hvac, BarStyle.of("auto", Layout.Trail))
         assertEquals(Layout.entries.size, Layout.entries.map { it.id }.toSet().size)
     }
 
