@@ -198,7 +198,7 @@ object StockBars {
     /** His tap off: the setting back to what it was; the bars come back after a restart. Off the main thread. */
     @Synchronized
     fun onAtRestart(dir: File): String {
-        root()?.let { return "Couldn't: $it. By hand: $BY_HAND" }
+        root()?.let { return "Couldn't put them back: $it. Start Shizuku, then tap Put them back again." }
         val back = putBack(bootWas(dir))
         sh("setprop $PROP $back", 10)
         stopWatchdog()
@@ -249,7 +249,7 @@ object StockBars {
         return "Something turned the stereo's bar setting back on; Hearth Truck turned it off again. If the stereo's bars are showing, restart the stereo once more."
     }
 
-    const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck's bar is gone for 20 s. By hand: $BY_HAND, then restart the stereo."
+    const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck is gone for 20 s, and Put them back brings them back at the next restart."
     const val ON_WORDS = "The stereo's bars are switched back on: restart the stereo to see them again."
 
     /** Brings the stock bars back (property as it was, SystemUI restarted). Off the main thread. */

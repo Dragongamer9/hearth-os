@@ -30,7 +30,7 @@ Everything here still needs testing on the stereo.
 - [x] Opened from Apps in the bar — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "ChipButton(\"Theater\", prime = true) { go(Page.Theater) }"
 - [x] Opened from Quick settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/QuickPage.kt: "QuickTile(\"theater\", \"Theater\""
 - [x] Theater tile on the Tiles layout and card on the Cards layout — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/NewLayouts.kt: "\"theater\" -> App(\"theater\""
-- [ ] Theater tile on the default Drive main screen (its eight approved tiles have no room; the owner to pick where)
+- [x] Theater tile on the default Drive main screen, in Laptop & Xbox's place (the owner, Dec 12: "replace laptop and xbox with theater") — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "TileItem(\"theater\", \"Theater\", \"Theater\", theaterLine("
 
 ## Board 2 · A title's page
 - [x] Back to Theater — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/theater/TheaterTitle.kt: "StripPill(onClick = { go(Page.Theater) })"

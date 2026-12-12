@@ -169,7 +169,7 @@ class TruckApp : Application() {
         // the picked bar or its side changed: our bar over other apps is laid out again, and with "Apps stop above our bar"
         // the cutout moves with it (the owner, Dec 12: "have the cutout move as well")
         scope.launch {
-            settings.value.map { Triple(it.bar + "/" + it.layout, it.sideBarLeft, it.appsUnderBar) }.distinctUntilChanged().drop(1).collect { (_, _, mode) ->
+            settings.value.map { Triple(it.bar + "/" + it.layout + "/" + it.bottomSpacePx + "/" + it.sideSpacePx, it.sideBarLeft, it.appsUnderBar) }.distinctUntilChanged().drop(1).collect { (_, _, mode) ->
                 if (!MainActivity.inFront && dev.hearthos.truck.ui.bar.OverlayBar.showing) { dev.hearthos.truck.ui.bar.OverlayBar.hide(this@TruckApp); dev.hearthos.truck.ui.bar.OverlayBar.show(this@TruckApp) }
                 if (mode == "above") launch(Dispatchers.IO) {
                     kotlinx.coroutines.delay(1500)
@@ -312,7 +312,7 @@ class TruckApp : Application() {
     fun applyBarCutout(): String? {
         val s = settings.value.value
         val style = dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout))
-        val area = dev.hearthos.truck.data.BarCutout.area(style, s.sideBarLeft, dev.hearthos.truck.ui.bar.OverlayBar.sizePx)
+        val area = dev.hearthos.truck.data.BarCutout.area(style, s.sideBarLeft, dev.hearthos.truck.ui.bar.OverlayBar.sizePx, s.bottomSpacePx, s.sideSpacePx)
         val d = (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
             ?: return "the screen couldn't be read"
         val m = d.mode

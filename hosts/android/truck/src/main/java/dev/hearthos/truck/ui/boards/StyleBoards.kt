@@ -618,7 +618,7 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
         // the rubber buttons
         val tiles = b.tiles
         val rug = listOf(Triple("stream", "PLAY PC", tiles[0].go), Triple("codes", "CODES", tiles[1].go), Triple("truck", "TRUCK", tiles[2].go), Triple("pump", "TRIP", tiles[3].go),
-            Triple("trailer", "TOWING", tiles[4].go), Triple("laptop", "LAPTOP", tiles[5].go), Triple("claude", "CLAUDE", tiles[6].go), Triple("music", "MUSIC", { openPlayer(app) }))
+            Triple("trailer", "TOWING", tiles[4].go), Triple("theater", "THEATER", tiles[5].go), Triple("claude", "CLAUDE", tiles[6].go), Triple("music", "MUSIC", { openPlayer(app) }))
         rug.forEachIndexed { i, (icon, name, act) ->
             Box(Modifier.offset((24 + (i % 4) * 300).dp, (1316 + (i / 4) * 144).dp)) {
                 dev.hearthos.truck.ui.bar.RugKey(250, 120, click = act) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) { Icon(icon, orange, 44.dp); Text(name, color = CREAM, fontSize = 26.sp, fontWeight = bold, letterSpacing = 1.sp) } }

@@ -24,6 +24,30 @@ object BarCutout {
      */
     fun naturalEdge(seen: Edge, rotation: Int): Edge = Edge.entries[(seen.ordinal + Math.floorMod(rotation, 4)) % 4]
 
+    /** The cutout's insets Android reports (left, top, right, bottom), from `dumpsys window displays`, or null. */
+    fun insets(dump: String): List<Int>? = Regex("mDisplayCutout=DisplayCutout\\{insets=Rect\\((-?\\d+), (-?\\d+) - (-?\\d+), (-?\\d+)\\)")
+        .find(dump)?.groupValues?.drop(1)?.map { it.toInt() }
+
+    /** The safety net's limit: other apps keep at least this share of the screen's width and height. */
+    const val MIN_SHARE = 0.7
+
+    /** Before applying: why this thickness can't be used on a screen `seenW` x `seenH` (null when it's fine). */
+    fun tooBig(area: Area, seenW: Int, seenH: Int): String? {
+        val across = if (area.edge == Edge.Left || area.edge == Edge.Right) seenW else seenH
+        return if (across - area.thickness < across * MIN_SHARE) "${area.thickness} px would leave other apps less than 70 % of the screen; pick less space." else null
+    }
+
+    /**
+     * After applying: whether Android's insets are exactly the strip asked for (only that edge, that deep, within 2
+     * px). Null when right, else what went wrong (then it's taken off again).
+     */
+    fun checkInsets(area: Area, ins: List<Int>?): String? {
+        if (ins == null) return "Android didn't say where it put the space."
+        val want = when (area.edge) { Edge.Left -> listOf(area.thickness, 0, 0, 0); Edge.Top -> listOf(0, area.thickness, 0, 0); Edge.Right -> listOf(0, 0, area.thickness, 0); Edge.Bottom -> listOf(0, 0, 0, area.thickness) }
+        return if (ins.zip(want).all { (a, b) -> kotlin.math.abs(a - b) <= 2 }) null
+        else "Android put the space somewhere else (left ${ins[0]}, top ${ins[1]}, right ${ins[2]}, bottom ${ins[3]} px instead of ${area.thickness} px on the ${area.edge.name.lowercase()}), so it was taken off again."
+    }
+
     /** Where our bar sits and how thick it is (pixels), from the picked bar and its real size on screen. */
     data class Area(val edge: Edge, val thickness: Int)
 
@@ -32,9 +56,12 @@ object BarCutout {
      * Corners, Dock, Glass: from the bottom up to the top of what they cover), an edge strip at its width for the Side
      * bar. `measured` is our bar window's real size (width, height) when it's up; else the bar's design size.
      */
-    fun area(style: BarStyle, sideLeft: Boolean, measured: Pair<Int, Int>? = null): Area =
-        if (style == BarStyle.Side) Area(if (sideLeft) Edge.Left else Edge.Right, measured?.first?.takeIf { it > 0 } ?: SIDE_WIDTH)
-        else Area(Edge.Bottom, measured?.second?.takeIf { it > 0 } ?: designHeight(style))
+    fun area(style: BarStyle, sideLeft: Boolean, measured: Pair<Int, Int>? = null, bottomSpace: Int = -1, sideSpace: Int = -1): Area =
+        if (style == BarStyle.Side) Area(if (sideLeft) Edge.Left else Edge.Right, sideSpace.takeIf { it >= 0 } ?: measured?.first?.takeIf { it > 0 } ?: SIDE_WIDTH)
+        else Area(Edge.Bottom, bottomSpace.takeIf { it >= 0 } ?: measured?.second?.takeIf { it > 0 } ?: designHeight(style))
+
+    /** The bar's own size on that edge (what Bottom space / Side space start from), and the sliders' top (2x). */
+    fun barSize(style: BarStyle, measured: Pair<Int, Int>?): Int = area(style, false, measured).thickness
 
     /** The Side bar's width (140 units) in pixels at 1200 across. */
     const val SIDE_WIDTH = 140
@@ -61,8 +88,10 @@ object BarCutout {
         return when (natural) {
             Edge.Top -> "M -1,0 L 1,0 L 1,$t L -1,$t Z"
             Edge.Bottom -> "@bottom M -1,0 L 1,0 L 1,-$t L -1,-$t Z"
-            Edge.Left -> "M -$hw,${hh - 1} L ${-hw + t},${hh - 1} L ${-hw + t},${hh + 1} L -$hw,${hh + 1} Z"
-            Edge.Right -> "M ${hw - t},${hh - 1} L $hw,${hh - 1} L $hw,${hh + 1} L ${hw - t},${hh + 1} Z"
+            // a side needs Android's bind marker, or it's taken as a top cutout as deep as the path goes down (the
+            // 11:35 try: a 601-pixel strip; bridge jobs cutout-try2/3 read each shape back on the stereo)
+            Edge.Left -> "@bind_left_cutout M -$hw,${hh - 1} L ${-hw + t},${hh - 1} L ${-hw + t},${hh + 1} L -$hw,${hh + 1} Z"
+            Edge.Right -> "@bind_right_cutout M ${hw - t},${hh - 1} L $hw,${hh - 1} L $hw,${hh + 1} L ${hw - t},${hh + 1} Z"
         }
     }
 
@@ -88,10 +117,19 @@ object BarCutout {
      */
     fun apply(area: Area, rotation: Int, w: Int, h: Int): String? {
         if (!StereoKeys.shizuku()) return "needs Shizuku running"
+        // the screen as he sees it: the panel's size, turned
+        val (seenW, seenH) = if (rotation % 2 == 1) h to w else w to h
+        tooBig(area, seenW, seenH)?.let { return it }
+        if (area.thickness == 0) return remove()
         val s = spec(naturalEdge(area.edge, rotation), area.thickness, w, h)
         val out = sh(applyCommand(s), 20)
-        TruckLog.log("bar cutout: ${area.edge} ${area.thickness}px (rotation $rotation, panel ${w}x$h): $s → ${out.lines().drop(1).joinToString(" ").take(200)}")
-        return if (state() == true) null else "Android didn't turn it on (${out.lines().drop(1).joinToString(" ").take(120).ifBlank { "no answer" }})."
+        Thread.sleep(1500)
+        val ins = insets(sh("dumpsys window displays | grep -m1 mDisplayCutout=", 15))
+        TruckLog.log("bar cutout: ${area.edge} ${area.thickness}px (rotation $rotation, panel ${w}x$h): $s → insets $ins ${out.lines().drop(1).joinToString(" ").take(160)}")
+        if (state() != true) return "Android didn't turn it on (${out.lines().drop(1).joinToString(" ").take(120).ifBlank { "no answer" }})."
+        // the safety net: anything but the asked-for strip is taken off at once
+        checkInsets(area, ins)?.let { why -> remove(); return why }
+        return null
     }
 
     /** His tap off (or Full screen picked): the cutout goes. Null when it's off, else why not. */

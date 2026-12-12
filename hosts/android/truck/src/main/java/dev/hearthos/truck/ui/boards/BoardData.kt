@@ -52,6 +52,7 @@ fun n(v: Double?): String = v?.roundToInt()?.let { "%,d".format(it) } ?: "--"
 @Composable
 fun rememberBoard(app: TruckApp, go: (Page) -> Unit): Board {
     val ctx = LocalContext.current
+    val theater by app.theater.data.collectAsState()
     val r by TruckData.readings.collectAsState()
     val s by app.settings.value.collectAsState()
     val codes by app.codes.collectAsState()
@@ -89,7 +90,8 @@ fun rememberBoard(app: TruckApp, go: (Page) -> Unit): Board {
         TileItem("truck", "Your truck", "Your truck", "Doors, tires, lights", false) { go(Page.Truck) },
         TileItem("pump", "Trip & fuel", "Trip & fuel", mpg?.let { "%.1f mpg".format(it) } ?: "-- mpg", false) { go(Page.Trip) },
         TileItem("trailer", "Towing", "Towing", trailer.ifEmpty { "No trailer" }, false) { go(Page.Towing) },
-        TileItem("laptop", "Laptop & Xbox", "Laptop & Xbox", "Elgato", false) { go(Page.Laptop) },
+        // Theater in Laptop & Xbox's place (the owner, Dec 12: "replace laptop and xbox with theater"); Laptop & Xbox stays in Apps
+        TileItem("theater", "Theater", "Theater", theaterLine(theater.continueList().firstOrNull()?.item?.title), theater.continueList().isNotEmpty()) { go(Page.Theater) },
         TileItem("claude", "Talk to Claude", "Claude", if (s.bridge) "Bridge on" else "Bridge off", false) { go(Page.Claude) },
         TileItem("gear", "Quick settings", "Quick settings", "Look, bars, night…", false) { go(Page.Quick) },
     )
@@ -114,3 +116,6 @@ fun NextTurn.parts(): Pair<String, String> {
     return (dist ?: "") to road
 }
 
+
+/** The Theater tile's second line: Continue with the last show, or "Shows & sites". */
+fun theaterLine(lastTitle: String?): String = lastTitle?.takeIf { it.isNotBlank() }?.let { "Continue: $it" } ?: "Shows & sites"

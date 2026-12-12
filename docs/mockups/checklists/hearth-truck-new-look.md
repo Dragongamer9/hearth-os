@@ -79,7 +79,7 @@ MODE back are no longer buttons (used inside the toggles only).
 - [x] The truck from above with tire pressures at the corners (lit by pressure), doors lit when open — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun TruckAbove(r: Readings"
 - [x] Coolant, Transmission, Oil pressure, Battery, Fuel with miles left and its bar — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "Lab(\"Fuel · \" + (b.rangeMi?.let { \"%,d mi left\".format(it) } ?: \"-- mi left\"))"
 - [x] The warnings strip: All clear, No codes, Doors shut, Tires OK, Oil life, Lights on — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "fun WarnStrip(b: Board"
-- [x] Eight one-tap tiles: Play a PC, Trouble codes, Your truck, Trip & fuel, Towing, Laptop & Xbox, Talk to Claude, Quick settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "TileItem(\"gear\", \"Quick settings\", \"Quick settings\", \"Look, bars, night…\", false)"
+- [x] Eight one-tap tiles: Play a PC, Trouble codes, Your truck, Trip & fuel, Towing, Laptop & Xbox (Theater in its place since Dec 12, the owner's word; Laptop & Xbox in Apps), Talk to Claude, Quick settings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "TileItem(\"gear\", \"Quick settings\", \"Quick settings\", \"Look, bars, night…\", false)"
 - [x] Play a PC is one tap: the PC that's on plays straight away — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "if (on.size == 1) HearthLink.play("
 - [x] Three quick switches: Stereo's bars hidden, Darker at night, Say warnings — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/BoardData.kt: "Triple(\"speak\", \"Say warnings\""
 

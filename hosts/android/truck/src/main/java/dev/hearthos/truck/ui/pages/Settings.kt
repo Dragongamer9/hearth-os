@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -212,6 +213,16 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                     }
                 }
             }
+            // how much room other apps leave for our bar (the owner, Dec 12: "a setting that lets you adjust the amount on the
+            // bottom and the side"); live (the space moves when you let go) and remembered
+            if (s.appsUnderBar == "above") {
+                val st = dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout))
+                val measured = dev.hearthos.truck.ui.bar.OverlayBar.sizePx
+                val bottomBar = if (st == dev.hearthos.truck.data.BarStyle.Side) dev.hearthos.truck.data.BarCutout.designHeight(dev.hearthos.truck.data.BarStyle.One) else dev.hearthos.truck.data.BarCutout.area(st, false, measured).thickness
+                val sideBar = if (st == dev.hearthos.truck.data.BarStyle.Side) dev.hearthos.truck.data.BarCutout.area(st, false, measured).thickness else dev.hearthos.truck.data.BarCutout.SIDE_WIDTH
+                SpaceSlider("Bottom space", s.bottomSpacePx, bottomBar, st != dev.hearthos.truck.data.BarStyle.Side, "bottom") { v -> set { copy(bottomSpacePx = v) } }
+                SpaceSlider("Side space", s.sideSpacePx, sideBar, st == dev.hearthos.truck.data.BarStyle.Side, "side") { v -> set { copy(sideSpacePx = v) } }
+            }
             if (dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout)) == dev.hearthos.truck.data.BarStyle.Side)
                 Row2("Side bar on the", sideEdgeWords(s.appsUnderBar == "above")) {
                     Pill("Left", ember = s.sideBarLeft) { set { copy(sideBarLeft = true) } }
@@ -235,7 +246,15 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
             // this stereo reads its bar setting only at power-on: off from the next restart (he restarts it himself)
-            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", spot = "stock-bars-restart", about = if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once. By hand: ${dev.hearthos.truck.data.StockBars.BY_HAND}, then restart.") {
+            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", spot = "stock-bars-restart", about = if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once.") {
+                // no step needs a terminal (red flag 20): the stereo's bars back with one tap
+                if (s.stockBarsOffAtRestart) Pill("Put them back") {
+                    app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        val words = dev.hearthos.truck.data.StockBars.onAtRestart(app.filesDir)
+                        if (words == dev.hearthos.truck.data.StockBars.ON_WORDS) app.settings.change { copy(stockBarsOffAtRestart = false) }
+                        app.stockBars.value = words
+                    }
+                }
                 Toggle(s.stockBarsOffAtRestart) { v ->
                     if (!canHide && v) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
                     else {
@@ -449,4 +468,20 @@ fun appsUnderBarWords(mode: String, cutoutOn: Boolean?, shizuku: Boolean): Strin
     }
     "full" -> "Full screen: other apps use the whole screen while they're full screen, and Hide on our bar folds it away. A swipe up from the bottom edge brings it back for a few seconds, so Home and Back are always there."
     else -> "Apps draw under our bar now. Above our bar keeps them at its edge" + (if (shizuku) "" else " (needs Shizuku running)") + "; Full screen lets them use the whole screen and our bar hides."
+}
+
+/** What a space slider says: the pixels, and how that compares to the bar's own size. */
+fun spaceWords(px: Int, bar: Int, used: Boolean, edge: String): String =
+    (if (px == bar) "$px px: our bar's own size" else if (px == 0) "0 px: apps go right to the $edge edge" else "$px px (our bar is $bar px)") +
+        if (used) "" else " · used when the bar is on the $edge"
+
+/** Bottom space / Side space: 0 to twice the bar, the bar's own size to start with; saved when you let go. */
+@Composable
+fun SpaceSlider(name: String, saved: Int, bar: Int, used: Boolean, edge: String, save: (Int) -> Unit) {
+    val now = if (saved >= 0) saved else bar
+    var v by remember(now) { mutableStateOf(now.toFloat()) }
+    Row2(name, spaceWords(v.toInt(), bar, used, edge)) {
+        androidx.compose.material3.Slider(value = v, onValueChange = { v = it }, valueRange = 0f..(bar * 2f).coerceAtLeast(1f), onValueChangeFinished = { save(v.toInt()) }, modifier = Modifier.width(260.dp))
+        Pill("Bar's size", enabled = saved >= 0 && saved != bar) { v = bar.toFloat(); save(-1) }
+    }
 }
