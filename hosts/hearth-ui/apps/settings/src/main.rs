@@ -35,7 +35,7 @@ mod secs;
 mod shared;
 mod widgets;
 
-use cats::{a11y, ai, accounts, apps, bt, cooler, couch, g15, gaming, helper, hnet, home, hs, kde, link, net, pers, privacy, sections, system, updates};
+use cats::{a11y, ai, accounts, apps, bt, cooler, couch, g15, gaming, helper, hnet, home, hs, kde, link, net, pers, privacy, sections, system, trivet, updates};
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
 use iced::keyboard::{key::Named, Event as KEvent, Key, Modifiers};
@@ -58,6 +58,7 @@ macro_rules! each_cat {
             (g15, G15, g15),
             (cooler, Cooler, cooler),
             (helper, Helper, helper),
+            (trivet, Trivet, trivet),
             (hnet, Hnet, hnet),
             (link, Link, link),
             (pers, Pers, pers),

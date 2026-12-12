@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "spots",
+  "description": "The three chats (each AI's own site): only spot_report, from Trivet's own script in that page. Trivet checks the page's address and which spot it came from before using it.",
+  "webviews": ["spot-claude", "spot-chatgpt", "spot-grok"],
+  "remote": { "urls": ["https://claude.ai", "https://claude.ai/*", "https://chatgpt.com", "https://chatgpt.com/*", "https://grok.com", "https://grok.com/*"] },
+  "permissions": ["allow-spot-report"]
+}

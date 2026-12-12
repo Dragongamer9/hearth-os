@@ -1,0 +1,43 @@
+# Trivet (docs/TRIVET.md): Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
+# (claude.ai, chatgpt.com, grok.com) inside one window. A Hearth Store app (red flag 15: never built in): it updates
+# from the Store, main and test (quick-update.yml, hearth-trivet). Tauri 2 (WebKitGTK) with several webviews in one
+# window ("unstable": Window::add_child): Trivet's own page (ui/) and the three chats, each with its own web profile.
+# What doesn't need a window (its settings, the jobs, the hand-off words, the git branch, the house rules) is a library,
+# tested without one. No version line of its own: the build sets the Hearth OS one (cargo-part-build.sh).
+[package]
+name = "hearth-trivet"
+version = "0.1.0"
+edition = "2021"
+description = "Trivet: Claude, ChatGPT and Grok working together in their own web chats, on your own accounts"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "trivet"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hearth-trivet"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+# Window::start_resize_dragging takes tauri_runtime's ResizeDirection (the window has no frame of its own: its edges are the page's).
+tauri-runtime = "2"
+# Choosing the folder a job's code is saved in: the desktop portal (Hearth Files), as Hearth Games does.
+tauri-plugin-dialog = { version = "2.5", default-features = false, features = ["xdg-portal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -20,6 +20,8 @@
     { "id": "hearth-documents", "name": "Documents" },
     { "id": "hearth-contacts", "name": "Contacts" },
     { "id": "hearth-maps", "name": "Maps" },
+    { "id": "hearth-trivet", "name": "Trivet (its page reads the controller; the chats pass Trivet's buttons on)" },
+    { "id": "io.github.dragongamer9.hearth.trivet", "name": "Trivet (by its app identifier)" },
     { "id": "hearth-calculator", "name": "Calculator" },
     { "id": "hearth-disks", "name": "Disks" },
     { "id": "hearth-nearby", "name": "Nearby" },

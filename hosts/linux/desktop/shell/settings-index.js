@@ -5440,6 +5440,98 @@ var ENTRIES = [
 "i": "trash"
 },
 {
+"t": "Looking for Trivet…",
+"p": "trivet",
+"i": "chat"
+},
+{
+"t": "Trivet isn't on this PC",
+"p": "trivet",
+"d": "Claude, ChatGPT and Grok working together in their own chats, on your own accounts. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Accounts",
+"p": "trivet",
+"i": "user"
+},
+{
+"t": "Hand off by itself",
+"p": "trivet",
+"d": "When one AI finishes, the next gets its part without asking you",
+"i": "chat"
+},
+{
+"t": "Ask me before hand-offs to",
+"p": "trivet",
+"d": "Pauses first and shows you the message",
+"i": "bell"
+},
+{
+"t": "Most hand-offs per job",
+"p": "trivet",
+"d": "Then it stops and asks you",
+"i": "list"
+},
+{
+"t": "When I type in a chat",
+"p": "trivet",
+"d": "Trivet waits for that spot until I give it back",
+"i": "kbd"
+},
+{
+"t": "Layout",
+"p": "trivet",
+"d": "How the three chats sit",
+"i": "grid"
+},
+{
+"t": "Spot sizes",
+"p": "trivet",
+"d": "Remembered as you drag the dividers",
+"i": "grid"
+},
+{
+"t": "Popped-out spots",
+"p": "trivet",
+"d": "Open as their own window, on the screen you left them",
+"i": "display"
+},
+{
+"t": "Each job gets a new chat",
+"p": "trivet",
+"d": "Starts a fresh conversation in each AI so old jobs don't mix in",
+"i": "plus"
+},
+{
+"t": "Clear sign-ins and chats on this PC",
+"p": "trivet",
+"d": "Signs all three out of Trivet. Your chats stay on each AI's site",
+"i": "trash"
+},
+{
+"t": "Read CLAUDE.md again",
+"p": "trivet",
+"i": "doc"
+},
+{
+"t": "Trivet stops that hand-off and tells you plainly",
+"p": "trivet",
+"d": "If Trivet can't find a chat's message box or read its answer, it keeps the job paused. Nothing typed is lost.",
+"i": "info"
+},
+{
+"t": "Check all three now",
+"p": "trivet",
+"d": "Opens Trivet and looks for each site's message box",
+"i": "sync"
+},
+{
+"t": "Couldn't do that",
+"p": "trivet",
+"i": "info"
+},
+{
 "t": "Shut down when it's done",
 "p": "updates",
 "d": "Downloads the update, then turns the PC off; it starts on the new version next time",

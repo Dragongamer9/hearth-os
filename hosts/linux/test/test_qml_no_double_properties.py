@@ -56,6 +56,19 @@ def check(path):
     return probs
 
 
+class FilesHomePage(unittest.TestCase):
+    def test_home_page_quick_access_and_watch(self):
+        fm = (SHELL / 'FileManager.qml').read_text()
+        self.assertIn('readonly property bool atHome: path === homePage', fm)
+        # Quick access from the helper's list (the left menu files those folders under another heading)
+        self.assertIn('readonly property var quickAccess: sortPlaces(rawPlaces).filter(', fm)
+        # only real folders are watched; a late "gone" from a finished watch is ignored
+        self.assertIn('(String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""', fm)
+        ev = fm[fm.index('function folderEvent(word)'):]
+        self.assertLess(ev.index('if (watchPath === "") return;'), ev.index('if (word === "gone")'))
+        self.assertIn('implicitWidth: Math.min(1180, (screen ? screen.width : 1920) - 60)', fm)
+
+
 class NoDoubleProperties(unittest.TestCase):
     def test_no_property_named_like_a_change_handler(self):
         # A property "onHome" next to a property "home" is read by Qt as the handler of home's change, so it never
