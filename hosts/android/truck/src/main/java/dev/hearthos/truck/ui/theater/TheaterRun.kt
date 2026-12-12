@@ -68,9 +68,13 @@ object TheaterReads {
     fun hold(app: TruckApp, on: Boolean) {
         if (held == on) return
         held = on
-        if (on) { reader?.stop(); if (queue.isNotEmpty()) TruckLog.log("theater: reading ${queue.first()} waits while a page is watched") }
-        else if (queue.isNotEmpty()) next(app)
+        if (on) { reader?.stop(); running.clear(); if (queue.isNotEmpty()) TruckLog.log("theater: reading ${queue.first()} waits while a page is watched") }
+        // a moment later, so going straight from one page to another never starts a reading in between
+        else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!held && queue.isNotEmpty() && queue.first() !in running) next(app) }, 1_000)
     }
+
+    /** The site being read now (so a resume never starts the same reading twice). */
+    private val running = HashSet<String>()
 
     /** The catalogs older than six hours, read in the background when Theater opens (as on the PC). */
     fun refreshStale(app: TruckApp) {
@@ -83,7 +87,9 @@ object TheaterReads {
         val id = queue.firstOrNull() ?: return
         val site = app.theater.data.value.site(id)
         if (site == null) { done(app, id); return }
+        running.clear(); running.add(id)
         reader(app).read(site.url) { r ->
+            running.remove(id)
             when (r) {
                 is CatalogReader.Result.Read -> {
                     val c = CatalogRules.sanitize(r.raw, site.url, site.name, System.currentTimeMillis())

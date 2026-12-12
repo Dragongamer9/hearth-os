@@ -218,7 +218,7 @@ class TheaterTests {
         assertTrue(viewer.contains("TheaterWeb.foreground(w)") && viewer.contains("Opening "))
         val reader = File(shared, "dev/hearthos/theater/CatalogReader.kt").readText()
         assertTrue(reader.contains("TheaterWeb.background(w)"))
-        assertTrue("a stopped read's timeout is called off", reader.contains("ui.removeCallbacksAndMessages(TOKEN)\n        web?.let"))
+        assertTrue("a stopped read's timeout is called off, and one asked for just before never starts", reader.contains("gen++\n        finished = true\n        ui.removeCallbacksAndMessages(TOKEN)") && reader.contains("if (g != gen) return"))
         val run = File(main, "dev/hearthos/truck/ui/theater/TheaterRun.kt").readText()
         assertTrue(run.contains("failedAt[it] ?: 0L") && run.contains("!held"))
     }

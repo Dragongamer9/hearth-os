@@ -34,9 +34,17 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
 
     /** Reads [url] ("catalog": the site's rows; "search": only this page's results). [done] is called once, on the main thread. */
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
-    fun read(url: String, mode: String = "catalog", timeoutMs: Long = 90_000, done: (Result) -> Unit) = ui.post {
-        stop()
-        val js = script ?: return@post done(Result.Failed("This copy of the app has no catalog reader. Get the latest in Settings › Updates."))
+    fun read(url: String, mode: String = "catalog", timeoutMs: Long = 90_000, done: (Result) -> Unit) { val g = ++gen; ui.post { start(g, url, mode, timeoutMs, done) } }
+
+    /** Counts readings asked for; [stop] counts one too, so a reading asked for just before a stop never starts. */
+    private var gen = 0
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun start(g: Int, url: String, mode: String, timeoutMs: Long, done: (Result) -> Unit) {
+        if (g != gen) return
+        ui.removeCallbacksAndMessages(TOKEN)
+        close()
+        val js = script ?: return done(Result.Failed("This copy of the app has no catalog reader. Get the latest in Settings › Updates."))
         finished = false
         var challenge = false
         val w = WebView(ctx.applicationContext)
@@ -50,7 +58,7 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
             if (finished) return
             finished = true
             ui.removeCallbacksAndMessages(TOKEN)
-            ui.post { stop() }
+            ui.post { close() }
             done(r)
         }
         w.addJavascriptInterface(object {
@@ -81,10 +89,15 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
         w.loadUrl(url)
     }
 
-    /** Stops a reading (its answer never comes, and its timeout is called off). */
+    /** Stops a reading (its answer never comes, and its timeout is called off), and one asked for but not started. */
     fun stop() {
+        gen++
         finished = true
         ui.removeCallbacksAndMessages(TOKEN)
+        close()
+    }
+
+    private fun close() {
         web?.let { w -> try { w.stopLoading(); w.removeJavascriptInterface("HearthReader"); w.destroy() } catch (_: Exception) {} }
         web = null
     }
