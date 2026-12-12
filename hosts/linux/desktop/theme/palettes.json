@@ -1,5 +1,11 @@
 {
   "_comment": "Mantel's looks (Settings › Appearance › Look and Mode). Read by shell/Theme.qml (the shell) and theme/hearth-theme (labwc, Qt, GTK and KDE colours). hearth/dark is the reference: hearth-theme turns Hearth's own colour files into any other look by mapping each colour from these tokens to the chosen ones. corner = the largest corner radius (0 = no cap). Style tokens (the shell only; docs/MANTEL.md): islandStyle floating | bar | shelf, frame plain | chamfer | neon | wood | frost, thin (a 36 px bar), dockAutoHide, deskClock (the desktop clock's default), perfIsland, edgeGlow, scanlines, hints (the controller-hint strip always shown), desc, order. A look only gives defaults: your own accent, wallpaper and Bar and dock choices always win. Sub themes (Settings › Personalisation › Sub theme; shell/subthemes.js and hearth-theme read them the same way): a look's subThemes (the first, own: true, is its own colours) and the shared blackSet it has blackWallpapers for; each one only colours (dark and light, an optional third) and a wallpaper, never the look's shape. A missing or broken one is the look's own.",
+  "_liquid": {
+    "_comment": "The Liquid Glass layout (Settings.barLayout \"liquid\", Theme.liquid; the owner, Dec 12, 2026: \"the apple look should be a layout\"): the glass boards' Apple-style bar, menus and quick settings (docs/mockups/mantel-glass), on any look. Glass itself, the see-through material, is its own switch (Settings.glassMaterial) on every layout.",
+    "label": "Liquid Glass",
+    "islandStyle": "bar",
+    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 99, "thick": 80}}
+  },
   "hearth": {
     "label": "Hearth",
     "font": "sans-serif",
@@ -613,8 +619,7 @@
     "corner": 0,
     "windowCorner": 28,
     "wallpaper": "builtin:hearth-dusk",
-    "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 99, "thick": 80}},
+    "islandStyle": "floating",
     "frame": "frost",
     "deskClock": true,
     "desc": "See-through glass, light on the rim",

@@ -45,6 +45,13 @@ Singleton {
     property int glassBlur: 25           // how blurred what's behind is, 0 (clear) – 100 (frosted); Firebox gets it too
     property bool glassTint: false       // tint the glass with your accent
     property bool glassBattery: false    // turn glass off (Solid) while on battery
+    // Glass, the see-through material, on any layout (Settings › Personalization › Glass; the owner, Dec 12: "glass should
+    // be able to be on the old look as well"): "" (the look's own: on for the Glass look and the Liquid Glass layout) |
+    // "on" | "off". Missing = "", never written by itself (except the once-only move below, with a copy kept).
+    property string glassMaterial: ""
+    // The main bar's size (Settings › Personalization › Bar and dock › Bar size): its height in px at 100 %, 32–72;
+    // 0 = Medium (the layout's own, 1.18.21's bar). Missing = 0, never written by itself.
+    property int barSize: 0
     property bool reduceSeeThrough: false   // Accessibility: no see-through at all, in every look (Solid surfaces)
     property bool sunset: false          // Mode "Sunset": light by day, dark by night on your times. OFF unless you turn it on
     property string sunsetLight: "07:00" // Sunset: light from
@@ -54,7 +61,7 @@ Singleton {
     property var wallSwatches: []        // the colours "From wallpaper" found (shown as swatches)
     // ---- Bar layout and app menus (Settings › Appearance › Bar and dock). Missing = the default, never written by
     // itself: "" is "Top bar + floating dock" / the bottom edge / the dock floating / the app menu's default.
-    property string barLayout: ""        // "" or "split" (top bar + floating dock) | "one" (one main bar on barEdge)
+    property string barLayout: ""        // "" or "split" (top bar + floating dock) | "one" (one main bar on barEdge) | "liquid" (Liquid Glass, Theme.liquid)
     property string barEdge: ""          // the one main bar's edge: "" (bottom) | "bottom" | "top" | "left" | "right"
     property string dockFloat: ""        // the floating dock (app menu button + apps): "" (on) | "on" | "off" (in the main bar)
     property string appMenu: ""          // "" (the default: Hearth; Start screen on a handheld installed with this) | "hearth" | "centred" | "tiles" | "start" | "classic"
@@ -138,6 +145,7 @@ Singleton {
         .concat(["netSpeed"])
         .concat(["layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"])
         .concat(["glassClear", "glassBlur", "glassTint", "glassBattery", "reduceSeeThrough"])
+        .concat(["glassMaterial", "barSize"])
     onNightLightChanged: save("nightLight")
     onNightTempChanged: save("nightTemp")
     onNightModeChanged: save("nightMode")
@@ -168,6 +176,8 @@ Singleton {
     onGlassTintChanged: save("glassTint")
     onGlassBatteryChanged: save("glassBattery")
     onReduceSeeThroughChanged: save("reduceSeeThrough")
+    onGlassMaterialChanged: save("glassMaterial")
+    onBarSizeChanged: save("barSize")
     onSunsetChanged: save("sunset")
     onSunsetLightChanged: save("sunsetLight")
     onSunsetDarkChanged: save("sunsetDark")
@@ -223,6 +233,30 @@ Singleton {
     }
     SettingsWriter { id: writer; path: file.path; history: true }
 
+    // Once (Mantel 1.18.23): the Glass look was both the Apple-style bar and the glass. They're two choices now
+    // (Theme.liquid, Theme.glassOn). Someone on the Glass look keeps the glass, now as its own switch, and gets the
+    // classic bar back (barLayout is left as it is: "" is the classic layout again). Nothing else changes, for anyone.
+    // The file as it was is kept first as desktop.json.pre-glass-split.bak (never overwritten), then only the two
+    // keys are merged in; the change shows in Settings › Home › Changed lately with Undo.
+    function needsGlassSplit(o) {
+        return !!o && o.look === "glass" && o.glassMaterial === undefined && o.glassSplit === undefined;
+    }
+    function splitGlass(o) {
+        if (!needsGlassSplit(o) || splitKeep.running || splitDone) return;
+        splitDone = true;
+        splitKeep.running = true;
+    }
+    property bool splitDone: false
+    Process {
+        id: splitKeep
+        command: ["sh", "-c", "[ -e \"$1.pre-glass-split.bak\" ] || cp -p \"$1\" \"$1.pre-glass-split.bak\"", "sh", file.path]
+        onExited: code => {
+            if (code !== 0) { console.warn("settings: couldn't keep a copy of desktop.json before moving Glass to its own switch; left as it was"); return; }
+            console.info("settings: Glass is its own switch now; your Glass look keeps its glass (desktop.json.pre-glass-split.bak kept)");
+            writer.merge({ glassMaterial: "on", glassSplit: 1 });
+        }
+    }
+
     FileView {
         id: file
         path: Quickshell.env("HOME") + "/.local/share/nimbus/desktop.json"
@@ -246,6 +280,7 @@ Singleton {
             for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) root[k] = o[k];
             root.applying = false;
             root.loaded = true;
+            root.splitGlass(o);
         }
         onLoadFailed: root.loaded = true
     }

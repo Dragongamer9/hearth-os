@@ -15,8 +15,8 @@ use crate::App;
 use hearth_ui::ui::{self, t, t1, ts, G};
 use crate::widgets::btn;
 use hearth_ui::Pal;
-use iced::widget::{column, container, Row};
-use iced::{Element, Length, Task};
+use iced::widget::{column, container, Row, Space};
+use iced::{Element, Length, Padding, Task};
 use serde_json::{json, Value};
 
 type E<'a> = Element<'a, Msg>;
@@ -450,8 +450,20 @@ pub fn bar_dock(a: &App) -> E<'_> {
     } else {
         // Mantel's: the layout, its edge, the floating dock, auto-hide, the bar style (desktop.json).
         let lay = sh.d_str("barLayout");
-        let one = lay == "one";
-        c = c.push(irow(&p, Ic::Window, "Layout", if one { "Everything in one bar, on the edge you choose" } else { "Mantel's own: islands at the top, your apps in a dock along the bottom" }, seg(&p, vec![("Top bar + floating dock".into(), !one, Some(Msg::Set(json!({"barLayout": "split"})))), ("One main bar".into(), one, Some(Msg::Set(json!({"barLayout": "one"}))))])));
+        let liquid = lay == "liquid";
+        let one = lay == "one" || liquid;
+        // Layout (the owner, Dec 12, 2026: "the apple look should be a layout"): Liquid Glass is the glass boards'
+        // Apple-style bar, menus and quick settings; Glass itself is its own switch in Personalization › Glass.
+        c = c.push(irow(&p, Ic::Window, "Layout", if liquid { "A floating glass pill at the bottom with the centred menu, like the glass boards" } else if one { "Everything in one bar, on the edge you choose" } else { "Mantel's own: islands at the top, your apps in a dock along the bottom" }, seg(&p, vec![("Top bar + floating dock".into(), !one, Some(Msg::Set(json!({"barLayout": "split"})))), ("One main bar".into(), one && !liquid, Some(Msg::Set(json!({"barLayout": "one"})))), ("Liquid Glass".into(), liquid, Some(Msg::Set(json!({"barLayout": "liquid"}))))])));
+        // Bar size (the owner, Dec 12: "there needs to be a size selection for the bar so people can set it to what they
+        // want"): Small, Medium (the layout's own, 0) or Large, and a slider from 32 to 72 in steps of 4, with a preview.
+        let saved = sh.d_num("barSize", 0.0) as i64;
+        let bsz = st.bar_size.map(|v| v as i64).unwrap_or(if (BAR_MIN..=BAR_MAX).contains(&saved) { saved } else { 0 });
+        let medium = if liquid { 80 } else { 52 };
+        c = c.push(irow(&p, Ic::Window, "Bar size", if bsz > 0 && !BAR_SIZES.iter().any(|(v, _)| *v == bsz) { format!("Your own: {bsz} px") } else { "Medium is the layout's own size".into() }, seg(&p, BAR_SIZES.iter().map(|(v, l)| (l.to_string(), bsz == *v, Some(Msg::Set(json!({"barSize": v}))))).collect())));
+        let shown = if bsz > 0 { bsz } else { medium };
+        c = c.push(irow(&p, Ic::Window, "Bar height", "Fine-tune it; Medium puts it back to the layout's own", kit::slide(&p, shown.clamp(BAR_MIN, BAR_MAX) as f32, BAR_MIN as f32..=BAR_MAX as f32, 4.0, if bsz > 0 { format!("{bsz} px") } else { format!("{medium} px (Medium)") }, Msg::BarSize)));
+        c = c.push(bar_preview(&p, shown, if bsz > 0 { bar_k(bsz, medium) } else { 1.0 }, liquid));
         if one {
             let e = { let x = sh.d_str("barEdge"); if x.is_empty() { "bottom".to_string() } else { x } };
             c = c.push(irow(&p, Ic::G(G::Display), "Placement", "Where the one main bar goes. Left and right stack the icons; menus open toward the screen.", seg(&p, ["bottom", "top", "left", "right"].iter().map(|v| (titlecase(v), e == *v, Some(Msg::Set(json!({"barEdge": v}))))).collect())));
@@ -476,6 +488,37 @@ pub fn bar_dock(a: &App) -> E<'_> {
     c = c.push(irow(&p, Ic::Menu, "Right-click menu", if plasma { "Hearth's menus on Mantel (Debian's desktop): KDE Plasma draws its own here, in the look's colours" } else { "How the menu looks on files, the desktop, the bar, the dock and the app menus" }, seg(&p, [("Today", "today"), ("Windows 11 style", "windows"), ("Compact list", "compact"), ("Tiles and groups", "tiles")].iter().map(|(l, v)| (l.to_string(), ms == *v, Some(Msg::Set(json!({"menuStyle": v}))))).collect())));
     c.into()
 }
+// ---------------------------------------------------------------- Bar size
+pub const BAR_MIN: i64 = 32;
+pub const BAR_MAX: i64 = 72;
+/// Small, Medium (0: the layout's own) and Large, as Mantel's Theme.barSizes
+pub const BAR_SIZES: [(i64, &str); 3] = [(40, "Small"), (0, "Medium"), (64, "Large")];
+/// A slider's value as a bar height: 32 to 72 in steps of 4
+pub fn bar_size_of(v: f32) -> i64 {
+    (BAR_MIN + (((v as i64 - BAR_MIN) as f32 / 4.0).round() as i64) * 4).clamp(BAR_MIN, BAR_MAX)
+}
+/// How much the bar's icons and text grow: the same rule as Mantel's Islands.qml sizeK
+pub fn bar_k(size: i64, own: i64) -> f32 {
+    (size as f32 / own.clamp(44, 56) as f32).clamp(0.7, 1.5)
+}
+/// The preview: the bar at that height, its icons, tray and clock at the same scale as the real one.
+fn bar_preview(p: &Pal, h: i64, k: f32, liquid: bool) -> E<'static> {
+    let h = h as f32;
+    let mut r = Row::new().spacing(14.0 * k).align_y(iced::Center);
+    r = r.push(container(Space::new()).width(Length::Fixed(26.0 * k)).height(Length::Fixed(26.0 * k)).style(ui::boxed(p.accent, 13.0 * k, None)));
+    for _ in 0..3 {
+        let s = ((h - 10.0).max(30.0) * 0.68).round();
+        r = r.push(container(Space::new()).width(Length::Fixed(s)).height(Length::Fixed(s)).style(ui::boxed(p.panel3, s / 4.0, None)));
+    }
+    for _ in 0..3 {
+        r = r.push(container(Space::new()).width(Length::Fixed(19.0 * k)).height(Length::Fixed(19.0 * k)).style(ui::boxed(p.muted, 4.0, None)));
+    }
+    r = r.push(t1("2:05 PM", 14.0 * k, p.text));
+    let bar = container(r).padding(Padding { top: 0.0, right: h / 2.0, bottom: 0.0, left: h / 2.0 }).height(Length::Fixed(h)).align_y(iced::Center)
+        .style(ui::boxed(p.panel2, if liquid { h / 2.0 } else { h / 2.4 }, Some((p.line, 1.0))));
+    container(bar).width(Length::Fill).height(Length::Fixed(BAR_MAX as f32 + 28.0)).align_x(iced::Center).align_y(iced::Center).style(ui::boxed(p.bg, p.r(10.0), None)).into()
+}
+
 fn titlecase(s: &str) -> String {
     let mut ch = s.chars();
     ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default()
