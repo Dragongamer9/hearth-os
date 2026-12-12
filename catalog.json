@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 196,
+  "serial": 197,
   "apps": [
     {
       "id": "command-center",
@@ -274,15 +274,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.18",
+        "version": "1.18.19",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.18/hearth-settings-app-1.18.18.tar.gz",
-        "sha256": "19e90306ea7d45a4c0c9b7b29658d14c9e573237afb4080e2eb6bf256b88faa4",
-        "size": 12308603,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.19/hearth-settings-app-1.18.19.tar.gz",
+        "sha256": "51dfba76ca887129b5469eb5cb8b3288cd50731bb02bd6cce2f94857ddf0cd44",
+        "size": 12279753,
         "notes": [
-          "Rooms has its own section under Hearth (it replaces Couch, Desk and Away): each room's colour, what opens, picture and sound, who can reach you, night light",
-          "Your apps can take the room's colour or keep your own accent"
+          "Settings › Hearth › Trivet: which AI goes where, hand-offs, layout and house rules"
         ]
       },
       "group": "apps"
