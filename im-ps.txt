@@ -1,0 +1,27 @@
+675 /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/../bin/hearth-labwc-im
+/tmp/xdg/hearth:
+total 8
+drwx------ 2 root root 4096 Dec 12 12:44 .
+drwx------ 8 root root 4096 Dec 12 12:46 ..
+srw------- 1 root root    0 Dec 12 12:44 im.sock
+
+hosts/linux/desktop/bin:
+total 76
+drwxr-xr-x  2 root root  4096 Dec 12 12:44 .
+drwxr-xr-x 20 root root  4096 Dec 12 12:44 ..
+-rwxr-xr-x  1 root root 69592 Dec 12 12:44 hearth-labwc-im
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device")
+[32m  INFO[97m qml[0m: hearth-labwc-im: ready (/tmp/xdg/hearth/im.sock)
+[32m  INFO[97m qml[0m: hearth-labwc-im: a text field has the keyboard
+[32m  INFO[97m qml[0m: hearth-labwc-im: a text field has the keyboard
+[32m  INFO[97m qml[0m: hearth-labwc-im: no text field
+[32m  INFO[97m qml[0m: hearth-labwc-im: a text field has the keyboard
+[32m  INFO[97m qml[0m: hearth-labwc-im: a text field has the keyboard
+[32m  INFO[97m qml[0m: hearth-labwc-im: no text field
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-time", "--weather-summary")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-time", "--weather-summary")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-time", "--weather-summary")
+[32m  INFO[97m qml[0m: hearth-labwc-im: a text field has the keyboard
