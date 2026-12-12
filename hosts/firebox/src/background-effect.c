@@ -62,7 +62,7 @@ static void update(struct effect_surface *es);
 static int
 read_strength(void)
 {
-	int strength = 60;
+	int strength = 25;   /* the same as Mantel's Glass › Blur default */
 	/*
 	 * Hearth's (Mantel writes it from Settings > Personalization > Glass > Blur: ~/.config/hearth/firebox.conf), else
 	 * the first firebox.conf in labwc's config folders
