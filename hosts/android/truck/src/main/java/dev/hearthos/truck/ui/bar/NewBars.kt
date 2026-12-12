@@ -597,7 +597,8 @@ fun NewBarPanel(style: BarStyle, ctl: BarCtl, panel: String, close: () -> Unit) 
         when {
             panel == "climate" -> ClimatePanel(ctl, style, m.padding(horizontal = if (style == BarStyle.Tabs) 0.dp else 24.dp).fillMaxWidth())
             panel == "apps" -> OpenAppsPanel(ctl, m.padding(horizontal = 24.dp).fillMaxWidth(), close)
-            panel == "player" -> PlayerPanel(style, m.padding(horizontal = 20.dp))
+            // Glass's player opens from the bar on the left (its board); Icon dock's over Music
+            panel == "player" -> PlayerPanel(style, if (style == BarStyle.Glass) Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = (style.height + 16).dp) else m.padding(horizontal = 20.dp))
             panel == "mode" -> ModePanel(ctl, m.width(800.dp), close)
             panel == "vol" -> VolPanel(ctl, m)
             panel == "date" -> { LaunchedEffect(panel) { delay(3000); close() }; Hint(clock(System.currentTimeMillis(), "EEEE, MMMM d · h:mm a"), m) }
@@ -751,7 +752,7 @@ private fun PlayerPanel(style: BarStyle, m: Modifier) {
     val glass = style == BarStyle.Glass
     val shape = RoundedCornerShape(if (glass) 40.dp else 36.dp)
     Column(
-        m.keep().width(if (glass) 640.dp else 520.dp).clip(shape).background(if (glass) Color(0xCC2A3550) else Color(0xE61D1D2B)).border(1.dp, Color.White.copy(alpha = if (glass) 0.35f else 0f), shape).padding(if (glass) 28.dp else 24.dp),
+        m.keep().width(if (glass) 640.dp else 520.dp).clip(shape).background(if (glass) Color(0xEB2A3550) else Color(0xE61D1D2B)).border(1.dp, Color.White.copy(alpha = if (glass) 0.35f else 0f), shape).padding(if (glass) 28.dp else 24.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             dev.hearthos.truck.ui.boards.Art(n, Modifier.size(if (glass) 180.dp else 160.dp), if (glass) 30.dp else 24.dp, 0.sp)
