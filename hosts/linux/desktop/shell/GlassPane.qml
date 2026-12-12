@@ -48,7 +48,7 @@ Item {
     // (its window opening counts too: quick settings and the menu are windows that open and close)
     readonly property bool shownNow: visible && (gp.Window.window ? gp.Window.window.visible : true)
     onShownNowChanged: if (shownNow) { checks = 0; settle.restart(); }
-    Timer { id: settle; interval: 150; repeat: true; running: gp.shownNow && gp.checks < 8; onTriggered: { gp.checks++; gp.place(); } }
+    Timer { id: settle; interval: 150; repeat: true; running: gp.shownNow && gp.checks < 8; onTriggered: { gp.checks++; gp.place(); if (gp.useShader && gp.checks % 3 === 0) backTex.scheduleUpdate(); } }
 
     readonly property real sw: screenSize.width > 0 ? screenSize.width : (gp.Window.window ? gp.Window.window.width : 1920)
     readonly property real sh: screenSize.height > 0 ? screenSize.height : (gp.Window.window ? gp.Window.window.height : 1080)
@@ -126,7 +126,8 @@ Item {
                 cache: true
                 sourceSize.width: 1920
                 source: gp.useShader ? gp.picture : ""
-                onStatusChanged: if (status === Image.Ready) backTex.scheduleUpdate()
+                // (and once more a moment later: a window that isn't on screen yet drops the first one)
+                onStatusChanged: if (status === Image.Ready) { backTex.scheduleUpdate(); gp.checks = 0; settle.restart(); }
             }
         }
     }

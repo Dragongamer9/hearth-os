@@ -447,7 +447,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn("look.get('titlebar')", sys_text)
         self.assertIn('not window_buttons_saved()', sys_text)
         frame = read('Frame.qml')
-        self.assertIn('f.kind === "frost" && !f.flat ? 3 : 0', frame)
+        self.assertIn('f.kind === "frost" && !f.flat ? 4 : 0', frame)
         self.assertIn('source: "GlassPane.qml"', frame)   # Liquid Glass (the owner, Dec 12): one shared material
         gp = read('GlassPane.qml')
         self.assertIn('the soft glow inside the rim', gp)

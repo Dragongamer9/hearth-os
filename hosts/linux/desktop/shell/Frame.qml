@@ -1,6 +1,6 @@
 // An island's background in the look's own style (Mantel 2026; theme/palettes.json "frame"): plain (rounded,
 // translucent), chamfer (Gaming's cut corners with a neon edge), neon (Synthwave's glowing edge), wood (Cabin's
-// grain) or frost (Glass: a blurred copy of the wallpaper under a milky fill, Frost.qml). Scanlines on top for looks
+// grain) or frost (Glass: Liquid Glass, GlassPane.qml). Scanlines on top for looks
 // that have them. Used by the islands, the dock and the big panels. Nothing here takes clicks.
 import QtQuick
 
@@ -21,17 +21,17 @@ Item {
 
     // A soft shadow under every glass surface (board: "The glass itself"). It only draws; it takes no clicks.
     Repeater {
-        model: f.kind === "frost" && !f.flat ? 3 : 0
-        delegate: Rectangle {
+        model: f.kind === "frost" && !f.flat ? 4 : 0
+        delegate: Rectangle {   // (soft: wider and fainter each step, so no hard edge shows)
             required property int index
             z: -2
             anchors.fill: parent
-            anchors.topMargin: 3 + index * 2
-            anchors.bottomMargin: -(5 + index * 4)
-            anchors.leftMargin: -(1 + index)
-            anchors.rightMargin: -(1 + index)
-            radius: f.rad + index
-            color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.28 : 0.16) - index * 0.06)
+            anchors.topMargin: 2 + index * 2
+            anchors.bottomMargin: -(3 + index * 3)
+            anchors.leftMargin: -(1 + index * 2)
+            anchors.rightMargin: -(1 + index * 2)
+            radius: f.rad + index * 2
+            color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.09 : 0.05) - index * 0.015)
         }
     }
 
