@@ -174,7 +174,26 @@ reader: its controller page sits under a separate viewer surface, where window f
   and game windows, never over Hearth's apps. Steam Game Mode windows are Steam Input's.
 - A controller held exclusively by another program (Steam) reaches neither the helper nor the apps.
 
-## Tests
+## A game in front (Dec 2026)
+
+The owner, Dec 11, 2026: with NEFARAM (modded Skyrim from Mods, Proton) in a window, every controller press was also
+Hearth's: hearth-pad clicked, typed Esc and arrows, Alt+Tabbed and opened the launcher in the game, because a windowed
+Wine game is neither full screen nor a controller app. Now there is one rule, `game_reason` in hearth-pad: the window
+in front is a game when it is a Steam game (`steam_app_*`), a Wine / Proton window (Wine names a window after its
+program: `skyrimse.exe`; `wine*`, `explorer.exe`, `gamescope`, `umu-run`), a game Mods started (hearth-gaming's
+`GameRunning`: `$XDG_RUNTIME_DIR/hearth/game-running/<pid>.json` lists the window names its game can have, while it
+runs), or any full-screen window that isn't one of Hearth's. Pad.qml sends the window in front with its full-screen
+state (`focus {app, title, fullscreen}`, `pause {on}`), and Mods' files are looked at every 2 s.
+
+- A game in front owns the controller like a controller app: nothing from hearth-pad but **Guide** (the Hearth menu and
+  its chords; the controller is held only while the menu or keyboard is open) and **Menu + R3** (Hearth Overlay).
+- hearth-pad says it to Mantel (`game {on, app, why}`: DeskState.gameFront; the bar and dock step aside like auto-hide,
+  so a game in a window isn't under them) and in `$XDG_RUNTIME_DIR/hearth/game-front.json` (`{game, app, why, pid}`),
+  which `hearth_ui::focus::in_front()` reads before any Rust app acts on a press (a file whose helper is gone counts as
+  no game). Hearth Remap's Desktop profile doesn't apply over a game.
+- The log says it: `controller: 'skyrimse.exe' in front is a Windows game (Wine / Proton): Hearth's controller controls
+  are off, the game has it`. Another window in front gives the desktop controls back at once.
+
 
 - `hosts/linux/test/test_hearth_pad_focus.py`: the window in front → the helper's mode (no output while an app owns
   it, Guide / Guide + X / Guide + R3, the grab only around the menus, menus' keys over an app, switching releases

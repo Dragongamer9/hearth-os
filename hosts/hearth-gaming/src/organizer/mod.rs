@@ -61,7 +61,7 @@ pub struct Ctx { pub data: PathBuf, pub games: Vec<GameEntry>, pub exe: PathBuf 
 
 impl Ctx {
     pub fn system(games: Vec<GameEntry>) -> Ctx {
-        Ctx { data: util::data_dir(), games, exe: std::env::current_exe().unwrap_or_else(|_| PathBuf::from("hearth-mods")) }
+        Ctx { data: util::data_dir(), games, exe: util::app_exe_kept("hearth-mods") }
     }
     pub fn base(&self) -> PathBuf { self.data.join("mods").join("organizer") }
     fn modlists(&self) -> PathBuf { self.data.join("mods").join("modlists") }

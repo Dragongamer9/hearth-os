@@ -112,6 +112,8 @@ pub enum Msg {
     PickGame(String),
     Search(String),
     Said(Result<Value, String>),
+    /// Mods was updated underneath this window and a start failed: close and open the new Mods on this game.
+    RestartMods,
     Reload,
     // board 1
     Tab(u8),
@@ -296,6 +298,8 @@ pub struct App {
     pub detail: Detail,
     pub search: String,
     pub said: String,
+    /// What was said is that Mods was updated underneath this window: Restart Mods shows beside it (red flag 20).
+    pub restart: bool,
     pub settings: Value,
     // board 1
     pub tab: u8,
@@ -395,6 +399,7 @@ impl App {
             detail: Detail::default(),
             search: String::new(),
             said: String::new(),
+            restart: false,
             settings: k::read_settings("mods"),
             tab: 0,
             filter: 0,
@@ -816,7 +821,24 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 Ok(v) => v["notes"].as_array().map(|n| n.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ")).unwrap_or_default(),
                 Err(e) => e.clone(),
             };
+            a.restart = needs_restart(&a.said);
             return Task::batch([a.reload_detail(), Task::perform(back::work(back::load_world), Msg::World)]);
+        }
+        Msg::RestartMods => {
+            // The new Mods opens a moment after this one closes (an open window would take the request itself).
+            let me = hearth_gaming::util::app_exe("hearth-mods").path;
+            let mut c = std::process::Command::new("sh");
+            c.arg("-c").arg("sleep 1; exec \"$0\" \"$@\"").arg(&me);
+            if let Some(g) = a.game() {
+                c.arg("--game").arg(&g.key);
+            }
+            match c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
+                Ok(_) => return iced::exit(),
+                Err(e) => {
+                    a.said = format!("Couldn't open Mods again ({e}). Close this window and open Mods from the menu.");
+                    a.restart = false;
+                }
+            }
         }
         Msg::Reload => return Task::batch([Task::perform(back::work(back::load_world), Msg::World)]),
         Msg::Tab(i) => a.tab = i,
@@ -2349,4 +2371,20 @@ fn wsets_task(a: &App) -> Task<Msg> {
         },
         Msg::WSets,
     )
+}
+
+/// Mods was updated underneath this window (hearth_gaming::util::UPDATED_UNDERNEATH): the said line gets Restart Mods.
+pub fn needs_restart(said: &str) -> bool {
+    said.contains(hearth_gaming::util::UPDATED_UNDERNEATH)
+}
+
+#[cfg(test)]
+mod restart_tests {
+    #[test]
+    fn restart_mods_shows_only_when_mods_was_updated_underneath() {
+        let e = hearth_gaming::launch::started_error("No such file or directory (os error 2)", true);
+        assert!(super::needs_restart(&e));
+        assert!(!super::needs_restart("Couldn't start it (No such file or directory (os error 2))"));
+        assert!(!super::needs_restart(""));
+    }
 }

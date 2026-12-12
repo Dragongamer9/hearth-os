@@ -83,7 +83,7 @@ PanelWindow {
     readonly property bool centred: !vertical && !shelf && (BarLayout.layout.centre || []).length > 0
 
     // ---- auto-hide
-    readonly property bool autoHide: (mb.autoHide === "on" || (mb.autoHide === "" && Theme.barAutoHide)) && !shelf
+    readonly property bool autoHide: ((mb.autoHide === "on" || (mb.autoHide === "" && Theme.barAutoHide)) && !shelf) || DeskState.gameFront   // a game in front: out of its way
     readonly property bool hiddenNow: autoHide && !hov.hovered && !DeskState.dockPeek && !holdOpen.running && !quickOpen && !calendarOpen && !DeskState.overlayShown
     readonly property int reserved: autoHide || free || mb.over || !onThisScreen ? 0 : band
     Timer { id: holdOpen; interval: 700 }

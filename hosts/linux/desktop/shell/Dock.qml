@@ -39,7 +39,7 @@ PanelWindow {
     readonly property int bodyH: shelf ? tile * 1.18 + 76 : attached ? tile + 8 : tile + 16
     readonly property int hintH: Theme.hints ? 48 : 0       // Console: the controller hints along the very bottom
     readonly property int gap: (shelf ? 24 : attached ? 0 : 10) + hintH
-    readonly property bool autoHide: Theme.dockAutoHide && !shelf
+    readonly property bool autoHide: (Theme.dockAutoHide && !shelf) || DeskState.gameFront   // a game in front: out of its way
     readonly property bool hiddenNow: keyboardOpen || (autoHide && !hov.hovered && !DeskState.dockPeek && !holdOpen.running && !menuOpen)
     readonly property bool menuOpen: DeskState.overlayShown && menuFromDock
     property bool menuFromDock: false
