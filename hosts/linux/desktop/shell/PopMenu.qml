@@ -134,10 +134,9 @@ PanelWindow {
         x: Math.max(8, Math.min(root.width - width - 8, root.px))
         y: Math.max(8, Math.min(root.height - height - 8, root.above ? root.py - height - 8 : root.py))
         opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.96
-        transformOrigin: root.above ? Item.Bottom : Item.Top
+        // Liquid Glass: it grows out of where you clicked, on the spring (Reduce motion: the fade alone)
+        transform: GlassGrow { shown: root.shown; ox: Math.max(0, Math.min(styledView.width, root.px - styledView.x)); oy: root.above ? styledView.height : 0 }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
-        Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
         onStatusChanged: if (status === Loader.Error) console.warn("PopMenu: the right-click menu's look (MenuStyles.qml) couldn't load; using today's menu")
         onLoaded: if (root.shown) item.open(root.stack.length ? root.stack[0].title : "", root.stack.length ? root.stack[0].items : [])
     }
@@ -165,10 +164,8 @@ PanelWindow {
         color: Theme.glass
         border.color: Theme.line
         opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.96
-        transformOrigin: root.above ? Item.Bottom : Item.Top
+        transform: GlassGrow { shown: root.shown; ox: Math.max(0, Math.min(card.width, root.px - card.x)); oy: root.above ? card.height : 0 }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
-        Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }   // clicks inside don't close
 
         Flickable {

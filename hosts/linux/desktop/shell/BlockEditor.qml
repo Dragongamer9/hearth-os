@@ -37,6 +37,7 @@ PanelWindow {
     property int pages: 1
     property string density: "snug"
     property string picked: ""                      // the block with the ring
+    property string merged: ""                      // a stack just made (Liquid Glass: it swells and settles, then "")
     property bool holding: false                    // picked up (A): the D-pad moves it
     property var heldFrom: null                     // where it was when picked up (B puts it back)
     property bool galleryFocus: false               // Y: the focus is in the blocks sheet
@@ -328,6 +329,16 @@ PanelWindow {
                 Behavior on x { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
                 Behavior on y { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
                 rotation: bv.dragged && !Theme.still ? -2 : 0
+                // Liquid Glass: blocks merge like liquid: the stack they just became swells and settles on a spring
+                // (Reduce motion: nothing moves; it runs only when a stack is made)
+                property real swell: 0
+                transform: Scale { origin.x: bv.width / 2; origin.y: bv.height / 2; xScale: 1 + 0.07 * bv.swell; yScale: 1 + 0.07 * bv.swell }
+                Connections { target: ed; function onMergedChanged() { if (ed.merged !== "" && ed.merged === bv.modelData.id && !Theme.still) swellAnim.restart(); } }
+                SequentialAnimation {
+                    id: swellAnim
+                    NumberAnimation { target: bv; property: "swell"; from: 0; to: 1; duration: 130; easing.type: Easing.OutCubic }
+                    SpringAnimation { target: bv; property: "swell"; to: 0; spring: 3; damping: 0.22; epsilon: 0.01 }
+                }
                 Behavior on rotation { NumberAnimation { duration: 160 } }
                 // desk-04 touch: two fingers pinch it bigger or smaller; it snaps to its own sizes when let go
                 PinchHandler {
@@ -387,6 +398,7 @@ PanelWindow {
                             readonly property bool on: modelData.w === bv.modelData.w && modelData.h === bv.modelData.h
                             width: szT.implicitWidth + 22; height: 30; radius: 15
                             color: on ? "white" : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9)
+                            Behavior on color { enabled: !Theme.still; ColorAnimation { duration: Theme.spring / 2; easing.type: Easing.OutCubic } }
                             border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.line
                             Accessible.role: Accessible.Button; Accessible.name: szT.text
                             transform: GelPress { pressed: szMa.pressed; item: szChip }
@@ -484,7 +496,7 @@ PanelWindow {
                                          && Math.abs((target.x + target.w / 2) - (x.x + x.w / 2)) < x.w / 3 && Math.abs((target.y + target.h / 2) - (x.y + x.h / 2)) < x.h / 3);
             if (onto && bid) {
                 const st = B.makeStack(ed.draft, onto.id, bid, B.newId(Date.now(), Math.random()));
-                if (st) { ed.change(st, "Made a stack: they take turns"); ed.picked = st[st.length - 1].id; return; }
+                if (st) { ed.change(st, "Made a stack: they take turns"); ed.picked = st[st.length - 1].id; ed.merged = ""; ed.merged = ed.picked; return; }
             }
             if (bid) {
                 const r = B.moveTo(ed.draft, bid, target.x, target.y, ed.grid.cols, ed.grid.rows, ed.page);

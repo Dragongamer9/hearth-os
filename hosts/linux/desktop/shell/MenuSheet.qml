@@ -167,7 +167,7 @@ Item {
                                     Icon { anchors.verticalCenter: parent.verticalCenter; name: st.room ? st.room.icon : "display"; size: 14; color: Theme.accentInk }
                                     Text { anchors.verticalCenter: parent.verticalCenter; text: st.roomName; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                                 }
-                                MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { st.menu.close(); Activities.openSwitcher(); } }
+                                MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Activities.openSwitcherFrom(chipMa); st.menu.close(); } }
                             }
                             Item { Layout.fillWidth: true }
                             Pill { visible: st.pins.length > 0; label: st.editing ? "Done" : "Edit"; lit: st.editing; onPicked: st.editing = !st.editing }

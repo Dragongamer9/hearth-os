@@ -42,7 +42,7 @@ ColumnLayout {
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: Activities.cur ? (Activities.cur.icon || "display") : "display"; size: 14 * rp.k; color: rp.chipInk }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: Activities.name; color: rp.chipInk; font.family: Theme.font; font.pixelSize: 14 * rp.k; font.weight: Font.DemiBold }
             }
-            MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (rp.menu) rp.menu.close(); Activities.openSwitcher(); } }
+            MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Activities.openSwitcherFrom(chipMa); if (rp.menu) rp.menu.close(); } }
         }
         Item { Layout.fillWidth: true }
         MenuPill { visible: !rp.empty; k: rp.k; label: rp.editing ? "Done" : "Edit"; lit: rp.editing; onPicked: rp.editing = !rp.editing }

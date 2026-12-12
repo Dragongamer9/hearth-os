@@ -70,7 +70,7 @@ ColumnLayout {
             Accessible.name: "Change the room"
             MouseArea {
                 id: changeMa; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: { if (rr.menu) rr.menu.close(); Activities.openSwitcher(); }
+                onClicked: { Activities.openSwitcherFrom(changeMa); if (rr.menu) rr.menu.close(); }
             }
         }
     }

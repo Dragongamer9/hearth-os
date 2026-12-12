@@ -150,6 +150,10 @@ PanelWindow {
         // Liquid Glass: the rooms rise and settle with a spring (Reduce motion: the fade alone)
         property real rise: sw.shown ? 0 : 1
         Behavior on rise { enabled: !Theme.still; SpringAnimation { spring: 2.6; damping: 0.3; epsilon: 0.005 } }
+        // ... and grow out of the room chip that opened it (Activities.from), else out of the bar's edge
+        readonly property point grow: Activities.from.x >= 0 && sw.screen ? Qt.point(Activities.from.x - sw.screen.x, Activities.from.y - sw.screen.y)
+            : Theme.barEdge === "top" ? Qt.point(width / 2, 0) : Theme.barEdge === "left" ? Qt.point(0, height / 2) : Theme.barEdge === "right" ? Qt.point(width, height / 2) : Qt.point(width / 2, height)
+        transform: GlassGrow { shown: sw.shown; ox: stage.grow.x; oy: stage.grow.y; from: 0.3 }
 
         Rectangle {
             anchors.fill: parent

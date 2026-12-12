@@ -40,7 +40,16 @@ Singleton {
     property var switcher: null            // ActivitySwitcher.qml, when Widgets.qml loaded it
     signal switched(string id)
 
-    function openSwitcher() { if (switcher) switcher.open(); }
+    function openSwitcher() { from = Qt.point(-1, -1); if (switcher) switcher.open(); }
+    // Where Where are you? grows out of (Liquid Glass's grow): the room chip or row that opened it, on the whole
+    // desktop (mapToGlobal); (-1, -1): from the bar's edge.
+    property point from: Qt.point(-1, -1)
+    function openSwitcherFrom(item) {
+        if (!item) { openSwitcher(); return; }
+        const p = item.mapToGlobal(item.width / 2, item.height / 2);
+        from = Qt.point(p.x, p.y);
+        if (switcher) switcher.open();
+    }
     property var peeker: null              // RoomPeek.qml (the room chip's peek, desk-02)
     function openPeek(scr, x) { if (peeker) peeker.openAt(scr, x); else openSwitcher(); }
 
