@@ -7,6 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -216,7 +219,13 @@ fun LiveStockCard(modifier: Modifier = Modifier, expandedView: Boolean = false) 
                 val a = s.app!!
                 val comp = a.pkg + "/" + a.activity
                 val dpi = ctx.resources.displayMetrics.densityDpi
+                // the Console's own title strip ("Console", 230 px from the top at 320 dpi; its Chevy picture starts below it,
+                // bridge job console-views1) sits above the card's top edge: the screen is that much taller and moved up,
+                // so the picture fills the card; touches map by themselves (the view's own coordinates are the screen's)
+                val cropPx = consoleTopCrop(dpi)
+                val cropDp = with(androidx.compose.ui.platform.LocalDensity.current) { cropPx.toDp() }
                 androidx.compose.runtime.key(retry, expandedView) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
                     androidx.compose.ui.viewinterop.AndroidView(
                         factory = { c ->
                             android.view.TextureView(c).apply {
@@ -235,8 +244,9 @@ fun LiveStockCard(modifier: Modifier = Modifier, expandedView: Boolean = false) 
                                 setOnTouchListener { _, ev -> live.touch(ev); true }
                             }
                         },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.requiredSize(maxWidth, maxHeight + cropDp).offset(y = -cropDp / 2),
                     )
+                    }
                 }
                 when (val st = state) {
                     is dev.hearthos.truck.maps.MapsState.Starting -> Lab("Opening your Chevy screen here…", 24.sp, modifier = Modifier.align(Alignment.Center))
@@ -259,3 +269,6 @@ fun LiveStockCard(modifier: Modifier = Modifier, expandedView: Boolean = false) 
         }
     }
 }
+
+/** How much of the Console's top (its own "Console" title) sits above the card: 230 px at 320 dpi, read on the stereo. */
+fun consoleTopCrop(dpi: Int): Int = (230 * dpi / 320f).toInt()

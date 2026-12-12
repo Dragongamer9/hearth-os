@@ -186,7 +186,7 @@ class CanBusTests {
     }
 
     @Test fun everyCommandTheAppHasPassesTheReadOnlyRule() {
-        val all = Obd.INIT + Obd.POLL.map { it.first } + Obd.FREEZE.map { it.first } + listOf(Obd.READINESS, Obd.VIN, Obd.GM_TRANS) +
+        val all = Obd.init() + Obd.POLL.map { it.first } + Obd.FREEZE.map { it.first } + listOf(Obd.READINESS, Obd.VIN, Obd.GM_TRANS) +
             Pids.STANDARD.map { it.command } + Pids.GM.map { it.command }
         all.forEach { assertNull("$it must be a read", Elm.refuse(it)) }
         // the link's own literal commands (ask(…, "X")), straight from its source

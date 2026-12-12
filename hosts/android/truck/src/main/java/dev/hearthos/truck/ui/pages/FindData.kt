@@ -186,6 +186,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Pill(if (s.obdWifi.isNotEmpty() && link is LinkState.Reading) "Using it" else "Connect", ember = s.obdWifi.isNotEmpty(), enabled = link !is LinkState.Connecting) {
                     app.settings.change { copy(obdAddress = "", obdWifi = "", obdSsid = "") }
+                    dev.hearthos.truck.data.OwnWifiLink.resetBackoff()
                     app.obd.connectWifi(context, s.obdWifi)
                 }
             }
@@ -203,6 +204,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                 Pill(if (usingPrivately) "Using it" else "Join privately", ember = s.obdSsid.isNotEmpty(), enabled = ssid.isNotBlank() && link !is LinkState.Connecting && android.os.Build.VERSION.SDK_INT >= 29) {
                     val name = ssid.trim()
                     app.settings.change { copy(obdAddress = "", obdWifi = "", obdSsid = name, obdPass = pass) }
+                    dev.hearthos.truck.data.OwnWifiLink.resetBackoff()
                     app.obd.connectWifi(context, "", name, pass)
                 }
             }
@@ -220,6 +222,7 @@ fun FindDataPage(app: TruckApp, go: (Page) -> Unit) {
                     Row2(name, d.address) {
                         Pill(if (using) "Using it" else "Use this", ember = using, enabled = !using) {
                             app.settings.change { copy(obdAddress = d.address, obdWifi = "") }
+                            dev.hearthos.truck.data.OwnWifiLink.resetBackoff()
                             app.obd.connect(d)
                         }
                     }

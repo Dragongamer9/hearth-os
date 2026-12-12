@@ -76,6 +76,9 @@ class MainActivity : ComponentActivity() {
         // Hearth Truck draws its own bar where "Apps stop above our bar" keeps other apps away (the cutout): its window
         // goes over the cutout, so the page never gets a gap at the bottom (or side)
         if (android.os.Build.VERSION.SDK_INT >= 30) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+        // and its own insets: the page pads itself for the status bar only (systemBarsPadding), never for the cutout
+        // (Dec 12, 11:37: Android's default padding squeezed Hearth Truck into the cutout's leftover too)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         val app = application as TruckApp
         // A page to open on (CI's pictures, the home screen's tiles): ?screen=gauges, &look=cabin; CI's pictures also
         // pick a layout, a bar and colors (&layout=cockpit &bar=pill &colors=preset:rail), and debug builds can be

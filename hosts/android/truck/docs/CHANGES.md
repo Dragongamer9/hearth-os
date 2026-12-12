@@ -93,6 +93,22 @@ edge (a display cutout where the bar is, drawn for the way the screen is turned,
 full-screen apps still use the whole screen); tap it again or pick Full screen to take it away. It follows the bar you
 pick and its size, and the Side bar can sit on the left or the right (Settings › Look, with the picture), the cutout
 moving with it. Hearth Truck itself always uses the whole screen. (Needs testing on the truck.)
+
+Dec 12 noon (test builds): Above our bar keeps exactly the bar's strip on the bar's edge (the first try squeezed
+everything into the left half; Android's answer is now read back and anything else is taken off at once, and it never
+leaves apps less than 70 % of the screen). Bottom space and Side space sliders set how much room apps leave for our bar
+(the bar's own size to start with). Hearth Truck itself always uses the whole screen. "Turn off the stereo's bars" has a
+Put them back button instead of a typed command. The Chevy screen fills its card (the Console's own title is above the
+card's edge). Theater takes Laptop & Xbox's place on the main screen (Continue with the last show, or Shows & sites);
+Laptop & Xbox is in Apps. (Needs testing on the truck.)
+
+Dec 12 afternoon, safety (test builds): after the traction-control and StabiliTrak lights came on twice, the OBD link
+is careful with the truck. It uses the truck's own protocol (no search that tries other bus speeds), never restarts the
+adapter on a reconnect, never sends a command while the adapter is still answering the last one (a cut-off command can
+reach the truck as a different one), never sends an empty line (an adapter repeats its last command on one), and only
+listens to the bus if the adapter can do it silently. Only plain reads go to the truck; clearing codes still needs your
+two taps. After a drop it tries again after 15 s, 1 min and 5 min, then waits for you. Settings › Truck data › Pause
+OBD sends nothing at all to the adapter; so does OBD + cloud SIM off. (Needs testing on the truck.)
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

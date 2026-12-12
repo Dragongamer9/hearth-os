@@ -162,8 +162,10 @@ private fun CardBody(app: TruckApp, b: Board, id: String, go: (Page) -> Unit, ed
             switches(app, b.s).forEach { (_, name, sw) -> Row(verticalAlignment = Alignment.CenterVertically) { Text(name, color = l.text, fontSize = 22.sp, modifier = Modifier.weight(1f)); BigSwitch(sw.first) { sw.second(it) } } }
         }
         else -> {
-            // the one-tap tiles: Play a PC, Trip & fuel, Trouble codes, Towing, Laptop & Xbox, Talk to Claude
-            val t = b.tiles.first { it.icon == mapOf("pc" to "stream", "trip" to "pump", "codes" to "codes", "towing" to "trailer", "laptop" to "laptop", "claude" to "claude")[id] }
+            // the one-tap tiles: Play a PC, Trip & fuel, Trouble codes, Towing, Laptop & Xbox, Talk to Claude (Laptop & Xbox
+            // isn't a main-screen tile since Theater took its place, so its card makes its own)
+            val t = if (id == "laptop") TileItem("laptop", "Laptop & Xbox", "Laptop & Xbox", "Elgato", false) { go(Page.Laptop) }
+                else b.tiles.first { it.icon == mapOf("pc" to "stream", "trip" to "pump", "codes" to "codes", "towing" to "trailer", "claude" to "claude")[id] }
             Column(Modifier.fillMaxSize().clickable(enabled = !editing, onClick = t.go).padding(26.dp)) {
                 Icon(t.icon, l.accent, 52.dp); Spacer(Modifier.height(10.dp))
                 Text(t.title, color = l.text, fontSize = 32.sp, fontWeight = FontWeight.Medium)

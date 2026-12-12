@@ -1,7 +1,6 @@
 package dev.hearthos.truck
 
 import dev.hearthos.truck.data.Obd
-import dev.hearthos.truck.data.obdRetryDue
 import dev.hearthos.truck.data.ourBarOffNeedsStockBack
 import dev.hearthos.truck.data.stockShellFallback
 import dev.hearthos.truck.ui.bar.BarHide
@@ -103,9 +102,8 @@ class BarDefaultTests {
         assertNull(Obd.atrv("?"))
         assertNull(dev.hearthos.truck.data.Elm.refuse("ATRV"))
         // the dropped link (8:21:50 "Software caused connection abort") connects again: 5 s after, then every 15 s
-        assertFalse(obdRetryDue(failedAt = 0, lastTry = 0, now = 4_000))
-        assertTrue(obdRetryDue(failedAt = 0, lastTry = 0, now = 20_000))
-        assertFalse(obdRetryDue(failedAt = 0, lastTry = 20_000, now = 30_000))
+        // (since the traction-light scare the retries back off: ObdSafetyTests)
+        assertEquals(15_000L, dev.hearthos.truck.data.ObdBackoff.next(0))
         assertTrue(File(main, "data/OwnWifiLink.kt").readText().contains("the OBD link dropped"))
     }
 }

@@ -95,6 +95,9 @@ fun AppsPage(go: (Page) -> Unit) {
                 // Hearth Truck's own Theater (your video sites), always here
                 ChipButton("Theater", prime = true) { go(Page.Theater) }
                 Spacer(Modifier.width(14.dp))
+                // Laptop & Xbox (its main-screen tile became Theater; the owner, Dec 12)
+                ChipButton("Laptop & Xbox") { go(Page.Laptop) }
+                Spacer(Modifier.width(14.dp))
                 // the stock stereo's own home screen (the stereo's launcher), always here
                 dev.hearthos.truck.ui.boards.StockStereoButton()
                 Spacer(Modifier.width(14.dp))
