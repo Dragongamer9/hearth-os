@@ -220,7 +220,7 @@ PanelWindow {
     Behavior on sheetK { enabled: !Theme.still; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
     readonly property int sheetH: narrow ? Math.round(height * 0.34 * sheetK) : 0
     readonly property int hintsH: 52
-    readonly property rect stageBox: Qt.rect(edge, edge + barH + 14, width - 2 * edge - (narrow ? 0 : galW + edge), height - (edge + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
+    readonly property rect stageBox: Qt.rect(edge, edge + barH + 14, width - 2 * edge - (narrow ? 0 : galW + edge), height - (edge + barH + 14) - hintsH - 28)   // hand-3: the sheet slides up over the lower blocks, the rest stay their size
     // how far the desktop steps back (never NaN while the window is still 0 × 0: a spring that starts from NaN never lands)
     readonly property real k: width > 0 && height > 0 ? Math.max(0.1, Math.min(stageBox.width / width, stageBox.height / height)) : 0.7
     readonly property real sx: stageBox.x + (stageBox.width - width * k) / 2
@@ -680,7 +680,7 @@ PanelWindow {
                             required property int index
                             readonly property bool foc: ed.galleryFocus && ed.galleryAt === index
                             Layout.fillWidth: true
-                            implicitHeight: ed.narrow ? 150 : 60
+                            implicitHeight: ed.narrow ? Math.max(96, Math.min(150, Math.round(ed.height * 0.34) - 140)) : 60   // the whole card shows in the sheet
                             radius: ed.narrow ? 22 : 18
                             color: foc ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : Qt.rgba(1, 1, 1, gma.containsMouse ? 0.2 : 0.12)
                             border.width: foc ? 4 : 1; border.color: foc ? "#ffffff" : Qt.rgba(1, 1, 1, 0.25)

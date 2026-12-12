@@ -64,6 +64,13 @@ class Sheet(unittest.TestCase):
         self.assertIn('(ed.narrow ? bv.modelData.w + "×" + bv.modelData.h + " · LB/RB size"', e)
         self.assertIn('["A", "#3fbf6a", "add / put down"], ["✥", "#ffffff", "move"], ["LB RB", "#ffffff", "size"], ["X", "#3b82f6", "options"], ["Y", "#f2c14e", "blocks"], ["B", "#e5484d", "done"]', e)
 
+    def test_the_sheet_covers_the_lower_blocks_and_its_cards_fit(self):
+        # pictures run 24: the stage shrank to 0.41 under the sheet and the cards were cut off at the bottom
+        e = read('BlockEditor.qml')
+        self.assertIn('height - (edge + barH + 14) - hintsH - 28)   // hand-3', e)
+        self.assertNotIn('- sheetH - (sheetH ? 14 : 0))', e)
+        self.assertIn('implicitHeight: ed.narrow ? Math.max(96, Math.min(150, Math.round(ed.height * 0.34) - 140)) : 60', e)
+
     def test_pictures_can_press_the_controller(self):
         self.assertIn('function pad(b: string): void { const e = SettingsNav.blockEditor; if (e) { e.pad(b, true); e.pad(b, false); } }', read('Blocks.qml'))
 

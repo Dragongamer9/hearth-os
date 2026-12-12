@@ -55,7 +55,7 @@ Release: later
 - [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
 
 ## desk-03: Build anything, edit mode
-- [ ] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰
+- [x] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰ — hosts/linux/desktop/shell/Pad.qml: "case \"menuhold\": if (launcher.shown || quick.shown)"
 - [x] The desktop steps back (smaller, rounded) and every block lifts with a − to take it away and a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "// how far the desktop steps back"
 - [x] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them) — hosts/linux/desktop/shell/BlockEditor.qml: "t: ed.narrow ? \"Lock\" : \"Lock screen\""
 - [x] Room: Desk ▾ (which room's desktop), Page 1 of 2 · + — hosts/linux/desktop/shell/BlockEditor.qml: "\"Page \" + (ed.page + 1) + \" of \" + ed.pages + \" · +\""
@@ -68,7 +68,7 @@ Release: later
 - [x] Pick a size: the block drawn live in each of its sizes (Small 2x2, Medium 3x2, Tall 2x3), the picked one ringed — hosts/linux/desktop/shell/BlockEditor.qml: "\" · PICK A SIZE\""
 - [x] More for you: Calendar, Your PCs, Smart stack, A folder, Now playing, Photo frame, Timer, Continue (each with its line) — hosts/linux/desktop/shell/blocks.js: "var SUGGESTED = ["
 - [x] "Describe a block that isn't here": your AI makes it, boxed in — hosts/linux/desktop/shell/BlockEditor.qml: "\"✨ Describe a block that isn't here\""
-- [ ] Made by people ›, From your apps ›
+- [x] Made by people ›, From your apps › (Made by people is dimmed with "Blocks made by other people are coming later" until the owner decides where they come from) — hosts/linux/desktop/shell/BlockEditor.qml: "Blocks made by other people are coming later"
 - [x] The controller hints: A pick up / put down · D-pad move a square · LB RB smaller / bigger · X its options · Y blocks · View undo · B done — hosts/linux/desktop/shell/BlockEditor.qml: "\"pick up / put down\""
 - [x] Jump back in block: games, files and pictures you had last, with when — hosts/linux/desktop/shell/BlockFace.qml: "\"games, files, pictures\""
 
@@ -82,7 +82,7 @@ Release: later
 - [x] Stack them: drop one block on another: Make a stack — hosts/linux/desktop/shell/BlockEditor.qml: "\"Made a stack: they take turns\""
 - [x] A smart stack takes turns by itself (weather in the morning, the next event near it, music while it plays); swipe or scroll it; Stop taking turns in its options — hosts/linux/desktop/shell/blocks.js: "function turn(items, ctx, cfg)"
 - [x] With a controller: A pick it up, put it down; D-pad one square (dashed: where it'll go); LB/RB smaller / bigger; X its options (shows, look, stack, float, remove); Y the blocks sheet; View undo, hold: redo; B done, twice: put back — hosts/linux/desktop/shell/BlockEditor.qml: "function pad(b, down)"
-- [ ] Keyboard: arrows move, Shift+arrows size, Enter, Delete, Ctrl+Z. Touch: hold, drag, pinch to size
+- [x] Keyboard: arrows move, Shift+arrows size, Enter, Delete, Ctrl+Z. Touch: hold, drag, pinch to size — hosts/linux/desktop/shell/BlockEditor.qml: "PinchHandler {"
 
 ## desk-05: Settings › Hearth › Rooms › a room
 - [x] The rooms listed with their colour dot and icon (here on yours), + New room, "Turn rooms off: one desktop for everything, as before" — hosts/linux/desktop/shell/SetRooms.qml: "title: \"Turn rooms off\""
@@ -162,11 +162,11 @@ Release: later
 - [x] Hints: A open · Y search · View rooms · ☰ quick settings — hosts/linux/desktop/shell/Blocks.qml: "[[\"A\", \"open\", \"#3fae5a\"], [\"Y\", \"search\", \"#d9a521\"]"
 
 ## hand-3: editing with the controller
-- [ ] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B
-- [ ] The picked block's label "Continue · 3x2 · LB/RB size", − on each block, a size grip
-- [ ] Y slides up the blocks sheet (Suggested, Games, Media, Info, Your AI; LB/RB kinds · stick scroll · A add) and the focus moves into it
-- [ ] Its blocks: Now playing (2 sizes), Friends, Remote Play, Smart stack, Battery and controllers, Timer
-- [ ] Hints: A add / put down · move · LB RB size · X options · Y blocks · B done
+- [x] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B — hosts/linux/desktop/shell/BlockEditor.qml: "text: ed.narrow ? \"Done · B\" : \"Done\""
+- [x] The picked block's label "Continue · 3x2 · LB/RB size", − on each block, a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "\" · LB/RB size\""
+- [x] Y slides up the blocks sheet (Suggested, Games, Media, Info, Your AI; LB/RB kinds · stick scroll · A add) and the focus moves into it — hosts/linux/desktop/shell/BlockEditor.qml: "property real sheetK: galleryFocus ? 1 : 0"
+- [x] Its blocks: Now playing (2 sizes), Friends, Remote Play, Smart stack, Battery and controllers, Timer — hosts/linux/desktop/shell/blocks.js: "var HAND_SUGGESTED = [\"media\", \"friends\", \"remote\", \"stack\", \"battery\", \"timer\"];"
+- [x] Hints: A add / put down · move · LB RB size · X options · Y blocks · B done — hosts/linux/desktop/shell/BlockEditor.qml: "[\"A\", \"#3fbf6a\", \"add / put down\"]"
 
 ## hand-4: quick settings on the handheld
 - [x] ☰ (or the … button) opens a tall sheet: the room at the top, battery and time left, ✎ Edit — hosts/linux/desktop/shell/QuickAccess.qml: "readonly property bool compact: Theme.handheld"
