@@ -437,3 +437,90 @@ fn help_lists_every_organizer_command() {
         assert!(listed.split(|c: char| c == ' ' || c == '|').any(|w| w == sub), "{sub} is a command but isn't in the help");
     }
 }
+
+// ------------------------------------------------------------------ sLocalSavePath (the owner, Dec 11, 2026: NEFARAM's
+// "New save procedure failed, NEFARAM_Start save not found": its SkyrimCustom.ini says sLocalSavePath=__MO_Saves\)
+
+#[test]
+fn local_save_path_custom_ini_wins_and_backslashes_are_read() {
+    let skyrim = "[General]\r\nsLocalSavePath=Saves\\\r\n";
+    let custom = "[general]\r\n; comment\r\nslocalsavepath = __MO_Saves\\\r\n[Display]\r\nsLocalSavePath=Nope\\\r\n";
+    // the Custom ini wins, whatever order the files come in; keys and sections ignore case; the trailing \ goes
+    assert_eq!(vfs::local_save_path(&[("SkyrimCustom.ini", custom), ("Skyrim.ini", skyrim)]).as_deref(), Some("__MO_Saves"));
+    assert_eq!(vfs::local_save_path(&[("Skyrim.ini", skyrim), ("SkyrimCustom.ini", custom)]).as_deref(), Some("__MO_Saves"));
+    // a path in parts with backslashes; Fallout 4's names too
+    assert_eq!(vfs::local_save_path(&[("Fallout4Custom.ini", "[General]\nsLocalSavePath=Profiles\\Main\\Saves\\\n")]).as_deref(), Some("Profiles/Main/Saves"));
+    // only the default, or nothing: no extra link
+    assert_eq!(vfs::local_save_path(&[("Skyrim.ini", skyrim)]), None);
+    assert_eq!(vfs::local_save_path(&[("Skyrim.ini", "[General]\r\nsLanguage=ENGLISH\r\n")]), None);
+    assert_eq!(vfs::local_save_path(&[]), None);
+    // never outside My Games
+    assert_eq!(vfs::local_save_path(&[("Skyrim.ini", "[General]\nsLocalSavePath=..\\..\\x\\\n")]), None);
+    assert_eq!(vfs::local_save_path(&[("Skyrim.ini", "[General]\nsLocalSavePath=C:\\Saves\\\n")]), None);
+    // read from the first folder that has the inis
+    let t = tempfile::tempdir().unwrap();
+    put(&t.path().join("mg/skyrimcustom.ini"), custom.as_bytes());
+    put(&t.path().join("prof/SkyrimCustom.ini"), b"[General]\nsLocalSavePath=Other\\\n");
+    let k = Kind::by_id("skyrimse");
+    assert_eq!(vfs::local_save_path_in(&[t.path().join("mg"), t.path().join("prof")], k.inis).as_deref(), Some("__MO_Saves"));
+    assert_eq!(vfs::local_save_path_in(&[t.path().join("none"), t.path().join("prof")], k.inis).as_deref(), Some("Other"));
+}
+
+#[test]
+fn the_named_saves_folder_links_to_the_profiles_saves_and_keeps_what_was_there() {
+    let t = tempfile::tempdir().unwrap();
+    let (saves, mg) = (t.path().join("profiles/NEFARAM/saves"), t.path().join("My Games/Skyrim Special Edition"));
+    put(&saves.join("NEFARAM_Start.ess"), b"start");
+    // an empty __MO_Saves (what the game made): replaced by the link, no note, put back after
+    std::fs::create_dir_all(mg.join("__MO_Saves")).unwrap();
+    let (s, note) = vfs::link_saves(&saves, &mg, "__MO_Saves").unwrap();
+    assert!(note.is_none());
+    assert_eq!(read(&mg.join("__MO_Saves/NEFARAM_Start.ess")), "start");
+    vfs::restore_swap(&s).unwrap();
+    assert!(mg.join("__MO_Saves").is_dir() && !std::fs::symlink_metadata(mg.join("__MO_Saves")).unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read_dir(mg.join("__MO_Saves")).unwrap().count(), 0);
+    // a folder with saves in it: kept under a dated name and said, never deleted; back afterwards
+    put(&mg.join("__MO_Saves/mine.ess"), b"mine");
+    let (s, note) = vfs::link_saves(&saves, &mg, "__MO_Saves").unwrap();
+    assert!(note.as_deref().unwrap_or("").contains("__MO_Saves.hearth-"), "{note:?}");
+    let kept = s.backup.clone().unwrap();
+    assert_eq!(read(&kept.join("mine.ess")), "mine");
+    assert_eq!(read(&mg.join("__MO_Saves/NEFARAM_Start.ess")), "start");
+    vfs::restore_swap(&s).unwrap();
+    assert_eq!(read(&mg.join("__MO_Saves/mine.ess")), "mine");
+    assert!(!kept.exists());
+    // an old link: replaced
+    #[cfg(unix)]
+    {
+        std::fs::remove_dir_all(mg.join("__MO_Saves")).unwrap();
+        std::os::unix::fs::symlink(t.path().join("gone"), mg.join("__MO_Saves")).unwrap();
+        let (s, _) = vfs::link_saves(&saves, &mg, "__MO_Saves").unwrap();
+        assert_eq!(read(&mg.join("__MO_Saves/NEFARAM_Start.ess")), "start");
+        vfs::restore_swap(&s).unwrap();
+        assert_eq!(std::fs::read_link(mg.join("__MO_Saves")).unwrap(), t.path().join("gone"));
+    }
+}
+
+#[test]
+fn a_deploy_links_the_folder_skyrimcustom_ini_names() {
+    let fx = skyrim();
+    let ctx = &fx.ctx;
+    cmd(ctx, &["create", "steam:489830"]);
+    let dir = ctx.base().join("skyrimse");
+    cmd(ctx, &["skyrimse", "profile-settings", "--local-inis", "on", "--local-saves", "on"]);
+    put(&dir.join("profiles/Default/SkyrimCustom.ini"), b"[General]\r\nsLocalSavePath=__MO_Saves\\\r\n");
+    put(&dir.join("profiles/Default/saves/NEFARAM_Start.ess"), b"start");
+    let user = fx.pfx.join("drive_c/users/steamuser");
+    let mg = user.join("Documents/My Games/Skyrim Special Edition");
+    std::fs::create_dir_all(mg.join("__MO_Saves")).unwrap();   // the empty one the game had made
+    let pfx0 = tree(&fx.pfx);
+    let v = cmd(ctx, &["skyrimse", "deploy", "--links"]);
+    assert!(v["deployed"]["mode"].is_string(), "{v}");
+    assert_eq!(read(&mg.join("__MO_Saves/NEFARAM_Start.ess")), "start", "the game finds the start save");
+    assert_eq!(read(&mg.join("Saves/NEFARAM_Start.ess")), "start", "the default Saves link stays too");
+    put(&mg.join("__MO_Saves/new.ess"), b"new");
+    let v = cmd(ctx, &["skyrimse", "undeploy"]);
+    assert_eq!(v["result"]["undeployed"], true, "{v}");
+    assert_eq!(read(&dir.join("profiles/Default/saves/new.ess")), "new", "the new save is the profile's");
+    assert_eq!(tree(&fx.pfx), pfx0, "the Proton folder is as it was");
+}

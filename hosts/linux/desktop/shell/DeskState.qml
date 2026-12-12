@@ -41,6 +41,11 @@ Singleton {
     readonly property int rightInset: barRight
     property bool classicBar: false        // the classic bottom taskbar is in use (fallback, or an upright screen)
     property bool dockPeek: false          // an auto-hide dock shown on purpose (hover, `ipc call dock show`)
+    // A game is in front (hearth-pad's game {on, app, why}, Pad.qml; the owner, Dec 11, 2026): the bar and the dock
+    // step aside like auto-hide (no space kept for them, back on a hover), so a game in a window isn't under them.
+    property bool gameFront: false
+    property string gameApp: ""
+    property string gameWhy: ""
     property double padSeen: 0             // when the controller was last used for Hearth's menus (the hint strip)
     property int deskNow: 0                // the desktop you're on, from 1 (0: not known; DeskNow.qml)
     property int deskCount: 4              // how many desktops there are (DeskNow.qml)

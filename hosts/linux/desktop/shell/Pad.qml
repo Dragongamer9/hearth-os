@@ -79,6 +79,7 @@ Scope {
         m.app = frontApp;
         m.title = active !== null ? (active.title || "") : "";
         m.keys = keysContext;
+        m.fullscreen = fullscreenApp;
         delete m.on;
         send(m);
     }
@@ -162,7 +163,8 @@ Scope {
         stdout: SplitParser { onRead: line => pad.handle(line) }
         stderr: SplitParser { onRead: line => console.warn("hearth-pad:", line) }
         // 2 and 3 mean something is missing (see hearth-pad): don't keep retrying.
-        onExited: code => { if (code !== 2 && code !== 3) restart.start(); }
+        // Nothing says a game is in front while the helper isn't running (red flag 18: only what's known).
+        onExited: code => { DeskState.gameFront = false; DeskState.gameApp = ""; DeskState.gameWhy = ""; if (code !== 2 && code !== 3) restart.start(); }
     }
     Timer { id: restart; interval: 3000; onTriggered: proc.running = true }
 
@@ -189,6 +191,8 @@ Scope {
         case "used": usedAt = Date.now(); SettingsNav.padUsed(); break;
         case "fhpad": DeskState.padSeen = Date.now(); if (SettingsNav.fireholdPad) SettingsNav.fireholdPad(m.b || "", m.down !== false); break;
         case "owner": owner = m.app || ""; ownerMouse = m.mouse === true; break;
+        // A game is in front (hearth-pad's one rule, game_reason): the bar and the dock step aside for it.
+        case "game": DeskState.gameFront = m.on === true; DeskState.gameApp = m.app || ""; DeskState.gameWhy = m.why || ""; break;
         }
     }
 
@@ -226,7 +230,7 @@ Scope {
         target: "pad"
         function state(): string {
             return JSON.stringify({ front: pad.frontApp, title: pad.active !== null ? (pad.active.title || "") : "", owner: pad.owner,
-                                    ownerMouse: pad.ownerMouse, keys: pad.keysContext, menuOpen: pad.menuOpen, running: proc.running, problem: pad.problem });
+                                    ownerMouse: pad.ownerMouse, game: DeskState.gameFront, gameWhy: DeskState.gameWhy, keys: pad.keysContext, menuOpen: pad.menuOpen, running: proc.running, problem: pad.problem });
         }
         function sim(dir: string): void {
             pad.simDir = dir;

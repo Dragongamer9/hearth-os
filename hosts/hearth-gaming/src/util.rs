@@ -147,6 +147,72 @@ pub fn files_under(p: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// One of Hearth's apps to start again now (`hearth-mods` for Play modded, the nxm handler…), found at the moment it's
+/// needed, never only where this program was started from: a Hearth Store update replaces the Store's copy
+/// (~/.local/share/hearth/parts/<app>/<version>/) while an old window is still open, and that window's own path is gone
+/// then ("No such file or directory (os error 2)", the owner, Dec 11, 2026). In order: this program, while its file is
+/// still there; /usr/bin/<app> (it starts the Store's newest copy through hearth-part, else the built-in one); the
+/// Store's copy itself (part.json); the built-in one. `updated` says this program's own file was replaced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppExe {
+    pub path: PathBuf,
+    pub updated: bool,
+}
+
+pub fn app_exe(app: &str) -> AppExe {
+    app_exe_in(app, std::env::current_exe().ok(), Path::new("/"), &xdg_data().join("hearth/parts"))
+}
+
+/// The same with the places given (tests): `root` stands for /, `parts` for ~/.local/share/hearth/parts.
+pub fn app_exe_in(app: &str, me: Option<PathBuf>, root: &Path, parts: &Path) -> AppExe {
+    let runnable = |p: &Path| -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+    };
+    // Linux names a replaced program "<path> (deleted)" in /proc/self/exe.
+    let mine = me.as_ref().map(|p| {
+        let s = p.to_string_lossy();
+        (PathBuf::from(s.strip_suffix(" (deleted)").unwrap_or(&s).to_string()), s.ends_with(" (deleted)"))
+    });
+    if let Some((p, deleted)) = &mine {
+        if !deleted && runnable(p) {
+            return AppExe { path: p.clone(), updated: false };
+        }
+    }
+    let updated = mine.is_some();
+    let wrapper = root.join("usr/bin").join(app);
+    if runnable(&wrapper) {
+        return AppExe { path: wrapper, updated };
+    }
+    let part = read_json(&parts.join(app).join("part.json"));
+    if let Some(v) = part["version"].as_str().filter(|v| !v.is_empty() && !v.contains('/') && !v.starts_with('.')) {
+        let inner = part["path"].as_str().unwrap_or(app).trim_matches('/');
+        if !inner.split('/').any(|x| x == "..") {
+            let p = parts.join(app).join(v).join(inner);
+            if runnable(&p) {
+                return AppExe { path: p, updated };
+            }
+        }
+    }
+    for b in [root.join("usr/libexec/hearth/apps").join(app), root.join("usr/lib/nimbus").join(app)] {
+        if runnable(&b) {
+            return AppExe { path: b, updated };
+        }
+    }
+    AppExe { path: PathBuf::from(app), updated }
+}
+
+/// For a path kept in a file (a Steam shortcut, a menu entry, a timer): /usr/bin/<app> when there is one, so it never
+/// names a Store copy that the next update replaces; else what app_exe finds.
+pub fn app_exe_kept(app: &str) -> PathBuf {
+    let w = Path::new("/usr/bin").join(app);
+    if w.is_file() { w } else { app_exe(app).path }
+}
+
+/// What Play modded says when Mods itself was updated underneath an open window and the start still failed. The window
+/// looks for this to show its Restart Mods button.
+pub const UPDATED_UNDERNEATH: &str = "Mods was updated while this window was open";
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -165,6 +231,49 @@ mod tests {
     }
 
     use super::*;
+
+    fn prog(p: &Path) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[test]
+    fn mods_finds_itself_after_the_store_replaced_its_copy() {
+        // The owner, Dec 11: Play modded said "No such file or directory (os error 2)" after the Store updated Mods to
+        // 1.18.9 while a 1.18.8 window was open.
+        let t = tempfile::tempdir().unwrap();
+        let (root, parts) = (t.path().join("root"), t.path().join("parts"));
+        let old = parts.join("hearth-mods/1.18.8/hearth-mods");
+        let new = parts.join("hearth-mods/1.18.9/hearth-mods");
+        prog(&new);
+        std::fs::write(parts.join("hearth-mods/part.json"), br#"{"version": "1.18.9", "path": "hearth-mods"}"#).unwrap();
+        // still there: itself
+        prog(&old);
+        assert_eq!(app_exe_in("hearth-mods", Some(old.clone()), &root, &parts), AppExe { path: old.clone(), updated: false });
+        // replaced (Linux says "(deleted)"), no /usr/bin wrapper: the Store's new copy
+        std::fs::remove_dir_all(old.parent().unwrap()).unwrap();
+        let gone = PathBuf::from(format!("{} (deleted)", old.display()));
+        assert_eq!(app_exe_in("hearth-mods", Some(gone.clone()), &root, &parts), AppExe { path: new.clone(), updated: true });
+        assert_eq!(app_exe_in("hearth-mods", Some(old.clone()), &root, &parts).path, new);
+        // with /usr/bin/hearth-mods (hearth-part picks the newest copy, or the built-in one): that first
+        let w = root.join("usr/bin/hearth-mods");
+        prog(&w);
+        assert_eq!(app_exe_in("hearth-mods", Some(gone.clone()), &root, &parts), AppExe { path: w.clone(), updated: true });
+        // no Store copy and no wrapper: the built-in one
+        std::fs::remove_file(&w).unwrap();
+        std::fs::remove_dir_all(parts.join("hearth-mods")).unwrap();
+        let built = root.join("usr/libexec/hearth/apps/hearth-mods");
+        prog(&built);
+        assert_eq!(app_exe_in("hearth-mods", Some(gone), &root, &parts).path, built);
+        // a part.json pointing outside its folder is never used
+        std::fs::create_dir_all(parts.join("hearth-mods")).unwrap();
+        std::fs::write(parts.join("hearth-mods/part.json"), br#"{"version": "..", "path": "../../x"}"#).unwrap();
+        std::fs::remove_file(&built).unwrap();
+        assert_eq!(app_exe_in("hearth-mods", None, &root, &parts).path, PathBuf::from("hearth-mods"));
+    }
+
     #[test]
     fn names() {
         assert_eq!(safe_name("Baldur's Gate 3: Deluxe"), "Baldur's Gate 3 Deluxe");
