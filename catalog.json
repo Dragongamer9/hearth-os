@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 197,
+  "serial": 198,
   "apps": [
     {
       "id": "command-center",
@@ -2489,6 +2489,26 @@
         "system": true
       },
       "group": "gamemode",
+      "test": true
+    },
+    {
+      "id": "test-hearth-trivet",
+      "name": "Trivet (test)",
+      "kind": "builtin",
+      "part": {
+        "id": "hearth-trivet",
+        "version": "1.18.2",
+        "os": "1.18",
+        "path": "hearth-trivet",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-trivet-1.18.2/hearth-trivet-1.18.2.tar.gz",
+        "sha256": "7c40805005abb14ebaf3ea08f82371fdcb8950eeb6d2d80c7ddcb05b229209da",
+        "size": 2789251,
+        "notes": [
+          "Test version of Trivet: Claude, ChatGPT and Grok side by side in their own chats, working together"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-trivet",
       "test": true
     }
   ],
