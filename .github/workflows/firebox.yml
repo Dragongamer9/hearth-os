@@ -42,7 +42,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: hosts/firebox/hearth
+          sparse-checkout: |
+            hosts/firebox/hearth
+            hosts/linux/desktop
       - uses: actions/download-artifact@v4
         with:
           name: firebox
@@ -99,17 +101,49 @@ jobs:
             fi
             cp /shots/firebox-glass-blur.log "/shots/firebox-failed-$(echo "$how" | tr '/:' '--').log" 2>/dev/null
           done
+          # Mantel itself on Firebox (this branch's shell, the Glass look): an app window, and quick settings and the
+          # menu over it, asking Firebox for the blur behind their glass (FireboxBlur.qml)
+          if [ -s /shots/how.txt ]; then
+            how=$(sed 's/^WORKED: //' /shots/how.txt)
+            pkill -x quickshell; pkill -x firebox; sleep 1; rm -f "$XDG_RUNTIME_DIR"/wayland-*
+            mkdir -p "$HOME/.local/share/nimbus"
+            printf '{"look": "glass", "mode": "dark"}' > "$HOME/.local/share/nimbus/desktop.json"
+            case "$how" in
+              drm:*) export WLR_BACKENDS=drm WLR_DRM_DEVICES="${how#drm:}" ;;
+              headless:*) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDER_DRM_DEVICE="${how#headless:}" ;;
+              *) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 ;;
+            esac
+            FIREBOX_BLUR=60 /fb/firebox -C /tmp/fbconf > /shots/firebox-mantel.log 2>&1 &
+            for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            sleep 2
+            case "$how" in headless*) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 >/dev/null 2>&1 ;; esac
+            quickshell -p /demo/shell.qml > /shots/quickshell-behind.log 2>&1 &   # the bright window behind
+            sleep 6
+            pkill -f 'quickshell -p /demo' ; sleep 1
+            foot -o colors.background=f5f1e8 -o colors.foreground=111111 -T "A window behind the glass" sh -c 'for i in $(seq 1 60); do echo "Hearth behind the glass  ||||||||||||||||||||||||||||||  $i"; done; sleep 600' > /dev/null 2>&1 &
+            sleep 3
+            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
+            sleep 25
+            grim /shots/mantel-desk.png
+            quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 4
+            grim /shots/mantel-quick.png
+            quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 2
+            quickshell ipc -p /mantel/desktop/shell call launcher open > /dev/null 2>&1; sleep 4
+            grim /shots/mantel-menu.png
+          fi
           pkill -x quickshell; pkill -x firebox; true
           EOF
           chmod +x run.sh
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
-            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
+            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots
           echo "::notice title=How::$(cat shots/how.txt 2>/dev/null || echo 'Firebox did not come up') / $(tr '\n' ' ' < shots/devices.txt | cut -c1-300)"
           for f in shots/firebox-*.log; do
             echo "::notice title=$(basename "$f")::$(grep -iE 'firebox|renderer|egl|gles|error|drm|fail' "$f" | head -14 | tr '\n' ' ' | cut -c1-1500)"
           done
+          [ -f shots/mantel.log ] && echo "::notice title=Mantel on Firebox::$(grep -iE 'FireboxBlur|BackgroundEffect|GlassPane|glass|error|TypeError|ReferenceError' shots/mantel.log | grep -v 'locale' | head -12 | tr '\n' ' ' | cut -c1-1500)"
           [ -f shots/quickshell-glass-blur.log ] && echo "::notice title=Quickshell::$(grep -iE 'warn|error|background|effect' shots/quickshell-glass-blur.log | head -8 | tr '\n' ' ' | cut -c1-900)"
           ls shots
       - name: Publish the pictures to a branch
