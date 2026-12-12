@@ -38,7 +38,7 @@ Firebox's changes on top:
   pixels (a rounded panel gets a rounded blur). Strength 0-100 from `firebox.conf` in labwc's config folder
   (`blur=25`, Mantel writes Hearth's own in ~/.config/hearth) or `FIREBOX_BLUR`; 0 turns it off. `firebox --reconfigure` (the same as labwc's) applies a change live.
 - The program is `firebox`; it reads labwc's own config folders and files, so Mantel's labwc setup works unchanged.
-- `subprojects/`: wayland 1.24, wayland-protocols 1.47, wlroots 0.20 and SceneFX 0.5, built into the one program
+- `subprojects/`: wayland 1.24, wayland-protocols 1.47, pixman 0.46, xkbcommon, wlroots 0.20 and SceneFX 0.5, built into the one program
   (trixie has older ones). Their sources are pinned there (all MIT); a source bundle goes with every Firebox Store
   update.
 - `hearth/blur-demo`: the picture test (firebox.yml): an app window with a glass panel over it.

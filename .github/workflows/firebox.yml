@@ -31,18 +31,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: hosts/firebox
-      - name: Build Firebox (with its own wayland 1.24, wayland-protocols 1.47, wlroots 0.20 and SceneFX 0.5)
+      - name: Build Firebox (with its own wayland 1.24, wayland-protocols 1.47, pixman 0.46, xkbcommon, wlroots 0.20 and SceneFX 0.5)
         shell: bash
         run: |
           cd hosts/firebox
           set -o pipefail
           meson setup build --buildtype=release --prefix=/usr --default-library=static --wrap-mode=default \
-            --force-fallback-for=wayland-server,wayland-client,wayland-scanner,wayland-egl,wayland-cursor,wayland-protocols,wlroots-0.20,scenefx-0.5 \
+            --force-fallback-for=wayland-server,wayland-client,wayland-scanner,wayland-egl,wayland-cursor,wayland-protocols,pixman-1,wlroots-0.20,scenefx-0.5 \
             -Dman-pages=disabled -Dnls=disabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 \
             -Dwlroots:backends=drm,libinput -Dwayland:documentation=false -Dwayland:tests=false \
             -Dwayland:dtd_validation=false -Dwayland-protocols:tests=false -Dscenefx:examples=false \
             -Dlibxkbcommon:enable-tools=false -Dlibxkbcommon:enable-docs=false -Dlibxkbcommon:enable-wayland=false \
-            -Dlibxkbcommon:enable-x11=false -Dlibxkbcommon:enable-bash-completion=false 2>&1 | tee /tmp/setup.log \
+            -Dlibxkbcommon:enable-x11=false -Dlibxkbcommon:enable-bash-completion=false \
+            -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled 2>&1 | tee /tmp/setup.log \
             || { echo "::error title=Firebox setup::$(grep -iE '^(meson.build|subprojects/|src/|protocols/).*ERROR|^ERROR|Dependency .* found: NO|Program .* found: NO' /tmp/setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
           ninja -C build 2>&1 | tee /tmp/build.log \
             || { echo "::error title=Firebox build::$(grep -E 'error|undefined' /tmp/build.log | head -12 | tr '\n' ' ' | cut -c1-1500)"; exit 1; }
