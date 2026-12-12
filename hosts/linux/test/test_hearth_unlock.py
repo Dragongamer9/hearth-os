@@ -664,8 +664,83 @@ class EtcGuard(unittest.TestCase):
         self.gen()
         self.assertEqual(os.readlink(os.path.join(self.early, 'default.target')), os.path.join(self.usr, 'graphical.target'))
         self.assertEqual(os.readlink(os.path.join(self.early, 'getty@.service')), os.path.join(self.usr, 'getty@.service'))
-        self.assertEqual(os.path.getsize(os.path.join(self.early, 'sddm.service.d', 'x.conf')), 0)
+        with open(os.path.join(self.early, 'sddm.service.d', 'x.conf')) as f:
+            masked = f.read()
+        self.assertEqual([l for l in masked.splitlines() if l.strip() and not l.startswith('#')], [], 'it sets nothing')
+        self.assertIn('/usr/bin/not-here is not there', masked, 'and says why')
         self.assertFalse(os.path.exists(os.path.join(self.early, 'sddm.service.d', 'fine.conf')))
+
+    # The owner's chris-hearth (Hearth 1.18, Dec 12, 2026): Jellyfin's program is in /var/lib/hearth/apps, which isn't
+    # there when the generator runs at boot; the guard hid Hearth's real drop-in with an empty one of the same name in
+    # generator.early (which comes before /etc) and the unit's ExecStart=/bin/false ran at every start. Each of the
+    # home server helper's drop-ins, as it writes them, must stay the one systemd uses (programs in /usr there).
+    def hearth_dropins(self):
+        hh = load(ROOT / 'os' / 'system_files' / 'usr' / 'libexec' / 'nimbus' / 'hearth-home-server-helper', 'hh_guard_t')
+        ws = ('# Hearth home server: wake every day (hearth-home-server-helper).\n[Timer]\nOnCalendar=\n'
+              'OnCalendar=*-*-* 07:00:00\nWakeSystem=true\n')
+        rc = ('# Hearth home server: backups from your other Hearth devices (hearth-home-server-helper).\n[Service]\nUser=chris\n'
+              'ExecStart=\nExecStart=/usr/bin/rclone serve restic --addr 10.77.0.5:8899 --htpasswd /etc/x --private-repos "/srv/b"\n')
+        return {
+            'hearth-jellyfin.service.d/hearth.conf': hh.jellyfin_dropin('chris', True),
+            'hearth-jellyfin.service.d/hearth.conf#home': hh.jellyfin_dropin('chris', False),
+            'hearth-ollama.service.d/hearth.conf': hh.ollama_dropin(True),
+            'smbd.service.d/hearth-home-server.conf': hh.dropin_text(),
+            'hearth-home-server-receive.service.d/hearth.conf': rc,
+            'hearth-home-server-wake.timer.d/hearth.conf': ws,
+        }
+
+    def gen_root(self, have):
+        """The generator against a fake image root with only HAVE in it (paths like /usr/sbin/nft)."""
+        root = os.path.join(self.tmp, 'root')
+        for p in have:
+            os.makedirs(os.path.dirname(root + p), exist_ok=True)
+            open(root + p, 'w').close()
+        env = dict(os.environ, HEARTH_ETC_UNITS=self.etc, HEARTH_USR_UNITS=self.usr, HEARTH_X11_DM=self.x11, HEARTH_GUARD_ROOT=root)
+        r = subprocess.run(['sh', str(GENERATOR), os.path.join(self.tmp, 'n'), self.early, os.path.join(self.tmp, 'l')],
+                           env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def put(self, rel, text):
+        path = os.path.join(self.etc, rel.split('#')[0])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(text)
+
+    def test_jellyfins_real_drop_in_is_never_hidden_by_its_program_in_var(self):
+        self.put('hearth-jellyfin.service.d/hearth.conf', self.hearth_dropins()['hearth-jellyfin.service.d/hearth.conf'])
+        self.gen_root(['/usr/sbin/nft', '/usr/bin/ffmpeg'])
+        self.assertFalse(os.path.lexists(os.path.join(self.early, 'hearth-jellyfin.service.d', 'hearth.conf')),
+                         'generator.early comes before /etc: a file there would hide User=, ExecStart and the firewall rule')
+        self.assertFalse(os.path.exists(self.early) and os.listdir(self.early), 'nothing written at all')
+
+    def test_each_home_server_drop_in_stays_the_one_used(self):
+        have = ['/usr/sbin/nft', '/usr/bin/rclone', '/usr/bin/ffmpeg']
+        for rel, text in self.hearth_dropins().items():
+            with self.subTest(rel):
+                shutil.rmtree(self.etc)
+                shutil.rmtree(self.early, ignore_errors=True)
+                os.makedirs(self.etc)
+                self.put(rel, text)
+                self.gen_root(have)
+                self.assertFalse(os.path.exists(self.early) and os.listdir(self.early), rel)
+
+    def test_a_drop_in_whose_image_program_is_missing_is_still_left_out(self):
+        # The guard's own job (a program from the layer of packages you added, not mounted yet): still done, by a file
+        # that sets nothing and says why, never a copy of other settings.
+        self.put('hearth-home-server-receive.service.d/hearth.conf', self.hearth_dropins()['hearth-home-server-receive.service.d/hearth.conf'])
+        self.gen_root(['/usr/sbin/nft'])
+        with open(os.path.join(self.early, 'hearth-home-server-receive.service.d', 'hearth.conf')) as f:
+            t = f.read()
+        self.assertEqual([l for l in t.splitlines() if not l.startswith('#')], [])
+        self.assertIn('/usr/bin/rclone is not there', t)
+
+    def test_programs_outside_the_image_are_never_judged(self):
+        for p in ('/var/lib/x/run', '/home/chris/bin/x', '/opt/x/bin/x', '/usr/local/bin/x', '/srv/x'):
+            with self.subTest(p):
+                shutil.rmtree(self.early, ignore_errors=True)
+                self.put('foo.service.d/a.conf', '[Service]\nExecStart=\nExecStart=%s --flag\n' % p)
+                self.gen_root([])
+                self.assertFalse(os.path.lexists(os.path.join(self.early, 'foo.service.d', 'a.conf')), p)
 
     def test_masked_units_stay_masked(self):
         os.symlink('/dev/null', os.path.join(self.etc, 'getty@.service'))
