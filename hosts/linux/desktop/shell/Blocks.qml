@@ -117,7 +117,7 @@ Scope {
         function state(): string {
             const e = SettingsNav.blockEditor;
             return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop"),
-                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, k: e.k, cols: e.grid.cols } : null });
+                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, k: e.k, cols: e.grid.cols, stage: e.probe() } : null });
         }
     }
 }

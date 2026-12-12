@@ -213,13 +213,18 @@ Item {
                 rowSpacing: face.t(10)
                 Repeater {
                     model: fl.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(100))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
-                    delegate: Column {
+                    delegate: Item {
+                        id: fileCell
                         required property string modelData
-                        width: parent.width / parent.columns
-                        spacing: 4
-                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: fl.icon(modelData); size: face.t(30); color: Theme.text }
-                        Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: face.t(12) }
-                        MouseArea { anchors.fill: parent; enabled: !face.preview; onClicked: Quickshell.execDetached(["xdg-open", fl.dir + "/" + modelData]) }
+                        width: parent.width / parent.columns; height: fileCol.implicitHeight
+                        Column {
+                            id: fileCol
+                            width: parent.width
+                            spacing: 4
+                            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: fl.icon(fileCell.modelData); size: face.t(30); color: Theme.text }
+                            Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: fileCell.modelData; font.pixelSize: face.t(12) }
+                        }
+                        MouseArea { anchors.fill: parent; enabled: !face.preview; onClicked: Quickshell.execDetached(["xdg-open", fl.dir + "/" + fileCell.modelData]) }
                     }
                 }
             }

@@ -42,6 +42,8 @@ PanelWindow {
     property bool galleryFocus: false               // Y: the focus is in the blocks sheet
     property bool optionsOpen: false
     property string slidNote: ""
+    // (checks: what the stage holds, for `blocks state`)
+    function probe() { return stage.children.map(c => [Math.round(c.x), Math.round(c.y), Math.round(c.width), Math.round(c.height), c.visible, c.opacity, String(c).slice(0, 24)]); }
     function load() {
         const s = BlockStore.surface(room, surf);
         draft = s.blocks.map(b => Object.assign({}, b));
