@@ -516,11 +516,22 @@ pub fn args(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
-/// Where Mantel's helpers are: $HEARTH_SHELL_DIR, else the image's shell folder.
+/// Where Mantel's helpers are: $HEARTH_SHELL_DIR, else the Mantel running now (its autostart writes the folder it
+/// started, the Hearth Store's copy when there is one, to $XDG_RUNTIME_DIR/hearth-mantel-shell), else the image's shell
+/// folder. Red flag 13: the Store's Mantel 1.18.25's hearth-your-desktop knows Firebox, the image's 1.18.0 one doesn't,
+/// and Settings asking the image's greyed out Use Firebox on the owner's laptop (Dec 12).
 pub fn shell_dir() -> std::path::PathBuf {
-    std::env::var_os("HEARTH_SHELL_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from("/usr/share/nimbus/desktop/shell"))
+    if let Some(d) = std::env::var_os("HEARTH_SHELL_DIR") {
+        return std::path::PathBuf::from(d);
+    }
+    running_shell(std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from)).unwrap_or_else(|| std::path::PathBuf::from("/usr/share/nimbus/desktop/shell"))
+}
+
+/// The Mantel shell folder this sign-in runs ($XDG_RUNTIME_DIR/hearth-mantel-shell), only if it's really Mantel's.
+pub fn running_shell(run: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
+    let s = std::fs::read_to_string(run?.join("hearth-mantel-shell")).ok()?;
+    let d = std::path::PathBuf::from(s.trim());
+    (d.is_absolute() && d.join("shell.qml").is_file() && d.join("hearth-your-desktop").is_file()).then_some(d)
 }
 
 pub fn shell_helper(name: &str) -> String {
@@ -542,6 +553,22 @@ pub fn after(ms: u64) -> impl Future<Output = ()> + Send + 'static {
 #[cfg(test)]
 mod target_tests {
     use super::*;
+
+    #[test]
+    fn helpers_come_from_the_mantel_running_now() {
+        let t = tempfile::tempdir().unwrap();
+        let shell = t.path().join("parts/mantel/1.18.26/shell");
+        std::fs::create_dir_all(&shell).unwrap();
+        assert_eq!(running_shell(Some(t.path().to_path_buf())), None, "nothing written: the image's");
+        std::fs::write(t.path().join("hearth-mantel-shell"), format!("{}\n", shell.display())).unwrap();
+        assert_eq!(running_shell(Some(t.path().to_path_buf())), None, "not Mantel's folder");
+        std::fs::write(shell.join("shell.qml"), "").unwrap();
+        std::fs::write(shell.join("hearth-your-desktop"), "").unwrap();
+        assert_eq!(running_shell(Some(t.path().to_path_buf())), Some(shell));
+        std::fs::write(t.path().join("hearth-mantel-shell"), "relative/shell").unwrap();
+        assert_eq!(running_shell(Some(t.path().to_path_buf())), None);
+        assert_eq!(running_shell(None), None);
+    }
 
     #[test]
     fn programs_run_on_the_picked_pc_with_its_own_folders() {

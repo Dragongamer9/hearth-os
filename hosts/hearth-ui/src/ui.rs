@@ -256,7 +256,14 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
     if let Some(fm) = frame_meter() {
         r = r.push(fm);
     }
-    container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)).into()
+    drag_band(container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)), m.drag.clone(), m.maximize.clone())
+}
+
+/// A window's top row (its header: the app's name, tabs, search, buttons) as the window's own title bar (the owner,
+/// Dec 12, 2026: the Store moved only by its name): every empty part of the band moves the window and a double click
+/// maximizes or restores; the controls in it still get their own clicks (each takes its press first).
+pub fn drag_band<'a, M: Clone + 'a>(band: impl Into<Element<'a, M>>, drag: M, maximize: M) -> Element<'a, M> {
+    mouse_area(band).on_press(drag).on_double_click(maximize).into()
 }
 
 /// `base` with a dimmed layer over it and `dialog` in the middle. A click outside sends `outside` (if any).

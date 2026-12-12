@@ -65,7 +65,10 @@ class OwnFrames(unittest.TestCase):
 
     def test_frame_only_on_firebox_and_it_works(self):
         for f in ('WindowButtons.qml', 'WindowMove.qml', 'WindowEdges.qml'):
-            self.assertIn('DeskState.firebox', read(SHELL / f), f + ': on labwc its title bar does it')
+            self.assertIn('OwnFrames.on', read(SHELL / f), f + ': only once the desktop draws no title bar')
+        of = read(SHELL / 'OwnFrames.qml')
+        self.assertIn('readonly property bool on: DeskState.firebox || ruled', of)
+        self.assertIn('of.ruled = r.on === true;', of)
         mv = read(SHELL / 'WindowMove.qml')
         self.assertIn('startSystemMove()', mv)
         self.assertIn('onDoubleClicked: WinAct.toggleMax(', mv)
@@ -85,6 +88,127 @@ class OwnFrames(unittest.TestCase):
         body = body[:body.index('\n}\n')]
         self.assertLess(body.index('background_effect_own_frame(view->app_id)'), body.index('view->ssd_preference'))
         self.assertIn('bool background_effect_own_frame(const char *app_id);', read(FIREBOX / 'include/background-effect.h'))
+
+
+class OwnFramesOnLabwc(unittest.TestCase):
+    """The owner, 4:11 pm: no title bar or border on stock labwc too ("either way")."""
+
+    def setUp(self):
+        import importlib.machinery
+        import importlib.util
+        import sys
+        import tempfile
+        sys.path.insert(0, str(SHELL))
+        loader = importlib.machinery.SourceFileLoader('hyd_frames', str(SHELL / 'hearth-your-desktop'))
+        spec = importlib.util.spec_from_loader('hyd_frames', loader)
+        self.m = importlib.util.module_from_spec(spec)
+        loader.exec_module(self.m)
+        self.tmp = tempfile.mkdtemp()
+
+    def fake_wm(self, name, conf):
+        import os
+        proc = os.path.join(self.tmp, 'proc')
+        d = os.path.join(proc, '4242')
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, 'cmdline'), 'wb') as f:
+            f.write(b'\0'.join([name.encode(), b'-C', conf.encode()]) + b'\0')
+        return proc
+
+    def test_the_rule_goes_into_this_sign_ins_folder_once(self):
+        import os
+        import shutil
+        conf = os.path.join(self.tmp, 'labwc')
+        os.makedirs(conf)
+        shutil.copy(ROOT / 'hosts/linux/desktop/labwc/rc.xml', conf)
+        before = read(os.path.join(conf, 'rc.xml'))
+        os.environ['HEARTH_PROC'] = self.fake_wm('/usr/bin/labwc', conf)
+        try:
+            r = self.m.cmd_own_frames('')
+            self.assertEqual((r['on'], r['changed'], r['pid'], r['folder']), (True, True, 4242, conf))
+            after = read(os.path.join(conf, 'rc.xml'))
+            self.assertEqual(after.count(self.m.OWN_FRAMES_RULE), 1)
+            self.assertEqual(after.replace('\n    ' + self.m.OWN_FRAMES_RULE, ''), before, 'nothing else changes')
+            self.assertEqual(self.m.cmd_own_frames('')['changed'], False)
+        finally:
+            del os.environ['HEARTH_PROC']
+
+    def test_no_desktop_or_read_only_folder_keeps_the_title_bars(self):
+        import os
+        os.environ['HEARTH_PROC'] = os.path.join(self.tmp, 'empty')
+        try:
+            self.assertFalse(self.m.cmd_own_frames('')['on'])
+        finally:
+            del os.environ['HEARTH_PROC']
+        self.assertFalse(self.m.cmd_own_frames(os.path.join(self.tmp, 'missing'))['on'])
+        self.assertIsNone(self.m.own_frames_rc('<openbox_config/>'))
+        self.assertIn('<windowRules>', self.m.own_frames_rc('<labwc_config>\n</labwc_config>\n'))
+        self.assertIn(self.m.OWN_FRAMES_RULE, self.m.own_frames_rc('<labwc_config><windowRules/></labwc_config>'))
+
+    def test_files_body_never_draws_a_copy_of_the_wallpaper(self):
+        self.assertIn('readonly property string picture: body && !through ? "" :', read(SHELL / 'GlassPane.qml'))
+
+    def test_the_fallback_is_told_as_a_notification(self):
+        fw = read(SHELL / 'FireboxWatch.qml')
+        self.assertIn('Loader { source: "FireboxWatch.qml"', read(SHELL / 'shell.qml'))
+        self.assertIn('"notify-send"', fw)
+        self.assertIn('d.wmNow !== "labwc" || !d.firebox', fw)
+        self.assertIn('if (kind === "safe" || kind === "off") return;', fw)
+        self.assertIn('"firebox", "retry"', fw)
+        self.assertIn("Your settings weren't changed.", fw)
+
+
+class OnFireboxWhateverTheAutostartSays(unittest.TestCase):
+    """The owner's laptop, 4:29 pm: on Firebox with no title bar and no buttons, and no see-through: 1.18.0's labwc
+    autostart says HEARTH_WM=labwc for Firebox too, so Mantel thought it was on labwc."""
+
+    def test_mantel_asks_the_compositors_process(self):
+        ds = read(SHELL / 'DeskState.qml')
+        self.assertIn('"/proc/" + root.desktopPid + "/comm"', ds)
+        self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc', ds)
+        self.assertIn('"LABWC_PID"', read(ROOT / 'hosts/hearth-ui/src/theme.rs'))
+
+    def test_status_says_firebox(self):
+        import os
+        import tempfile
+        import importlib.machinery
+        import importlib.util
+        import sys
+        sys.path.insert(0, str(SHELL))
+        loader = importlib.machinery.SourceFileLoader('hyd_wm', str(SHELL / 'hearth-your-desktop'))
+        spec = importlib.util.spec_from_loader('hyd_wm', loader)
+        m = importlib.util.module_from_spec(spec)
+        loader.exec_module(m)
+        t = tempfile.mkdtemp()
+        os.makedirs(os.path.join(t, '77'))
+        with open(os.path.join(t, '77', 'comm'), 'w') as f:
+            f.write('firebox\n')
+        old = {k: os.environ.get(k) for k in ('HEARTH_PROC', 'HEARTH_WM', 'HEARTH_DESKTOP_PID')}
+        os.environ.update(HEARTH_PROC=t, HEARTH_WM='labwc', HEARTH_DESKTOP_PID='77')
+        try:
+            self.assertEqual(m.wm_now(), 'firebox')
+            with open(os.path.join(t, '77', 'comm'), 'w') as f:
+                f.write('labwc\n')
+            self.assertEqual(m.wm_now(), 'labwc')
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
+class HeaderMovesTheWindow(unittest.TestCase):
+    """The owner, 4:32 pm: the Store moved only by its name; every empty part of a header moves the window."""
+
+    def test_headers_are_drag_bands(self):
+        ui = read(ROOT / 'hosts/hearth-ui/src/ui.rs')
+        self.assertIn('pub fn drag_band<', ui)
+        self.assertIn('mouse_area(band).on_press(drag).on_double_click(maximize)', ui)
+        self.assertIn('drag_band(container(r)', ui, 'every Hearth app title bar')
+        self.assertIn('ui::drag_band(band, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/one.rs'))
+        self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/w11.rs'))
+        self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/files/src/view.rs'))
+        self.assertIn('helpers_come_from_the_mantel_running_now', read(ROOT / 'hosts/hearth-ui/src/run.rs'))
 
 
 class DockFollowsGlass(unittest.TestCase):

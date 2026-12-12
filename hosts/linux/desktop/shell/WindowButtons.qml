@@ -1,7 +1,7 @@
 // The window's own Minimize, Maximize and Close (the owner, Dec 12, 2026: "have the maximise, minimise and exit the
 // same height as the file tab"): in line with the window's top row (Hearth Files' tabs, another app's header), as tall
-// as `size`. Only on Firebox, where the desktop draws no title bar for Mantel's windows; on stock labwc (the safe
-// fallback) labwc's title bar has them and these are hidden (no doubled buttons). Close closes the window as the title
+// as `size`. Only once the desktop draws no title bar for Mantel's windows (OwnFrames.on: Firebox, or labwc with the
+// own-frames rule); until then its title bar has them and these are hidden (never doubled, never missing). Close closes the window as the title
 // bar's did (the app's own onVisibleChanged), or calls `closeWith` when the app gives one.
 import QtQuick
 import QtQuick.Window
@@ -10,7 +10,7 @@ Row {
     id: wb
     property real size: 38
     property var closeWith: null
-    visible: DeskState.firebox
+    visible: OwnFrames.on
     spacing: 2
     readonly property bool maxed: wb.Window.window ? wb.Window.window.visibility === Window.Maximized : false
     Repeater {

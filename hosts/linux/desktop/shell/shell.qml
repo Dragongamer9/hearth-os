@@ -582,6 +582,8 @@ ShellRoot {
     // Why Desktop Mode started the way it did (1.14: KDE Plasma / GNOME retired), once; loaded by file name, so a
     // problem in it never costs the shell.
     Loader { source: "DesktopNotice.qml"; onLoaded: item.settingsApp = settings }
+    // Not on Firebox though Use Firebox is on: a notification saying why; and Hearth's own window frames (OwnFrames.qml)
+    Loader { source: "FireboxWatch.qml"; onLoaded: item.settingsApp = settings }
     Pad {
         id: pad
         settings: settings

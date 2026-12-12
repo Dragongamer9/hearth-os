@@ -7,7 +7,7 @@ import QtQuick.Window
 Item {
     id: we
     anchors.fill: parent
-    visible: DeskState.firebox && !(we.Window.window && we.Window.window.visibility === Window.Maximized)
+    visible: OwnFrames.on && !(we.Window.window && we.Window.window.visibility === Window.Maximized)
     readonly property int e: 6
     component Edge: MouseArea {
         property int edges: 0
