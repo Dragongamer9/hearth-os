@@ -87,6 +87,12 @@ screen is live inside the Stock stereo card (touch it in place, Expand, Full app
 holding Home); if Android won't open it, Hearth Truck opens it through Shizuku. The OBD link connects again by itself
 when it drops (fuel and the battery come back), and the battery comes from the adapter when the engine doesn't say.
 (Needs testing on the truck.)
+
+Dec 12 late morning (test builds): Settings › Other apps and our bar › Above our bar: other apps stop at our bar's
+edge (a display cutout where the bar is, drawn for the way the screen is turned, so it lands on the edge you see;
+full-screen apps still use the whole screen); tap it again or pick Full screen to take it away. It follows the bar you
+pick and its size, and the Side bar can sit on the left or the right (Settings › Look, with the picture), the cutout
+moving with it. Hearth Truck itself always uses the whole screen. (Needs testing on the truck.)
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

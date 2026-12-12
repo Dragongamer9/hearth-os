@@ -73,6 +73,9 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Hearth Truck draws its own bar where "Apps stop above our bar" keeps other apps away (the cutout): its window
+        // goes over the cutout, so the page never gets a gap at the bottom (or side)
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         val app = application as TruckApp
         // A page to open on (CI's pictures, the home screen's tiles): ?screen=gauges, &look=cabin; CI's pictures also
         // pick a layout, a bar and colors (&layout=cockpit &bar=pill &colors=preset:rail), and debug builds can be
@@ -228,7 +231,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         outsideF = readings.outsideF,
         here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; else -> "" },
     )
-    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
+    CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle, settings.sideBarLeft), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
             dev.hearthos.truck.ui.DesignUnits(dev.hearthos.truck.data.TextSize.of(settings.textSize).scale) {
                 // the stock Chevy screen expanded from its card fills the main area (Shrink, Home or another page ends it)
