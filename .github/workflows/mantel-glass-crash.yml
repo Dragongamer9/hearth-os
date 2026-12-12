@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [glass, steam]
+        look: [glass]
     steps:
       - name: Install labwc, Quickshell, gdb and Mesa
         run: |

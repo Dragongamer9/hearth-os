@@ -24,7 +24,7 @@ SH="$NIMBUS_SHARE/desktop/shell"
 export DEBUGINFOD_URLS="https://debuginfod.fedoraproject.org/"
 gdb -q -batch -ex 'set debuginfod enabled on' -ex 'set pagination off' \
   -ex 'handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIG35 nostop noprint pass' \
-  -ex run -ex 'thread apply all bt 30' -ex 'info sharedlibrary' --args quickshell -p "$SH" > out/mantel.log 2>&1 &
+  -ex run -ex 'echo ===CRASH-BT===\n' -ex 'bt 60' -ex 'echo ===END-BT===\n' -ex 'thread apply all bt 30' --args quickshell -p "$SH" > out/mantel.log 2>&1 &
 gdbpid=$!
 sleep 40
 ipc() { timeout 15 quickshell ipc -p "$SH" call "$@" >/dev/null 2>&1; sleep "${W:-1}"; }
@@ -58,8 +58,10 @@ sleep 5
 alive || [ -n "$crashed" ] || crashed="at the end"
 if [ -n "$crashed" ]; then
   echo "::error title=CRASH ($look)::Mantel crashed: $crashed: $(grep -m1 'received signal' out/mantel.log)"
-  awk '/received signal/{f=1} f' out/mantel.log | grep -E '^#|^Thread' | head -60 | cut -c1-220 > out/stack.txt
-  echo "::notice title=STACK ($look)::$(grep -E '^#' out/stack.txt | head -30 | sed -E 's/0x[0-9a-f]+ in //; s/\(.*\) (at|from)/ \1/' | cut -c1-150 | tr '\n' '|')"
+  awk '/===CRASH-BT===/{f=1;next} /===END-BT===/{f=0} f' out/mantel.log | grep -E '^#' | cut -c1-260 > out/stack.txt
+  short() { sed -E 's/ \(.*\) at / at /; s/0x[0-9a-f]+ in //; s#/usr/src/debug/[^/]+/##' | cut -c1-170; }
+  echo "::notice title=STACK 1 ($look)::$(head -20 out/stack.txt | short | tr '\n' '|')"
+  echo "::notice title=STACK 2 ($look)::$(sed -n 21,45p out/stack.txt | short | tr '\n' '|')"
   echo "::notice title=LOG-TAIL ($look)::$(awk '/received signal/{exit} {print}' out/mantel.log | grep -v -E '^\[New Thread|^\[Thread|Qt6CT|FileView' | tail -25 | cut -c1-200 | tr '\n' '|')"
   exit 1
 fi
