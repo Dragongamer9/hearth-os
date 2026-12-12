@@ -2425,6 +2425,26 @@ var ENTRIES = [
 "i": "film"
 },
 {
+"t": "The media server is on, but failing to start",
+"p": "hs-services",
+"i": "warn"
+},
+{
+"t": "Show log",
+"p": "hs-services",
+"i": "file"
+},
+{
+"t": "The media server on Hearth Link",
+"p": "hs-services",
+"i": "link"
+},
+{
+"t": "Open",
+"p": "hs-services",
+"i": "open"
+},
+{
 "t": "Media server: reach, pause, open",
 "p": "hs-services",
 "d": "Who can reach it, pausing for games, opening it, your photo library",
@@ -2468,11 +2488,6 @@ var ENTRIES = [
 "p": "hs-services"
 },
 {
-"t": "Open",
-"p": "hs-services",
-"i": "open"
-},
-{
 "t": "Waiting for Tailscale",
 "p": "hs-services",
 "d": "Turn on Tailscale and sign in (Tailscale page), or pick Home network",
@@ -2487,6 +2502,11 @@ var ENTRIES = [
 "t": "AI pictures",
 "p": "hs-services",
 "i": "image"
+},
+{
+"t": "AI pictures (ComfyUI) on Hearth Link",
+"p": "hs-services",
+"i": "link"
 },
 {
 "t": "AI pictures: open, models, while you play",
@@ -2643,6 +2663,16 @@ var ENTRIES = [
 "i": "chat"
 },
 {
+"t": "The AI service is on, but failing to start",
+"p": "hs-services",
+"i": "warn"
+},
+{
+"t": "The AI service (Ollama) on Hearth Link",
+"p": "hs-services",
+"i": "link"
+},
+{
 "t": "Remote play",
 "p": "hs-services",
 "d": "Sunshine: play this PC's games on your laptop, phone or TV with Moonlight, at home or through Tailscale; Use this PC from anywhere is there too",
@@ -2779,9 +2809,9 @@ var ENTRIES = [
 "i": "logout"
 },
 {
-"t": "Only reachable through Tailscale",
+"t": "Only reachable through Hearth Link",
 "p": "hs-tailscale",
-"d": "Your shares can't be opened from your home network, only from your devices on Tailscale (at home or away). The firewall lets sharing in only through Tailscale.",
+"d": "Your shares and the media server can't be opened from your home network, only from your devices through Hearth Link (and Tailscale while this PC still has it), at home or away. The firewall lets them in only that way.",
 "i": "lock"
 },
 {

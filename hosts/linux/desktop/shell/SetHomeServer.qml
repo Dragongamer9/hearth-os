@@ -36,6 +36,10 @@ SetPage {
                     svc.pictures && svc.pictures.on ? "Pictures" : "", svc.voices && svc.voices.on ? "Voices" : ""].filter(x => x);
         return { big: on.length ? String(on.length) + " on" : "None", sub: on.length ? on.join(" · ") : "media server, files on the web, AI pictures and voices", good: on.length > 0 };
     }
+    // A service that's on but failing to start (checked live by hearth-home-server status; never "fine" when it isn't).
+    function servicesFailing() {
+        return [svc.media && svc.media.failing ? "The media server" : "", svc.ai && svc.ai.failing ? "The AI service" : ""].filter(x => x).join(" and ");
+    }
     function backupBig() {
         const jobs = st ? (st.backups || []) : [];
         if (!jobs.length) return { big: "None yet", sub: "a second copy somewhere else", good: false, warn: false };
@@ -170,8 +174,9 @@ SetPage {
             }
             SetCardGroup {
                 title: "On this server"
-                SetLinkCard { target: "hs-services"; value: page.servicesBig().good ? page.servicesBig().big : ""
-                    sub: "Media server, files on the web, AI pictures and voices" + (page.aiShown ? ", AI chat" : "") }
+                SetLinkCard { target: "hs-services"; value: page.servicesFailing() ? "Not running" : page.servicesBig().good ? page.servicesBig().big : ""
+                    sub: page.servicesFailing() ? page.servicesFailing() + ": on, but failing to start. Open it to try again or see why"
+                         : "Media server, files on the web, AI pictures and voices" + (page.aiShown ? ", AI chat" : "") }
                 SetLinkCard { target: "hs-apps"; value: page.appsOn > 0 ? page.appsOn + " on" : "" }   // Server apps (docs/SERVER-APPS.md)
                 SetLinkCard { target: "hs-server" }   // Server mode (docs/SERVER-MODE.md)
                 SetLinkCard { target: "hs-gaming" }
