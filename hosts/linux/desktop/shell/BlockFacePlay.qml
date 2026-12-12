@@ -11,12 +11,12 @@ import Quickshell.Io
 
 Item {
     id: pf
-    property var face: null
-    readonly property string kind: face ? face.kind : ""
-    readonly property bool live: !!face && face.live
-    readonly property bool preview: !!face && face.preview
-    readonly property string dir: face ? face.shellDir : ""
-    function t(px) { return face ? face.t(px) : px; }
+    property var host: null
+    readonly property string kind: host ? host.kind : ""
+    readonly property bool live: !!host && host.live
+    readonly property bool preview: !!host && host.preview
+    readonly property string dir: host ? host.shellDir : ""
+    function t(px) { return host ? host.t(px) : px; }
     component Line: Text { color: Theme.text; font.family: Theme.font; elide: Text.ElideRight; textFormat: Text.PlainText }
     component Muted: Line { color: Theme.muted }
 

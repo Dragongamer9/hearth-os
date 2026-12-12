@@ -106,7 +106,7 @@ class InTheApp(unittest.TestCase):
         self.assertIn('setSource("FilesHome.qml", { fm: app, keysItem: keys })', f)
         self.assertIn('readonly property bool homeBlocks: atHome && !picking && homeBlocksOk', f)
         self.assertIn('visible: app.atHome && !app.homeBlocks', f, 'the plain Home shows when the blocks cannot load')
-        self.assertIn('if (app.homeBlocks && homeLoader.item && homeLoader.item.key(e))', f)
+        self.assertIn('if (app.homeBlocks && app.homeItem && app.homeItem.key(e))', f)
 
     def test_editing_home_like_the_desktop(self):
         h = read('FilesHome.qml')

@@ -1160,9 +1160,13 @@ PanelWindow {
         }
         Rectangle {
             anchors.fill: parent
+            // Glass (the overhaul's boards: desk-02, desk-09, hand-2): a round pill of glass inset in the bar, white words
+            anchors.margins: gmb.white ? 6 : 0
             visible: !isl.gaming
-            radius: isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
-            color: gmb.white ? (gmArea.containsMouse ? "#ffffff" : "#f2f6ff") : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+            radius: gmb.white ? height / 2 : isl.style === "bar" ? Theme.r(6) : Theme.r(height / 2)
+            color: gmb.white ? Qt.rgba(1, 1, 1, gmArea.containsMouse ? 0.32 : 0.2) : gmArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
+            border.width: gmb.white ? 1 : 0
+            border.color: Qt.rgba(1, 1, 1, 0.45)
         }
         Rectangle {   // Synthwave: pink chrome
             anchors.fill: parent
@@ -1193,11 +1197,11 @@ PanelWindow {
             id: gmRow
             anchors.centerIn: parent
             spacing: 8
-            Icon { name: "pad"; size: 20 * isl.k; color: gmb.white ? "#17203a" : Theme.accentInk }
+            Icon { name: "pad"; size: 20 * isl.k; color: gmb.white ? "white" : Theme.accentInk }
             Text {
                 visible: !isl.vertical   // down a side: just the controller icon, in the accent
                 text: isl.gaming ? "GAME MODE" : "Game Mode"
-                color: gmb.white ? "#17203a" : Theme.accentInk
+                color: gmb.white ? "white" : Theme.accentInk
                 font.family: Theme.font; font.bold: true; font.pixelSize: Math.round((Theme.thin ? 12 : 14) * isl.k)
                 font.letterSpacing: isl.gaming ? 2 : 0
             }

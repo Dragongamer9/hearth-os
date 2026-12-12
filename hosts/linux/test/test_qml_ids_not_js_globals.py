@@ -37,5 +37,15 @@ class Ids(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+    def test_faces_are_handed_their_block_face_by_a_name_they_dont_have(self):
+        # `BlockFaceFiles { face: face }` bound the new face's own `face` property to itself (null), so Files' blocks
+        # drew nothing in pictures run 21: the inner faces take `host`, and never declare a `face` of their own
+        b = (SHELL / 'BlockFace.qml').read_text()
+        self.assertIn('BlockFaceFiles { host: face;', b)
+        self.assertIn('BlockFacePlay { host: face }', b)
+        for n in ('BlockFaceFiles.qml', 'BlockFacePlay.qml'):
+            self.assertNotRegex((SHELL / n).read_text(), r'property\s+var\s+face\b')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -246,9 +246,10 @@ Scope {
     function editHome(gallery) {
         open("");
         navigate(homePage, "");
-        Qt.callLater(() => { if (homeLoader.item) { homeLoader.item.startEdit(); homeLoader.item.gallery = !!gallery; } });
+        Qt.callLater(() => { if (homeItem) { homeItem.startEdit(); homeItem.gallery = !!gallery; } });
     }
-    function homeState() { return homeLoader.item ? JSON.stringify({ home: atHome, blocks: homeBlocks, editing: homeLoader.item.editing, gallery: homeLoader.item.gallery, kinds: homeLoader.item.blocks.map(b => b.kind) }) : "{}"; }
+    property var homeItem: null                // FilesHome.qml once loaded (its Loader sits deep in the window)
+    function homeState() { return homeItem ? JSON.stringify({ home: atHome, blocks: homeBlocks, editing: homeItem.editing, gallery: homeItem.gallery, kinds: homeItem.blocks.map(b => b.kind) }) : "{}"; }
     function open(p) {
         let target = (p || "").trim();
         if (target.startsWith("file://")) target = decodeURIComponent(target.slice(7));
@@ -3459,7 +3460,7 @@ Scope {
                 Keys.onPressed: e => {
                     if (app.overlay !== "") return win.overlayKey(e);
                     // Home made of blocks: its editing keys (and Y to add a block) first
-                    if (app.homeBlocks && homeLoader.item && homeLoader.item.key(e)) { e.accepted = true; return; }
+                    if (app.homeBlocks && app.homeItem && app.homeItem.key(e)) { e.accepted = true; return; }
                     const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
                     const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
                     const alt = (e.modifiers & Qt.AltModifier) !== 0;
@@ -4871,7 +4872,7 @@ Scope {
                                 anchors.fill: parent
                                 visible: app.homeBlocks
                                 Component.onCompleted: setSource("FilesHome.qml", { fm: app, keysItem: keys })
-                                onStatusChanged: { app.homeBlocksOk = status === Loader.Ready; if (status === Loader.Error) console.warn("Files: Home's blocks couldn't load (FilesHome.qml); the plain Home shows"); }
+                                onStatusChanged: { app.homeBlocksOk = status === Loader.Ready; app.homeItem = status === Loader.Ready ? item : null; if (status === Loader.Error) console.warn("Files: Home's blocks couldn't load (FilesHome.qml); the plain Home shows"); }
                             }
                             // This PC and Installed apps, each in its own file behind a Loader: if one can't load, Files
                             // (and Desktop Mode) still open, and only that page stays empty.

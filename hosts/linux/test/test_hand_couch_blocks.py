@@ -17,7 +17,7 @@ class CouchBlocks(unittest.TestCase):
     def test_faces_are_routed(self):
         b = read('BlockFace.qml')
         self.assertIn('face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace', b)
-        self.assertIn('BlockFacePlay { face: face }', b)
+        self.assertIn('BlockFacePlay { host: face }', b)
 
     def test_continue_uses_the_games_pictures_and_plays_them(self):
         p = read('BlockFacePlay.qml')

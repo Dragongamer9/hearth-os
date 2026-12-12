@@ -139,7 +139,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 FhPill { visible: fh.editing; label: "↶ Undo"; dim: fh.hist.past.length === 0; onPicked: fh.undoOne() }
                 FhPill { visible: fh.editing; label: "Done"; strong: true; onPicked: fh.done() }
-                FhPill { visible: !fh.editing; label: "✎ Edit Home"; onPicked: fh.startEdit() }
+                FhPill { visible: !fh.editing; label: "Edit Home"; onPicked: fh.startEdit() }
             }
 
             // ---- the blocks

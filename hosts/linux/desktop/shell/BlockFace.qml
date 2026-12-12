@@ -481,13 +481,13 @@ Item {
     // ---- the couch's blocks (hand-2: BlockFacePlay.qml): Continue with your games' pictures, Friends, Remote Play
     Component {
         id: playFace
-        BlockFacePlay { face: face }
+        BlockFacePlay { host: face }
     }
     // ---- Hearth Files' own blocks (desk-10: BlockFaceFiles.qml); countsOnly on the lock screen
     property bool countsOnly: false
     Component {
         id: filesOwnFace
-        BlockFaceFiles { face: face; countsOnly: face.countsOnly }
+        BlockFaceFiles { host: face; countsOnly: face.countsOnly }
     }
     // ---- a 1.14 widget's own drawing (kinds that grew from one)
     Component {

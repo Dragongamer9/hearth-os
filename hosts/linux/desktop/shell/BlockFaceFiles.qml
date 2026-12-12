@@ -9,13 +9,13 @@ import Quickshell
 
 Item {
     id: ff
-    property var face: null                  // the BlockFace drawing it (its kind, size k, preview, live)
+    property var host: null                  // the BlockFace drawing it (its kind, size k, preview, live)
     property bool countsOnly: false
-    readonly property string kind: face ? face.kind : ""
+    readonly property string kind: host ? host.kind : ""
     readonly property var d: FilesHomeData.data || ({})
-    readonly property bool preview: !!face && face.preview
-    readonly property var cfg: face ? face.cfg : ({})
-    function t(px) { return face ? face.t(px) : px; }
+    readonly property bool preview: !!host && host.preview
+    readonly property var cfg: host ? host.cfg : ({})
+    function t(px) { return host ? host.t(px) : px; }
     function gb(n) {
         if (n === null || n === undefined) return "?";
         const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0, v = n;
