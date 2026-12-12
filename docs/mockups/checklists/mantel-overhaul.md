@@ -36,7 +36,7 @@ Release: later
 - [x] Drag a window onto a room to move it there ("Drag a window onto a room to move it there: Music → Couch") — hosts/linux/desktop/shell/ActivitySwitcher.qml: "keys: [\"hearth-window\"]"
 - [x] A "New room" card: "Start from: Work · Study · Stream · Kids · Away · a copy of Desk", "or empty, with the blocks you pick" — hosts/linux/desktop/shell/activities.js: "var STARTS = ["
 - [x] The question when a rule matches (only when that rule is on): "The TV just turned on", what walking in does, Walk in, Not now, "Always ask ▾" — hosts/linux/desktop/shell/RoomAsk.qml: "Walk in and tell me (Undo in the bar)"
-- [x] Hints: Super Tab next room · Super 1-5 go to a room · A walk in · Y change this room · X move the window here · B back — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"move the window here\""
+- [x] Hints: Super Tab next room · Super 1-5 go to a room (1-5 only while "Where are you?" is open: the owner, Dec 12, 8:18; Super+1-9 stay the taskbar's apps) · A walk in · Y change this room · X move the window here · B back — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"move the window here\""
 - [x] Rooms replace the 1 2 3 4 desktops: the bar shows one thing, the room; a room can have more than one page of blocks (swipe or Super+PgDn) — hosts/linux/desktop/labwc/rc.xml: "call blocks nextPage"
 - [x] Every walk-in can be undone from the bar — hosts/linux/desktop/shell/ActivityChip.qml: "\"↶ Undo\""
 
@@ -55,7 +55,7 @@ Release: later
 - [ ] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode
 
 ## desk-03: Build anything, edit mode
-- [ ] Opens with a long press on the desktop, Super+E or holding the controller's ☰
+- [ ] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰
 - [x] The desktop steps back (smaller, rounded) and every block lifts with a − to take it away and a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "// how far the desktop steps back"
 - [x] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them) — hosts/linux/desktop/shell/BlockEditor.qml: "t: ed.narrow ? \"Lock\" : \"Lock screen\""
 - [x] Room: Desk ▾ (which room's desktop), Page 1 of 2 · + — hosts/linux/desktop/shell/BlockEditor.qml: "\"Page \" + (ed.page + 1) + \" of \" + ed.pages + \" · +\""

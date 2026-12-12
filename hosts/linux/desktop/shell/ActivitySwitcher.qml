@@ -371,7 +371,7 @@ PanelWindow {
                 spacing: 18 * sw.k
                 Repeater {
                     model: sw.narrow ? [["LB RB", "#ffffff", "rooms"], ["A", "#3fbf6a", "walk in"], ["Y", "#f2c14e", "change"], ["X", "#3b82f6", "move window here"], ["B", "#e5484d", "back"]]
-                        : [["Super Tab", "#ffffff", "next room"], ["Super 1–5", "#ffffff", "go to a room"], ["A", "#3fbf6a", "walk in"], ["Y", "#f2c14e", "change this room"], ["X", "#3b82f6", "move the window here"], ["B", "#e5484d", "back"]]
+                        : [["Super Tab", "#ffffff", "next room"], ["1–5", "#ffffff", "go to a room"], ["A", "#3fbf6a", "walk in"], ["Y", "#f2c14e", "change this room"], ["X", "#3b82f6", "move the window here"], ["B", "#e5484d", "back"]]
                     delegate: Row {
                         required property var modelData
                         spacing: 8
