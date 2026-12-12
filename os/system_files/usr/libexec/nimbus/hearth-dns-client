@@ -28,6 +28,9 @@ CONF = E('HEARTH_DNSC_CONF', '/etc/hearth/dns-client.json')
 RUN = E('HEARTH_DNSC_RUN', '/run/hearth/dns-client.json')
 NMCLI = E('HEARTH_DNSC_NMCLI', 'nmcli')
 TAILSCALE = E('HEARTH_DNSC_TAILSCALE', 'tailscale')
+HEARTH_LINK = E('HEARTH_DNSC_LINK', 'hearth-link')
+LOGINCTL = E('HEARTH_DNSC_LOGINCTL', 'loginctl')
+RUNUSER = E('HEARTH_DNSC_RUNUSER', 'runuser')
 IP = E('HEARTH_DNSC_IP', 'ip')
 MARKER = 'hearth-dns.hearth'
 EVERY = float(E('HEARTH_DNSC_EVERY', '5'))
@@ -69,7 +72,41 @@ def ask(server, name=MARKER, timeout=0.8, port=53):
         s.close()
 
 
+def hearth_candidates():
+    """The Hearth network's devices (docs/TAILSCALE-MOVE.md): their 10.77 addresses, from each signed-in person's own
+    Hearth Link (net.status), this device's own first. Asked as that person (Hearth Link runs per person)."""
+    rc, out = run([LOGINCTL, 'list-users', '--no-legend'], timeout=5)
+    users = []
+    for line in out.splitlines() if rc == 0 else []:
+        w = line.split()
+        if len(w) >= 2 and w[0].isdigit() and int(w[0]) >= 1000 and w[1].replace('-', '').replace('_', '').replace('.', '').isalnum():
+            users.append((w[0], w[1]))
+    found = []
+    for uid, name in users[:4]:
+        rc, out = run([RUNUSER, '-u', name, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/%s' % uid, HEARTH_LINK, 'call', 'net.status'], timeout=8)
+        try:
+            st = json.loads(out) if rc == 0 else {}
+        except ValueError:
+            st = {}
+        if not isinstance(st, dict) or st.get('running') is not True:
+            continue
+        addrs = [st.get('address')] + [p.get('address') for p in st.get('peers') or [] if isinstance(p, dict) and p.get('connected') is True]
+        for a in addrs:
+            if isinstance(a, str) and a.startswith('10.77.') and a not in found:
+                found.append(a)
+    return found
+
+
 def candidates():
+    """Where a Hearth DNS server may be: the Hearth network's devices first, then Tailscale's while it's there."""
+    out = hearth_candidates()
+    for ip in tailscale_candidates():
+        if ip not in out:
+            out.append(ip)
+    return out
+
+
+def tailscale_candidates():
     rc, out = run([TAILSCALE, 'status', '--json'], timeout=8)
     try:
         st = json.loads(out) if rc == 0 else {}
@@ -84,12 +121,12 @@ def candidates():
 
 
 def card():
-    """The network card the internet goes through (not Tailscale's)."""
+    """The network card the internet goes through (not Tailscale's or the Hearth network's)."""
     rc, out = run([IP, 'route', 'get', '9.9.9.9'], timeout=5)
     w = out.split()
     if 'dev' in w:
         d = w[w.index('dev') + 1]
-        if not d.startswith(('tailscale', 'lo')):
+        if not d.startswith(('tailscale', 'lo', 'hearth0')):
             return d
     return ''
 

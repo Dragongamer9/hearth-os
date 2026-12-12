@@ -86,6 +86,12 @@ rel("heroic-games-launcher", "v2.15.2", "Heroic-2.15.2-linux-x86_64.AppImage")
 apps = os.path.join(home, ".local/share/applications"); os.makedirs(apps, exist_ok=True)
 open(os.path.join(apps, "hearth-appimage-ultimaker-cura.desktop"), "w").write(
     "[Desktop Entry]\nType=Application\nName=UltiMaker Cura\nExec=\"%s/Applications/ultimaker-cura.AppImage\" %%U\nX-Hearth-Store=appimage\nX-Hearth-Store-Version=5.8.0\n" % home)
+# its AppImage, really there (a menu entry alone isn't an installed app: appimagehub::installed)
+os.makedirs(os.path.join(home, "Applications"), exist_ok=True)
+open(os.path.join(home, "Applications", "ultimaker-cura.AppImage"), "w").write("pretend UltiMaker Cura 5.8.0 AppImage\n")
+# Kdenlive's menu entry left behind with no AppImage: it must show as Get, never Installed
+open(os.path.join(apps, "hearth-appimage-kdenlive.desktop"), "w").write(
+    "[Desktop Entry]\nType=Application\nName=Kdenlive\nExec=\"%s/Applications/kdenlive.AppImage\" %%U\nX-Hearth-Store=appimage\nX-Hearth-Store-Version=24.12.3\n" % home)
 PY
 
 store_home home-a one-world
@@ -104,4 +110,13 @@ printf 'AI' > "$SF/home-a/Downloads-test.AppImage" 2>/dev/null || true
 run store-one-11-open-file hearth-store 3 "$BIN/hearth-store-app" --open "$SF/home-a/Downloads-test.AppImage"
 # Opening it wrote none of your settings (red flag 9)
 [ -e "$XDG_CONFIG_HOME/nimbus/hearth-store.json" ] && echo "::error title=store-one::opening the Store wrote hearth-store.json: $(cat "$XDG_CONFIG_HOME/nimbus/hearth-store.json")"
+store_done
+# flatpak didn't answer (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED"): the
+# Store says it can't tell which Flatpaks are here, with Check again, never Installed or Get.
+mkdir -p "$OW/no-answer"
+find "$OW" -maxdepth 1 -type f -exec cp -a {} "$OW/no-answer/" \;
+touch "$OW/no-answer/flatpak-list-fails"
+store_home home-a one-world/no-answer
+run store-one-12-flatpak-cant-tell hearth-store 3 "$BIN/hearth-store-app" --page flatpak:com.heroicgameslauncher.hgl
+run store-one-13-library-cant-tell hearth-store 3 "$BIN/hearth-store-app" --page store-library
 store_done

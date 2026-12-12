@@ -68,7 +68,7 @@ SetPage {
     readonly property var boardRows: ({
         gamemode: [
             { head: "Starting", rows: [
-                { icon: "play", title: "Start this PC in", sub: "Game Mode, Desktop Mode or Server mode", kind: "start" },
+                { icon: "play", title: "Start this PC in", sub: "What opens when it turns on or you sign in", kind: "start" },
                 { icon: "sparkle", title: "Startup animation", sub: "What plays when Game Mode opens", key: "anim", page: "startup-animation" }] },
             { head: "Steam and Decky", rows: [
                 { icon: "store", title: "Steam Game Mode and Decky", sub: "Plugins, Hearth Sync, Hearth Link in Game Mode", key: "decky", page: "steam" },
@@ -80,7 +80,7 @@ SetPage {
         remote: [
             { head: "Play this PC from elsewhere", rows: [
                 { icon: "wifi", title: "Remote play", sub: "Your devices play this PC's games", kind: "switch", key: "remote_on", set: "remote_play" },
-                { icon: "lock", title: "Who can connect", sub: "Your Tailscale devices only, or your home network too", key: "remote_reach", page: "remote" },
+                { icon: "lock", title: "Who can connect", sub: "Your devices only, or your home network too", key: "remote_reach", page: "remote" },
                 { icon: "moon", title: "Turn the screen off while I play", sub: "The TV here goes dark while you play from another room", kind: "switch", key: "remote_screen", set: "remote_screen_off" }] },
             { head: "Use this PC's desktop", rows: [
                 { icon: "display", title: "Remote desktop", sub: "See and use this desktop from another PC (VNC through Tailscale)", kind: "switch", key: "vnc_on", set: "vnc" },
@@ -123,6 +123,65 @@ SetPage {
             else { cardRun.command = ["python3", valsRead.command[1], "send-logs", "Sent from Settings › Help & logs"]; cardRun.running = true; SettingsNav.toast("Sending logs…"); }
         }
     }
+    // ---- One Game Mode page (the owner, Dec 9, 2026: "why do we have a 2nd gaming option at the bottom of the settings
+    // that doesn't work"; docs/mockups/settings-one-game-mode, checklist settings-one-game-mode.md). What was on Gaming is
+    // here: Steam Game Mode's failed start said in the page (the session's own note, read as it is), with both ways
+    // on; which Game Mode (GameModeChoice.qml) with Switch to Game Mode beside it.
+    // @page game-mode
+    readonly property bool oneGm: category === "gamemode"
+    property string smWhy: ""
+    readonly property string gmChoice: gmLoad.item ? gmLoad.item.choice : "steam"
+    Process {
+        running: page.oneGm
+        command: ["sh", "-c", "cat \"${XDG_RUNTIME_DIR:-/tmp}/hearth-steam-mode-failed\" 2>/dev/null"]
+        stdout: StdioCollector { onStreamFinished: page.smWhy = text.trim() }
+    }
+    Rectangle {
+        visible: page.oneGm && page.smWhy !== "" && page.gmChoice !== "hearth"
+        Layout.fillWidth: true
+        Layout.bottomMargin: 6
+        implicitHeight: Math.max(64, smCol.implicitHeight + 28)
+        radius: SetStyle.bigRadius
+        color: SetStyle.mix(SetStyle.card, Theme.danger, 0.14)
+        border.width: 1
+        border.color: SetStyle.tint(Theme.danger, 0.5)
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: "Steam Game Mode didn't start"
+        RowLayout {
+            anchors { fill: parent; leftMargin: SetStyle.pad; rightMargin: 12 }
+            spacing: 12
+            Icon { name: "warn"; size: 22; color: Theme.danger }
+            ColumnLayout {
+                id: smCol
+                Layout.fillWidth: true
+                spacing: 2
+                Text { Layout.fillWidth: true; text: "Steam Game Mode didn't start"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: page.smWhy.replace(/\.$/, "") + ". Your choice is still Steam Game Mode."; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap }
+            }
+            SetButton { text: "Try again"; onActivated: Quickshell.execDetached(["nimbus-mode", "steam"]) }
+            SetButton { text: "Use Hearth Game Mode instead"; primary: true; onActivated: Quickshell.execDetached(["nimbus-mode", "hearth"]) }
+        }
+    }
+    SetHeader { visible: page.oneGm; text: "Which Game Mode" }
+    RowLayout {
+        visible: page.oneGm
+        Layout.fillWidth: true
+        spacing: 12
+        Loader {
+            id: gmLoad
+            Layout.fillWidth: true
+            active: page.oneGm
+            sourceComponent: Component { GameModeChoice {} }
+        }
+        ColumnLayout {
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: 200
+            spacing: 8
+            SetButton { Layout.alignment: Qt.AlignHCenter; text: "Switch to Game Mode"; icon: "pad"; primary: true; onActivated: Quickshell.execDetached(["nimbus-mode", "game"]) }
+            Text { Layout.alignment: Qt.AlignHCenter; text: "opens the one in use"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+        }
+    }
+    // @page -
     Text {
         visible: (page.leads[page.category] || "") !== ""
         Layout.fillWidth: true
@@ -156,9 +215,10 @@ SetPage {
                     Component {
                         id: startC
                         SetDropdown {
-                            icon: rl.modelData.icon; title: rl.modelData.title; sub: rl.modelData.sub
+                            icon: rl.modelData.icon; title: rl.modelData.title; sub: rl.modelData.sub + (page.vals.startup ? " · saved: " + page.vals.startup : "")
                             options: [{ value: "game", label: "Game Mode" }, { value: "desktop", label: "Desktop Mode" }, { value: "server", label: "Server mode" }]
-                            current: ({ "Game Mode": "game", "Desktop Mode": "desktop", "Server mode": "server" })[page.vals.startup || "Game Mode"]
+                            // what's saved, never a stand-in: nothing is marked until hearth-settings-values has read session.conf
+                            current: ({ "Game Mode": "game", "Desktop Mode": "desktop", "Server mode": "server" })[page.vals.startup] || ""
                             onChosen: v => { cardRun.command = ["python3", Quickshell.shellDir + "/hearth-server-mode", "start-in", v]; cardRun.running = true; }
                         }
                     }

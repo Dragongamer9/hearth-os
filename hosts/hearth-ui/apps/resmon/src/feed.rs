@@ -174,7 +174,8 @@ pub fn other_cmd(kind: &str, arg: &str) -> Vec<String> {
     }
     let sh = |s: &str| vec!["timeout".to_string(), "8".into(), "sh".into(), "-c".into(), s.to_string(), "sh".into(), arg.to_string()];
     match kind {
-        "tailscale" => sh("tailscale status --json 2>/dev/null || true"),
+        // Your other devices: the Hearth network's (docs/TAILSCALE-MOVE.md), else Tailscale's while it's there.
+        "tailscale" => sh("o=$(timeout 6 hearth-link call net.status 2>/dev/null); case \"$o\" in *'\"running\": true'*|*'\"running\":true'*) printf %s \"$o\";; *) tailscale status --json 2>/dev/null || true;; esac"),
         // The Wi-Fi's name (NetworkManager on both editions)
         "ssid" => sh("nmcli -t -g GENERAL.CONNECTION device show \"$1\" 2>/dev/null || true"),
         "hwset" => vec!["timeout".into(), "20".into(), "python3".into(), "/usr/libexec/nimbus/hearth-hwset".into(), "status".into()],

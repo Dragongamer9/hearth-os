@@ -608,7 +608,8 @@ ShellRoot {
             onExited: code => night.available = code === 0
         }
         Process {
-            running: !night.kwin && night.available && Settings.nightLight
+            // (Rooms: a room with "Night light in this room" has it on while you're in it, on your times.)
+            running: !night.kwin && night.available && (Settings.nightLight || SettingsNav.roomNight)
             // Sunset to sunrise at your place (-l/-L); otherwise your times; -d the fade (Settings.nightFade minutes).
             command: Settings.nightMode === "always"
                 ? ["wlsunset", "-t", String(Settings.nightTemp), "-T", String(Settings.nightTemp + 1), "-S", "00:00", "-s", "00:01", "-d", "60"]
@@ -668,11 +669,14 @@ ShellRoot {
             }
         }
         Timer { id: settle; interval: 3000; onTriggered: { reconnect.last = Date.now(); putBack.running = true; } }
-        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore"] }
+        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore", "reconnect"] }
     }
 
     Component.onCompleted: {
         SettingsNav.pad = pad; SettingsNav.help = help;
+        // The file index on the hearth-search in use now (this Mantel's), started again if it had crashed and the
+        // system had given up on it (the owner's PC, Dec 8, 2026). Never waited for; it skips itself when indexing is off.
+        Quickshell.execDetached(["python3", Quickshell.shellDir + "/hearth-search", "start"]);
         console.info("Mantel: loaded in " + (Date.now() - loadStartedAt) + " ms (" + (Quickshell.env("HEARTH_WM") || "labwc") + ")");
     }
     // 1.14: "Mantel is up", for nimbus-session's safe start on KWin (run_kwin waits for $XDG_RUNTIME_DIR/hearth-shell-up and
@@ -680,7 +684,7 @@ ShellRoot {
     // How long Mantel took (the Ally's Firehold start was slower than KWin's: the log says where the time went):
     // when this file started being read, when it was all loaded, and when "up" was written.
     readonly property double loadStartedAt: Date.now()
-    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); } }
+    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); Quickshell.execDetached(["sh", "-c", 'python3 "$1/hearth-store-units" >/dev/null 2>&1 || true', "sh", Quickshell.shellDir]); } }
     // labwc's key bindings for the volume and power keys (a backup for what hearth-buttons can't read).
     IpcHandler {
         target: "buttons"
@@ -733,6 +737,15 @@ ShellRoot {
         function state(): string { return JSON.stringify({ shown: settings.shown, page: settings.page, ruleFor: SettingsNav.ruleFor }); }
         function close(): void { settings.close(); }
         function toggle(): void { settings.toggle(); }
+        // One of Settings' own keys (Settings.keys), as Settings itself would change it: for scripts and CI's pictures
+        // ("settings set look steam", "settings set mode light"). Anything else is refused and says so.
+        function set(key: string, value: string): string {
+            if (Settings.keys.indexOf(key) < 0) return "no such setting: " + key;
+            let v = value;
+            try { v = JSON.parse(value); } catch (e) {}
+            Settings[key] = v;
+            return "ok";
+        }
         // 1.14: which look Settings shows, as if the controller (pad) or the mouse (mouse) was used last (checks).
         // One tap on Settings › About's version (SettingsNav.tapVersion: seven in a row unlock the hidden preview).
         function tapversion(): void { SettingsNav.tapVersion(); }

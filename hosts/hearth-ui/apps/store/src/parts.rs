@@ -38,6 +38,9 @@ pub struct Have {
     pub fails: u32,
     /// It failed in this sign-in (the built-in one until you sign in again).
     pub failed_now: bool,
+    /// Its part.json is there but its program (or Mantel's folder) isn't: the copy can't run, so it isn't installed
+    /// (red flag 18: checked live, never taken from part.json alone). Get / Update puts it back.
+    pub missing: bool,
 }
 
 impl Have {
@@ -68,7 +71,17 @@ pub fn have(id: &str) -> Option<Have> {
         Some(serde_json::Value::Array(a)) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "),
         _ => s("os"),
     };
-    Some(Have { version, os, installed: i.get("installed").and_then(|x| x.as_i64()).unwrap_or(0), fails, failed_now: run_dir().join(format!("hearth-part-{id}.failed")).exists() })
+    // Where hearth-part runs it from (its `chosen`): <id>/<version>/<path>. Missing: nothing of it can run.
+    let inner = s("path");
+    let inner = inner.trim_matches('/');
+    let prog = if inner.is_empty() { root().join(id).join(&version) } else { root().join(id).join(&version).join(inner) };
+    let missing = inner.split('/').any(|x| x == "..") || version.contains('/') || !prog.exists();
+    Some(Have { version, os, installed: i.get("installed").and_then(|x| x.as_i64()).unwrap_or(0), fails, failed_now: run_dir().join(format!("hearth-part-{id}.failed")).exists(), missing })
+}
+
+/// The part's copy in your home folder is there and can run (its program, not only its part.json).
+pub fn usable(id: &str) -> bool {
+    have(id).map(|h| !h.missing).unwrap_or(false)
 }
 
 /// Made for this Hearth OS: "1.17" fits 1.17 and 1.17.2 (never 1.170); nothing known: no.
@@ -81,7 +94,7 @@ pub fn fits(made_for: &str, here: &str) -> bool {
 /// the Hearth OS version, which is the built-in one's version).
 pub fn running(h: Option<&Have>, hearth: &str) -> String {
     match h {
-        Some(h) if fits(&h.os, hearth) && !h.gave_up() && !h.failed_now => h.version.clone(),
+        Some(h) if fits(&h.os, hearth) && !h.gave_up() && !h.failed_now && !h.missing => h.version.clone(),
         _ => hearth.to_string(),
     }
 }
@@ -102,6 +115,8 @@ pub fn offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'a Part
     if !fits(&p.os, hearth) {
         return None;
     }
+    // A copy whose program is gone counts as none: the built-in one runs, and the update puts the copy back.
+    let h = h.filter(|h| !h.missing);
     let base = match h {
         Some(h) if fits(&h.os, hearth) && crate::newer(&h.version, hearth) => h.version.clone(),
         _ => hearth.to_string(),
@@ -215,6 +230,35 @@ pub fn fraction(got: Option<u64>, size: u64) -> Option<f32> {
     }
 }
 
+/// Apps that were archived (taken off the Hearth Store's list): a copy still installed is moved out of the way, so
+/// what starts Desktop Mode can never pick it again. Mantel in Rust (archived Dec 9, 2026): the labwc autostart built
+/// into Hearth OS 1.18.0 starts its Store copy whenever there is one, and on the owner's dad's PC it took over and
+/// fell into a gamescope error (Dec 10). Nothing is deleted (it goes to ~/.local/share/hearth/parts-archived) and no
+/// setting is changed (red flag 9).
+pub const RETIRED: &[&str] = &["mantel-rust"];
+
+/// Moves the retired apps' copies aside; the ones it moved.
+pub fn retire_archived() -> Vec<String> {
+    retire_in(&root(), RETIRED)
+}
+
+pub fn retire_in(parts: &std::path::Path, ids: &[&str]) -> Vec<String> {
+    let mut moved = Vec::new();
+    let Some(base) = parts.parent() else { return moved };
+    let keep = base.join("parts-archived");
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    for id in ids {
+        let from = parts.join(id);
+        if !from.is_dir() || std::fs::symlink_metadata(&from).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+            continue;
+        }
+        if std::fs::create_dir_all(&keep).is_ok() && std::fs::rename(&from, keep.join(format!("{id}-{ts}"))).is_ok() {
+            moved.push(id.to_string());
+        }
+    }
+    moved
+}
+
 /// Back to the built-in one for good (the copy goes to the Trash).
 pub fn remove(id: &str) -> Result<(), String> {
     helper_run(&["remove", id])?;
@@ -251,7 +295,7 @@ pub fn system_status() -> std::collections::BTreeMap<String, Have> {
                 continue;
             }
             let bad = x.get("bad").and_then(|b| b.as_array()).map(|b| b.iter().any(|y| y.as_str() == Some(version.as_str()))).unwrap_or(false);
-            out.insert(id.clone(), Have { version, os: if x.get("fits").and_then(|f| f.as_bool()).unwrap_or(false) { "fits".into() } else { String::new() }, installed: 0, fails: if bad { 2 } else { 0 }, failed_now: false });
+            out.insert(id.clone(), Have { version, os: if x.get("fits").and_then(|f| f.as_bool()).unwrap_or(false) { "fits".into() } else { String::new() }, installed: 0, fails: if bad { 2 } else { 0 }, failed_now: false, missing: false });
         }
     }
     out
@@ -482,7 +526,8 @@ pub fn store_uninstall(e: &crate::catalog::Entry, keep: bool) -> Result<Vec<Path
 /// A Store app's update: once you've got it, made for this Hearth OS, another version than yours (its own number:
 /// there's no built-in one to compare with).
 pub fn store_offer<'a>(p: &'a Part, h: Option<&Have>, hearth: &str) -> Option<&'a Part> {
-    let h = h?;
+    // (a copy whose program is gone isn't installed: Get puts it back, never an update by itself)
+    let h = h.filter(|h| !h.missing)?;
     (fits(&p.os, hearth) && h.version != p.version && (crate::newer(&p.version, &h.version) || !fits(&h.os, hearth))).then_some(p)
 }
 
@@ -577,6 +622,20 @@ fn restart_mantel() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_archived_apps_copy_is_moved_aside_never_deleted() {
+        let d = tempfile::tempdir().unwrap();
+        let parts = d.path().join("parts");
+        std::fs::create_dir_all(parts.join("mantel-rust/1.18.1")).unwrap();
+        std::fs::create_dir_all(parts.join("mantel/1.18.16")).unwrap();
+        assert_eq!(retire_in(&parts, RETIRED), vec!["mantel-rust".to_string()]);
+        assert!(!parts.join("mantel-rust").exists());
+        assert!(parts.join("mantel").exists(), "only the archived one");
+        let kept: Vec<_> = std::fs::read_dir(d.path().join("parts-archived")).unwrap().collect();
+        assert_eq!(kept.len(), 1);
+        assert!(retire_in(&parts, RETIRED).is_empty(), "nothing the second time");
+    }
+
     use super::*;
 
     #[test]
@@ -615,6 +674,39 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("hearth-link.service.d/hearth-store-copy.conf")).unwrap(), t);
         std::env::remove_var("HEARTH_SYSTEMD_USER");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A part.json whose program isn't there is not an installed app (the owner, Dec 10, 2026: "IF AN APP ISNT
+    /// INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED"): it's missing, the built-in one runs, and the update
+    /// (or Get) puts it back; never offered as an update by itself for a Store app.
+    #[test]
+    fn a_part_json_without_its_program_is_not_installed() {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("HEARTH_PARTS", d.path());
+        std::env::set_var("HEARTH_PARTS_STATE", d.path().join("state"));
+        std::fs::create_dir_all(d.path().join("hearth-files-app/1.17.2")).unwrap();
+        std::fs::write(d.path().join("hearth-files-app/part.json"), r#"{"id": "hearth-files-app", "version": "1.17.2", "os": "1.17", "path": "hearth-files-app", "installed": 1}"#).unwrap();
+        let h = have("hearth-files-app").unwrap();
+        assert!(h.missing, "part.json alone");
+        assert!(!usable("hearth-files-app"));
+        assert_eq!(running(Some(&h), "1.17"), "1.17", "the built-in one runs");
+        assert!(offer(&part("1.17.2", "1.17"), Some(&h), "1.17").is_some(), "the same version again puts it back");
+        assert!(store_offer(&part("1.17.3", "1.17"), Some(&h), "1.17").is_none(), "a Store app's broken copy is got again by hand, never updated by itself");
+        std::fs::write(d.path().join("hearth-files-app/1.17.2/hearth-files-app"), "#!/bin/sh\n").unwrap();
+        let h = have("hearth-files-app").unwrap();
+        assert!(!h.missing && usable("hearth-files-app"));
+        assert_eq!(running(Some(&h), "1.17"), "1.17.2");
+        // Mantel's copy is a folder (its "path" is "shell")
+        std::fs::create_dir_all(d.path().join("mantel/1.17.1")).unwrap();
+        std::fs::write(d.path().join("mantel/part.json"), r#"{"id": "mantel", "version": "1.17.1", "os": "1.17", "path": "shell"}"#).unwrap();
+        assert!(have("mantel").unwrap().missing);
+        std::fs::create_dir_all(d.path().join("mantel/1.17.1/shell")).unwrap();
+        assert!(!have("mantel").unwrap().missing);
+        // a path that leaves its folder is never it
+        std::fs::write(d.path().join("mantel/part.json"), r#"{"id": "mantel", "version": "1.17.1", "os": "1.17", "path": "../../x"}"#).unwrap();
+        assert!(have("mantel").unwrap().missing);
+        std::env::remove_var("HEARTH_PARTS");
+        std::env::remove_var("HEARTH_PARTS_STATE");
     }
 
     fn part(v: &str, os: &str) -> Part {

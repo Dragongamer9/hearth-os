@@ -7,7 +7,7 @@
 use crate::look::{self, app_icon, btn, bullets, chip, click, f, tone, z, Chip, B, E, ORANGE, PURPLE};
 use crate::view;
 use crate::{App, Msg, Page, State, SEARCH_ID};
-use hearth_store::catalog::{Entry, Kind};
+use hearth_store::catalog::{self, Entry, Kind};
 use hearth_ui::ui::{self, gap, t, tb, ts, G};
 use hearth_ui::Pal;
 use iced::widget::{canvas, column, container, mouse_area, row, scrollable, text_input, Column, Row, Space};
@@ -239,15 +239,17 @@ fn foot<'a>(a: &App, e: &Entry) -> E<'a, Msg> {
     if let Some(o) = a.part_offer(e) {
         return chip(&p, o.version.clone(), Chip::Up);
     }
-    if let Some(h) = a.parts.get(&e.id) {
+    // (a copy whose program is gone isn't shown as one: red flag 18)
+    if let Some(h) = a.parts.get(&e.id).filter(|h| !h.missing) {
         return chip(&p, h.version.clone(), Chip::Up);
     }
     match a.state(e) {
         State::UpToDate(_) => chip(&p, "Up to date", Chip::Ok),
         State::Ready(..) => chip(&p, "Update", Chip::Up),
         State::BuiltIn if e.test => chip(&p, "TEST", Chip::Test),
-        State::BuiltIn => chip(&p, "Built in", Chip::Built),
+        State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
         State::Coming => chip(&p, "Coming", Chip::Coming),
+        State::Get(_) if a.broken_copy(e) => chip(&p, "Needs repair", Chip::Up),
         State::Get(_) => chip(&p, "Get", Chip::Plain),
     }
 }
@@ -374,7 +376,8 @@ pub fn home(a: &App) -> E<'_, Msg> {
         None => Space::new().into(),
     };
     let featured: E<Msg> = container(big).width(Length::FillPortion(100)).height(Length::Fill).into();
-    let mine: Vec<&Entry> = a.cat.apps.iter().filter(|e| !e.test && ((e.kind == Kind::Install && a.inst.contains_key(&e.id)) || (e.kind == Kind::BuiltIn && a.here.contains(&e.id)) || a.parts.contains_key(&e.id))).collect();
+    // Your apps: only what's really on this PC (a built-in one looked at live, a Store copy whose program is there)
+    let mine: Vec<&Entry> = a.cat.apps.iter().filter(|e| !e.test && ((e.kind == Kind::Install && a.inst.contains_key(&e.id)) || (e.kind == Kind::BuiltIn && a.here.contains(&e.id)) || (e.kind != Kind::BuiltIn && a.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false)))).collect();
     let yours_head = container(click(row![ts("Your apps", f(20.0), tn.text), t("  ›", f(20.0), tn.muted)].align_y(iced::Center), Some(Msg::Go(Page::Updates)))).padding(look::pad(z(34.0), 0.0, z(14.0), 0.0));
     let mut r = Row::new().spacing(z(16.0));
     for e in mine.iter().take(8) {
@@ -410,11 +413,11 @@ fn button_for<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         return btn(&p, "Update", B::Primary, false, false, Some(Msg::PartUpdate(e.id.clone())));
     }
     match a.state(e) {
-        State::Get(_) => btn(&p, "Get", B::Primary, false, false, if a.offline() { None } else { view::primary(e, &a.state(e)) }),
+        State::Get(_) => btn(&p, a.get_word(e, "Get"), B::Primary, false, false, if a.offline() { None } else { view::primary(e, &a.state(e)) }),
         State::Ready(..) => btn(&p, "Update", B::Primary, false, false, view::primary(e, &a.state(e))),
         State::UpToDate(_) => btn(&p, "Open", B::Normal, false, false, Some(Msg::Launch(e.id.clone()))),
         State::BuiltIn if e.test => btn(&p, "See it", B::Normal, false, false, Some(Msg::OpenApp(e.id.clone()))),
-        State::BuiltIn => chip(&p, "Built in", Chip::Built),
+        State::BuiltIn => chip(&p, view::built_word(e), Chip::Built),
         State::Coming => chip(&p, "Coming", Chip::Coming),
     }
 }
@@ -604,14 +607,22 @@ pub fn library(a: &App) -> E<'_, Msg> {
         }
         let sub = match a.state(e) {
             State::UpToDate(i) | State::Ready(i, _) => format!("{}{}", i.version, if e.self_updates { " · updates itself" } else { "" }),
-            _ if e.kind != Kind::Store && a.parts.contains_key(&e.id) => format!("Hearth part · {}", a.parts[&e.id].version),
+            _ if e.kind != Kind::Store && a.parts.get(&e.id).map(|h| !h.missing).unwrap_or(false) => format!("Hearth part · {}", a.parts[&e.id].version),
+            State::BuiltIn if e.here == catalog::Here::No => "Part of Hearth OS · not on this PC".to_string(),
             _ => format!("Built into {}", if a.hearth.is_empty() { "Hearth OS".to_string() } else { format!("Hearth OS {}", a.hearth) }),
+        };
+        // Its button as it really is on this PC: a built-in one's own (Open, Settings, Hearth OS updates, or none)
+        let open: E<Msg> = match (e.kind, view::built_button(e)) {
+            (Kind::BuiltIn, Some((label, m))) => btn(&p, label, B::Normal, false, false, Some(m)),
+            (Kind::BuiltIn, None) => Space::new().into(),
+            (Kind::Coming, _) => btn(&p, "Open", B::Normal, false, false, None),
+            _ => btn(&p, "Open", B::Normal, false, false, Some(Msg::Launch(e.id.clone()))),
         };
         let w = when(e);
         let day = if w > 0 { let d = view::day_time_pub(w); let d = d.split(" at ").next().unwrap_or("").to_string(); let mut c = d.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() } else { String::new() };
         let right: E<Msg> = row![
             container(t(day, f(13.0), tn.muted)).width(Length::Fixed(z(130.0))),
-            btn(&p, "Open", B::Normal, false, false, (e.kind != Kind::Coming).then(|| Msg::Launch(e.id.clone()))),
+            open,
             gap(z(10.0), 1.0),
             btn(&p, "⋯", B::Normal, false, false, Some(Msg::OpenApp(e.id.clone())))
         ]
@@ -797,9 +808,13 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     l = l.push(gap(1.0, z(18.0)));
     let main: E<Msg> = match &st {
         _ if a.part_busy.contains(&e.id) => wide(a, if a.got(e) { "Updating…" } else { "Getting…" }, B::Primary, None),
-        State::BuiltIn => wide(a, "Open", B::Primary, Some(Msg::Launch(e.id.clone()))),
+        // a built-in one as it really is here (view::built_button): never an "Open" that fails
+        State::BuiltIn => match view::built_button(e) {
+            Some((label, m)) => wide(a, label, B::Primary, Some(m)),
+            None => note_line(&tn, G::Shield, "Works in the background: nothing to open"),
+        },
         State::Coming => wide(a, "Coming", B::Normal, None),
-        _ => wide(a, match &st { State::Get(_) => "Get", _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
+        _ => wide(a, match &st { State::Get(_) => a.get_word(e, "Get"), _ => view::open_label(e, &st) }, B::Primary, if a.offline() && matches!(st, State::Get(_) | State::Ready(..)) && !e.self_updates { None } else { view::primary(e, &st) }),
     };
     l = l.push(main).push(gap(1.0, z(10.0)));
     let more: E<Msg> = if a.got(e) { btn(&p, "⋯", B::Normal, false, a.menu, Some(Msg::Menu)) } else { Space::new().into() };
@@ -809,6 +824,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         (State::UpToDate(i), _) => (i.version.clone(), "Installed", i.size),
         (State::Ready(i, r), _) => (i.version.clone(), "Installed", r.size),
         (State::Get(r), _) => (r.version.clone(), "Newest", r.size),
+        (State::BuiltIn, _) if e.here == catalog::Here::No => ("Not here".into(), "On this PC", 0),
         (State::BuiltIn, _) => (if a.hearth.is_empty() { "Hearth OS".into() } else { a.hearth.clone() }, "Comes with Hearth OS", 0),
         (_, Some(r)) => (r.version.clone(), "Newest", r.size),
         _ => ("Not out yet".into(), "Version", 0),
@@ -821,6 +837,9 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     stats = stats.push(stat(&tn, if test_rel { "Test".into() } else { "Stable".into() }, "Channel"));
     l = l.push(stats).push(gap(1.0, z(14.0)));
     match &st {
+        State::BuiltIn if e.here == catalog::Here::No => {
+            l = l.push(note_line(&tn, G::Shield, "Part of Hearth OS, but not on this PC")).push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Hearth OS updates bring it"));
+        }
         State::BuiltIn => {
             l = l.push(note_line(&tn, G::Shield, "Part of Hearth OS, checked with it")).push(gap(1.0, z(6.0))).push(note_line(&tn, G::Sync, "Updates with Hearth OS"));
         }
@@ -860,6 +879,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         needs.push_str(" · used from your next sign-in");
     }
     let (installs, updates, source) = match &st {
+        State::BuiltIn if e.here == catalog::Here::No => ("Not on this PC".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         State::BuiltIn => ("Part of Hearth OS".to_string(), "With Hearth OS".to_string(), "Hearth OS".to_string()),
         _ => (view::installs_as(e).to_string(), if e.self_updates { "By itself".to_string() } else { "From the Store, when you say so".to_string() }, if e.kind == Kind::Store { "The signed list from hearthos.fun".to_string() } else if e.pin.is_some() { "Hearth OS's list".to_string() } else { "GitHub release".to_string() }),
     };

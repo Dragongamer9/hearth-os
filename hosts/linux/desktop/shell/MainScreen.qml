@@ -21,6 +21,10 @@ Singleton {
         const all = Quickshell.screens;
         if (!all.length) return null;
         const usable = all.filter(s => !ms.isCooler(s));
+        // Rooms (docs/ROOMS.md): the room you're in can send the picture to a screen of its own ("Picture goes to"),
+        // while you're in it; your main-screen pick is kept for the other rooms. Not connected: as below.
+        const rs = SettingsNav.roomScreen;
+        if (rs !== "") { const r = usable.find(s => s.name === rs); if (r) return r; }
         const m = ms.saved;
         if (m) {
             if (m.model) {

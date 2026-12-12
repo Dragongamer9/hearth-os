@@ -77,7 +77,7 @@ class Firewall(Patch):
     def test_the_rule_lets_in_only_this_pc_and_tailscale(self):
         t = hh.rd_nft_text()
         self.assertIn('table inet hearth_remote_desktop {', t)
-        self.assertIn('iifname { "lo", "tailscale0" } accept', t)
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', t)
         self.assertIn('tcp dport { 47984, 47989, 47990, 48010 } counter drop', t)
         self.assertIn('udp dport { 47998, 47999, 48000, 48002, 48010 } counter drop', t)
         self.assertNotIn('hearth_home_server', t, 'its own table: the home server\'s rules are never touched')
@@ -562,6 +562,22 @@ class Helper(Patch):
         for bad in ('8.8.8.8', '100.70.1.99', 'x; rm', '100.70.1.9'):
             with self.assertRaises(rd.Fail):
                 rd.check(bad)
+
+    def test_check_over_the_hearth_network_needs_no_tailscale(self):
+        import hearth_net
+        self.patch(hearth_net, 'hearth_status', lambda: {'running': True, 'peers': [
+            {'name': 'Work PC', 'host': 'work-pc.hearth', 'address': '10.77.8.4', 'connected': True, 'relay': True}]})
+        self.patch(rd, 'ts_json', lambda: (_ for _ in ()).throw(AssertionError('Tailscale is never asked')))
+
+        def run(cmd, timeout=15, env=None):
+            self.assertEqual(cmd[0], 'ping')
+            return 0, '64 bytes from 10.77.8.4: icmp_seq=1 ttl=64 time=31.4 ms'
+        self.patch(rd, 'run', run)
+        r = rd.check('10.77.8.4')
+        self.assertEqual((r['path'], r['ms'], r['via']), ('relay', 31, 'hearth'))
+        self.assertIn('tip', r)
+        with self.assertRaises(rd.Fail):
+            rd.check('10.77.9.9')        # not one of your devices
 
     def test_the_prep_command_never_fails_and_cleans_what_it_s_given(self):
         for k, v in (('SUNSHINE_CLIENT_NAME', 'Work laptop$(x)'), ('SUNSHINE_CLIENT_WIDTH', '1920'), ('SUNSHINE_CLIENT_HEIGHT', '1080'),

@@ -20,6 +20,15 @@ fn s(v: &Value) -> String {
         o => o.to_string(),
     }
 }
+/// A plugin's missing masters as (master, why): the organizer's {"master", "why"} objects (a plain name counts as
+/// "missing").
+pub fn missing_of(p: &Value) -> Vec<(String, String)> {
+    p["missing"].as_array().map(|a| a.iter().filter_map(|x| match x {
+        Value::String(m) => Some((m.clone(), "missing".to_string())),
+        Value::Object(_) => x["master"].as_str().map(|m| (m.to_string(), x["why"].as_str().unwrap_or("missing").to_string())),
+        _ => None,
+    }).collect()).unwrap_or_default()
+}
 fn n(v: &Value) -> u64 {
     v.as_u64().unwrap_or(0)
 }
@@ -137,6 +146,7 @@ pub fn src_tag<'a>(p: &Pal, src: &str) -> E<'a, Msg> {
         "home" | "Home server" => ("Home server", Tag::Dk),
         "profile" | "Your profile" => ("Your profile", Tag::Dk),
         "skse" => ("SKSE's own site", Tag::Dk),
+        "loverslab" | "LoversLab" => ("LoversLab", Tag::Bl),
         "" | "yours" => ("Yours", Tag::Dk),
         _ => ("Elsewhere", Tag::Dk),
     };
@@ -204,11 +214,31 @@ pub fn page(a: &App) -> E<'_, Msg> {
 pub fn health(a: &App) -> (Vec<(Color, String, String, &'static str)>, usize, usize) {
     let mut v: Vec<(Color, String, String, &'static str)> = Vec::new();
     let plugins = a.plugins();
-    let missing: Vec<&Value> = plugins.iter().filter(|p| p["active"] == true && p["missing"].as_array().map(|m| !m.is_empty()).unwrap_or(false)).collect();
-    if !missing.is_empty() {
-        let names: Vec<String> = missing.iter().take(2).map(|p| s(&p["name"])).collect();
-        let masters: Vec<String> = missing.iter().flat_map(|p| p["missing"].as_array().cloned().unwrap_or_default()).map(|x| s(&x)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-        v.push((k::RED, format!("{} plugin{} miss a master", missing.len(), if missing.len() == 1 { "" } else { "s" }), format!("{} need {}, which is off. Fix it turns it back on.", names.join(" and "), masters.join(", ")), "fix"));
+    // Each missing master with why (the organizer's {"master", "why"}): "missing" (not in any mod), "inactive" (off,
+    // Fix it turns it on), "loadsAfter" (on, but loads after the plugin: a light or master plugin needing a regular
+    // one loads first whatever the order). The owner, Dec 11, 2026: "which is off" for Deep Chanterelle.esp, which was
+    // on, and Fix it did nothing (it read the masters as plain names and found none).
+    let all: Vec<(String, String, String)> = plugins.iter().filter(|p| p["active"] == true)
+        .flat_map(|p| missing_of(p).into_iter().map(move |(m, why)| (s(&p["name"]), m, why))).collect();
+    let pick = |w: &str| -> Vec<&(String, String, String)> { all.iter().filter(|x| x.2 == w).collect() };
+    let (gone, off, after) = (pick("missing"), pick("inactive"), pick("loadsAfter"));
+    let say = |xs: &[&(String, String, String)]| -> (String, String) {
+        let names: Vec<String> = xs.iter().map(|x| x.0.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().take(2).collect();
+        let masters: Vec<String> = xs.iter().map(|x| x.1.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        (names.join(" and "), masters.join(", "))
+    };
+    if !off.is_empty() {
+        let (n, m) = say(&off);
+        v.push((k::RED, format!("{} plugin{} need{} a master that's off", off.len(), if off.len() == 1 { "" } else { "s" }, if off.len() == 1 { "s" } else { "" }), format!("{n} need {m}, which is off. Fix it turns it back on."), "fix"));
+    }
+    if !gone.is_empty() {
+        let (n, m) = say(&gone);
+        v.push((k::RED, format!("{} plugin{} miss a master", gone.len(), if gone.len() == 1 { "" } else { "s" }), format!("{n} need {m}, which isn't in any of your mods: get it from the mod's page (its requirements)."), ""));
+    }
+    if !after.is_empty() {
+        let (n, m) = say(&after);
+        v.push((k::YELLOW, format!("{} plugin{} load{} before a master", after.len(), if after.len() == 1 { "" } else { "s" }, if after.len() == 1 { "s" } else { "" }),
+            format!("{n} loads before {m}, which it needs. A light or master plugin (.esl, .esm) always loads with the masters, so moving it can't change this; most work anyway. If the game crashes at start, try the mod without it."), ""));
     }
     let (have, need) = &a.detail.ext;
     if !need.is_empty() {
@@ -225,7 +255,10 @@ pub fn health(a: &App) -> (Vec<(Color, String, String, &'static str)>, usize, us
     }
     for w in a.detail.s["warnings"].as_array().cloned().unwrap_or_default() {
         let w = s(&w);
-        if !w.contains("masters that are missing") {
+        if w.contains("Match my screen") {
+            // the owner's Tuxborn test (Dec 8, 2026): the list's 2560x1440 on a 3840x2160 screen
+            v.push((k::YELLOW, "The game won't fill this screen".into(), w, "screen"));
+        } else if !w.contains("masters that are missing") {
             v.push((k::YELLOW, w, String::new(), ""));
         }
     }
@@ -487,6 +520,7 @@ fn health_card(a: &App) -> E<'static, Msg> {
             "fix" => crate::nav::chip(&p, "Fix it", Ch::Acc, Sz::Sm, Some(Msg::FixMasters)),
             "show" => crate::nav::click(t("Show them", 11.0, p.accent), Some(Msg::ShowLosers)),
             "skse" => crate::nav::chip(&p, "Update SKSE", Ch::Plain, Sz::Sm, Some(Msg::UpdateExt)),
+            "screen" => row![crate::nav::chip(&p, "Match my screen", Ch::Acc, Sz::Sm, Some(Msg::Screen("match"))), crate::nav::chip(&p, "Keep the list's", Ch::Plain, Sz::Sm, Some(Msg::Screen("keep")))].spacing(6.0).into(),
             _ => none(),
         };
         let inner = column![row![k::dot(col, 8.0), tb(title, 12.0, p.text), k::fill(), btn].spacing(8.0).align_y(iced::Center), k::para(p.muted, words, 11.0)].spacing(4.0);
@@ -515,7 +549,7 @@ fn plugins_list(a: &App, long: bool) -> E<'static, Msg> {
         let name = s(&x["name"]);
         let lower = name.to_lowercase();
         let kind = if !active { "off" } else if lower.ends_with(".esm") { "ESM" } else if lower.ends_with(".esl") { "ESL" } else if is_light { "ESL" } else if x["master"] == true { "ESM-flag" } else { "ESP" };
-        let missing: Vec<String> = x["missing"].as_array().cloned().unwrap_or_default().iter().map(s).collect();
+        let missing: Vec<String> = missing_of(x).into_iter().map(|(m, _)| m).collect();
         let masters: Vec<String> = x["masters"].as_array().cloned().unwrap_or_default().iter().map(|m| s(m).trim_end_matches(".esm").trim_end_matches(".esp").to_string()).collect();
         let mtext = if !missing.is_empty() { format!("{} off", missing.join(", ")) } else if masters.is_empty() { "—".into() } else if masters.len() > 2 { format!("{} masters", masters.len()) } else { masters.join(", ") };
         let r = row![
@@ -677,11 +711,16 @@ fn install_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let g = a.game().map(|g| g.short()).unwrap_or_default();
     let drop = container(column![tb("Drop an archive or a folder", 15.0, p.text), k::mu(&p, ".7z · .zip · .rar · .fomod · a mod's folder", 11.0)].spacing(4.0).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.05), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.5), 1.0))));
-    let add = k::card_fit(&p, column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(crate::nav::field(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo), "mods-addr", "Paste a mod's address")).width(Length::Fill)].spacing(8.0)].spacing(10.0));
+    let mut add = column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(crate::nav::field(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo), "mods-addr", "Paste a mod's address")).width(Length::Fill)].spacing(8.0)].spacing(10.0);
+    if !a.ll.is_null() {
+        add = add.push(loverslab_box(a));
+    }
+    let add = k::card_fit(&p, add);
     // From links: the download queue (nxm links from "Mod Manager Download")
     let mut links = Column::new().spacing(8.0).push(heading(&p, "From links", k::tag(&p, "nxm links on", Tag::Ok))).push(k::para(p.muted, "\"Mod Manager Download\" on a Nexus Mods page comes straight here, with the mod's page remembered for updates.", 11.0));
     for i in a.downloads["items"].as_array().cloned().unwrap_or_default().into_iter().take(5) {
         let st = s(&i["state"]);
+        let failed = st == "failed";
         let right: E<'static, Msg> = if st == "done" {
             k::tag(&p, "Ready", Tag::Ok)
         } else if st == "downloading" || st == "paused" {
@@ -690,7 +729,20 @@ fn install_page(a: &App) -> E<'_, Msg> {
         } else {
             k::mu1(&p, st, 11.0)
         };
-        links = links.push(row![src_tag(&p, if s(&i["domain"]).is_empty() { "yours" } else { "nexus" }), t(ui::fit(&s(&i["name"]), 26), 12.0, p.text), k::fill(), right].spacing(8.0).align_y(iced::Center));
+        let src = if s(&i["source"]) == "loverslab" { "loverslab" } else if s(&i["domain"]).is_empty() { "yours" } else { "nexus" };
+        links = links.push(row![src_tag(&p, src), t(ui::fit(&s(&i["name"]), 26), 12.0, p.text), k::fill(), right].spacing(8.0).align_y(iced::Center));
+        // a download that stopped says why, with a way on (red flag 20)
+        if failed {
+            let err = s(&i["error"]);
+            let mut fix = Row::new().spacing(6.0).push(crate::nav::chip(&p, "Try again", Ch::Acc, Sz::Sm, Some(Msg::DlRetry(s(&i["id"])))));
+            if err == hearth_gaming::loverslab::SIGN_IN {
+                fix = fix.push(crate::nav::chip(&p, "Sign in to LoversLab", Ch::Plain, Sz::Sm, Some(Msg::Go(Page::Accounts))));
+            }
+            if !s(&i["page"]).is_empty() {
+                fix = fix.push(crate::nav::chip(&p, "Open its page", Ch::Plain, Sz::Sm, Some(Msg::Open(s(&i["page"])))));
+            }
+            links = links.push(k::mu(&p, if err.is_empty() { "It stopped.".to_string() } else { ui::fit(&err, 140) }, 11.0)).push(fix);
+        }
     }
     let links = k::card_fit(&p, links);
     let mut wait = Column::new().spacing(6.0).push(heading(&p, "Waiting to go in", crate::nav::click(t(format!("Install all {}", a.waiting.len()), 11.0, p.accent), (!a.waiting.is_empty()).then_some(Msg::InstallAll))));
@@ -1276,7 +1328,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let mut lines = Column::new().spacing(2.0);
     let (pname, ptext) = a.detail.proton.clone();
     let other: Vec<String> = match a.crash_tab {
-        1 if ptext.is_empty() => vec!["Proton's own log isn't there: start the game with PROTON_LOG=1 (Steam › the game › Properties › Launch options: PROTON_LOG=1 %command%) and it's read here.".into()],
+        1 if ptext.is_empty() => vec!["Proton's own log isn't there: it's only written when asked for. Press \"Write a debug log next start\" above, start the game again, and it's read here.".into()],
         1 => ptext.lines().map(str::to_string).collect(),
         2 => more::what_ran(&play, &c),
         _ => Vec::new(),
@@ -1293,7 +1345,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     let logc = k::card(
         &p,
         column![
-            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
+            row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), { let on = hearth_gaming::launch::debug_log_wanted(); crate::nav::chip(&p, if on { "Debug log: on for the next start" } else { "Write a debug log next start" }, if on { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::DebugLog(!on))) }, crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
             row![container(what).width(Length::FillPortion(1)), container(not_cause).width(Length::FillPortion(1))].spacing(8.0),
             container(scrollable(lines).height(Length::Fill).direction(scrollable::Direction::Both { vertical: scrollable::Scrollbar::default(), horizontal: scrollable::Scrollbar::default() })).padding(10.0).height(Length::Fill).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))),
             k::mu(&p, match a.crash_tab { 1 => format!("Proton's own log · {pname}"), 2 => "What ran in that start: the program, the profile, the script extender's plugins".to_string(), _ => format!("Read from the log {} writes · lines that matter are marked · {}", if c.logger.is_empty() { "the crash logger" } else { "Crash Logger" }, file.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()) }, 11.0)
@@ -1766,8 +1818,12 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
     c = c.push(pairs(first));
     c = c.push(row![tb("For modlists (Wabbajack)", 15.0, p.text), t("3", 13.0, p.muted)].spacing(8.0));
     let mut second: Vec<E<'_, Msg>> = Vec::new();
-    for (id, name, words) in [("loverslab", "LoversLab", "Some modlists take files from LoversLab: sign in there in your browser (its own page); the sign-in is kept for you only."), ("google", "Google", "Some modlists take files from Google Drive: sign in with Google in your browser; only its answer is kept."), ("mega", "MEGA", "Some modlists take files from MEGA: sign in with your MEGA email and password (used once; only MEGA's answer is kept), or use MEGA anonymously with no account.")] {
+    for (id, name, words) in [("loverslab", "LoversLab", ""), ("google", "Google", "Some modlists take files from Google Drive: sign in with Google in your browser; only its answer is kept."), ("mega", "MEGA", "Some modlists take files from MEGA: sign in with your MEGA email and password (used once; only MEGA's answer is kept), or use MEGA anonymously with no account.")] {
         let st = a.accounts.as_array().and_then(|l| l.iter().find(|x| x["id"] == id)).cloned().unwrap_or(Value::Null);
+        if id == "loverslab" {
+            second.push(crate::look::card(&p, loverslab_card(a, &st)));
+            continue;
+        }
         let signed = st["signedIn"] == true;
         // MEGA without an account: its engine gets MEGA's anonymous login (public links, MEGA's own daily limit)
         let anon = id == "mega" && !signed && a.setting("megaAnonymous", false);
@@ -1794,6 +1850,97 @@ fn accounts_page(a: &App) -> E<'_, Msg> {
     // LoversLab and Google side by side, MEGA under them
     c = c.push(pairs(second));
     column![crate::look::top(&p, "Accounts", "Where your mods come from. Each sign-in is kept for you only (the system's password store); nothing is ever sent anywhere else.".into(), vec![]), scrollable(container(c).padding(k::pad(0.0, 24.0, 16.0, 24.0))).height(Length::Fill)].into()
+}
+
+/// LoversLab in Accounts: signed in (Hearth downloads its files by itself), or the two ways to sign in: here with your
+/// name and password (sent to LoversLab once, never kept), or the sign-in Hearth Browser already has.
+fn loverslab_card<'a>(a: &'a App, st: &Value) -> Column<'a, Msg> {
+    let p = a.p;
+    let site = &st["site"];
+    let on = site["signedIn"] == true;
+    let expired = site["expired"] == true;
+    // signed in only through LoversLab's API for the Wabbajack engine (Hearth's own OAuth client)
+    let engine = st["signedIn"] == true && !on;
+    // red flag 18: "Signed in" only once LoversLab itself said so; until then "Checking", and "Can't check" says why
+    let checked = s(&site["checked"]);
+    let (tag_t, tag_k) = if on && checked == "ok" { ("Signed in", Tag::Ok) } else if on && checked == "unsure" { ("Can't check", Tag::Warn) } else if on { ("Checking…", Tag::Dk) } else if engine { ("Signed in", Tag::Ok) } else if expired { ("Sign in again", Tag::Warn) } else { ("Not yet", Tag::Warn) };
+    let mut r = Column::new().spacing(6.0).push(row![src_tag(&p, "loverslab"), tb("LoversLab", 14.0, p.text), k::fill(), k::tag::<Msg>(&p, tag_t, tag_k)].spacing(8.0).align_y(iced::Center));
+    if on {
+        let who = s(&site["name"]);
+        let how = if s(&site["how"]) == "browser" { "taken from Hearth Browser" } else { "signed in here" };
+        r = r.push(k::para(p.muted, format!("Signed in{} ({how}). LoversLab files download by themselves: paste a file page's address in Add mods, and modlists fetch theirs. Only LoversLab's sign-in is kept, readable by you only.", if who.is_empty() { String::new() } else { format!(" as {who}") }), 12.0));
+        let check = match checked.as_str() {
+            "ok" => format!("LoversLab said this sign-in works ({}).", hearth_ui::time::when((n(&site["checkedAt"]) / 1000) as i64)),
+            "unsure" => format!("Hearth couldn't check the sign-in with LoversLab just now: {}", s(&site["unsure"])),
+            _ if a.ll_checking => "Checking the sign-in with LoversLab…".to_string(),
+            _ => "The sign-in hasn't been checked with LoversLab yet.".to_string(),
+        };
+        let can_check = !a.ll_checking;
+        return r.push(k::para(p.muted, check, 11.0)).push(row![
+            crate::nav::chip(&p, "Sign out", Ch::Plain, Sz::Md, Some(Msg::SignOut("loverslab"))),
+            crate::nav::chip(&p, if a.ll_checking { "Checking…" } else { "Check again" }, Ch::Plain, Sz::Md, can_check.then_some(Msg::LlCheck))
+        ].spacing(8.0));
+    }
+    let words = if expired {
+        "Your LoversLab sign-in ran out. Sign in again and its files download by themselves again."
+    } else {
+        "Sign in once and LoversLab files download by themselves, here and for modlists, like Nexus Premium. Your password goes to LoversLab once and is never kept; only LoversLab's sign-in is kept, readable by you only."
+    };
+    r = r.push(k::para(p.muted, words, 12.0));
+    // One field a line and the two ways in on their own line, so nothing runs out of the card on a handheld's
+    // narrow column (CI picture mods-07e-handheld-accounts). Sign in with a field empty says what's missing.
+    r = r.push(container(crate::nav::field(k::input(&p, "LoversLab name or email", &a.ll_sign.0, Msg::LlName), "mods-ll-name", "LoversLab name or email")).width(Length::Fill));
+    r = r.push(container(crate::nav::field(hearth_oss::w::secret_input(&p, "LoversLab password", &a.ll_sign.1, Msg::LlPass, Msg::LlGo), "mods-ll-pass", "LoversLab password")).width(Length::Fill));
+    r = r.push(row![crate::nav::chip(&p, "Sign in", Ch::Acc, Sz::Md, Some(Msg::LlGo)), crate::nav::chip(&p, "Use Hearth Browser's sign-in", Ch::Plain, Sz::Md, Some(Msg::LlBrowser))].spacing(8.0).align_y(iced::Center));
+    r = r.push(k::para(p.muted, "Use Hearth Browser's sign-in when you're signed in on loverslab.com there, or your account uses two-step sign-in.", 11.0));
+    if site["waiting"] == true {
+        r = r.push(k::mu(&p, "Waiting for you to sign in to LoversLab in Hearth Browser (keep \"Remember me\" ticked); it's taken by itself.", 11.0));
+    }
+    let problem = [s(&site["problem"]), a.ll_said.clone()].into_iter().find(|x| !x.is_empty()).unwrap_or_default();
+    if !problem.is_empty() {
+        r = r.push(k::said(&p, &problem));
+    }
+    if engine {
+        r = r.push(k::mu(&p, "Signed in for the Wabbajack engine only: sign in here too and Hearth downloads LoversLab files itself.", 11.0));
+    } else if st["registered"] == true {
+        r = r.push(crate::nav::chip(&p, "Also sign in for the Wabbajack engine", Ch::Plain, Sz::Md, Some(Msg::SignIn("loverslab"))));
+    }
+    r
+}
+
+/// What a pasted LoversLab file page offers (Add mods): its files to download, the files kept elsewhere, or why not,
+/// each with a button that does it.
+fn loverslab_box<'a>(a: &'a App) -> E<'a, Msg> {
+    let p = a.p;
+    let ll = &a.ll;
+    let page = s(&ll["page"]);
+    let open_page = crate::nav::chip(&p, "Open the page", Ch::Plain, Sz::Sm, (!page.is_empty()).then(|| Msg::Open(page.clone())));
+    let mut c = Column::new().spacing(6.0).push(row![src_tag(&p, "loverslab"), tb(if s(&ll["title"]).is_empty() { "LoversLab".to_string() } else { ui::fit(&s(&ll["title"]), 40) }, 13.0, p.text), k::fill(), crate::nav::chip(&p, "Close", Ch::Plain, Sz::Sm, Some(Msg::LlClear))].spacing(8.0).align_y(iced::Center));
+    if ll["looking"] == true {
+        c = c.push(k::mu(&p, "Reading the page with your LoversLab sign-in…", 11.0));
+    } else if ll["signedOut"] == true || s(&ll["error"]) == hearth_gaming::loverslab::SIGN_IN {
+        c = c.push(k::para(p.muted, "Sign in to LoversLab once (Accounts) and its files download here by themselves.", 11.0)).push(row![crate::nav::chip(&p, "Sign in to LoversLab", Ch::Acc, Sz::Sm, Some(Msg::Go(Page::Accounts))), open_page].spacing(6.0));
+    } else if !s(&ll["error"]).is_empty() {
+        c = c.push(k::said(&p, &s(&ll["error"]))).push(row![crate::nav::chip(&p, "Try again", Ch::Acc, Sz::Sm, Some(Msg::AddrGo)), open_page].spacing(6.0));
+    } else {
+        let files = ll["files"].as_array().cloned().unwrap_or_default();
+        if files.len() > 1 {
+            c = c.push(k::mu(&p, format!("{} files: choose the one you want.", files.len()), 11.0));
+        }
+        for f in files.iter().take(12) {
+            let id = n(&f["id"]);
+            let getting = ll["getting"].as_u64() == Some(id);
+            c = c.push(row![column![t(ui::fit(&s(&f["name"]), 40), 12.0, p.text), k::mu(&p, s(&f["size"]), 10.0)].width(Length::Fill), crate::nav::chip(&p, if getting { "Starting…" } else { "Download" }, Ch::Acc, Sz::Sm, (!getting).then_some(Msg::LlGet(id)))].spacing(8.0).align_y(iced::Center));
+        }
+        for o in ll["offsite"].as_array().cloned().unwrap_or_default().iter().take(6) {
+            let site = s(&o["site"]);
+            c = c.push(row![k::mu(&p, format!("Kept on {site}, not on LoversLab: it opens in your browser."), 11.0), k::fill(), crate::nav::chip(&p, format!("Open on {site}"), Ch::Plain, Sz::Sm, Some(Msg::Open(s(&o["url"]))))].spacing(8.0).align_y(iced::Center));
+        }
+        if files.is_empty() && ll["offsite"].as_array().map(|x| x.is_empty()).unwrap_or(true) {
+            c = c.push(k::mu(&p, "This page has no files to download.", 11.0)).push(open_page);
+        }
+    }
+    container(c).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 /// Cards two to a row (Accounts).
@@ -2099,4 +2246,21 @@ pub fn fw_line<'a>(a: &'a App, g: &back::Game) -> E<'a, Msg> {
         _ => format!("Get {}", s(&f["name"])),
     };
     row![container(k::mu1::<Msg>(&p, words, 11.0)).width(Length::Fill), crate::nav::chip(&p, label, Ch::Plain, Sz::Sm, Some(Msg::GetFw(g.key.clone())))].spacing(6.0).align_y(iced::Center).into()
+}
+
+#[cfg(test)]
+mod masters_tests {
+    use super::missing_of;
+    use serde_json::json;
+
+    /// The owner's NEFARAM, Dec 11, 2026: ChanterelleENBPatch.esl (light) needs Deep Chanterelle.esp, which is on but
+    /// loads after it. Health said "which is off" and Fix it did nothing: the masters are {"master", "why"} objects.
+    #[test]
+    fn masters_are_read_with_why() {
+        let p = json!({"name": "ChanterelleENBPatch.esl", "missing": [{"master": "Deep Chanterelle.esp", "why": "loadsAfter"}]});
+        assert_eq!(missing_of(&p), vec![("Deep Chanterelle.esp".to_string(), "loadsAfter".to_string())]);
+        let off = json!({"missing": [{"master": "Off.esp", "why": "inactive"}, "Old.esm"]});
+        assert_eq!(missing_of(&off), vec![("Off.esp".to_string(), "inactive".to_string()), ("Old.esm".to_string(), "missing".to_string())]);
+        assert!(missing_of(&json!({})).is_empty());
+    }
 }

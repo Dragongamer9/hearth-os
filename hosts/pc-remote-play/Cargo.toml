@@ -23,7 +23,7 @@ path = "src/main.rs"
 [features]
 default = ["stream"]
 # The picture and sound (Moonlight's core and GStreamer). Without it every page still works and Play says the player isn't there.
-stream = ["dep:moonlight-common", "dep:gstreamer", "dep:gstreamer-app", "dep:pem", "dep:openssl-sys"]
+stream = ["dep:moonlight-common", "dep:gstreamer", "dep:gstreamer-app", "dep:pem", "dep:openssl-sys", "dep:hearth-stream"]
 
 [dependencies]
 hearth-ui = { path = "../hearth-ui" }
@@ -44,6 +44,8 @@ pem = { version = "3", optional = true }
 openssl-sys = { version = "0.9", features = ["vendored"], optional = true }
 gstreamer = { version = "0.24", optional = true }
 gstreamer-app = { version = "0.24", optional = true }
+# Hearth Stream's protocol (docs/HEARTH-STREAM.md): Hearth's own streaming, tried before Moonlight.
+hearth-stream = { path = "../hearth-stream", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

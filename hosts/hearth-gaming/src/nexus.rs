@@ -129,7 +129,7 @@ fn note_quota(headers: &str) {
 /// A GET through curl: (status, response headers, body). The address and headers go in on standard input.
 pub fn curl_get(url: &str, headers: &[(&str, &str)], timeout_s: u32) -> Result<(u16, String, String), String> {
     use std::io::Write;
-    let mut cfg = format!("url = {}\n", curl_quote(url));
+    let mut cfg = format!("url = {}\n", curl_quote(&curl_url(url)));
     for (k, v) in headers { cfg.push_str(&format!("header = {}\n", curl_quote(&format!("{k}: {v}")))); }
     let mut child = std::process::Command::new("curl")
         .args(["-sS", "-L", "--proto", "=https", "-m", &timeout_s.to_string(), "-A", concat!("Hearth/", env!("CARGO_PKG_VERSION")), "-D", "-", "-w", "\n%{http_code}", "-K", "-"])
@@ -261,6 +261,20 @@ pub fn files_page(domain: &str, mod_id: u64, file_id: Option<u64>) -> String {
     match file_id { Some(f) => format!("{SITE}/{domain}/mods/{mod_id}?tab=files&file_id={f}&nmm=1"), None => format!("{SITE}/{domain}/mods/{mod_id}?tab=files") }
 }
 
+/// An address made safe for curl: spaces, brackets and every other character that can't stand in a URL are
+/// percent-encoded; what's already there (`%20`, `/`, `?`, `&`, `=`, `:`) is left as it is. Nexus's download addresses
+/// carry the file's own name, spaces and brackets included ("Fallout 4 Script Extender (F4SE)-42147-0-7-2.7z"), and
+/// curl refuses those ("URL rejected: Malformed input to a URL function"; the owner's Legion Go, Dec 9, 2026).
+pub fn curl_url(u: &str) -> String {
+    u.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => (b as char).to_string(),
+            b'-' | b'_' | b'.' | b'~' | b'%' | b'/' | b'?' | b'#' | b'&' | b'=' | b':' | b'@' | b'+' | b',' | b';' | b'!' | b'$' | b'\'' | b'*' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 pub fn urlencode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
@@ -371,6 +385,15 @@ mod tests {
         assert_eq!(urldecode("a%20b+c%2"), "a b c%2");
         assert_eq!(urlencode("a+b/c"), "a%2Bb%2Fc");
         assert_eq!(curl_quote("a\"b\\c"), "\"a\\\"b\\\\c\"");
+        // The owner's failed downloads (Dec 9, 2026): spaces and brackets in the file's name are encoded, the rest of
+        // the address (its query, an existing %20) is left alone
+        assert_eq!(
+            curl_url("https://cf-files.nexusmods.com/cdn/1151/42147/Fallout 4 Script Extender (F4SE)-42147-0-7-2-1715628153.7z?md5=Ab-9&expires=17&user_id=1"),
+            "https://cf-files.nexusmods.com/cdn/1151/42147/Fallout%204%20Script%20Extender%20%28F4SE%29-42147-0-7-2-1715628153.7z?md5=Ab-9&expires=17&user_id=1"
+        );
+        assert_eq!(curl_url("https://x.test/a%20b/[c]{d}|e^f`g\"h<i>"), "https://x.test/a%20b/%5Bc%5D%7Bd%7D%7Ce%5Ef%60g%22h%3Ci%3E");
+        assert_eq!(curl_url("https://x.test/Ünï"), "https://x.test/%C3%9Cn%C3%AF");
+        assert_eq!(curl_url("https://x.test/a\nb"), "https://x.test/a%0Ab", "no line break reaches curl's config");
         assert!(files_page("fallout4", 1, Some(2)).ends_with("file_id=2&nmm=1"));
     }
 

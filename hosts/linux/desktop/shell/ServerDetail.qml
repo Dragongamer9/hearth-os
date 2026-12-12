@@ -94,9 +94,9 @@ Item {
                     anchors.fill: parent; anchors.margins: 20 * det.k; spacing: 12 * det.k
                     Text { text: "Who can reach it"; color: Theme.text; font.family: Theme.font; font.pixelSize: 17 * det.k; font.weight: Font.DemiBold }
                     Repeater {
-                        model: [["tailscale", "Your devices on Tailscale", "Only devices signed in to your Tailscale", true],
+                        model: [["tailscale", "Your devices", "Your own devices on the Hearth network (and Tailscale while it's there)", true],
                                 ["server", "This PC", "Apps on this PC itself", true],
-                                ["globe", "The internet", "Never: Hearth's firewall only lets Tailscale in", false]]
+                                ["globe", "The internet", "Never: Hearth's firewall only lets your devices in", false]]
                         delegate: RowLayout { required property var modelData; Layout.fillWidth: true; spacing: 12 * det.k
                             Icon { name: modelData[0]; size: 20 * det.k; color: Theme.muted }
                             ColumnLayout { spacing: 0; Layout.fillWidth: true

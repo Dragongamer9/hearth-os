@@ -170,10 +170,18 @@ pub fn fetch(a: &mut App, slow: bool) -> Task<Msg> {
 }
 
 fn has_tailscale(a: &App) -> bool {
-    a.sample.as_ref().map(|s| s.nets.iter().any(|n| n.kind == "Tailscale")).unwrap_or(false)
+    a.sample.as_ref().map(|s| s.nets.iter().any(|n| n.kind == "Tailscale" || n.kind == "Hearth network")).unwrap_or(false)
 }
+/// Your other devices: the Hearth network's (Hearth Link, docs/TAILSCALE-MOVE.md), else Tailscale's while it's there.
 fn ts_cmd() -> Vec<String> {
-    vec!["sh".into(), "-c".into(), "tailscale status --json 2>/dev/null || true".into()]
+    vec!["sh".into(), "-c".into(),
+         "o=$(timeout 6 hearth-link call net.status 2>/dev/null); case \"$o\" in *'\"running\": true'*|*'\"running\":true'*) printf %s \"$o\";; *) tailscale status --json 2>/dev/null || true;; esac".into()]
+}
+/// How many other devices a reading names: Hearth Link's peers, or Tailscale's Peer map; -1 when it can't tell.
+pub fn peer_count(out: &str) -> i32 {
+    let Ok(v) = serde_json::from_str::<Value>(out.trim()) else { return -1 };
+    if let Some(p) = v.get("peers").and_then(Value::as_array) { return p.len() as i32; }
+    v.get("Peer").and_then(Value::as_object).map(|m| m.len() as i32).unwrap_or(-1)
 }
 /// The first reading of Tailscale's devices (then every 20 s with the slow ones).
 pub fn fetch_ts(a: &mut App) -> Task<Msg> {
@@ -186,7 +194,7 @@ pub fn fetch_ts(a: &mut App) -> Task<Msg> {
 pub fn on_out(a: &mut App, key: String, o: run::Output) {
     a.dev_busy.remove(&key);
     if key == "ts" {
-        a.ts_peers = serde_json::from_str::<Value>(o.out.trim()).ok().and_then(|v| v.get("Peer").and_then(Value::as_object).map(|m| m.len() as i32)).unwrap_or(-1);
+        a.ts_peers = peer_count(&o.out);
         a.dev.insert(key, Value::Bool(true));
         return;
     }
@@ -1095,4 +1103,14 @@ fn battery<'a>(a: &'a App, s: &Sample) -> Vec<E<'a>> {
     body.push(w::table(&p, &[("Program", 0.0, false), ("PID", 80.0, true), ("Share", 70.0, true), ("Power now", 100.0, true), ("Tip", 280.0, false)], rows));
     let used = w::card(&p, "What used the battery today", "", false, body);
     vec![w::pair(low, care), used]
+}
+
+#[cfg(test)]
+mod peer_tests {
+    #[test]
+    fn counts_hearth_network_and_tailscale_devices() {
+        assert_eq!(super::peer_count(r#"{"running": true, "peers": [{"name": "dad-hearth"}, {"name": "ally"}]}"#), 2);
+        assert_eq!(super::peer_count(r#"{"Peer": {"a": {}, "b": {}, "c": {}}}"#), 3);
+        assert_eq!(super::peer_count(""), -1);
+    }
 }

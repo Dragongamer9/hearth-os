@@ -4,7 +4,7 @@
 // from their makers' releases, checked against the SHA-256 they publish. Each is reachable only on your home network
 // or through Tailscale, as you choose (the AI service: Tailscale or this PC only), with a status and an Open link.
 // AI pictures (ComfyUI, on the graphics card) and AI voices (Kokoro-FastAPI, on the CPU) are always shown here: your own
-// user services, installed only when you ask, Tailscale and this PC only; your own copies can be taken over and given back.
+// user services, installed only when you ask, Your devices and this PC only; your own copies can be taken over and given back.
 // Voice Studio (hearth-voice-studio) is Hearth's own voice studio and the main voices entry: speak, clone, design,
 // transcribe, audiobooks, video dubbing and an OpenAI-compatible speech API, behind its PIN (or Server mode's) and a key.
 // Kokoro stays as the fast voice on the CPU for anyone who uses it (Voice Studio lists its voices too).
@@ -81,7 +81,7 @@ SetPage {
         sub: page.appLine(page.media, "Jellyfin") + ". Jellyfin: your movies, shows, music and photos on TVs, phones and Hearth devices"
         chip: page.media && page.media.on ? (page.media.active ? "Running" : page.media.paused ? "Paused" : "Starting") : "Off"
         chipKind: page.media && page.media.on && page.media.active ? "ok" : "off"
-        value: page.media && page.media.on ? (page.cfg && page.cfg.tsOnly || page.media.reach === "tailscale" ? "Tailscale only" : "Home and Tailscale") : ""
+        value: page.media && page.media.on ? (page.cfg && page.cfg.tsOnly || page.media.reach === "tailscale" ? "Your devices only" : "Home and your devices") : ""
         checked: !!page.media && page.media.on
         onToggled: v => page.set("mediaOn", v ? "on" : "off", v ? "Media server on: open it to add your shared folders as libraries" : "Media server off")
     }
@@ -92,8 +92,8 @@ SetPage {
         SetChoice {
             visible: !!page.media && page.media.installed && page.media.on
             title: "Reachable"
-            sub: page.cfg && page.cfg.tsOnly ? "Only through Tailscale for everything (Tailscale page)" : "Home network: your TVs find it. Tailscale only: just your own devices, anywhere"
-            options: [{ value: "home", label: "Home network and Tailscale", disabled: !!page.cfg && page.cfg.tsOnly }, { value: "tailscale", label: "Tailscale only" }]
+            sub: page.cfg && page.cfg.tsOnly ? "Only your devices for everything (Tailscale page)" : "Home network: your TVs find it. Your devices only: just your own devices, anywhere"
+            options: [{ value: "home", label: "Home network and your devices", disabled: !!page.cfg && page.cfg.tsOnly }, { value: "tailscale", label: "Your devices only" }]
             current: page.cfg && page.cfg.tsOnly ? "tailscale" : (page.media ? page.media.reach : "home")
             onChosen: v => page.set("mediaReach", v)
         }
@@ -164,7 +164,7 @@ SetPage {
         SetChoice {
             visible: !!page.web && page.web.on
             title: "Reachable (also share links and the drop-off)"
-            options: [{ value: "tailscale", label: "Tailscale only" }, { value: "home", label: "Home network and Tailscale", disabled: !!page.cfg && page.cfg.tsOnly }]
+            options: [{ value: "tailscale", label: "Your devices only" }, { value: "home", label: "Home network and your devices", disabled: !!page.cfg && page.cfg.tsOnly }]
             current: page.cfg && page.cfg.tsOnly ? "tailscale" : (page.web ? page.web.reach : "tailscale")
             onChosen: v => page.set("webReach", v)
         }
@@ -198,7 +198,7 @@ SetPage {
         boxed: true
         visible: page.picOwnerRuns
         icon: "image"; title: "Take over your own ComfyUI"
-        sub: "Your ComfyUI in ~/ComfyUI runs from your own script (comfyui.service" + (page.pic && page.pic.owner.active ? ", running now" : "") + "). Take it over: Hearth runs the same folder and models, Tailscale only, and stops it while you play. Your service is switched off, never deleted; Give it back undoes this"
+        sub: "Your ComfyUI in ~/ComfyUI runs from your own script (comfyui.service" + (page.pic && page.pic.owner.active ? ", running now" : "") + "). Take it over: Hearth runs the same folder and models, your devices only, and stops it while you play. Your service is switched off, never deleted; Give it back undoes this"
         value: "Take over"
         onActivated: act.run(["pictures-takeover"], r => { page.say(r.note || "Hearth runs your ComfyUI now"); page.refresh(); }, e => page.say(e, true))
     }
@@ -223,9 +223,9 @@ SetPage {
              : "Starting…"
         chip: page.pic && page.pic.on ? (page.pic.paused ? "Paused" : page.pic.active && page.pic.healthy ? "Running" : "Starting") : "Off"
         chipKind: page.pic && page.pic.on && page.pic.active && page.pic.healthy ? "ok" : "off"
-        value: page.pic && page.pic.on ? "Tailscale only" : ""
+        value: page.pic && page.pic.on ? "Your devices only" : ""
         checked: !!page.pic && page.pic.on
-        onToggled: v => page.set("picturesOn", v ? "on" : "off", v ? "AI pictures on: only your devices through Tailscale, and this PC" : "AI pictures off")
+        onToggled: v => page.set("picturesOn", v ? "on" : "off", v ? "AI pictures on: only your devices (the Hearth network), and this PC" : "AI pictures off")
     }
     SetExpander {
         visible: !!page.pic && page.pic.installed
@@ -234,12 +234,12 @@ SetPage {
         SetRow {
             visible: !!page.pic && page.pic.installed && page.pic.on
             icon: "lock"; chevron: false; interactive: false; title: "Who can reach it"
-            sub: "Your devices through Tailscale, and this PC. Never your home network: ComfyUI listens only on this PC" + (page.pic && page.pic.listen.length > 1 ? " and " + page.pic.listen[1] : page.pic && page.pic.listen.length === 1 ? " (Tailscale wasn't up when it started: turn it off and on again once it is)" : " and its Tailscale address") + ", and Hearth's firewall rule lets only Tailscale reach port 8188. ComfyUI has no password, so it stays this way"
+            sub: "Your devices (the Hearth network), and this PC. Never your home network: ComfyUI listens only on this PC" + (page.pic && page.pic.listen.length > 1 ? " and " + page.pic.listen[1] : page.pic && page.pic.listen.length === 1 ? " (the Hearth network wasn't up when it started: turn it off and on again once it is)" : " and its Hearth network address") + ", and Hearth's firewall rule lets only your devices reach port 8188. ComfyUI has no password, so it stays this way"
         }
         SetRow {
             visible: !!page.pic && page.pic.installed && page.pic.on
             icon: "open"; title: "Open ComfyUI"
-            sub: page.pic && page.pic.url ? page.pic.url + " (from your devices on Tailscale) · on this PC: " + page.pic.local : "On this PC: " + (page.pic ? page.pic.local : "") + ". Turn on Tailscale (Tailscale page) for your other devices"
+            sub: page.pic && page.pic.url ? page.pic.url + " (from your devices) · on this PC: " + page.pic.local : "On this PC: " + (page.pic ? page.pic.local : "") + ". Turn on the Hearth network (Settings › Hearth network) for your other devices"
             onActivated: page.openUrl(page.pic && page.pic.url ? page.pic.url : page.pic.local)
         }
         SetRow {
@@ -353,15 +353,15 @@ SetPage {
              : "Starting…"
         chip: page.vs && page.vs.on ? (page.vs.paused ? "Paused" : page.vs.active && page.vs.healthy ? "Running" : "Starting") : "Off"
         chipKind: page.vs && page.vs.on && page.vs.active && page.vs.healthy ? "ok" : "off"
-        value: page.vs && page.vs.on ? "Tailscale only" : ""
+        value: page.vs && page.vs.on ? "Your devices only" : ""
         checked: !!page.vs && page.vs.on
-        onToggled: v => page.set("studioOn", v ? "on" : "off", v ? (page.vs && (page.vs.pin || page.vs.serverPin) ? "Voice Studio on: only your devices through Tailscale, and this PC" : "Voice Studio on. Set its PIN below so you can open it") : "Voice Studio off")
+        onToggled: v => page.set("studioOn", v ? "on" : "off", v ? (page.vs && (page.vs.pin || page.vs.serverPin) ? "Voice Studio on: only your devices (the Hearth network), and this PC" : "Voice Studio on. Set its PIN below so you can open it") : "Voice Studio off")
     }
     SetRow {
         boxed: true
         visible: !!page.vs && page.vs.installed && page.vs.on
         icon: "open"; title: "Open Voice Studio"
-        sub: (page.vs ? (page.vs.url || page.vs.local) : "") + (page.vs && !page.vs.pin && !page.vs.serverPin ? " · set a PIN first (below)" : " · on your phone or laptop too, through Tailscale")
+        sub: (page.vs ? (page.vs.url || page.vs.local) : "") + (page.vs && !page.vs.pin && !page.vs.serverPin ? " · set a PIN first (below)" : " · on your laptop too, over the Hearth network")
         onActivated: page.openUrl(page.vs.local)
     }
     SetExpander {
@@ -397,7 +397,7 @@ SetPage {
         }
         SetRow {
             icon: "clipboard"; title: "Address for the Command Center"
-            sub: (page.vs ? (page.vs.url || page.vs.local) : "") + " · in Settings › Voice › Add a speech server › OpenAI-compatible speech API" + (page.vs && !page.vs.url ? " (turn on Tailscale for the address your other devices use)" : "")
+            sub: (page.vs ? (page.vs.url || page.vs.local) : "") + " · in Settings › Voice › Add a speech server › OpenAI-compatible speech API" + (page.vs && !page.vs.url ? " (turn on the Hearth network for the address your other devices use)" : "")
             value: "Copy"
             onActivated: { Quickshell.execDetached(["wl-copy", page.vs.url || page.vs.local]); page.say("Copied ✓ Now copy the key below"); }
         }
@@ -415,7 +415,7 @@ SetPage {
         SetRow {
             visible: !!page.vs && page.vs.on
             icon: "lock"; chevron: false; interactive: false; title: "Who can reach it"
-            sub: "Your devices through Tailscale, and this PC: it listens only on this PC" + (page.vs && page.vs.listen.length > 1 ? " and " + page.vs.listen[1] : " and its Tailscale address") + ", Hearth's firewall rule lets only Tailscale reach port 8890, and the page asks for the PIN"
+            sub: "Your devices (the Hearth network), and this PC: it listens only on this PC" + (page.vs && page.vs.listen.length > 1 ? " and " + page.vs.listen[1] : " and its Hearth network address") + ", Hearth's firewall rule lets only your devices reach port 8890, and the page asks for the PIN"
         }
         SetSwitch {
             icon: "pad"; title: "Stop it while I play"
@@ -454,7 +454,7 @@ SetPage {
         boxed: true
         visible: !!page.voi && !!page.voi.owner && page.voi.owner.active && !page.voi.takenOver
         icon: "wave"; title: "Take over your own Kokoro"
-        sub: "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, Tailscale only"
+        sub: "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, your devices only"
         value: "Take over"
         onActivated: act.run(["voices-takeover"], r => { page.say(r.note || "Hearth runs Kokoro now"); page.refresh(); }, e => page.say(e, true))
     }
@@ -479,9 +479,9 @@ SetPage {
              : "Starting…"
         chip: page.voi && page.voi.on ? (page.voi.paused ? "Paused" : page.voi.active && page.voi.healthy ? "Running" : "Starting") : "Off"
         chipKind: page.voi && page.voi.on && page.voi.active && page.voi.healthy ? "ok" : "off"
-        value: page.voi && page.voi.on ? "Tailscale only" : ""
+        value: page.voi && page.voi.on ? "Your devices only" : ""
         checked: !!page.voi && page.voi.on
-        onToggled: v => page.set("voicesOn", v ? "on" : "off", v ? "AI voices on: only your devices through Tailscale, and this PC" : "AI voices off")
+        onToggled: v => page.set("voicesOn", v ? "on" : "off", v ? "AI voices on: only your devices (the Hearth network), and this PC" : "AI voices off")
     }
     SetExpander {
         visible: !!page.voi && page.voi.installed
@@ -491,14 +491,14 @@ SetPage {
             visible: !!page.voi && page.voi.installed
             icon: "clipboard"; title: "Paste this into the Command Center"
             sub: page.voi && page.voi.url ? page.voi.url + " · in Settings › Voice › Speech servers › Kokoro-FastAPI"
-                 : "Turn on Tailscale and sign in (Tailscale page) to get the address for your other devices. On this PC: " + (page.voi ? page.voi.local : "")
+                 : "Turn on the Hearth network (Settings › Hearth network) to get the address for your other devices. On this PC: " + (page.voi ? page.voi.local : "")
             value: page.voi && page.voi.url ? "Copy" : ""
             onActivated: if (page.voi && page.voi.url) { Quickshell.execDetached(["wl-copy", page.voi.url]); page.say("Copied ✓"); }
         }
         SetRow {
             visible: !!page.voi && page.voi.installed && page.voi.on
             icon: "lock"; chevron: false; interactive: false; title: "Who can reach it"
-            sub: "Your devices through Tailscale, and this PC: it listens only on this PC" + (page.voi && page.voi.listen.length > 1 ? " and " + page.voi.listen[1] : page.voi && page.voi.listen.length === 1 ? " (Tailscale wasn't up when it started: turn it off and on again once it is)" : " and its Tailscale address") + ", and Hearth's firewall rule lets only Tailscale reach port 8880"
+            sub: "Your devices (the Hearth network), and this PC: it listens only on this PC" + (page.voi && page.voi.listen.length > 1 ? " and " + page.voi.listen[1] : page.voi && page.voi.listen.length === 1 ? " (the Hearth network wasn't up when it started: turn it off and on again once it is)" : " and its Hearth network address") + ", and Hearth's firewall rule lets only your devices reach port 8880"
         }
         SetSwitch {
             visible: !!page.voi && page.voi.installed
@@ -525,7 +525,7 @@ SetPage {
     SetRow { boxed: true; chevron: true;
         visible: page.aiShown || (!!page.cfg && page.cfg.showHidden)
         icon: "chat"; title: "AI chat"
-        sub: (page.ai ? page.appLine(page.ai, "Ollama") : "") + ". For the Hearth AI Command Center: chat models on the graphics card, reachable only through Tailscale or on this PC"
+        sub: (page.ai ? page.appLine(page.ai, "Ollama") : "") + ". For the Hearth AI Command Center: chat models on the graphics card, reachable only by your devices (the Hearth network) or on this PC"
         chip: page.ai && page.ai.on ? (page.ai.active ? "Running" : "Starting") : ""
         onActivated: SettingsNav.openPage("hs-ai")
     }

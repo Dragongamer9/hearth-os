@@ -131,7 +131,7 @@ class ActivityRules(unittest.TestCase):
         r = run_js('activities.js', '''console.log(JSON.stringify([parse({}), parse({current: "gone", "act:w": {name: "Work", order: 1, pins: ["a.desktop", 3]}, "app:org.x": "w"})]));''')
         self.assertEqual([a['id'] for a in r[0]['list']], ['default'])
         self.assertEqual(r[0]['current'], 'default')
-        self.assertEqual([a['name'] for a in r[1]['list']], ['Main', 'Work'])
+        self.assertEqual([a['name'] for a in r[1]['list']], ['Desk', 'Work'])   # Rooms: the first room is Desk (it was Main)
         self.assertEqual(r[1]['current'], 'default')
         self.assertEqual(r[1]['list'][1]['pins'], ['a.desktop'])
         self.assertEqual(r[1]['apps'], {'org.x': 'w'})

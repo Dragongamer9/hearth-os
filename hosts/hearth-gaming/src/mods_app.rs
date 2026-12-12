@@ -28,6 +28,10 @@ pub fn pid_file() -> PathBuf { data_root().join("mods").join("hearth-mods.pid") 
 /// What happened to nxm links taken from the inbox (shown by the page, then cleared).
 pub static NOTICES: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 
+/// Where a second start leaves its --page / --game for the window that's already open (the owner's Legion Go, Dec 9,
+/// 2026: `hearth-mods --page conversions` only raised the open window on the page it was on).
+pub fn open_request_file() -> PathBuf { data_root().join("mods").join("open-request.json") }
+
 /// Is a Hearth Mods window open (its pid file names a live hearth-mods)?
 pub fn window_open() -> bool {
     let Ok(t) = std::fs::read_to_string(pid_file()) else { return false };
@@ -121,7 +125,8 @@ pub fn stage_download(id: &str, game_id: &str) -> Result<(GameEntry, Staged), St
     let _w = WORK.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = mods::stage(&data_root(), &g, &d.path())?;
     st.name = d.name.clone();
-    st.nexus = Some(mods::NexusRef { domain: d.domain.clone(), mod_id: d.mod_id, file_id: d.file_id, version: String::new() });
+    // Only a Nexus file is checked on Nexus for updates later (a LoversLab one has no Nexus page).
+    st.nexus = if d.source.is_empty() { Some(mods::NexusRef { domain: d.domain.clone(), mod_id: d.mod_id, file_id: d.file_id, version: String::new() }) } else { None };
     Ok((g, st))
 }
 
@@ -275,6 +280,15 @@ pub fn dispatch(name: &str, a: &Value) -> Result<Value, String> {
         "account_begin" => crate::accounts::oauth_begin(&s(a, "id")),
         "account_sign_out" => { crate::accounts::sign_out(&s(a, "id")); Ok(Value::Null) }
         "mega_sign_in" => crate::accounts::mega_sign_in(&s(a, "email"), &s(a, "password")),
+        // LoversLab with your website sign-in (loverslab.rs): signing in here or taking Hearth Browser's, a file
+        // page's files, one of them into the download queue. Never a cookie or a password back.
+        "loverslab_sign_in" => crate::loverslab::sign_in(&s(a, "name"), &s(a, "password")).map(|_| crate::accounts::all()),
+        "loverslab_from_browser" => crate::loverslab::from_browser().map(|_| crate::accounts::all()),
+        // Is the kept LoversLab sign-in still good? Asked of LoversLab live (red flag 18), at most every two minutes.
+        "loverslab_check" => { if b(a, "force") { crate::loverslab::forget_check(); } crate::loverslab::check(); Ok(crate::accounts::all()) }
+        "loverslab_look" => crate::loverslab::look(&s(a, "url")),
+        "loverslab_get" => downloads::add_loverslab(&s(a, "url"), u(a, "file"), &s(a, "name"),
+            downloads::Want { game: s(a, "game"), dir: Some(s(a, "dir")).filter(|d| !d.is_empty()).map(PathBuf::from), file_name: Some(s(a, "fileName")).filter(|f| !f.is_empty()), ..Default::default() }).map(|i| i.public()),
         // Downloads
         "downloads_list" => { let mut v = downloads::list(); v["notices"] = json!(std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()))); Ok(v) }
         "status" => Ok(status()),
@@ -381,6 +395,33 @@ pub fn route(name: &str, a: &Value) -> Result<Value, String> {
 }
 
 // ------------------------------------------------------------------ without a window
+
+/// Every command line `hearth-mods` takes, for `--help` (the owner's Tuxborn test, Dec 8, 2026: the help listed three
+/// options and "every command of Hearth Mods (…)"). The commands print JSON.
+pub fn help_text() -> String {
+    let mut t = String::from("Commands (each prints JSON):\n");
+    for (c, w) in [
+        ("--list", "the games"),
+        ("--mods <game>", "one game's mods"),
+        ("--install <game> <zip|folder> [--name N] [--target game] [--sub Folder] [--off]", "installs a mod on a game's own list"),
+        ("--enable | --disable | --remove <game> <mod>", "turns a mod on or off, or removes it"),
+        ("--move <game> <mod> <-1|1>", "moves a mod up or down"),
+        ("--deploy <game> <hardlink|copy|overlay>", "how the game's mods are put in place"),
+        ("--play-modded <game>", "starts a game with its mods"),
+        ("--nxm <nxm://…>", "a Nexus Mods \"Mod Manager Download\" link"),
+        ("--nexus-key <key>", "signs in to Nexus Mods"),
+        ("--downloads", "the download queue"),
+        ("--modlists", "the Wabbajack gallery"),
+        ("--wabbajack-engine", "downloads the Wabbajack engine"),
+        ("--remount", "puts the mods back in place (at sign-in)"),
+        ("--run-mo2 <instance>", "opens Mod Organizer 2 itself for an instance"),
+        ("--check-updates", "looks for newer versions of installed mods"),
+        ("--serve", "the worker without a window (Game Mode asks it)"),
+        ("--organizer <command…>", "the Hearth Mod Organizer:"),
+    ] { t.push_str(&format!("  {c}\n      {w}\n")); }
+    for (c, w) in organizer::COMMANDS { t.push_str(&format!("    --organizer {c}\n        {w}\n")); }
+    t
+}
 
 pub fn cli(args: &[String]) -> Option<i32> {
     let print = |v: &Value| println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());

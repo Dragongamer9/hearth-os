@@ -728,6 +728,70 @@ var ENTRIES = [
 "i": "back"
 },
 {
+"t": "Looking for Hearth Cooler Screen…",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Hearth Cooler Screen isn't on this PC",
+"p": "cooler-screen",
+"d": "Temperatures, the clock, game stats, a picture, music and Ithil on your cooler's own screen. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Show faces on the cooler's screen",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Faces and the rest",
+"p": "cooler-screen",
+"d": "What takes turns, each face's choices, While you play: in Hearth Cooler Screen",
+"i": "grid"
+},
+{
+"t": "Brightness",
+"p": "cooler-screen",
+"i": "display"
+},
+{
+"t": "Dim at night",
+"p": "cooler-screen",
+"i": "moon"
+},
+{
+"t": "Turn off when the PC sleeps or locks",
+"p": "cooler-screen",
+"i": "power"
+},
+{
+"t": "Turn the picture",
+"p": "cooler-screen",
+"d": "To match how the pump is mounted",
+"i": "display"
+},
+{
+"t": "Show temperatures when something gets hot",
+"p": "cooler-screen",
+"i": "bell"
+},
+{
+"t": "Also tell me on the desktop",
+"p": "cooler-screen",
+"d": "A notification with what's hot and which app is using the most",
+"i": "bell"
+},
+{
+"t": "Temperatures in",
+"p": "cooler-screen",
+"i": "clock"
+},
+{
+"t": "Couldn't change it",
+"p": "cooler-screen",
+"i": "info"
+},
+{
 "t": "Clock",
 "p": "datetime",
 "d": "How the taskbar shows the time",
@@ -1076,6 +1140,11 @@ var ENTRIES = [
 "t": "Sticky corners",
 "p": "display",
 "i": "mouse"
+},
+{
+"t": "Games open on",
+"p": "display",
+"i": "pad"
 },
 {
 "t": "Virtual desktops",
@@ -1458,21 +1527,9 @@ var ENTRIES = [
 "i": "gear"
 },
 {
-"t": "Game Mode: Steam Game Mode or Hearth Game Mode",
+"t": "Game Mode has its own page",
 "p": "gaming",
-"d": "Which Game Mode this PC goes into: Steam's or Hearth's own",
-"i": "pad"
-},
-{
-"t": "Start in",
-"p": "gaming",
-"d": "What this PC opens when it turns on or you sign in",
-"i": "power"
-},
-{
-"t": "Decky Loader and Hearth Sync",
-"p": "gaming",
-"d": "Plugins in Game Mode's Quick Access menu"
+"d": "Which Game Mode, what this PC starts in, Decky and the startup animation"
 },
 {
 "t": "Game storage",
@@ -1499,6 +1556,66 @@ var ENTRIES = [
 "t": "Back",
 "p": "handheld",
 "i": "back"
+},
+{
+"t": "Asking Hearth Helper…",
+"p": "hearth-helper",
+"i": "help"
+},
+{
+"t": "Hearth Helper isn't on this PC",
+"p": "hearth-helper",
+"d": "Ask why something isn't working. The helper looks, fixes it and tries it again, and asks you first. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Ask why something isn't working",
+"p": "hearth-helper",
+"d": "The helper looks, fixes it and tries it again. You pick which AI does the thinking.",
+"i": "info"
+},
+{
+"t": "Let the helper change this PC",
+"p": "hearth-helper",
+"i": "gear"
+},
+{
+"t": "Claude",
+"p": "hearth-helper",
+"d": "The helper didn't say whether the Claude app is here",
+"i": "user"
+},
+{
+"t": "Claude isn't on this PC",
+"p": "hearth-helper",
+"d": "Install the Claude app or Claude Code, then come back here",
+"i": "link"
+},
+{
+"t": "Before it changes anything",
+"p": "hearth-helper",
+"i": "shield"
+},
+{
+"t": "How much of this PC it may use",
+"p": "hearth-helper",
+"d": "The whole PC: every app, setting, file and the terminal, with the screen, mouse and keyboard",
+"i": "display"
+},
+{
+"t": "Admin changes without the password",
+"p": "hearth-helper",
+"i": "power"
+},
+{
+"t": "What the helper changed",
+"p": "hearth-helper",
+"i": "list"
+},
+{
+"t": "That didn't happen",
+"p": "hearth-helper",
+"i": "info"
 },
 {
 "t": "Turning on the Hearth network",
@@ -1547,6 +1664,12 @@ var ENTRIES = [
 "i": "wifi"
 },
 {
+"t": "Your phone",
+"p": "hearth-network",
+"d": "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings",
+"i": "phone"
+},
+{
 "t": "Open another PC's files",
 "p": "hearth-network",
 "d": "Hearth Files › Network shows each of your PCs by its .hearth name",
@@ -1558,9 +1681,20 @@ var ENTRIES = [
 "i": "speed"
 },
 {
+"t": "Update Hearth Link",
+"p": "hearth-network",
+"d": "Hearth Store › Updates › Hearth Link",
+"i": "update"
+},
+{
+"t": "Try again now",
+"p": "hearth-network",
+"i": "warn"
+},
+{
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
-"d": "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list",
+"d": "Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list",
 "i": "desktops"
 },
 {
@@ -1576,7 +1710,7 @@ var ENTRIES = [
 {
 "t": "Who can reach it",
 "p": "hs-ai",
-"d": "Your devices through Tailscale, and this PC. Never your home network or the internet: Hearth's firewall rule lets only Tailscale in, and without it the service listens on this PC only",
+"d": "Your devices (the Hearth network), and this PC. Never your home network or the internet: Hearth's firewall rule lets only your devices in, and without it the service listens on this PC only",
 "i": "lock"
 },
 {
@@ -1689,7 +1823,7 @@ var ENTRIES = [
 {
 "t": "Also on my home network",
 "p": "hs-aidevices",
-"d": "Off: only Tailscale and this device. On: anything on your home network can read the list too (the services keep their own rules)",
+"d": "Off: only your devices and this device. On: anything on your home network can read the list too (the services keep their own rules)",
 "i": "wired"
 },
 {
@@ -1837,6 +1971,11 @@ var ENTRIES = [
 "t": "Shut down cleanly on battery",
 "p": "hs-alerts",
 "i": "batt"
+},
+{
+"t": "Secure address on the Hearth network",
+"p": "hs-apps",
+"i": "lock"
 },
 {
 "t": "I accept Minecraft's EULA",
@@ -2429,7 +2568,7 @@ var ENTRIES = [
 {
 "t": "Take over your own Kokoro",
 "p": "hs-services",
-"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, Tailscale only",
+"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, your devices only",
 "i": "wave"
 },
 {
@@ -3530,7 +3669,7 @@ var ENTRIES = [
 {
 "t": "Share this device's AI",
 "p": "link",
-"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, through Tailscale",
+"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, over the Hearth network",
 "i": "mic"
 },
 {
@@ -4523,7 +4662,7 @@ var ENTRIES = [
 {
 "t": "Reachable",
 "p": "remote",
-"d": "Never from the internet. Tailscale only keeps this PC's streaming closed to your home network too"
+"d": "Never from the internet. Your devices only keeps this PC's streaming closed to your home network too"
 },
 {
 "t": "Stay awake while connected",
@@ -4534,7 +4673,7 @@ var ENTRIES = [
 {
 "t": "Wake this PC from away",
 "p": "remote",
-"d": "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power",
+"d": "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power",
 "i": "power"
 },
 {
@@ -4593,6 +4732,71 @@ var ENTRIES = [
 "p": "remote-desktop",
 "d": "For playing this PC's games on a TV, phone or another PC, Remote play (Moonlight) is faster",
 "i": "play"
+},
+{
+"t": "Opens when you walk in",
+"p": "rooms",
+"i": "pad"
+},
+{
+"t": "Add your taskbar's apps",
+"p": "rooms"
+},
+{
+"t": "Picture goes to",
+"p": "rooms",
+"i": "tv"
+},
+{
+"t": "Sound goes to",
+"p": "rooms",
+"i": "vol"
+},
+{
+"t": "Who can reach you",
+"p": "rooms",
+"i": "bell-off"
+},
+{
+"t": "Night light in this room",
+"p": "rooms",
+"i": "moon"
+},
+{
+"t": "A controller wakes up",
+"p": "rooms",
+"i": "pad"
+},
+{
+"t": "The TV turns on",
+"p": "rooms",
+"i": "tv"
+},
+{
+"t": "After a time of day",
+"p": "rooms",
+"i": "clock"
+},
+{
+"t": "Icon",
+"p": "rooms",
+"i": "palette"
+},
+{
+"t": "Its own pinned apps",
+"p": "rooms",
+"d": "Off: the taskbar's pins, the same in every room",
+"i": "pin"
+},
+{
+"t": "Recent files",
+"p": "rooms",
+"i": "clock"
+},
+{
+"t": "Accent",
+"p": "rooms",
+"i": "palette"
 },
 {
 "t": "Restore all saves",
@@ -4665,6 +4869,12 @@ var ENTRIES = [
 "t": "Index my files",
 "p": "search",
 "i": "search"
+},
+{
+"t": "Start the file index again",
+"p": "search",
+"d": "It stopped working, so search only knows what it found before",
+"i": "restart"
 },
 {
 "t": "Search inside documents",
@@ -5601,20 +5811,14 @@ var ENTRIES = [
 "p": "your-desktop"
 },
 {
-"t": "Safe start",
+"t": "Mantel in Rust",
 "p": "your-desktop",
-"d": "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved."
+"d": "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once."
 },
 {
 "t": "KWin, Firehold, KDE Plasma and GNOME",
 "p": "your-desktop",
-"d": "Not used since Hearth 1.18: Desktop Mode is Mantel or Mantel in Rust, on labwc. A pick from before opens Mantel, and Hearth tells you once."
-},
-{
-"t": "Right now",
-"p": "your-desktop",
-"d": "This PC opens Firehold on labwc, your earlier pick. Use Mantel to switch to Hearth Classic.",
-"i": "info"
+"d": "Not used since Hearth 1.18: Desktop Mode is Mantel on labwc. A pick from before opens Mantel, and Hearth tells you once."
 },
 {
 "t": "Hearth OS Mantel",
@@ -5652,9 +5856,21 @@ var ENTRIES = [
 "i": "shield"
 },
 {
+"t": "Game Mode: Steam Game Mode or Hearth Game Mode",
+"p": "game-mode",
+"d": "Which Game Mode this PC goes into: Steam's or Hearth's own",
+"i": "pad"
+},
+{
 "t": "Clean up",
 "p": "home",
 "d": "Old shader caches and finished downloads",
 "i": "trash"
+},
+{
+"t": "Start this PC in",
+"d": "What opens when it turns on or you sign in",
+"i": "power",
+"p": "game-mode"
 }
 ];

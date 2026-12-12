@@ -374,6 +374,25 @@ def rc_with_repeat(text, delay, rate):
     return text
 
 
+# Full screen for any window (labwc had no key for it, so a borderless game showed the taskbar over it: the owner's
+# Skyrim, Dec 11, 2026): Super+F and Super+F11 toggle it, like Windows' Win+Shift+Enter / F11. Added here (this ships
+# with Mantel) when the image's rc.xml doesn't have it yet.
+FULLSCREEN_KEYS = ('W-f', 'W-F11')
+
+
+def rc_with_fullscreen(text):
+    """rc.xml text with Super+F and Super+F11 toggling full screen (each added only if that key isn't bound)."""
+    add = ''
+    for key in FULLSCREEN_KEYS:
+        if not re.search(r'<keybind\s+key="%s"' % re.escape(key), text):
+            add += '    <keybind key="%s"><action name="ToggleFullscreen" /></keybind>\n' % key
+    if not add:
+        return text
+    if re.search(r'</keyboard>', text):
+        return re.sub(r'</keyboard>', add.rstrip('\n') + '\n  </keyboard>', text, count=1)
+    return re.sub(r'</labwc_config>', '  <keyboard>\n' + add + '  </keyboard>\n</labwc_config>', text, count=1)
+
+
 def runtime_dir():
     return os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-labwc')
 
@@ -521,6 +540,7 @@ def labwc_config(src=None, dest=None):
     rc = rc_with_theme(rc)
     rc = rc_with_search_key(rc, parse_env(env))
     rc = rc_with_titlebar(rc, window_buttons_saved())
+    rc = rc_with_fullscreen(rc)
     if os.path.exists(WINDOWS_JSON):
         rc = rc_with_windows(rc, windows_saved())
     # ---- Accessibility: the magnifier's size and steps, window titles at your text size

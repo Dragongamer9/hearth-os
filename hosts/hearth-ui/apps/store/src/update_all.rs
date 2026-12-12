@@ -39,7 +39,7 @@ pub fn run() -> i32 {
     let mut offers = a.part_offers();
     offers.sort_by_key(|(e, _)| order(&e.id));
     for (e, p) in &offers {
-        let from = a.parts.get(&e.id).map(|h| h.version.clone()).unwrap_or_else(|| "built in".into());
+        let from = a.parts.get(&e.id).filter(|h| !h.missing).map(|h| h.version.clone()).unwrap_or_else(|| "built in".into());
         say(json!({"app": e.id, "name": e.name, "from": from, "to": p.version, "state": "waiting", "pct": 0}));
     }
     let (mut updated, mut failed) = (0, 0);

@@ -63,7 +63,7 @@ SetPage {
             chip: modelData.whole ? page.badges[modelData.whole] : ""
             chipKind: modelData.whole === "system" || modelData.whole === "home" ? "warn" : "ok"
             sub: modelData.path + " · " + (modelData.on === false ? "not shared now" : (modelData.write ? "read & write" : "read only") + " · "
-                 + (modelData.reach === "tailscale" || (page.cfg && page.cfg.tsOnly) ? "Tailscale only" : "home network and Tailscale")
+                 + (modelData.reach === "tailscale" || (page.cfg && page.cfg.tsOnly) ? "Your devices only" : "home network and your devices")
                  + (modelData.write && modelData.recycle !== false ? " · recycle bin" : ""))
                  + (modelData.there ? "" : " · its folder isn't there")
             value: page.sel === modelData.id ? "Open below" : (modelData.on === false ? "Off" : "On")
@@ -99,7 +99,7 @@ SetPage {
         model: page.adding ? page.drives.filter(d => !(page.st ? page.st.shares : []).some(s => s.path === d.path)) : []
         delegate: SetRow {
             required property var modelData
-            icon: "drive"; title: "Share the whole drive: " + modelData.name; sub: modelData.path + " · everything on it, read only to start, on your home network and Tailscale; hidden files stay out"
+            icon: "drive"; title: "Share the whole drive: " + modelData.name; sub: modelData.path + " · everything on it, read only to start, on your home network and your devices; hidden files stay out"
             chip: "Whole drive"
             onActivated: page.addWhole(["drive", modelData.path])
         }
@@ -108,7 +108,7 @@ SetPage {
         visible: page.adding && !(page.st ? page.st.shares : []).some(s => s.whole === "home")
         icon: "home"; title: "Share your whole Home"; chip: "Home"; chipKind: "warn"
         sub: page.confirming === "home" ? "Everything in your Home is shared, including settings folders; hidden files (.ssh, .config, .local, keyrings) stay blocked. Read only. Press again to share it"
-             : "Everything in your Home, read only to start, on your home network and Tailscale. Asks first"
+             : "Everything in your Home, read only to start, on your home network and your devices. Asks first"
         onActivated: page.confirming === "home" ? page.addWhole(["home", "home"]) : page.confirming = "home"
     }
     SetRow {
@@ -156,8 +156,8 @@ SetPage {
     SetChoice {
         visible: !!page.share
         title: "Reachable"
-        sub: page.cfg && page.cfg.tsOnly ? "“Only reachable through Tailscale” is on for everything (Tailscale page)" : "Tailscale only: your home network can't open it; your devices on Tailscale can, at home or away"
-        options: [{ value: "home", label: "Home network", disabled: !!page.cfg && page.cfg.tsOnly }, { value: "tailscale", label: "Tailscale only" }]
+        sub: page.cfg && page.cfg.tsOnly ? "“Only reachable by your devices” is on for everything (Tailscale page)" : "Your devices only: your home network can't open it; your own devices can, at home or away"
+        options: [{ value: "home", label: "Home network", disabled: !!page.cfg && page.cfg.tsOnly }, { value: "tailscale", label: "Your devices only" }]
         current: page.cfg && page.cfg.tsOnly ? "tailscale" : (page.share ? page.share.reach || "home" : "home")
         onChosen: v => page.run(["share-set", page.sel, "reach", v])
     }

@@ -105,42 +105,6 @@ session_part_ok() {
 # <<< session part
 session_part "$@"
 
-# The session's message bus (D-Bus): Plasma and Steam both quit at once without one ("Could not start D-Bus"). The
-# login normally gives the session one; on the Fedora edition's first start after switching from Debian it once didn't
-# (the owner's ROG Ally, Nov 18: Plasma and Steam took turns failing every 3 s on a black screen). So: find it, else
-# start the account's own (systemd --user), else run the whole session inside a private one (dbus-run-session).
-# Never fatal: without any, the session goes on as before.
-session_bus_ok() {
-  timeout 4 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId >/dev/null 2>&1
-}
-ensure_session_bus() {
-  # Only on the Fedora edition (KDE Plasma's image), never for an extra multi-seat player, and before anything else
-  # here changes the environment (a run inside dbus-run-session starts this script again from the top).
-  [ "${HEARTH_NO_BUS_CHECK:-}" = 1 ] && return 0
-  [ -z "${HEARTH_SEAT:-}" ] || return 0
-  [ "$(cat "${HEARTH_DESKTOP_MODE_FILE:-/usr/share/nimbus/desktop-mode}" 2>/dev/null)" = plasma ] || return 0
-  command -v busctl >/dev/null 2>&1 || return 0
-  rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-  [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || { [ -S "$rt/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$rt/bus"; }
-  session_bus_ok && return 0
-  log "session bus: not answering (${DBUS_SESSION_BUS_ADDRESS:-none}); starting the account's own"
-  command -v systemctl >/dev/null 2>&1 && timeout 10 systemctl --user start dbus.socket dbus-broker.service dbus.service >/dev/null 2>&1
-  i=0
-  while [ "$i" -lt 20 ]; do
-    [ -S "$rt/bus" ] && { export DBUS_SESSION_BUS_ADDRESS="unix:path=$rt/bus"; session_bus_ok && { log "session bus: up ($DBUS_SESSION_BUS_ADDRESS)"; return 0; }; }
-    sleep 0.5; i=$((i + 1))
-  done
-  if [ -z "${HEARTH_BUS_WRAPPED:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
-    log "session bus: none came up; the session runs inside its own (dbus-run-session)"
-    export HEARTH_BUS_WRAPPED=1
-    unset DBUS_SESSION_BUS_ADDRESS
-    exec dbus-run-session -- "$0" "$@"
-  fi
-  log "session bus: none (Plasma and Steam may not start)"
-  return 0
-}
-ensure_session_bus "$@"
-
 # ---- The desktop for Desktop Mode is Mantel. 1.13's KDE Plasma and GNOME choices were retired in 1.14 (the owner,
 # Nov 16: "archive the KDE and GNOME choices, since we're migrating to KWin"; code in archive/desktops-kde-gnome,
 # docs/archive/DESKTOPS-KDE-GNOME.md). The login screen's old entries passed --desktop=kde|gnome: Mantel, and the
@@ -254,7 +218,7 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/game-mode" "${XDG_STATE_HOME:-$H
 
 can_game() { have gamescope && [ -n "$NIMBUS_APP" ] && [ -x "$NIMBUS_APP" ]; }
 can_desktop() {   # Mantel: on KWin (1.14), labwc the fallback (run_classic); or the 2.0 preview, when it's turned on
-  { plasma_image && have startplasma-wayland; } || have labwc || have "${HEARTH_KWIN_BIN:-kwin_wayland}" || { [ "$(desktop_wm_choice)" = firehold ] && firehold_bin >/dev/null; }
+  have labwc || have "${HEARTH_KWIN_BIN:-kwin_wayland}" || { [ "$(desktop_wm_choice)" = firehold ] && firehold_bin >/dev/null; }
 }
 
 # Apps that keep sign-ins in the system's password store (Xodus Nexus, browsers) need one running, and on a
@@ -457,7 +421,8 @@ run_game() {
   export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
   # SteamOS Manager sets the power limit and power modes on Bazzite (what Steam's Game Mode uses); it normally
   # starts with Steam's session, so start it for Hearth's too.
-  [ -z "$HEARTH_SEAT" ] && { systemctl --user start steamos-manager.service >/dev/null 2>&1 || true; }
+  # Never waited for (bug hunt #99: a slow start held Game Mode back): asked to start without waiting, and noted.
+  [ -z "$HEARTH_SEAT" ] && { systemctl --user --no-block start steamos-manager.service >/dev/null 2>&1 || log "game mode: SteamOS Manager (power modes) couldn't be asked to start; Game Mode starts without it"; }
   # Multi-seat (Settings › Multi-seat): with one graphics card and several screens, or one screen split into
   # parts, player 1's Game Mode shares them out (falls back to normal Game Mode by itself, exit code 3; on a split
   # screen hearth-seats makes player 1's gamescope a window the size of its part); with a card per player,
@@ -551,6 +516,30 @@ retired_desktop() {
   case "$d" in kde|plasma) echo kde ;; gnome) echo gnome ;; esac
 }
 
+# KDE Plasma removed (Dec 10, 2026). Whoever had it as Desktop Mode (session.conf's HEARTH_PLASMA_DESKTOP=plasma or
+# =firehold, from Settings › Your desktop or Plasma's own menu; or no pick on the Fedora edition's image, where Plasma
+# was the default) gets Mantel by itself and is told once (desk_notice plasma removed; plasma-removed-told keeps it
+# quiet). The saved line is only read, never changed or removed (red flag 9), so nothing of theirs is lost. Never
+# stops the desktop from starting (red flag 2): every step may fail.
+plasma_pick_saved() {
+  c=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_PLASMA_DESKTOP=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  case "$c" in
+    plasma|firehold) echo "$c" ;;
+    "") [ "$(cat "${HEARTH_DESKTOP_MODE_FILE:-/usr/share/nimbus/desktop-mode}" 2>/dev/null)" = plasma ] && echo plasma ;;
+  esac
+  return 0
+}
+plasma_removed_tell() {
+  [ -z "$HEARTH_SEAT" ] || return 0
+  p=$(plasma_pick_saved)
+  [ -n "$p" ] || return 0
+  log "desktop: KDE Plasma ($p) was picked; Plasma was removed (Dec 10, 2026), so Mantel opens (the pick is kept as it is)"
+  [ -e "$DESK_STATE/plasma-removed-told" ] && return 0
+  { mkdir -p "$DESK_STATE" && : >"$DESK_STATE/plasma-removed-told"; } 2>/dev/null || return 0
+  desk_notice plasma removed 2>/dev/null || true
+  return 0
+}
+
 # Steam Game Mode didn't start and Desktop Mode opened instead: Mantel shows why with a "Try Steam Game Mode again"
 # button itself (desktop/shell/SteamFallback.qml). (Hearth Plasma, GNOME and COSMIC got a notify-send instead; they're
 # gone, so there's nothing else to do here. Kept as a no-op for the call below.)
@@ -576,16 +565,9 @@ run_desktop() {
   fi
   # 1.13's KDE Plasma or GNOME still picked: they were retired in 1.14, so Mantel opens, and Mantel tells you once
   # (desktop/shell/DesktopNotice.qml through hearth-your-desktop notice; desktop-retired-told then keeps it quiet).
-  # 1.15, the Anatase test (the owner, Nov 17): Desktop Mode there is stock KDE Plasma with Hearth's apps; that image
-  # has no Mantel or labwc (run_plasma).
-  # >>> labwc on the Fedora edition (1.16, feature/labwc-fedora): Mantel or Firehold on labwc, only when picked;
-  # if it doesn't come up, KDE Plasma (run_fedora_labwc). Plasma failing never comes here.
-  if plasma_image && [ -z "$HEARTH_SEAT" ]; then
-    lw=$(fedora_labwc_choice)
-    if [ "$lw" != none ]; then run_fedora_labwc "$lw"; lrc=$?; [ "$lrc" -ne 200 ] && return "$lrc"; fi
-  fi
-  # <<< labwc on the Fedora edition
-  if plasma_image && [ -z "$HEARTH_SEAT" ]; then run_plasma; return $?; fi
+  # (KDE Plasma, the Fedora edition's Desktop Mode, was removed on Dec 10, 2026: the owner, "the KDE plasma needs to be
+  # removed". Mantel is Desktop Mode everywhere.)
+  plasma_removed_tell
   d=$(retired_desktop)
   if [ -n "$d" ] && [ -z "$HEARTH_SEAT" ] && [ ! -e "$DESK_STATE/desktop-retired-told" ]; then
     log "$d: KDE Plasma and GNOME were retired in 1.14; Mantel instead (the notice says so once)"
@@ -593,224 +575,6 @@ run_desktop() {
   fi
   run_classic
 }
-
-# ---- 1.15: Desktop Mode on the Anatase test is stock KDE Plasma (plasmashell on KDE's own KWin), with Hearth's apps
-# as ordinary apps in Plasma's menu. Only where the image says so (/usr/share/nimbus/desktop-mode is "plasma"; the
-# Debian image has none, so nothing changes there). Your saved Desktop Mode choice (session.conf's
-# HEARTH_DESKTOP_WM: Mantel on labwc, KWin or Firehold) is never read or changed here, so it's still yours when you
-# go back to Debian; Plasma says once that it took its place. Back to Game Mode: "Back to Game Mode" in Plasma's menu
-# and on its taskbar (nimbus-mode game, which logs Plasma out). Plasma ending without asking for a mode within 20 s
-# of starting (it couldn't start): Steam Game Mode, never no screen.
-plasma_image() { [ "$(cat "${HEARTH_DESKTOP_MODE_FILE:-/usr/share/nimbus/desktop-mode}" 2>/dev/null)" = plasma ]; }
-# The Desktop Mode choice on the Plasma image: "firehold" (Firehold on Plasma, a test) or "plasma" (no line). Read only.
-firehold_plasma_choice() {
-  c=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_PLASMA_DESKTOP=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
-  [ "$c" = firehold ] && echo firehold || echo plasma
-}
-run_plasma() {
-  log "desktop mode: KDE Plasma (the Anatase test)"
-  if ! have startplasma-wayland; then
-    # Never back and forth: Steam Game Mode that already failed this sign-in (it sends Desktop Mode here when Steam
-    # isn't set up yet) isn't tried again; Hearth's own Game Mode is the last resort, as in the main loop.
-    if [ ! -s "$RUN/hearth-steam-mode-failed" ]; then
-      log "desktop: no KDE Plasma in this image and Mantel didn't come up; Steam Game Mode instead"
-      echo steam >"$NEXT"; return 1
-    fi
-    if can_game && [ ! -s "$HGM_NOTE" ]; then
-      log "desktop: Mantel didn't come up and Steam Game Mode failed this sign-in; last resort: Hearth's Game Mode"
-      echo game >"$NEXT"; return 1
-    fi
-    log "desktop: Mantel, Steam Game Mode and Hearth's Game Mode can't start; nothing left to open (Send logs has why)"
-    exit 1
-  fi
-  if [ -n "${HEARTH_DESKTOP_WM:-}" ] && [ ! -e "$DESK_STATE/plasma-instead-told" ] && have notify-send; then
-    mkdir -p "$DESK_STATE" && : >"$DESK_STATE/plasma-instead-told"
-    ( sleep 25; notify-send -a "Hearth" -i hearth "Desktop Mode is KDE Plasma here" \
-        "This test edition has KDE Plasma instead of Mantel. Your Desktop Mode choice is kept for when you go back to Debian." ) >/dev/null 2>&1 &
-  fi
-  # Firehold on Plasma (a test: docs/FIREHOLD.md "Firehold on Plasma"), only when it's your Desktop Mode choice
-  # (HEARTH_PLASMA_DESKTOP=firehold in your session settings, from "Firehold (Plasma, test)" in Plasma's menu; no line: KDE
-  # Plasma) and its packages are in the image. plasmashell is told which shell package to start (PLASMA_DEFAULT_SHELL);
-  # KWin is KDE's own, unchanged. KDE's user services keep that variable between Plasma starts, so it's cleared first
-  # and plain Plasma never gets it. Anything missing or failing: plain KDE Plasma (hearth-firehold-plasma checks the
-  # shell came up and says so); the choice itself is never changed here.
-  fh_shell=""
-  if have systemctl; then systemctl --user unset-environment PLASMA_DEFAULT_SHELL HEARTH_FIREHOLD_PLASMA >/dev/null 2>&1 || true; fi
-  fh_pick=$(firehold_plasma_choice)
-  if [ "$fh_pick" != firehold ] && ! mantel_desktop_picked && firehold_rust_saved; then
-    # "Firehold (Rust, test)" was archived (Nov 19): a device that had picked it gets Firehold on Plasma instead.
-    # Not when Mantel (Hearth Classic) or its Firehold was picked since (the owner, Nov 21: "i picked Hearth
-    # mantel classic and its putting me in firehold"): that pick wins, also when it didn't come up and Plasma opens.
-    # Its saved pick is read, never rewritten here; picking again (Settings › Your desktop, or Plasma's menu) replaces
-    # it. Said once.
-    fh_pick=firehold
-    log "desktop mode: your pick was Firehold (Rust, test), which was retired for now: Firehold on Plasma instead"
-    if [ ! -e "$DESK_STATE/firehold-rust-retired-told" ] && have notify-send; then
-      mkdir -p "$DESK_STATE" && : >"$DESK_STATE/firehold-rust-retired-told"
-      ( sleep 25; notify-send -a "Hearth" -i hearth "Firehold (Rust) was retired for now" \
-          "You're on Firehold on Plasma instead. Change it in Settings › Your desktop." ) >/dev/null 2>&1 &
-    fi
-  fi
-  if [ "$fh_pick" = firehold ] && have hearth-firehold-plasma && [ -f /usr/share/plasma/shells/org.hearthos.firehold/metadata.json ]; then
-    fh_shell=$(timeout 10 hearth-firehold-plasma start-shell 2>/dev/null | tail -n 1)
-    case "$fh_shell" in
-      org.hearthos.firehold|org.hearthos.firehold.desk) timeout 10 hearth-firehold-plasma begin "$fh_shell" >/dev/null 2>&1 || true ;;
-      *) fh_shell="" ;;
-    esac
-    log "desktop mode: Firehold on Plasma (${fh_shell:-no shell to start: plain KDE Plasma})"
-  fi
-  started=$(date +%s)
-  (
-    if [ -n "$fh_shell" ]; then export PLASMA_DEFAULT_SHELL="$fh_shell" HEARTH_FIREHOLD_PLASMA=1; else unset PLASMA_DEFAULT_SHELL HEARTH_FIREHOLD_PLASMA; fi
-    # Plasma's menus: Hearth Classic's one-app-of-each-kind copies (made for Mantel) are left out. Plasma has its own
-    # (/usr/share/hearth/app-kinds-plasma: Hearth's own apps first, KDE's never in their place), made by the Fedora
-    # edition's build only when they passed its check; without them Hearth's apps and KDE's both show, as before.
-    dd=""; IFS=:; for d in $XDG_DATA_DIRS; do [ "$d" = /usr/share/hearth/app-kinds ] || [ "$d" = /usr/share/hearth/app-kinds-plasma ] || dd="${dd:+$dd:}$d"; done; unset IFS
-    if [ -d /usr/share/hearth/app-kinds-plasma/applications ]; then dd="/usr/share/hearth/app-kinds-plasma:$dd"; fi
-    # Game Mode on this PC off: Back to Game Mode hidden (its Hidden copy first; nimbus-mode gamemodes apply keeps it
-    # in step with Settings while Plasma runs).
-    gm_hide_prepare; dd="$GM_HIDE_DIR:$dd"
-    export XDG_DATA_DIRS="$dd"
-    # Fedora names KDE's menu file with a prefix (the 1.14 "applications.menu not found"): Plasma is told which.
-    if [ ! -e /etc/xdg/menus/applications.menu ]; then
-      for m in /etc/xdg/menus/*-applications.menu; do [ -e "$m" ] && { XDG_MENU_PREFIX="$(basename "$m" applications.menu)"; export XDG_MENU_PREFIX; break; }; done
-    fi
-    export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE DESKTOP_SESSION=plasma KDE_FULL_SESSION=true HEARTH_WM=plasma
-    unset QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE HEARTH_DESKTOP_PID LABWC_PID
-    exec startplasma-wayland
-  ) >>"$LOG" 2>&1 &
-  pid=$!
-  echo "$pid" >"$RUN/hearth-plasma.pid"
-  wait "$pid"; code=$?
-  rm -f "$RUN/hearth-plasma.pid"
-  log "desktop mode: KDE Plasma ended (code $code)"
-  if [ ! -s "$NEXT" ] && [ $(( $(date +%s) - started )) -lt 20 ]; then
-    log "desktop: KDE Plasma ended within 20 s of starting; Steam Game Mode instead"
-    echo steam >"$NEXT"
-  fi
-  return 0
-}
-
-# ---- "Firehold (Rust, test)" (1.15's test on Anatase, the owner's Nov 18) was archived on Nov 19 (docs/ARCHIVED.md,
-# archive/hosts/firehold-shell): its pick (~/.config/nimbus/firehold-rust.json {"desktop": "firehold"}, written only by
-# the person's pick) is read here so that device opens Firehold on Plasma instead of a desktop that's gone (run_plasma).
-# Read only; hearth-firehold-plasma's next pick sets it back to plasma.
-# Mantel (Hearth Classic) or Firehold on labwc is the saved Desktop Mode choice (session.conf). Read only.
-mantel_desktop_picked() { [ "$(fedora_labwc_choice)" != none ]; }
-firehold_rust_saved() {
-  grep -qs '"desktop"[[:space:]]*:[[:space:]]*"firehold"' "${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/firehold-rust.json"
-}
-
-# >>> labwc on the Fedora edition (1.16; docs/LABWC-FEDORA.md). The owner (Nov 19): "port over the entire labwc as well,
-# have it as a selection ... Don't have it as a fallback either", and "a Firehold version that uses labwc". Two choices
-# in Settings › Your desktop (hearth-labwc-desktop): session.conf's HEARTH_PLASMA_DESKTOP=classic (Mantel, Hearth
-# Classic) or =classicfirehold (Firehold on labwc: Mantel's Firehold, on for that sign-in only). Read only here.
-#  - Only when picked: nothing else in this file starts labwc on this image; Plasma or Firehold on Plasma failing stays
-#    as it was (Steam Game Mode, recovery).
-#  - When it doesn't come up (labwc or Quickshell missing, labwc ending within HEARTH_LABWC_EARLY_SECS (15 s), Mantel not
-#    saying it's up within HEARTH_LABWC_UP_SECS (45 s), Mantel giving up: hearth-labwc-shell-failed): KDE Plasma for the
-#    rest of this sign-in, and a notification says why. Twice in a row: KDE Plasma until it's picked again. Never a loop:
-#    one try per Desktop Mode start, none again after a failure this sign-in. The choice itself is never changed here.
-# 1.18 (the owner, Nov 23: "completely remove KDE"): an image with no KDE Plasma. Mantel on labwc is Desktop Mode
-# then, whatever was picked (a Firehold pick: Firehold on labwc), and when it doesn't come up Steam Game Mode opens
-# (run_plasma, never no screen) and a notification says why. Each press of Desktop Mode tries it once: never a loop,
-# and never locked out of Desktop Mode by earlier failures (there's nothing else to open).
-kde_here() { have startplasma-wayland; }
-fedora_labwc_choice() {
-  if ! kde_here; then
-    c=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_PLASMA_DESKTOP=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
-    case "$c" in
-      classicfirehold|firehold) echo firehold ;;
-      "") if firehold_rust_saved; then echo firehold; else echo classic; fi ;;
-      *) echo classic ;;
-    esac
-    return 0
-  fi
-  c=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_PLASMA_DESKTOP=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
-  # 1.17 (the owner, Nov 21: "Put the default Desktop enviroment as Hearth Clasic labwc"): no pick saved is Mantel,
-  # except on a device that had picked the archived Firehold (Rust), which keeps Firehold on Plasma (run_plasma).
-  case "$c" in
-    classic) echo classic ;; classicfirehold) echo firehold ;;
-    "") if firehold_rust_saved; then echo none; else echo classic; fi ;;
-    *) echo none ;;
-  esac
-}
-LABWC_UP_SECS="${HEARTH_LABWC_UP_SECS:-45}"
-LABWC_EARLY_SECS="${HEARTH_LABWC_EARLY_SECS:-15}"
-LABWC_GOOD_SECS="${HEARTH_LABWC_GOOD_SECS:-60}"
-fedora_labwc_failed() {   # $1: why (plain words, for the person)
-  : >"$RUN/hearth-labwc-failed"; desk_fails_add labwc
-  mkdir -p "$DESK_STATE"; printf '%s\n' "$1" >"$DESK_STATE/labwc-why.tmp" && mv -f "$DESK_STATE/labwc-why.tmp" "$DESK_STATE/labwc-why"
-  if ! kde_here; then
-    t="$FEDORA_LABWC_NAME didn't start"; b="$1 Game Mode opened instead. Press Desktop Mode to try again, or send logs from Game Mode."
-  elif [ "$(desk_fails labwc)" -ge 2 ]; then
-    t="$FEDORA_LABWC_NAME didn't start twice in a row"; b="$1 KDE Plasma opens instead until you pick it again in Settings › Your desktop."
-  else
-    t="$FEDORA_LABWC_NAME didn't start"; b="$1 KDE Plasma opened instead for now. Your choice is kept."
-  fi
-  if kde_here; then log "desktop: $t ($1); KDE Plasma instead"; else log "desktop: $t ($1); Steam Game Mode instead (no KDE in this image)"; fi
-  if have notify-send; then ( sleep 25; notify-send -a "Hearth" -i hearth "$t" "$b" ) >/dev/null 2>&1 & fi
-}
-run_fedora_labwc() {   # $1: classic | firehold. 200: didn't come up (the caller opens KDE Plasma); else labwc's end.
-  if [ "$1" = firehold ]; then FEDORA_LABWC_NAME="Firehold on labwc"; else FEDORA_LABWC_NAME="Hearth Classic (labwc)"; fi
-  if kde_here && [ -e "$RUN/hearth-labwc-failed" ]; then log "desktop: $FEDORA_LABWC_NAME didn't start earlier this sign-in; KDE Plasma"; return 200; fi
-  if kde_here && [ "$(desk_fails labwc)" -ge 2 ]; then log "desktop: $FEDORA_LABWC_NAME didn't start twice in a row; KDE Plasma until it's picked again"; return 200; fi
-  miss=""
-  have labwc || miss="labwc"
-  have quickshell || miss="${miss:+$miss and }Quickshell"
-  [ -f "$SHARE/desktop/shell/shell.qml" ] || miss="${miss:+$miss and }Mantel's files"
-  if [ -n "$miss" ]; then fedora_labwc_failed "This Hearth OS is missing $miss."; return 200; fi
-  log "desktop mode: $FEDORA_LABWC_NAME"
-  CONF="$SHARE/desktop/labwc"
-  if [ -f "$SHARE/desktop/shell/hearth-system" ] && have python3; then
-    CONF="$(timeout 10 python3 "$SHARE/desktop/shell/hearth-system" labwc-config 2>/dev/null)" || CONF="$SHARE/desktop/labwc"
-    [ -f "$CONF/rc.xml" ] || CONF="$SHARE/desktop/labwc"
-  fi
-  LABWC_LOG="$(dirname "$LOG")/labwc.log"
-  [ -f "$LABWC_LOG" ] && [ "$(wc -c <"$LABWC_LOG")" -gt 1000000 ] && mv -f "$LABWC_LOG" "$LABWC_LOG.old"
-  echo "--- $(date '+%F %T') Desktop Mode ($FEDORA_LABWC_NAME)" >>"$LABWC_LOG"
-  rm -f "$RUN/hearth-shell-up" "$RUN/hearth-labwc-shell-failed"
-  (
-    if [ -d /sys/module/nvidia_drm ]; then export WLR_NO_HARDWARE_CURSORS=1; fi
-    unset PLASMA_DEFAULT_SHELL HEARTH_FIREHOLD_PLASMA HEARTH_FIREHOLD_SESSION
-    [ "$1" = firehold ] && export HEARTH_FIREHOLD_SESSION=1
-    export HEARTH_WM=labwc HEARTH_FEDORA_LABWC=1
-    exec sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID; exec labwc -C "$1"' sh "$CONF"
-  ) >>"$LABWC_LOG" 2>&1 &
-  lpid=$!
-  echo "$lpid" >"$RUN/hearth-labwc.pid"
-  started=$(date +%s); up=0
-  while kill -0 "$lpid" 2>/dev/null; do
-    [ -e "$RUN/hearth-shell-up" ] && { up=1; break; }
-    [ -s "$NEXT" ] || [ -e "$RUN/hearth-labwc-shell-failed" ] && break
-    [ $(( $(date +%s) - started )) -ge "$LABWC_UP_SECS" ] && break
-    sleep 1
-  done
-  if [ "$up" = 0 ] && [ ! -s "$NEXT" ]; then
-    why=$(head -c 200 "$RUN/hearth-labwc-shell-failed" 2>/dev/null)
-    if [ -z "$why" ]; then
-      if ! kill -0 "$lpid" 2>/dev/null; then why="labwc ended right after it started."
-      else why="Its taskbar and menus didn't come up within $LABWC_UP_SECS seconds."; fi
-    fi
-    kill -TERM "$lpid" 2>/dev/null
-    i=0; while kill -0 "$lpid" 2>/dev/null && [ "$i" -lt 10 ]; do sleep 0.5; i=$((i + 1)); done
-    kill -KILL "$lpid" 2>/dev/null
-    wait "$lpid" 2>/dev/null
-    rm -f "$RUN/hearth-labwc.pid"
-    fedora_labwc_failed "$why"; return 200
-  fi
-  wait "$lpid"; code=$?
-  rm -f "$RUN/hearth-labwc.pid"
-  ran=$(( $(date +%s) - started ))
-  log "desktop mode: $FEDORA_LABWC_NAME ended (code $code, after ${ran} s)"
-  if [ ! -s "$NEXT" ] && { [ -e "$RUN/hearth-labwc-shell-failed" ] || [ "$ran" -lt "$LABWC_EARLY_SECS" ]; }; then
-    fedora_labwc_failed "$(head -c 200 "$RUN/hearth-labwc-shell-failed" 2>/dev/null || echo "It closed right after it started.")"
-    return 200
-  fi
-  [ "$ran" -ge "$LABWC_GOOD_SECS" ] && desk_fails_reset labwc
-  return 0
-}
-# <<< labwc on the Fedora edition
 
 # ---- Desktop Mode's notices: why Mantel started the way it did. Lines "<what> <why> <when>" in
 # ~/.local/state/hearth/desktop-notice; Mantel shows it once (DesktopNotice.qml) and Settings › System › Your desktop
@@ -882,6 +646,25 @@ desktop_wm_choice() {
   # used (desktop_wm tells the person once).
   echo labwc
 }
+# Mantel in Rust is archived (the owner, Dec 9, 2026: "Archive mantel in rust"; docs/ARCHIVED.md). The labwc autostart
+# built into Hearth OS 1.18 still starts its Hearth Store copy when one is installed, so before the desktop starts
+# that copy is marked "not for this sign-in" (the mark hearth-part itself reads; it lives in the sign-in's own folder).
+# Nothing is removed and session.conf isn't touched (red flag 9). Whoever was using it is told once. Never stops the
+# desktop from starting (red flag 2): every step is allowed to fail.
+mantel_rust_archived() {
+  [ -x "$HEARTH_PART_TOOL" ] || return 0
+  mr=$("$HEARTH_PART_TOOL" path mantel-rust "" 2>/dev/null) || mr=""
+  [ -n "$mr" ] || return 0
+  mrun="${XDG_RUNTIME_DIR:-/tmp/hearth-$(id -u)}"
+  { mkdir -p "$mrun" && : >"$mrun/hearth-part-mantel-rust.failed"; } 2>/dev/null || return 0
+  mpick=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_MANTEL=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  log "desktop: Mantel in Rust is archived; its Store copy isn't started (Mantel opens)"
+  if [ "$mpick" != mantel ] && [ ! -e "$DESK_STATE/mantel-rust-archived-told" ]; then
+    mkdir -p "$DESK_STATE" 2>/dev/null; : >"$DESK_STATE/mantel-rust-archived-told" 2>/dev/null; desk_notice mantel-rust archived
+  fi
+  return 0
+}
+
 desktop_wm_picked() {   # what session.conf says (kwin, firehold, labwc or nothing): only for telling the person
   sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_DESKTOP_WM=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1
 }
@@ -1012,6 +795,7 @@ run_labwc() {
   LABWC_LOG="$(dirname "$LOG")/labwc.log"
   [ -f "$LABWC_LOG" ] && [ "$(wc -c <"$LABWC_LOG")" -gt 1000000 ] && mv -f "$LABWC_LOG" "$LABWC_LOG.old"
   echo "--- $(date '+%F %T') Desktop Mode" >>"$LABWC_LOG"
+  mantel_rust_archived
   # HEARTH_DESKTOP_PID: labwc's own process id ($$ of the sh that becomes labwc).
   HEARTH_WM=labwc sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM; exec labwc -C "$1"' sh "$CONF" >>"$LABWC_LOG" 2>&1
 }
@@ -1357,13 +1141,19 @@ switch_watch() {
     *) return 0 ;;
   esac
   (
-    t0=$(date +%s); i=0; up=0; asked=0
+    # The Store's session is only called working once the mode has stayed up for 20 s (bug hunt #100: a mode that
+    # appeared for a moment and crashed counted as working, and a broken session kept being used).
+    t0=$(date +%s); i=0; up=0; asked=0; okd=0; upat=-1
     while [ $i -lt 7200 ]; do
       if [ "$up" = 0 ] && pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then
-        up=1; log "$1 mode: running after $(( $(date +%s) - t0 ))s"; session_part_ok
+        up=1; upat=$i; log "$1 mode: running after $(( $(date +%s) - t0 ))s"
+      fi
+      if [ "$okd" = 0 ] && [ "$upat" -ge 0 ] && [ $((i - upat)) -ge 40 ]; then
+        okd=1
+        if pgrep -u "$(id -u)" -x "$want" >/dev/null 2>&1; then session_part_ok; else log "$1 mode: ended within 20 s of starting"; fi
       fi
       if [ "$asked" = 0 ] && [ -s "$NEXT" ]; then asked=1; log "switch asked for: $(head -c 20 "$NEXT")"; fi
-      [ "$up" = 1 ] && [ "$asked" = 1 ] && exit 0
+      [ "$up" = 1 ] && [ "$asked" = 1 ] && { [ "$okd" = 1 ] || [ "$upat" -lt 0 ]; } && exit 0
       [ "$up" = 0 ] && [ $i -ge 180 ] && { up=1; log "$1 mode: not running after 90s (only noted)"; }
       sleep 0.5; i=$((i+1))
     done
@@ -1697,6 +1487,11 @@ SHIM
   # A chosen screen mode gamescope can't start with (it ends within seconds): that mode goes, as in Hearth's Game Mode
   # (strip_mode_args: kept in display-reverted.json, Game Mode says so with "Try again"), and Steam Game Mode starts
   # once more at the screen's own mode, instead of counting as Steam failing.
+  # gamescope's own messages (the owner's Dec 9, 2026 report: it crashed within a second and nothing said why): kept in
+  # ~/.local/share/nimbus/gamescope.log, which Send logs includes; the one before is gamescope.log.old.
+  GS_LOG="$(dirname "$LOG")/gamescope.log"
+  [ -f "$GS_LOG" ] && [ "$(wc -c <"$GS_LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv -f "$GS_LOG" "$GS_LOG.old" 2>/dev/null
+  { echo "--- $(date '+%F %T') Steam Game Mode: gamescope -e -f --xwayland-count 2 $NIMBUS_GAMESCOPE_ARGS" >>"$GS_LOG"; } 2>/dev/null || GS_LOG=/dev/null
   s_retry=1
   while :; do
   started=$(date +%s)
@@ -1728,20 +1523,36 @@ SHIM
       [ "$hrc" -ne 3 ] && exit "$hrc"
       log "steam game mode: multi-seat host couldn't start; Steam Game Mode without it"
     fi
-    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg
+    exec gamescope -e -f --xwayland-count 2 $sextra $NIMBUS_GAMESCOPE_ARGS $sseat -- "$@" -gamepadui -steamos3 -steampal $sgarg 2>>"$GS_LOG"
   )
   rc=$?
+  if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ]; then
+    gsaid="$(tail -n 4 "$GS_LOG" 2>/dev/null | grep -v '^--- ' | tr '\n' ' ' | cut -c1-400)"
+    [ -n "$gsaid" ] && log "steam game mode: gamescope's last words: $gsaid"
+  fi
   if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
      && command -v drop_main_output >/dev/null 2>&1 && drop_main_output; then continue; fi
   [ "$rc" -ne 0 ] && [ "$s_retry" = 1 ] && [ $(( $(date +%s) - started )) -lt "$STEAM_MODE_MIN_SECS" ] && [ ! -s "$NEXT" ] \
     && command -v has_mode_args >/dev/null 2>&1 && has_mode_args "$NIMBUS_GAMESCOPE_ARGS" || break
   s_retry=0
-  log "steam game mode: gamescope couldn't start with the chosen screen mode (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode"
-  strip_mode_args "$NIMBUS_GAMESCOPE_ARGS"
-  rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+  # Tried once more without the chosen mode, but your setting is only taken out once that start works: a failure
+  # with some other cause (a driver, a crash) must never cost you a screen mode that was fine (bug hunt #98; red flag 9).
+  log "steam game mode: gamescope ended right away (code $rc, $NIMBUS_GAMESCOPE_ARGS); once more at the screen's own mode (your setting stays unless that works)"
+  s_mode_was="$NIMBUS_GAMESCOPE_ARGS"
   NIMBUS_GAMESCOPE_ARGS="$(printf ' %s' "$NIMBUS_GAMESCOPE_ARGS" | sed -E "s/$MODE_ARGS_RE/\\1/g")"
   has_mode_args "$NIMBUS_GAMESCOPE_ARGS" && break
   done
+  if [ -n "${s_mode_was:-}" ]; then
+    if [ $(( $(date +%s) - started )) -ge "$STEAM_MODE_MIN_SECS" ]; then
+      log "steam game mode: it worked at the screen's own mode, so the chosen screen mode goes (kept for Try again)"
+      strip_mode_args "$s_mode_was"
+      rm -f "$(dirname "$SESSION_CONF")/display-pending.json"
+    else
+      log "steam game mode: it failed at the screen's own mode too, so the screen mode wasn't the cause; your setting stays"
+    fi
+    NIMBUS_GAMESCOPE_ARGS="$s_mode_was"
+    s_mode_was=""
+  fi
   rm -f "$RUN/hearth-steam-mode.pid" "$RUN/hearth-steam-game-active"
   command -v steam_game_unwatch >/dev/null 2>&1 && steam_game_unwatch
   steam_core_stop
@@ -2335,9 +2146,9 @@ setup_pending() {
 # game modes"). desktop.json's gameModeOff, written only by Settings (hearth_settings_io.py merge --history); missing:
 # On, so nothing changes for anyone who doesn't turn it off. Off: the PC always starts in Desktop Mode (whatever Start
 # in says: that choice is kept for when it's on again), nimbus-mode's game / steam / hearth do nothing but say so, and
-# Plasma's Back to Game Mode entries are hidden (nimbus-mode gamemodes apply). Never off for the live USB or an extra
+# the Back to Game Mode entry is hidden (nimbus-mode gamemodes apply). Never off for the live USB or an extra
 # multi-seat player. First-time setup still runs as now. Game Mode stays available for recovery: every fallback of
-# this session (Desktop Mode that can't start: run_plasma's Steam Game Mode, "desktop mode unavailable", Mantel's
+# this session (Desktop Mode that can't start: "desktop mode unavailable", Mantel's
 # own give_up with HEARTH_GM_RECOVERY=1) still goes to Steam Game Mode or Hearth's own, so there's always a screen.
 # (test_game_modes_off.py runs these lines, between the >>> and <<< marks.)
 # >>> game modes off
@@ -2361,18 +2172,6 @@ gm_after_setup() {
     ''|game|steam|hearth) if game_modes_off; then echo desktop; else echo "${1:-steam}"; fi ;;
     *) echo "$1" ;;
   esac
-}
-# The folder Plasma's hidden Back to Game Mode lives in (nimbus-mode gamemodes apply fills or empties it); made at
-# every Plasma start so a change in Settings shows at once. Never fails.
-GM_HIDE_DIR="$RUN/hearth-gm-hidden"
-gm_hide_prepare() {
-  mkdir -p "$GM_HIDE_DIR/applications" 2>/dev/null || return 0
-  if game_modes_off; then
-    printf '[Desktop Entry]\nType=Application\nName=Back to Game Mode\nExec=nimbus-mode game\nHidden=true\nNoDisplay=true\n' >"$GM_HIDE_DIR/applications/hearth-gamemode.desktop" 2>/dev/null
-  else
-    rm -f "$GM_HIDE_DIR/applications/hearth-gamemode.desktop"
-  fi
-  return 0
 }
 # <<< game modes off
 # What a request for a mode means: "game" is the Game Mode you picked (game_mode_choice: Steam Game Mode unless you

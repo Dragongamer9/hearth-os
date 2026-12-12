@@ -326,7 +326,7 @@ fn link_page<'a>(a: &'a App) -> E<'a, Msg> {
         rs.add(h(&p, "This device"));
         rs.add(r("display", s(me, "name")).sub(join_words(&[what(me), "Its name on your other Hearth devices".into()])).el(&p));
         rs.add(tfield(&p, st, "rename", "Rename this device", false));
-        rs.add(r("mic", "Share this device's AI").sub("Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, through Tailscale").chev().on(Msg::Go("hs-aidevices")).el(&p));
+        rs.add(r("mic", "Share this device's AI").sub("Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, over the Hearth network").chev().on(Msg::Go("hs-aidevices")).el(&p));
         // What the next device you pair is: one of three kinds (only for this screen, never saved).
         let pk = pair_kind(st);
         let sub = KINDS.iter().find(|x| x.0 == pk).map(|x| x.2).unwrap_or("");

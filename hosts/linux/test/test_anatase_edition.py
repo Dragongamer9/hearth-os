@@ -97,63 +97,16 @@ class Unlock(unittest.TestCase):
             self.assertIn(words, doc)
 
 
-class Plasma(unittest.TestCase):
-    SESSION = (REPO / 'hosts' / 'linux' / 'session' / 'nimbus-session').read_text(encoding='utf-8')
-    MODE = (REPO / 'hosts' / 'linux' / 'session' / 'nimbus-mode').read_text()
-
-    def test_session_starts_plasma_only_where_the_image_says(self):
-        self.assertIn('plasma_image && [ -z "$HEARTH_SEAT" ]; then run_plasma; return $?; fi', self.SESSION)
-        self.assertIn('/usr/share/nimbus/desktop-mode', self.SESSION)
-        self.assertEqual((ANATASE / 'system_files' / 'usr' / 'share' / 'nimbus' / 'desktop-mode').read_text().strip(), 'plasma')
-        self.assertFalse((REPO / 'os-bases' / 'peppermint' / 'system_files' / 'usr' / 'share' / 'nimbus' / 'desktop-mode').exists(),
-                         'Debian keeps Mantel')
-
-    def test_plasma_shows_hearths_apps_and_never_saves_a_choice(self):
-        body = self.SESSION.split('run_plasma() {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('/usr/share/hearth/app-kinds', body, "Hearth's one-app-of-each-kind copies are left out for Plasma")
-        self.assertIn('/usr/share/hearth/app-kinds-plasma', body, "Plasma's own copies, only when the build made them")
-        self.assertIn('XDG_MENU_PREFIX', body)
-        self.assertIn('XDG_CURRENT_DESKTOP=KDE', body)
-        self.assertNotIn('session.conf', body, 'the saved Desktop Mode choice is never written here')
-        self.assertIn('plasma-instead-told', body, 'told once')
-        self.assertIn('echo steam >"$NEXT"', body, 'a Plasma that can\'t start never leaves no screen')
-
-    def test_plasma_puts_hearths_own_apps_first(self):
-        build = (ANATASE / 'build.sh').read_text()
-        block = build.split("# >>> Hearth's apps in Plasma", 1)[1].split("# <<< Hearth's apps in Plasma", 1)[0]
-        self.assertIn('cp -a "$PK/usr/share/hearth/app-kinds/applications" /usr/share/hearth/app-kinds-plasma/', block)
-        self.assertIn('hearth-app-kinds check --root "$PK"', block, 'Plasma gets its copies only when their check passed')
-        self.assertIn('echo \'{"ownApps": false}\' > "$PK/etc/hearth/desktops.json"', block, 'own apps off in the staging tree only')
-        self.assertNotIn('> /etc/hearth/desktops.json', block, 'the real setting is never written')
-        self.assertIn("== ['Nimbus']", block, 'Mantel-only apps are never put first')
-        self.assertIn('Exec=/usr/bin/hearth-task-manager', block, 'the pure-Rust Task Manager takes its entry')
-        self.assertLess(build.index('# <<< app kinds'), build.index("# >>> Hearth's apps in Plasma"))
-
-    def test_back_to_game_mode(self):
-        self.assertIn('org.kde.Shutdown.logout', self.MODE)
-        self.assertIn('hearth-plasma.pid', self.MODE)
-        js = (ANATASE / 'system_files' / 'usr' / 'share' / 'plasma' / 'shells' / 'org.kde.plasma.desktop' / 'contents' / 'updates' /
-              'hearth-game-mode-launcher.js').read_text()
-        self.assertIn('hearth-gamemode.desktop', js)
-        entry = (REPO / 'os' / 'system_files' / 'usr' / 'share' / 'applications' / 'hearth-gamemode.desktop').read_text()
-        self.assertIn('Exec=nimbus-mode game', entry)
-
-    def test_mode_switch_in_a_fake_plasma(self):
-        with tempfile.TemporaryDirectory() as run:
-            p = subprocess.Popen(['sleep', '30'])
-            try:
-                open(os.path.join(run, 'hearth-plasma.pid'), 'w').write(str(p.pid))
-                env = dict(os.environ, XDG_RUNTIME_DIR=run, PATH='/usr/bin:/bin')
-                env.pop('HEARTH_DESKTOP_PID', None)
-                env.pop('LABWC_PID', None)
-                out = subprocess.run(['sh', str(REPO / 'hosts' / 'linux' / 'session' / 'nimbus-mode'), 'current'], env=env, capture_output=True, text=True)
-                self.assertEqual(out.stdout.strip(), 'desktop')
-                subprocess.run(['sh', str(REPO / 'hosts' / 'linux' / 'session' / 'nimbus-mode'), 'game'], env=env, capture_output=True, text=True, timeout=30)
-                self.assertEqual(open(os.path.join(run, 'nimbus-next')).read().strip(), 'game')
-                p.wait(timeout=20)   # no Plasma's D-Bus here: it's ended for it
-            finally:
-                if p.poll() is None:
-                    p.kill()
+class PlasmaRemoved(unittest.TestCase):
+    # KDE Plasma (the Fedora edition's Desktop Mode) was removed on Dec 10, 2026 (the owner: "the KDE plasma needs to
+    # be removed"). Nothing in the session or the mode switch starts or ends it any more; Desktop Mode is Mantel.
+    def test_nothing_starts_or_ends_kde_plasma(self):
+        root = pathlib.Path(__file__).resolve().parents[3]
+        session = (root / 'hosts/linux/session/nimbus-session').read_text()
+        mode = (root / 'hosts/linux/session/nimbus-mode').read_text()
+        for text in (session, mode):
+            for gone in ('startplasma-wayland', 'run_plasma', 'plasma_image', 'plasma_up', 'hearth-plasma.pid', 'org.kde.Shutdown'):
+                self.assertNotIn(gone, text)
 
 
 class Workflow(unittest.TestCase):

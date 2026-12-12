@@ -43,6 +43,7 @@ Singleton {
     property bool sunset: false          // Mode "Sunset": light by day, dark by night on your times. OFF unless you turn it on
     property string sunsetLight: "07:00" // Sunset: light from
     property string sunsetDark: "19:30"  // Sunset: dark from
+    property string roomAccent: ""       // Rooms: "" = the accent is each room's colour (a room with none keeps yours) | "own" = your accent everywhere
     property string accentFrom: ""       // "wallpaper": the accent was worked out from your wallpaper (once, when you picked it)
     property var wallSwatches: []        // the colours "From wallpaper" found (shown as swatches)
     // ---- Bar layout and app menus (Settings › Appearance › Bar and dock). Missing = the default, never written by
@@ -122,6 +123,7 @@ Singleton {
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
+        .concat(["roomAccent"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -158,6 +160,7 @@ Singleton {
     onSunsetLightChanged: save("sunsetLight")
     onSunsetDarkChanged: save("sunsetDark")
     onAccentFromChanged: save("accentFrom")
+    onRoomAccentChanged: save("roomAccent")
     onWallSwatchesChanged: save("wallSwatches")
     onBarLayoutChanged: save("barLayout")
     onBarEdgeChanged: save("barEdge")

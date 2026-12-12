@@ -54,6 +54,9 @@ SetPage {
         stdout: StdioCollector { id: actOut }
         onExited: code => { page.busy = ""; page.message = code === 0 ? action.okText : (actOut.text.trim().split("\n").pop() || "That didn't work"); page.refresh(); }
     }
+    // Pairing needs a pairing agent (the owner's report, Dec 9, 2026: an Xbox controller that had lost its bond
+    // couldn't be paired here; bluetoothd said "No agent available for request type 2"): bluetoothctl registers one
+    // only when asked to (--agent), so Pair asks for one. NoInputNoOutput: the device pairs with no code to type.
     // Every bluetoothctl call has a --timeout: without one, "pair" waits for ever when the device never answers
     // (or asks for a code nobody can type here), and the row stays on "Pairing…" until Settings is closed. And
     // with the Bluetooth service stopped or missing, every call (even "show") waits for ever for it to appear.
@@ -98,7 +101,7 @@ SetPage {
         delegate: SetRow {
             required property var modelData
             icon: "dot"; title: modelData.name; sub: page.busy === modelData.mac ? "Pairing…" : "Select to pair"
-            onActivated: { page.busy = modelData.mac; page.run(`bluetoothctl --timeout 40 pair ${modelData.mac} && bluetoothctl --timeout 10 trust ${modelData.mac} && bluetoothctl --timeout 20 connect ${modelData.mac}`, modelData.name + " is paired"); }
+            onActivated: { page.busy = modelData.mac; page.run(`bluetoothctl --agent=NoInputNoOutput --timeout 40 pair ${modelData.mac} && bluetoothctl --timeout 10 trust ${modelData.mac} && bluetoothctl --timeout 20 connect ${modelData.mac}`, modelData.name + " is paired"); }
         }
     }
     SetHeader { text: "Manage"; visible: page.on && page.paired.length > 0 }

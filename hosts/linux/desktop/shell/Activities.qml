@@ -19,6 +19,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Services.Pipewire
 import "activities.js" as A
 
 Singleton {
@@ -26,12 +27,12 @@ Singleton {
     readonly property string path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/nimbus/activities.json"
     readonly property string runPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hearth-activities-windows.json"
     property var raw: ({})
-    property var list: [{ id: "default", name: "Main", icon: "home", wallpaper: "", pins: null, order: -1 }]
+    property var list: A.parse({}).list     // Desk alone until the file is read (and when there is none)
     property var apps: ({})
     property string current: "default"
     property bool loaded: false
     readonly property var cur: A.find(list, current) || list[0]
-    readonly property string name: cur ? cur.name : "Main"
+    readonly property string name: cur ? cur.name : "Desk"
     readonly property string wallpaper: cur ? cur.wallpaper : ""     // Theme.wall uses it ("" = the desktop's own)
     readonly property bool many: list.length > 1
     property var switcher: null            // ActivitySwitcher.qml, when Widgets.qml loaded it
@@ -126,12 +127,94 @@ Singleton {
         }
         hidden = plan.hidden;
         saveRun();
+        keepVolume(current);
         current = id;
         writer.merge({ current: id });
         markActivity();
         applyPins();
+        walkIn();
         switched(id);
         SettingsNav.toast(name);
+    }
+
+    // ------------------------------------------------ Rooms: what walking in does (docs/ROOMS.md). Picture (MainScreen),
+    // night light (shell.qml's night) and who can reach you (NotifyHub) follow the room by themselves while you're in it;
+    // nothing of yours in Settings is changed. Here: its sound output, the volume you left it at, and its apps.
+    readonly property bool roomNight: !!cur && cur.night === true
+    readonly property string roomReach: cur && cur.reach ? cur.reach : "all"
+    readonly property string roomScreen: cur && cur.screen ? cur.screen : ""
+    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+    function sinkNamed(n) {
+        if (!n || !Pipewire.nodes) return null;
+        return Pipewire.nodes.values.find(x => x.audio && x.isSink && !x.isStream && x.name === n) || null;
+    }
+    // The volume you leave a room at is its volume next time (only once you've given it a sound output of its own:
+    // a room without one shares the PC's volume as before).
+    function keepVolume(id) {
+        const r = A.find(list, id);
+        const s = Pipewire.defaultAudioSink;
+        if (!r || !r.sink || !s || !s.audio) return;
+        const v = Math.round(s.audio.volume * 100) / 100;
+        if (raw["act:" + id] && raw["act:" + id].vol === v) return;
+        put(id, { vol: v });
+    }
+    function walkIn() {
+        const r = cur;
+        if (!r) return;
+        const n = sinkNamed(r.sink);
+        if (r.sink && !n) SettingsNav.toast(r.name + ": its sound output isn't connected; sound stays where it was");
+        if (n) {
+            Pipewire.preferredDefaultAudioSink = n;
+            const v = raw["act:" + r.id] ? raw["act:" + r.id].vol : undefined;
+            if (typeof v === "number" && v >= 0 && v <= 1.5) volumeLater.want = v;
+        }
+        // The apps that open when you walk in, unless they're already open in this room.
+        void AppEntries.rev;
+        const here = seen.filter(e => e.act === r.id || e.act === "*").map(e => { const en = AppIcons.entryFor(e.t.appId); return en ? en.id : ""; });
+        for (const id of r.opens || []) {
+            if (here.indexOf(id) >= 0) continue;
+            const en = AppEntries.byId(id);
+            if (en) en.execute();
+        }
+    }
+    // ------------------------------------------------ "Hearth walks in for you when" (each a switch you turn on per room)
+    // why: "controller" (a controller connects: Pad.qml), "tv" (a screen comes on: below), "time" (the minute below).
+    function autoWalk(why, detail) {
+        const r = list.find(x => x.auto && (why === "controller" ? x.auto.controller
+            : why === "tv" ? x.auto.tv && (!x.screen || x.screen === detail)
+            : why === "time" ? x.auto.time !== "" && x.auto.time === detail : false));
+        if (!r || r.id === current) return;
+        console.log("rooms: walking into " + r.name + " (" + why + ")");
+        switchTo(r.id);
+    }
+    property var screenNames: []
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            const now = Quickshell.screens.map(s => s.name);
+            const added = now.filter(n => act.screenNames.indexOf(n) < 0);
+            act.screenNames = now;
+            for (const n of added) act.autoWalk("tv", n);
+        }
+    }
+    Timer {
+        interval: 20000; repeat: true
+        running: act.list.some(x => x.auto && x.auto.time !== "")
+        property string last: ""
+        onTriggered: {
+            const d = new Date(), hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+            if (hm === last) return;
+            last = hm;
+            act.autoWalk("time", hm);
+        }
+    }
+    // The new output's volume once PipeWire has made it the default.
+    Timer {
+        id: volumeLater
+        property real want: -1
+        interval: 400
+        running: want >= 0
+        onTriggered: { const s = Pipewire.defaultAudioSink; if (s && s.audio) s.audio.volume = want; want = -1; }
     }
     function step(dir) { switchTo(A.step(list, current, dir)); }
 
@@ -194,7 +277,7 @@ Singleton {
         const a = A.find(list, current);
         DeskState.activityPins = a && a.pins ? a.pins : null;
     }
-    Component.onCompleted: DeskState.setActivityPins = l => act.put(act.current, { pins: l })
+    Component.onCompleted: { DeskState.setActivityPins = l => act.put(act.current, { pins: l }); screenNames = Quickshell.screens.map(s => s.name); }
 
     // ------------------------------------------------ files
     SettingsWriter { id: writer; path: act.path }

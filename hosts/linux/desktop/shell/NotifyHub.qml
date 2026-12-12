@@ -232,8 +232,10 @@ Singleton {
     // Why pop-ups are quiet by themselves right now ("" = they aren't).
     readonly property string autoReason: pref("autoSharing") && sharing ? "sharing"
         : pref("autoFullscreen") && (fullscreenFront || testFullscreen) ? "fullscreen"
-        : pref("schedule") && inSchedule(clock.date) ? "schedule" : ""
-    readonly property string autoLabel: autoReason === "sharing" ? "while you share your screen"
+        : pref("schedule") && inSchedule(clock.date) ? "schedule"
+        : SettingsNav.roomReach !== "all" ? "room" : ""
+    readonly property string autoLabel: autoReason === "room" ? "in " + SettingsNav.activityName + (SettingsNav.roomReach === "family" ? " (only what you set to High gets through)" : "")
+        : autoReason === "sharing" ? "while you share your screen"
         : autoReason === "fullscreen" ? "while a full-screen app is in front"
         : autoReason === "schedule" ? "until " + pref("scheduleTo") : ""
     readonly property bool quiet: DeskState.dnd || autoReason !== ""

@@ -77,6 +77,55 @@ pub struct Conn {
     pub since: Instant,
 }
 
+/// One button of My PCs' "Your TV": play this PC on that TV.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TvPlay {
+    pub tv: String,
+    pub tv_name: String,
+    pub pc: String,
+    pub pc_name: String,
+}
+
+/// The PCs My PCs lists (not phones, tablets, TVs, the truck or watches; not a friend's).
+pub fn pcs_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "truck" | "watch")).filter(|d| d.relation != "friend").collect();
+    l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
+    l
+}
+
+/// Your screens that play your PCs (Hearth TV, kind "tv"; Hearth Truck, kind "truck"): your own Hearth Link devices
+/// only (not a Tailscale-only one, not a family member's), the ones that are on first, then by name.
+pub fn screens_of(v: &[Device]) -> Vec<&Device> {
+    let mut l: Vec<&Device> = v.iter().filter(|d| matches!(d.kind.as_str(), "tv" | "truck") && d.relation == "mine" && !d.id.starts_with("ts:")).collect();
+    l.sort_by_key(|d| (!d.online, d.kind != "tv", d.name.to_lowercase()));
+    l
+}
+
+/// The heading over My PCs' screens: "Your TV", "Your truck" or "Your TV and truck".
+pub fn screens_title(kinds: &[&str]) -> &'static str {
+    match (kinds.contains(&"tv"), kinds.contains(&"truck")) {
+        (true, true) => "Your TV and truck",
+        (false, true) => "Your truck",
+        _ => "Your TV",
+    }
+}
+
+/// My PCs' TV buttons: for each TV that's on, the picked PC (when it's on and your own; a family member's PC isn't
+/// sent to your TV) and this device (when it lets your devices play on it).
+pub fn tv_plays_of(tvs: &[&Device], picked: Option<&Device>, me_id: &str, me: &str, this_on: bool) -> Vec<TvPlay> {
+    let mut out = Vec::new();
+    let picked = picked.filter(|d| d.online && d.relation == "mine" && !d.id.starts_with("ts:"));
+    for tv in tvs.iter().filter(|t| t.online) {
+        if let Some(d) = picked {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: d.id.clone(), pc_name: d.name.clone() });
+        }
+        if !me_id.is_empty() && this_on {
+            out.push(TvPlay { tv: tv.id.clone(), tv_name: tv.name.clone(), pc: me_id.to_string(), pc_name: if me.is_empty() { "This PC".into() } else { me.to_string() } });
+        }
+    }
+    out
+}
+
 /// One step of "Can't reach" (board 6): its title, what was found, and whether it's fine, needs you, or wasn't checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Check {
@@ -99,6 +148,8 @@ pub struct App {
     pub page: Page,
     pub prefs: prefs::Prefs,
     pub me: String,
+    /// This device's Hearth Link id (Play this PC on your TV).
+    pub me_id: String,
     pub ts: Ts,
     pub net: Net,
     pub devices: Load<Vec<Device>>,
@@ -135,6 +186,9 @@ pub struct App {
     pub touch_mouse: bool,
     pub full: bool,
     pub trouble: Option<(String, Vec<Check>, String)>,
+    /// The step the last try failed at (1 reaching the PC, 2 letting this device in, 3 starting, 4 the picture, 5 the
+    /// sound, 6 the controls); 0 when none.
+    pub fail_step: u8,
     pub this_pc: ThisPc,
     pub note: Option<String>,
     pub size: (f32, f32),
@@ -178,6 +232,9 @@ pub enum Msg {
     /// Hearth Store's Updates page (an old Hearth Link: its update is there).
     OpenStore,
     Woke(String, Result<(), String>),
+    /// Your TV plays a PC (docs/HEARTH-STREAM.md, "Playing on the TV"): the TV, then the PC.
+    ToTv(TvPlay),
+    ToTvSent(TvPlay, Result<(), String>),
     Cancel,
     End,
     Tick,
@@ -382,6 +439,7 @@ impl App {
             page,
             prefs: prefs::load(),
             me: String::new(),
+            me_id: String::new(),
             ts: Ts::default(),
             net: Net::default(),
             devices: Load::Loading,
@@ -412,6 +470,7 @@ impl App {
             touch_mouse: true,
             full: false,
             trouble: None,
+            fail_step: 0,
             this_pc: ThisPc::default(),
             note: None,
             size: (1920.0, 1080.0),
@@ -435,9 +494,25 @@ impl App {
     /// Your PCs: yours first (on before sleeping before offline), then family members' that let you play.
     pub fn pcs(&self) -> Vec<&Device> {
         let Load::Ready(v) = &self.devices else { return Vec::new() };
-        let mut l: Vec<&Device> = v.iter().filter(|d| !matches!(d.kind.as_str(), "phone" | "tablet" | "tv" | "watch")).filter(|d| d.relation != "friend").collect();
-        l.sort_by_key(|d| (!d.online, d.last_seen == 0, d.relation != "mine", d.name.to_lowercase()));
-        l
+        pcs_of(v)
+    }
+
+    /// Your Hearth TVs and Hearth Truck (Hearth Link devices that said they're a TV or the truck's head unit), on
+    /// first: each plays your PCs with its own Hearth Stream player.
+    pub fn tvs(&self) -> Vec<&Device> {
+        let Load::Ready(v) = &self.devices else { return Vec::new() };
+        screens_of(v)
+    }
+
+    /// The TV buttons on My PCs, in the order the controller reaches them: for each TV that's on, the picked PC (when
+    /// it's on and your own) and this device (when it lets your devices play on it).
+    pub fn tv_plays(&self) -> Vec<TvPlay> {
+        tv_plays_of(&self.tvs(), self.picked(), &self.me_id, &self.me, self.this_pc.on)
+    }
+
+    /// Where the TV buttons start in My PCs' focus order (after Play, Desktop, Big Picture and your other PCs).
+    pub fn tv_focus_base(&self) -> usize {
+        3 + self.pcs().len().saturating_sub(1)
     }
 
     pub fn picked(&self) -> Option<&Device> {
@@ -519,7 +594,8 @@ fn write_lines(l: &HashMap<String, u32>) {
     }
 }
 
-/// The round trip to a PC through Tailscale (`tailscale ping`, which also says whether it went through a relay).
+/// The round trip to a PC: over the Hearth network (a `.hearth` name or 10.77 address, docs/TAILSCALE-MOVE.md) a plain
+/// ping; else Tailscale's own ping while it's there, then a plain ping when Tailscale is off.
 fn ping(host: &str) -> Option<u32> {
     if let Some(f) = fixture() {
         return f["rtt"].as_u64().map(|v| v as u32);
@@ -528,8 +604,25 @@ fn ping(host: &str) -> Option<u32> {
     if !h.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)) {
         return None;
     }
-    let out = output(&["tailscale", "ping", "-c", "1", "--timeout", "3s", h], 6);
-    parse_ping(&out)
+    if !on_hearth_network(h) {
+        if let Some(ms) = parse_ping(&output(&["tailscale", "ping", "-c", "1", "--timeout", "3s", h], 6)) {
+            return Some(ms);
+        }
+    }
+    parse_plain_ping(&output(&["ping", "-c", "1", "-W", "3", h], 6))
+}
+
+/// A `.hearth` name or a Hearth network address (10.77.0.0/16).
+pub fn on_hearth_network(h: &str) -> bool {
+    let h = h.trim_end_matches('.').to_ascii_lowercase();
+    h.ends_with(".hearth") || h.parse::<std::net::Ipv4Addr>().map(|a| a.octets()[..2] == [10, 77]).unwrap_or(false)
+}
+
+/// "64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=18.4 ms" → 18.
+pub fn parse_plain_ping(out: &str) -> Option<u32> {
+    let i = out.find("time=")?;
+    let ms: String = out[i + 5..].chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    ms.parse::<f32>().ok().map(|v| v.round() as u32)
 }
 
 /// "pong from pc (100.64.1.2) via 192.168.1.20:41641 in 18ms" → 18.
@@ -663,6 +756,7 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
+    a.fail_step = 0;
     a.page = Page::Connecting;
     stream::start(ask);
     Task::none()
@@ -678,6 +772,26 @@ pub fn link_check(note: Option<&str>, name: &str) -> Option<Check> {
     } else {
         None
     }
+}
+
+/// A try that reached the PC and failed later (starting, the picture, the sound, the controls) is its own step on the
+/// list, saying what went wrong: never four green ticks under "Can't reach" (the owner, Dec 11: the picture's
+/// "pixels in a form Hearth Stream doesn't read yet" showed as "Can't reach chris-hearth").
+pub fn played_check(step: u8, why: Option<&str>) -> Option<Check> {
+    let why = why?;
+    let title = match step {
+        3 => "Starting the stream",
+        4 => "The picture",
+        5 => "The sound",
+        6 => "The controls",
+        _ => return None,
+    };
+    Some(Check { title: title.into(), line: why.into(), state: 1 })
+}
+
+/// The page's title: "Couldn't play on …" once the PC was reached, "Can't reach …" before.
+pub fn trouble_title(step: u8, name: &str) -> String {
+    if step >= 3 { format!("Couldn't play on {name}") } else { format!("Can't reach {name}") }
 }
 
 /// The line under "Can't reach …": what the checks found, never "one needs you" over all green ones.
@@ -734,6 +848,8 @@ fn trouble(a: &mut App, d: &Device) -> Task<Msg> {
     // The step that failed is always on the list (the owner, Dec 5: four green ticks and "one needs you").
     if let Some(c) = link_check(a.note.as_deref(), &d.name) {
         l.push(c);
+    } else if let Some(c) = played_check(a.fail_step, a.note.as_deref()) {
+        l.push(c);
     }
     a.trouble = Some((d.name.clone(), l, d.id.clone()));
     a.page = Page::Trouble;
@@ -786,7 +902,8 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
             a.stats = s;
             Task::none()
         }
-        SEv::Failed { why, .. } => {
+        SEv::Failed { why, step } => {
+            a.fail_step = step;
             a.note = Some(why);
             if let Some(d) = a.picked().cloned() {
                 if a.page == Page::Connecting {
@@ -811,9 +928,9 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                 Nav::Up if a.menu => a.menu_focus = a.menu_focus.saturating_sub(1),
                 Nav::Down if a.menu => a.menu_focus = (a.menu_focus + 1).min(4),
                 Nav::Left | Nav::Right if a.menu && a.menu_focus == 0 => {
-                    let q = ["auto", "sharper", "smoother"];
+                    let q = ["auto", "sharper", "smoother", "low"];
                     let i = q.iter().position(|x| *x == a.prefs.quality).unwrap_or(0) as i32 + if n == Nav::Right { 1 } else { -1 };
-                    return update(a, Msg::Quality(q[i.rem_euclid(3) as usize]));
+                    return update(a, Msg::Quality(q[i.rem_euclid(q.len() as i32) as usize]));
                 }
                 Nav::A if a.menu => return menu_act(a),
                 Nav::B if a.menu => {
@@ -1005,7 +1122,7 @@ fn cols(a: &App) -> usize {
 /// How many things the page can focus.
 fn focusable(a: &App) -> usize {
     match a.page {
-        Page::Pcs => 3 + a.pcs().len().saturating_sub(1),
+        Page::Pcs => a.tv_focus_base() + a.tv_plays().len(),
         Page::Games => a.shown_games().len().max(1),
         Page::Settings => 13,
         Page::Trouble => 3,
@@ -1033,6 +1150,9 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
     match (a.page, b) {
         (Page::Pcs, 0) => {
             let others: Vec<String> = a.pcs().iter().skip(1).map(|d| d.id.clone()).collect();
+            if let Some(p) = a.focus.checked_sub(a.tv_focus_base()).and_then(|j| a.tv_plays().get(j).cloned()) {
+                return update(a, Msg::ToTv(p));
+            }
             match a.focus {
                 0 => update(a, Msg::PlayLast),
                 1 => update(a, Msg::Play(What::Desktop, false)),
@@ -1100,7 +1220,7 @@ fn settings_act(a: &mut App, i: usize) -> Task<Msg> {
             let n = all[(all.iter().position(|x| *x == p.fps).unwrap_or(3) + 1) % 4];
             update(a, Msg::Set("fps", json!(n)))
         }
-        Some("quality") => update(a, Msg::Set("quality", json!(next_of(&p.quality, &["auto", "sharper", "smoother"])))),
+        Some("quality") => update(a, Msg::Set("quality", json!(next_of(&p.quality, &["auto", "sharper", "smoother", "low"])))),
         Some("hdr") => update(a, Msg::Set("hdr", json!(!p.hdr))),
         Some("codec") => update(a, Msg::Set("codec", json!(next_of(&p.codec, &["best", "av1", "hevc", "h264"])))),
         Some("awayLower") => update(a, Msg::Set("awayLower", json!(!p.away_lower))),
@@ -1175,6 +1295,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             match st {
                 Ok(s) => {
                     a.me = s.me.clone();
+                    a.me_id = s.me_id.clone();
                     a.devices = Load::Ready(link::merge_tailscale(s.devices, &a.ts.peers, &s.me));
                     if a.pick.is_empty() {
                         a.pick = a.picked().map(|d| d.id.clone()).unwrap_or_default();
@@ -1265,6 +1386,20 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Wake(id) => {
             a.note = Some("Waking it…".into());
             work(move || (id.clone(), link::wake(&id)), |(i, r)| Msg::Woke(i, r))
+        }
+        Msg::ToTv(p) => {
+            a.note = Some(format!("Asking {} to play {}…", p.tv_name, p.pc_name));
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
+            work(move || { let r = link::play_on_tv(&p.tv, &p.tv_name, &p.pc, truck); (p, r) }, |(p, r)| Msg::ToTvSent(p, r))
+        }
+        Msg::ToTvSent(p, r) => {
+            let truck = a.tvs().iter().any(|d| d.id == p.tv && d.kind == "truck");
+            a.note = Some(match r {
+                Ok(()) if truck => format!("{} is starting {}: play it with touch or a controller on the truck's screen", p.tv_name, p.pc_name),
+                Ok(()) => format!("{} is starting {}: pick up the TV's remote or a controller there", p.tv_name, p.pc_name),
+                Err(e) => e,
+            });
+            Task::none()
         }
         Msg::Woke(_, r) => {
             a.note = Some(match r {
@@ -1522,6 +1657,29 @@ fn main() -> iced::Result {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn this_devices_pointer_hides_over_the_picture_while_the_mouse_plays() {
+        // The owner, Dec 11: two pointers (the laptop's and the PC's in the picture).
+        assert!(crate::desk::hide_pointer(true));
+        assert!(!crate::desk::hide_pointer(false));
+        let src = include_str!("desk.rs");
+        assert!(src.contains("vec![over_picture(picture, a.mouse_on)]"));
+        assert!(include_str!("ally.rs").contains("crate::desk::over_picture(picture, a.mouse_on)"));
+    }
+
+    #[test]
+    fn a_failed_picture_says_couldnt_play_and_names_the_step() {
+        // The owner, Dec 11: "Can't reach chris-hearth" over four green ticks, when it was the picture that failed.
+        let why = "The screen's pixels are in a form Hearth Stream doesn't read yet (0x34324742)";
+        let c = super::played_check(4, Some(why)).unwrap();
+        assert_eq!((c.title.as_str(), c.state), ("The picture", 1));
+        assert_eq!(c.line, why);
+        assert_eq!(super::trouble_title(4, "chris-hearth"), "Couldn't play on chris-hearth");
+        assert_eq!(super::trouble_title(1, "chris-hearth"), "Can't reach chris-hearth");
+        assert!(super::played_check(1, Some("x")).is_none());
+        assert!(super::played_check(4, None).is_none());
+    }
+
+    #[test]
     fn the_hearth_link_step_that_failed_is_on_the_list_and_never_all_green_with_one_needs_you() {
         // The owner, Dec 5: four green ticks under "One needs you; the rest are fine", the real reason only in a note.
         let ok = |t: &str| super::Check { title: t.into(), line: "fine".into(), state: 0 };
@@ -1555,6 +1713,46 @@ mod tests {
     }
 
     #[test]
+    fn the_truck_is_listed_with_your_tvs_never_as_a_pc() {
+        use super::{screens_of, screens_title, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let v = vec![
+            dev("pc1", "Nvidia PC", "desktop", "mine", true),
+            dev("tr1", "Truck", "truck", "mine", true),
+            dev("tv1", "Living room TV", "tv", "mine", true),
+            dev("tv2", "Bedroom TV", "tv", "mine", false),
+            dev("tr2", "Dad's truck", "truck", "family", true),
+            dev("ts:tr", "truck", "truck", "mine", true),
+        ];
+        let l: Vec<&str> = screens_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(l, ["tv1", "tr1", "tv2"], "on first, TVs before the truck; a family member's or Tailscale-only one isn't yours to send to");
+        assert_eq!(screens_title(&["tv"]), "Your TV");
+        assert_eq!(screens_title(&["truck"]), "Your truck");
+        assert_eq!(screens_title(&["tv", "truck"]), "Your TV and truck");
+        // My PCs never offers to play the truck (or a TV) itself.
+        let pcs: Vec<&str> = super::pcs_of(&v).iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(pcs, ["pc1"]);
+    }
+
+    #[test]
+    fn your_tv_plays_the_picked_pc_and_this_one_only_when_each_can() {
+        use super::{tv_plays_of, Device};
+        let dev = |id: &str, name: &str, kind: &str, rel: &str, online: bool| Device { id: id.into(), name: name.into(), online, lan: true, relation: rel.into(), kind: kind.into(), can_wake: false, last_seen: 1 };
+        let tv = dev("tv1", "Living room TV", "tv", "mine", true);
+        let off_tv = dev("tv2", "Bedroom TV", "tv", "mine", false);
+        let pc = dev("pc1", "Nvidia PC", "pc", "mine", true);
+        let l = tv_plays_of(&[&tv, &off_tv], Some(&pc), "me0", "Laptop", true);
+        assert_eq!(l.iter().map(|p| (p.tv.as_str(), p.pc.as_str())).collect::<Vec<_>>(), [("tv1", "pc1"), ("tv1", "me0")], "a TV that's off gets no button");
+        assert_eq!(l[1].pc_name, "Laptop");
+        // This device doesn't let your devices play on it: no button for it.
+        assert_eq!(tv_plays_of(&[&tv], Some(&pc), "me0", "Laptop", false).len(), 1);
+        // A family member's PC, one that's off or a Tailscale-only one isn't sent to your TV.
+        for p in [dev("pc2", "Dad's PC", "pc", "family", true), dev("pc3", "Off PC", "pc", "mine", false), dev("ts:x", "x", "pc", "mine", true)] {
+            assert!(tv_plays_of(&[&tv], Some(&p), "", "", false).is_empty(), "{}", p.name);
+        }
+    }
+
+    #[test]
     fn a_big_answer_is_read_whole() {
         // tailscale status --json bigger than a pipe holds (64 KB) came back empty: every PC looked asleep.
         let s = super::output(&["sh", "-c", "yes x | head -c 300000"], 5);
@@ -1566,5 +1764,9 @@ mod tests {
         assert_eq!(super::parse_ping("pong from chris-hearth (100.64.1.2) via 203.0.113.9:41641 in 18ms\n"), Some(18));
         assert_eq!(super::parse_ping("pong from pc (100.64.1.2) via DERP(dfw) in 42.6ms"), Some(43));
         assert_eq!(super::parse_ping("timeout waiting for ping reply"), None);
+        assert_eq!(super::parse_plain_ping("64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=18.4 ms\n"), Some(18));
+        assert_eq!(super::parse_plain_ping("1 packets transmitted, 0 received, 100% packet loss"), None);
+        assert!(super::on_hearth_network("chris-hearth.hearth") && super::on_hearth_network("10.77.3.4"));
+        assert!(!super::on_hearth_network("chris-hearth.tail0e2082.ts.net") && !super::on_hearth_network("10.7.1.1"));
     }
 }

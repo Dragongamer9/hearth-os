@@ -17,7 +17,7 @@ pub struct Prefs {
     pub size: String,
     /// 30, 60, 120, or 0 for the screen's own.
     pub fps: u32,
-    /// "auto", "sharper", "smoother".
+    /// "auto", "sharper", "smoother", "low" (low signal).
     pub quality: String,
     pub hdr: bool,
     /// "best", "av1", "hevc", "h264".
@@ -67,7 +67,7 @@ pub fn from_map(m: &Map<String, Value>) -> Prefs {
     Prefs {
         size: s(m, "size", &["screen", "720p", "1080p", "1440p", "4k"], &d.size),
         fps: m.get("fps").and_then(Value::as_u64).filter(|v| [0, 30, 60, 120].contains(v)).map(|v| v as u32).unwrap_or(d.fps),
-        quality: s(m, "quality", &["auto", "sharper", "smoother"], &d.quality),
+        quality: s(m, "quality", &["auto", "sharper", "smoother", "low"], &d.quality),
         hdr: b(m, "hdr", d.hdr),
         codec: s(m, "codec", &["best", "av1", "hevc", "h264"], &d.codec),
         away_lower: b(m, "awayLower", d.away_lower),

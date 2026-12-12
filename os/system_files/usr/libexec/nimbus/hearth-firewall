@@ -6,11 +6,12 @@ change runs as root through hearth-admin (pkexec, 49-hearth-admin.rules: turning
 everything in always ask for an administrator's password). Programs are always run with argument lists.
 
   hearth-firewall status                    JSON {backend, installed, on, incoming, rules: [{id, port, proto, from,
-                                            label, hearth}], needsAdmin, ssh, tailscale}
+                                            label, hearth}], needsAdmin, ssh, tailscale, hearthNet}
 Root only (through hearth-admin firewall-*):
   hearth-firewall admin-status              the same, ufw's rules too
   hearth-firewall on                        turn it on (and on at every start). Guarded: SSH stays reachable when
-                                            this PC's SSH server runs, and Tailscale (tailscale0) stays trusted, so
+                                            this PC's SSH server runs, and the Hearth network (hearth0, your own
+                                            devices) and Tailscale (tailscale0) stay trusted, so
                                             turning it on never locks you out of a PC you reach from elsewhere; Hearth
                                             Link, and Remote desktop (VNC) and Sunshine when they're listening, stay
                                             open to this home network only
@@ -144,6 +145,7 @@ def fwd_status():
     out['rules'] = fwd_rules(ports.strip(), services.strip(), rich)
     code, ifs = run(['firewall-cmd', '--zone=trusted', '--list-interfaces'])
     out['tailscale'] = code == 0 and 'tailscale0' in ifs.split()
+    out['hearthNet'] = code == 0 and 'hearth0' in ifs.split()
     return out
 
 
@@ -203,12 +205,13 @@ def ufw_incoming():
 
 
 def ufw_status(root):
-    out = {'on': ufw_enabled(), 'incoming': ufw_incoming(), 'rules': [], 'tailscale': False, 'needsAdmin': not root}
+    out = {'on': ufw_enabled(), 'incoming': ufw_incoming(), 'rules': [], 'tailscale': False, 'hearthNet': False, 'needsAdmin': not root}
     if root:
         code, text = run(['ufw', 'status', 'numbered'])
         if code == 0:
             out['rules'] = ufw_rules(text)
             out['tailscale'] = 'on tailscale0' in text
+            out['hearthNet'] = 'on hearth0' in text
     return out
 
 
@@ -299,11 +302,13 @@ def turn_on():
         code, out = run(['systemctl', 'enable', '--now', 'firewalld.service'], timeout=90)
         if code != 0:
             raise Fail("firewalld didn't start (%s)" % last(out))
-        # Guards: Tailscale stays trusted, SSH stays open when this PC's SSH server runs.
-        try:
-            fwd(['--zone=trusted', '--add-interface=tailscale0'])
-        except Fail:
-            pass
+        # Guards: your own devices (the Hearth network, and Tailscale while it's there) stay trusted, SSH stays open when
+        # this PC's SSH server runs.
+        for dev in ('hearth0', 'tailscale0'):
+            try:
+                fwd(['--zone=trusted', '--add-interface=' + dev])
+            except Fail:
+                pass
         if ssh:
             fwd(['--add-service=ssh'])
         for port, proto, label in keep_list():
@@ -311,6 +316,7 @@ def turn_on():
     else:
         if ssh:
             ufw(['allow', 'proto', 'tcp', 'from', 'any', 'to', 'any', 'port', '22', 'comment', 'SSH (kept by Hearth)'])
+        ufw(['allow', 'in', 'on', 'hearth0', 'comment', 'Hearth network (kept by Hearth)'])
         ufw(['allow', 'in', 'on', 'tailscale0', 'comment', 'Tailscale (kept by Hearth)'])
         for port, proto, label in keep_list():
             add_local(port, proto, label, b)

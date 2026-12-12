@@ -28,7 +28,7 @@ OLD_IDS = ['install', 'wifi', 'bluetooth', 'link', 'remote', 'hs-overview', 'hs-
            'claude', 'updates', 'about']
 # AI between Gaming and Accounts: the approved Settings cleanup (docs/mockups/settings-cleanup, Nov 23, 2026).
 CATEGORIES = ['home', 'system', 'bt', 'net', 'pers', 'apps', 'accounts', 'time', 'gaming', 'a11y', 'privacy', 'updates',
-              'gamemode', 'remote', 'link', 'hnet', 'ai', 'hs', 'couch', 'memory', 'store', 'g15', 'help']
+              'gamemode', 'remote', 'link', 'hnet', 'ai', 'hs', 'rooms', 'memory', 'store', 'g15', 'cooler', 'helper', 'help']
 
 
 def pages():
@@ -66,7 +66,7 @@ class Registry(unittest.TestCase):
                                                        'Apps', 'Accounts', 'Time & language', 'Gaming', 'Accessibility',
                                                        'Privacy & security', 'Updates',
                                                        'Game Mode', 'Remote play & desktop', 'Your devices', 'Hearth network', 'AI', 'Home server',
-                                                       'Couch, Desk and Away', 'Memory', 'Hearth Store', 'Logitech G15', 'Help & logs'])
+                                                       'Rooms', 'Memory', 'Hearth Store', 'Logitech G15', 'Cooler screen', 'Hearth Helper', 'Help & logs'])
         self.assertEqual([c['id'] for c in cats if c['group'] == 'hearth'], CATEGORIES[12:])
         ps = pages()
         for c in cats:
@@ -112,7 +112,7 @@ class Registry(unittest.TestCase):
                 'handheld': 'gamemode', 'startup-animation': 'gamemode', 'users': 'accounts', 'signin': 'accounts', 'display': 'system',
                 'sound': 'system', 'notifications': 'system', 'power': 'system', 'storage': 'system', 'boot': 'system',
                 'datetime': 'time', 'region': 'time', 'clipboard': 'system', 'about': 'system', 'install': 'help', 'accessibility': 'a11y',
-                'updates': 'updates', 'backup': 'updates', 'player-count': 'help', 'memory': 'memory', 'couch-desk-away': 'couch',
+                'updates': 'updates', 'backup': 'updates', 'player-count': 'help', 'memory': 'memory', 'couch-desk-away': 'rooms', 'rooms': 'rooms',
                 'remote-desktop': 'remote', 'g15': 'g15', 'store': 'store'}
         for pid, cat in want.items():
             self.assertEqual(where[pid], cat, pid)
@@ -159,7 +159,8 @@ class Search(unittest.TestCase):
             self.assertIn(e['p'], ps, e)
         titles = {(e['t'], e['p']) for e in entries}
         for t, p in (('Go to sleep after', 'power'), ('Ask for my password after sleep', 'signin'), ('Night light', 'display'),
-                     ('Reduce motion', 'accessibility'), ('Count me in the player count', 'player-count'), ('Start in', 'gaming'),
+                     ('Reduce motion', 'accessibility'), ('Count me in the player count', 'player-count'), ('Start this PC in', 'game-mode'),
+                     ('Game Mode: Steam Game Mode or Hearth Game Mode', 'game-mode'),
                      ('Sleep at night, wake in the morning', 'hs-alerts'), ('Word suggestions', 'keyboard')):
             self.assertIn((t, p), titles)
         # Pages are found by their old names too (the frame searches label, old name and words).

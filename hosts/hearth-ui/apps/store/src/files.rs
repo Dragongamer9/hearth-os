@@ -86,6 +86,16 @@ pub fn read_installed(id: &str) -> Option<Installed> {
     Some(Installed { version, file: s("file"), sha256: s("sha256"), size: n("size") as u64, url: s("url"), page: s("page"), when: n("when"), fsize: n("fsize") as u64, mtime: n("mtime") })
 }
 
+/// It's installed when its file is really on this PC (red flag 18), not only the Store's record of it. Err(true):
+/// the record is here but the file isn't (it needs repair); Err(false): it was never installed.
+pub fn installed_here(e: &Entry) -> Result<Installed, bool> {
+    match read_installed(&e.id) {
+        Some(i) if !e.file.is_empty() && app_file(e).is_file() => Ok(i),
+        Some(_) => Err(true),
+        None => Err(false),
+    }
+}
+
 pub fn write_installed(id: &str, i: &Installed) -> std::io::Result<()> {
     let v = json!({"version": i.version, "file": i.file, "sha256": i.sha256, "size": i.size, "url": i.url, "page": i.page, "when": i.when, "fsize": i.fsize, "mtime": i.mtime});
     write_atomic(&state_file(id), serde_json::to_string_pretty(&v).unwrap_or_default().as_bytes())
@@ -713,5 +723,25 @@ mod tests {
         assert!(same_tree(&a, &tmp.join("one")).is_err(), "a changed file is caught");
         move_dir(&a, &d.path().join("c")).unwrap();
         assert!(!a.exists() && d.path().join("c/app.AppImage").exists());
+    }
+
+    /// The owner, Dec 10, 2026: "IF AN APP ISNT INSTALLED ON THE PC IS SHOULD NOT SHOW ITS INSTALLED". The Store's
+    /// record of an AppImage isn't the app: installed only while its file is here; a record without its file needs
+    /// repair; nothing at all is not installed.
+    #[test]
+    fn an_appimage_is_installed_only_while_its_file_is_here() {
+        let _h = home();
+        let e = entry();
+        assert_eq!(installed_here(&e).err(), Some(false), "never installed");
+        std::fs::create_dir_all(paths::app_dir(&e.id)).unwrap();
+        std::fs::write(app_file(&e), b"0.6.0").unwrap();
+        record(&e, "0.6.0", "ab", 5, "https://x/0.6.0", "").unwrap();
+        assert_eq!(installed_here(&e).unwrap().version, "0.6.0");
+        std::fs::remove_file(app_file(&e)).unwrap();
+        assert!(read_installed(&e.id).is_some(), "its record is still there");
+        assert_eq!(installed_here(&e).err(), Some(true), "its file is gone: not installed, it needs repair");
+        // a folder where the file should be isn't it either
+        std::fs::create_dir_all(app_file(&e)).unwrap();
+        assert_eq!(installed_here(&e).err(), Some(true));
     }
 }

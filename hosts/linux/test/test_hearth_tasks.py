@@ -220,6 +220,13 @@ class Hardware(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_the_hearth_network_is_its_own_adapter(self):
+        # docs/TAILSCALE-MOVE.md: hearth0 shows as "Hearth network" (like Tailscale did), never as Ethernet.
+        write(os.path.join(self.sys, 'class/net/hearth0/operstate'), 'unknown\n')
+        write(os.path.join(self.sys, 'class/net/tailscale0/operstate'), 'unknown\n')
+        got = {a['name']: a['kind'] for a in ht.net_adapters(self.sys)}
+        self.assertEqual(got, {'hearth0': 'Hearth network', 'tailscale0': 'Tailscale'})
+
     def test_nothing_there(self):
         self.assertEqual(ht.sensors(self.sys), ([], []))
         self.assertIsNone(ht.battery(self.sys))

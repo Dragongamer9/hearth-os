@@ -36,3 +36,8 @@ run helper-2-new-pc hearth-helper 0 env HOME=$HN XDG_CONFIG_HOME=$HN/.config XDG
 HU=/tmp/helper-unreadable; rm -rf "$HU"; mkdir -p "$HU/.local/share/nimbus/helper"
 printf '{ not a list' > "$HU/.local/share/nimbus/helper/changes.json"
 run helper-3-unreadable hearth-helper 0 env HOME=$HU XDG_CONFIG_HOME=$HU/.config XDG_DATA_HOME=$HU/.local/share XDG_STATE_HOME=$HU/.local/state "$HB"
+# the yes/no the helper opens before what could stop the PC starting (tools/ask.rs); pictured, never answered here
+printf '%s' '{"what": "This changes how the PC starts.", "detail": "grub-install /dev/nvme0n1 && update-grub", "ai": "Claude", "seconds": 180}' > /tmp/helper-ask.json
+run helper-4-ask hearth-helper 0 env $HENV "$HB" ask /tmp/helper-ask.json
+# what has its own tool says which, and runs nothing
+env $HENV "$HB" run run_command '{"command": "systemctl reboot", "why": "x"}' >/tmp/helper-pw.json 2>&1 && hbad "run_command ran a restart" || hsay "run_command pointed a restart at the power tool: $(cat /tmp/helper-pw.json | tr '\n' ' ' | cut -c1-160)"

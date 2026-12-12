@@ -687,7 +687,12 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     }
                 }
                 "hwset" => a.temp_limit = j.as_ref().and_then(|v| fo(v, "tempLimit")),
-                "tailscale" => a.ts_peers = j.as_ref().and_then(|v| v.get("Peer")).and_then(Value::as_object).map(|m| m.len() as i64).unwrap_or(-1),
+                "tailscale" => {
+                    a.ts_peers = j
+                        .as_ref()
+                        .and_then(|v| v.get("peers").and_then(Value::as_array).map(|p| p.len() as i64).or_else(|| v.get("Peer").and_then(Value::as_object).map(|m| m.len() as i64)))
+                        .unwrap_or(-1)
+                }
                 "ssid" => {
                     let name = o.out.trim().to_string();
                     let iface = a.sample.as_deref().and_then(|d| arr(d, "nets").iter().find(|n| s(n, "kind") == "Wi-Fi").map(|n| s(n, "name").to_string())).unwrap_or_default();

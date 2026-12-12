@@ -1,0 +1,95 @@
+# Hearth Stream (hosts/hearth-stream, docs/HEARTH-STREAM.md): Hearth's own game streaming, in place of Sunshine and
+# Moonlight. Built and tested only here, in Debian trixie as Hearth OS is:
+#   build   the protocol's tests, then the host (hearth-stream-host) with its own tests
+#   e2e     the real host on a headless desktop (sway) with GStreamer's CPU encoder, and a stand-in player: hello,
+#           Ready, pictures for 8 seconds, a key, a controller button, a keyframe asked for, Bye; the pictures it got are
+#           decoded by GStreamer afterwards (they must be a real, playable stream)
+# Its Store releases go through quick-update.yml (hearth-stream-host), only on the owner's word.
+name: Hearth Stream
+
+on:
+  push:
+    branches: ['feature/hearth-stream', 'bughunt']
+    paths: ['hosts/hearth-stream/**', '.github/workflows/hearth-stream.yml', '.github/scripts/hearth-stream-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hearth-stream-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: debian:trixie
+    steps:
+      - name: Rust, GStreamer's and Wayland's libraries
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc libc6-dev pkg-config \
+            libwayland-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/hearth-stream/target
+          key: hstream-trixie-${{ hashFiles('hosts/hearth-stream/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: hstream-trixie-${{ hashFiles('hosts/hearth-stream/Cargo.toml') }}-
+      - name: Build and test
+        run: |
+          set -o pipefail
+          cd hosts/hearth-stream
+          echo "::notice title=toolchain::$(rustc --version) · GStreamer $(pkg-config --modversion gstreamer-1.0)"
+          run() {
+            if ! "$@" 2>&1 | tee ../../step.log; then
+              grep -E '^error|panicked|FAILED' -A12 ../../step.log | grep -v '^--$' | head -600 > ../../errs.txt
+              awk '/^(error|thread|test .* FAILED)/{if (b) print b; b=$0; next} {b=b "|" $0} END{print b}' ../../errs.txt | head -40 | while read -r l; do
+                echo "::error title=$1 $2::$(echo "$l" | cut -c1-3800)"
+              done
+              exit 1
+            fi
+          }
+          run cargo test --release
+          run cargo build --release --features host
+          run cargo test --release --features host
+          echo "::notice title=tests::$(grep -E '^test result' ../../step.log | tr '\n' ' ' | cut -c1-500)"
+          echo "::notice title=size::$(du -h target/release/hearth-stream-host | cut -f1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearth-stream-host
+          path: hosts/hearth-stream/target/release/hearth-stream-host
+          retention-days: 7
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - name: A screen in memory (sway) and GStreamer's encoders and decoders
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates sway procps python3 foot \
+            libwayland-client0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 gstreamer1.0-tools gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav passwd >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-stream-host
+          path: bin
+      - name: The host, end to end
+        run: bash .github/scripts/hearth-stream-e2e.sh

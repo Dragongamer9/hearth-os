@@ -20,18 +20,17 @@ SetPage {
     function run(args, done) { act.run(args, r => { page.st = r; if (done) page.say(done); }, e => { page.say(e, true); page.refresh(); }); }
     readonly property string wmName: "labwc"
     readonly property string nowName: !st || !st.wmNow ? "" : st.wmNow === "labwc" ? "labwc" : st.wmNow === "firehold" ? "Firehold" : "KWin"
-    Component.onCompleted: { if (fedora) fRefresh(); else refresh(); blocksRefresh(); }
+    Component.onCompleted: { refresh(); blocksRefresh(); }
     SetJob { id: job; helper: "hearth-your-desktop" }
     SetJob { id: act; helper: "hearth-your-desktop" }
 
     Text {
-        visible: !page.fedora
         Layout.fillWidth: true; Layout.bottomMargin: 8
         text: "Desktop Mode is Mantel, Hearth's own desktop."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap
     }
     SetBanner {
-        visible: !page.fedora && !!page.st && !!page.st.notice && (page.st.notice.title || "") !== ""
+        visible: !!page.st && !!page.st.notice && (page.st.notice.title || "") !== ""
         kind: page.st && page.st.notice && page.st.notice.kind === "retired" ? "info" : "warn"
         icon: page.st && page.st.notice && page.st.notice.kind === "retired" ? "info" : "warn"
         title: page.st && page.st.notice ? page.st.notice.title : ""
@@ -39,12 +38,11 @@ SetPage {
     }
 
     // 1.18 (the owner, Nov 23: "only 2 versions i want are Mantel and the Rust version of it, add a switcher in the
-    // Setting"): Mantel or Mantel in Rust, both on labwc. Picking one saves HEARTH_MANTEL (hearth-your-desktop mantel)
-    // for the next start of Desktop Mode; Mantel in Rust only once it's installed from the Hearth Store.
+    // Setting"). Dec 9, 2026 (the owner: "Archive mantel in rust"): Mantel is the one desktop; the row below says what
+    // happened to Mantel in Rust.
     Repeater {
-        model: page.fedora ? [] : [
-            { id: "mantel", name: "Mantel", letter: "M", sub: "Hearth's own desktop with all of Hearth's apps: the bar, the dock, Quick Access, notifications and the controller. Built into Hearth OS." },
-            { id: "rust", name: "Mantel in Rust", letter: "R", sub: "The same desktop, written in Rust: lighter and quicker. From the Hearth Store." }
+        model: [
+            { id: "mantel", name: "Mantel", letter: "M", sub: "Hearth's own desktop with all of Hearth's apps: the bar, the dock, Quick Access, notifications and the controller. Built into Hearth OS." }
         ]
         delegate: SetBase {
             id: card
@@ -89,78 +87,23 @@ SetPage {
         }
     }
     SetRow {
-        visible: !page.fedora
         title: "Running now"
         sub: !page.st ? "" : page.nowName === "" ? "Desktop Mode isn't open" : "Mantel on " + page.nowName
         chip: page.nowName; chipKind: "ok"
         interactive: false
     }
     SetRow {
-        visible: !page.fedora
-        title: "Safe start"
-        sub: "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved."
-        chip: "always on"; chipKind: "ok"
+        title: "Mantel in Rust"
+        sub: "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once."
+        chip: "archived"; chipKind: "warn"
         interactive: false
     }
     SetRow {
-        visible: !page.fedora
         title: "KWin, Firehold, KDE Plasma and GNOME"
-        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel or Mantel in Rust, on labwc. A pick from before opens Mantel, and Hearth tells you once."
+        sub: "Not used since Hearth 1.18: Desktop Mode is Mantel on labwc. A pick from before opens Mantel, and Hearth tells you once."
         chip: "retired"; chipKind: "warn"
         interactive: false
     }
-    // >>> labwc on the Fedora edition (1.16, docs/LABWC-FEDORA.md): Mantel running on the Fedora edition's labwc
-    // (HEARTH_FEDORA_LABWC=1, nimbus-session run_fedora_labwc): the four desktops of that edition, as Hearth Settings
-    // (Rust) shows them. Picks go through hearth-labwc-desktop and hearth-firehold-plasma (one session.conf line).
-    readonly property bool fedora: Quickshell.env("HEARTH_FEDORA_LABWC") === "1"
-    property var fst: null               // hearth-labwc-desktop status
-    property string fpick: Quickshell.env("HEARTH_FIREHOLD_SESSION") === "1" ? "firehold-labwc" : "classic"
-    function fRefresh() { fjob.run(["status"], r => { page.fst = r; page.fpick = r.choice === "firehold" ? "firehold-labwc" : r.choice === "classic" ? "classic" : page.fpick; }, e => page.say(e, true)); }
-    function fUse(id) {
-        const done = () => { page.fpick = id; page.say("Saved. It opens the next time you switch to Desktop Mode ✓"); page.fRefresh(); };
-        const fail = e => page.say(e, true);
-        if (id === "classic") fjob.run(["choose", "classic"], done, fail);
-        else if (id === "firehold-labwc") fjob.run(["choose", "firehold"], done, fail);
-        else fjob.run(["choose", "plasma"], () => fpjob.run(["choose", id === "firehold-plasma" ? "firehold" : "plasma"], done, fail), fail);
-    }
-    // (an absolute path: Quickshell doesn't let a relative one leave the shell's folder)
-    SetJob { id: fjob; helper: Quickshell.shellDir.replace(/\/shell\/?$/, "") + "/labwc-fedora/hearth-labwc-desktop" }
-    SetJob { id: fpjob; helper: "/usr/bin/hearth-firehold-plasma" }
-    Text {
-        visible: page.fedora
-        Layout.fillWidth: true; Layout.bottomMargin: 8
-        text: "What Desktop Mode opens. Nothing changes until you switch to Desktop Mode again."
-        color: Theme.muted; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap
-    }
-    Repeater {
-        // 1.17 (the owner, Nov 21): Mantel is the default and the one choice shown; KDE Plasma and Firehold are hidden,
-        // not removed, and a device that picked one keeps it (the note below says so).
-        model: page.fedora ? [
-            { id: "classic", name: "Mantel (Hearth Classic)", sub: "Hearth's own desktop: the bar, the dock, Quick Access and all of Hearth's apps (the default)" }] : []
-        delegate: SetRow {
-            required property var modelData
-            icon: "desktops"; title: modelData.name; sub: modelData.sub
-            chip: page.fpick === modelData.id ? "Picked" : ""
-            chevron: page.fpick !== modelData.id
-            interactive: page.fpick !== modelData.id && !fjob.busy && !fpjob.busy
-            onActivated: page.fUse(modelData.id)
-        }
-    }
-    SetRow {
-        // A device that picked a desktop that's hidden now keeps it (red flag 9) and is told here.
-        visible: page.fedora && page.fpick === "firehold-labwc"
-        icon: "info"; title: "Right now"
-        sub: "This PC opens Firehold on labwc, your earlier pick. Use Mantel to switch to Hearth Classic."
-        interactive: false
-    }
-    SetRow {
-        visible: page.fedora
-        title: "Safe start"
-        sub: "If Mantel doesn't start, KDE Plasma opens for that sign-in and Hearth tells you why. Twice in a row, KDE Plasma opens until you pick it again. Your choice stays saved."
-        chip: "always on"; chipKind: "ok"
-        interactive: false
-    }
-    // <<< labwc on the Fedora edition
 
     // >>> Build anything (build-anything boards 1-3, 7): how your desktop looks. Hearth OS Mantel, or a whole-screen
     // desktop of blocks (ScreenLayout.qml), changed at once (no restart) and back to Mantel any time.

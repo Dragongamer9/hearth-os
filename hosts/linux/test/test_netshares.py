@@ -391,6 +391,23 @@ class ConnectAutomatically(unittest.TestCase):
         for word in ('Before=', 'RequiredBy=', 'WantedBy=graphical', 'gamescope', 'steam'):
             self.assertNotIn(word, unit)          # it isn't part of signing in, Game Mode or Steam starting
 
+class HearthNetwork(unittest.TestCase):
+    """docs/TAILSCALE-MOVE.md: shares on your devices are reached over the Hearth network, with Tailscale off too."""
+    def test_hearth_devices_come_first_and_old_tailscale_names_still_open(self):
+        hn = {'running': True, 'host': 'chris-hearth-laptop.hearth', 'peers': [
+            {'name': 'chris-hearth', 'host': 'chris-hearth.hearth', 'address': '10.77.218.148', 'connected': True}]}
+        old_ts = {'running': False, 'self': '', 'peers': [
+            {'name': 'chris-hearth', 'dns': 'chris-hearth.tail0e2082.ts.net', 'online': False, 'ip': '100.72.99.97'}]}
+        st = ns.with_hearth_network(old_ts, hn)
+        self.assertTrue(st['running'])
+        self.assertEqual([p['dns'] for p in st['peers']], ['chris-hearth.hearth'])
+        ips = ns.tailscale_ips(st)
+        self.assertEqual(ips['chris-hearth.hearth'], '10.77.218.148')
+        self.assertEqual(ips['chris-hearth.tail0e2082.ts.net'], '10.77.218.148', 'a share saved with its Tailscale name opens over the Hearth network')
+
+    def test_neither_network(self):
+        self.assertEqual(ns.with_hearth_network({}, {}), {})
+
 
 if __name__ == '__main__':
     unittest.main()

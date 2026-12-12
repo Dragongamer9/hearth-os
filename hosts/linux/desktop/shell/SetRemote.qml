@@ -180,10 +180,10 @@ SetPage {
     SetChoice {
         visible: page.rdOn
         title: "Reachable"
-        sub: "Never from the internet. Tailscale only keeps this PC's streaming closed to your home network too"
-        options: [{ value: "tailscale", label: "Tailscale only" }, { value: "home", label: "Tailscale and home network" }]
+        sub: "Never from the internet. Your devices only keeps this PC's streaming closed to your home network too"
+        options: [{ value: "tailscale", label: "Your devices only" }, { value: "home", label: "Your devices and home network" }]
         current: page.rd ? page.rd.reach : "tailscale"
-        onChosen: v => page.rdRun(["set", "reach", v], v === "home" ? "Your home network can reach it too." : "Only through Tailscale now.", "reach")
+        onChosen: v => page.rdRun(["set", "reach", v], v === "home" ? "Your home network can reach it too." : "Only your devices now.", "reach")
     }
     SetSwitch {
         visible: page.rdOn
@@ -195,7 +195,7 @@ SetPage {
     SetRow { chevron: true;
         visible: page.rdOn
         icon: "power"; title: "Wake this PC from away"
-        sub: "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power"
+        sub: "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power"
         onActivated: SettingsNav.openPage("hs-alerts")
     }
     Text {

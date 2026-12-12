@@ -6,6 +6,9 @@
 //! A download address from Nexus runs out after a while. A paused or failed download asks again: Premium accounts
 //! get a new address from the API; free accounts need the site's "Mod Manager Download" button once more (the
 //! item waits as "needs-link", and the next nxm link for the same file brings it back).
+//!
+//! LoversLab files (loverslab.rs) go through the same queue with your LoversLab sign-in: the item keeps the file's
+//! page and record, and a run-out address is simply asked for again, as Premium does with Nexus.
 
 use crate::nexus::{self, Account, Nxm};
 use crate::util;
@@ -49,6 +52,12 @@ pub struct Item {
     pub finished: u64,
     #[serde(default, skip)]
     pub speed: u64,
+    /// Where it comes from: "" for Nexus Mods, "loverslab" for LoversLab.
+    #[serde(default)]
+    pub source: String,
+    /// LoversLab: the file's page (its record is file_id, the page's number mod_id).
+    #[serde(default)]
+    pub page: String,
 }
 impl Item {
     pub fn path(&self) -> PathBuf { self.dir.join(&self.file_name) }
@@ -56,7 +65,8 @@ impl Item {
     pub fn public(&self) -> Value {
         json!({"id": self.id, "domain": self.domain, "modId": self.mod_id, "fileId": self.file_id, "name": self.name, "fileName": self.file_name,
                "size": self.size, "done": self.done, "state": self.state, "error": self.error, "path": self.path(), "game": self.game, "job": self.job,
-               "added": self.added, "finished": self.finished, "speed": self.speed, "page": nexus::files_page(&self.domain, self.mod_id, Some(self.file_id))})
+               "added": self.added, "finished": self.finished, "speed": self.speed, "source": if self.source.is_empty() { "nexus" } else { self.source.as_str() },
+               "page": if self.source == "loverslab" { self.page.clone() } else { nexus::files_page(&self.domain, self.mod_id, Some(self.file_id)) }})
     }
 }
 
@@ -129,7 +139,31 @@ fn add(acct: &Account, n: &Nxm, url: String, want: Want) -> Result<Item, String>
     let name = match (mod_name.is_empty(), file_title.is_empty()) { (false, false) if mod_name != file_title => format!("{mod_name} · {file_title}"), (false, _) => mod_name.into(), (true, false) => file_title.into(), _ => file_name.clone() };
     let size = f["size_in_bytes"].as_u64().or_else(|| f["size_kb"].as_u64().map(|k| k * 1024)).unwrap_or(0);
     let it = Item { id: format!("d{}", util::now_ms()), domain: n.domain.clone(), mod_id: n.mod_id, file_id: n.file_id, name, file_name, size, done: 0, state: "queued".into(),
-        error: String::new(), dir: want.dir.unwrap_or_else(|| default_dir(&n.domain)), url, game: want.game, job: want.job, added: util::now_ms(), finished: 0, speed: 0 };
+        error: String::new(), dir: want.dir.unwrap_or_else(|| default_dir(&n.domain)), url, game: want.game, job: want.job, added: util::now_ms(), finished: 0, speed: 0, ..Default::default() };
+    with(|q| { q.items.push(it.clone()); save(q); });
+    kick();
+    Ok(it)
+}
+
+/// A LoversLab file, downloaded with your LoversLab sign-in (loverslab.rs): `record` is the file's number on its
+/// page's download list (0: the one named `want.file_name`, or the page's only file). The address is asked for now,
+/// so a sign-in that ran out or a file kept on another site is said straight away.
+pub fn add_loverslab(page: &str, record: u64, name: &str, want: Want) -> Result<Item, String> {
+    let (id, page) = crate::loverslab::file_page(page).ok_or("That isn't a LoversLab file page.")?;
+    let wanted = want.file_name.clone().unwrap_or_default();
+    let (url, file_name) = crate::loverslab::file_url(&page, record, &wanted)?;
+    // The same file waiting or failed (a modlist asked before) goes again with the new address.
+    let again = with(|q| q.items.iter().position(|i| i.source == "loverslab" && i.page == page && (record == 0 || i.file_id == record) && i.file_name == util::safe_name(if wanted.is_empty() { &file_name } else { &wanted }) && i.state != "done" && i.state != "downloading"));
+    if let Some(ix) = again {
+        let it = with(|q| { let i = &mut q.items[ix]; i.url = url.clone(); i.state = "queued".into(); i.error.clear(); let c = i.clone(); save(q); c });
+        kick();
+        return Ok(it);
+    }
+    let file_name = util::safe_name(&want.file_name.clone().unwrap_or(file_name));
+    let file_name = if file_name.is_empty() { format!("loverslab-{id}.7z") } else { file_name };
+    let it = Item { id: format!("l{}", util::now_ms()), domain: String::new(), mod_id: id, file_id: record, name: if name.is_empty() { file_name.clone() } else { name.to_string() }, file_name, size: 0, done: 0,
+        state: "queued".into(), error: String::new(), dir: want.dir.unwrap_or_else(|| default_dir("loverslab")), url, game: want.game, job: want.job, added: util::now_ms(), finished: 0, speed: 0,
+        source: "loverslab".into(), page };
     with(|q| { q.items.push(it.clone()); save(q); });
     kick();
     Ok(it)
@@ -140,7 +174,7 @@ pub fn add_needs_link(domain: &str, mod_id: u64, file_id: u64, name: &str, file_
     let exists = with(|q| q.items.iter().find(|i| i.job == job && i.domain == domain && i.file_id == file_id && i.state != "done").cloned());
     if let Some(i) = exists { return i; }
     let it = Item { id: format!("d{}{}", util::now_ms(), file_id % 1000), domain: domain.into(), mod_id, file_id, name: name.into(), file_name: util::safe_name(file_name), size, done: 0,
-        state: "needs-link".into(), error: String::new(), dir: dir.to_path_buf(), url: String::new(), game: String::new(), job: job.into(), added: util::now_ms(), finished: 0, speed: 0 };
+        state: "needs-link".into(), error: String::new(), dir: dir.to_path_buf(), url: String::new(), game: String::new(), job: job.into(), added: util::now_ms(), finished: 0, speed: 0, ..Default::default() };
     with(|q| { q.items.push(it.clone()); save(q); });
     it
 }
@@ -159,7 +193,7 @@ pub fn pause(id: &str) {
 }
 pub fn resume(id: &str) -> Result<(), String> {
     let it = get(id).ok_or("That download isn't in the list anymore.")?;
-    if it.state == "needs-link" { return Err("Press \"Mod Manager Download\" for it on Nexus Mods (Open on Nexus) to give Hearth a new link.".into()); }
+    if it.state == "needs-link" && it.source != "loverslab" { return Err("Press \"Mod Manager Download\" for it on Nexus Mods (Open on Nexus) to give Hearth a new link.".into()); }
     with(|q| { if let Some(i) = q.items.iter_mut().find(|i| i.id == id) { if i.state != "done" && i.state != "downloading" { i.state = "queued".into(); i.error.clear(); } } save(q); });
     kick();
     Ok(())
@@ -220,14 +254,16 @@ fn run(mut it: Item, stop: Arc<Mutex<Option<String>>>) {
         (_, Some("removed")) => { let _ = std::fs::remove_file(it.part()); }
         (_, Some("paused")) => set(&it.id, |i| { i.state = "paused".into(); i.speed = 0; }),
         (Ok(()), _) => set(&it.id, |i| { i.state = "done".into(); i.done = i.size.max(i.done); i.speed = 0; i.finished = util::now_ms(); i.url.clear(); }),
+        (Err(e), _) if e == "needs-link" && it.source == "loverslab" => set(&it.id, |i| { i.state = "failed".into(); i.speed = 0; i.url.clear(); i.error = "LoversLab wouldn't give the file again. Press Try again, or open its page.".into(); }),
         (Err(e), _) if e == "needs-link" => set(&it.id, |i| { i.state = "needs-link".into(); i.speed = 0; i.url.clear(); i.error = "The download link ran out. Press \"Mod Manager Download\" on the site again.".into(); }),
         (Err(e), _) => set(&it.id, |i| { i.state = "failed".into(); i.speed = 0; i.error = e; }),
     }
     kick();
 }
 
-/// A new address for a download: Premium asks the API; free accounts can't.
+/// A new address for a download: Premium asks the API; free accounts can't. LoversLab asks its page again.
 fn fresh_url(it: &Item) -> Result<String, String> {
+    if it.source == "loverslab" { return crate::loverslab::file_url(&it.page, it.file_id, &it.file_name).map(|x| x.0); }
     let acct = nexus::account().ok_or("Sign in to Nexus Mods first.")?;
     if !acct.premium { return Err("needs-link".into()); }
     nexus::download_link(&acct, &it.domain, it.mod_id, it.file_id, None)
@@ -239,9 +275,16 @@ enum Fetch { Stopped, Expired, Failed(String) }
 fn fetch(it: &Item, stop: &Arc<Mutex<Option<String>>>) -> Result<(), Fetch> {
     use std::io::Write;
     let part = it.part();
-    let cfg = format!("url = {}\noutput = {}\n", nexus::curl_quote(&it.url), nexus::curl_quote(&part.to_string_lossy()));
+    // The address is made safe for curl when it's used, not when it's saved, so a download that failed on a name with
+    // spaces or brackets works with Retry (the owner's Legion Go, Dec 9, 2026). --globoff: [ ] and { } are never curl ranges.
+    let mut cfg = format!("url = {}
+output = {}
+", nexus::curl_quote(&nexus::curl_url(&it.url)), nexus::curl_quote(&part.to_string_lossy()));
+    // LoversLab's own file addresses need your sign-in; never sent to any other site (curl doesn't pass it on redirects).
+    if it.source == "loverslab" { if let Some(c) = crate::loverslab::cookie_for(&it.url) { cfg.push_str(&format!("header = {}
+", nexus::curl_quote(&format!("Cookie: {c}")))); } }
     let mut child = std::process::Command::new("curl")
-        .args(["-sS", "-L", "-f", "--proto", "=https", "--proto-redir", "=https", "-C", "-", "--retry", "3", "--retry-delay", "2", "--connect-timeout", "30",
+        .args(["-sS", "-L", "-f", "--globoff", "--proto", "=https", "--proto-redir", "=https", "-C", "-", "--retry", "3", "--retry-delay", "2", "--connect-timeout", "30",
                "--speed-limit", "1", "--speed-time", "120", "-A", concat!("Hearth/", env!("CARGO_PKG_VERSION")), "-w", "%{http_code}", "-K", "-"])
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped())
         .spawn().map_err(|e| Fetch::Failed(format!("Couldn't start curl ({e})")))?;
@@ -266,6 +309,11 @@ fn fetch(it: &Item, stop: &Arc<Mutex<Option<String>>>) -> Result<(), Fetch> {
     let code: u16 = out.trim().parse().unwrap_or(0);
     if status.success() {
         let len = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+        // A page instead of the file (LoversLab's sign-in page): not kept, said plainly.
+        if it.source == "loverslab" && first_bytes(&part).map(|b| crate::loverslab::looks_like_html(&b)).unwrap_or(false) {
+            let _ = std::fs::remove_file(&part);
+            return Err(Fetch::Failed(crate::loverslab::SIGN_IN.into()));
+        }
         if it.size > 0 && len + 4096 < it.size { return Err(Fetch::Failed(format!("The download stopped early ({} of {}).", len, it.size))); }
         let dest = it.path();
         std::fs::rename(&part, &dest).map_err(|e| Fetch::Failed(format!("Couldn't keep the file ({e})")))?;
@@ -276,6 +324,14 @@ fn fetch(it: &Item, stop: &Arc<Mutex<Option<String>>>) -> Result<(), Fetch> {
     if code == 416 { if std::fs::rename(&part, it.path()).is_ok() { return Ok(()); } }
     if matches!(code, 401 | 403 | 404 | 410) { return Err(Fetch::Expired); }
     Err(Fetch::Failed(if code == 0 { format!("No connection ({})", err.trim()) } else { format!("The download failed ({code}).") }))
+}
+
+fn first_bytes(p: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut b = vec![0u8; 512];
+    let n = std::fs::File::open(p).ok()?.read(&mut b).ok()?;
+    b.truncate(n);
+    Some(b)
 }
 
 #[cfg(test)]
@@ -292,5 +348,15 @@ mod tests {
         assert_eq!(i.path(), PathBuf::from("/d/a.7z"));
         assert_eq!(i.part(), PathBuf::from("/d/a.7z.hearth-part"));
         assert!(i.public()["url"].is_null(), "the address isn't given to the page");
+        assert_eq!(i.public()["source"], "nexus");
+    }
+    #[test]
+    fn loverslab_items_keep_their_page() {
+        let i = Item { dir: "/d".into(), file_name: "a.7z".into(), source: "loverslab".into(), page: "https://www.loverslab.com/files/file/1-x/".into(), ..Default::default() };
+        assert_eq!(i.public()["source"], "loverslab");
+        assert_eq!(i.public()["page"], "https://www.loverslab.com/files/file/1-x/");
+        // an item saved before LoversLab came reads back as a Nexus one
+        let old: Item = serde_json::from_value(json!({"id": "d1", "domain": "skyrimspecialedition", "modId": 1, "fileId": 2, "name": "n", "fileName": "f", "size": 0, "done": 0, "state": "done", "dir": "/d", "added": 0})).unwrap();
+        assert!(old.source.is_empty() && old.page.is_empty());
     }
 }

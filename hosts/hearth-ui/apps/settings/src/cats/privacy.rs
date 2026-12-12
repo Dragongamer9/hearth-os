@@ -502,7 +502,14 @@ fn firewall<'a>(a: &'a App, mut c: kit::Col<'a, Msg>) -> kit::Col<'a, Msg> {
         ("All let in".into(), inc == "allow", Some(Msg::FwAct(vec!["firewall-incoming".into(), "allow".into()], String::new(), "Everything is let in now.".into(), "act"))),
     ])));
     let ts = kit::b_of(fw, "tailscale");
-    c = c.push(iinfo(&p, Ic::G(G::Link), if ts { "Tailscale is trusted" } else { "Tailscale" }, if ts { "Your own devices reach this PC through Tailscale whatever the rules say" } else { "Turn the firewall off and on again to trust it" }, None));
+    // Your own devices (the Hearth network; Tailscale while it's there). An older hearth-firewall doesn't say hearthNet:
+    // then the Tailscale row as before (turning it off and on wouldn't trust the Hearth network yet).
+    if fw.get("hearthNet").map(|v| v.is_boolean()).unwrap_or(false) {
+        let hn = kit::b_of(fw, "hearthNet");
+        c = c.push(iinfo(&p, Ic::G(G::Link), if hn { "Your devices are trusted" } else { "Your devices" }, if hn { format!("Your own devices reach this PC over the Hearth network{} whatever the rules say", if ts { " and Tailscale" } else { "" }) } else { "Turn the firewall off and on again to trust the Hearth network".to_string() }, None));
+    } else {
+        c = c.push(iinfo(&p, Ic::G(G::Link), if ts { "Tailscale is trusted" } else { "Tailscale" }, if ts { "Your own devices reach this PC through Tailscale whatever the rules say" } else { "Turn the firewall off and on again to trust it" }, None));
+    }
     c = c.push(head(&p, "Let in"));
     let rules = kit::arr(fw, "rules");
     for r in &rules {

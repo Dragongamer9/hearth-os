@@ -606,13 +606,14 @@ fn your_desktop(a: &App) -> El<'_> {
     // dont have to uninstall them just hide them": Mantel is the one choice shown where labwc is in the image. KDE
     // Plasma and Firehold stay installed (and a device that picked one keeps it); KDE Plasma is still the safe start.
     // 1.18 (the owner, Nov 23: "only 2 versions i want are Mantel and the Rust version of it, add a switcher in the
-    // Setting"): on Debian, Mantel or Mantel in Rust (marked Rust), both on labwc.
+    // Setting"): on Debian, Mantel on labwc. Mantel in Rust was archived on Dec 9, 2026 (the owner: "Archive mantel in
+    // rust"); a row says so.
     if !d.mantel.is_empty() {
         let mut c = Column::new().spacing(10.0).push(t("What Desktop Mode opens. Nothing changes until you switch to Desktop Mode again.", sz(14.0), p.muted));
-        for (id, name, sub) in [("mantel", "Mantel", "Hearth's own desktop with all of Hearth's apps, built into Hearth OS"), ("rust", "Mantel in Rust", "The same desktop written in Rust, from the Hearth Store")] {
+        for (id, name, sub) in [("mantel", "Mantel", "Hearth's own desktop with all of Hearth's apps, built into Hearth OS")] {
             let on = d.mantel == id;
-            let here = id == "mantel" || d.rust_here;
-            let label = if id == "rust" { format!("{name}  ·  Rust") } else { name.to_string() };
+            let here = true;
+            let label = name.to_string();
             let right: El<'_> = if on { t1("Picked", sz(13.0), p.accent).into() }
                 else if !here { t1("Get it in the Hearth Store", sz(13.0), p.muted).into() }
                 else { btn(&p, "Use", Kind::Normal, false, Some(Msg::Desktop(id))) };
@@ -624,7 +625,7 @@ fn your_desktop(a: &App) -> El<'_> {
                 btn(&p, "Switch now", Kind::Primary, false, Some(Msg::SwitchNow))
             ].spacing(10.0).align_y(iced::Center)));
         }
-        c = c.push(value_row(&p, G::Shield, "Safe start", "If Mantel in Rust closes right after it starts, Mantel opens instead for that sign-in. Your choice stays saved.", "always on", true));
+        c = c.push(value_row(&p, G::Shield, "Mantel in Rust", "Archived in December 2026: Desktop Mode is Mantel. A PC that had it picked opens Mantel, and Hearth tells you once.", "archived", false));
         return c.into();
     }
     let mut opts: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
@@ -822,9 +823,9 @@ fn remote(a: &App) -> El<'_> {
     }
     c = c.push(head(&p, "Who can connect and what they can do"));
     let reach = vs(v, "reach");
-    c = c.push(srow(&p, G::Wifi, "Reachable", if reach == "home" { "Never from the internet. Anyone on your home network or Wi-Fi can reach its sign-in (they still need the password)" } else { "Never from the internet. Tailscale only keeps it closed to your home network too" }, choice(&p, vec![
-        ("Tailscale only".into(), reach != "home", set("reach", "tailscale", "Only through Tailscale now: anyone connected from the home network was disconnected.")),
-        ("Tailscale and home network".into(), reach == "home", set("reach", "home", "Your home network can connect too.")),
+    c = c.push(srow(&p, G::Wifi, "Reachable", if reach == "home" { "Never from the internet. Anyone on your home network or Wi-Fi can reach its sign-in (they still need the password)" } else { "Never from the internet. Your devices only keeps it closed to your home network too" }, choice(&p, vec![
+        ("Your devices only".into(), reach != "home", set("reach", "tailscale", "Only your devices now: anyone connected from the home network was disconnected.")),
+        ("Your devices and home network".into(), reach == "home", set("reach", "home", "Your home network can connect too.")),
     ])));
     let view_only = vb(v, "viewOnly");
     let input_line = if view_only { "View only: they see the screen but can't type or click".to_string() } else {

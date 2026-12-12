@@ -90,7 +90,7 @@ const SECS: &[Sec] = &[
             ]),
             ("Starting and the desktop", &[
                 r("startup", "Startup", "Game Mode, Desktop Mode or Server mode", V::K("startup")),
-                r("your-desktop", "Your desktop", "Mantel or Mantel in Rust", V::K("your_desktop")),
+                r("your-desktop", "Your desktop", "Mantel", V::K("your_desktop")),
                 r("boot", "Boot splash", "While Hearth OS starts", V::K("boot_splash")),
             ]),
             ("Clipboard and search", &[
@@ -409,7 +409,7 @@ const SECS: &[Sec] = &[
         cards: &[
             ("Play this PC from elsewhere", &[
                 r("remote", "Remote play", "Your devices play this PC's games", V::S("remote_on", "remote_play")),
-                r("remote", "Who can connect", "Your Tailscale devices only, or your home network too", V::K("remote_reach")),
+                r("remote", "Who can connect", "Your devices only, or your home network too", V::K("remote_reach")),
                 r("remote", "Turn the screen off while I play", "The TV here goes dark while you play from another room", V::S("remote_screen", "remote_screen_off")),
             ]),
             ("Use this PC's desktop", &[
@@ -809,7 +809,7 @@ fn top<'a>(p: &Pal, st: &'a State, sec: &str) -> Option<Element<'a, Msg>> {
             let line = [g("help_problems"), g("help_sent")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
             sec_banner(p, sec_dot(if ok { p.good } else { p.warn }), or(g("help_title"), "Checking…"), line, vec![b(0, "Send logs", true)])
         }
-        "link" => sec_banner(p, sec_dot(p.good), format!("{} paired", or(g("link_count"), "No devices")), "Encrypted over your home network and Tailscale · nothing opened to the internet".into(), vec![b(0, "Pair a device", true)]),
+        "link" => sec_banner(p, sec_dot(p.good), format!("{} paired", or(g("link_count"), "No devices")), "Encrypted, at home and away · nothing opened to the internet".into(), vec![b(0, "Pair a device", true)]),
         "pers" => {
             let sw = container(Space::new()).width(Length::Fixed(42.0)).height(Length::Fixed(42.0)).style(hearth_ui::ui::boxed(p.accent, 10.0, None));
             sec_banner(p, sw.into(), or(g("look"), "Hearth"), format!("Your desktop: {}{}", or(g("layout"), "Mantel"), if g("wallpaper").is_empty() { String::new() } else { format!(" · wallpaper: {}", g("wallpaper")) }), vec![b(0, "My looks", false), b(1, "Change the look", true)])
@@ -953,7 +953,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
                     mouse_area(t(label, 13.5, p.accent)).on_press(Msg::Go(go)).interaction(mouse::Interaction::Pointer).into()
                 };
                 let mut r = Row::new().spacing(6.0).align_y(iced::Center).push(t("Moved to their own sections under Hearth:", 13.5, p.muted));
-                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Couch, Desk and Away", "Couch, Desk and Away", "couch-desk-away"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
+                for (i, (what, label, go)) in [("Remote desktop", "Remote play & desktop", "remote-play-desktop"), ("Memory", "Memory", "memory"), ("Rooms", "Rooms", "rooms"), ("Install Hearth", "Help & logs", "help")].into_iter().enumerate() {
                     if i > 0 {
                         r = r.push(t("·", 13.5, p.muted));
                     }
@@ -963,7 +963,13 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             }
             ("gamemode", "Starting") => {
                 // board 4: "Start this PC in" as a drop-down with the three modes
-                let cur = s(v, "startup");
+                // What's saved, never a guess (the owner's report, Dec 9, 2026: this row said Game Mode while session.conf
+                // had NIMBUS_START_MODE=desktop, because the values helper hadn't given "startup" and Game Mode was the
+                // stand-in): without the helper's word, session.conf itself is read, as the chooser page does.
+                let cur = match s(v, "startup") {
+                    c if c.is_empty() => start_word(&crate::data::start_mode()).to_string(),
+                    c => c,
+                };
                 let opts: Vec<(String, bool, Msg)> = ["game", "desktop", "server"].iter().map(|m| (start_word(m).to_string(), cur == start_word(m), Msg::StartIn(m))).collect();
                 if !l.is_empty() {
                     l[0] = crate::cats::net::kit::dropdown(&p, G::Play, "Start this PC in", "Game Mode, Desktop Mode or Server mode", or(cur, "Game Mode"), st.start_open, Msg::StartList, opts);

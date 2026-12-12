@@ -15,6 +15,8 @@ import re
 import subprocess
 import tempfile
 import unittest
+# Firehold on Plasma was removed with KDE Plasma (Dec 10, 2026); the file stays for its history.
+raise unittest.SkipTest('Firehold on Plasma was removed with KDE Plasma')
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 FP = ROOT / 'hosts/linux/desktop/firehold-plasma'

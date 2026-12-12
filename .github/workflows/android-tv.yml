@@ -9,7 +9,7 @@ name: Hearth TV
 
 on:
   push:
-    paths: ['hosts/android-tv/**', 'hosts/hearth-link/**', 'hosts/hearth-core/**', 'hosts/linux/desktop/theme/palettes.json', 'tools/tv-ui-check.js', 'tools/tv-pointer/**', '.github/workflows/android-tv.yml']
+    paths: ['hosts/android-tv/**', 'hosts/android-shared/**', 'hosts/hearth-link/**', 'hosts/hearth-core/**', 'hosts/linux/desktop/theme/palettes.json', 'tools/tv-ui-check.js', 'tools/tv-pointer/**', '.github/workflows/android-tv.yml']
   workflow_dispatch:
     inputs:
       release:

@@ -17,6 +17,9 @@ kde_output_management) and KWin's own D-Bus (Night Light's settings, tearing, sc
   hearth-screens set JSON            apply, then keep those screens; {"tearing": bool} too (KWin)
   hearth-screens main NAME           Make this the main screen (kept in screens.json's "main", by model and serial;
                                      never a cooler's little screen). get marks each screen "main" and "cooler"
+  hearth-screens games NAME|auto     Games open on this screen (Xwayland's primary under labwc; screens.json's
+                                     "gamesScreen"; auto = the main screen). Never a cooler's screen
+  hearth-screens xprimary            make the games screen Xwayland's primary now (restore and main do this too)
   hearth-screens restore             at Desktop Mode's start: put the saved settings back (a mode a screen doesn't list
                                      is left out and you're told; never every screen off); KWin's Night Light and
                                      tearing from the saved settings; small sharp screens without a saved scale get one
@@ -355,7 +358,80 @@ def set_main(name, wmname=None):
     save_entries({}, {'main': {'name': name, 'model': o.get('model') or '', 'serial': o.get('serial') or ''}})
     if wmname == 'kwin':
         apply({'outputs': {name: {'priority': 1}}}, wmname, live)
+    else:
+        xprimary(wmname)
     return info(wmname)
+
+
+# ------------------------------------------------------------------ the screen games open on (Xwayland's primary)
+# Wine/Proton games open on X's primary screen. Under labwc Xwayland had none, so games took the first screen, a
+# cooler's 640x480 LCD at 0,0, and Skyrim kept drawing at 640 px even moved to the TV (the owner's PC, Dec 11, 2026).
+# At Desktop Mode's start, and whenever the main screen or this choice changes, Hearth makes the games screen X's
+# primary: your pick (Settings › Display › Games open on, screens.json "gamesScreen"), else the main screen. Never a
+# cooler's screen. Under KWin the main screen's priority already does this.
+
+def games_screen(live, sv=None):
+    """The screen games open on: (name, why)."""
+    sv = sv if sv is not None else saved()
+    usable = [o for o in live if o.get('enabled') and not o.get('cooler')]
+    want = sv.get('gamesScreen') or {}
+    if want:
+        by_id = [o for o in usable if want.get('model') and o.get('model') == want.get('model')
+                 and (o.get('serial') or '') == (want.get('serial') or '')]
+        by_name = [o for o in usable if o.get('name') == want.get('name')]
+        hit = (by_id or by_name or [None])[0]
+        if hit:
+            return hit['name'], 'your pick'
+    main = next((o for o in usable if o.get('main')), None)
+    if main:
+        return main['name'], ('your pick isn\'t plugged in or is off, so the main screen' if want else 'the main screen')
+    if usable:
+        return usable[0]['name'], 'the first screen that\'s on'
+    return '', 'no screen that\'s on (a cooler\'s screen is never used)'
+
+
+def xprimary(wmname=None, live=None, tries=10):
+    """Makes the games screen Xwayland's primary (labwc). {screen, why, done, problem}."""
+    wmname = wmname or wm()
+    if wmname == 'kwin':
+        return {'screen': '', 'why': 'KWin uses the main screen', 'done': True}
+    live = live if live is not None else read(wmname)
+    name, why = games_screen(live)
+    if not name:
+        return {'screen': '', 'why': why, 'done': False, 'problem': why}
+    env = dict(os.environ)
+    if not env.get('DISPLAY'):
+        env['DISPLAY'] = ':0'
+    problem = ''
+    for i in range(max(1, tries)):
+        rc, _, err = RUN(['xrandr', '--output', name, '--primary'], env=env)
+        if rc == 0:
+            return {'screen': name, 'why': why, 'done': True}
+        problem = (err or '').strip()[:200] or ('xrandr ended with code %d' % rc)
+        if rc == 127:
+            break
+        time.sleep(1)  # Xwayland may still be starting
+    io.log_event('Games screen %s: %s' % (name, problem))
+    return {'screen': name, 'why': why, 'done': False, 'problem': problem}
+
+
+def set_games(name, wmname=None):
+    """Settings › Display › Games open on: a screen (kept by model and serial, and the port), or "auto" for the
+    main screen. Applied at once."""
+    wmname = wmname or wm()
+    live = read(wmname)
+    if name in ('', 'auto', 'main'):
+        save_entries({}, {'gamesScreen': None})
+    else:
+        o = next((x for x in live if x.get('name') == name), None)
+        if not o:
+            raise Refused('That screen isn\'t plugged in now')
+        if o.get('cooler'):
+            raise Refused('Games can\'t open on a cooler\'s screen')
+        save_entries({}, {'gamesScreen': {'name': name, 'model': o.get('model') or '', 'serial': o.get('serial') or ''}})
+    out = info(wmname)
+    out['games'] = xprimary(wmname)
+    return out
 
 
 # ------------------------------------------------------------------ the saved settings (screens.json + display.sh)
@@ -450,7 +526,8 @@ def saved():
             outs.setdefault(name, {}).update(e)
     return {'outputs': outs, 'tearing': data.get('tearing'), 'desktopsMainOnly': bool(data.get('desktopsMainOnly')),
             'autoBrightness': bool(data.get('autoBrightness')), 'autoBrightnessOffset': clamp_offset(data.get('autoBrightnessOffset', 0)),
-            'reconnectRestore': data.get('reconnectRestore') is not False}
+            'reconnectRestore': data.get('reconnectRestore') is not False,
+            'gamesScreen': data.get('gamesScreen') if isinstance(data.get('gamesScreen'), dict) else None}
 
 
 def entry_of(o):
@@ -1358,6 +1435,7 @@ def info(wmname=None, live=None):
         tear_on = ini_get(rc, 'Compositing', 'AllowTearing', 'true') == 'true'
     return {
         'wm': wmname, 'outputs': live, 'saved': sv,
+        'games': dict(zip(('screen', 'why'), games_screen(live, sv)), pick=(sv.get('gamesScreen') or {}).get('name') or 'auto'),
         'nightLight': night_status(wmname),
         'tearing': {'capable': wmname == 'kwin', 'on': bool(tear_on), 'why': '' if wmname == 'kwin' else NEEDS_KWIN},
         # KWin 6.3's output management has no mirroring (kscreen-doctor can't set a replication source on Wayland).
@@ -1448,9 +1526,11 @@ def restore_plan(live, sv, wmname):
             changes[o['name']] = c
     # A cooler's little screen isn't a desktop: it's turned off here (the pointer and windows can't wander onto it),
     # unless it's the only screen or you turned it on yourself in Settings › Display.
+    # Never while the Cooler Screen app is on (cooler-screen.json "on"): it turned the screen on and shows on it.
     others_on = any(o.get('enabled') and not o.get('cooler') for o in live)
     for o in live:
-        if o.get('cooler') and o.get('enabled') and others_on and (outs.get(o['name']) or {}).get('enabled') is not True:
+        if o.get('cooler') and o.get('enabled') and others_on and (outs.get(o['name']) or {}).get('enabled') is not True \
+                and not cooler_app_on():
             changes.setdefault(o['name'], {})['enabled'] = False
     # Never every screen off: a screen turned off there, with the one left on unplugged now.
     on = {o['name'] for o in live if o.get('enabled')}
@@ -1467,11 +1547,29 @@ def restore_plan(live, sv, wmname):
     return {k: v for k, v in changes.items() if v}, left_out
 
 
-def restore():
+def cooler_app_on():
+    """The Cooler Screen app is turned on (~/.config/nimbus/cooler-screen.json "on")."""
+    try:
+        return bool((io.load_json(os.path.join(NIMBUS, 'cooler-screen.json'), {}, repair=False) or {}).get('on'))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def restore(reconnect=False):
+    """Desktop Mode's start (and, with reconnect, a screen that came back). A screen that came back only gets its
+    settings put back: no screen that's on is ever turned off then (the owner, Dec 11, 2026: the cooler's LCD went off
+    by itself during play when the TV blinked)."""
     wmname = wm()
     live = read(wmname)
     sv = saved()
     changes, left_out = restore_plan(live, sv, wmname)
+    if reconnect:
+        on_now = {o['name'] for o in live if o.get('enabled')}
+        for n in list(changes):
+            if n in on_now and changes[n].get('enabled') is False:
+                changes[n].pop('enabled')
+                if not changes[n]:
+                    del changes[n]
     problem = ''
     if changes:
         try:
@@ -1503,7 +1601,13 @@ def restore():
                 main_desktops(True)
             except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
                 io.log_event('Desktops only on the main screen at start: %s' % e)
-    return {'wm': wmname, 'changed': changes, 'leftOut': left_out}
+    out = {'wm': wmname, 'changed': changes, 'leftOut': left_out}
+    if wmname != 'kwin':
+        try:
+            out['games'] = xprimary(wmname)
+        except Exception as e:  # noqa: BLE001 (never in the way of Desktop Mode's start)
+            io.log_event('Games screen at start: %s' % e)
+    return out
 
 
 def autoscale():
@@ -1798,8 +1902,12 @@ def main(argv):
             print(json.dumps(info()))
         elif cmd == 'main':
             print(json.dumps(set_main(arg)))
+        elif cmd == 'games':
+            print(json.dumps(set_games(arg)))
+        elif cmd == 'xprimary':
+            print(json.dumps(xprimary()))
         elif cmd == 'restore':
-            print(json.dumps(restore()))
+            print(json.dumps(restore(reconnect=(arg == 'reconnect'))))
         elif cmd == 'autoscale':
             print(json.dumps(autoscale()))
         elif cmd == 'night':

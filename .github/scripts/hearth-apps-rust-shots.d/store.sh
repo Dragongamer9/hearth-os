@@ -43,6 +43,16 @@ store_home home-b
 run store-5-repair hearth-store 0 "$BIN/hearth-store-app" --page repair:command-center
 store_done
 
+# Command Center's record is here but its AppImage isn't (the owner, Dec 10: "IF AN APP ISNT INSTALLED ON THE PC IS
+# SHOULD NOT SHOW ITS INSTALLED"): not Installed, never Open; it needs repair, and Repair gets it again.
+rm -rf "$SF/home-lost"; cp -a "$SF/home-a" "$SF/home-lost"
+rm -f "$SF/home-lost/data/hearth/store/apps/command-center/Hearth-AI-Command-Center.AppImage"
+[ -e "$SF/home-lost/data/hearth/store/apps/command-center/store.json" ] || echo "::error title=store-16::the pretend record of Command Center isn't where it was expected"
+store_home home-lost
+run store-16-appimage-gone hearth-store 0 "$BIN/hearth-store-app" --page yours --app command-center
+run store-16-appimage-gone-w11 hearth-store 0 "$BIN/hearth-store-app" --page apps --app command-center
+store_done
+
 store_home home-c offline-world
 run store-8-offline-empty hearth-store 0 "$BIN/hearth-store-app"
 store_done
@@ -77,6 +87,10 @@ json.dump(d, open(os.path.join(w, "catalog.json"), "w"), indent=1)
 for name, have in (("parts-a", {"hearth-g15-app": ("1.17.1", 2)}), ("parts-b", {"hearth-files-app": ("1.17.2", 0)})):
     for pid, (v, fails) in have.items():
         os.makedirs(os.path.join(w, name, "parts", pid, v), exist_ok=True)
+        # its program, as hearth-part leaves it (a part.json alone isn't an installed copy: parts.rs Have.missing)
+        with open(os.path.join(w, name, "parts", pid, v, pid), "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(os.path.join(w, name, "parts", pid, v, pid), 0o755)
         json.dump({"id": pid, "version": v, "os": "1.17", "path": pid, "installed": 1795305600}, open(os.path.join(w, name, "parts", pid, "part.json"), "w"))
         os.makedirs(os.path.join(w, name, "state"), exist_ok=True)
         json.dump({"version": v, "fails": fails}, open(os.path.join(w, name, "state", pid + ".json"), "w"))

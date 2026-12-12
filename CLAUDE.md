@@ -2,8 +2,8 @@
 
 Hearth OS is a Debian-based, SteamOS-style OS again (from 1.18; the owner, Nov 23, 2026: "were not coming back to
 fedora", "just do the debian one then we will double down on it"): Steam Game Mode (Valve's Steam in gamescope, with the
-Hearth Sync Decky plugin in `hosts/decky-hearth-sync`) and Desktop Mode: Mantel on labwc (QML), or Mantel in Rust, the
-only two desktops (Settings › System › Your desktop; KWin, Firehold, KDE Plasma and GNOME are retired). Hearth's own
+Hearth Sync Decky plugin in `hosts/decky-hearth-sync`) and Desktop Mode: Mantel on labwc (QML), the one
+desktop (Mantel in Rust was archived on Dec 9, 2026: `archive/hosts/mantel-rs`; KWin, Firehold, KDE Plasma and GNOME are retired). Hearth's own
 apps are pure Rust (`hosts/hearth-ui`). Hearth's own Game Mode (gamescope + the web UI in `ui/`) is archived but its code
 stays: it runs first-time setup and the fallback. Edition: **Debian** (internally Peppermint; Debian bootc,
 `os-bases/peppermint`, image `ghcr.io/dragongamer9/hearth-peppermint`, built by `base-peppermint.yml`). Fedora (Anatase,
@@ -48,7 +48,7 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
    is, what's waiting), and that repo is kept organized by its own rules (its CLAUDE.md; `tools/check.py` passes before
    every push). A reset once lost the older videos and their style.
 
-13. **RED FLAG: Every app Hearth makes, Mantel and Mantel in Rust included, can update both its main version and its
+13. **RED FLAG: Every app Hearth makes, Mantel included, can update both its main version and its
    test version from the Hearth Store** (the owner, Nov 22, after the Windows key broke with the Store's Mantel 1.17.3).
    A new app isn't done until it's in quick-update.yml (main and test) and works when run from the Store's copy in the
    home folder: anything that finds an app by its built-in path must find the Store's copy too

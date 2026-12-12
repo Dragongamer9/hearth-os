@@ -581,6 +581,16 @@
    "labwc": "A-F3",
    "kwin": "Window Operations Menu",
    "keys": "Alt+F3"
+  },
+  {
+   "labwc": "W-f",
+   "kwin": "Window Fullscreen (KWin's own Make Window Fullscreen)",
+   "keys": "Meta+F"
+  },
+  {
+   "labwc": "W-F11",
+   "kwin": "Window Fullscreen (KWin's own Make Window Fullscreen)",
+   "keys": "Meta+F11"
   }
  ],
  "skipped": [

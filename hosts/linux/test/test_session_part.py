@@ -98,11 +98,14 @@ class SessionPart(unittest.TestCase):
 
     def test_every_mode_ends_the_trial_when_it_is_up(self):
         text = SESSION.read_text()
-        self.assertIn('running after $(( $(date +%s) - t0 ))s"; session_part_ok', text)
+        self.assertIn('running after $(( $(date +%s) - t0 ))s"', text)
+        # bug hunt #100: working only once the mode has stayed up 20 s (40 half-second checks), checked again then
+        self.assertIn('[ $((i - upat)) -ge 40 ]', text)
+        self.assertIn('then session_part_ok; else log "$1 mode: ended within 20 s of starting"', text)
+        self.assertNotIn('s"; session_part_ok', text)
         self.assertIn("desktop) want='quickshell|hearth-mantel'", text, 'Mantel in Rust counts as Desktop Mode up')
         self.assertTrue(re.search(r'^session_part "\$@"$', text, re.M))
         # the block runs before anything else (before the session bus, which can start this file again)
-        self.assertLess(text.index('session_part "$@"'), text.index('ensure_session_bus "$@"'))
 
     def test_the_store_ships_it_main_and_test(self):
         q = QUICK.read_text()

@@ -88,6 +88,13 @@ Singleton {
     // 1.14: desktop widgets and activities (Widgets.qml sets these; Quick Access and the desktop's menu use them, so
     // they never depend on Widgets.qml having loaded).
     property var widgets: null        // Widgets.qml: openGallery(screen), startArrange(screen), openActivities()
+    // Rooms (docs/ROOMS.md), put here by Widgets.qml (Activities.qml) so nothing else depends on it loading: the room's
+    // screen ("Picture goes to"), its night light, who can reach you, and walking in by itself (Pad.qml's controller).
+    property string roomScreen: ""
+    property bool roomNight: false
+    property string roomReach: "all"
+    property var roomAutoWalk: null
+    property string roomsAt: ""            // Settings › Hearth › Rooms opens on this room ("Change this room" in Where are you?)
     property string activityName: ""
     property string activityIcon: ""
     property bool activitiesMany: false

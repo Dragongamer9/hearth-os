@@ -91,6 +91,41 @@ class Index(unittest.TestCase):
         _, hits = self.run_h('query', 'budget')
         self.assertIn('Budget-2026.ods', self.names(hits))           # the rest is still found
 
+    def test_a_folder_with_a_bad_name_and_any_other_surprise_never_stops_the_index(self):
+        # The owner's PC, Dec 8, 2026: hearth-search.service crashed three times on one name that wasn't UTF-8
+        # ("surrogates not allowed"), systemd gave up, and search went stale with no word. Nothing about one file or
+        # folder may stop the walk, and the log says which one it was.
+        base = os.fsencode(str(self.home / 'Documents'))
+        try:
+            os.mkdir(base + b'/old-zip-\xff\xfe')
+            with open(base + b'/old-zip-\xff\xfe/budget-inside.txt', 'wb') as f:
+                f.write(b'x')
+            with open(base + b'/bad\xff\xfename.txt', 'wb') as f:
+                f.write(b'x')
+        except OSError:
+            self.skipTest('this file system takes only UTF-8 names')
+        env = dict(self.env)
+        r = subprocess.run([sys.executable, str(HELPER), 'index'], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        self.assertNotIn('Traceback', r.stderr)
+        self.assertIn('left out', r.stderr)
+        self.assertIn('bad\\udcff\\udcfename.txt', r.stderr, 'the log names the file that was left out')
+        _, hits = self.run_h('query', 'budget')
+        self.assertIn('Budget-2026.ods', self.names(hits))
+        # the folder-by-folder update (what the watcher runs) takes the same folder without stopping
+        code, res = self.run_h('update', str(self.home / 'Documents'))
+        self.assertEqual(code, 0, res)
+        # and any other error on one file is logged and stepped over
+        mod = load('hearth_search_guard', HELPER)
+        said = []
+        mod.note_once = lambda key, line: said.append(line)
+        def boom(*a):
+            raise ValueError('something odd about this one')
+        mod.put = boom
+        self.assertEqual(mod.safe_put(None, None, '/x/odd.bin', 'odd.bin', '/x', False, None, False), 'skipped')
+        self.assertIn('/x/odd.bin', said[0])
+        self.assertIn('ValueError', said[0])
+
     def test_contents_and_gone_files(self):
         self.run_h('prefs-set', stdin='{"contents": true}')
         self.run_h('index')
@@ -276,6 +311,44 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('\n[Install]', u)
         auto = (ROOT / 'hosts/linux/desktop/labwc/autostart').read_text()
         self.assertIn('systemctl --user start --no-block hearth-search.service >/dev/null 2>&1 &', auto)
+
+    def test_a_service_that_gave_up_is_said_and_can_be_started_again(self):
+        # Dec 8, 2026: "Start request repeated too quickly", then nothing: Settings › Search still looked fine.
+        mod = load('hearth_search_service', HELPER)
+        gave_up = mod.service_state(show=lambda: 'ActiveState=failed\nSubState=failed\nResult=start-limit-hit\n')
+        self.assertEqual(gave_up['state'], 'failed')
+        self.assertIn('several times in a row', gave_up['why'])
+        self.assertEqual(mod.service_state(show=lambda: 'ActiveState=active\nSubState=running\nResult=success\n')['state'], 'running')
+        # indexing turned off skips the service: that's not a failure
+        self.assertEqual(mod.service_state(show=lambda: 'ActiveState=inactive\nSubState=dead\nResult=exec-condition\n')['state'], 'stopped')
+        self.assertEqual(mod.service_state(show=lambda: (_ for _ in ()).throw(OSError()))['state'], 'unknown')
+        self.assertIn("'service': service_state()", HELPER.read_text())
+        qml = (SHELL / 'SetSearch.qml').read_text()
+        self.assertIn('st.service.state === "failed"', qml)
+        self.assertIn('job.run(["start"]', qml)
+        self.assertIn('Start the file index again', qml)
+        rust = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/system_lang.rs').read_text()
+        self.assertIn('"Start again"', rust)
+        self.assertIn('py("hearth-search", &["start"])', rust)
+
+    def test_the_service_runs_the_hearth_search_in_use_not_only_the_built_in_one(self):
+        # The crash was fixed in Mantel's copy on Dec 4, but the service only ever ran the copy built into Hearth OS,
+        # so the fix never reached it. Mantel starts the index through "start", which points the service at a launcher
+        # that finds the Mantel in use (the Store's copy) and falls back to the built-in one.
+        mod = load('hearth_search_newest', HELPER)
+        with tempfile.TemporaryDirectory() as t:
+            launcher, dropin = os.path.join(t, 'run/hearth-search-run'), os.path.join(t, 'unit.d/10-hearth-store.conf')
+            self.assertTrue(mod.ensure_newest(launcher, dropin))
+            self.assertFalse(mod.ensure_newest(launcher, dropin), 'nothing is written again when nothing changed')
+            text = open(launcher).read()
+            self.assertTrue(os.access(launcher, os.X_OK))
+            self.assertIn('hearth-part path mantel', text)
+            self.assertIn('d=/usr/share/nimbus/desktop/shell', text, 'the built-in copy is the fallback')
+            self.assertEqual(subprocess.run(['sh', '-n', launcher]).returncode, 0)
+            d = open(dropin).read()
+            self.assertIn('ExecStart=\nExecStart=%s watch\n' % launcher, d)
+            self.assertIn('ExecCondition=\nExecCondition=%s enabled\n' % launcher, d)
+        self.assertIn('Quickshell.execDetached(["python3", Quickshell.shellDir + "/hearth-search", "start"])', (SHELL / 'shell.qml').read_text())
 
     def test_menus_and_files_ask_the_index_first(self):
         self.assertIn("'hearth-search'", (SHELL / 'hearth-appmenu').read_text())

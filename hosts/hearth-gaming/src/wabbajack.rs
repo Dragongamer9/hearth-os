@@ -146,6 +146,83 @@ pub const GAMES: [(&str, u64, &str, &str); 13] = [
     ("Cyberpunk2077", 1091500, "modern", "Cyberpunk 2077"),
     ("BaldursGate3", 1086940, "modern", "Baldur's Gate 3"),
 ];
+/// Windows parts winetricks fetches from a slow mirror (files.holarse-linuxgaming.de: ~27 KB/s, an hour for DirectX on
+/// the owner's PC, Dec 11, 2026): fetched first from Microsoft's own server into winetricks' shared cache (one copy for
+/// every list), checked against winetricks' own checksum. If that fails, winetricks fetches it its usual way.
+const FAST_PARTS: [(&str, &str, &str); 1] = [(
+    "directx9/directx_Jun2010_redist.exe",
+    "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe",
+    "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d",
+)];
+
+/// Whether the prefix still needs renderer=vulkan: no "renderer" set under [Software\\Wine\\Direct3D] in its
+/// user.reg (one you set yourself, vulkan or not, is kept).
+fn renderer_wanted(user_reg: &str) -> bool {
+    let mut inside = false;
+    for line in user_reg.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            inside = l.to_ascii_lowercase().starts_with("[software\\\\wine\\\\direct3d]");
+        } else if inside && l.to_ascii_lowercase().starts_with("\"renderer\"=") {
+            return false;
+        }
+    }
+    true
+}
+
+/// winetricks verbs that unpack DirectX Jun 2010.
+fn needs_directx(v: &str) -> bool {
+    ["d3dx", "xact", "xinput", "x3daudio", "xaudio", "directx9", "d3dcompiler_42", "d3dcompiler_43"].iter().any(|p| v.starts_with(p))
+}
+
+/// winetricks' own cache folder: W_CACHE, else $XDG_CACHE_HOME/winetricks, else ~/.cache/winetricks.
+fn winetricks_cache() -> std::path::PathBuf {
+    if let Some(c) = std::env::var_os("W_CACHE").filter(|c| !c.is_empty()) { return c.into(); }
+    let base = std::env::var_os("XDG_CACHE_HOME").filter(|c| !c.is_empty()).map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"));
+    base.join("winetricks")
+}
+
+fn file_sha256(p: &std::path::Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut f = std::fs::File::open(p).ok()?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop { let n = f.read(&mut buf).ok()?; if n == 0 { break; } h.update(&buf[..n]); }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn curl_fetch(url: &str, out: &std::path::Path) -> Result<(), String> {
+    let st = std::process::Command::new("curl")
+        .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "--connect-timeout", "30", "--speed-limit", "20000", "--speed-time", "60", "-o"])
+        .arg(out).arg(url).stdin(std::process::Stdio::null()).status().map_err(|e| format!("couldn't start curl ({e})"))?;
+    if st.success() { Ok(()) } else { Err(format!("curl ended with code {}", st.code().unwrap_or(-1))) }
+}
+
+/// Puts the parts these verbs need into winetricks' cache from the fast source; what it did, for the list's log.
+fn fast_parts(verbs: &[&str], cache: &std::path::Path, fetch: &dyn Fn(&str, &std::path::Path) -> Result<(), String>) -> Vec<String> {
+    let mut said = Vec::new();
+    if !verbs.iter().any(|v| needs_directx(v)) { return said; }
+    for (rel, url, sha) in FAST_PARTS {
+        let dest = cache.join(rel);
+        let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if file_sha256(&dest).as_deref() == Some(sha) { said.push(format!("{name}: already in the shared cache")); continue; }
+        if let Some(d) = dest.parent() { let _ = std::fs::create_dir_all(d); }
+        let part = dest.with_extension("exe.hearth-part");
+        match fetch(url, &part) {
+            Ok(()) if file_sha256(&part).as_deref() == Some(sha) => {
+                if std::fs::rename(&part, &dest).is_ok() { said.push(format!("{name}: fetched from Microsoft into the shared cache")); continue; }
+            }
+            Ok(()) => said.push(format!("{name}: Microsoft's copy didn't match winetricks' checksum")),
+            Err(e) => said.push(format!("{name}: Microsoft's download didn't work ({e})")),
+        }
+        let _ = std::fs::remove_file(&part);
+        said.push(format!("{name}: winetricks fetches it its usual way"));
+    }
+    said
+}
+
 const WT_BASE: [&str; 4] = ["fontsmooth=rgb", "xact", "xact_x64", "vcrun2022"];
 const WT_MODERN: [&str; 7] = ["d3dcompiler_47", "d3dx11_43", "d3dcompiler_43", "dotnet6", "dotnet7", "dotnet8", "dotnetdesktop6"];
 const WT_LEGACY: [&str; 4] = ["d3dx9_43", "d3dx9", "d3dcompiler_43", "d3dcompiler_47"];
@@ -173,6 +250,8 @@ pub struct Manual {
     /// A Google Drive file's id: with a Google sign-in, Hearth downloads it itself.
     #[serde(default)] pub gdrive: String,
     #[serde(default)] pub tried_google: bool,
+    /// Asked of LoversLab with your LoversLab sign-in (loverslab.rs) once; after that it's the browser's.
+    #[serde(default)] pub tried_loverslab: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -545,11 +624,14 @@ fn tick(id: &str) -> bool {
     let running = RUN.lock().unwrap_or_else(|e| e.into_inner()).contains_key(id);
     let dirs = guided::browser_download_dirs();
     let google = crate::accounts::signed_in("google");
+    let lovers = crate::loverslab::signed_in();
     let mut list = j.manual.clone();
     for m in list.iter_mut().filter(|m| !m.here) {
         if present(&j.downloads_dir, m) { m.here = true; continue; }
         if m.nexus { continue; }
         if google && !m.gdrive.is_empty() && !m.tried_google { m.tried_google = true; fetch_google(id, &j.downloads_dir, m.clone()); continue; }
+        // LoversLab files download by themselves with your LoversLab sign-in, into the list's downloads by the name it wants
+        if lovers && m.site == "LoversLab" && !m.tried_loverslab && crate::loverslab::file_page(&m.url).is_some() { m.tried_loverslab = true; fetch_loverslab(id, &j.downloads_dir, m.clone()); continue; }
         let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
         match guided::pick_up(&dirs, &j.downloads_dir, &want_of(m), seen.get_or_insert_with(Default::default)) {
             PickUp::Moved(_) => { m.here = true; m.problem.clear(); }
@@ -559,7 +641,7 @@ fn tick(id: &str) -> bool {
     }
     // Merged by name: the engine's reader may have added files meanwhile.
     let j = update(id, |jj| for m in jj.manual.iter_mut() {
-        if let Some(n) = list.iter().find(|n| n.file_name == m.file_name) { m.here |= n.here; m.problem = n.problem.clone(); m.tried_google |= n.tried_google; }
+        if let Some(n) = list.iter().find(|n| n.file_name == m.file_name) { m.here |= n.here; if n.here || !n.problem.is_empty() { m.problem = n.problem.clone(); } m.tried_google |= n.tried_google; m.tried_loverslab |= n.tried_loverslab; }
     }).unwrap_or(j);
     let all = j.manual.iter().all(|m| m.here);
     if j.waiting && running && j.manual.iter().filter(|m| !m.from_list).all(|m| m.here) {
@@ -586,6 +668,19 @@ fn fetch_google(id: &str, dir: &Path, m: Manual) {
         update(&id, |jj| if let Some(x) = jj.manual.iter_mut().find(|x| x.file_name == m.file_name) {
             match &r { Ok(_) => { x.here = true; x.problem.clear(); } Err(e) => x.problem = format!("{e} Fetch it in the browser instead."), }
         });
+    });
+}
+
+/// A LoversLab file of the list into the download queue (it shows in Downloads with its progress); `present` sees it
+/// when it's done. Anything LoversLab won't give (a newer version on the page, a file kept on MEGA) stays in the
+/// guided flow with the reason.
+fn fetch_loverslab(id: &str, dir: &Path, m: Manual) {
+    let (id, dir) = (id.to_string(), dir.to_path_buf());
+    std::thread::spawn(move || {
+        let want = crate::downloads::Want { dir: Some(dir), file_name: Some(m.file_name.clone()), game: String::new(), job: id.clone() };
+        if let Err(e) = crate::downloads::add_loverslab(&m.url, 0, &m.file_name, want) {
+            update(&id, |jj| if let Some(x) = jj.manual.iter_mut().find(|x| x.file_name == m.file_name) { x.problem = format!("{e} Fetch it in the browser instead."); });
+        }
     });
 }
 
@@ -805,6 +900,10 @@ fn set_up(j: &Job) -> Result<Vec<String>, String> {
                     Some((a, b)) => (std::process::Stdio::from(a), std::process::Stdio::from(b)),
                     None => (std::process::Stdio::null(), std::process::Stdio::null()),
                 };
+                // DirectX Jun 2010 from Microsoft's own server into winetricks' shared cache first, not the slow mirror.
+                for line in fast_parts(&verbs, &winetricks_cache(), &curl_fetch) {
+                    if let Some(mut f) = log.as_ref().and_then(|f| f.try_clone().ok()) { use std::io::Write; let _ = writeln!(f, "{line}"); }
+                }
                 let st = std::process::Command::new(runner).arg("winetricks").arg("-q").args(&verbs)
                     .env("WINEPREFIX", prefix.join("pfx")).env("STEAM_COMPAT_DATA_PATH", &prefix).env("GAMEID", &gameid).env("PROTONPATH", &proton)
                     .env_remove("LD_LIBRARY_PATH")
@@ -816,6 +915,21 @@ fn set_up(j: &Job) -> Result<Vec<String>, String> {
                 }
             }
             Err(e) => notes.push(format!("{PROBLEM}its Proton folder couldn't be set up: {e}. Press Repair again; if it keeps failing, Send logs.")),
+        }
+    }
+    // Wine's own Direct3D draws with Vulkan, not OpenGL: on the owner's RTX 5070 NEFARAM's Skyrim crashed before the
+    // menu ("wined3d GL_OUT_OF_MEMORY", "gl_glGenTextures: Assertion !is_wine_reserved_texture", Dec 11, 2026) until
+    // HKCU\Software\Wine\Direct3D renderer was "vulkan". Set once per list (winetricks renderer=vulkan); a list set up before
+    // this gets it from Repair. A renderer you set yourself in the prefix is left as it is.
+    if let Ok(runner) = &runner {
+        if renderer_wanted(&std::fs::read_to_string(prefix.join("pfx/user.reg")).unwrap_or_default()) {
+            let st = std::process::Command::new(runner).arg("winetricks").arg("-q").arg("renderer=vulkan")
+                .env("WINEPREFIX", prefix.join("pfx")).env("STEAM_COMPAT_DATA_PATH", &prefix).env("GAMEID", &gameid).env("PROTONPATH", &proton)
+                .env_remove("LD_LIBRARY_PATH")
+                .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+            if !st.map(|s| s.success()).unwrap_or(false) {
+                notes.push(format!("{PROBLEM}Wine's Direct3D couldn't be set to Vulkan in its Proton folder; if the game crashes before its menu, press Repair."));
+            }
         }
     }
     // The library entry: a .desktop file that starts MO2 with this prefix (every argument quoted whole, as the
@@ -873,6 +987,25 @@ const PROBLEM: &str = "Problem: ";
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn directx_comes_from_microsoft_into_the_shared_cache_once() {
+        // The owner, Dec 11, 2026: DirectX Jun 2010 from winetricks' mirror took an hour at 27 KB/s.
+        let dir = std::env::temp_dir().join(format!("hearth-fastparts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let calls = std::cell::Cell::new(0);
+        let bad = |_: &str, out: &std::path::Path| -> Result<(), String> { calls.set(calls.get() + 1); std::fs::write(out, b"wrong").map_err(|e| e.to_string()) };
+        let said = fast_parts(&["xact", "d3dx9"], &dir, &bad);
+        assert_eq!(calls.get(), 1);
+        assert!(said.last().unwrap().contains("usual way"), "{said:?}");
+        assert!(!dir.join("directx9/directx_Jun2010_redist.exe").exists(), "a copy that doesn't match is never kept");
+        assert!(!dir.join("directx9/directx_Jun2010_redist.exe.hearth-part").exists());
+        assert!(fast_parts(&["vcrun2022", "dotnet8"], &dir, &bad).is_empty(), "no DirectX, nothing fetched");
+        assert!(FAST_PARTS[0].1.starts_with("https://download.microsoft.com/"));
+        assert_eq!(FAST_PARTS[0].2, "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d", "winetricks' own checksum");
+        assert!(WT_BASE.iter().any(|v| needs_directx(v)), "every list's setup needs it (xact)");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
@@ -1023,6 +1156,15 @@ mod tests {
         assert!(exec.contains("\"PROTONPATH=/usr/share/steam/compatibilitytools.d/GE-Proton11-3\" \"/usr/bin/hearth-proton-run\" \"/h/Modlists/Tux born/ModOrganizer.exe\""), "{exec}");
         let p = mo2_desktop("x", Path::new("/p"), "umu-default", "/Steam/steamapps/common/Proton - Experimental", "umu-run", Path::new("/m.exe"), Path::new("/"));
         assert!(p.contains("\"PROTONPATH=/Steam/steamapps/common/Proton - Experimental\""), "a Proton with spaces stays one argument");
+    }
+
+    #[test]
+    fn modlist_prefixes_get_wines_vulkan_renderer_once() {
+        // The owner's NEFARAM Skyrim, Dec 11, 2026: wined3d's OpenGL crashed it before the menu.
+        assert!(renderer_wanted(""));
+        assert!(renderer_wanted("[Software\\\\Wine\\\\DllOverrides] 1700000000\n\"d3d11\"=\"native\"\n"));
+        assert!(!renderer_wanted("[Software\\\\Wine\\\\Direct3D] 1700000000\n#time=1\n\"renderer\"=\"vulkan\"\n"));
+        assert!(!renderer_wanted("[Software\\\\Wine\\\\Direct3D] 1\n\"renderer\"=\"gl\"\n"), "one you set yourself is kept");
     }
 
     #[test]

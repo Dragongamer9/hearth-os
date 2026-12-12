@@ -21,6 +21,8 @@ OWN = {'StartInChoice': ('Start in', 'What this PC opens when it turns on or you
        'GameModeChoice': ('Game Mode: Steam Game Mode or Hearth Game Mode', 'Which Game Mode this PC goes into: Steam\'s or Hearth\'s own', 'pad')}
 # Pages whose cards repeat a setting whose real home is elsewhere (Home's shortcuts): indexed last, only new titles.
 LAST = ('SetHome.qml', 'SetCategory.qml')
+# Settings drawn from a list of rows (no card of their own in the file): where search finds them.
+EXTRA = [{'t': 'Start this PC in', 'd': 'What opens when it turns on or you sign in', 'i': 'power', 'p': 'game-mode'}]
 
 
 def registry():
@@ -80,6 +82,8 @@ def literal(top, key):
 def cards(path):
     s = open(path).read()
     parts = [(m.start(), m.group(1)) for m in re.finditer(r'//\s*@part\s+(\w+)', s)]
+    # "// @page game-mode": the cards from here on belong to that page (a file many pages share); "// @page -" ends it
+    marks = [(m.start(), m.group(1)) for m in re.finditer(r'//\s*@page\s+([\w-]+)', s)]
     out = []
     for m in re.finditer(CARDS, s):
         start = m.end() - 1
@@ -97,7 +101,11 @@ def cards(path):
         for pos, name in parts:
             if pos < m.start():
                 part = name
-        out.append({'t': title, 'd': sub, 'i': icon, 'part': part})
+        own = None
+        for pos, name in marks:
+            if pos < m.start():
+                own = None if name == '-' else name
+        out.append({'t': title, 'd': sub, 'i': icon, 'part': part, 'page': own})
     return out
 
 
@@ -109,6 +117,8 @@ def build():
         mine = [p for p in pages if p['file'] == f]
         for c in cards(os.path.join(SHELL, f)):
             page = next((p for p in mine if p['part'] == c['part']), None) or (mine[0] if not c['part'] or all(p['part'] is None for p in mine) else None)
+            if c.get('page'):
+                page = next((p for p in pages if p['id'] == c['page']), None)
             if not page:
                 continue
             key = (c['t'].lower(), page['id'])
@@ -121,6 +131,10 @@ def build():
             if c['i']:
                 e['i'] = c['i']
             entries.append(e)
+    for e in EXTRA:
+        if (e['t'].lower(), e['p']) not in seen and any(p['id'] == e['p'] for p in pages):
+            seen.add((e['t'].lower(), e['p']))
+            entries.append(dict(e))
     return ('.pragma library\n// Made by tools/build-settings-index.py from settings-pages.js and the pages\' cards: Hearth Settings\' search.\n'
             '// {t: title, d: description, i: icon, p: the page it\'s on}. Don\'t edit by hand: run the tool again.\n'
             'var ENTRIES = ' + json.dumps(entries, indent=0, ensure_ascii=False) + ';\n')

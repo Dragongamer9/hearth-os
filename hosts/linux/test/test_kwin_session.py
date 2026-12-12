@@ -126,6 +126,63 @@ class Retired(Base):
         self.assertNotIn('Mantel on KWin', log)
 
 
+class PlasmaRemoved(Base):
+    """KDE Plasma removed (the owner, Dec 10, 2026: "the KDE plasma needs to be removed"). Whoever had Plasma (or
+    Firehold on Plasma, or KWin / GNOME before) as Desktop Mode lands in Mantel on labwc by itself, is told once, and
+    the saved choice in session.conf is kept exactly as it was (red flags 2 and 9). KDE being installed changes
+    nothing: it is never started."""
+    def setUp(self):
+        super().setUp()
+        # KDE Plasma still on the device: it must never be started.
+        self.write_bin('startplasma-wayland', '#!/bin/sh\necho ran >> "$HOME/plasma-ran"\nexit 0\n')
+        self.mode_file = os.path.join(self.tmp, 'desktop-mode')
+
+    def check(self, conf, told=True, image=None):
+        if image:
+            with open(self.mode_file, 'w') as f:
+                f.write(image + '\n')
+        r, log = self.session(conf, HEARTH_DESKTOP_MODE_FILE=self.mode_file)
+        self.assertIn('desktop mode: Mantel on labwc', log, r.stderr[-2000:])
+        self.assertEqual(self.lines('plasma-ran'), [], 'KDE Plasma was started')
+        self.assertTrue(self.lines('labwc-ran'), 'Mantel (labwc) never started')
+        with open(self.conf) as f:
+            self.assertEqual(f.read(), conf, 'the saved choice was changed')
+        if told:
+            self.assertEqual(self.notice(), ['plasma', 'removed'])
+            n = self.helper('notice')
+            self.assertEqual(n['title'], 'KDE Plasma was removed')
+            self.assertIn('Mantel', n['sub'])
+        return log
+
+    def test_a_plasma_pick_opens_mantel_and_is_told_once(self):
+        conf = 'NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=plasma\n'
+        self.check(conf)
+        for f in (os.path.join(self.state, 'desktop-notice'), os.path.join(self.home, 'labwc-ran')):
+            if os.path.exists(f):
+                os.remove(f)
+        self.check(conf, told=False)
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')), 'told twice')
+
+    def test_firehold_on_plasma_pick_opens_mantel(self):
+        self.check('NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=firehold\n')
+
+    def test_the_fedora_images_default_plasma_opens_mantel(self):
+        self.check('NIMBUS_START_MODE=desktop\n', image='plasma')
+
+    def test_a_mantel_pick_is_not_told(self):
+        self.check('NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=classic\n', told=False, image='plasma')
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'plasma-removed-told')))
+
+    def test_kwin_and_old_kde_gnome_picks_open_mantel_too(self):
+        for conf in ('NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP_WM=kwin\n',
+                     'NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP=plasma\n',
+                     'NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP=gnome\n'):
+            self.check(conf, told=False)
+            self.assertTrue(self.notice(), 'not told about ' + conf)
+            os.remove(os.path.join(self.state, 'desktop-notice'))
+            self.assertNotEqual(self.notice(), ['plasma', 'removed'])
+
+
 @unittest.skip('KWin retired as Desktop Mode in 1.18 (the owner, Nov 23): kept for its history; desktop_wm_choice is always labwc')
 class KWinStart(Base):
     def test_kwin_is_the_default(self):
@@ -575,14 +632,71 @@ class Choice(Base):
             self.assertEqual(r.returncode, 1)
         self.assertIn('HEARTH_DESKTOP_WM=labwc\n', pathlib.Path(self.conf).read_text())
 
-    def test_mantel_or_mantel_in_rust(self):
-        """1.18: Settings' switcher writes HEARTH_MANTEL (only that line); Mantel in Rust only once it's installed."""
+    def test_mantel_in_rust_is_archived(self):
+        """Dec 9, 2026 (the owner: "Archive mantel in rust"): Mantel is the one desktop. A pick of Mantel in Rust from
+        before is left in session.conf as it is and reads as Mantel; picking it is refused; a queued notice says so."""
+        with open(self.conf, 'w') as f:
+            f.write('FOO=1\nHEARTH_MANTEL=rust\n')
+        st = self.helper('status')
+        self.assertEqual(st['mantel'], 'mantel')
+        self.assertFalse(st['mantelRustHere'])
+        self.assertEqual(st['mantels'], {'mantel': 'Mantel'})
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=rust\n', 'reading never rewrites the pick')
+        auto = AUTOSTART.read_text()
+        self.assertNotIn('hearth-mantel" session', auto, 'Desktop Mode never starts Mantel in Rust')
+        self.assertNotIn('hearth-part path mantel-rust', auto)
+        # the real lines of the autostart that tell a PC that had it, once
+        block = auto.split('# >>> mantel-rust archived\n')[1].split('# <<< mantel-rust archived')[0]
+        log = os.path.join(self.tmp, 'shell.log')
+        run = lambda: subprocess.run(['bash', '-c', 'SHELL_LOG=%s\n%s' % (log, block)], env=self.env(), capture_output=True, text=True)
+        r = run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(open(os.path.join(self.state, 'desktop-notice')).read().split()[:2], ['mantel-rust', 'archived'])
+        n = self.helper('notice')
+        self.assertEqual(n['title'], 'Mantel in Rust was archived')
+        self.assertIn('Desktop Mode now opens Mantel', n['sub'])
+        run()
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')), 'told once, not at every start')
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=rust\n')
+        # a PC that never had it isn't told anything
+        os.remove(os.path.join(self.state, 'mantel-rust-archived-told'))
+        with open(self.conf, 'w') as f:
+            f.write('FOO=1\nHEARTH_MANTEL=mantel\n')
+        run()
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')))
+
+    def test_session_keeps_an_installed_mantel_in_rust_from_starting(self):
+        """The autostart built into Hearth OS 1.18 starts Mantel in Rust's Store copy when there is one, so the session
+        (a Store part) marks that copy "not for this sign-in" the way hearth-part reads it, and tells the person once."""
+        tool = os.path.join(self.bin, 'hearth-part')
+        self.write_bin('hearth-part', '#!/bin/sh\n[ "$1 $2" = "path mantel-rust" ] && { [ -e "$XDG_RUNTIME_DIR/hearth-part-mantel-rust.failed" ] || echo /store/mantel-rust; }\nexit 0\n')
+        r, log = self.session(HEARTH_PART_TOOL=tool)
+        self.assertTrue(self.lines('labwc-ran'), 'Desktop Mode still starts')
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed')))
+        self.assertIn("Mantel in Rust is archived", log)
+        self.assertEqual(self.notice(), ['mantel-rust', 'archived'])
+        self.assertEqual(pathlib.Path(self.conf).read_text(), 'NIMBUS_START_MODE=desktop\n', 'session.conf is never touched')
+        self.assertEqual(self.helper('notice')['title'], 'Mantel in Rust was archived')
+        # the next sign-in (a new run folder): marked again, not told again
+        os.remove(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed'))
+        r, log = self.session(HEARTH_PART_TOOL=tool)
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, 'hearth-part-mantel-rust.failed')))
+        self.assertEqual(self.notice(), [])
+
+    def test_session_without_mantel_in_rust_says_nothing(self):
+        r, log = self.session()
+        self.assertTrue(self.lines('labwc-ran'))
+        self.assertNotIn('Mantel in Rust', log)
+        self.assertEqual(self.notice(), [])
+
+    def test_mantel_pick_writes_one_line(self):
+        """Settings' switcher writes HEARTH_MANTEL (only that line); Mantel in Rust is refused."""
         with open(self.conf, 'w') as f:
             f.write('FOO=1\n')
         self.assertEqual(self.helper('mantel', 'mantel')['mantel'], 'mantel')
         self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=mantel\n')
         r = subprocess.run([sys.executable, str(HELPER), 'mantel', 'rust'], env=self.env(), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1, 'Mantel in Rust isn\'t installed here')
+        self.assertEqual(r.returncode, 1, 'Mantel in Rust is archived')
         self.assertEqual(pathlib.Path(self.conf).read_text(), 'FOO=1\nHEARTH_MANTEL=mantel\n')
 
     def test_status_reads_without_writing(self):

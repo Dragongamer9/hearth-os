@@ -142,10 +142,10 @@ SetPage {
         title: "Reachable"
         sub: page.st && page.st.reach === "home"
              ? "Never from the internet. Anyone on your home network or Wi-Fi can reach its sign-in (they still need the password)"
-             : "Never from the internet. Tailscale only keeps it closed to your home network too"
-        options: [{ value: "tailscale", label: "Tailscale only" }, { value: "home", label: "Tailscale and home network" }]
+             : "Never from the internet. Your devices only keeps it closed to your home network too"
+        options: [{ value: "tailscale", label: "Your devices only" }, { value: "home", label: "Your devices and home network" }]
         current: page.st ? page.st.reach : "tailscale"
-        onChosen: v => page.runIt(["set", "reach", v], v === "home" ? "Your home network can connect too." : "Only through Tailscale now: anyone connected from the home network was disconnected.", "reach")
+        onChosen: v => page.runIt(["set", "reach", v], v === "home" ? "Your home network can connect too." : "Only your devices now: anyone connected from the home network was disconnected.", "reach")
     }
     SetSwitch {
         visible: page.on

@@ -30,4 +30,4 @@ TV row). Source and its pictures: hearth-workspace hearth/mockups/2026-11-28-set
 - [x] Scale & layout: resolution, refresh rate, scale — hosts/hearth-ui/apps/settings/src/cats/system_display.rs: "c = c.push(head(&p, \"Scale & layout\"));"
 - [x] Brightness & colour: Night light, HDR — hosts/hearth-ui/apps/settings/src/cats/system_display.rs: "c = c.push(head(&p, \"Brightness & colour\"));"
 - [x] Put my screen settings back when the TV reconnects (on by default; Mantel puts them back when a screen comes back) — hosts/hearth-ui/apps/settings/src/cats/system_display.rs: "\"Put my screen settings back when the TV reconnects\""
-- [x] Mantel puts the kept settings back on a screen that comes back — hosts/linux/desktop/shell/shell.qml: "command: [\"python3\", Quickshell.shellDir + \"/hearth-screens\", \"restore\"]"
+- [x] Mantel puts the kept settings back on a screen that comes back — hosts/linux/desktop/shell/shell.qml: "command: [\"python3\", Quickshell.shellDir + \"/hearth-screens\", \"restore\", \"reconnect\"]"

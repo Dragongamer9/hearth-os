@@ -9,13 +9,13 @@
 use crate::link;
 use moonlight_common::crypto::rustcrypto::RustCryptoBackend;
 use moonlight_common::high::std::MoonlightHost;
-use moonlight_common::http::client::std::StdClient;
 use moonlight_common::http::pair::{PairPin, PairingCryptoBackend};
 use moonlight_common::http::{ClientIdentifier, ClientSecret, ServerIdentifier, DEFAULT_HTTP_PORT};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub type Host = MoonlightHost<StdClient>;
+/// Through Hearth's own client (client.rs): it reads the streamer's answer to the end (the Dec 9 "empty answer").
+pub type Host = MoonlightHost<crate::client::HearthClient>;
 
 /// The folder for one PC's identity. The PC's Hearth Link id, kept to safe characters.
 pub fn dir_for(id: &str) -> PathBuf {
