@@ -25,6 +25,8 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
     }
 
     private val ui = Handler(Looper.getMainLooper())
+    /** This reader's own timeout (the catalog reader's and the searcher's never cancel each other's). */
+    private val TOKEN = Any()
     private var web: WebView? = null
     private var finished = true
 
@@ -32,9 +34,17 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
 
     /** Reads [url] ("catalog": the site's rows; "search": only this page's results). [done] is called once, on the main thread. */
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
-    fun read(url: String, mode: String = "catalog", timeoutMs: Long = 90_000, done: (Result) -> Unit) = ui.post {
-        stop()
-        val js = script ?: return@post done(Result.Failed("This copy of the app has no catalog reader. Get the latest in Settings › Updates."))
+    fun read(url: String, mode: String = "catalog", timeoutMs: Long = 90_000, done: (Result) -> Unit) { val g = ++gen; ui.post { start(g, url, mode, timeoutMs, done) } }
+
+    /** Counts readings asked for; [stop] counts one too, so a reading asked for just before a stop never starts. */
+    private var gen = 0
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun start(g: Int, url: String, mode: String, timeoutMs: Long, done: (Result) -> Unit) {
+        if (g != gen) return
+        ui.removeCallbacksAndMessages(TOKEN)
+        close()
+        val js = script ?: return done(Result.Failed("This copy of the app has no catalog reader. Get the latest in Settings › Updates."))
         finished = false
         var challenge = false
         val w = WebView(ctx.applicationContext)
@@ -42,12 +52,13 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
         // a page needs a size to lay its cards out (reader.js looks at what's shown)
         w.layout(0, 0, 1200, 1920)
         TheaterWeb.setup(w, ctx)
+        TheaterWeb.background(w)
         val everyFrame = if (blockAds()) TheaterWeb.cleanEveryFrame(w) else false
         fun finish(r: Result) {
             if (finished) return
             finished = true
             ui.removeCallbacksAndMessages(TOKEN)
-            ui.post { stop() }
+            ui.post { close() }
             done(r)
         }
         w.addJavascriptInterface(object {
@@ -78,14 +89,20 @@ class CatalogReader(private val ctx: Context, private val readerAsset: String = 
         w.loadUrl(url)
     }
 
-    /** Stops a reading (its answer never comes). */
+    /** Stops a reading (its answer never comes, and its timeout is called off), and one asked for but not started. */
     fun stop() {
+        gen++
+        finished = true
+        ui.removeCallbacksAndMessages(TOKEN)
+        close()
+    }
+
+    private fun close() {
         web?.let { w -> try { w.stopLoading(); w.removeJavascriptInterface("HearthReader"); w.destroy() } catch (_: Exception) {} }
         web = null
     }
 
     companion object {
-        private val TOKEN = Any()
         /** The same signs of a bot check as the PC Theater's rules (hosts/hearth-theater/electron/rules.js). */
         const val CHALLENGE_JS = "(function(){var t=(document.title||'').toLowerCase();return /just a moment|attention required|checking your browser|ddos-guard|please wait while we verify/.test(t)||!!document.querySelector('#challenge-form,#cf-challenge-running,.cf-browser-verification,iframe[src*=\"challenges.cloudflare.com\"],iframe[src*=\"hcaptcha.com\"]')})()"
     }

@@ -71,6 +71,9 @@ class ViewerHolder(ctx: Context, private val app: TruckApp, private var startUrl
     /** Why the page couldn't be loaded (the viewer says so with Try again), or null. */
     val failed = MutableStateFlow<String?>(null)
     val canGoBack = MutableStateFlow(false)
+    /** The page is still opening (how far, 0 to 100) and nothing of it is drawn yet: the viewer says so instead of a
+     *  plain black screen; null once the page shows. */
+    val opening = MutableStateFlow<Int?>(0)
 
     init { root.setBackgroundColor(AColor.BLACK); build(startUrl) }
 
@@ -81,6 +84,8 @@ class ViewerHolder(ctx: Context, private val app: TruckApp, private var startUrl
         web = w
         val blockAds = { app.settings.value.value.theaterAdBlock }
         TheaterWeb.setup(w, root.context)
+        TheaterWeb.foreground(w)
+        opening.value = 0
         TheaterWeb.loadAds(root.context, "theater/adblock.txt")
         val everyFrame = if (blockAds()) TheaterWeb.cleanEveryFrame(w) else false
         // the page cleaner counts the layers it takes away (the shield's count)
@@ -88,6 +93,8 @@ class ViewerHolder(ctx: Context, private val app: TruckApp, private var startUrl
         w.webViewClient = object : TheaterWeb.Client(url, everyFrame, blockAds, reopen = { u -> ui.post { build(u ?: startUrl) } }, page = { ui.post { failed.value = null; canGoBack.value = web?.canGoBack() == true } }) {
             override fun failed(code: Int, words: String) { ui.post { failed.value = words.ifBlank { "error $code" } } }
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { canGoBack.value = view.canGoBack() }
+            override fun onPageCommitVisible(view: WebView, url: String?) { opening.value = null }
+            override fun onPageFinished(view: WebView, url: String?) { super.onPageFinished(view, url); opening.value = null }
         }
         w.webChromeClient = object : TheaterWeb.Chrome() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -96,14 +103,15 @@ class ViewerHolder(ctx: Context, private val app: TruckApp, private var startUrl
                 root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 TheaterNav.fullScreen.value = true
             }
+            override fun onProgressChanged(view: WebView, newProgress: Int) { opening.value?.let { opening.value = maxOf(it, newProgress) } }
             override fun onHideCustomView() { custom?.let { root.removeView(it) }; custom = null; customCb = null }
         }
         root.addView(w, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         w.loadUrl(url)
     }
 
-    fun load(url: String) { startUrl = url; failed.value = null; web?.loadUrl(url) }
-    fun retry() { failed.value = null; web?.reload() ?: build(startUrl) }
+    fun load(url: String) { startUrl = url; failed.value = null; opening.value = 0; web?.loadUrl(url) }
+    fun retry() { failed.value = null; opening.value = 0; web?.reload() ?: build(startUrl) }
 
     /** Back: leaves the page's own full screen, then goes back a page; false when there's nothing to go back to. */
     fun leaveFull(): Boolean { if (custom != null) { customCb?.onCustomViewHidden(); return true }; return false }
@@ -153,8 +161,11 @@ object ViewerKeep {
     /** Where you got to, kept when the viewer goes. */
     var onRelease: (() -> Unit)? = null
 
+    private var app: TruckApp? = null
+
     fun get(ctx: Context, app: TruckApp, o: TheaterNav.Open): ViewerHolder {
-        if (key != o) { release(); holder = ViewerHolder(ctx, app, o.item.url); key = o }
+        // no hidden catalog reading beside the page being watched (it shared the page's renderer and slowed it)
+        if (key != o) { release(); this.app = app; TheaterReads.hold(app, true); holder = ViewerHolder(ctx, app, o.item.url); key = o }
         return holder!!
     }
     fun shown() { showing++ }
@@ -165,6 +176,7 @@ object ViewerKeep {
         val h = holder
         if (h != null) ui.postDelayed({ h.destroy() }, 600)
         holder = null; key = null
+        app?.let { TheaterReads.hold(it, false) }; app = null
         TheaterNav.fullScreen.value = false
     }
 }
@@ -184,6 +196,7 @@ fun TheaterViewerPage(app: TruckApp, go: (Page) -> Unit) {
     val holder = remember(o) { ViewerKeep.get(ctx, app, o) }
     val failed by holder.failed.collectAsState()
     val canBack by holder.canGoBack.collectAsState()
+    val opening by holder.opening.collectAsState()
     var soundPaused by remember(o) { mutableStateOf(false) }
     // the GPS every second while the viewer is open (a parked truck's speed stays fresh)
     DisposableEffect(Unit) { app.gpsEverySecond(true); onDispose { app.gpsEverySecond(false) } }
@@ -206,6 +219,15 @@ fun TheaterViewerPage(app: TruckApp, go: (Page) -> Unit) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView({ (holder.root.parent as? android.view.ViewGroup)?.removeView(holder.root); holder.root }, Modifier.fillMaxSize())
+            // never a plain black screen while the page opens: which site, and how far it's got
+            val op = opening
+            if (op != null && failed == null && d.video) Column(Modifier.align(Alignment.Center).padding(60.dp).clip(RoundedCornerShape(36.dp)).background(l.fx?.glass ?: l.panel).padding(50.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("Opening ${site?.name ?: dev.hearthos.theater.CatalogRules.hostName(o.item.url)}…", color = l.text, fontSize = 32.sp)
+                Box(Modifier.size(420.dp, 10.dp).clip(RoundedCornerShape(5.dp)).background(l.line)) {
+                    Box(Modifier.fillMaxWidth(op.coerceIn(3, 100) / 100f).height(10.dp).background(l.accent))
+                }
+                Lab(if (op < 10) "Waiting for the site to answer" else "Loading the page ($op %)", 22.sp, l.soft)
+            }
             failed?.let { why ->
                 Column(Modifier.align(Alignment.Center).padding(60.dp).clip(RoundedCornerShape(36.dp)).background(l.fx?.glass ?: l.panel).padding(50.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Text("The page couldn't be loaded", color = l.text, fontSize = 36.sp)
@@ -251,6 +273,7 @@ fun DriveCover(d: DriveGate.State, soundPaused: Boolean, sound: () -> Unit, back
                 Text(DriveGate.line(d), color = l.text, fontSize = 26.sp, maxLines = 1)
             }
             Lab(when (d.why) {
+                DriveGate.Why.Checking -> "Checking the truck's speed (the CAN box, the OBD adapter, then the GPS). The picture comes back by itself when it says you're parked."
                 DriveGate.Why.NoSpeed -> "The truck's speed isn't being read (CAN box, OBD and GPS are quiet), so the picture stays hidden until it says you're parked."
                 DriveGate.Why.InGear -> "Put it in Park and the picture comes back by itself."
                 DriveGate.Why.Settling -> "Stopped: the picture comes back in a moment if you stay stopped."

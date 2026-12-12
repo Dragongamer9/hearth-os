@@ -79,6 +79,7 @@ fun DrivePill(d: DriveGate.State, onClick: (() -> Unit)? = null) {
             when (d.why) {
                 DriveGate.Why.Parked -> listOfNotNull("Parked", d.gear, d.mph?.let { "${Math.round(it)} mph" }).joinToString(" · ")
                 DriveGate.Why.Off -> "Video while driving: on" + (d.mph?.let { " · ${Math.round(it)} mph" } ?: "")
+                DriveGate.Why.Checking -> "Checking the speed"
                 DriveGate.Why.NoSpeed -> "Speed not read"
                 else -> listOfNotNull(d.why.words, d.mph?.let { "${Math.round(it)} mph" }, d.gear).joinToString(" · ")
             }, color = l.text, fontSize = 24.sp, maxLines = 1,

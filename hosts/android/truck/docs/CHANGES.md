@@ -2,6 +2,12 @@
 
 ## 1.18.2
 
+Theater's pages open quickly again (the owner, Dec 12, test 183: black, then super slow): a site that couldn't be listed
+was read again in a hidden page every time Theater's home came back, and that page ran beside the one being watched.
+Now no reading runs while a page is open, a site that failed waits an hour before Theater tries it by itself, the
+page being watched comes first, and while it opens the viewer says "Opening <site>…" with how far it's got. With no
+speed yet, Pause video while driving says it's checking the CAN box, OBD and GPS before it says the speed isn't read.
+
 Theater (test builds; the owner, Dec 12: "Also need to include a version of our Theater in it as well"): add your
 video sites and their shows and movies come up in rows (Continue with how far you got, Favorites, each site's own
 rows, shelves and Search across your sites); a title's page; the site plays in Theater's viewer with the same ad and

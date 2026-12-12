@@ -41,6 +41,20 @@ object TheaterWeb {
         web.setBackgroundColor(Color.BLACK)
     }
 
+    /**
+     * A hidden page (the catalog reader): its videos never play by themselves and its renderer gives way to the page
+     * being watched, so reading a site never slows Theater's viewer.
+     */
+    fun background(web: WebView) {
+        web.settings.mediaPlaybackRequiresUserGesture = true
+        if (android.os.Build.VERSION.SDK_INT >= 26) runCatching { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true) }
+    }
+
+    /** The page being watched: its renderer stays important while it's on the screen. */
+    fun foreground(web: WebView) {
+        if (android.os.Build.VERSION.SDK_INT >= 26) runCatching { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) }
+    }
+
     /** Reads the ad list off the window's thread (a few hundred milliseconds for the whole list). */
     fun loadAds(ctx: Context, asset: String) { thread(isDaemon = true) { AdBlock.load(ctx.applicationContext, asset) } }
 
