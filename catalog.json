@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 204,
+  "serial": 205,
   "apps": [
     {
       "id": "command-center",
@@ -273,14 +273,15 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.20",
+        "version": "1.18.21",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.20/hearth-settings-app-1.18.20.tar.gz",
-        "sha256": "65396dc5fdccdcc5e8c326e5a11061576a8ee86dd3327faf443e3bef35ce01a5",
-        "size": 12325317,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.21/hearth-settings-app-1.18.21.tar.gz",
+        "sha256": "37ec941c5e0a083cb7cb3b40891474b8b4108521f001773070cc45c419a9e749",
+        "size": 12331786,
         "notes": [
-          "Settings › Personalization › Glass: Blur, How clear the glass is, Tint with your accent, Solid glass on battery, and Use Firebox"
+          "Home server: a service that's on but failing to start says so, with Try again and Show log",
+          "Only reachable through Hearth Link (was Tailscale), and each service's .hearth address with Copy and Open"
         ]
       },
       "group": "apps"
