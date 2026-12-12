@@ -51,7 +51,8 @@ opens on Maps), a Stock stereo strip on the map's left (Cockpit, Cards, Orbit, R
 first's buttons; Night keeps it in its top line. Maps without Shizuku: the card says Maps needs Shizuku to sit inside
 Hearth Truck, with Open full screen, Beside and Start Shizuku, and the map fills itself in the moment Shizuku starts (no
 restart); the stock bars and the door pop-up wait for Shizuku however long it takes. Settings › Starting › "Start Shizuku
-by itself when the truck starts" (your tap allows it; then switch on Start on boot in Shizuku). Small map cards
+when the truck starts" (off until you turn it on; your tap allows it once): Wireless debugging comes on by itself when
+the truck starts, so starting Shizuku is one tap on Start (this stereo's Shizuku only starts itself on rooted phones). Small map cards
 (Cockpit) no longer put a button on the map's words. Links open Settings at their own row and light it for a moment (Set
 the tank size, Internet, Updates, Send logs, Warnings; a long press on a Quick settings switch). (Needs testing on the
 truck.)

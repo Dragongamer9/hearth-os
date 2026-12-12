@@ -23,6 +23,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Open when the truck starts (Settings › Screen). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Wireless debugging on when the truck starts, so Shizuku starts with one tap (only after his tap grants it). -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />

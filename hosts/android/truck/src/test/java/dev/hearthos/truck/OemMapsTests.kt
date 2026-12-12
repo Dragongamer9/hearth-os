@@ -89,20 +89,21 @@ class OemMapsTests {
 
     // ---- 3. Shizuku at power-on, only with his tap
 
-    @Test fun shizukuBootNeeds136AndHisTap() {
-        assertTrue(ShizukuBoot.canStartOnBoot("13.6.0.r1086.2650830c"))
-        assertTrue(ShizukuBoot.canStartOnBoot("14.0"))
-        assertFalse(ShizukuBoot.canStartOnBoot("13.5.4.r1049"))
-        assertFalse(ShizukuBoot.canStartOnBoot(null))
-        assertTrue(ShizukuBoot.plan(ShizukuBoot.Now(false, null, false), "Shizuku isn't installed") is ShizukuBoot.Plan.GetShizuku)
-        assertTrue(ShizukuBoot.plan(ShizukuBoot.Now(true, "13.5.4", false), "Ready") is ShizukuBoot.Plan.Update)
-        assertTrue(ShizukuBoot.plan(ShizukuBoot.Now(true, "13.6.0", false), "Ready") is ShizukuBoot.Plan.Allow)
-        val start = ShizukuBoot.plan(ShizukuBoot.Now(true, "13.6.0", false), "Shizuku isn't running")
+    @Test fun shizukuAtStartOnlyWithHisTap() {
+        val none = ShizukuBoot.Now(installed = false, mayWriteSecure = false, wirelessOn = false)
+        assertTrue(ShizukuBoot.plan(none, "Shizuku isn't installed", false) is ShizukuBoot.Plan.GetShizuku)
+        val notYet = ShizukuBoot.Now(true, false, false)
+        assertTrue(ShizukuBoot.plan(notYet, "Ready", false) is ShizukuBoot.Plan.Allow)
+        val start = ShizukuBoot.plan(notYet, "Shizuku isn't running", false)
         assertTrue(start is ShizukuBoot.Plan.StartFirst && !start.enabled && start.words.isNotBlank())
-        assertTrue(ShizukuBoot.plan(ShizukuBoot.Now(true, "13.6.0.r1086", true), "Shizuku isn't running") is ShizukuBoot.Plan.LastStep)
-        // the grant is only ever in ShizukuBoot.allow, and only Settings' button calls that
+        val allowed = ShizukuBoot.plan(ShizukuBoot.Now(true, true, false), "Shizuku isn't running", true)
+        assertTrue(allowed is ShizukuBoot.Plan.Allowed && allowed.button == null && allowed.words.startsWith("On:"))
+        assertTrue(ShizukuBoot.plan(ShizukuBoot.Now(true, true, true), "Ready", false).words.startsWith("Off:"))
+        // the grant is only ever in ShizukuBoot.allow, and only Settings' button calls that; the switch starts off
         val callers = sources().filter { it.readText().contains("ShizukuBoot.allow(") }.map { it.name }.toSet()
         assertEquals(setOf("Settings.kt"), callers)
+        assertFalse(dev.hearthos.truck.data.TruckSettings().wirelessDebugAtStart)
+        assertTrue(src("TruckApp.kt").contains("ShizukuBoot.atStart("))
     }
 
     // ---- 4. links open Settings at their row (the owner, Dec 12, 5:39 am)
