@@ -87,6 +87,58 @@ SetPage {
         }
     }
 
+    // Restore points (Dec 12, 2026): what the snapshots of your files really hold (RestorePoints.qml), the warning that
+    // deleting files won't free space while they hold it, and the way to delete them.
+    RestorePoints { id: rp; onChanged: said => page.msg = said }
+    property bool freeAsk: false
+    SetHeader { text: "Restore points" }
+    Text {
+        visible: !rp.loaded
+        text: "Looking at your restore points…"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+    }
+    Text {
+        visible: rp.loaded && rp.err !== ""
+        Layout.fillWidth: true
+        text: "Restore points can't be shown: the Hearth Storage helper on this PC is older than them. Get the newer one in Hearth Store › Hearth parts."
+        color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetRow {
+        visible: rp.loaded && rp.err !== ""
+        icon: "store"; chevron: true; title: "Get the newer Hearth Storage helper"; sub: "Hearth Store › Hearth parts. It asks for the admin password once."
+        onActivated: Quickshell.execDetached(["hearth-store-app", "--page", "parts"])
+    }
+    SetRow {
+        visible: !!rp.v && !rp.v.available
+        interactive: false; icon: "clock"; title: "Restore points"; sub: rp.v ? (rp.v.why || "") : ""
+    }
+    SetRow {
+        visible: rp.available
+        icon: "clock"; chevron: true; title: "Restore points: " + rp.totalText(); sub: rp.subText()
+        onActivated: SettingsNav.openPage("restore-points")
+    }
+    Text {
+        visible: rp.warn
+        Layout.fillWidth: true
+        text: rp.warnText(); color: Theme.danger; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+    SetRow {
+        visible: rp.warn && rp.count > 1
+        icon: "drive"; title: "Free space now"; sub: "Deletes every restore point but the newest (kept ones stay). You confirm first."
+        onActivated: page.freeAsk = !page.freeAsk
+    }
+    SetRow {
+        visible: page.freeAsk && rp.warn
+        icon: "trash"; danger: true
+        title: "Yes, delete " + rp.olderThanNewest().length + " restore point" + (rp.olderThanNewest().length === 1 ? "" : "s")
+        sub: "Every one but the newest; kept ones stay. " + rp.freedWords(rp.freeNowBytes()) + ". Their versions of your files go for good."
+        onActivated: { page.freeAsk = false; rp.delOlder(rp.v.newest); }
+    }
+    Text {
+        visible: rp.freeingText() !== ""
+        Layout.fillWidth: true
+        text: rp.freeingText(); color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
+    }
+
     SetHeader { text: "Games by size"; visible: !!page.st }
     Repeater {
         model: page.bySize

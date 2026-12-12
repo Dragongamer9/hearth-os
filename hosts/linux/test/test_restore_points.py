@@ -307,3 +307,65 @@ class Settings(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def src(rel):
+    return open(os.path.join(ROOT, rel)).read()
+
+
+class Wiring(unittest.TestCase):
+    """Every place that shows space shows what restore points hold, and the warning (the owner's report, Dec 12)."""
+    WARN = "Deleting files won't free space while restore points still hold them"
+
+    def test_rust_settings(self):
+        sysrs = src('hosts/hearth-ui/apps/settings/src/cats/system.rs')
+        more = src('hosts/hearth-ui/apps/settings/src/cats/system_more.rs')
+        self.assertIn('"rp" => lx("hearth-storage-helper", &["restore-points", "list"])', sysrs)
+        self.assertIn('"storage" => &["disk", "df", "oldf", "rp"]', sysrs)
+        self.assertIn('"restore-points"', sysrs.split('pub const PAGES')[1].split('];')[0])
+        self.assertIn('"restore-points" => restore_points(a)', more)
+        self.assertEqual(more.count('for r in rp_section(a)'), 2)        # both of Storage's ways of drawing
+        for w in (self.WARN, 'Free space for restore points automatically', '"delete-older"', '"keep"', '"measure-start"', 'Freeing…'):
+            self.assertIn(w, more)
+        self.assertIn('id: "restore-points"', src('hosts/hearth-ui/apps/settings/src/pages_list.rs'))
+
+    def test_mantel_settings(self):
+        self.assertIn('id: "restore-points", file: "SetRestorePoints.qml", cat: "system", parent: "storage"', src('hosts/linux/desktop/shell/settings-pages.js'))
+        rp = src('hosts/linux/desktop/shell/RestorePoints.qml')
+        self.assertIn('["restore-points", "list"]', rp)
+        self.assertIn(self.WARN, rp)
+        self.assertIn('RestorePoints {', src('hosts/linux/desktop/shell/SetStorage.qml'))
+        page = src('hosts/linux/desktop/shell/SetRestorePoints.qml')
+        for w in ('Free space for restore points automatically', 'rp.delWithOlder', 'rp.keep(', 'rp.set("minFreePct"', 'rp.set("capPct"'):
+            self.assertIn(w, page)
+
+    def test_files_find_kept_points_and_warn(self):
+        for rel in ('hosts/hearth-ui/apps/files/src/app.rs', 'hosts/linux/desktop/shell/FileManager.qml'):
+            s = src(rel)
+            self.assertIn('.hearth-snapshots-kept/*/', s, rel)
+            self.assertIn('restore-points', s, rel)
+        self.assertIn('rp_warning()', src('hosts/hearth-ui/apps/files/src/menus.rs'))
+        self.assertIn('"ver-settings"', src('hosts/hearth-ui/apps/files/src/menus.rs'))
+        self.assertIn(self.WARN, src('hosts/hearth-ui/apps/files/src/app.rs'))
+        self.assertIn('rpWarn()', src('hosts/linux/desktop/shell/FileManager.qml'))
+
+    def test_task_manager_shows_the_real_size(self):
+        tm = src('hosts/hearth-ui/apps/task-manager/src/devset.rs')
+        self.assertIn('"restore-points".into(), "list".into()', tm)
+        self.assertIn(self.WARN, tm)
+
+    def test_the_desktop_starts_the_rule_and_tells(self):
+        s = src('hosts/linux/desktop/shell/SpaceWatch.qml')
+        self.assertIn('rpw.autoStart()', s)
+        self.assertIn('"Removed " + n + " old restore point"', s)
+        self.assertIn("can't be brought back", s)
+        self.assertIn('openRestorePoints', src('hosts/linux/desktop/shell/shell.qml'))
+
+    def test_the_timer_hook_never_stops_a_snapshot(self):
+        s = src('os/system_files/usr/libexec/nimbus/hearth-storage-helper')
+        self.assertIn("ExecStartPre=-/usr/bin/python3 %s restore-points auto-start", s)
+        self.assertIn("'Nice=19', '-p', 'IOSchedulingClass=idle'", s)
+        self.assertEqual(h.retention_text('hourly'), 'Keeps 24 hourly + 14 daily')
+        self.assertEqual((h.HOURLY, h.DAILY), (24, 14))
+        hw = src('os/system_files/usr/libexec/nimbus/hearth-hwset')
+        self.assertIn('def snapshots_to_keep(names, hourly=24, daily=14)', hw)    # the retention the pages say

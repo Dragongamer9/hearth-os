@@ -132,6 +132,14 @@ put('live', '')
 put('oldf', {'folders': [{'name': '.old-hearth-2026-11-24', 'date': '2026-11-24', 'from': 'Hearth OS, Fedora edition', 'items': 31, 'back': 27,
                           'ask': True, 'kept': False, 'brought': 0}]})
 put('hsearch', {'prefs': {'indexing': True}, 'plugins': []})
+# Storage › Restore points (hearth-storage-helper restore-points list): a few points holding a little, no warning
+G = 1000 ** 3
+rpn = ['2026-12-12_%02d00' % h for h in range(9, 14)]
+put('rp', {'ok': True, 'available': True, 'count': len(rpn), 'oldest': rpn[0], 'newest': rpn[-1], 'kept': 0, 'total': int(2.4 * G),
+           'points': [{'name': n, 'kept': False, 'kind': 'hourly', 'alone': int(0.3 * G), 'upto': int((i + 1) * 0.48 * G)} for i, n in enumerate(rpn)],
+           'sizeState': 'ready', 'drive': {'size': 476 * G, 'free': 210 * G, 'freePct': 44.1, 'low': False},
+           'settings': {'autoFree': True, 'minFreePct': 10, 'capOn': False, 'capPct': 20}, 'timer': 'hourly',
+           'retention': 'Keeps 24 hourly + 14 daily', 'warn': False, 'held': int(2.4 * G), 'freeing': None, 'lastAuto': None, 'autoDue': False})
 PY
 mkdir -p "$HOME/.config/nimbus"
 cp "$SYSFIX/bar-json" "$HOME/.config/nimbus/bar.json"

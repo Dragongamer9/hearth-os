@@ -45,7 +45,7 @@ use std::collections::HashMap;
 
 pub const PAGES: &[&str] = &[
     "install", "display", "sound", "sound-speakers", "sound-apps", "push-to-talk", "notifications", "sounds", "power", "power-profiles", "power-awake",
-    "battery", "memory", "storage", "drives", "your-desktop", "startup", "boot", "remote-desktop", "datetime", "region", "languages", "spellcheck",
+    "battery", "memory", "storage", "restore-points", "drives", "your-desktop", "startup", "boot", "remote-desktop", "datetime", "region", "languages", "spellcheck",
     "language-packs", "input-methods", "clipboard", "search", "about", "info-cpu", "info-gpu", "info-memory", "info-graphics", "info-pci", "info-usb",
     "info-sensors", "info-modules", "info-interrupts", "info-energy",
 ];
@@ -414,6 +414,8 @@ fn reader(key: &'static str) -> Vec<String> {
         "disk" => sv(&["nimbus", "--settings-call", "diskspace.status", "{}"]),
         "df" => data::sh(data::STORAGE),
         "oldf" => py("hearth-old-files", &["status"]),
+        // Restore points (Dec 12, 2026): the Hearth Store's Hearth Storage helper, read as you
+        "rp" => lx("hearth-storage-helper", &["restore-points", "list"]),
         "prefs" => py("hearth-files", &["prefs"]),
         "thispc" => py("hearth-files", &["this-pc"]),
         // Your desktop, Startup, Boot splash, Remote desktop
@@ -474,7 +476,8 @@ fn reads_of(page: &str) -> &'static [&'static str] {
         "power-awake" => &["pset"],
         "battery" | "info-energy" => &["pset", "upower"],
         "memory" => &["memory"],
-        "storage" => &["disk", "df", "oldf"],
+        "storage" => &["disk", "df", "oldf", "rp"],
+        "restore-points" => &["rp"],
         "drives" => &["prefs", "thispc"],
         "your-desktop" => &["deskchoice"],
         "startup" => &["server", "k-session"],
@@ -660,6 +663,12 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         }
     }
     st.start = data::start_mode();
+    if page == "storage" || page == "restore-points" {
+        st.flag.remove("rpasked");
+        if page == "storage" {
+            st.text.remove("rpdel");
+        }
+    }
     sh.desktop = crate::shared::read_desktop();
     for f in files_of(page) {
         st.files.insert(f, hearth_ui::run::read_json(&nimbus_file(f)));
@@ -690,6 +699,7 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
 fn after_read(st: &mut State, key: &'static str) -> Task<Msg> {
     match key {
         "pset" if st.page == "battery" || st.page == "info-energy" => power::history(st),
+        "rp" => more::rp_after(st),
         "boot" => {
             if let Some(want) = st.text.remove("bootwant") {
                 st.boot_pv = va(st.j("boot"), "splash.presets").iter().find(|x| vs(x, "id") == want).cloned();
@@ -934,6 +944,7 @@ fn live_reads(page: &str) -> &'static [&'static str] {
         "info-interrupts" => &["info-interrupts"],
         "remote-desktop" => &["vnc"],
         "memory" => &["memory"],
+        "storage" | "restore-points" => &["rp"],
         _ => &[],
     }
 }
@@ -944,6 +955,8 @@ fn live_every(st: &State) -> u64 {
         "info-sensors" | "info-interrupts" => 3,
         "remote-desktop" if vb(st.j("vnc"), "on") => 5,
         "memory" if st.busy.is_empty() => 5,
+        // Restore points: their sizes being worked out, or space being freed, shown as it goes
+        "storage" | "restore-points" if more::rp_busy(st) => 4,
         _ => 0,
     }
 }
@@ -957,7 +970,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "sound" | "sound-speakers" | "sound-apps" | "push-to-talk" | "sounds" => sound::view(a, page),
         "info-energy" => column![about::tabs(&a.sh.p, page), power::view(a, page)].spacing(10.0).into(),
         "power" | "power-profiles" | "power-awake" | "battery" => power::view(a, page),
-        "notifications" | "memory" | "storage" | "drives" | "your-desktop" | "boot" | "remote-desktop" => more::view(a, page),
+        "notifications" | "memory" | "storage" | "restore-points" | "drives" | "your-desktop" | "boot" | "remote-desktop" => more::view(a, page),
         "startup" => startup(a),
         "datetime" | "region" | "languages" | "spellcheck" | "language-packs" | "input-methods" | "clipboard" | "search" => lang::view(a, page),
         _ => about::view(a, page),
