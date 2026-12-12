@@ -13,10 +13,15 @@
                                   `mantel rust` is refused). session.conf's HEARTH_MANTEL, only that line.
   hearth-your-desktop wm labwc    (1.18: Desktop Mode is Mantel on labwc; kwin and firehold are refused)
   hearth-your-desktop firebox on | off
-                                  "Use Firebox (Liquid Glass behind windows)": Desktop Mode on Firebox, Hearth's
-                                  compositor based on labwc (hosts/firebox), from its next start, with stock labwc as
-                                  the safe start's fallback. session.conf's HEARTH_FIREBOX, only that line; off by
-                                  default. Turning it on starts its failure count over.
+                                  "Use Firebox": Mantel on Firebox, Hearth's compositor based on labwc (hosts/firebox),
+                                  from the next start of Desktop Mode; stock labwc is only the safe start's fallback.
+                                  On by default (Dec 12, 2026): no HEARTH_FIREBOX line means Firebox, and only "off"
+                                  turns it off. session.conf's HEARTH_FIREBOX, only that line, only when you change it.
+                                  Turning it on starts its failure count over.
+  hearth-your-desktop firebox retry
+                                  "Try Firebox again": the safe start's count and this sign-in's "didn't start" are
+                                  forgotten, so the next start of Desktop Mode tries Firebox. Your setting isn't
+                                  written (red flag 9).
   hearth-your-desktop unlock | relock
                                   Mantel's window manager from the next start of Desktop Mode (session.conf's
                                   HEARTH_DESKTOP_WM, only that line, through hearth_settings_io). Picking KWin also
@@ -28,7 +33,7 @@
 The notices come from nimbus-session (desk_notice): ~/.local/state/hearth/desktop-notice, a line
 "<what> <why> <when>" each (one per what). Shown once, oldest first: a line then moves to desktop-notice.shown (Settings
 still shows the last ones), and for
-1.13's retired KDE Plasma / GNOME choice desktop-retired-told keeps it from coming back. Only `wm`, `mantel` and `firebox` change a setting,
+1.13's retired KDE Plasma / GNOME choice desktop-retired-told keeps it from coming back. Only `wm`, `mantel` and `firebox on|off` change a setting,
 when the person picks one.
 """
 import json
@@ -133,12 +138,26 @@ def texts(what, why):
             detail = ''
         detail = ' Details: ' + detail if detail else ''
         return {
-            'missing': ('Firebox isn\'t on this PC yet', 'You turned on "Use Firebox", but it isn\'t installed here, '
-                        'so Mantel opened on labwc as usual. It comes with the Session update in the Hearth Store; your choice stays saved.'),
-            'failed': ('Firebox couldn\'t start', 'So Mantel opened on labwc as usual for this sign-in, without the blur '
-                       'behind windows. Next time Hearth tries Firebox again.' + detail),
-            'twice': ('Firebox couldn\'t start twice in a row', 'So Mantel opens on labwc as usual until you turn '
-                      '"Use Firebox" on again in Settings › Personalization › Glass.' + detail),
+            'missing': ('Firebox isn\'t on this PC yet', 'Firebox is the compositor Mantel runs on, but it isn\'t '
+                        'installed here, so Mantel opened on stock labwc, the safe fallback. It comes with the Session '
+                        'update in the Hearth Store. Your settings weren\'t changed.'),
+            'gpu': ('Mantel is on labwc on this PC', 'This PC\'s graphics can\'t run Firebox\'s effects, so Mantel '
+                    'opened on stock labwc, the safe fallback, without the blur behind windows. Everything else works '
+                    'the same. Your settings weren\'t changed.' + detail),
+            'software': ('Mantel is on labwc on this PC', 'No graphics driver is running for this PC\'s graphics card, '
+                         'so Firebox\'s blur would be slow. Mantel opened on stock labwc, the safe fallback. Your '
+                         'settings weren\'t changed.' + detail),
+            'failed': ('Firebox couldn\'t start', 'So Mantel opened on stock labwc, the safe fallback, for this '
+                       'sign-in, without the blur behind windows. Next time Hearth tries Firebox again. Your settings '
+                       'weren\'t changed.' + detail),
+            'twice': ('Firebox couldn\'t start twice in a row', 'So Mantel opens on stock labwc, the safe fallback, '
+                      'until you try Firebox again. Your settings weren\'t changed.' + detail),
+            'crashed': ('Firebox stopped twice', 'Firebox stopped twice within a few minutes, so Mantel is on stock '
+                        'labwc, the safe fallback, for the rest of this sign-in. Next time Hearth tries Firebox again. '
+                        'Your settings weren\'t changed.' + detail),
+            'restarted': ('Firebox stopped and started again', 'Firebox, the compositor Mantel runs on, stopped '
+                          'unexpectedly, so the desktop started again and windows that were open closed. If it stops '
+                          'again within a few minutes, Mantel uses stock labwc for the rest of this sign-in.'),
         }.get(why, ('', ''))
     if what == 'kwin':
         return {
@@ -313,23 +332,62 @@ def firebox_here():
         return False
 
 
+def firebox_pref():
+    """on (turned on), off (turned off) or default (never set: Firebox, since Dec 12, 2026). Nothing is written."""
+    v = conf_value('HEARTH_FIREBOX')
+    return v if v in ('on', 'off') else 'default'
+
+
 def firebox_on():
-    return conf_value('HEARTH_FIREBOX') == 'on'
+    return firebox_pref() != 'off'
+
+
+# Why this sign-in's Desktop Mode is on stock labwc (nimbus-session's firebox_fallback: "<kind> <why>"), and whether it
+# picked the light blur (firebox-light: "1 battery", "1 intel" or "0"). Both are this sign-in's, never a saved guess.
+FIREBOX_FALLBACK_KINDS = ('off', 'safe', 'missing', 'gpu', 'software', 'failed', 'twice', 'crashed')
+
+
+def firebox_fallback():
+    try:
+        with open(os.path.join(RUN, 'firebox-fallback'), encoding='utf-8') as f:
+            kind, _, why = f.read().strip().partition(' ')
+    except OSError:
+        return None
+    return {'kind': kind, 'why': why} if kind in FIREBOX_FALLBACK_KINDS else None
+
+
+def firebox_light():
+    try:
+        with open(os.path.join(RUN, 'firebox-light'), encoding='utf-8') as f:
+            p = f.read().split()
+    except OSError:
+        return None
+    return {'light': bool(p) and p[0] == '1', 'why': p[1] if len(p) > 1 else ''}
 
 
 def cmd_firebox(v):
-    """Settings › Personalization › Glass › "Use Firebox": session.conf's HEARTH_FIREBOX, only that line (atomic, .bak,
-    merged: hearth_settings_io). Turning it on starts the safe start's count over."""
-    if v not in ('on', 'off'):
-        raise Fail('on or off')
-    sio.update_text(SESSION_CONF, lambda t: sio.conf_set_text(t, 'HEARTH_FIREBOX', v))
-    if v == 'on':
+    """Settings › Hearth › Firebox and Personalization › Glass › "Use Firebox": session.conf's HEARTH_FIREBOX, only that
+    line (atomic, .bak, merged: hearth_settings_io), only when you change it. Turning it on starts the safe start's
+    count over. `retry` (Try Firebox again) writes no setting at all."""
+    if v not in ('on', 'off', 'retry'):
+        raise Fail('on, off or retry')
+    if v != 'retry':
+        sio.update_text(SESSION_CONF, lambda t: sio.conf_set_text(t, 'HEARTH_FIREBOX', v))
+    if v in ('on', 'retry'):
         forget_fails('firebox')
+        for f in ('firebox-failed', 'firebox-crashes'):
+            try:
+                os.remove(os.path.join(RUN, f))
+            except OSError:
+                pass
         try:
-            os.remove(os.path.join(RUN, 'firebox-failed'))
+            os.remove(os.path.join(DESK_STATE, 'firebox-told'))
         except OSError:
             pass
-    sio.log_event('desktop: Firebox %s from the next start of Desktop Mode' % ('on' if v == 'on' else 'off'))
+    if v == 'retry':
+        sio.log_event('desktop: Try Firebox again: the next start of Desktop Mode tries Firebox')
+    else:
+        sio.log_event('desktop: Firebox %s from the next start of Desktop Mode' % ('on' if v == 'on' else 'off'))
     return status()
 
 
@@ -418,8 +476,9 @@ def status():
             'mantel': mantel_picked(), 'mantelRustHere': rust_here(), 'mantels': MANTELS,
             'kwinHere': bool(shutil.which('kwin_wayland')),
             'labwcHere': bool(shutil.which('labwc')),
-            'firebox': firebox_on(), 'fireboxHere': firebox_here(), 'fireboxFails': kwin_fails('firebox'),
-            'fireboxPaused': firebox_on() and kwin_fails('firebox') >= 2,
+            'firebox': firebox_on(), 'fireboxPref': firebox_pref(), 'fireboxHere': firebox_here(),
+            'fireboxFails': kwin_fails('firebox'), 'fireboxPaused': firebox_on() and kwin_fails('firebox') >= 2,
+            'fireboxFallback': firebox_fallback(), 'fireboxLight': firebox_light(),
             'safeGraphics': os.path.exists(E('HEARTH_SAFE_FLAG') or '/run/hearth/safe-graphics')}
 
 

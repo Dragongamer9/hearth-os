@@ -29,10 +29,11 @@ pub const CATEGORIES: &[(&str, &str, &str)] = &[
     ("helper", "Hearth Helper", "hearth-helper"),
     ("help", "Help & logs", "help"),
     ("trivet", "Trivet", "trivet"),
+    ("firebox", "Firebox", "firebox"),
 ];
 
 /// The sections under the side list's "Hearth" divider (red flag 24): every Hearth feature in its own section.
-pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet"];
+pub const HEARTH_CATS: &[&str] = &["gamemode", "remote", "link", "hnet", "ai", "hs", "rooms", "memory", "store", "g15", "cooler", "helper", "help", "trivet", "firebox"];
 
 #[rustfmt::skip]
 pub const PAGES: &[Page] = &[
@@ -110,6 +111,7 @@ pub const PAGES: &[Page] = &[
     Page { id: "g15", cat: "g15", label: "Logitech G15", desc: "G-keys and macros, the keyboard's screen, its lights", words: "logitech g15 g-keys gkeys macro macros mr record lcd keyboard screen backlight gaming keyboard", parent: "", hidden: false, landing: true, live: false },
     Page { id: "cooler-screen", cat: "cooler", label: "Cooler screen", desc: "Your cooler's own screen: what it shows, brightness, warnings", words: "cooler aio lcd screen nautilus kraken pump fan coolant temperature liquid cpu cooler screen", parent: "", hidden: false, landing: true, live: false },
     Page { id: "hearth-helper", cat: "helper", label: "Hearth Helper", desc: "Ask why something isn't working: your AI, what it may do, what it changed", words: "hearth helper ai fix it claude chatgpt ithil assistant not working game won't start admin password ask first undo changes connector", parent: "", hidden: false, landing: true, live: false },
+    Page { id: "firebox", cat: "firebox", label: "Firebox", desc: "The compositor Mantel runs on: what it's on right now and why, Use Firebox, blur quality", words: "firebox compositor window manager labwc stock labwc fallback safe start scenefx blur behind windows liquid glass light blur quality try again crashed graphics gpu wayland", parent: "", hidden: false, landing: true, live: false },
     Page { id: "trivet", cat: "trivet", label: "Trivet", desc: "Claude, ChatGPT and Grok working together: spots, hand-offs, house rules, page readers", words: "trivet claude chatgpt grok ai team three chats hand off handoff house rules claude.md page reader sign in spots layout side by side stacked jobs", parent: "", hidden: false, landing: true, live: false },
     Page { id: "usb-devices", cat: "bt", label: "USB devices & drives", desc: "What happens when a drive is plugged in, new USB devices, USBGuard", words: "usb removable drive memory card sd plug in automount autoplay usbguard new device allow block", parent: "", hidden: false, landing: false, live: false },
     Page { id: "thunderbolt", cat: "bt", label: "Thunderbolt", desc: "Docks, drives and screens on Thunderbolt or USB4: allow them, or forget them", words: "thunderbolt usb4 dock egpu bolt boltctl authorize allow device security", parent: "", hidden: false, landing: false, live: false },

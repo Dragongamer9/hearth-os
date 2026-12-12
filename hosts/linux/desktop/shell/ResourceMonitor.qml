@@ -46,6 +46,9 @@ Scope {
     LazyLoader {
         active: rm.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             title: "Resource Monitor"
             implicitWidth: 1280
             implicitHeight: 800

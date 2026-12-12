@@ -13,11 +13,14 @@
 #define _POSIX_C_SOURCE 200809L
 #include "background-effect.h"
 #include <assert.h>
+#include <drm_fourcc.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <pixman.h>
 #include <wayland-server-core.h>
+#include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/util/addon.h>
 #include <wlr/util/log.h>
@@ -46,6 +49,10 @@ struct effect_surface {
 	struct wl_listener buffer_destroy;
 	struct wl_listener blur_destroy;
 	struct wl_list link;             /* effects.surfaces */
+
+	bool automatic;                  /* Hearth's own app window, blurred without asking (background_effect_auto) */
+	int auto_w, auto_h, auto_r;      /* the rounded shape it was given last */
+	bool auto_alpha;                 /* its picture was see-through when last told (see_through) */
 };
 
 static struct {
@@ -53,16 +60,63 @@ static struct {
 	struct wl_list managers;          /* manager resources, for capability changes */
 	struct wl_list surfaces;          /* effect_surface.link */
 	int strength;                     /* 0-100; 0 = off */
+	bool light;                       /* the light blur (one pass) */
+	char apps[64];                    /* app ids starting with this get the automatic glass ("" = none) */
+	int window_radius;                /* their windows' corner */
 } effects;
 
 static void update(struct effect_surface *es);
 
 /* ---------------------------------------------------------------- strength */
 
+static char quality[16] = "auto";
+
+static char apps[64] = "hearth-";
+static int window_radius = 0;   /* Hearth's app windows are square (their own title bar, no rounded window) */
+
+/*
+ * Hearth's own frames (the owner, Dec 12, 2026: "need to remove the ugly border"): windows with this app id bring
+ * their own top row with Minimize, Maximize and Close (Mantel's WindowChrome.qml), so Firebox draws no title bar or
+ * border for them. Only when Mantel says so (firebox.conf "own_frames = org.quickshell", FireboxLink.qml): an older
+ * Mantel without its own buttons keeps Firebox's title bar. "" = every window gets Firebox's title bar.
+ */
+static char own_frames[64] = "";
+
+static void
+read_line(const char *line, int *strength)
+{
+	int v;
+	char q[64];
+	if (sscanf(line, " blur = %d", &v) == 1) {
+		*strength = v;
+	} else if (sscanf(line, " quality = %15[a-z]", q) == 1) {
+		snprintf(quality, sizeof(quality), "%s", q);
+	} else if (sscanf(line, " window_radius = %d", &v) == 1) {
+		window_radius = v < 0 ? 0 : v > 64 ? 64 : v;
+	} else if (sscanf(line, " own_frames = %63[a-zA-Z0-9._-]", q) == 1) {
+		snprintf(own_frames, sizeof(own_frames), "%s", q);
+	} else if (sscanf(line, " apps = %63[a-z0-9._-]", q) == 1) {
+		snprintf(apps, sizeof(apps), "%s", q);
+	} else {
+		/* "apps=" with nothing after it: no automatic glass for any app */
+		const char *p = line + strspn(line, " \t");
+		if (!strncmp(p, "apps", 4)) {
+			p += 4 + strspn(p + 4, " \t");
+			if (*p == '=' && p[1 + strspn(p + 1, " \t\r\n")] == '\0') {
+				apps[0] = '\0';
+			}
+		}
+	}
+}
+
 static int
 read_strength(void)
 {
 	int strength = 25;   /* the same as Mantel's Glass › Blur default */
+	snprintf(quality, sizeof(quality), "auto");
+	snprintf(apps, sizeof(apps), "hearth-");
+	own_frames[0] = '\0';
+	window_radius = 0;
 	/*
 	 * Hearth's (Mantel writes it from Settings > Personalization > Glass > Blur: ~/.config/hearth/firebox.conf), else
 	 * the first firebox.conf in labwc's config folders
@@ -82,10 +136,7 @@ read_strength(void)
 	if (hf) {
 		char line[256];
 		while (fgets(line, sizeof(line), hf)) {
-			int v;
-			if (sscanf(line, " blur = %d", &v) == 1) {
-				strength = v;
-			}
+			read_line(line, &strength);
 		}
 		fclose(hf);
 		done = true;
@@ -97,10 +148,7 @@ read_strength(void)
 		}
 		char line[256];
 		while (fgets(line, sizeof(line), f)) {
-			int v;
-			if (sscanf(line, " blur = %d", &v) == 1) {
-				strength = v;
-			}
+			read_line(line, &strength);
 		}
 		fclose(f);
 		done = true;
@@ -116,6 +164,16 @@ read_strength(void)
 	if (strength > 100) {
 		strength = 100;
 	}
+	const char *qenv = getenv("FIREBOX_QUALITY");
+	if (qenv && *qenv) {
+		snprintf(quality, sizeof(quality), "%s", qenv);
+	}
+	const char *weak = getenv("FIREBOX_LIGHT_AUTO");
+	effects.light = !strcmp(quality, "light")
+		|| (strcmp(quality, "full") && weak && !strcmp(weak, "1"));
+	const char *aenv = getenv("FIREBOX_APPS");
+	snprintf(effects.apps, sizeof(effects.apps), "%s", aenv ? aenv : apps);
+	effects.window_radius = window_radius;
 	return strength;
 }
 
@@ -126,9 +184,23 @@ apply_strength(void)
 		/* a light frost at the low end, Liquid Glass's soft blur in the middle, frosted at 100 */
 		int passes = 1 + effects.strength / 40;          /* 1-3 */
 		int radius = 2 + effects.strength * 6 / 100;     /* 2-8 */
+		if (effects.light) {
+			/* weaker graphics: one pass, a smaller radius (dual Kawase's cost grows with each pass) */
+			passes = 1;
+			radius = 2 + effects.strength * 3 / 100;     /* 2-5 */
+		}
 		wlr_scene_set_blur_num_passes(server.scene, passes);
 		wlr_scene_set_blur_radius(server.scene, radius);
-		wlr_log(WLR_INFO, "firebox: blur %d (passes %d, radius %d)", effects.strength, passes, radius);
+		/*
+		 * No noise, brightness, contrast or saturation pass: Mantel's glass draws its own veil and tint on top, and
+		 * that pass is one more full-size draw of everything blurred, every frame (red flag 19)
+		 */
+		wlr_scene_set_blur_noise(server.scene, 0.0f);
+		wlr_scene_set_blur_brightness(server.scene, 1.0f);
+		wlr_scene_set_blur_contrast(server.scene, 1.0f);
+		wlr_scene_set_blur_saturation(server.scene, 1.0f);
+		wlr_log(WLR_INFO, "firebox: blur %d (%s: passes %d, radius %d)", effects.strength,
+			effects.light ? "light" : "full", passes, radius);
 	} else {
 		wlr_log(WLR_INFO, "firebox: blur off");
 	}
@@ -336,10 +408,17 @@ update(struct effect_surface *es)
 
 /* ---------------------------------------------------------------- the surface object */
 
+static void auto_refresh(struct effect_surface *es);
+
 static void
 handle_commit(struct wl_listener *listener, void *data)
 {
 	struct effect_surface *es = wl_container_of(listener, es, commit);
+	if (es->automatic) {
+		auto_refresh(es);
+		update(es);
+		return;
+	}
 	if (es->pending_set) {
 		if (!pixman_region32_equal(&es->current, &es->pending)) {
 			pixman_region32_copy(&es->current, &es->pending);
@@ -375,6 +454,13 @@ addon_destroy(struct wlr_addon *addon)
 {
 	struct effect_surface *es = wl_container_of(addon, es, addon);
 	surface_gone(es);   /* the surface was destroyed: the object stays, inert */
+	if (es->automatic) {
+		/* nobody else holds it: Firebox made it itself */
+		pixman_region32_fini(&es->pending);
+		pixman_region32_fini(&es->current);
+		wl_list_remove(&es->link);
+		free(es);
+	}
 }
 
 static const struct wlr_addon_interface addon_impl = {
@@ -423,6 +509,145 @@ surface_resource_destroy(struct wl_resource *resource)
 	free(es);
 }
 
+/* ---------------------------------------------------------------- Hearth's app windows, without asking */
+
+static bool
+format_has_alpha(uint32_t f)
+{
+	switch (f) {
+	case DRM_FORMAT_ARGB8888: case DRM_FORMAT_ABGR8888: case DRM_FORMAT_RGBA8888: case DRM_FORMAT_BGRA8888:
+	case DRM_FORMAT_ARGB2101010: case DRM_FORMAT_ABGR2101010: case DRM_FORMAT_RGBA1010102: case DRM_FORMAT_BGRA1010102:
+	case DRM_FORMAT_ABGR16161616F: case DRM_FORMAT_ARGB16161616F: case DRM_FORMAT_ABGR16161616: case DRM_FORMAT_ARGB4444:
+	case DRM_FORMAT_ABGR4444: case DRM_FORMAT_RGBA4444: case DRM_FORMAT_BGRA4444: case DRM_FORMAT_ARGB1555:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/*
+ * Its picture is see-through: a buffer with alpha, and no part of it said to be opaque. 1 yes, 0 no, -1 can't tell
+ * now: wlroots lets go of a committed buffer once it's on the graphics card (surface->current.buffer is NULL again
+ * on later commits), so the last answer is kept until a new buffer says otherwise.
+ */
+static int
+see_through(struct wlr_surface *surface)
+{
+	/*
+	 * An app that says part of it is opaque (a GTK window with its shadow around an opaque body) isn't a see-through
+	 * window: blurring its whole surface would blur its shadow too. Hearth's see-through windows say nothing is.
+	 */
+	if (pixman_region32_not_empty(&surface->opaque_region)) {
+		return 0;
+	}
+	struct wlr_buffer *buffer = surface->current.buffer;
+	if (!buffer || surface->current.width <= 0 || surface->current.height <= 0) {
+		return -1;
+	}
+	uint32_t format = 0;
+	struct wlr_dmabuf_attributes dmabuf;
+	struct wlr_shm_attributes shm;
+	if (wlr_buffer_get_dmabuf(buffer, &dmabuf)) {
+		format = dmabuf.format;
+	} else if (wlr_buffer_get_shm(buffer, &shm)) {
+		format = shm.format;
+	} else {
+		return -1;
+	}
+	return format_has_alpha(format) ? 1 : 0;
+}
+
+/* A w x h rounded rectangle of corner r: build_shapes reads r back as the rows at the top narrower than the box. */
+static void
+rounded_region(pixman_region32_t *region, int w, int h, int r)
+{
+	pixman_region32_clear(region);
+	if (r * 2 > w) {
+		r = w / 2;
+	}
+	if (r * 2 > h) {
+		r = h / 2;
+	}
+	for (int y = 0; y < r; y++) {
+		double dy = r - y - 0.5;
+		int inset = (int)ceil(r - sqrt((double)r * r - dy * dy));
+		if (inset < 1) {
+			inset = 1;
+		}
+		pixman_region32_union_rect(region, region, inset, y, w - 2 * inset, 1);
+		pixman_region32_union_rect(region, region, inset, h - 1 - y, w - 2 * inset, 1);
+	}
+	pixman_region32_union_rect(region, region, 0, r, w, h - 2 * r);
+}
+
+static void
+auto_refresh(struct effect_surface *es)
+{
+	if (!es->surface) {
+		return;
+	}
+	int st = see_through(es->surface);
+	if (st >= 0) {
+		es->auto_alpha = st == 1;
+	}
+	if (!es->auto_alpha || effects.strength <= 0) {
+		if (pixman_region32_not_empty(&es->current)) {
+			pixman_region32_clear(&es->current);
+			es->shapes_dirty = true;
+			es->auto_w = es->auto_h = 0;
+		}
+		return;
+	}
+	int w = es->surface->current.width, h = es->surface->current.height;
+	if (w != es->auto_w || h != es->auto_h || effects.window_radius != es->auto_r) {
+		rounded_region(&es->current, w, h, effects.window_radius);
+		es->auto_w = w;
+		es->auto_h = h;
+		es->auto_r = effects.window_radius;
+		es->shapes_dirty = true;
+	}
+}
+
+bool
+background_effect_own_frame(const char *app_id)
+{
+	return own_frames[0] && app_id && !strcmp(app_id, own_frames);
+}
+
+void
+background_effect_auto(struct wlr_surface *surface, const char *app_id)
+{
+	if (!effects.global || !surface || !effects.apps[0] || !app_id
+			|| strncmp(app_id, effects.apps, strlen(effects.apps))) {
+		return;
+	}
+	if (wlr_addon_find(&surface->addons, NULL, &addon_impl)) {
+		return;   /* already has one: the app's own, or this */
+	}
+	if (effects.strength <= 0 || see_through(surface) != 1) {
+		return;
+	}
+	struct effect_surface *es = znew(*es);
+	es->automatic = true;
+	es->auto_alpha = true;
+	es->surface = surface;
+	pixman_region32_init(&es->pending);
+	pixman_region32_init(&es->current);
+	wl_list_init(&es->buffer_destroy.link);
+	wl_list_init(&es->blur_destroy.link);
+	es->buffer_destroy.notify = handle_buffer_destroy;
+	es->blur_destroy.notify = handle_blur_destroy;
+	wlr_addon_init(&es->addon, &surface->addons, NULL, &addon_impl);
+	es->commit.notify = handle_commit;
+	wl_signal_add(&surface->events.commit, &es->commit);
+	es->map.notify = handle_map;
+	wl_signal_add(&surface->events.map, &es->map);
+	wl_list_insert(&effects.surfaces, &es->link);
+	auto_refresh(es);
+	update(es);
+	wlr_log(WLR_INFO, "firebox: Liquid Glass behind %s", app_id);
+}
+
 /* ---------------------------------------------------------------- the manager */
 
 static void
@@ -436,7 +661,15 @@ manager_handle_get(struct wl_client *client, struct wl_resource *resource, uint3
 		struct wl_resource *surface_resource)
 {
 	struct wlr_surface *surface = wlr_surface_from_resource(surface_resource);
-	if (wlr_addon_find(&surface->addons, NULL, &addon_impl)) {
+	struct wlr_addon *had = wlr_addon_find(&surface->addons, NULL, &addon_impl);
+	if (had) {
+		struct effect_surface *old = wl_container_of(had, old, addon);
+		if (old->automatic) {
+			addon_destroy(had);   /* the app asks for its own shape: Firebox's own glass for it goes */
+			had = NULL;
+		}
+	}
+	if (had) {
 		wl_resource_post_error(resource, EXT_BACKGROUND_EFFECT_MANAGER_V1_ERROR_BACKGROUND_EFFECT_EXISTS,
 			"this surface already has a background effect");
 		return;
@@ -511,8 +744,10 @@ background_effect_reconfigure(void)
 		return;
 	}
 	int before = effects.strength;
+	bool light_before = effects.light;
+	int radius_before = effects.window_radius;
 	effects.strength = read_strength();
-	if (effects.strength == before) {
+	if (effects.strength == before && effects.light == light_before && effects.window_radius == radius_before) {
 		return;
 	}
 	apply_strength();
@@ -524,6 +759,9 @@ background_effect_reconfigure(void)
 	}
 	struct effect_surface *es;
 	wl_list_for_each(es, &effects.surfaces, link) {
+		if (es->automatic) {
+			auto_refresh(es);
+		}
 		update(es);
 	}
 }

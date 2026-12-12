@@ -85,14 +85,19 @@ Scope {
     LazyLoader {
         active: app.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: win
             title: "Hearth Settings"
             readonly property var scr: MainScreen.screen
             implicitWidth: Math.max(900, Math.min(1600, (scr ? scr.width : 1920) - 64))
             implicitHeight: Math.max(600, Math.min(990, (scr ? scr.height : 1080) - 90))
-            color: Theme.bg
+            // Liquid Glass on Firebox: the window's own background is the see-through tint, the windows behind blurred
+            color: Theme.seeThrough ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.seeAlpha) : Theme.bg
             visible: true
             onVisibleChanged: if (!visible) app.shown = false
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = win; item.glass = frameLoader; item.radius = 0; item.on = Qt.binding(() => Theme.seeThrough); } }
             // Opens on Home every time (a page asked for by name, or by a notification, opens that page instead).
             Component.onCompleted: if (app.page === "") app.page = "home"
             Binding { target: app; property: "query"; value: frameLoader.item && typeof frameLoader.item.query === "string" ? frameLoader.item.query : "" }

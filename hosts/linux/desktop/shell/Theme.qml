@@ -105,6 +105,12 @@ Singleton {
     // Solid (board 8): Panel transparency's Solid, Reduce see-through, or Glass off on battery while on battery
     readonly property bool glassOff: glassy && (Settings.panelGlass === "solid" || Settings.reduceSeeThrough || (Settings.glassBattery && DeskState.onBattery))
     readonly property bool clearTiles: glassy && !glassOff
+    // Liquid Glass on Firebox (the owner, Dec 12, 2026: "need the full see-through like liquid glass, so one app can see
+    // the other app behind it"): Mantel's surfaces, its Settings window and Hearth's apps show the real windows behind
+    // them, blurred by Firebox, under a tint as clear as Settings › Personalization › Glass › See through says (0
+    // frosted, 100 clear). Never while the glass is solid (glassOff) or under stock labwc (the wallpaper-only glass).
+    readonly property bool seeThrough: glassy && !glassOff && DeskState.firebox
+    readonly property real seeAlpha: Math.max(0.35, Math.min(0.92, 0.9 - Settings.glassClear / 100 * 0.5))
     readonly property color tile: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
     readonly property color tileOver: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
     readonly property color tileEdge: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : glassOff ? line : "transparent"

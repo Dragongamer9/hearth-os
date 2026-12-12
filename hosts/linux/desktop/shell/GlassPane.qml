@@ -77,7 +77,11 @@ Item {
     readonly property real ox: -at.x - windowAt.x   // the wallpaper's top-left, in this surface's coordinates
     readonly property real oy: -at.y - windowAt.y
 
-    readonly property string wall: Theme.wall
+    // The same picture the desktop shows on this screen (Wallpaper.qml: the screen's own, the slideshow, the picture of
+    // the day, the light/dark pair, the activity's, then yours), live; never another stored one (the owner, Dec 12: the
+    // glass showed a picture that wasn't his wallpaper)
+    readonly property string screenName: gp.Window.window && gp.Window.window.screen ? gp.Window.window.screen.name : ""
+    readonly property string wall: WallShow.forScreen(screenName)
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     // The wallpaper as a picture: a file, a built-in one, or a moving one's still picture (the moving ones drawn in
     // QML, Scene.qml, are drawn into the backdrop once).

@@ -26,7 +26,11 @@ Item {
     Component.onCompleted: Qt.callLater(place)
     Timer { interval: 1500; running: fr.visible; repeat: true; onTriggered: fr.place() }
 
-    readonly property string wall: Theme.wall
+    // The same picture the desktop shows on this screen (Wallpaper.qml: the screen's own, the slideshow, the picture of
+    // the day, the light/dark pair, the activity's, then yours), live; never another stored one (the owner, Dec 12: the
+    // glass showed a picture that wasn't his wallpaper)
+    readonly property string screenName: fr.Window.window && fr.Window.window.screen ? fr.Window.window.screen.name : ""
+    readonly property string wall: WallShow.forScreen(screenName)
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     Item {
         id: body
