@@ -4831,6 +4831,8 @@ Scope {
                             // Empty, loading, searching, or can't open.
                             Column {
                                 anchors.centerIn: parent
+                                // On Home: under Quick access, not over its tiles (Dec 11)
+                                anchors.verticalCenterOffset: app.atHome && quick.visible ? quick.height / 2 + 24 : 0
                                 width: Math.min(parent.width - 80, 460)
                                 spacing: 8
                                 visible: app.entries.length === 0 && !app.onSpecial
