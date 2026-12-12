@@ -7,12 +7,21 @@ on:
   # A push to a branch named here that changes .github/mantel-shots.txt takes the pictures listed in it (dispatching
   # needs the workflow on main first).
   push:
-    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text']
+    branches: ['feature/hearth-ring', 'feature/hearth-keyboard', 'feature/keyboard-under-text', 'feature/mantel-glass']
     paths: ['.github/mantel-shots.txt']
   workflow_dispatch:
     inputs:
       shots:
         description: 'name=ipc args;… (like "ring-main=ring show main 0;ring-windows=ring show windows 1")'
+        required: false
+      settings:
+        description: 'desktop.json to start with, as JSON (like {"look":"glass"}); nothing = a new PC'
+        required: false
+      desk:
+        description: 'desk.json to start with, as JSON (like {"pins":["files","notes"]}); nothing = a new PC'
+        required: false
+      apps:
+        description: 'Stand-in apps to make, by id with spaces between (like "files notes"), so pinned apps have something to show'
         required: false
 
 permissions:
@@ -29,6 +38,8 @@ jobs:
           dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
             google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme breeze-icon-theme dbus-daemon wl-clipboard wtype foot >/dev/null
           dnf -y install rsms-inter-fonts >/dev/null || true
+          # Mesa's software OpenGL (llvmpipe), for pictures drawn the graphics card's way (shaders; mantel-shots-start.json "gl")
+          dnf -y install mesa-dri-drivers mesa-libEGL mesa-libGL >/dev/null || true
           dnf -y copr enable errornointernet/quickshell >/dev/null
           dnf -y install quickshell >/dev/null
       - uses: actions/checkout@v4
@@ -36,26 +47,149 @@ jobs:
         shell: bash
         env:
           SHOTS: ${{ inputs.shots }}
+          START_SETTINGS: ${{ inputs.settings }}
+          START_DESK: ${{ inputs.desk }}
+          DEMO_APPS: ${{ inputs.apps }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          export DEMO_NAMES="" DEMO_JUMP=""
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
+          # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
+          # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
+          # in keeps its own pictures. A dispatch keeps whatever it was given, including an empty look (a new PC).
+          if [ "$EVENT_NAME" = "push" ] && [ -f .github/mantel-shots-start.json ]; then
+            eval "$(python3 -c '
+          import json, os, shlex
+          d = json.load(open(".github/mantel-shots-start.json"))
+          if d.get("branch") == os.environ.get("GITHUB_REF_NAME"):
+              def emit(key, val):
+                  if val is None or val == "":
+                      return
+                  if not isinstance(val, str):
+                      val = json.dumps(val, separators=(",", ":"))
+                  print("%s=%s" % (key, shlex.quote(val)))
+              emit("START_SETTINGS", d.get("settings"))
+              desk = dict(d.get("desk") or {})
+              ago = desk.pop("recentAgoMin", None)   # minutes ago, made into times now (for the menu: 20 min ago)
+              if isinstance(ago, dict):
+                  import time
+                  desk["recentAt"] = {k: int(time.time() - 60 * v) for k, v in ago.items()}
+              emit("START_DESK", desk or None)
+              apps = d.get("apps")
+              if isinstance(apps, list):          # [[id, name], ...]: stand-ins with the names of the real apps
+                  emit("DEMO_NAMES", {a[0]: a[1] for a in apps})
+                  apps = " ".join(a[0] for a in apps)
+              emit("DEMO_APPS", apps)
+              emit("DEMO_WEATHER", d.get("weather"))
+              emit("DEMO_JUMP", d.get("jump"))
+              emit("DEMO_FOLDERS", " ".join(f for f in d.get("folders", []) if f.isalnum()))
+              if d.get("noTerminals"):
+                  print("NO_TERMINALS=1")
+              if d.get("gl"):
+                  print("PICTURES_GL=1")
+          ')"
+          fi
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
+          if [ -n "$START_SETTINGS" ]; then mkdir -p "$HOME/.local/share/nimbus" && printf '%s' "$START_SETTINGS" > "$HOME/.local/share/nimbus/desktop.json"; fi
+          # "Pick your browser" was answered already (a once-after-updating question; it covered a picture on Dec 12)
+          printf '{"asked": true}' > "$HOME/.config/nimbus/browser-choice.json"
+          if [ -n "$START_DESK" ]; then printf '%s' "$START_DESK" > "$HOME/.config/nimbus/desk.json"; fi
+          mkdir -p "$HOME/.local/share/applications"
+          for a in $DEMO_APPS; do
+            case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
+            n=$(A="$a" python3 -c 'import json, os; print(json.loads(os.environ.get("DEMO_NAMES") or "{}").get(os.environ["A"], os.environ["A"].replace("hearth-", "")))')
+            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$n" "$a" > "$HOME/.local/share/applications/$a.desktop"
+          done
+          # A home folder's usual folders (a new account has them), for Hearth Files' Home page.
+          for f in $DEMO_FOLDERS; do mkdir -p "$HOME/$f"; done
+          # Things you had lately, for the menu (picture run only): files listed in the freedesktop recent list (as an
+          # app that opened them would), and new pictures in a Pictures folder (tiny ones, made now).
+          if [ -n "$DEMO_JUMP" ]; then
+            python3 - <<'JUMP'
+          import json, os, time, struct, zlib, urllib.parse
+          d = json.loads(os.environ["DEMO_JUMP"]); home = os.environ["HOME"]; now = time.time()
+          def png(path):
+              raw = b"\x00\xff\xff\xff"
+              chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xffffffff)
+              open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+          for folder, n in (d.get("pictures") or {}).items():
+              p = os.path.join(home, "Pictures", folder); os.makedirs(p, exist_ok=True)
+              for i in range(int(n)):
+                  png(os.path.join(p, "Screenshot %02d.png" % (i + 1)))
+          marks = []
+          for f in d.get("files") or []:
+              path = os.path.join(home, f["path"]); os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, "a").close()
+              t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * f.get("agoMin", 0)))
+              marks.append('<bookmark href="file://%s" added="%s" modified="%s" visited="%s"><info><metadata owner="http://freedesktop.org"><bookmark:applications><bookmark:application name="%s" exec="&apos;%s %%u&apos;" modified="%s" count="1"/></bookmark:applications></metadata></info></bookmark>' % (urllib.parse.quote(path), t, t, t, f.get("app", ""), f.get("app", "").lower(), t))
+          notes = {}
+          for i, n in enumerate(d.get("notifications") or []):
+              notes["n:%d" % (i + 1)] = {"app": n["app"], "summary": n.get("summary", ""), "body": n.get("body", ""), "icon": n.get("icon", ""), "time": int((now - 60 * n.get("agoMin", 0)) * 1000)}
+          if notes:
+              os.makedirs(os.path.join(home, ".local", "state", "nimbus"), exist_ok=True)
+              open(os.path.join(home, ".local", "state", "nimbus", "notifications.json"), "w").write(json.dumps(notes))
+          if marks:
+              os.makedirs(os.path.join(home, ".local", "share"), exist_ok=True)
+              open(os.path.join(home, ".local", "share", "recently-used.xbel"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">' + "".join(marks) + "</xbel>\n")
+          JUMP
+          fi
+          # Hearth's icon set, where the image installs it (hicolor), so pinned Hearth apps show their own pictures.
+          mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps" && cp branding/icons/apps/*.svg "$HOME/.local/share/icons/hicolor/scalable/apps/"
+          # Stand-in weather for the pictures only (Hearth Weather isn't built here): hearth-time --weather-summary.
+          if [ -n "$DEMO_WEATHER" ]; then
+            mkdir -p "$HOME/.local/bin"
+            printf '%s' "$DEMO_WEATHER" > "$HOME/.local/bin/weather.json"
+            printf '#!/bin/sh\n[ "$1" = --weather-summary ] && cat "%s/.local/bin/weather.json"\nexit 0\n' "$HOME" > "$HOME/.local/bin/hearth-time"
+            chmod +x "$HOME/.local/bin/hearth-time"
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
+          # Drawn with OpenGL through Mesa's llvmpipe (no graphics card needed), so shaders show in the pictures; the
+          # processor's way again by itself if Mantel doesn't come up that way.
+          if [ -n "$PICTURES_GL" ]; then
+            unset QT_QUICK_BACKEND
+            export QSG_RHI_BACKEND=opengl LIBGL_ALWAYS_SOFTWARE=1 QSG_INFO=1
+          fi
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
           if grep -qx '@im' .github/mantel-shots.txt 2>/dev/null; then
             dnf -y install gcc pkgconf-pkg-config wayland-devel zenity >/dev/null 2>&1 || true
             bash hosts/linux/desktop/labwc-helpers/build.sh hosts/linux/desktop/bin > shots/im-build.txt 2>&1 || echo "::error title=IM::$(tail -5 shots/im-build.txt | tr '\n' ' ')"
           fi
           dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-          labwc -C hosts/linux/desktop/labwc >shots/labwc.log 2>&1 &
+          # With starting settings, labwc gets the look's window frames as a real session does (theme/hearth-theme, then
+          # hearth-system labwc-config); if that can't be made, Hearth's own folder as before.
+          LABWC_DIR=hosts/linux/desktop/labwc
+          if [ -n "$START_SETTINGS" ]; then
+            python3 hosts/linux/desktop/theme/hearth-theme > shots/theme.txt 2>&1 || echo "::warning title=Look::hearth-theme failed: $(tail -2 shots/theme.txt | tr '\n' ' ')"
+            mkdir -p "$XDG_RUNTIME_DIR/hearth-labwc"
+            python3 hosts/linux/desktop/shell/hearth-system labwc-config >> shots/theme.txt 2>&1 || true
+            if [ -s "$XDG_RUNTIME_DIR/hearth-labwc/rc.xml" ]; then
+              LABWC_DIR="$XDG_RUNTIME_DIR/hearth-labwc"
+              echo "::notice title=Look::labwc: $(grep -o '<cornerRadius>[0-9]*</cornerRadius>' "$LABWC_DIR/rc.xml" | head -1)"
+            else
+              echo "::warning title=Look::no labwc folder with the look in it; using Hearth's own"
+            fi
+          fi
+          labwc -C "$LABWC_DIR" >shots/labwc.log 2>&1 &
           for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
           export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
           wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
           sleep 20
+          if [ -n "$PICTURES_GL" ] && ! pgrep -x quickshell >/dev/null && ! pgrep -f "qs .*shell.qml" >/dev/null; then
+            echo "::warning title=Pictures::Mantel didn't come up with OpenGL (llvmpipe); taking the pictures the processor's way"
+            pkill -x labwc || true; sleep 2
+            export QT_QUICK_BACKEND=software; unset QSG_RHI_BACKEND
+            labwc -C "$LABWC_DIR" >>shots/labwc.log 2>&1 &
+            for i in $(seq 1 30); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+            export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+            wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
+            sleep 20
+          fi
           # a couple of windows to switch between
-          foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 &
+          [ -n "$NO_TERMINALS" ] || { foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 & }
           sleep 5
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"

@@ -77,6 +77,21 @@ Singleton {
     readonly property real glassAlpha: Settings.panelGlass === "solid" ? 0.985 : Settings.panelGlass === "frosted" ? 0.9
         : Settings.panelGlass === "clear" ? 0.62 : (p.glass || 0.92)
     readonly property color glass: Qt.rgba(panel.r, panel.g, panel.b, glassAlpha)
+    // A tile, switch or button inside a panel (approved boards docs/mockups/mantel-glass, "clear glass for small
+    // controls"): in the Glass look it is clear glass (a wash of white with a light edge) so the panel's own glass
+    // shows through; in every other look it is the look's own panel colours, exactly as before.
+    readonly property bool glassy: frame === "frost"
+    // Solid (board 8, "glass off"): the Glass look's shapes with no see-through at all: Panel transparency set to
+    // Solid (Settings.panelGlass). Nothing is blurred or drawn behind; panels and tiles are the look's own colours.
+    // Solid (board 8): Panel transparency's Solid, Reduce see-through, or Glass off on battery while on battery
+    readonly property bool glassOff: glassy && (Settings.panelGlass === "solid" || Settings.reduceSeeThrough || (Settings.glassBattery && DeskState.onBattery))
+    readonly property bool clearTiles: glassy && !glassOff
+    readonly property color tile: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
+    readonly property color tileOver: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
+    readonly property color tileEdge: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : glassOff ? line : "transparent"
+    // Ember glass (the one main action, and a switch that is on): the accent, still glassy, with a lit top edge.
+    readonly property color emberFill: glassOff ? accent : Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.92 : 0.96)
+    readonly property color emberEdge: Qt.rgba(1, 1, 1, dark ? 0.55 : 0.85)
 
     // ---- Mantel 2026: how the look draws the bar, dock and islands (theme/palettes.json style tokens; docs/MANTEL.md).
     // Your own Settings › Appearance › Bar and dock choices win over the look's.
@@ -97,10 +112,16 @@ Singleton {
     // ---- Bar layout (Settings › Appearance › Bar and dock; docs/MANTEL.md). Nothing set = today's Mantel 2026:
     // the top bar and the floating dock. "One main bar" puts everything in one bar on the edge you pick; with the
     // floating app menu off, the app menu button and your apps move into the main bar and there's no dock.
-    readonly property bool oneBar: Settings.barLayout === "one"
-    readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge : "bottom") : "top"
+    // A look may give the bar's layout as its default (theme/palettes.json "bar": {layout: "one", edge, dock: "off",
+    // search, lift, own: the bar's own look as bar.json's "bar"}): Mantel refreshed's one floating bar at the bottom
+    // (docs/mockups/mantel-glass, board 10). Only where you haven't chosen: your own Bar and dock settings always
+    // win, and a look without "bar" is exactly as before.
+    readonly property var lookBar: lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
+    readonly property bool oneBar: Settings.barLayout === "one" || (Settings.barLayout === "" && lookBar.layout === "one")
+    readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge
+        : ["bottom", "top", "left", "right"].indexOf(lookBar.edge) >= 0 ? lookBar.edge : "bottom") : "top"
     readonly property bool barVertical: barEdge === "left" || barEdge === "right"
-    readonly property bool dockFloats: Settings.dockFloat !== "off" && Settings.dockFloat !== "none"
+    readonly property bool dockFloats: Settings.dockFloat !== "off" && Settings.dockFloat !== "none" && !(Settings.dockFloat === "" && lookBar.dock === "off")
     // a layout with no dock and no apps in the bar (GNOME-style: they're in the overview's dash)
     readonly property bool appsNowhere: Settings.dockFloat === "none"
     // Auto-hide hides the dock (as before) and, in One main bar or when the apps are in the bar, the main bar too.
@@ -118,7 +139,9 @@ Singleton {
     readonly property var appMenus: ["hearth", "centred", "tiles", "start", "classic"]
     property bool handheld: false            // a handheld PC, by name (as hearth-link's device_kind)
     property bool installedWithMenus: false
-    readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : "hearth"
+    // A look may name its own menu (theme/palettes.json "bar": {menu}; Mantel refreshed, board 12: Centred); only a default.
+    readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"
+    readonly property string appMenuDefault: handheld && installedWithMenus ? "start" : lookMenu
     readonly property string appMenu: appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault
     readonly property var handheldNames: ["jupiter", "galileo", "rog ally", "rc71l", "rc72l", "legion go", "83e1", "claw", "ayaneo", "onexplayer", "gpd win", "zotac gaming zone"]
     property string dmiProduct: ""
@@ -156,6 +179,20 @@ Singleton {
     // Slow, calm motion everywhere.
     readonly property int quick: 140
     readonly property int calm: 260
+    // Liquid Glass's spring (the owner, Dec 12, 2026: "I want it to have animations like liquid glass"): damped, a
+    // slight overshoot (about 4 %), settled by the end; the same curve as hearth_ui::motion::spring. Animate a
+    // progress 0..1 linearly over `spring` ms and show springAt(progress). Reduce motion: no spring (fades only).
+    readonly property int spring: 420
+    readonly property bool still: Settings.reduceMotion
+    // The same spring for a Behavior or any animation (Behavior on x { GlassSpring {} }): a two-part Bézier fitted to
+    // springAt (within 1.2 %), for easing.type: Easing.BezierSpline. Its peak (1.038) is at 0.666 of the time.
+    readonly property var springCurve: [0.1894, 0.1414, 0.2338, 1.0751, 0.666, 1.0384, 0.8844, 1.0183, 1.0, 1.0144, 1.0, 1.0]
+    function springAt(t) {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        const z = 0.72, w = 6.8, wd = w * Math.sqrt(1 - z * z);
+        return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+    }
 
     readonly property string font: lookDef.font || "sans-serif"
     readonly property int radius: r(14)

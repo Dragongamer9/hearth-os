@@ -56,7 +56,7 @@ PanelWindow {
     // the focus ring. False: nothing took it (the on-screen keyboard opens as usual).
     function padY() { return shown && styled && typeof styleLoader.item.padY === "function" && styleLoader.item.padY() === true; }
     function openTab(t) { setTab(t); shown = true; }
-    function searchFor(t) { setTab("apps"); shown = true; if (styled) openMenuSearch(); else { search.text = t; search.cursorPosition = t.length; } }
+    function searchFor(t) { setTab("apps"); shown = true; if (styled) { openMenuSearch(); if (typeof styleLoader.item.searchText === "function") styleLoader.item.searchText(t); } else { search.text = t; search.cursorPosition = t.length; } }
     function setTab(t) {
         if (tab === t) return;
         tab = t;
@@ -88,7 +88,7 @@ PanelWindow {
         if (shown) freshRates();
         if (!shown) { linger.restart(); fileHits = []; return; }
         search.text = ""; folderOpen = false; grid.currentIndex = 0; tabFocus = false; loadGames(); systemList.running = true;
-        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (styleLoader.item.wantsLive) readLive(); }
+        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (Theme.look === "glass") readJump(); if (styleLoader.item.wantsLive) readLive(); }
         else search.forceActiveFocus();
     }
     function closeFolder() { folderOpen = false; grid.currentIndex = Math.max(0, mainApps.length); }
@@ -221,6 +221,37 @@ PanelWindow {
         id: recentProc
         command: ["python3", root.menuHelper, "recent", "60"]
         stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); if (Array.isArray(r)) root.recentFiles = r; } catch (e) {} } }
+    }
+    // ---- Glass's Jump back in (board 2): real things you had lately, newest kinds first: the game you played last
+    // (Hearth's library: "Played yesterday · 62 h"), your newest file ("Notes · 20 min ago"), the picture folder with
+    // new pictures ("Pictures · 14 new"), then more files and apps. Only what's there: fewer cards, never made-up ones.
+    property var jumpGames: []
+    property var newPics: ({})
+    function readJump() {
+        if (!jumpGamesProc.running) jumpGamesProc.running = true;
+        if (!newPicsProc.running) newPicsProc.running = true;
+    }
+    Process {
+        id: jumpGamesProc
+        command: ["python3", root.gamesHelper, "recent"]
+        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); root.jumpGames = Array.isArray(r) ? r : []; } catch (e) { root.jumpGames = []; } } }
+    }
+    Process {
+        id: newPicsProc
+        command: ["python3", root.menuHelper, "new-pictures"]
+        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); root.newPics = r && r.count > 0 ? r : ({}); } catch (e) { root.newPics = ({}); } } }
+    }
+    readonly property var jumpBack: {
+        const out = [], seen = {};
+        const add = (row, key) => { if (out.length < 4 && !seen[key]) { seen[key] = true; out.push(row); } };
+        const g = jumpGames[0];
+        if (g) add({ kind: "game", item: g, sub: "Played " + agoText(g.lastPlayed) + (g.minutes >= 60 ? " · " + Math.round(g.minutes / 60) + " h" : g.minutes > 0 ? " · " + g.minutes + " min" : "") }, "game:" + g.id);
+        const files = recentFiles.filter(f => !f.dir);
+        if (files[0]) add({ kind: "file", item: files[0], sub: ((files[0].apps || [])[0] || files[0].folder || "File") + " · " + agoText(files[0].when) }, files[0].path);
+        if (newPics.count > 0) add({ kind: "file", item: { path: newPics.path, name: newPics.name, dir: true, pics: true }, sub: "Pictures · " + newPics.count + " new" }, newPics.path);
+        for (const f of recentFiles) add({ kind: "file", item: f, sub: ((f.apps || [])[0] || f.folder || (f.dir ? "Folder" : "File")) + " · " + agoText(f.when) }, f.path);
+        for (const id of DeskState.recent) { const e = recentEntry(id); if (e) add({ kind: e.page !== undefined ? "page" : e.title !== undefined ? "game" : "app", item: e, sub: "" }, id); }
+        return out;
     }
     // An app's recent files (its own name, desktop id or program in the list), newest first.
     function recentFor(entry) {
@@ -358,6 +389,27 @@ PanelWindow {
         if (row.kind === "game") return "Game" + (row.item.source ? " · " + row.item.source : "");
         if (row.kind === "page") return "Settings page";
         return (row.item.dir ? "Folder" : "File") + " · " + (row.item.folder || "");
+    }
+    // "20 min ago", "yesterday"… for a time in milliseconds ("" when unknown).
+    function agoText(ms) {
+        if (!ms || ms <= 0) return "";
+        const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+        if (m < 2) return "just now";
+        if (m < 60) return m + " min ago";
+        const h = Math.round(m / 60);
+        if (h < 24) return h + " h ago";
+        const d = Math.round(h / 24);
+        return d === 1 ? "yesterday" : d < 14 ? d + " days ago" : Qt.formatDate(new Date(ms), "MMM d");
+    }
+    // A row's line with when you had it last (Glass's Jump back in cards: "what it is, and when").
+    function rowSubWhen(row) {
+        if (!row) return "";
+        if (row.sub) return row.sub;
+        const id = row.kind === "app" ? row.item.id : row.kind === "game" ? "game:" + row.item.id : row.kind === "page" ? "page:" + row.item.page : "";
+        const ms = row.kind === "file" ? row.item.when : (id && DeskState.recentAt[id] ? DeskState.recentAt[id] * 1000 : 0);
+        const what = row.kind === "app" ? "App" : row.kind === "game" ? "Game" : row.kind === "page" ? "Settings" : row.item.dir ? "Folder" : "File" + (row.item.folder ? " · " + row.item.folder : "");
+        const ago = agoText(ms);
+        return ago ? what + " · " + ago : rowSub(row);
     }
     // The menu for a row or tile (X on the controller, right-click): an app's (shell.qml), others just Open.
     function rowMenu(row, item, extra) {
@@ -539,8 +591,19 @@ PanelWindow {
         // It's put away as the menu closes, while the window is still up (see linger), so nothing of it is left.
         active: root.shown && root.style !== "hearth" && root.styleFiles[root.style] !== undefined
         source: active ? root.styleFiles[root.style] : ""
-        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (item.wantsLive) root.readLive(); } }
+        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.look === "glass") root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")
+    }
+    // Liquid Glass on Firebox: the real windows behind the styled menu's glass show through, blurred by Firebox
+    Loader {
+        active: DeskState.firebox
+        source: "FireboxBlur.qml"
+        onLoaded: {
+            item.window = root;
+            item.glass = Qt.binding(() => styleLoader.item && styleLoader.item.glassItem ? styleLoader.item.glassItem : null);
+            item.radius = Qt.binding(() => styleLoader.item && styleLoader.item.glassRad ? styleLoader.item.glassRad : 0);
+            item.on = Qt.binding(() => Theme.look === "glass" && !Theme.glassOff && root.shown);
+        }
     }
     Item {
         id: box
@@ -574,7 +637,7 @@ PanelWindow {
                     implicitWidth: backText.implicitWidth + 28
                     implicitHeight: 38
                     radius: Theme.r(10)
-                    color: backArea.containsMouse ? Theme.panel3 : Theme.panel2
+                    color: backArea.containsMouse ? Theme.tileOver : Theme.tile
                     Text { id: backText; anchors.centerIn: parent; text: "‹ System apps"; color: Theme.text; font.pixelSize: 14; font.family: Theme.font }
                     MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.closeFolder(); search.forceActiveFocus(); } }
                 }
@@ -592,9 +655,9 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: 60
                 radius: Theme.r(30)
-                color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.8)
+                color: Theme.glassy ? Theme.tile : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.8)
                 border.width: 2
-                border.color: search.activeFocus && !root.tabFocus ? Theme.accent : Theme.line
+                border.color: search.activeFocus && !root.tabFocus ? Theme.accent : Theme.glassy ? Theme.tileEdge : Theme.line
                 Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 22; color: Theme.accent }
                 Text { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } visible: !search.text; text: "Just start typing"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
                 TextInput {
@@ -650,14 +713,14 @@ PanelWindow {
                     Layout.fillWidth: true
                     implicitHeight: 58
                     radius: Theme.r(14)
-                    color: ansArea.containsMouse ? Theme.panel3 : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
+                    color: ansArea.containsMouse ? Theme.tileOver : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
                     border.width: index === 0 && modelData.top ? 2 : 1
                     border.color: index === 0 && modelData.top ? Theme.accent : Theme.line
                     RowLayout {
                         anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                         spacing: 14
                         Rectangle {
-                            implicitWidth: 38; implicitHeight: 38; radius: Theme.r(10); color: ans.modelData.swatch || Theme.panel3
+                            implicitWidth: 38; implicitHeight: 38; radius: Theme.r(10); color: ans.modelData.swatch || Theme.tileOver
                             Icon { anchors.centerIn: parent; visible: !ans.modelData.glyph && !ans.modelData.swatch; name: ans.modelData.icon || "search"; size: 20 }
                             Text { anchors.centerIn: parent; visible: !!ans.modelData.glyph; text: ans.modelData.glyph || ""; font.pixelSize: 22 }
                         }
@@ -695,14 +758,14 @@ PanelWindow {
                         Layout.maximumWidth: 380
                         implicitHeight: 72
                         radius: Theme.r(16)
-                        color: chipArea.containsMouse ? Theme.panel3 : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
+                        color: chipArea.containsMouse ? Theme.tileOver : Qt.rgba(Theme.panel2.r, Theme.panel2.g, Theme.panel2.b, 0.85)
                         border.color: Theme.line
                         RowLayout {
                             anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                             spacing: 14
                             Rectangle {
                                 implicitWidth: 44; implicitHeight: 44; radius: Theme.r(12)
-                                color: chip.isPage || chip.isGame ? Theme.panel3 : "transparent"
+                                color: chip.isPage || chip.isGame ? Theme.tileOver : "transparent"
                                 AppIcon { anchors.centerIn: parent; visible: !chip.isPage && !chip.isGame; size: 40; icon: chip.modelData.icon || ""; appId: chip.modelData.id || "" }
                                 Icon { anchors.centerIn: parent; visible: chip.isPage || chip.isGame; name: chip.isGame ? "pad" : chip.isPage ? (chip.modelData.icon || "gear") : "gear"; size: 22 }
                             }
@@ -744,7 +807,7 @@ PanelWindow {
                 cellHeight: root.tab === "games" ? 236 : 128
                 keyNavigationEnabled: true
                 highlightFollowsCurrentItem: true
-                highlight: Rectangle { radius: Theme.r(14); color: Theme.panel3; border.color: root.tabFocus ? Theme.line : Theme.accent }
+                highlight: Rectangle { radius: Theme.r(14); color: Theme.tileOver; border.color: root.tabFocus ? Theme.line : Theme.accent }
                 delegate: Item {
                     id: cell
                     required property var modelData
@@ -759,7 +822,7 @@ PanelWindow {
                     Rectangle {
                         anchors { fill: parent; margins: 4 }
                         radius: Theme.r(14)
-                        color: hover.containsMouse && grid.currentIndex !== cell.index ? Theme.panel2 : "transparent"
+                        color: hover.containsMouse && grid.currentIndex !== cell.index ? Theme.tile : "transparent"
                     }
                     Column {
                         anchors.centerIn: parent
@@ -776,7 +839,7 @@ PanelWindow {
                             visible: cell.isPage || cell.gameHit
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 64; height: 64; radius: Theme.r(18)
-                            color: Theme.panel3
+                            color: Theme.tileOver
                             Icon { anchors.centerIn: parent; name: cell.gameHit ? "pad" : (cell.modelData.icon || "gear"); size: 28 }
                         }
                         // The game's cover (its first letter until the picture is in, or without one).
@@ -786,7 +849,7 @@ PanelWindow {
                             width: 120
                             height: 168
                             radius: Theme.r(10)
-                            color: Theme.panel3
+                            color: Theme.tileOver
                             Text {
                                 anchors.centerIn: parent
                                 visible: cover.status !== Image.Ready
@@ -886,7 +949,7 @@ PanelWindow {
         implicitWidth: tbText.implicitWidth + 44
         implicitHeight: 44
         radius: Theme.r(14)
-        color: tb.current ? Theme.accent : (tbArea.containsMouse ? Theme.panel3 : Theme.panel2)
+        color: tb.current ? Theme.accent : (tbArea.containsMouse ? Theme.tileOver : Theme.tile)
         border.width: root.tabFocus && tb.current ? 2 : 0
         border.color: Theme.text
         Text { id: tbText; anchors.centerIn: parent; text: tb.label; color: tb.current ? Theme.accentInk : Theme.text; font.pixelSize: 14; font.bold: tb.current; font.family: Theme.font }
@@ -908,7 +971,7 @@ PanelWindow {
         implicitWidth: abRow.implicitWidth + 36
         implicitHeight: 52
         radius: Theme.r(14)
-        color: primary ? (abArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent) : (abArea.containsMouse ? Theme.panel3 : Theme.panel2)
+        color: primary ? (abArea.containsMouse ? Qt.lighter(Theme.accent, 1.12) : Theme.accent) : (abArea.containsMouse ? Theme.tileOver : Theme.tile)
         border.color: primary ? "transparent" : Theme.line
         Row {
             id: abRow

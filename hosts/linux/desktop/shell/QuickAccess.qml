@@ -34,7 +34,8 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
 
-    onShownChanged: if (shown) { refresh(); r = 1; c = 0; keys.forceActiveFocus(); } else closing.restart()   // (row 1: Return to Game Mode)
+    onShownChanged: if (shown) { refresh(); moreOpen = false; r = glass ? 0 : 1; c = 0; keys.forceActiveFocus(); } else closing.restart()   // (row 1: Return to Game Mode; Glass: Wi-Fi)
+    readonly property bool mediaOn: !!mediaLoader.item && mediaLoader.item.has
 
     // ------------------------------------------------------------------ state read from the system
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -44,7 +45,31 @@ PanelWindow {
     property bool wifiKnown: false
     property string profile: ""          // power-saver | balanced | performance; "" = not available
 
-    function refresh() { brightRead.running = true; wifiRead.running = true; ppdRead.running = true; weatherRead.running = true; hhdRead.running = true; btRead.running = true; }
+    function refresh() { brightRead.running = true; wifiRead.running = true; ppdRead.running = true; weatherRead.running = true; hhdRead.running = true; btRead.running = true; if (glass) { linkRead.running = true; wifiName.running = true; } }
+    // ---- Glass (board 3, docs/mockups/mantel-glass/glass-03-quick.jpg): six round glass switches (Wi-Fi, Bluetooth,
+    // Hearth Link, Game Mode, Night light, Quiet), thick glass sliders, what's playing, the battery and All settings;
+    // notifications as glass cards above. Everything else this panel has stays, below the board's parts.
+    readonly property bool glass: Theme.look === "glass" && Theme.clearTiles
+    property bool moreOpen: false          // Glass: the rest of the panel, folded under "More"
+    readonly property bool moreShown: !glass || moreOpen
+    property string wifiSsid: ""
+    Process {
+        id: wifiName
+        command: ["sh", "-c", "nmcli -t -f NAME,TYPE connection show --active 2>/dev/null | grep -m1 ':802-11-wireless$' | sed 's/:802-11-wireless$//'"]
+        stdout: StdioCollector { onStreamFinished: root.wifiSsid = text.trim() }
+    }
+    // Hearth Link: how many of your devices are on right now (hearth-link-settings status; live, red flag 18)
+    property int linkOnline: -1           // -1: Hearth Link isn't answering
+    Process {
+        id: linkRead
+        command: ["python3", decodeURIComponent(Qt.resolvedUrl("hearth-link-settings").toString().replace(/^file:\/\//, "")), "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); root.linkOnline = r.error ? -1 : (r.peers || []).filter(p => p && p.online).length; }
+                catch (e) { root.linkOnline = -1; }
+            }
+        }
+    }
     // Bluetooth (BlueZ through bluetoothctl, as the bar and Settings › Bluetooth): on/off and what's connected.
     property bool btPresent: false
     property bool btPowered: false
@@ -122,7 +147,23 @@ PanelWindow {
     function setWifi(on) { wifiOn = on; run(["nmcli", "radio", "wifi", on ? "on" : "off"]); }
 
     // ------------------------------------------------------------------ controller / keyboard navigation
+    // Mantel refreshed (board 12): the battery and "All settings" along the bottom as well (nothing else is taken out)
+    readonly property bool refreshed: Theme.lookBar.tiles === true
     readonly property var navRows: {
+        if (glass) {   // the board's parts first, then the rest of the panel
+            const g = [["wifi", "bluetooth", "link"], ["gm", "night", "dnd"], ["volume"]];
+            if (brightness >= 0) g.push(["brightness"]);
+            if (mediaOn) g.push(["media"]);
+            g.push(["allsettings"], ["more"]);
+            if (!moreOpen) return g;
+            g.push(["settings", "lock", "power"], ["game"], ["mouse", "keyboard"], ["activity", "widgets"], ["phone", "theme"]);
+            if (profile !== "") g.push(["power-saver", "balanced", "performance"]);
+            const tail = [];
+            if (hhdOn) tail.push("handheld");
+            if (weather.line) tail.push("weather");
+            if (tail.length) g.push(tail);
+            return g;
+        }
         const rows = [["settings", "lock", "power"], ["game"], ["wifi", "bluetooth"], ["night", "mouse"], ["dnd", "keyboard"], ["activity", "widgets"], ["phone", "theme"], ["volume"]];
         if (brightness >= 0) rows.push(["brightness"]);
         if (profile !== "") rows.push(["power-saver", "balanced", "performance"]);
@@ -130,6 +171,7 @@ PanelWindow {
         if (hhdOn) last.push("handheld");
         if (weather.line) last.push("weather");   // Hearth Weather
         if (last.length) rows.push(last);
+        if (refreshed) rows.push(["allsettings"]);
         return rows;
     }
     property int r: 0
@@ -160,7 +202,7 @@ PanelWindow {
         case "power": shown = false; root.powerRequested(); break;
         case "friends": shown = false; if (SettingsNav.discord) SettingsNav.discord.toggle(-1); break;
         case "power-saver": case "balanced": case "performance": setProfile(id); break;
-        case "settings": shown = false; root.settingsRequested(); break;
+        case "settings": case "allsettings": shown = false; root.settingsRequested(); break;
         case "handheld": shown = false; root.pageRequested("handheld"); break;
         case "keyboard": shown = false; root.keyboardRequested(); break;
         case "activity": shown = false; if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;   // 1.14: Activities.qml
@@ -176,6 +218,10 @@ PanelWindow {
         }
         case "screenshot": shown = false; run(["sh", "-c", "sleep 0.4; sh \"${NIMBUS_SHARE:-/usr/local/share/nimbus}/desktop/open.sh\" screenshot"]); break;
         case "game": run(["nimbus-mode", "game"]); break;
+        case "gm": if (!Settings.gameModeOff) run(["nimbus-mode", "game"]); break;   // Glass: the Game Mode switch
+        case "link": shown = false; root.pageRequested("link"); break;   // Glass: Your devices
+        case "more": moreOpen = !moreOpen; break;
+        case "media": if (mediaLoader.item && mediaLoader.item.player && mediaLoader.item.player.canTogglePlaying) mediaLoader.item.player.togglePlaying(); break;
         case "sleep": shown = false; Buttons.sleep("Quick Access"); break;
         case "weather": shown = false; run(["hearth-weather"]); break;   // Hearth Weather
         }
@@ -205,8 +251,50 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: root.shown ? 0.3 : 0
+        opacity: root.shown ? (root.glass ? 0.06 : 0.3) : 0   // (Glass: the board's desktop and bar stay bright)
         Behavior on opacity { NumberAnimation { duration: Theme.calm } }
+    }
+
+    // Glass (board 3): your newest notifications as glass cards stacked above the panel: the app, when, the words.
+    // Only when there's room above it; they're the notification history (DeskState), shown, not changed.
+    Column {
+        id: notes
+        visible: root.glass && panel.fromBottom && cardsRep.count > 0 && panel.y - implicitHeight - 12 > panel.topY
+        x: panel.x; width: panel.width
+        y: panel.y - implicitHeight - 12
+        spacing: 12
+        Repeater {
+            id: cardsRep
+            model: root.glass ? DeskState.history.slice(0, 2).reverse() : []   // the newest next to the panel
+            delegate: Item {
+                required property var modelData
+                width: notes.width
+                height: cardRow.implicitHeight + 32
+                Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = 28; } }
+                RowLayout {
+                    id: cardRow
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 }
+                    spacing: 14
+                    AppIcon { size: 34; icon: modelData.icon || ""; appId: modelData.entry || "" }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        RowLayout {
+                            spacing: 8
+                            Text { text: modelData.app || "Notification"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: notes.width - 160 }
+                            Text { text: root.ago(modelData.time); color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                        }
+                        Text { Layout.fillWidth: true; text: [modelData.summary, modelData.body].filter(x => !!x).join(". "); color: Theme.text; opacity: 0.9; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    }
+                }
+            }
+        }
+    }
+    function ago(t) {
+        const ms = t ? new Date(t).getTime() : 0;
+        if (!ms) return "";
+        const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+        return m < 1 ? "now" : m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " d";
     }
 
     Item {
@@ -226,7 +314,9 @@ PanelWindow {
         MouseArea { anchors.fill: parent }   // clicks inside don't close
         // The look's panel (Frame.qml, loaded on its own); a plain one underneath in case it can't load.
         Rectangle { anchors.fill: parent; radius: Theme.radius + 8; color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.94, Theme.glassAlpha)); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.radius + 8); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = true; item.rad = Qt.binding(() => root.glass ? 34 : Theme.radius + 8); } }
+        // Liquid Glass on Firebox: the real windows behind the panel show through, blurred by Firebox
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = panel; item.radius = 34; item.on = Qt.binding(() => root.glass && root.visible); } }
 
         Flickable {
             anchors { fill: parent; margins: 20 }
@@ -237,8 +327,94 @@ PanelWindow {
                 width: parent.width
                 spacing: 12
 
+                // ---- Glass (board 3): six round glass switches, ember when on, each with its name and state
+                GridLayout {
+                    visible: root.glass
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    columns: 3
+                    rowSpacing: 14
+                    columnSpacing: 8
+                    RoundSwitch { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? (root.wifiSsid || "On") : "Off"; lit: root.wifiOn; enabled: root.wifiKnown }
+                    RoundSwitch { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected[0] : "On"; lit: root.btPresent && root.btPowered }
+                    RoundSwitch { navId: "link"; icon: "link"; label: "Hearth Link"; detail: root.linkOnline < 0 ? "Not running" : root.linkOnline === 1 ? "1 PC" : root.linkOnline + " PCs"; lit: root.linkOnline > 0 }
+                    RoundSwitch { navId: "gm"; icon: "pad"; label: "Game Mode"; detail: Settings.gameModeOff ? "Off on this PC" : "Off"; enabled: !Settings.gameModeOff }
+                    RoundSwitch { navId: "night"; icon: "moon"; label: "Night light"; detail: !root.nightAvailable ? "Not installed" : Settings.nightLight ? "On" : "Off"; lit: Settings.nightLight; enabled: root.nightAvailable }
+                    RoundSwitch { navId: "dnd"; icon: "bell-off"; label: "Quiet"; detail: DeskState.dnd ? "On" : "Off"; lit: DeskState.dnd }
+                }
+                // thick glass sliders, the icon inside
+                Pill {
+                    visible: root.glass
+                    navId: "volume"
+                    icon: !root.audio || root.audio.muted ? "vol-mute" : "vol"
+                    value: root.audio ? (root.audio.muted ? 0 : root.audio.volume) : 0
+                    maxValue: Buttons.maxVolume
+                    onMoved: v => root.setVolume(v)
+                    onIconClicked: root.activate("volume")
+                }
+                Pill {
+                    navId: "brightness"
+                    visible: root.glass && root.brightness >= 0
+                    icon: "sun"
+                    value: root.brightness / 100
+                    onMoved: v => root.setBrightness(Math.round(v * 100))
+                }
+                // what's playing: picture, title, where from, back / pause / next (MPRIS; nothing when nothing plays)
+                Loader {
+                    id: mediaLoader
+                    active: root.glass
+                    visible: root.glass && root.mediaOn
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: item && item.has ? item.implicitHeight : 0
+                    source: "MediaCard.qml"
+                    Rectangle {   // the controller's focus ring on it
+                        anchors.fill: parent; radius: Theme.r(16); color: "transparent"
+                        border.width: root.current === "media" ? 2 : 0; border.color: Theme.accent
+                    }
+                }
+                // the battery with time left (only on a device with one, read live), and All settings
+                RowLayout {
+                    visible: root.glass
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Icon { visible: root.hasBatt; name: "batt"; size: 16; color: Theme.text }
+                    Text { visible: root.hasBatt; text: root.battLine; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                    Item { Layout.fillWidth: true }
+                    Focusable {
+                        navId: "allsettings"
+                        implicitWidth: gAllRow.implicitWidth + 24; implicitHeight: 36
+                        color: gAllMa.containsMouse ? Theme.tileOver : "transparent"
+                        border.width: focused ? 2 : 0
+                        Row {
+                            id: gAllRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "gear"; size: 15; color: Theme.text }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "All settings"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                        }
+                        MouseArea { id: gAllMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("allsettings") }
+                    }
+                }
+                // the rest of this panel, below the board's parts (the main session's call, Dec 12, until the owner says)
+                Rectangle { visible: root.glass; Layout.fillWidth: true; Layout.topMargin: 6; implicitHeight: 1; color: Theme.tileEdge }
+                Focusable {   // folded by default, so the board's parts are what you see; the rest is one press away
+                    visible: root.glass
+                    navId: "more"
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    color: moreMa.containsMouse ? Theme.tileOver : "transparent"
+                    border.width: focused ? 2 : 0
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                        Text { Layout.fillWidth: true; text: root.moreOpen ? "Less" : "More: Game Mode, controller mouse, keyboard, room, widgets…"; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                        Icon { name: root.moreOpen ? "chevu" : "chevd"; size: 16; color: Theme.muted }
+                    }
+                    MouseArea { id: moreMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("more") }
+                }
+
                 // ---- header: you, the battery and time left, Settings / Lock / Power
                 RowLayout {
+                    visible: root.moreShown
                     Layout.fillWidth: true
                     spacing: 12
                     Rectangle {
@@ -262,7 +438,7 @@ PanelWindow {
                 Flow {
                     Layout.fillWidth: true
                     spacing: 6
-                    visible: root.devBatts.length > 0
+                    visible: (root.devBatts.length > 0) && root.moreShown
                     Repeater {
                         model: root.devBatts
                         delegate: Rectangle {
@@ -283,6 +459,7 @@ PanelWindow {
 
                 // ---- Return to Game Mode: first and biggest
                 Focusable {
+                    visible: root.moreShown
                     navId: "game"
                     Layout.fillWidth: true
                     implicitHeight: 72
@@ -305,15 +482,16 @@ PanelWindow {
 
                 // ---- tiles
                 GridLayout {
+                    visible: root.moreShown
                     Layout.fillWidth: true
                     columns: 2
                     columnSpacing: 10
                     rowSpacing: 10
-                    Tile { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? "On" : "Off"; lit: root.wifiOn; enabled: root.wifiKnown; page: "wifi" }
-                    Tile { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected.join(", ") : "On"; lit: root.btPresent && root.btPowered; page: "bluetooth" }
-                    Tile { navId: "night"; icon: "moon"; label: "Night light"; detail: root.nightAvailable ? (Settings.nightMode === "always" ? "All the time" : Settings.nightFrom + " to " + Settings.nightTo) : "Not installed"; lit: Settings.nightLight; enabled: root.nightAvailable }
+                    Tile { visible: !root.glass; navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? "On" : "Off"; lit: root.wifiOn; enabled: root.wifiKnown; page: "wifi" }
+                    Tile { visible: !root.glass; navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected.join(", ") : "On"; lit: root.btPresent && root.btPowered; page: "bluetooth" }
+                    Tile { visible: !root.glass; navId: "night"; icon: "moon"; label: "Night light"; detail: root.nightAvailable ? (Settings.nightMode === "always" ? "All the time" : Settings.nightFrom + " to " + Settings.nightTo) : "Not installed"; lit: Settings.nightLight; enabled: root.nightAvailable }
                     Tile { navId: "mouse"; icon: "mouse"; label: "Controller mouse"; detail: root.mouseOn ? "On" : "Off"; lit: root.mouseOn }
-                    Tile { navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "On" : "Off"; lit: DeskState.dnd }
+                    Tile { visible: !root.glass; navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "On" : "Off"; lit: DeskState.dnd }
                     Tile { navId: "keyboard"; icon: "kbd"; label: "Keyboard"; detail: "On-screen" }
                     Tile { navId: "activity"; icon: SettingsNav.activityIcon || "desktops"; label: "Room"; detail: SettingsNav.activityName || "Desk"; lit: true; enabled: SettingsNav.widgets !== null }
                     Tile { navId: "widgets"; icon: "grid"; label: "Widgets"; detail: "Add or arrange"; enabled: SettingsNav.widgets !== null }
@@ -323,6 +501,7 @@ PanelWindow {
 
                 // ---- sliders
                 RowLayout {
+                    visible: !root.glass
                     Layout.fillWidth: true
                     spacing: 8
                     Pill {
@@ -337,20 +516,20 @@ PanelWindow {
                 }
                 Pill {
                     navId: "brightness"
-                    visible: root.brightness >= 0
+                    visible: !root.glass && root.brightness >= 0
                     icon: "sun"
                     value: root.brightness / 100
                     onMoved: v => root.setBrightness(Math.round(v * 100))
                 }
 
                 // ---- performance profile
-                Text { visible: root.profile !== ""; text: "POWER PROFILE"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
+                Text { visible: root.profile !== "" && root.moreShown; text: "POWER PROFILE"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
                 Rectangle {
                     Layout.fillWidth: true
-                    visible: root.profile !== ""
+                    visible: (root.profile !== "") && root.moreShown
                     implicitHeight: 50
                     radius: Theme.r(14)
-                    color: Theme.panel2
+                    color: Theme.tile
                     RowLayout {
                         anchors { fill: parent; margins: 4 }
                         spacing: 4
@@ -364,13 +543,13 @@ PanelWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    visible: root.hhdOn || !!root.weather.line
+                    visible: (root.hhdOn || !!root.weather.line) && root.moreShown
                     Focusable {
                         navId: "handheld"
                         visible: root.hhdOn
                         Layout.fillWidth: true
                         implicitHeight: 52
-                        color: hha.containsMouse ? Theme.panel3 : Theme.panel2
+                        color: hha.containsMouse ? Theme.tileOver : Theme.tile
                         RowLayout {
                             anchors { fill: parent; leftMargin: 16; rightMargin: 14 }
                             Icon { name: "pad"; size: 20 }
@@ -386,7 +565,7 @@ PanelWindow {
                         Layout.fillWidth: !root.hhdOn
                         implicitWidth: wrow.implicitWidth + 28
                         implicitHeight: 52
-                        color: wma.containsMouse ? Theme.panel3 : Theme.panel2
+                        color: wma.containsMouse ? Theme.tileOver : Theme.tile
                         Row {
                             id: wrow
                             anchors.centerIn: parent
@@ -400,8 +579,33 @@ PanelWindow {
                     // ---- end of Hearth Weather
                 }
 
-                // ---- controller hints
+                // ---- Mantel refreshed (board 12): the battery (only on a device with one, read live) and All settings
+                RowLayout {
+                    visible: root.refreshed && !root.glass
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Icon { visible: root.hasBatt; name: "batt"; size: 16; color: Theme.muted }
+                    Text { visible: root.hasBatt; text: root.hasBatt ? Math.round(root.battDev.percentage * 100) + " %" : ""; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                    Item { Layout.fillWidth: true }
+                    Focusable {
+                        navId: "allsettings"
+                        implicitWidth: allRow.implicitWidth + 24; implicitHeight: 36
+                        color: allMa.containsMouse ? Theme.tileOver : "transparent"
+                        border.width: focused ? 2 : 0
+                        Row {
+                            id: allRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "gear"; size: 15; color: Theme.muted }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "All settings"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                        }
+                        MouseArea { id: allMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("allsettings") }
+                    }
+                }
+
+                // ---- controller hints (Glass: only while the controller was used last)
                 Row {
+                    visible: !root.glass || SettingsNav.input === "pad"
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 18
                     Repeater {
@@ -423,8 +627,8 @@ PanelWindow {
         property string navId
         readonly property bool focused: root.current === navId
         radius: Theme.r(14)
-        border.width: 2
-        border.color: focused ? Theme.accent : "transparent"
+        border.width: focused || !Theme.glassy ? 2 : 1
+        border.color: focused ? Theme.accent : Theme.tileEdge
         Behavior on border.color { ColorAnimation { duration: Theme.quick } }
     }
 
@@ -437,9 +641,9 @@ PanelWindow {
         signal moved(real v)
         signal iconClicked()
         Layout.fillWidth: true
-        implicitHeight: 52
-        radius: Theme.r(26)
-        color: Theme.panel2
+        implicitHeight: root.glass ? 58 : 52
+        radius: root.glass ? height / 2 : Theme.r(26)
+        color: Theme.tile
         clip: true
         readonly property real frac: Math.max(0, Math.min(1, value / maxValue))
         Rectangle {
@@ -447,9 +651,16 @@ PanelWindow {
             width: Math.max(parent.height, parent.width * s.frac)
             radius: parent.radius
             color: Theme.accent
+            // Glass (board 3): a thick, light glass fill, lit from the top
+            gradient: root.glass ? glassFill : null
         }
-        Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: s.icon; size: 20; color: s.frac * s.width > 50 ? Theme.accentInk : Theme.text }
-        Text { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: Math.round(s.value * 100) + "%"; color: s.frac > 0.86 ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Gradient {
+            id: glassFill
+            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.92) }
+            GradientStop { position: 1; color: Qt.rgba(0.88, 0.88, 0.96, 0.78) }
+        }
+        Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: s.icon; size: 20; color: root.glass ? "#3a3550" : s.frac * s.width > 50 ? Theme.accentInk : Theme.text }
+        Text { visible: !root.glass; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: Math.round(s.value * 100) + "%"; color: s.frac > 0.86 ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
         MouseArea {
             anchors.fill: parent
             onPressed: m => { if (m.x < 50 && s.navId === "volume") { s.iconClicked(); return; } s.moved(s.maxValue * Math.max(0, Math.min(1, m.x / s.width))); }
@@ -469,14 +680,14 @@ PanelWindow {
         Layout.preferredWidth: 200
         implicitHeight: 76
         opacity: enabled ? 1 : 0.5
-        color: lit ? Theme.accent : ta.containsMouse ? Theme.panel3 : Theme.panel2
+        color: lit ? Theme.accent : ta.containsMouse ? Theme.tileOver : Theme.tile
         Behavior on color { ColorAnimation { duration: Theme.quick } }
         RowLayout {
             anchors { fill: parent; leftMargin: 14; rightMargin: t.page ? 6 : 14 }
             spacing: 12
             Rectangle {
                 implicitWidth: 40; implicitHeight: 40; radius: Theme.r(12)
-                color: t.lit ? Qt.rgba(1, 1, 1, 0.22) : Theme.panel3
+                color: t.lit ? Qt.rgba(1, 1, 1, 0.22) : Theme.tileOver
                 Icon { anchors.centerIn: parent; name: t.icon; size: 20; color: t.lit ? Theme.accentInk : Theme.text }
             }
             ColumnLayout {
@@ -497,6 +708,38 @@ PanelWindow {
         }
     }
 
+    // Glass (board 3): a round glass switch, ember glass when on, its name and state under it.
+    component RoundSwitch: Item {
+        id: rs
+        property string navId
+        property string icon
+        property string label
+        property string detail
+        property bool lit: false
+        readonly property bool focused: root.current === navId
+        Layout.fillWidth: true
+        implicitHeight: col.implicitHeight
+        opacity: enabled ? 1 : 0.5
+        Column {
+            id: col
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 6
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 64; height: 64; radius: 32
+                color: rs.lit ? Theme.emberFill : rsMa.containsMouse ? Theme.tileOver : Theme.tile
+                border.width: rs.focused ? 3 : 1
+                border.color: rs.focused ? Theme.text : rs.lit ? Theme.emberEdge : Theme.tileEdge
+                Behavior on color { enabled: !Settings.reduceMotion; ColorAnimation { duration: Theme.quick } }
+                Rectangle { x: 16; width: parent.width - 32; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.7) }   // lit top edge
+                Icon { anchors.centerIn: parent; name: rs.icon; size: 26; color: rs.lit ? Theme.accentInk : Theme.text }
+            }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: rs.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; width: rs.width - 4; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: rs.detail; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+        }
+        MouseArea { id: rsMa; anchors.fill: parent; hoverEnabled: true; enabled: rs.enabled; cursorShape: Qt.PointingHandCursor; onClicked: root.activate(rs.navId) }
+    }
+
     component Choice: Focusable {
         id: ch
         property string label
@@ -504,7 +747,7 @@ PanelWindow {
         Layout.fillWidth: true
         implicitHeight: 42
         radius: Theme.r(11)
-        color: lit ? Theme.panel3 : "transparent"
+        color: lit ? Theme.tileOver : "transparent"
         Text { anchors.centerIn: parent; text: ch.label; color: ch.lit ? Theme.text : Theme.muted; font.family: Theme.font; font.pixelSize: 13; font.weight: ch.lit ? Font.DemiBold : Font.Normal }
         MouseArea { anchors.fill: parent; onClicked: root.activate(ch.navId) }
     }
@@ -516,7 +759,7 @@ PanelWindow {
         signal picked()
         implicitWidth: 44; implicitHeight: 44
         radius: 22
-        color: rba.containsMouse ? Theme.panel3 : Theme.panel2
+        color: rba.containsMouse ? Theme.tileOver : Theme.tile
         Icon { anchors.centerIn: parent; name: rb.icon; size: 19 }
         MouseArea { id: rba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { rb.picked(); if (rb.navId !== "volume-out") root.activate(rb.navId); } }
     }

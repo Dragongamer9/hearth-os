@@ -16,7 +16,13 @@ Item {
     property real k: 1                       // bigger for the Start screen
     property int current: 0
     readonly property var result: menu ? menu.searchAll(query, filter) : ({ best: null, answers: [], apps: [], games: [], pages: [], files: [] })
-    readonly property var rows: menu ? menu.flatResults(result) : []
+    // Glass's menu (board 2: "Search apps, files, settings and the web"): the last row searches the web for what you
+    // typed (your default browser; a "gg:" or "wp:" shortcut still picks a site). Other menus keep their own lists.
+    property bool webRow: false
+    readonly property var webAnswer: webRow && query.trim().length > 1 && filter === "all" && !/^[a-z]{2,6}\s*:/i.test(query.trim())
+        ? { plugin: "web", group: "Web", title: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo, in your browser", icon: "globe",
+            action: { type: "url", value: "https://duckduckgo.com/?q=" + encodeURIComponent(query.trim()).replace(/%20/g, "+") } } : null
+    readonly property var rows: menu ? menu.flatResults(result).concat(webAnswer ? [{ kind: "answer", item: webAnswer, group: "Web" }] : []) : []
     readonly property var row: rows[Math.min(current, rows.length - 1)] || null
     readonly property var filters: [["all", "All"], ["apps", "Apps"], ["games", "Games"], ["pages", "Settings"], ["files", "Files"]]
     onQueryChanged: { current = 0; if (menu) menu.findFiles(query); }

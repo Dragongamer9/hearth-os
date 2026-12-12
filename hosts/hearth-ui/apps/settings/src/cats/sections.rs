@@ -189,6 +189,7 @@ const SECS: &[Sec] = &[
                 r("bar-dock", "Bar and dock", "Edge, auto-hide, app menu", V::K("bar")),
                 r("wallpaper-more", "Wallpaper", "Per screen, slideshow, picture of the day", V::K("wallpaper")),
                 r("my-looks", "My looks", "Save it all and put it back", V::K("my_looks")),
+                r("glass", "Glass", "Liquid Glass's blur and how clear it is", V::N),
             ]),
             ("Windows", &[
                 r("windows", "Windows & desktops", "Desktops, focus, snapping, VRR", V::N),

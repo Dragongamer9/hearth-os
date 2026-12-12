@@ -105,7 +105,7 @@ PanelWindow {
             if (k.startsWith("s:")) { const v = BarLayout.raw[k]; if (v && typeof v === "object" && !Array.isArray(v)) looks[k.slice(2)] = JSON.parse(JSON.stringify(v)); }
         }
         const bar = BarLayout.raw.bar && typeof BarLayout.raw.bar === "object" && !Array.isArray(BarLayout.raw.bar) ? JSON.parse(JSON.stringify(BarLayout.raw.bar)) : {};
-        draft = { main: T.barLayout(BarLayout.raw.items), panels: panels, widgets: mineNow(), own: own, looks: looks, bar: bar };
+        draft = { main: T.barLayout(BarLayout.items), panels: panels, widgets: mineNow(), own: own, looks: looks, bar: bar };
         base = JSON.parse(JSON.stringify(draft));
     }
     function change(d) {

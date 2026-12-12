@@ -123,9 +123,20 @@ Scope {
                     visible: !!n || !!h
                     implicitHeight: visible ? row.implicitHeight + 24 : 0
                     radius: Theme.r(14)
-                    color: Theme.panel
+                    color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.panel
                     border.width: card.warn ? 2 : 1
-                    border.color: card.critical || card.warn ? Theme.danger : Theme.line
+                    border.color: card.critical || card.warn ? Theme.danger : Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.line
+                    // Liquid Glass: the shared material, lined up with the wallpaper (the pop-ups' window: top middle,
+                    // or the top-right corner)
+                    Loader {
+                        z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"
+                        onLoaded: {
+                            item.solid = true;
+                            item.rad = Qt.binding(() => card.radius);
+                            item.windowAt = Qt.binding(() => !popups.screen ? Qt.point(0, 0) : Qt.point(popups.anchors.right ? popups.screen.width - popups.width - popups.margins.right : Math.round((popups.screen.width - popups.width) / 2), popups.margins.top));
+                            item.screenSize = Qt.binding(() => popups.screen ? Qt.size(popups.screen.width, popups.screen.height) : Qt.size(0, 0));
+                        }
+                    }
 
                     // Gone after its timeout (or 6 s): it stays in the history, buttons and all. Critical ones and
                     // Hearth's warnings stay until you close them.

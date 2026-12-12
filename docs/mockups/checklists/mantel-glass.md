@@ -9,38 +9,46 @@ app updates in the Hearth Store (red flag 14). Glass is measured on the ROG Ally
 done, and may never make a PC lag (red flags 2 and 19): a PC too slow to blur uses Solid by itself, says so, and the
 person can switch back (red flag 9).
 
+**The material is Apple's Liquid Glass** (the owner, Dec 12, 2026, 5:50 am: "that's what we want to recreate, is
+liquid glass"; 5:51 am: "and that liquid glass will be every part and every app"). The boards' layouts still stand;
+wherever a board's frosted, milky look differs, Liquid Glass wins: mostly clear (a 4-10 % veil), the wallpaper behind
+sharp and bent at the thick rim (lensing), a specular rim (bright top-left, fainter bottom-right), colour from what's
+behind, concentric corners, controls floating as their own layer. One shared material: Mantel's GlassPane.qml (and
+one in hosts/hearth-ui for the Rust apps). App windows can't see the desktop behind them without the compositor
+(labwc has no blur), so their bodies stay mostly solid until that's solved.
+
 Mockups: mantel-glass/glass-01-desk.jpg, mantel-glass/glass-02-menu.jpg, mantel-glass/glass-03-quick.jpg, mantel-glass/glass-04-window.jpg, mantel-glass/glass-05-light.jpg, mantel-glass/glass-06-lock.jpg, mantel-glass/glass-07-game.jpg, mantel-glass/glass-08-solid.jpg, mantel-glass/glass-09-ghome.jpg, mantel-glass/glass-10-rdesk.jpg, mantel-glass/glass-11-rhome.jpg, mantel-glass/glass-12-rmenu.jpg
-Release: later
+Release: next
 
 ## The glass itself (every glass board)
-- [ ] A glass surface blurs what's behind it and makes its colours richer
-- [ ] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside
-- [ ] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row
-- [ ] Ember glass for the one main action and for switches that are on
-- [ ] Round shapes: big corners on windows and panels, full pills for bars and buttons
-- [ ] A soft shadow under every glass surface
+- [ ] A glass surface blurs what's behind it and makes its colours richer (now Liquid Glass: clear, the wallpaper sharp behind it and bent at the rim — GlassPane.qml; open until the owner has seen it)
+- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/shaders/glass.frag: "the specular rim: bright where the edge faces the top-left light"
+- [x] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row — hosts/linux/desktop/shell/Theme.qml: "in the Glass look it is clear glass"
+- [x] Ember glass for the one main action and for switches that are on — hosts/linux/desktop/shell/SetSwitch.qml: "a switch that is on is ember glass"
+- [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 99"
+- [x] A soft shadow under every glass surface — hosts/linux/desktop/shell/Frame.qml: "A soft shadow under every glass surface"
 
 ## 1 desk: the desktop in glass
-- [ ] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date
-- [ ] App icons as rounded squares with their own colour and a lit top edge
-- [ ] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right
-- [ ] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles
-- [ ] A second window (Notes) with an ember glass button
-- [ ] A glass clock and weather card, top right (time, day and date, weather, temperature in °F)
+- [x] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date — hosts/linux/desktop/shell/Islands.qml: "a hairline between the Hearth button and the apps, on the one pill"
+- [x] App icons as rounded squares with their own colour and a lit top edge — hosts/linux/desktop/shell/AppIcons.qml: "Hearth's own apps as white glyphs on a tile of their own colour"
+- [x] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right — hosts/linux/desktop/theme/hearth-theme: "so the three read as one glass pill"
+- [x] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles — hosts/linux/desktop/shell/FileManager.qml: "lit from the top, like the board's folder tiles"
+- [ ] A second window (Notes) with an ember glass button (Hearth's own Notes app in glass, with Ask the Helper: comes with board 4's "every Hearth app follows the chosen look"; Dec 11: a stand-in Notes window inside Mantel that only pictures could open was taken out)
+- [x] A glass clock and weather card, top right (time, day and date, weather, temperature in °F) — hosts/linux/desktop/shell/DeskClock.qml: "a glass card at the top right"
 
 ## 2 menu: the Hearth menu
-- [ ] One sheet of glass above the bar
-- [ ] The search pill: "Search apps, files, settings and the web"
-- [ ] Pinned: two rows of six apps with names; "All apps ›"
-- [ ] Jump back in: four glass cards (what it is, and when)
-- [ ] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons
+- [x] One sheet of glass above the bar — hosts/linux/desktop/shell/MenuCentred.qml: "Glass (board 2): one see-through sheet"
+- [x] The search pill: "Search apps, files, settings and the web" — hosts/linux/desktop/shell/MenuSearch.qml: "Search the web for"
+- [x] Pinned: two rows of six apps with names; "All apps ›" — hosts/linux/desktop/shell/MenuCentred.qml: "EmberButton { visible: st.glass"
+- [x] Jump back in: four glass cards (what it is, and when) — hosts/linux/desktop/shell/Launcher.qml: "A row's line with when you had it last"
+- [x] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons — hosts/linux/desktop/shell/MenuCentred.qml: "cat /etc/hostname"
 
 ## 3 quick: quick settings and notifications
-- [ ] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on
-- [ ] Thick glass sliders for volume and brightness, the icon inside the slider
-- [ ] What's playing: picture, title, where from, back / pause / next
-- [ ] Battery with time left; "All settings"
-- [ ] Notifications as glass cards stacked above: the app, when, the words
+- [x] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on — hosts/linux/desktop/shell/QuickAccess.qml: "a round glass switch, ember glass when on"
+- [x] Thick glass sliders for volume and brightness, the icon inside the slider — hosts/linux/desktop/shell/QuickAccess.qml: "a thick, light glass fill, lit from the top"
+- [x] What's playing: picture, title, where from, back / pause / next (not in the CI pictures: nothing plays there) — hosts/linux/desktop/shell/QuickAccess.qml: "source: \"MediaCard.qml\""
+- [x] Battery with time left; "All settings" (the battery only on a PC with one; CI has none) — hosts/linux/desktop/shell/QuickAccess.qml: "the battery with time left (only on a device with one, read live), and All settings"
+- [x] Notifications as glass cards stacked above: the app, when, the words — hosts/linux/desktop/shell/QuickAccess.qml: "your newest notifications as glass cards stacked above the panel"
 
 ## 4 window: an app in glass (Settings › Personalization › Look)
 - [ ] The app's side list floats as its own glass panel; the selected section is ember glass

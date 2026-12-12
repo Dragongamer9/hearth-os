@@ -902,8 +902,8 @@ Scope {
     // any app, a download, the terminal or another PC on a share), and Files lists it again quietly: the selection,
     // the marks and where you scrolled stay. While you're renaming something it waits until you're done. "gone": the
     // folder itself was deleted or moved, so Files goes up to the nearest folder that's still there.
-    // Only a real folder (a path from /) or a Hearth Link folder (hearth://) is watched: a page or a C:\ name has no
-    // folder of that name, so its watch said "gone" at once and Files jumped to the whole computer (Dec 11).
+    // Only a real folder (a path from /) or a Hearth Link folder (hearth://) is watched: a C:\ name the view shows has
+    // no folder of that name, so the watch said "gone" at once and Files jumped to the whole computer (Dec 11).
     readonly property string watchPath: (shown && listing && !listing.error && found === null && !onSpecial && !atHome && path === listing.path
         && (String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""
     property bool refreshWaiting: false
@@ -917,7 +917,9 @@ Scope {
     }
     onRenamingChanged: if (renaming === "" && refreshWaiting) { refreshWaiting = false; refreshQuiet(); }
     function folderEvent(word) {
-        // A line from a watch that's already over (you went to Home or This PC meanwhile) is about a folder you've left.
+        // A line from a watch that's already over (you went to Home or This PC meanwhile) is about a folder you've
+        // left: "gone" from it sent Home to the whole computer (parentOf("hearth:home") is "/"; seen in the Glass
+        // pictures, Dec 11).
         if (watchPath === "") return;
         if (word === "gone") {
             let up = parentOf(path);
@@ -3211,11 +3213,11 @@ Scope {
         active: app.shown || app.warm
         FloatingWindow {
             id: win
-            title: app.picking ? (app.pick.title || "Choose") + " – Files" : app.path ? app.titleOf(app.path) + " – Files" : "Files"
+            title: app.picking ? (app.pick.title || "Choose") + " – Files" : (Theme.clearTiles ? "Hearth Files" : (app.path ? app.titleOf(app.path) + " – Files" : "Files"))
             // Never bigger than the screen (red flag 16: at 150 % a 1920x1080 handheld is 1280x720 to Files).
             implicitWidth: Math.min(1180, (screen ? screen.width : 1920) - 60)
             implicitHeight: Math.min(740, (screen ? screen.height : 1080) - 120)
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
             visible: app.shown
             onVisibleChanged: { if (!visible) { if (app.shown) app.close(); } else keys.forceActiveFocus(); }
             Component.onCompleted: {
@@ -3256,6 +3258,14 @@ Scope {
                 pathField.text = app.onThisPc ? "This PC" : app.onApps ? "This PC\\Installed apps" : app.addressText(app.path);
                 pathField.forceActiveFocus();
                 pathField.selectAll();
+            }
+            Loader {   // Glass: the window itself is a glass surface (the wallpaper, blurred, with light on the rim).
+                anchors.fill: parent
+                z: -1
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                // Liquid Glass: a window's body is mostly solid (labwc can't show the windows behind it)
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; }
             }
             function endEditPath(go) {
                 const t = pathField.text.trim();
@@ -3778,7 +3788,7 @@ Scope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: app.picking ? 0 : 46
                     visible: !app.picking
-                    color: Theme.bg2
+                    color: Theme.clearTiles ? "transparent" : Theme.bg2
                     Row {
                         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom }
                         spacing: 2
@@ -3795,9 +3805,10 @@ Scope {
                                 width: Math.min(240, Math.max(150, tabLabel.implicitWidth + 82))
                                 height: 38
                                 radius: Theme.r(9)
-                                color: on ? Theme.bg : tabMouse.containsMouse ? Theme.panel2 : "transparent"
+                                // Glass: the open tab is a clear-glass pill (no dark band under it).
+                                color: on ? (Theme.clearTiles ? Theme.tile : Theme.bg) : tabMouse.containsMouse ? (Theme.clearTiles ? Theme.tileOver : Theme.panel2) : "transparent"
                                 // Square bottom corners: the open tab runs into the bar below it.
-                                Rectangle { visible: tabChip.on; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                Rectangle { visible: tabChip.on && !Theme.clearTiles; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                     height: parent.radius; color: Theme.bg
                                 }
                                 PlaceIcon {
@@ -3806,8 +3817,9 @@ Scope {
                                     tint: tabChip.on ? Theme.accent : Theme.muted
                                     size: 16
                                 }
-                                border.width: 2
-                                border.color: lit ? Theme.accent : "transparent"
+                                // (Glass: the open tab's clear-glass edge, unless the controller's focus ring is on it)
+                                border.width: lit ? 2 : Theme.clearTiles && on ? 1 : 2
+                                border.color: lit ? Theme.accent : Theme.clearTiles && on ? Theme.tileEdge : "transparent"
                                 Text {
                                     id: tabLabel
                                     anchors { left: parent.left; leftMargin: 38; right: tabX.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
@@ -3898,10 +3910,11 @@ Scope {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
-                        radius: Theme.r(10)
-                        color: Theme.panel2
-                        border.width: 2
-                        border.color: app.editingPath || app.toolLit("edit") ? Theme.accent : "transparent"
+                        // Glass: the address is a clear-glass pill like the search box beside it.
+                        radius: Theme.clearTiles ? height / 2 : Theme.r(10)
+                        color: Theme.clearTiles ? Theme.tile : Theme.panel2
+                        border.width: Theme.clearTiles && !(app.editingPath || app.toolLit("edit")) ? 1 : 2
+                        border.color: app.editingPath || app.toolLit("edit") ? Theme.accent : (Theme.clearTiles ? Theme.tileEdge : "transparent")
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.IBeamCursor
@@ -3981,12 +3994,18 @@ Scope {
                     Rectangle {
                         id: searchBox
                         readonly property bool focused: app.toolLit("search")
+                        readonly property bool pill: Theme.clearTiles
                         Layout.preferredWidth: win.width < 1000 ? 170 : 240
                         Layout.preferredHeight: 40
-                        radius: Theme.r(10)
-                        color: Theme.panel2
-                        border.width: 2
-                        border.color: search.activeFocus || focused ? Theme.accent : "transparent"
+                        radius: pill ? height / 2 : Theme.r(10)
+                        color: pill ? Theme.tile : Theme.panel2
+                        border.width: pill ? 1 : 2
+                        border.color: search.activeFocus || focused ? Theme.accent : (pill ? Theme.tileEdge : "transparent")
+                        Rectangle {
+                            visible: parent.pill
+                            x: parent.radius * 0.7; width: parent.width - 2 * x; y: 1; height: 1
+                            color: Qt.rgba(1, 1, 1, Theme.dark ? 0.55 : 0.9)
+                        }
                         Behavior on border.color { ColorAnimation { duration: Theme.quick } }
                         TextInput {
                             id: search
@@ -4019,7 +4038,7 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: !search.text
-                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : app.atHome ? "Search recent files" : "Search " + app.titleOf(app.path)
+                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : (Theme.clearTiles && (app.atHome || app.onThisPc) ? "Search this PC" : (app.atHome ? "Search recent files" : "Search " + app.titleOf(app.path)))
                                 color: Theme.muted
                                 elide: Text.ElideRight
                                 width: parent.width
@@ -4048,7 +4067,7 @@ Scope {
                     id: cmdBar
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
-                    color: Theme.bg
+                    color: Theme.clearTiles ? "transparent" : Theme.bg   // Glass: the window's own glass shows through
                     RowLayout {
                         id: cmdRow
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12; bottomMargin: 8 }
@@ -4134,7 +4153,7 @@ Scope {
                         visible: app.navShown
                         Layout.fillHeight: true
                         Layout.preferredWidth: app.navW
-                        color: Theme.panel
+                        color: Theme.clearTiles ? "transparent" : Theme.panel
                         MouseArea {
                             id: navGrip
                             z: 5
@@ -4189,15 +4208,16 @@ Scope {
                                         y: placeItem.headH
                                         width: parent.width
                                         height: 30
-                                        radius: Theme.r(6)
-                                        color: lit ? Theme.accent : placeDrop.containsDrag ? Theme.panel3 : here ? Theme.panel3 : placeMouse.containsMouse ? Theme.panel2 : "transparent"
-                                        border.width: placeDrop.containsDrag ? 2 : 0
-                                        border.color: Theme.accent
+                                        radius: Theme.clearTiles && (here || lit || placeMouse.containsMouse) ? height / 2 : Theme.r(6)
+                                        color: lit ? Theme.accent : placeDrop.containsDrag ? Theme.panel3 : here ? (Theme.clearTiles ? Theme.tile : Theme.panel3) : placeMouse.containsMouse ? (Theme.clearTiles ? Theme.tileOver : Theme.panel2) : "transparent"
+                                        border.width: Theme.clearTiles && here && !lit ? 1 : (placeDrop.containsDrag ? 2 : 0)
+                                        border.color: Theme.clearTiles && here && !lit ? Theme.tileEdge : Theme.accent
+                                        // border is set with the fill above (clear glass when this place is the one you're in)
                                         opacity: modelData.mounted === false || modelData.offline === true ? 0.7 : 1
                                         Behavior on color { ColorAnimation { duration: Theme.quick } }
                                         // The blue bar on the item you're in (Windows 11's navigation pane).
                                         Rectangle {
-                                            visible: place.here && !place.lit
+                                            visible: place.here && !place.lit && !Theme.clearTiles
                                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                             width: 3; height: 18; radius: 2
                                             color: Theme.accent
@@ -4408,21 +4428,56 @@ Scope {
                                 spacing: 10
                                 topPadding: 14
                                 bottomPadding: 6
-                                Text { text: "Quick access"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { visible: !Theme.clearTiles; text: "Quick access"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
                                 Flow {
                                     width: parent.width
-                                    spacing: 8
+                                    spacing: Theme.clearTiles ? 14 : 8
                                     Repeater {
                                         model: app.quickAccess
                                         delegate: Rectangle {
                                             id: qa
                                             required property var modelData
-                                            width: 196; height: 58
-                                            radius: Theme.r(10)
-                                            color: qaDrop.containsDrag ? Theme.panel3 : qaMouse.containsMouse ? Theme.panel3 : Theme.panel2
-                                            border.width: qaDrop.containsDrag ? 2 : 0
+                                            // Glass (board 1): each folder is a coloured tile with a lit top edge. The colour
+                                            // comes from the name, so the same folder stays the same colour.
+                                            readonly property bool glassTile: Theme.clearTiles
+                                            readonly property color own: {
+                                                const colors = ["#f0a04a", "#7eb6e8", "#b08ad8", "#7dcaa0", "#f0c060", "#e08aa0", "#8ad0c8", "#e0a070"];
+                                                const n = String(modelData.label || "");
+                                                let h = 0;
+                                                for (let i = 0; i < n.length; i++) h = (h * 33 + n.charCodeAt(i)) >>> 0;
+                                                return colors[h % colors.length];
+                                            }
+                                            width: glassTile ? 150 : 196
+                                            height: glassTile ? 120 : 58
+                                            radius: glassTile ? 0 : Theme.r(10)
+                                            color: glassTile ? "transparent" : (qaDrop.containsDrag ? Theme.panel3 : qaMouse.containsMouse ? Theme.panel3 : Theme.panel2)
+                                            border.width: glassTile ? 0 : (qaDrop.containsDrag ? 2 : 0)
                                             border.color: Theme.accent
+                                            Rectangle {
+                                                visible: qa.glassTile
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                y: 2
+                                                width: 136; height: 82; radius: 20
+                                                // lit from the top, like the board's folder tiles
+                                                gradient: Gradient {
+                                                    GradientStop { position: 0; color: Qt.lighter(qa.own, qaMouse.containsMouse ? 1.3 : 1.18) }
+                                                    GradientStop { position: 1; color: qaMouse.containsMouse ? Qt.lighter(qa.own, 1.08) : Qt.darker(qa.own, 1.06) }
+                                                }
+                                                border.width: qaDrop.containsDrag ? 2 : 0
+                                                border.color: Theme.accent
+                                                Rectangle { x: 12; y: 2; width: parent.width - 24; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.72) }
+                                            }
+                                            Text {
+                                                visible: qa.glassTile
+                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: qa.modelData.label
+                                                color: Theme.text
+                                                elide: Text.ElideRight
+                                                font.family: Theme.font; font.pixelSize: 14
+                                            }
                                             RowLayout {
+                                                visible: !qa.glassTile
                                                 anchors { fill: parent; leftMargin: 14; rightMargin: 12 }
                                                 spacing: 12
                                                 PlaceIcon { kind: qa.modelData.kind; tint: Theme.accent; size: 24 }
@@ -4645,7 +4700,8 @@ Scope {
                                     width: ListView.view.width
                                     height: 34
                                     z: 2
-                                    color: Theme.bg
+                                    // Glass: a frosted strip (rows scroll under it), not a dark band.
+                                    color: Theme.clearTiles ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.55) : Theme.bg
                                     RowLayout {
                                         anchors { fill: parent; leftMargin: 56; rightMargin: 16 }
                                         spacing: 12
@@ -4831,7 +4887,7 @@ Scope {
                             // Empty, loading, searching, or can't open.
                             Column {
                                 anchors.centerIn: parent
-                                // On Home: under Quick access, not over its tiles (Dec 11)
+                                // On Home: under Quick access, not over its tiles (Dec 11, the Glass pictures)
                                 anchors.verticalCenterOffset: app.atHome && quick.visible ? quick.height / 2 + 24 : 0
                                 width: Math.min(parent.width - 80, 460)
                                 spacing: 8
@@ -4972,7 +5028,7 @@ Scope {
                             id: statusBar
                             Layout.fillWidth: true
                             Layout.preferredHeight: app.job ? 66 : 44
-                            color: Theme.panel
+                            color: Theme.clearTiles ? "transparent" : Theme.panel
 
                             RowLayout {
                                 visible: !app.job
