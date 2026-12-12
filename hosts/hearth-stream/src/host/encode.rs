@@ -1,6 +1,14 @@
 //! The picture and the sound encoded on this PC with GStreamer: the graphics card's encoder when there is one
-//! (NVIDIA's NVENC, VA-API on AMD and Intel), the CPU's otherwise. Low-latency settings only: no B-frames, a constant
-//! bitrate, a whole picture every two seconds and the moment the player asks for one.
+//! (NVIDIA's NVENC, VA-API on AMD and Intel), the CPU's otherwise.
+//!
+//! Low latency, the way Moonlight and Sunshine do it (the owner, Dec 12, 2026: "ours needs to be on par or be better
+//! than theirs"): the fastest preset tuned for ultra-low latency, no B-frames and no look-ahead (nothing waits for a
+//! later frame), a constant bitrate with a buffer of one frame (each frame is about the same size, so none takes
+//! longer to send than the frame before: a whole picture every two seconds used to be ten times the size and arrived
+//! late every time), and a whole picture only when the player asks for one (after a lost frame) instead of on a
+//! timer. Raw frames wait in no queue: the newest one is encoded, an older one is dropped.
+//!
+//! HEARTH_STREAM_TUNING=before puts back the settings from before (to compare; the CI benchmark runs both).
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -90,10 +98,12 @@ pub fn video_desc(enc: &Enc, src_format: &str, sw: u32, sh: u32, w: u32, h: u32,
         ("h264parse config-interval=-1", "video/x-h264,stream-format=byte-stream,alignment=au")
     };
     format!(
-        "appsrc name=src is-live=true format=time do-timestamp=true block=false max-buffers=2 leaky-type=downstream \
+        "appsrc name=src is-live=true format=time do-timestamp=true block=false max-buffers={inq} leaky-type=downstream \
          caps=\"video/x-raw,format={src_format},width={sw},height={sh},framerate={fps}/1\" ! {widen}{flip}{prep} ! {e} name=enc ! {parse} ! {caps} ! \
-         appsink name=out sync=false max-buffers=8 drop=false",
-        e = enc.element
+         appsink name=out sync=false max-buffers={outq} drop=false enable-last-sample=false",
+        e = enc.element,
+        inq = if before() { 2 } else { 1 },
+        outq = if before() { 8 } else { 2 },
     )
 }
 
@@ -115,8 +125,9 @@ pub fn gamescope_desc(enc: &Enc, w: u32, h: u32, present: &dyn Fn(&str) -> bool)
         ("h264parse config-interval=-1", "video/x-h264,stream-format=byte-stream,alignment=au")
     };
     format!(
-        "pipewiresrc name=pw target-object=gamescope always-copy=true do-timestamp=true ! queue max-size-buffers=2 leaky=downstream ! \
-         {prep} ! {e} name=enc ! {parse} ! {caps} ! appsink name=out sync=false max-buffers=8 drop=false",
+        "pipewiresrc name=pw target-object=gamescope always-copy=true do-timestamp=true ! \
+         queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream ! \
+         {prep} ! {e} name=enc ! {parse} ! {caps} ! appsink name=out sync=false max-buffers=2 drop=false enable-last-sample=false",
         e = enc.element
     )
 }
@@ -130,44 +141,129 @@ pub fn set_if(el: &gst::Element, name: &str, v: &str) -> bool {
     true
 }
 
-/// The low-latency settings for the encoder.
-pub fn tune(enc: &gst::Element, kind: Kind, kbps: u32, fps: u32) {
-    let gop = (fps * 2).to_string();
+/// The settings from before Dec 12, 2026 (HEARTH_STREAM_TUNING=before): compared against in CI.
+pub fn before() -> bool {
+    std::env::var("HEARTH_STREAM_TUNING").map(|v| v == "before").unwrap_or(false)
+}
+
+/// A frame's worth of bits (kilobits): the encoder's buffer (VBV / HRD / CPB) is one frame, as Sunshine's is.
+pub fn one_frame_kbits(kbps: u32, fps: u32) -> u32 {
+    kbps.div_ceil(fps.max(1)).max(1)
+}
+
+/// The encoder's settings, in the order they're set: each entry is a list of choices and the first one the encoder
+/// has is used (names differ between GStreamer versions and between NVIDIA's two encoders).
+pub fn settings(kind: Kind, kbps: u32, fps: u32, before: bool) -> Vec<Vec<(&'static str, String)>> {
     let kb = kbps.to_string();
+    let one = one_frame_kbits(kbps, fps).to_string();
+    let vbv_ms = 1000u32.div_ceil(fps.max(1)).to_string();
+    let long_gop = (fps.max(1) * 30).to_string();
+    let v = |x: &[(&'static str, &str)]| x.iter().map(|(k, v)| (*k, v.to_string())).collect::<Vec<_>>();
+    if before {
+        let gop = (fps * 2).to_string();
+        return match kind {
+            Kind::Nvidia => vec![
+                v(&[("preset", "p1"), ("preset", "low-latency-hq"), ("preset", "low-latency")]),
+                v(&[("tune", "ultra-low-latency")]),
+                v(&[("zerolatency", "true")]),
+                v(&[("rc-mode", "cbr"), ("rc-mode", "cbr-ld-hq")]),
+                v(&[("bitrate", kb.as_str())]),
+                v(&[("gop-size", gop.as_str())]),
+                v(&[("bframes", "0")]),
+                v(&[("b-frames", "0")]),
+                v(&[("rc-lookahead", "0")]),
+                v(&[("aud", "false")]),
+            ],
+            Kind::Va => vec![
+                v(&[("rate-control", "cbr")]),
+                v(&[("bitrate", kb.as_str())]),
+                v(&[("key-int-max", gop.as_str())]),
+                v(&[("b-frames", "0")]),
+                v(&[("ref-frames", "1")]),
+                v(&[("target-usage", "7")]),
+            ],
+            Kind::Cpu => vec![
+                v(&[("tune", "zerolatency")]),
+                v(&[("speed-preset", "ultrafast")]),
+                v(&[("bitrate", kb.as_str())]),
+                v(&[("key-int-max", gop.as_str())]),
+                v(&[("bframes", "0")]),
+            ],
+        };
+    }
     match kind {
-        Kind::Nvidia => {
-            let _ = set_if(enc, "preset", "p1") || set_if(enc, "preset", "low-latency-hq") || set_if(enc, "preset", "low-latency");
-            set_if(enc, "tune", "ultra-low-latency");
-            set_if(enc, "zerolatency", "true");
-            let _ = set_if(enc, "rc-mode", "cbr") || set_if(enc, "rc-mode", "cbr-ld-hq");
-            set_if(enc, "bitrate", &kb);
-            set_if(enc, "gop-size", &gop);
-            set_if(enc, "bframes", "0");
-            set_if(enc, "b-frames", "0");
-            set_if(enc, "rc-lookahead", "0");
-            set_if(enc, "aud", "false");
-        }
-        Kind::Va => {
-            set_if(enc, "rate-control", "cbr");
-            set_if(enc, "bitrate", &kb);
-            set_if(enc, "key-int-max", &gop);
-            set_if(enc, "b-frames", "0");
-            set_if(enc, "ref-frames", "1");
-            set_if(enc, "target-usage", "7");
-        }
-        Kind::Cpu => {
-            set_if(enc, "tune", "zerolatency");
-            set_if(enc, "speed-preset", "ultrafast");
-            set_if(enc, "bitrate", &kb);
-            set_if(enc, "key-int-max", &gop);
-            set_if(enc, "bframes", "0");
+        // NVENC (nvh265enc / nvh264enc and the newer nvcudah265enc / nvcudah264enc): P1 with the ultra-low-latency
+        // tune, CBR with a one-frame VBV, an endless GOP (-1: a whole picture only when asked), no B-frames, no
+        // look-ahead, no reordering delay.
+        Kind::Nvidia => vec![
+            v(&[("preset", "p1"), ("preset", "low-latency-hp"), ("preset", "low-latency-hq"), ("preset", "low-latency")]),
+            v(&[("tune", "ultra-low-latency"), ("tune", "low-latency")]),
+            v(&[("zerolatency", "true")]),
+            v(&[("zero-reorder-delay", "true")]),
+            v(&[("rc-mode", "cbr"), ("rc-mode", "cbr-ld-hq")]),
+            v(&[("bitrate", kb.as_str())]),
+            v(&[("max-bitrate", kb.as_str())]),
+            v(&[("vbv-buffer-size", one.as_str())]),
+            v(&[("gop-size", "-1")]),
+            v(&[("bframes", "0")]),
+            v(&[("b-frames", "0")]),
+            v(&[("rc-lookahead", "0")]),
+            v(&[("nonref-p", "false")]),
+            v(&[("aud", "false")]),
+        ],
+        // VA-API (AMD, Intel): CBR, the fastest target usage, a one-frame coded picture buffer, the longest GOP it
+        // allows (whole pictures come when asked), no B-frames, one reference frame.
+        Kind::Va => vec![
+            v(&[("rate-control", "cbr")]),
+            v(&[("bitrate", kb.as_str())]),
+            v(&[("cpb-size", one.as_str())]),
+            v(&[("key-int-max", "1024")]),
+            v(&[("b-frames", "0")]),
+            v(&[("ref-frames", "1")]),
+            v(&[("target-usage", "7")]),
+        ],
+        // x264 on the CPU: zerolatency (sliced threads, no look-ahead), ultrafast, a one-frame VBV (milliseconds).
+        Kind::Cpu => vec![
+            v(&[("tune", "zerolatency")]),
+            v(&[("speed-preset", "ultrafast")]),
+            v(&[("bitrate", kb.as_str())]),
+            v(&[("vbv-buf-capacity", vbv_ms.as_str())]),
+            v(&[("key-int-max", long_gop.as_str())]),
+            v(&[("bframes", "0")]),
+            v(&[("rc-lookahead", "0")]),
+            v(&[("sync-lookahead", "0")]),
+        ],
+    }
+}
+
+/// The low-latency settings for the encoder (each choice set only when the encoder has it).
+pub fn tune(enc: &gst::Element, kind: Kind, kbps: u32, fps: u32) {
+    for choices in settings(kind, kbps, fps, before()) {
+        for (k, v) in &choices {
+            if set_if(enc, k, v) {
+                break;
+            }
         }
     }
 }
 
-/// The bitrate, changed while it runs.
-pub fn set_kbps(enc: &gst::Element, kbps: u32) {
+/// The bitrate, changed while it runs (the one-frame buffer with it).
+pub fn set_kbps(enc: &gst::Element, kind: Kind, kbps: u32, fps: u32) {
     set_if(enc, "bitrate", &kbps.to_string());
+    if before() {
+        return;
+    }
+    let one = one_frame_kbits(kbps, fps).to_string();
+    match kind {
+        Kind::Nvidia => {
+            set_if(enc, "max-bitrate", &kbps.to_string());
+            set_if(enc, "vbv-buffer-size", &one);
+        }
+        Kind::Va => {
+            set_if(enc, "cpb-size", &one);
+        }
+        Kind::Cpu => {}
+    }
 }
 
 pub struct Video {
@@ -257,6 +353,57 @@ mod tests {
         let g = gamescope_desc(&encoder_for("hevc", &nv).unwrap(), 1280, 800, &nv);
         assert!(g.starts_with("pipewiresrc name=pw target-object=gamescope"), "{g}");
         assert!(g.contains("cudaconvertscale add-borders=true ! video/x-raw(memory:CUDAMemory),format=NV12,width=1280,height=800"), "{g}");
+    }
+
+    /// The value the encoder gets for `k` (the first choice that names it).
+    fn val(s: &[Vec<(&'static str, String)>], k: &str) -> Option<String> {
+        s.iter().flatten().find(|(n, _)| *n == k).map(|(_, v)| v.clone())
+    }
+
+    #[test]
+    fn every_encoder_is_set_up_like_sunshine_for_the_lowest_delay() {
+        // NVIDIA (the owner's RTX 5070): P1, ultra-low-latency, CBR, a one-frame VBV, an endless GOP, nothing that
+        // waits for later frames.
+        let nv = settings(Kind::Nvidia, 20_000, 60, false);
+        assert_eq!(nv[0][0], ("preset", "p1".to_string()), "P1 first");
+        assert_eq!(val(&nv, "tune").as_deref(), Some("ultra-low-latency"));
+        assert_eq!(val(&nv, "rc-mode").as_deref(), Some("cbr"));
+        assert_eq!(val(&nv, "bitrate").as_deref(), Some("20000"));
+        assert_eq!(val(&nv, "vbv-buffer-size").as_deref(), Some("334"), "one frame: 20 Mbps / 60 fps");
+        assert_eq!(val(&nv, "gop-size").as_deref(), Some("-1"), "a whole picture only when the player asks");
+        for k in ["bframes", "b-frames", "rc-lookahead"] {
+            assert_eq!(val(&nv, k).as_deref(), Some("0"), "{k}");
+        }
+        assert_eq!(val(&nv, "zerolatency").as_deref(), Some("true"));
+        // VA-API (the laptop, the Ally, the Legion Go): CBR, fastest, a one-frame buffer, no B-frames.
+        let va = settings(Kind::Va, 12_000, 120, false);
+        assert_eq!(val(&va, "rate-control").as_deref(), Some("cbr"));
+        assert_eq!(val(&va, "cpb-size").as_deref(), Some("100"));
+        assert_eq!(val(&va, "b-frames").as_deref(), Some("0"));
+        assert_eq!(val(&va, "target-usage").as_deref(), Some("7"));
+        assert_eq!(val(&va, "key-int-max").as_deref(), Some("1024"));
+        // x264 (no graphics card's encoder): zerolatency, ultrafast, a one-frame VBV in milliseconds.
+        let cpu = settings(Kind::Cpu, 8_000, 30, false);
+        assert_eq!(val(&cpu, "tune").as_deref(), Some("zerolatency"));
+        assert_eq!(val(&cpu, "vbv-buf-capacity").as_deref(), Some("34"));
+        assert_eq!(val(&cpu, "bframes").as_deref(), Some("0"));
+        // The settings from before (HEARTH_STREAM_TUNING=before, for CI's comparison): a whole picture every 2 s.
+        assert_eq!(val(&settings(Kind::Nvidia, 20_000, 60, true), "gop-size").as_deref(), Some("120"));
+        assert_eq!(val(&settings(Kind::Nvidia, 20_000, 60, true), "vbv-buffer-size"), None);
+        assert_eq!(one_frame_kbits(1_000, 30), 34);
+        assert_eq!(one_frame_kbits(500, 0), 500);
+    }
+
+    #[test]
+    fn frames_wait_in_no_queue() {
+        let nv = |n: &str| ["nvh265enc", "cudaupload", "cudaconvertscale", "videoconvertscale", "pipewiresrc"].contains(&n);
+        let e = encoder_for("hevc", &nv).unwrap();
+        let d = video_desc(&e, "BGRx", 1920, 1080, 1920, 1080, 60, false, &nv);
+        assert!(d.contains("max-buffers=1 leaky-type=downstream"), "only the newest raw frame waits: {d}");
+        assert!(d.contains("appsink name=out sync=false max-buffers=2 drop=false"), "encoded frames are never dropped, nor piled up: {d}");
+        let g = gamescope_desc(&e, 1280, 800, &nv);
+        assert!(g.contains("queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream"), "{g}");
+        assert!(g.contains("appsink name=out sync=false max-buffers=2"), "{g}");
     }
 
     #[test]

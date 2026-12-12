@@ -562,18 +562,33 @@ pub fn versions_menu(a: &mut App) {
         return;
     }
     let of = base(&a.versions_of);
-    let items = a.versions.iter().take(30).enumerate().map(|(i, v)| MenuItem::new(&format!("ver:{i}"), &format!("{}  ›", version_name(v))).icon(Ic::Clock)).collect();
+    let mut items: Vec<MenuItem> = a.versions.iter().take(30).enumerate().map(|(i, v)| MenuItem::new(&format!("ver:{i}"), &format!("{}  ›", version_name(v))).icon(Ic::Clock)).collect();
+    // What they hold and freeing space: Settings › System › Storage › Restore points (Dec 12, 2026)
+    items.push(MenuItem::sep());
+    items.push(MenuItem::new("ver-settings", "Restore points: space and settings…").icon(Ic::Clock));
     a.show_menu(&format!("Previous versions of {of}"), items, false);
 }
 
+/// The restore point's name in a version's path ("2026-11-10_2355"), from either folder: what versions sort by.
+pub fn version_key(p: &str) -> String {
+    for d in [".hearth-snapshots-kept/", ".hearth-snapshots/"] {
+        if let Some(i) = p.find(d) {
+            return p[i + d.len()..].chars().take(15).collect();
+        }
+    }
+    p.to_string()
+}
+
 fn version_name(p: &str) -> String {
-    // …/.hearth-snapshots/2026-11-10_2355/…
-    if let Some(i) = p.find(".hearth-snapshots/") {
-        let s = &p[i + 18..];
+    // …/.hearth-snapshots/2026-11-10_2355/… (or .hearth-snapshots-kept/: one you kept)
+    let kept = p.contains(".hearth-snapshots-kept/");
+    let s = version_key(p);
+    {
+        let s = s.as_str();
         if s.len() >= 15 && s.as_bytes()[10] == b'_' {
             let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
             let m: usize = s[5..7].parse().unwrap_or(1);
-            return format!("{} {}, {}:{}", months[m.clamp(1, 12) - 1], s[8..10].trim_start_matches('0'), &s[11..13], &s[13..15]);
+            return format!("{} {}, {}:{}{}", months[m.clamp(1, 12) - 1], s[8..10].trim_start_matches('0'), &s[11..13], &s[13..15], if kept { " · kept" } else { "" });
         }
     }
     p.to_string()
@@ -796,6 +811,10 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
                 }
             }
         }
+        return Task::none();
+    }
+    if id == "ver-settings" {
+        backend::detached(&[String::from("hearth-settings-app"), "--page".into(), "restore-points".into()], None);
         return Task::none();
     }
     if let Some(i) = id.strip_prefix("ver:").and_then(|s| s.parse::<usize>().ok()) {
@@ -1045,6 +1064,8 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
             }
             let title = if t.len() == 1 { format!("Delete “{}” for good?", base(&t[0])) } else { format!("Delete {} items for good?", t.len()) };
             a.confirm(&title, "This can't be undone. To keep a way back, use Move to Trash instead.", "Delete", Yes::Delete(t));
+            a.rp_warning();
+            return crate::app::read_restore_points();
         }
         "restore" => {
             let n = t.len();
@@ -1052,7 +1073,11 @@ pub fn run_menu(a: &mut App, id: &str) -> Task<Msg> {
             args.extend(t);
             return Task::perform(backend::call(args, 60), move |r| Msg::Did(Then::Restored(n), r));
         }
-        "empty" => a.confirm("Empty the Trash?", "Everything in the Trash will be deleted for good.", "Empty Trash", Yes::Empty),
+        "empty" => {
+            a.confirm("Empty the Trash?", "Everything in the Trash will be deleted for good.", "Empty Trash", Yes::Empty);
+            a.rp_warning();
+            return crate::app::read_restore_points();
+        }
         "hidden" => {
             a.hidden = !a.hidden;
             let t1 = a.remember_view_pub();

@@ -5,6 +5,7 @@
 use super::*;
 use gstreamer as gst;
 use gstreamer::prelude::*;
+use hearth_stream::clock::{self, Offset, Stage};
 use hearth_stream::media::{self, Assembler};
 use hearth_stream::proto::{self, Msg};
 use std::io::BufReader;
@@ -22,6 +23,47 @@ static LOST: AtomicU32 = AtomicU32::new(0);
 static GPU: AtomicBool = AtomicBool::new(false);
 static RTT: AtomicU32 = AtomicU32::new(0);
 static ENDED: AtomicBool = AtomicBool::new(false);
+/// Latency, stage by stage (Stats): the PC's own part from its Timing message (microseconds), the network (from the
+/// frame going into the PC's encoder to its last datagram here, on the PC's clock lined up with this one's), decoding.
+static HOST_CAPTURE: AtomicU32 = AtomicU32::new(0);
+static HOST_ENCODE: AtomicU32 = AtomicU32::new(0);
+static HOST_SEND: AtomicU32 = AtomicU32::new(0);
+static ARRIVE: Stage = Stage::new();
+static DECODE: Stage = Stage::new();
+static OFFSET: Mutex<Offset> = Mutex::new(Offset::new());
+/// The last Ping, to the microsecond (Ping carries milliseconds).
+static PING_US: AtomicU64 = AtomicU64::new(0);
+
+/// A socket that holds a big picture's burst of datagrams (Linux caps it at its own limit).
+fn roomy(sock: &UdpSocket) {
+    use std::os::fd::AsRawFd;
+    let big: libc::c_int = 4 << 20;
+    unsafe {
+        libc::setsockopt(sock.as_raw_fd(), libc::SOL_SOCKET, libc::SO_RCVBUF, &big as *const libc::c_int as *const libc::c_void, std::mem::size_of::<libc::c_int>() as libc::socklen_t);
+    }
+}
+
+/// Sets a decoder's setting when it has it (names differ between GStreamer versions).
+fn set_if(el: &gst::Element, name: &str, v: &str) -> bool {
+    let Some(p) = el.find_property(name) else { return false };
+    let Ok(val) = gst::glib::Value::deserialize(v, p.value_type()) else { return false };
+    el.set_property_from_value(name, &val);
+    true
+}
+
+/// The latency of the last second, stage by stage (milliseconds), from what was measured: a stage nobody measured
+/// is None, never a guess. `rtt_ms`: the round trip, for the network when the PC can't tell its clock (an older one).
+pub fn latency(host: (u32, u32, u32), arrive_us: Option<u32>, decode_us: Option<u32>, show_ms: Option<f32>, rtt_ms: Option<u32>) -> Lat {
+    let ms = |us: u32| us as f32 / 1000.0;
+    let known = |us: u32| (us > 0).then(|| ms(us));
+    let (cap, enc, snd) = host;
+    // From going into the encoder to arriving here, less encoding and sending: the network's part.
+    let network = match arrive_us {
+        Some(a) => Some((ms(a) - ms(enc) - ms(snd)).max(0.0)),
+        None => rtt_ms.map(|r| r as f32 / 2.0),
+    };
+    Lat { capture: known(cap), encode: known(enc), send: known(snd), network, decode: decode_us.map(ms), show: show_ms }
+}
 
 pub fn playing() -> bool {
     CTL.lock().unwrap().is_some()
@@ -80,16 +122,10 @@ pub fn decodable(want: &[&str]) -> (Vec<String>, bool) {
 }
 
 fn video_pipeline(codec: &str, out: (u32, u32), tx: &Tx, pic: Step, started: Arc<AtomicBool>) -> Result<(gst::Pipeline, gstreamer_app::AppSrc), String> {
-    let (caps, parse) = if codec == "hevc" {
-        ("video/x-h265,stream-format=byte-stream,alignment=au", "h265parse")
-    } else {
-        ("video/x-h264,stream-format=byte-stream,alignment=au", "h264parse")
-    };
     let (ow, oh) = out;
-    let scale = if gst::ElementFactory::find("vapostproc").is_some() { "vapostproc" } else { "videoconvertscale" };
-    let desc = format!(
-        "appsrc name=src is-live=true format=time do-timestamp=true caps=\"{caps}\" ! {parse} ! decodebin ! queue max-size-buffers=1 leaky=downstream ! {scale} ! videoconvert ! video/x-raw,format=RGBA,width={ow},height={oh},pixel-aspect-ratio=1/1 ! appsink name=pic sync=false max-buffers=1 drop=true"
-    );
+    // The player's pipeline (hearth_stream::player: no jitter buffer, no backlog, nothing waits for a clock), the same
+    // one CI's latency benchmark times.
+    let desc = hearth_stream::player::video_desc(codec, ow, oh, gst::ElementFactory::find("vapostproc").is_some());
     let el = gst::parse::launch(&desc).map_err(|e| format!("The player couldn't start ({e})"))?;
     let pipeline = el.downcast::<gst::Pipeline>().map_err(|_| "not a pipeline".to_string())?;
     let src = pipeline.by_name("src").and_then(|e| e.downcast::<gstreamer_app::AppSrc>().ok()).ok_or("no source")?;
@@ -101,6 +137,12 @@ fn video_pipeline(codec: &str, out: (u32, u32), tx: &Tx, pic: Step, started: Arc
                 let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                 let (w, h) = sample.caps().and_then(|c| c.structure(0).map(|st| (st.get::<i32>("width").unwrap_or(0), st.get::<i32>("height").unwrap_or(0)))).unwrap_or((0, 0));
                 if let Some(buf) = sample.buffer() {
+                    // Decoding: from going into the decoder (its time then) to now.
+                    if let (Some(now), Some(pts)) = (s.current_running_time(), buf.pts()) {
+                        if now >= pts {
+                            DECODE.add((now - pts).useconds());
+                        }
+                    }
                     if let Ok(map) = buf.map_readable() {
                         let n = (w * h * 4) as usize;
                         if w > 0 && h > 0 && map.len() >= n {
@@ -109,7 +151,7 @@ fn video_pipeline(codec: &str, out: (u32, u32), tx: &Tx, pic: Step, started: Arc
                                 tx.send(Event::Step(pic.clone()));
                                 tx.send(Event::Started);
                             }
-                            put_frame(Frame { w: w as u32, h: h as u32, rgba: map[..n].to_vec() }, &tx);
+                            put_frame(Frame { w: w as u32, h: h as u32, rgba: map[..n].to_vec(), made: std::time::Instant::now() }, &tx);
                         }
                     }
                 }
@@ -117,17 +159,20 @@ fn video_pipeline(codec: &str, out: (u32, u32), tx: &Tx, pic: Step, started: Arc
             })
             .build(),
     );
-    if let Some(bin) = pipeline.iterate_recurse().into_iter().flatten().find(|e| e.factory().map(|f| f.name().starts_with("decodebin")).unwrap_or(false)) {
-        if let Ok(b) = bin.downcast::<gst::Bin>() {
-            b.connect_element_added(|_, e| {
-                if let Some(f) = e.factory() {
-                    let n = f.name();
-                    if n.ends_with("dec") {
-                        GPU.store(n.starts_with("va"), Ordering::Relaxed);
-                    }
+    if let Some(b) = pipeline.by_name("dec").and_then(|e| e.downcast::<gst::Bin>().ok()) {
+        b.connect_element_added(|_, e| {
+            if let Some(f) = e.factory() {
+                let n = f.name().to_string();
+                // The decoder decodebin picked, set for the lowest delay (a CPU decoder: one frame at a time).
+                for (k, v) in hearth_stream::player::decoder_props(&n) {
+                    set_if(e, k, v);
                 }
-            });
-        }
+                if hearth_stream::player::is_decoder(&n) {
+                    GPU.store(n.starts_with("va") || n.starts_with("nv"), Ordering::Relaxed);
+                    crate::log(&format!("Hearth Stream: decoding with {n}"));
+                }
+            }
+        });
     }
     pipeline.set_state(gst::State::Playing).map_err(|e| format!("The player couldn't start ({e})"))?;
     Ok((pipeline, src))
@@ -203,12 +248,18 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     BYTES.store(0, Ordering::Relaxed);
     LOST.store(0, Ordering::Relaxed);
     RTT.store(0, Ordering::Relaxed);
+    for a in [&HOST_CAPTURE, &HOST_ENCODE, &HOST_SEND] {
+        a.store(0, Ordering::Relaxed);
+    }
+    let _ = (ARRIVE.take(), DECODE.take(), super::take_shown());
+    *OFFSET.lock().unwrap() = Offset::default();
     let codec_word: &'static str = if codec == "hevc" { "HEVC" } else { "H.264" };
     let started = Arc::new(AtomicBool::new(false));
     let (vpipe, vsrc) = video_pipeline(&codec, ask.out, tx, Step::Picture { w, h, fps, codec: codec_word }, started.clone()).map_err(|e| (e, 4))?;
     let audio = audio_pipeline(ask.want.channels as u32).ok();
     let ip = at.ip();
     let vsock = UdpSocket::bind("127.0.0.1:0").map_err(|e| (e.to_string(), 4))?;
+    roomy(&vsock);
     let asock = UdpSocket::bind("127.0.0.1:0").map_err(|e| (e.to_string(), 4))?;
     let vto = SocketAddr::new(ip, at.port() + hearth_stream::VIDEO_OFF);
     let ato = SocketAddr::new(ip, at.port() + hearth_stream::AUDIO_OFF);
@@ -238,6 +289,10 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
                 let Ok(n) = sock.recv(&mut buf) else { continue };
                 BYTES.fetch_add(n as u64, Ordering::Relaxed);
                 let Some(f) = asm.push(&buf[..n]) else { continue };
+                // The network: from the frame going into the PC's encoder (its clock, lined up with this one's) to here.
+                if let Some(t) = OFFSET.lock().unwrap().to_local(f.pts_us) {
+                    ARRIVE.add(clock::now_us().saturating_sub(t));
+                }
                 if asm.lost > lost_seen {
                     LOST.fetch_add(asm.lost - lost_seen, Ordering::Relaxed);
                     lost_seen = asm.lost;
@@ -280,9 +335,19 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
             let _ = reader.get_ref().set_read_timeout(None);
             loop {
                 match proto::read_msg(&mut reader) {
-                    Ok(Some(Msg::Pong { ms: t })) => {
-                        let now = now_ms();
-                        RTT.store(now.saturating_sub(t) as u32, Ordering::Relaxed);
+                    Ok(Some(Msg::Pong { ms: t, us })) => {
+                        let now_us = clock::now_us();
+                        RTT.store((now_us / 1000).saturating_sub(t) as u32, Ordering::Relaxed);
+                        // The PC's clock, lined up with this one's (only from the Ping it answers).
+                        let sent = PING_US.load(Ordering::Relaxed);
+                        if let (Some(host), true) = (us, sent / 1000 == t) {
+                            OFFSET.lock().unwrap().add(sent, now_us, host);
+                        }
+                    }
+                    Ok(Some(Msg::Timing { capture_us, encode_us, send_us, .. })) => {
+                        HOST_CAPTURE.store(capture_us, Ordering::Relaxed);
+                        HOST_ENCODE.store(encode_us, Ordering::Relaxed);
+                        HOST_SEND.store(send_us, Ordering::Relaxed);
                     }
                     Ok(Some(Msg::Fail { step, why })) => {
                         crate::log(&format!("Hearth Stream: {why} (step {step})"));
@@ -322,7 +387,9 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
         std::thread::sleep(Duration::from_secs(1));
         let (d, b, l) = (DECODED.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed), LOST.load(Ordering::Relaxed));
         let kbps = (b.saturating_sub(last_b) * 8 / 1000) as u32;
-        if !say(&Msg::Stats { frames: d.saturating_sub(last_d), lost: l.saturating_sub(last_l), kbps }) || !say(&Msg::Ping { ms: now_ms() }) {
+        let ping_us = clock::now_us();
+        PING_US.store(ping_us, Ordering::Relaxed);
+        if !say(&Msg::Stats { frames: d.saturating_sub(last_d), lost: l.saturating_sub(last_l), kbps }) || !say(&Msg::Ping { ms: ping_us / 1000 }) {
             break;
         }
         // No picture after 20 seconds: said plainly, not a spinner forever.
@@ -336,6 +403,11 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
             }
         }
         let rtt = RTT.load(Ordering::Relaxed);
+        let host = (HOST_CAPTURE.load(Ordering::Relaxed), HOST_ENCODE.load(Ordering::Relaxed), HOST_SEND.load(Ordering::Relaxed));
+        let arrive = ARRIVE.take();
+        let dec = DECODE.take();
+        let lat = latency(host, (arrive.1 > 0).then_some(arrive.0), (dec.1 > 0).then_some(dec.0), super::take_shown(), (rtt > 0).then_some(rtt));
+        super::note_latency(&lat);
         tx.send(Event::Stats(Stats {
             rtt_ms: (rtt > 0).then_some(rtt),
             w,
@@ -348,6 +420,7 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
             lan: ask.lan,
             relay: r.relay,
             poor: l.saturating_sub(last_l) > 2,
+            lat,
         }));
         last_d = d;
         last_b = b;
@@ -366,12 +439,23 @@ pub fn run(ask: &Ask, tx: &Tx, ctl: &Arc<Control>, r: &crate::link::Remote) -> R
     Ok(())
 }
 
-fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
-}
 
 #[cfg(test)]
 mod tests {
+    use super::super::Lat;
+
+    #[test]
+    fn latency_is_what_was_measured() {
+        // A PC that tells its clock and its own timing: every stage.
+        let l = super::latency((2100, 3300, 200), Some(9500), Some(1800), Some(4.0), Some(6));
+        assert_eq!((l.capture, l.encode, l.send, l.decode, l.show), (Some(2.1), Some(3.3), Some(0.2), Some(1.8), Some(4.0)));
+        assert!((l.network.unwrap() - 6.0).abs() < 0.01, "9.5 from the encoder to here, less 3.3 encoding and 0.2 sending: {:?}", l.network);
+        // An older PC (no clock, no Timing): the network is half the round trip, the PC's part unknown.
+        let o = super::latency((0, 0, 0), None, Some(2000), None, Some(10));
+        assert_eq!(o, Lat { network: Some(5.0), decode: Some(2.0), ..Lat::default() });
+        assert_eq!(super::latency((0, 0, 0), None, None, None, None), Lat::default());
+    }
+
     #[test]
     fn keys_go_as_linux_keys() {
         assert_eq!(hearth_stream::keys::vk_to_linux(0x41), Some(30));

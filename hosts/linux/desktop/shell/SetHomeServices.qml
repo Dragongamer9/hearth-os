@@ -39,6 +39,7 @@ SetPage {
     }
     function set(k, v, ok) { act.run(["set", k, v], () => { if (ok) page.say(ok); page.refresh(); }, e => { page.say(e, true); page.refresh(); }); }
     function openUrl(u) { Quickshell.execDetached(["xdg-open", u]); }
+    function copyUrl(u) { Quickshell.execDetached(["wl-copy", u]); page.say("Copied " + u); }
     function showPath(p) { Quickshell.execDetached(["python3", decodeURIComponent(Qt.resolvedUrl("hearth-portal").toString().replace(/^file:\/\//, "")), "show", p]); }
     function appLine(a, label) {
         if (!a) return "";
@@ -47,8 +48,14 @@ SetPage {
         if (!a.installed) return "Not installed yet";
         if (!a.on) return "Off · " + label + " " + (a.version || "");
         if (a.paused) return "Paused while you play";
+        if (a.failing) return "On, but failing to start: " + (a.failReason || "it stopped");
         return (a.active ? "Running" : "Starting…") + " · " + label + " " + (a.version || "");
     }
+    function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ""; }
+    // Try again / Show log for a service that's on but failing to start (hearth-home-server svc-fix / svc-log).
+    property var svcLog: ({})
+    function fixSvc(id, label) { act.run(["svc-fix", id], () => { page.say(label + " is running again ✓"); page.refresh(); }, e => { page.say(e, true); page.refresh(); }); }
+    function showLog(id) { act.run(["svc-log", id], r => { const l = Object.assign({}, page.svcLog); l[id] = (r.lines || []).slice(-8).join("\n") || "Nothing in the log yet"; page.svcLog = l; }, e => { const l = Object.assign({}, page.svcLog); l[id] = e; page.svcLog = l; }); }
     Component.onCompleted: refresh()
     onVisibleChanged: if (!visible) { modelsRm = 0; studioRm = 0; }
     onPwOpenChanged: if (pwOpen) webX.open = true
@@ -79,11 +86,42 @@ SetPage {
         visible: !!page.media && page.media.installed
         icon: "film"; title: "Media server"
         sub: page.appLine(page.media, "Jellyfin") + ". Jellyfin: your movies, shows, music and photos on TVs, phones and Hearth devices"
-        chip: page.media && page.media.on ? (page.media.active ? "Running" : page.media.paused ? "Paused" : "Starting") : "Off"
-        chipKind: page.media && page.media.on && page.media.active ? "ok" : "off"
+        chip: page.media && page.media.on ? (page.media.active ? "Running" : page.media.paused ? "Paused" : page.media.failing ? "Not running" : "Starting") : "Off"
+        chipKind: page.media && page.media.on && page.media.active ? "ok" : page.media && page.media.on && page.media.failing ? "warn" : "off"
         value: page.media && page.media.on ? (page.cfg && page.cfg.tsOnly || page.media.reach === "tailscale" ? "Your devices only" : "Home and your devices") : ""
         checked: !!page.media && page.media.on
         onToggled: v => page.set("mediaOn", v ? "on" : "off", v ? "Media server on: open it to add your shared folders as libraries" : "Media server off")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.media && page.media.installed && page.media.on && !!page.media.failing
+        icon: "warn"; title: "The media server is on, but failing to start"
+        sub: page.cap(page.media ? page.media.failReason : "") + ". Try again loads its settings again and starts it; Show log says what it printed"
+        value: "Try again"
+        onActivated: page.fixSvc("jellyfin", "The media server")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.media && page.media.installed && page.media.on && !!page.media.failing
+        icon: "file"; title: "Show log"
+        sub: page.svcLog.jellyfin || "The last lines it printed"
+        value: "Show"
+        onActivated: page.showLog("jellyfin")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.media && page.media.installed && page.media.on && !!page.media.hearthUrl
+        icon: "link"; title: "The media server on Hearth Link"
+        sub: (page.media ? page.media.hearthUrl : "") + " · from your paired devices, at home or away"
+        value: "Copy"
+        onActivated: page.copyUrl(page.media.hearthUrl)
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.media && page.media.installed && page.media.on && !!page.media.hearthUrl
+        icon: "open"; title: "Open"
+        sub: page.media ? page.media.hearthUrl : ""
+        onActivated: page.openUrl(page.media.hearthUrl)
     }
     SetExpander {
         visible: !!page.media && page.media.installed
@@ -110,7 +148,7 @@ SetPage {
                 required property var modelData
                 required property int index
                 icon: "open"; title: index === 0 ? "Open the media server" : "Open"
-                sub: modelData + (modelData.indexOf("localhost") >= 0 ? " (on this PC)" : modelData.indexOf(".ts.net") >= 0 ? " (through Tailscale)" : " (home network)")
+                sub: modelData + (modelData.indexOf("localhost") >= 0 ? " (on this PC)" : modelData.indexOf(".ts.net") >= 0 ? " (through Tailscale)" : modelData.indexOf(".hearth:") >= 0 ? " (through Hearth Link)" : " (home network)")
                 onActivated: page.openUrl(modelData)
             }
         }
@@ -226,6 +264,21 @@ SetPage {
         value: page.pic && page.pic.on ? "Your devices only" : ""
         checked: !!page.pic && page.pic.on
         onToggled: v => page.set("picturesOn", v ? "on" : "off", v ? "AI pictures on: only your devices (the Hearth network), and this PC" : "AI pictures off")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.pic && page.pic.installed && page.pic.on && !!page.pic.hearthUrl
+        icon: "link"; title: "AI pictures (ComfyUI) on Hearth Link"
+        sub: (page.pic ? page.pic.hearthUrl : "") + " · from your paired devices, at home or away"
+        value: "Copy"
+        onActivated: page.copyUrl(page.pic.hearthUrl)
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.pic && page.pic.installed && page.pic.on && !!page.pic.hearthUrl
+        icon: "open"; title: "Open"
+        sub: page.pic ? page.pic.hearthUrl : ""
+        onActivated: page.openUrl(page.pic.hearthUrl)
     }
     SetExpander {
         visible: !!page.pic && page.pic.installed
@@ -526,8 +579,40 @@ SetPage {
         visible: page.aiShown || (!!page.cfg && page.cfg.showHidden)
         icon: "chat"; title: "AI chat"
         sub: (page.ai ? page.appLine(page.ai, "Ollama") : "") + ". For the Hearth AI Command Center: chat models on the graphics card, reachable only by your devices (the Hearth network) or on this PC"
-        chip: page.ai && page.ai.on ? (page.ai.active ? "Running" : "Starting") : ""
+        chip: page.ai && page.ai.on ? (page.ai.active ? "Running" : page.ai.paused ? "Paused" : page.ai.failing ? "Not running" : "Starting") : ""
+        chipKind: page.ai && page.ai.on && !page.ai.active && page.ai.failing ? "warn" : "ok"
         onActivated: SettingsNav.openPage("hs-ai")
+    }
+    SetRow {
+        boxed: true
+        visible: (page.aiShown || (!!page.cfg && page.cfg.showHidden)) && !!page.ai && page.ai.on && !!page.ai.failing
+        icon: "warn"; title: "The AI service is on, but failing to start"
+        sub: page.cap(page.ai ? page.ai.failReason : "") + ". Try again loads its settings again and starts it; Show log says what it printed"
+        value: "Try again"
+        onActivated: page.fixSvc("ollama", "The AI service")
+    }
+    SetRow {
+        boxed: true
+        visible: (page.aiShown || (!!page.cfg && page.cfg.showHidden)) && !!page.ai && page.ai.on && !!page.ai.failing
+        icon: "file"; title: "Show log"
+        sub: page.svcLog.ollama || "The last lines it printed"
+        value: "Show"
+        onActivated: page.showLog("ollama")
+    }
+    SetRow {
+        boxed: true
+        visible: (page.aiShown || (!!page.cfg && page.cfg.showHidden)) && !!page.ai && page.ai.on && !!page.ai.hearthUrl
+        icon: "link"; title: "The AI service (Ollama) on Hearth Link"
+        sub: (page.ai ? page.ai.hearthUrl : "") + " · from your paired devices, at home or away"
+        value: "Copy"
+        onActivated: page.copyUrl(page.ai.hearthUrl)
+    }
+    SetRow {
+        boxed: true
+        visible: (page.aiShown || (!!page.cfg && page.cfg.showHidden)) && !!page.ai && page.ai.on && !!page.ai.hearthUrl
+        icon: "open"; title: "Open"
+        sub: page.ai ? page.ai.hearthUrl : ""
+        onActivated: page.openUrl(page.ai.hearthUrl)
     }
 
     // ---------------------------------------------------------------- the others, which have their own pages

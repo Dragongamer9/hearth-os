@@ -100,7 +100,7 @@ class Sheet(unittest.TestCase):
         self.assertEqual(at, sorted(at))
         self.assertIn('st.pcName', SHEET)
         self.assertIn('/.face', SHEET)
-        self.assertIn('Activities.openSwitcher()', SHEET, 'the room chip changes room')
+        self.assertIn('Activities.openSwitcherFrom(chipMa)', SHEET, 'the room chip changes room (and Where are you? grows out of it)')
 
     def test_liquid_glass_morph_from_the_orb_and_gel(self):
         self.assertIn('GlassMorph {', SHEET)

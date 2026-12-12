@@ -384,11 +384,11 @@ var LOOK_GROUPS = [
     { id: "mode", name: "Mode", keys: ["mode", "sunset", "sunsetLight", "sunsetDark"] },
     { id: "accent", name: "Accent", keys: ["accent", "roomAccent"] },
     { id: "wallpaper", name: "Wallpaper", keys: ["wallpaper"] },
-    { id: "bar", name: "Bar", keys: ["barLayout", "barEdge", "barStyle"] },
+    { id: "bar", name: "Bar", keys: ["barLayout", "barEdge", "barStyle", "barSize"] },
     { id: "dock", name: "Dock", keys: ["dockFloat", "dockMode"] },
     { id: "appMenu", name: "App menu", keys: ["appMenu"] },
     { id: "rightClick", name: "Right-click menu", keys: ["menuStyle"] },
-    { id: "glass", name: "Glass", keys: ["panelGlass", "glassClear", "glassTint"] },
+    { id: "glass", name: "Glass", keys: ["glassMaterial", "panelGlass", "glassClear", "glassTint"] },
     { id: "text", name: "Font and text", keys: ["fontFamily"] },
     { id: "sounds", name: "Sounds", keys: ["soundSet"] }
 ];

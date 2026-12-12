@@ -51,7 +51,7 @@ class SteamModeSession(unittest.TestCase):
         os.makedirs(self.run_dir)
         os.makedirs(self.bin)
         # Only these programs and the basic tools: no real gamescope, Steam, pkexec or flatpak.
-        for tool in ('sh', 'cat', 'date', 'mkdir', 'chmod', 'rm', 'printf', 'env', 'echo', 'sleep', 'timeout', 'true', 'grep', 'kill'):
+        for tool in ('sh', 'cat', 'date', 'mkdir', 'chmod', 'rm', 'printf', 'env', 'echo', 'sleep', 'timeout', 'true', 'grep', 'kill', 'dirname', 'wc', 'mv'):
             p = shutil.which(tool)
             if p:
                 os.symlink(p, os.path.join(self.bin, tool))

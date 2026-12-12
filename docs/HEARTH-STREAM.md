@@ -105,6 +105,43 @@ not installed, so Desktop Mode capture is Hearth Stream's own (labwc's screen co
 program. gpu-screen-recorder couldn't list screens from a service. VA-API encoders (AMD, Intel): checked on those PCs
 when they host.
 
+## Latency (as quick as Moonlight and Sunshine)
+
+The owner (Dec 12, 2026): "the PC Remote Play app still feels super and I mean super laggy compared to Moonlight and
+Sunshine, ours needs to be on par or be better than theirs." What made it slow, and what each part does now:
+
+| Stage | Before | Now |
+|---|---|---|
+| Encoding (host) | a whole picture every 2 s (about ten frames' worth of data at once, late every time), the encoder's own buffer size | Sunshine's setup: P1 with the ultra-low-latency tune (VA-API: fastest target usage), CBR with a **one-frame** buffer (VBV / CPB), an endless GOP (a whole picture only when the player asks, after a loss), no B-frames, no look-ahead (encode.rs `settings`) |
+| Queues (host) | up to 2 raw frames waiting to be encoded and 8 encoded ones waiting to be sent | 1 raw frame (the newest; older ones are dropped) and never more than 2 encoded (never dropped: a dropped P-frame breaks the picture) |
+| The screen (host) | the NVIDIA desktop's 24-bit pixels copied, then converted again on the CPU (videoconvert) | widened to 32-bit in the one copy that's made anyway, four bands at once (capture.rs `widen`) |
+| Sending (host) | a big frame's few hundred datagrams all at once into Hearth Link's socket (it holds about a hundred: the rest were lost, and a lost frame costs a whole new picture) | bursts of 48 with a tenth of a millisecond between; Hearth Link's tunnel sockets hold more (moonlight.rs `roomy`); every datagram fits one QUIC packet on any path and the Hearth network's 1,100-byte MTU (no IP fragments; media.rs test) |
+| Starting | the first whole picture was often made before the player's first hello, so it waited for the next | a whole picture the moment the player's first hello arrives |
+| Decoding (player) | decodebin's defaults (FFmpeg's decoders hold several frames in flight) | a CPU decoder decodes one frame at a time (slice threads); nothing queued; nothing waits for a clock (player.rs) |
+| Showing (player) | iced's image widget: a new 8 MB texture uploaded on a background thread for every frame and shown two redraws later (30 to 50 ms) | the picture's own texture, written in the same redraw that shows it (video.rs, the graphics card's path; the image widget only when drawing with the CPU); frames shown without waiting in vsync's queue (`ICED_PRESENT_MODE=no_vsync`; Wayland still shows whole frames) |
+
+**Measured, not guessed.** Every picture datagram carries the host's clock when its frame went into the encoder
+(header bytes 18..26); each Pong carries the host's clock (`us`), so the player lines the two clocks up (the shortest
+round trip wins, clock.rs); once a second the host sends its own part (`Timing`: reading the screen, encoding,
+sending). The player adds the network (from the encoder to its last datagram here), decoding and showing.
+**Stats › Latency** shows the total and each stage (both looks); the bar's chip shows the total. An older host (no
+clock) shows only what this device measured, and half the round trip for the network: never a made-up total.
+
+**Settings › Lowest latency (match Moonlight)**: off until you turn it on, remembered, never changed by itself.
+Moonlight's own stream for the lowest delay: at most 1080p, this screen's frame rate, Moonlight's bitrate (1080p 60:
+20 Mbps), HEVC or H.264. Low signal and a format you picked still win. The row shows the latency the last stream
+really measured.
+
+**CI** (hearth-stream.yml, e2e job, `hearth-stream-bench.sh`): the real host on a headless desktop with a picture that
+moves every frame, and `hearth-stream-bench` (the player's own pipeline, `hearth_stream::player`) timing every stage of
+every frame: the settings from before (`HEARTH_STREAM_TUNING=before`) against now, clean and with 2 % of datagrams
+dropped. CI has no graphics card (x264 and FFmpeg stand in for NVENC and VA-API) and no network (its own loopback), so
+its numbers compare settings; the device's Stats show the real ones.
+
+**Still to do** (next, in order of what they'd save): DMA-BUF capture straight into the encoder (no copy of the screen
+through the CPU at all, as Sunshine's KMS capture), Hearth Link's QUIC carrying the picture with a congestion
+controller made for live video, and the decoder's frames handed to the screen without leaving the graphics card.
+
 ## Playing on the TV and the truck
 
 The owner (Dec 10, 2026): "Also want the ability to Stream to it in the PC remote app like i can do on all my PCs",

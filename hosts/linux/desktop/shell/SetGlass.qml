@@ -31,6 +31,18 @@ SetPage {
 
     SetCardGroup {
         title: "Liquid Glass"
+        // Glass on or off, on any layout (the owner, Dec 12: "glass should be able to be on the old look as well").
+        // The bar's shape is the layout's (Bar and dock › Layout: Liquid Glass or the classic ones); this is only the
+        // material. Not chosen: the look's own (on for the Glass look and the Liquid Glass layout).
+        SetSwitch {
+            objectName: "glassMaterial"
+            icon: "sparkle"; title: "Glass"
+            sub: Theme.glassOn ? "On: the bar, menus and panels are see-through glass, blurred as you set below"
+                               : "Off: solid panels in your look's colours"
+            chip: Settings.glassMaterial === "" ? "look's own" : ""
+            checked: Theme.glassOn
+            onToggled: v => Settings.glassMaterial = v ? "on" : "off"
+        }
         // The preview: your wallpaper, an app window behind, and a piece of glass over both.
         SetPanel {
             id: prev
@@ -131,7 +143,7 @@ SetPage {
         }
         Text {
             Layout.fillWidth: true; Layout.leftMargin: 4
-            text: Theme.look !== "glass" ? "These change the Glass look (Personalization › Look); the look you have now isn't glass."
+            text: !Theme.glassOn ? "Glass is off: these apply when you turn it on (above)."
                 : DeskState.firebox ? "On Firebox the glass blurs the windows behind it too."
                 : "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too."
             color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap

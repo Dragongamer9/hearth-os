@@ -53,11 +53,11 @@ pub const LOOK_GROUPS: &[(&str, &str, &[&str])] = &[
     ("mode", "Mode", &["mode", "sunset", "sunsetLight", "sunsetDark"]),
     ("accent", "Accent", &["accent", "roomAccent"]),
     ("wallpaper", "Wallpaper", &["wallpaper"]),
-    ("bar", "Bar", &["barLayout", "barEdge", "barStyle"]),
+    ("bar", "Bar", &["barLayout", "barEdge", "barStyle", "barSize"]),
     ("dock", "Dock", &["dockFloat", "dockMode"]),
     ("appMenu", "App menu", &["appMenu"]),
     ("rightClick", "Right-click menu", &["menuStyle"]),
-    ("glass", "Glass", &["panelGlass", "glassClear", "glassTint"]),
+    ("glass", "Glass", &["glassMaterial", "panelGlass", "glassClear", "glassTint"]),
     ("text", "Font and text", &["fontFamily"]),
     ("sounds", "Sounds", &["soundSet"]),
 ];

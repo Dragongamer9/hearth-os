@@ -459,6 +459,19 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
                 return save(sh, Value::Object(v));
             }
         }
+        Msg::BarSize(v) => {
+            st.bar_size = Some(super::desk::bar_size_of(v) as f32);
+            if !st.bar_size_due {
+                st.bar_size_due = true;
+                return Task::perform(run::after(300), |_| Msg::BarSizeFlush);
+            }
+        }
+        Msg::BarSizeFlush => {
+            st.bar_size_due = false;
+            if let Some(b) = st.bar_size {
+                return save(sh, json!({"barSize": b as i64}));
+            }
+        }
         Msg::DeskSt(o) => match kit::answer(&o) {
             Ok(v) if v.is_object() => {
                 st.desk = Some(v);
@@ -730,7 +743,7 @@ pub fn dialog<'a>(a: &'a App, id: &str) -> Option<E<'a>> {
 }
 
 // ---------------------------------------------------------------- My looks
-pub const MY_KEYS: &[&str] = &["look", "mode", "accent", "subTheme", "wallpaper", "wallMatch", "barStyle", "barLayout", "barEdge", "dockMode", "dockFloat", "panelGlass", "glassBlur", "glassClear", "appMenu", "menuStyle", "deskClock", "frameTint", "signinSplash", "wallScreens", "wallShow"];
+pub const MY_KEYS: &[&str] = &["look", "mode", "accent", "subTheme", "wallpaper", "wallMatch", "barStyle", "barLayout", "barEdge", "dockMode", "dockFloat", "panelGlass", "glassBlur", "glassClear", "glassMaterial", "barSize", "appMenu", "menuStyle", "deskClock", "frameTint", "signinSplash", "wallScreens", "wallShow"];
 
 pub fn my_path() -> std::path::PathBuf {
     hearth_ui::paths::home().join(".config/nimbus/my-looks.json")
@@ -811,6 +824,16 @@ pub fn glass_blur_text(b: f32) -> String {
     }
 }
 
+/// Glass, the material, is on: your own choice (glassMaterial "on" / "off"), else the look's own (the Glass look) or the
+/// Liquid Glass layout's (barLayout "liquid"). The same rule as Mantel's Theme.glassOn.
+pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
+    match material {
+        "on" => true,
+        "off" => false,
+        _ => look == "glass" || bar_layout == "liquid",
+    }
+}
+
 pub fn glass(a: &App) -> E<'_> {
     let sh = &a.sh;
     let st = &a.pers;
@@ -819,6 +842,10 @@ pub fn glass(a: &App) -> E<'_> {
     let clear = st.glass_clear.unwrap_or_else(|| sh.d_num("glassClear", 50.0) as f32).clamp(0.0, 100.0);
     let mut c = crate::widgets::Secs::on(a, st.skip);
     c = c.push(head(&p, "Liquid Glass"));
+    // Glass on or off, on any layout (the owner, Dec 12, 2026: "glass should be able to be on the old look as well"):
+    // the material only; the bar's shape is the layout's (Bar and dock › Layout). Not chosen: the look's own.
+    let gon = glass_on(&sh.d_str("glassMaterial"), &sh.d_str("look"), &sh.d_str("barLayout"));
+    c = c.push(irow(&p, Ic::G(G::Palette), "Glass", if gon { "On: the bar, menus and panels are see-through glass, blurred as you set below" } else { "Off: solid panels in your look's colours" }, switch(&p, gon, Some(Msg::Set(json!({"glassMaterial": if gon { "off" } else { "on" }}))))));
     // The preview: an app window with coloured stripes, and the glass over its right half.
     let stripes = ["#e8505b", "#f9a03f", "#f6d743", "#4cb944", "#2e86de", "#8e44ad"];
     let window = |soft: f32| -> E<'static> {
@@ -887,7 +914,7 @@ pub fn glass(a: &App) -> E<'_> {
         None => c = c.push(irow_off(&p, Ic::Desktops, fb_title, "Checking…", Space::new().into())),
     }
     let firebox = st.desk.as_ref().map(|d| d["wmNow"] == "firebox").unwrap_or(false);
-    c = c.push(small(&p, if sh.d_str("look") != "glass" { "These change the Glass look (Personalization › Look); the look you have now isn't glass." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too." }));
+    c = c.push(small(&p, if !gon { "Glass is off: these apply when you turn it on (above)." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too." }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }
@@ -964,6 +991,16 @@ pub fn look_more(a: &App) -> E<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn glass_is_its_own_switch() {
+        // Glass is the material on any layout; the Glass look and the Liquid Glass layout only give its default.
+        assert!(glass_on("on", "steam", ""));
+        assert!(!glass_on("off", "glass", "liquid"));
+        assert!(glass_on("", "glass", ""));
+        assert!(glass_on("", "hearth", "liquid"));
+        assert!(!glass_on("", "hearth", "one"));
+    }
+
     #[test]
     fn glass_blur_words() {
         // Settings › Personalization › Glass › Blur: 0 is Clear, 100 Frosted (the same words as Mantel's SetGlass.qml)

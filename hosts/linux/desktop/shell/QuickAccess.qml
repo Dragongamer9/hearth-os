@@ -409,7 +409,7 @@ PanelWindow {
     // history (DeskState), shown, not changed.
     Column {
         id: notes
-        visible: !root.editing && !root.compact && Theme.look === "glass" && panel.fromBottom && cardsRep.count > 0 && panel.y - implicitHeight - 12 > panel.topY
+        visible: !root.editing && !root.compact && Theme.liquid && panel.fromBottom && cardsRep.count > 0 && panel.y - implicitHeight - 12 > panel.topY
         x: panel.x; width: panel.width
         y: panel.y - implicitHeight - 12
         spacing: 12

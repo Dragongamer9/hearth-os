@@ -32,6 +32,9 @@ pub struct Prefs {
     /// "device" (this device's), "stereo", "surround".
     pub sound: String,
     pub mic: bool,
+    /// Lowest latency, matching Moonlight (the owner, Dec 12, 2026): Moonlight's own stream for the lowest delay
+    /// (at most 1080p, this screen's frame rate, Moonlight's bitrate, HEVC or H.264). Off until you turn it on.
+    pub low_latency: bool,
     /// The file couldn't be read (and wasn't restored from its .bak): nothing is written until it can be.
     pub unreadable: bool,
 }
@@ -50,6 +53,7 @@ impl Default for Prefs {
             mouse: "auto".into(),
             sound: "device".into(),
             mic: false,
+            low_latency: false,
             unreadable: false,
         }
     }
@@ -76,6 +80,7 @@ pub fn from_map(m: &Map<String, Value>) -> Prefs {
         mouse: s(m, "mouse", &["auto", "desktop", "games"], &d.mouse),
         sound: s(m, "sound", &["device", "stereo", "surround"], &d.sound),
         mic: b(m, "mic", d.mic),
+        low_latency: b(m, "lowLatency", d.low_latency),
         unreadable: false,
     }
 }
@@ -120,6 +125,9 @@ mod tests {
         assert!(!f.exists(), "reading writes nothing");
         set_in(&f, &p, "fps", json!(120)).unwrap();
         set_in(&f, &p, "codec", json!("hevc")).unwrap();
+        assert!(!load_from(&f).low_latency, "Lowest latency is off until it's turned on");
+        set_in(&f, &p, "lowLatency", json!(true)).unwrap();
+        assert!(load_from(&f).low_latency, "and remembered once it is");
         let q = load_from(&f);
         assert_eq!((q.fps, q.codec.as_str(), q.quality.as_str()), (120, "hevc", "auto"));
         std::fs::write(&f, "{\"fps\": 60, \"other\": 1}").unwrap();

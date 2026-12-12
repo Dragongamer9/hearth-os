@@ -25,6 +25,12 @@ on:
       apps:
         description: 'Stand-in apps to make, by id with spaces between (like "files notes"), so pinned apps have something to show'
         required: false
+      tag:
+        description: 'Added to the pictures branch name (ci/mantel-shots-<branch>-<tag>), so runs at once keep their own'
+        required: false
+      gl:
+        description: 'Draw with OpenGL (llvmpipe), as the Liquid Glass pictures are: "1" for yes'
+        required: false
 
 permissions:
   contents: write
@@ -53,6 +59,7 @@ jobs:
           START_DESK: ${{ inputs.desk }}
           DEMO_APPS: ${{ inputs.apps }}
           EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_GL: ${{ inputs.gl }}
         run: |
           export DEMO_NAMES="" DEMO_JUMP="" DEMO_FILES=""
           own=$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')
@@ -96,6 +103,7 @@ jobs:
               emit("DEMO_FILES", d.get("files"))   # {path under the home folder: text or JSON}: settings files to start with
           ')"
           fi
+          [ "$DISPATCH_GL" = "1" ] && export PICTURES_GL=1
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
           mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
@@ -217,14 +225,19 @@ jobs:
             case "$s" in ''|'#'*|'@'*) continue ;; esac
             name="${s%%=*}"; cmd="${s#*=}"
             # hh-…: as on a 1920x1080 handheld (the ROG Ally, Legion Go S) at the 150% Hearth gives it
-            # hd-…: a 1280x800 handheld at 100 % (the boards' handheld size); the rest 1920x1080 at 100 %
+            # hd-…: a 1280x800 handheld at 100 % (the boards' handheld size); sd-…: the same (the Steam Deck); the rest 1920x1080 at 100 %
             case "$name" in
               hh-*) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 --scale 1.5 ;;
-              hd-*) wlr-randr --output HEADLESS-1 --custom-mode 1280x800 --scale 1 ;;
+              hd-*|sd-*) wlr-randr --output HEADLESS-1 --custom-mode 1280x800 --scale 1 ;;
               *) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 --scale 1 ;;
             esac; sleep 1
+            # "set {json}": desktop.json changed the way Settings changes it (merged), then the picture of the result
+            if [ "${cmd%% *}" = "set" ]; then
+              python3 "$NIMBUS_SHARE/desktop/shell/hearth_settings_io.py" merge "$HOME/.local/share/nimbus/desktop.json" "${cmd#set }" > "shots/$name.cmd.txt" 2>&1; sleep 5
+            else
             # shellcheck disable=SC2086
             ipc $cmd > "shots/$name.cmd.txt"; sleep 2
+            fi
             grim "shots/$name.png" || echo "no picture for $name"
             ipc ring state > "shots/$name.txt" 2>&1 || true
             echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"
@@ -272,9 +285,11 @@ jobs:
       - name: Publish the pictures to a branch
         if: always()
         shell: bash
+        env:
+          SHOTS_TAG: ${{ inputs.tag }}
         run: |
           git config --global --add safe.directory "$PWD"
-          to="ci/mantel-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')"
+          to="ci/mantel-shots-$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-')${SHOTS_TAG:+-$SHOTS_TAG}"
           cd shots && git init -q -b "$to" && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Mantel pictures ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "$to"

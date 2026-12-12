@@ -1,6 +1,6 @@
 //! Network & internet › Tailscale (Mantel's SetHomeTailscale, docs/HOME-SERVER.md): a private network for your devices
 //! only. Sign in with a QR code or a link, this PC's name and address, your devices with their status and ping (select
-//! one to send it a file, Taildrop), "Only reachable through Tailscale" for the shares, start at boot, the exit node
+//! one to send it a file, Taildrop), "Only reachable through Hearth Link" for the shares, start at boot, the exit node
 //! (off), Taildrop and waking this PC from away. All through Hearth Home server's own helper (hearth-home-server),
 //! which saves its settings safely; sign-in links and keys are never written to a log.
 
@@ -244,7 +244,7 @@ pub fn view<'a>(sh: &'a Shared, s: &'a S) -> E<'a, M> {
     if let Some(cf) = cfg {
         c = c.push(head(&p, "Settings"));
         let on = |k: &str| kit::bo(cf, k);
-        c = c.push(srow(&p, G::Shield, "Only reachable through Tailscale", "Your shares can't be opened from your home network, only from your devices on Tailscale (at home or away). The firewall lets sharing in only through Tailscale.", switch(&p, on("tsOnly"), Some(M::Set("tsOnly", !on("tsOnly"), if on("tsOnly") { "Your home network can open your shares again".into() } else { "Only through Tailscale now".into() })))));
+        c = c.push(srow(&p, G::Shield, "Only reachable through Hearth Link", "Your shares and the media server can't be opened from your home network, only from your devices through Hearth Link (and Tailscale while this PC still has it), at home or away. The firewall lets them in only that way.", switch(&p, on("tsOnly"), Some(M::Set("tsOnly", !on("tsOnly"), if on("tsOnly") { "Your home network can open your shares again".into() } else { "Only through Hearth Link now".into() })))));
         c = c.push(srow(&p, G::Power, "Start Tailscale when this PC starts", "Off: Tailscale runs only after you turn it on here. Either way, starting the PC never waits for it.", switch(&p, on("tsBoot"), Some(M::Set("tsBoot", !on("tsBoot"), String::new())))));
         c = c.push(srow(&p, G::Link, "Let other devices use this PC's internet (exit node)", "Off unless you turn it on. Your devices can send their internet through this PC (you also allow it in Tailscale's admin page).", switch(&p, on("exitNode"), Some(M::Set("exitNode", !on("exitNode"), String::new())))));
     }

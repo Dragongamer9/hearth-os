@@ -247,6 +247,18 @@ impl Reasm {
     }
 }
 
+/// The tunnel's UDP sockets hold more: a big picture comes as a burst of a few hundred datagrams, and Linux's default
+/// buffer (about a hundred of them) lost the rest before they were read (the owner, Dec 12, 2026: PC Remote Play
+/// "super laggy" next to Moonlight; a lost frame costs a whole new picture). Linux caps it at its own limit
+/// (net.core.rmem_max), which is still twice the default.
+pub const TUNNEL_SOCK_BUF: usize = 4 << 20;
+
+fn roomy(s: &tokio::net::UdpSocket) {
+    let r = socket2::SockRef::from(s);
+    let _ = r.set_recv_buffer_size(TUNNEL_SOCK_BUF);
+    let _ = r.set_send_buffer_size(TUNNEL_SOCK_BUF);
+}
+
 fn send_packet(c: &Connection, idx: u8, seq: &mut u16, data: &[u8]) {
     let max = c.max_datagram_size().unwrap_or(1200);
     *seq = seq.wrapping_add(1);
@@ -285,6 +297,7 @@ pub async fn serve_tunnel(conn: Connection, base: u16) {
     for p in udp {
         let Ok(s) = tokio::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await else { return };
         if s.connect((Ipv4Addr::LOCALHOST, p)).await.is_err() { return; }
+        roomy(&s);
         socks.push(Arc::new(s));
     }
     let mut tasks = tokio::task::JoinSet::new();
@@ -347,6 +360,7 @@ pub async fn run_tunnel(conn: Connection, listeners: Vec<tokio::net::TcpListener
             }
         });
     }
+    for s in &udps { roomy(s); }
     let socks: Vec<Arc<tokio::net::UdpSocket>> = udps.into_iter().map(Arc::new).collect();
     let back: Arc<Mutex<[Option<SocketAddr>; 3]>> = Arc::new(Mutex::new([None; 3]));
     for (i, s) in socks.iter().enumerate() {
@@ -1266,6 +1280,17 @@ mod tests {
     fn ports_follow_sunshines_own() {
         assert_eq!(ports(47989), ([47984, 47989, 48010], [47998, 47999, 48000]));
         assert_eq!(ports(50000), ([49995, 50000, 50021], [50009, 50010, 50011]));
+    }
+
+    #[tokio::test]
+    async fn the_tunnels_sockets_hold_a_big_pictures_burst() {
+        let s = tokio::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let before = socket2::SockRef::from(&s).recv_buffer_size().unwrap();
+        roomy(&s);
+        let after = socket2::SockRef::from(&s).recv_buffer_size().unwrap();
+        assert!(after > before, "{before} → {after} bytes");
+        // A Hearth Stream picture datagram (1,050 bytes) and Hearth Link's part header fit one QUIC datagram whole.
+        assert_eq!(frag(1, 1, &[0u8; 1050], 1150).unwrap().len(), 1);
     }
 
     #[test]

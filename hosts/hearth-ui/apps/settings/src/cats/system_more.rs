@@ -20,6 +20,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> El<'a> {
         "notifications" => notifications(a),
         "memory" => memory(a),
         "storage" => storage(a),
+        "restore-points" => restore_points(a),
         "drives" => drives(a),
         "your-desktop" => your_desktop(a),
         "boot" => boot(a),
@@ -430,6 +431,9 @@ fn storage(a: &App) -> El<'_> {
             c = c.push(head(&p, "Drives"));
             c = c.push(card(&p, drive_rows(&p, &drives)));
         }
+        for r in rp_section(a) {
+            c = c.push(r);
+        }
         if st.read("disk") {
             c = c.push(line(&p, format!("Games by size and Clean up come from the Hearth app, which didn't answer{}.", if vs(st.j("disk"), "error").is_empty() { String::new() } else { format!(": {}", vs(st.j("disk"), "error")) })));
         }
@@ -446,6 +450,9 @@ fn storage(a: &App) -> El<'_> {
         let sub = format!("{} free of {}{}{}", gbs(vf(d, "free", 0.0)), gbs(size), if vb(d, "games") { " · games go here" } else { "" }, if vb(d, "readOnly") { " · read only" } else { "" });
         let title = if vs(d, "name").is_empty() { vs(d, "mount") } else { vs(d, "name") };
         c = c.push(srow(&p, G::Folder, title, sub, column![t1(if size > 0.0 { format!("{}% used", (100.0 * used / size).round()) } else { String::new() }, sz(13.0), p.muted), container(bar_of(&p, used, size)).width(Length::Fixed(sz(200.0)))].spacing(6.0).align_x(iced::Alignment::End).into()));
+    }
+    for r in rp_section(a) {
+        c = c.push(r);
     }
     c = c.push(head(&p, "Games by size"));
     let mut games: Vec<&Value> = va(v, "games").iter().filter(|g| vf(g, "size", 0.0) > 0.0).collect();
@@ -841,5 +848,266 @@ fn remote(a: &App) -> El<'_> {
     }
     c = c.push(link_row(&p, G::Play, "Games and low-latency streaming", "For playing this PC's games on a TV, phone or another PC, Remote play (Moonlight) is faster", Msg::Go("remote")));
     c = c.push(line(&p, "Every connection is encrypted (TLS) and shows a notification while it lasts. Five wrong passwords lock that device out for five minutes, and many from anywhere pause new connections for ten. The first time, this PC asks you to allow sharing its screen; on KDE's desktop that answer is remembered."));
+    c.into()
+}
+
+// ------------------------------------------------------------------ Restore points (Dec 12, 2026)
+// The snapshots of your files (Previous versions in Hearth Files) and what they really hold, from hearth-storage-helper
+// restore-points (a Hearth Store system part). The owner's Legion Go had ~440 GB in them that Storage never showed.
+
+const RP: &str = "hearth-storage-helper";
+
+/// "2026-12-12_0900" as "Dec 12, 9:00 AM".
+pub fn rp_date(name: &str) -> String {
+    if name.len() != 15 || !name.is_ascii() {
+        return name.to_string();
+    }
+    let num = |s: &str| s.parse::<u32>().ok();
+    let (Some(mo), Some(d), Some(h), Some(mi)) = (num(&name[5..7]), num(&name[8..10]), num(&name[11..13]), num(&name[13..15])) else {
+        return name.to_string();
+    };
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let mon = M.get((mo as usize).wrapping_sub(1)).copied().unwrap_or("?");
+    let (h12, ampm) = match h {
+        0 => (12, "AM"),
+        1..=11 => (h, "AM"),
+        12 => (12, "PM"),
+        _ => (h - 12, "PM"),
+    };
+    format!("{mon} {d}, {h12}:{mi:02} {ampm}")
+}
+
+/// Sizes and a measuring or freeing job that's still going: the page reads again every few seconds.
+pub fn rp_busy(st: &State) -> bool {
+    let v = st.j("rp");
+    vs(v, "sizeState") == "working" || (!at(v, "freeing").is_null() && !vb(v, "freeing.done")) || st.on("rpmeasuring")
+}
+
+/// After the read: sizes not worked out for these points yet start being worked out (once per visit; in the
+/// background at the lowest priority; it waits while a game runs).
+pub fn rp_after(st: &mut State) -> Task<Msg> {
+    let v = st.j("rp").clone();
+    let state = vs(&v, "sizeState");
+    if state != "unknown" {
+        st.flag.remove("rpmeasuring");
+    }
+    if state == "unknown" && vb(&v, "available") && !st.on("rpasked") && std::env::var_os("HEARTH_SYSTEM_FIXTURE").is_none() {
+        st.flag.insert("rpasked", true);
+        st.flag.insert("rpmeasuring", true);
+        return Task::perform(job(vec![adm(RP, sv(&["restore-points", "measure-start"]))], String::new(), 30), |_| Msg::Reread("rp"));
+    }
+    Task::none()
+}
+
+fn rp_total(v: &Value) -> String {
+    if vf(v, "count", 0.0) == 0.0 {
+        return "none".into();
+    }
+    match vs(v, "sizeState").as_str() {
+        "ready" => format!("about {}", gbs(vf(v, "total", 0.0))),
+        "working" => "Working it out…".into(),
+        "paused" => "Waits while you play".into(),
+        "failed" => "Couldn't work it out".into(),
+        _ => "Not worked out yet".into(),
+    }
+}
+
+fn rp_sub(v: &Value) -> String {
+    let n = vf(v, "count", 0.0) as i64;
+    if n == 0 {
+        return format!("No restore points right now · {}", vs(v, "retention"));
+    }
+    let mut s = format!("{n} point{}, oldest {}", if n == 1 { "" } else { "s" }, rp_date(&vs(v, "oldest")));
+    let kept = vf(v, "kept", 0.0) as i64;
+    if kept > 0 {
+        s.push_str(&format!(" · {kept} kept"));
+    }
+    s.push_str(&format!(" · {}", if vs(v, "timer") == "off" { "No new ones are made (snapshots are off)".to_string() } else { vs(v, "retention") }));
+    if vs(v, "sizeState") == "failed" && !vs(v, "why").is_empty() {
+        s.push_str(&format!(" · {}", vs(v, "why")));
+    }
+    s
+}
+
+/// The helper didn't answer the question (the built-in one is older than restore points): where to get the newer one.
+fn rp_old<'a>(p: &Pal, why: &str) -> El<'a> {
+    let mut c = Column::new().spacing(8.0);
+    c = c.push(note(p, format!("Restore points can't be shown: the Hearth Storage helper on this PC is older than them{}.", if why.trim().is_empty() { String::new() } else { format!(" ({})", why.trim().chars().take(120).collect::<String>()) }), true));
+    c = c.push(link_row(p, G::Store, "Get the newer Hearth Storage helper", "Hearth Store › Hearth parts › Hearth Storage helper. It asks for the admin password once.", Msg::App(sv(&["hearth-store-app", "--page", "parts"]))));
+    c.into()
+}
+
+/// "Deleting files won't free space…", with Free space now (every point but the newest and kept ones, confirmed).
+fn rp_warn<'a>(p: &Pal, v: &Value, here: bool) -> El<'a> {
+    let held = at(v, "held");
+    let text = if held.is_number() {
+        format!("Deleting files won't free space while restore points still hold them — {} is held.", gbs(held.as_f64().unwrap_or(0.0)))
+    } else {
+        format!("C: is low on space ({} free). Deleting files won't free space while restore points still hold them; how much they hold is being worked out.", gbs(vf(v, "drive.free", 0.0)))
+    };
+    let ask = Msg::Text("rpdel", format!("older:{}", vs(v, "newest")));
+    let go = if here { ask } else { Msg::Seq(vec![ask, Msg::Go("restore-points")]) };
+    let mut c = Column::new().spacing(8.0).push(note(p, text, true));
+    if vf(v, "count", 0.0) > 1.0 {
+        c = c.push(act_row(p, G::Drive, "Free space now", "Deletes every restore point but the newest (kept ones stay). You confirm first.", "Free space now", Some(go)));
+    }
+    c.into()
+}
+
+fn rp_freeing(v: &Value) -> Option<String> {
+    let f = at(v, "freeing");
+    if f.is_null() {
+        return None;
+    }
+    let n = va(f, "names").len();
+    Some(if vb(f, "done") {
+        format!("Freed {} from {n} restore point{}.", gbs(vf(f, "freed", 0.0)), if n == 1 { "" } else { "s" })
+    } else {
+        format!("Freeing… {} so far. btrfs gives the space back in the background; this updates by itself.", gbs(vf(f, "soFar", 0.0)))
+    })
+}
+
+fn rp_last_auto(v: &Value) -> Option<String> {
+    let e = at(v, "lastAuto");
+    if e.is_null() {
+        return None;
+    }
+    let n = va(e, "removed").len();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    let days = ((now - vf(e, "at", now)) / 86400.0).floor().max(0.0) as i64;
+    let when = match days {
+        0 => " today".to_string(),
+        1 => " yesterday".to_string(),
+        d => format!(" {d} days ago"),
+    };
+    let why = if vs(e, "why") == "cap" { "they held more than the limit you set" } else { "C: was low on space" };
+    Some(format!("Hearth removed {n} old restore point{} by itself{when} to free {} ({why}). Removed points can't be brought back.", if n == 1 { "" } else { "s" }, gbs(vf(e, "freed", 0.0))))
+}
+
+/// Storage's Restore points section: what they hold, the warning, and the way to the page.
+fn rp_section<'a>(a: &'a App) -> Vec<El<'a>> {
+    let p = a.sh.p;
+    let st = &a.system;
+    let v = st.j("rp");
+    let mut out = vec![head(&p, "Restore points")];
+    if !st.read("rp") {
+        out.push(line(&p, "Looking at your restore points…"));
+        return out;
+    }
+    if v.is_null() {
+        out.push(rp_old(&p, st.raw("rp")));
+        return out;
+    }
+    if !vb(v, "available") {
+        out.push(info_row(&p, G::Clock, "Restore points", vs(v, "why")));
+        return out;
+    }
+    out.push(link_row(&p, G::Clock, format!("Restore points: {}", rp_total(v)), rp_sub(v), Msg::Go("restore-points")));
+    if vb(v, "warn") {
+        out.push(rp_warn(&p, v, false));
+    }
+    if let Some(l) = rp_freeing(v) {
+        out.push(line(&p, l));
+    }
+    out
+}
+
+fn rp_cmd(args: &[&str]) -> Vec<String> {
+    let mut a = vec!["restore-points"];
+    a.extend_from_slice(args);
+    adm(RP, sv(&a))
+}
+
+fn rp_freed_words(b: &Value) -> String {
+    match b.as_f64() {
+        Some(x) => format!("Frees about {}", gbs(x)),
+        None => "How much it frees is still being worked out".into(),
+    }
+}
+
+/// System › Storage › Restore points: each point, deleting and keeping them, and freeing space by itself.
+fn restore_points(a: &App) -> El<'_> {
+    let p = a.sh.p;
+    let st = &a.system;
+    let v = st.j("rp");
+    let mut c = crate::widgets::Secs::on(a, 0).spacing(10.0);
+    if !st.read("rp") {
+        return c.push(line(&p, "Looking at your restore points…")).into();
+    }
+    if v.is_null() {
+        return c.push(rp_old(&p, st.raw("rp"))).into();
+    }
+    if !vb(v, "available") {
+        return c.push(info_row(&p, G::Clock, "No restore points on this PC", vs(v, "why"))).into();
+    }
+    let points: Vec<&Value> = va(v, "points").iter().collect();
+    c = c.push(value_row(&p, G::Clock, "What restore points hold", format!("{} · about: sizes before compression", rp_sub(v)), rp_total(v), true));
+    if vb(v, "warn") {
+        c = c.push(rp_warn(&p, v, true));
+    }
+    if let Some(l) = rp_freeing(v) {
+        c = c.push(line(&p, l));
+    }
+    if let Some(l) = rp_last_auto(v) {
+        c = c.push(line(&p, l));
+    }
+    // Free space now: every point but the newest, kept ones stay.
+    let asking = st.txt("rpdel").to_string();
+    if let Some(newest) = asking.strip_prefix("older:") {
+        let older: Vec<&&Value> = points.iter().filter(|x| vs(x, "name").as_str() < newest && !vb(x, "kept")).collect();
+        let before = points.iter().filter(|x| vs(x, "name").as_str() < newest).last().map(|x| at(x, "upto").clone()).unwrap_or(Value::Null);
+        let run = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete-older", newest])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete them").secs(900))]);
+        c = c.push(srow(&p, G::Close, format!("Delete {} restore point{}?", older.len(), if older.len() == 1 { "" } else { "s" }), format!("Every one but the newest ({}); kept ones stay. {}. Their versions of your files go for good.", rp_date(newest), rp_freed_words(&before)), row![btn(&p, "Cancel", Kind::Normal, false, Some(Msg::Text("rpdel", String::new()))), btn(&p, "Delete them", Kind::Danger, false, if older.is_empty() { None } else { Some(run) })].spacing(8.0).into()));
+    }
+    c = c.push(head(&p, "Free space for restore points automatically"));
+    let s = at(v, "settings");
+    let set = |k: &str, val: String| Msg::Exec(Ex::new(rp_cmd(&["set", k, val.as_str()])).re("rp").fail("Couldn't change it"));
+    let auto = vb(s, "autoFree");
+    c = c.push(srow(&p, G::Drive, "Free space for restore points automatically", "When C: runs low, the oldest restore points go first, never kept ones or the newest. You get a notification each time; removed points can't be brought back. Never while a game runs.", sw(&p, auto, set("autoFree", if auto { "off".into() } else { "on".into() }))));
+    let size = vf(v, "drive.size", 0.0);
+    if auto {
+        let cur = vf(s, "minFreePct", 10.0) as i64;
+        c = c.push(srow(&p, G::Drive, "When C: has less free than", format!("Hearth frees space until 2% more than this is free. C: has {} free now ({}%).", gbs(vf(v, "drive.free", 0.0)), vf(v, "drive.freePct", 0.0).round()), choice(&p, [5, 10, 15, 20, 25].iter().map(|x| (format!("{x}%"), cur == *x, set("minFreePct", x.to_string()))).collect())));
+    }
+    let cap = vb(s, "capOn");
+    c = c.push(srow(&p, G::Drive, "Limit how much they hold", "Also removes the oldest when restore points hold more than this, even with space free", sw(&p, cap, set("capOn", if cap { "off".into() } else { "on".into() }))));
+    if cap {
+        let cur = vf(s, "capPct", 20.0) as i64;
+        c = c.push(srow(&p, G::Drive, "Use at most", if size > 0.0 { format!("Of C:'s {}", gbs(size)) } else { String::new() }, choice(&p, [5, 10, 20, 30, 50].iter().map(|x| (if size > 0.0 { format!("{x}% ({})", gbs(size * (*x as f64) / 100.0)) } else { format!("{x}%") }, cur == *x, set("capPct", x.to_string()))).collect())));
+    }
+    c = c.push(head(&p, "Each restore point"));
+    c = c.push(line(&p, format!("{}. Hearth Files shows them as Previous versions. Keep one and it stays until you delete it.", if vs(v, "timer") == "off" { "Snapshots of your files are off (Task Manager › Disk), so no new ones are made".to_string() } else { vs(v, "retention") })));
+    if points.is_empty() {
+        c = c.push(line(&p, "No restore points right now."));
+    }
+    for x in points.iter().rev() {
+        let name = vs(x, "name");
+        let kept = vb(x, "kept");
+        let kind = match vs(x, "kind").as_str() {
+            "kept" => "Kept",
+            "daily" => "Daily",
+            _ => "Hourly",
+        };
+        let alone = at(x, "alone");
+        let mut sub = kind.to_string();
+        if let Some(b) = alone.as_f64() {
+            sub.push_str(&format!(" · frees about {} on its own", gbs(b)));
+        }
+        if let Some(b) = at(x, "upto").as_f64() {
+            sub.push_str(&format!(" · with every older one {}", gbs(b)));
+        }
+        let keep = Msg::Exec(Ex::new(rp_cmd(&["keep", name.as_str(), if kept { "off" } else { "on" }])).re("rp").ok(if kept { "It's an ordinary restore point again" } else { "Kept: it stays until you delete it" }).fail("Couldn't change it"));
+        let ask = asking == name;
+        c = c.push(srow(&p, G::Clock, rp_date(&name), sub, row![btn(&p, if kept { "Don't keep" } else { "Keep" }, Kind::Normal, false, Some(keep)), btn(&p, if ask { "Cancel" } else { "Delete…" }, Kind::Danger, false, Some(Msg::Text("rpdel", if ask { String::new() } else { name.clone() })))].spacing(8.0).into()));
+        if ask {
+            let one = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete", name.as_str()])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete it").secs(300))]);
+            c = c.push(srow(&p, G::Close, "Delete just this one", format!("{}. Its versions of your files go for good.", rp_freed_words(alone)), btn(&p, "Delete it", Kind::Danger, false, Some(one))));
+            let older = points.iter().filter(|o| vs(o, "name") < name && !vb(o, "kept")).count();
+            if older > 0 {
+                let all = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete-older", name.as_str()])).and(rp_cmd(&["delete", name.as_str()])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete them").secs(900))]);
+                c = c.push(srow(&p, G::Close, format!("Delete this and the {older} older one{}", if older == 1 { "" } else { "s" }), format!("Kept ones stay. {}.", rp_freed_words(at(x, "upto"))), btn(&p, "Delete them", Kind::Danger, false, Some(all))));
+            }
+        }
+    }
     c.into()
 }

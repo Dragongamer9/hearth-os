@@ -153,7 +153,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'glass': 'hearth', 'mantel': 'centred'})   # (Glass: the overhaul's one sheet, desk-08)
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'_liquid': 'hearth', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout, whose menu is the overhaul's one sheet (desk-08)
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -181,8 +181,8 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
         with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v)
-        self.assertEqual(with_bar, ['glass', 'mantel'])   # Glass: board 1's floating pill bar
-        g = looks['glass']['bar']
+        self.assertEqual(with_bar, ['_liquid', 'mantel'])   # the Liquid Glass layout: board 1's floating pill bar
+        g = looks['_liquid']['bar']
         self.assertEqual((g['layout'], g['edge'], g['dock'], g['mark']), ('one', 'bottom', 'off', 'dot'))
         self.assertGreaterEqual(g['own']['corners'], g['own']['thick'] / 2 - 1, 'a full pill')
         self.assertNotIn('search', g)
@@ -307,7 +307,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # real web search row behind them), the icons as their own tiles, an ember All apps, four glass cards, and you
         # with this PC's name, lock and power as round glass buttons.
         m = read('MenuCentred.qml')
-        self.assertIn('readonly property bool glass: Theme.look === "glass" && Theme.clearTiles', m)
+        self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', m)
         self.assertIn('"Search apps, games, files, settings and the web"', m)
         self.assertIn('webRow: true', m)
         self.assertIn('allApps: true', m)   # All apps › in the Pinned in [room] header (MenuRoomPins.qml)
@@ -357,7 +357,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property var recList: !menu ? [] : menu.jumpBack', m)
         # controller hints only while the controller was used last; the bar and desktop stay bright behind
         self.assertIn('(!st.glass || SettingsNav.input === "pad")', m)
-        self.assertIn('Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
+        self.assertIn('Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
         # the Hearth button is a glowing orb; the bar's frost lines up with the real wallpaper
         i = read('Islands.qml')
         self.assertIn('id: orb', i)
@@ -405,8 +405,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
         g = looks['glass']
         self.assertGreaterEqual(g['windowCorner'], 22)
-        self.assertEqual(g['bar']['mark'], 'dot')
-        self.assertGreaterEqual(g['bar']['own']['corners'], g['bar']['own']['thick'] / 2 - 1)
+        lq = looks['_liquid']   # board 1's bar is the Liquid Glass layout's (Settings.barLayout "liquid")
+        self.assertEqual(lq['bar']['mark'], 'dot')
+        self.assertGreaterEqual(lq['bar']['own']['corners'], lq['bar']['own']['thick'] / 2 - 1)
         i = read('Islands.qml')
         self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 3)   # the two dividers and the Hearth button's orb
         self.assertIn('Qt.formatDate(clock.date, "ddd, MMM d")', i)
@@ -425,7 +426,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('onClicked: if (card && card.click) card.click()', read('Desktop.qml'))
         # Glass icons: Hearth's own apps only, and only in the Glass look; every name has its picture.
         ai = read('AppIcons.qml')
-        self.assertIn('if (Theme.look === "glass" && GlassIcons.names[i])', ai)
+        self.assertIn('if (Theme.liquid && GlassIcons.names[i])', ai)
         # Files is titled "Hearth Files" in Glass: still Files' own icon, and with Files pinned its window goes with the
         # pin (the dot under it) instead of a second icon.
         self.assertIn('"Hearth Files": "hearth-files"', ai)
@@ -811,6 +812,32 @@ class LiquidGlassMotion(unittest.TestCase):
         peak = max(self.spring(i / 200) for i in range(1, 200))
         self.assertTrue(1.01 < peak < 1.08, peak)          # a slight overshoot, not a bounce
         self.assertLess(abs(self.spring(0.97) - 1), 0.02)  # settled by the end
+
+    def test_a_behavior_friendly_spring_on_the_same_curve(self):
+        # (the Mantel overhaul needs one for Behaviors: Theme.springAt is a function) GlassSpring.qml, a NumberAnimation
+        # on Theme.springCurve, which must stay within 2 % of springAt everywhere
+        import ast
+        th = read('Theme.qml')
+        m = re.search(r'readonly property var springCurve: (\[[^\]]+\])', th)
+        self.assertIsNotNone(m)
+        c = ast.literal_eval(m.group(1))
+        self.assertEqual(len(c), 12)
+        self.assertEqual(c[-2:], [1.0, 1.0])
+        segs, start = [], (0.0, 0.0)
+        for i in range(0, 12, 6):
+            p1, p2, p3 = (c[i], c[i + 1]), (c[i + 2], c[i + 3]), (c[i + 4], c[i + 5])
+            segs.append((start, p1, p2, p3))
+            start = p3
+        for p0, p1, p2, p3 in segs:
+            for k in range(101):
+                u = k / 100
+                x = (1 - u) ** 3 * p0[0] + 3 * (1 - u) ** 2 * u * p1[0] + 3 * (1 - u) * u * u * p2[0] + u ** 3 * p3[0]
+                y = (1 - u) ** 3 * p0[1] + 3 * (1 - u) ** 2 * u * p1[1] + 3 * (1 - u) * u * u * p2[1] + u ** 3 * p3[1]
+                self.assertTrue(0 <= x <= 1)
+                self.assertLess(abs(y - self.spring(x)), 0.02, (x, y))
+        gs = read('GlassSpring.qml')
+        self.assertIn('easing.bezierCurve: Theme.springCurve', gs)
+        self.assertIn('duration: Theme.still ? 0 : Theme.spring', gs)
 
     def test_morph_press_merge_and_light_live_in_the_shared_material(self):
         gm = read('GlassMorph.qml')

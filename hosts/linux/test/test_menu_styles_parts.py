@@ -22,7 +22,7 @@ class SharedParts(unittest.TestCase):
     def test_room_pins_header_edit_minus_and_empty_card(self):
         r = read('MenuRoomPins.qml')
         self.assertIn('text: "Pinned in"', r)
-        self.assertIn('Activities.openSwitcher()', r, 'the room chip opens "Where are you?"')
+        self.assertIn('Activities.openSwitcherFrom(chipMa)', r, 'the room chip opens "Where are you?" (grown out of it)')
         self.assertIn('label: rp.editing ? "Done" : "Edit"', r)
         self.assertIn('if (rp.editing) { Activities.setMenuPin(pc.modelData.id, false); return; }', r, 'the − really unpins')
         self.assertIn('Activities.name + " has nothing pinned yet"', r)

@@ -3,6 +3,10 @@
 // can stop the PC from starting properly (the login screen, the session and the next update all need room).
 // "Free up space" opens Settings › Storage. Under 2 GB the 2 GB emergency reserve is freed (hearth-diskguard
 // release) so there's room to clean up, and the pop-up says so. Reads the drive only; changes no setting.
+// Restore points (Dec 12, 2026): when the drive is low, old restore points go by the rule in Settings › Storage ›
+// Restore points (Free space for restore points automatically: on unless turned off; never while a game runs), and
+// each time Hearth removed some, by that rule or the snapshot timer's, a notification says how many and how much
+// space came back, with a way to the setting. The pop-up also says what they hold.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -11,6 +15,7 @@ Scope {
     id: sw
     property var dialog: null                // DeskDialog
     property var openStorage: null           // () => Settings › Storage
+    property var openRestorePoints: null     // () => Settings › Storage › Restore points
     property int level: 0                    // 0 fine, 1 almost full, 2 nearly full: the last level shown
     property double shownAt: 0
     readonly property double again: 6 * 3600 * 1000     // the same level again after 6 hours
@@ -26,7 +31,39 @@ Scope {
         return 0;
     }
 
-    Timer { interval: 600000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!probe.running) probe.running = true }
+    Timer { interval: 600000; repeat: true; running: true; triggeredOnStart: true; onTriggered: { if (!probe.running) probe.running = true; rpw.load(); } }
+
+    // Restore points: what they hold and Hearth's own removals (read as you, every 10 minutes like the drive).
+    RestorePoints { id: rpw; autoMeasure: false; onVChanged: sw.restorePoints(v) }
+    property double autoAskedAt: 0
+    property double seenAt: -1                // the newest removal already told (kept in ~/.local/state/nimbus)
+    readonly property string seenFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nimbus/restore-points-seen"
+    Process {
+        id: seenRead
+        running: true
+        command: ["sh", "-c", "cat \"$1\" 2>/dev/null; true", "sh", sw.seenFile]
+        stdout: StdioCollector { onStreamFinished: { const n = parseFloat(text.trim()); sw.seenAt = isNaN(n) ? Date.now() / 1000 - 86400 : n; if (rpw.v) sw.restorePoints(rpw.v); } }
+    }
+    function restorePoints(v) {
+        if (!v || !v.available || seenAt < 0) return;
+        // C: low and the rule says some can go: start it (at most every 30 minutes; the helper itself waits for games)
+        if (v.autoDue && Date.now() - autoAskedAt > 30 * 60 * 1000) { autoAskedAt = Date.now(); rpw.autoStart(); }
+        const e = v.lastAuto;
+        if (e && e.at > seenAt) {
+            seenAt = e.at;
+            Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1\"", "sh", seenFile, String(e.at)]);
+            const n = (e.removed || []).length;
+            told.command = ["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "-A", "open=Restore point settings", "--wait",
+                "Removed " + n + " old restore point" + (n === 1 ? "" : "s") + " to free " + gb(e.freed),
+                (e.why === "cap" ? "They held more than the limit you set." : "C: was low on space.")
+                + " Removed restore points can't be brought back. Settings › System › Storage › Restore points changes this."];
+            told.running = true;
+        }
+    }
+    Process {
+        id: told
+        stdout: StdioCollector { onStreamFinished: if (text.trim() === "open" && sw.openRestorePoints) sw.openRestorePoints() }
+    }
     Timer { id: firstLook; interval: 90000; running: true; onTriggered: if (!probe.running) probe.running = true }   // once the desktop has settled
     Process {
         id: probe
@@ -62,6 +99,8 @@ Scope {
             + "Free up some space: Storage can clean up shader caches, old downloads and games you don't play.";
         if (freed) msg += "\n\nHearth freed 2 GB of emergency space it had set aside, so there's room to clean up.";
         if (lv === 2) msg += "\n\nSystem updates wait until there's at least 5 GB free.";
+        if (rpw.v && rpw.v.warn && typeof rpw.v.held === "number")
+            msg += "\n\nRestore points (Previous versions of your files) hold " + gb(rpw.v.held) + ": deleting files won't free that space. Storage › Restore points frees it.";
         Quickshell.execDetached(["notify-send", "-a", "Hearth", "-i", "drive-harddisk", "-u", lv === 2 ? "critical" : "normal", title, gb(d.free) + " free. If it fills up, your PC might not start properly."]);
         if (dialog) dialog.confirm(null, title, msg, "Free up space", () => { if (openStorage) openStorage(); });
     }

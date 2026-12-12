@@ -21,6 +21,7 @@ use crate::widgets::{self as w, Cell, E};
 use crate::{App, Msg};
 
 pub const HWSET: &str = "/usr/libexec/nimbus/hearth-hwset";
+pub const RP_HELPER: &str = "/usr/libexec/nimbus/hearth-storage-helper";
 static NULL: Value = Value::Null;
 
 /// `v` at a dotted path ("turbo.on"), or null.
@@ -136,6 +137,9 @@ pub fn fetch(a: &mut App, slow: bool) -> Task<Msg> {
                 want.push(("drives", hwset_read(&["drives"], false), 20));
                 want.push(("busy", py("hearth-tasks", &["disk-busy"]), 20));
                 if slow {
+                    // Restore points (Dec 12, 2026): what the snapshots of your files really hold, from the Hearth
+                    // Store's Hearth Storage helper (as you; cheap: it reads what the helper already worked out).
+                    want.push(("rp", vec!["python3".into(), RP_HELPER.into(), "restore-points".into(), "list".into()], 20));
                     want.push(("health", hwset_read(&["disk-health"], true), 90));
                     if !a.dev.contains_key("space") {
                         want.push(("space", hwset_read(&["space"], true), 600));
@@ -298,6 +302,10 @@ pub fn pick(a: &mut App, key: &str, v: &str) -> Task<Msg> {
         "cpu.turbo" | "game.cores" | "updates.priority" | "disk.scrub" | "disk.warnPct" | "disk.commit" | "disk.compress" | "disk.snapshots" | "battery.warn" | "battery.at5"
         | "battery.limit" | "battery.saver" | "battery.dim" | "cpu.maxPct" => hwset(a, key, v),
         "optimize" => act(a, vec!["pkexec".into(), HWSET.into(), "optimize".into()], "Optimized ✓ (TRIM done)"),
+        "restore-points" => {
+            run::detached(&["hearth-settings-app", "--page", "restore-points"]);
+            Task::none()
+        }
         "cleanup" => act(a, vec!["pkexec".into(), HWSET.into(), "cleanup".into()], "Cleaned up ✓"),
         "metered" => {
             let name = a.dev.get("net").map(|n| s_of(at(n, "name"))).unwrap_or_default();
@@ -848,14 +856,51 @@ fn disk<'a>(a: &'a App, s: &Sample) -> Vec<E<'a>> {
     let mut sp: Vec<E<'a>> = Vec::new();
     match a.dev.get("space").and_then(|v| at(v, "rows").as_array().cloned()) {
         None => sp.push(t(if a.dev.contains_key("space") { "Couldn't measure here." } else { "Measuring…" }, 13.0, p.muted).into()),
-        Some(rows) => {
+        Some(mut rows) => {
+            // Restore points: hearth-hwset space only adds up a folder; the snapshots' real hold comes from the
+            // Hearth Storage helper (what the owner's Legion Go hid: ~440 GB). Never a guess: "Working it out…" until known.
+            let rp = a.dev.get("rp").cloned().unwrap_or(Value::Null);
+            let rp_ok = at(&rp, "available") == &Value::Bool(true);
+            let rp_total = if rp_ok && s_of(at(&rp, "sizeState")) == "ready" { f_of(at(&rp, "total")) } else { None };
+            for r in rows.iter_mut() {
+                if s_of(at(r, "id")) == "restore" {
+                    if let (Some(t), Some(o)) = (rp_total, r.as_object_mut()) {
+                        o.insert("bytes".into(), Value::from(t));
+                    }
+                }
+            }
+            rows.sort_by(|x, y| f_of(at(y, "bytes")).unwrap_or(0.0).partial_cmp(&f_of(at(x, "bytes")).unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
             for r in rows {
                 let snaps = f_of(at(&r, "snapshots")).unwrap_or(0.0);
-                let mut tail = Row::new().spacing(10.0).align_y(iced::Center).push(w::value(&p, size(f_of(at(&r, "bytes")).unwrap_or(0.0)), None));
+                let restore = s_of(at(&r, "id")) == "restore";
+                let shown = if restore && rp_ok && rp_total.is_none() {
+                    if s_of(at(&rp, "sizeState")) == "working" { "Working it out…".to_string() } else { "Not worked out yet".to_string() }
+                } else {
+                    size(f_of(at(&r, "bytes")).unwrap_or(0.0))
+                };
+                let mut tail = Row::new().spacing(10.0).align_y(iced::Center).push(w::value(&p, shown, None));
                 if at(&r, "clean") == &Value::Bool(true) {
                     tail = tail.push(small_btn(a, "Clean up", "cleanup"));
                 }
-                sp.push(w::line(&p, s_of(at(&r, "label")), if s_of(at(&r, "id")) == "restore" && snaps > 0.0 { format!("{snaps} snapshots of your files too") } else { String::new() }, tail.into()));
+                if restore {
+                    tail = tail.push(small_btn(a, "Manage", "restore-points"));
+                }
+                let sub = if restore && rp_ok {
+                    let n = f_of(at(&rp, "count")).unwrap_or(0.0) as i64;
+                    format!("{n} snapshot{} of your files (Previous versions) · {}", if n == 1 { "" } else { "s" }, s_of(at(&rp, "retention")))
+                } else if restore && snaps > 0.0 {
+                    format!("{snaps} snapshots of your files too")
+                } else {
+                    String::new()
+                };
+                sp.push(w::line(&p, s_of(at(&r, "label")), sub, tail.into()));
+            }
+            if rp_ok && at(&rp, "warn") == &Value::Bool(true) {
+                let held = f_of(at(&rp, "held"));
+                sp.push(t(match held {
+                    Some(h) => format!("Deleting files won't free space while restore points still hold them — {} is held. Manage frees it.", size(h)),
+                    None => "C: is low on space. Deleting files won't free space while restore points still hold them. Manage frees it.".to_string(),
+                }, 12.0, p.danger).into());
             }
         }
     }

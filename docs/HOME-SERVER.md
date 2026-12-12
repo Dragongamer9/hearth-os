@@ -32,7 +32,7 @@ and the setup steps. **Stage 2**: Backups & sync, People, Alerts & power, and th
   never over your files). **Add a drive**: more storage, a mirror (btrfs RAID1) or a backup target; "Show what it would
   do" (a dry run), then two confirmations that name the drive and its size.
 - **Tailscale** (`SetHomeTailscale.qml`): turn it on, sign in with a QR code or a link, this PC's name and address,
-  sign out; **Only reachable through Tailscale**, **Start Tailscale when this PC starts**, **exit node** (off); your
+  sign out; **Only reachable through Hearth Link**, **Start Tailscale when this PC starts**, **exit node** (off); your
   devices with online/offline and ping (select one to send it a file with Taildrop); **Receive files** (Taildrop, into
   Downloads › Taildrop) and **Wake this PC from away**.
 - **Set up** (`SetHomeSetup.qml`, opened from Overview): Name, Tailscale, First share, First backup (Set up a backup
@@ -124,7 +124,7 @@ and the setup steps. **Stage 2**: Backups & sync, People, Alerts & power, and th
   than 30 days are emptied by the hourly job). The image's `/etc/samba/smb.conf` starts with nothing shared.
   Samba runs only while at least one share is on (enabled then, disabled again when Hearth started it and Hearth
   Storage doesn't use it).
-- **Only reachable through Tailscale**: a Tailscale-only share gets Samba's own `hosts allow = 100.64.0.0/10
+- **Only reachable through Hearth Link**: a Tailscale-only share gets Samba's own `hosts allow = 100.64.0.0/10
   fd7a:115c:a1e0::/48` / `hosts deny = 0.0.0.0/0 ::/0`. When the switch is on for everything (or every share is
   Tailscale only and Hearth Storage's Windows sharing, which is for this network, is off), the firewall closes Samba's
   ports to everything but Tailscale: `/etc/hearth/home-server.nft` is Hearth's own nftables table (`inet
@@ -264,11 +264,22 @@ and the setup steps. **Stage 2**: Backups & sync, People, Alerts & power, and th
   ProtectSystem=strict, your home read only, its data writable). Neither has `[Install]`; each starts only with its app
   in place **and** Hearth's drop-in (`ConditionPathExists`), from its timer (`hearth-ollama.timer`,
   `hearth-jellyfin.timer`: a minute after the PC starts, enabled only while it's on) or from Settings.
+- **On, but failing to start** (Dec 12, 2026, the owner's PC): Settings never shows a service that's on as "Starting"
+  when it isn't coming up. `hearth-home-server services` checks each one live (`systemctl show`: ActiveState, SubState,
+  Result, NRestarts, ExecStart) and gives `failing` and `failReason`; both Settings apps then say "On, but failing to
+  start: <why>" with **Try again** (`svc-fix`: the root helper's `app-fix`) and **Show log** (`svc-log`: journalctl as
+  you, else the helper's `app-log`). The cause on the owner's PC: hearth-etc-guard (a boot-time generator, image only)
+  put an empty `hearth.conf` in `/run/systemd/generator.early/hearth-jellyfin.service.d/` because Jellyfin's program in
+  /var/lib wasn't visible that early, hiding Hearth's real drop-in so the unit's `ExecStart=/bin/false` ran. The
+  helper now finds that (`guard_hidden`), and when the drop-in's programs are there runs one `daemon-reload` (the
+  generator runs again and leaves it alone) before starting it, at its next run and on Try again; it only says "started
+  again" when the service stayed up. Each service's Hearth Link address (`http://<this PC>.hearth:PORT`, read live) is
+  shown with Copy and Open.
 - **Reach** (stage 1's rules): the **AI service is only for Tailscale and this PC**. Its port (11434) is in Hearth's
-  nftables table whenever it's on (`lo` and `tailscale0` let in, everything else dropped); its drop-in loads that rule
+  nftables table whenever it's on (`lo`, `hearth0` (Hearth Link) and `tailscale0` let in, everything else dropped); its drop-in loads that rule
   first (`ExecStartPre=+nft -f`, without `-`: no rule, no start) and then listens on all addresses; if the rule can't
   load (no nft, a failed load) it listens on 127.0.0.1 only and Settings says so. The media server on "Tailscale only"
-  (or with Only reachable through Tailscale on) gets the same rule for 8096/tcp and 7359/udp and isn't started when the
+  (or with Only reachable through Hearth Link on) gets the same rule for 8096/tcp and 7359/udp and isn't started when the
   rule doesn't load; on "home network" it listens normally (with its own accounts). The table now holds Samba's ports,
   the services' or both; with none it's deleted. Files on the web, links and the drop-off are your own user service
   (`hearth-home-server-web.service`, port 8097, on while one of them is on): on this PC and its Tailscale address only by
@@ -524,7 +535,7 @@ page's How to open them. Details: docs/HEARTH-LINK.md, "Your devices in Hearth F
 ## Sharing a whole drive, your Home or the system drive (Hearth 1.6)
 
 Shared folders (and Drives & undo, for each data drive) can share more than a folder. Each starts **read only**, on the
-**home network and Tailscale** (the share's reach stays changeable; "Only reachable through Tailscale" still wins), never
+**home network and Tailscale** (the share's reach stays changeable; "Only reachable through Hearth Link" still wins), never
 for guests and never for the internet, with a badge in the list:
 
 - **Whole drive**: a data drive's mount point (under /run/media/YOU, /media/YOU, /mnt or /var/mnt, never one of the

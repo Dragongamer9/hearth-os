@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -249,6 +250,11 @@ static void on_signal(int s) { (void)s; stop = 1; }
 
 int main(void) {
     signal(SIGTERM, on_signal); signal(SIGINT, on_signal); signal(SIGPIPE, SIG_IGN);
+    /* Ends with the Mantel that started it: one left running by a Mantel that crashed or was updated kept the seat,
+     * and the next Mantel's keyboard couldn't find the text (Dec 12, 2026). */
+    pid_t parent = getppid();
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    if (getppid() != parent || parent == 1) return 0;
     display = wl_display_connect(NULL);
     if (!display) { fprintf(stderr, "hearth-labwc-im: can't reach the compositor\n"); return 1; }
     struct wl_registry *reg = wl_display_get_registry(display);
