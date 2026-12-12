@@ -20,8 +20,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   (Solid glass on battery, Reduce see-through) Firebox blurs nothing. firebox.yml measures Firebox against stock labwc
   (CPU at rest, memory, CPU per frame with the blur off, full and light) and fails when Firebox is heavier at rest.
   Settings › Hearth › Firebox in both Settings apps (what Desktop Mode is on right now and why, Use Firebox, Blur
-  quality, labwc's credits), and the Glass page's "Use Firebox" on by default. Ships as Session, Mantel and Settings
-  app Store updates (needs testing on a device: the laptop, the ROG Ally, the Nvidia PC).
+  quality, labwc's credits), and the Glass page's "Use Firebox" on by default. Liquid Glass see-through (the owner,
+  Dec 12: "so one app can see the other app behind it"): on Firebox every Mantel surface (bar, menu, Quick Access,
+  notifications, dock, Where are you?, Settings) and every Hearth app window (hearth-ui opens them see-through; Firebox
+  blurs behind "hearth-" windows by itself) shows the real windows behind, blurred; Glass › Blur reaches Firebox at
+  once and "See through" sets how clear or frosted; on stock labwc it's the wallpaper-only glass and the Glass page
+  says so (CI pictures: ci/firebox-shots app-over-app-blur-15/50/90). Ships as Session, Mantel and Settings app Store
+  updates; Hearth's other apps get the see-through window with their next Store update (needs testing on a device:
+  the laptop, the ROG Ally, the Nvidia PC).
 
 - [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
   (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";
