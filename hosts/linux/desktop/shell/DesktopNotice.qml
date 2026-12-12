@@ -4,6 +4,9 @@
 // Firehold (Hearth's own compositor) didn't start and Mantel opened on KWin (twice: "Turn Firehold back on"), or the
 // first time on Firehold, how to get out (Ctrl+Alt+Backspace), or that you left it with that key, or the lock screen is
 // off (kwin-lock), or some of your own KDE settings aren't used under KWin (kwin-mine: Hearth's fixed keys,
+// hearth-your-desktop's LOCKED), or Firebox (the compositor Mantel runs on) couldn't run and Mantel opened on stock
+// labwc, the safe fallback (Try Firebox again: `hearth-your-desktop firebox retry`, which writes no setting; missing:
+// Get the Session update), or it stopped once and started again (restarted). Earlier:
 // hearth-your-desktop's LOCKED). The session leaves the
 // notice (nimbus-session's desk_notice); `hearth-your-desktop notice` hands it over once and marks it as shown, and
 // Settings › System › Your desktop keeps showing the last one. Controller: Up/Down and A; B closes it.
@@ -26,17 +29,29 @@ PanelWindow {
             : notice.what === "firehold" && notice.kind === "twice"
             ? [{ icon: "check", label: "Turn Firehold back on", sub: "Always, from the next time Desktop Mode starts", cmd: "firehold" },
                { icon: "close", label: "Stay on the normal desktop", sub: "Settings › System › Your desktop changes it any time", cmd: "" }]
+            : notice.what === "firebox" && ["failed", "twice", "crashed", "gpu", "software"].indexOf(notice.kind) >= 0
+            ? [{ icon: "restart", label: "Try Firebox again", sub: "The next time Desktop Mode starts. Your settings aren't changed", cmd: "firebox-retry" },
+               { icon: "close", label: "Stay on labwc for now", sub: "Settings › Hearth › Firebox tries it again any time", cmd: "" }]
+            : notice.what === "firebox" && notice.kind === "missing"
+            ? [{ icon: "store", label: "Get the Session update", sub: "Firebox comes with it, in the Hearth Store", cmd: "firebox-get" },
+               { icon: "close", label: "Stay on labwc for now", sub: "Mantel works the same, without the blur behind windows", cmd: "" }]
             : notice.what === "firehold" && notice.kind === "intro"
             ? [{ icon: "check", label: "Got it", sub: "Ctrl+Alt+Backspace: back to the normal desktop", cmd: "" }]
             : [{ icon: "check", label: "Got it", sub: notice.what === "kwin" ? "Mantel works the same on labwc"
+                   : notice.what === "firebox" ? "Mantel is back on Firebox"
                    : notice.what === "firehold" ? "Mantel works the same on KWin"
                    : notice.what === "kwin-lock" ? "The screen won't lock until it's fixed"
                    : notice.what === "kwin-mine" ? "Your own KDE files aren't changed" : "Mantel is your desktop", cmd: "" }])
-        .concat([{ icon: "desktops", label: "Open Your desktop in Settings", sub: "Settings › System › Your desktop", cmd: "settings" }])
+        .concat([notice.what === "firebox"
+            ? { icon: "desktops", label: "Open Firebox in Settings", sub: "Settings › Hearth › Firebox: what Mantel is on, and why", cmd: "settings-firebox" }
+            : { icon: "desktops", label: "Open Your desktop in Settings", sub: "Settings › System › Your desktop", cmd: "settings" }])
     function pick(i) {
         shown = false;
         const c = items[i] ? items[i].cmd : "";
         if (c === "settings" && settingsApp) settingsApp.open("your-desktop");
+        else if (c === "settings-firebox" && settingsApp) settingsApp.open("firebox");
+        else if (c === "firebox-retry") Quickshell.execDetached(["python3", helper, "firebox", "retry"]);
+        else if (c === "firebox-get") Quickshell.execDetached(["hearth-store-app", "--app", "part-hearth-session"]);
         else if (c === "kwin") Quickshell.execDetached(["python3", helper, "wm", "kwin"]);
         else if (c === "firehold") Quickshell.execDetached(["python3", helper, "wm", "firehold"]);
         again.restart();   // the next one waiting, if there is one (KDE retired and KWin didn't start can both be)

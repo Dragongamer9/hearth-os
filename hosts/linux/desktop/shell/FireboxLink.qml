@@ -1,21 +1,29 @@
-// Firebox (Hearth's compositor, hosts/firebox, based on labwc): Settings › Personalization › Glass › Blur goes to it,
-// so the windows behind the glass are blurred as much as the glass's own blur. Written to
-// ~/.config/hearth/firebox.conf ("blur=25", atomically), only when it differs; on Firebox it then reloads Firebox's
-// settings (firebox --reconfigure, the same as labwc's). Under stock labwc the file is only kept ready.
+// Firebox (Hearth's compositor, hosts/firebox, based on labwc; the compositor Mantel runs on since Dec 12, 2026):
+// Settings › Personalization › Glass › Blur and Settings › Hearth › Firebox › Blur quality go to it, so the windows
+// behind the glass are blurred as much as the glass's own blur. Written to ~/.config/hearth/firebox.conf
+// ("blur=25" and "quality=auto|full|light", atomically), only when it differs; on Firebox it then reloads Firebox's
+// settings (SIGHUP to Firebox's own process, HEARTH_DESKTOP_PID: the same as labwc's --reconfigure, which needs the
+// program on PATH and the Session part's copy isn't). While the glass is solid (Solid glass on battery while on battery,
+// Reduce see-through, Panel transparency Solid: Theme.glassOff) it says blur=0, so Firebox blurs nothing at all, for
+// any app (red flag 19). Your Blur setting itself is never changed. Under stock labwc the file is only kept ready.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
 Item {
     id: fl
-    readonly property int blur: Settings.loaded ? Math.max(0, Math.min(100, Settings.glassBlur)) : -1
+    readonly property int blur: !Settings.loaded ? -1 : Theme.glassOff ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
+    readonly property string quality: ["auto", "full", "light"].indexOf(Settings.fireboxQuality) >= 0 ? Settings.fireboxQuality : "auto"
     onBlurChanged: if (blur >= 0) later.restart()
+    onQualityChanged: if (blur >= 0) later.restart()
     Component.onCompleted: if (blur >= 0) later.restart()
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send
-        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; [ "$(cat "$f" 2>/dev/null)" = "blur=$1" ] && exit 0; '
-            + 'mkdir -p "$d" && printf "blur=%s\\n" "$1" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
-            + 'if [ "$2" = 1 ]; then firebox --reconfigure; fi', "sh", String(fl.blur), DeskState.firebox ? "1" : "0"]
+        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s" "$1" "$2"); '
+            + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
+            + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
+            + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
+            "sh", String(fl.blur), fl.quality, DeskState.firebox ? "1" : "0"]
     }
 }

@@ -165,8 +165,8 @@ jobs:
             grep -q '^session_part "\$@"' "$src"   # a copy that can't hand back to the built-in one is never shipped
             mkdir -p /tmp/part && install -m755 "$src" /tmp/part/nimbus-session
             # Firebox (hosts/firebox: Hearth's compositor based on labwc, Liquid Glass behind windows) comes with the
-            # session, next to it; it runs only when "Use Firebox" is on (off by default), with stock labwc as the
-            # fallback. Built for this Hearth OS in its own base. GPL-2.0 (labwc's): its license and where its source
+            # session, next to it; Mantel runs on it unless "Use Firebox" is turned off, with stock labwc as the
+            # safe fallback. Built for this Hearth OS in its own base. GPL-2.0 (labwc's): its license and where its source
             # is go with it. If it doesn't build, the session ships without it (Settings says it isn't here).
             base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
             docker pull -q "$base"
@@ -175,7 +175,9 @@ jobs:
               install -m644 hosts/firebox/LICENSE /tmp/part/firebox-LICENSE
               printf 'Firebox, based on labwc (GPL-2.0-only; the labwc authors). Its full source, with the exact versions of\nwayland, wayland-protocols, pixman, xkbcommon, wlroots and SceneFX it builds (hosts/firebox/subprojects):\nhttps://github.com/%s/tree/%s/hosts/firebox\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > /tmp/part/firebox-SOURCE.txt
             else
-              echo "::warning title=Session::Firebox didn't build: this session goes without it (Settings says it isn't here)"
+              # Firebox is the compositor Mantel runs on by default (Dec 12, 2026): a session without it would put
+              # everyone on the fallback, so it isn't sent; the one people have keeps working.
+              echo "::error title=Session::Firebox didn't build: this session isn't sent"; exit 1
             fi
             echo "INNER=nimbus-session" >> "$GITHUB_ENV"
           elif [ "$APP" = hearth-gamma ]; then

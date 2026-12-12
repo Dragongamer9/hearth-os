@@ -2,8 +2,8 @@
 
 Hearth OS is a Debian-based, SteamOS-style OS again (from 1.18; the owner, Nov 23, 2026: "were not coming back to
 fedora", "just do the debian one then we will double down on it"): Steam Game Mode (Valve's Steam in gamescope, with the
-Hearth Sync Decky plugin in `hosts/decky-hearth-sync`) and Desktop Mode: Mantel on labwc (QML), the one
-desktop (Mantel in Rust was archived on Dec 9, 2026: `archive/hosts/mantel-rs`; KWin, Firehold, KDE Plasma and GNOME are retired). Hearth's own
+Hearth Sync Decky plugin in `hosts/decky-hearth-sync`) and Desktop Mode: Mantel on Firebox (QML; Firebox is Hearth's compositor based on labwc, stock labwc only the safe
+fallback), the one desktop (Mantel in Rust was archived on Dec 9, 2026: `archive/hosts/mantel-rs`; KWin, Firehold, KDE Plasma and GNOME are retired). Hearth's own
 apps are pure Rust (`hosts/hearth-ui`). Hearth's own Game Mode (gamescope + the web UI in `ui/`) is archived but its code
 stays: it runs first-time setup and the fallback. Edition: **Debian** (internally Peppermint; Debian bootc,
 `os-bases/peppermint`, image `ghcr.io/dragongamer9/hearth-peppermint`, built by `base-peppermint.yml`). Fedora (Anatase,
@@ -146,7 +146,7 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
 - `docs/ROADMAP.md`: what's planned, done and released. Keep it current (tick with "(needs testing on a device)"
   when only CI has proven it). Other docs: `docs/OSK.md` (on-screen keyboard), `docs/archive/PLASMA.md`, `docs/KDE-APPS.md`, `docs/APP-KINDS.md`,
   `docs/HEARTH-LINK.md`, `docs/archive/MULTI-SEAT.md`, `docs/STEAM.md`, `docs/RENDERERS.md`, `docs/ARCHIVED.md`.
-- Firebox: Hearth's compositor based on labwc ("Mantel on Firebox", Liquid Glass behind windows): `hosts/firebox` (labwc 0.20.3 with SceneFX, GPL-2.0, labwc's credits kept), built by `.github/scripts/firebox-build.sh` (`firebox.yml` pictures it); it comes with the Session part from the Store and runs only when "Use Firebox" is on, with stock labwc as the safe start's fallback (nimbus-session).
+- Firebox: Hearth's compositor based on labwc ("Mantel on Firebox", Liquid Glass behind windows): `hosts/firebox` (labwc 0.20.3 with SceneFX, GPL-2.0, labwc's credits kept), built by `.github/scripts/firebox-build.sh` (`firebox.yml` pictures it); it comes with the Session part from the Store and is the default compositor (Dec 12, 2026: "Use Firebox" on unless the person turned it off; only "off" is written). Stock labwc is only the hidden safety net: nimbus-session falls back to it when Firebox is missing, the graphics can't run it (`firebox --check-gpu`), it doesn't start, or it crashes twice within 5 minutes, and says why with Try Firebox again; never changes the setting (`hosts/linux/test/test_firebox_session.py`). Settings › Hearth › Firebox in both Settings apps; `firebox.yml` measures it against labwc (`.github/scripts/firebox-perf.sh`).
 - Core: `hosts/hearth-core` (Rust); Game Mode host: `hosts/hearth-rs`; UI: `ui/`; Desktop Mode: `hosts/linux/desktop`;
   shared system files: `os/system_files`; bug-report and counter service: `counter/`.
 - Hearth for Android: `hosts/android` (Kotlin WebView host for `ui/index.html`, plus `ui/android-settings.js`; test

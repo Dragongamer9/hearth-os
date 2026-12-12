@@ -49,6 +49,10 @@ class Base(unittest.TestCase):
         # The lock guard's notice (no lock screen in these tests) already told: the other notices are each test's own.
         os.makedirs(self.state)
         open(os.path.join(self.state, 'kwin-lock-off-told'), 'w').close()
+        # No Firebox in these tests (Firebox is the default compositor since Dec 12, 2026; test_firebox_session.py
+        # has its own): its "isn't on this PC yet" was already told, so the notices are each test's own.
+        with open(os.path.join(self.state, 'firebox-told'), 'w') as f:
+            f.write('missing\n')
         # The share as the image has it: labwc's folder (its environment) and KWin's.
         shutil.copytree(ROOT / 'hosts/linux/desktop/labwc', os.path.join(self.share, 'desktop', 'labwc'))
         shutil.copytree(ROOT / 'hosts/linux/desktop/kwin', os.path.join(self.share, 'desktop', 'kwin'))

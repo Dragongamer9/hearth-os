@@ -5,6 +5,9 @@
 #include <signal.h>
 #include <unistd.h>
 #include <wlr/version.h>
+#include <wlr/backend/headless.h>
+#include <wlr/render/wlr_renderer.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include "common/fd-util.h"
 #include "common/font.h"
 #include "common/macros.h"
@@ -41,6 +44,7 @@ static const struct option long_options[] = {
 	{"title", required_argument, NULL, 't'},
 	{"version", no_argument, NULL, 'v'},
 	{"verbose", no_argument, NULL, 'V'},
+	{"check-gpu", no_argument, NULL, 'G'},   /* Firebox */
 	{0, 0, 0, 0}
 };
 
@@ -57,7 +61,43 @@ static const char labwc_usage[] =
 "  -S, --session <command>  Run command on startup and terminate on exit\n"
 "  -t, --title <fmtstr>     Specify title to use when running in a window\n"
 "  -v, --version            Show version number and quit\n"
-"  -V, --verbose            Enable more verbose logging\n";
+"  -V, --verbose            Enable more verbose logging\n"
+"      --check-gpu          (Firebox) Check this graphics can run SceneFX, then quit\n";
+
+/*
+ * Firebox: `firebox --check-gpu`. Hearth's session asks this before it starts Firebox: can this PC's graphics give
+ * SceneFX's renderer (GLES2 with its blur, rounded-corner and shadow shaders, all compiled here)? It opens only a
+ * render node (no screen, no seat), says "firebox-check: ok" or why not, and quits. SceneFX logs the GL renderer it
+ * got ("GL renderer: ..."), which the session reads to tell a software renderer (no graphics driver) from a real one.
+ */
+static int
+check_gpu(void)
+{
+	wlr_log_init(WLR_INFO, NULL);
+	struct wl_display *display = wl_display_create();
+	if (!display) {
+		printf("firebox-check: no: couldn't start Wayland\n");
+		return 1;
+	}
+	struct wlr_backend *backend = wlr_headless_backend_create(wl_display_get_event_loop(display));
+	if (!backend) {
+		printf("firebox-check: no: couldn't open the graphics\n");
+		wl_display_destroy(display);
+		return 1;
+	}
+	struct wlr_renderer *renderer = fx_renderer_create(backend);
+	if (!renderer) {
+		printf("firebox-check: no: this graphics driver can't run SceneFX (GLES2 with effects)\n");
+		wlr_backend_destroy(backend);
+		wl_display_destroy(display);
+		return 1;
+	}
+	wlr_renderer_destroy(renderer);
+	wlr_backend_destroy(backend);
+	wl_display_destroy(display);
+	printf("firebox-check: ok\n");
+	return 0;
+}
 
 static void
 usage(void)
@@ -181,7 +221,7 @@ main(int argc, char *argv[])
 	int c;
 	while (1) {
 		int index = 0;
-		c = getopt_long(argc, argv, "c:C:dehmrs:S:t:vV", long_options, &index);
+		c = getopt_long(argc, argv, "c:C:dehmrs:S:t:vVG", long_options, &index);
 		if (c == -1) {
 			break;
 		}
@@ -219,6 +259,8 @@ main(int argc, char *argv[])
 		case 'V':
 			verbosity = WLR_INFO;
 			break;
+		case 'G':
+			exit(check_gpu());
 		case 'h':
 		default:
 			usage();

@@ -45,6 +45,7 @@ Singleton {
     property int glassBlur: 25           // how blurred what's behind is, 0 (clear) – 100 (frosted); Firebox gets it too
     property bool glassTint: false       // tint the glass with your accent
     property bool glassBattery: false    // turn glass off (Solid) while on battery
+    property string fireboxQuality: "auto"   // Settings › Hearth › Firebox › Blur quality: auto | full | light (FireboxLink.qml)
     property bool reduceSeeThrough: false   // Accessibility: no see-through at all, in every look (Solid surfaces)
     property bool sunset: false          // Mode "Sunset": light by day, dark by night on your times. OFF unless you turn it on
     property string sunsetLight: "07:00" // Sunset: light from
@@ -138,6 +139,7 @@ Singleton {
         .concat(["netSpeed"])
         .concat(["layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"])
         .concat(["glassClear", "glassBlur", "glassTint", "glassBattery", "reduceSeeThrough"])
+        .concat(["fireboxQuality"])
     onNightLightChanged: save("nightLight")
     onNightTempChanged: save("nightTemp")
     onNightModeChanged: save("nightMode")
@@ -166,6 +168,7 @@ Singleton {
     onGlassClearChanged: save("glassClear")
     onGlassBlurChanged: save("glassBlur")
     onGlassTintChanged: save("glassTint")
+    onFireboxQualityChanged: save("fireboxQuality")
     onGlassBatteryChanged: save("glassBattery")
     onReduceSeeThroughChanged: save("reduceSeeThrough")
     onSunsetChanged: save("sunset")

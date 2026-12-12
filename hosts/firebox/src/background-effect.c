@@ -53,16 +53,32 @@ static struct {
 	struct wl_list managers;          /* manager resources, for capability changes */
 	struct wl_list surfaces;          /* effect_surface.link */
 	int strength;                     /* 0-100; 0 = off */
+	bool light;                       /* the light blur (one pass) */
 } effects;
 
 static void update(struct effect_surface *es);
 
 /* ---------------------------------------------------------------- strength */
 
+static char quality[16] = "auto";
+
+static void
+read_line(const char *line, int *strength)
+{
+	int v;
+	char q[16];
+	if (sscanf(line, " blur = %d", &v) == 1) {
+		*strength = v;
+	} else if (sscanf(line, " quality = %15[a-z]", q) == 1) {
+		snprintf(quality, sizeof(quality), "%s", q);
+	}
+}
+
 static int
 read_strength(void)
 {
 	int strength = 25;   /* the same as Mantel's Glass › Blur default */
+	snprintf(quality, sizeof(quality), "auto");
 	/*
 	 * Hearth's (Mantel writes it from Settings > Personalization > Glass > Blur: ~/.config/hearth/firebox.conf), else
 	 * the first firebox.conf in labwc's config folders
@@ -82,10 +98,7 @@ read_strength(void)
 	if (hf) {
 		char line[256];
 		while (fgets(line, sizeof(line), hf)) {
-			int v;
-			if (sscanf(line, " blur = %d", &v) == 1) {
-				strength = v;
-			}
+			read_line(line, &strength);
 		}
 		fclose(hf);
 		done = true;
@@ -97,10 +110,7 @@ read_strength(void)
 		}
 		char line[256];
 		while (fgets(line, sizeof(line), f)) {
-			int v;
-			if (sscanf(line, " blur = %d", &v) == 1) {
-				strength = v;
-			}
+			read_line(line, &strength);
 		}
 		fclose(f);
 		done = true;
@@ -116,6 +126,13 @@ read_strength(void)
 	if (strength > 100) {
 		strength = 100;
 	}
+	const char *qenv = getenv("FIREBOX_QUALITY");
+	if (qenv && *qenv) {
+		snprintf(quality, sizeof(quality), "%s", qenv);
+	}
+	const char *weak = getenv("FIREBOX_LIGHT_AUTO");
+	effects.light = !strcmp(quality, "light")
+		|| (strcmp(quality, "full") && weak && !strcmp(weak, "1"));
 	return strength;
 }
 
@@ -126,9 +143,15 @@ apply_strength(void)
 		/* a light frost at the low end, Liquid Glass's soft blur in the middle, frosted at 100 */
 		int passes = 1 + effects.strength / 40;          /* 1-3 */
 		int radius = 2 + effects.strength * 6 / 100;     /* 2-8 */
+		if (effects.light) {
+			/* weaker graphics: one pass, a smaller radius (dual Kawase's cost grows with each pass) */
+			passes = 1;
+			radius = 2 + effects.strength * 3 / 100;     /* 2-5 */
+		}
 		wlr_scene_set_blur_num_passes(server.scene, passes);
 		wlr_scene_set_blur_radius(server.scene, radius);
-		wlr_log(WLR_INFO, "firebox: blur %d (passes %d, radius %d)", effects.strength, passes, radius);
+		wlr_log(WLR_INFO, "firebox: blur %d (%s: passes %d, radius %d)", effects.strength,
+			effects.light ? "light" : "full", passes, radius);
 	} else {
 		wlr_log(WLR_INFO, "firebox: blur off");
 	}
@@ -511,8 +534,9 @@ background_effect_reconfigure(void)
 		return;
 	}
 	int before = effects.strength;
+	bool light_before = effects.light;
 	effects.strength = read_strength();
-	if (effects.strength == before) {
+	if (effects.strength == before && effects.light == light_before) {
 		return;
 	}
 	apply_strength();

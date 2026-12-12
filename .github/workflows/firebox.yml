@@ -1,19 +1,45 @@
 # Firebox (hosts/firebox, Hearth's compositor based on labwc). Builds it on Debian trixie (what Hearth OS is) with its
 # own wlroots 0.20 and SceneFX 0.5 linked in, then runs it on Hearth OS's own image (Debian, Quickshell 0.3) with
 # Mesa's software OpenGL and takes pictures: an app window with a Liquid Glass panel over it that asks for the blur
-# behind it (ext-background-effect-v1). The pictures go to the branch ci/firebox-shots. Nothing here ships anything.
+# behind it (ext-background-effect-v1). The pictures go to the branch ci/firebox-shots. Then Firebox against stock
+# labwc (firebox-perf.sh: CPU at rest, memory, CPU per frame with the blur off, full and light; it fails when Firebox is
+# heavier than labwc at rest), and the session's safe start and both Settings apps' Firebox parts (tests). Firebox is
+# the compositor Mantel runs on by default since Dec 12, 2026; stock labwc is the safe fallback. Nothing here ships
+# anything.
 name: Firebox
 
 on:
   push:
-    branches: ['feature/firebox', 'feature/mantel-glass']
-    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml', '.github/scripts/firebox-build.sh']
+    branches: ['feature/firebox', 'feature/mantel-glass', 'feature/firebox-default']
+    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml', '.github/scripts/firebox-build.sh', '.github/scripts/firebox-perf.sh',
+            'hosts/linux/session/nimbus-session', 'hosts/linux/desktop/shell/hearth-your-desktop', 'hosts/linux/desktop/shell/*Firebox*',
+            'hosts/linux/test/test_firebox_session.py']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  tests:
+    # The session's safe start for real with stand-ins (Firebox by default, turned off respected, missing, graphics
+    # that can't run it, didn't start, crash loop, Try Firebox again, the light blur), and the Settings parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Session and Settings tests
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          sh -n hosts/linux/session/nimbus-session && bash -n hosts/linux/session/nimbus-session
+          fail=0
+          for t in test_firebox_session test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
+            if python3 -m unittest -q "$t" > "/tmp/$t.out" 2>&1; then echo "::notice title=$t::$(tail -1 /tmp/$t.out)"
+            else fail=1; echo "::error title=$t::$(grep -E '^(FAIL|ERROR)|Error:' /tmp/$t.out | head -8 | tr '\n' '|' | cut -c1-1500)"; fi
+          done
+          exit $fail
+        working-directory: hosts/linux/test
+
   build:
     runs-on: ubuntu-latest
     container: debian:trixie
@@ -45,6 +71,7 @@ jobs:
           sparse-checkout: |
             hosts/firebox/hearth
             hosts/linux/desktop
+            .github/scripts
       - uses: actions/download-artifact@v4
         with:
           name: firebox
@@ -132,11 +159,18 @@ jobs:
             quickshell ipc -p /mantel/desktop/shell call launcher open > /dev/null 2>&1; sleep 4
             grim /shots/mantel-menu.png
           fi
-          pkill -x quickshell; pkill -x firebox; true
+          pkill -x quickshell; pkill -x firebox
+          # the session's graphics check, as nimbus-session asks it before starting Firebox
+          /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
+          # Firebox against stock labwc (red flag 19)
+          if [ -s /shots/how.txt ]; then
+            bash /perf.sh "$(sed 's/^WORKED: //' /shots/how.txt)" > /shots/perf-run.txt 2>&1; echo $? > /shots/perf-code.txt
+          fi
+          true
           EOF
           chmod +x run.sh
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
-            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
+            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots
           echo "::notice title=How::$(cat shots/how.txt 2>/dev/null || echo 'Firebox did not come up') / $(tr '\n' ' ' < shots/devices.txt | cut -c1-300)"
@@ -145,7 +179,15 @@ jobs:
           done
           [ -f shots/mantel.log ] && echo "::notice title=Mantel on Firebox::$(grep -iE 'FireboxBlur|BackgroundEffect|GlassPane|glass|error|TypeError|ReferenceError' shots/mantel.log | grep -v 'locale' | head -12 | tr '\n' ' ' | cut -c1-1500)"
           [ -f shots/quickshell-glass-blur.log ] && echo "::notice title=Quickshell::$(grep -iE 'warn|error|background|effect' shots/quickshell-glass-blur.log | head -8 | tr '\n' ' ' | cut -c1-900)"
+          echo "::notice title=Graphics check (firebox --check-gpu)::$(grep -E 'firebox-check|GL renderer|code' shots/check-gpu.txt | tr '\n' ' ' | cut -c1-600)"
           ls shots
+      - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
+        shell: bash
+        run: |
+          [ -f shots/perf.txt ] || { echo "::error title=Performance::not measured: $(tail -5 shots/perf-run.txt 2>/dev/null | tr '\n' ' ')"; exit 1; }
+          while IFS= read -r l; do echo "::notice title=Performance::$l"; done < shots/perf.txt
+          grep '::error' shots/perf-run.txt || true
+          [ "$(cat shots/perf-code.txt 2>/dev/null)" = 0 ]
       - name: Publish the pictures to a branch
         if: always()
         shell: bash
