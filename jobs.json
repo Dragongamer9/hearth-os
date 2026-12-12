@@ -858,6 +858,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "P=$(pm path moe.shizuku.privileged.api | head -1 | cut -d: -f2)\ngrep -a -o -E '[ -~]{0,80}[Bb]oot[ -~]{0,80}' \"$P\" | grep -v -E '^.{0,3}$' | sort -u | head -40\necho \"== wireless\"; grep -a -o -E '[ -~]{0,60}[Ww]ireless[ -~]{0,60}' \"$P\" | sort -u | head -30"
+  },
+  {
+   "id": "bars-off1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "id -u; echo before=$(getprop persist.sys.show_navigationbar); dumpsys package dev.hearthos.truck | grep -m1 versionName; dumpsys window windows | grep -c -E 'HearthTruckBar'; grep -o -E '\"(barOverApps|ourBar[A-Za-z]*|stockBars[A-Za-z]*)\"[^,}]*' /data/data/dev.hearthos.truck/files/settings.json 2>/dev/null | head; setprop persist.sys.show_navigationbar 0; echo after=$(getprop persist.sys.show_navigationbar)"
   }
  ]
 }
