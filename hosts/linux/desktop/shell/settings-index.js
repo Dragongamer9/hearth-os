@@ -4797,6 +4797,56 @@ var ENTRIES = [
 "i": "play"
 },
 {
+"t": "Get the newer Hearth Storage helper",
+"p": "restore-points",
+"d": "Hearth Store › Hearth parts › Hearth Storage helper. It asks for the admin password once.",
+"i": "store"
+},
+{
+"t": "No restore points on this PC",
+"p": "restore-points",
+"i": "clock"
+},
+{
+"t": "What restore points hold",
+"p": "restore-points",
+"i": "clock"
+},
+{
+"t": "Free space now",
+"p": "restore-points",
+"d": "Deletes every restore point but the newest (kept ones stay). You confirm first.",
+"i": "drive"
+},
+{
+"t": "Free space for restore points automatically",
+"p": "restore-points",
+"d": "When C: runs low, the oldest restore points go first, never kept ones or the newest. You get a notification each time; removed points can't be brought back. Never while a game runs."
+},
+{
+"t": "When C: has less free than",
+"p": "restore-points"
+},
+{
+"t": "Limit how much they hold",
+"p": "restore-points",
+"d": "Also removes the oldest when restore points hold more than this, even with space free"
+},
+{
+"t": "Use at most",
+"p": "restore-points"
+},
+{
+"t": "Keep this restore point",
+"p": "restore-points",
+"d": "It stays until you delete it: the hourly and daily tidy-up and freeing space leave it alone"
+},
+{
+"t": "Delete just this one",
+"p": "restore-points",
+"i": "trash"
+},
+{
 "t": "Opens when you walk in",
 "p": "rooms",
 "i": "pad"
@@ -5399,6 +5449,23 @@ var ENTRIES = [
 "p": "steam",
 "d": "Downloads Decky Loader from its GitHub releases and adds Hearth Sync. Decky runs as root while Steam Game Mode runs, and Steam's remote debugging is turned on (any program on this device can then control Steam).",
 "i": "check"
+},
+{
+"t": "Get the newer Hearth Storage helper",
+"p": "storage",
+"d": "Hearth Store › Hearth parts. It asks for the admin password once.",
+"i": "store"
+},
+{
+"t": "Restore points",
+"p": "storage",
+"i": "clock"
+},
+{
+"t": "Free space now",
+"p": "storage",
+"d": "Deletes every restore point but the newest (kept ones stay). You confirm first.",
+"i": "drive"
 },
 {
 "t": "Move games and add up sizes",

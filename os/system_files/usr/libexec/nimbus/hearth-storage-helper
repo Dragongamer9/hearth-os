@@ -10,6 +10,19 @@ device (local, active session, in the wheel group) run it without a password pro
   hearth-storage-helper wol IFACE      the network card wakes the PC from the network (magic packet), now and
                                        after restarts (NetworkManager's connection setting)
 
+Restore points (the snapshots of your files that Hearth Files shows as Previous versions; hearth-hwset snapshot makes
+them, hearth-snapshots.timer keeps 24 hourly + 14 daily). Settings › System › Storage › Restore points:
+
+  hearth-storage-helper restore-points list          JSON, works without root: each point (date, kind, size), what
+                                                     they hold together, free space, the settings, freeing, auto-drops
+  hearth-storage-helper restore-points measure-start work out their sizes in the background (root)
+  hearth-storage-helper restore-points delete NAME…  delete these points; the space comes back in the background (root)
+  hearth-storage-helper restore-points delete-older NAME   every point older than NAME that isn't kept (root)
+  hearth-storage-helper restore-points keep NAME on|off    keep (pin) a point: never deleted by Hearth (root)
+  hearth-storage-helper restore-points set KEY VALUE autoFree on|off · minFreePct 5-25 · capOn on|off · capPct 5-50 (root)
+  hearth-storage-helper restore-points auto-start    free space now if C: is low (the rule below), in the background (root)
+  (measure, auto and sync are those background jobs themselves; systemd-run starts them, low priority)
+
 The user is always the one who ran pkexec (PKEXEC_UID), never an argument. Shared folders must be that person's:
 in their Home or on a drive (/run/media/USER, /media/USER, /mnt), no hidden folders. Samba only lets that person
 in (valid users), with the password set here. The password goes from stdin straight to smbpasswd and is never
@@ -31,8 +44,10 @@ import os
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import time
 
 SMB_CONF = '/etc/samba/smb.conf'
 OUR_CONF = '/etc/samba/hearth-storage.conf'
@@ -56,10 +71,10 @@ class Fail(Exception):
     pass
 
 
-def run(cmd, stdin=None):
+def run(cmd, stdin=None, timeout=60):
     """(exit code, output). Tests replace this."""
     try:
-        p = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=60)
+        p = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
         return p.returncode, (p.stdout or '') + (p.stderr or '')
     except (OSError, subprocess.SubprocessError) as e:
         return 127, str(e)
@@ -270,6 +285,721 @@ def wol(iface):
     return {'ok': True, 'note': '%s: %s' % (iface, ', '.join(notes) or 'nothing to set it with')}
 
 
+# ------------------------------------------------------------------ Restore points (Previous versions)
+# The owner, Dec 12, 2026 (his Legion Go): the hourly snapshots of /var/home silently held about 440 GB. Deleting
+# files freed nothing (14 GB free) until all 30 were deleted (457 GB free), and Storage counted a folder, not them.
+# So: what they really hold, shown; deleting them from Settings; old ones dropped by themselves when C: runs low
+# (on unless turned off, says so each time); and a warning that deleting files won't free space while they hold it.
+#
+# What they hold is worked out from the files themselves (btrfs keeps a file's inode number and change time in every
+# snapshot): a file version that isn't the one in your home folder now is held only by restore points. Sharing
+# between restore points is counted once, so 30 points holding the same deleted game show as one game, not 0 (each
+# point's own "exclusive" size, what btrfs filesystem du or qgroups give, would say 0 there; qgroups also cost
+# speed on every write and need quotas turned on, so they're not used). A file changed in place counts only its
+# changed parts (FIEMAP). Sizes are before compression ("about"). It reads every file's details once per point, at
+# the lowest priority, and stops while a game runs.
+RP_SETTINGS = os.environ.get('HEARTH_RP_SETTINGS', '/etc/hearth/restore-points.json')
+RP_STATE = os.environ.get('HEARTH_RP_STATE', '/var/lib/hearth/restore-points')
+RP_HOOK = '/etc/systemd/system/hearth-snapshots.service.d/hearth-restore-points.conf'
+RP_TIMER_ON = '/etc/systemd/system/timers.target.wants/hearth-snapshots.timer'
+RP_TIMER_DROPIN = '/etc/systemd/system/hearth-snapshots.timer.d/hearth.conf'
+SELF = '/usr/libexec/nimbus/hearth-storage-helper'
+SNAPDIR, KEPTDIR = '.hearth-snapshots', '.hearth-snapshots-kept'
+SNAP_RE = re.compile(r'^\d{4}-\d\d-\d\d_\d{4}$')
+RP_DEFAULTS = {'autoFree': True, 'minFreePct': 10, 'capOn': False, 'capPct': 20}
+RP_MIN_PCTS = (5, 10, 15, 20, 25)
+RP_CAP_PCTS = (5, 10, 15, 20, 25, 30, 40, 50)
+RP_MARGIN = 2            # auto-drop stops this many points above the line (10% → until 12% free)
+HOURLY, DAILY = 24, 14   # hearth-hwset snapshot's own retention (snapshots_to_keep)
+HELD_WARN_PCT = 10       # the warning shows when restore points hold more than this much of C:
+GB = 1000 ** 3
+GAME_ENV = (b'SteamGameId=', b'STEAM_COMPAT_APP_ID=', b'HEARTH_PROTON_KEY=', b'HEARTH_GAME=1')
+NOT_GAMES = {'steam', 'steamwebhelper', 'steam-runtime-launcher-service', 'srt-bwrap', 'pressure-vessel-wrap', 'reaper',
+             'pv-adverb', 'gameoverlayui', 'wineserver', 'services.exe', 'winedevice.exe', 'explorer.exe', 'plugplay.exe',
+             'rpcss.exe', 'svchost.exe', 'tabtip.exe', 'conhost.exe', 'start.exe'}
+RP_USAGE = 'usage: hearth-storage-helper restore-points list | measure-start | delete NAME… | delete-older NAME | keep NAME on|off | set KEY VALUE | auto-start'
+
+
+class Paused(Exception):
+    pass
+
+
+def _sio():
+    """hearth_settings_io (atomic writes, .bak, merge-on-write), from Mantel's built-in folder."""
+    for d in (os.path.join(os.environ.get('NIMBUS_SHARE') or '/usr/share/nimbus', 'desktop', 'shell'),
+              os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', '..', '..', 'hosts', 'linux', 'desktop', 'shell')):
+        if os.path.isfile(os.path.join(d, 'hearth_settings_io.py')):
+            if d not in sys.path:
+                sys.path.insert(0, d)
+            break
+    import hearth_settings_io
+    return hearth_settings_io
+
+
+def _root():
+    if os.geteuid() != 0:
+        raise Fail('this needs the administrator (run it through pkexec)')
+
+
+def rp_log(text):
+    """One line in the journal (the background jobs' stderr)."""
+    try:
+        print('hearth-storage-helper: restore points: ' + text, file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
+def rp_home():
+    """The btrfs subvolume your files are in (the installer's "home", /var/home), or None. Tests set HEARTH_RP_HOME."""
+    o = os.environ.get('HEARTH_RP_HOME')
+    if o:
+        return o
+    p = os.path.realpath('/var/home' if os.path.isdir('/var/home') else '/home')
+    while True:
+        try:
+            if os.stat(p).st_ino == 256:
+                return p if p.rstrip('/').endswith('home') else None
+        except OSError:
+            return None
+        if p == '/':
+            return None
+        p = os.path.dirname(p)
+
+
+def snap_time(name):
+    try:
+        return int(time.mktime(time.strptime(name, '%Y-%m-%d_%H%M')))
+    except (ValueError, OverflowError):
+        return None
+
+
+def with_kinds(points, hourly=HOURLY):
+    """Each point's kind: "kept" (pinned), "hourly" (one of the newest 24) or "daily" (kept as its day's last)."""
+    recent = set(sorted((p['name'] for p in points if not p['kept']), reverse=True)[:hourly])
+    for p in points:
+        p['kind'] = 'kept' if p['kept'] else ('hourly' if p['name'] in recent else 'daily')
+    return points
+
+
+def rp_points(home):
+    """Every restore point, oldest first: {name, kept, path, at, kind}."""
+    out = []
+    for sub, kept in ((SNAPDIR, False), (KEPTDIR, True)):
+        d = os.path.join(home, sub)
+        try:
+            names = os.listdir(d)
+        except OSError:
+            names = []
+        for n in names:
+            if SNAP_RE.match(n) and os.path.isdir(os.path.join(d, n)):
+                out.append({'name': n, 'kept': kept, 'path': os.path.join(d, n), 'at': snap_time(n)})
+    out.sort(key=lambda p: (p['name'], p['kept']))
+    return with_kinds(out)
+
+
+def rp_settings():
+    """The saved settings with their defaults for what isn't saved. Never writes (red flag 9)."""
+    try:
+        d = _sio().load_json(RP_SETTINGS, {}, repair=False) if os.path.exists(RP_SETTINGS) else {}
+    except Exception:  # noqa: BLE001 - unreadable: the defaults, and the file stays as it is
+        d = {}
+    s = dict(RP_DEFAULTS)
+    if isinstance(d, dict):
+        if isinstance(d.get('autoFree'), bool):
+            s['autoFree'] = d['autoFree']
+        if isinstance(d.get('capOn'), bool):
+            s['capOn'] = d['capOn']
+        if d.get('minFreePct') in RP_MIN_PCTS:
+            s['minFreePct'] = d['minFreePct']
+        if d.get('capPct') in RP_CAP_PCTS:
+            s['capPct'] = d['capPct']
+    return s
+
+
+def rp_parse(key, value):
+    if key in ('autoFree', 'capOn'):
+        if value not in ('on', 'off'):
+            raise Fail('%s is on or off' % key)
+        return value == 'on'
+    if key in ('minFreePct', 'capPct'):
+        allowed = RP_MIN_PCTS if key == 'minFreePct' else RP_CAP_PCTS
+        try:
+            v = int(value)
+        except ValueError:
+            v = None
+        if v not in allowed:
+            raise Fail('%s is one of %s' % (key, ', '.join(map(str, allowed))))
+        return v
+    raise Fail('no setting called %s' % key)
+
+
+def rp_set(key, value):
+    """Only ever from the person's own change in Settings: one key merged into the file (others stay)."""
+    _root()
+    v = rp_parse(key, value)
+    os.makedirs(os.path.dirname(RP_SETTINGS), exist_ok=True)
+    _sio().merge_json(RP_SETTINGS, {key: v})
+    rp_log('%s set to %s (by you, in Settings)' % (key, value))
+    return {'ok': True, 'settings': rp_settings()}
+
+
+def drive(path):
+    """(size, free) of the file system holding PATH; free is what a normal user can still use."""
+    st = os.statvfs(path)
+    return st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+
+
+def _load(name):
+    try:
+        with open(os.path.join(RP_STATE, name)) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(name, data):
+    os.makedirs(RP_STATE, mode=0o755, exist_ok=True)
+    tmp = os.path.join(RP_STATE, '.%s.%d' % (name, os.getpid()))
+    with open(tmp, 'w') as f:
+        json.dump(data, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, os.path.join(RP_STATE, name))
+
+
+def _alive(pid):
+    return isinstance(pid, int) and pid > 0 and os.path.exists('/proc/%d' % pid)
+
+
+def game_running(proc='/proc'):
+    """A game is running (Steam, Hearth's Proton or Hearth's launcher marked it), or Hearth says you're playing."""
+    try:
+        if any(os.path.exists('/run/user/%s/hearth-playing' % u) for u in os.listdir('/run/user')):
+            return True
+    except OSError:
+        pass
+    try:
+        pids = [d for d in os.listdir(proc) if d.isdigit()]
+    except OSError:
+        return False
+    for d in pids:
+        try:
+            with open(os.path.join(proc, d, 'environ'), 'rb') as f:
+                env = f.read()
+            with open(os.path.join(proc, d, 'comm')) as f:
+                comm = f.read().strip()
+        except OSError:
+            continue
+        if comm.lower() not in NOT_GAMES and any(m in env for m in GAME_ENV) and b'SteamGameId=0\x00' not in env:
+            return True
+    return False
+
+
+# ---- what they hold
+
+def walk(top, skip=(), check=None):
+    """Every regular file in one subvolume, not inside the subvolumes in it: (inode, ctime_ns, bytes, path from top).
+    CHECK() is asked every 500 folders (it raises Paused while a game runs). Tests replace this."""
+    try:
+        dev = os.lstat(top).st_dev
+    except OSError:
+        return
+    stack = [top]
+    n = 0
+    while stack:
+        d = stack.pop()
+        n += 1
+        if check and n % 500 == 0:
+            check()
+        try:
+            it = os.scandir(d)
+        except OSError:
+            continue
+        with it:
+            for e in it:
+                if d == top and e.name in skip:
+                    continue
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if st.st_dev != dev:
+                    continue
+                if stat.S_ISDIR(st.st_mode):
+                    stack.append(e.path)
+                elif stat.S_ISREG(st.st_mode):
+                    yield st.st_ino, st.st_ctime_ns, st.st_blocks * 512, os.path.relpath(e.path, top)
+
+
+FIEMAP = 0xC020660B
+
+
+def extents(path):
+    """{physical start: length} of a file's data on the drive (FIEMAP), or None when it can't be read."""
+    import fcntl
+    import struct
+    out = {}
+    start = 0
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    try:
+        while True:
+            n = 256
+            buf = bytearray(struct.pack('=QQLLLL', start, 0xFFFFFFFFFFFFFFFF, 0, 0, n, 0) + b'\0' * (56 * n))
+            fcntl.ioctl(fd, FIEMAP, buf)
+            got = struct.unpack_from('=L', buf, 20)[0]
+            if not got:
+                return out
+            last = False
+            for i in range(got):
+                logical, phys, length = struct.unpack_from('=QQQ', buf, 32 + 56 * i)
+                flags = struct.unpack_from('=L', buf, 32 + 56 * i + 40)[0]
+                out[phys] = length
+                start = logical + length
+                last = last or bool(flags & 1)
+            if last:
+                return out
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+
+def changed_bytes(snap_file, live_file, ino, whole):
+    """A file changed in place since the point: only its parts that aren't in your file now are held."""
+    try:
+        if os.lstat(live_file).st_ino != ino:
+            return whole
+    except OSError:
+        return whole
+    a, b = extents(snap_file), extents(live_file)
+    if a is None or b is None:
+        return whole
+    return min(whole, sum(length for phys, length in a.items() if phys not in b))
+
+
+def held(live, snaps, diff=None):
+    """What restore points hold that your home folder doesn't.
+    live: {inode: ctime_ns} of your files now; snaps: [(name, files)] oldest first, files as walk() gives them;
+    diff(index, path, inode, bytes): the held part of a file changed in place (else all of it).
+    → {total, points: {name: {alone: freed by deleting only it, upto: freed by deleting it and every older one}}}"""
+    versions = {}
+    for i, (name, files) in enumerate(snaps):
+        for ino, ct, size, rel in files:
+            if live.get(ino) == ct:
+                continue
+            v = versions.get((ino, ct))
+            if v is None:
+                if diff and ino in live:
+                    size = diff(i, rel, ino, size)
+                versions[(ino, ct)] = [size, i, i]
+            else:
+                v[2] = i
+    n = len(snaps)
+    alone, last_sum, total = [0] * n, [0] * n, 0
+    for size, first, last in versions.values():
+        total += size
+        last_sum[last] += size
+        if first == last:
+            alone[first] += size
+    out, upto = {}, 0
+    for i in range(n):
+        upto += last_sum[i]
+        out[snaps[i][0]] = {'alone': alone[i], 'upto': upto}
+    return {'total': total, 'points': out}
+
+
+def rp_measure():
+    """The background job: what each point holds, saved in sizes.json. Stops (and says so) while a game runs."""
+    _root()
+    home = rp_home()
+    if not home:
+        return {'ok': False, 'error': 'no restore points here'}
+    before = _load('sizes.json')
+    started = time.time()
+
+    def check():
+        if game_running():
+            raise Paused()
+    keep = {k: before[k] for k in ('total', 'points', 'names', 'at') if k in before}
+    _save('sizes.json', dict(keep, state='working', pid=os.getpid(), started=int(started)))
+    try:
+        check()
+        points = rp_points(home)
+        live = {}
+        for ino, ct, _, _ in walk(home, skip=(SNAPDIR, KEPTDIR), check=check):
+            live[ino] = ct
+        paths = [p['path'] for p in points]
+        res = held(live, [(p['name'], walk(p['path'], check=check)) for p in points],
+                   diff=lambda i, rel, ino, size: changed_bytes(os.path.join(paths[i], rel), os.path.join(home, rel), ino, size))
+    except Paused:
+        _save('sizes.json', dict(keep, state='paused', at_pause=int(time.time())))
+        rp_log('working out their sizes waits while a game runs')
+        return {'ok': True, 'paused': True}
+    except Exception as e:  # noqa: BLE001 - said in the page, never a crash
+        _save('sizes.json', dict(keep, state='failed', why=str(e)[:200]))
+        raise
+    out = {'state': 'ready', 'at': int(time.time()), 'secs': int(time.time() - started),
+           'names': [p['name'] for p in points], 'total': res['total'], 'points': res['points']}
+    _save('sizes.json', out)
+    rp_log('they hold about %.1f GB (%d points, %d s)' % (res['total'] / GB, len(points), out['secs']))
+    return {'ok': True, 'total': res['total']}
+
+
+# ---- the rule that frees space by itself
+
+def drop_candidates(points):
+    """What auto-drop may remove, oldest first: never a kept (pinned) point, never the newest restore point."""
+    if not points:
+        return []
+    newest = max(p['name'] for p in points)
+    return [p for p in sorted(points, key=lambda p: p['name']) if not p['kept'] and p['name'] != newest]
+
+
+def low(size, free, pct):
+    return size > 0 and free < size * pct / 100.0
+
+
+def target_free(size, pct):
+    return size * (pct + RP_MARGIN) / 100.0
+
+
+def plan_drop(points, sizes, size, free, s, going=False):
+    """(names to remove now, oldest first, and why: "low" or "cap"). Low: C: has under minFreePct free; the oldest go
+    until there'd be minFreePct + 2 free (one at a time when their sizes aren't known, then it looks again; GOING: it
+    has started, so it goes on until that line). Cap: they hold more than capPct of C:; the oldest go until they'd be
+    under it."""
+    cands = drop_candidates(points)
+    if not cands:
+        return [], ''
+    pts = sizes.get('points') if isinstance(sizes.get('points'), dict) else {}
+
+    def upto(name):
+        u = (pts.get(name) or {}).get('upto')
+        return u if isinstance(u, (int, float)) else None
+    if s.get('autoFree') and low(size, free, s['minFreePct'] + (RP_MARGIN if going else 0)):
+        want = target_free(size, s['minFreePct']) - free
+        out = []
+        for c in cands:
+            out.append(c['name'])
+            u = upto(c['name'])
+            if u is None or u >= want:
+                break
+        return out, 'low'
+    total = sizes.get('total')
+    if s.get('capOn') and isinstance(total, (int, float)) and total > size * s['capPct'] / 100.0:
+        cap = size * s['capPct'] / 100.0
+        out = []
+        for c in cands:
+            out.append(c['name'])
+            u = upto(c['name'])
+            if u is None or total - u <= cap:
+                break
+        return out, 'cap'
+    return [], ''
+
+
+def sizes_now(points):
+    """sizes.json, only when it was worked out for exactly these points (else its numbers would be wrong)."""
+    sz = _load('sizes.json')
+    return sz if sorted(sz.get('names') or []) == sorted(p['name'] for p in points) else {}
+
+
+def _delete(path):
+    code, said = run(['btrfs', 'subvolume', 'delete', path], timeout=300)
+    if code != 0:
+        raise Fail("couldn't delete %s: %s" % (os.path.basename(path), said.strip()[-160:]))
+
+
+def _sync(home):
+    """Waits until btrfs has really given the deleted points' space back (it does it in the background)."""
+    run(['btrfs', 'subvolume', 'sync', home], timeout=4 * 3600)
+
+
+def rp_auto():
+    """The background job: old points removed while C: is low (or over the limit), oldest first, never while a game
+    runs; each removal is logged and noted in auto.json for the desktop's notification."""
+    _root()
+    ensure_hook()
+    home = rp_home()
+    if not home:
+        return {'ok': True, 'removed': []}
+    s = rp_settings()
+    if not (s['autoFree'] or s['capOn']):
+        return {'ok': True, 'removed': [], 'note': 'off'}
+    removed, why = [], ''
+    free0 = drive(home)[1]
+    for rnd in range(100):
+        if game_running():
+            rp_log('freeing space waits while a game runs')
+            break
+        points = rp_points(home)
+        size, free = drive(home)
+        names, w = plan_drop(points, sizes_now(points) if rnd == 0 else {}, size, free, s, going=bool(removed))
+        if not names:
+            break
+        why = why or w
+        by = {p['name']: p for p in points}
+        try:
+            for n in names:
+                _delete(by[n]['path'])
+                removed.append(n)
+                rp_log('removed the restore point of %s (%s)' % (n, 'C: low on space' if w == 'low' else 'over the limit you set'))
+        except Fail as e:
+            rp_log(str(e))
+            if removed:
+                _sync(home)
+            break
+        _sync(home)
+    if not removed:
+        return {'ok': True, 'removed': []}
+    freed = max(0, drive(home)[1] - free0)
+    ev = {'at': int(time.time()), 'removed': removed, 'freed': freed, 'why': why}
+    hist = _load('auto.json').get('events') or []
+    _save('auto.json', {'events': (hist + [ev])[-20:]})
+    rp_log('removed %d old restore point%s, %.1f GB freed' % (len(removed), '' if len(removed) == 1 else 's', freed / GB))
+    rp_start('measure')
+    return dict(ev, ok=True)
+
+
+def ensure_hook():
+    """The snapshot timer's run also starts the auto-drop (a drop-in in /etc, written once; never stops a snapshot)."""
+    text = ('# Hearth Storage helper (Hearth Store): before each snapshot of your files, old restore points go if C: is low\n'
+            '# on space (Settings › System › Storage › Restore points). Started in the background; never stops the snapshot.\n'
+            '[Service]\nExecStartPre=-/usr/bin/python3 %s restore-points auto-start\n' % SELF)
+    try:
+        with open(RP_HOOK) as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    try:
+        os.makedirs(os.path.dirname(RP_HOOK), exist_ok=True)
+        tmp = RP_HOOK + '.new'
+        with open(tmp, 'w') as f:
+            f.write(text)
+        os.replace(tmp, RP_HOOK)
+    except OSError as e:
+        rp_log("couldn't add the snapshot timer's hook: %s" % e)
+        return False
+    run(['systemctl', 'daemon-reload'])
+    return True
+
+
+def rp_start(job):
+    """measure, auto or sync as its own low-priority background job (one of each at a time)."""
+    code, said = run(['systemd-run', '--unit', 'hearth-restore-points-' + job, '--collect', '--quiet',
+                      '-p', 'Nice=19', '-p', 'IOSchedulingClass=idle', '-p', 'CPUSchedulingPolicy=idle',
+                      '/usr/bin/python3', SELF, 'restore-points', job])
+    return code == 0 or 'already' in said or 'exists' in said
+
+
+# ---- what you do in Settings
+
+def _point(home, name):
+    if not isinstance(name, str) or not SNAP_RE.match(name):
+        raise Fail('not a restore point: %s' % name)
+    for p in rp_points(home):
+        if p['name'] == name:
+            return p
+    raise Fail('that restore point is gone already')
+
+
+def _freeing(free, names):
+    fr = _load('freeing.json')
+    if not fr.get('done', True) and _alive(fr.get('pid')):
+        fr['names'] = (fr.get('names') or []) + names
+    else:
+        fr = {'at': int(time.time()), 'freeBefore': free, 'names': names, 'done': False}
+    _save('freeing.json', fr)
+    rp_start('sync')
+
+
+def rp_delete(names):
+    _root()
+    home = rp_home()
+    if not home:
+        raise Fail('there are no restore points here')
+    pts = [_point(home, n) for n in names]
+    if not pts:
+        raise Fail('which restore point?')
+    free = drive(home)[1]
+    done = []
+    try:
+        for p in pts:
+            _delete(p['path'])
+            done.append(p['name'])
+            rp_log('deleted the restore point of %s (by you, in Settings)' % p['name'])
+    finally:
+        if done:
+            _freeing(free, done)
+    return {'ok': True, 'deleted': done}
+
+
+def older_than(points, name):
+    """Every point older than NAME that isn't kept (pinned)."""
+    return [p['name'] for p in points if p['name'] < name and not p['kept']]
+
+
+def rp_delete_older(name):
+    _root()
+    home = rp_home()
+    if not home:
+        raise Fail('there are no restore points here')
+    _point(home, name)
+    names = older_than(rp_points(home), name)
+    if not names:
+        return {'ok': True, 'deleted': []}
+    return rp_delete(names)
+
+
+def rp_keep(name, on):
+    """Keep (pin) a point: moved beside the others (hearth-hwset's tidy-up only looks in .hearth-snapshots), still a
+    Previous version in Hearth Files; never removed by the auto-drop."""
+    _root()
+    if on not in ('on', 'off'):
+        raise Fail('keep is on or off')
+    home = rp_home()
+    if not home:
+        raise Fail('there are no restore points here')
+    p = _point(home, name)
+    if p['kept'] == (on == 'on'):
+        return {'ok': True}
+    dst_dir = os.path.join(home, KEPTDIR if on == 'on' else SNAPDIR)
+    os.makedirs(dst_dir, mode=0o755, exist_ok=True)
+    dst = os.path.join(dst_dir, name)
+    if os.path.exists(dst):
+        raise Fail('there is already a restore point of %s there' % name)
+    try:
+        os.rename(p['path'], dst)
+    except OSError as e:
+        raise Fail("couldn't %s it: %s" % ('keep' if on == 'on' else 'stop keeping', e.strerror or e))
+    rp_log('%s the restore point of %s (by you, in Settings)' % ('kept' if on == 'on' else 'stopped keeping', name))
+    return {'ok': True}
+
+
+def rp_sync():
+    """The background job after deleting: waits for btrfs to give the space back, then notes how much came back."""
+    _root()
+    home = rp_home()
+    if not home:
+        return {'ok': True}
+    fr = _load('freeing.json')
+    fr['pid'] = os.getpid()
+    _save('freeing.json', fr)
+    _sync(home)
+    fr = _load('freeing.json')
+    free = drive(home)[1]
+    fr.update(done=True, doneAt=int(time.time()), freed=max(0, free - int(fr.get('freeBefore') or free)))
+    fr.pop('pid', None)
+    _save('freeing.json', fr)
+    rp_start('measure')
+    return {'ok': True, 'freed': fr['freed']}
+
+
+def timer_state():
+    """How often the snapshots are made: off, hourly or daily (Task Manager › Disk › Health & settings)."""
+    if not os.path.exists(RP_TIMER_ON):
+        return 'off'
+    try:
+        with open(RP_TIMER_DROPIN) as f:
+            return 'daily' if 'OnCalendar=daily' in f.read() else 'hourly'
+    except OSError:
+        return 'hourly'
+
+
+def retention_text(timer):
+    if timer == 'daily':
+        return 'Made once a day; keeps the newest %d' % HOURLY
+    return 'Keeps %d hourly + %d daily' % (HOURLY, DAILY)
+
+
+def rp_list():
+    """Everything Settings and Files show, read as it is now (red flag 18). Works without root."""
+    home = rp_home()
+    if not home:
+        return {'ok': True, 'available': False, 'why': "Your files aren't in a btrfs subvolume on this PC, so there are no restore points."}
+    points = rp_points(home)
+    size, free = drive(home)
+    s = rp_settings()
+    sz = _load('sizes.json')
+    exact = sorted(sz.get('names') or []) == sorted(p['name'] for p in points)
+    per = sz.get('points') if exact and isinstance(sz.get('points'), dict) else {}
+    working = sz.get('state') == 'working' and _alive(sz.get('pid'))
+    for p in points:
+        m = per.get(p['name']) or {}
+        p['alone'] = m.get('alone')
+        p['upto'] = m.get('upto')
+        p.pop('path', None)
+    total = sz.get('total') if exact and not working else None
+    if not points:
+        total, state = 0, 'ready'
+    elif working:
+        state = 'working'
+    elif exact and isinstance(total, (int, float)):
+        state = 'ready'
+    elif sz.get('state') in ('paused', 'failed'):
+        state = sz['state']
+    else:
+        state = 'unknown'
+    fr = _load('freeing.json')
+    freeing = None
+    if fr and not fr.get('done', True):
+        freeing = {'names': fr.get('names') or [], 'soFar': max(0, free - int(fr.get('freeBefore') or free)), 'since': fr.get('at')}
+    elif fr.get('done') and time.time() - (fr.get('doneAt') or 0) < 3600:
+        freeing = {'done': True, 'freed': fr.get('freed', 0), 'names': fr.get('names') or [], 'at': fr.get('doneAt')}
+    events = _load('auto.json').get('events') or []
+    held_now = total if isinstance(total, (int, float)) else None
+    is_low = low(size, free, s['minFreePct'])
+    warn = bool(points) and ((held_now is not None and size and held_now > size * HELD_WARN_PCT / 100.0) or is_low)
+    due = []
+    if points and not game_running():
+        due, _ = plan_drop(points, sizes_now(points) if exact else {}, size, free, s)
+    timer = timer_state()
+    return {
+        'ok': True, 'available': True,
+        'points': points, 'count': len(points),
+        'oldest': points[0]['name'] if points else None, 'newest': points[-1]['name'] if points else None,
+        'kept': sum(1 for p in points if p['kept']),
+        'total': total, 'sizeState': state, 'measuredAt': sz.get('at') if exact else None, 'why': sz.get('why', ''),
+        'drive': {'size': size, 'free': free, 'freePct': round(100.0 * free / size, 1) if size else 0, 'low': is_low},
+        'settings': s, 'timer': timer, 'retention': retention_text(timer),
+        'warn': warn, 'held': held_now,
+        'freeing': freeing, 'lastAuto': events[-1] if events else None,
+        'autoDue': bool(due),
+    }
+
+
+def restore_points(a):
+    if a == ['list']:
+        return rp_list()
+    if a == ['measure-start']:
+        _root()
+        ensure_hook()
+        return {'ok': rp_start('measure')}
+    if a == ['auto-start']:
+        _root()
+        ensure_hook()
+        return {'ok': rp_start('auto')}
+    if a == ['measure']:
+        return rp_measure()
+    if a == ['auto']:
+        return rp_auto()
+    if a == ['sync']:
+        return rp_sync()
+    if len(a) >= 2 and a[0] == 'delete':
+        return rp_delete(a[1:])
+    if len(a) == 2 and a[0] == 'delete-older':
+        return rp_delete_older(a[1])
+    if len(a) == 3 and a[0] == 'keep':
+        return rp_keep(a[1], a[2])
+    if len(a) == 3 and a[0] == 'set':
+        return rp_set(a[1], a[2])
+    raise Fail(RP_USAGE)
+
+
 def main(argv):
     try:
         a = argv[1:]
@@ -285,8 +1015,10 @@ def main(argv):
             res = smb_password(sys.stdin.readline())
         elif len(a) == 2 and a[0] == 'wol':
             res = wol(a[1])
+        elif a and a[0] == 'restore-points':
+            res = restore_points(a[1:])
         else:
-            raise Fail('usage: hearth-storage-helper smb apply|off | smb-password | wol IFACE')
+            raise Fail('usage: hearth-storage-helper smb apply|off | smb-password | wol IFACE | restore-points …')
         print(json.dumps(res))
         return 0
     except Fail as e:
