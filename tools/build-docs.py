@@ -103,7 +103,7 @@ def page(slug, title, lead, body):
 <link rel="preload" href="../fonts/figtree-regular.woff" as="font" type="font/woff" crossorigin>
 <script>try{{var t=localStorage.getItem('hearth.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var k=localStorage.getItem('hearth.look');if(/^[a-z]{{2,20}}$/.test(k||''))document.documentElement.dataset.look=k;}}catch(e){{}}</script>
 <link rel="stylesheet" href="docs.css">
-<link rel="stylesheet" href="../looks.css?v=adb5b6b792">
+<link rel="stylesheet" href="../looks.css?v=a18af3c5ef">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -141,7 +141,7 @@ def page(slug, title, lead, body):
   </div>
 </footer>
 <script src="docs.js" defer></script>
-<script src="../looks.js?v=adb5b6b792" defer></script>
+<script src="../looks.js?v=a18af3c5ef" defer></script>
 </body>
 </html>
 '''
