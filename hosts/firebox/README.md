@@ -43,3 +43,9 @@ Firebox's changes on top:
   update.
 - `hearth/blur-demo`: the picture test (firebox.yml): an app window with a glass panel over it.
 
+First working build (Dec 12, firebox.yml run 48979335373): Firebox builds on trixie (3.9 MB, labwc 0.20.3 on wlroots
+0.20.2 with SceneFX 0.5) and runs on Hearth OS's own image (Mesa's software OpenGL on the runner's virtual screen).
+Its picture shows an app window behind a glass panel, blurred inside the panel's rounded shape (blur 70), and sharp
+with blur 0 (ci/firebox-shots). Not shipped: the next steps are the session part (start Firebox, stock labwc as the
+automatic fallback), a test on a real PC, then the Store.
+
