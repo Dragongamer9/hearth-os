@@ -1,6 +1,6 @@
 # Glass boards (docs/mockups/mantel-glass). The Glass look, the pins, recent apps and files, new pictures, two
 # notifications, the stand-in apps, folders and weather are in mantel-shots-start.json (push runs on
-# feature/mantel-glass only). hh- is the same at 150 %. Run 17 (Dec 12).
+# feature/mantel-glass only). hh- is the same at 150 %. Run 18 (Dec 12).
 # Board 1: Files on Home and the clock and weather card. Board 2: the Hearth menu. Board 3: quick settings.
 glass-01-desk=files open hearth:home
 glass-02-menu=launcher open

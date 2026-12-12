@@ -251,7 +251,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: root.shown ? 0.3 : 0
+        opacity: root.shown ? (root.glass ? 0.06 : 0.3) : 0   // (Glass: the board's desktop and bar stay bright)
         Behavior on opacity { NumberAnimation { duration: Theme.calm } }
     }
 

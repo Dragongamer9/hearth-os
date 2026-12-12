@@ -17,7 +17,7 @@ Release: next
 - [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/Frame.qml: "bright along the top edge, faint down the sides, a little back at the bottom"
 - [x] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row — hosts/linux/desktop/shell/Theme.qml: "in the Glass look it is clear glass"
 - [x] Ember glass for the one main action and for switches that are on — hosts/linux/desktop/shell/SetSwitch.qml: "a switch that is on is ember glass"
-- [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 40"
+- [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 99"
 - [x] A soft shadow under every glass surface — hosts/linux/desktop/shell/Frame.qml: "A soft shadow under every glass surface"
 
 ## 1 desk: the desktop in glass
@@ -36,11 +36,11 @@ Release: next
 - [x] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons — hosts/linux/desktop/shell/MenuCentred.qml: "cat /etc/hostname"
 
 ## 3 quick: quick settings and notifications
-- [ ] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on
-- [ ] Thick glass sliders for volume and brightness, the icon inside the slider
-- [ ] What's playing: picture, title, where from, back / pause / next
-- [ ] Battery with time left; "All settings"
-- [ ] Notifications as glass cards stacked above: the app, when, the words
+- [x] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on — hosts/linux/desktop/shell/QuickAccess.qml: "a round glass switch, ember glass when on"
+- [x] Thick glass sliders for volume and brightness, the icon inside the slider — hosts/linux/desktop/shell/QuickAccess.qml: "a thick, light glass fill, lit from the top"
+- [x] What's playing: picture, title, where from, back / pause / next (not in the CI pictures: nothing plays there) — hosts/linux/desktop/shell/QuickAccess.qml: "source: \"MediaCard.qml\""
+- [x] Battery with time left; "All settings" (the battery only on a PC with one; CI has none) — hosts/linux/desktop/shell/QuickAccess.qml: "the battery with time left (only on a device with one, read live), and All settings"
+- [x] Notifications as glass cards stacked above: the app, when, the words — hosts/linux/desktop/shell/QuickAccess.qml: "your newest notifications as glass cards stacked above the panel"
 
 ## 4 window: an app in glass (Settings › Personalization › Look)
 - [ ] The app's side list floats as its own glass panel; the selected section is ember glass
