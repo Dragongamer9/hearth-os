@@ -19,6 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         look: [glass]
+        variant: [as-is, nolayer, stable]
     steps:
       - name: Install labwc, Quickshell, gdb and Mesa
         run: |
@@ -29,13 +30,14 @@ jobs:
           dnf -y copr enable errornointernet/quickshell >/dev/null
           dnf -y install quickshell >/dev/null
       - uses: actions/checkout@v4
-      - name: Run Mantel (${{ matrix.look }}) and stress it
+      - name: Run Mantel (${{ matrix.look }}, ${{ matrix.variant }}) and stress it
         shell: bash
         env:
           LOOK: ${{ matrix.look }}
-        run: bash .github/repro/glass-stress.sh "$LOOK"
+          VARIANT: ${{ matrix.variant }}
+        run: bash .github/repro/glass-stress.sh "$LOOK" "$VARIANT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: glass-${{ matrix.look }}
+          name: glass-${{ matrix.look }}-${{ matrix.variant }}
           path: out/
