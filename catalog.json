@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 209,
+  "serial": 210,
   "apps": [
     {
       "id": "command-center",
@@ -1744,16 +1744,17 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.5",
+        "version": "1.18.6",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.5/hearth-session-1.18.5.tar.gz",
-        "sha256": "e9a23dcb4c203fc759b8481f77ef0f92fbb550bfc87594f3265c04c68beb882a",
-        "size": 1553346,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.6/hearth-session-1.18.6.tar.gz",
+        "sha256": "13d5c1243f2a5d86ab31e8c7e8688521b13fcae66166aeacad3ae9041dc20e2d",
+        "size": 1557088,
         "notes": [
-          "Firebox: Liquid Glass behind windows (off until you turn on Use Firebox in Settings › Personalization › Glass)",
-          "Falls back to the normal window manager by itself if Firebox ever fails",
-          "Sign out and back in after turning it on"
+          "Firebox is now the desktop Mantel runs on: other windows show through the glass, blurred",
+          "If Firebox can't start or keeps stopping, Mantel opens on the old one by itself, tells you why and has Try Firebox again; your settings never change",
+          "Hearth's own windows (Files, Settings, Task Manager and the rest) have no extra title bar or border: Minimize, Maximize and Close are in their top row",
+          "Sign out and back in after updating (the Store says Restart; signing out is enough)"
         ]
       },
       "group": "gamemode",
