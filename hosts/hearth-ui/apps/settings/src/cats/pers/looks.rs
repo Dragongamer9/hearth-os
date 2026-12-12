@@ -853,8 +853,8 @@ pub fn glass(a: &App) -> E<'_> {
     ]
     .height(Length::Fixed(230.0));
     c = c.push(container(scene).width(Length::Fill).style(ui::boxed(p.bg, p.r(10.0), None)));
-    c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
-    c = c.push(irow(&p, Ic::G(G::Palette), "How clear the glass is", "Less clear puts a little more of the look's colour in the glass, so words on it stand out more", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "See through", "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
     let tint = sh.d_bool("glassTint", false);
     c = c.push(irow(&p, Ic::G(G::Palette), "Tint the glass with your accent", "", switch(&p, tint, Some(Msg::Set(json!({"glassTint": !tint}))))));
     let batt = sh.d_bool("glassBattery", false);
@@ -892,7 +892,16 @@ pub fn glass(a: &App) -> E<'_> {
         None => c = c.push(irow_off(&p, Ic::Desktops, fb_title, "Checking…", Space::new().into())),
     }
     let firebox = st.desk.as_ref().map(|d| d["wmNow"] == "firebox").unwrap_or(false);
-    c = c.push(small(&p, if sh.d_str("look") != "glass" { "These change the Glass look (Personalization › Look); the look you have now isn't glass." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. On Firebox (Hearth's compositor) it blurs the windows behind it too." }));
+    let solid = sh.d_str("panelGlass") == "solid" || sh.d_bool("reduceSeeThrough", false) || (sh.d_bool("glassBattery", false) && hearth_ui::theme::on_battery());
+    c = c.push(small(&p, if sh.d_str("look") != "glass" {
+        "These change the Glass look (Personalization › Look); the look you have now isn't glass."
+    } else if solid {
+        "The glass is solid right now (Solid glass on battery, Reduce see-through or Panel transparency), so nothing is see-through."
+    } else if firebox {
+        "On Firebox: Mantel and Hearth's apps show the real windows behind them, blurred as much as Blur says. Changes show at once."
+    } else {
+        "Mantel isn't on Firebox right now (it's on stock labwc, the safe fallback), so the glass shows only your wallpaper, blurred. On Firebox it shows the windows behind it."
+    }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }

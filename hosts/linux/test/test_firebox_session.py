@@ -440,6 +440,57 @@ class FireboxSettings(unittest.TestCase):
         self.assertIn('fireboxQuality', (SHELL / 'Settings.qml').read_text())
 
 
+class SeeThrough(unittest.TestCase):
+    """The owner, Dec 12, 2026: "need the full see-through like liquid glass lol, so one app can see the other app
+    behind it, and in Settings a setting that lets you change the blur amount". On Firebox every Mantel surface and
+    every Hearth app window shows the real windows behind it, blurred by Firebox; the Blur and See through settings
+    drive it live; on stock labwc it's the wallpaper-only glass, and the Glass page says so."""
+
+    def test_every_mantel_surface_asks_firebox_for_the_blur(self):
+        for f in ('Islands.qml', 'Launcher.qml', 'QuickAccess.qml', 'PowerMenu.qml', 'Notifications.qml', 'Dock.qml',
+                  'ActivitySwitcher.qml', 'SettingsApp.qml'):
+            self.assertIn('source: "FireboxBlur.qml"', (SHELL / f).read_text(), f)
+        theme = (SHELL / 'Theme.qml').read_text()
+        self.assertIn('readonly property bool seeThrough: glassy && !glassOff && DeskState.firebox', theme)
+        self.assertIn('Settings.glassClear', theme)                         # See through
+        for f in ('Notifications.qml', 'Dock.qml', 'ActivitySwitcher.qml', 'SettingsApp.qml'):
+            self.assertIn('Theme.seeThrough', (SHELL / f).read_text(), f)
+        self.assertIn('Theme.seeThrough ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.seeAlpha) : Theme.bg', (SHELL / 'SettingsApp.qml').read_text())
+
+    def test_hearths_apps_open_see_through_on_firebox(self):
+        ui = ROOT / 'hosts/hearth-ui/src'
+        theme = (ui / 'theme.rs').read_text()
+        self.assertIn('pub fn see_through_alpha', theme)
+        self.assertIn('firebox.pid', theme)                                 # checked live, not assumed
+        self.assertIn('"reduceSeeThrough"', theme)
+        self.assertIn('"glassBattery"', theme)
+        app = (ui / 'app.rs').read_text()
+        self.assertIn('transparent: see,', app)
+        self.assertIn('HEARTH_SOFTBUFFER_ALPHA', app)
+        fx = (ROOT / 'hosts/firebox/src/background-effect.c').read_text()
+        self.assertIn('background_effect_auto(struct wlr_surface *surface, const char *app_id)', fx)
+        self.assertIn('return !pixman_region32_not_empty(&surface->opaque_region);', fx)   # never a GTK shadow
+        self.assertIn('background_effect_auto(view->surface, view->app_id);', (ROOT / 'hosts/firebox/src/xdg.c').read_text())
+
+    def test_blur_and_see_through_on_the_glass_page_and_the_labwc_fallback_said(self):
+        glass = (SHELL / 'SetGlass.qml').read_text()
+        self.assertIn('title: "Blur"', glass)
+        self.assertIn('title: "See through"', glass)
+        self.assertIn("Mantel isn't on Firebox right now", glass)
+        looks = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/pers/looks.rs').read_text()
+        self.assertIn('"See through"', looks)
+        self.assertIn("Mantel isn't on Firebox right now", looks)
+        # the Blur reaches Firebox at once (no sign-out): written to firebox.conf and Firebox told to read it again
+        link = (SHELL / 'FireboxLink.qml').read_text()
+        self.assertIn('Settings.glassBlur', link)
+        self.assertIn('kill -HUP "$HEARTH_DESKTOP_PID"', link)
+
+    def test_pictures_of_one_app_over_another(self):
+        wf = (ROOT / '.github/workflows/firebox.yml').read_text()
+        self.assertIn('for b in 15 50 90; do', wf)
+        self.assertIn('foot --app-id=hearth-glass-demo -o colors.alpha=0.45', wf)
+
+
 class FireboxShips(unittest.TestCase):
     def test_the_session_part_carries_firebox_and_its_source(self):
         qu = (ROOT / '.github/workflows/quick-update.yml').read_text()

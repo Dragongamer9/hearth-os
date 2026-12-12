@@ -6,7 +6,9 @@ look="${1:-glass}"
 mkdir -p out
 export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
 mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/nimbus" "$HOME/.local/share/nimbus" && chmod 700 "$XDG_RUNTIME_DIR"
-printf '{"look": "%s"}\n' "$look" > "$HOME/.local/share/nimbus/desktop.json"
+# a throwaway home's first desktop.json, copied in whole (settings files are never written by a redirect)
+printf '{"look": "%s"}\n' "$look" > /tmp/glass-stress-look
+cp /tmp/glass-stress-look "$HOME/.local/share/nimbus/desktop.json"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
 export NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
 # The graphics-card path: Qt Quick on OpenGL (Mesa's llvmpipe), not the software renderer the picture runs use.

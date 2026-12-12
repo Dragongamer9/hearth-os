@@ -28,6 +28,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = sw; item.glass = backdrop; item.radius = 0; item.on = Qt.binding(() => Theme.seeThrough && sw.visible); } }
 
     readonly property var rooms: Activities.list
     readonly property int count: rooms.length + 1          // + New room
@@ -96,10 +97,12 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { id: fade; duration: Settings.reduceMotion ? 0 : 200; easing.type: Easing.OutCubic } }
 
         Rectangle {
+            id: backdrop
             anchors.fill: parent
+            // On Firebox the room picker is Liquid Glass over everything: your windows behind it, blurred (lighter shade)
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0.05, 0.04, 0.04, 0.88) }
-                GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.05, 0.94) }
+                GradientStop { position: 0; color: Qt.rgba(0.05, 0.04, 0.04, Theme.seeThrough ? 0.5 : 0.88) }
+                GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.05, Theme.seeThrough ? 0.6 : 0.94) }
             }
             MouseArea { anchors.fill: parent; onClicked: sw.close() }
         }

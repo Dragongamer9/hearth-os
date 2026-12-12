@@ -1577,13 +1577,13 @@ var ENTRIES = [
 {
 "t": "Blur",
 "p": "glass",
-"d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it",
+"d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once",
 "i": "sparkle"
 },
 {
-"t": "How clear the glass is",
+"t": "See through",
 "p": "glass",
-"d": "Less clear puts a little more of the look's colour in the glass, so words on it stand out more",
+"d": "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out",
 "i": "palette"
 },
 {

@@ -15,6 +15,14 @@ pub const INTER: Font = Font::with_name("Inter");
 /// (1280 x 720 points) and a smallest size of 1100 x 700 could never be shrunk to fit it. See [`fit`].
 pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settings {
     renderer(app_id);
+    // Liquid Glass on Firebox (theme::see_through_alpha): the window opens see-through (a buffer with alpha and no
+    // opaque region, so Firebox blurs what's behind it), and the look draws its background with the See through alpha.
+    // tiny-skia gets alpha through the vendored softbuffer's switch. Decided once, when it opens.
+    let see = crate::theme::see_through_now();
+    if see {
+        crate::theme::mark_see_through_window();
+        std::env::set_var("HEARTH_SOFTBUFFER_ALPHA", "1");
+    }
     let scr = screen_points();
     let (size, min, maximized) = fit(size, min, scr);
     eprintln!("hearth-ui: window {} x {}, smallest {} x {}, maximized {}, screen {}", size.0, size.1, min.0, min.1, maximized, scr.map(|s| format!("{} x {} points", s.0, s.1)).unwrap_or("not known".into()));
@@ -23,6 +31,7 @@ pub fn window(app_id: &str, size: (f32, f32), min: (f32, f32)) -> window::Settin
         min_size: Some(Size::new(min.0, min.1)),
         maximized,
         decorations: false,
+        transparent: see,
         platform_specific: window::settings::PlatformSpecific { application_id: app_id.to_string(), override_redirect: false },
         ..window::Settings::default()
     }

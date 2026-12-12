@@ -77,14 +77,14 @@ SetPage {
         }
         SetSlider {
             icon: "sparkle"; title: "Blur"
-            sub: "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it"
+            sub: "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once"
             value: page.blur / 100; step: 0.05
             valueText: page.blur === 0 ? "Clear" : page.blur === 100 ? "Frosted" : page.blur + "%"
             onMoved: v => { page.blur = Math.round(v * 20) * 5; saveBlur.restart(); }
         }
         SetSlider {
-            icon: "palette"; title: "How clear the glass is"
-            sub: "Less clear puts a little more of the look's colour in the glass, so words on it stand out more"
+            icon: "palette"; title: "See through"
+            sub: "How clear or frosted the glass is: clearer shows more of what's behind it, frosted puts more of the look's colour in it so words stand out"
             value: page.clear / 100; step: 0.05
             valueText: page.clear + "%"
             onMoved: v => { page.clear = Math.round(v * 20) * 5; saveClear.restart(); }
@@ -139,8 +139,9 @@ SetPage {
         Text {
             Layout.fillWidth: true; Layout.leftMargin: 4
             text: Theme.look !== "glass" ? "These change the Glass look (Personalization › Look); the look you have now isn't glass."
-                : DeskState.firebox ? "On Firebox the glass blurs the windows behind it too."
-                : "The glass blurs your wallpaper behind it. On Firebox (Hearth's compositor) it blurs the windows behind it too."
+                : Theme.glassOff ? "The glass is solid right now (Solid glass on battery, Reduce see-through or Panel transparency), so nothing is see-through."
+                : DeskState.firebox ? "On Firebox: Mantel and Hearth's apps show the real windows behind them, blurred as much as Blur says. Changes show at once."
+                : "Mantel isn't on Firebox right now (it's on stock labwc, the safe fallback), so the glass shows only your wallpaper, blurred. On Firebox it shows the windows behind it."
             color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
         }
     }

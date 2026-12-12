@@ -725,7 +725,7 @@ class GlassBlurSetting(unittest.TestCase):
         g = read('SetGlass.qml')
         self.assertIn('title: "Blur"', g)
         self.assertIn('page.blur === 0 ? "Clear" : page.blur === 100 ? "Frosted"', g)
-        self.assertIn('title: "How clear the glass is"', g)
+        self.assertIn('title: "See through"', g)   # the owner, Dec 12: "See through" (how clear vs frosted)
         # the preview is the glass itself, over the page's own picture, with the slider's value while it moves
         self.assertIn('GlassPane {', g)
         self.assertIn('source: behind', g)

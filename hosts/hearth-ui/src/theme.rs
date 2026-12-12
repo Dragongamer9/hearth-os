@@ -237,8 +237,96 @@ fn from_plasma() -> Option<Pal> {
     })
 }
 
+// ------------------------------------------------------------------ Liquid Glass on Firebox
+// The owner, Dec 12, 2026: "need the full see-through like liquid glass lol, so one app can see the other app behind
+// it". With the Glass look, on Firebox (Hearth's compositor, hosts/firebox), an app's window is see-through: its
+// background is the look's colour at the alpha Settings › Personalization › Glass › See through gives (desktop.json
+// glassClear: 0 frosted .. 100 clear, Mantel's Theme.seeAlpha), and Firebox blurs the windows behind it by itself (its
+// automatic glass for app ids starting "hearth-", as strong as Glass › Blur). Never while the glass is solid (Panel
+// transparency Solid, Reduce see-through, Solid glass on battery while on battery) nor on stock labwc or any other
+// desktop: then everything is as before. Only a window made see-through when it opened ([`crate::app::window`]) is
+// drawn so: an opaque window never gets colours with alpha.
+
+static SEE_THROUGH_WINDOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The window was opened see-through (app::window): the look may use alpha from now on.
+pub fn mark_see_through_window() {
+    SEE_THROUGH_WINDOW.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// On battery right now: a laptop's or handheld's own battery discharging (HEARTH_POWER_SUPPLY for tests).
+pub fn on_battery() -> bool {
+    let root = std::env::var_os("HEARTH_POWER_SUPPLY").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/sys/class/power_supply"));
+    let Ok(rd) = std::fs::read_dir(&root) else { return false };
+    rd.flatten().any(|e| {
+        let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default().trim().to_string();
+        read("type") == "Battery" && read("scope") != "Device" && read("status") == "Discharging"
+    })
+}
+
+/// Firebox is the compositor running now: its process from nimbus-session's $XDG_RUNTIME_DIR/firebox.pid (red flag 18:
+/// checked, never assumed), or HEARTH_FIREBOX_RUNNING=1 (tests and CI's pictures).
+pub fn firebox_running() -> bool {
+    if let Some(v) = std::env::var_os("HEARTH_FIREBOX_RUNNING") {
+        return v == "1";
+    }
+    let Some(run) = std::env::var_os("XDG_RUNTIME_DIR") else { return false };
+    std::fs::read_to_string(PathBuf::from(run).join("firebox.pid"))
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .map(|pid| PathBuf::from(format!("/proc/{pid}")).exists())
+        .unwrap_or(false)
+}
+
+/// The see-through alpha for the look's background now (Some: see-through, as Mantel's Theme.seeThrough), or None.
+pub fn see_through_alpha(d: &Map<String, Value>) -> Option<f32> {
+    if s(d, "look") != "glass" || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
+        return None;
+    }
+    if !firebox_running() {
+        return None;
+    }
+    let clear = d.get("glassClear").and_then(Value::as_f64).unwrap_or(50.0).clamp(0.0, 100.0) as f32;
+    Some(see_alpha(clear))
+}
+
+/// Mantel's Theme.seeAlpha: 0.9 at frosted (0) down to 0.4 at clear (100), never under 0.35 or over 0.92.
+pub fn see_alpha(clear: f32) -> f32 {
+    (0.9 - clear / 100.0 * 0.5).clamp(0.35, 0.92)
+}
+
+/// Whether a window opening now should be see-through (app::window asks once, before it opens).
+pub fn see_through_now() -> bool {
+    if from_plasma().is_some() {
+        return false;
+    }
+    see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()).is_some()
+}
+
+/// The look's colours with the see-through alpha on the window's own background colours.
+fn with_see_through(mut p: Pal, a: f32) -> Pal {
+    p.bg.a = a;
+    p.bg2.a = a;
+    // panels a little more solid than the window, so cards stay readable
+    p.panel.a = (a + 0.08).min(1.0);
+    p
+}
+
 /// The look as it is now.
 pub fn load() -> Pal {
+    let p = load_solid();
+    if SEE_THROUGH_WINDOW.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(a) = see_through_alpha(&read_obj(&desktop_json()).unwrap_or_default()) {
+            return with_see_through(p, a);
+        }
+    }
+    p
+}
+
+fn load_solid() -> Pal {
     if let Some(p) = from_plasma() {
         return p;
     }
@@ -386,6 +474,35 @@ fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn see_through_only_with_glass_on_firebox_and_never_when_solid() {
+        let m = |j: &str| match serde_json::from_str::<Value>(j).unwrap() { Value::Object(m) => m, _ => Map::new() };
+        std::env::set_var("HEARTH_POWER_SUPPLY", "/nonexistent-power");
+        std::env::set_var("HEARTH_FIREBOX_RUNNING", "1");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), Some(see_alpha(50.0)));
+        assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 100}"#)).unwrap() - 0.4).abs() < 1e-4);
+        assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 0}"#)).unwrap() - 0.9).abs() < 1e-4);
+        assert_eq!(see_through_alpha(&m(r#"{"look": "hearth"}"#)), None, "only the Glass look");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "panelGlass": "solid"}"#)), None);
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "reduceSeeThrough": true}"#)), None);
+        // Solid glass on battery: solid only while on battery
+        let d = tempfile::tempdir().unwrap();
+        let bat = d.path().join("BAT0");
+        std::fs::create_dir_all(&bat).unwrap();
+        std::fs::write(bat.join("type"), "Battery\n").unwrap();
+        std::fs::write(bat.join("scope"), "System\n").unwrap();
+        std::fs::write(bat.join("status"), "Discharging\n").unwrap();
+        std::env::set_var("HEARTH_POWER_SUPPLY", d.path());
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "glassBattery": true}"#)), None);
+        std::fs::write(bat.join("status"), "Charging\n").unwrap();
+        assert!(see_through_alpha(&m(r#"{"look": "glass", "glassBattery": true}"#)).is_some());
+        // stock labwc (the fallback): the wallpaper-only glass, nothing see-through
+        std::env::set_var("HEARTH_FIREBOX_RUNNING", "0");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), None);
+        std::env::remove_var("HEARTH_FIREBOX_RUNNING");
+        std::env::remove_var("HEARTH_POWER_SUPPLY");
+    }
 
     #[test]
     fn steam_is_the_default_and_hearth_reads_its_own() {

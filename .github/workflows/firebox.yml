@@ -160,6 +160,35 @@ jobs:
             grim /shots/mantel-menu.png
           fi
           pkill -x quickshell; pkill -x firebox
+          # One app over another (the owner, Dec 12: "so one app can see the other app behind it"): a see-through
+          # Hearth app window (app id hearth-glass-demo, a background with alpha) over a bright app, blurred by
+          # Firebox's automatic glass, at blur 15, 50 and 90
+          if [ -s /shots/how.txt ]; then
+            how=$(sed 's/^WORKED: //' /shots/how.txt)
+            for b in 15 50 90; do
+              pkill -x quickshell; pkill -x foot; pkill -x firebox; sleep 1; rm -f "$XDG_RUNTIME_DIR"/wayland-*
+              unset WLR_DRM_DEVICES WLR_RENDER_DRM_DEVICE
+              case "$how" in
+                drm:*) export WLR_BACKENDS=drm WLR_DRM_DEVICES="${how#drm:}" ;;
+                headless:*) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDER_DRM_DEVICE="${how#headless:}" ;;
+                *) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 ;;
+              esac
+              FIREBOX_BLUR=$b /fb/firebox -V -C /tmp/fbconf > "/shots/firebox-app-over-app-$b.log" 2>&1 &
+              for i in $(seq 1 20); do ls "$XDG_RUNTIME_DIR"/wayland-? >/dev/null 2>&1 && break; sleep 1; done
+              export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? 2>/dev/null | head -1)")
+              sleep 2
+              case "$how" in headless*) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 >/dev/null 2>&1 ;; esac
+              quickshell -p /appover > /dev/null 2>&1 &
+              sleep 5
+              foot --app-id=hearth-glass-demo -o colors.alpha=0.45 -o colors.background=101418 -o colors.foreground=ffffff \
+                -o main.font=monospace:size=22 -W 60x16 -T "A Hearth app in front" \
+                sh -c 'printf "\n  A see-through Hearth app\n  in front of another app\n\n  Blur %s\n" "$0"; sleep 600' "$b" > /dev/null 2>&1 &
+              sleep 6
+              grim "/shots/app-over-app-blur-$b.png" || echo "no picture app-over-app $b"
+            done
+            grep -h 'Liquid Glass behind' /shots/firebox-app-over-app-*.log > /shots/app-over-app.txt 2>/dev/null
+            pkill -x foot; pkill -x quickshell; pkill -x firebox
+          fi
           # the session's graphics check, as nimbus-session asks it before starting Firebox
           /fb/firebox --check-gpu > /shots/check-gpu.txt 2>&1; echo "code $?" >> /shots/check-gpu.txt
           # Firebox against stock labwc (red flag 19)
@@ -170,7 +199,7 @@ jobs:
           EOF
           chmod +x run.sh
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD/fb:/fb" -v "$PWD/shots:/shots" \
-            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
+            -v "$PWD/hosts/firebox/hearth/blur-demo:/demo" -v "$PWD/hosts/firebox/hearth/perf-demo:/perf" -v "$PWD/hosts/firebox/hearth/app-over-app:/appover" -v "$PWD/.github/scripts/firebox-perf.sh:/perf.sh:ro" -v "$PWD/hosts/linux:/mantel:ro" -v "$PWD/run.sh:/run.sh" --user root --entrypoint /bin/bash \
             ghcr.io/dragongamer9/hearth-peppermint:testing /run.sh
           sudo chown -R "$(id -u)" shots
           echo "::notice title=How::$(cat shots/how.txt 2>/dev/null || echo 'Firebox did not come up') / $(tr '\n' ' ' < shots/devices.txt | cut -c1-300)"
@@ -179,6 +208,7 @@ jobs:
           done
           [ -f shots/mantel.log ] && echo "::notice title=Mantel on Firebox::$(grep -iE 'FireboxBlur|BackgroundEffect|GlassPane|glass|error|TypeError|ReferenceError' shots/mantel.log | grep -v 'locale' | head -12 | tr '\n' ' ' | cut -c1-1500)"
           [ -f shots/quickshell-glass-blur.log ] && echo "::notice title=Quickshell::$(grep -iE 'warn|error|background|effect' shots/quickshell-glass-blur.log | head -8 | tr '\n' ' ' | cut -c1-900)"
+          echo "::notice title=One app over another::$(cat shots/app-over-app.txt 2>/dev/null | tr '\n' ' ' | cut -c1-400) $(ls shots/app-over-app-blur-*.png 2>/dev/null | tr '\n' ' ')"
           echo "::notice title=Graphics check (firebox --check-gpu)::$(grep -E 'firebox-check|GL renderer|code' shots/check-gpu.txt | tr '\n' ' ' | cut -c1-600)"
           ls shots
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)

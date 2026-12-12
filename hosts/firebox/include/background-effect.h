@@ -13,5 +13,13 @@ void background_effect_init(void);
 /* Reads the strength again (firebox --reconfigure, the same as labwc's) and applies it to every surface live. */
 void background_effect_reconfigure(void);
 void background_effect_finish(void);
+/*
+ * Liquid Glass for Hearth's own app windows (the owner, Dec 12, 2026: "need the full see-through like liquid glass, so
+ * one app can see the other app behind it"): a window whose app id starts with "hearth-" (firebox.conf's apps=, or
+ * FIREBOX_APPS) and whose picture has see-through pixels (a buffer with alpha, not wholly opaque) gets the blur behind
+ * it (square, or window_radius= in firebox.conf), without asking. Called on each commit of a toplevel's surface.
+ */
+struct wlr_surface;
+void background_effect_auto(struct wlr_surface *surface, const char *app_id);
 
 #endif /* FIREBOX_BACKGROUND_EFFECT_H */

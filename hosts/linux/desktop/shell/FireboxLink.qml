@@ -1,5 +1,6 @@
 // Firebox (Hearth's compositor, hosts/firebox, based on labwc; the compositor Mantel runs on since Dec 12, 2026):
-// Settings › Personalization › Glass › Blur and Settings › Hearth › Firebox › Blur quality go to it, so the windows
+// Settings › Personalization › Glass › Blur and Settings › Hearth › Firebox › Blur quality go to it (Hearth's app
+// windows' automatic glass follows the same Blur), so the windows
 // behind the glass are blurred as much as the glass's own blur. Written to ~/.config/hearth/firebox.conf
 // ("blur=25" and "quality=auto|full|light", atomically), only when it differs; on Firebox it then reloads Firebox's
 // settings (SIGHUP to Firebox's own process, HEARTH_DESKTOP_PID: the same as labwc's --reconfigure, which needs the
