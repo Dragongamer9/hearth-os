@@ -20,16 +20,17 @@ SetRow {
         Text { visible: sw.showState; anchors.verticalCenter: parent.verticalCenter; text: sw.checked ? "On" : "Off"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
         Rectangle {
             width: 44; height: 22; radius: 11
-            color: sw.checked ? Theme.accent : "transparent"
+            // Glass: a switch that is on is ember glass; off is clear glass (docs/mockups/mantel-glass).
+            color: sw.checked ? (Theme.clearTiles ? Theme.emberFill : Theme.accent) : (Theme.clearTiles ? Theme.tile : "transparent")
             border.width: 1.5
-            border.color: sw.checked ? Theme.accent : Theme.muted
-            Behavior on color { ColorAnimation { duration: Theme.quick } }
+            border.color: sw.checked ? (Theme.clearTiles ? Theme.emberEdge : Theme.accent) : (Theme.clearTiles ? Theme.tileEdge : Theme.muted)
+            Behavior on color { enabled: !Settings.reduceMotion; ColorAnimation { duration: Theme.quick } }
             Rectangle {
                 width: sw.checked ? 13 : 12; height: width; radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 x: sw.checked ? parent.width - width - 5 : 4.5
                 color: sw.checked ? Theme.accentInk : Theme.muted
-                Behavior on x { NumberAnimation { duration: Theme.quick } }
+                Behavior on x { enabled: !Settings.reduceMotion; NumberAnimation { duration: Theme.quick } }
             }
         }
     }

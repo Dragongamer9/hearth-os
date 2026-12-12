@@ -19,7 +19,7 @@ DESK = ROOT / 'hosts' / 'linux' / 'desktop'
 SHELL = DESK / 'shell'
 THEME = DESK / 'theme'
 PAL = json.loads((THEME / 'palettes.json').read_text())
-LOOKS = ['hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console']
+LOOKS = ['hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console', 'mantel']   # mantel: Mantel refreshed (docs/mockups/mantel-glass boards 10–12)
 TOKENS = ('bg', 'bg2', 'panel', 'panel2', 'panel3', 'line', 'text', 'muted', 'danger', 'ember', 'flame', 'ink')
 NEW_KEYS = {'barStyle': '""', 'dockMode': '""', 'deskClock': '""', 'panelGlass': '""', 'sunset': 'false',
             'sunsetLight': '"07:00"', 'sunsetDark': '"19:30"', 'accentFrom': '""', 'wallSwatches': '[]'}
@@ -83,7 +83,7 @@ class Looks(unittest.TestCase):
                 for k in TOKENS:
                     self.assertRegex(d[mode][k], r'^#[0-9a-f]{6}$', (look, mode, k))
                 self.assertTrue(0.4 < d[mode]['glass'] <= 1, (look, mode))
-        self.assertEqual(sorted(orders), list(range(1, 9)))
+        self.assertEqual(sorted(orders), list(range(1, len(LOOKS) + 1)))
 
     def test_the_two_old_looks_keep_what_they_had(self):
         # Existing users keep their look exactly: Hearth and Steam-style's colours, font and corners are unchanged.
@@ -226,10 +226,13 @@ class GameModeEverywhere(unittest.TestCase):
         head = comp.split('Repeater')[0]
         self.assertEqual(re.findall(r'\n\s{8}visible:.*', head), ['\n        visible: !Settings.gameModeOff'])
         self.assertEqual(len(re.findall(r'\bGameModeButton \{', isl)), 1)
+        self.assertIn('component GameModeButton:', isl)
         band = isl[isl.index('id: bandItem'):isl.index('component Island:')]
-        use = band.index('GameModeButton {')
-        self.assertNotIn('Loader {', band[max(0, use - 120):use])
-        self.assertNotIn('visible:', band[use:band.index('}', use)])
+        # The button is in the bar for every look except Glass, whose approved board (board 1) has no Game Mode
+        # button on the pill. It stays in the app menu and in Quick settings. Game Mode off still hides it.
+        self.assertEqual(band.count('sourceComponent: cGameMode'), 3)
+        self.assertEqual(band.count('gameModeOff && Theme.lookBar.mark !== "dot"'), 3)
+        self.assertIn('visible: !Settings.gameModeOff', comp)
         # Every style a look can have is drawn by Islands.qml (floating, bar, shelf), with the button.
         for look in LOOKS:
             self.assertIn(PAL[look]['islandStyle'], ('floating', 'bar', 'shelf'))

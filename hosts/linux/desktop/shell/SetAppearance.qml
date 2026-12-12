@@ -26,7 +26,7 @@ SetPage {
     }
     readonly property var names: ({ "": (Theme.subOwn ? Theme.lookLabel : Theme.subLabel) + "'s own", "anim:neon": "Neon HUD", "anim:zen": "Brush Circle", "anim:glass": "Aurora Glass", "anim:synth": "Sunset Grid", "anim:lava": "Lava", "anim:aurora": "Aurora",
         "anim:tide": "Slate Tide", "anim:ridges": "Slate Ridges", "anim:motes": "Slate Motes",
-        "builtin:slate-dusk": "Slate Dusk", "builtin:slate-contours": "Slate Contours", "builtin:slate-horizon": "Slate Horizon",
+        "builtin:hearth-dusk": "Glass Dusk", "builtin:slate-dusk": "Slate Dusk", "builtin:slate-contours": "Slate Contours", "builtin:slate-horizon": "Slate Horizon",
         "builtin:slate-facets": "Slate Facets", "builtin:slate-nebula": "Slate Nebula", "builtin:slate-ridges": "Slate Ridges (still)", fireside: "Fireside (still)", embers: "Embers",
         ridge: "Dusk Ridge", mark: "The Mark", kiln: "Kiln", cat: "Hearth Cat", cabin: "Night Cabin", lanterns: "Lanterns", bloom: "Ember Bloom",
         peaks: "Low Poly Peaks", forge: "Forge Grid", topo: "Cinder Topo", fox: "Fox Moon" })
@@ -38,7 +38,7 @@ SetPage {
     }
     readonly property var moving: ["", "anim:lava", "anim:aurora", "anim:tide", "anim:ridges", "anim:motes"]
     readonly property var scenes: ["anim:neon", "anim:zen", "anim:glass", "anim:synth"]
-    readonly property var builtins: ["builtin:slate-dusk", "builtin:slate-contours", "builtin:slate-horizon", "builtin:slate-facets", "builtin:slate-nebula", "builtin:slate-ridges"]
+    readonly property var builtins: ["builtin:hearth-dusk", "builtin:slate-dusk", "builtin:slate-contours", "builtin:slate-horizon", "builtin:slate-facets", "builtin:slate-nebula", "builtin:slate-ridges"]
     function preview(f) {
         if (f === "") f = Theme.ownWall;
         if (f === "") return "";

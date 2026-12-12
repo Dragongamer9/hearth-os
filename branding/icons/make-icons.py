@@ -137,6 +137,10 @@ G['hearth-browser'] = (
 G['hearth-tasks'] = (  # Task Manager
     '<rect x="128" y="148" width="256" height="216" rx="44" fill="none" stroke="url(#c)" stroke-width="34"/>'
     + stroke('M168 264 H206 L234 206 L276 318 L304 256 H344', E, 30))
+G['hearth-helper'] = (  # Hearth Helper: a toolbox, its catch in ember
+    stroke('M204 194 V170 a22 22 0 0 1 22 -22 H286 a22 22 0 0 1 22 22 V194', C, 28)
+    + rect(112, 194, 288, 184, 34) + stroke('M112 268 H400', SHADE, 16)
+    + rect(228, 246, 56, 46, 12, E))
 G['hearth-resmon'] = (  # Resource Monitor: a chip on its board, with the live pulse
     '<rect x="152" y="152" width="208" height="208" rx="40" fill="none" stroke="url(#c)" stroke-width="32"/>'
     + stroke('M200 112 V140 M256 112 V140 M312 112 V140 M200 372 V400 M256 372 V400 M312 372 V400'
@@ -333,6 +337,53 @@ def write_svgs():
     (HERE.parent.parent / 'hosts/linux/desktop/shell/images/app-generic.svg').write_text(svg('hearth-generic-app'))
 
 
+# ---- Glass (docs/mockups/mantel-glass, board 1): the same glyphs in white on a tile of the app's own colour, lit
+# from the top. Mantel uses these in the Glass look only (AppIcons.qml); the hicolor set above stays as it is.
+GLASS = HERE.parent.parent / 'hosts/linux/desktop/shell/images/glass-icons'
+GLASS_COLOURS = {   # (top, bottom) of each app's tile; the rest take one from GLASS_SPARE by name
+    'hearth-files': ('#ffc070', '#f08a2c'), 'hearth-browser': ('#6cc0ff', '#2f74e8'), 'hearth-gamestore': ('#f99ac0', '#e2457f'),
+    'hearth-settings': ('#b9c0cf', '#737b8f'), 'hearth-helper': ('#ff8f7a', '#e0453f'), 'hearth-notes': ('#ffdf6e', '#f2a91c'), 'hearth-player': ('#6fe3d6', '#1fa79a'),
+    'hearth-apps': ('#c9a2ff', '#8452e8'), 'hearth': ('#ffb08a', '#f0566f'), 'hearth-terminal': ('#5f6678', '#2c3140'),
+    'hearth-photos': ('#ff9f8a', '#e8506a'), 'hearth-weather': ('#7ccfff', '#3a8ef0'), 'hearth-calendar': ('#ff8f8f', '#e5484d'),
+    'hearth-clock': ('#9aa7ff', '#5a62e6'), 'hearth-tasks': ('#8ee3a6', '#2fae62'), 'hearth-resmon': ('#8ee3a6', '#2fae62'),
+}
+GLASS_SPARE = [('#c9a2ff', '#8452e8'), ('#7cc8ff', '#3486e8'), ('#8ee3a6', '#2fae62'), ('#ffc070', '#f08a2c'),
+               ('#f99ac0', '#e2457f'), ('#6fe3d6', '#1fa79a'), ('#ffdf6e', '#f2a91c'), ('#9aa7ff', '#5a62e6')]
+
+
+def glass_colours(name):
+    if name in GLASS_COLOURS:
+        return GLASS_COLOURS[name]
+    return GLASS_SPARE[sum(ord(ch) for ch in name) % len(GLASS_SPARE)]
+
+
+def glass_svg(name):
+    top, bottom = glass_colours(name)
+    defs = (DEFS.replace('<stop offset="0" stop-color="#3a2b22"/><stop offset="1" stop-color="#140e0b"/>',
+                         f'<stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/>')
+            .replace('<stop offset="0" stop-color="#fff8f0"/><stop offset="1" stop-color="#d6c3ae"/>',
+                     '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1f2f8"/>')
+            .replace('<stop offset="0" stop-color="#ffd166"/><stop offset=".55" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e5483b"/>',
+                     '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff" stop-opacity=".82"/>'))
+    tile = TILE.replace('fill="#000" opacity=".28"', 'fill="#000" opacity=".18"').replace('stroke-width="6"', 'stroke-width="9"')
+    body = (G[name].replace(SHADE, '#e6e8f2').replace('#b8a593', '#e6e8f2').replace('#211813', bottom).replace(INK, bottom)
+            .replace('url(#core)', bottom))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">\n'
+            f'<!-- Hearth icon set, Glass: {name} (branding/icons/make-icons.py) -->\n{defs}\n{tile}\n{body}\n</svg>\n')
+
+
+def write_glass_svgs():
+    GLASS.mkdir(parents=True, exist_ok=True)
+    for old in GLASS.glob('*.svg'):
+        old.unlink()
+    names = sorted(set(G) | set(ALIASES))
+    for n in names:
+        (GLASS / f'{n}.svg').write_text(glass_svg(ALIASES.get(n, n)))
+    (GLASS.parent.parent / 'glass-icons.js').write_text(
+        '.pragma library\n// Made by branding/icons/make-icons.py: the Hearth icons that have a Glass picture (images/glass-icons).\n'
+        'var names = ' + __import__('json').dumps({n: True for n in names}, sort_keys=True) + ';\n')
+
+
 def render():
     from PIL import Image
     from playwright.sync_api import sync_playwright
@@ -400,7 +451,11 @@ def contact_sheet():
 
 
 if __name__ == '__main__':
+    if '--glass-only' in sys.argv:
+        write_glass_svgs()
+        sys.exit(0)
     write_svgs()
+    write_glass_svgs()
     if '--svg-only' not in sys.argv:
         render()
         contact_sheet()

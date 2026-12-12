@@ -37,7 +37,7 @@ PanelWindow {
         if (clone && screens.length > 1) scr = screens[1];
         const e = freeEdge(scr);
         if (!e) { SettingsNav.toast("Every edge of this screen has a bar already"); return; }
-        BarLayout.addPanel(scr, e, clone ? T.cloneMain(BarLayout.raw.items) : ["menu", "windows", "spacer", "clock", "spacer", "status", "notifications"]);
+        BarLayout.addPanel(scr, e, clone ? T.cloneMain(BarLayout.items) : ["menu", "windows", "spacer", "clock", "spacer", "status", "notifications"]);
         SettingsNav.toast((clone ? "A copy of the main bar" : "A new panel") + " is on the " + e + (screens.length > 1 ? " of " + scr : ""));
     }
 

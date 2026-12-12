@@ -11,8 +11,10 @@ pragma Singleton
 //   3. the window's app id (on Wayland a Flatpak's app id is its Flatpak id), matched to a desktop entry by
 //      id, StartupWMClass, `flatpak run <id>`, the program's name or the last part of a reverse-DNS id;
 //   4. Hearth's generic app icon.
+// In the Glass look, Hearth's own icons (hearth-*) come from images/glass-icons first.
 import QtQuick
 import Quickshell
+import "glass-icons.js" as GlassIcons
 
 Singleton {
     id: root
@@ -31,6 +33,9 @@ Singleton {
         if (!i) return "";
         if (/^(file|image|qrc|data|https?):/.test(i)) return i;
         if (i.startsWith("/")) return "file://" + encodeURI(i);
+        // Glass (board 1): Hearth's own apps as white glyphs on a tile of their own colour (images/glass-icons,
+        // made by branding/icons/make-icons.py). Other looks, and every other app, keep the installed icon.
+        if (Theme.look === "glass" && GlassIcons.names[i]) return Qt.resolvedUrl("images/glass-icons/" + i + ".svg");
         const t = themed(i);
         if (t) return t;
         const bare = i.replace(/\.(png|svg|svgz|xpm|ico|jpe?g)$/i, "");
@@ -102,11 +107,17 @@ Singleton {
     // Hearth's own windows (part of this shell, so their app id is Quickshell's): their icons by window title.
     readonly property var ownIcons: ({
         "Hearth Settings": "hearth-settings", "Task Manager": "hearth-tasks", "Task Manager (always on top)": "hearth-tasks", "Files": "hearth-files",
+        "Hearth Files": "hearth-files",   // Files' title in the Glass look (board 1)
         "System Restore": "hearth-restore", "Reliability history": "hearth-reliability", "Resource Monitor": "hearth-resmon"
     })
-    function own(title) {
+    // The icon name of one of Hearth's own windows ("" when it isn't one of them).
+    function ownName(title) {
         const t = String(title || "");
-        const name = ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
-        return themed(name) || themed("hearth") || Qt.resolvedUrl("images/hearth-logo.png");
+        return ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
+    }
+    function own(title) {
+        const name = ownName(title);
+        // (Glass: the coloured glass picture, through fromIcon)
+        return (name ? fromIcon(name) : "") || fromIcon("hearth") || Qt.resolvedUrl("images/hearth-logo.png");
     }
 }

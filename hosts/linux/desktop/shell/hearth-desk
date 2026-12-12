@@ -54,7 +54,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 MAX_PINS = 40
 MAX_PLACES = 500          # saved icon places kept for files that aren't on the desktop right now, at most
 DEFAULTS = {'pins': [], 'desktopIcons': True, 'dnd': False, 'icons': {}, 'autoArrange': False, 'sortBy': 'name',
-            'muted': [], 'recent': [], 'pinnedOnce': []}
+            'muted': [], 'recent': [], 'recentAt': {}, 'pinnedOnce': []}
 SWITCHES = ('desktopIcons', 'dnd', 'autoArrange')
 SORTS = ('name', 'type', 'size', 'date')
 MAX_MUTED = 100
@@ -126,6 +126,9 @@ def clean(raw):
         if isinstance(r, str) and valid_id(r) and r not in recent:
             recent.append(r)
     out['recent'] = recent[:MAX_RECENT]
+    # When each was last opened (seconds), for "20 min ago" in the menu (Glass, board 2); only for ids still listed.
+    at = raw.get('recentAt') if isinstance(raw.get('recentAt'), dict) else {}
+    out['recentAt'] = {k: int(v) for k, v in at.items() if k in out['recent'] and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0}
     once = []
     for r in raw.get('pinnedOnce') or []:
         if isinstance(r, str) and valid_id(r) and r not in once:
@@ -239,7 +242,7 @@ def save(state):
 def public(state):
     return {'pins': state['pins'], 'desktopIcons': state['desktopIcons'], 'dnd': state['dnd'],
             'autoArrange': state['autoArrange'], 'sortBy': state['sortBy'], 'muted': state['muted'],
-            'recent': state['recent']}
+            'recent': state['recent'], 'recentAt': state.get('recentAt', {})}
 
 
 # ---------------------------------------------------------------------- taskbar pins
@@ -294,6 +297,8 @@ def note_recent(app_id):
         raise Fail('Not an app id')
     s = load()
     s['recent'] = ([app_id] + [r for r in s['recent'] if r != app_id])[:MAX_RECENT]
+    import time
+    s['recentAt'] = {k: v for k, v in dict(s.get('recentAt') or {}, **{app_id: int(time.time())}).items() if k in s['recent']}
     save(s)
     return public(s)
 

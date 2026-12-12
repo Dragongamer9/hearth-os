@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/*
+ * Firebox (Hearth's compositor, based on labwc): ext-background-effect-v1, the standard way for a window, a panel or
+ * a pop-up to ask for the blur behind it (Mantel's Liquid Glass, Hearth's apps, any app that asks). Drawn by SceneFX.
+ */
+#ifndef FIREBOX_BACKGROUND_EFFECT_H
+#define FIREBOX_BACKGROUND_EFFECT_H
+
+#include <stdbool.h>
+
+/* Starts the protocol and reads the blur strength (FIREBOX_BLUR, or firebox.conf in labwc's config folder). */
+void background_effect_init(void);
+/* Reads the strength again (firebox --reconfigure, the same as labwc's) and applies it to every surface live. */
+void background_effect_reconfigure(void);
+void background_effect_finish(void);
+
+#endif /* FIREBOX_BACKGROUND_EFFECT_H */

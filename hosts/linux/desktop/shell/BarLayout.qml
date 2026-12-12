@@ -24,12 +24,16 @@ Singleton {
     // false while bar.json can't be read (its last good copy is being put back): the desktop editor saves nothing then
     property bool readOk: true
     // the main bar's own settings, and its look key (a change builds the bar again: shell.qml)
-    readonly property var mainBar: T.barLook(raw.bar)
+    // The bar's own look: yours (bar.json's "bar") when you've set anything there, else the look's own (Theme.lookBar.own).
+    readonly property bool ownBar: !!raw.bar && typeof raw.bar === "object" && Object.keys(raw.bar).length > 0
+    readonly property var mainBar: T.barLook(ownBar ? raw.bar : Theme.lookBar.own)
     readonly property string mainKey: mainBar.edge + "/" + mainBar.layer + "/" + mainBar.orient + "/" + T.barSide(mainBar, "")
     function mainSide(fallback) { return T.barSide(mainBar, fallback); }
     // a block's look (sparse; BlockLook.qml normalizes it)
     function lookOf(id) { const v = raw["s:" + id]; return v && typeof v === "object" && !Array.isArray(v) ? v : null; }
-    readonly property var layout: T.barLayout(raw.items)
+    // The blocks and their order: yours once you move or hide one, else the look's own (Theme.lookBar.items), else Mantel's.
+    readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items
+    readonly property var layout: T.barLayout(items)
     readonly property var panels: {
         const out = [];
         for (const k in raw) if (k.startsWith("p:")) { const p = T.panelOf(k.slice(2), raw[k]); if (p) out.push(p); }
@@ -45,7 +49,7 @@ Singleton {
     function zoneOf(id) { return layout.start.indexOf(id) >= 0 ? "start" : layout.end.indexOf(id) >= 0 ? "end" : "hidden"; }
     function indexIn(id) { const z = zoneOf(id); return z === "hidden" ? 999 : layout[z].indexOf(id); }
 
-    function move(id, dir, zone) { setItems(T.barMove(raw.items, id, dir, zone)); }
+    function move(id, dir, zone) { setItems(T.barMove(items, id, dir, zone)); }
     function setItems(l) {
         if (JSON.stringify(T.barLayout(l)) === JSON.stringify(layout)) return;
         put({ items: T.barLayout(l) });

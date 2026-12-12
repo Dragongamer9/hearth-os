@@ -1,6 +1,6 @@
 // An island's background in the look's own style (Mantel 2026; theme/palettes.json "frame"): plain (rounded,
 // translucent), chamfer (Gaming's cut corners with a neon edge), neon (Synthwave's glowing edge), wood (Cabin's
-// grain) or frost (Glass: a blurred copy of the wallpaper under a milky fill, Frost.qml). Scanlines on top for looks
+// grain) or frost (Glass: Liquid Glass, GlassPane.qml). Scanlines on top for looks
 // that have them. Used by the islands, the dock and the big panels. Nothing here takes clicks.
 import QtQuick
 
@@ -10,9 +10,33 @@ Item {
     property bool lit: false               // what it opens is open: an accent edge
     property bool flat: false              // part of a full-width bar (draws nothing of its own)
     property bool solid: false             // a big panel (Quick settings, the launcher): a little less see-through
+    property bool body: false              // an app window's body (Liquid Glass: mostly solid, labwc can't see behind it)
+    // On Firebox: its window asks Firebox to blur the windows behind this glass (FireboxBlur.qml), so the glass shows
+    // them instead of the wallpaper. Only for windows that ask: anywhere else the glass keeps its own wallpaper.
+    property bool firebox: false
+    // Where this frame's window is on its screen, and the screen's size (a bar or dock that isn't the whole screen):
+    // the frost lines its copy of the wallpaper up with the real one. Unset: the window is the screen.
+    property point windowAt: Qt.point(0, 0)
+    property size screenSize: Qt.size(0, 0)
     readonly property string kind: flat ? "none" : Theme.frame
     readonly property color edge: lit ? Theme.accent : Theme.line
     readonly property color fill: solid ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(Theme.glassAlpha, 0.9)) : Theme.glass
+
+    // A soft shadow under every glass surface (board: "The glass itself"). It only draws; it takes no clicks.
+    Repeater {
+        model: f.kind === "frost" && !f.flat ? 4 : 0
+        delegate: Rectangle {   // (soft: wider and fainter each step, so no hard edge shows)
+            required property int index
+            z: -2
+            anchors.fill: parent
+            anchors.topMargin: 2 + index * 2
+            anchors.bottomMargin: -(3 + index * 3)
+            anchors.leftMargin: -(1 + index * 2)
+            anchors.rightMargin: -(1 + index * 2)
+            radius: f.rad + index * 2
+            color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.09 : 0.05) - index * 0.015)
+        }
+    }
 
     // plain, neon and the frost's milky fill
     Rectangle {
@@ -36,22 +60,57 @@ Item {
         }
     }
 
-    // frost (Glass): the wallpaper behind, blurred where the GPU allows, then a milky fill and a light top edge
+    // frost (the Glass look): Liquid Glass, GlassPane.qml (the wallpaper behind it sharp and lensed at the rim, a
+    // very light veil, a specular rim). Solid draws a plain fill instead.
     Loader {
+        id: frost
         anchors.fill: parent
-        active: f.kind === "frost"
-        source: "Frost.qml"
-        onLoaded: item.rad = Qt.binding(() => f.rad)
+        active: f.kind === "frost" && !Theme.glassOff      // Solid: nothing is drawn behind
+        // Liquid Glass (the owner, Dec 12): the one glass material, GlassPane.qml
+        source: "GlassPane.qml"
+        onLoaded: { item.rad = Qt.binding(() => f.rad); item.windowAt = Qt.binding(() => f.windowAt); item.screenSize = Qt.binding(() => f.screenSize);
+                    item.solid = Qt.binding(() => f.solid); item.body = Qt.binding(() => f.body);
+                    item.firebox = Qt.binding(() => f.firebox); }
     }
-    Rectangle {
+    Rectangle {                            // Solid (board 8): a plain fill where the glass would be
         anchors.fill: parent
-        visible: f.kind === "frost"
+        visible: f.kind === "frost" && Theme.glassOff
         radius: f.rad
-        color: Theme.dark ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? 0.78 : Theme.glassAlpha)
-                          : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha)
-        border.width: 1
-        border.color: f.lit ? Theme.accent : Qt.rgba(1, 1, 1, Theme.dark ? 0.18 : 0.7)
-        Rectangle { x: f.rad; width: parent.width - 2 * f.rad; height: 1; y: 1; color: Qt.rgba(1, 1, 1, 0.45) }
+        color: Theme.panel
+    }
+    Canvas {                               // light on the rim
+        id: rim
+        anchors.fill: parent
+        visible: f.kind === "frost" && (Theme.glassOff || f.lit)   // Liquid Glass draws its own rim; this one for Solid and "lit"
+        readonly property string key: width + "x" + height + "/" + f.rad + "/" + f.lit + "/" + Theme.accent + "/" + Theme.dark + "/" + Theme.glassOff + "/" + Theme.line
+        onKeyChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onPaint: {
+            const c = getContext("2d"), w = width, h = height;
+            c.reset();
+            if (w <= 4 || h <= 4) return;
+            const r = Math.max(0, Math.min(f.rad, w / 2, h / 2) - 0.75), o = 0.75;
+            const path = () => {
+                c.beginPath();
+                c.moveTo(o + r, o); c.lineTo(w - o - r, o); c.arcTo(w - o, o, w - o, o + r, r);
+                c.lineTo(w - o, h - o - r); c.arcTo(w - o, h - o, w - o - r, h - o, r);
+                c.lineTo(o + r, h - o); c.arcTo(o, h - o, o, h - o - r, r);
+                c.lineTo(o, o + r); c.arcTo(o, o, o + r, o, r); c.closePath();
+            };
+            path();
+            c.lineWidth = 1.5;
+            if (f.lit) c.strokeStyle = Theme.css(Theme.accent, 1);
+            else {
+                const g = c.createLinearGradient(0, 0, 0, h);
+                if (Theme.glassOff) { c.strokeStyle = Theme.css(Theme.line, 1); c.stroke(); return; }
+                g.addColorStop(0, "rgba(255,255,255," + (Theme.dark ? 0.78 : 1) + ")");
+                g.addColorStop(Math.min(0.45, 14 / h), "rgba(255,255,255," + (Theme.dark ? 0.26 : 0.75) + ")");
+                g.addColorStop(Math.max(0.55, 1 - 10 / h), "rgba(255,255,255," + (Theme.dark ? 0.14 : 0.6) + ")");
+                g.addColorStop(1, "rgba(255,255,255," + (Theme.dark ? 0.34 : 0.85) + ")");
+                c.strokeStyle = g;
+            }
+            c.stroke();
+        }
     }
 
     // wood (Cabin)

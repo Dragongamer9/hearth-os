@@ -42,7 +42,7 @@ class Build(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_the_eight_looks(self):
-        self.assertEqual(set(LOOKS), {'hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console'})
+        self.assertEqual(set(LOOKS), {'hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console', 'mantel'})
 
     def test_every_palette_has_a_global_theme(self):
         for look in LOOKS:

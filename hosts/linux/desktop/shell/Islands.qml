@@ -42,10 +42,24 @@ PanelWindow {
     property string menuQuery: ""          // what you typed in the Tiles menu (Launcher.menuQuery, given by shell.qml)
     // The Tiles app menu has its search field here, next to the flame (as in the mockup), on a bar across the top or
     // bottom with room for it. The menu itself then has none at the top (Launcher.barSearch).
-    readonly property bool menuSearchShown: Theme.appMenu === "tiles" && !vertical && !shelf && !compact
+    readonly property bool menuSearchShown: Theme.appMenu === "tiles" || Theme.lookBar.search === true ? !vertical && !shelf && (!compact || Theme.lookBar.search === true) && searchRoom : false
+    // The search field gives way when the bar would be longer than the screen (many pinned apps, a small or scaled
+    // screen): nothing is ever cut off (red flag 16). Worked out after the bar's length settles, from the length
+    // without the field, so showing or hiding it can't flip the answer.
+    property bool searchRoom: true
+    readonly property int searchLen: (compact ? 200 : 300) + 10
+    function fitSearch() {
+        if (vertical) return;
+        const without = fitLength - (menuSearchShown ? searchLen : 0);
+        const room = without + searchLen <= screenAlong;
+        if (room !== searchRoom) searchRoom = room;
+    }
+    onFitLengthChanged: Qt.callLater(fitSearch)
+    onScreenAlongChanged: Qt.callLater(fitSearch)
     property var menu: null                // PopMenu
     property bool primary: false
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
+    property bool menuOpen: false         // the app menu is open (board 12: the Hearth button is ringed in ember then)
     property bool calendarOpen: false      // the dashboard is open: the pill is ringed
     property string edge: "top"            // top | bottom | left | right (Theme.barEdge, given by shell.qml)
     property bool holdsApps: false         // the floating app menu is off: your apps are in this bar
@@ -63,19 +77,37 @@ PanelWindow {
     readonly property string style: mb.islands === "islands" ? "floating" : mb.islands === "strip" ? "bar"
         : vertical && Theme.mainStyle === "shelf" ? "bar" : Theme.mainStyle   // floating | bar | shelf
     readonly property bool floating: style === "floating"
+    // Liquid Glass on Firebox: the bar's pieces of glass (its islands, and the strip in a full-width bar), each asking
+    // Firebox to blur the windows behind it in its own rounded shape (FireboxBlur.qml, loaded only on Firebox)
+    property var glassIslands: []
+    property int glassRev: 0
+    function glassAdd(i) { if (glassIslands.indexOf(i) < 0) glassIslands = glassIslands.concat([i]); }
+    function glassRemove(i) { const k = glassIslands.indexOf(i); if (k >= 0) { const l = glassIslands.slice(); l.splice(k, 1); glassIslands = l; } }
+    readonly property var glassShapes: {
+        glassRev;
+        if (Theme.frame !== "frost" || Theme.glassOff) return [];
+        if (style === "bar" && mb.fill === "" && !mb.blur && glassStrip) return [{ item: glassStrip, radius: glassStrip.radius }];
+        return glassIslands.filter(i => i.visible && i.framed && !i.ownFill && i.width > 0)
+            .map(i => ({ item: i, radius: i.pill && !floating ? Theme.r(i.height / 2) : i.rad }));
+    }
+    property Item glassStrip: null
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => Theme.look === "glass" && isl.visible); } }
     readonly property bool shelf: style === "shelf"
     readonly property bool compact: screen && screen.width <= 1440 && !shelf
     readonly property real k: shelf ? 1.4 : 1
     readonly property int islandH: mb.thick > 0 ? mb.thick : shelf ? 72 : vertical ? (compact ? 52 : 56) : Theme.thin ? 32 : style === "bar" ? 44 : compact ? 48 : 52
-    readonly property int gapOut: floating ? 10 : shelf ? 18 : 0      // from the screen's edge
-    readonly property int gapIn: floating ? 6 : shelf ? 10 : 0        // toward the windows
+    // A look's one bar may float above its edge (Theme.lookBar.lift, Mantel refreshed): only a bar that isn't full
+    // length, along the top or bottom, and not one you placed yourself.
+    readonly property int lift: style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
+    readonly property int gapOut: floating ? 10 : shelf ? 18 : lift   // from the screen's edge
+    readonly property int gapIn: floating ? 6 : shelf ? 10 : lift > 0 ? 6 : 0   // toward the windows
     readonly property int gapTop: gapOut                                // (the old name, kept for the look's parts)
     readonly property int band: islandH + gapOut + gapIn
     readonly property bool gaming: Theme.look === "gaming"
     // The clock in the middle of a horizontal bar; in a bar with your apps, or down a side, a compact clock at the end.
     readonly property bool pillCentred: !vertical && !holdsApps && !shelf && !centred && Settings.clockAt === ""
     // a layout's clock at the end, after the status island (like other desktops); "end-one": one line
-    readonly property bool clockLast: Settings.clockAt === "end" || Settings.clockAt === "end-one"
+    readonly property bool clockLast: Settings.clockAt === "end" || Settings.clockAt === "end-one" || (Settings.clockAt === "" && Theme.lookBar.clock === "end")
     // a layout's Show desktop strip at the very end, after Game Mode (Plasma-, Windows-style)
     readonly property bool showLast: { const e = BarLayout.layout.end || []; return e.length > 0 && e[e.length - 1] === "showdesktop"; }
     // Desktop layouts (hearth-layout): blocks in the middle of a bar across the top or bottom (centred, the
@@ -100,6 +132,11 @@ PanelWindow {
     implicitHeight: vertical ? (fullLength ? 0 : alongLen) : band
     implicitWidth: vertical ? band : (fullLength ? 0 : alongLen)
     exclusiveZone: reserved
+    // Where this bar is on its screen, for the Glass frost to line its wallpaper up with the real one (Frame.qml)
+    readonly property point frostAt: !screen ? Qt.point(0, 0) : Qt.point(
+        anchors.left ? margins.left : anchors.right ? screen.width - width : Math.round((screen.width - width) / 2),
+        anchors.top ? margins.top : anchors.bottom ? screen.height - height : Math.round((screen.height - height) / 2))
+    readonly property size frostScreen: screen ? Qt.size(screen.width, screen.height) : Qt.size(0, 0)
     color: "transparent"
     WlrLayershell.namespace: "hearth-islands"
     WlrLayershell.layer: mb.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Top
@@ -258,9 +295,11 @@ PanelWindow {
                 id: strip
                 anchors.fill: parent
                 visible: isl.style === "bar"
+                Component.onCompleted: isl.glassStrip = strip
                 // its fill, see-through and corners (the bar's own settings), else the look's
                 color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100)
-                    : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100) : Theme.glass
+                    : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
+                    : Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass   // (Liquid Glass draws the bar itself)
                 radius: isl.mb.corners >= 99 ? Math.min(width, height) / 2 : isl.mb.corners >= 0 ? isl.mb.corners : (isl.free || !isl.fullLength ? Theme.r(10) : 0)
                 Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && isl.style === "bar"; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => strip.radius) }
                 Rectangle {   // the line on the side toward the windows
@@ -271,7 +310,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml" }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.firebox = true; item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {
@@ -291,7 +330,7 @@ PanelWindow {
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre") }
 
                 // ---- Game Mode first (a layout's choice)
-                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // ---- start island: the flame, the desktops, the window in front
                 Island {
@@ -311,6 +350,17 @@ PanelWindow {
                         // 1.14: the bar's own items in your order (Arrange the bar: BarArrange.qml, BarLayout.qml)
                         Repeater { model: isl.zoneItems("start"); delegate: BarSlot {} }
                     }
+                }
+                // Glass (board 1): a hairline between the Hearth button and the apps, on the one pill.
+                Rectangle {
+                    visible: Theme.lookBar.mark === "dot" && !isl.vertical && leftIsland.visible
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    width: 1; height: 28
+                    color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
                 }
 
                 // ---- your apps (floating app menu off): the dock attached to the bar
@@ -355,8 +405,20 @@ PanelWindow {
                 // ---- the compact clock (with your apps in the bar, or down a side): click for the dashboard
                 Loader { active: !isl.pillCentred && !isl.shelf && !isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                // ---- Game Mode before the status island (a layout's choice)
-                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                // ---- Game Mode before the status island (a layout's choice). Glass board 1's pill has no Game Mode button.
+                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+
+                // Glass (board 1): a hairline between the apps and the tray.
+                Rectangle {
+                    visible: Theme.lookBar.mark === "dot" && !isl.vertical && statusIsland.visible
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 4
+                    width: 1; height: 28
+                    color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
+                }
 
                 // ---- the status island
                 Island {
@@ -384,7 +446,7 @@ PanelWindow {
                 // ---- a layout's clock at the end
                 Loader { active: !isl.pillCentred && !isl.shelf && isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
                 // ---- a layout's Show desktop strip, last
                 Loader { active: isl.showLast; visible: active; sourceComponent: cBlock; Layout.alignment: Qt.AlignCenter; onLoaded: item.kind = "showdesktop" }
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre") }
@@ -496,6 +558,8 @@ PanelWindow {
         const out = [];
         // Rooms (docs/ROOMS.md): the room you're in is always in the bar. A layout that places it ("activity") keeps it
         // where it put it; any other layout gets it right after the Hearth button (or first, with no Hearth button).
+        // (Glass's board 1 was drawn before Rooms and has no room chip; Rooms' "in every layout" wins until the owner
+        // says otherwise, so the chip stays in Glass too.)
         const room = !isl.roomPlaced();
         let roomDone = false;
         for (const id of l) {
@@ -620,14 +684,14 @@ PanelWindow {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: (Settings.clockAt === "end-one" && !isl.vertical ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
+                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
                     color: Theme.text; font.family: Theme.font; font.weight: Font.DemiBold
                     font.pixelSize: isl.vertical ? 14 : (isl.islandH > 40 ? 14 : 13)
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40
-                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : Qt.formatDate(clock.date, "ddd d MMM")
+                    visible: Theme.lookBar.mark === "dot" ? !isl.vertical : (Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40)
+                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : (Theme.lookBar.mark === "dot" ? Qt.formatDate(clock.date, "ddd, MMM d") : Qt.formatDate(clock.date, "ddd d MMM"))
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 11
                 }
             }
@@ -645,7 +709,47 @@ PanelWindow {
             tip: "Apps (Super)"
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
-            Image { anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Image { visible: !orb.visible; anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Item {   // Glass (boards 1 and 2): the Hearth button is a round glowing orb, a warm ember inside
+                id: orb
+                visible: Theme.lookBar.mark === "dot" && !isl.vertical
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height) - 4; height: width
+                Repeater {   // the glow
+                    model: 3
+                    delegate: Rectangle {
+                        required property int index
+                        anchors.centerIn: parent
+                        width: orb.width + (index + 1) * 4; height: width; radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Qt.rgba(1, 0.55, 0.5, (isl.menuOpen ? 0.34 : 0.22) - index * 0.06)
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent; radius: width / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#ffb3a4" }
+                        GradientStop { position: 1; color: "#f2557a" }
+                    }
+                    border.width: isl.menuOpen ? 2 : 1
+                    border.color: isl.menuOpen ? Theme.accent : Qt.rgba(1, 1, 1, 0.7)
+                }
+                Rectangle {   // the ember: an upright egg, lit from the top
+                    anchors.centerIn: parent; anchors.verticalCenterOffset: orb.height * 0.03
+                    width: orb.width * 0.4; height: orb.height * 0.5; radius: width / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#ffd98a" }
+                        GradientStop { position: 1; color: "#ff7a2f" }
+                    }
+                }
+            }
+            Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too. Glass (board 1) is the logo itself.
+                visible: Theme.lookBar.tiles === true && Theme.lookBar.mark !== "dot" && !isl.vertical
+                anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; z: -1
+                radius: Theme.r(13); color: Theme.panel2
+                border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line   // board 12
+            }
         }
     }
     Component {
@@ -656,16 +760,18 @@ PanelWindow {
             readonly property bool wanted: isl.menuSearchShown || (Settings.layout !== "" && !isl.vertical && !isl.shelf && !isl.compact)
             // at the end of the bar only its magnifier
             readonly property bool iconOnly: (BarLayout.layout.end || []).indexOf("search") >= 0
-            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : 300; implicitHeight: Math.max(26, isl.islandH - 14)
-            radius: Theme.r(8)
-            color: msa.containsMouse ? Theme.panel3 : iconOnly ? "transparent" : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
+            // Mantel refreshed (board 10): a rounded tile like the apps beside it, "Search"; shorter on a small screen
+            readonly property bool tile: Theme.lookBar.tiles === true
+            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : isl.compact ? 200 : 300; implicitHeight: Math.max(26, isl.islandH - 14)
+            radius: Theme.r(tile ? 13 : 8)
+            color: msa.containsMouse ? Theme.panel3 : iconOnly ? "transparent" : tile ? Theme.panel2 : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
             border.width: iconOnly ? 0 : isl.menuQuery !== "" ? 2 : 1
             border.color: isl.menuQuery !== "" ? Theme.accent : Theme.line
             Icon { x: parent.iconOnly ? (parent.width - width) / 2 : 12; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: parent.iconOnly ? 18 : 15; color: parent.iconOnly ? Theme.text : Theme.muted }
             Text {
                 visible: !parent.iconOnly
                 anchors { left: parent.left; right: parent.right; leftMargin: 36; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                text: isl.menuQuery !== "" ? isl.menuQuery : "Type to search"
+                text: isl.menuQuery !== "" ? isl.menuQuery : parent.tile ? "Search" : "Type to search"
                 color: isl.menuQuery !== "" ? Theme.text : Theme.muted
                 elide: Text.ElideLeft
                 font.family: Theme.font; font.pixelSize: 14
@@ -992,11 +1098,17 @@ PanelWindow {
         readonly property bool framed: isl.floating || pill
         // the bar's own fill, see-through or blur (drag and drop board 2) instead of the look's frame
         readonly property bool ownFill: isl.mb.fill !== "" || isl.mb.see > 0 || isl.mb.blur
+        // (on Firebox each one asks for the blur behind it: the window's list of glass, glassShapes)
+        Component.onCompleted: isl.glassAdd(this)
+        Component.onDestruction: isl.glassRemove(this)
+        onVisibleChanged: isl.glassRev++
+        property bool hadWidth: false
+        onWidthChanged: if ((width > 0) !== hadWidth) { hadWidth = width > 0; isl.glassRev++; }
         Layout.fillHeight: !isl.vertical || grows
         Layout.fillWidth: isl.vertical || grows
         Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : along
         Layout.preferredHeight: isl.vertical ? along : (isl.islandH || 52)
-        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad }
+        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad; windowAt: isl.frostAt; screenSize: isl.frostScreen; firebox: true }
         Rectangle {
             id: ownIsland
             anchors.fill: parent

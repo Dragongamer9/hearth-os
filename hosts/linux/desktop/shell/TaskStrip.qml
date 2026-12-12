@@ -53,6 +53,9 @@ Item {
             if (SettingsNav.activityShows) { try { if (!SettingsNav.activityShows(t)) continue; } catch (e) {} }
             const own = ownWindow(t);
             const entry = own ? null : AppIcons.entryFor(t.appId);
+            // One of Hearth's own windows (Files…) whose app is pinned goes with its pin (the dot under it, board 1).
+            const ownPin = own ? AppIcons.ownName(t.title) : "";
+            if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }
             const key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
             if (!byKey[key]) {
                 byKey[key] = { key: key, id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [] };
@@ -238,8 +241,9 @@ Item {
                 }
             }
         }
-        Rectangle {   // Show desktop
+        Rectangle {   // Show desktop. Glass board 1's pill has no strip at the end.
             id: showDesk
+            visible: Theme.lookBar.mark !== "dot"
             implicitWidth: strip.vertical ? strip.side * 0.62 : 8
             implicitHeight: strip.vertical ? 8 : strip.side * 0.62
             Layout.alignment: Qt.AlignCenter
@@ -293,8 +297,21 @@ Item {
         implicitHeight: strip.side
         Rectangle {
             anchors.fill: parent
-            radius: Theme.r(10)
-            color: area.containsMouse ? Theme.panel3 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
+            // Mantel refreshed (board 10; the look's "bar": {tiles: true}): each app is its own rounded tile.
+            // Glass (board 1, mark "dot"): the icon itself is the rounded square, not a clear-glass plate.
+            readonly property bool tiles: Theme.lookBar.tiles === true
+            readonly property bool glassIcon: Theme.lookBar.mark === "dot"
+            radius: glassIcon ? Theme.r(14) : Theme.r(tiles ? 13 : 10)
+            color: glassIcon ? "transparent" : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
+            border.width: tiles && !glassIcon ? 1 : 0
+            border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
+            Rectangle {   // a lit top edge on the icon
+                visible: parent.glassIcon
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent.height - strip.iconSize) / 2 + 2
+                width: strip.iconSize * 0.62; height: 2; radius: 1
+                color: Qt.rgba(1, 1, 1, Theme.dark ? 0.72 : 0.95)
+            }
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
         Rectangle {
@@ -307,13 +324,16 @@ Item {
         }
         Rectangle {   // running mark, on the bar's outer side (a dock's dot): long and lit for the window in front
             visible: btn.active || btn.running
-            readonly property int len: btn.active ? 16 : btn.count > 1 ? 9 : 5
-            width: strip.vertical ? 3 : len
-            height: strip.vertical ? len : 3
-            radius: 1.5
-            x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - 3) : (parent.width - width) / 2
-            y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - 3)
-            color: btn.active ? Theme.accent : Theme.muted
+            readonly property bool tiles: Theme.lookBar.tiles === true   // board 10: an ember line under the open ones
+            // Glass (board 1, the look's "bar": {mark: "dot"}): a round dot under each open app instead
+            readonly property bool dot: Theme.lookBar.mark === "dot"
+            readonly property int len: dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
+            width: strip.vertical ? (dot ? 5 : 3) : len
+            height: strip.vertical ? len : (dot ? 5 : 3)
+            radius: dot ? 2.5 : 1.5
+            x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - width) : (parent.width - width) / 2
+            y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - height)
+            color: dot ? Theme.text : btn.active || tiles ? Theme.accent : Theme.muted
         }
         MouseArea {
             id: area

@@ -1,0 +1,131 @@
+{
+ "branch": "feature/mantel-glass",
+ "settings": {
+  "look": "glass"
+ },
+ "desk": {
+  "pins": [
+   "hearth-files",
+   "hearth-browser",
+   "hearth-controller-lab",
+   "hearth-gamestore",
+   "hearth-settings",
+   "hearth-notes",
+   "hearth-player"
+  ],
+  "recent": [
+   "hearth-notes",
+   "hearth-controller-lab",
+   "hearth-files",
+   "hearth-player"
+  ],
+  "recentAgoMin": {
+   "hearth-notes": 20,
+   "hearth-controller-lab": 1440,
+   "hearth-files": 90,
+   "hearth-player": 300
+  }
+ },
+ "apps": [
+  [
+   "hearth-files",
+   "Files"
+  ],
+  [
+   "hearth-browser",
+   "Browser"
+  ],
+  [
+   "hearth-controller-lab",
+   "Games"
+  ],
+  [
+   "hearth-gamestore",
+   "Store"
+  ],
+  [
+   "hearth-settings",
+   "Settings"
+  ],
+  [
+   "hearth-notes",
+   "Notes"
+  ],
+  [
+   "hearth-player",
+   "Music"
+  ],
+  [
+   "hearth-connect",
+   "Chat"
+  ],
+  [
+   "hearth-photos",
+   "Photos"
+  ],
+  [
+   "hearth-helper",
+   "Helper"
+  ],
+  [
+   "hearth-theater",
+   "Remote Play"
+  ],
+  [
+   "hearth-terminal",
+   "Terminal"
+  ]
+ ],
+ "weather": {
+  "place": "Picture stand-in",
+  "temp": "38°",
+  "unit": "°F",
+  "text": "Partly cloudy",
+  "day": true,
+  "line": "38° Partly cloudy"
+ },
+ "noTerminals": true,
+ "folders": [
+  "Desktop",
+  "Documents",
+  "Downloads",
+  "Games",
+  "Music",
+  "Pictures",
+  "Videos"
+ ],
+ "jump": {
+  "pictures": {
+   "Screens": 14
+  },
+  "files": [
+   {
+    "path": "Documents/Notes/Fix list.md",
+    "app": "Notes",
+    "agoMin": 20
+   },
+   {
+    "path": "Documents/Iron Horizon/build-notes.txt",
+    "app": "Text",
+    "agoMin": 180
+   }
+  ],
+  "notifications": [
+   {
+    "app": "Hearth Store",
+    "summary": "Mantel is ready",
+    "body": "Needs signing out.",
+    "icon": "hearth-gamestore",
+    "agoMin": 12
+   },
+   {
+    "app": "Hearth Helper",
+    "summary": "Set Elden Ring to Proton 10",
+    "body": "Undo is in the Helper.",
+    "icon": "hearth-helper",
+    "agoMin": 0
+   }
+  ]
+ },
+ "gl": true
+}
