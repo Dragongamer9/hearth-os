@@ -22,5 +22,10 @@ it's tested.
 
 ## Status
 
-Planning (Dec 12): `firebox.yml` checks which labwc and wlroots Debian gives Hearth OS and which SceneFX matches,
-before any compositor code.
+Planning (Dec 12). What Debian gives (firebox.yml, run 48972724653):
+
+- Hearth OS (trixie) installs labwc 0.8.3 on wlroots 0.18 (trixie-backports has no labwc).
+- SceneFX is only in Debian unstable: 0.5 (libscenefx-0.5), built for wlroots 0.20 (unstable has wlroots 0.19 and 0.20).
+- So Firebox builds its own wlroots 0.20 and SceneFX 0.5 inside its own build (meson subprojects, linked into the
+  one firebox binary), on labwc's release for wlroots 0.20, instead of using trixie's wlroots 0.18. Nothing on the
+  system changes; stock labwc 0.8.3 stays as the fallback.
