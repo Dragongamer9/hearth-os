@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""hand-2, a room's desktop on the handheld (the Mantel overhaul; docs/mockups/checklists/mantel-overhaul.md): Couch's own
+blocks bigger and fewer, with Continue drawn from your games' own pictures, Friends (who's online and in what), Now
+playing with its progress and Remote Play (your PCs that are on, Stream it); and the bar ends with Game Mode in
+every look (the overhaul's boards replace glass board 1's pill without it)."""
+import pathlib
+import unittest
+
+SHELL = pathlib.Path(__file__).resolve().parents[3] / 'hosts/linux/desktop/shell'
+
+
+def read(n):
+    return (SHELL / n).read_text()
+
+
+class CouchBlocks(unittest.TestCase):
+    def test_faces_are_routed(self):
+        b = read('BlockFace.qml')
+        self.assertIn('face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace', b)
+        self.assertIn('BlockFacePlay { face: face }', b)
+
+    def test_continue_uses_the_games_pictures_and_plays_them(self):
+        p = read('BlockFacePlay.qml')
+        self.assertIn('command: ["python3", pf.dir + "/hearth-games", "recent"]', p)
+        self.assertIn('source: gc.modelData.cover || gc.modelData.hero || gc.modelData.icon || ""', p)
+        self.assertIn('Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gc.modelData.id])', p)
+
+    def test_friends_and_remote_read_real_data_or_say_why(self):
+        p = read('BlockFacePlay.qml')
+        self.assertIn('pf.dir + "/hearth-lockscreen", "friends"', p)
+        self.assertIn('(modelData.game ? "in " + modelData.game : "online")', p)
+        self.assertIn('pf.dir + "/hearth-link-settings", "status"', p)
+        self.assertIn('"Hearth Link isn\'t running, so your PCs can\'t be checked. Settings › Hearth › Your devices"', p)
+        self.assertIn('"call", "settings", "page", "remote"', p, 'Stream it opens Remote play, a real page')
+        self.assertIn('running: pf.live || pf.preview', p, 'reads only while shown (red flag 19)')
+
+    def test_now_playing_shows_its_progress_only_while_playing(self):
+        b = read('BlockFace.qml')
+        self.assertIn('visible: !!md.player && md.player.lengthSupported && md.player.length > 0', b)
+        self.assertIn('running: face.live && !!md.player && md.player.isPlaying', b)
+
+    def test_couch_ready_layout_has_the_boards_blocks(self):
+        self.assertIn('couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]', read('blocks.js'))
+
+
+class TheBar(unittest.TestCase):
+    def test_game_mode_in_every_look(self):
+        i = read('Islands.qml')
+        self.assertEqual(i.count('visible: active && !Settings.gameModeOff;'), 3)
+        self.assertNotIn('!Settings.gameModeOff && Theme.lookBar.mark !== "dot"', i)
+
+
+if __name__ == '__main__':
+    unittest.main()

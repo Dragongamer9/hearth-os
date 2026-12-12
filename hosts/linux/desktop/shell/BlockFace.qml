@@ -48,7 +48,7 @@ Item {
         anchors { fill: parent; margins: face.t(18) }
         sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
-            : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "jump" || face.kind === "continue" ? jumpFace
+            : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "continue" || face.kind === "friends" || face.kind === "remote" ? playFace : face.kind === "jump" ? jumpFace
             : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "kept" ? keptFace
             : face.meta && face.meta.app === "hearth-files" ? filesOwnFace : face.meta && face.meta.widget ? widgetFace : keptFace
     }
@@ -158,6 +158,8 @@ Item {
         RowLayout {
             id: md
             readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values.find(p => p.canControl) || null
+            property real pos: player && player.positionSupported ? player.position : 0
+            Timer { interval: 1000; repeat: true; running: face.live && !!md.player && md.player.isPlaying; onTriggered: md.pos = md.player.position }   // (only while it plays)
             spacing: face.t(14)
             Rectangle {
                 Layout.preferredWidth: Math.min(parent.height, face.t(64)); Layout.preferredHeight: Layout.preferredWidth
@@ -170,6 +172,13 @@ Item {
                 spacing: 0
                 Line { Layout.fillWidth: true; text: md.player ? (md.player.trackTitle || md.player.identity) : "Nothing playing"; font.pixelSize: face.t(17); font.weight: Font.Bold }
                 Muted { Layout.fillWidth: true; text: md.player ? [md.player.trackArtist, md.player.identity].filter(x => !!x).join(" · ") : "Play something and it shows here"; font.pixelSize: face.t(13); color: Theme.text; opacity: 0.8 }
+                // how far along (hand-2: "Now playing with its progress"), where the player says
+                Rectangle {
+                    visible: !!md.player && md.player.lengthSupported && md.player.length > 0
+                    Layout.preferredWidth: Math.min(parent.width, face.t(150)); Layout.topMargin: face.t(6)
+                    implicitHeight: face.t(6); radius: height / 2; color: Qt.rgba(1, 1, 1, 0.25)
+                    Rectangle { height: parent.height; radius: height / 2; color: "white"; width: md.player && md.player.length > 0 ? parent.width * Math.min(1, md.pos / md.player.length) : 0 }
+                }
                 // a playlist dragged out of an app onto the desktop (desk-10): its name, and ▶ plays it
                 Line {
                     visible: !!face.cfg.playlist
@@ -468,6 +477,11 @@ Item {
                 }
             }
         }
+    }
+    // ---- the couch's blocks (hand-2: BlockFacePlay.qml): Continue with your games' pictures, Friends, Remote Play
+    Component {
+        id: playFace
+        BlockFacePlay { face: face }
     }
     // ---- Hearth Files' own blocks (desk-10: BlockFaceFiles.qml); countsOnly on the lock screen
     property bool countsOnly: false

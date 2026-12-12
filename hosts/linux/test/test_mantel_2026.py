@@ -228,10 +228,12 @@ class GameModeEverywhere(unittest.TestCase):
         self.assertEqual(len(re.findall(r'\bGameModeButton \{', isl)), 1)
         self.assertIn('component GameModeButton:', isl)
         band = isl[isl.index('id: bandItem'):isl.index('component Island:')]
-        # The button is in the bar for every look except Glass, whose approved board (board 1) has no Game Mode
-        # button on the pill. It stays in the app menu and in Quick settings. Game Mode off still hides it.
+        # The button is in the bar for every look, Glass too: the Mantel overhaul's boards (desk-02, desk-09, hand-2;
+        # approved Dec 12) put Game Mode at the bar's end, replacing glass board 1's pill without it. Game Mode off
+        # still hides it.
         self.assertEqual(band.count('sourceComponent: cGameMode'), 3)
-        self.assertEqual(band.count('gameModeOff && Theme.lookBar.mark !== "dot"'), 3)
+        self.assertEqual(band.count('visible: active && !Settings.gameModeOff;'), 3)
+        self.assertNotIn('gameModeOff && Theme.lookBar.mark !== "dot"', band)
         self.assertIn('visible: !Settings.gameModeOff', comp)
         # Every style a look can have is drawn by Islands.qml (floating, bar, shelf), with the button.
         for look in LOOKS:
