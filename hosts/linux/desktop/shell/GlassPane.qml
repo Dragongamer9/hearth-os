@@ -81,7 +81,7 @@ Item {
                 anchors.fill: parent
                 visible: status === Image.Ready
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+                asynchronous: false   // (the wallpaper is in the image cache already: no wait, no empty first backdrop)
                 cache: true
                 sourceSize.width: 1920
                 source: gp.useShader ? gp.picture : ""
