@@ -85,6 +85,17 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.bar.demoPanel = intent.getStringExtra("panel")
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnMusic = intent.getStringExtra("card") == "music"
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
+        // CI's pictures of the quick switch (never saved): which ways (a,b,c), Shizuku as running, the one full screen,
+        // Expand, Swap held
+        if (BuildConfig.DEBUG) {
+            val q = dev.hearthos.truck.data.QuickSwitch
+            intent.getStringExtra("quick")?.let { q.demo = dev.hearthos.truck.data.QuickOpts.parse(it) }
+            if (intent.hasExtra("quickshizuku")) q.demoShizuku = intent.getBooleanExtra("quickshizuku", false)
+            intent.getStringExtra("quickfront")?.let { q.front.value = dev.hearthos.truck.data.QApp.of(it) }
+            q.expanded.value = intent.getBooleanExtra("quickexpand", false)
+            if (intent.getBooleanExtra("quicklook", false)) q.lookAt.value = true
+            intent.getStringExtra("quickwedges")?.let { q.wedges.value = true; q.demoHover = dev.hearthos.truck.data.QApp.of(it) }
+        }
         // CI's pictures of the Fueling up button while fueling, and of the sheet after (never saved)
         if (BuildConfig.DEBUG) intent.getStringExtra("fueling")?.let { demoFueling(app, it) }
         // CI's pictures of Theater: example sites and titles in memory only (never saved), the truck parked or moving
@@ -106,6 +117,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         inFront = true
+        // back in Hearth Truck: none of Stereo, Maps or Music is full screen in front now
+        if (!(BuildConfig.DEBUG && intent.hasExtra("quickfront"))) dev.hearthos.truck.data.QuickSwitch.front.value = null
         // in front: our own bar is on the page, so the one over other apps goes
         dev.hearthos.truck.ui.bar.OverlayBar.hide(this)
     }
@@ -200,10 +213,21 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
             })
     }
     val climateWhyNot = remember(page) { dev.hearthos.truck.data.ClimateSender.whyNot(context) }
+    // the quick switch (Stereo, Maps, Music; data/QuickSwitch.kt): the Drive card is where they go in Hearth Truck
+    val qOpts = dev.hearthos.truck.data.QuickSwitch.opts(settings)
+    val qCard by dev.hearthos.truck.data.QuickSwitch.card.collectAsState()
+    val qCur by app.quick.current.collectAsState()
+    val qLast by app.quick.last.collectAsState()
+    val qShizukuNow by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
+    val qShizuku = remember(qShizukuNow) { dev.hearthos.truck.ui.bar.QuickGo.shizuku() }
+    val qHasCard = layout == dev.hearthos.truck.data.Layout.Drive || layout == dev.hearthos.truck.data.Layout.Rugged
+    val qShowing = if (page == Page.Main && qHasCard) qCard else null
+    val qPick: (dev.hearthos.truck.data.QApp) -> Unit = { a -> dev.hearthos.truck.ui.bar.QuickGo.inApp(app, a, qHasCard, page == Page.Main) { page = Page.Main } }
+    val qSwapTo = dev.hearthos.truck.data.flipTarget(qShowing ?: qCur, qLast)
     val ctl = dev.hearthos.truck.ui.bar.BarCtl(
         climate = readings.climate, climateWhyNot = climateWhyNot, vol = vol,
         moving = (readings.speedMph ?: readings.gpsMph ?: 0.0) > 3.0,
-        home = { dev.hearthos.truck.maps.LiveConsole.expanded.value = false; if (!dev.hearthos.truck.data.StereoNav.home(context)) page = Page.Main },
+        home = { dev.hearthos.truck.maps.LiveConsole.expanded.value = false; dev.hearthos.truck.data.QuickSwitch.expanded.value = false; if (!dev.hearthos.truck.data.StereoNav.home(context)) page = Page.Main },
         back = back,
         apps = { page = Page.Apps },
         openClimate = { page = Page.Climate },
@@ -227,6 +251,9 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
         stock = { dev.hearthos.truck.ui.bar.openStockNow(app) },
         outsideF = readings.outsideF,
         here = when (page) { Page.Main -> "home"; Page.Apps, Page.OpenApps -> "apps"; Page.Climate -> "climate"; else -> "" },
+        quick = qOpts, showing = qShowing, pick = qPick, swapTo = qSwapTo, swap = { qPick(qSwapTo) },
+        swapHold = { dev.hearthos.truck.data.QuickSwitch.finger.value = null; dev.hearthos.truck.data.QuickSwitch.wedges.value = true },
+        marks = if (qHasCard) dev.hearthos.truck.ui.bar.QuickGo.marks(qShizuku) else emptySet(),
     )
     CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {

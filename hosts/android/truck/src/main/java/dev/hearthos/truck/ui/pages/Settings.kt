@@ -189,6 +189,8 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                     else { set { copy(overlayBar = v) }; if (v) dev.hearthos.truck.ui.bar.BarService.start(context) else { dev.hearthos.truck.ui.bar.BarService.stop(context); dev.hearthos.truck.ui.bar.OverlayBar.hide(context) } }
                 }
             }
+            // the quick switch between Stereo, Maps and Music (Settings › Look has its three switches and pictures)
+            Row2("Switch between Stereo, Maps and Music", spot = "quick-switch", about = quickWords(s) + " · on our bar and over other apps") { Pill("Change", ember = true) { dev.hearthos.truck.data.QuickSwitch.lookAt.value = true; go(Page.Style) } }
             // other apps and our bar (the owner, Dec 12): full screen with our bar hiding, or (being worked out) apps above it
             Row2("Other apps and our bar", spot = "bar-room", about = appsUnderBarWords(s.appsUnderBar)) {
                 Pill("Full screen", ember = s.appsUnderBar == "full", enabled = s.overlayBar) { set { copy(appsUnderBar = if (appsUnderBar == "full") "" else "full") } }

@@ -109,10 +109,20 @@ fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan0: (Boolean) -> Unit) {
             Column(Modifier.offset(x.dp, 76.dp).size(w.dp, 100.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { body() }
         @Composable fun ic(name: String, on: Boolean) = Icon(name, if (on) l.accent else l.soft, 44.dp)
         @Composable fun small(t: String) = Text(t, color = l.soft, fontSize = 15.sp)
-        item(4, w = 58, click = ctl.back) { ic("back", false) }
-        item(62, w = 58, click = ctl.apps) { ic("apps", false) }
-        item(120, w = 58, click = ctl.recents) { ic("recents", false) }
-        item(178, w = 58, click = ctl.stock) { ic("radio", false) }
+        // the left keys share 4…236; with the quick switch's A on, Stock moves into the raised tab, C's Swap takes its place
+        val left = listOfNotNull("back", "apps", "recents", if (ctl.quick.swap) "swap" else if (!ctl.quick.bar) "stock" else null)
+        val lw = 232 / left.size
+        left.forEachIndexed { i, k ->
+            when (k) {
+                "back" -> item(4 + i * lw, w = lw, click = ctl.back) { ic("back", false) }
+                "apps" -> item(4 + i * lw, w = lw, click = ctl.apps) { ic("apps", false) }
+                "recents" -> item(4 + i * lw, w = lw, click = ctl.recents) { ic("recents", false) }
+                "stock" -> item(4 + i * lw, w = lw, click = ctl.stock) { ic("radio", false) }
+                else -> SwapKey(ctl, lw.dp, 100.dp, l.soft, icon = 30.dp, words = false, modifier = Modifier.offset((4 + i * lw).dp, 76.dp))
+            }
+        }
+        // A: Stereo | Maps | Music on the flat part left of the raised Home
+        if (ctl.quick.bar) Box(Modifier.offset(14.dp, 0.dp)) { RaisedSwitch(ctl, seg = 130.dp, h = 52.dp, text = 18.sp) }
         Column(Modifier.offset(236.dp, 76.dp).size(110.dp, 100.dp).clip(RoundedCornerShape(20.dp)).tempGesture({ setFan(!fan) }, { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(ctl.driver, color = l.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold); small("driver")
         }
@@ -184,8 +194,9 @@ fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel0: (Boolean) -> U
     val setPanel: (Boolean) -> Unit = { if (overlay) ctl.openClimate() else setPanel0(it) }
     val edge = mix(l.bg, l.text, 0.12f)
     Column(Modifier.width(140.dp).fillMaxHeight().background(mix(l.bg, Color.Black, 0.35f)).border(1.dp, edge).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val bh = if (ctl.quick.bar) 74.dp else 88.dp
         @Composable fun b(icon: String, name: String, on: Boolean, long: (() -> Unit)? = null, click: () -> Unit) =
-            Column(Modifier.size(118.dp, 88.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(10.dp)).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Column(Modifier.size(118.dp, bh).clip(RoundedCornerShape(10.dp)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(10.dp)).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(icon, if (on) l.accent else l.soft, 34.dp); Text(name, color = if (on) l.accent else l.soft, fontSize = 14.sp)
             }
         @Composable fun tv(value: String, name: String, up: () -> Unit, down: () -> Unit, plus: Boolean = false, tap: (() -> Unit)? = null) =
@@ -195,8 +206,21 @@ fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel0: (Boolean) -> U
                 Text(name.uppercase(), color = l.soft, fontSize = 14.sp, letterSpacing = 1.4.sp)
                 Text(if (plus) "－" else "▼", color = l.soft, fontSize = if (plus) 24.sp else 30.sp, modifier = Modifier.repeatPress(onPress = down))
             }
+        // the quick switch: C's Swap is the top key, then A's three tall keys (Stock moves into them; the board's side bar)
+        if (ctl.quick.swap) SwapKey(ctl, 118.dp, 96.dp, l.accent, bg = mix(l.bg, l.accent, 0.12f), edge = l.accent, radius = 10.dp, icon = 30.dp, size = 14.sp)
+        if (ctl.quick.bar) dev.hearthos.truck.data.QApp.entries.forEach { a ->
+            val on = ctl.showing == a
+            Column(
+                Modifier.size(118.dp, 112.dp).clip(RoundedCornerShape(12.dp)).background(if (on) l.accent else mix(l.bg, l.text, 0.05f)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(12.dp)).clickable { ctl.pick(a) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                val c = if (on) Color(0xFF0A1530) else l.soft
+                Row(verticalAlignment = Alignment.CenterVertically) { Icon(a.icon, c, 38.dp); if (a in ctl.marks) FullMark(c, 16.dp) }
+                Text(a.label, color = if (on) Color(0xFF0A1530) else l.text, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
         if (nav) { b("home", "Home", false, ctl.stock, ctl.home); b("back", "Back", false, click = ctl.back); b("apps", "Apps", false, click = ctl.apps); b("recents", "Recents", false, click = ctl.recents) }
-        b("radio", "Stock", false, click = ctl.stock)
+        if (!ctl.quick.bar) b("radio", "Stock", false, click = ctl.stock)
         tv(ctl.driver, "Driver", { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }, tap = { setPanel(!panel) })
         b("power", if (ctl.climate?.on == false) "Off" else "On", ctl.lit(ClimateKey.Power)) { ctl.press(ClimateKey.Power) }
         b("snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
@@ -320,7 +344,19 @@ fun KnobsBar(ctl: BarCtl, turning: (String, Int?) -> Unit) {
             Column(Modifier.offset(x.dp, 30.dp).size(78.dp, 84.dp).clip(RoundedCornerShape(16.dp)).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(icon, Color(0xFFF3EFE6), 44.dp); Text(name, color = Color(0xFFF3EFE6), fontSize = 15.sp)
             }
-        n(578, "home", "Home", ctl.stock, ctl.home); n(658, "radio", "Stock", click = ctl.stock); n(738, "back", "Back", click = ctl.back); n(818, "apps", "Apps", click = ctl.apps); n(898, "recents", "Recents", click = ctl.recents)
+        // with the quick switch's A on, Stock moves into the raised tab over the bar; C's Swap key takes its place
+        val keys = listOfNotNull("home", if (ctl.quick.swap) "swap" else if (!ctl.quick.bar) "stock" else null, "back", "apps", "recents")
+        keys.forEachIndexed { i, k ->
+            val x = 578 + i * 80
+            when (k) {
+                "home" -> n(x, "home", "Home", ctl.stock, ctl.home)
+                "stock" -> n(x, "radio", "Stock", click = ctl.stock)
+                "back" -> n(x, "back", "Back", click = ctl.back)
+                "apps" -> n(x, "apps", "Apps", click = ctl.apps)
+                "recents" -> n(x, "recents", "Recents", click = ctl.recents)
+                else -> SwapKey(ctl, 78.dp, 84.dp, Color(0xFFF3EFE6), radius = 16.dp, icon = 30.dp, size = 13.sp, modifier = Modifier.offset(x.dp, 30.dp))
+            }
+        }
         step(580, 284, ctl.volume, "vol", { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute)
         Box(Modifier.offset(980.dp, 22.dp)) { Knob(ctl.passenger, "Passenger", { ctl.press(ClimateKey.PassengerUp) }, { ctl.press(ClimateKey.PassengerDown) }, { turning("Passenger", it) }, l.light) }
     }
@@ -349,6 +385,8 @@ fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet0: (Boolean) -> Unit) {
     val pink = l.accent
     val mono = if (l.fx?.mono == true) FontFamily.Monospace else null
     Box(Modifier.fillMaxWidth().height(245.dp)) {
+        // A: Stereo | Maps | Music beside the climate tab, top left
+        if (ctl.quick.bar) Box(Modifier.offset(6.dp, 4.dp)) { RaisedSwitch(ctl, seg = 96.dp, h = 62.dp, stacked = true, text = 18.sp) }
         Row(
             Modifier.offset(320.dp, 0.dp).size(560.dp, 78.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 10.dp, bottomEnd = 10.dp)).background(l.bg.copy(alpha = 0.9f))
                 .border(2.dp, pink, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 10.dp, bottomEnd = 10.dp))
@@ -368,7 +406,9 @@ fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet0: (Boolean) -> Unit) {
         ) {
             Box(Modifier.size(80.dp).clickable(onClick = ctl.back), contentAlignment = Alignment.Center) { Icon("back", cyan, 44.dp) }
             Box(Modifier.size(96.dp).clip(CircleShape).border(3.dp, pink, CircleShape).combinedClickable(onLongClick = ctl.stock, onClick = ctl.home), contentAlignment = Alignment.Center) { Icon("home", pink, 44.dp) }
-            Box(Modifier.size(80.dp).clickable(onClick = ctl.stock), contentAlignment = Alignment.Center) { Icon("radio", cyan, 44.dp) }
+            // with the quick switch's A on, Stock moves into the switch at the top left; C's Swap takes its place
+            if (ctl.quick.swap) SwapKey(ctl, 80.dp, 100.dp, cyan, icon = 36.dp, words = false)
+            else if (!ctl.quick.bar) Box(Modifier.size(80.dp).clickable(onClick = ctl.stock), contentAlignment = Alignment.Center) { Icon("radio", cyan, 44.dp) }
             Box(Modifier.size(80.dp).clickable(onClick = ctl.apps), contentAlignment = Alignment.Center) { Icon("apps", cyan, 44.dp) }
             Box(Modifier.size(80.dp).clickable(onClick = ctl.recents), contentAlignment = Alignment.Center) { Icon("recents", cyan, 44.dp) }
             Box(Modifier.size(2.dp, 60.dp).background(cyan))
@@ -467,7 +507,9 @@ fun SlimBar(ctl: BarCtl) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 RugKey(116, 110, click = ctl.home, hold = ctl.stock) { Icon("home", orange, 44.dp); Text("HOME", color = cream, fontSize = 20.sp) }
-                RugKey(116, 110, click = ctl.stock) { Icon("radio", orange, 44.dp); Text("STOCK", color = cream, fontSize = 20.sp) }
+                // with the quick switch's A on, Stock moves into the raised tab; C's Swap takes its place
+                if (ctl.quick.swap) RugKey(116, 110) { Box(Modifier.size(116.dp, 110.dp).swapGesture(ctl, LocalOverlay.current), contentAlignment = Alignment.Center) { SwapFace(ctl, orange, 34.dp, size = 16.sp) } }
+                else if (!ctl.quick.bar) RugKey(116, 110, click = ctl.stock) { Icon("radio", orange, 44.dp); Text("STOCK", color = cream, fontSize = 20.sp) }
                 RugKey(116, 110, click = ctl.back) { Icon("back", orange, 44.dp); Text("BACK", color = cream, fontSize = 20.sp) }
                 RugKey(116, 110, click = ctl.apps) { Icon("apps", orange, 44.dp); Text("APPS", color = cream, fontSize = 20.sp) }
                 RugKey(116, 110, click = ctl.recents) { Icon("recents", orange, 44.dp); Text("RECENTS", color = cream, fontSize = 20.sp) }

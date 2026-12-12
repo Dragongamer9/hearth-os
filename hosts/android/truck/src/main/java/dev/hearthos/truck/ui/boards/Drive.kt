@@ -20,6 +20,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,15 +147,24 @@ fun startPage(music: Boolean, stock: Boolean): Int = TOP_CARDS.indexOf(if (music
 @Composable
 fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
     val l = LocalLook.current
-    val pager = rememberPagerState(initialPage = startPage(startOnMusic, startOnStock)) { TOP_CARDS.size }
+    // the quick switch (QuickSwitch.kt): a pick turns the card; Expand and back keep the page it was on
+    val pager = rememberPagerState(initialPage = cardStart(dev.hearthos.truck.data.QuickSwitch.cardAsk.value?.first, dev.hearthos.truck.data.QuickSwitch.card.value, startPage(startOnMusic, startOnStock))) { TOP_CARDS.size }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(34.dp)
+    val st by app.settings.value.collectAsState()
+    val pages = dev.hearthos.truck.data.QuickSwitch.opts(st).pages
+    // the small pictures in Settings › Look draw this card too: only the real one tells and takes picks
+    if (!dev.hearthos.truck.ui.bar.LocalPreview.current) QuickCardSync(app, pager)
     Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = TOP_CARDS[pager.currentPage] == "music") { p ->
             when (TOP_CARDS[p]) { "maps" -> MapsCard(app, Modifier.fillMaxSize(), stock = false); "stock" -> LiveStockCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
         }
+        // B: the next and last one peek in at the edges (swipe in from an edge; the map's middle still pans)
+        if (pages) CardPeeks(pager)
     }
-    Dots(TOP_CARDS.size, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
+    // B: three named tabs (and Expand) in place of the dots
+    if (pages) NamedTabs(pager, emptySet(), dots)
+    else Dots(TOP_CARDS.size, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
 }
 
 /** CI's pictures of board 1b open the top card on Music (debug builds, --es card music). */
@@ -168,9 +179,17 @@ fun DriveBoard(app: TruckApp, go: (Page) -> Unit) {
     val l = LocalLook.current
     val b = rememberBoard(app, go)
     val r = b.r
-    Box(Modifier.fillMaxSize()) {
+    // the quick switch's B: named tabs need a little more room under the card; Expand makes full pages
+    val qb = dev.hearthos.truck.data.QuickSwitch.opts(b.s).pages
+    val expanded by dev.hearthos.truck.data.QuickSwitch.expanded.collectAsState()
+    if (qb && expanded) Box(Modifier.fillMaxSize()) {
+        GaugeStrip(b, Modifier.at(20, 14, 1160, 80))
+        TopCard(app, Modifier.at(20, 108, 1160, 1550), Modifier.offset(0.dp, 1670.dp).fillMaxWidth().height(60.dp))
+    }
+    else Box(Modifier.fillMaxSize()) {
         TopStrip(r, { go(Page.Quick) })
-        TopCard(app, Modifier.at(20, 100, 1160, 650), Modifier.offset(0.dp, 756.dp).fillMaxWidth().height(30.dp))
+        if (qb) TopCard(app, Modifier.at(20, 100, 1160, 628), Modifier.offset(0.dp, 738.dp).fillMaxWidth().height(52.dp))
+        else TopCard(app, Modifier.at(20, 100, 1160, 650), Modifier.offset(0.dp, 756.dp).fillMaxWidth().height(30.dp))
         // speed, the truck, the engine
         GlassPanel(Modifier.at(20, 796, 1160, 390), radius = 30.dp) {
             Box(Modifier.fillMaxSize()) {

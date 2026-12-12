@@ -89,6 +89,12 @@ data class TruckSettings(
     val theaterDrivingNoteShown: Boolean = false,
     /** Settings › Theater › Ad and pop-up blocker (on). */
     val theaterAdBlock: Boolean = true,
+    /** Settings › Look › Switch between Stereo, Maps and Music (the owner, Dec 12: "A, B, and C i like make a switch for
+     *  them in setting"): A the switch on our bar (on when it comes), B the big pages with peeks and tabs, C the Swap
+     *  key. On together if he likes; only he changes them (QuickSwitch.kt). */
+    val quickBar: Boolean = true,
+    val quickPages: Boolean = false,
+    val quickSwap: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -103,6 +109,7 @@ data class TruckSettings(
         put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
         put("background", background); put("textSize", textSize); put("tiles", tiles)
         put("theaterPauseWhileDriving", theaterPauseWhileDriving); put("theaterDrivingNoteShown", theaterDrivingNoteShown); put("theaterAdBlock", theaterAdBlock)
+        put("quickBar", quickBar); put("quickPages", quickPages); put("quickSwap", quickSwap)
     }
 
     companion object {
@@ -135,6 +142,7 @@ data class TruckSettings(
                 background = j.optString("background", d.background), textSize = j.optString("textSize", d.textSize), tiles = j.optString("tiles", d.tiles),
                 theaterPauseWhileDriving = j.optBoolean("theaterPauseWhileDriving", d.theaterPauseWhileDriving), theaterDrivingNoteShown = j.optBoolean("theaterDrivingNoteShown", d.theaterDrivingNoteShown),
                 theaterAdBlock = j.optBoolean("theaterAdBlock", d.theaterAdBlock),
+                quickBar = j.optBoolean("quickBar", d.quickBar), quickPages = j.optBoolean("quickPages", d.quickPages), quickSwap = j.optBoolean("quickSwap", d.quickSwap),
             )
         }
     }

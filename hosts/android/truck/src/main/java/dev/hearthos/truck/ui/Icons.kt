@@ -63,6 +63,9 @@ val ICONS: Map<String, List<String>> = mapOf(
     "theater" to listOf("M4 4h16A2 2 0 0 1 22 6v10A2 2 0 0 1 20 18h-16A2 2 0 0 1 2 16v-10A2 2 0 0 1 4 4Z", "M8 22h8M12 18v4", "M10 8.5v5l4.5-2.5z"),
     "shield" to listOf("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z", "m8.5 12 2.5 2.5 4.5-5"),
     "star" to listOf("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"),
+    // Swap (the quick switch's C): two arrows, there and back; "out" the small "opens full screen" mark
+    "swap" to listOf("M4 8h15M15 4l4 4-4 4", "M20 16H5M9 12l-4 4 4 4"),
+    "out" to listOf("M14 4h6v6M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"),
     "full" to listOf("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"),
     "unfull" to listOf("M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"),
     "pause" to listOf("M8 5v14M16 5v14"),

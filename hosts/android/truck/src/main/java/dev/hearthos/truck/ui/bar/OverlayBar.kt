@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -116,9 +119,16 @@ object OverlayBar {
                 val layout = Layout.of(st.layout)
                 val bar = BarStyle.of(st.bar, layout)
                 val why = androidx.compose.runtime.remember { ClimateSender.whyNot(app) }
+                // the quick switch over other apps: a pick brings that one up full screen; the one in front is lit
+                val qFront by dev.hearthos.truck.data.QuickSwitch.front.collectAsState()
+                val qLast by app.quick.last.collectAsState()
+                val qCur by app.quick.current.collectAsState()
+                val qOpts = dev.hearthos.truck.data.QuickSwitch.opts(st)
+                val qSwapTo = dev.hearthos.truck.data.flipTarget(qFront ?: qCur, qLast)
+                if (qOpts.bar || qOpts.pages || qOpts.swap) androidx.compose.runtime.LaunchedEffect(Unit) { QuickOverlay.watchFront(app) }
                 val ctl = BarCtl(
                     climate = r.climate, climateWhyNot = why, vol = vol, moving = (r.speedMph ?: r.gpsMph ?: 0.0) > 3.0,
-                    home = { open(app, "Main") },
+                    home = { dev.hearthos.truck.data.QuickSwitch.front.value = null; open(app, "Main") },
                     back = { app.scope.launch(Dispatchers.IO) { say(app, StereoKeys.back()) } },
                     apps = { open(app, "Apps") },
                     openClimate = { open(app, "Climate") },
@@ -126,7 +136,7 @@ object OverlayBar {
                     volStep = { d -> StereoVolume.step(app, d) },
                     mute = { StereoVolume.toggleMute(app) },
                     setVol = { v -> StereoVolume.set(app, v) },
-                    recents = { open(app, "OpenApps") }, // Hearth Truck's own Open apps page, never Android's Recents
+                    recents = { dev.hearthos.truck.data.QuickSwitch.front.value = null; open(app, "OpenApps") }, // Hearth Truck's own Open apps page, never Android's Recents
                     air = { m -> if (why != null) say(app, why) else ClimateDriver.setAir(app, m) { out -> if (!out.ok) say(app, out.words) } },
                     sync = st.syncTemps,
                     toggleSync = { val on = !st.syncTemps; if (app.settings.change { copy(syncTemps = on) } && on) ClimateDriver.sync(app) },
@@ -134,6 +144,8 @@ object OverlayBar {
                     music = { dev.hearthos.truck.ui.boards.openPlayerApp(app) },
                     stock = { openStockNow(app) },
                     outsideF = r.outsideF,
+                    quick = qOpts, showing = qFront, pick = { a -> QuickGo.overApps(app, a) }, swapTo = qSwapTo,
+                    swap = { QuickGo.overApps(app, qSwapTo) }, swapHold = { QuickOverlay.showWedges(app) },
                 )
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
@@ -175,6 +187,8 @@ object OverlayBar {
         runCatching { wm.addView(cv, lp) }
             .onSuccess {
                 view = cv; owner = o; TruckLog.log("bar over other apps: shown")
+                // B's pull tabs on the screen's edges ride with our bar
+                QuickOverlay.showTabs(app)
                 // the stereo's bars switched off: if anything turned the setting back on, it goes off again (and it's logged)
                 if (s.stockBarsOffAtRestart) app.scope.launch(Dispatchers.IO) { dev.hearthos.truck.data.StockBars.reapply(app.filesDir, "when our bar came up")?.let { app.stockBars.value = it } }
             }
@@ -182,6 +196,7 @@ object OverlayBar {
     }
 
     fun hide(ctx: Context) {
+        QuickOverlay.hideAll(ctx)
         val v = view ?: return
         runCatching { (ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
         owner?.stop(); view = null; owner = null
@@ -244,4 +259,110 @@ private fun HideTab(modifier: Modifier, hide: () -> Unit) {
 /** While the bar is shown after a swipe, every touch on it keeps it up a few seconds more. */
 private fun Modifier.keepPeeking(): Modifier = this.pointerInput(Unit) {
     awaitEachGesture { awaitFirstDown(requireUnconsumed = false); if (BarHide.peekUntil.value > 0) BarHide.peek() }
+}
+
+/**
+ * The quick switch's own windows over other apps (docs/mockups/hearth-truck-quick-switch): B's pull tabs on the screen's
+ * left and right edges naming the one before and after the app in front (tap it or pull it in), and C's wedges when Swap
+ * is held on our bar (a tap on one picks it; anywhere else closes them).
+ */
+object QuickOverlay {
+    private val windows = mutableMapOf<String, Pair<ComposeView, OverlayOwner>>()
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun add(app: TruckApp, key: String, lp: WindowManager.LayoutParams, body: @androidx.compose.runtime.Composable () -> Unit) {
+        if (windows.containsKey(key) || !OverlayBar.allowed(app)) return
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val o = OverlayOwner().also { it.start() }
+        val cv = ComposeView(app).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setContent {
+                val st by app.settings.value.collectAsState()
+                val layout = Layout.of(st.layout)
+                val k = resources.displayMetrics.widthPixels / 1200f
+                CompositionLocalProvider(
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), false), LocalOverlay provides true,
+                ) { body() }
+            }
+        }
+        lp.title = "Hearth Truck quick switch"
+        runCatching { wm.addView(cv, lp) }.onSuccess { windows[key] = cv to o }.onFailure { o.stop(); TruckLog.log("quick switch window $key: ${it.message}") }
+    }
+
+    private fun remove(ctx: Context, key: String) {
+        val (v, o) = windows.remove(key) ?: return
+        runCatching { (ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
+        o.stop()
+    }
+
+    private fun params(w: Int, h: Int, gravity: Int) = WindowManager.LayoutParams(
+        w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+    ).apply { this.gravity = gravity }
+
+    /** B's pull tabs: one window on each edge, empty (nothing to touch) unless B is on and one of the three is in front. */
+    fun showTabs(app: TruckApp) {
+        val s = app.settings.value.value
+        // the side bar's rail is on the right: the right tab sits just inside it (moved over, never on top of the rail)
+        val rail = BarStyle.of(s.bar, Layout.of(s.layout)) == BarStyle.Side
+        val railPx = (140 * app.resources.displayMetrics.widthPixels / 1200f).toInt()
+        for (right in listOf(false, true)) {
+            val lp = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, (if (right) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL)
+            if (rail && right) lp.x = railPx
+            add(app, if (right) "tab-right" else "tab-left", lp) {
+                val st by app.settings.value.collectAsState()
+                val front by dev.hearthos.truck.data.QuickSwitch.front.collectAsState()
+                val opts = dev.hearthos.truck.data.QuickSwitch.opts(st)
+                val (before, after) = dev.hearthos.truck.data.neighbors(front)
+                val to = if (right) after else before
+                if (opts.pages && to != null) PullTab(to, right) { QuickGo.overApps(app, to) }
+            }
+        }
+    }
+
+    /** C held over another app: the wedges over the whole screen. */
+    fun showWedges(app: TruckApp) {
+        main.post {
+            add(app, "wedges", params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val c = androidx.compose.ui.geometry.Offset(constraints.maxWidth / 2f, constraints.maxHeight * 0.62f)
+                    Wedges(c, dev.hearthos.truck.data.QuickSwitch.demoHover, emptySet(), { a -> remove(app, "wedges"); QuickGo.overApps(app, a) }) { remove(app, "wedges") }
+                }
+            }
+        }
+    }
+
+    fun hideAll(ctx: Context) { windows.keys.toList().forEach { remove(ctx, it) } }
+
+    /**
+     * Which of the three is in front, checked live while our bar is up (with Shizuku: the front app's package); without
+     * Shizuku it stays the one Hearth Truck last brought up. Another app in front: none.
+     */
+    suspend fun watchFront(app: TruckApp) {
+        while (true) {
+            if (dev.hearthos.truck.data.QuickSwitch.demo == null && QuickGo.shizuku()) {
+                val pkg = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { StereoKeys.openTasks().firstOrNull { it.pkg != app.packageName }?.pkg }.getOrNull() }
+                if (pkg != null) dev.hearthos.truck.data.QuickSwitch.front.value = dev.hearthos.truck.data.frontOf(pkg, app.settings.value.value.mapsApp, dev.hearthos.truck.data.Music.now.value?.pkg)
+            }
+            kotlinx.coroutines.delay(4000)
+        }
+    }
+
+}
+
+/** B over a full-screen app: a pull tab on the screen's edge naming the next one; tap it or pull it in. */
+@androidx.compose.runtime.Composable
+fun PullTab(to: dev.hearthos.truck.data.QApp, right: Boolean, go: () -> Unit) {
+    val l = LocalLook.current
+    val shape = if (right) RoundedCornerShape(topStart = 30.dp, bottomStart = 30.dp) else RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp)
+    androidx.compose.foundation.layout.Column(
+        Modifier.width(64.dp).height(260.dp).clip(shape).background(barBrush(l)).border(1.dp, l.fx?.edge ?: l.line, shape)
+            .pointerInput(to) { detectTapGestures { go() } }
+            .pointerInput(to, right) { detectDragGestures { _, d -> if ((right && d.x < -10) || (!right && d.x > 10)) go() } },
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp, androidx.compose.ui.Alignment.CenterVertically),
+    ) {
+        dev.hearthos.truck.ui.Icon(if (right) "chl" else "chr", l.soft, 30.dp)
+        dev.hearthos.truck.ui.Icon(to.icon, l.accent, 34.dp)
+        androidx.compose.material3.Text(to.label, color = l.text, fontSize = 18.sp, maxLines = 1, modifier = Modifier.vertical().rotate(-90f))
+    }
 }
