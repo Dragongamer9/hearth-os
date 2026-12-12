@@ -918,6 +918,18 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "echo \"== before\"; cmd overlay lookup android android:string/config_mainBuiltInDisplayCutout 2>&1 | head -3\necho \"== fabricate\"; cmd overlay fabricate --target android --name HearthBarCutout android:string/config_mainBuiltInDisplayCutout 0x03 '@bottom M -1,0 L 1,0 L 1,-182 L -1,-182 Z' 2>&1 | head -5\necho \"== list\"; cmd overlay list android 2>&1 | grep -i -E 'hearth|fabricated' | head\nfor id in com.android.shell:HearthBarCutout android:HearthBarCutout; do cmd overlay enable --user 0 $id 2>&1 | head -2 && echo \"enabled? $id\"; done\necho \"== after\"; cmd overlay list android 2>&1 | grep -i hearth; cmd overlay lookup android android:string/config_mainBuiltInDisplayCutout 2>&1 | head -3"
+  },
+  {
+   "id": "cutout-reboot1",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "echo restarting for the bottom cutout; sync; (sleep 3; svc power reboot || reboot) >/dev/null 2>&1 &"
+  },
+  {
+   "id": "cutout-chk1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "cat /proc/uptime; echo \"prop=$(getprop persist.sys.show_navigationbar)\"; cmd overlay list android | grep -i hearth\ndumpsys window | grep -E 'mDisplayCutout=' | head -1 | cut -c1-220\necho \"== app windows\"; dumpsys window windows | grep -E 'Window #|frame=' | grep -B1 'frame=' | grep -E 'Window #|frame=' | head -30 | cut -c1-200\necho \"== focus\"; dumpsys window | grep -E 'mCurrentFocus' | head -2"
   }
  ]
 }
