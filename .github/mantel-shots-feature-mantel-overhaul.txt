@@ -1,18 +1,27 @@
-# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 2: quick settings (desk-06, hand-4).
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 10.
+# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 2: quick settings (desk-06, hand-4), the
+# notification center and Today (desk-07, hand-5).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 11.
 ov-06-quick=quickset open
-ov-06-state=quickset state
+ov-06-focus=quickset focus wifi
 ov-06-rooms=quickset menu rooms
 ov-06-rooms-off=quickset menu none
-ov-06-focus=quickset focus wifi
 ov-06-edit=quickset edit
-ov-06-edit-state=quickset state
 ov-06-done=quickset close
-hh-ov-06-quick=quickset open
-hh-ov-06-edit=quickset edit
-hh-ov-06-close=quickset close
 hd-ov-06-quick=quickset open
 hd-ov-06-state=quickset state
 hd-ov-06-edit=quickset edit
 hd-ov-06-close=quickset close
-ov-02-desk=blocks state
+hh-ov-06-quick=quickset open
+hh-ov-06-close=quickset close
+ov-07-sample=notifysheet sample
+ov-07-notify=calendar open
+ov-07-state=notifysheet state
+ov-07-waited=notifysheet showWaited
+ov-07-quiet=notifysheet quiet
+ov-07-close=calendar close
+hd-ov-07-notify=calendar open
+hd-ov-07-state=notifysheet state
+hd-ov-07-today=notifysheet tab today
+hd-ov-07-close=calendar close
+hh-ov-07-notify=calendar open
+hh-ov-07-close=calendar close

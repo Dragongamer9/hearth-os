@@ -31,9 +31,11 @@ Scope {
         return home === name;
     }
     property string editRoom: ""                     // a room other than the one you're in (Settings › Rooms › Edit this desktop)
-    function startEdit(scrName, pick, room) {
+    property string editSurf: ""                     // another surface than the desktop (Today's ✎ Edit: "today")
+    function startEdit(scrName, pick, room, surf) {
         editPick = pick || "";
         editRoom = room || "";
+        editSurf = surf || "";
         editOn = scrName || MainScreen.name;
     }
     function stopEdit() { editOn = ""; }
@@ -105,7 +107,7 @@ Scope {
     Loader {
         active: root.editOn !== ""
         source: "BlockEditor.qml"
-        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; }
+        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; if (root.editSurf) item.surf = root.editSurf; }
         onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the block editor (BlockEditor.qml) couldn't load"); root.editOn = ""; SettingsNav.toast("The editor couldn't open; nothing was changed"); }
     }
 

@@ -51,7 +51,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
 
-    onShownChanged: if (shown) { closingNow = false; morph.open(); refresh(); r = 1; c = 0; menu = ""; keys.forceActiveFocus(); }   // (also when Pad.qml or the edge swipe set shown)
+    onShownChanged: if (shown) { closingNow = false; morph.open(); refresh(); r = 1; c = 0; menu = ""; keysUsed = false; keys.forceActiveFocus(); }   // (also when Pad.qml or the edge swipe set shown)
 
     // A handheld (hand-4): a tall sheet, ✎ Edit in the header and Game Mode, Settings, Power along the bottom.
     readonly property bool compact: Theme.handheld || (height <= 820 && width <= 1300)
@@ -358,10 +358,14 @@ PanelWindow {
     }
     property int r: 1
     property int c: 0
-    readonly property string current: (navRows[Math.min(r, navRows.length - 1)] || [])[c] || ""
+    property bool keysUsed: false          // the focus ring shows once the keys or the controller move it
+    readonly property bool ringOn: keysUsed || SettingsNav.input === "pad"
+    readonly property string current: !ringOn ? "" : (navRows[Math.min(r, navRows.length - 1)] || [])[c] || ""
+    readonly property string at_: (navRows[Math.min(r, navRows.length - 1)] || [])[c] || ""
     function move(dr, dc) {
+        keysUsed = true;
         if (dr) { r = Math.max(0, Math.min(navRows.length - 1, r + dr)); c = Math.min(c, navRows[r].length - 1); }
-        else if (!editing && adjust(current, dc)) return;
+        else if (!editing && adjust(at_, dc)) return;
         else c = Math.max(0, Math.min(navRows[r].length - 1, c + dc));
     }
 
@@ -370,6 +374,7 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
+            if (!root.keysUsed && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab].indexOf(event.key) >= 0) { root.keysUsed = true; event.accepted = true; return; }   // the first press shows where you are
             if (root.menu !== "") {
                 if (event.key === Qt.Key_Escape) root.menu = "";
                 else if (menuList.handle(event.key)) {}
@@ -382,12 +387,12 @@ PanelWindow {
             case Qt.Key_Down: root.move(1, 0); break;
             case Qt.Key_Left: root.move(0, -1); break;
             case Qt.Key_Right: root.move(0, 1); break;
-            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activate(root.current); break;
+            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activate(root.at_); break;
             case Qt.Key_Escape: if (root.editing) root.finishEdit(); else root.close(); break;
             case Qt.Key_Menu: case Qt.Key_Delete:
-                if (root.editing) { if (Q.info(root.current)) root.change(Q.remove(root.draft, root.current)); }
-                else if (root.current === "volume") root.header("speakers");
-                else root.list(root.current);
+                if (root.editing) { if (Q.info(root.at_)) root.change(Q.remove(root.draft, root.at_)); }
+                else if (root.at_ === "volume") root.header("speakers");
+                else root.list(root.at_);
                 break;
             case Qt.Key_Z: if (event.modifiers & Qt.ControlModifier) root.undo(); else return; break;
             default: return;
@@ -561,8 +566,8 @@ PanelWindow {
         readonly property int topY: DeskState.topInset > 0 ? DeskState.topInset + 12 : 16
         readonly property int room: root.height - topY - DeskState.bottomInset - 16
         width: root.compact ? Math.min(520, root.width - 32) : Math.min(476, root.width - 32)
-        height: root.compact ? room : Math.min(room, body.implicitHeight + 48)
-        y: fromBottom ? root.height - DeskState.bottomInset - height - 12 : topY
+        height: root.compact ? root.height - 32 : Math.min(room, body.implicitHeight + 48)
+        y: root.compact ? 16 : fromBottom ? root.height - DeskState.bottomInset - height - 12 : topY
         x: fromLeft ? DeskState.leftInset + 16 : root.width - width - 20 - DeskState.rightInset
         MouseArea { anchors.fill: parent; onClicked: root.menu = "" }   // clicks inside don't close
         // Liquid Glass on Firebox: the real windows behind the sheet show through, blurred by Firebox
@@ -583,15 +588,14 @@ PanelWindow {
 
             Flickable {
                 id: flick
-                anchors { fill: parent; margins: 22 }
+                anchors { fill: parent; margins: 22; bottomMargin: handFoot.visible ? 22 + 52 + 14 : 22 }
                 contentHeight: body.implicitHeight
                 clip: true
                 interactive: contentHeight > height
                 ColumnLayout {
                     id: body
                     width: flick.width
-                    height: root.compact ? Math.max(implicitHeight, flick.height) : implicitHeight   // a handheld: Game Mode at the bottom
-                    spacing: 14
+                                        spacing: 14
 
                     // ---- the room first; the battery and time left; Edit, Settings, Lock, Power (or Undo, Done)
                     RowLayout {
@@ -625,7 +629,7 @@ PanelWindow {
                         Text { visible: root.hasBatt; text: root.battLine; color: Theme.text; opacity: 0.9; font.family: Theme.font; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
                         Item { visible: !root.hasBatt; Layout.fillWidth: true }
                         RoundBtn { navId: "undo"; icon: "undo"; visible: root.editing; enabled: root.past.length > 0; tip: "Undo" }
-                        TextBtn { navId: "edit"; visible: root.editing || root.compact; label: root.editing ? "Done" : "✎ Edit"; strong: root.editing }
+                        TextBtn { navId: "edit"; visible: root.editing || root.compact; label: root.editing ? "Done" : "Edit"; icon: root.editing ? "" : "edit"; strong: root.editing }
                         RoundBtn { navId: "edit"; icon: "edit"; visible: !root.editing && !root.compact; tip: "Edit quick settings" }
                         RoundBtn { navId: "settings"; icon: "gear"; visible: !root.editing && !root.compact; tip: "Settings" }
                         RoundBtn { navId: "lock"; icon: "lock"; visible: !root.editing && !root.compact; tip: "Lock" }
@@ -668,32 +672,34 @@ PanelWindow {
                         Item { Layout.fillWidth: true }
                         TextBtn { navId: "allsettings"; icon: "gear"; label: "All settings"; flat: true }
                     }
-                    Item { visible: root.compact && !root.editing; Layout.fillHeight: true; Layout.fillWidth: true; implicitHeight: 4 }
-                    RowLayout {
-                        visible: !root.editing && root.compact
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle {
-                            id: gmb
-                            readonly property bool focused: root.current === "gmbig"
-                            Layout.fillWidth: true
-                            implicitHeight: 52; radius: 26
-                            opacity: Settings.gameModeOff ? 0.5 : 1
-                            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.25) } GradientStop { position: 1; color: Theme.accent } }
-                            border.width: focused ? 3 : 0; border.color: Theme.text
-                            transform: GelPress { pressed: gmbMa.pressed; item: gmb }
-                            Row {
-                                anchors.centerIn: parent; spacing: 8
-                                Icon { anchors.verticalCenter: parent.verticalCenter; name: "pad"; size: 20; color: Theme.accentInk }
-                                Text { anchors.verticalCenter: parent.verticalCenter; text: "Game Mode"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.Bold }
-                            }
-                            MouseArea { id: gmbMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.header("gmbig") }
-                        }
-                        RoundBtn { navId: "settings"; icon: "gear"; tip: "Settings"; wide: true }
-                        RoundBtn { navId: "power"; icon: "power"; tip: "Power"; wide: true }
-                    }
                 }
             }
+
+            // a handheld: Game Mode, Settings and Power along the bottom, always in view (hand-4)
+                    RowLayout {
+                    id: handFoot
+                    visible: !root.editing && root.compact
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 22 }
+                    spacing: 10
+                    Rectangle {
+                        id: gmb
+                        readonly property bool focused: root.current === "gmbig"
+                        Layout.fillWidth: true
+                        implicitHeight: 52; radius: 26
+                        opacity: Settings.gameModeOff ? 0.5 : 1
+                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.lighter(Theme.accent, 1.25) } GradientStop { position: 1; color: Theme.accent } }
+                        border.width: focused ? 3 : 0; border.color: Theme.text
+                        transform: GelPress { pressed: gmbMa.pressed; item: gmb }
+                        Row {
+                            anchors.centerIn: parent; spacing: 8
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "pad"; size: 20; color: Theme.accentInk }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "Game Mode"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.Bold }
+                        }
+                        MouseArea { id: gmbMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.header("gmbig") }
+                    }
+                    RoundBtn { navId: "settings"; icon: "gear"; tip: "Settings"; wide: true }
+                    RoundBtn { navId: "power"; icon: "power"; tip: "Power"; wide: true }
+                }
 
             // a drop-down: the rooms, the power mode, the speakers
             Rectangle {
@@ -826,7 +832,7 @@ PanelWindow {
             readonly property var st: root.stateOf(cid)
             readonly property bool focused: root.current === cid
             readonly property bool can: !st.why
-            readonly property bool stepper: cid === "tdp"
+            readonly property bool stepper: cid === "tdp" && root.tdp.supported
             implicitHeight: 64
             radius: 32
             opacity: can || root.editing ? 1 : 0.5
@@ -1020,10 +1026,10 @@ PanelWindow {
         function edit(): void { if (!root.shown) root.openIt(); if (!root.editing) root.startEdit(); }
         function done(): void { root.finishEdit(); }
         function menu(which: string): void { root.menu = which === "none" ? "" : which; }
-        function focus(id: string): void { for (let i = 0; i < root.navRows.length; i++) { const j = root.navRows[i].indexOf(id); if (j >= 0) { root.r = i; root.c = j; return; } } }
+        function focus(id: string): void { root.keysUsed = true; for (let i = 0; i < root.navRows.length; i++) { const j = root.navRows[i].indexOf(id); if (j >= 0) { root.r = i; root.c = j; return; } } }
         function state(): string {
             return JSON.stringify({ shown: root.shown, compact: root.compact, room: root.room, from: root.picked.from, editing: root.editing, scope: root.scope,
-                                    set: root.setList.map(x => x.id + ":" + x.shape), shown_: root.placed.map(p => p.id), rows: root.navRows, at: root.current, menu: root.menu,
+                                    set: root.setList.map(x => x.id + ":" + x.shape), shown_: root.placed.map(p => p.id), rows: root.navRows, at: root.at_, ring: root.ringOn, menu: root.menu,
                                     states: root.placed.map(p => ({ id: p.id, d: root.stateOf(p.id).d, why: root.stateOf(p.id).why || "" })) });
         }
     }

@@ -42,7 +42,7 @@ Scope {
         // Rooms: "Family only" lets through what you set to High priority (Settings › Notifications); "Nobody": only critical.
         else if (NotifyHub.autoReason === "room" && SettingsNav.roomReach === "family" && rule.priority === "high") pop = true;
         else if (NotifyHub.autoReason !== "" && !critical) { pop = false; NotifyHub.noteMissed(); }
-        if (!pop) return;
+        if (!pop) { DeskState.markHeld(item.key, SettingsNav.activityName || "Desk"); return; }   // desk-07: "While you were in …, N waited"
         DeskState.popup(item.key);
         if (warn) Sounds.play(/battery/i.test(n.appIcon + " " + n.summary) ? "battery-low" : critical ? "dialog-error" : "dialog-warning");
         else if (critical && !DeskState.dnd) Sounds.play("dialog-error");

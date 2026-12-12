@@ -394,7 +394,7 @@ ShellRoot {
         function shown(): bool { return !!overview.item && overview.item.shown; }
     }
     DeskDialog { id: deskDialog }
-    ClockPanel { id: calendar }
+    NotifySheet { id: calendar }   // the Mantel overhaul (desk-07, hand-5): notifications and Today in one sheet (ClockPanel.qml before it)
     Binding { target: DeskState; property: "overlayShown"; value: popMenu.shown || deskDialog.shown || calendar.shown }
     // ---- end taskbar & desktop
     Notifications {}

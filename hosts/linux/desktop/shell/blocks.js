@@ -38,7 +38,7 @@ var CATALOG = [
     { id: "calendar", name: "Calendar", line: "up next, the month", icon: "calendar", kind: "info", sizes: sz(["medium", "wide", "large", "small"]), widget: "calendar" },
     { id: "pcs", name: "Your PCs", line: "on, asleep, away", icon: "display", kind: "hearth", sizes: sz(["medium", "wide", "large"]) },
     { id: "thispc", name: "This PC", line: "Task Manager's numbers", icon: "cpu", kind: "hearth", sizes: sz(["wide", "medium", "large"]), widget: "monitor" },
-    { id: "media", name: "Now playing", line: "any player", icon: "headphones", kind: "media", sizes: sz(["wide", "medium", "small"]), widget: "media", legacy: ["media", "music"] },
+    { id: "media", name: "Now playing", line: "any player", icon: "headphones", kind: "media", sizes: sz(["wide", "medium", "small", "bar"]), widget: "media", legacy: ["media", "music"] },
     { id: "folder", name: "A folder", line: "any folder's files", icon: "folder", kind: "apps", sizes: sz(["wide", "medium", "large"]), widget: "folder" },
     { id: "downloads", name: "Downloads", line: "the newest files", icon: "folder", kind: "apps", sizes: sz(["wide", "medium", "large"]), legacy: ["downloads"] },
     { id: "photos", name: "Photo frame", line: "an album or folder", icon: "image", kind: "media", sizes: sz(["medium", "small", "large", "tall"]), widget: "photos" },
@@ -455,6 +455,8 @@ function newId(now, rnd) { return "k" + Math.floor(now || 0).toString(36) + Math
 // ---- a ready-made first desktop for a room (only when Start from / a copy is asked for; never by itself)
 var READY = {
     desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
+    // Today (desk-07): the month with the next event, weather, a timer, now playing, Your PCs; 4 across
+    today: [["calendar", 0, 0, 2, 4], ["weather", 2, 0, 2, 2], ["timer", 2, 2, 2, 2], ["media", 0, 4, 4, 1], ["pcs", 0, 5, 4, 2]],
     couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]
 };
 function ready(name) {

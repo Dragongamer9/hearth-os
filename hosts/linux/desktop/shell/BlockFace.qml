@@ -49,7 +49,7 @@ Item {
         sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "jump" || face.kind === "continue" ? jumpFace
-            : face.kind === "stack" ? stackFace : face.kind === "kept" ? keptFace : face.meta && face.meta.widget ? widgetFace : keptFace
+            : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "kept" ? keptFace : face.meta && face.meta.widget ? widgetFace : keptFace
     }
 
     // ---- Clock and weather (desk-02): the time big, the date; the sky and °F; the next five hours when there's room
@@ -410,6 +410,54 @@ Item {
                 Repeater { model: stk.items.length; delegate: Rectangle { required property int index; width: face.t(5); height: index === stk.at ? face.t(14) : face.t(5); radius: width / 2; color: Theme.text; opacity: index === stk.at ? 0.95 : 0.4 } }
             }
             WheelHandler { enabled: !face.preview; onWheel: e => face.setCfg("at", ((face.cfg.at || 0) + (e.angleDelta.y < 0 ? 1 : -1) + stk.items.length) % Math.max(1, stk.items.length)) }
+        }
+    }
+    // ---- Timer (desk-07's Today): its name, the time left big, Start / Pause and +1 min (Reset once it's done). A running
+    // timer isn't kept over a restart (as the 1.14 widget); the minutes are the block's own (cfg.minutes, default 5).
+    Component {
+        id: timerFace
+        ColumnLayout {
+            id: tmr
+            readonly property int minutes: Math.max(1, Number(face.cfg.minutes) || 5)
+            property double endsAt: 0
+            property double leftMs: minutes * 60000
+            property double now: Date.now()
+            readonly property double remaining: endsAt > 0 ? Math.max(0, endsAt - now) : leftMs
+            readonly property bool done: endsAt === 0 && leftMs === 0
+            function mmss(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+            Timer {
+                interval: 500; repeat: true; running: tmr.endsAt > 0
+                onTriggered: {
+                    tmr.now = Date.now();
+                    if (tmr.remaining <= 0) { tmr.endsAt = 0; tmr.leftMs = 0; Quickshell.execDetached(["notify-send", "-a", "Timer", (face.cfg.label || "Timer") + ": time's up"]); }
+                }
+            }
+            spacing: face.t(2)
+            Muted { Layout.alignment: Qt.AlignHCenter; text: face.cfg.label || "Timer"; font.pixelSize: face.t(13) }
+            Line { Layout.alignment: Qt.AlignHCenter; text: tmr.done ? "Done" : tmr.mmss(tmr.remaining); font.pixelSize: face.t(40); font.weight: Font.Bold }
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: face.t(8)
+                Repeater {
+                    model: tmr.done ? ["Reset"] : [tmr.endsAt > 0 ? "Pause" : "Start", "+1 min"]
+                    delegate: Rectangle {
+                        required property var modelData
+                        implicitWidth: tmrL.implicitWidth + face.t(26); implicitHeight: face.t(32); radius: height / 2
+                        color: tmrMa.containsMouse ? Theme.tileOver : Theme.tile; border.width: 1; border.color: Theme.tileEdge
+                        Text { id: tmrL; anchors.centerIn: parent; text: modelData; color: Theme.text; font.family: Theme.font; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
+                        MouseArea {
+                            id: tmrMa; anchors.fill: parent; hoverEnabled: true; enabled: !face.preview; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                tmr.now = Date.now();
+                                if (modelData === "Reset") { tmr.leftMs = tmr.minutes * 60000; }
+                                else if (modelData === "+1 min") { if (tmr.endsAt > 0) tmr.endsAt += 60000; else tmr.leftMs += 60000; }
+                                else if (tmr.endsAt > 0) { tmr.leftMs = tmr.remaining; tmr.endsAt = 0; }
+                                else tmr.endsAt = Date.now() + tmr.leftMs;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     // ---- a 1.14 widget's own drawing (kinds that grew from one)

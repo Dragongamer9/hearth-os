@@ -48,7 +48,8 @@ PanelWindow {
         const s = BlockStore.surface(room, surf);
         // on a screen smaller than the layout was made on, edit what's shown here (blocks.js fitLayout); it's only
         // written if you change something
-        const own = s.blocks.map(b => Object.assign({}, b));
+        // (Today until you first edit it shows Hearth's: the editor starts from those, written only if you change one)
+        const own = (s.blocks.length || surf !== "today" ? s.blocks : B.ready("today")).map(b => Object.assign({}, b));
         draft = !sized ? own : B.fitLayout(own, grid.cols, grid.rows).map(b => { const o = Object.assign({}, b); delete o.moved; return o; });
         pages = Math.max(1, s.pages);
         density = s.density;
@@ -484,7 +485,7 @@ PanelWindow {
                     Row {
                         id: tabs; anchors.centerIn: parent; spacing: 4
                         Repeater {
-                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }, { id: "app", t: "An app ▾" }]
+                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }, { id: "today", t: "Today" }, { id: "app", t: "An app ▾" }]
                             delegate: Chip {
                                 required property var modelData
                                 text: modelData.t
@@ -494,7 +495,7 @@ PanelWindow {
                         }
                     }
                 }
-                Chip { lit: true; text: (ed.narrow ? "" : "Room: ") + (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
+                Chip { lit: true; text: (ed.narrow ? "" : "Room: ") + (ed.room === "*" ? "Every room" : (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name) + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
                 Chip { visible: ed.surf === "desktop"; text: "Page " + (ed.page + 1) + " of " + ed.pages + " · +"; onClicked: { ed.pages = Math.min(9, ed.pages + 1); ed.page = ed.pages - 1; } }
                 Item { Layout.fillWidth: true; implicitWidth: 10 }
                 Chip { text: "↶ " + (ed.narrow ? "View" : "Undo"); enabled2: ed.hist.past.length > 0; why: "Nothing to undo yet"; onClicked: ed.undo() }

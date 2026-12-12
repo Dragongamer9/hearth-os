@@ -110,7 +110,7 @@ class Controls(unittest.TestCase):
 
 class Panel(unittest.TestCase):
     def test_the_board_parts_are_there(self):
-        for part in ['"✎ Edit"', '"All settings"', '"Add a control"', '"Find a control"', '"This room only"', '"Every room"',
+        for part in ['label: root.editing ? "Done" : "Edit"', '"All settings"', '"Add a control"', '"Find a control"', '"This room only"', '"Every room"',
                      '"Put back Hearth\'s set"', '" ▾"', '"Game Mode"', 'Pipewire.preferredDefaultAudioSink', 'GlassMorph', 'FireboxBlur.qml', 'GelPress']:
             self.assertIn(part, QA, part)
 

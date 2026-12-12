@@ -242,6 +242,17 @@ Singleton {
         return key;
     }
     function item(key) { return history.find(h => h.key === key) || null; }
+    // The Mantel overhaul (desk-07): a notification that came in quietly (Quiet, a room's "who can reach you") is marked
+    // with the room you were in, so the notification center can say "While you were in Couch, 6 waited".
+    // waitSeen: when you last looked at them (Show them, or opening the sheet after walking out); this session only.
+    property double waitSeen: 0
+    function markHeld(key, room) {
+        const h = history.find(x => x.key === key);
+        if (!h) return;
+        const o = Object.assign({}, h, { held: true, room: room || "" });
+        history = history.map(x => x.key === key ? o : x);
+        save([o], []);
+    }
     // Its app closed it (or it expired after it was read): its buttons go, the history keeps it.
     function gone(key) {
         if (!live[key]) return;
