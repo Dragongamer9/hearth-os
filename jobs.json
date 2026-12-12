@@ -966,6 +966,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys display | grep -E 'Hearth Truck Maps|mDisplayId=|uniqueId=.*virtual' | grep -iE 'hearth|virtual' | head -6 | cut -c1-220\ndumpsys activity activities | grep -B2 -A12 'atslcarconsole' | grep -E 'displayId|mBounds|mAppBounds|Hist|state=' | head -10 | cut -c1-200\nscreencap -j /data/local/tmp/ht.jpg 2>&1 | head -2; ls -l /data/local/tmp/ht.jpg 2>&1\nfor d in $(dumpsys display | grep -oE 'mDisplayId=[0-9]+' | cut -d= -f2 | sort -u); do echo \"display $d\"; done\necho \"== obd\"; L=/data/data/dev.hearthos.truck/files/logs; tail -c 60000 $L/truck.log | grep -E 'OBD|obd:|own wifi link' | tail -14 | cut -c1-220\ngrep -oE '\"obd(OwnLink|Ssid|Wifi|Address|LinkSsid)\": ?[^,]*' /data/data/dev.hearthos.truck/files/settings.json | sed -E 's/(\"obdSsid\": ?\")[^\"]*/\\1(name)/' "
+  },
+  {
+   "id": "cutout-geo1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "L=/data/data/dev.hearthos.truck/files/logs; cat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'bar cutout' | tail -6 | cut -c1-300\ncmd overlay list android | grep -i hearth\necho \"== display\"; dumpsys display | grep -E 'DisplayDeviceInfo\\{' | head -3 | cut -c1-400\ndumpsys display | grep -E 'mBaseDisplayInfo|mOverrideDisplayInfo' | head -2 | grep -oE 'real [0-9]+ x [0-9]+|rotation [0-9]+|cutout [^}]*\\}|app [0-9]+ x [0-9]+' | head -10\ngetprop ro.surface_flinger.primary_display_orientation; getprop persist.panel.orientation; getprop ro.sf.hwrotation\necho \"== window\"; dumpsys window displays | grep -E 'mRotation|mDisplayCutout|mBaseDisplayInfo' | head -4 | cut -c1-300"
   }
  ]
 }
