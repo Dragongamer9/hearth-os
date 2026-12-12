@@ -43,7 +43,7 @@ Scope {
         function sortgo(): void { ipc.get().sdl.go(); }
         function sortundo(): void { ipc.get().sdl.undo(); }
         // Where Files is, for the pictures' notes and tests (nothing is changed).
-        function state(): string { const f = ipc.peek(); return f ? JSON.stringify({ path: f.path, onHome: f.onHome, listing: f.listing ? f.listing.path : null, quick: f.quickAccess.length, places: f.places.length, shown: f.shown }) : "{}"; }
+        function state(): string { const f = ipc.peek(); return f ? JSON.stringify({ path: f.path, atHome: f.atHome, listing: f.listing ? f.listing.path : null, quick: f.quickAccess.length, places: f.places.length, shown: f.shown }) : "{}"; }
         function sortstate(): string {
             const s = ipc.get().sdl;
             return JSON.stringify({ downloads: s.downloads, here: s.here, loose: s.loose, folders: s.folders, open: s.open, asking: s.asking,

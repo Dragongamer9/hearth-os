@@ -330,6 +330,8 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('&& (String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""', fm)
         # Files fits the screen at 150 % (the hh- picture ran off a 1920x1080 handheld; red flag 16).
         self.assertIn('implicitWidth: Math.min(1180, (screen ? screen.width : 1920) - 60)', fm)
+        # Home's Quick access comes from the helper's list (the left menu re-files those under "folders").
+        self.assertIn('readonly property var quickAccess: sortPlaces(rawPlaces).filter(', fm)
         self.assertIn('if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }', read('TaskStrip.qml'))
         names = json.loads(re.search(r'var names = (\{.*\});', read('glass-icons.js')).group(1))
         self.assertIn('hearth-files', names)

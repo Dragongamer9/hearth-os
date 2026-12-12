@@ -57,6 +57,20 @@ def check(path):
 
 
 class NoDoubleProperties(unittest.TestCase):
+    def test_no_property_named_like_a_change_handler(self):
+        # A property "onHome" next to a property "home" is read by Qt as the handler of home's change, so it never
+        # held its value: Hearth Files' Home page showed "This folder is empty" with no Quick access (Qt 6.8 and 6.12;
+        # found in the Glass pictures, Dec 11). Every on<Name> property needs a name that isn't another one's.
+        found = []
+        for f in sorted(SHELL.rglob('*.qml')):
+            text = f.read_text()
+            props = set(re.findall(r'property\s+[\w<>.]+\s+(\w+)', text))
+            for p in props:
+                m = re.match(r'on([A-Z]\w*)$', p)
+                if m and m.group(1)[0].lower() + m.group(1)[1:] in props:
+                    found.append('%s: %s' % (f.name, p))
+        self.assertEqual(found, [])
+
     def test_every_shell_file(self):
         found = []
         for f in sorted(SHELL.rglob('*.qml')):
