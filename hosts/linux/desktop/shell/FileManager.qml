@@ -912,6 +912,10 @@ Scope {
     }
     onRenamingChanged: if (renaming === "" && refreshWaiting) { refreshWaiting = false; refreshQuiet(); }
     function folderEvent(word) {
+        // A line from a watch that's already over (you went to Home or This PC meanwhile) is about a folder you've
+        // left: "gone" from it sent Home to the whole computer (parentOf("hearth:home") is "/"; seen in the Glass
+        // pictures, Dec 11).
+        if (watchPath === "") return;
         if (word === "gone") {
             let up = parentOf(path);
             say("This folder was moved or deleted");

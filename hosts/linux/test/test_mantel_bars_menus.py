@@ -323,6 +323,10 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # Files is titled "Hearth Files" in Glass: still Files' own icon, and with Files pinned its window goes with the
         # pin (the dot under it) instead of a second icon.
         self.assertIn('"Hearth Files": "hearth-files"', ai)
+        # A late "gone" from a folder watch that's over never sends Home (or This PC) to C:\\ (Glass pictures, Dec 11).
+        fm = read('FileManager.qml')
+        ev = fm[fm.index('function folderEvent(word)'):]
+        self.assertLess(ev.index('if (watchPath === "") return;'), ev.index('if (word === "gone")'))
         self.assertIn('if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }', read('TaskStrip.qml'))
         names = json.loads(re.search(r'var names = (\{.*\});', read('glass-icons.js')).group(1))
         self.assertIn('hearth-files', names)
