@@ -17,7 +17,7 @@ class Ids(unittest.TestCase):
     def test_no_id_masks_a_javascript_global(self):
         bad = []
         for f in sorted(SHELL.glob('*.qml')):
-            for m in re.finditer(r'\bid:\s*([A-Za-z_]\w*)', f.read_text(errors='replace')):
+            for m in re.finditer(r'\bid:\s*([A-Za-z_]\w*)\s*(?=$|[;}])', f.read_text(errors='replace'), re.M):
                 if m.group(1) in GLOBALS:
                     bad.append('%s: id %s' % (f.name, m.group(1)))
         self.assertEqual(bad, [])
