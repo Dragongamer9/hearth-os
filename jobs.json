@@ -852,6 +852,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "P=$(pm path moe.shizuku.privileged.api | head -1 | cut -d: -f2); echo \"apk $P\"; ls -l $P\necho \"== boot strings\"; grep -a -o -i -E '(start|run)[_ ]on[_ ]boot[A-Za-z_ ()]{0,40}|[A-Za-z_]*boot[A-Za-z_]*wireless[A-Za-z_]*|[A-Za-z_]*wireless[A-Za-z_]*boot[A-Za-z_]*' \"$P\" | sort -u | head -30\necho \"== shizuku activities\"; dumpsys package moe.shizuku.privileged.api | grep -oE 'moe.shizuku.privileged.api/[A-Za-z0-9_.$]+' | sort -u | head -30"
+  },
+  {
+   "id": "oem-front5",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "P=$(pm path moe.shizuku.privileged.api | head -1 | cut -d: -f2)\ngrep -a -o -E '[ -~]{0,80}[Bb]oot[ -~]{0,80}' \"$P\" | grep -v -E '^.{0,3}$' | sort -u | head -40\necho \"== wireless\"; grep -a -o -E '[ -~]{0,60}[Ww]ireless[ -~]{0,60}' \"$P\" | sort -u | head -30"
   }
  ]
 }
