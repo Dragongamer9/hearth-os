@@ -1,0 +1,62 @@
+# Mantel with the Glass look (frost islands) on Qt's OpenGL renderer (Mesa llvmpipe), under gdb, while the launcher,
+# Quick Access, the calendar and Settings open and close, the scale changes and the screen goes off and on (as a
+# laptop's lid does): a crash shows up as a backtrace (STACK notices) and fails the run. The Steam look runs beside it
+# for comparison. The owner's laptop (Intel, Dec 12, 2026, issue 510) kept restarting Mantel with Glass picked
+# ("Segmentation fault"): Frost.qml's layer.effect (hosts/linux/test/test_mantel_frost.py).
+name: Mantel Glass crash check
+
+on:
+  push:
+    branches: ['bughunt', 'fix/mantel-glass-crash', 'feature/mantel-glass']
+    paths: ['.github/workflows/mantel-glass-crash.yml', '.github/repro/glass-stress.sh', 'hosts/linux/desktop/shell/Frost.qml',
+            'hosts/linux/desktop/shell/FrostBlur.qml', 'hosts/linux/desktop/shell/Frame.qml', 'hosts/linux/desktop/shell/GlassPane.qml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The frost and the helpers' tests
+        run: |
+          for t in test_mantel_frost test_hearth_buttons; do
+            python3 -m unittest discover -s hosts/linux/test -p "$t.py" > /tmp/$t.out 2>&1 \
+              || { echo "::error title=$t::$(grep -E '^(FAIL|ERROR|AssertionError)' /tmp/$t.out | head -6 | tr '\n' '|' | cut -c1-900)"; fail=1; }
+          done
+          exit ${fail:-0}
+  glass:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [glass, steam]
+    steps:
+      - name: Install labwc, Quickshell, gdb and Mesa
+        run: |
+          dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
+            google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme dbus-daemon wl-clipboard foot gdb mesa-dri-drivers mesa-libEGL \
+            elfutils-debuginfod-client >/dev/null
+          dnf -y install rsms-inter-fonts >/dev/null || true
+          dnf -y copr enable errornointernet/quickshell >/dev/null
+          dnf -y install quickshell >/dev/null
+      - uses: actions/checkout@v4
+      - name: Run Mantel (${{ matrix.look }}) and stress it
+        shell: bash
+        env:
+          LOOK: ${{ matrix.look }}
+        run: bash .github/repro/glass-stress.sh "$LOOK"
+      - name: Pictures to the ci/mantel-glass-crash branch
+        if: always() && matrix.look == 'glass'
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git config user.name Dragongamer9; git config user.email Dragongamer9@users.noreply.github.com
+          mkdir -p /tmp/pics && cp out/*.png /tmp/pics/ 2>/dev/null || exit 0
+          git checkout --orphan pics -q && git rm -rq --cached . && git clean -fdq -e out
+          cp /tmp/pics/*.png . && git add *.png && git commit -qm "Glass pictures ($GITHUB_SHA)" && git push -fq origin HEAD:ci/mantel-glass-crash || true
