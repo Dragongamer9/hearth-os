@@ -11,7 +11,7 @@ Release: next
 ## 6: the menu
 - [x] Search at the top, as today — hosts/linux/desktop/shell/MenuCentred.qml: "Search apps, games, files, settings and the web"
 - [x] A new row "In this room" above Pinned, with the room you're in as a chip in its colour (icon and name) — hosts/linux/desktop/shell/MenuRoomRow.qml: "IN THIS ROOM"
-- [x] "Change ›" on that row opens "Where are you?" — hosts/linux/desktop/shell/MenuRoomRow.qml: "onClicked: { if (rr.menu) rr.menu.close(); Activities.openSwitcher(); }"
+- [x] "Change ›" on that row opens "Where are you?" — hosts/linux/desktop/shell/MenuRoomRow.qml: "onClicked: { Activities.openSwitcherFrom(changeMa); if (rr.menu) rr.menu.close(); }"
 - [x] The room's apps, up to six, on a band in the room's colour, each icon outlined in it — hosts/linux/desktop/shell/MenuRoomRow.qml: "out.length >= 6"
 - [x] "In this room": the apps open in the room first (a press brings the window back), then the ones it opens, then its pinned apps — hosts/linux/desktop/shell/MenuRoomRow.qml: "for (const id of (r && r.pins) || []) add(AppEntries.byId(id), null, id);"
 - [x] An empty room says so — hosts/linux/desktop/shell/MenuRoomRow.qml: "Nothing open in "

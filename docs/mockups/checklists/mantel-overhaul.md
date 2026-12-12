@@ -19,7 +19,7 @@ Release: later
 - [ ] Reduce motion: every one of these animations becomes a plain fade; nothing moves at rest (red flag 19)
 
 ## The one block system (under every board)
-- [ ] One block format for the desktop, bar and dock, lock screen, Game Mode, Today, quick settings and apps, per room, per page
+- [x] One block format for the desktop, bar and dock, lock screen, Game Mode, Today, quick settings and apps, per room, per page (the lock screen, Game Mode and the apps read blocks.json once their file moved; their own writers write both: hearth-core gm_blocks_file.rs, hearth-layout app.rs sync_blocks, hearth-lockscreen to_blocks) — hosts/linux/desktop/shell/blocks.js: "function screenOf(raw, parsed, room, surf)"
 - [x] The one-time move of widgets.json, screen.json, bar.json's blocks, lock-screen.json, the apps' layouts and Game Mode's blocks into it: the old files kept (a .bak copy, never deleted), no widget lost, a file that can't be read is left alone and never written over — hosts/linux/desktop/shell/hearth_blocks_move.py: "def keep_copy(path):"
 - [x] One catalog: every block with its own sizes (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3, Tall 2x3 …) and the smallest it can be read at — hosts/linux/desktop/shell/blocks.js: "var CATALOG = ["
 - [x] One grid that fits each screen (snug or roomy) at 100, 125, 150 and 200 %, never cut off — hosts/linux/desktop/shell/blocks.js: "function fitLayout(blocks, cols, rows)"
@@ -76,7 +76,7 @@ Release: later
 - [x] Grips on every corner and side, 40 px for a finger — hosts/linux/desktop/shell/BlockEditor.qml: "// grips on every side and corner, 40 px for a finger"
 - [x] The size snaps to the block's own sizes and the content redraws as you drag (38° → the next hours → five days) — hosts/linux/desktop/shell/blocks.js: "function snapSize(kind, w, h, anyAlt, g)"
 - [x] Too small to read: it says so and won't go smaller — hosts/linux/desktop/shell/BlockEditor.qml: "\"That's the smallest it can be read at\""
-- [ ] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: hold Alt"
+- [x] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: hold Alt" (pictures run 27: smallest first under the block, never off the screen) — hosts/linux/desktop/shell/BlockEditor.qml: "model: B.sizesInOrder(bv.modelData.kind)"
 - [x] Move it: dots show only while you drag; a line lines it up with its neighbour; it snaps — hosts/linux/desktop/shell/BlockEditor.qml: "// the line it lines up with (pink)"
 - [x] Others make room ("Calendar slid over ▶"); nothing overlaps unless a block is set to Float — hosts/linux/desktop/shell/BlockEditor.qml: "\" slid over\""
 - [x] Stack them: drop one block on another: Make a stack — hosts/linux/desktop/shell/BlockEditor.qml: "\"Made a stack: they take turns\""
