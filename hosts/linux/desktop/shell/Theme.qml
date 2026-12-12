@@ -184,6 +184,9 @@ Singleton {
     // progress 0..1 linearly over `spring` ms and show springAt(progress). Reduce motion: no spring (fades only).
     readonly property int spring: 420
     readonly property bool still: Settings.reduceMotion
+    // The same spring for a Behavior or any animation (Behavior on x { GlassSpring {} }): a two-part Bézier fitted to
+    // springAt (within 1.2 %), for easing.type: Easing.BezierSpline. Its peak (1.038) is at 0.666 of the time.
+    readonly property var springCurve: [0.1894, 0.1414, 0.2338, 1.0751, 0.666, 1.0384, 0.8844, 1.0183, 1.0, 1.0144, 1.0, 1.0]
     function springAt(t) {
         if (t <= 0) return 0;
         if (t >= 1) return 1;

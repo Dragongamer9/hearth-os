@@ -815,6 +815,32 @@ class LiquidGlassMotion(unittest.TestCase):
         self.assertTrue(1.01 < peak < 1.08, peak)          # a slight overshoot, not a bounce
         self.assertLess(abs(self.spring(0.97) - 1), 0.02)  # settled by the end
 
+    def test_a_behavior_friendly_spring_on_the_same_curve(self):
+        # (the Mantel overhaul needs one for Behaviors: Theme.springAt is a function) GlassSpring.qml, a NumberAnimation
+        # on Theme.springCurve, which must stay within 2 % of springAt everywhere
+        import ast
+        th = read('Theme.qml')
+        m = re.search(r'readonly property var springCurve: (\[[^\]]+\])', th)
+        self.assertIsNotNone(m)
+        c = ast.literal_eval(m.group(1))
+        self.assertEqual(len(c), 12)
+        self.assertEqual(c[-2:], [1.0, 1.0])
+        segs, start = [], (0.0, 0.0)
+        for i in range(0, 12, 6):
+            p1, p2, p3 = (c[i], c[i + 1]), (c[i + 2], c[i + 3]), (c[i + 4], c[i + 5])
+            segs.append((start, p1, p2, p3))
+            start = p3
+        for p0, p1, p2, p3 in segs:
+            for k in range(101):
+                u = k / 100
+                x = (1 - u) ** 3 * p0[0] + 3 * (1 - u) ** 2 * u * p1[0] + 3 * (1 - u) * u * u * p2[0] + u ** 3 * p3[0]
+                y = (1 - u) ** 3 * p0[1] + 3 * (1 - u) ** 2 * u * p1[1] + 3 * (1 - u) * u * u * p2[1] + u ** 3 * p3[1]
+                self.assertTrue(0 <= x <= 1)
+                self.assertLess(abs(y - self.spring(x)), 0.02, (x, y))
+        gs = read('GlassSpring.qml')
+        self.assertIn('easing.bezierCurve: Theme.springCurve', gs)
+        self.assertIn('duration: Theme.still ? 0 : Theme.spring', gs)
+
     def test_morph_press_merge_and_light_live_in_the_shared_material(self):
         gm = read('GlassMorph.qml')
         self.assertIn('GlassPane {', gm)
