@@ -180,7 +180,7 @@ jobs:
               case "$how" in headless*) wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 >/dev/null 2>&1 ;; esac
               quickshell -p /appover > /dev/null 2>&1 &
               sleep 5
-              foot --app-id=hearth-glass-demo -o colors.alpha=0.45 -o colors.background=101418 -o colors.foreground=ffffff \
+              LC_ALL=C.UTF-8 foot --app-id=hearth-glass-demo -o colors.alpha=0.45 -o colors.background=101418 -o colors.foreground=ffffff \
                 -o main.font=monospace:size=22 -W 60x16 -T "A Hearth app in front" \
                 sh -c 'printf "\n  A see-through Hearth app\n  in front of another app\n\n  Blur %s\n" "$0"; sleep 600' "$b" > /dev/null 2>&1 &
               sleep 6

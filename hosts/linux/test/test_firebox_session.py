@@ -469,7 +469,8 @@ class SeeThrough(unittest.TestCase):
         self.assertIn('HEARTH_SOFTBUFFER_ALPHA', app)
         fx = (ROOT / 'hosts/firebox/src/background-effect.c').read_text()
         self.assertIn('background_effect_auto(struct wlr_surface *surface, const char *app_id)', fx)
-        self.assertIn('return !pixman_region32_not_empty(&surface->opaque_region);', fx)   # never a GTK shadow
+        self.assertIn('if (pixman_region32_not_empty(&surface->opaque_region)) {', fx)   # never a GTK window's shadow
+        self.assertIn('es->auto_alpha = st == 1;', fx)   # kept while wlroots has let go of the committed buffer
         self.assertIn('background_effect_auto(view->surface, view->app_id);', (ROOT / 'hosts/firebox/src/xdg.c').read_text())
 
     def test_blur_and_see_through_on_the_glass_page_and_the_labwc_fallback_said(self):

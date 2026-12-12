@@ -52,6 +52,7 @@ struct effect_surface {
 
 	bool automatic;                  /* Hearth's own app window, blurred without asking (background_effect_auto) */
 	int auto_w, auto_h, auto_r;      /* the rounded shape it was given last */
+	bool auto_alpha;                 /* its picture was see-through when last told (see_through) */
 };
 
 static struct {
@@ -513,14 +514,24 @@ format_has_alpha(uint32_t f)
 	}
 }
 
-/* Its picture is see-through: a buffer with alpha, and no part of it said to be opaque. */
-static bool
+/*
+ * Its picture is see-through: a buffer with alpha, and no part of it said to be opaque. 1 yes, 0 no, -1 can't tell
+ * now: wlroots lets go of a committed buffer once it's on the graphics card (surface->current.buffer is NULL again
+ * on later commits), so the last answer is kept until a new buffer says otherwise.
+ */
+static int
 see_through(struct wlr_surface *surface)
 {
+	/*
+	 * An app that says part of it is opaque (a GTK window with its shadow around an opaque body) isn't a see-through
+	 * window: blurring its whole surface would blur its shadow too. Hearth's see-through windows say nothing is.
+	 */
+	if (pixman_region32_not_empty(&surface->opaque_region)) {
+		return 0;
+	}
 	struct wlr_buffer *buffer = surface->current.buffer;
-	int w = surface->current.width, h = surface->current.height;
-	if (!buffer || w <= 0 || h <= 0) {
-		return false;
+	if (!buffer || surface->current.width <= 0 || surface->current.height <= 0) {
+		return -1;
 	}
 	uint32_t format = 0;
 	struct wlr_dmabuf_attributes dmabuf;
@@ -530,16 +541,9 @@ see_through(struct wlr_surface *surface)
 	} else if (wlr_buffer_get_shm(buffer, &shm)) {
 		format = shm.format;
 	} else {
-		return false;
+		return -1;
 	}
-	if (!format_has_alpha(format)) {
-		return false;
-	}
-	/*
-	 * An app that says part of it is opaque (a GTK window with its shadow around an opaque body) isn't a see-through
-	 * window: blurring its whole surface would blur its shadow too. Hearth's see-through windows say nothing is.
-	 */
-	return !pixman_region32_not_empty(&surface->opaque_region);
+	return format_has_alpha(format) ? 1 : 0;
 }
 
 /* A w x h rounded rectangle of corner r: build_shapes reads r back as the rows at the top narrower than the box. */
@@ -571,7 +575,11 @@ auto_refresh(struct effect_surface *es)
 	if (!es->surface) {
 		return;
 	}
-	if (!see_through(es->surface) || effects.strength <= 0) {
+	int st = see_through(es->surface);
+	if (st >= 0) {
+		es->auto_alpha = st == 1;
+	}
+	if (!es->auto_alpha || effects.strength <= 0) {
 		if (pixman_region32_not_empty(&es->current)) {
 			pixman_region32_clear(&es->current);
 			es->shapes_dirty = true;
@@ -599,11 +607,12 @@ background_effect_auto(struct wlr_surface *surface, const char *app_id)
 	if (wlr_addon_find(&surface->addons, NULL, &addon_impl)) {
 		return;   /* already has one: the app's own, or this */
 	}
-	if (effects.strength <= 0 || !see_through(surface)) {
+	if (effects.strength <= 0 || see_through(surface) != 1) {
 		return;
 	}
 	struct effect_surface *es = znew(*es);
 	es->automatic = true;
+	es->auto_alpha = true;
 	es->surface = surface;
 	pixman_region32_init(&es->pending);
 	pixman_region32_init(&es->current);
