@@ -1,0 +1,8 @@
+[32m  INFO[0m: Launching config: "/demo/shell.qml"
+[32m  INFO[0m: Shell ID: "7b4a16ad52f0f262751539cd8c66646a" Path ID "7b4a16ad52f0f262751539cd8c66646a"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/13liqxpt/log.qslog"
+[32m  INFO[0m: Configuration Loaded

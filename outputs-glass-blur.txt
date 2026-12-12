@@ -1,0 +1,44 @@
+Virtual-2 "(null) (null) (Virtual-2)"
+  Make: (null)
+  Model: (null)
+  Serial: (null)
+  Enabled: yes
+  Modes:
+    1024x768 px, 60.004002 Hz (preferred, current)
+    4096x2160 px, 60.000000 Hz
+    4096x2160 px, 59.939999 Hz
+    2560x1600 px, 59.987000 Hz
+    2560x1600 px, 59.972000 Hz
+    1920x1440 px, 60.000000 Hz
+    1856x1392 px, 59.994999 Hz
+    1792x1344 px, 60.000000 Hz
+    2048x1152 px, 60.000000 Hz
+    1920x1200 px, 59.884998 Hz
+    1920x1200 px, 59.950001 Hz
+    1920x1080 px, 60.000000 Hz
+    1600x1200 px, 60.000000 Hz
+    1680x1050 px, 59.953999 Hz
+    1680x1050 px, 59.882999 Hz
+    1400x1050 px, 59.978001 Hz
+    1400x1050 px, 59.948002 Hz
+    1600x900 px, 60.000000 Hz
+    1280x1024 px, 60.020000 Hz
+    1440x900 px, 59.887001 Hz
+    1440x900 px, 59.901001 Hz
+    1280x960 px, 60.000000 Hz
+    1366x768 px, 59.790001 Hz
+    1366x768 px, 60.000000 Hz
+    1360x768 px, 60.014999 Hz
+    1280x800 px, 59.810001 Hz
+    1280x800 px, 59.910000 Hz
+    1280x768 px, 59.869999 Hz
+    1280x768 px, 59.994999 Hz
+    1280x720 px, 60.000000 Hz
+    800x600 px, 60.317001 Hz
+    800x600 px, 56.250000 Hz
+    848x480 px, 60.000000 Hz
+    640x480 px, 59.939999 Hz
+  Position: 0,0
+  Transform: normal
+  Scale: 1.000000
+  Adaptive Sync: disabled

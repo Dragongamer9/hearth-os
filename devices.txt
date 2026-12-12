@@ -1,0 +1,10 @@
+card0: DRIVER=faux_driver connectors: 2
+card1: DRIVER=hyperv_drm connectors: 1
+card2: DRIVER=faux_driver connectors: 0
+total 0
+drwxr-xr-x  2 root root                 120 Dec 12 13:49 .
+drwxr-xr-x 18 root root                4100 Dec 12 13:49 ..
+crw-rw----  1 root video           226,   0 Dec 12 13:49 card0
+crw-rw----  1 root video           226,   1 Dec 12 13:48 card1
+crw-rw----  1 root video           226,   2 Dec 12 13:49 card2
+crw-rw----  1 root systemd-resolve 226, 128 Dec 12 13:49 renderD128
