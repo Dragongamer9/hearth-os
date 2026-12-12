@@ -281,7 +281,7 @@ Item {
                     Repeater {
                         model: fh.galList()
                         delegate: Rectangle {
-                            id: gc
+                            id: gcard
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
@@ -289,18 +289,18 @@ Item {
                             color: gcMa.containsMouse ? Theme.tileOver : Theme.tile
                             border.width: fh.galAt === index && SettingsNav.input !== "mouse" ? 2 : 1
                             border.color: fh.galAt === index && SettingsNav.input !== "mouse" ? Theme.accent : Theme.tileEdge
-                            transform: GelPress { pressed: gcMa.pressed; item: gc }
+                            transform: GelPress { pressed: gcMa.pressed; item: gcard }
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
                                 spacing: 10
-                                Icon { name: gc.modelData.icon; size: 22 }
+                                Icon { name: gcard.modelData.icon; size: 22 }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 0
-                                    Text { Layout.fillWidth: true; text: gc.modelData.name; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; text: gc.modelData.line; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                                    Text { Layout.fillWidth: true; text: gcard.modelData.name; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; text: gcard.modelData.line; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
                                 }
                             }
-                            MouseArea { id: gcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { fh.galAt = gc.index; fh.add(gc.modelData.id); } }
+                            MouseArea { id: gcMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { fh.galAt = gcard.index; fh.add(gcard.modelData.id); } }
                         }
                     }
                 }

@@ -67,21 +67,21 @@ Item {
                 Repeater {
                     model: pf.games.slice(0, covers.n)
                     delegate: Column {
-                        id: gc
+                        id: gcard
                         required property var modelData
                         width: covers.cw; spacing: pf.t(6)
                         Rectangle {
                             width: parent.width; height: Math.min(pf.height - pf.t(70), width * 0.8); radius: pf.t(16); clip: true
                             gradient: Gradient { GradientStop { position: 0; color: "#7a6a3a" } GradientStop { position: 1; color: "#3a2f24" } }
-                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: gc.modelData.cover || gc.modelData.hero || gc.modelData.icon || ""; sourceSize.width: 320 }
+                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: gcard.modelData.cover || gcard.modelData.hero || gcard.modelData.icon || ""; sourceSize.width: 320 }
                             transform: GelPress { pressed: gma.pressed; item: parent }
                             MouseArea {
                                 id: gma; anchors.fill: parent; enabled: !pf.preview; cursorShape: Qt.PointingHandCursor
-                                Accessible.name: "Play " + (gc.modelData.title || "")
-                                onClicked: { DeskState.noteLaunch("game:" + gc.modelData.id); Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gc.modelData.id]); }
+                                Accessible.name: "Play " + (gcard.modelData.title || "")
+                                onClicked: { DeskState.noteLaunch("game:" + gcard.modelData.id); Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gcard.modelData.id]); }
                             }
                         }
-                        Line { width: parent.width; text: gc.modelData.title || ""; font.pixelSize: pf.t(14); font.weight: Font.DemiBold }
+                        Line { width: parent.width; text: gcard.modelData.title || ""; font.pixelSize: pf.t(14); font.weight: Font.DemiBold }
                     }
                 }
             }
