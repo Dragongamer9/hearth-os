@@ -5,7 +5,7 @@
 // ("blur=25" and "quality=auto|full|light", atomically), only when it differs; on Firebox it then reloads Firebox's
 // settings (SIGHUP to Firebox's own process, HEARTH_DESKTOP_PID: the same as labwc's --reconfigure, which needs the
 // program on PATH and the Session part's copy isn't). While the glass is solid (Solid glass on battery while on battery,
-// Reduce see-through, Panel transparency Solid: Theme.glassOff) it says blur=0, so Firebox blurs nothing at all, for
+// Reduce see-through, Panel transparency Solid: Theme.glassOff) or Glass is off it says blur=0, so Firebox blurs nothing at all, for
 // any app (red flag 19). Your Blur setting itself is never changed. Under stock labwc the file is only kept ready.
 import QtQuick
 import Quickshell
@@ -13,7 +13,7 @@ import Quickshell.Io
 
 Item {
     id: fl
-    readonly property int blur: !Settings.loaded ? -1 : Theme.glassOff ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
+    readonly property int blur: !Settings.loaded ? -1 : (Theme.glassOff || !Theme.glassOn) ? 0 : Math.max(0, Math.min(100, Settings.glassBlur))
     readonly property string quality: ["auto", "full", "light"].indexOf(Settings.fireboxQuality) >= 0 ? Settings.fireboxQuality : "auto"
     onBlurChanged: if (blur >= 0) later.restart()
     onQualityChanged: if (blur >= 0) later.restart()

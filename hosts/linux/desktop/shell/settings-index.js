@@ -1575,6 +1575,11 @@ var ENTRIES = [
 "i": "server"
 },
 {
+"t": "Glass",
+"p": "glass",
+"i": "sparkle"
+},
+{
 "t": "Blur",
 "p": "glass",
 "d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it. On Firebox it's the real windows behind, changed at once",
@@ -2457,6 +2462,26 @@ var ENTRIES = [
 "i": "film"
 },
 {
+"t": "The media server is on, but failing to start",
+"p": "hs-services",
+"i": "warn"
+},
+{
+"t": "Show log",
+"p": "hs-services",
+"i": "file"
+},
+{
+"t": "The media server on Hearth Link",
+"p": "hs-services",
+"i": "link"
+},
+{
+"t": "Open",
+"p": "hs-services",
+"i": "open"
+},
+{
 "t": "Media server: reach, pause, open",
 "p": "hs-services",
 "d": "Who can reach it, pausing for games, opening it, your photo library",
@@ -2500,11 +2525,6 @@ var ENTRIES = [
 "p": "hs-services"
 },
 {
-"t": "Open",
-"p": "hs-services",
-"i": "open"
-},
-{
 "t": "Waiting for Tailscale",
 "p": "hs-services",
 "d": "Turn on Tailscale and sign in (Tailscale page), or pick Home network",
@@ -2519,6 +2539,11 @@ var ENTRIES = [
 "t": "AI pictures",
 "p": "hs-services",
 "i": "image"
+},
+{
+"t": "AI pictures (ComfyUI) on Hearth Link",
+"p": "hs-services",
+"i": "link"
 },
 {
 "t": "AI pictures: open, models, while you play",
@@ -2675,6 +2700,16 @@ var ENTRIES = [
 "i": "chat"
 },
 {
+"t": "The AI service is on, but failing to start",
+"p": "hs-services",
+"i": "warn"
+},
+{
+"t": "The AI service (Ollama) on Hearth Link",
+"p": "hs-services",
+"i": "link"
+},
+{
 "t": "Remote play",
 "p": "hs-services",
 "d": "Sunshine: play this PC's games on your laptop, phone or TV with Moonlight, at home or through Tailscale; Use this PC from anywhere is there too",
@@ -2811,9 +2846,9 @@ var ENTRIES = [
 "i": "logout"
 },
 {
-"t": "Only reachable through Tailscale",
+"t": "Only reachable through Hearth Link",
 "p": "hs-tailscale",
-"d": "Your shares can't be opened from your home network, only from your devices on Tailscale (at home or away). The firewall lets sharing in only through Tailscale.",
+"d": "Your shares and the media server can't be opened from your home network, only from your devices through Hearth Link (and Tailscale while this PC still has it), at home or away. The firewall lets them in only that way.",
 "i": "lock"
 },
 {
@@ -4799,6 +4834,56 @@ var ENTRIES = [
 "i": "play"
 },
 {
+"t": "Get the newer Hearth Storage helper",
+"p": "restore-points",
+"d": "Hearth Store › Hearth parts › Hearth Storage helper. It asks for the admin password once.",
+"i": "store"
+},
+{
+"t": "No restore points on this PC",
+"p": "restore-points",
+"i": "clock"
+},
+{
+"t": "What restore points hold",
+"p": "restore-points",
+"i": "clock"
+},
+{
+"t": "Free space now",
+"p": "restore-points",
+"d": "Deletes every restore point but the newest (kept ones stay). You confirm first.",
+"i": "drive"
+},
+{
+"t": "Free space for restore points automatically",
+"p": "restore-points",
+"d": "When C: runs low, the oldest restore points go first, never kept ones or the newest. You get a notification each time; removed points can't be brought back. Never while a game runs."
+},
+{
+"t": "When C: has less free than",
+"p": "restore-points"
+},
+{
+"t": "Limit how much they hold",
+"p": "restore-points",
+"d": "Also removes the oldest when restore points hold more than this, even with space free"
+},
+{
+"t": "Use at most",
+"p": "restore-points"
+},
+{
+"t": "Keep this restore point",
+"p": "restore-points",
+"d": "It stays until you delete it: the hourly and daily tidy-up and freeing space leave it alone"
+},
+{
+"t": "Delete just this one",
+"p": "restore-points",
+"i": "trash"
+},
+{
 "t": "Opens when you walk in",
 "p": "rooms",
 "i": "pad"
@@ -5401,6 +5486,23 @@ var ENTRIES = [
 "p": "steam",
 "d": "Downloads Decky Loader from its GitHub releases and adds Hearth Sync. Decky runs as root while Steam Game Mode runs, and Steam's remote debugging is turned on (any program on this device can then control Steam).",
 "i": "check"
+},
+{
+"t": "Get the newer Hearth Storage helper",
+"p": "storage",
+"d": "Hearth Store › Hearth parts. It asks for the admin password once.",
+"i": "store"
+},
+{
+"t": "Restore points",
+"p": "storage",
+"i": "clock"
+},
+{
+"t": "Free space now",
+"p": "storage",
+"d": "Deletes every restore point but the newest (kept ones stay). You confirm first.",
+"i": "drive"
 },
 {
 "t": "Move games and add up sizes",

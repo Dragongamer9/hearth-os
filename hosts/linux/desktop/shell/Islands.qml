@@ -47,7 +47,7 @@ PanelWindow {
     // screen): nothing is ever cut off (red flag 16). Worked out after the bar's length settles, from the length
     // without the field, so showing or hiding it can't flip the answer.
     property bool searchRoom: true
-    readonly property int searchLen: (compact ? 200 : 300) + 10
+    readonly property int searchLen: Math.round((compact ? 200 : 300) * sizeK) + 10
     function fitSearch() {
         if (vertical) return;
         const without = fitLength - (menuSearchShown ? searchLen : 0);
@@ -91,11 +91,17 @@ PanelWindow {
             .map(i => ({ item: i, radius: i.pill && !floating ? Theme.r(i.height / 2) : i.rad }));
     }
     property Item glassStrip: null
-    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => Theme.look === "glass" && isl.visible); } }
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => Theme.glassOn && isl.visible); } }
     readonly property bool shelf: style === "shelf"
     readonly property bool compact: screen && screen.width <= 1440 && !shelf
-    readonly property real k: shelf ? 1.4 : 1
-    readonly property int islandH: mb.thick > 0 ? mb.thick : shelf ? 72 : vertical ? (compact ? 52 : 56) : Theme.thin ? 32 : style === "bar" ? 44 : compact ? 48 : 52
+    // Bar size (Settings › Personalization › Bar and dock, Theme.barSize; 0 = Medium): the height you picked wins over
+    // the layout's own; with Medium, the bar editor's Thickness and then the layout's own size, as in 1.18.21.
+    readonly property int ownH: mb.thick > 0 ? mb.thick : shelf ? 72 : vertical ? (compact ? 52 : 56) : Theme.thin ? 32 : style === "bar" ? 44 : compact ? 48 : 52
+    readonly property int islandH: Theme.barSize > 0 ? Theme.barSize : ownH
+    // Everything in the bar (icons, text, the clock, the orb, the tray) grows and shrinks with it: measured against a
+    // classic bar's height (44–56), so the Liquid Glass pill's own 80 isn't the yardstick. 1 at Medium.
+    readonly property real sizeK: Theme.barSize > 0 ? Math.max(0.7, Math.min(1.5, Theme.barSize / Math.max(44, Math.min(56, ownH)))) : 1
+    readonly property real k: (shelf ? 1.4 : 1) * sizeK
     // A look's one bar may float above its edge (Theme.lookBar.lift, Mantel refreshed): only a bar that isn't full
     // length, along the top or bottom, and not one you placed yourself.
     readonly property int lift: style === "bar" && !free && !vertical && !fullLength && Theme.lookBar.lift > 0 ? Math.min(40, Math.round(Theme.lookBar.lift)) : 0
@@ -526,13 +532,13 @@ PanelWindow {
                         text: Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : "h:mm AP")
                         color: Theme.text
                         font.family: isl.gaming || Theme.look === "synthwave" ? "DejaVu Sans Mono" : Theme.font
-                        font.pixelSize: Theme.thin ? 13 : 15; font.weight: Font.DemiBold
+                        font.pixelSize: Math.round((Theme.thin ? 13 : 15) * isl.sizeK); font.weight: Font.DemiBold
                         font.letterSpacing: isl.gaming ? 1.5 : 0
                     }
                     Text {
                         visible: !media.visible && isl.flash === null && !isl.compact
                         text: Qt.formatDate(clock.date, "ddd d MMM")
-                        color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+                        color: Theme.muted; font.family: Theme.font; font.pixelSize: Math.round(13 * isl.sizeK)
                     }
                     Rectangle {   // play / pause
                         visible: media.visible
@@ -686,13 +692,13 @@ PanelWindow {
                     Layout.alignment: Qt.AlignHCenter
                     text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
                     color: Theme.text; font.family: Theme.font; font.weight: Font.DemiBold
-                    font.pixelSize: isl.vertical ? 14 : (isl.islandH > 40 ? 14 : 13)
+                    font.pixelSize: Math.round((isl.vertical ? 14 : (isl.ownH > 40 ? 14 : 13)) * isl.sizeK)
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     visible: Theme.lookBar.mark === "dot" ? !isl.vertical : (Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40)
                     text: isl.vertical ? Qt.formatTime(clock.date, "AP") : (Theme.lookBar.mark === "dot" ? Qt.formatDate(clock.date, "ddd, MMM d") : Qt.formatDate(clock.date, "ddd d MMM"))
-                    color: Theme.muted; font.family: Theme.font; font.pixelSize: 11
+                    color: Theme.muted; font.family: Theme.font; font.pixelSize: Math.round(11 * isl.sizeK)
                 }
             }
         }
@@ -762,7 +768,7 @@ PanelWindow {
             readonly property bool iconOnly: (BarLayout.layout.end || []).indexOf("search") >= 0
             // Mantel refreshed (board 10): a rounded tile like the apps beside it, "Search"; shorter on a small screen
             readonly property bool tile: Theme.lookBar.tiles === true
-            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : isl.compact ? 200 : 300; implicitHeight: Math.max(26, isl.islandH - 14)
+            implicitWidth: iconOnly ? Math.max(26, isl.islandH - 12) : Math.round((isl.compact ? 200 : 300) * isl.sizeK); implicitHeight: Math.max(26, isl.islandH - 14)
             radius: Theme.r(tile ? 13 : 8)
             color: msa.containsMouse ? Theme.panel3 : iconOnly ? "transparent" : tile ? Theme.panel2 : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
             border.width: iconOnly ? 0 : isl.menuQuery !== "" ? 2 : 1
@@ -774,7 +780,7 @@ PanelWindow {
                 text: isl.menuQuery !== "" ? isl.menuQuery : parent.tile ? "Search" : "Type to search"
                 color: isl.menuQuery !== "" ? Theme.text : Theme.muted
                 elide: Text.ElideLeft
-                font.family: Theme.font; font.pixelSize: 14
+                font.family: Theme.font; font.pixelSize: Math.round(14 * isl.sizeK)
             }
             MouseArea { id: msa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.IBeamCursor; onClicked: isl.menuSearchRequested() }
         }
@@ -820,12 +826,12 @@ PanelWindow {
         RowLayout {   // the window in front (across the top or bottom, without your apps in the bar)
             readonly property bool wanted: !isl.compact && !isl.shelf && !isl.vertical && !isl.holdsApps && isl.front !== null && (isl.front.title || "") !== ""
             spacing: 8
-            AppIcon { size: 20; appId: isl.front ? (isl.front.appId || "") : ""; icon: "" }
+            AppIcon { size: Math.round(20 * isl.sizeK); appId: isl.front ? (isl.front.appId || "") : ""; icon: "" }
             Text {
                 Layout.maximumWidth: 260
                 text: isl.front ? (isl.front.title || "") : ""
                 elide: Text.ElideRight
-                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: Theme.text; font.family: Theme.font; font.pixelSize: Math.round(13 * isl.sizeK); font.weight: Font.DemiBold
                 font.capitalization: isl.gaming ? Font.AllUppercase : Font.MixedCase
                 font.letterSpacing: isl.gaming ? 1.5 : 0
             }

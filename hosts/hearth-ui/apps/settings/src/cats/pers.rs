@@ -80,6 +80,9 @@ pub struct State {
     pub glass_blur: Option<f32>,
     pub glass_clear: Option<f32>,
     pub glass_due: bool,
+    /// Bar size's slider while it moves (saved a moment after it stops; desktop.json barSize)
+    pub bar_size: Option<f32>,
+    pub bar_size_due: bool,
     /// hearth-your-desktop status (Use Firebox), read when Glass opens
     pub desk: Option<Value>,
     pub desk_err: String,
@@ -162,6 +165,9 @@ pub enum Msg {
     GlassBlur(f32),
     GlassClear(f32),
     GlassFlush,
+    // Bar and dock › Bar height (fine-tuning Bar size)
+    BarSize(f32),
+    BarSizeFlush,
     DeskSt(run::Output),
     Firebox(bool),
     DeskAgain,
@@ -213,7 +219,10 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
             Task::perform(kit::run_in(kit::sh_t(looks::PICTURES, 10), String::new()), Msg::Pictures),
             Task::perform(kit::run_in(kit::job("hearth-kbd-lights", &["status"]), String::new()), Msg::KbdSt),
         ]),
-        "bar-dock" => desk::read_panels(),
+        "bar-dock" => {
+            st.bar_size = None;
+            desk::read_panels()
+        }
         "desktop-layout" => layout::open(&mut st.lay),
         "fonts" => Task::perform(kit::run_in(kit::job("hearth-lookset", &["status"]), String::new()), Msg::Fonts),
         "wallpaper-more" => desk::read_walls(),

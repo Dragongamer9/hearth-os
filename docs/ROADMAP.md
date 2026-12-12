@@ -8,6 +8,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
+  every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
+  Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
+  only when it stays up, and both Settings apps show "On, but failing to start: <why>" with Try again and Show log.
+  "Only reachable through Hearth Link" (was "…through Tailscale"): the firewall rule lets hearth0 in too, older saved
+  rules are fixed on disk at the helper's next run, and each service's .hearth address is shown with Copy and Open.
+  Ships as Store updates of the Home server helper, Mantel and Hearth Settings; the generator's own fix
+  (fix/etc-guard-generator) waits for the owner (needs testing on a device). Tests: test_home_server_failing.py.
 - [x] Firebox is the default (the owner, Dec 12: "the goal is to move away from labwc and have the default our version
   Firebox"): Mantel runs on Firebox (`hosts/firebox`) unless "Use Firebox" is turned off; stock labwc stays installed
   only as the safe fallback. Nobody's setting is rewritten (no line means Firebox; only turning it off writes "off").
@@ -283,6 +291,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     Truck carries Hearth Link (kind `truck`) and the same player; Laptop › Hearth Stream pairs and plays your PCs;
     PC Remote Play's My PCs › Your truck › Play <PC> / Play this PC. Built on `feature/truck-stream` (Hearth Truck's
     branch plus `feature/tv-stream`; needs testing on a device: the head unit).
+  - [x] As quick as Moonlight and Sunshine (the owner, Dec 12: "ours needs to be on par or be better than theirs";
+    docs/HEARTH-STREAM.md "Latency"): the encoders set up as Sunshine's (P1 ultra-low-latency, CBR with a one-frame
+    buffer, no timed whole pictures, no B-frames or look-ahead), no queues on the host, 24-bit screens widened in the
+    copy, big frames sent in bursts Hearth Link can take, the first picture whole; the player with no backlog and a
+    CPU decoder one frame at a time; the picture drawn on the graphics card in the same redraw (no more two-refresh
+    image loading), frames shown without waiting for vsync; Stats › Latency stage by stage and Settings › Lowest
+    latency (match Moonlight). CI times every stage of every frame, before and now (hearth-stream-bench). Ships as PC
+    Remote Play's and Hearth Link's Store updates (needs testing on a device).
   - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
     switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired

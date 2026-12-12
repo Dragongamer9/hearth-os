@@ -1980,7 +1980,9 @@ Scope {
         property bool thenMenu: false
         stdout: StdioCollector {
             onStreamFinished: {
-                app.versions = text.split("\n").filter(l => l.trim() !== "").sort().reverse();
+                // newest first by the restore point's date (the ones you kept are in their own folder)
+                const key = v => { const m = v.match(/\.hearth-snapshots(?:-kept)?\/([^\/]+)\//); return m ? m[1] : v; };
+                app.versions = text.split("\n").filter(l => l.trim() !== "").sort((a, b) => key(b) < key(a) ? -1 : key(b) > key(a) ? 1 : 0);
                 if (verProc.thenMenu) app.versionsMenu();
             }
         }
@@ -1989,18 +1991,19 @@ Scope {
         if (verProc.running) return;
         versionsOf = path;
         verProc.thenMenu = !!menu;
-        verProc.command = ["sh", "-c", "r=$(realpath -- \"$1\" 2>/dev/null) || exit 0; for base in /var/home /home; do case \"$r\" in \"$base\"/*) rel=${r#\"$base\"/}; for d in \"$base\"/.hearth-snapshots/*/; do [ -e \"$d$rel\" ] && echo \"$d$rel\"; done; break;; esac; done; true", "sh", path];
+        verProc.command = ["sh", "-c", "r=$(realpath -- \"$1\" 2>/dev/null) || exit 0; for base in /var/home /home; do case \"$r\" in \"$base\"/*) rel=${r#\"$base\"/}; for d in \"$base\"/.hearth-snapshots/*/ \"$base\"/.hearth-snapshots-kept/*/; do [ -e \"$d$rel\" ] && echo \"$d$rel\"; done; break;; esac; done; true", "sh", path];
         verProc.running = true;
     }
     function versionName(p) {
-        const m = p.match(/\.hearth-snapshots\/(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)\//);
+        const m = p.match(/\.hearth-snapshots(-kept)?\/(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)\//);
         if (!m) return p;
-        const d = new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]), parseInt(m[4]), parseInt(m[5]));
-        return fmtDate(d.getTime() / 1000);
+        const d = new Date(parseInt(m[2]), parseInt(m[3]) - 1, parseInt(m[4]), parseInt(m[5]), parseInt(m[6]));
+        return fmtDate(d.getTime() / 1000) + (m[1] ? " · kept" : "");
     }
     function versionsMenu() {
         if (!versions.length) return say("No earlier versions of “" + base(versionsOf) + "” yet. Turn on Snapshots of your files in Task Manager › Disk › Health & settings.");
-        showMenu("Previous versions of " + base(versionsOf), versions.slice(0, 30).map((v, i) => ({ id: "ver:" + i, label: versionName(v) + "  ›", icon: "clock" })), lastMenuX, lastMenuY);
+        showMenu("Previous versions of " + base(versionsOf), versions.slice(0, 30).map((v, i) => ({ id: "ver:" + i, label: versionName(v) + "  ›", icon: "clock" }))
+            .concat([{ sep: true }, { id: "ver-settings", label: "Restore points: space and settings…", icon: "clock" }]), lastMenuX, lastMenuY);
     }
     function versionMenu(i) {
         const v = versions[i];
@@ -2526,6 +2529,7 @@ Scope {
         if (id === "more") { menuFull = true; menuOnFolder = onFolder; return openMenu(onFolder, lastMenuX, lastMenuY); }
         if (id === "lockbc") return e ? briefcase.lockAsBriefcase(e.path) : undefined;
         if (id === "prevver") return e ? lookForVersions(e.path, true) : undefined;
+        if (id === "ver-settings") return openSettingsPage("restore-points");
         if (id.startsWith("ver:")) return versionMenu(parseInt(id.slice(4), 10));
         if (id.startsWith("veropen:")) return versionAct("open", parseInt(id.slice(8), 10));
         if (id.startsWith("verrestore:")) return versionAct("restore", parseInt(id.slice(11), 10));
@@ -2621,8 +2625,10 @@ Scope {
                         app.marked = ({});
                         app.reload();
                         app.refreshPlaces();
+                        rpState.load();
                     });
                 });
+            rpWarn();
             break;
         case "restore":
             call(["restore"].concat(t), (r, err) => {
@@ -2640,8 +2646,10 @@ Scope {
                     app.say("The Trash is empty");
                     if (app.inTrash) app.reload();
                     app.refreshPlaces();
+                    rpState.load();
                 });
             });
+            rpWarn();
             break;
         case "wallpaper":
             // hearth-wallpaper (in /usr/bin on Hearth OS): the desktop picks it up straight away.
@@ -3018,7 +3026,21 @@ Scope {
         confirm(title, text, ok, action);
         dlgDanger = false;
     }
+    // Restore points (Dec 12, 2026): deleting for good or emptying the Trash while restore points hold a lot (or C: is
+    // low) says that deleting won't free that space, with Free space now (Settings › Storage › Restore points).
+    RestorePoints { id: rpState; autoMeasure: false; onVChanged: if (app.overlay === "confirm" && app.dlgDel) app.rpWarn(true) }
+    property bool dlgDel: false
+    function rpWarn(fresh) {          // fresh: the answer just came (else it's read again, and shown when it comes)
+        dlgDel = true;
+        if (rpState.warn && dlgAlt === "") {
+            dlgText = dlgText + "\n\n" + rpState.warnText();
+            dlgAlt = "Free space now";
+            dlgAltAction = () => openSettingsPage("restore-points");
+        }
+        if (!fresh) rpState.load();
+    }
     function confirm(title, text, ok, action) {
+        dlgDel = false;
         dlgAlt = "";
         dlgAltAction = null;
         dlgTitle = title;

@@ -81,6 +81,25 @@ Singleton {
     // controls"): in the Glass look it is clear glass (a wash of white with a light edge) so the panel's own glass
     // shows through; in every other look it is the look's own panel colours, exactly as before.
     readonly property bool glassy: frame === "frost"
+    // ---- Layout and Glass are two choices (the owner, Dec 12, 2026, after Mantel 1.18.22: "the apple look should be a
+    // layout, but glass should be able to be on the old look as well").
+    // Layout: Settings › Personalization › Bar and dock › Layout "Liquid Glass" (Settings.barLayout "liquid"): the
+    // Apple-style bar, menus and quick settings of the glass boards (docs/mockups/mantel-glass), from palettes.json
+    // "_liquid". Every other layout is Mantel's classic one, as in 1.18.21; the Glass look no longer brings a bar.
+    readonly property var liquidDef: palettes._liquid && typeof palettes._liquid === "object" ? palettes._liquid : ({})
+    readonly property bool liquid: Settings.barLayout === "liquid"
+    // Glass: the see-through material (GlassPane, the Blur setting) on any layout and any look, its own switch in
+    // Settings › Personalization › Glass (Settings.glassMaterial "on" | "off"). Not chosen: the look's own (the Glass
+    // look's frost) or, in the Liquid Glass layout, on. Only read here, never written for you.
+    readonly property string lookFrame: ["plain", "chamfer", "neon", "wood", "frost"].indexOf(lookDef.frame) >= 0 ? lookDef.frame : "plain"
+    readonly property bool glassOn: Settings.glassMaterial === "on" || (Settings.glassMaterial !== "off" && (lookFrame === "frost" || liquid))
+    // Bar size (Settings › Personalization › Bar and dock › Bar size; the owner, Dec 12: "there needs to be a size
+    // selection for the bar"): the main bar's height in pixels at 100 % (labwc scales it with the screen); 0 = Medium,
+    // the layout's own size (1.18.21's bar). The icons, text, clock, orb and tray grow and shrink with it (Islands.qml k).
+    readonly property int barSizeMin: 32
+    readonly property int barSizeMax: 72
+    readonly property var barSizes: [{ value: 40, label: "Small" }, { value: 0, label: "Medium" }, { value: 64, label: "Large" }]
+    readonly property int barSize: Settings.barSize >= barSizeMin && Settings.barSize <= barSizeMax ? Settings.barSize : 0
     // Solid (board 8, "glass off"): the Glass look's shapes with no see-through at all: Panel transparency set to
     // Solid (Settings.panelGlass). Nothing is blurred or drawn behind; panels and tiles are the look's own colours.
     // Solid (board 8): Panel transparency's Solid, Reduce see-through, or Glass off on battery while on battery
@@ -103,10 +122,10 @@ Singleton {
     // Your own Settings › Appearance › Bar and dock choices win over the look's.
     readonly property var looks: Object.keys(palettes).filter(k => !k.startsWith("_") && palettes[k] && palettes[k].dark)
         .sort((a, b) => (palettes[a].order || 99) - (palettes[b].order || 99))
-    readonly property string lookIslands: ["floating", "bar", "shelf"].indexOf(lookDef.islandStyle) >= 0 ? lookDef.islandStyle : (steam ? "bar" : "floating")
+    readonly property string lookIslands: liquid ? "bar" : ["floating", "bar", "shelf"].indexOf(lookDef.islandStyle) >= 0 ? lookDef.islandStyle : (steam ? "bar" : "floating")
     readonly property string islandStyle: Settings.barStyle === "floating" || Settings.barStyle === "bar" ? Settings.barStyle : lookIslands
     readonly property bool thin: islandStyle === "bar" && lookDef.thin === true && Settings.barStyle !== "bar"
-    readonly property string frame: ["plain", "chamfer", "neon", "wood", "frost"].indexOf(lookDef.frame) >= 0 ? lookDef.frame : "plain"
+    readonly property string frame: glassOn ? "frost" : lookFrame === "frost" ? "plain" : lookFrame
     readonly property bool dockAutoHide: Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && lookDef.dockAutoHide === true)
     readonly property bool deskClock: Settings.deskClock === "on" || (Settings.deskClock !== "off" && lookDef.deskClock === true)
     readonly property bool perfIsland: lookDef.perfIsland === true
@@ -122,8 +141,10 @@ Singleton {
     // search, lift, own: the bar's own look as bar.json's "bar"}): Mantel refreshed's one floating bar at the bottom
     // (docs/mockups/mantel-glass, board 10). Only where you haven't chosen: your own Bar and dock settings always
     // win, and a look without "bar" is exactly as before.
-    readonly property var lookBar: lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
-    readonly property bool oneBar: Settings.barLayout === "one" || (Settings.barLayout === "" && lookBar.layout === "one")
+    // The Liquid Glass layout brings its own bar the same way (palettes.json "_liquid".bar).
+    readonly property var lookBar: liquid ? (liquidDef.bar && typeof liquidDef.bar === "object" ? liquidDef.bar : ({}))
+        : lookDef.bar && typeof lookDef.bar === "object" ? lookDef.bar : ({})
+    readonly property bool oneBar: Settings.barLayout === "one" || liquid || (Settings.barLayout === "" && lookBar.layout === "one")
     readonly property string barEdge: oneBar ? (["bottom", "top", "left", "right"].indexOf(Settings.barEdge) >= 0 ? Settings.barEdge
         : ["bottom", "top", "left", "right"].indexOf(lookBar.edge) >= 0 ? lookBar.edge : "bottom") : "top"
     readonly property bool barVertical: barEdge === "left" || barEdge === "right"

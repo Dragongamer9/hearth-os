@@ -150,7 +150,41 @@ fn app_line(a: &Value, label: &str) -> String {
     if b(a, "paused") {
         return "Paused while you play".into();
     }
+    if b(a, "failing") {
+        return format!("On, but failing to start: {}", s(a, "failReason"));
+    }
     format!("{} · {label} {}", if b(a, "active") { "Running" } else { "Starting…" }, s(a, "version"))
+}
+
+/// Its address on the Hearth network (http://<this PC>.hearth:PORT, read live by hearth-home-server: the owner, Dec 12,
+/// "show the chris-hearth.hearth:8096 address"), with Copy and Open. Nothing when there's no Hearth network here.
+fn hearth_rows<'a>(p: &Pal, a: &Value, what: &str) -> Vec<E<'a, Msg>> {
+    let u = s(a, "hearthUrl");
+    if u.is_empty() {
+        return Vec::new();
+    }
+    vec![
+        r("link", format!("{what} on Hearth Link")).sub(format!("{u} · from your paired devices, at home or away")).value("Copy").on(Msg::Copy(u.clone())).el(p),
+        r("open", "Open").sub(u.clone()).on(Msg::Open(u)).el(p),
+    ]
+}
+
+/// A service that's on but failing to start (hearth-home-server services checks it live, red flag 18): what went wrong
+/// with Try again (hearth-home-server svc-fix: its settings loaded again if Hearth's start-up check left them out, its
+/// failures cleared, started, and only "working" if it stays up) and Show log (red flag 20: never a dead end).
+fn failing_rows<'a>(p: &Pal, st: &St, a: &Value, id: &str, label: &str) -> Vec<E<'a, Msg>> {
+    let mut out = Vec::new();
+    if !b(a, "failing") {
+        return out;
+    }
+    out.push(r("warn", format!("{label} is on, but failing to start")).sub(format!("{}. Try again loads its settings again and starts it; Show log says what it printed", cap(&s(a, "failReason"))))
+        .value("Try again").on(act(H::Hs, &["svc-fix", id]).ok(format!("{label} is running again ✓")).secs(120).msg()).el(p));
+    let slot = format!("svclog:{id}");
+    let logs = st.get(&slot);
+    let lines: Vec<String> = arr(logs, "lines").iter().map(vs).collect();
+    let shown = if lines.is_empty() { if logs.is_object() && b(logs, "error") { s(logs, "error") } else { "The last lines it printed".into() } } else { lines[lines.len().saturating_sub(8)..].join("\n") };
+    out.push(r("file", "Show log").sub(shown).value("Show").on(act(H::Hs, &["svc-log", id]).store(&slot).no_reload().msg()).el(p));
+    out
 }
 
 fn run_chip(a: &Value, healthy: bool) -> (String, Ck) {
@@ -202,13 +236,21 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     if b(media, "installed") {
         let on = b(media, "on");
-        let chip = if on { if b(media, "active") { "Running" } else if b(media, "paused") { "Paused" } else { "Starting" } } else { "Off" };
+        let chip = if on { if b(media, "active") { "Running" } else if b(media, "paused") { "Paused" } else if b(media, "failing") { "Not running" } else { "Starting" } } else { "Off" };
         rs.add(r("film", "Media server")
             .sub(format!("{}. Jellyfin: your movies, shows, music and photos on TVs, phones and Hearth devices", app_line(media, "Jellyfin")))
-            .chip(chip, if on && b(media, "active") { Ck::Ok } else { Ck::Off })
+            .chip(chip, if on && b(media, "active") { Ck::Ok } else if on && b(media, "failing") { Ck::Warn } else { Ck::Off })
             .value(if on { if ts_only || s(media, "reach") == "tailscale" { "Your devices only" } else { "Home and your devices" } } else { "" })
             .switch(p, on, Some(hs_set("mediaOn", onoff(!on), if on { "Media server off" } else { "Media server on: open it to add your shared folders as libraries" })))
             .el(p));
+        if on {
+            for e in failing_rows(p, st, media, "jellyfin", "The media server") {
+                rs.add(e);
+            }
+            for e in hearth_rows(p, media, "The media server") {
+                rs.add(e);
+            }
+        }
         let mut inner = Vec::new();
         if on {
             let reach = if ts_only { "tailscale".to_string() } else { s(media, "reach") };
@@ -217,7 +259,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             inner.push(r("pad", "Pause in Game Mode").sub("Stops the media server while Game Mode or a game runs (with Light mode on), and starts it again after. Off: people can keep watching while you play").switch(p, pause, Some(hs_set("mediaPause", onoff(!pause), ""))).el(p));
             for (i, u) in arr(media, "urls").iter().enumerate() {
                 let u = vs(u);
-                let where_ = if u.contains("localhost") { " (on this PC)" } else if u.contains(".ts.net") { " (through Tailscale)" } else { " (home network)" };
+                let where_ = if u.contains("localhost") { " (on this PC)" } else if u.contains(".ts.net") { " (through Tailscale)" } else if u.contains(".hearth:") { " (through Hearth Link)" } else { " (home network)" };
                 inner.push(r("open", if i == 0 { "Open the media server" } else { "Open" }).sub(format!("{u}{where_}")).on(Msg::Open(u.clone())).el(p));
             }
         }
@@ -284,6 +326,11 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         };
         let (c, k) = run_chip(pic, b(pic, "healthy"));
         rs.add(r("image", "AI pictures").sub(sub).chip(c, k).value(if on { "Your devices only" } else { "" }).switch(p, on, Some(hs_set("picturesOn", onoff(!on), if on { "AI pictures off" } else { "AI pictures on: only your devices (the Hearth network), and this PC" }))).el(p));
+        if on {
+            for e in hearth_rows(p, pic, "AI pictures (ComfyUI)") {
+                rs.add(e);
+            }
+        }
         let mut inner = Vec::new();
         if on {
             inner.push(r("lock", "Who can reach it").sub(format!("Your devices (the Hearth network), and this PC. Never your home network: ComfyUI listens only on this PC{}, and Hearth's firewall rule lets only your devices reach port 8188. ComfyUI has no password, so it stays this way", { let l = arr(pic, "listen"); if l.len() > 1 { format!(" and {}", vs(&l[1])) } else if l.len() == 1 { " (the Hearth network wasn't up when it started: turn it off and on again once it is)".into() } else { " and its Hearth network address".into() } })).el(p));
@@ -433,8 +480,16 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
 
     // AI chat: its own page.
     if ai_shown || b(cfg, "showHidden") {
-        let chip = if b(ai, "on") { if b(ai, "active") { "Running" } else { "Starting" } } else { "" };
-        rs.add(r("chat", "AI chat").sub(format!("{}. For the Hearth AI Command Center: chat models on the graphics card, reachable only by your devices (the Hearth network) or on this PC", app_line(ai, "Ollama"))).chip(chip, Ck::Ok).chev().on(Msg::Go("hs-ai")).el(p));
+        let chip = if b(ai, "on") { if b(ai, "active") { "Running" } else if b(ai, "paused") { "Paused" } else if b(ai, "failing") { "Not running" } else { "Starting" } } else { "" };
+        rs.add(r("chat", "AI chat").sub(format!("{}. For the Hearth AI Command Center: chat models on the graphics card, reachable only by your devices (the Hearth network) or on this PC", app_line(ai, "Ollama"))).chip(chip, if b(ai, "failing") && !b(ai, "active") { Ck::Warn } else { Ck::Ok }).chev().on(Msg::Go("hs-ai")).el(p));
+        if b(ai, "on") {
+            for e in failing_rows(p, st, ai, "ollama", "The AI service") {
+                rs.add(e);
+            }
+            for e in hearth_rows(p, ai, "The AI service (Ollama)") {
+                rs.add(e);
+            }
+        }
     }
 
     rs.add(h(p, "Also on this PC"));

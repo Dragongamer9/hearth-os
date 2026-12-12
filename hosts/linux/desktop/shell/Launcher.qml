@@ -88,7 +88,7 @@ PanelWindow {
         if (shown) freshRates();
         if (!shown) { linger.restart(); fileHits = []; return; }
         search.text = ""; folderOpen = false; grid.currentIndex = 0; tabFocus = false; loadGames(); systemList.running = true;
-        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (Theme.look === "glass") readJump(); if (styleLoader.item.wantsLive) readLive(); }
+        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (Theme.liquid) readJump(); if (styleLoader.item.wantsLive) readLive(); }
         else search.forceActiveFocus();
     }
     function closeFolder() { folderOpen = false; grid.currentIndex = Math.max(0, mainApps.length); }
@@ -591,7 +591,7 @@ PanelWindow {
         // It's put away as the menu closes, while the window is still up (see linger), so nothing of it is left.
         active: root.shown && root.style !== "hearth" && root.styleFiles[root.style] !== undefined
         source: active ? root.styleFiles[root.style] : ""
-        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.look === "glass") root.readJump(); if (item.wantsLive) root.readLive(); } }
+        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.liquid) root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")
     }
     // Liquid Glass on Firebox: the real windows behind the styled menu's glass show through, blurred by Firebox
@@ -602,7 +602,7 @@ PanelWindow {
             item.window = root;
             item.glass = Qt.binding(() => styleLoader.item && styleLoader.item.glassItem ? styleLoader.item.glassItem : null);
             item.radius = Qt.binding(() => styleLoader.item && styleLoader.item.glassRad ? styleLoader.item.glassRad : 0);
-            item.on = Qt.binding(() => Theme.look === "glass" && !Theme.glassOff && root.shown);
+            item.on = Qt.binding(() => Theme.glassOn && !Theme.glassOff && root.shown);
         }
     }
     Item {

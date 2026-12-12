@@ -158,6 +158,7 @@ ALLOWED = {
     'archive/.github/scripts/mantel-rust-run.sh',
     '.github/scripts/hearth-apps-rust-shots.d/settings-layout.sh',
     '.github/scripts/hearth-apps-rust-shots.d/app-blocks-b.sh',     # CI pictures: a throwaway home's look
+    '.github/repro/glass-stress.sh',     # CI's Glass crash check: a throwaway HOME=/tmp/home made for that run
     # The recovery menu (reached from the boot menu): a booting file, left for the owner to change.
     'os/system_files/usr/libexec/nimbus/hearth-recovery',
     'os/recovery/src/hearth-recovery',

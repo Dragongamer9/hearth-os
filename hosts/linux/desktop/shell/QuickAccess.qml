@@ -49,7 +49,8 @@ PanelWindow {
     // ---- Glass (board 3, docs/mockups/mantel-glass/glass-03-quick.jpg): six round glass switches (Wi-Fi, Bluetooth,
     // Hearth Link, Game Mode, Night light, Quiet), thick glass sliders, what's playing, the battery and All settings;
     // notifications as glass cards above. Everything else this panel has stays, below the board's parts.
-    readonly property bool glass: Theme.look === "glass" && Theme.clearTiles
+    // the glass board's quick settings (board 3): the Liquid Glass layout's; classic + Glass keeps the classic panel in glass
+    readonly property bool glass: Theme.liquid && Theme.clearTiles
     property bool moreOpen: false          // Glass: the rest of the panel, folded under "More"
     readonly property bool moreShown: !glass || moreOpen
     property string wifiSsid: ""

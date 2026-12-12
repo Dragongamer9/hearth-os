@@ -12,6 +12,7 @@ mod input;
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
+use hearth_stream::clock::{self, Stage};
 use hearth_stream::media::{self, KIND_AUDIO, KIND_HELLO, KIND_VIDEO};
 use hearth_stream::proto::{self, Msg};
 use std::io::BufReader;
@@ -74,22 +75,50 @@ fn saved_screen() -> Option<String> {
 #[derive(Default)]
 struct Peer(Mutex<Option<SocketAddr>>);
 
-fn listen_hellos(sock: UdpSocket, peer: Arc<Peer>, stop: Arc<AtomicBool>) {
+/// `first`: called when the player's first hello arrives (the picture's: a whole picture is made right then, so the
+/// first one the player gets is whole and it never waits to ask for one; pictures made before it knew where to send
+/// were never sent).
+fn listen_hellos(sock: UdpSocket, peer: Arc<Peer>, stop: Arc<AtomicBool>, first: Option<Box<dyn Fn() + Send>>) {
     let _ = sock.set_read_timeout(Some(Duration::from_millis(500)));
     let mut buf = [0u8; 2048];
     while !stop.load(Ordering::Relaxed) {
         if let Ok((n, from)) = sock.recv_from(&mut buf) {
             if media::head(&buf[..n]).map(|h| h.kind == KIND_HELLO).unwrap_or(false) {
-                *peer.0.lock().unwrap() = Some(from);
+                let was = peer.0.lock().unwrap().replace(from);
+                if was.is_none() {
+                    if let Some(f) = &first {
+                        f();
+                    }
+                }
             }
         }
     }
 }
 
+/// The PC's part of each frame, averaged once a second and sent to the player (Msg::Timing): reading the screen,
+/// encoding (from the frame going into the encoder to it coming out), and cutting it up and sending it.
+static CAPTURE: Stage = Stage::new();
+static ENCODE: Stage = Stage::new();
+static SEND: Stage = Stage::new();
+
+/// Datagrams sent back to back before a short pause: Hearth Link reads them from a socket that holds about a hundred
+/// (Linux's default buffer), so a big frame sent all at once lost its last datagrams there before they ever left this
+/// PC (and a lost frame costs a whole new picture). A pause of a tenth of a millisecond lets it catch up.
+pub const BURST: usize = 48;
+pub const BURST_PAUSE_US: u64 = 100;
+
+/// Where the pauses go for `n` datagrams: after every BURST of them, never after the last.
+pub fn pauses(n: usize) -> usize {
+    n.saturating_sub(1) / BURST
+}
+
 fn send_all(sock: &UdpSocket, peer: &Peer, ds: &[Vec<u8>]) -> usize {
     let Some(to) = *peer.0.lock().unwrap() else { return 0 };
     let mut sent = 0;
-    for d in ds {
+    for (i, d) in ds.iter().enumerate() {
+        if i > 0 && i % BURST == 0 && !encode::before() {
+            std::thread::sleep(Duration::from_micros(BURST_PAUSE_US));
+        }
         if sock.send_to(d, to).is_ok() {
             sent += d.len();
         }
@@ -209,6 +238,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
         Err(e) => return Err(fail(&mut ctl, 4, &e)),
     };
     let codec = enc.codec.to_string();
+    let kind = enc.kind;
     // The sound (a PC with no sound still streams its picture).
     let audio = if encode::has("opusenc") {
         match encode::audio(&encode::audio_desc(encode::default_monitor().as_deref(), channels)) {
@@ -229,9 +259,11 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     let apeer = Arc::new(Peer::default());
     {
         let (s, p, st) = (vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone());
-        std::thread::spawn(move || listen_hellos(s, p, st));
+        let sink = video.sink.clone();
+        let key: Box<dyn Fn() + Send> = Box::new(move || encode::force_key(&sink));
+        std::thread::spawn(move || listen_hellos(s, p, st, Some(key)));
         let (s, p, st) = (asock.try_clone().map_err(|e| e.to_string())?, apeer.clone(), stop.clone());
-        std::thread::spawn(move || listen_hellos(s, p, st));
+        std::thread::spawn(move || listen_hellos(s, p, st, None));
     }
     // The screen, fps times a second, into the encoder (Desktop Mode; Game Mode's stream feeds itself).
     if let (Some((mut cap, first)), Some(src)) = (desk, video.src.clone()) {
@@ -242,10 +274,12 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
             let mut px = Some(first);
             let mut fails = 0u32;
             while !stop.load(Ordering::Relaxed) {
+                let t0 = Instant::now();
                 let frame = match px.take() {
                     Some(p) => Ok(p),
                     None => cap.grab().map(|(_, p)| p),
                 };
+                CAPTURE.add(t0.elapsed().as_micros() as u64);
                 match frame {
                     Ok(p) => {
                         fails = 0;
@@ -278,6 +312,21 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
     let sent_bytes = Arc::new(AtomicU32::new(0));
     {
         let (sink, sock, peer, stop, sent) = (video.sink.clone(), vsock.try_clone().map_err(|e| e.to_string())?, vpeer.clone(), stop.clone(), sent_bytes.clone());
+        // When each frame leaves the source for the encoder (this PC's clock), in order: the encoder gives every frame
+        // back in the same order (no B-frames, nothing dropped after the source), so the first one waiting is the
+        // frame that just came out. (A frame's own time can't be used for this: encoders and parsers may change it.)
+        let entered: Arc<Mutex<std::collections::VecDeque<u64>>> = Arc::new(Mutex::new(std::collections::VecDeque::new()));
+        if let Some(pad) = video.pipeline.by_name("src").or_else(|| video.pipeline.by_name("pw")).and_then(|e| e.static_pad("src")) {
+            let entered = entered.clone();
+            let _ = pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                let mut q = entered.lock().unwrap();
+                q.push_back(clock::now_us());
+                while q.len() > 16 {
+                    q.pop_front();
+                }
+                gst::PadProbeReturn::Ok
+            });
+        }
         let mut first = first_sample;
         std::thread::Builder::new().name("video-out".into()).spawn(move || {
             let mut n = 0u32;
@@ -292,10 +341,16 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                 let Some(buf) = sample.buffer() else { continue };
                 let Ok(map) = buf.map_readable() else { continue };
                 let key = !buf.flags().contains(gst::BufferFlags::DELTA_UNIT);
-                let pts = buf.pts().map(|t| t.useconds()).unwrap_or(0);
+                // How long since it went into the encoder (its time is the pipeline's when it was pushed in), and
+                // so this PC's clock then: the datagrams carry that, so the player can time the frame end to end.
+                let now_us = clock::now_us();
+                let went_in = entered.lock().unwrap().pop_front().filter(|t| *t <= now_us).unwrap_or(now_us);
+                ENCODE.add(now_us - went_in);
+                let t_send = Instant::now();
                 n = n.wrapping_add(1);
-                let ds = media::packetize(&map, KIND_VIDEO, if key { media::FLAG_KEY } else { 0 }, n, pts, 20);
+                let ds = media::packetize(&map, KIND_VIDEO, if key { media::FLAG_KEY } else { 0 }, n, went_in, 20);
                 sent.fetch_add(send_all(&sock, &peer, &ds) as u32, Ordering::Relaxed);
+                SEND.add(t_send.elapsed().as_micros() as u64);
             }
         }).map_err(|e| e.to_string())?;
     }
@@ -339,9 +394,14 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                 }
             }
             Msg::Ping { ms } => {
-                let _ = proto::write_msg(&mut ctl, &Msg::Pong { ms });
+                let _ = proto::write_msg(&mut ctl, &Msg::Pong { ms, us: Some(clock::now_us()) });
             }
             Msg::Stats { lost, .. } => {
+                // This PC's part of each frame over the last second, for the player's Stats › Latency.
+                let (capture_us, _) = CAPTURE.take();
+                let (encode_us, frames) = ENCODE.take();
+                let (send_us, _) = SEND.take();
+                let _ = proto::write_msg(&mut ctl, &Msg::Timing { capture_us, encode_us, send_us, frames });
                 // Losing pictures: a fifth less. A clean half minute: a tenth more, up to what the player asked for.
                 let next = if lost > 0 {
                     clean_since = Instant::now();
@@ -354,7 +414,7 @@ fn serve(port: u16, who: &str, screen: Option<&str>) -> Result<(), String> {
                 };
                 if next != kbps_now {
                     kbps_now = next;
-                    encode::set_kbps(&video.enc, kbps_now);
+                    encode::set_kbps(&video.enc, kind, kbps_now, fps);
                     let _ = proto::write_msg(&mut ctl, &Msg::Bitrate { kbps: kbps_now });
                 }
             }
@@ -402,6 +462,16 @@ pub fn fit(sw: u32, sh: u32, want_w: u32, want_h: u32) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_big_frame_is_sent_in_bursts_hearth_link_can_take() {
+        assert_eq!(pauses(1), 0);
+        assert_eq!(pauses(BURST), 0, "one burst: no pause");
+        assert_eq!(pauses(BURST + 1), 1);
+        assert_eq!(pauses(250), 5);
+        // A big keyframe (about 300 datagrams) waits well under a millisecond in all.
+        assert!(pauses(300) as u64 * BURST_PAUSE_US <= 1000);
+    }
 
     #[test]
     fn the_picture_fits_what_the_player_asked_for() {

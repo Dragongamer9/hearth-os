@@ -213,7 +213,10 @@
   ],
   "services": {
    "media": {
-    "on": true
+    "on": true,
+    "active": false,
+    "failing": true,
+    "failReason": "Hearth's start-up check left out its settings when the PC started"
    },
    "web": {
     "on": true
@@ -449,14 +452,17 @@
   "media": {
    "installed": true,
    "on": true,
-   "active": true,
+   "active": false,
    "version": "10.10.3",
    "reach": "home",
    "pause": true,
    "urls": [
     "http://chris-hearth:8096",
     "http://chris-hearth.tail1234.ts.net:8096"
-   ]
+   ],
+   "failing": true,
+   "failReason": "Hearth's start-up check left out its settings when the PC started",
+   "hearthUrl": "http://chris-hearth.hearth:8096"
   },
   "web": {
    "on": true,
@@ -471,7 +477,8 @@
    "installed": true,
    "on": true,
    "active": true,
-   "version": "0.12.6"
+   "version": "0.12.6",
+   "hearthUrl": "http://chris-hearth.hearth:11434"
   },
   "pictures": {
    "installed": true,

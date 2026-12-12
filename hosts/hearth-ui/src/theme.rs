@@ -278,9 +278,19 @@ pub fn firebox_running() -> bool {
         .unwrap_or(false)
 }
 
+/// Glass, the material, is on (Mantel 1.18.24's split, the same rule as Theme.glassOn): your own choice
+/// (glassMaterial "on" / "off"), else the Glass look's own or the Liquid Glass layout's (barLayout "liquid").
+pub fn glass_on(material: &str, look: &str, bar_layout: &str) -> bool {
+    match material {
+        "on" => true,
+        "off" => false,
+        _ => look == "glass" || bar_layout == "liquid",
+    }
+}
+
 /// The see-through alpha for the look's background now (Some: see-through, as Mantel's Theme.seeThrough), or None.
 pub fn see_through_alpha(d: &Map<String, Value>) -> Option<f32> {
-    if s(d, "look") != "glass" || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
+    if !glass_on(s(d, "glassMaterial"), s(d, "look"), s(d, "barLayout")) || s(d, "panelGlass") == "solid" || d.get("reduceSeeThrough").and_then(Value::as_bool) == Some(true) {
         return None;
     }
     if d.get("glassBattery").and_then(Value::as_bool) == Some(true) && on_battery() {
@@ -483,7 +493,11 @@ mod tests {
         assert_eq!(see_through_alpha(&m(r#"{"look": "glass"}"#)), Some(see_alpha(50.0)));
         assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 100}"#)).unwrap() - 0.4).abs() < 1e-4);
         assert!((see_through_alpha(&m(r#"{"look": "glass", "glassClear": 0}"#)).unwrap() - 0.9).abs() < 1e-4);
-        assert_eq!(see_through_alpha(&m(r#"{"look": "hearth"}"#)), None, "only the Glass look");
+        assert_eq!(see_through_alpha(&m(r#"{"look": "hearth"}"#)), None, "glass off");
+        // the split (Mantel 1.18.24): Glass on the classic bar of any look sees through; Glass off never does
+        assert!(see_through_alpha(&m(r#"{"look": "hearth", "glassMaterial": "on"}"#)).is_some());
+        assert!(see_through_alpha(&m(r#"{"look": "hearth", "barLayout": "liquid"}"#)).is_some());
+        assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "glassMaterial": "off"}"#)), None);
         assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "panelGlass": "solid"}"#)), None);
         assert_eq!(see_through_alpha(&m(r#"{"look": "glass", "reduceSeeThrough": true}"#)), None);
         // Solid glass on battery: solid only while on battery

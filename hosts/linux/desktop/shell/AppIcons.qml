@@ -11,7 +11,7 @@ pragma Singleton
 //   3. the window's app id (on Wayland a Flatpak's app id is its Flatpak id), matched to a desktop entry by
 //      id, StartupWMClass, `flatpak run <id>`, the program's name or the last part of a reverse-DNS id;
 //   4. Hearth's generic app icon.
-// In the Glass look, Hearth's own icons (hearth-*) come from images/glass-icons first.
+// In the Liquid Glass layout, Hearth's own icons (hearth-*) come from images/glass-icons first.
 import QtQuick
 import Quickshell
 import "glass-icons.js" as GlassIcons
@@ -35,7 +35,8 @@ Singleton {
         if (i.startsWith("/")) return "file://" + encodeURI(i);
         // Glass (board 1): Hearth's own apps as white glyphs on a tile of their own colour (images/glass-icons,
         // made by branding/icons/make-icons.py). Other looks, and every other app, keep the installed icon.
-        if (Theme.look === "glass" && GlassIcons.names[i]) return Qt.resolvedUrl("images/glass-icons/" + i + ".svg");
+        // (Liquid Glass layout only: the classic bar keeps the installed icons, as in 1.18.21, glass or not)
+        if (Theme.liquid && GlassIcons.names[i]) return Qt.resolvedUrl("images/glass-icons/" + i + ".svg");
         const t = themed(i);
         if (t) return t;
         const bare = i.replace(/\.(png|svg|svgz|xpm|ico|jpe?g)$/i, "");

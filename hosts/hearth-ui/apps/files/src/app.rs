@@ -413,6 +413,10 @@ pub enum Msg {
     Job(Line),
     Thumbs(Vec<Thumb>),
     Versions(String, bool, String),
+    /// hearth-storage-helper restore-points list (Dec 12, 2026): for the warning when deleting files
+    RestorePoints(String),
+    /// Settings › System › Storage › Restore points
+    OpenRestorePoints,
     // moving around
     Go(String),
     Back,
@@ -601,6 +605,8 @@ pub struct App {
     pub thumb_pending: HashSet<String>,
     pub versions: Vec<String>,
     pub versions_of: String,
+    /// What restore points hold (restore-points list), read when Files opens and before each delete; Null unknown.
+    pub rp: Value,
     pub cursor: Point,
     /// Drag to select (the rubber band): where it started and is now, in the file view's own coordinates, and what
     /// was picked before it (kept with Ctrl or Shift).
@@ -645,6 +651,25 @@ pub const PICKNAME_ID: &str = "files-pickname";
 
 fn sv(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+/// restore-points list, read as you (the Hearth Store's Hearth Storage helper; an older one simply says nothing).
+pub fn read_restore_points() -> Task<Msg> {
+    let cmd = vec!["python3".to_string(), "/usr/libexec/nimbus/hearth-storage-helper".into(), "restore-points".into(), "list".into()];
+    Task::perform(backend::output(cmd, 15), Msg::RestorePoints)
+}
+
+/// "Deleting files won't free space while restore points still hold them — X GB is held." when they hold more than
+/// a tenth of C: or C: is low (the helper's "warn"), else None.
+pub fn rp_warn_text(v: &Value) -> Option<String> {
+    if v.get("warn").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    let gb = |b: f64| if b >= 1e12 { format!("{:.1} TB", b / 1e12) } else { format!("{} GB", (b / 1e9).round()) };
+    Some(match v.get("held").and_then(Value::as_f64) {
+        Some(h) => format!("Deleting files won't free space while restore points still hold them — {} is held.", gb(h)),
+        None => "C: is low on space, and deleting files won't free space while restore points still hold them.".to_string(),
+    })
 }
 
 impl App {
@@ -727,6 +752,7 @@ impl App {
             thumb_pending: HashSet::new(),
             versions: vec![],
             versions_of: String::new(),
+            rp: Value::Null,
             cursor: Point::new(400.0, 300.0),
             band: None,
             band_at: Point::ORIGIN,
@@ -765,6 +791,7 @@ impl App {
             Task::perform(backend::call(a(&["templates"]), 10), Msg::Templates),
             crate::extras::refresh_tags(),
             crate::briefcase::refresh_known(),
+            read_restore_points(),
         ]);
         // --describe WORDS (CI's pictures; Describe it opened and asked at once)
         let first = match hearth_ui::app::arg("--describe") {
@@ -1424,6 +1451,18 @@ impl App {
         Task::perform(hearth_ui::run::after(4500), move |_| Msg::NoteClear(s))
     }
 
+    /// Deleting for good or emptying the Trash while restore points hold a lot (or C: is low): the confirm says that
+    /// deleting won't free that space, with Free space now (Settings › Storage › Restore points). Dec 12, 2026.
+    pub fn rp_warning(&mut self) {
+        let Some(w) = rp_warn_text(&self.rp) else { return };
+        if let Some(Overlay::Confirm(c)) = self.overlay.as_mut() {
+            if matches!(c.yes, Yes::Delete(_) | Yes::Empty) && c.alt.is_none() {
+                c.text = format!("{}\n\n{w}", c.text);
+                c.alt = Some(("Free space now".into(), Yes::Then(Msg::OpenRestorePoints)));
+            }
+        }
+    }
+
     pub fn confirm(&mut self, title: &str, text: &str, ok: &str, yes: Yes) {
         let danger = matches!(yes, Yes::Delete(_) | Yes::Empty | Yes::PickFinish(_));
         self.overlay = Some(Overlay::Confirm(Confirm { title: title.into(), text: text.into(), ok: ok.into(), danger, yes, button: 0, alt: None }));
@@ -2018,7 +2057,8 @@ impl App {
         let cmd = vec![
             "sh".to_string(),
             "-c".into(),
-            "r=$(realpath -- \"$1\" 2>/dev/null) || exit 0; for base in /var/home /home; do case \"$r\" in \"$base\"/*) rel=${r#\"$base\"/}; for d in \"$base\"/.hearth-snapshots/*/; do [ -e \"$d$rel\" ] && echo \"$d$rel\"; done; break;; esac; done; true".into(),
+            // the restore points you kept (Settings › Storage › Restore points) are beside the others
+            "r=$(realpath -- \"$1\" 2>/dev/null) || exit 0; for base in /var/home /home; do case \"$r\" in \"$base\"/*) rel=${r#\"$base\"/}; for d in \"$base\"/.hearth-snapshots/*/ \"$base\"/.hearth-snapshots-kept/*/; do [ -e \"$d$rel\" ] && echo \"$d$rel\"; done; break;; esac; done; true".into(),
             "sh".into(),
             path.clone(),
         ];
@@ -2952,8 +2992,8 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::Versions(p, menu, out) => {
             if p == app.versions_of {
                 let mut v: Vec<String> = out.lines().filter(|l| !l.trim().is_empty()).map(String::from).collect();
-                v.sort();
-                v.reverse();
+                // newest first, by the restore point's date (kept ones are in their own folder)
+                v.sort_by(|x, y| crate::menus::version_key(y).cmp(&crate::menus::version_key(x)));
                 app.versions = v;
                 if menu {
                     crate::menus::versions_menu(app);
@@ -3210,6 +3250,11 @@ fn update_inner(app: &mut App, m: Msg) -> Task<Msg> {
         Msg::PickCancel => return app.pick_cancel(),
         Msg::PickFilter => crate::menus::filter_menu(app),
         Msg::PickChoice(i) => return crate::menus::choice_run(app, i),
+        Msg::RestorePoints(out) => {
+            app.rp = serde_json::from_str::<Value>(out.lines().rev().find(|l| l.starts_with('{')).unwrap_or("")).unwrap_or(Value::Null);
+            app.rp_warning();
+        }
+        Msg::OpenRestorePoints => backend::detached(&[String::from("hearth-settings-app"), "--page".into(), "restore-points".into()], None),
         Msg::DlgAlt => {
             if let Some(Overlay::Confirm(c)) = app.overlay.clone() {
                 if let Some((_, y)) = c.alt {

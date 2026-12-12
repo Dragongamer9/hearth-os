@@ -66,6 +66,8 @@ everything again.
                                                 mediaReach, webReach (home|tailscale); guardLimit (500|1000|5000)
   hearth-home-server services                   the media server, the AI service and Files on the web: installed, on, where
   hearth-home-server app-install ollama|jellyfin | app-remove ollama|jellyfin    (verified downloads, only when asked)
+  hearth-home-server svc-fix ollama|jellyfin | svc-log ollama|jellyfin    (Try again and Show log for a service that's on
+                        but failing to start: services gives "failing" and "failReason", checked live)
   hearth-home-server web-password               your password for Files on the web on stdin (only its hash is kept)
   hearth-home-server ai | ai-pull MODEL | ai-remove MODEL | ai-unload | ai-ask MODEL (question on stdin)
   hearth-home-server files | files-scan | files-search TEXT | files-recycle (JSON list on stdin) | files-putback
@@ -1824,6 +1826,93 @@ def unit_active(unit, user=False):
         return False
 
 
+# Hearth's start-up check (hearth-etc-guard) leaves out an /etc drop-in whose program isn't there yet with an empty file
+# of the same name here; the home server helper's own drop-ins (Jellyfin, the AI service) must never be left out
+# unseen (the owner's PC, Dec 12, 2026: Jellyfin on, failing every start, and Settings said Starting).
+GUARD_EARLY = '/run/systemd/generator.early'
+APP_DROPIN = '/etc/systemd/system/%s.service.d/hearth.conf'
+
+
+def unit_show(unit):
+    """systemctl show's few lines Settings reads (a system unit, read as you). Tests replace this."""
+    try:
+        p = subprocess.run(['systemctl', 'show', '-p', 'LoadState,ActiveState,SubState,Result,NRestarts,ExecMainStatus,ExecStart', unit],
+                           capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+        out = p.stdout or ''
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    props = {}
+    for line in out.splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            props[k.strip()] = v.strip()
+    return props
+
+
+def guard_hidden(unit):
+    """Hearth's drop-in for UNIT is there and hearth-etc-guard's empty file of the same name hides it this start."""
+    real = APP_DROPIN % unit
+    early = os.path.join(GUARD_EARLY, unit + '.service.d', os.path.basename(real))
+    try:
+        if not os.path.isfile(real) or not os.path.isfile(early):
+            return False
+        with open(early) as f:
+            return not [l for l in f.read().splitlines() if l.strip() and not l.lstrip().startswith(('#', ';'))]
+    except OSError:
+        return False
+
+
+def fail_reason(props, hidden=False):
+    """Why a service that's on isn't running, in plain words ('' when running or just starting). The same words as
+    hearth-home-server-helper's fail_reason (tested together)."""
+    act, sub, res = props.get('ActiveState', ''), props.get('SubState', ''), props.get('Result', '')
+    if act in ('active', 'reloading'):
+        return ''
+    if hidden:
+        return "Hearth's start-up check left out its settings when the PC started"
+    if '/bin/false' in props.get('ExecStart', '') and (act == 'failed' or sub == 'auto-restart' or res not in ('', 'success')):
+        return "its settings weren't loaded, so it couldn't start"
+    if act == 'activating' and sub != 'auto-restart':
+        return ''
+    if res == 'start-limit-hit':
+        return 'it failed to start 5 times in a row, so it was stopped'
+    if res in ('signal', 'core-dump', 'watchdog'):
+        return 'it crashed'
+    if res == 'timeout':
+        return 'it took too long to start'
+    if res == 'exit-code' or act == 'failed' or sub == 'auto-restart':
+        st = props.get('ExecMainStatus', '')
+        return 'it stopped with an error' + (' (exit code %s)' % st if st and st != '0' else '')
+    return ''
+
+
+def app_health(a, unit):
+    """The service's real state now (red flag 18), added to its Settings entry A: active, failing and why."""
+    props = unit_show(unit + '.service')
+    a['active'] = props.get('ActiveState') in ('active', 'reloading') if props else unit_active(unit + '.service')
+    reason = fail_reason(props, guard_hidden(unit)) if a.get('on') and a.get('installed') and not a.get('paused') else ''
+    a['failing'] = bool(reason)
+    a['failReason'] = reason
+    return a
+
+
+def svc_log(name):
+    """The service's last lines for Show log: read as you when the system log lets you, else through the helper."""
+    unit = {'ollama': 'hearth-ollama', 'jellyfin': 'hearth-jellyfin'}.get(name)
+    if not unit:
+        raise Fail('Unknown app')
+    try:
+        p = subprocess.run(['journalctl', '-u', unit + '.service', '-n', '40', '--no-pager', '-o', 'short-iso'],
+                           capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        lines = [l[:300] for l in (p.stdout or '').splitlines() if l.strip() and not l.startswith('-- No entries')]
+        if p.returncode == 0 and lines and not all(l.startswith(('Hint:', 'No journal files')) for l in lines):
+            return {'app': name, 'lines': lines[-40:]}
+    except (OSError, subprocess.SubprocessError):
+        pass
+    r = root(['app-log', name])
+    return {'app': name, 'lines': r.get('lines') or ['Nothing in the log yet']}
+
+
 def hearth_me():
     """This PC on the Hearth network (hearth_net.py: Hearth Link's net.status): (its .hearth name, its 10.77 address), or
     ('', '') while it doesn't run here. Never raises."""
@@ -1835,6 +1924,27 @@ def hearth_me():
         return (host, ip) if host and ip else ('', '')
     except Exception:  # noqa: BLE001 - Tailscale's (or nothing) as before
         return '', ''
+
+
+SYS_NET = '/sys/class/net'
+
+
+def hearth_host():
+    """This PC's .hearth name for its addresses on the Hearth network (Hearth Link): from Hearth Link while it answers,
+    else this PC's own name with .hearth while its network (hearth0) is up here; '' when there's no Hearth network.
+    Read live every time (the owner, Dec 12: Jellyfin at chris-hearth.hearth:8096)."""
+    h = hearth_me()[0]
+    if h:
+        return h if h.endswith('.hearth') else h.split('.')[0] + '.hearth'
+    if os.path.exists(os.path.join(SYS_NET, 'hearth0')):
+        name = socket.gethostname().split('.')[0].lower()
+        return name + '.hearth' if name else ''
+    return ''
+
+
+def hearth_url(port):
+    h = hearth_host()
+    return 'http://%s:%d' % (h, port) if h else ''
 
 
 def ts_name_ip():
@@ -1897,18 +2007,22 @@ def services_status(data=None):
     sv = sio.load_json(SERVICES_STATE, {}, repair=False) if os.path.exists(SERVICES_STATE) else {}
     paused = sv.get('paused') or []
     media = dict(app('jellyfin'), **data['media'])
-    media['active'] = unit_active('hearth-jellyfin.service')
     media['paused'] = 'jellyfin' in paused
+    app_health(media, 'hearth-jellyfin')
+    media['hearthUrl'] = hearth_url(8096)
     media['urls'] = [u for u in ('http://%s:8096' % lan if lan and media['reach'] == 'home' and not data['tsOnly'] else '',
-                                 'http://%s:8096' % ts_dns if ts_dns else '', 'http://localhost:8096') if u]
+                                 'http://%s:8096' % ts_dns if ts_dns and not ts_dns.endswith('.hearth') else '', 'http://localhost:8096') if u]
     ai = dict(app('ollama'), **data['ai'])
-    ai['active'] = unit_active('hearth-ollama.service')
     ai['paused'] = 'ollama' in paused
+    app_health(ai, 'hearth-ollama')
+    ai['hearthUrl'] = hearth_url(11434)
     web = dict(data['web'])
     web['active'] = unit_active(WEB_UNIT, user=True)
     web['pwSet'] = bool(web_secret().get('hash'))
     web['urls'] = web_urls(data, ts_dns, ts_ip, lan)
     extra = home_ai_view(data)
+    if isinstance(extra.get('pictures'), dict):
+        extra['pictures']['hearthUrl'] = hearth_url(COMFY_PORT)
     return {'media': media, 'ai': ai, 'web': web, 'host': host, 'tsName': ts_dns, 'syncs': len(data['syncs']),
             'pictures': extra['pictures'], 'voices': extra['voices'], 'studio': extra.get('studio'),
             'remote': unit_active('sunshine.service', user=True) or unit_active('app-dev.lizardbyte.app.Sunshine.service', user=True),
@@ -3705,8 +3819,9 @@ def status():
     items = [{'id': 'ai', 'needs': 'commandCenter'}, {'id': 'cameras', 'needs': 'camera'}, {'id': 'ups', 'needs': 'ups'}]
     _, hidden_count = visible_items(items, data)
     guard = sio.load_json(GUARD_STATE, {}, repair=False) if os.path.exists(GUARD_STATE) else {}
-    svc = {'media': {'on': data['media']['on'], 'active': unit_active('hearth-jellyfin.service')},
-           'ai': {'on': data['ai']['on'], 'active': unit_active('hearth-ollama.service')},
+    sv_now = sio.load_json(SERVICES_STATE, {}, repair=False) if os.path.exists(SERVICES_STATE) else {}
+    svc = {'media': app_health({'on': data['media']['on'], 'installed': True, 'paused': 'jellyfin' in (sv_now.get('paused') or [])}, 'hearth-jellyfin'),
+           'ai': app_health({'on': data['ai']['on'], 'installed': True, 'paused': 'ollama' in (sv_now.get('paused') or [])}, 'hearth-ollama'),
            'web': {'on': web_needed(data), 'active': unit_active(WEB_UNIT, user=True)},
            'links': len([l for l in data['links'] if isinstance(l, dict)]), 'guardTripped': guard.get('tripped', 0),
            'pictures': {'on': data['pictures']['on'], 'active': unit_active(AI_UNITS['comfyui'], user=True)},
@@ -3878,6 +3993,10 @@ def main(argv):
         # ---- stage 3: services, AI, files & links, gaming, family, safety
         elif a == ['services']:
             res = services_status()
+        elif len(a) == 2 and a[0] == 'svc-fix' and a[1] in ('ollama', 'jellyfin'):
+            res = root(['app-fix', a[1]])
+        elif len(a) == 2 and a[0] == 'svc-log' and a[1] in ('ollama', 'jellyfin'):
+            res = svc_log(a[1])
         elif len(a) == 2 and a[0] == 'app-install':
             res = app_install(a[1])
         elif len(a) == 2 and a[0] == 'app-remove':

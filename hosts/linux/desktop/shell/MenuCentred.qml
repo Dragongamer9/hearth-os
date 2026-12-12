@@ -14,7 +14,7 @@ Item {
     id: st
     property var menu: null
     // (Glass: the board's desktop stays bright behind the menu, the bar and its icons too)
-    readonly property color scrim: Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06) : Qt.rgba(0.02, 0.02, 0.03, 0.35)
+    readonly property color scrim: Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06) : Qt.rgba(0.02, 0.02, 0.03, 0.35)
     readonly property bool wantsLive: false
     property string view: "home"            // home | all
     property int page: 0
@@ -24,7 +24,7 @@ Item {
     readonly property bool refreshed: Theme.lookBar.tiles === true
     // Glass (board 2): one see-through sheet, the icons as their own coloured tiles, four "Jump back in" glass cards,
     // and you (picture, name, this PC's name) with lock and power as round glass buttons.
-    readonly property bool glass: Theme.look === "glass" && Theme.clearTiles
+    readonly property bool glass: Theme.liquid && Theme.clearTiles
     property string pcName: ""
     // Glass on a short screen (a 1920x1080 handheld at 150 % is 720 tall): smaller cells so every row fits (red flag 16)
     readonly property bool roomy: panel.height >= 760
