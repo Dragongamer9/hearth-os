@@ -332,5 +332,5 @@ class DockAfterGameMode(unittest.TestCase):
         self.assertIn('visible: settingsReady && !remapping', d)
         self.assertIn('onReservedChanged: { claim(); refit(); }', d)
         self.assertEqual(d.count('onReservedChanged'), 1, 'one handler only (QML refuses two)')
-        self.assertRegex(d, r'readonly property int reserved: autoHide \|\| keyboardOpen \? 0 :', 'auto-hide reserves nothing')
+        self.assertRegex(d, r'readonly property int reserved: autoHide \|\| Theme.dockDodge \|\| keyboardOpen \? 0 :', 'auto-hide (and hiding when a window touches it, desk-09) reserves nothing')
         self.assertIn('id: remapTimer; interval: 150', d)

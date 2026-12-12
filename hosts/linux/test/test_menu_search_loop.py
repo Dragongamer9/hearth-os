@@ -49,5 +49,5 @@ class MenuUnloadsWhenClosed(unittest.TestCase):
     Loader resizing its item in a window that was gone crashed Quickshell: the owner's dad's PC, Nov 21, 2026)."""
     def test_loaders_follow_shown(self):
         src = open(os.path.join(SHELL, 'Launcher.qml'), encoding='utf-8').read()
-        self.assertIn('active: root.shown && root.style !== "hearth"', src)
+        self.assertIn('active: root.shown && root.styleFiles[root.style] !== undefined', src)
         self.assertIn('Loader { id: frame; anchors.fill: parent; active: root.shown;', src)

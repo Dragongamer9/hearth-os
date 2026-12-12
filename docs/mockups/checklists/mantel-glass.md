@@ -39,7 +39,7 @@ Release: next
 ## 2 menu: the Hearth menu
 - [x] One sheet of glass above the bar — hosts/linux/desktop/shell/MenuCentred.qml: "Glass (board 2): one see-through sheet"
 - [x] The search pill: "Search apps, files, settings and the web" — hosts/linux/desktop/shell/MenuSearch.qml: "Search the web for"
-- [x] Pinned: two rows of six apps with names; "All apps ›" — hosts/linux/desktop/shell/MenuCentred.qml: "EmberButton { visible: st.glass"
+- [x] Pinned: two rows of six apps with names; "All apps ›" — hosts/linux/desktop/shell/MenuCentred.qml: "ember: st.glass   // board 2: the ember \"All apps ›\""
 - [x] Jump back in: four glass cards (what it is, and when) — hosts/linux/desktop/shell/Launcher.qml: "A row's line with when you had it last"
 - [x] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons — hosts/linux/desktop/shell/MenuCentred.qml: "cat /etc/hostname"
 

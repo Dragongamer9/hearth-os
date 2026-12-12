@@ -9,7 +9,7 @@ Mockups: rooms/rooms-6-menu.png, rooms/rooms-7-quick.png, rooms/rooms-8-handheld
 Release: next
 
 ## 6: the menu
-- [x] Search at the top, as today — hosts/linux/desktop/shell/MenuCentred.qml: "Search apps, games, Settings and files"
+- [x] Search at the top, as today — hosts/linux/desktop/shell/MenuCentred.qml: "Search apps, games, files, settings and the web"
 - [x] A new row "In this room" above Pinned, with the room you're in as a chip in its colour (icon and name) — hosts/linux/desktop/shell/MenuRoomRow.qml: "IN THIS ROOM"
 - [x] "Change ›" on that row opens "Where are you?" — hosts/linux/desktop/shell/MenuRoomRow.qml: "onClicked: { if (rr.menu) rr.menu.close(); Activities.openSwitcher(); }"
 - [x] The room's apps, up to six, on a band in the room's colour, each icon outlined in it — hosts/linux/desktop/shell/MenuRoomRow.qml: "out.length >= 6"

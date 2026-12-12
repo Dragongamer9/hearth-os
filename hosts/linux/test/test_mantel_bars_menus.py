@@ -220,13 +220,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # board 12's menu is the Centred menu with the board's words and two rows of six
         c = read('MenuCentred.qml')
         self.assertIn('readonly property int perPage: refreshed ? 12 : 18', c)
-        self.assertIn('st.refreshed ? "Jump back in" : "Recommended"', c)
-        # the board says "…and the web": only where the menu really searches the web (red flag 17: no words for
-        # something that isn't there); Glass has the web row (MenuSearch's webRow), the refreshed look not yet
-        self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
+        # the overhaul's desk-08 (every style gets its parts): Jump back in, and the board's search words with the web
+        # row really there (red flag 17: no words for something that isn't there)
+        self.assertIn('Text { text: "Jump back in";', c)
         self.assertEqual(c.count('and the web'), 1)
-        self.assertIn('text: st.glass ? "Search apps, files, settings and the web"', c)
-        self.assertIn('webRow: st.glass', c)
+        self.assertIn('text: "Search apps, games, files, settings and the web"', c)
+        self.assertIn('webRow: true', c)
         # quick settings: the battery (only with one) and All settings (the overhaul's desk-06); All settings really
         # opens Settings and can be reached with a controller
         q = read('QuickAccess.qml')
@@ -234,7 +233,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('case "settings": case "allsettings": close(); root.settingsRequested(); break;', q)
         self.assertIn('Text { visible: root.hasBatt; text: root.battLine', q)
         # the person with lock and power (Settings stays too); the lock button really locks
-        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }', c)
+        self.assertIn('MenuPill { visible: !st.glass; icon: "lock"; label: "Lock"; onPicked: st.menu.power("lock") }', c)
         self.assertIn('lock: ["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "lock", "lock"]', read('Launcher.qml'))
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
@@ -309,11 +308,11 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # with this PC's name, lock and power as round glass buttons.
         m = read('MenuCentred.qml')
         self.assertIn('readonly property bool glass: Theme.look === "glass" && Theme.clearTiles', m)
-        self.assertIn('"Search apps, files, settings and the web"', m)
-        self.assertIn('webRow: st.glass', m)
-        self.assertIn('EmberButton { visible: st.glass; label: "All apps ›"', m)
-        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
-        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"', m)  # (Glass is a refreshed look too)
+        self.assertIn('"Search apps, games, files, settings and the web"', m)
+        self.assertIn('webRow: true', m)
+        self.assertIn('allApps: true', m)   # All apps › in the Pinned in [room] header (MenuRoomPins.qml)
+        self.assertIn('menu.jumpBack', m)
+        self.assertIn('RoundButton { visible: st.glass; icon: "lock"', m)
         self.assertIn('cat /etc/hostname', m)
         # fits a 720-tall screen (150 % on a 1920x1080 handheld): smaller cells and the content held inside the sheet
         self.assertIn('readonly property bool roomy: panel.height >= 760', m)
@@ -355,7 +354,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('"Played " + agoText(g.lastPlayed)', l)
         self.assertIn('"Pictures · " + newPics.count + " new"', l)
         m = read('MenuCentred.qml')
-        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
+        self.assertIn('readonly property var recList: !menu ? [] : menu.jumpBack', m)
         # controller hints only while the controller was used last; the bar and desktop stay bright behind
         self.assertIn('(!st.glass || SettingsNav.input === "pad")', m)
         self.assertIn('Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)

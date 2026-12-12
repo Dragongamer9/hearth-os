@@ -1,23 +1,33 @@
-# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 4: the app menu (desk-08), the bar and dock editor (desk-09).
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 16.
-ov-08-menu=launcher open
-ov-08-photos=launcher appMenu hearth-photos
-ov-08-state=launcher sheet
-ov-08-edit=launcher closeMenus
-ov-08-editing=launcher sheetEdit true
-ov-08-close=launcher close
-ov-08-couch=activities switchTo couch
-ov-08-empty=launcher open
-ov-08-empty-close=launcher close
+# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 5: desk-08's parts in the four other menu styles.
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 17.
+ov-08c-set=settings set appMenu "centred"
+ov-08c-menu=launcher open
+ov-08c-close=launcher close
+ov-08t-set=settings set appMenu "tiles"
+ov-08t-menu=launcher open
+ov-08t-close=launcher close
+ov-08s-set=settings set appMenu "start"
+ov-08s-menu=launcher open
+ov-08s-close=launcher close
+ov-08k-set=settings set appMenu "classic"
+ov-08k-menu=launcher open
+ov-08k-close=launcher close
+ov-08k-couch=activities switchTo couch
+ov-08k-empty=launcher open
+ov-08k-empty-close=launcher close
+ov-08t-empty=settings set appMenu "tiles"
+ov-08t-empty-menu=launcher open
+ov-08t-empty-close=launcher close
 ov-08-desk=activities switchTo default
-hd-ov-08-menu=launcher open
-hd-ov-08-close=launcher close
-hh-ov-08-menu=launcher open
-hh-ov-08-close=launcher close
-ov-09-edit=bardock open
-ov-09-drag=bardock drag weather
-ov-09-state=bardock state
-ov-09-added=bardock add weather
-ov-09-close=bardock close
-hd-ov-09-edit=bardock open
-hd-ov-09-close=bardock close
+hh-ov-08c-set=settings set appMenu "centred"
+hh-ov-08c-menu=launcher open
+hh-ov-08c-close=launcher close
+hh-ov-08t-set=settings set appMenu "tiles"
+hh-ov-08t-menu=launcher open
+hh-ov-08t-close=launcher close
+hd-ov-08s-set=settings set appMenu "start"
+hd-ov-08s-menu=launcher open
+hd-ov-08s-close=launcher close
+hd-ov-08k-set=settings set appMenu "classic"
+hd-ov-08k-menu=launcher open
+hd-ov-08k-close=launcher close

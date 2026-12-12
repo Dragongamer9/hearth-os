@@ -1,6 +1,7 @@
 // The "Centred" app menu (Settings › Appearance › Bar and dock › App menu): a centred panel over the dock or the
-// bottom bar. Search at the top; Pinned (the apps pinned to the dock or bar first, then yours) in pages of 18, with
-// All apps (A–Z); Recommended (what you opened lately and recent files); you, Settings and Power along the bottom.
+// bottom bar. The overhaul's desk-08 parts (shared with every style): the search first with Y; Pinned in [room] with
+// Edit (this room's own pins, in pages of 18; MenuRoomPins.qml) or the empty room's card; Jump back in; All apps with
+// A–Z ▾ and a letter rail; you with this PC's name, Lock, Sleep and Power ▾ along the bottom.
 // Keys / controller: arrows (D-pad) move, Enter (A) opens, Esc (B) goes back or closes, the Menu key (X) for options,
 // typing (Y brings the keyboard) searches, Tab / Shift+Tab (RB / LB) turn the page or change the search filter.
 // Drawn over Launcher.qml (`menu`), which has the lists, search and actions; loaded by file name.
@@ -30,14 +31,15 @@ Item {
     readonly property bool roomy: panel.height >= 760
     readonly property int pad: glass && !roomy ? 18 : 26
     Process {
-        running: st.glass
+        running: true
         command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
         stdout: StdioCollector { onStreamFinished: st.pcName = text.trim() }
     }
     readonly property int perPage: refreshed ? 12 : 18
     // Glass: Jump back in (real things you had lately, Launcher.qml jumpBack); the other menus: Recommended
-    readonly property var recList: !menu ? [] : glass ? menu.jumpBack : menu.recommended
-    readonly property var pinned: menu ? menu.pinnedFirst : []
+    // desk-08 (every style gets the overhaul menu's parts): Jump back in, and this room's own pins (Pinned in [room])
+    readonly property var recList: !menu ? [] : menu.jumpBack
+    readonly property var pinned: menu ? menu.roomPins : []
     readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
     function searchText(t) { field.text = t; field.cursorPosition = t.length; field.forceActiveFocus(); }   // (the "launcher query" IPC)
@@ -80,34 +82,36 @@ Item {
                     font.family: Theme.font; font.pixelSize: 16
                     focus: true
                     onTextChanged: { results.query = text; st.cur = 0; }
-                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: st.glass ? "Search apps, files, settings and the web" : st.refreshed ? "Search apps, files and settings" : "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: "Search apps, games, files, settings and the web"; color: Theme.muted; font: field.font }
                     Keys.onPressed: e => st.key(e)
                 }
-                MenuHints { visible: !st.glass || SettingsNav.input === "pad"; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
+                MenuHints { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
             }
 
             // ---- search results
             MenuSearch {
                 id: results
-                webRow: st.glass
+                webRow: true
                 visible: st.searching
                 menu: st.menu
                 Layout.fillWidth: true
                 Layout.fillHeight: true
             }
 
-            // ---- Pinned
-            RowLayout {
+            // ---- Pinned in [room] with Edit (desk-08: MenuRoomPins.qml; the pins themselves are this grid)
+            MenuRoomPins {
+                id: roomPins
                 visible: !st.searching && st.view === "home"
                 Layout.fillWidth: true
-                Text { text: "Pinned"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
-                Item { Layout.fillWidth: true }
-                SmallButton { visible: !st.glass; label: "All apps ›"; onPicked: { st.view = "all"; st.cur = 0; } }
-                EmberButton { visible: st.glass; label: "All apps ›"; implicitHeight: 32; onClicked: { st.view = "all"; st.cur = 0; } }
+                menu: st.menu
+                showPins: false
+                allApps: true
+                ember: st.glass   // board 2: the ember "All apps ›"
+                onAllAppsPicked: { st.view = "all"; st.cur = 0; }
             }
             GridLayout {
                 id: grid
-                visible: !st.searching && st.view === "home"
+                visible: !st.searching && st.view === "home" && !roomPins.editing
                 Layout.fillWidth: true
                 columns: 6
                 rowSpacing: 4
@@ -121,7 +125,7 @@ Item {
                         Layout.fillWidth: true
                         entry: modelData
                         lit: st.cur === index
-                        onPicked: st.menu.launch(modelData)
+                        onPicked: roomPins.editing ? Activities.setMenuPin(modelData.id, false) : st.menu.launch(modelData)
                         onOptions: { st.cur = index; st.options(); }
                     }
                 }
@@ -146,7 +150,7 @@ Item {
                 visible: !st.searching && st.view === "home" && recRep.count > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                Text { text: st.refreshed ? "Jump back in" : "Recommended"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: "Jump back in"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
             }
             GridLayout {
@@ -177,11 +181,16 @@ Item {
                 Layout.fillWidth: true
                 Text { text: "All apps"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
+                MenuSortPill { menu: st.menu }
                 SmallButton { label: "‹ Back"; onPicked: { st.view = "home"; st.cur = 0; } }
             }
+            RowLayout {
+                visible: !st.searching && st.view === "all"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 4
             ListView {
                 id: allList
-                visible: !st.searching && st.view === "all"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -192,7 +201,7 @@ Item {
                     id: ar
                     required property var modelData
                     required property int index
-                    readonly property bool head: index === 0 || st.menu.letterOf(st.menu.allApps[index - 1]) !== st.menu.letterOf(modelData)
+                    readonly property bool head: st.menu.letterHead(st.menu.allApps, index)
                     width: ListView.view.width
                     height: (head ? 30 : 0) + 46
                     Text { visible: ar.head; text: st.menu.letterOf(ar.modelData); x: 10; y: 6; color: Theme.accent; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -215,6 +224,15 @@ Item {
                 }
             }
 
+            // the letter rail: press one to jump (desk-08)
+            MenuLetterRail {
+                Layout.alignment: Qt.AlignTop
+                menu: st.menu
+                railHeight: allList.height
+                onJump: l => { const i = st.menu.letterIndex(l); if (i >= 0) { st.cur = i; allList.positionViewAtIndex(i, ListView.Beginning); } }
+            }
+            }
+
             // ---- you, hints, Settings and Power
             Rectangle {
                 Layout.fillWidth: true
@@ -231,15 +249,21 @@ Item {
                         clip: true
                         Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: st.glass ? 19 : 16; font.bold: true }
                         // Glass: your picture (~/.face, as the lock screen shows it); the letter without one
-                        Image { anchors.fill: parent; visible: st.glass && status === Image.Ready; source: st.glass ? "file://" + Quickshell.env("HOME") + "/.face" : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                        Image { anchors.fill: parent; visible: status === Image.Ready; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Text { text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 17 : 15; font.weight: Font.DemiBold }
-                    Text { visible: st.glass && st.pcName !== ""; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
+                    Text { visible: st.pcName !== ""; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
                     Item { Layout.fillWidth: true }
                     MenuHints { visible: st.width > 1100 && (!st.glass || SettingsNav.input === "pad"); model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
                     RoundButton { visible: !st.glass; icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }   // (Glass: Settings is pinned, and found by search)
-                    RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }   // board 12
-                    RoundButton { id: powerBtn; icon: "power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
+                    // desk-08: Lock, Sleep, Power ▾ (as the Hearth menu)
+                    // (Glass, board 2: as round glass buttons, Sleep beside them)
+                    MenuPill { visible: !st.glass; icon: "lock"; label: "Lock"; onPicked: st.menu.power("lock") }
+                    MenuPill { visible: !st.glass; icon: "sleep"; label: "Sleep"; onPicked: st.menu.power("sleep") }
+                    MenuPill { id: powerBtn; visible: !st.glass; icon: "power"; label: "Power ▾"; onPicked: st.menu.powerMenu(powerBtn, true) }
+                    RoundButton { visible: st.glass; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }
+                    RoundButton { visible: st.glass; icon: "sleep"; tip: "Sleep"; onPicked: st.menu.power("sleep") }
+                    RoundButton { id: powerRound; visible: st.glass; icon: "power"; tip: "Power ▾"; onPicked: st.menu.powerMenu(powerRound, true) }
                 }
             }
         }
@@ -261,7 +285,7 @@ Item {
     }
     function activate() {
         if (view === "all") { const e = menu.allApps[cur]; if (e) menu.launch(e); return; }
-        if (cur < pinRep.count) { const e = pageApps[cur]; if (e) menu.launch(e); }
+        if (cur < pinRep.count) { const e = pageApps[cur]; if (e) { if (roomPins.editing) Activities.setMenuPin(e.id, false); else menu.launch(e); } }
         else { const r = recList[cur - pinRep.count]; if (r) menu.openRow(r); }
     }
     function key(e) {
@@ -305,7 +329,7 @@ Item {
         case Qt.Key_Backtab: page = (page - 1 + pages) % pages; cur = 0; break;
         case Qt.Key_Return: case Qt.Key_Enter: activate(); break;
         case Qt.Key_Menu: options(); break;
-        case Qt.Key_Escape: menu.close(); break;
+        case Qt.Key_Escape: if (roomPins.editing) roomPins.editing = false; else menu.close(); break;
         default: return;
         }
         e.accepted = true;
