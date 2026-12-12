@@ -90,6 +90,9 @@ object OverlayBar {
 
     fun allowed(ctx: Context) = Settings.canDrawOverlays(ctx)
 
+    /** Our bar's window size in pixels (width, height) the last time it was laid out, or null. */
+    @Volatile var sizePx: Pair<Int, Int>? = null
+
     /** Our bar is on screen now (checked live: the window is added). */
     val showing: Boolean get() = view != null
 
@@ -149,7 +152,7 @@ object OverlayBar {
                 )
                 val k = resources.displayMetrics.widthPixels / 1200f
                 CompositionLocalProvider(
-                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))), LocalStyle provides StyleNow(layout, bar), LocalOverlay provides true,
+                    LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))), LocalStyle provides StyleNow(layout, bar, st.sideBarLeft), LocalOverlay provides true,
                 ) {
                     val side = bar == BarStyle.Side
                     // "Apps go full screen": our bar hides (by hand, or while the app in front is full screen); a thin
@@ -175,7 +178,9 @@ object OverlayBar {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = if (side) Gravity.END else Gravity.BOTTOM
+            gravity = if (side) (if (s.sideBarLeft) Gravity.START else Gravity.END) else Gravity.BOTTOM
+            // our bar sits on the cutout ("Apps stop above our bar"), never pushed off it
+            if (android.os.Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             // the root watchdog (StockBars) looks for this window's name to know our bar is up
             title = dev.hearthos.truck.data.StockBars.WINDOW
             // sits just above the stereo's own bars (never under them): this stereo keeps its bars switch
@@ -184,6 +189,8 @@ object OverlayBar {
         }
         // an app going full screen hides the system bars: our bar follows it in "Apps go full screen"
         cv.setOnApplyWindowInsetsListener { v, insets -> BarHide.insets(insets); v.onApplyWindowInsets(insets) }
+        // its real size, for the cutout ("Apps stop above our bar" keeps apps exactly this far away)
+        cv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (v.width > 0 && v.height > 0) sizePx = v.width to v.height }
         runCatching { wm.addView(cv, lp) }
             .onSuccess {
                 view = cv; owner = o; TruckLog.log("bar over other apps: shown")
@@ -199,7 +206,7 @@ object OverlayBar {
         QuickOverlay.hideAll(ctx)
         val v = view ?: return
         runCatching { (ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
-        owner?.stop(); view = null; owner = null
+        owner?.stop(); view = null; owner = null; sizePx = null
     }
 }
 
@@ -303,12 +310,12 @@ object QuickOverlay {
     /** B's pull tabs: one window on each edge, empty (nothing to touch) unless B is on and one of the three is in front. */
     fun showTabs(app: TruckApp) {
         val s = app.settings.value.value
-        // the side bar's rail is on the right: the right tab sits just inside it (moved over, never on top of the rail)
+        // the side bar's rail (on the left or the right): the tab on its edge sits just inside it (never on top of it)
         val rail = BarStyle.of(s.bar, Layout.of(s.layout)) == BarStyle.Side
         val railPx = (140 * app.resources.displayMetrics.widthPixels / 1200f).toInt()
         for (right in listOf(false, true)) {
             val lp = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, (if (right) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL)
-            if (rail && right) lp.x = railPx
+            if (rail && right != s.sideBarLeft) lp.x = railPx
             add(app, if (right) "tab-right" else "tab-left", lp) {
                 val st by app.settings.value.collectAsState()
                 val front by dev.hearthos.truck.data.QuickSwitch.front.collectAsState()

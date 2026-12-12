@@ -108,7 +108,7 @@ Everything here still needs testing on the stereo.
 - [x] The volume knob you turn with a finger (a step every 18°), VOL in it, tap to mute — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "while (acc >= 18f) { ctl.volStep(1); acc -= 18f }"
 - [x] The clock in the knob; tap it for the time and date — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "background(Color(0xFF0B0C0D)).clickable { ask(\"date\") }"
 - [x] Turning it shows VOL with its level — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "private fun VolPanel(ctl: BarCtl, m: Modifier)"
-- [x] Hold a key to see what it does — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "tapHold(onClick) { ask(\"hint:$label: $hint\") }"
+- [x] Hold a key to see what it does (Home held opens the Chevy screen instead; the owner, Dec 12) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "tapHold(onClick) { if (hold != null) hold() else ask(\"hint:$label: $hint\") }"
 - [x] In any accent (the LED and lit key in the look's color) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "background(if (lit) l.accent else Color(0xFF4A4D52))"
 
 ## B2 Tab bar (180)
@@ -132,12 +132,12 @@ Everything here still needs testing on the stereo.
 ## B5 Glass (170)
 - [x] Frosted, floating: Back, Home, Open apps — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit)"
 - [x] What's playing in the bar (tap for the player, its button pauses) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "clickable(enabled = n != null) { Music.playPause() }"
-- [x] Stock stereo and Maps, both temperatures and the fan, volume, the clock — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "gb(\"radio\", false, ctl.stock)"
+- [x] Stock stereo and Maps, both temperatures and the fan, volume, the clock — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "gb(\"radio\", false, click = ctl.stock)"
 - [x] The player from the bar: art, song, the players (Spotify, Phone, Radio: the stereo's own), progress with times, controls — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "// the players with a session now: tap one to show and control it"
 
 ## B6 HVAC strip (230)
 - [x] The temperatures big at each end with ▲ ▼ (and swipe them; tap for the climate) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "modifier = Modifier.tempGesture({ ask(\"climate\") }, { ctl.press(up) }, { ctl.press(down) })"
-- [x] Row one: Home, Back, Apps, Stock, Maps, Music and the clock — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "hn(\"radio\", \"Stock\", false, ctl.stock)"
+- [x] Row one: Home, Back, Apps, Stock, Maps, Music and the clock — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "hn(\"radio\", \"Stock\", false, click = ctl.stock)"
 - [x] Row two: fan − / +, Mode, A/C, Recirc, Rear, Front, volume — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "hc(\"defrost\", \"Front\", ctl.lit(ClimateKey.FrontDefrost), false) { ctl.defrost() }"
 - [x] Mode tapped: Face, Face + feet, Feet, Feet + windshield, Windshield, the one on lit — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/NewBars.kt: "private fun ModePanel(ctl: BarCtl, m: Modifier, close: () -> Unit)"
 

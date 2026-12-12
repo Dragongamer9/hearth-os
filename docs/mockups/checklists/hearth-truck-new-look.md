@@ -73,7 +73,7 @@ MODE back are no longer buttons (used inside the toggles only).
 - [x] Touches on the card go to that display (injectInputEvent with its display id) — hosts/android/truck/src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt: "ev.javaClass.getMethod(\"setDisplayId\", Int::class.javaPrimitiveType).invoke(ev, id)"
 - [x] Maps started on it (setLaunchDisplayId through am start --display) — hosts/android/truck/src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt: "\"am\", \"start\", \"--display\", id.toString()"
 - [x] Full screen and Maps ▾ (Google Maps, Waze, Apple Maps through CarPlay) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "val MAPS_CHOICES = listOf(MapsApps.GOOGLE to \"Google Maps\", MapsApps.WAZE to \"Waze\", MapsApps.CARPLAY to \"Apple Maps (CarPlay)\")"
-- [x] Without Shizuku: the reason, and Maps opened beside Hearth Truck (split screen) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "ChipButton(\"Open beside (split screen)\", prime = true)"
+- [x] Without Shizuku: the reason, and Maps opened beside Hearth Truck (split screen) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "ChipButton(\"Beside (split screen)\")"
 - [x] The dots: swipe the top card to Music (or tap a dot) — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Drive.kt: "fun Dots(count: Int, on: Int"
 - [x] Speed on its ring (0–120 mph), RPM on the outer ring, mph, gear · rpm — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun SpeedRing(r: Readings, size: Dp"
 - [x] The truck from above with tire pressures at the corners (lit by pressure), doors lit when open — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/boards/Parts.kt: "fun TruckAbove(r: Readings"
@@ -168,8 +168,8 @@ MODE back are no longer buttons (used inside the toggles only).
 - [x] The stereo's own Silverado first (read at run time from its launcher, never copied): doors and hood open on it, its lamps lit; the owner's truck.glb when it isn't there — hosts/android/truck/src/main/java/dev/hearthos/truck/data/StereoModel.kt: "const val ENTRY = \"assets/poly/Lamborghini/Chevrolet.glb\""
 
 ## Recents (the owner, Dec 11: "needs a button that shows me all open apps")
-- [x] A Recents button on every bar, beside Home, Back and Apps — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "BarKey(\"recents\", \"Recents\", false, onClick = ctl.recents)"
-- [x] It opens Android's own Recents (screen control or Shizuku) — hosts/android/truck/src/main/java/dev/hearthos/truck/data/Stereo.kt: "input keyevent KEYCODE_APP_SWITCH"
+- [x] A Recents button on every bar, beside Home, Back and Apps — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/bar/Bar.kt: "BarKey(\"recents\", \"Recents\", false, width = 68.dp, onClick = ctl.recents)"
+- [x] It opens Hearth Truck's own Open apps, never Android's Recents (that brought the stereo's two bars back; Dec 11) — hosts/android/truck/src/main/java/dev/hearthos/truck/MainActivity.kt: "recents = { page = Page.OpenApps }"
 - [x] Otherwise Open apps: the open apps, tap to switch, × to close; without Shizuku it says why with the buttons to turn it on — hosts/android/truck/src/main/java/dev/hearthos/truck/ui/pages/AppsPage.kt: "fun OpenAppsPage(go: (Page) -> Unit)"
 
 ## Hearth Truck as the home screen (the owner, Dec 11: "i want our Launcher to become the new default one")

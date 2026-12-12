@@ -191,11 +191,34 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }
             // the quick switch between Stereo, Maps and Music (Settings › Look has its three switches and pictures)
             Row2("Switch between Stereo, Maps and Music", spot = "quick-switch", about = quickWords(s) + " · on our bar and over other apps") { Pill("Change", ember = true) { dev.hearthos.truck.data.QuickSwitch.lookAt.value = true; go(Page.Style) } }
-            // other apps and our bar (the owner, Dec 12): full screen with our bar hiding, or (being worked out) apps above it
-            Row2("Other apps and our bar", spot = "bar-room", about = appsUnderBarWords(s.appsUnderBar)) {
-                Pill("Full screen", ember = s.appsUnderBar == "full", enabled = s.overlayBar) { set { copy(appsUnderBar = if (appsUnderBar == "full") "" else "full") } }
-                Pill("Above our bar", ember = s.appsUnderBar == "above", enabled = false) {}
+            // other apps and our bar (the owner, Dec 12): above it (a cutout where our bar is), or full screen with our bar hiding
+            val barShz by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
+            var cutoutOn by remember { mutableStateOf<Boolean?>(null) }
+            var roomSaid by remember { mutableStateOf<String?>(null) }
+            androidx.compose.runtime.LaunchedEffect(barShz, s.appsUnderBar) { cutoutOn = withContext(Dispatchers.IO) { dev.hearthos.truck.data.BarCutout.state() } }
+            Row2("Other apps and our bar", spot = "bar-room", about = (roomSaid?.let { "$it " } ?: "") + appsUnderBarWords(s.appsUnderBar, cutoutOn, barShz == "Ready")) {
+                Pill("Above our bar", ember = s.appsUnderBar == "above", enabled = s.overlayBar && barShz == "Ready") {
+                    val on = s.appsUnderBar != "above"
+                    scope.launch {
+                        roomSaid = withContext(Dispatchers.IO) { if (on) app.applyBarCutout() else dev.hearthos.truck.data.BarCutout.remove() }
+                        if (roomSaid == null) set { copy(appsUnderBar = if (on) "above" else "") }
+                        cutoutOn = withContext(Dispatchers.IO) { dev.hearthos.truck.data.BarCutout.state() }
+                    }
+                }
+                Pill("Full screen", ember = s.appsUnderBar == "full", enabled = s.overlayBar) {
+                    val on = s.appsUnderBar != "full"
+                    scope.launch {
+                        if (s.appsUnderBar == "above") roomSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.BarCutout.remove() }
+                        if (roomSaid == null) set { copy(appsUnderBar = if (on) "full" else "") }
+                        cutoutOn = withContext(Dispatchers.IO) { dev.hearthos.truck.data.BarCutout.state() }
+                    }
+                }
             }
+            if (dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout)) == dev.hearthos.truck.data.BarStyle.Side)
+                Row2("Side bar on the", sideEdgeWords(s.appsUnderBar == "above")) {
+                    Pill("Left", ember = s.sideBarLeft) { set { copy(sideBarLeft = true) } }
+                    Pill("Right", ember = !s.sideBarLeft) { set { copy(sideBarLeft = false) } }
+                }
             // the stereo's own bars hidden in every app too (root stereos; his tap, since the bottom flashes)
             val barsWords by app.stockBars.collectAsState()
             val canHide = overlayOk && s.overlayBar
@@ -419,8 +442,13 @@ fun ClaudePage(app: TruckApp) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { ClaudeCards(app) }
 }
 
-/** What Settings says about other apps and our bar. */
-fun appsUnderBarWords(mode: String): String = when (mode) {
+/** What Settings says about other apps and our bar, from the setting and the cutout's real state (null: can't tell). */
+fun appsUnderBarWords(mode: String, cutoutOn: Boolean?, shizuku: Boolean): String = when (mode) {
+    "above" -> when (cutoutOn) {
+        true -> "Above our bar: other apps stop at our bar's edge; full-screen apps still use the whole screen. Tap again to let apps go under it."
+        false -> "Above our bar is picked, but the stereo's setting for it isn't on (tap Above our bar again)."
+        null -> "Above our bar is picked; whether it's on can't be checked without Shizuku running."
+    }
     "full" -> "Full screen: other apps use the whole screen while they're full screen, and Hide on our bar folds it away. A swipe up from the bottom edge brings it back for a few seconds, so Home and Back are always there."
-    else -> "Apps draw under our bar now. Full screen lets them use the whole screen and our bar hides. \"Above our bar\" (apps stop at its top) needs a change to the stereo that's still being tried, so it can't be picked yet."
+    else -> "Apps draw under our bar now. Above our bar keeps them at its edge" + (if (shizuku) "" else " (needs Shizuku running)") + "; Full screen lets them use the whole screen and our bar hides."
 }

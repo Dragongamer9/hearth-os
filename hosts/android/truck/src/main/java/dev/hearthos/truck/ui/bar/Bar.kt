@@ -276,11 +276,14 @@ private fun BarFrameIn(style: BarStyle, ctl: BarCtl, content: @Composable () -> 
             Box(Modifier.align(Alignment.BottomCenter).then(dim)) { CurvedBar(ctl, open) { open = it } }
         }
         BarStyle.Side -> Row(Modifier.fillMaxSize()) {
+            // on the left or the right edge (Settings › Look; the owner, Dec 12)
+            val left = dev.hearthos.truck.ui.LocalStyle.current.sideLeft
+            if (left) Box(dim) { SideBar(ctl, sideNav(), open) { open = it } }
             Box(Modifier.weight(1f).fillMaxSize()) {
                 content()
-                if (open) SidePanel(ctl, Modifier.align(Alignment.TopEnd).padding(top = 400.dp, end = 20.dp).width(850.dp)) { open = false }
+                if (open) SidePanel(ctl, Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).padding(top = 400.dp, start = if (left) 20.dp else 0.dp, end = if (left) 0.dp else 20.dp).width(850.dp)) { open = false }
             }
-            Box(dim) { SideBar(ctl, sideNav(), open) { open = it } }
+            if (!left) Box(dim) { SideBar(ctl, sideNav(), open) { open = it } }
         }
         BarStyle.Knobs -> Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {

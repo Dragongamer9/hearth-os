@@ -27,7 +27,7 @@ import dev.hearthos.truck.data.Colors5
 import dev.hearthos.truck.data.Layout
 
 /** The style in use: the main screen's layout and the bar (Settings › Style). */
-data class StyleNow(val layout: Layout, val bar: BarStyle)
+data class StyleNow(val layout: Layout, val bar: BarStyle, val sideLeft: Boolean = false)
 
 val LocalStyle = staticCompositionLocalOf { StyleNow(Layout.Drive, BarStyle.One) }
 
