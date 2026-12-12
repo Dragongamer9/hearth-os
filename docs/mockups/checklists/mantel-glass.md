@@ -24,16 +24,16 @@ Release: next
 - [x] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date — hosts/linux/desktop/shell/Islands.qml: "a hairline between the Hearth button and the apps, on the one pill"
 - [x] App icons as rounded squares with their own colour and a lit top edge — hosts/linux/desktop/shell/AppIcons.qml: "Hearth's own apps as white glyphs on a tile of their own colour"
 - [x] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right — hosts/linux/desktop/theme/hearth-theme: "so the three read as one glass pill"
-- [ ] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles (glass chrome pictured Dec 11; the Home page with the coloured tiles doesn't come up in the picture run yet)
+- [x] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles — hosts/linux/desktop/shell/FileManager.qml: "lit from the top, like the board's folder tiles"
 - [ ] A second window (Notes) with an ember glass button (Hearth's own Notes app in glass, with Ask the Helper: comes with board 4's "every Hearth app follows the chosen look"; Dec 11: a stand-in Notes window inside Mantel that only pictures could open was taken out)
 - [x] A glass clock and weather card, top right (time, day and date, weather, temperature in °F) — hosts/linux/desktop/shell/DeskClock.qml: "a glass card at the top right"
 
 ## 2 menu: the Hearth menu
-- [ ] One sheet of glass above the bar
-- [ ] The search pill: "Search apps, files, settings and the web"
-- [ ] Pinned: two rows of six apps with names; "All apps ›"
-- [ ] Jump back in: four glass cards (what it is, and when)
-- [ ] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons
+- [x] One sheet of glass above the bar — hosts/linux/desktop/shell/MenuCentred.qml: "Glass (board 2): one see-through sheet"
+- [x] The search pill: "Search apps, files, settings and the web" — hosts/linux/desktop/shell/MenuSearch.qml: "Search the web for"
+- [x] Pinned: two rows of six apps with names; "All apps ›" — hosts/linux/desktop/shell/MenuCentred.qml: "EmberButton { visible: st.glass"
+- [x] Jump back in: four glass cards (what it is, and when) — hosts/linux/desktop/shell/Launcher.qml: "A row's line with when you had it last"
+- [x] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons — hosts/linux/desktop/shell/MenuCentred.qml: "cat /etc/hostname"
 
 ## 3 quick: quick settings and notifications
 - [ ] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on
