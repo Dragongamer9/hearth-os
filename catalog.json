@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 210,
+  "serial": 211,
   "apps": [
     {
       "id": "command-center",
@@ -218,17 +218,18 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.24",
+        "version": "1.18.25",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.24/mantel-1.18.24.tar.gz",
-        "sha256": "8d34cdb080048e48afa8eea297d5c823037e2628b4e4653fdc428633f38373de",
-        "size": 10933661,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.25/mantel-1.18.25.tar.gz",
+        "sha256": "ff0a8aeb6a33958b8e1674ad123a1b297e41b99c1044c54ada759d48fa5170c2",
+        "size": 10942418,
         "notes": [
-          "Glass is its own switch now (Settings › Personalization › Glass): you can have it on the classic bar",
-          "The Apple-style bar is a layout: Settings › Personalization › Bar and dock › Layout › Liquid Glass",
-          "If you had the Glass look, your bar is the classic one again and stays glassy",
-          "New: Bar size (Small, Medium, Large, or any height from 32 to 72) with a live preview; icons, text and the clock grow with it"
+          "Glass shows the real windows behind it on Firebox, blurred as much as Blur says; the classic bar with Glass on too",
+          "Hearth Files sees through on Firebox, with Minimize, Maximize and Close in its tab row, as tall as a tab",
+          "Hearth's own windows have no extra title bar or border on Firebox: drag the top row to move, double-click to maximize, pull an edge to resize",
+          "The glass now always shows your real wallpaper (per screen, slideshow, picture of the day), never an old picture",
+          "With the Steam look and Glass on, the dock turns glass too"
         ]
       },
       "group": "desktop"
