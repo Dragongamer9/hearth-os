@@ -23,5 +23,19 @@ class Ids(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+    def test_no_property_overrides_an_anchor_line(self):
+        # Item's left, right, top, bottom… are FINAL: "Cannot override FINAL property" refuses the file (run 20's
+        # BlockFaceFiles.qml had a `property string right`)
+        bad = []
+        for f in sorted(SHELL.glob('*.qml')):
+            text = f.read_text(errors='replace')
+            for m in re.finditer(r'\bproperty\s+\w+\s+(left|right|top|bottom|horizontalCenter|verticalCenter|baseline)\b', text):
+                owners = re.findall(r'^\s*(?:component\s+\w+:\s*)?([A-Z]\w*)\s*\{', text[:m.start()], re.M)
+                if owners and owners[-1] in ('Process', 'Scope', 'QtObject', 'Timer', 'Singleton', 'Connections'):
+                    continue            # not an Item: no anchor lines to clash with
+                bad.append('%s: property %s' % (f.name, m.group(1)))
+        self.assertEqual(bad, [])
+
+
 if __name__ == '__main__':
     unittest.main()

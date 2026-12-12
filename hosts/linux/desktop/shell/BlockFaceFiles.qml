@@ -51,11 +51,11 @@ Item {
     component Head: RowLayout {
         property string icon
         property string title
-        property string right: ""
+        property string rightText: ""
         width: ff.width
         Icon { name: parent.icon; size: ff.t(18); color: Theme.text }
         Line { text: parent.title; font.pixelSize: ff.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
-        Muted { visible: parent.right !== ""; text: parent.right; font.pixelSize: ff.t(12) }
+        Muted { visible: parent.rightText !== ""; text: parent.rightText; font.pixelSize: ff.t(12) }
     }
 
     // ---- the lock screen: counts only
