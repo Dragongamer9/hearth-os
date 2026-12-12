@@ -22,8 +22,8 @@ class CouchBlocks(unittest.TestCase):
     def test_continue_uses_the_games_pictures_and_plays_them(self):
         p = read('BlockFacePlay.qml')
         self.assertIn('command: ["python3", pf.dir + "/hearth-games", "recent"]', p)
-        self.assertIn('source: gc.modelData.cover || gc.modelData.hero || gc.modelData.icon || ""', p)
-        self.assertIn('Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gc.modelData.id])', p)
+        self.assertIn('source: gcard.modelData.cover || gcard.modelData.hero || gcard.modelData.icon || ""', p)
+        self.assertIn('Quickshell.execDetached(["python3", pf.dir + "/hearth-games", "play", gcard.modelData.id])', p)
 
     def test_friends_and_remote_read_real_data_or_say_why(self):
         p = read('BlockFacePlay.qml')

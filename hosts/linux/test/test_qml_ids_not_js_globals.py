@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""No QML id in Mantel's shell is named like a JavaScript global (gc, print, escape, Math, JSON…): Qt refuses the whole
+file ("ID illegally masks global JavaScript property"), and with it everything that uses it. In the Mantel overhaul a
+card named gc took the notification sheet, its blocks and so Mantel down in pictures runs 18 and 19 (red flag 23)."""
+import pathlib
+import re
+import unittest
+
+SHELL = pathlib.Path(__file__).resolve().parents[3] / 'hosts/linux/desktop/shell'
+GLOBALS = {'gc', 'print', 'escape', 'unescape', 'eval', 'isNaN', 'isFinite', 'parseInt', 'parseFloat', 'Math', 'JSON',
+           'Date', 'Array', 'Object', 'String', 'Number', 'Boolean', 'Map', 'Set', 'Symbol', 'Promise', 'Reflect', 'Proxy',
+           'Error', 'undefined', 'NaN', 'Infinity', 'console', 'Qt', 'qsTr', 'encodeURI', 'decodeURI', 'encodeURIComponent',
+           'decodeURIComponent', 'RegExp', 'Function', 'globalThis', 'XMLHttpRequest', 'Intl', 'WeakMap', 'WeakSet'}
+
+
+class Ids(unittest.TestCase):
+    def test_no_id_masks_a_javascript_global(self):
+        bad = []
+        for f in sorted(SHELL.glob('*.qml')):
+            for m in re.finditer(r'\bid:\s*([A-Za-z_]\w*)', f.read_text(errors='replace')):
+                if m.group(1) in GLOBALS:
+                    bad.append('%s: id %s' % (f.name, m.group(1)))
+        self.assertEqual(bad, [])
+
+
+if __name__ == '__main__':
+    unittest.main()
