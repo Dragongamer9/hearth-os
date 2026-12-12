@@ -290,6 +290,13 @@ PanelWindow {
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: m => { sw.at = card.index; if (m.button === Qt.RightButton) sw.change(); else sw.walkIn(); }
                         }
+                        // New room under the last room (a wide screen, desk-01)
+                        Loader {
+                            active: !sw.narrow && card.index === sw.rooms.length - 1
+                            y: card.height + 16 * sw.k
+                            width: card.width
+                            sourceComponent: newRoomCard
+                        }
                         // a window dragged onto it moves here
                         DropArea {
                             id: dropArea
@@ -329,15 +336,6 @@ PanelWindow {
                 Loader { active: sw.narrow; visible: active; sourceComponent: newRoomCard }
             }
         }
-        // New room under the last room (a wide screen, desk-01)
-        Loader {
-            active: !sw.narrow && sw.rooms.length > 0
-            sourceComponent: newRoomCard
-            readonly property Item last: cards.children.length >= sw.rooms.length ? cards.children[sw.rooms.length - 1] : null
-            x: last ? row.x + cards.x + last.x - row.contentX : 0
-            y: last ? row.y + cards.y + last.y + last.height + 14 * sw.k : 0
-            width: last ? last.width : 0
-        }
         // "Drag a window onto a room to move it there"
         Rectangle {
             visible: !sw.narrow
@@ -364,7 +362,7 @@ PanelWindow {
         // the hints
         Item {
             id: hintBar
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: (sw.narrow ? 24 : 120) * sw.k }
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: DeskState.bottomInset + (sw.narrow ? 14 : 30) * sw.k }
             width: hints.implicitWidth + 44; height: 54 * sw.k
             Frame { anchors.fill: parent; rad: height / 2 }
             Row {

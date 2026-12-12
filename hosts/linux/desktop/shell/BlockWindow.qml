@@ -49,7 +49,7 @@ PanelWindow {
         BlockFace {
             anchors.fill: parent
             block: win.block
-            onCfgChanged: (k, v) => {
+            onCfgSet: (k, v) => {
                 if (!win.block) return;
                 const r = BlockStore.roomOf(win.room, "desktop", win.bid);
                 const l = BlockStore.surface(r, "desktop").blocks.map(b => b.id === win.bid ? Object.assign({}, b, { cfg: Object.assign({}, b.cfg, { [k]: v }) }) : b);

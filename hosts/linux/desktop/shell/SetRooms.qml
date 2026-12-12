@@ -42,6 +42,35 @@ SetPage {
                              auto: { controller: false, tv: false, time: "" }, wallpaper: r.wallpaper });
         page.pick = id;
     }
+    function setRule(i, ch) { if (!r) return; const l = r.rules.map((x, j) => j === i ? Object.assign({}, x, ch) : x); set({ rules: l }); }
+    function setTime(i, which, t) {
+        const v = t.trim();
+        if (v !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) { SettingsNav.toast("Type a time like 19:00"); return; }
+        const ch = {}; ch[which] = v; setRule(i, ch);
+    }
+    function toggleDay(i, d) { const x = r.rules[i]; const days = x.days.indexOf(d) >= 0 ? x.days.filter(y => y !== d) : x.days.concat([d]).sort(); setRule(i, { days: days }); }
+    function addRule(kind) {
+        if (!r) return;
+        const n = { id: kind + Date.now().toString(36), when: kind, on: false };
+        if (kind === "time") { n.from = "19:00"; n.days = []; }
+        set({ rules: r.rules.concat([n]) });
+        SettingsNav.toast(A.RULE_WORDS[kind] + ": added, off until you turn it on");
+    }
+    function dropRule(i) { if (r) set({ rules: r.rules.filter((x, j) => j !== i) }); }
+    // its own look: the words under each group (what it is now in this room, or everywhere)
+    function lookWords(g, own) {
+        const v = own ? r.look[g.id] : null;
+        const val = k => v && v[k] !== undefined ? v[k] : Settings[k];
+        const first = g.keys.map(k => val(k)).filter(x => x !== "" && x !== undefined && x !== null && x !== false)[0];
+        return (own ? "Just this room: " : "Every room: ") + (first === undefined ? "the look's own" : String(first));
+    }
+    function setLookGroup(group, own) {
+        if (!r) return;
+        // "Just this room" starts as what you have now (the room-wide values, or this room's own while you're in it)
+        const now = {};
+        for (const k of (A.lookGroup(group) || { keys: [] }).keys) now[k] = Settings.globals[k] !== undefined && r.id !== Activities.current ? Settings.globals[k] : Settings[k];
+        set({ look: A.setLookGroup(r.look, group, own, now) });
+    }
     function newRoom() {
         const p = A.nextPreset(Activities.list);
         const id = Activities.create(p.name, p.icon);
@@ -232,33 +261,123 @@ SetPage {
                 }
             }
 
+            // ---- Walks you in when (the Mantel overhaul, desk-05; activities.js rules): each rule a switch, off until
+            // you turn it on; what's true right now said beside it; Ask first or Walk in and tell me.
             SetCardGroup {
-                title: "Hearth walks in for you when"
-                SetSwitch {
-                    icon: "pad"; title: "A controller wakes up"
-                    checked: !!page.r && page.r.auto.controller
-                    onToggled: on => page.set({ auto: Object.assign({}, page.r.auto, { controller: on }) })
+                title: "Walks you in when"
+                Repeater {
+                    model: page.r ? page.r.rules : []
+                    delegate: ColumnLayout {
+                        id: ruleItem
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: 0
+                        SetSwitch {
+                            Layout.fillWidth: true
+                            icon: ({ controller: "pad", tv: "tv", game: "play", time: "clock", wifi: "wifi", power: "bolt" })[modelData.when] || "dot"
+                            title: A.ruleWords(modelData)
+                            sub: modelData.when === "controller" ? "Any controller" : modelData.when === "tv" ? (page.r.screen ? page.r.screen + (page.r.line ? " · " + page.r.line : "") : "Any screen that comes on (pick one in Picture goes to)")
+                                : modelData.when === "game" ? "walks out when you're done" : modelData.when === "wifi" ? "where you are, with no GPS"
+                                : modelData.when === "power" ? "walks out when it's unplugged" : modelData.until ? "walks out at " + modelData.until : ""
+                            chip: modelData.when === "tv" && page.r.screen && Quickshell.screens.some(x => x.name === page.r.screen) ? "TV is on" : ""
+                            checked: modelData.on
+                            onToggled: on => page.setRule(index, { on: on })
+                        }
+                        // a time rule's times and days; a Wi-Fi rule's network
+                        RowLayout {
+                            visible: modelData.when === "time" || modelData.when === "wifi"
+                            Layout.leftMargin: 56
+                            spacing: 8
+                            SetField { visible: modelData.when === "time"; Layout.preferredWidth: 110; placeholder: "19:00"; text: modelData.from; onSubmitted: t => page.setTime(index, "from", t) }
+                            Text { visible: modelData.when === "time"; text: "until"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 14 }
+                            SetField { visible: modelData.when === "time"; Layout.preferredWidth: 110; placeholder: "(stay)"; text: modelData.until; onSubmitted: t => page.setTime(index, "until", t) }
+                            Repeater {
+                                model: modelData.when === "time" ? ["S", "M", "T", "W", "T", "F", "S"] : []
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    required property int index
+                                    readonly property bool on: ruleItem.modelData.days.indexOf(index) >= 0
+                                    implicitWidth: 30; implicitHeight: 30; radius: 15
+                                    color: on ? Theme.accent : SetStyle.card2
+                                    Text { anchors.centerIn: parent; text: modelData; color: parent.on ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 13 }
+                                    MouseArea { anchors.fill: parent; onClicked: page.toggleDay(ruleItem.index, parent.index) }
+                                }
+                            }
+                            SetField { visible: modelData.when === "wifi"; Layout.preferredWidth: 240; placeholder: "The Wi-Fi's name"; text: modelData.ssid; onSubmitted: t => page.setRule(ruleItem.index, { ssid: t.trim() }) }
+                            SetButton { text: "Take this rule out"; ghost: true; onActivated: page.dropRule(ruleItem.index) }
+                        }
+                    }
                 }
-                SetSwitch {
-                    icon: "tv"; title: "The TV turns on"
-                    sub: page.r && page.r.screen ? "When " + page.r.screen + " comes on" : "When a screen comes on (pick one in Picture goes to)"
-                    checked: !!page.r && page.r.auto.tv
-                    onToggled: on => page.set({ auto: Object.assign({}, page.r.auto, { tv: on }) })
+                SetChoice {
+                    icon: "plus"; title: "+ Add a rule"
+                    sub: "Each one is off until you turn it on"
+                    options: [{ value: "", label: "Pick one" }].concat(A.RULE_KINDS.map(k => ({ value: k, label: A.RULE_WORDS[k] })))
+                    current: ""
+                    onChosen: v => { if (v) page.addRule(v); }
                 }
-                SetSwitch {
-                    icon: "clock"; title: "After a time of day"
-                    sub: page.r && page.r.auto.time ? "At " + page.r.auto.time : "Off"
-                    checked: !!page.r && page.r.auto.time !== ""
-                    onToggled: on => page.set({ auto: Object.assign({}, page.r.auto, { time: on ? (Settings.nightFrom || "21:00") : "" }) })
+                SetChoice {
+                    icon: "bell"; title: "When one matches"
+                    sub: "Ask first, or Walk in and tell me (with Undo in the bar). It walks you out to the room you came from when the rule stops."
+                    options: [{ value: "ask", label: "Ask first" }, { value: "tell", label: "Walk in and tell me" }]
+                    current: page.r ? page.r.ask : "ask"
+                    onChosen: v => page.set({ ask: v })
                 }
-                SetField {
-                    visible: !!page.r && page.r.auto.time !== ""
-                    Layout.leftMargin: 56
-                    Layout.maximumWidth: 200
-                    placeholder: "21:00"
-                    text: page.r ? page.r.auto.time : ""
-                    onSubmitted: t => { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim())) page.set({ auto: Object.assign({}, page.r.auto, { time: t.trim() }) }); else SettingsNav.toast("Type a time like 21:00"); }
+            }
+
+            // ---- Its own desktop (desk-05): the room's desktop of blocks, live; edit it, start from Desk's or a ready-made one
+            SetCardGroup {
+                title: "Its own desktop"
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 12
+                    spacing: 18
+                    RoomMini { Layout.preferredWidth: 300; Layout.preferredHeight: 169; room: page.r; showWindows: false }
+                    ColumnLayout {
+                        spacing: 8
+                        SetButton { text: "Edit this desktop"; primary: true; onActivated: { if (SettingsNav.blocks) { SettingsNav.blocks.startEdit("", "", page.r.id); } else SettingsNav.toast("The blocks couldn't load, so there's nothing to edit yet"); } }
+                        SetButton { visible: !!page.r && page.r.id !== "default"; text: "Start from Desk's"; onActivated: { if (SettingsNav.blocks) { SettingsNav.blocks.copyDesktop("default", page.r.id); SettingsNav.toast(page.r.name + " starts from Desk's desktop · Undo: Edit this desktop"); } } }
+                        SetDropdown {
+                            title: "Ready-made ›"
+                            options: [{ value: "", label: "Pick one" }, { value: "desk", label: "Desk: clock, calendar, PCs, this PC" }, { value: "couch", label: "Couch: games, music, Remote Play" }]
+                            current: ""
+                            onChosen: v => { if (v && SettingsNav.blocks) SettingsNav.blocks.useReady(page.r.id, v); }
+                        }
+                        Text {
+                            readonly property var n: { void Activities.seen; return SettingsNav.blocks && page.r ? SettingsNav.blocks.count(page.r.id) : { blocks: 0, pages: 1 }; }
+                            text: n.blocks + (n.blocks === 1 ? " block" : " blocks") + " · " + n.pages + (n.pages === 1 ? " page" : " pages")
+                            color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+                        }
+                    }
                 }
+            }
+
+            // ---- Its own look (the owner, Dec 12, 7:04): each one Same in every room (the default) or Just this room
+            SetCardGroup {
+                title: "Its own look"
+                Text {
+                    Layout.fillWidth: true; Layout.margins: 12; wrapMode: Text.Wrap
+                    text: "Each one: Same in every room, or Just this room (it starts as what you have now). Walking in changes the look with a ripple of glass; with Reduce motion, a fade."
+                    color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
+                }
+                Repeater {
+                    model: A.LOOK_GROUPS.filter(g => g.keys.length > 0)
+                    delegate: SetChoice {
+                        required property var modelData
+                        readonly property bool own: !!page.r && !!page.r.look && page.r.look[modelData.id] !== undefined
+                        icon: ({ look: "palette", mode: "moon", accent: "palette", wallpaper: "image", bar: "window", dock: "grid", appMenu: "menu", rightClick: "menu", glass: "eye" })[modelData.id] || "dot"
+                        title: modelData.name
+                        sub: page.lookWords(modelData, own)
+                        options: [{ value: "all", label: "Every room" }, { value: "own", label: "Just this room" }]
+                        current: own ? "own" : "all"
+                        onChosen: v => page.setLookGroup(modelData.id, v === "own")
+                    }
+                }
+                SetRow {
+                    icon: "file"; title: "Font and text, and sounds"
+                    sub: "The same in every room for now: apps take a new text size only after signing out, so a room can't change it as you walk in"
+                }
+                SetRow { icon: "palette"; title: "All of Personalization"; chevron: true; onActivated: SettingsNav.openPage("personalization") }
             }
 
             SetCardGroup {
@@ -307,6 +426,15 @@ SetPage {
         }
     }
 
+    SetCardGroup {
+        title: "Rooms"
+        SetSwitch {
+            icon: "desktops"; title: "Turn rooms off"
+            sub: "One desktop for everything, as before (the 1 2 3 4 desktops come back in the bar; nothing walks you anywhere)"
+            checked: Settings.roomsOff
+            onToggled: on => Settings.roomsOff = on
+        }
+    }
     SetCardGroup {
         title: "The desktop's accent"
         SetChoice {

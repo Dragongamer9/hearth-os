@@ -413,6 +413,6 @@ Item {
     }
 
     // A block's own setting (its fix list, the stack's page): merged in through the store (only this block's key).
-    signal cfgChanged(string key, var value)
-    function setCfg(key, value) { cfgChanged(key, value); }
+    signal cfgSet(string key, var value)
+    function setCfg(key, value) { cfgSet(key, value); }
 }

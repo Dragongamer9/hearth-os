@@ -1,5 +1,5 @@
 # The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 1: rooms and the one block system.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 2.
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 3.
 ov-02-desk=blocks state
 ov-02-files=files open hearth:home
 ov-02-peek=activities peek
@@ -11,6 +11,8 @@ ov-01-ask=activities event tv HDMI-A-2
 ov-01-ask-no=activities answer false
 ov-03-edit=blocks edit
 ov-03-done=blocks done
+ov-05-roomset=settings page rooms
+ov-05-close=settings close
 ov-02-page2=blocks page 1
 ov-02-page1=blocks page 0
 hh-ov-02-desk=blocks state
@@ -23,3 +25,5 @@ hd-ov-01-rooms=activities switcher
 hd-ov-01-close=activities close
 hd-ov-03-edit=blocks edit
 hd-ov-03-done=blocks done
+hh-ov-05-roomset=settings page rooms
+hh-ov-05-close=settings close

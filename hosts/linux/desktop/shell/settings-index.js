@@ -4768,19 +4768,31 @@ var ENTRIES = [
 "i": "moon"
 },
 {
-"t": "A controller wakes up",
+"t": "+ Add a rule",
 "p": "rooms",
-"i": "pad"
+"d": "Each one is off until you turn it on",
+"i": "plus"
 },
 {
-"t": "The TV turns on",
+"t": "When one matches",
 "p": "rooms",
-"i": "tv"
+"d": "Ask first, or Walk in and tell me (with Undo in the bar). It walks you out to the room you came from when the rule stops.",
+"i": "bell"
 },
 {
-"t": "After a time of day",
+"t": "Ready-made ›",
+"p": "rooms"
+},
+{
+"t": "Font and text, and sounds",
 "p": "rooms",
-"i": "clock"
+"d": "The same in every room for now: apps take a new text size only after signing out, so a room can't change it as you walk in",
+"i": "file"
+},
+{
+"t": "All of Personalization",
+"p": "rooms",
+"i": "palette"
 },
 {
 "t": "Icon",
@@ -4797,6 +4809,12 @@ var ENTRIES = [
 "t": "Recent files",
 "p": "rooms",
 "i": "clock"
+},
+{
+"t": "Turn rooms off",
+"p": "rooms",
+"d": "One desktop for everything, as before (the 1 2 3 4 desktops come back in the bar; nothing walks you anywhere)",
+"i": "desktops"
 },
 {
 "t": "Accent",

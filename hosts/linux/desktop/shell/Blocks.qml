@@ -30,8 +30,10 @@ Scope {
         const home = want && screenNames.indexOf(want) >= 0 ? want : MainScreen.name;
         return home === name;
     }
-    function startEdit(scrName, pick) {
+    property string editRoom: ""                     // a room other than the one you're in (Settings › Rooms › Edit this desktop)
+    function startEdit(scrName, pick, room) {
         editPick = pick || "";
+        editRoom = room || "";
         editOn = scrName || MainScreen.name;
     }
     function stopEdit() { editOn = ""; }
@@ -44,6 +46,7 @@ Scope {
     }
     function count(r) { void BlockStore.rev; return { blocks: BlockStore.surface(r, "desktop").blocks.length, pages: BlockStore.pages(r, "desktop") }; }
     function copyDesktop(from, to) { BlockStore.copyRoom(from, to, "desktop"); }
+    function useReady(r, name) { BlockStore.useReady(r, name); }
     Binding { target: BlockStore; property: "editing"; value: root.editOn }
     Component.onCompleted: SettingsNav.blocks = root
     Component.onDestruction: if (SettingsNav.blocks === root) SettingsNav.blocks = null
@@ -98,7 +101,7 @@ Scope {
     Loader {
         active: root.editOn !== ""
         source: "BlockEditor.qml"
-        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; }
+        onLoaded: { item.blocks = root; item.screenName = Qt.binding(() => root.editOn); item.pick = root.editPick; if (root.editRoom) item.room = root.editRoom; }
         onStatusChanged: if (status === Loader.Error) { console.warn("Mantel: the block editor (BlockEditor.qml) couldn't load"); root.editOn = ""; SettingsNav.toast("The editor couldn't open; nothing was changed"); }
     }
 
