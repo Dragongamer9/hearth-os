@@ -721,7 +721,7 @@ private val TILE_NAMES = mapOf(
     "speed" to "Speed", "fuel" to "Fuel", "maps" to "Maps", "music" to "Now playing", "climate" to "Climate", "tires" to "Tires psi", "doors" to "Doors",
     "battery" to "Battery", "engine" to "Engine", "outside" to "Outside", "oil" to "Oil life", "clock" to "Clock", "trip" to "Trip", "stock" to "Stock stereo",
     "codes" to "Codes", "settings" to "Settings", "truck" to "Your truck", "towing" to "Towing", "pc" to "Play a PC", "laptop" to "Laptop & Xbox",
-    "claude" to "Talk to Claude", "quick" to "Quick settings", "look" to "Look", "apps" to "Apps",
+    "claude" to "Talk to Claude", "quick" to "Quick settings", "look" to "Look", "apps" to "Apps", "theater" to "Theater",
 )
 
 /** L4 Tiles: rounded widgets and app icons on pages you swipe; hold one to move it, resize it, take it off or add one. */
@@ -951,6 +951,7 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
         "claude" -> App("claude", listOf(Color(0xFFFF9F6B), Color(0xFFD9653B)), "Talk to Claude") { go(Page.Claude) }
         "quick" -> App("gear", listOf(Color(0xFF8E8CF2), Color(0xFF5E5CE6)), "Quick settings") { go(Page.Quick) }
         "look" -> App("light", listOf(Color(0xFFD78BD8), Color(0xFF8F8CF2)), "Look") { openSettings(go, "style") }
+        "theater" -> App("theater", listOf(Color(0xFFFF5D7A), Color(0xFF7A5CFF)), "Theater") { go(Page.Theater) }
         else -> App("apps", listOf(Color(0xFF7EC8F8), Color(0xFF0A84FF)), "Apps") { go(Page.Apps) }
     }
 }

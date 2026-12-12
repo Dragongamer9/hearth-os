@@ -62,6 +62,8 @@ class TruckApp : Application() {
     lateinit var recorder: Recorder
     lateinit var laptop: dev.hearthos.truck.stream.Laptop
     val meter = TripMeter()
+    /** Theater's sites, catalogs and kept titles (TheaterStore). */
+    lateinit var theater: dev.hearthos.truck.data.TheaterStore
     /** Spots a fill-up from the fuel level (see FillUpDetector). */
     val fills = dev.hearthos.truck.data.FillUpDetector()
     /** The last fuel level, kept on disk; and the Fueling up button's fueling (see Fueling). */
@@ -132,6 +134,10 @@ class TruckApp : Application() {
         dev.hearthos.truck.data.TruckLog.catchCrashes()
         dev.hearthos.truck.data.TruckLog.log("Hearth Truck ${BuildConfig.VERSION_NAME} started on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         settings = SettingsStore(filesDir)
+        // Theater (docs/THEATER.md, "The truck"): its sites and titles, and the parts shared with Hearth TV writing here
+        theater = dev.hearthos.truck.data.TheaterStore(java.io.File(filesDir, "theater"))
+        dev.hearthos.theater.TheaterLog.sink = { dev.hearthos.truck.data.TruckLog.log(it) }
+        dev.hearthos.theater.AdBlock.by = "Hearth Truck"
         logbook = Logbook(filesDir)
         fuelMemory = dev.hearthos.truck.data.FuelMemory(filesDir)
         fueling = dev.hearthos.truck.data.Fueling(filesDir)
@@ -296,6 +302,17 @@ class TruckApp : Application() {
         }
         gpsOn.value = runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, listener, Looper.getMainLooper()) }.isSuccess
         if (gpsOn.value) gpsListener = listener
+    }
+
+    /**
+     * The GPS every second, even standing still, while Theater's viewer is open (its Pause video while driving trusts
+     * only a fresh speed; the usual listening skips updates under 5 m apart, which a parked truck never makes).
+     */
+    @SuppressLint("MissingPermission")
+    fun gpsEverySecond(on: Boolean) {
+        val l = gpsListener ?: return
+        val lm = getSystemService(LOCATION_SERVICE) as? LocationManager ?: return
+        runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, if (on) 1000L else 2000L, if (on) 0f else 5f, l, Looper.getMainLooper()) }
     }
 
     private fun say(text: String) {

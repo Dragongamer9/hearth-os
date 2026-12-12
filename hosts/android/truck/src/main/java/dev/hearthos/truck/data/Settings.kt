@@ -79,6 +79,13 @@ data class TruckSettings(
     val textSize: String = "a",
     /** The Tiles layout's tiles, sizes, order and pages ("speed:m,fuel:m,…,|,…"; "" the usual ones; see parseTiles). */
     val tiles: String = "",
+    /** Settings › Theater › Pause video while driving: a website's picture shows only while parked, its sound keeps
+     *  playing (DriveGate). On when it comes; only he turns it off (the owner, Dec 12). */
+    val theaterPauseWhileDriving: Boolean = true,
+    /** The one-time note about turning Pause video while driving off has been shown (it isn't shown again). */
+    val theaterDrivingNoteShown: Boolean = false,
+    /** Settings › Theater › Ad and pop-up blocker (on). */
+    val theaterAdBlock: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -92,6 +99,7 @@ data class TruckSettings(
         put("hideStereoDoorPopup", hideStereoDoorPopup); put("wirelessDebugAtStart", wirelessDebugAtStart); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
         put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
         put("background", background); put("textSize", textSize); put("tiles", tiles)
+        put("theaterPauseWhileDriving", theaterPauseWhileDriving); put("theaterDrivingNoteShown", theaterDrivingNoteShown); put("theaterAdBlock", theaterAdBlock)
     }
 
     companion object {
@@ -121,6 +129,8 @@ data class TruckSettings(
                 stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
                 keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink), obdLinkSsid = j.optString("obdLinkSsid", d.obdLinkSsid),
                 background = j.optString("background", d.background), textSize = j.optString("textSize", d.textSize), tiles = j.optString("tiles", d.tiles),
+                theaterPauseWhileDriving = j.optBoolean("theaterPauseWhileDriving", d.theaterPauseWhileDriving), theaterDrivingNoteShown = j.optBoolean("theaterDrivingNoteShown", d.theaterDrivingNoteShown),
+                theaterAdBlock = j.optBoolean("theaterAdBlock", d.theaterAdBlock),
             )
         }
     }

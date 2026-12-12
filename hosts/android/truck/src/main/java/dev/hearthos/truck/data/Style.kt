@@ -202,7 +202,7 @@ data class CardSpot(val id: String, val size: String = "half", val tall: Boolean
 }
 
 /** Every card the Cards layout can hold (Add a card), in the mockup's order. */
-val CARD_IDS = listOf("maps", "speed", "music", "truck", "engine", "fuel", "warnings", "pc", "trip", "codes", "towing", "laptop", "claude", "switches", "climate", "tires", "battery", "clock", "upkeep")
+val CARD_IDS = listOf("maps", "speed", "music", "truck", "engine", "fuel", "warnings", "pc", "trip", "codes", "towing", "laptop", "claude", "switches", "climate", "tires", "battery", "clock", "upkeep", "theater")
 
 /** The cards as the mockup lays them out (and Reset puts them back). */
 const val DEFAULT_CARDS = "maps:wide,speed:half,music:half,truck:half,engine:half,fuel:third,warnings:third,pc:third"

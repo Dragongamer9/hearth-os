@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
         // CI's pictures of the Fueling up button while fueling, and of the sheet after (never saved)
         if (BuildConfig.DEBUG) intent.getStringExtra("fueling")?.let { demoFueling(app, it) }
+        // CI's pictures of Theater: example sites and titles in memory only (never saved), the truck parked or moving
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("theaterdemo", false)) dev.hearthos.truck.ui.theater.TheaterDemo.fill(app, intent.getStringExtra("drive") ?: "parked", intent.getBooleanExtra("theaternote", false), lifecycleScope)
         // Settings opened at one row (a link's deep link: &settings=tank; the owner, Dec 12), with screen=Settings
         intent.getStringExtra("settings")?.let { k -> if (k in dev.hearthos.truck.ui.pages.SettingsSpot.KEYS) dev.hearthos.truck.ui.pages.SettingsSpot.target.value = k }
         dev.hearthos.truck.data.StereoVolume.start(this)
@@ -232,7 +234,9 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
                     if (page.ownTop) NewPage(app, page, go, ctl)
                     else OldPage(app, page, go, back, settings, readings)
                 }
-                if (page == Page.FirstStart) body()
+                // Theater's viewer full screen (⤢, or the page's own video full screen): no bar
+                val theaterFull by dev.hearthos.truck.ui.theater.TheaterNav.fullScreen.collectAsState()
+                if (page == Page.FirstStart || (page == Page.TheaterViewer && theaterFull)) body()
                 else dev.hearthos.truck.ui.bar.BarFrame(barStyle, ctl) { body() }
                 note?.let { n -> dev.hearthos.truck.ui.bar.NoteBanner(n) { note = null } }
                 // a finished fueling (the Fueling up button): its price, or its gallons, over every page
@@ -263,6 +267,10 @@ private fun NewPage(app: TruckApp, page: Page, go: (Page) -> Unit, ctl: dev.hear
         Page.OpenApps -> dev.hearthos.truck.ui.pages.OpenAppsPage(go)
         Page.Truck -> dev.hearthos.truck.ui.boards.TruckNewPage(app, go)
         Page.Trip -> dev.hearthos.truck.ui.boards.TripNewPage(app, go)
+        Page.Theater -> dev.hearthos.truck.ui.theater.TheaterHome(app, go)
+        Page.TheaterTitle -> dev.hearthos.truck.ui.theater.TheaterTitlePage(app, go)
+        Page.TheaterViewer -> dev.hearthos.truck.ui.theater.TheaterViewerPage(app, go)
+        Page.TheaterSettings -> dev.hearthos.truck.ui.theater.TheaterSettingsPage(app, go)
         else -> {}
     }
 }

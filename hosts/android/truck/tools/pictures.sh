@@ -88,6 +88,24 @@ nl style Style --ez demo true
 nl apps Apps
 nl open-apps OpenApps
 for p in carbon hud daylight hearth; do nl one-bar-$p Climate --ez demo true --es colors preset:$p; done
+# Theater (docs/mockups/hearth-truck-theater): example sites in memory only; the truck parked, moving or with no speed
+WAIT=8 nl theater-home Theater --ez demo true --ez theaterdemo true --es drive parked
+WAIT=8 nl theater-title TheaterTitle --ez demo true --ez theaterdemo true --es drive parked
+WAIT=8 nl theater-driving TheaterViewer --ez demo true --ez theaterdemo true --es drive moving
+WAIT=9 nl theater-no-speed TheaterViewer --ez theaterdemo true --es drive unknown
+WAIT=8 nl theater-settings TheaterSettings --ez demo true --ez theaterdemo true --es drive parked
+WAIT=8 nl theater-note TheaterSettings --ez demo true --ez theaterdemo true --es drive parked --ez theaternote true
+WAIT=8 nl theater-empty Theater --ez demo true
+WAIT=8 nl theater-quick Quick --ez demo true --ez theaterdemo true
+WAIT=8 nl theater-home-light Theater --ez demo true --ez theaterdemo true --es drive parked --es colors preset:daylight
+# and at 150 % (the screen's text and pictures half again as big)
+base=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+if [ -n "$base" ]; then
+  adb shell wm density $((base * 3 / 2))
+  WAIT=8 nl theater-home-150 Theater --ez demo true --ez theaterdemo true --es drive parked
+  WAIT=8 nl theater-title-150 TheaterTitle --ez demo true --ez theaterdemo true --es drive parked
+  adb shell wm density reset
+fi
 adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then

@@ -2,6 +2,14 @@
 
 ## 1.18.2
 
+Theater (test builds; the owner, Dec 12: "Also need to include a version of our Theater in it as well"): add your
+video sites and their shows and movies come up in rows (Continue with how far you got, Favorites, each site's own
+rows, shelves and Search across your sites); a title's page; the site plays in Theater's viewer with the same ad and
+pop-up blocker as Hearth TV. Pause video while driving (Settings › Theater, on when it comes): while the truck moves the
+picture is covered and the sound keeps playing, and it comes back when you're parked; turning it off shows a one-time
+note, and your choice stands. Open it from Apps, Quick settings, or the Theater card and tile on the Cards and Tiles
+layouts.
+
 Six more layouts, six more bars and Settings › Look (test builds; the owner, Dec 12: "that's fine, add them all"):
 Tow & haul (the rig from above with every tire, transmission temperature huge, towing range at your towing mpg), Calm
 (plain sentences on warm paper), Co-pilot (the driver's half and the passenger's half, with Find on the way that

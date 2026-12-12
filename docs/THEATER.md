@@ -140,6 +140,43 @@ says "Through <server> (your home server) over Tailscale".
 - Search uses the site's own search page; sites whose search only works with scripts may show no results there (what
   they list is still searched).
 
+## The truck (Hearth Truck)
+
+Hearth Truck (hosts/android/truck) has its own Theater for the truck's 1200 × 1920 portrait screen, touch first
+(approved mockups docs/mockups/hearth-truck-theater, checklist docs/mockups/checklists/hearth-truck-theater.md). It uses
+the parts shared with Hearth TV (hosts/android-shared/hearth-theater): the website viewer's set-up, the ad and pop-up
+blocker and its list, where a page may go, and the catalog reader, which runs this Theater's own `src/reader.js` in a
+hidden web view (copied into the APK when it's built) and checks what it gives back the way `src/lib.rs` does.
+
+- **Where**: the Theater card or tile on the Cards and Tiles layouts, Apps in the bar, Quick settings, and
+  Settings › Theater (its own section).
+- **Home**: the truck's state (Parked · P · 0 mph, or Moving), today's count of ads and pop-ups stopped, Add a site,
+  Search all your sites (your sites' lists at once, then each site's own search when typing stops), the shelves (All,
+  Anime, TV, Movies, Other, Favorites), Continue (with how far you got, from the site's own player), Favorites, each
+  site's rows (grey cards while it's read; why, with Try again and Open the site, when it can't be), Your sites and Add
+  a site. Tap a card for its page; hold it for Watch, Favorite, its page, Take out of Continue and Site options. Hold a
+  site's tile for its options (Open the site, Refresh now, Show or hide its rows, Edit, Remove from Theater).
+- **A title's page**: the poster, kind, episodes or year, the site's own words, Watch (or Resume) on the site,
+  Favorite, Open the site, Site options, Take out of Continue, Also on your other sites (the same name in their lists),
+  More from its row.
+- **The viewer**: the title's page on its own site, with a strip on top (Back, the title, the blocker's count, the
+  star, full screen ⤢; the page's own video full screen works too, and Back leaves it).
+- **Pause video while driving** (Settings › Theater; the owner, Dec 12: on when it comes, "if someone wants to watch
+  while they drive they should be able to"): with it on, the picture is covered as soon as the truck moves ("Video
+  pauses while driving — sound keeps playing", with Pause sound and Back to Theater) and comes back by itself when
+  you're parked. Parked: 1.5 mph or less and the gear in P; with no gear read, standing still for 3 seconds. The speed
+  is the truck's own (CAN box or OBD) when it's fresh, else the GPS's (every second while the viewer is open); a
+  reading older than 5 seconds, or none, counts as moving. The first time it's turned off, a note says once that video
+  the driver can see while moving is distracting and against the law in most states (Turn off / Keep on); his choice
+  stands, and nothing turns it back on or off by itself (`DriveGate.kt`).
+- **Kept**: theater/theater.json (sites, Continue, Favorites) and theater/catalog/<site>.json with Hearth Truck's safe
+  file (atomic, a .bak, never written over a file that couldn't be read); posters in the app's cache.
+- **Not yet**: sites added on the truck stay on the truck; sharing them with your PC and TV through Hearth Link is a
+  later idea. A video inside another site's frame doesn't report how far you got.
+- Tests: `TheaterTests.kt` (Pause video while driving, the setting and its note, sites, Continue, Favorites, the safe
+  file), the shared `CatalogTest.kt`, `AdBlockTest.kt`, `WebNavTest.kt`; pictures of every page in hearth-truck.yml
+  (`tools/pictures.sh`, `new-theater-*`).
+
 ## Tests
 
 - `tests/jellyfin.mjs` (apps-create.yml): a pretend Jellyfin and the real core: finding it, Quick Connect, its rows

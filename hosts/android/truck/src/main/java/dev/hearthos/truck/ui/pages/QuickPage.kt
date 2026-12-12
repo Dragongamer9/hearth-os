@@ -262,6 +262,14 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                 QuickTile(null, "Warnings", "Engine ${s.warnCoolantF.toInt()} °F · trans ${s.warnTransF.toInt()} °F", Modifier.weight(1f)) { openSettings(go, "warnings") }
                 QuickTile(null, "Your truck", (PAINTS.firstOrNull { it.second.equals(s.paint, true) }?.first ?: "Paint") + " · " + s.engine.substringBefore(" V"), Modifier.weight(1f)) { go(Page.Truck) }
             }
+            Spacer(Modifier.height(20.dp))
+            // Theater (docs/mockups/hearth-truck-theater): your video sites, and its own settings
+            val sites = app.theater.data.collectAsState().value.sites.size
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                QuickTile("theater", "Theater", if (sites == 0) "Add a video site" else "$sites site${if (sites == 1) "" else "s"}", Modifier.weight(1f)) { go(Page.Theater) }
+                QuickTile("truck", "Video while driving", if (s.theaterPauseWhileDriving) "Paused while moving" else "Plays while moving", Modifier.weight(1f)) { go(Page.TheaterSettings) }
+                Spacer(Modifier.weight(1f))
+            }
         }
     }
 }

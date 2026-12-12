@@ -52,10 +52,11 @@ android {
     }
 
     // Moonlight's streaming core for the Laptop and Xbox pages (tools/fetch-moonlight.sh puts it in moonlight/; GPL-3.0).
-    // Hearth Stream's player, shared with Hearth TV (hosts/android-shared/hearth-stream), with its tests.
+    // Hearth Stream's player, shared with Hearth TV (hosts/android-shared/hearth-stream), with its tests; and Theater's
+    // viewer, ad blocker and catalog reader, shared with Hearth TV too (hosts/android-shared/hearth-theater).
     sourceSets {
-        getByName("main") { java.srcDir("moonlight/java"); java.srcDir("../../android-shared/hearth-stream/src/main/java") }
-        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java") }
+        getByName("main") { java.srcDir("moonlight/java"); java.srcDir("../../android-shared/hearth-stream/src/main/java"); java.srcDir("../../android-shared/hearth-theater/src/main/java") }
+        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java"); java.srcDir("../../android-shared/hearth-theater/src/test/java") }
     }
     ndkVersion = "27.2.12479018"
     externalNativeBuild { ndkBuild { path = file("moonlight/jni/Android.mk") } }
@@ -86,6 +87,51 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
+// Theater's two files from elsewhere in the repository, put into the APK when it's built (one copy of each in git):
+// the PC Theater's catalog reader (hosts/hearth-theater/src/reader.js) and the ad list (CI builds the full one with
+// hosts/android-shared/hearth-theater/adblock/build-list.sh into build/adblock.txt; without it, Hearth's own list).
+abstract class CopyTheater : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val repo: DirectoryProperty
+
+    @get:Internal
+    abstract val built: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile.resolve("theater")
+        outputDir.get().asFile.deleteRecursively()
+        out.mkdirs()
+        val r = repo.get().asFile
+        val reader = r.resolve("hosts/hearth-theater/src/reader.js")
+        if (!reader.exists()) throw GradleException("hosts/hearth-theater/src/reader.js is missing: Theater reads sites with it")
+        reader.copyTo(out.resolve("reader.js"), overwrite = true)
+        val full = built.get().asFile
+        if (full.exists() && full.length() > 0) full.copyTo(out.resolve("adblock.txt"), overwrite = true)
+        else r.resolve("hosts/android-shared/hearth-theater/adblock/curated.txt").copyTo(out.resolve("adblock.txt"), overwrite = true)
+    }
+}
+
+val copyTheater = tasks.register<CopyTheater>("copyTheater") {
+    val r = rootProject.layout.projectDirectory.dir("../..")
+    repo.set(r)
+    built.set(layout.buildDirectory.file("adblock.txt"))
+    sources.from(r.file("hosts/hearth-theater/src/reader.js"), r.file("hosts/android-shared/hearth-theater/adblock/curated.txt"), layout.buildDirectory.file("adblock.txt"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTheater, CopyTheater::outputDir)
+    }
+}
 
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.06.00")

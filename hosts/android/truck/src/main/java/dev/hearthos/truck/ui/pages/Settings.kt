@@ -133,6 +133,12 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         // Internet: its own section (the cloud SIM and Wi-Fi together; the owner, Dec 11)
         Box(Modifier.fillMaxWidth().spot("internet")) { InternetCard(app, s, { f -> set(f) }, go) }
 
+        // Theater: its own section (red flag 24), Settings › Theater
+        Card(Modifier.fillMaxWidth()) {
+            Label("Theater")
+            Row2("Your video sites", spot = "theater", about = (if (s.theaterPauseWhileDriving) "Pause video while driving: on" else "Pause video while driving: off") + " · ad and pop-up blocker " + (if (s.theaterAdBlock) "on" else "off")) { Pill("Open", ember = true) { go(Page.TheaterSettings) } }
+        }
+
         Card(Modifier.fillMaxWidth()) {
             Label("Style")
             val lay = dev.hearthos.truck.data.Layout.of(s.layout)

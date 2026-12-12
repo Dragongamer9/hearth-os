@@ -114,6 +114,9 @@ data class Readings(
     val from: Map<String, Source> = emptyMap(),
     /** When anything last came in (ms since 1970), 0 for never. */
     val updatedAt: Long = 0,
+    /** When each reading last came in, by name ("speed", "gpsspeed", "gear"…; ms since 1970): Theater's Pause video
+     *  while driving trusts only fresh ones (DriveGate). */
+    val seenAt: Map<String, Long> = emptyMap(),
     /** When the fuel level was last read (ms since 1970), 0 for never: the Fueling up button tells live from old by it. */
     val fuelAt: Long = 0,
 ) {
@@ -131,7 +134,7 @@ object TruckData {
         state.update { r ->
             val next = r.change()
             val now = System.currentTimeMillis()
-            next.copy(from = r.from + names.associateWith { source }, updatedAt = now, fuelAt = if ("fuel" in names) now else r.fuelAt)
+            next.copy(from = r.from + names.associateWith { source }, updatedAt = now, fuelAt = if ("fuel" in names) now else r.fuelAt, seenAt = r.seenAt + names.associateWith { now })
         }
     }
 

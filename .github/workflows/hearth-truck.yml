@@ -6,7 +6,7 @@ name: Hearth Truck
 
 on:
   push:
-    paths: ['hosts/android/truck/**', 'hosts/android-shared/**', 'hosts/hearth-link/**', 'hosts/android/build.gradle.kts', 'hosts/android/settings.gradle.kts', '.github/workflows/hearth-truck.yml']
+    paths: ['hosts/android/truck/**', 'hosts/android-shared/**', 'hosts/hearth-theater/src/reader.js', 'hosts/hearth-link/**', 'hosts/android/build.gradle.kts', 'hosts/android/settings.gradle.kts', '.github/workflows/hearth-truck.yml']
   pull_request:
     paths: ['hosts/android/truck/**', '.github/workflows/hearth-truck.yml']
   workflow_dispatch:
@@ -96,6 +96,10 @@ jobs:
           echo "::notice title=Hearth Link::in the APK ($(ls truck/src/main/jniLibs | tr '\n' ' '))"
       - name: three.js for the 3D truck
         run: truck/tools/fetch-three.sh
+      # Theater's ad blocker (shared with Hearth TV): Hearth's own list plus two free public lists, into the APK
+      # (truck/build.gradle.kts, copyTheater; without them the APK has Hearth's own list)
+      - name: Ad and tracker lists
+        run: bash ../android-shared/hearth-theater/adblock/build-list.sh truck/build/adblock.txt "Hearth Truck"
       - name: Moonlight's streaming core for the Laptop and Xbox pages
         run: truck/tools/fetch-moonlight.sh
       - name: Signing key

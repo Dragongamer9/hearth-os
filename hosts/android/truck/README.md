@@ -14,7 +14,10 @@ Android 14 screen, in Hearth OS's looks. Part of [Hearth OS](https://hearthos.fu
   folds the stereo's two bottom bars into one (Home, Back, Apps, the truck's climate buttons and the volume) and the
   stereo's own bars hide while Hearth Truck is in front (Hide the stereo's bars). The climate page presses the truck's
   own buttons (docs/CLIMATE.md). Colors: each style's own, the 17 looks from before, or your own five colors.
-- **Settings**: style, warnings, home screen, and updates.
+- **Theater** (docs/THEATER.md, "The truck"): your video sites' shows and movies in rows, played on the site with the
+  ad and pop-up blocker; Pause video while driving (Settings › Theater, on when it comes) covers the picture while the
+  truck moves and keeps the sound. Shared with Hearth TV: `hosts/android-shared/hearth-theater`.
+- **Settings**: style, warnings, home screen, Theater, and updates.
 
 - **Hearth Stream** (Laptop page, top): any of your PCs full screen on the head unit, through Hearth Link (carried in
   the APK, kind `truck`): pair once with a 6-digit code typed on the PC, then Play; or from a PC, PC Remote Play ›

@@ -92,6 +92,9 @@ fun AppsPage(go: (Page) -> Unit) {
                     Text("Apps", color = l.text, fontSize = 56.sp)
                     Lab(if (beside) "Pick the app to open beside Hearth Truck" else "Everything on the stereo; Hearth Truck stays open behind it", 23.sp)
                 }
+                // Hearth Truck's own Theater (your video sites), always here
+                ChipButton("Theater", prime = true) { go(Page.Theater) }
+                Spacer(Modifier.width(14.dp))
                 // the stock stereo's own home screen (the stereo's launcher), always here
                 dev.hearthos.truck.ui.boards.StockStereoButton()
                 Spacer(Modifier.width(14.dp))

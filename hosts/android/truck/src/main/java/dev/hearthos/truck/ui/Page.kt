@@ -24,7 +24,9 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
     Truck3D("3D truck", Truck), TripLog("Trip log", Trip),
     FindData("Find truck data", Settings), AllData("Truck data", Settings), FirstStart("First start", showsTabs = false),
     Towing("Towing", Truck), Upkeep("Upkeep", Truck), Map("Map", Trip), Recordings("Recordings", Trip),
-    Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings);
+    Laptop("Laptop", showsTabs = false), Xbox("Xbox", showsTabs = false), Home("Home", showsTabs = false), RemoteStart("Remote start", Settings),
+    // Theater (docs/mockups/hearth-truck-theater): home, a title's page, the viewer, Settings › Theater
+    Theater("Theater", ownTop = true), TheaterTitle("Theater", Theater, ownTop = true), TheaterViewer("Theater", TheaterTitle, ownTop = true), TheaterSettings("Theater", Settings, ownTop = true);
 
     fun title(s: TruckSettings): String = when (this) {
         Main, Gauges, FirstStart, Home -> "Hearth Truck"
@@ -48,6 +50,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Laptop -> "Laptop"
         Xbox -> "Xbox"
         RemoteStart -> "Remote start"
+        Theater, TheaterTitle, TheaterViewer, TheaterSettings -> "Theater"
     }
 
     fun subtitle(s: TruckSettings): String = when (this) {
@@ -75,6 +78,7 @@ enum class Page(val tabName: String, val tab: Page? = null, val showsTabs: Boole
         Xbox -> "Through the Elgato, from the laptop"
         Home -> "Home screen for the head unit"
         RemoteStart -> "Start the truck from your phone"
+        Theater, TheaterTitle, TheaterViewer, TheaterSettings -> "Your video sites"
     }
 }
 

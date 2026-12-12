@@ -59,5 +59,13 @@ val ICONS: Map<String, List<String>> = mapOf(
     // drawn by hand for the Internet switches (Dec 11), in the mockups' line style
     "wifi" to listOf("M2 9a15 15 0 0 1 20 0", "M5 12.5a10 10 0 0 1 14 0", "M8.5 16a5 5 0 0 1 7 0", "M11.2 19.5A0.8 0.8 0 1 1 12.8 19.5A0.8 0.8 0 1 1 11.2 19.5Z"),
     "signal" to listOf("M4 20v-3M9 20v-7M14 20v-11M19 20V4"),
+    // Theater (docs/mockups/hearth-truck-theater): a screen with play, the shield, the star, full screen, pause, play
+    "theater" to listOf("M4 4h16A2 2 0 0 1 22 6v10A2 2 0 0 1 20 18h-16A2 2 0 0 1 2 16v-10A2 2 0 0 1 4 4Z", "M8 22h8M12 18v4", "M10 8.5v5l4.5-2.5z"),
+    "shield" to listOf("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z", "m8.5 12 2.5 2.5 4.5-5"),
+    "star" to listOf("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"),
+    "full" to listOf("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"),
+    "unfull" to listOf("M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"),
+    "pause" to listOf("M8 5v14M16 5v14"),
+    "play" to listOf("M7 4v16l13-8z"),
     "winfeet" to listOf("M7 7A2 2 0 1 1 11 7A2 2 0 1 1 7 7Z", "M9 10v5l-3 6M9 15h5l1 6", "M4 3c4-2 12-2 16 0", "M16 19h5"),
 )

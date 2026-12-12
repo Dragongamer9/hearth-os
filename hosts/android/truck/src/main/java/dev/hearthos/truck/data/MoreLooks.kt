@@ -214,11 +214,12 @@ val TILE_SIZES: Map<String, List<String>> = linkedMapOf(
     "trip" to listOf("i"), "stock" to listOf("i"), "codes" to listOf("i"), "settings" to listOf("i"),
     "truck" to listOf("i"), "towing" to listOf("i"), "pc" to listOf("i"), "laptop" to listOf("i"),
     "claude" to listOf("i"), "quick" to listOf("i"), "look" to listOf("i"), "apps" to listOf("i"),
+    "theater" to listOf("i"),
 )
 
 /** The tiles as the mockup lays them out (and Reset puts them back): page 1 as drawn, then two more pages. */
 const val DEFAULT_TILES = "speed:m,fuel:m,maps:l,music:l,climate:s,tires:s,doors:s,battery:s,trip:i,stock:i,codes:i,settings:i,|," +
-    "engine:m,clock:m,outside:s,oil:s,truck:i,towing:i,pc:i,laptop:i,|,claude:i,quick:i,look:i,apps:i"
+    "engine:m,clock:m,outside:s,oil:s,truck:i,towing:i,pc:i,laptop:i,|,claude:i,quick:i,look:i,apps:i,theater:i"
 
 /** A saved tile layout as pages of tiles: unknown tiles and repeats dropped, a size it doesn't come in is its first, no empty pages. */
 fun parseTiles(saved: String): List<List<TileSpot>> {

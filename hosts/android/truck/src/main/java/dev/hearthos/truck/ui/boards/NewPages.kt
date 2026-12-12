@@ -88,7 +88,7 @@ import kotlin.math.roundToInt
 val CARD_NAMES = mapOf(
     "maps" to "Maps", "speed" to "Speed", "music" to "Music", "truck" to "Your truck", "engine" to "Engine", "fuel" to "Fuel", "warnings" to "Warnings",
     "pc" to "Play a PC", "trip" to "Trip & fuel", "codes" to "Trouble codes", "towing" to "Towing", "laptop" to "Laptop & Xbox", "claude" to "Talk to Claude",
-    "switches" to "Quick switches", "climate" to "Outside & climate", "tires" to "Tires", "battery" to "Battery", "clock" to "Clock", "upkeep" to "Upkeep",
+    "switches" to "Quick switches", "climate" to "Outside & climate", "tires" to "Tires", "battery" to "Battery", "clock" to "Clock", "upkeep" to "Upkeep", "theater" to "Theater",
 )
 
 /** A card's height in units: the map is taller, a third is shorter; tall makes it half again. */
@@ -144,6 +144,12 @@ private fun CardBody(app: TruckApp, b: Board, id: String, go: (Page) -> Unit, ed
         "climate" -> Column(Modifier.padding(26.dp)) {
             lab("Outside & climate"); Big(r.outsideF?.let { "${it.roundToInt()} °F" } ?: "--", 64.sp)
             Lab("Inside " + dev.hearthos.truck.data.tempWords(r.climate?.left) + " / " + dev.hearthos.truck.data.tempWords(r.climate?.right), 23.sp)
+        }
+        "theater" -> Column(Modifier.fillMaxSize().clickable(enabled = !editing) { go(Page.Theater) }.padding(26.dp)) {
+            Icon("theater", l.accent, 52.dp); Spacer(Modifier.height(10.dp))
+            Text("Theater", color = l.text, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+            val n = app.theater.data.collectAsState().value.sites.size
+            Lab(if (n == 0) "Add a video site" else "$n site${if (n == 1) "" else "s"}", 24.sp)
         }
         "upkeep" -> Column(Modifier.padding(26.dp).clickable { go(Page.Upkeep) }) {
             lab("Upkeep")
