@@ -1,4 +1,4 @@
-package dev.hearthos.tv
+package dev.hearthos.theater
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,5 +40,7 @@ class WebNavTest {
         assertFalse(ua.contains("Version/4.0"))
         assertTrue(ua.contains("Chrome/131.0.6778.39"))
         assertFalse(WebNav.userAgent(null).contains("Hearth TV"))
+        assertTrue(WebNav.userAgent(null, "fallback ua") == "fallback ua")
+        assertTrue(WebNav.userAgent("", WebNav.FALLBACK_UA).contains("Chrome/"))
     }
 }

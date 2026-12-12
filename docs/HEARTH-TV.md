@@ -83,6 +83,12 @@ whatever app is on).
   handheld, a text file and a friend's TV are refused), android-tv.yml (the TV's screens for it, in tv-ui-check.js),
   android.yml (the phone's unit tests) and files-extras.yml (Hearth Files' menu).
 
+## Theater's shared parts
+
+Theater's website viewer set-up, ad blocker (and its list), where a page may go, and a page's own card are shared with
+Hearth Truck's Theater: `hosts/android-shared/hearth-theater` (its README). Hearth TV uses them as before; its own parts
+are the saved links, the remote's pointer and the page's full screen.
+
 ## The remote's pointer on websites (1.2)
 
 A website from Theater (any saved link that isn't YouTube: it opens full screen in the viewer, `ViewerActivity.kt`)

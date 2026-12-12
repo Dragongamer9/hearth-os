@@ -65,10 +65,11 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 
     // Hearth Stream's player, shared with Hearth Truck (hosts/android-shared/hearth-stream): the protocol, the picture
-    // and sound, the controls and the player's window, with their tests.
+    // and sound, the controls and the player's window, with their tests. Theater's website viewer, ad blocker and
+    // catalog reader, shared with Hearth Truck too (hosts/android-shared/hearth-theater).
     sourceSets {
-        getByName("main") { java.srcDir("../../android-shared/hearth-stream/src/main/java") }
-        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java") }
+        getByName("main") { java.srcDir("../../android-shared/hearth-stream/src/main/java"); java.srcDir("../../android-shared/hearth-theater/src/main/java") }
+        getByName("test") { java.srcDir("../../android-shared/hearth-stream/src/test/java"); java.srcDir("../../android-shared/hearth-theater/src/test/java") }
     }
 }
 

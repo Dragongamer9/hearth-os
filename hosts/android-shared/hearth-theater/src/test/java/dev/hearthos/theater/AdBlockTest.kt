@@ -1,4 +1,4 @@
-package dev.hearthos.tv
+package dev.hearthos.theater
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +23,17 @@ class AdBlockTest {
 
     @Test fun neverThePagesOwnSite() {
         assertFalse(AdBlock.blocked("ads.example.com", "example.com", list))
+    }
+
+    @Test fun countsTodayAndStartsAgainTheNextDay() {
+        val before = AdBlock.stopped
+        AdBlock.count(2, day = 20261212)
+        AdBlock.count(1, day = 20261212)
+        assertTrue(AdBlock.todayCount(20261212) >= 3)
+        AdBlock.count(1, day = 20261213)
+        assertTrue(AdBlock.todayCount(20261213) == 1)
+        assertTrue(AdBlock.todayCount(20261212) == 0)
+        assertTrue(AdBlock.stopped == before + 4)
     }
 
     @Test fun theCleanerLeavesVideosAlone() {

@@ -31,6 +31,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.webkit.WebViewAssetLoader
+import dev.hearthos.theater.TheaterWeb
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlin.concurrent.thread
@@ -67,8 +68,6 @@ class ViewerActivity : Activity() {
     private var pressView: View? = null
     private var pressX = 0f
     private var pressY = 0f
-    /** The page's own site (never blocked), kept here because the ad check runs off the window's thread. */
-    @Volatile private var pageSite = ""
 
     private fun video(js: String) = web.evaluateJavascript(
         "(function(){var v=[].slice.call(document.querySelectorAll('video')).sort(function(a,b){return b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight})[0];if(!v)return false;$js;return true})()", null)
@@ -82,59 +81,15 @@ class ViewerActivity : Activity() {
         web = WebView(this)
         web.isFocusable = true
         web.isFocusableInTouchMode = true
-        // Videos on the saved links (the owner, Nov 21: they didn't load, showed an error screen, went to a random other
-        // website or played black): the TV's own Chrome as the user agent (no "; wv", which some players refuse),
-        // pages from http and https mixed, other sites' players' cookies, pop-ups never opened, and where a page may go
-        // decided by WebNav.
-        with(web.settings) {
-            javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
-            userAgentString = WebNav.userAgent(try { WebSettings.getDefaultUserAgent(this@ViewerActivity) } catch (_: Exception) { null })
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            setSupportMultipleWindows(true)
-            javaScriptCanOpenWindowsAutomatically = false
-            loadWithOverviewMode = true; useWideViewPort = true
-        }
-        try { CookieManager.getInstance().setAcceptThirdPartyCookies(web, true) } catch (_: Exception) {}
-        web.setBackgroundColor(Color.BLACK)
-        // Ads and trackers stopped before they load, and other sites' layers over the video taken away, in every
-        // frame (AdBlock.kt; the owner, Nov 21: QR-code and VPN-deal pop-ups over the videos).
-        thread(isDaemon = true) { AdBlock.load(applicationContext) }
-        pageSite = WebNav.site(Uri.parse(intent.getStringExtra("url") ?: "").host)
-        val everyFrame = try {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) { WebViewCompat.addDocumentStartJavaScript(web, AdBlock.CLEAN_JS, setOf("*")); true } else false
-        } catch (e: Exception) { Logs.add("adblock: no page cleaner in every frame (${e.message})"); false }
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (request.isForMainFrame) return null
-                return if (AdBlock.blocked(request.url.host, pageSite)) AdBlock.empty() else null
-            }
-            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                pageSite = WebNav.site(Uri.parse(url ?: "").host)
-            }
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (!everyFrame) view.evaluateJavascript(AdBlock.CLEAN_JS, null)
-            }
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (!request.isForMainFrame) return false
-                val url = request.url.toString()
-                return when (val g = WebNav.decide(url, view.url, request.hasGesture(), request.isRedirect)) {
-                    WebNav.Go.Allow -> false
-                    WebNav.Go.Block -> { Logs.add("theater: stopped going to ${url.take(160)}"); true }
-                    is WebNav.Go.Instead -> { view.loadUrl(g.url); true }
-                }
-            }
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) Logs.add("theater: ${error.errorCode} ${error.description} at ${request.url.toString().take(160)}")
-            }
-            // The page's renderer crashed (a heavy video page): the page again instead of a dead, black screen.
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                Logs.add("theater: the page's renderer stopped (crashed=${detail.didCrash()}); opening it again")
-                val url = view.url ?: intent.getStringExtra("url")
-                ui.post { recreateWith(url) }
-                return true
-            }
-        }
-        web.webChromeClient = object : WebChromeClient() {
+        // Videos on the saved links and the ad blocker: Theater's shared viewer (hosts/android-shared/hearth-theater,
+        // TheaterWeb: the user agent, cookies, where a page may go, ads stopped and other sites' layers taken away in
+        // every frame, pop-ups never opened). The page's own full screen and the pointer are Hearth TV's.
+        val startUrl = intent.getStringExtra("url") ?: ""
+        TheaterWeb.setup(web, this, Net.UA.replace("Android 12; Hearth TV", "Android 12"))
+        TheaterWeb.loadAds(applicationContext, "tv/adblock.txt")
+        val everyFrame = TheaterWeb.cleanEveryFrame(web)
+        web.webViewClient = TheaterWeb.Client(startUrl, everyFrame, reopen = { url -> ui.post { recreateWith(url) } })
+        web.webChromeClient = object : TheaterWeb.Chrome() {
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 full = view; fullCallback = callback
                 view.setBackgroundColor(Color.BLACK)
@@ -142,18 +97,6 @@ class ViewerActivity : Activity() {
                 layer?.bringToFront()           // the pointer stays over the video's full screen
             }
             override fun onHideCustomView() { full?.let { root.removeView(it) }; full = null; fullCallback = null; web.requestFocus() }
-            // Pop-ups and pop-unders are never opened (they were the "random other website").
-            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                Logs.add("theater: a pop-up wasn't opened")
-                return false
-            }
-            // Videos that need DRM (Widevine) may use it; nothing else (camera, microphone) is ever allowed.
-            override fun onPermissionRequest(request: PermissionRequest) {
-                val ok = request.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
-                if (ok.isNotEmpty()) request.grant(ok.toTypedArray()) else request.deny()
-            }
-            // No grey "play" picture before a video starts: black, like a TV.
-            override fun getDefaultVideoPoster(): Bitmap? = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
         }
         root.addView(web)
 

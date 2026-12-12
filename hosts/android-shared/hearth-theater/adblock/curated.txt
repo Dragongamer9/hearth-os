@@ -1,4 +1,4 @@
-# Hearth TV's own list of ad networks behind pop-ups, "scan this QR code" and "VPN deal" overlays and fake prizes
+# Hearth's own list (Hearth TV and Hearth Truck) of ad networks behind pop-ups, "scan this QR code" and "VPN deal" overlays and fake prizes
 # (the owner, Nov 21). One domain a line; its subdomains are blocked too. The build adds the free public lists to it
 # (android-tv.yml, "Ad and tracker lists"); this one is always there, even when they can't be fetched.
 popads.net

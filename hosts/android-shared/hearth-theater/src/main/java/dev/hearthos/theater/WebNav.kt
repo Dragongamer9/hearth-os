@@ -1,4 +1,4 @@
-package dev.hearthos.tv
+package dev.hearthos.theater
 
 /**
  * Where a website in Theater may go (ViewerActivity), pure so it's tested on its own. The owner, Nov 21: videos on the
@@ -12,6 +12,8 @@ package dev.hearthos.tv
  * - New windows (pop-ups, pop-unders): never opened.
  */
 object WebNav {
+    const val FALLBACK_UA = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
     sealed class Go {
         object Allow : Go()
         object Block : Go()
@@ -55,11 +57,11 @@ object WebNav {
         return if (gesture || redirect) Go.Allow else Go.Block
     }
 
-    /** A user agent sites play video for: the TV's own Chrome version, without WebView's "; wv" mark (which some sites
-     *  refuse) and without "Hearth TV". */
-    fun userAgent(default: String?): String {
+    /** A user agent sites play video for: the device's own Chrome version, without WebView's "; wv" mark (which some
+     *  sites refuse) and without the app's name; [fallback] when WebView doesn't say (the app's own, without its name). */
+    fun userAgent(default: String?, fallback: String = FALLBACK_UA): String {
         val d = default ?: ""
-        if (d.isBlank()) return Net.UA.replace("Android 12; Hearth TV", "Android 12")
+        if (d.isBlank()) return fallback
         return d.replace("; wv)", ")").replace(Regex("""\s?Version/\d+(\.\d+)*"""), "")
     }
 }

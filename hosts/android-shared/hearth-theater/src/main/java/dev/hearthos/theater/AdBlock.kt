@@ -1,4 +1,4 @@
-package dev.hearthos.tv
+package dev.hearthos.theater
 
 import android.content.Context
 import android.webkit.WebResourceResponse
@@ -6,14 +6,22 @@ import java.io.ByteArrayInputStream
 
 /**
  * Ads and trackers stopped before they load on websites in Theater (the owner, Nov 21: pop-ups with QR codes and VPN
- * deals over the videos, "all scams"). The list is built into the APK (assets/tv/adblock.txt: Hearth TV's own list of
- * the ad networks behind those, hosts/android-tv/adblock/curated.txt, plus the free public lists the build adds), one
- * domain a line; a request to it, or to any of its subdomains, gets nothing back. The page's own site is never blocked.
+ * deals over the videos, "all scams"). Shared by Hearth TV and Hearth Truck (hosts/android-shared/hearth-theater). The
+ * list is built into each APK (Hearth TV: assets/tv/adblock.txt; Hearth Truck: assets/theater/adblock.txt): Hearth's
+ * own list of the ad networks behind those, hosts/android-shared/hearth-theater/adblock/curated.txt, plus the free
+ * public lists the build adds (adblock/build-list.sh), one domain a line; a request to it, or to any of its
+ * subdomains, gets nothing back. The page's own site is never blocked.
  */
 object AdBlock {
     @Volatile private var set: Set<String>? = null
+    /** Whose block it says in the empty reply ("Hearth TV", "Hearth Truck"). */
+    @Volatile var by = "Hearth"
     @Volatile var stopped = 0
         private set
+    /** Requests stopped today (Hearth Truck's "41 stopped today"), and which day that is (yyyymmdd, local time). */
+    @Volatile var stoppedToday = 0
+        private set
+    @Volatile private var today = 0
 
     fun parse(text: String): Set<String> {
         val out = HashSet<String>(text.length / 16)
@@ -28,13 +36,16 @@ object AdBlock {
     }
 
     /** Read once, off the window's thread (a few hundred milliseconds for the whole list). */
-    fun load(ctx: Context) {
+    fun load(ctx: Context, asset: String) {
         if (set != null) return
-        set = try { ctx.assets.open("tv/adblock.txt").bufferedReader().use { parse(it.readText()) } } catch (e: Exception) {
-            Logs.add("adblock: no list (${e.message})"); emptySet()
+        set = try { ctx.assets.open(asset).bufferedReader().use { parse(it.readText()) } } catch (e: Exception) {
+            TheaterLog.add("adblock: no list (${e.message})"); emptySet()
         }
-        Logs.add("adblock: ${set?.size ?: 0} ad and tracker domains")
+        TheaterLog.add("adblock: ${set?.size ?: 0} ad and tracker domains")
     }
+
+    /** The list is read (false until [load] has run, or when it couldn't be read: nothing is blocked then). */
+    val ready: Boolean get() = !set.isNullOrEmpty()
 
     /** [host] or a domain it's under is on the list, and it isn't the page's own site. */
     fun blocked(host: String?, pageSite: String, list: Set<String>? = set): Boolean {
@@ -50,9 +61,21 @@ object AdBlock {
     }
 
     fun empty(): WebResourceResponse {
-        stopped++
-        return WebResourceResponse("text/plain", "utf-8", 403, "Blocked by Hearth TV", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
+        count()
+        return WebResourceResponse("text/plain", "utf-8", 403, "Blocked by $by", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
     }
+
+    /** One more stopped (a request, or a layer the page cleaner took away), counted today too. */
+    fun count(n: Int = 1, day: Int = dayNow()) {
+        stopped += n
+        if (day != today) { today = day; stoppedToday = 0 }
+        stoppedToday += n
+    }
+
+    /** Today's count as of [day] (0 once the day has changed and nothing was stopped yet). */
+    fun todayCount(day: Int = dayNow()): Int = if (day == today) stoppedToday else 0
+
+    private fun dayNow(): Int = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) * 10000 + (it.get(java.util.Calendar.MONTH) + 1) * 100 + it.get(java.util.Calendar.DAY_OF_MONTH) }
 
     /**
      * Run in every frame of a website (the player's own frame too): layers put over a video or the whole page by

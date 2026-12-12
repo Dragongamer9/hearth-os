@@ -14,6 +14,9 @@ class TvApp : Application() {
         super.onCreate()
         app = this
         Logs.init(filesDir)
+        // Theater's shared viewer (hosts/android-shared/hearth-theater) writes to Hearth TV's own log.
+        dev.hearthos.theater.TheaterLog.sink = { Logs.add(it) }
+        dev.hearthos.theater.AdBlock.by = "Hearth TV"
         settings = SettingsStore(File(filesDir, "settings.json"))
         // Theater's saved links: their own file, kept the same way as the settings.
         theater = SettingsStore(File(filesDir, "theater.json"))

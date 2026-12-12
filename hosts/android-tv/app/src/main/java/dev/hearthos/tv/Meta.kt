@@ -1,29 +1,14 @@
 package dev.hearthos.tv
 
 import android.net.Uri
+import dev.hearthos.theater.PageMeta.clock
+import dev.hearthos.theater.PageMeta.og
+import dev.hearthos.theater.PageMeta.unescape
+import dev.hearthos.theater.PageMeta.youtubeId
 import org.json.JSONObject
 
 /** A saved link's title, picture, site and kind (video, live stream, playlist), read from the page itself. */
 object Meta {
-    private fun og(html: String, prop: String): String? {
-        val re = Regex("""<meta[^>]+(?:property|name)=["']$prop["'][^>]*>""", RegexOption.IGNORE_CASE)
-        val tag = re.find(html)?.value ?: return null
-        return Regex("""content=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)?.let { unescape(it) }
-    }
-    private fun unescape(s: String) = s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
-
-    fun youtubeId(u: Uri): String? = when {
-        u.host?.endsWith("youtu.be") == true -> u.pathSegments.firstOrNull()
-        u.host?.contains("youtube.com") == true && u.path == "/watch" -> u.getQueryParameter("v")
-        u.host?.contains("youtube.com") == true && (u.path?.startsWith("/shorts/") == true || u.path?.startsWith("/live/") == true || u.path?.startsWith("/embed/") == true) -> u.pathSegments.getOrNull(1)
-        else -> null
-    }
-
-    private fun clock(secs: Long): String {
-        val h = secs / 3600; val m = (secs % 3600) / 60; val s = secs % 60
-        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
-    }
-
     fun read(url: String): JSONObject {
         val u = Uri.parse(url.trim())
         val host = (u.host ?: "").removePrefix("www.").removePrefix("m.")
