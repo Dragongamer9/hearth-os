@@ -411,7 +411,8 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('Widgets {', shell)
         theme = code((SHELL / 'Theme.qml').read_text())
         self.assertNotIn('Activities.', theme)               # Theme never depends on Widgets.qml loading
-        for f in ('QuickAccess.qml', 'Desktop.qml', 'DeskState.qml', 'Pad.qml'):
+        # (QuickAccess.qml reads the room since the Mantel overhaul: Activities is a singleton, desk-06 puts the room first)
+        for f in ('Desktop.qml', 'DeskState.qml', 'Pad.qml'):
             t = code((SHELL / f).read_text())
             self.assertNotRegex(t, r'\b(Activities|WidgetStore)\.', f)
         self.assertIn('SettingsNav.widgetsShown', code((SHELL / 'Pad.qml').read_text()))

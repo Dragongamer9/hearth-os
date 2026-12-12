@@ -1,32 +1,18 @@
-# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 1: rooms and the one block system.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 9.
+# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 2: quick settings (desk-06, hand-4).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 10.
+ov-06-quick=quickset open
+ov-06-state=quickset state
+ov-06-rooms=quickset menu rooms
+ov-06-rooms-off=quickset menu none
+ov-06-focus=quickset focus wifi
+ov-06-edit=quickset edit
+ov-06-edit-state=quickset state
+ov-06-done=quickset close
+hh-ov-06-quick=quickset open
+hh-ov-06-edit=quickset edit
+hh-ov-06-close=quickset close
+hd-ov-06-quick=quickset open
+hd-ov-06-state=quickset state
+hd-ov-06-edit=quickset edit
+hd-ov-06-close=quickset close
 ov-02-desk=blocks state
-ov-02-files=files open hearth:home
-ov-02-peek=activities peek
-ov-02-peek-close=activities close
-ov-02-files-close=files close
-ov-01-rooms=activities switcher
-ov-01-rooms-close=activities close
-ov-01-ask=activities event tv HDMI-A-2
-ov-01-ask-no=activities answer false
-ov-03-edit=blocks edit
-ov-03-state=blocks state
-ov-03-done=blocks done
-ov-05-roomset=settings page rooms
-ov-05-close=settings close
-ov-02-page2=blocks page 1
-ov-02-page1=blocks page 0
-hh-ov-02-desk=blocks state
-hh-ov-01-rooms=activities switcher
-hh-ov-01-close=activities close
-hh-ov-03-edit=blocks edit
-ov-03-state=blocks state
-hh-ov-03-done=blocks done
-hd-ov-02-desk=blocks state
-hd-ov-01-rooms=activities switcher
-hd-ov-01-close=activities close
-hd-ov-03-edit=blocks edit
-ov-03-state=blocks state
-hd-ov-03-done=blocks done
-hh-ov-05-roomset=settings page rooms
-hh-ov-05-close=settings close

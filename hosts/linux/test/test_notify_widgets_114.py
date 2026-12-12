@@ -371,10 +371,9 @@ class WidgetsAndPanels(unittest.TestCase):
         self.assertIn("WEB_OK = re.compile(r'^(https?://", hw)
 
     def test_light_dark_tile(self):
+        # (the overhaul's desk-06: the Dark control) light or dark in one press, Auto turned off with a word
         q = read('QuickAccess.qml')
-        self.assertIn('Tile { navId: "theme"', q)
-        self.assertIn('case "theme": {', q)
-        blk = q[q.index('case "theme": {'):q.index('break;', q.index('case "theme": {'))]
+        blk = q[q.index('case "dark": {'):q.index('break;', q.index('case "dark": {'))]
         self.assertEqual(sorted(re.findall(r'Settings\.(\w+)\s*=(?!=)', blk)), ['mode', 'sunset'])
         self.assertIn('Auto light and dark is off now', blk)         # said, and one step to turn back on
 

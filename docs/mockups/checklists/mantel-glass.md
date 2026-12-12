@@ -44,10 +44,10 @@ Release: next
 - [x] The person at the bottom (picture, name, PC name) with lock and power as round glass buttons — hosts/linux/desktop/shell/MenuCentred.qml: "cat /etc/hostname"
 
 ## 3 quick: quick settings and notifications
-- [x] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on — hosts/linux/desktop/shell/QuickAccess.qml: "a round glass switch, ember glass when on"
-- [x] Thick glass sliders for volume and brightness, the icon inside the slider — hosts/linux/desktop/shell/QuickAccess.qml: "a thick, light glass fill, lit from the top"
-- [x] What's playing: picture, title, where from, back / pause / next (not in the CI pictures: nothing plays there) — hosts/linux/desktop/shell/QuickAccess.qml: "source: \"MediaCard.qml\""
-- [x] Battery with time left; "All settings" (the battery only on a PC with one; CI has none) — hosts/linux/desktop/shell/QuickAccess.qml: "the battery with time left (only on a device with one, read live), and All settings"
+- [x] Six round glass switches with a name and a state under each: Wi-Fi, Bluetooth, Hearth Link, Game Mode, Night light, Quiet; ember when on — hosts/linux/desktop/shell/QuickAccess.qml: "color: rs.st.lit ? Theme.emberFill"
+- [x] Thick glass sliders for volume and brightness, the icon inside the slider — hosts/linux/desktop/shell/QuickAccess.qml: "gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.94) }"
+- [x] What's playing: picture, title, where from, back / pause / next (not in the CI pictures: nothing plays there) — hosts/linux/desktop/shell/QuickAccess.qml: "Loader { id: mediaSrc; source: \"QuickMedia.qml\""
+- [x] Battery with time left; "All settings" (the battery only on a PC with one; CI has none) — hosts/linux/desktop/shell/QuickAccess.qml: "label: \"All settings\""
 - [x] Notifications as glass cards stacked above: the app, when, the words — hosts/linux/desktop/shell/QuickAccess.qml: "your newest notifications as glass cards stacked above the panel"
 
 ## 4 window: an app in glass (Settings › Personalization › Look)

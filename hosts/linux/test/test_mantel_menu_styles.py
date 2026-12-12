@@ -42,7 +42,7 @@ class TheSettingDefaultsToToday(unittest.TestCase):
         keys = re.search(r'readonly property var keys: (.*?\]\))\s*\n\s*on', s, re.S).group(1)
         self.assertIn('"menuStyle"', keys)
         self.assertIn('onMenuStyleChanged: save("menuStyle")', s)
-        self.assertIn('if (!loaded || applying) return;', s)
+        self.assertIn('if (!loaded || applying || roomApplying) return;', s)   # (a room's own look: walking between rooms writes nothing)
 
     def test_theme_reads_today_when_nothing_is_chosen(self):
         t = code(read('Theme.qml'))

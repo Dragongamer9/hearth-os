@@ -26,14 +26,14 @@ Release: next
 - [ ] "Quick settings" and this PC's name at the top (built on rooms-more over the pre-glass menu and quick settings; moves into the overhaul's menu and quick settings, mantel-overhaul.md desk-06 and desk-08)
 - [ ] Edit: pick which tiles show (kept, written only when you press) (built on rooms-more over the pre-glass menu and quick settings; moves into the overhaul's menu and quick settings, mantel-overhaul.md desk-06 and desk-08)
 - [ ] Each tile says On or Off, read live (built on rooms-more over the pre-glass menu and quick settings; moves into the overhaul's menu and quick settings, mantel-overhaul.md desk-06 and desk-08)
-- [x] Tiles that are on take the room's colour — hosts/linux/desktop/shell/QuickAccess.qml: "color: lit ? Theme.accent"
+- [x] Tiles that are on take the room's colour (the overhaul's desk-06: ember glass in the accent, which is the room's colour) — hosts/linux/desktop/shell/QuickAccess.qml: "color: rs.st.lit ? Theme.emberFill"
 - [x] Wi-Fi says the network, Bluetooth what's connected — hosts/linux/desktop/shell/QuickAccess.qml: "802-11-wireless"
 - [ ] Quiet (Do not disturb) says who can reach you in this room (built on rooms-more over the pre-glass menu and quick settings; moves into the overhaul's menu and quick settings, mantel-overhaul.md desk-06 and desk-08)
 - [x] A new Rooms row: the rooms as chips outlined in their colours, the one you're in filled; a tap walks in — hosts/linux/desktop/shell/QuickRooms.qml: "Activities.switchTo(r.id)"
 - [ ] The Rooms row with the controller (◀ ▶, A) (built on rooms-more over the pre-glass menu and quick settings; moves into the overhaul's menu and quick settings, mantel-overhaul.md desk-06 and desk-08)
-- [x] Volume and brightness sliders in the room's colour — hosts/linux/desktop/shell/QuickAccess.qml: "navId: \"brightness\""
+- [x] Volume and brightness sliders (the overhaul's desk-06, which replaces this board: thick glass sliders) — hosts/linux/desktop/shell/QuickAccess.qml: "id: sliderC"
 - [x] What's playing, with previous, play or pause, and next — hosts/linux/desktop/shell/QuickMedia.qml: "player.togglePlaying()"
-- [x] The battery and All settings along the bottom — hosts/linux/desktop/shell/QuickAccess.qml: "text: \"All settings\""
+- [x] The battery and All settings along the bottom — hosts/linux/desktop/shell/QuickAccess.qml: "label: \"All settings\""
 
 ## 8: the handheld in the Game room
 - [x] Steam's Game Mode pages stay Valve's (only Hearth's own Quick Access panel is drawn) — hosts/decky-hearth-link/src/rooms.tsx: "Steam's own pages stay Valve's"

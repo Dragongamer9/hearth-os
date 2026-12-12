@@ -136,7 +136,7 @@ class SettingsNeverChangeByThemselves(unittest.TestCase):
             self.assertIn('"%s"' % k, keys, k)
             self.assertIn('on%sChanged: save("%s")' % (k[0].upper() + k[1:], k), s, k)
         # Saving is a merge of the one key you changed, never while the file is being read in, never before it was.
-        self.assertIn('if (!loaded || applying) return;', s)
+        self.assertIn('if (!loaded || applying || roomApplying) return;', s)   # (a room's own look: walking between rooms writes nothing)
         self.assertIn('writer.merge(o);', s)
         self.assertNotIn('setText(', code(s))
 
@@ -242,9 +242,11 @@ class GameModeEverywhere(unittest.TestCase):
         bar = (SHELL / 'Bar.qml').read_text()
         self.assertIn('onClicked: Quickshell.execDetached(["nimbus-mode", "game"])', bar)
         qa = (SHELL / 'QuickAccess.qml').read_text()
-        self.assertIn('text: "Return to Game Mode"', qa)
-        self.assertIn('case "game": run(["nimbus-mode", "game"]); break;', qa)
-        self.assertIn('rows = [["settings", "lock", "power"], ["game"]', qa)
+        # the Mantel overhaul (desk-06, hand-4): Game Mode is a control in Hearth's set (one press), and a handheld's
+        # sheet has the big Game Mode button along the bottom
+        self.assertIn('case "gamemode": run(["nimbus-mode", "game"]); break;', qa)
+        self.assertIn('case "gmbig": if (!Settings.gameModeOff) run(["nimbus-mode", "game"])', qa)
+        self.assertIn('["gamemode", "round"]', (SHELL / 'quick.js').read_text())
         la = (SHELL / 'Launcher.qml').read_text()
         self.assertIn('ActionButton { visible: !Settings.gameModeOff; label: "Game Mode"; icon: "pad"; primary: true; command: ["nimbus-mode", "game"] }', la)
 

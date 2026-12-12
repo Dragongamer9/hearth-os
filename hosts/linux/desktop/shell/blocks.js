@@ -26,9 +26,9 @@ var KINDS = [
     { id: "apps", name: "Apps" }, { id: "hearth", name: "Hearth" }, { id: "people", name: "People" }, { id: "ai", name: "Your AI" }
 ];
 // Sizes in squares. Every block has its own; the grip snaps to the nearest (Alt: any size).
-var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 3], xwide: [8, 2], strip: [6, 1], chip: [1, 1] };
+var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 3], xwide: [8, 2], strip: [6, 1], chip: [1, 1], pill: [2, 1], bar: [4, 1] };
 function sz(names) { return names.map(function (n) { return { name: n, w: S[n][0], h: S[n][1] }; }); }
-var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip" };
+var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip", pill: "Wide", bar: "Slider" };
 
 // The catalog. kind: the gallery's kind; sizes: its own; min: the smallest it can be read at; widget: the 1.14
 // desktop widget it grew from (its QML draws it until the block has its own); legacy: Build anything's block names.
@@ -62,6 +62,8 @@ var CATALOG = [
     { id: "own", name: "Your own", line: "made by your AI, boxed in", icon: "sparkle", kind: "ai", sizes: sz(["medium", "small", "wide", "large", "tall"]), legacy: ["own"] },
     // A block the move found but this Mantel can't draw (a newer Hearth's, a hand edit): kept as it was, shown as a
     // plain card that says so, and put back exactly as it was if it's ever moved back.
+    // A quick settings control (quick.js: its own catalog and gallery): cfg { control, shape }. Never in this gallery.
+    { id: "control", name: "Quick control", line: "quick settings", icon: "switch-user", kind: "", sizes: sz(["chip", "pill", "bar", "wide"]), hidden: true },
     { id: "kept", name: "Kept block", line: "from your old layout", icon: "box", kind: "", sizes: sz(["medium", "small", "wide", "large", "tall"]), hidden: true }
 ];
 // Blocks the gallery suggests first (desk-03's "More for you").
@@ -138,6 +140,7 @@ function parse(obj) {
             sl.density = v.density === "roomy" ? "roomy" : "snug";
             sl.turns = v.turns !== false;
             if (isObj(v.screen)) sl.screen = v.screen;
+            if (v.own === true) sl.own = true;          // quick settings: this room keeps its own set (quick.js)
             continue;
         }
         var b = normalize(s.id, o[k]);
