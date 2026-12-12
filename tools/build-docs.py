@@ -785,6 +785,11 @@ def releases_body():
     body = [h2('latest', rel_title(vers[0][1], vers[0][3]) + ' <span class="ver">Latest</span>')]
     body.append('<ul>' + ''.join(f'<li>{md_inline(i)}</li>' for i in vers[0][2]) + '</ul>')
     body.append('<p>Installed systems update themselves; see <a href="updates.html">updates</a>.</p>')
+    # Store updates since this release: filled in by tools/site-updates.py on each website build (data-since: its day).
+    body.append(h2('store', f'Store updates since {vers[0][1]}'))
+    body.append(f'<div data-since="{vers[0][3] or ""}"><p>Hearth\'s apps and parts update through the Hearth Store between releases. '
+                'Newest first, by day.</p>\n<!-- store-updates:start -->\n'
+                '<p>No Store updates to show right now.</p>\n<!-- store-updates:end -->\n</div>')
     if nxt:
         body.append(h2('next', 'Coming next'))
         body.append('<p>Planned, in no fixed order. Something missing? <a href="requests.html">Ask for it</a>.</p>')

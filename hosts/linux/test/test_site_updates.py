@@ -1,9 +1,11 @@
-"""The website's "Latest updates" (tools/site-updates.py): newest first, grouped by day, never private or test
-entries, and everything escaped."""
+"""Store updates in the website's Release notes (tools/site-updates.py): newest first, grouped by day, never private
+or test entries, and everything escaped."""
 import importlib.util
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -62,42 +64,40 @@ class SiteUpdates(unittest.TestCase):
         self.assertIn('&lt;script&gt;alert(1)&lt;/script&gt; &amp; more', out)
         self.assertIn('Saturday, December 12, 2026', out)
 
-    def test_home_limit(self):
-        out = su.render_updates(self.ups(), limit_days=1, limit=1)
-        self.assertIn('Beta', out)
-        self.assertNotIn('Gamma', out)
-
-    def test_highlights_only_this_week(self):
-        import datetime as dt
-        hl = [{'date': '2026-12-12', 'title': 'a', 'text': 'b'}, {'date': '2026-12-01', 'title': 'old', 'text': 'x'}]
-        now = dt.datetime(2026, 12, 13, 2, tzinfo=dt.timezone.utc)
-        self.assertEqual([h['title'] for h in su.week_highlights(hl, now)], ['a'])
-        self.assertIn('Arriving', su.render_highlights([{'date': '2026-12-12', 'status': 'arriving', 'title': '<b>', 'text': 'x'}]))
-        self.assertIn('&lt;b&gt;', su.render_highlights([{'date': '2026-12-12', 'title': '<b>', 'text': 'x'}]))
+    def test_release_notes_since_the_release_day(self):
+        self.assertEqual([u['id'] for u in su.since(self.ups(), '2026-12-11')], ['beta', 'gamma'])
+        self.assertEqual(len(su.since(self.ups(), '')), 4)
+        out = su.render_updates(su.since(self.ups(), '2026-12-11'))
+        self.assertIn('<b>Beta 1.18.3</b>', out)
+        self.assertNotIn('Alpha', out)
 
     def test_whole_run_on_a_copy_of_the_site(self):
         tmp = tempfile.mkdtemp()
         try:
             site = os.path.join(tmp, 'site')
-            shutil.copytree(os.path.join(ROOT, 'site'), site, ignore=shutil.ignore_patterns('img', 'fonts', 'music', 'docs'))
+            shutil.copytree(os.path.join(ROOT, 'site'), site, ignore=shutil.ignore_patterns('img', 'fonts', 'music'))
+            subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'build-docs.py'), os.path.join(site, 'docs')],
+                           cwd=ROOT, check=True, capture_output=True)
             cat, dates = os.path.join(tmp, 'c.json'), os.path.join(tmp, 'd.json')
             json.dump(CATALOG, open(cat, 'w'))
             json.dump(DATES, open(dates, 'w'))
             su.main(['--catalog', cat, '--site', site, '--dates', dates, '--now', '2026-12-12T22:00:00+00:00'])
             data = json.load(open(os.path.join(site, 'data', 'updates.json')))
             self.assertEqual([u['id'] for u in data['updates']], ['beta', 'gamma', 'alpha', 'nodate'])
-            page = open(os.path.join(site, 'updates', 'index.html')).read()
-            home = open(os.path.join(site, 'index.html')).read()
-            for text in (page, json.dumps(data)):
+            notes = open(os.path.join(site, 'docs', 'releases.html')).read()
+            store = notes[notes.index('<!-- store-updates:start -->'):notes.index('<!-- store-updates:end -->')]
+            for text in (store, json.dumps(data)):
                 self.assertNotIn('Ithil', text)
                 self.assertNotIn('test channel', text)
-            self.assertIn('Beta', page)
-            self.assertIn('<section id="this-week">', home)
-            # Still exactly one set of markers after a second run
-            su.main(['--catalog', cat, '--site', site, '--dates', dates, '--now', '2026-12-30T22:00:00+00:00'])
-            home = open(os.path.join(site, 'index.html')).read()
-            self.assertEqual(home.count('<!-- updates:start -->'), 1)
-            self.assertIn('<section id="this-week" hidden>', home)
+            self.assertIn('Store updates since', notes)
+            self.assertIn('Beta 1.18.3', notes)
+            self.assertFalse(os.path.exists(os.path.join(ROOT, 'site', 'updates')), 'no second updates page')
+            # Docs section only (the owner, Dec 12): not on the home page or What's new
+            for page in ('index.html', os.path.join('whats-new', 'index.html')):
+                self.assertNotIn('Beta 1.18.3', open(os.path.join(site, page)).read())
+            # A second run keeps one section
+            su.main(['--catalog', cat, '--site', site, '--dates', dates])
+            self.assertEqual(open(os.path.join(site, 'docs', 'releases.html')).read().count('<!-- store-updates:start -->'), 1)
         finally:
             shutil.rmtree(tmp)
 
