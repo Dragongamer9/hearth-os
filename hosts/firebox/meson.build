@@ -60,7 +60,8 @@ wlroots_has_xwayland = wlroots.get_variable('have_xwayland') == 'true'
 have_libsfdo = not get_option('icon').disabled()
 
 wayland_server = dependency('wayland-server', version: '>=1.22.90')
-wayland_protos = dependency('wayland-protocols', version: '>=1.39')
+# Firebox: ext-background-effect-v1 is in wayland-protocols 1.45 and later (trixie has 1.44: built here for the build)
+wayland_protos = dependency('wayland-protocols', version: '>=1.45')
 xkbcommon = dependency('xkbcommon')
 xcb = dependency('xcb', required: get_option('xwayland'))
 xcb_ewmh = dependency('xcb-ewmh', required: get_option('xwayland'))
@@ -198,8 +199,15 @@ if dep_cmocka.found()
   subdir('t')
 endif
 
+# Firebox: SceneFX (the wlroots scene graph with effects: blur, shadows, rounded corners; MIT, from the SwayFX
+# project), built here with its own wlroots 0.20 (subprojects/), as Debian trixie has neither.
+scenefx = dependency('scenefx-0.5')
+labwc_deps += [scenefx]
+labwc_sources += files('src/background-effect.c')
+
+# The program is firebox (Hearth's compositor, based on labwc); it reads labwc's own config folders and files.
 executable(
-  meson.project_name(),
+  'firebox',
   labwc_sources,
   include_directories: [labwc_inc],
   dependencies: labwc_deps,

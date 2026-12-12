@@ -30,7 +30,8 @@
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
-#include <wlr/types/wlr_scene.h>
+#include <scenefx/types/wlr_scene.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
@@ -52,6 +53,7 @@
 #endif
 
 #include "action.h"
+#include "background-effect.h"
 #include "common/macros.h"
 #include "common/mem.h"
 #include "common/nag.h"
@@ -121,6 +123,7 @@ reload_config_and_theme(void)
 	resize_indicator_reconfigure();
 	kde_server_decoration_update_default();
 	workspaces_reconfigure();
+	background_effect_reconfigure();   /* Firebox: the blur strength, live */
 
 	wl_event_loop_add_idle(server.wl_event_loop, nag_show_callback, NULL);
 }
@@ -405,7 +408,8 @@ handle_renderer_lost(struct wl_listener *listener, void *data)
 {
 	wlr_log(WLR_INFO, "Re-creating renderer after GPU reset");
 
-	struct wlr_renderer *renderer = wlr_renderer_autocreate(server.backend);
+	/* Firebox: SceneFX's renderer (GLES2 with effects), which its scene needs */
+	struct wlr_renderer *renderer = fx_renderer_create(server.backend);
 	if (!renderer) {
 		wlr_log(WLR_ERROR, "Unable to create renderer");
 		return;
@@ -559,9 +563,13 @@ server_init(void)
 	 * The renderer is responsible for defining the various pixel formats it
 	 * supports for shared memory, this configures that for clients.
 	 */
-	server.renderer = wlr_renderer_autocreate(server.backend);
+	/*
+	 * Firebox: SceneFX's renderer (GLES2 with blur, shadows and rounded corners); its scene draws only with it. If
+	 * the graphics card can't give it, Firebox stops here and Hearth's session starts stock labwc instead.
+	 */
+	server.renderer = fx_renderer_create(server.backend);
 	if (!server.renderer) {
-		wlr_log(WLR_ERROR, "unable to create renderer");
+		wlr_log(WLR_ERROR, "firebox: unable to create SceneFX's renderer (GLES2); use labwc on this PC");
 		exit(EXIT_FAILURE);
 	}
 
@@ -614,6 +622,9 @@ server_init(void)
 	die_if_null(server.scene);
 
 	server.direct_scanout_enabled = server.scene->WLR_PRIVATE.direct_scanout;
+
+	/* Firebox: ext-background-effect-v1 (the blur behind a surface that asks), with Hearth's strength */
+	background_effect_init();
 
 	/*
 	 * The order in which the scene-trees below are created determines the
@@ -876,6 +887,7 @@ server_start(void)
 void
 server_finish(void)
 {
+	background_effect_finish();
 #if HAVE_XWAYLAND
 	xwayland_server_finish();
 #endif

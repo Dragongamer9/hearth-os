@@ -21,6 +21,11 @@ server_protocols = [
 server_protos_src = []
 server_protos_headers = []
 
+# Firebox: from wayland-protocols (staging)
+server_protocols += [
+	wl_protocol_dir / 'staging/ext-background-effect/ext-background-effect-v1.xml',
+]
+
 foreach xml : server_protocols
 	server_protos_src += wayland_scanner_code.process(xml)
 	server_protos_headers += wayland_scanner_server.process(xml)

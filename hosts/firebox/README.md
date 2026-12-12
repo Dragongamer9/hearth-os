@@ -29,3 +29,17 @@ Planning (Dec 12). What Debian gives (firebox.yml, run 48972724653):
 - So Firebox builds its own wlroots 0.20 and SceneFX 0.5 inside its own build (meson subprojects, linked into the
   one firebox binary), on labwc's release for wlroots 0.20, instead of using trixie's wlroots 0.18. Nothing on the
   system changes; stock labwc 0.8.3 stays as the fallback.
+
+Step 2 (Dec 12): labwc 0.20.3 (the release for wlroots 0.20) is in this folder as released (its own commit), with
+Firebox's changes on top:
+
+- SceneFX's scene and renderer in place of wlroots' (`#include <scenefx/types/wlr_scene.h>`, `fx_renderer_create`).
+- `src/background-effect.c`: ext-background-effect-v1. A surface that asks gets a blur just below it, shaped by its own
+  pixels (a rounded panel gets a rounded blur). Strength 0-100 from `firebox.conf` in labwc's config folder
+  (`blur=60`) or `FIREBOX_BLUR`; 0 turns it off. `firebox --reconfigure` (the same as labwc's) applies a change live.
+- The program is `firebox`; it reads labwc's own config folders and files, so Mantel's labwc setup works unchanged.
+- `subprojects/`: wayland 1.24, wayland-protocols 1.46, wlroots 0.20 and SceneFX 0.5, built into the one program
+  (trixie has older ones). Their sources are pinned there (all MIT); a source bundle goes with every Firebox Store
+  update.
+- `hearth/blur-demo`: the picture test (firebox.yml): an app window with a glass panel over it.
+
