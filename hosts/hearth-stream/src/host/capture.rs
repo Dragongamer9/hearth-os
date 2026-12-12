@@ -231,6 +231,15 @@ impl Capture {
         }
         let (w, h, stride) = (key.1 as usize, key.2 as usize, key.3 as usize);
         let src = unsafe { std::slice::from_raw_parts(m.ptr, m.size) };
+        let flipped = self.state.frame.flags & 1 != 0;
+        // 24-bit pixels (the owner's NVIDIA desktop gives BGR888) are widened to 32-bit here, in the copy that's made
+        // anyway, four bands at once: the encoder's upload takes 32-bit pixels, and a separate conversion pass on the
+        // CPU (videoconvert) cost a few more milliseconds on every frame.
+        if bpp == 3 && !crate::encode::before() {
+            let mut px = Vec::new();
+            widen(src, w, h, stride, gfmt == "RGB", &mut px);
+            return Ok((Shape { w: key.1, h: key.2, format: "BGRx", flipped }, px));
+        }
         let row = w * bpp;
         // GStreamer's rows are padded to 4 bytes (matters for 24-bit pixels at widths like 1366).
         let out_row = (row + 3) & !3;
@@ -243,7 +252,6 @@ impl Capture {
                 px.resize(px.len() + (out_row - row), 0);
             }
         }
-        let flipped = self.state.frame.flags & 1 != 0;
         Ok((Shape { w: key.1, h: key.2, format: gfmt, flipped }, px))
     }
 
@@ -268,6 +276,41 @@ impl Capture {
         let buffer = pool.create_buffer(0, w as i32, h as i32, stride as i32, format, &self.qh, ());
         Ok(Mapped { fd, ptr: ptr as *mut u8, size, pool, buffer, key })
     }
+}
+
+/// 24-bit rows (`stride` bytes apart) as tightly packed 32-bit BGRx pixels (B, G, R, 255 in memory: the form the
+/// encoders' uploads already took from videoconvert on the owner's PC), from BGR, or from RGB with `swap`. Big
+/// pictures are done in four bands on four threads.
+pub fn widen(src: &[u8], w: usize, h: usize, stride: usize, swap: bool, out: &mut Vec<u8>) {
+    out.clear();
+    if w == 0 || h == 0 || src.len() < stride * (h - 1) + w * 3 {
+        return;
+    }
+    let row = w * 4;
+    out.resize(row * h, 0);
+    let bands = if w * h >= 1_000_000 { 4 } else { 1 };
+    let per = h.div_ceil(bands);
+    std::thread::scope(|sc| {
+        for (b, chunk) in out.chunks_mut(per * row).enumerate() {
+            sc.spawn(move || {
+                for (dy, drow) in chunk.chunks_exact_mut(row).enumerate() {
+                    let y = b * per + dy;
+                    let srow = &src[y * stride..y * stride + w * 3];
+                    for (d, p) in drow.chunks_exact_mut(4).zip(srow.chunks_exact(3)) {
+                        if swap {
+                            d[0] = p[2];
+                            d[2] = p[0];
+                        } else {
+                            d[0] = p[0];
+                            d[2] = p[2];
+                        }
+                        d[1] = p[1];
+                        d[3] = 255;
+                    }
+                }
+            });
+        }
+    });
 }
 
 /// Which screen: the one named, else the biggest (on a tie the first).
@@ -304,6 +347,30 @@ mod tests {
         assert_eq!(pick_output(&outs, Some("gone")), Some(1));
         assert_eq!(pick_output(&outs, None), Some(1));
         assert_eq!(pick_output(&[], None), None);
+    }
+
+    #[test]
+    fn twenty_four_bit_pixels_are_widened_in_the_copy() {
+        // 3 × 2 pixels, rows 12 bytes apart (3 bytes of padding each).
+        let src: Vec<u8> = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0, 0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0, 0, 0];
+        let mut out = Vec::new();
+        widen(&src, 3, 2, 12, false, &mut out);
+        assert_eq!(out, vec![1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255, 13, 14, 15, 255, 16, 17, 18, 255]);
+        // RGB (R, G, B in memory) comes out as BGRx too.
+        widen(&src, 3, 2, 12, true, &mut out);
+        assert_eq!(&out[..8], &[3, 2, 1, 255, 6, 5, 4, 255]);
+        // A big screen (four bands) comes out the same as one band would.
+        let (w, h, stride) = (1366, 768, 1366 * 3 + 2);
+        let big: Vec<u8> = (0..stride * h).map(|i| (i % 251) as u8).collect();
+        widen(&big, w, h, stride, false, &mut out);
+        assert_eq!(out.len(), w * h * 4);
+        for (x, y) in [(0, 0), (1365, 0), (700, 383), (0, 767), (1365, 767)] {
+            let s = y * stride + x * 3;
+            let d = (y * w + x) * 4;
+            assert_eq!(&out[d..d + 4], &[big[s], big[s + 1], big[s + 2], 255], "pixel {x},{y}");
+        }
+        widen(&[], 0, 0, 0, false, &mut out);
+        assert!(out.is_empty());
     }
 
     #[test]

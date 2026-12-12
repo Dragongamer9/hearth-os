@@ -262,6 +262,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     Truck carries Hearth Link (kind `truck`) and the same player; Laptop › Hearth Stream pairs and plays your PCs;
     PC Remote Play's My PCs › Your truck › Play <PC> / Play this PC. Built on `feature/truck-stream` (Hearth Truck's
     branch plus `feature/tv-stream`; needs testing on a device: the head unit).
+  - [x] As quick as Moonlight and Sunshine (the owner, Dec 12: "ours needs to be on par or be better than theirs";
+    docs/HEARTH-STREAM.md "Latency"): the encoders set up as Sunshine's (P1 ultra-low-latency, CBR with a one-frame
+    buffer, no timed whole pictures, no B-frames or look-ahead), no queues on the host, 24-bit screens widened in the
+    copy, big frames sent in bursts Hearth Link can take, the first picture whole; the player with no backlog and a
+    CPU decoder one frame at a time; the picture drawn on the graphics card in the same redraw (no more two-refresh
+    image loading), frames shown without waiting for vsync; Stats › Latency stage by stage and Settings › Lowest
+    latency (match Moonlight). CI times every stage of every frame, before and now (hearth-stream-bench). Ships as PC
+    Remote Play's and Hearth Link's Store updates (needs testing on a device).
   - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
     switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired

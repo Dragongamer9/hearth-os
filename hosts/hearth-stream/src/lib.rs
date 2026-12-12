@@ -7,8 +7,13 @@
 //!   with Reed-Solomon parity, so a few lost datagrams cost nothing.
 //! - [`keys`]: the keyboard keys PC Remote Play sends (Windows virtual-key codes, as it always has) as Linux key codes.
 
+//! - [`clock`]: lining up the two PCs' clocks (from Ping and Pong) and timing each frame from the PC's screen to this one.
+//! - [`player`]: the player's picture pipeline (shared by PC Remote Play and the CI benchmark, so CI times the real one).
+
+pub mod clock;
 pub mod keys;
 pub mod media;
+pub mod player;
 pub mod proto;
 
 /// The session's ports from its base (the same layout Hearth Link's tunnel opens: TCP base, UDP base + 9 and + 11).

@@ -61,6 +61,10 @@ if [ "$SIZE" = 1920x1080 ]; then
   shot 3-connecting 4 HEARTH_PRP_STEP=connecting -- --page connecting
   CHECK_FRAMES=4-streaming shot 4-streaming 5 X=1 -- --page stream --show bar
   shot 4b-streaming-stats 5 X=1 -- --page stream --show stats
+  # The picture drawn on the graphics card's own path (video.rs; here Mesa's software Vulkan, lavapipe): frames must
+  # keep coming on it too (a picture that stays still fails).
+  CHECK_FRAMES=4c-streaming-gpu shot 4c-streaming-gpu 8 X=1 HEARTH_RENDERER=gpu -- --page stream --show stats
+  echo "::notice title=4c-streaming-gpu renderer::$(grep -iE 'hearth-ui: (drawing|renderer)|drawn on the graphics card' /tmp/4c-streaming-gpu.log | head -3 | tr '\n' '|' | cut -c1-600)"
   shot 5-settings 4 X=1 -- --page settings
   shot 6-cant-reach 4 X=1 -- --page trouble
 else
