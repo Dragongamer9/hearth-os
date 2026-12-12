@@ -48,7 +48,7 @@ PanelWindow {
         Keys.onEscapePressed: Activities.answer(false, "")
         scale: q.visible || Settings.reduceMotion ? 1 : 0.9
         Behavior on scale { SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.003 } }
-        Frame { anchors.fill: parent; rad: 30; solid: true }
+        Frame { anchors.fill: parent; rad: 30; solid: true; windowAt: Qt.point((q.screen ? q.screen.width : 1920) - q.width - 40, DeskState.topInset + 28); screenSize: Qt.size(q.screen ? q.screen.width : 1920, q.screen ? q.screen.height : 1080) }
         ColumnLayout {
             id: col
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 22 }

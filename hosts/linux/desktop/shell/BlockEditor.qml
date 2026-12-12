@@ -297,11 +297,11 @@ PanelWindow {
                 required property int index
                 readonly property var r: B.rect(modelData, ed.grid)
                 readonly property bool isPicked: ed.picked === modelData.id
-                readonly property bool dragged: drag.active && drag.id === modelData.id
+                readonly property bool dragged: drag.active && drag.bid === modelData.id
                 x: dragged ? drag.at.x - stage.x : r.x * ed.k
                 y: dragged ? drag.at.y - stage.y : r.y * ed.k
-                width: (resize.active && resize.id === modelData.id ? resize.w : r.w) * ed.k
-                height: (resize.active && resize.id === modelData.id ? resize.h : r.h) * ed.k
+                width: (resize.active && resize.bid === modelData.id ? resize.w : r.w) * ed.k
+                height: (resize.active && resize.bid === modelData.id ? resize.h : r.h) * ed.k
                 z: dragged ? 10 : isPicked ? 5 : 1
                 // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
                 Behavior on x { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
@@ -384,7 +384,7 @@ PanelWindow {
     QtObject {
         id: drag
         property bool active: false
-        property string id: ""
+        property string bid: ""
         property string kind: ""                      // from the gallery: a new block of this kind
         property point at: Qt.point(0, 0)             // its top-left, in the window
         property point grab: Qt.point(0, 0)
@@ -392,16 +392,16 @@ PanelWindow {
         property var slid: []
         property var before: null
         property bool moved: false
-        function begin(b, p, g) { id = b ? b.id : ""; kind = b ? "" : kind; grab = g; at = Qt.point(p.x - g.x, p.y - g.y); target = null; slid = []; moved = false; before = p; }
+        function begin(b, p, g) { bid = b ? b.id : ""; kind = b ? "" : kind; grab = g; at = Qt.point(p.x - g.x, p.y - g.y); target = null; slid = []; moved = false; before = p; }
         function update(p) {
             if (!moved && Math.abs(p.x - before.x) + Math.abs(p.y - before.y) < 6) return;
             moved = true; active = true;
             at = Qt.point(p.x - grab.x, p.y - grab.y);
-            const b = id ? ed.draft.find(x => x.id === id) : null;
+            const b = bid ? ed.draft.find(x => x.id === bid) : null;
             const s = b ? { w: b.w, h: b.h } : B.info(kind).sizes[0];
             const c = ed.cellFromStage(at.x + 10, at.y + 10);
-            target = { id: id || "new", page: ed.page, x: Math.min(c.x, ed.grid.cols - s.w), y: Math.min(c.y, ed.grid.rows - s.h), w: s.w, h: s.h };
-            const tmp = (id ? ed.draft.map(x => x.id === id ? Object.assign({}, x, { x: target.x, y: target.y }) : x) : ed.draft.concat([Object.assign({ kind: kind, float: false, items: [], cfg: {} }, target)]));
+            target = { id: bid || "new", page: ed.page, x: Math.min(c.x, ed.grid.cols - s.w), y: Math.min(c.y, ed.grid.rows - s.h), w: s.w, h: s.h };
+            const tmp = (bid ? ed.draft.map(x => x.id === bid ? Object.assign({}, x, { x: target.x, y: target.y }) : x) : ed.draft.concat([Object.assign({ kind: kind, float: false, items: [], cfg: {} }, target)]));
             slid = B.makeRoom(tmp, target.id, ed.grid.cols, ed.grid.rows).slid;
         }
         function end() {
@@ -409,14 +409,14 @@ PanelWindow {
             active = false;
             if (!target) return;
             // dropped onto another block's middle: a stack
-            const onto = ed.here.find(x => x.id !== id && x.x <= target.x + 0.5 && target.x + 0.5 < x.x + x.w && x.y <= target.y + 0.5 && target.y + 0.5 < x.y + x.h
+            const onto = ed.here.find(x => x.id !== bid && x.x <= target.x + 0.5 && target.x + 0.5 < x.x + x.w && x.y <= target.y + 0.5 && target.y + 0.5 < x.y + x.h
                                          && Math.abs((target.x + target.w / 2) - (x.x + x.w / 2)) < x.w / 3 && Math.abs((target.y + target.h / 2) - (x.y + x.h / 2)) < x.h / 3);
-            if (onto && id) {
-                const st = B.makeStack(ed.draft, onto.id, id, B.newId(Date.now(), Math.random()));
+            if (onto && bid) {
+                const st = B.makeStack(ed.draft, onto.id, bid, B.newId(Date.now(), Math.random()));
                 if (st) { ed.change(st, "Made a stack: they take turns"); ed.picked = st[st.length - 1].id; return; }
             }
-            if (id) {
-                const r = B.moveTo(ed.draft, id, target.x, target.y, ed.grid.cols, ed.grid.rows, ed.page);
+            if (bid) {
+                const r = B.moveTo(ed.draft, bid, target.x, target.y, ed.grid.cols, ed.grid.rows, ed.page);
                 ed.change(r.blocks, r.slid.length ? r.slid.map(i => ed.name(r.blocks.find(x => x.id === i))).join(", ") + " slid over" : "");
             } else if (kind) ed.place(kind, target);
             target = null;
@@ -426,14 +426,14 @@ PanelWindow {
     QtObject {
         id: resize
         property bool active: false
-        property string id: ""
+        property string bid: ""
         property var side: [1, 1]
         property var b0: null
         property point p0: Qt.point(0, 0)
         property real w: 0
         property real h: 0
         property var snapped: null
-        function begin(b, s, p) { id = b.id; side = s; b0 = b; p0 = p; const r = B.rect(b, ed.grid); w = r.w; h = r.h; active = true; }
+        function begin(b, s, p) { bid = b.id; side = s; b0 = b; p0 = p; const r = B.rect(b, ed.grid); w = r.w; h = r.h; active = true; }
         function update(p, alt) {
             if (!active) return;
             const r = B.rect(b0, ed.grid), step = (ed.grid.cell + ed.grid.gap) * ed.k;
@@ -446,7 +446,7 @@ PanelWindow {
             active = false;
             if (!snapped) return;
             const nx = side[0] < 0 ? b0.x + b0.w - snapped.w : b0.x, ny = side[1] < 0 ? b0.y + b0.h - snapped.h : b0.y;
-            const moved = B.moveTo(ed.draft.map(x => x.id === id ? Object.assign({}, x, { w: snapped.w, h: snapped.h }) : x), id, nx, ny, ed.grid.cols, ed.grid.rows);
+            const moved = B.moveTo(ed.draft.map(x => x.id === bid ? Object.assign({}, x, { w: snapped.w, h: snapped.h }) : x), bid, nx, ny, ed.grid.cols, ed.grid.rows);
             ed.change(moved.blocks, "");
             snapped = null;
         }

@@ -57,7 +57,7 @@ Item {
         id: clockFace
         Item {
             Line { id: tm; text: Qt.formatTime(face.now, Settings.clock24 ? "HH:mm" : "h:mm"); font.pixelSize: face.t(64); font.weight: Font.Bold }
-            Muted { anchors { top: tm.bottom; topMargin: -face.t(4) }; text: Qt.formatDate(face.now, "dddd, MMMM d"); font.pixelSize: face.t(16); color: Theme.text; opacity: 0.85 }
+            Muted { anchors.top: tm.bottom; anchors.topMargin: -face.t(4); text: Qt.formatDate(face.now, "dddd, MMMM d"); font.pixelSize: face.t(16); color: Theme.text; opacity: 0.85 }
             Column {
                 anchors { right: parent.right; top: parent.top }
                 visible: !!face.weather.temp

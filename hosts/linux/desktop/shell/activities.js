@@ -90,11 +90,12 @@ function parse(obj) {
                     power: POWER.indexOf(a.power) >= 0 ? a.power : "",
                     wallpaper: str(a.wallpaper), pins: asList(a.pins) ? asList(a.pins).filter(function (p) { return typeof p === "string"; }) : null,
                     order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a),
-                    rules: rules(a), ask: askMode(a), back: str(a.back) });
+                    rules: rules(a), ask: askMode(a), back: str(a.back),
+                    look: a.look && typeof a.look === "object" && !Array.isArray(a.look) ? a.look : {} });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
                                     reach: "all", night: false, auto: auto(null), power: "", wallpaper: "", pins: null, order: -1, recent: "own",
-                                    rules: [], ask: "ask", back: "" });
+                                    rules: [], ask: "ask", back: "", look: {} });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];
@@ -313,4 +314,53 @@ function freeName(list, name) {
     for (var i = 0; i < list.length; i++) taken[list[i].name.toLowerCase()] = true;
     if (!taken[name.toLowerCase()]) return name;
     for (var n = 2; ; n++) if (!taken[(name + " " + n).toLowerCase()]) return name + " " + n;
+}
+
+// ---- Each room's own look (the owner, Dec 12, 7:04: "each room can have its own settings, as in looks, bar,
+// wallpaper, etc."; board desk-05 "Its own look"). A room keeps only the groups you set to "Just this room":
+//   look: { "<group>": { <Settings key>: value, … } }        a group missing = Same in every room (the default)
+// Making a group "Just this room" copies what you have now, so nothing changes until you change it in that room.
+// While you're in the room, Settings.qml shows these values and saves a change to them into the room, never into
+// desktop.json; walking out puts every room-wide value back as it was (nothing is ever written by walking around).
+var LOOK_GROUPS = [
+    { id: "look", name: "Look", keys: ["look", "subTheme"] },
+    { id: "mode", name: "Mode", keys: ["mode", "sunset", "sunsetLight", "sunsetDark"] },
+    { id: "accent", name: "Accent", keys: ["accent", "roomAccent"] },
+    { id: "wallpaper", name: "Wallpaper", keys: ["wallpaper"] },
+    { id: "bar", name: "Bar", keys: ["barLayout", "barEdge", "barStyle"] },
+    { id: "dock", name: "Dock", keys: ["dockFloat", "dockMode"] },
+    { id: "appMenu", name: "App menu", keys: ["appMenu"] },
+    { id: "rightClick", name: "Right-click menu", keys: ["menuStyle"] },
+    { id: "glass", name: "Glass", keys: ["panelGlass", "glassClear", "glassTint"] },
+    { id: "text", name: "Font and text", keys: [] },
+    { id: "sounds", name: "Sounds", keys: [] }
+];
+function lookGroup(id) { for (var i = 0; i < LOOK_GROUPS.length; i++) if (LOOK_GROUPS[i].id === id) return LOOK_GROUPS[i]; return null; }
+// The room's own values, flat ({ look: "glass", barEdge: "left" }); only keys of known groups, only values of the
+// right kind (a string, number or boolean).
+function lookOver(room) {
+    var l = room && room.look && typeof room.look === "object" && !Array.isArray(room.look) ? room.look : {};
+    var o = {};
+    for (var g in l) {
+        var grp = lookGroup(g);
+        if (!grp || !l[g] || typeof l[g] !== "object") continue;
+        for (var i = 0; i < grp.keys.length; i++) {
+            var v = l[g][grp.keys[i]];
+            if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") o[grp.keys[i]] = v;
+        }
+    }
+    return o;
+}
+// "Just this room" for GROUP: the room's look with that group copied from NOW (the values you have), or taken out.
+function setLookGroup(look, group, own, now) {
+    var o = {};
+    var l = look && typeof look === "object" && !Array.isArray(look) ? look : {};
+    for (var g in l) if (g !== group) o[g] = l[g];
+    var grp = lookGroup(group);
+    if (own && grp) {
+        var v = {};
+        for (var i = 0; i < grp.keys.length; i++) if (now && now[grp.keys[i]] !== undefined) v[grp.keys[i]] = now[grp.keys[i]];
+        o[group] = v;
+    }
+    return o;
 }

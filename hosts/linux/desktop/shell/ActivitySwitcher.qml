@@ -39,7 +39,9 @@ PanelWindow {
     // The handheld's row (hand-1) on a narrow or short screen; the board's row (desk-01) on a wide one. Always inside the
     // screen at any scale (red flag 16).
     readonly property bool narrow: width < 1500 || height < 820
-    readonly property real k: narrow ? Math.max(0.7, Math.min(1, height / 800)) : Math.max(0.6, Math.min(1.3, width / 1920, height / 1080))
+    // (wide: every room in one row, New room under the last one, as desk-01)
+    readonly property real k: narrow ? Math.max(0.7, Math.min(1, height / 800))
+        : Math.max(0.5, Math.min(1.3, width / 1920, height / 1080, (width - 80) / (500 + 424 * Math.max(0, rooms.length - 1) + (rooms.length < 2 ? 424 : 0))))
     onShownChanged: if (shown) keys.forceActiveFocus()
 
     function colorOf(r) { return r && A.color(r.color) ? r.color : Theme.ownAccent; }
@@ -323,40 +325,18 @@ PanelWindow {
                         }
                     }
                 }
-                // New room, with its starting points
-                Item {
-                    id: newCard
-                    readonly property bool picked: sw.at === sw.rooms.length
-                    width: 400 * sw.k; height: nrCol.implicitHeight + 44 * sw.k
-                    y: 30 * sw.k + stage.rise * 60
-                    Frame { anchors.fill: parent; rad: 30 * sw.k }
-                    Rectangle { anchors.fill: parent; radius: 30 * sw.k; color: "transparent"; border.width: newCard.picked ? 4 : 2; border.color: newCard.picked ? "white" : Qt.rgba(1, 1, 1, 0.5) }
-                    Column {
-                        id: nrCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 22 * sw.k }
-                        spacing: 10 * sw.k
-                        Text { text: "+  New room"; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(22 * sw.k); font.weight: Font.Bold
-                            MouseArea { anchors.fill: parent; onClicked: sw.newRoom("") } }
-                        Flow {
-                            width: parent.width
-                            spacing: 6
-                            Text { text: "Start from:"; color: "white"; opacity: 0.85; font.family: Theme.font; font.pixelSize: Math.round(15 * sw.k) }
-                            Repeater {
-                                model: A.STARTS.map(s => s.name).concat(["a copy of " + (Activities.cur ? Activities.cur.name : "Desk")])
-                                delegate: Text {
-                                    required property string modelData
-                                    required property int index
-                                    text: modelData + (index < A.STARTS.length ? " ·" : "")
-                                    color: "white"; font.family: Theme.font; font.pixelSize: Math.round(15 * sw.k); font.underline: nma.containsMouse
-                                    MouseArea { id: nma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sw.newRoom(index < A.STARTS.length ? modelData : "copy") }
-                                }
-                            }
-                        }
-                        Text { text: "or empty, with the blocks you pick"; color: "white"; opacity: 0.75; font.family: Theme.font; font.pixelSize: Math.round(14 * sw.k)
-                            MouseArea { anchors.fill: parent; onClicked: sw.newRoom("") } }
-                    }
-                }
+                // New room, with its starting points (in the row on a narrow screen)
+                Loader { active: sw.narrow; visible: active; sourceComponent: newRoomCard }
             }
+        }
+        // New room under the last room (a wide screen, desk-01)
+        Loader {
+            active: !sw.narrow && sw.rooms.length > 0
+            sourceComponent: newRoomCard
+            readonly property Item last: cards.children.length >= sw.rooms.length ? cards.children[sw.rooms.length - 1] : null
+            x: last ? row.x + cards.x + last.x - row.contentX : 0
+            y: last ? row.y + cards.y + last.y + last.height + 14 * sw.k : 0
+            width: last ? last.width : 0
         }
         // "Drag a window onto a room to move it there"
         Rectangle {
@@ -405,6 +385,41 @@ PanelWindow {
                         Text { anchors.verticalCenter: parent.verticalCenter; text: modelData[2]; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(16 * sw.k) }
                     }
                 }
+            }
+        }
+    }
+    Component {
+        id: newRoomCard
+        Item {
+            id: newCard
+            readonly property bool picked: sw.at === sw.rooms.length
+            width: 400 * sw.k; height: nrCol.implicitHeight + 44 * sw.k
+            y: sw.narrow ? 30 * sw.k + stage.rise * 60 : stage.rise * 60
+            Frame { anchors.fill: parent; rad: 30 * sw.k }
+            Rectangle { anchors.fill: parent; radius: 30 * sw.k; color: "transparent"; border.width: newCard.picked ? 4 : 2; border.color: newCard.picked ? "white" : Qt.rgba(1, 1, 1, 0.5) }
+            Column {
+                id: nrCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 22 * sw.k }
+                spacing: 10 * sw.k
+                Text { text: "+  New room"; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(22 * sw.k); font.weight: Font.Bold
+                    MouseArea { anchors.fill: parent; onClicked: sw.newRoom("") } }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Text { text: "Start from:"; color: "white"; opacity: 0.85; font.family: Theme.font; font.pixelSize: Math.round(15 * sw.k) }
+                    Repeater {
+                        model: A.STARTS.map(s => s.name).concat(["a copy of " + (Activities.cur ? Activities.cur.name : "Desk")])
+                        delegate: Text {
+                            required property string modelData
+                            required property int index
+                            text: modelData + (index < A.STARTS.length ? " ·" : "")
+                            color: "white"; font.family: Theme.font; font.pixelSize: Math.round(15 * sw.k); font.underline: nma.containsMouse
+                            MouseArea { id: nma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sw.newRoom(index < A.STARTS.length ? modelData : "copy") }
+                        }
+                    }
+                }
+                Text { text: "or empty, with the blocks you pick"; color: "white"; opacity: 0.75; font.family: Theme.font; font.pixelSize: Math.round(14 * sw.k)
+                    MouseArea { anchors.fill: parent; onClicked: sw.newRoom("") } }
             }
         }
     }

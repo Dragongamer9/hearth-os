@@ -62,6 +62,13 @@ Scope {
     }
     Component.onCompleted: {
         SettingsNav.roomAutoWalk = (why, detail) => Activities.autoWalk(why, detail);   // Rooms: walking in by itself
+        // each room's own look: a change made while you're in it is kept in the room (activities.js LOOK_GROUPS)
+        Settings.roomLookSave = (k, v) => {
+            const r = Activities.cur; if (!r) return;
+            const g = A.LOOK_GROUPS.find(x => x.keys.indexOf(k) >= 0); if (!g) return;
+            const look = Object.assign({}, r.look || {}); look[g.id] = Object.assign({}, look[g.id] || {}); look[g.id][k] = v;
+            Activities.put(r.id, { look: look });
+        };
         WidgetStore.ui = root;
         SettingsNav.widgets = root;
         SettingsNav.activityShows = t => Activities.shows(t);
@@ -71,8 +78,22 @@ Scope {
         if (SettingsNav.widgets === root) SettingsNav.widgets = null;
         SettingsNav.activityShows = null;
         SettingsNav.activityMoveItems = null;
+        Settings.roomLookSave = null;
+        Settings.applyRoom({});    // the room-wide look back, if this ever unloads
     }
     Binding { target: Theme; property: "activityWall"; value: Activities.wallpaper }
+    // each room's own look, applied when you walk in (and put back when you walk out), with the glass ripple
+    readonly property var roomLook: A.lookOver(Activities.cur)
+    property string lookRoom: ""
+    onRoomLookChanged: {
+        if (!Settings.loaded || JSON.stringify(roomLook) === JSON.stringify(Settings.roomOver)) return;
+        const walked = lookRoom !== "" && lookRoom !== Activities.current;   // a walk-in: the ripple; a change in the room: at once
+        lookRoom = Activities.current;
+        if (walked) ripple.run(() => Settings.applyRoom(root.roomLook)); else Settings.applyRoom(root.roomLook);
+    }
+    Connections { target: Activities; function onSwitched(id) { if (root.lookRoom === "") root.lookRoom = id; } }
+    Connections { target: Settings; function onLoadedChanged() { if (Settings.loaded) { root.lookRoom = Activities.current; Settings.applyRoom(root.roomLook); } } }
+    RoomRipple { id: ripple }
     Binding { target: SettingsNav; property: "activityName"; value: Activities.name }
     Binding { target: SettingsNav; property: "activityIcon"; value: Activities.cur ? Activities.cur.icon : "home" }
     Binding { target: SettingsNav; property: "activitiesMany"; value: Activities.many }

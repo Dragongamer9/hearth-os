@@ -217,8 +217,31 @@ Singleton {
     // values read from the file are never written back. A file that can't be read is put back from its .bak; until
     // then nothing here writes the defaults over it.
     property bool applying: false
+    // ---- each room's own look (the Mantel overhaul, desk-05; activities.js LOOK_GROUPS). roomOver: the room you're
+    // in's own values ({key: value}); while it's set those keys show the room's value, and a change to one is saved into
+    // the room (roomLookSave, set by Widgets.qml), never into desktop.json. globals: the room-wide values they stand in
+    // for, put back when you walk out. Walking between rooms writes nothing.
+    property var roomOver: ({})
+    property var globals: ({})
+    property bool roomApplying: false
+    property var roomLookSave: null
+    function applyRoom(over) {
+        const o = over || {};
+        roomApplying = true;
+        const g = Object.assign({}, globals);
+        for (const k in g) if (o[k] === undefined) { if (root[k] !== undefined) root[k] = g[k]; delete g[k]; }
+        for (const k in o) {
+            if (root[k] === undefined || typeof o[k] !== typeof root[k]) continue;
+            if (g[k] === undefined) g[k] = root[k];
+            root[k] = o[k];
+        }
+        globals = g;
+        roomOver = o;
+        roomApplying = false;
+    }
     function save(k) {
-        if (!loaded || applying) return;
+        if (!loaded || applying || roomApplying) return;
+        if (roomOver[k] !== undefined && roomLookSave) { const r = Object.assign({}, roomOver); r[k] = root[k]; roomOver = r; roomLookSave(k, root[k]); return; }
         const o = {};
         o[k] = root[k];
         writer.merge(o);
@@ -245,7 +268,12 @@ Singleton {
             root.applying = true;
             root.defaultsGen = typeof o.defaults === "number" ? o.defaults : 1;
             if (root.loaded) for (const k of root.layoutKeys) if (o[k] === undefined && root[k] !== "" && !writer.owns(k)) root[k] = "";
-            for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) root[k] = o[k];
+            // (a key the room you're in has its own value for keeps the room's; the file's is the room-wide one)
+            const g = Object.assign({}, root.globals);
+            for (const k of root.keys) if (o[k] !== undefined && typeof o[k] === typeof root[k] && Array.isArray(o[k]) === Array.isArray(root[k]) && !writer.owns(k)) {
+                if (root.roomOver[k] !== undefined) g[k] = o[k]; else root[k] = o[k];
+            }
+            root.globals = g;
             root.applying = false;
             root.loaded = true;
         }

@@ -18,6 +18,7 @@ Scope {
     property string editOn: ""                       // the screen the editor is open on
     property string editPick: ""
     readonly property bool owns: BlockStore.ownsDesktop     // (Widgets.qml reads this, never BlockStore itself)
+    readonly property bool hasBlocks: { void BlockStore.rev; return BlockStore.shown(room, "desktop", BlockStore.page(room)).length > 0; }
 
     function gridFor(scr) {
         const s = BlockStore.surface(room, "desktop");
@@ -72,7 +73,7 @@ Scope {
                     implicitWidth: dots.implicitWidth + 24
                     implicitHeight: 26
                     color: "transparent"
-                    Frame { anchors.fill: parent; rad: 13 }
+                    Frame { anchors.fill: parent; rad: 13; windowAt: Qt.point((per.modelData.width - parent.width) / 2, per.modelData.height - DeskState.bottomInset - 14 - parent.height); screenSize: Qt.size(per.modelData.width, per.modelData.height) }
                     Row {
                         id: dots
                         anchors.centerIn: parent
