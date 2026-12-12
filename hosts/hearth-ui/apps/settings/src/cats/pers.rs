@@ -25,7 +25,7 @@ use iced::{Element, Subscription, Task};
 use kwin::{KMsg, Kw};
 use serde_json::Value;
 
-pub const PAGES: &[&str] = &["appearance", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "kwin-effects", "kwin-desktops", "kwin-tiling", "kwin-edges", "kwin-behaviour", "windows"];
+pub const PAGES: &[&str] = &["appearance", "glass", "desktop-layout", "bar-dock", "fonts", "wallpaper-more", "my-looks", "look-more", "kwin-effects", "kwin-desktops", "kwin-tiling", "kwin-edges", "kwin-behaviour", "windows"];
 
 /// What a file picker was opened for.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +76,10 @@ pub struct State {
     // Window frames & splash
     pub tint: Option<f32>,
     pub tint_due: bool,
+    // Glass: the sliders' values while they move (saved a moment after they stop)
+    pub glass_blur: Option<f32>,
+    pub glass_clear: Option<f32>,
+    pub glass_due: bool,
     /// Windows & desktops on labwc (hearth-system windows): what's in use.
     pub win: Option<Value>,
 }
@@ -151,6 +155,10 @@ pub enum Msg {
     MyUse(String),
     MyDelete(String),
     MyDid(run::Output),
+    // Glass (Liquid Glass's blur and clearness)
+    GlassBlur(f32),
+    GlassClear(f32),
+    GlassFlush,
     // Window frames & splash
     Tint(f32),
     TintFlush,
@@ -209,6 +217,11 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         }
         "look-more" => {
             st.tint = None;
+            Task::none()
+        }
+        "glass" => {
+            st.glass_blur = None;
+            st.glass_clear = None;
             Task::none()
         }
         p if p.starts_with("kwin-") => st.kw.open(p).map(Msg::K),
@@ -283,6 +296,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         "appearance" => looks::appearance(a),
         "my-looks" => looks::my_looks_page(a),
         "look-more" => looks::look_more(a),
+        "glass" => looks::glass(a),
         "bar-dock" => desk::bar_dock(a),
         "desktop-layout" => layout::page(a),
         "wallpaper-more" => desk::wallpaper_more(a),

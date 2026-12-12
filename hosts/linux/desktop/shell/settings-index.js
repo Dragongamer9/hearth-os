@@ -1543,6 +1543,29 @@ var ENTRIES = [
 "i": "server"
 },
 {
+"t": "Blur",
+"p": "glass",
+"d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it",
+"i": "sparkle"
+},
+{
+"t": "How clear the glass is",
+"p": "glass",
+"d": "Less clear puts a little more of the look's colour in the glass, so words on it stand out more",
+"i": "palette"
+},
+{
+"t": "Tint the glass with your accent",
+"p": "glass",
+"i": "palette"
+},
+{
+"t": "Solid glass on battery",
+"p": "glass",
+"d": "Uses a little less power while the PC runs on its battery",
+"i": "batt"
+},
+{
 "t": "Check again",
 "p": "handheld",
 "i": "restart"

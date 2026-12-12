@@ -1,6 +1,6 @@
 # Glass boards (docs/mockups/mantel-glass) in Liquid Glass, drawn with OpenGL. The look, pins, recent apps and files,
 # new pictures, two notifications, stand-in apps, folders and weather are in mantel-shots-start.json (push runs on
-# feature/mantel-glass only). hh- is the same at 150 %. Run 25 (Dec 12). No semicolons in these notes.
+# feature/mantel-glass only). hh- is the same at 150 %. Run 26 (Dec 12): the Glass settings page (Blur and how clear). No semicolons in these notes.
 glass-01-desk=files open hearth:home
 glass-02-menu=launcher open
 glass-02-search=launcher query fix
@@ -14,3 +14,8 @@ hh-glass-01-desk=files open hearth:home
 hh-glass-02-menu=launcher open
 hh-glass-02-close=launcher close
 hh-glass-03-quick=quick toggle
+hh-glass-03-close=quick toggle
+glass-04-settings=settings page glass
+glass-04-close=settings close
+hh-glass-04-settings=settings page glass
+hh-glass-04-close=settings close

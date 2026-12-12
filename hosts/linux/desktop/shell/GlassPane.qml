@@ -21,16 +21,35 @@ Item {
     property size screenSize: Qt.size(0, 0)   // its screen, when the window isn't the whole screen
     property bool solid: false                // a big panel (the menu, quick settings): a little more veil
     property bool body: false                 // an app window's body: mostly solid (labwc can't see behind windows)
+    // A preview (Settings › Personalization › Glass): the glass over this item instead of the wallpaper, with these
+    // values instead of the saved ones (-1: the saved ones), so the page shows a change while the slider moves.
+    property Item source: null
+    property real blurValue: -1
+    property real clearValue: -1
 
+    // Settings › Personalization › Glass › Blur, 0 (clear) – 100 (frosted), as pixels: 25 is about 2.5 px (Liquid
+    // Glass's light blur), 50 about 7, 100 about 20
+    readonly property real blurAmount: Math.max(0, Math.min(100, blurValue >= 0 ? blurValue : Settings.glassBlur))
+    readonly property real clearAmount: Settings.panelGlass === "" || clearValue >= 0 ? Math.max(0, Math.min(100, clearValue >= 0 ? clearValue : Settings.glassClear))
+        : Settings.panelGlass === "clear" ? 80 : Settings.panelGlass === "frosted" ? 15 : 50
+    readonly property real blurPx: 20 * Math.pow(blurAmount / 100, 1.5)
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
     // On the graphics card: the real thing, one shader pass (shaders/glass.frag): smooth refraction at the rim, a
     // light blur, adaptive contrast and the specular rim. If the shader can't load (or drawing is on the processor)
     // the plain-item glass below draws instead, by itself.
-    readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error && picture !== ""
+    readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error && (through || source !== null || picture !== "")
+    // On Firebox (Hearth's compositor) the real windows behind show through, blurred by Firebox: the window asks for
+    // it (BackgroundEffect, GlassRegion.qml) and this pass draws only the veil, the rim and the glow on top. Under
+    // stock labwc the backdrop is the wallpaper, drawn here.
+    readonly property bool through: DeskState.firebox && source === null
 
     // Where this surface is in its window (and so on the screen), looked at again when it moves or changes size.
     property point at: Qt.point(0, 0)
-    function place() { const p = gp.mapToItem(null, 0, 0); if (p.x !== at.x || p.y !== at.y) at = Qt.point(p.x, p.y); }
+    function place() {
+        const p = gp.mapToItem(null, 0, 0);
+        if (p.x !== at.x || p.y !== at.y) at = Qt.point(p.x, p.y);
+        if (source) { const q = gp.mapToItem(source, 0, 0); if (q.x !== srcAt.x || q.y !== srcAt.y) srcAt = Qt.point(q.x, q.y); }
+    }
     onWidthChanged: Qt.callLater(place)
     onHeightChanged: Qt.callLater(place)
     onXChanged: Qt.callLater(place)
@@ -84,7 +103,7 @@ Item {
                 asynchronous: false   // (the wallpaper is in the image cache already: no wait, no empty first backdrop)
                 cache: true
                 sourceSize.width: 1920
-                source: gp.useShader ? gp.picture : ""
+                source: gp.useShader && !gp.through && gp.source === null ? gp.picture : ""
                 // (and once more a moment later: a window that isn't on screen yet drops the first one)
                 onStatusChanged: {
                     if (status === Image.Ready) { gp.refresh(); gp.checks = 0; settle.restart(); }
@@ -95,14 +114,18 @@ Item {
     }
     ShaderEffectSource {
         id: backTex
-        sourceItem: gp.useShader ? backdrop : null
-        hideSource: true
+        sourceItem: !gp.useShader ? null : gp.source ? gp.source : backdrop
+        // a preview's own backdrop: the part of its item around the glass, `margin` past every side
+        sourceRect: gp.source ? Qt.rect(gp.srcAt.x - gp.margin, gp.srcAt.y - gp.margin, gp.width + 2 * gp.margin, gp.height + 2 * gp.margin) : Qt.rect(0, 0, 0, 0)
+        hideSource: gp.source === null
         // live only for a moment after something changes (so a window that wasn't on screen yet still gets it),
         // then still: nothing is drawn again at rest (red flag 19)
         live: gp.refreshing
         smooth: true
+        mipmap: true   // smaller copies for a wide blur (the shader reads them, Settings › Personalization › Glass › Blur)
     }
-    readonly property string backKey: gp.ox + "," + gp.oy + "/" + width + "x" + height + "/" + picture + "/" + Theme.dark + "/" + Theme.bg
+    property point srcAt: Qt.point(0, 0)   // where a preview's glass is on its item (place() keeps it up to date)
+    readonly property string backKey: gp.srcAt.x + "," + gp.srcAt.y + "/" + gp.ox + "," + gp.oy + "/" + width + "x" + height + "/" + picture + "/" + Theme.dark + "/" + Theme.bg
     onBackKeyChanged: if (useShader) refresh()
     property bool refreshing: false
     function refresh() { refreshing = true; stillAgain.restart(); }
@@ -117,13 +140,15 @@ Item {
         property real rad: Math.min(gp.rad, width / 2, height / 2)
         property real edge: Math.min(28, Math.min(width, height) / 3)
         property real strength: Math.min(18, Math.min(width, height) / 6)
-        property real blur: gp.body ? 4 : 2.5
+        // Settings › Personalization › Glass › Blur: 0 (clear) to 100 (frosted), live; a window's body a little more
+        property real blur: gp.blurPx + (gp.body ? 1.5 : 0)
         property real dark: Theme.dark ? 1 : 0
         // a very light veil (4-10 %): the board's clear glass; "How clear the glass is" moves it; a window's body is
         // mostly solid (labwc can't show what's behind a window)
-        readonly property real clearness: Settings.panelGlass === "" ? Math.max(0, Math.min(100, Settings.glassClear)) : Settings.panelGlass === "clear" ? 80 : Settings.panelGlass === "frosted" ? 15 : 50
+        readonly property real clearness: gp.clearAmount
         property real veil: gp.body ? 0.62 : (gp.solid ? 0.08 : 0.05) + (50 - clearness) / 50 * 0.06
         property real tint: Settings.glassTint ? 1 : 0
+        property real through: gp.through ? 1 : 0
         property color accent: Theme.accent
         fragmentShader: "shaders/glass.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("Mantel: Liquid Glass's shader couldn't load; the plain glass draws instead: " + log)
@@ -134,8 +159,9 @@ Item {
         anchors.fill: parent
         visible: !gp.useShader
         radius: gp.rad
-        readonly property real clear: Settings.panelGlass === "" ? Math.max(0, Math.min(100, Settings.glassClear)) : Settings.panelGlass === "clear" ? 80 : Settings.panelGlass === "frosted" ? 15 : 50
-        readonly property real base: gp.body ? 0.82 : (gp.solid ? 0.30 : 0.22) + (50 - clear) / 50 * 0.12
+        readonly property real clear: gp.clearAmount
+        // (no blur without the graphics card: more blur makes it frostier instead)
+        readonly property real base: gp.body ? 0.82 : (gp.solid ? 0.30 : 0.22) + (50 - clear) / 50 * 0.12 + gp.blurAmount / 100 * 0.15
         color: Settings.glassTint ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, base)
             : Theme.dark ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, base + 0.18) : Qt.rgba(1, 1, 1, base + 0.3)
     }

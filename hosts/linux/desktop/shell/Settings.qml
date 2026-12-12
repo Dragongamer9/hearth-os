@@ -42,6 +42,7 @@ Singleton {
     property string panelGlass: ""       // panel transparency: "" (the look's own) | "solid" | "frosted" | "clear"
     // Glass (board 4, Settings › Personalization › Look). Missing = the default, never written by itself.
     property int glassClear: 50          // how clear the glass is, 0 (frosted) – 100 (clear)
+    property int glassBlur: 25           // how blurred what's behind is, 0 (clear) – 100 (frosted); Firebox gets it too
     property bool glassTint: false       // tint the glass with your accent
     property bool glassBattery: false    // turn glass off (Solid) while on battery
     property bool reduceSeeThrough: false   // Accessibility: no see-through at all, in every look (Solid surfaces)
@@ -136,7 +137,7 @@ Singleton {
         .concat(["btReceive", "btReceiveFolder", "btReceiveTrusted", "inkNotify"])
         .concat(["netSpeed"])
         .concat(["layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"])
-        .concat(["glassClear", "glassTint", "glassBattery", "reduceSeeThrough"])
+        .concat(["glassClear", "glassBlur", "glassTint", "glassBattery", "reduceSeeThrough"])
     onNightLightChanged: save("nightLight")
     onNightTempChanged: save("nightTemp")
     onNightModeChanged: save("nightMode")
@@ -163,6 +164,7 @@ Singleton {
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")
+    onGlassBlurChanged: save("glassBlur")
     onGlassTintChanged: save("glassTint")
     onGlassBatteryChanged: save("glassBattery")
     onReduceSeeThroughChanged: save("reduceSeeThrough")

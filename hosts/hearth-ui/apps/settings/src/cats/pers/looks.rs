@@ -431,6 +431,34 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             }
             st.my = my_looks();
         }
+        // ---- Glass
+        Msg::GlassBlur(v) => {
+            st.glass_blur = Some((v * 20.0).round() * 5.0);
+            if !st.glass_due {
+                st.glass_due = true;
+                return Task::perform(run::after(300), |_| Msg::GlassFlush);
+            }
+        }
+        Msg::GlassClear(v) => {
+            st.glass_clear = Some((v * 20.0).round() * 5.0);
+            if !st.glass_due {
+                st.glass_due = true;
+                return Task::perform(run::after(300), |_| Msg::GlassFlush);
+            }
+        }
+        Msg::GlassFlush => {
+            st.glass_due = false;
+            let mut v = Map::new();
+            if let Some(b) = st.glass_blur {
+                v.insert("glassBlur".into(), json!(b as i64));
+            }
+            if let Some(c) = st.glass_clear {
+                v.insert("glassClear".into(), json!(c as i64));
+            }
+            if !v.is_empty() {
+                return save(sh, Value::Object(v));
+            }
+        }
         // ---- Window frames & sign-in splash
         Msg::Tint(v) => {
             st.tint = Some((v * 20.0).round() * 5.0);
@@ -686,7 +714,7 @@ pub fn dialog<'a>(a: &'a App, id: &str) -> Option<E<'a>> {
 }
 
 // ---------------------------------------------------------------- My looks
-pub const MY_KEYS: &[&str] = &["look", "mode", "accent", "subTheme", "wallpaper", "wallMatch", "barStyle", "barLayout", "barEdge", "dockMode", "dockFloat", "panelGlass", "appMenu", "menuStyle", "deskClock", "frameTint", "signinSplash", "wallScreens", "wallShow"];
+pub const MY_KEYS: &[&str] = &["look", "mode", "accent", "subTheme", "wallpaper", "wallMatch", "barStyle", "barLayout", "barEdge", "dockMode", "dockFloat", "panelGlass", "glassBlur", "glassClear", "appMenu", "menuStyle", "deskClock", "frameTint", "signinSplash", "wallScreens", "wallShow"];
 
 pub fn my_path() -> std::path::PathBuf {
     hearth_ui::paths::home().join(".config/nimbus/my-looks.json")
@@ -746,6 +774,77 @@ pub fn my_looks_page(a: &App) -> E<'_> {
     }
     g = g.push(r);
     c = c.push(g);
+    if !st.msg.is_empty() {
+        c = c.push(kit::said(&p, &st.msg, st.msg_bad));
+    }
+    c.into()
+}
+
+// ---------------------------------------------------------------- Glass
+/// Settings › Personalization › Glass (the owner, Dec 12, 2026: "also needs a blur setting"): Liquid Glass's blur from
+/// Clear (0) to Frosted (100) and how clear the glass is (desktop.json's glassBlur and glassClear, the same keys as
+/// Mantel's page), with a preview: an app window behind a piece of glass, softer the more blur, more of the look's
+/// colour the less clear. Saved a moment after a slider stops; Mantel's glass and Firebox follow at once.
+pub fn glass_blur_text(b: f32) -> String {
+    if b <= 0.0 {
+        "Clear".into()
+    } else if b >= 100.0 {
+        "Frosted".into()
+    } else {
+        format!("{}%", b as i64)
+    }
+}
+
+pub fn glass(a: &App) -> E<'_> {
+    let sh = &a.sh;
+    let st = &a.pers;
+    let p = sh.p;
+    let blur = st.glass_blur.unwrap_or_else(|| sh.d_num("glassBlur", 25.0) as f32).clamp(0.0, 100.0);
+    let clear = st.glass_clear.unwrap_or_else(|| sh.d_num("glassClear", 50.0) as f32).clamp(0.0, 100.0);
+    let mut c = crate::widgets::Secs::on(a, st.skip);
+    c = c.push(head(&p, "Liquid Glass"));
+    // The preview: an app window with coloured stripes, and the glass over its right half.
+    let stripes = ["#e8505b", "#f9a03f", "#f6d743", "#4cb944", "#2e86de", "#8e44ad"];
+    let window = |soft: f32| -> E<'static> {
+        let mut r = Row::new().spacing(9.0);
+        for h in stripes {
+            let col = hearth_ui::theme::hex(h).unwrap();
+            r = r.push(container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(110.0)).style(ui::boxed(Pal::mix(col, p.panel, soft), 3.0, None)));
+        }
+        container(column![t1("Files", sz(15.0), p.text).font(ui::weight(iced::font::Weight::Semibold)), r].spacing(12.0))
+            .padding(14.0)
+            .width(Length::Fixed(260.0))
+            .height(Length::Fixed(170.0))
+            .style(ui::boxed(p.panel, 10.0, Some((p.line, 1.0))))
+            .into()
+    };
+    // the glass: what's behind shows softer the more blur, and takes more of the look's colour the less clear
+    let veil = 0.05 + (50.0 - clear) / 50.0 * 0.06 + blur / 100.0 * 0.25;
+    let veil_col = if sh.d_bool("glassTint", false) { p.accent } else if p.dark { Color::from_rgb(0.04, 0.04, 0.07) } else { Color::WHITE };
+    let mut behind_glass = Row::new().spacing(9.0);
+    for h in stripes.iter().skip(3) {
+        let col = hearth_ui::theme::hex(h).unwrap();
+        behind_glass = behind_glass.push(container(Space::new()).width(Length::Fixed(14.0 + blur * 0.08)).height(Length::Fixed(110.0)).style(ui::boxed(Pal::mix(col, veil_col, (blur / 100.0 * 0.55 + veil).min(0.9)), 3.0 + blur * 0.06, None)));
+    }
+    let pane = container(column![ts(if blur <= 0.0 { "Clear" } else if blur >= 100.0 { "Frosted" } else { "Glass" }, sz(26.0), p.text), behind_glass].spacing(10.0).align_x(iced::Center))
+        .padding(16.0)
+        .width(Length::Fixed(240.0))
+        .height(Length::Fixed(150.0))
+        .style(ui::boxed(Pal::a(veil_col, veil.min(0.9)), 30.0, Some((Pal::a(Color::WHITE, 0.8), 1.5))));
+    let scene = iced::widget::stack![
+        container(row![Space::new().width(Length::Fixed(40.0)), window(0.0)]).padding(Padding { top: 26.0, right: 0.0, bottom: 0.0, left: 0.0 }),
+        container(row![Space::new().width(Length::Fixed(200.0)), pane]).padding(Padding { top: 46.0, right: 0.0, bottom: 0.0, left: 0.0 }),
+    ]
+    .height(Length::Fixed(230.0));
+    c = c.push(container(scene).width(Length::Fill).style(ui::boxed(p.bg, p.r(10.0), None)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "Blur", "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it", kit::slide(&p, blur / 100.0, 0.0..=1.0, 0.05, glass_blur_text(blur), Msg::GlassBlur)));
+    c = c.push(irow(&p, Ic::G(G::Palette), "How clear the glass is", "Less clear puts a little more of the look's colour in the glass, so words on it stand out more", kit::slide(&p, clear / 100.0, 0.0..=1.0, 0.05, format!("{}%", clear as i64), Msg::GlassClear)));
+    let tint = sh.d_bool("glassTint", false);
+    c = c.push(irow(&p, Ic::G(G::Palette), "Tint the glass with your accent", "", switch(&p, tint, Some(Msg::Set(json!({"glassTint": !tint}))))));
+    let batt = sh.d_bool("glassBattery", false);
+    c = c.push(irow(&p, Ic::G(G::Palette), "Solid glass on battery", "Uses a little less power while the PC runs on its battery", switch(&p, batt, Some(Msg::Set(json!({"glassBattery": !batt}))))));
+    let firebox = std::env::var("HEARTH_WM").map(|w| w == "firebox").unwrap_or(false);
+    c = c.push(small(&p, if sh.d_str("look") != "glass" { "These change the Glass look (Personalization › Look); the look you have now isn't glass." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too." }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));
     }
@@ -822,6 +921,13 @@ pub fn look_more(a: &App) -> E<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn glass_blur_words() {
+        // Settings › Personalization › Glass › Blur: 0 is Clear, 100 Frosted (the same words as Mantel's SetGlass.qml)
+        assert_eq!(glass_blur_text(0.0), "Clear");
+        assert_eq!(glass_blur_text(100.0), "Frosted");
+        assert_eq!(glass_blur_text(45.0), "45%");
+    }
     #[test]
     fn names_and_sub_themes() {
         assert_eq!(titlecase("my-cat_photo"), "My Cat Photo");
