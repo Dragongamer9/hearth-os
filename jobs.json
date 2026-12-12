@@ -906,6 +906,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "for w in 'com.szchoiceway.btsuite}' 'com.szchoiceway.eventcenter}' 'HearthTruckBar}' 'ScreenDecorOverlay}' 'ScreenDecorOverlayBottom}'; do echo \"== $w\"; dumpsys window windows | grep -F -A40 \"$w:\" | grep -E 'mFrame=|frame=|isVisible|mViewVisibility|mHasSurface|isOnScreen|ty=|mAlpha|mShownAlpha|mAttrs' | head -8 | cut -c1-220; done\necho \"== focus\"; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -4"
+  },
+  {
+   "id": "bars-chk3",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "date; cat /proc/uptime; echo \"prop=$(getprop persist.sys.show_navigationbar)\"\nL=/data/data/dev.hearthos.truck/files/logs\ncat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'stock bars|OBD-II|obd:' | tail -15 | cut -c1-200\nps -A -o PID,ETIME,ARGS | grep -E 'hearth-truck-bars|sleep 5' | grep -v grep | head -3; cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null"
   }
  ]
 }
