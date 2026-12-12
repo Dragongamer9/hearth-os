@@ -834,6 +834,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' ; dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | head -5; dumpsys activity recents | grep -E 'realActivity' | head -8"
+  },
+  {
+   "id": "oem-front2",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo \"== front\"; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' | head -5\necho \"== recents\"; dumpsys activity recents | grep -E 'realActivity' | head -10\necho \"== szchoiceway launchable\"; cmd package query-activities --brief -a android.intent.action.MAIN 2>/dev/null | grep -iE 'szchoiceway|zxw|yuanche|oem' | head -60\necho \"== activities by name\"; for p in com.szchoiceway.canbus com.szchoiceway.navigation com.szchoiceway.eventcenter com.szchoiceway.zxw_dashboard com.szchoiceway.customerui com.szchoiceway.auxcamera; do echo \"-- $p\"; dumpsys package $p | grep -oE \"$p/[A-Za-z0-9_.$]+\" | sort -u | head -40; done\necho \"== other oem-ish\"; pm list packages | grep -iE 'original|oem|yuanche|lvds|carplay|canbus|zlink|chev|gm' \necho \"== shizuku\"; dumpsys package moe.shizuku.privileged.api | grep -E 'versionName|versionCode|WRITE_SECURE_SETTINGS|RECEIVE_BOOT' | head\necho \"== root\"; id; getprop ro.secure; getprop ro.debuggable; getprop ro.adb.secure; getprop service.adb.root; getprop persist.sys.usb.config; getprop service.adb.tcp.port; getprop persist.adb.tcp.port; ls -l /system/bin/su /system/xbin/su /sbin/su 2>&1\necho \"== adb settings\"; settings get global adb_enabled; settings get global adb_wifi_enabled; settings get global development_settings_enabled\necho \"== shizuku proc\"; ps -A | grep -iE 'shizuku' | head"
   }
  ]
 }
