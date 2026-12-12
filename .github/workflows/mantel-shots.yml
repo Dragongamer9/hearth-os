@@ -54,20 +54,19 @@ jobs:
           # A push has no dispatch inputs. The companion file is the look, the pins and the stand-in apps for
           # that push. A dispatch keeps whatever it was given, including an empty look (a new PC).
           if [ "$EVENT_NAME" = "push" ] && [ -f .github/mantel-shots-start.json ]; then
-            eval "$(python3 - <<'PY'
-import json, shlex
-d = json.load(open(".github/mantel-shots-start.json"))
-def emit(key, val):
-    if val is None or val == "":
-        return
-    if not isinstance(val, str):
-        val = json.dumps(val, separators=(",", ":"))
-    print("%s=%s" % (key, shlex.quote(val)))
-emit("START_SETTINGS", d.get("settings"))
-emit("START_DESK", d.get("desk"))
-emit("DEMO_APPS", d.get("apps"))
-PY
-)"
+            eval "$(python3 -c '
+          import json, shlex
+          d = json.load(open(".github/mantel-shots-start.json"))
+          def emit(key, val):
+              if val is None or val == "":
+                  return
+              if not isinstance(val, str):
+                  val = json.dumps(val, separators=(",", ":"))
+              print("%s=%s" % (key, shlex.quote(val)))
+          emit("START_SETTINGS", d.get("settings"))
+          emit("START_DESK", d.get("desk"))
+          emit("DEMO_APPS", d.get("apps"))
+          ')"
           fi
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
