@@ -1543,6 +1543,11 @@ var ENTRIES = [
 "i": "server"
 },
 {
+"t": "Glass",
+"p": "glass",
+"i": "sparkle"
+},
+{
 "t": "Blur",
 "p": "glass",
 "d": "How blurred what's behind the glass is: Clear shows it sharp, Frosted softens it",

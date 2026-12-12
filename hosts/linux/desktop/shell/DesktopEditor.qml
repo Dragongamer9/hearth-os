@@ -1299,7 +1299,7 @@ PanelWindow {
                         }
                         Sec { text: "ITS LOOK" }
                         LRow { label: "Thickness"
-                            NumBox { value: ed.barPicked === "main" ? ed.mainSize : ed.barNow ? ed.barNow.size : 44; lo: 20; hi: 120; onTyped: v => { if (ed.barPicked === "main") ed.setBarKey("thick", v); else ed.setBarKey("size", Math.max(28, Math.min(96, v))); } } }
+                            NumBox { value: ed.barPicked === "main" ? (Theme.barSize > 0 ? Theme.barSize : ed.mainSize) : ed.barNow ? ed.barNow.size : 44; lo: 20; hi: 120; onTyped: v => { if (ed.barPicked === "main" && Theme.barSize > 0) Settings.barSize = Math.max(Theme.barSizeMin, Math.min(Theme.barSizeMax, Math.round(v / 4) * 4)); else if (ed.barPicked === "main") ed.setBarKey("thick", v); else ed.setBarKey("size", Math.max(28, Math.min(96, v))); } } }   // (Bar size in Settings, when you've picked one, is the main bar's height: this changes it)
                         LRow { label: "Corners"
                             Slide { width: 180; from: -1; to: 21; value: ed.barNow ? (ed.barNow.corners >= 99 ? 21 : ed.barNow.corners) : -1; onMoved: v => ed.setBarKey("corners", v >= 21 ? 99 : v) }
                             Val { text: BL.cornersLabel(ed.barNow ? ed.barNow.corners : -1) } }
