@@ -3212,8 +3212,9 @@ Scope {
         FloatingWindow {
             id: win
             title: app.picking ? (app.pick.title || "Choose") + " – Files" : (Theme.clearTiles ? "Hearth Files" : (app.path ? app.titleOf(app.path) + " – Files" : "Files"))
-            implicitWidth: 1180
-            implicitHeight: 740
+            // Never bigger than the screen (red flag 16: at 150 % a 1920x1080 handheld is 1280x720 to Files).
+            implicitWidth: Math.min(1180, (screen ? screen.width : 1920) - 60)
+            implicitHeight: Math.min(740, (screen ? screen.height : 1080) - 120)
             color: Theme.clearTiles ? "transparent" : Theme.bg
             visible: app.shown
             onVisibleChanged: { if (!visible) { if (app.shown) app.close(); } else keys.forceActiveFocus(); }
