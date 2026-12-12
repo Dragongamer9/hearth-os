@@ -104,6 +104,9 @@ class LiveMapsService() : Binder() {
             ?: error("Android didn't make the display")
         display = d
         val id = d.display.displayId
+        // apps that ask for portrait (the stereo's Console) fill the card instead of a letterboxed box with empty space
+        // around it (the owner, Dec 12: "make that full screen within its own box")
+        runCatching { ProcessBuilder(*fillCommand(id).toTypedArray()).redirectErrorStream(true).start().apply { inputStream.readBytes(); waitFor() } }
         if (component.isNotBlank()) launch(component)
         return id
     }
@@ -146,6 +149,9 @@ class LiveMapsService() : Binder() {
     }
 
     companion object {
+        /** The shell command that makes the card's display ignore apps' orientation requests (so they fill it). */
+        fun fillCommand(displayId: Int): List<String> = listOf("cmd", "window", "set-ignore-orientation-request", "true", "-d", displayId.toString())
+
         const val DESCRIPTOR = "dev.hearthos.truck.maps.LiveMaps"
         const val START = 1
         const val TOUCH = 2

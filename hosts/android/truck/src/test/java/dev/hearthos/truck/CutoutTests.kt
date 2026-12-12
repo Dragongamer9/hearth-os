@@ -79,3 +79,21 @@ class CutoutTests {
         assertTrue(File("src/main/java/dev/hearthos/truck/ui/bar/OverlayBar.kt").readText().contains("StockBars.reapply(app.filesDir, \"when our bar came up\")"))
     }
 }
+
+/** The owner's 10:29 photo: the Console sat letterboxed in its card, and fuel and battery were still blank. */
+class ConsoleAndObdTests {
+    @Test fun theCardsDisplayLetsAppsFillIt() {
+        assertEquals(listOf("cmd", "window", "set-ignore-orientation-request", "true", "-d", "7"), dev.hearthos.truck.maps.LiveMapsService.fillCommand(7))
+        val svc = File("src/main/java/dev/hearthos/truck/maps/LiveMapsService.kt").readText()
+        assertTrue("made right after the display, before the app starts on it", svc.indexOf("fillCommand(id)") in 0 until svc.indexOf("if (component.isNotBlank()) launch(component)"))
+    }
+
+    @Test fun theOwnObdLinkStartsOnceShizukuIsUp() {
+        // after a restart Shizuku isn't running yet: our own OBD link failed and never tried again (fuel and battery blank)
+        assertTrue(dev.hearthos.truck.data.ownLinkWaitsForShizuku("Needs the stereo's root shell through Shizuku: Shizuku isn't running"))
+        assertFalse(dev.hearthos.truck.data.ownLinkWaitsForShizuku("Android's Wi-Fi was turned on, so Hearth Truck let go of its own OBD link (the cloud SIM stops while the stereo is on Wi-Fi)"))
+        assertTrue(dev.hearthos.truck.data.ownLinkRetryDue(failedAt = 0, now = 1_000, shizukuJustUp = true))
+        assertFalse(dev.hearthos.truck.data.ownLinkRetryDue(failedAt = 0, now = 10_000, shizukuJustUp = false))
+        assertTrue(dev.hearthos.truck.data.ownLinkRetryDue(failedAt = 0, now = 30_000, shizukuJustUp = false))
+    }
+}
