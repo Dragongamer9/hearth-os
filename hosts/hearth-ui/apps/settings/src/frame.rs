@@ -638,7 +638,7 @@ fn frame_b(a: &App) -> Element<'_, Msg> {
         tabs = tabs.push(mouse_area(container(l).padding(Padding { top: 7.0, right: 16.0, bottom: 7.0, left: 16.0 }).style(ui::boxed(if lit { p.accent } else { Color::TRANSPARENT }, p.r(10.0), None))).on_press(Msg::Tab(i)).interaction(mouse::Interaction::Pointer));
     }
     let tabs = container(tabs.push(Space::new().width(Length::Fixed(4.0))).push(keycap(&p, "RB"))).padding(Padding { top: 5.0, right: 8.0, bottom: 5.0, left: 8.0 }).style(ui::boxed(p.panel, p.r(12.0), Some((Pal::a(p.text, 0.06), 1.0))));
-    let header = mouse_area(container(row![glyph(G::Gear, p.text, 24.0, 2.6), tb("Settings", 28.0, p.text), Space::new().width(Length::Fill), tabs].spacing(12.0).align_y(iced::Center)).padding(Padding { top: 14.0, right: 32.0, bottom: 14.0, left: 32.0 })).on_press(Msg::Drag);
+    let header = mouse_area(container(row![glyph(G::Gear, p.text, 24.0, 2.6), tb("Settings", 28.0, p.text), Space::new().width(Length::Fill), tabs].spacing(12.0).align_y(iced::Center)).padding(Padding { top: 14.0, right: 32.0, bottom: 14.0, left: 32.0 })).on_press(Msg::Drag).on_double_click(Msg::Maximize);
 
     // Middle: the page (built first: its rows are the places the help panel talks about).
     let page = page_column(a, false);

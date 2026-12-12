@@ -523,7 +523,8 @@ fn title_row(a: &App) -> E<'_> {
         canvas::Canvas::new(FrameMark).width(Length::Fixed(1.0)).height(Length::Fixed(1.0)),
     ]
     .align_y(iced::Center);
-    container(r).width(Length::Fill).height(Length::Fixed(40.0)).into()
+    // the whole bar moves the window (ui::header), its gaps and labels too
+    ui::header(container(r).width(Length::Fill).height(Length::Fixed(40.0)), Msg::Drag, Some(Msg::Maximize), Some(Msg::Describe(hearth_ui::describe::DMsg::Open)))
 }
 
 fn tabs(a: &App) -> E<'_> {

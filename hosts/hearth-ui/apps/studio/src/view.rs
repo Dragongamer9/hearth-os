@@ -188,7 +188,8 @@ fn title_bar(a: &App) -> E<'_> {
         gap(10.0, 1.0)
     ]
     .align_y(iced::Center);
-    column![container(r).width(Length::Fill).height(Length::Fixed(44.0)), ui::hline(p.line)].into()
+    // the whole bar moves the window (ui::header), its gaps and labels too
+    column![ui::header(container(r).width(Length::Fill).height(Length::Fixed(44.0)), Msg::Drag, Some(Msg::Max), Some(Msg::Describe(hearth_ui::describe::DMsg::Open))), ui::hline(p.line)].into()
 }
 
 // ------------------------------------------------------------------ what viewers see

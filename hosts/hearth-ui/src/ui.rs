@@ -213,6 +213,24 @@ pub struct TitleMsgs<M> {
     pub close: M,
 }
 
+/// A window's header (its own title bar, or a top bar with tabs and a search in it): the WHOLE bar moves the window,
+/// not just a strip of it. Pressing anywhere on it that isn't a control (its padding, the gaps, the app's name and
+/// mark, labels) starts the desktop's move (xdg_toplevel.move, labwc and Firebox: snapping to edges and corners and
+/// dragging to the top to maximize come with it); a double click maximizes or restores. Buttons, switches, tabs and
+/// search fields inside it take their own presses first (iced gives a press to the innermost widget that wants it),
+/// so they still work. The owner, Dec 12, 2026: the Store "users can't move it around": its top bar was the
+/// switcher, the search, Library, the gear and the window buttons, and only its 44 px mark moved it.
+pub fn header<'a, M: Clone + 'a>(bar: impl Into<Element<'a, M>>, drag: M, maximize: Option<M>, right: Option<M>) -> Element<'a, M> {
+    let mut a = mouse_area(bar).on_press(drag);
+    if let Some(mx) = maximize {
+        a = a.on_double_click(mx);
+    }
+    if let Some(r) = right {
+        a = a.on_right_press(r);
+    }
+    a.into()
+}
+
 /// The window's title bar as the mockups draw it: the app's mark, its name, anything in the middle (Task Manager's
 /// search), and the window buttons. Dragging it moves the window; a double click maximizes.
 pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Option<Element<'a, M>>, m: TitleMsgs<M>, bg: Color) -> Element<'a, M> {
@@ -256,7 +274,7 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, mark: G, title: &'a str, middle: Op
     if let Some(fm) = frame_meter() {
         r = r.push(fm);
     }
-    container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)).into()
+    header(container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(boxed(bg, 0.0, None)), m.drag, Some(m.maximize), None)
 }
 
 /// `base` with a dimmed layer over it and `dialog` in the middle. A click outside sends `outside` (if any).
@@ -657,3 +675,46 @@ pub fn bytes(b: f64) -> String {
     }
 }
 
+
+#[cfg(test)]
+mod header_tests {
+    // The owner, Dec 12, 2026, of the Hearth Store: "users can't move it around". Its top bar was all controls and only
+    // the 44 px mark moved the window. Every header is wrapped whole in ui::header now; CI's window-move.sh drags real
+    // windows by them (hearth-apps-rust-shots.d).
+    fn src(rel: &str) -> String {
+        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
+    }
+    /// The body of `fn NAME` in `text` (up to the next top-level fn).
+    fn body<'t>(text: &'t str, name: &str) -> &'t str {
+        let at = text.find(&format!("fn {name}")).unwrap_or_else(|| panic!("no fn {name}"));
+        let rest = &text[at..];
+        let end = rest[3..].find("\nfn ").or_else(|| rest[3..].find("\npub fn ")).map(|e| e + 3).unwrap_or(rest.len());
+        &rest[..end]
+    }
+
+    #[test]
+    fn every_header_moves_the_window_by_all_of_it() {
+        for (file, f) in [
+            ("apps/store/src/one.rs", "top_bar"),
+            ("apps/store/src/w11.rs", "title_bar"),
+            ("apps/store/src/view.rs", "title_bar"),
+            ("src/ui.rs", "title_bar<"),
+            ("src/describe.rs", "title_bar_with"),
+            ("apps/oss-kit/kit.rs", "title_bar<"),
+            ("apps/files/src/view.rs", "pick_head"),
+            ("apps/resmon/src/view.rs", "title_row"),
+            ("apps/beat-maker/src/view.rs", "title_bar"),
+            ("apps/studio/src/view.rs", "title_bar"),
+        ] {
+            let text = src(file);
+            let b = body(&text, f);
+            assert!(b.contains("ui::header(") || b.contains(" header("), "{file} fn {f}: its bar isn't wrapped in ui::header, so only part of it moves the window");
+        }
+    }
+
+    #[test]
+    fn the_stores_search_box_never_moves_the_window() {
+        let text = src("apps/store/src/one.rs");
+        assert!(body(&text, "top_bar").contains("click(search, Some(Msg::SearchFocus))"), "a press on the search box's edge would start a move");
+    }
+}

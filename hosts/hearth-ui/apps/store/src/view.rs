@@ -541,10 +541,10 @@ fn title_bar(a: &App) -> E<'_, Msg> {
     let wbtn = |g: ui::G, m: Msg| -> E<'static, Msg> {
         click(container(ui::glyph(g, tn.muted, 10.0, 1.8)).center_x(Length::Fixed(z(56.0))).center_y(Length::Fixed(z(56.0))), Some(m))
     };
-    container(row![drag, wbtn(ui::G::Minimize, Msg::Minimize), wbtn(ui::G::Maximize, Msg::Maximize), wbtn(ui::G::Close, Msg::Close), gap(z(10.0), 1.0)].align_y(iced::Center))
+    let bar = container(row![drag, wbtn(ui::G::Minimize, Msg::Minimize), wbtn(ui::G::Maximize, Msg::Maximize), wbtn(ui::G::Close, Msg::Close), gap(z(10.0), 1.0)].align_y(iced::Center))
         .width(Length::Fill)
-        .style(look::bx(tn.side, 0.0, None))
-        .into()
+        .style(look::bx(tn.side, 0.0, None));
+    ui::header(bar, Msg::Drag, Some(Msg::Maximize), None)
 }
 
 fn search_box(a: &App) -> E<'_, Msg> {

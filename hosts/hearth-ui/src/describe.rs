@@ -865,7 +865,8 @@ pub fn title_bar_with<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a
     if let Some(fm) = ui::frame_meter() {
         r = r.push(fm);
     }
-    let bar: Element<'a, M> = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(ui::boxed(bg, 0.0, None)).into();
+    // the whole bar moves the window (ui::header), not only its spacer and title
+    let bar: Element<'a, M> = ui::header(container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(ui::boxed(bg, 0.0, None)), m.drag.clone(), Some(m.maximize.clone()), Some(open.clone()));
     outline(&p, d.zone_changing("titlebar") || d.changing("winbuttons"), bar)
 }
 

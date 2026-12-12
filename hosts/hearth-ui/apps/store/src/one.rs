@@ -1064,13 +1064,17 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
     let lib = click(container(lib).padding(look::pad(z(8.0), z(10.0), z(8.0), z(10.0))), Some(Msg::One(M::Library)));
     let gear = click(container(ui::glyph(G::Gear, tn.text, z(18.0), 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(Msg::Go(Page::Settings)));
     let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(48.0))).center_y(Length::Fixed(z(48.0))), Some(m)) };
-    let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(e).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
-    container(
+    // The whole bar moves the window (ui::header; the owner, Dec 12, 2026: "users can't move it around"): only the
+    // mark used to, and the switcher, the search (which takes all the room left), Library, the gear and the window
+    // buttons fill the rest. Its padding, the gaps and the name move it now; the controls in it still take their own
+    // presses. A double click maximizes or restores.
+    let bar = container(
         row![
-            drag(container(mark).padding(look::pad(0.0, z(18.0), 0.0, 0.0)).into()),
+            container(mark).padding(look::pad(0.0, z(18.0), 0.0, 0.0)),
             switcher,
             gap(z(26.0), 1.0),
-            search,
+            // the search box's edges and its magnifier put you in the search, never move the window
+            click(search, Some(Msg::SearchFocus)),
             gap(z(36.0), 1.0),
             lib,
             gap(z(30.0), 1.0),
@@ -1083,8 +1087,8 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
         .align_y(iced::Center),
     )
     .padding(look::pad(z(16.0), z(30.0), z(16.0), z(30.0)))
-    .width(Length::Fill)
-    .into()
+    .width(Length::Fill);
+    ui::header(bar, Msg::Drag, Some(Msg::Maximize), None)
 }
 
 // ------------------------------------------------------------------ 1. Home

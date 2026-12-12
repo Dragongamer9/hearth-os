@@ -88,7 +88,8 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: 
         r = r.push(fm);
     }
     column![
-        container(r).width(Length::Fill).height(Length::Fixed(44.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)),
+        // the whole bar moves the window (ui::header), its gaps and labels too
+        ui::header(container(r).width(Length::Fill).height(Length::Fixed(44.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)), m.drag.clone(), Some(m.maximize.clone()), Some(describe.clone())),
         ui::hline(p.line)
     ]
     .into()

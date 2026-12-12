@@ -1722,12 +1722,14 @@ fn pick_head(a: &App) -> El<'_> {
     let p = a.p;
     let title = a.pick.as_ref().map(|k| k.title.clone()).unwrap_or_default();
     let drag = mouse_area(container(tb(title, 17.0, p.text)).padding(pad(0.0, 18.0, 0.0, 22.0)).center_y(Length::Fixed(56.0))).on_press(Msg::Drag).on_double_click(Msg::Maximize);
-    container(row![drag, container(address(a, 34.0)).width(Length::Fill).padding(pad(0.0, 14.0, 0.0, 0.0))].align_y(iced::Center))
+    // the whole bar moves the window (ui::header): the address takes all the room the title leaves, so its padding
+    // and the bar's edges move it too
+    let bar = container(row![drag, container(address(a, 34.0)).width(Length::Fill).padding(pad(0.0, 14.0, 0.0, 0.0))].align_y(iced::Center))
         .height(Length::Fixed(60.0))
         .center_y(Length::Fixed(60.0))
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), 0.0, None))
-        .into()
+        .style(ui::boxed(Pal::mix(p.bg, p.panel, 0.5), 0.0, None));
+    ui::header(bar, Msg::Drag, Some(Msg::Maximize), None)
 }
 
 fn pick_bar(a: &App) -> El<'_> {
