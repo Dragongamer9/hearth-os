@@ -226,10 +226,13 @@ class GameModeEverywhere(unittest.TestCase):
         head = comp.split('Repeater')[0]
         self.assertEqual(re.findall(r'\n\s{8}visible:.*', head), ['\n        visible: !Settings.gameModeOff'])
         self.assertEqual(len(re.findall(r'\bGameModeButton \{', isl)), 1)
+        self.assertIn('component GameModeButton:', isl)
         band = isl[isl.index('id: bandItem'):isl.index('component Island:')]
-        use = band.index('GameModeButton {')
-        self.assertNotIn('Loader {', band[max(0, use - 120):use])
-        self.assertNotIn('visible:', band[use:band.index('}', use)])
+        # The button is in the bar for every look except Glass, whose approved board (board 1) has no Game Mode
+        # button on the pill. It stays in the app menu and in Quick settings. Game Mode off still hides it.
+        self.assertEqual(band.count('sourceComponent: cGameMode'), 3)
+        self.assertEqual(band.count('gameModeOff && Theme.lookBar.mark !== "dot"'), 3)
+        self.assertIn('visible: !Settings.gameModeOff', comp)
         # Every style a look can have is drawn by Islands.qml (floating, bar, shelf), with the button.
         for look in LOOKS:
             self.assertIn(PAL[look]['islandStyle'], ('floating', 'bar', 'shelf'))

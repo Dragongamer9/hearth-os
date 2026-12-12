@@ -13,20 +13,20 @@ Mockups: mantel-glass/glass-01-desk.jpg, mantel-glass/glass-02-menu.jpg, mantel-
 Release: next
 
 ## The glass itself (every glass board)
-- [ ] A glass surface blurs what's behind it and makes its colours richer
-- [ ] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside
-- [ ] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row
-- [ ] Ember glass for the one main action and for switches that are on
-- [ ] Round shapes: big corners on windows and panels, full pills for bars and buttons
-- [ ] A soft shadow under every glass surface
+- [x] A glass surface blurs what's behind it and makes its colours richer — hosts/linux/desktop/shell/Frame.qml: "the blurred wallpaper's own colours stay rich"
+- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/Frame.qml: "bright along the top edge, faint down the sides, a little back at the bottom"
+- [x] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row — hosts/linux/desktop/shell/Theme.qml: "in the Glass look it is clear glass"
+- [x] Ember glass for the one main action and for switches that are on — hosts/linux/desktop/shell/SetSwitch.qml: "a switch that is on is ember glass"
+- [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 40"
+- [x] A soft shadow under every glass surface — hosts/linux/desktop/shell/Frame.qml: "A soft shadow under every glass surface"
 
 ## 1 desk: the desktop in glass
-- [ ] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date
-- [ ] App icons as rounded squares with their own colour and a lit top edge
-- [ ] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right
-- [ ] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles
-- [ ] A second window (Notes) with an ember glass button
-- [ ] A glass clock and weather card, top right (time, day and date, weather, temperature in °F)
+- [x] A floating glass bar, centred, pill-shaped: the Hearth button, a divider, the pinned apps with a dot under the open ones, a divider, the tray and the clock with the date — hosts/linux/desktop/shell/Islands.qml: "a hairline between the Hearth button and the apps, on the one pill"
+- [x] App icons as rounded squares with their own colour and a lit top edge — hosts/linux/desktop/shell/TaskStrip.qml: "the icon itself is the rounded square"
+- [x] Windows are glass: title on the left, Mantel's own minimize, maximize and close in a glass pill on the right — hosts/linux/desktop/theme/hearth-theme: "minimize, maximize and close as one pill"
+- [x] Hearth Files in glass: the search pill, the side list with the selected row as clear glass, the folders as coloured tiles — hosts/linux/desktop/shell/FileManager.qml: "Search this PC"
+- [x] A second window (Notes) with an ember glass button — hosts/linux/desktop/shell/GlassNote.qml: "Ask the Helper"
+- [x] A glass clock and weather card, top right (time, day and date, weather, temperature in °F) — hosts/linux/desktop/shell/DeskClock.qml: "a glass card at the top right"
 
 ## 2 menu: the Hearth menu
 - [ ] One sheet of glass above the bar

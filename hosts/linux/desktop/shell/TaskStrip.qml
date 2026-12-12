@@ -238,8 +238,9 @@ Item {
                 }
             }
         }
-        Rectangle {   // Show desktop
+        Rectangle {   // Show desktop. Glass board 1's pill has no strip at the end.
             id: showDesk
+            visible: Theme.lookBar.mark !== "dot"
             implicitWidth: strip.vertical ? strip.side * 0.62 : 8
             implicitHeight: strip.vertical ? 8 : strip.side * 0.62
             Layout.alignment: Qt.AlignCenter
@@ -294,16 +295,19 @@ Item {
         Rectangle {
             anchors.fill: parent
             // Mantel refreshed (board 10; the look's "bar": {tiles: true}): each app is its own rounded tile.
+            // Glass (board 1, mark "dot"): the icon itself is the rounded square, not a clear-glass plate.
             readonly property bool tiles: Theme.lookBar.tiles === true
-            radius: Theme.r(tiles ? 13 : 10)
-            // In the Glass look (docs/mockups/mantel-glass, board 1) a tile is clear glass with a lit top edge.
-            color: area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
-            border.width: tiles ? 1 : 0
+            readonly property bool glassIcon: Theme.lookBar.mark === "dot"
+            radius: glassIcon ? Theme.r(14) : Theme.r(tiles ? 13 : 10)
+            color: glassIcon ? "transparent" : (area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent")
+            border.width: tiles && !glassIcon ? 1 : 0
             border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
-            Rectangle {   // glass tile: light along the top edge
-                visible: parent.tiles && Theme.clearTiles
-                x: parent.radius * 0.6; width: parent.width - 2 * x; y: 1; height: 1
-                color: Qt.rgba(1, 1, 1, Theme.dark ? 0.6 : 0.95)
+            Rectangle {   // a lit top edge on the icon
+                visible: parent.glassIcon
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent.height - strip.iconSize) / 2 + 2
+                width: strip.iconSize * 0.62; height: 2; radius: 1
+                color: Qt.rgba(1, 1, 1, Theme.dark ? 0.72 : 0.95)
             }
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }

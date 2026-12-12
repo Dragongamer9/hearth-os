@@ -308,7 +308,7 @@ PanelWindow {
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "end" || isl.mb.lineup === "centre") }
 
                 // ---- Game Mode first (a layout's choice)
-                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt === "start"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
 
                 // ---- start island: the flame, the desktops, the window in front
                 Island {
@@ -328,6 +328,17 @@ PanelWindow {
                         // 1.14: the bar's own items in your order (Arrange the bar: BarArrange.qml, BarLayout.qml)
                         Repeater { model: isl.zoneItems("start"); delegate: BarSlot {} }
                     }
+                }
+                // Glass (board 1): a hairline between the Hearth button and the apps, on the one pill.
+                Rectangle {
+                    visible: Theme.lookBar.mark === "dot" && !isl.vertical && leftIsland.visible
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    width: 1; height: 28
+                    color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
                 }
 
                 // ---- your apps (floating app menu off): the dock attached to the bar
@@ -372,8 +383,20 @@ PanelWindow {
                 // ---- the compact clock (with your apps in the bar, or down a side): click for the dashboard
                 Loader { active: !isl.pillCentred && !isl.shelf && !isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                // ---- Game Mode before the status island (a layout's choice)
-                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                // ---- Game Mode before the status island (a layout's choice). Glass board 1's pill has no Game Mode button.
+                Loader { active: Settings.gameModeAt === "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+
+                // Glass (board 1): a hairline between the apps and the tray.
+                Rectangle {
+                    visible: Theme.lookBar.mark === "dot" && !isl.vertical && statusIsland.visible
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 4
+                    width: 1; height: 28
+                    color: Qt.rgba(1, 1, 1, Theme.dark ? 0.38 : 0.7)
+                }
 
                 // ---- the status island
                 Island {
@@ -401,7 +424,7 @@ PanelWindow {
                 // ---- a layout's clock at the end
                 Loader { active: !isl.pillCentred && !isl.shelf && isl.clockLast; visible: active; sourceComponent: cClock; Layout.fillHeight: !isl.vertical; Layout.fillWidth: isl.vertical; Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : (item ? item.along : 0); Layout.preferredHeight: isl.vertical ? (item ? item.along : 0) : (isl.islandH || 52) }
 
-                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
+                Loader { active: Settings.gameModeAt !== "start" && Settings.gameModeAt !== "before-status"; visible: active && !Settings.gameModeOff && Theme.lookBar.mark !== "dot"; sourceComponent: cGameMode; Layout.alignment: Qt.AlignCenter; Layout.preferredHeight: isl.vertical ? isl.islandH - 6 : isl.style === "bar" ? isl.islandH - 8 : isl.islandH; Layout.preferredWidth: isl.vertical ? isl.islandH - 6 : (item ? item.implicitWidth : 0) }
                 // ---- a layout's Show desktop strip, last
                 Loader { active: isl.showLast; visible: active; sourceComponent: cBlock; Layout.alignment: Qt.AlignCenter; onLoaded: item.kind = "showdesktop" }
                 Item { Layout.fillWidth: !isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre"); Layout.fillHeight: isl.vertical && (isl.mb.lineup === "start" || isl.mb.lineup === "centre") }
@@ -637,14 +660,14 @@ PanelWindow {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: (Settings.clockAt === "end-one" && !isl.vertical ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
+                    text: (Settings.clockAt === "end-one" && !isl.vertical && Theme.lookBar.mark !== "dot" ? Qt.formatDate(clock.date, "ddd d MMM") + "  " : "") + Qt.formatTime(clock.date, Settings.clock24 ? "HH:mm" : (isl.vertical ? "h:mm" : "h:mm AP"))
                     color: Theme.text; font.family: Theme.font; font.weight: Font.DemiBold
                     font.pixelSize: isl.vertical ? 14 : (isl.islandH > 40 ? 14 : 13)
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    visible: Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40
-                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : Qt.formatDate(clock.date, "ddd d MMM")
+                    visible: Theme.lookBar.mark === "dot" ? !isl.vertical : (Settings.clockAt === "end-one" && !isl.vertical ? false : isl.vertical ? !Settings.clock24 : isl.islandH > 40)
+                    text: isl.vertical ? Qt.formatTime(clock.date, "AP") : (Theme.lookBar.mark === "dot" ? Qt.formatDate(clock.date, "ddd, MMM d") : Qt.formatDate(clock.date, "ddd d MMM"))
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 11
                 }
             }
@@ -663,8 +686,8 @@ PanelWindow {
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
             Image { anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
-            Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too
-                visible: Theme.lookBar.tiles === true && !isl.vertical
+            Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too. Glass (board 1) is the logo itself.
+                visible: Theme.lookBar.tiles === true && Theme.lookBar.mark !== "dot" && !isl.vertical
                 anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; z: -1
                 radius: Theme.r(13); color: Theme.panel2
                 border.width: isl.menuOpen ? 2 : 1; border.color: isl.menuOpen ? Theme.accent : Theme.line   // board 12

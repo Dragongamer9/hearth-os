@@ -14,6 +14,22 @@ Item {
     readonly property color edge: lit ? Theme.accent : Theme.line
     readonly property color fill: solid ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(Theme.glassAlpha, 0.9)) : Theme.glass
 
+    // A soft shadow under every glass surface (board: "The glass itself"). It only draws; it takes no clicks.
+    Repeater {
+        model: f.kind === "frost" && !f.flat ? 3 : 0
+        delegate: Rectangle {
+            required property int index
+            z: -2
+            anchors.fill: parent
+            anchors.topMargin: 3 + index * 2
+            anchors.bottomMargin: -(5 + index * 4)
+            anchors.leftMargin: -(1 + index)
+            anchors.rightMargin: -(1 + index)
+            radius: f.rad + index
+            color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.28 : 0.16) - index * 0.06)
+        }
+    }
+
     // plain, neon and the frost's milky fill
     Rectangle {
         anchors.fill: parent
@@ -51,20 +67,20 @@ Item {
         source: "Frost.qml"
         onLoaded: item.rad = Qt.binding(() => f.rad)
     }
-    Rectangle {                            // the base: a little of the panel's colour (more under a big panel)
+    Rectangle {                            // a light wash only: the blurred wallpaper's own colours stay rich
         anchors.fill: parent
         visible: f.kind === "frost" && (Theme.dark || Theme.glassOff)
         radius: f.rad
-        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.min(0.62, Theme.glassAlpha + 0.1) : Math.min(0.5, Theme.glassAlpha * 0.62))
+        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? 0.38 : 0.14)
     }
-    Rectangle {                            // the tint: clear glass, brighter at the top
+    Rectangle {                            // the tint, and the soft glow inside: brighter along the top
         anchors.fill: parent
         visible: f.kind === "frost" && !Theme.glassOff
         radius: f.rad
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
-            GradientStop { position: 0.5; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, f.solid ? 0.74 : Math.max(0.3, Theme.glassAlpha - 0.2)) }
-            GradientStop { position: 1; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha) }
+            GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
+            GradientStop { position: 0.22; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, f.solid ? 0.74 : Math.max(0.3, Theme.glassAlpha - 0.2)) }
+            GradientStop { position: 1; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha) }
         }
     }
     Canvas {                               // light on the rim

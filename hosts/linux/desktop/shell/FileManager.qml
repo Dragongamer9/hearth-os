@@ -3204,10 +3204,10 @@ Scope {
         active: app.shown || app.warm
         FloatingWindow {
             id: win
-            title: app.picking ? (app.pick.title || "Choose") + " – Files" : app.path ? app.titleOf(app.path) + " – Files" : "Files"
+            title: app.picking ? (app.pick.title || "Choose") + " – Files" : (Theme.clearTiles ? "Hearth Files" : (app.path ? app.titleOf(app.path) + " – Files" : "Files"))
             implicitWidth: 1180
             implicitHeight: 740
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
             visible: app.shown
             onVisibleChanged: { if (!visible) { if (app.shown) app.close(); } else keys.forceActiveFocus(); }
             Component.onCompleted: {
@@ -3248,6 +3248,13 @@ Scope {
                 pathField.text = app.onThisPc ? "This PC" : app.onApps ? "This PC\\Installed apps" : app.addressText(app.path);
                 pathField.forceActiveFocus();
                 pathField.selectAll();
+            }
+            Loader {   // Glass: the window itself is a glass surface (the wallpaper, blurred, with light on the rim).
+                anchors.fill: parent
+                z: -1
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                onLoaded: item.rad = Qt.binding(() => Theme.r(22))
             }
             function endEditPath(go) {
                 const t = pathField.text.trim();
@@ -3770,7 +3777,7 @@ Scope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: app.picking ? 0 : 46
                     visible: !app.picking
-                    color: Theme.bg2
+                    color: Theme.clearTiles ? "transparent" : Theme.bg2
                     Row {
                         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom }
                         spacing: 2
@@ -3973,12 +3980,18 @@ Scope {
                     Rectangle {
                         id: searchBox
                         readonly property bool focused: app.toolLit("search")
+                        readonly property bool pill: Theme.clearTiles
                         Layout.preferredWidth: win.width < 1000 ? 170 : 240
                         Layout.preferredHeight: 40
-                        radius: Theme.r(10)
-                        color: Theme.panel2
-                        border.width: 2
-                        border.color: search.activeFocus || focused ? Theme.accent : "transparent"
+                        radius: pill ? height / 2 : Theme.r(10)
+                        color: pill ? Theme.tile : Theme.panel2
+                        border.width: pill ? 1 : 2
+                        border.color: search.activeFocus || focused ? Theme.accent : (pill ? Theme.tileEdge : "transparent")
+                        Rectangle {
+                            visible: parent.pill
+                            x: parent.radius * 0.7; width: parent.width - 2 * x; y: 1; height: 1
+                            color: Qt.rgba(1, 1, 1, Theme.dark ? 0.55 : 0.9)
+                        }
                         Behavior on border.color { ColorAnimation { duration: Theme.quick } }
                         TextInput {
                             id: search
@@ -4011,7 +4024,7 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: !search.text
-                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : app.onHome ? "Search recent files" : "Search " + app.titleOf(app.path)
+                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : (Theme.clearTiles && (app.onHome || app.onThisPc) ? "Search this PC" : (app.onHome ? "Search recent files" : "Search " + app.titleOf(app.path)))
                                 color: Theme.muted
                                 elide: Text.ElideRight
                                 width: parent.width
@@ -4126,7 +4139,7 @@ Scope {
                         visible: app.navShown
                         Layout.fillHeight: true
                         Layout.preferredWidth: app.navW
-                        color: Theme.panel
+                        color: Theme.clearTiles ? "transparent" : Theme.panel
                         MouseArea {
                             id: navGrip
                             z: 5
@@ -4181,15 +4194,16 @@ Scope {
                                         y: placeItem.headH
                                         width: parent.width
                                         height: 30
-                                        radius: Theme.r(6)
-                                        color: lit ? Theme.accent : placeDrop.containsDrag ? Theme.panel3 : here ? Theme.panel3 : placeMouse.containsMouse ? Theme.panel2 : "transparent"
-                                        border.width: placeDrop.containsDrag ? 2 : 0
-                                        border.color: Theme.accent
+                                        radius: Theme.clearTiles && (here || lit || placeMouse.containsMouse) ? height / 2 : Theme.r(6)
+                                        color: lit ? Theme.accent : placeDrop.containsDrag ? Theme.panel3 : here ? (Theme.clearTiles ? Theme.tile : Theme.panel3) : placeMouse.containsMouse ? (Theme.clearTiles ? Theme.tileOver : Theme.panel2) : "transparent"
+                                        border.width: Theme.clearTiles && here && !lit ? 1 : (placeDrop.containsDrag ? 2 : 0)
+                                        border.color: Theme.clearTiles && here && !lit ? Theme.tileEdge : Theme.accent
+                                        // border is set with the fill above (clear glass when this place is the one you're in)
                                         opacity: modelData.mounted === false || modelData.offline === true ? 0.7 : 1
                                         Behavior on color { ColorAnimation { duration: Theme.quick } }
                                         // The blue bar on the item you're in (Windows 11's navigation pane).
                                         Rectangle {
-                                            visible: place.here && !place.lit
+                                            visible: place.here && !place.lit && !Theme.clearTiles
                                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                             width: 3; height: 18; radius: 2
                                             color: Theme.accent
@@ -4400,7 +4414,7 @@ Scope {
                                 spacing: 10
                                 topPadding: 14
                                 bottomPadding: 6
-                                Text { text: "Quick access"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { visible: !Theme.clearTiles; text: "Quick access"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
                                 Flow {
                                     width: parent.width
                                     spacing: 8
@@ -4409,12 +4423,43 @@ Scope {
                                         delegate: Rectangle {
                                             id: qa
                                             required property var modelData
-                                            width: 196; height: 58
-                                            radius: Theme.r(10)
-                                            color: qaDrop.containsDrag ? Theme.panel3 : qaMouse.containsMouse ? Theme.panel3 : Theme.panel2
-                                            border.width: qaDrop.containsDrag ? 2 : 0
+                                            // Glass (board 1): each folder is a coloured tile with a lit top edge. The colour
+                                            // comes from the name, so the same folder stays the same colour.
+                                            readonly property bool glassTile: Theme.clearTiles
+                                            readonly property color own: {
+                                                const colors = ["#f0a04a", "#7eb6e8", "#b08ad8", "#7dcaa0", "#f0c060", "#e08aa0", "#8ad0c8", "#e0a070"];
+                                                const n = String(modelData.label || "");
+                                                let h = 0;
+                                                for (let i = 0; i < n.length; i++) h = (h * 33 + n.charCodeAt(i)) >>> 0;
+                                                return colors[h % colors.length];
+                                            }
+                                            width: glassTile ? 108 : 196
+                                            height: glassTile ? 112 : 58
+                                            radius: glassTile ? 0 : Theme.r(10)
+                                            color: glassTile ? "transparent" : (qaDrop.containsDrag ? Theme.panel3 : qaMouse.containsMouse ? Theme.panel3 : Theme.panel2)
+                                            border.width: glassTile ? 0 : (qaDrop.containsDrag ? 2 : 0)
                                             border.color: Theme.accent
+                                            Rectangle {
+                                                visible: qa.glassTile
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                y: 2
+                                                width: 78; height: 64; radius: 16
+                                                color: qaMouse.containsMouse ? Qt.lighter(qa.own, 1.12) : qa.own
+                                                border.width: qaDrop.containsDrag ? 2 : 0
+                                                border.color: Theme.accent
+                                                Rectangle { x: 12; y: 2; width: parent.width - 24; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.72) }
+                                            }
+                                            Text {
+                                                visible: qa.glassTile
+                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: qa.modelData.label
+                                                color: Theme.text
+                                                elide: Text.ElideRight
+                                                font.family: Theme.font; font.pixelSize: 12
+                                            }
                                             RowLayout {
+                                                visible: !qa.glassTile
                                                 anchors { fill: parent; leftMargin: 14; rightMargin: 12 }
                                                 spacing: 12
                                                 PlaceIcon { kind: qa.modelData.kind; tint: Theme.accent; size: 24 }

@@ -734,6 +734,10 @@ def rc_with_theme(text):
     r = look.get('cornerRadius')
     if isinstance(r, int) and not isinstance(r, bool) and 0 <= r <= 30:
         text = re.sub(r'<cornerRadius>\d+</cornerRadius>', '<cornerRadius>%d</cornerRadius>' % r, text, count=1)
+    # Glass (board 1): title on the left, minimize / maximize / close on the right. Your own window buttons win.
+    tb = look.get('titlebar')
+    if isinstance(tb, str) and tb.startswith(':') and 'close' in tb and not window_buttons_saved():
+        text = rc_with_titlebar(text, tb)
     font = look.get('font')
     if isinstance(font, str) and re.fullmatch(r'[A-Za-z0-9 _-]{1,40}', font):
         text = re.sub(r'(<font place="[A-Za-z]+"><name>)sans(</name>)', lambda m: m.group(1) + font + m.group(2), text)

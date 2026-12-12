@@ -207,7 +207,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # the Hearth button and the search box are tiles as well; the search box stays on a small screen, shorter
         i = read('Islands.qml')
         self.assertIn('parent.tile ? "Search" : "Type to search"', i)
-        self.assertIn('visible: Theme.lookBar.tiles === true && !isl.vertical', i)
+        self.assertIn('visible: Theme.lookBar.tiles === true && Theme.lookBar.mark !== "dot" && !isl.vertical', i)
         self.assertIn('(!compact || Theme.lookBar.search === true)', i)
         # found in the 150 % picture with twelve pinned apps: the bar ran off the screen. The search field gives way.
         self.assertIn('(!compact || Theme.lookBar.search === true) && searchRoom : false', i)
@@ -237,6 +237,71 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property var items: raw.items !== undefined ? raw.items : Theme.lookBar.items', b)
         self.assertIn('setItems(T.barMove(items, id, dir, zone))', b)
         self.assertIn('(Settings.clockAt === "" && Theme.lookBar.clock === "end")', read('Islands.qml'))
+
+    def test_glass_board_one(self):
+        # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
+        # the date under the clock, coloured folder tiles, a glass title on the left, an ember Ask the Helper.
+        import json
+        looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
+        g = looks['glass']
+        self.assertGreaterEqual(g['windowCorner'], 22)
+        self.assertEqual(g['bar']['mark'], 'dot')
+        self.assertGreaterEqual(g['bar']['own']['corners'], g['bar']['own']['thick'] / 2 - 1)
+        i = read('Islands.qml')
+        self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 2)
+        self.assertIn('Qt.formatDate(clock.date, "ddd, MMM d")', i)
+        self.assertIn('Theme.lookBar.mark !== "dot" && !isl.vertical', i)
+        ts = read('TaskStrip.qml')
+        self.assertIn('readonly property bool glassIcon: Theme.lookBar.mark === "dot"', ts)
+        self.assertIn('visible: Theme.lookBar.mark !== "dot"', ts)
+        self.assertIn('degreesF', read('DeskClock.qml'))
+        self.assertIn('top: parent.top', read('DeskClock.qml'))
+        self.assertIn('"Search this PC"', read('FileManager.qml'))
+        self.assertIn('readonly property bool glassTile: Theme.clearTiles', read('FileManager.qml'))
+        self.assertIn('Theme.clearTiles ? Theme.tile : Theme.panel3', read('FileManager.qml'))
+        self.assertIn('label: note.helperMissing ? "Get Hearth Helper" : "Ask the Helper"', read('GlassNote.qml'))
+        self.assertIn('source: "Frame.qml"', read('GlassNote.qml'))
+        theme = (ROOT / 'hosts/linux/desktop/theme/hearth-theme').read_text()
+        self.assertIn('def glass_window_theme', theme)
+        self.assertIn("labwc_json['titlebar'] = ':iconify,max,close'", theme)
+        self.assertIn("window.label.text.justify: left", theme)
+        sys_text = (ROOT / 'hosts/linux/desktop/shell/hearth-system').read_text()
+        self.assertIn("look.get('titlebar')", sys_text)
+        self.assertIn('not window_buttons_saved()', sys_text)
+        frame = read('Frame.qml')
+        self.assertIn('f.kind === "frost" && !f.flat ? 3 : 0', frame)
+        self.assertIn('soft glow inside', frame)
+
+    def test_glass_notes_leave_a_bad_file_alone(self):
+        import importlib.util
+        path = SHELL / 'hearth_glass_notes.py'
+        spec = importlib.util.spec_from_file_location('hearth_glass_notes', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            empty = mod.read_notes(d + '/nope')
+            self.assertTrue(empty['ok'] and empty['missing'] and empty['notes'] == [])
+            os.makedirs(os.path.join(d, 'Notes'))
+            folder = os.path.join(d, 'Notes')
+            saved = mod.save_note(folder, 'Fix list\nElden Ring shader cache\n')
+            self.assertTrue(saved['ok'], saved)
+            again = mod.save_note(folder, 'Fix list\n')
+            self.assertFalse(again['ok'])
+            self.assertIn('already there', again['error'])
+            bad = os.path.join(folder, 'broken.md')
+            with open(bad, 'wb') as f:
+                f.write(b'\xff\xfe not text')
+            got = mod.read_notes(folder)
+            self.assertTrue(got['unreadable'])
+            self.assertTrue(any(n['title'] == 'Fix list' for n in got['notes']))
+            self.assertNotIn('broken.md', [n['name'] for n in got['notes']])
+            blocked = mod.save_note(folder, 'broken\n')
+            # "broken" is a new name, not the unreadable file. The unreadable file is never the save target
+            # unless the title sanitizes to that name. A title of "broken" would try broken.md and must refuse.
+            self.assertFalse(blocked['ok'])
+            self.assertIn('left as it is', blocked['error'])
+            with open(bad, 'rb') as f:
+                self.assertEqual(f.read(), b'\xff\xfe not text')
 
 
 class BarOnEveryEdge(unittest.TestCase):

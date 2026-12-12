@@ -22,6 +22,89 @@ Item {
     readonly property real k: Math.max(0.6, Math.min(1.3, height / 1080))
     readonly property string timeText: Qt.formatTime(clock.date, Settings.clock24 || look === "gaming" ? "HH:mm" : "h:mm")
     readonly property string dateText: Qt.formatDate(clock.date, "dddd, d MMMM") + (weather.line ? "   ·   " + weather.line : "")
+    // The glass card always shows °F (the board). A Celsius reading is converted; nothing is invented when weather isn't set.
+    readonly property string degreesF: {
+        const n = parseFloat(String(weather.temp || "").replace("°", ""));
+        if (isNaN(n)) return "";
+        const f = weather.unit === "°C" ? n * 9 / 5 + 32 : n;
+        return Math.round(f) + " °F";
+    }
+    readonly property string wxIcon: {
+        const t = String(weather.text || "").toLowerCase();
+        if (weather.day === false && t.indexOf("clear") >= 0) return "moon";
+        if (t.indexOf("rain") >= 0 || t.indexOf("snow") >= 0 || t.indexOf("cloud") >= 0 || t.indexOf("fog") >= 0 || t.indexOf("overcast") >= 0) return "cloud";
+        return weather.day === false ? "moon" : "sun";
+    }
+    property string wxNote: ""
+    function openWeather() {
+        wxOpen.running = false;
+        wxOpen.running = true;
+    }
+    Process {
+        id: wxOpen
+        command: ["sh", "-c", "command -v hearth-time >/dev/null && exec hearth-time; echo missing"]
+        stdout: StdioCollector { onStreamFinished: if (text.indexOf("missing") >= 0) root.wxNote = "Weather isn't on this PC" }
+    }
+
+    // Glass (board 1): a glass card at the top right. Time, the day and date, the weather and °F.
+    Item {
+        id: glassCard
+        visible: root.look === "glass"
+        anchors { right: parent.right; top: parent.top; rightMargin: 28 * root.k; topMargin: 28 * root.k }
+        width: Math.min(parent.width - 56 * root.k, Math.max(220, 300 * root.k))
+        height: glassRow.implicitHeight + 28 * root.k
+        Loader {
+            anchors.fill: parent
+            source: "Frame.qml"
+            onLoaded: item.rad = Qt.binding(() => Math.min(glassCard.width, glassCard.height) / 2)
+        }
+        RowLayout {
+            id: glassRow
+            anchors { fill: parent; leftMargin: 22 * root.k; rightMargin: 22 * root.k; topMargin: 12 * root.k; bottomMargin: 12 * root.k }
+            spacing: 16 * root.k
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    text: root.timeText
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(40 * root.k)
+                    font.weight: Font.Light
+                }
+                Text {
+                    text: Qt.formatDate(clock.date, "dddd, MMMM d")
+                    color: Theme.muted
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(14 * root.k)
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+            }
+            ColumnLayout {
+                spacing: 2
+                Layout.alignment: Qt.AlignVCenter
+                RowLayout {
+                    spacing: 6
+                    Layout.alignment: Qt.AlignRight
+                    Icon { name: root.wxIcon; size: Math.round(22 * root.k); color: Theme.text; visible: root.degreesF !== "" }
+                    Text {
+                        text: root.degreesF !== "" ? root.degreesF : (root.wxNote !== "" ? root.wxNote : "Weather isn't set")
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Math.round(root.degreesF !== "" ? 16 * root.k : 12 * root.k)
+                        wrapMode: Text.WordWrap
+                        Layout.maximumWidth: 110 * root.k
+                    }
+                }
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.openWeather()
+        }
+    }
 
     Rectangle {   // Cabin's wooden plaque
         visible: root.look === "cabin"
@@ -42,6 +125,7 @@ Item {
     }
     Column {
         id: col
+        visible: root.look !== "glass"
         x: 80 * root.k
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(110, DeskState.bottomInset + 60) * root.k

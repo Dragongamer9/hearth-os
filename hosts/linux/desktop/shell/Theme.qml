@@ -88,6 +88,9 @@ Singleton {
     readonly property color tile: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
     readonly property color tileOver: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3
     readonly property color tileEdge: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.24 : 0.85) : glassOff ? line : "transparent"
+    // Ember glass (the one main action, and a switch that is on): the accent, still glassy, with a lit top edge.
+    readonly property color emberFill: glassOff ? accent : Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.92 : 0.96)
+    readonly property color emberEdge: Qt.rgba(1, 1, 1, dark ? 0.55 : 0.85)
 
     // ---- Mantel 2026: how the look draws the bar, dock and islands (theme/palettes.json style tokens; docs/MANTEL.md).
     // Your own Settings › Appearance › Bar and dock choices win over the look's.

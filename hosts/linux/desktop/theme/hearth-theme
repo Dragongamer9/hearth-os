@@ -354,6 +354,41 @@ def write_apps(pal, look, mode, accent):
     write(os.path.join(APP_DIR, 'theme.css'), app_css(t))
 
 
+def glass_window_theme(themerc, mode):
+    """Board 1: a see-through title bar, the title on the left, and minimize, maximize and close as one pill.
+
+    The three button pictures sit against each other (spacing 0): a rounded left cap, a square middle and a
+    rounded right cap, so they read as one glass pill. labwc draws them; the paths are absolute so they are
+    found from Desktop Mode's labwc folder."""
+    themerc = re.sub(r'(?m)^window\.label\.text\.justify:\s*\S+', 'window.label.text.justify: left', themerc)
+    light = mode == 'light'
+    colors = {
+        'window.active.title.bg.color': '#ffffff66' if light else '#ffffff38',
+        'window.inactive.title.bg.color': '#ffffff44' if light else '#ffffff22',
+        'window.active.border.color': '#ffffffcc' if light else '#ffffff88',
+        'window.inactive.border.color': '#ffffff88' if light else '#ffffff44',
+        'window.active.label.text.color': '#17203a' if light else '#ffffff',
+        'window.inactive.label.text.color': '#17203a' if light else '#ffffff',
+        'window.active.button.unpressed.image.color': '#17203a' if light else '#ffffff',
+        'window.inactive.button.unpressed.image.color': '#5b6685' if light else '#ffffff',
+    }
+    for key, value in colors.items():
+        line = '%s: %s' % (key, value)
+        if re.search(r'(?m)^%s:' % re.escape(key), themerc):
+            themerc = re.sub(r'(?m)^%s:.*$' % re.escape(key), line, themerc)
+        else:
+            themerc += '\n' + line
+    buttons = os.path.join(DESKTOP, 'labwc', 'glass')
+    pics = (('iconify', 'min.svg'), ('max', 'max.svg'), ('close', 'close.svg'))
+    extra = ['window.button.width: 26', 'window.button.height: 22', 'window.button.spacing: 0', 'padding.width: 12']
+    for state in ('active', 'inactive'):
+        for name, fn in pics:
+            path = os.path.join(buttons, fn)
+            for press in ('unpressed', 'hover', 'pressed'):
+                extra.append('window.%s.button.%s.%s.image: %s' % (state, name, press, path))
+    return themerc.rstrip() + '\n' + '\n'.join(extra) + '\n'
+
+
 def main():
     pal, look, mode, accent = choice()
     if '--app-css' in sys.argv:       # the CSS for the given look (tests, apptheme.rs's built-in default)
@@ -382,9 +417,16 @@ def main():
         themerc = _ha.tint_themerc(themerc, m.accent if isinstance(m.accent, str) else hexc(m.accent), frame_tint)
     except Exception as e:
         print('hearth-theme: frame tint: %s' % e, file=sys.stderr)
+    if look == 'glass':
+        themerc = glass_window_theme(themerc, mode)
+    labwc_json = {'cornerRadius': int(lk.get('windowCorner') or 10),
+                  'font': lk.get('font') if lk.get('font') not in (None, 'sans-serif') else 'sans'}
+    if look == 'glass':
+        # Title on the left; minimize, maximize and close together on the right (hearth-system applies this
+        # only when you haven't chosen your own window buttons).
+        labwc_json['titlebar'] = ':iconify,max,close'
     labwc_changed |= write(os.path.join(OUT, 'themerc-override'), themerc)
-    labwc_changed |= write(os.path.join(OUT, 'labwc.json'), json.dumps({'cornerRadius': int(lk.get('windowCorner') or 10),
-                                                                         'font': lk.get('font') if lk.get('font') not in (None, 'sans-serif') else 'sans'}) + '\n')
+    labwc_changed |= write(os.path.join(OUT, 'labwc.json'), json.dumps(labwc_json) + '\n')
     # KWin (Mantel on KWin): Hearth's own Aurorae window frames, the same colours, corners and buttons as labwc's
     # (theme/hearth_aurorae.py), in ~/.local/share/aurorae/themes/hearth only.
     kwin_changed, kwin_theme = False, ''
