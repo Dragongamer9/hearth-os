@@ -1,5 +1,7 @@
 # Board 1 (glass-01-desk): the desk with Hearth Files open on its Home page and the clock and weather card.
 # The Glass look, the pins, the stand-in apps, folders and weather are in mantel-shots-start.json (push runs on
-# feature/mantel-glass only). hh- is the same picture at 150 %. Run 7 (Dec 11).
-glass-01-desk=files open hearth:home
+# feature/mantel-glass only). hh- is the same picture at 150 %. Run 8 (Dec 11): as the Desktop Mode test does it,
+# Files opened in a folder first, then Home.
+glass-00-files-documents=files open /tmp/home/Documents
+glass-01-desk=filemanager home
 hh-glass-01-desk=filemanager home
