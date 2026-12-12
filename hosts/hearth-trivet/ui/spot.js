@@ -10,6 +10,9 @@
   'use strict';
   if (window.__trivet) return;
   const C = window.__TRIVET_CONF || {};
+  // only on the AI's own page: a sign-in page on another site (auth.openai.com, accounts.x.ai, Google) is left
+  // completely alone, so nothing of Trivet's runs while the owner signs in there
+  if (!C.fixture && C.host && !(location.hostname === C.host || location.hostname.endsWith('.' + C.host))) return;
   let R = C.readers || {};
   const report = (msg) => { try { return window.__TAURI_INTERNALS__.invoke('spot_report', { msg }); } catch (e) { return null; } };
   const vis = (el) => !!(el && (el.offsetParent !== null || el.getClientRects().length));

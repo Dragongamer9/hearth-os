@@ -77,6 +77,9 @@ struct Spot {
     limit: String,
     /// when its page last finished loading (Trivet's script there should speak within seconds)
     loaded_at: i64,
+    /// when Sign in was pressed, and when its page started loading (a sign-in that sits says so: sites::signin_stuck)
+    signing_at: i64,
+    loading_at: i64,
 }
 
 #[derive(Clone, Copy, Default, Debug, serde::Deserialize, PartialEq)]
@@ -203,6 +206,7 @@ fn spot_view(s: &St, id: &str, idx: usize) -> Value {
         "light": light, "status": status, "short": short, "crewStatus": crew_status, "lines": sp.lines,
         "checked": sp.checked, "checkOk": sp.check_ok, "checkWhy": sp.check_why, "url": sp.url, "visible": rect.show,
         "deaf": deaf,
+        "stuck": sites::signin_stuck(sp.signing, sp.signed, sp.signing_at, sp.loading, sp.loading_at, now_ms()),
         "typing": sp.typing.as_ref().map(|t| t.typed).unwrap_or(false), "reading": sp.typing.as_ref().map(|t| t.typed).unwrap_or(false),
     })
 }
@@ -320,7 +324,7 @@ fn place(app: &AppHandle, l: &str, r: Rect) {
 }
 
 fn spot_script(id: &str, readers: &Value) -> String {
-    let conf = json!({"spot": id, "name": name(id), "readers": readers["sites"][id], "fixture": std::env::var_os("HEARTH_TRIVET_SITES").is_some()});
+    let conf = json!({"spot": id, "name": name(id), "host": sites::site(id).map(|x| x.host).unwrap_or(""), "readers": readers["sites"][id], "fixture": std::env::var_os("HEARTH_TRIVET_SITES").is_some()});
     format!("window.__TRIVET_CONF = {};\n{}", conf, SPOT_JS)
 }
 
@@ -336,8 +340,11 @@ fn make_spot(app: &AppHandle, id: &str) {
     let prof = sites::profile(id);
     let _ = std::fs::create_dir_all(&prof);
     let sid = id.to_string();
-    let b = WebviewBuilder::new(label(id), WebviewUrl::External(u))
-        .data_directory(prof)
+    let mut b = WebviewBuilder::new(label(id), WebviewUrl::External(u)).data_directory(prof);
+    if let Some(ua) = sites::agent(id) {
+        b = b.user_agent(ua);
+    }
+    let b = b
         .initialization_script(&spot_script(id, &readers))
         .on_page_load(move |_w, p| {
             let started = matches!(p.event(), PageLoadEvent::Started);
@@ -353,6 +360,9 @@ fn make_spot(app: &AppHandle, id: &str) {
                     }
                     if let Some(sp) = s.spots.get_mut(&sid) {
                         sp.loading = started;
+                        if started {
+                            sp.loading_at = now_ms();
+                        }
                         sp.url = url;
                         if !started {
                             sp.loaded_at = now_ms();
@@ -378,6 +388,7 @@ fn make_spot(app: &AppHandle, id: &str) {
                 if let Some(sp) = s.spots.get_mut(id) {
                     sp.made = true;
                     sp.loading = true;
+                    sp.loading_at = now_ms();
                 }
                 s.rects.get(id).copied()
             });
@@ -1181,6 +1192,7 @@ fn spot_op(app: &AppHandle, id: &str, op: &str, a: &Value) -> Result<Value, Stri
             "focus" => acts.push(Act::Focus(l.clone())),
             "signin" => {
                 sp.signing = true;
+                sp.signing_at = now;
                 sp.skipped = false;
                 acts.push(Act::Navigate(l.clone(), sites::address(id, false)));
             }

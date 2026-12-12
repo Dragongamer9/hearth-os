@@ -138,6 +138,14 @@ function sbody(sp) {
       <div class="row"><button class="btn p" data-act="spot" data-op="signin" data-id="${sp.id}">Sign in to ${esc(sp.name)}</button>${sp.skipped ? '' : `<button class="btn ghost" data-act="spot" data-op="skip" data-id="${sp.id}">Skip for now</button>`}</div></div></div>`;
   }
   parts.push(hole);
+  // a sign-in or page that sits says so, with ways out (red flag 20; the owner, Dec 12: ChatGPT's sign-in froze)
+  if (sp.stuck && sp.signed !== true && !sp.popped) {
+    parts.push(`<div class="strip warn">${I.warn}<span><b>${esc(sp.host)} isn't moving.</b> ${sp.loading ? 'Its page has been loading for a while.' : 'Signing in is taking longer than it should.'} Reload it, or start over: that clears ${esc(sp.name)}'s sign-in data in Trivet only, then opens its page fresh.</span><span class="sp"></span><div class="acts">
+      <button class="btn sm p" data-act="spot" data-op="reload" data-id="${sp.id}">Reload</button>
+      <button class="btn sm" data-act="spot" data-op="signout" data-id="${sp.id}">Start over</button>
+      <button class="btn sm" data-act="spot" data-op="popout" data-id="${sp.id}">Open in its own window</button>
+      ${sp.signing ? `<button class="btn sm ghost" data-act="spot" data-op="cancel" data-id="${sp.id}">Cancel</button>` : ''}</div></div>`);
+  }
   if (sp.signing && sp.signed !== true && !sp.popped) {
     parts.push(`<div class="strip info bottom">${I.info}<span>This is ${esc(sp.host)}'s own page. Trivet never sees your password.${HAND() ? '' : " If Google says this browser isn't allowed, use your email instead."}</span><span class="sp"></span><button class="btn sm ghost" data-act="spot" data-op="cancel" data-id="${sp.id}">Cancel</button></div>`);
   }
