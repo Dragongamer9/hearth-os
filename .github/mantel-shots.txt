@@ -1,3 +1,4 @@
+# Run 2 (Dec 11): after the Files tab fix.
 # Board 1 (glass-01-desk): the desk with Hearth Files open on Home and the clock and weather card.
 # The Glass look, the pins, the stand-in apps and the stand-in weather are in mantel-shots-start.json (push runs on
 # feature/mantel-glass only). hh- is the same picture at 150 %.

@@ -3796,8 +3796,6 @@ Scope {
                                 radius: Theme.r(9)
                                 // Glass: the open tab is a clear-glass pill (no dark band under it).
                                 color: on ? (Theme.clearTiles ? Theme.tile : Theme.bg) : tabMouse.containsMouse ? (Theme.clearTiles ? Theme.tileOver : Theme.panel2) : "transparent"
-                                border.width: Theme.clearTiles && on ? 1 : 0
-                                border.color: Theme.tileEdge
                                 // Square bottom corners: the open tab runs into the bar below it.
                                 Rectangle { visible: tabChip.on && !Theme.clearTiles; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                     height: parent.radius; color: Theme.bg
@@ -3808,8 +3806,9 @@ Scope {
                                     tint: tabChip.on ? Theme.accent : Theme.muted
                                     size: 16
                                 }
-                                border.width: 2
-                                border.color: lit ? Theme.accent : "transparent"
+                                // (Glass: the open tab's clear-glass edge, unless the controller's focus ring is on it)
+                                border.width: lit ? 2 : Theme.clearTiles && on ? 1 : 2
+                                border.color: lit ? Theme.accent : Theme.clearTiles && on ? Theme.tileEdge : "transparent"
                                 Text {
                                     id: tabLabel
                                     anchors { left: parent.left; leftMargin: 38; right: tabX.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
