@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 187,
+  "serial": 188,
   "apps": [
     {
       "id": "command-center",
@@ -1707,15 +1707,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-pc-remote-play",
-        "version": "1.18.13",
+        "version": "1.18.14",
         "os": "1.18",
         "path": "hearth-pc-remote-play",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.13/hearth-pc-remote-play-1.18.13.tar.gz",
-        "sha256": "48d8f98e163c815e43b98e20b75b5aa662faba75d6bc7c97465989ade5ebb94c",
-        "size": 9787846,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pc-remote-play-1.18.14/hearth-pc-remote-play-1.18.14.tar.gz",
+        "sha256": "42084475f94ccb3ba070f088d6278c25fd5558cf400d6e15a31b06a7994a9b48",
+        "size": 9805726,
         "notes": [
-          "Low signal quality: 720p, 30 fps, about 1 Mbps, so a weak connection still connects and shows the screen",
-          "In the stream's bar and Settings › Quality"
+          "Finds your PCs over the Hearth network"
         ]
       },
       "group": "apps",
