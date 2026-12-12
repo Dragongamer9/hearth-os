@@ -1,5 +1,5 @@
 # The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 5: desk-08's parts in the four other menu styles.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 23 (+ hand-1, hand-2, the bar with Game Mode).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 24 (Files' Home sized from its cells, the gallery beside it; hand-2 on one screen; hand-2 and hand-5 in controller mode).
 ov-08c-set=settings set appMenu "centred"
 ov-08c-menu=launcher open
 ov-08c-close=launcher close
@@ -47,6 +47,12 @@ hh-ov-10-close=files close
 ov-02-desk=blocks state
 hd-ov-h2-couch=activities switchTo couch
 hd-ov-h2-desk=blocks state
+hd-ov-h2-pad=settings look pad
+hd-ov-h5-sample=notifysheet sample
+hd-ov-h5-notify=calendar open
+hd-ov-h5-reply=notifysheet reply
+hd-ov-h5-close=calendar close
+hd-ov-h2-mouse=settings look mouse
 hd-ov-h1-rooms=activities switcher
 hd-ov-h1-close=activities close
 ov-h2-couch=blocks state

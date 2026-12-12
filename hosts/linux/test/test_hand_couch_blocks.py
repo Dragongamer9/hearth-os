@@ -40,14 +40,14 @@ class CouchBlocks(unittest.TestCase):
         self.assertIn('running: face.live && !!md.player && md.player.isPlaying', b)
 
     def test_couch_ready_layout_has_the_boards_blocks(self):
-        self.assertIn('couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]', read('blocks.js'))
+        self.assertIn('couch: [["continue", 0, 0, 5, 4], ["clock", 5, 0, 4, 4], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 4, 6, 2], ["remote", 6, 4, 6, 2]]', read('blocks.js'))
 
 
 class Hints(unittest.TestCase):
     def test_handheld_desktop_hints_match_the_controller(self):
         b = read('Blocks.qml')
         self.assertIn('[["A", "open", "#3fae5a"], ["Y", "search", "#d9a521"], ["View", "rooms", "#ffffff"], ["☰", "quick settings", "#ffffff"]]', b)
-        self.assertIn('visible: Theme.handheld && SettingsNav.input === "pad"', b)
+        self.assertIn('visible: (Theme.handheld || per.modelData.height <= 820 && per.modelData.width <= 1300) && SettingsNav.input === "pad"', b, 'a handheld-sized screen too, like quick settings')
         p = read('Pad.qml')
         self.assertIn('!pad.deskY()', p, 'Y with the desktop in front: the search')
         self.assertIn('case "rooms": if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;', p, 'a View tap: Where are you?')

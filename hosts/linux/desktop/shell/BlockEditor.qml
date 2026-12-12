@@ -87,7 +87,9 @@ PanelWindow {
     Timer { id: noteTimer; interval: 2600; onTriggered: ed.slidNote = "" }
 
     // ---- the grid: the real desktop's (fit to this screen), drawn smaller in the stage
-    readonly property var grid: B.fit(width, height, density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset })
+    // the saved layout's extent (not the draft's, so the grid doesn't jump while you drag): the desktop's own grid (hand-2/3)
+    readonly property var grid: { void BlockStore.rev; return B.fit(width, height, density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset },
+                                                                 surf === "desktop" ? B.extent(BlockStore.surface(room, surf).blocks) : null); }
     readonly property var here: B.onPage(draft, page)
     readonly property var cur: draft.find(b => b.id === picked) || null
     function name(b) { const t = B.info(b.kind); return t ? t.name : "Block"; }

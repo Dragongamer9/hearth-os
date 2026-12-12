@@ -91,7 +91,7 @@ Singleton {
         const t = B.info(kind);
         if (!t || unreadable) { if (unreadable) SettingsNav.toast("Your blocks file couldn't be read, so nothing was written over it"); return null; }
         const s = surface(room, surf), scr = MainScreen.screen;
-        const g = B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset });
+        const g = B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset }, B.extent(s.blocks));
         const w = t.sizes[0].w, h = t.sizes[0].h, pg = surf === "desktop" ? page(room) : 0;
         const spot = B.findSpot(s.blocks, w, h, g.cols, g.rows, pg, Math.max(1, s.pages));
         const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: w, h: h, float: false, items: [], cfg: cfg || {}, from: null };

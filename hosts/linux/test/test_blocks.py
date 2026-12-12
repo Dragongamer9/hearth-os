@@ -20,7 +20,7 @@ import hearth_blocks_move as mv  # noqa: E402
 LOAD = r'''
 const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', '');
 const B = {};
-new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS","fitLayout"]) exports[k] = eval(k);')(B);
+new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS","fitLayout","extent"]) exports[k] = eval(k);')(B);
 const out = {};
 '''
 
@@ -92,6 +92,29 @@ class Grid(unittest.TestCase):
                 self.assertLessEqual(g['y0'] + g['rows'] * (g['cell'] + g['gap']) - g['gap'], h - 72, (w, h))
                 self.assertGreaterEqual(g['cols'], 4)
             self.assertGreaterEqual(snug['cols'], roomy['cols'])
+
+    def test_couch_fits_one_screen_on_the_handheld(self):
+        # hand-2: on the 1280x800 handheld all six of Couch's blocks on one screen (pictures run 22 put Now playing and
+        # Remote Play on page 2); a 1080p screen keeps its own grid; a layout far too big still reflows
+        for bottom in (72, 96, 110):
+            o = node('const r = B.ready("couch"); const g = B.fit(1280, 800, "snug", {bottom: %d}, B.extent(r)); out.g = g;'
+                     'out.l = B.fitLayout(r, g.cols, g.rows); out.e = B.extent(r);' % bottom)
+            g = o['g']
+            self.assertEqual(o['e'], {'cols': 12, 'rows': 6})
+            self.assertEqual({b['page'] for b in o['l']}, {0}, (bottom, g))
+            self.assertFalse(any(b.get('moved') for b in o['l']), 'every block stays where Couch put it')
+            self.assertGreaterEqual(g['cell'], round(92 * 0.78))
+            self.assertLessEqual(g['x0'] + g['cols'] * (g['cell'] + g['gap']) - g['gap'], 1280)
+            self.assertLessEqual(g['y0'] + g['rows'] * (g['cell'] + g['gap']) - g['gap'], 800 - bottom)
+        o = node('out.a = B.fit(1920, 1080, "snug", {bottom: 72}); out.b = B.fit(1920, 1080, "snug", {bottom: 72}, B.extent(B.ready("couch")));'
+                 'out.c = B.fit(960, 540, "snug", {}, {cols: 30, rows: 30}); out.d = B.fit(960, 540, "snug", {});')
+        self.assertEqual(o['a'], o['b'], 'a screen that already fits keeps its grid')
+        self.assertEqual(o['c'], o['d'], 'never squares too small to read: it reflows instead')
+        o = node('const r = B.ready("couch"); out.ok = r.every((a, i) => r.every((b, j) => i === j || !B.overlaps(a, b)));')
+        self.assertTrue(o['ok'], "Couch's ready layout never puts one block on another (Friends sat on Remote Play)")
+        f = (SHELL / 'Blocks.qml').read_text()
+        self.assertIn('B.extent(s.blocks));', f)
+        self.assertIn('B.extent(BlockStore.surface(room, surf).blocks)', (SHELL / 'BlockEditor.qml').read_text(), 'the editor draws the same grid')
 
     def test_python_and_js_grids_agree(self):
         o = node('out.g = B.fit(1920, 1080, "snug", {bottom: 72});')

@@ -204,13 +204,34 @@ function copyRoom(fileObj, fromRoom, toRoom, surf, now) {
 
 // ---- the grid: it fits each screen (snug or roomy) whatever its size and scale (the compositor's logical pixels),
 // and is never cut off: a block past the edge is drawn pulled inside (its place in the file isn't changed).
-function fit(w, h, density, insets) {
+// need (optional): the squares a room's layout takes ({cols, rows}, blocks.js extent). A screen a little too small for
+// it (the handheld's 1280x800, hand-2: all six of Couch's blocks on one screen) takes that many squares, each a bit
+// smaller, as long as a square stays at least NEED_MIN of the density's size; otherwise the layout reflows as before.
+var NEED_MIN = 0.78;
+function extent(blocks) {
+    var c = 0, r = 0;
+    for (var i = 0; i < (blocks || []).length; i++) {
+        var b = blocks[i];
+        if ((b.page || 0) !== 0 || b.float) continue;
+        c = Math.max(c, b.x + b.w); r = Math.max(r, b.y + b.h);
+    }
+    return { cols: c, rows: r };
+}
+function fit(w, h, density, insets, need) {
     var ins = insets || {};
     var aw = Math.max(200, w - num(ins.left, 0) - num(ins.right, 0) - 2 * GAP);
     var ah = Math.max(160, h - num(ins.top, 0) - num(ins.bottom, 0) - 2 * GAP);
     var target = GRID[density === "roomy" ? "roomy" : "snug"];
     var cols = Math.max(4, Math.floor((aw + GAP) / (target + GAP)));
     var rows = Math.max(3, Math.floor((ah + GAP) / (target + GAP)));
+    if (need && (need.cols > cols || need.rows > rows)) {
+        var nc = Math.max(cols, need.cols || 0), nr = Math.max(rows, need.rows || 0);
+        var small = Math.floor(Math.min((aw + GAP) / nc, (ah + GAP) / nr) - GAP);
+        if (small >= Math.round(target * NEED_MIN)) {
+            cols = Math.max(nc, Math.floor((aw + GAP) / (small + GAP)));
+            rows = Math.max(nr, Math.floor((ah + GAP) / (small + GAP)));
+        }
+    }
     var cell = Math.floor(Math.min((aw + GAP) / cols, (ah + GAP) / rows) - GAP);
     var gw = cols * (cell + GAP) - GAP, gh = rows * (cell + GAP) - GAP;
     return { cols: cols, rows: rows, cell: cell, gap: GAP,
@@ -468,7 +489,7 @@ var READY = {
     today: [["calendar", 0, 0, 2, 4], ["weather", 2, 0, 2, 2], ["timer", 2, 2, 2, 2], ["media", 0, 4, 4, 1], ["pcs", 0, 5, 4, 2]],
     // Hearth Files' Home (desk-10), 8 across: Quick access, the drive, Recent, Downloads, New pictures
     files: [["quick", 0, 0, 5, 2], ["drive", 5, 0, 3, 2], ["recent", 0, 2, 8, 2], ["downloads", 0, 4, 4, 2], ["newpics", 4, 4, 4, 2]],
-    couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]
+    couch: [["continue", 0, 0, 5, 4], ["clock", 5, 0, 4, 4], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 4, 6, 2], ["remote", 6, 4, 6, 2]]
 };
 function ready(name) {
     return (READY[name] || []).map(function (r, i) { return { id: name + i, kind: r[0], page: 0, x: r[1], y: r[2], w: r[3], h: r[4], float: false, items: [], cfg: {}, from: null }; });

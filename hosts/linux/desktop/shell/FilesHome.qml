@@ -31,9 +31,19 @@ Item {
     readonly property var blocks: B.fitLayout(editing ? draft : saved, cols, 60)
     readonly property int cols: 8
     readonly property real gap: 16
-    readonly property real side: editing && gallery && width > 1100 ? 470 : 0
-    readonly property real cw: Math.max(40, (width - side - 28 - (cols - 1) * gap) / cols)
-    readonly property real ch: Math.max(84, Math.min(130, cw * 0.95))
+    // The gallery sits beside the blocks, never on top of them (desk-10: the window wide, the gallery beside it).
+    // Under 1100 px the blocks step back (drawn smaller, the same layout, like the desktop's editor) to make room;
+    // under 700 px (a handheld at 150 %) the gallery is a sheet on the lower half and the blocks scroll above it.
+    readonly property bool galOpen: editing && gallery
+    readonly property bool galBelow: galOpen && width < 700
+    readonly property real side: !galOpen || galBelow ? 0 : width > 1100 ? 470 : Math.max(300, Math.min(420, width * 0.38))
+    readonly property real step: side > 0 && width <= 1100 ? (width - side) / width : 1
+    // 8 roomy columns from the whole width (the step back scales them, it doesn't squeeze them)
+    readonly property real fullW: width - (side > 0 && width > 1100 ? side : 0)
+    readonly property real cw: Math.max(40, (fullW - 28 - (cols - 1) * gap) / cols)
+    readonly property real ch: Math.max(84, Math.min(124, cw * 0.95))
+    // the faces read from the cell, not the window: about the board's size in a normal Files window (red flag 16)
+    readonly property real faceK: Math.max(0.72, Math.min(1.0, cw / 112))
     readonly property var grid: ({ cols: cols, rows: 60 })
     readonly property var go: { void BlockStore.rev; return B.goOf(BlockStore.raw, "hearth-files"); }
     readonly property bool shown: visible && !!fm && fm.atHome
@@ -115,14 +125,17 @@ Item {
 
     Flickable {
         id: scroll
-        anchors { fill: parent; rightMargin: fh.side }
-        contentHeight: body.height + 40
+        anchors { fill: parent; rightMargin: fh.side; bottomMargin: fh.galBelow ? fh.height * 0.5 : 0 }
+        contentHeight: body.height * fh.step + 40
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Item {
             id: body
             x: 14; y: 14
-            width: scroll.width - 28
+            width: (fh.step < 1 ? fh.width : scroll.width) - 28
+            scale: fh.step
+            transformOrigin: Item.TopLeft
+            Behavior on scale { enabled: !Settings.reduceMotion; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
             height: head.height + 14 + area.height + (fh.editing ? addRow.height + 20 : 0)
 
             // ---- the head: Edit Home, or (editing) Editing Home · Undo · Done
@@ -169,7 +182,8 @@ Item {
                             clip: true
                             Rectangle { x: 26; width: parent.width - 52; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.55) }
                             BlockFace {
-                                anchors { fill: parent; margins: 18 }
+                                anchors.fill: parent
+                                fixedK: fh.faceK
                                 block: bk.modelData
                                 live: fh.shown
                                 preview: fh.editing
@@ -250,9 +264,9 @@ Item {
     Rectangle {
         id: gal
         visible: fh.editing && fh.gallery
-        anchors { right: parent.right; top: parent.top; bottom: fh.width > 1100 ? parent.bottom : undefined; margins: 8 }
-        width: fh.width > 1100 ? fh.side - 16 : Math.min(fh.width - 16, 560)
-        height: fh.width > 1100 ? undefined : Math.min(fh.height - 16, galCol.implicitHeight + 40)
+        anchors { right: parent.right; bottom: parent.bottom; margins: 8 }
+        width: fh.galBelow ? fh.width - 16 : fh.side - 16
+        height: fh.galBelow ? fh.height * 0.5 - 16 : fh.height - 16
         radius: 30
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.94)
         border.width: 1; border.color: Theme.tileEdge
@@ -276,7 +290,7 @@ Item {
                 }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 2
+                    columns: gal.width >= 400 ? 2 : 1
                     columnSpacing: 10; rowSpacing: 10
                     Repeater {
                         model: fh.galList()

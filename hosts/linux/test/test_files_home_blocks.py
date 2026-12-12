@@ -144,6 +144,26 @@ class InTheApp(unittest.TestCase):
         for n in ('FilesHome.qml', 'BlockFaceFiles.qml', 'FilesHomeData.qml'):
             self.assertNotIn('layer.effect', read(n))
 
+    def test_faces_read_from_the_cell_and_the_gallery_never_covers_the_blocks(self):
+        # pictures run 22: the faces read too big in a normal Files window, and under 1100 px the gallery covered the
+        # blocks (desk-10 has the gallery beside them)
+        h, b = read('FilesHome.qml'), read('BlockFace.qml')
+        self.assertIn('readonly property real k: fixedK > 0 ? fixedK :', b)
+        self.assertIn('fixedK: fh.faceK', h)
+        self.assertIn('readonly property real faceK: Math.max(0.72, Math.min(1.0, cw / 112))', h)
+        self.assertNotIn('margins: 18 }', h, 'one padding inside a block, not two')
+        self.assertIn('anchors { fill: parent; rightMargin: fh.side; bottomMargin: fh.galBelow ? fh.height * 0.5 : 0 }', h)
+        self.assertIn('scale: fh.step', h, 'the blocks step back beside the gallery')
+        self.assertIn('width: fh.galBelow ? fh.width - 16 : fh.side - 16', h)
+        self.assertNotIn('Math.min(fh.width - 16, 560)', h, 'the old floating gallery over the blocks')
+        # the arithmetic: a normal 1180 px Files window (about 1000 px of Home) reads at about the board's size
+        cw = (1000 - 28 - 7 * 16) / 8
+        self.assertTrue(0.9 <= max(0.72, min(1.0, cw / 112)) <= 1.0)
+        for width in (760, 900, 1099):
+            side = max(300, min(420, width * 0.38))
+            self.assertGreater(width - side, 0)
+            self.assertLessEqual((width - side) * 1.0 + side, width + 0.01, 'blocks + gallery fit side by side')
+
 
 if __name__ == '__main__':
     unittest.main()

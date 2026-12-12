@@ -23,7 +23,8 @@ Scope {
     function gridFor(scr) {
         const s = BlockStore.surface(room, "desktop");
         return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density,
-                     { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset });
+                     { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset },
+                     B.extent(s.blocks));   // hand-2: a layout a bit bigger than a handheld's grid takes smaller squares, not a 2nd page
     }
     function onScreen(b, name) {
         const want = b.cfg && b.cfg.screen ? b.cfg.screen : "";
@@ -73,10 +74,11 @@ Scope {
                     delegate: Component { BlockWindow { screen: per.modelData; room: root.room; grid: per.grid; editor: root; placed: per.layout } }
                 }
                 // hand-2: on a handheld, what the controller does on the desktop (Pad.qml: A opens, Y the search, a View tap
-                // "Where are you?", ☰ quick settings), top right, as a slim glass pill; only while the controller is used
+                // "Where are you?", ☰ quick settings), top right, as a slim glass pill; only while the controller is used (a handheld
+                // by name, or a handheld-sized screen as quick settings and the notification sheet decide)
                 PanelWindow {
                     screen: per.modelData
-                    visible: Theme.handheld && SettingsNav.input === "pad" && per.modelData.name === MainScreen.name && root.editOn === "" && !DeskState.overlayShown
+                    visible: (Theme.handheld || per.modelData.height <= 820 && per.modelData.width <= 1300) && SettingsNav.input === "pad" && per.modelData.name === MainScreen.name && root.editOn === "" && !DeskState.overlayShown
                     WlrLayershell.layer: WlrLayer.Bottom
                     WlrLayershell.namespace: "hearth-block-hints"
                     exclusionMode: ExclusionMode.Ignore

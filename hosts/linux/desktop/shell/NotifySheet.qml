@@ -760,6 +760,7 @@ PanelWindow {
         function tab(t: string): void { root.tab = t; }
         function showWaited(): void { root.showWaited = true; }
         function quiet(): void { root.menu = "quiet"; }
+        function reply(): void { root.reply(); }   // pictures and checks: Y on the picked card (hand-5)
         function state(): string {
             return JSON.stringify({ shown: root.shown, compact: root.compact, tab: root.tab, cards: root.cards.map(c => c.job ? "job:" + c.app : c.app + ":" + c.items.length),
                                     earlier: root.earlierGroups.map(g => g.app + ":" + g.items.length), waited: root.waited.length, waitedRoom: root.waitedRoom,
