@@ -127,16 +127,23 @@ fn games(a: &App) -> E<'_, Msg> {
 }
 
 fn stream(a: &App) -> E<'_, Msg> {
-    let pic: E<'_, Msg> = match a.frame.as_ref().or(a.still.as_ref()) {
-        Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
-        None => Space::new().width(Length::Fill).height(Length::Fill).into(),
+    let pic: E<'_, Msg> = match (&a.video, a.frame.as_ref().or(a.still.as_ref())) {
+        (Some(v), _) => crate::video::widget(v.clone()),
+        (None, Some(h)) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
+        (None, None) => Space::new().width(Length::Fill).height(Length::Fill).into(),
     };
     let s = &a.stats;
-    let info = format!("{} ms · {} {} · {} Mbps · {}", s.rtt_ms.unwrap_or(0), s.size(), s.fps, s.kbps / 1000, s.path().to_lowercase());
+    // The latency end to end when it's measured (Hearth Stream), and the round trip.
+    let lat = s.lat.total().map(|t| format!("{} ms latency · ", prp::stream::ms_words(t))).unwrap_or_default();
+    let info = format!("{lat}{} ms round trip · {} {} · {} Mbps · {}", s.rtt_ms.unwrap_or(0), s.size(), s.fps, s.kbps / 1000, s.path().to_lowercase());
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
     let mut layers: Vec<E<'_, Msg>> = vec![crate::desk::over_picture(picture, a.mouse_on)];
     if a.stats_on && !a.menu {
-        layers.push(container(container(one(t(info.clone(), 14.0, TX))).padding(pad(6.0, 12.0, 6.0, 12.0)).style(bx(Color { a: 0.75, ..Color::BLACK }, 8.0, None))).padding(14.0).into());
+        let mut lines = column![one(t(info.clone(), 14.0, TX))].spacing(3.0);
+        if let Some(st) = s.lat.stages() {
+            lines = lines.push(one(t(st, 12.5, MUT)));
+        }
+        layers.push(container(container(lines).padding(pad(6.0, 12.0, 6.0, 12.0)).style(bx(Color { a: 0.75, ..Color::BLACK }, 8.0, None))).padding(14.0).into());
     }
     if !(a.menu || a.shows("menu")) {
         return stack(layers).width(Length::Fill).height(Length::Fill).into();

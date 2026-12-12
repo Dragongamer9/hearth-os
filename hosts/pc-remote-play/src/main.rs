@@ -10,6 +10,7 @@ mod ally;
 mod desk;
 mod look;
 mod pad;
+mod video;
 
 use hearth_ui::app::{self, win};
 use iced::keyboard::{key::Named, Event as KEvent, Key};
@@ -195,6 +196,12 @@ pub struct App {
     pub last_pos: Option<(f32, f32)>,
     pub allocating: bool,
     pub next_frame: Option<image::Handle>,
+    /// The newest frame for the graphics card's own picture (video.rs; the image widget only without it).
+    pub video: Option<std::sync::Arc<video::Pic>>,
+    frame_n: u64,
+    /// When the frame being loaded (and the one waiting after it) were handed over: Stats › Latency's "show".
+    pending_made: Option<Instant>,
+    next_made: Option<Instant>,
     shown: Option<Alloc>,
     pub show: Vec<String>,
     /// Settings' open drop-down ("size", "codec", "sound").
@@ -477,6 +484,10 @@ impl App {
             last_pos: None,
             allocating: false,
             next_frame: None,
+            video: None,
+            frame_n: 0,
+            pending_made: None,
+            next_made: None,
             shown: None,
             show,
             autoplay: false,
@@ -756,6 +767,7 @@ fn play(a: &mut App, what: What, full: bool) -> Task<Msg> {
     a.ask = Some(ask.clone());
     a.stats = Stats::default();
     a.frame = None;
+    a.video = None;
     a.fail_step = 0;
     a.page = Page::Connecting;
     stream::start(ask);
@@ -886,11 +898,19 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
         }
         SEv::Frame => {
             if let Some(f) = stream::frame() {
+                // With the graphics card: written into the picture's own texture in the next redraw (video.rs).
+                if video::gpu() {
+                    a.frame_n += 1;
+                    a.video = Some(std::sync::Arc::new(video::Pic { w: f.w, h: f.h, rgba: f.rgba, n: a.frame_n, made: f.made }));
+                    return Task::none();
+                }
                 let h = image::Handle::from_rgba(f.w, f.h, f.rgba);
                 if a.allocating {
                     a.next_frame = Some(h);
+                    a.next_made = Some(f.made);
                     return Task::none();
                 }
+                a.pending_made = Some(f.made);
                 return show_frame(a, h);
             } else if a.frame.is_none() {
                 a.frame = a.still.clone();
@@ -951,6 +971,7 @@ fn on_stream(a: &mut App, e: SEv) -> Task<Msg> {
                 a.page = Page::Pcs;
             }
             a.frame = None;
+            a.video = None;
             a.menu = false;
             if a.full && !a.ally {
                 return set_full(a, false);
@@ -1124,7 +1145,7 @@ fn focusable(a: &App) -> usize {
     match a.page {
         Page::Pcs => a.tv_focus_base() + a.tv_plays().len(),
         Page::Games => a.shown_games().len().max(1),
-        Page::Settings => 13,
+        Page::Settings => SETTINGS_ROWS.len(),
         Page::Trouble => 3,
         _ => 1,
     }
@@ -1204,7 +1225,7 @@ fn act(a: &mut App, b: u8) -> Task<Msg> {
 }
 
 /// Settings' rows in order (board 5): A changes the focused one (a choice moves to the next).
-pub const SETTINGS_ROWS: [&str; 13] = ["size", "fps", "quality", "hdr", "codec", "awayLower", "hotspotAsk", "controller", "mouse", "sound", "mic", "thisOn", "thisScreen"];
+pub const SETTINGS_ROWS: [&str; 14] = ["size", "fps", "quality", "hdr", "codec", "lowLatency", "awayLower", "hotspotAsk", "controller", "mouse", "sound", "mic", "thisOn", "thisScreen"];
 
 fn next_of(cur: &str, all: &[&str]) -> String {
     let i = all.iter().position(|x| *x == cur).unwrap_or(0);
@@ -1223,6 +1244,7 @@ fn settings_act(a: &mut App, i: usize) -> Task<Msg> {
         Some("quality") => update(a, Msg::Set("quality", json!(next_of(&p.quality, &["auto", "sharper", "smoother", "low"])))),
         Some("hdr") => update(a, Msg::Set("hdr", json!(!p.hdr))),
         Some("codec") => update(a, Msg::Set("codec", json!(next_of(&p.codec, &["best", "av1", "hevc", "h264"])))),
+        Some("lowLatency") => update(a, Msg::Set("lowLatency", json!(!p.low_latency))),
         Some("awayLower") => update(a, Msg::Set("awayLower", json!(!p.away_lower))),
         Some("hotspotAsk") => update(a, Msg::Set("hotspotAsk", json!(!p.hotspot_ask))),
         Some("controller") => update(a, Msg::Set("controller", json!(!p.controller))),
@@ -1413,6 +1435,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.page = Page::Pcs;
             a.menu = false;
             a.frame = None;
+            a.video = None;
             if a.full && !a.ally {
                 return set_full(a, false);
             }
@@ -1570,9 +1593,15 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             if ok && a.page == Page::Stream {
                 a.frame = Some(h);
                 a.shown = Some(alloc);
+                if let Some(m) = a.pending_made.take() {
+                    stream::shown(m);
+                }
             }
             match a.next_frame.take() {
-                Some(h) if stream::running() => show_frame(a, h),
+                Some(h) if stream::running() => {
+                    a.pending_made = a.next_made.take();
+                    show_frame(a, h)
+                }
                 _ => Task::none(),
             }
         }
@@ -1641,6 +1670,12 @@ fn main() -> iced::Result {
     }
     let _ = prp::input::HOLD_MS;
     let ally = game_mode();
+    // Frames are shown the moment they're drawn, not held for the screen's next refresh in a queue (iced's own
+    // setting; on Wayland the desktop still shows whole frames, so nothing tears). An ICED_PRESENT_MODE already set
+    // wins.
+    if std::env::var_os("ICED_PRESENT_MODE").is_none() {
+        std::env::set_var("ICED_PRESENT_MODE", "no_vsync");
+    }
     let mut w = app::window("hearth-pc-remote-play", (1600.0, 900.0), (1100.0, 680.0));
     if ally {
         w.fullscreen = true;

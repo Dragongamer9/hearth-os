@@ -21,6 +21,12 @@ name = "hearth-stream-host"
 path = "src/host/main.rs"
 required-features = ["host"]
 
+# CI's latency benchmark (hearth-stream.yml e2e): a player that times every stage of every frame against the real host.
+[[bin]]
+name = "hearth-stream-bench"
+path = "src/bench/main.rs"
+required-features = ["host"]
+
 [features]
 default = []
 host = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:wayland-client", "dep:wayland-protocols-wlr", "dep:libc"]

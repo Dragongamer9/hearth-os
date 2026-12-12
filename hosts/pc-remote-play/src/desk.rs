@@ -449,9 +449,10 @@ fn connecting(a: &App) -> E<'_, Msg> {
 }
 
 fn stream_view(a: &App) -> E<'_, Msg> {
-    let pic: E<'_, Msg> = match a.frame.as_ref().or(a.still.as_ref()) {
-        Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
-        None => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
+    let pic: E<'_, Msg> = match (&a.video, a.frame.as_ref().or(a.still.as_ref())) {
+        (Some(v), _) => crate::video::widget(v.clone()),
+        (None, Some(h)) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
+        (None, None) => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
     };
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
     let mut layers: Vec<E<'_, Msg>> = vec![over_picture(picture, a.mouse_on)];
@@ -468,7 +469,9 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let pcg = c.map(|c| format!("{} · {}", c.pc, c.game)).unwrap_or_default();
         let place = if s.lan { "At home".to_string() } else { format!("Away from home · {}", s.path().to_lowercase()) };
         let sep = || container(Space::new()).width(Length::Fixed(1.0)).height(Length::Fixed(30.0)).style(bx(LINE, 0.0, None));
-        let ms = container(one(t7(format!("{} ms", s.rtt_ms.unwrap_or(0)), 13.5, OK))).padding(pad(3.0, 8.0, 3.0, 8.0)).style(bx(Color { a: 0.18, ..OK }, 6.0, None));
+        // The chip: the latency end to end when it's measured (Hearth Stream), else the round trip.
+        let chip = match s.lat.total() { Some(t) => format!("{} ms", prp::stream::ms_words(t)), None => format!("{} ms", s.rtt_ms.unwrap_or(0)) };
+        let ms = container(one(t7(chip, 13.5, OK))).padding(pad(3.0, 8.0, 3.0, 8.0)).style(bx(Color { a: 0.18, ..OK }, 6.0, None));
         let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother")), ("Low signal".into(), a.prefs.quality == "low", Msg::Quality("low"))], 14.0, 5.0, 11.0, false);
         let flat = |g: G, l: &str, on: bool, m: Msg| -> E<'_, Msg> { click(container(row![glyph(g, if on { TX } else { SOFT }, 18.0), one(t(l.to_string(), 15.0, if on { TX } else { SOFT }))].spacing(8.0).align_y(iced::Center)).padding(pad(9.0, 12.0, 9.0, 12.0)).style(bx(if on { CARD2 } else { Color::TRANSPARENT }, 8.0, None)), Some(m)) };
         let stats_btn = column![
@@ -508,6 +511,8 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let fps_now = s.fps.max(1);
         let st = column![
             sec("Stats", 0.0),
+            line("Latency", match s.lat.total() { Some(t) => format!("{} ms end to end", prp::stream::ms_words(t)), None => "Measuring…".to_string() }),
+            one(t(s.lat.stages().unwrap_or_else(|| "Each stage shows once it's measured".to_string()), 13.0, MUT)),
             line("Round trip", format!("{} ms", s.rtt_ms.unwrap_or(0))),
             line("Picture", format!("{} × {} · {} fps", s.w, s.h, s.fps)),
             line("Bitrate", format!("{} of {} Mbps", s.kbps / 1000, total)),
@@ -593,16 +598,22 @@ fn settings(a: &App) -> E<'_, Msg> {
     if open("codec") {
         left = left.push(dd_list(a, "codec", &CODECS, &p.codec));
     }
+    // Lowest latency (matching Moonlight), with the latency the last stream really measured.
+    let measured = match prp::stream::last_latency() {
+        Some(t) => format!("Last stream: {} ms from the PC's screen to yours", prp::stream::ms_words(t)),
+        None => "Play something and its latency shows here (and in Stats while it plays)".to_string(),
+    };
+    left = left.push(set_row(a, 5, G::Bolt, "Lowest latency (match Moonlight)", &format!("At most 1080p, this screen's frame rate, Moonlight's bitrate. {measured}"), tog(p.low_latency, "lowLatency")));
     let left = left.push(column![
         sec("Away from home", 14.0),
-        set_row(a, 5, G::Building, "Lower it by itself away from home", "1080p 60 up to 30 Mbps; at home it goes back up", tog(p.away_lower, "awayLower")),
-        set_row(a, 6, G::Phone, "Ask first on a phone's hotspot", "An hour can use about 10 GB", tog(p.hotspot_ask, "hotspotAsk")),
+        set_row(a, 6, G::Building, "Lower it by itself away from home", "1080p 60 up to 30 Mbps; at home it goes back up", tog(p.away_lower, "awayLower")),
+        set_row(a, 7, G::Phone, "Ask first on a phone's hotspot", "An hour can use about 10 GB", tog(p.hotspot_ask, "hotspotAsk")),
     ].spacing(8.0));
     let mut right = column![
         sec("Controls and sound", 0.0),
-        set_row(a, 7, G::Pad, "Controller", "Sent as an Xbox controller; rumble and motion both ways", tog(p.controller, "controller")),
-        set_row(a, 8, G::Mouse, "Mouse for the desktop", "The pointer moves as on the PC (off for games)", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")),
-        set_row(a, 9, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 180.0, false, Msg::Dd(Some("sound")))),
+        set_row(a, 8, G::Pad, "Controller", "Sent as an Xbox controller; rumble and motion both ways", tog(p.controller, "controller")),
+        set_row(a, 9, G::Mouse, "Mouse for the desktop", "The pointer moves as on the PC (off for games)", segm(&[("auto", "Auto"), ("desktop", "Desktop"), ("games", "Games")], &p.mouse, "mouse")),
+        set_row(a, 10, G::Speaker, "Sound", "Stereo here; surround on a surround setup", dd(sound_l, 180.0, false, Msg::Dd(Some("sound")))),
     ]
     .spacing(8.0)
     .width(Length::Fill);
@@ -610,10 +621,10 @@ fn settings(a: &App) -> E<'_, Msg> {
         right = right.push(dd_list(a, "sound", &SOUNDS, &p.sound));
     }
     let right = right.push(column![
-        set_row(a, 10, G::Mic, "Send my microphone", "For voice chat in games on the PC", tog(p.mic, "mic")),
+        set_row(a, 11, G::Mic, "Send my microphone", "For voice chat in games on the PC", tog(p.mic, "mic")),
         sec("This PC", 14.0),
-        set_row(a, 11, G::Remote, "Let my devices play on this PC", &format!("Sunshine, only for your own devices · {}", if !tp.known { "checking" } else if tp.on { "on" } else { "off" }), toggle(tp.on, 1.0, false, Some(Msg::ThisPcSet("on", !tp.on)))),
-        set_row(a, 12, G::Moon, "Turn its screen off while I play", "So nobody at home sees your game", toggle(tp.screen_off, 1.0, false, Some(Msg::ThisPcSet("screenOff", !tp.screen_off)))),
+        set_row(a, 12, G::Remote, "Let my devices play on this PC", &format!("Sunshine, only for your own devices · {}", if !tp.known { "checking" } else if tp.on { "on" } else { "off" }), toggle(tp.on, 1.0, false, Some(Msg::ThisPcSet("on", !tp.on)))),
+        set_row(a, 13, G::Moon, "Turn its screen off while I play", "So nobody at home sees your game", toggle(tp.screen_off, 1.0, false, Some(Msg::ThisPcSet("screenOff", !tp.screen_off)))),
         gap(1.0, 6.0),
         t("Saved as you change them. Hearth never changes these by itself.", 14.5, MUT),
     ].spacing(8.0));

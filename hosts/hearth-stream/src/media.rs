@@ -21,6 +21,20 @@ pub const HEADER: usize = 26;
 /// The most bytes of a frame in one datagram (with the header it fits Hearth Link's datagrams and the Hearth network's
 /// 1100-byte MTU's worst case through the relay; Hearth Link cuts bigger ones itself).
 pub const SHARD: usize = 1024;
+/// The biggest datagram Hearth Stream sends (header and one shard).
+pub const MAX_DATAGRAM: usize = HEADER + SHARD;
+/// What Hearth Link adds to each datagram it carries (which port, a number, part and parts: moonlight.rs `frag`).
+pub const LINK_PART_HEADER: usize = 4;
+/// QUIC's own bytes around a datagram at most (short header with an 8-byte connection id, a 4-byte packet number,
+/// the 16-byte AEAD tag, and the DATAGRAM frame's type and length).
+pub const QUIC_OVERHEAD: usize = 1 + 8 + 4 + 16 + 1 + 2;
+/// The smallest packet every QUIC path carries (Hearth Link's iroh starts there): a picture datagram must fit one, so
+/// none is ever split in two (a split one is lost when either half is) or broken into IP fragments.
+pub const QUIC_MIN_PACKET: usize = 1200;
+/// IPv6's and UDP's headers (the bigger of IPv4's and IPv6's).
+pub const IP_UDP: usize = 40 + 8;
+/// The Hearth network's device (hearth0) carries packets of at most this many bytes (hearth-link net.rs MTU).
+pub const HEARTH_NET_MTU: usize = 1100;
 /// The most data shards in one block (Reed-Solomon over GF(2^8) allows 255 shards in all).
 pub const MAX_K: usize = 200;
 
@@ -375,6 +389,19 @@ mod tests {
         let d = packetize(&bytes(2500), KIND_VIDEO, FLAG_KEY, 0x0102_0304, 0x0102_0304_0506_0708, 20);
         assert_eq!(d.len(), 4);
         assert_eq!(&d[3][..HEADER], &[b'H', b'S', 1, 1, 1, 2, 3, 4, 0, 1, 3, 3, 1, 0, 0, 0, 0x09, 0xC4, 1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn every_datagram_fits_one_packet_on_every_path() {
+        // The biggest datagram of a big keyframe, with parity: never over MAX_DATAGRAM.
+        let biggest = packetize(&bytes(600_000), KIND_VIDEO, FLAG_KEY, 1, 0, 20).iter().map(Vec::len).max().unwrap();
+        assert_eq!(biggest, MAX_DATAGRAM);
+        // Inside Hearth Link's QUIC datagrams: one QUIC packet, on the smallest path QUIC allows.
+        assert!(MAX_DATAGRAM + LINK_PART_HEADER + QUIC_OVERHEAD <= QUIC_MIN_PACKET, "{} bytes", MAX_DATAGRAM + LINK_PART_HEADER + QUIC_OVERHEAD);
+        // Straight over the Hearth network (hearth0, MTU 1100): no IP fragments, even over IPv6.
+        assert!(MAX_DATAGRAM + IP_UDP <= HEARTH_NET_MTU, "{} bytes", MAX_DATAGRAM + IP_UDP);
+        // Sound is one small datagram.
+        assert!(packetize(&bytes(400), KIND_AUDIO, 0, 1, 0, 0).iter().all(|d| d.len() <= MAX_DATAGRAM));
     }
 
     #[test]

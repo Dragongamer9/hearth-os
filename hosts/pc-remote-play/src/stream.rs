@@ -55,6 +55,86 @@ pub struct Stats {
     pub relay: bool,
     /// The PC said the connection is poor.
     pub poor: bool,
+    /// How long a frame takes from the PC's screen to this one, stage by stage (Hearth Stream).
+    pub lat: Lat,
+}
+
+/// Latency, stage by stage: each one's average over the last second in milliseconds (None: not known, as with
+/// Moonlight's core or a PC whose Hearth Stream is older than Dec 12, 2026).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Lat {
+    /// On the PC: reading its screen, encoding, cutting up and sending.
+    pub capture: Option<f32>,
+    pub encode: Option<f32>,
+    pub send: Option<f32>,
+    /// From the PC to here (Hearth Link's connection), until the frame's last datagram arrived.
+    pub network: Option<f32>,
+    /// Here: decoding (and scaling), then until it was drawn.
+    pub decode: Option<f32>,
+    pub show: Option<f32>,
+}
+
+/// A time in milliseconds as words: one decimal under 10 ms.
+pub fn ms_words(v: f32) -> String {
+    if v < 9.95 { format!("{v:.1}") } else { format!("{v:.0}") }
+}
+
+impl Lat {
+    /// End to end: every stage known added up (None until the network and decoding are both known).
+    pub fn total(&self) -> Option<f32> {
+        if self.network.is_none() || self.decode.is_none() {
+            return None;
+        }
+        Some([self.capture, self.encode, self.send, self.network, self.decode, self.show].iter().flatten().sum())
+    }
+    /// The PC's part, the network's and this device's, in words ("PC 6.1 · network 3.0 · here 4.2 ms").
+    pub fn parts(&self) -> Option<String> {
+        let pc: Option<f32> = if self.capture.is_some() || self.encode.is_some() { Some([self.capture, self.encode, self.send].iter().flatten().sum()) } else { None };
+        let here: Option<f32> = self.decode.map(|d| d + self.show.unwrap_or(0.0));
+        let mut out = Vec::new();
+        if let Some(v) = pc { out.push(format!("PC {}", ms_words(v))); }
+        if let Some(v) = self.network { out.push(format!("network {}", ms_words(v))); }
+        if let Some(v) = here { out.push(format!("here {}", ms_words(v))); }
+        if out.is_empty() { None } else { Some(format!("{} ms", out.join(" · "))) }
+    }
+    /// Every stage in words, for Stats ("capture 2.1 · encode 3.0 · send 0.2 · network 3.0 · decode 1.9 · show 2.3 ms").
+    pub fn stages(&self) -> Option<String> {
+        let all = [("capture", self.capture), ("encode", self.encode), ("send", self.send), ("network", self.network), ("decode", self.decode), ("show", self.show)];
+        let v: Vec<String> = all.iter().filter_map(|(k, v)| v.map(|v| format!("{k} {}", ms_words(v)))).collect();
+        if v.is_empty() { None } else { Some(format!("{} ms", v.join(" · "))) }
+    }
+}
+
+/// The latency of the last stream that measured it (Settings shows it beside Lowest latency): this run only, never
+/// saved, so it's always one this device really measured.
+static LAST_LATENCY: Mutex<Option<f32>> = Mutex::new(None);
+
+pub fn last_latency() -> Option<f32> {
+    *LAST_LATENCY.lock().unwrap()
+}
+
+pub fn note_latency(l: &Lat) {
+    if let Some(t) = l.total() {
+        *LAST_LATENCY.lock().unwrap() = Some(t);
+    }
+}
+
+/// Showing: from a frame being handed to the window to it being drawn (the window says when it drew one).
+static SHOW_SUM: AtomicU64 = AtomicU64::new(0);
+static SHOW_N: AtomicU32 = AtomicU32::new(0);
+
+pub fn shown(made: std::time::Instant) {
+    let us = made.elapsed().as_micros() as u64;
+    if us < 2_000_000 {
+        SHOW_SUM.fetch_add(us, Ordering::Relaxed);
+        SHOW_N.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// The average time to show a frame since the last call (milliseconds), then starts again.
+pub fn take_shown() -> Option<f32> {
+    let (s, n) = (SHOW_SUM.swap(0, Ordering::Relaxed), SHOW_N.swap(0, Ordering::Relaxed));
+    (n > 0).then(|| s as f32 / n as f32 / 1000.0)
 }
 
 impl Stats {
@@ -92,6 +172,8 @@ pub struct Frame {
     pub w: u32,
     pub h: u32,
     pub rgba: Vec<u8>,
+    /// When it was handed over (Stats › Latency's "show").
+    pub made: std::time::Instant,
 }
 
 /// What Play asks for.
@@ -297,7 +379,8 @@ fn stand_in(ask: Ask, tx: Tx, ctl: Arc<Control>) {
         let w = &ask.want;
         tx.send(Event::Step(Step::Picture { w: w.width, h: w.height, fps: w.fps, codec: "AV1" }));
         tx.send(Event::Started);
-        tx.send(Event::Stats(Stats { rtt_ms: Some(if ask.lan { 3 } else { 18 }), w: w.width, h: w.height, fps: w.fps, kbps: w.kbps.min(42_000), dropped: 0, gpu: true, codec: "AV1", lan: ask.lan, relay: false, poor: false }));
+        tx.send(Event::Stats(Stats { rtt_ms: Some(if ask.lan { 3 } else { 18 }), w: w.width, h: w.height, fps: w.fps, kbps: w.kbps.min(42_000), dropped: 0, gpu: true, codec: "AV1", lan: ask.lan, relay: false, poor: false,
+            lat: Lat { capture: Some(1.8), encode: Some(2.4), send: Some(0.2), network: Some(if ask.lan { 1.6 } else { 9.0 }), decode: Some(1.9), show: Some(2.1) } }));
         let still = crate::fixture()
             .and_then(|f| f.parent().map(|d| d.join("stream-frame.jpg")))
             .and_then(|p| image::open(p).ok())
@@ -313,7 +396,7 @@ fn stand_in(ask: Ask, tx: Tx, ctl: Arc<Control>) {
                         px[i..i + 3].copy_from_slice(&[shade, shade, shade]);
                     }
                 }
-                put_frame(Frame { w: ask.out.0, h: ask.out.1, rgba: px }, &tx);
+                put_frame(Frame { w: ask.out.0, h: ask.out.1, rgba: px, made: std::time::Instant::now() }, &tx);
                 STAND_IN_FRAMES.fetch_add(1, Ordering::Relaxed);
                 n += 1;
             }
@@ -664,6 +747,7 @@ mod real {
                 lan: ask.lan,
                 relay: r.relay,
                 poor: POOR.load(Ordering::Relaxed),
+                lat: Lat { show: take_shown(), ..Lat::default() },
             }));
             last_d = d;
             last_b = b;
@@ -759,7 +843,7 @@ mod real {
                                         tx.send(Event::Step(pic.clone()));
                                         tx.send(Event::Started);
                                     }
-                                    put_frame(Frame { w: w as u32, h: h as u32, rgba: map[..n].to_vec() }, &tx);
+                                    put_frame(Frame { w: w as u32, h: h as u32, rgba: map[..n].to_vec(), made: std::time::Instant::now() }, &tx);
                                 }
                             }
                         }
@@ -889,5 +973,32 @@ mod tests {
         assert_eq!((s.size(), s.path(), s.bars()), ("1440p".to_string(), "Direct", 4));
         let p = Stats { rtt_ms: Some(140), lan: true, ..Stats::default() };
         assert_eq!((p.path(), p.bars()), ("Home network", 1));
+    }
+
+    #[test]
+    fn latency_in_words() {
+        let l = Lat { capture: Some(2.0), encode: Some(3.0), send: Some(0.2), network: Some(4.0), decode: Some(1.8), show: Some(12.0) };
+        assert!((l.total().unwrap() - 23.0).abs() < 0.01, "{:?}", l.total());
+        assert_eq!(l.parts().as_deref(), Some("PC 5.2 · network 4.0 · here 14 ms"));
+        assert_eq!(l.stages().as_deref(), Some("capture 2.0 · encode 3.0 · send 0.2 · network 4.0 · decode 1.8 · show 12 ms"));
+        // Moonlight's core (or an older PC): only what this device measured, and no end-to-end number made up.
+        let m = Lat { show: Some(3.0), ..Lat::default() };
+        assert_eq!(m.total(), None);
+        assert_eq!(m.stages().as_deref(), Some("show 3.0 ms"));
+        assert_eq!(Lat::default().parts(), None);
+        note_latency(&m);
+        assert_eq!(last_latency(), None, "nothing measured end to end: nothing shown");
+        note_latency(&l);
+        assert!((last_latency().unwrap() - 23.0).abs() < 0.01);
+        assert_eq!(ms_words(9.96), "10");
+    }
+
+    #[test]
+    fn showing_is_timed_from_handing_over_to_drawn() {
+        let _ = take_shown();
+        assert_eq!(take_shown(), None);
+        shown(std::time::Instant::now() - std::time::Duration::from_millis(8));
+        let v = take_shown().unwrap();
+        assert!((7.9..30.0).contains(&v), "{v}");
     }
 }

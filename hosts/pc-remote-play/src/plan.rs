@@ -44,8 +44,17 @@ pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want 
         if h > 1080 { w = w * 1080 / h; h = 1080; }
         fps = fps.min(60);
     }
+    // Lowest latency (matching Moonlight; Low signal comes first): Moonlight's own stream for the lowest delay. At
+    // most 1080p (each frame encodes, travels and decodes in less time), the frame rate this screen shows (a frame
+    // every 8 ms at 120 Hz instead of 16), and Moonlight's bitrate for it (1080p 60: 20 Mbps).
+    let fast = p.low_latency && !low;
+    if fast && h > 1080 {
+        w = w * 1080 / h;
+        h = 1080;
+    }
     let base = (w as u64 * h as u64 * fps as u64 / 10_000) as u32; // kbps: 1080p60 ≈ 12 Mbps, 4K60 ≈ 50, 4K120 ≈ 100
     let mut kbps = match p.quality.as_str() {
+        _ if fast => (w as u64 * h as u64 * fps as u64 / 6_200) as u32,
         "sharper" => base * 2,
         "smoother" => base / 2,
         "low" => 1_000,
@@ -58,6 +67,8 @@ pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want 
         "av1" => vec!["av1"],
         "hevc" => vec!["hevc"],
         "h264" => vec!["h264"],
+        // Lowest latency: HEVC or H.264, the formats every graphics card encodes and decodes fastest.
+        _ if fast => vec!["hevc", "h264"],
         _ => vec!["av1", "hevc", "h264"],
     };
     let channels = match p.sound.as_str() { "stereo" => 2, "surround" => 6, _ => 2 };
@@ -95,6 +106,21 @@ mod tests {
         assert_eq!((s.width, s.height, s.codecs.clone()), (3840, 2160, vec!["hevc"]));
         assert!(s.kbps < want(&Prefs { quality: "sharper".into(), ..p2.clone() }, (1920, 1080, 60), false, false).kbps);
         assert_eq!(size_words(3840, 2160), "4K");
+    }
+
+    #[test]
+    fn lowest_latency_asks_for_what_moonlight_does() {
+        let p = Prefs { low_latency: true, ..Prefs::default() };
+        let w = want(&p, (2560, 1440, 144), false, false);
+        assert_eq!((w.width, w.height, w.fps), (1920, 1080, 144), "at most 1080p, at this screen's rate");
+        assert_eq!(w.codecs, vec!["hevc", "h264"]);
+        let m = want(&Prefs { fps: 60, ..p.clone() }, (1920, 1080, 60), false, false);
+        assert!((19_000..=21_000).contains(&m.kbps), "1080p 60 at about 20 Mbps, Moonlight's: {}", m.kbps);
+        // A chosen format and Low signal still win.
+        assert_eq!(want(&Prefs { codec: "h264".into(), ..p.clone() }, (1920, 1080, 60), false, false).codecs, vec!["h264"]);
+        assert_eq!(want(&Prefs { quality: "low".into(), ..p.clone() }, (2560, 1440, 144), true, false).kbps, 1_000);
+        // Off (the default), nothing changes.
+        assert_eq!(want(&Prefs::default(), (2560, 1440, 144), false, false).height, 1440);
     }
 
     #[test]

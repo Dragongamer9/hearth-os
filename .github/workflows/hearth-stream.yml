@@ -3,7 +3,9 @@
 #   build   the protocol's tests, then the host (hearth-stream-host) with its own tests
 #   e2e     the real host on a headless desktop (sway) with GStreamer's CPU encoder, and a stand-in player: hello,
 #           Ready, pictures for 8 seconds, a key, a controller button, a keyframe asked for, Bye; the pictures it got are
-#           decoded by GStreamer afterwards (they must be a real, playable stream)
+#           decoded by GStreamer afterwards (they must be a real, playable stream). Then the latency benchmark
+#           (hearth-stream-bench.sh): every stage of every frame timed, the settings from before against now, before
+#           and after numbers as annotations
 # Its Store releases go through quick-update.yml (hearth-stream-host), only on the owner's word.
 name: Hearth Stream
 
@@ -68,7 +70,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hearth-stream-host
-          path: hosts/hearth-stream/target/release/hearth-stream-host
+          path: |
+            hosts/hearth-stream/target/release/hearth-stream-host
+            hosts/hearth-stream/target/release/hearth-stream-bench
           retention-days: 7
 
   e2e:
@@ -93,3 +97,7 @@ jobs:
           path: bin
       - name: The host, end to end
         run: bash .github/scripts/hearth-stream-e2e.sh
+      - name: Latency, every stage of every frame (before and now)
+        if: always()
+        timeout-minutes: 6
+        run: bash .github/scripts/hearth-stream-bench.sh

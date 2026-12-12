@@ -41,7 +41,18 @@ pub enum Msg {
     Bitrate { kbps: u32 },
     /// Either way: a round trip (milliseconds, the sender's clock, echoed back unchanged).
     Ping { ms: u64 },
-    Pong { ms: u64 },
+    /// The answer: `ms` echoed back, and (a host from Dec 12, 2026 on) `us`, the host's own clock when it answered
+    /// (microseconds since 1970), so the player can line up the two clocks and time each frame from the PC's screen.
+    Pong {
+        ms: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        us: Option<u64>,
+    },
+    /// Host → player, once a second: how long the PC's part of each frame took, on average over the last second
+    /// (microseconds): reading the screen, encoding it, and cutting it into datagrams and sending them. The player
+    /// shows it with its own part (the network, decoding, showing) as Latency in Stats.
+    #[serde(rename_all = "camelCase")]
+    Timing { capture_us: u32, encode_us: u32, send_us: u32, frames: u32 },
     /// Player → host: the keyboard (Linux key codes, keys.rs).
     Key { code: u16, down: bool },
     /// Player → host: the mouse moved by this much.
@@ -108,6 +119,9 @@ mod tests {
             Msg::Keyframe,
             Msg::Pad { buttons: 0x1000, lt: 0, rt: 255, lx: -32768, ly: 32767, rx: 0, ry: 0 },
             Msg::Text { s: "héllo".into() },
+            Msg::Pong { ms: 5, us: Some(1_765_000_000_000_000) },
+            Msg::Pong { ms: 6, us: None },
+            Msg::Timing { capture_us: 2100, encode_us: 3300, send_us: 150, frames: 60 },
             Msg::Bye,
         ];
         let mut buf = Vec::new();
@@ -130,6 +144,17 @@ mod tests {
         let mut r = std::io::Cursor::new(buf);
         assert_eq!(read_msg(&mut r).unwrap(), None);
         assert_eq!(read_msg(&mut r).unwrap(), Some(Msg::Keyframe));
+    }
+
+    #[test]
+    fn an_older_hosts_pong_still_reads_and_timing_is_skippable() {
+        // A host from before Dec 12, 2026 answers {"t":"pong","ms":5}: no clock of its own, never an error.
+        assert_eq!(serde_json::from_str::<Msg>(r#"{"t":"pong","ms":5}"#).unwrap(), Msg::Pong { ms: 5, us: None });
+        // An older player (or Hearth TV's) skips Timing like any message it doesn't know.
+        let mut buf = Vec::new();
+        write_msg(&mut buf, &Msg::Timing { capture_us: 1, encode_us: 2, send_us: 3, frames: 4 }).unwrap();
+        let text = String::from_utf8_lossy(&buf[4..]).to_string();
+        assert!(text.contains("\"captureUs\":1") && text.contains("\"t\":\"timing\""), "{text}");
     }
 
     #[test]
