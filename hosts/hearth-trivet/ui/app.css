@@ -129,3 +129,6 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .rcomp .row .btn.sm { padding: 0 9px; }
 html.hand .preview .cipic { max-width: 62%; }
 .preview .note2 { min-width: 160px; }
+/* side by side: a little less room between the header's parts, so the status keeps its words */
+.row3 .shdr { gap: 7px; padding-right: 4px; }
+.row3 .shdr .ibtn { padding: 0 5px; min-width: 26px; }

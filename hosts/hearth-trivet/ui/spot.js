@@ -87,10 +87,19 @@
       const tw = tag.offsetWidth || 160, th = 22;
       let x, y;
       if (m.kind === 'user') {
-        // beside the bubble, at its foot, as the mockups show it; above its right end when there's no room beside it
-        x = r.left - tw - 10;
-        y = r.bottom - th;
-        if (x < c.left + 4) { x = r.right - tw; y = Math.max(c.top + 2, r.top - th - 4); }
+        // beside the bubble, at its foot, as the mockups show it (in fewer words when that's what fits there); else
+        // above its right end, else just under it
+        let w = tw;
+        if (r.left - w - 10 < c.left + 4) {
+          tag.lastChild.textContent = m.text.replace('Typed by Trivet · ', 'Trivet · ');
+          w = tag.offsetWidth || 110;
+        }
+        if (r.left - w - 10 >= c.left + 4) { x = r.left - w - 10; y = r.bottom - th; }
+        else {
+          tag.lastChild.textContent = m.text;
+          x = r.right - tw;
+          y = r.top - th - 4 >= c.top + 2 ? r.top - th - 4 : r.bottom + 4;
+        }
       } else {
         const top = Math.max(r.top, c.top), bot = Math.min(r.bottom, c.bottom);
         if (m.line && bot - top > 8) {

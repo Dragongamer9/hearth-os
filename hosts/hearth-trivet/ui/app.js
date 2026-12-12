@@ -60,7 +60,14 @@ const MARKC = { claude: 'claude', chatgpt: 'gpt', grok: 'grok' };
 const markOf = (id, sz) => `<span class="mark ${MARKC[id] || ''}"${sz ? ` style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .6)}px"` : ''}>${{ claude: '✳', chatgpt: '◎', grok: '⁄' }[id] || '·'}</span>`;
 const youMark = () => `<span class="you">${esc((S && S.owner || 'Y')[0].toUpperCase())}</span>`;
 const sw = (on, act, extra = '') => `<button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-act="${act}" ${extra}></button>`;
-const HAND = () => !!(S && S.gameMode) || innerWidth <= 1366 && innerHeight <= 820;
+const HAND = () => !!(S && S.gameMode);
+// how wide a spot is (logical px): narrow ones drop the site and the part, tiny ones say their status in a word
+function spotWidth() {
+  if (!S) return 1000;
+  const side = S.settings.layout !== 'stacked';
+  const rest = innerWidth - (V.team ? 480 : S.setup ? 410 : 0) - 24;
+  return side && !S.expanded ? (rest - 20) / 3 : rest;
+}
 const SHORT = () => innerHeight <= 820;
 const spotsList = () => (S ? S.spots : []);
 const spot = (id) => spotsList().find((x) => x.id === id);
@@ -85,10 +92,12 @@ function signedPill(sp) {
 }
 function shdr(sp, side) {
   const hand = HAND();
-  const role = hand || S.setup ? '' : `<span class="pill role">${esc(side ? sp.roleShort : sp.role)}</span>`;
-  const status = hand ? sp.short : sp.status;
+  const w = spotWidth();
+  const narrow = hand || w < 560, tiny = hand || w < 440;
+  const role = narrow || S.setup ? '' : `<span class="pill role">${esc(side ? sp.roleShort : sp.role)}</span>`;
+  const status = tiny ? sp.short : sp.status;
   const exp = S.expanded === sp.id;
-  return `<div class="shdr">${markOf(sp.id)}<span class="who">${esc(sp.name)}</span>${hand ? '' : `<span class="site">${esc(sp.host)}</span>`}${signedPill(sp)}${role}
+  return `<div class="shdr">${markOf(sp.id)}<span class="who">${esc(sp.name)}</span>${narrow ? '' : `<span class="site">${esc(sp.host)}</span>`}${signedPill(sp)}${role}
     <span class="sp"></span><span class="light"><span class="dot ${sp.light}"></span><span>${esc(status)}</span></span>
     <button class="ibtn" data-act="spot" data-op="reload" data-id="${sp.id}" title="Reload ${esc(sp.name)}'s page">${I.reload}</button>
     <button class="ibtn" data-act="spot" data-op="expand" data-id="${sp.id}" title="${exp ? 'Back to all three' : 'Give it the whole space'}">${exp ? I.shrink : I.expand}<span class="lb">${exp ? 'All three' : 'Expand'}</span></button>
