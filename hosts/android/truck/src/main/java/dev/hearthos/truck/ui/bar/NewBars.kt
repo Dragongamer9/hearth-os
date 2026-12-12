@@ -203,12 +203,12 @@ fun KeysBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
     Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color(0xFF2A2C30), Color(0xFF141517))))) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF45484E)))
         HardKey(20, 20, 140, ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, hold = ctl.stock, onClick = ctl.home)
-        HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, ctl.back)
-        HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, ctl.recents)
+        HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, onClick = ctl.back)
+        HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, onClick = ctl.recents)
         // Stock stereo right before Maps (the owner, Dec 12)
-        HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, ctl.stock)
-        HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, ctl.maps)
-        HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, ctl.music)
+        HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, onClick = ctl.stock)
+        HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, onClick = ctl.maps)
+        HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, onClick = ctl.music)
         WideKey(20, 132, 250, ctl.driver, null, "Driver", { ctl.press(ClimateKey.DriverDown) }, { ctl.press(ClimateKey.DriverUp) }) { ask("climate") }
         WideKey(280, 132, 180, ctl.fan, "fan", "Fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) }) { ask("climate") }
         HardKey(740, 132, 86, false, ctl.airMode?.icon ?: "facefeet", "Mode", "Where the air goes, next one round", ask) { ctl.nextAir() }
@@ -414,9 +414,9 @@ fun DockBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                     )
                     if (open) Box(Modifier.align(Alignment.BottomCenter).offset(y = 11.dp).size(8.dp).clip(CircleShape).background(fg))
                 }
-            plain("back", "back", "Back", ctl.back)
+            plain("back", "back", "Back", click = ctl.back)
             plain("home", "home", "Home", ctl.stock, ctl.home)
-            plain("apps", "recents", "Open apps", ctl.recents)
+            plain("apps", "recents", "Open apps", click = ctl.recents)
             Box(Modifier.size(2.dp, 70.dp).background(fg.copy(alpha = 0.2f)))
             // Stock stereo right before Maps (the owner, Dec 12)
             tile("stock", "Stock stereo", listOf(Color(0xFF8E8E93), Color(0xFF3A3A3C)), tasks?.any { t -> FACTORY_SCREEN.any { it.substringBefore("/") == t.pkg } } == true, ctl.stock) { Icon("radio", Color.White, 54.dp, 2f) }
@@ -465,9 +465,9 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 Box(Modifier.size(74.dp, 96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.22f) else Color.Transparent).combinedClickable(onLongClick = long, onClick = click), contentAlignment = Alignment.Center) {
                     Icon(icon, if (on) l.accent else fg, 40.dp)
                 }
-            gb("back", false, ctl.back)
+            gb("back", false, click = ctl.back)
             gb("home", ctl.here == "home", ctl.stock, ctl.home)
-            gb("recents", ctl.here == "apps", ctl.recents)
+            gb("recents", ctl.here == "apps", click = ctl.recents)
             // what's playing, in the bar
             Row(
                 Modifier.width(270.dp).height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (panel == "player") Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
@@ -484,8 +484,8 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 }
             }
             // Stock stereo right before Maps (the owner, Dec 12)
-            gb("radio", false, ctl.stock)
-            gb("map", false, ctl.maps)
+            gb("radio", false, click = ctl.stock)
+            gb("map", false, click = ctl.maps)
             val on = ctl.here == "climate"
             Row(
                 Modifier.height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)).clickable(onClick = ctl.openClimate).padding(horizontal = 16.dp),
@@ -543,13 +543,13 @@ fun HvacBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                         Icon(icon, if (on) l.accent else dim, 38.dp); Spacer(Modifier.height(4.dp)); Text(label, color = if (on) l.accent else dim, fontSize = 15.sp)
                     }
                 hn("home", "Home", ctl.here == "home", ctl.stock, ctl.home)
-                hn("back", "Back", false, ctl.back)
-                hn("recents", "Apps", ctl.here == "apps", ctl.recents)
+                hn("back", "Back", false, click = ctl.back)
+                hn("recents", "Apps", ctl.here == "apps", click = ctl.recents)
                 Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 56.dp).background(line))
                 // Stock stereo right before Maps (the owner, Dec 12)
-                hn("radio", "Stock", false, ctl.stock)
-                hn("map", "Maps", false, ctl.maps)
-                hn("music", "Music", false, ctl.music)
+                hn("radio", "Stock", false, click = ctl.stock)
+                hn("map", "Maps", false, click = ctl.maps)
+                hn("music", "Music", false, click = ctl.music)
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.clickable { ask("date") }, horizontalAlignment = Alignment.End) {
                     Text(clock(t), color = tx, fontSize = 38.sp, fontWeight = FontWeight.Bold)
