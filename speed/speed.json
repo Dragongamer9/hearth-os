@@ -1,0 +1,126 @@
+{
+ "idle": {
+  "quickshell shell": {
+   "cpu": 2.43,
+   "mb": 439.1,
+   "n": 9
+  },
+  "labwc": {
+   "cpu": 0.8,
+   "mb": 113.3,
+   "n": 1
+  },
+  "hearth-notifyd": {
+   "cpu": 0.2,
+   "mb": 35.1,
+   "n": 1
+  },
+  "python3": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 178
+  },
+  "hearth-buttons": {
+   "cpu": 0.0,
+   "mb": 23.3,
+   "n": 1
+  },
+  "nimbus": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-disks": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-text": {
+   "cpu": 0.0,
+   "mb": 0.0,
+   "n": 1
+  },
+  "hearth-portal": {
+   "cpu": 0.0,
+   "mb": 77.0,
+   "n": 2
+  },
+  "perf-measure.py": {
+   "cpu": 0.0,
+   "mb": 17.1,
+   "n": 1
+  }
+ },
+ "Settings (cold)": {
+  "first": 0.22,
+  "ready": null,
+  "mbBefore": 439.1,
+  "mbAfter": 451.5
+ },
+ "Settings \u203a Display (cold)": {
+  "first": 0.12,
+  "ready": null,
+  "mbBefore": 444.3,
+  "mbAfter": 456.0
+ },
+ "Hearth Files (cold)": {
+  "first": 0.23,
+  "ready": null,
+  "mbBefore": 449.1,
+  "mbAfter": 444.5
+ },
+ "Task Manager (cold)": {
+  "first": 0.11,
+  "ready": null,
+  "mbBefore": 444.5,
+  "mbAfter": 470.2
+ },
+ "App menu (cold)": {
+  "first": 0.13,
+  "ready": null,
+  "mbBefore": 463.7,
+  "mbAfter": 477.5
+ },
+ "Quick Access (cold)": {
+  "first": 0.09,
+  "ready": null,
+  "mbBefore": 477.5,
+  "mbAfter": 432.7
+ },
+ "Settings (warm)": {
+  "first": 0.21,
+  "ready": null,
+  "mbBefore": 452.3,
+  "mbAfter": 454.8
+ },
+ "Settings \u203a Display (warm)": {
+  "first": 0.42,
+  "ready": null,
+  "mbBefore": 446.9,
+  "mbAfter": 457.2
+ },
+ "Hearth Files (warm)": {
+  "first": 0.26,
+  "ready": null,
+  "mbBefore": 450.3,
+  "mbAfter": 445.3
+ },
+ "Task Manager (warm)": {
+  "first": 0.11,
+  "ready": null,
+  "mbBefore": 445.3,
+  "mbAfter": 470.7
+ },
+ "App menu (warm)": {
+  "first": 0.24,
+  "ready": null,
+  "mbBefore": 464.6,
+  "mbAfter": 473.9
+ },
+ "Quick Access (warm)": {
+  "first": 0.09,
+  "ready": null,
+  "mbBefore": 469.6,
+  "mbAfter": 428.9
+ }
+}
