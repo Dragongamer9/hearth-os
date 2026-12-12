@@ -429,7 +429,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(nav.count('property var activityShows: null'), 1)        # the same lines as feature/kwin-windows
         self.assertEqual(nav.count('property var activityMoveItems: null'), 1)
         wg = code((SHELL / 'Widgets.qml').read_text())
-        self.assertIn('SettingsNav.activityShows = t => Activities.shows(t)', wg)
+        self.assertIn('SettingsNav.activityShows = t => Activities.barShows(t)', wg)
         self.assertIn('SettingsNav.activityMoveItems = t => root.moveItems(t)', wg)
         self.assertIn('SettingsNav.activityShows = null', wg)
         self.assertIn('SettingsNav.activityMoveItems = null', wg)

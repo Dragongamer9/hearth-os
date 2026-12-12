@@ -49,7 +49,8 @@ Item {
         sourceComponent: face.kind === "clock" ? clockFace : face.kind === "weather" ? weatherFace : face.kind === "calendar" ? calendarFace
             : face.kind === "media" ? mediaFace : face.kind === "downloads" || face.kind === "folder" ? filesFace : face.kind === "pcs" ? pcsFace
             : face.kind === "thispc" ? thisPcFace : face.kind === "fixlist" ? fixFace : face.kind === "jump" || face.kind === "continue" ? jumpFace
-            : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "kept" ? keptFace : face.meta && face.meta.widget ? widgetFace : keptFace
+            : face.kind === "stack" ? stackFace : face.kind === "timer" ? timerFace : face.kind === "kept" ? keptFace
+            : face.meta && face.meta.app === "hearth-files" ? filesOwnFace : face.meta && face.meta.widget ? widgetFace : keptFace
     }
 
     // ---- Clock and weather (desk-02): the time big, the date; the sky and °F; the next five hours when there's room
@@ -169,6 +170,14 @@ Item {
                 spacing: 0
                 Line { Layout.fillWidth: true; text: md.player ? (md.player.trackTitle || md.player.identity) : "Nothing playing"; font.pixelSize: face.t(17); font.weight: Font.Bold }
                 Muted { Layout.fillWidth: true; text: md.player ? [md.player.trackArtist, md.player.identity].filter(x => !!x).join(" · ") : "Play something and it shows here"; font.pixelSize: face.t(13); color: Theme.text; opacity: 0.8 }
+                // a playlist dragged out of an app onto the desktop (desk-10): its name, and ▶ plays it
+                Line {
+                    visible: !!face.cfg.playlist
+                    Layout.fillWidth: true
+                    text: "▶ " + String(face.cfg.playlist || "").split("/").pop().replace(/\.[^.]+$/, "")
+                    font.pixelSize: face.t(13); color: Theme.accent
+                    MouseArea { anchors.fill: parent; enabled: !face.preview; cursorShape: Qt.PointingHandCursor; onClicked: Quickshell.execDetached(["xdg-open", face.cfg.playlist]) }
+                }
             }
             Repeater {
                 model: [["back", "previous"], ["pause", "togglePlaying"], ["forward", "next"]]
@@ -459,6 +468,12 @@ Item {
                 }
             }
         }
+    }
+    // ---- Hearth Files' own blocks (desk-10: BlockFaceFiles.qml); countsOnly on the lock screen
+    property bool countsOnly: false
+    Component {
+        id: filesOwnFace
+        BlockFaceFiles { face: face; countsOnly: face.countsOnly }
     }
     // ---- a 1.14 widget's own drawing (kinds that grew from one)
     Component {

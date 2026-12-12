@@ -20,6 +20,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "search-bar.js" as SB
+import "blocks.js" as B
 
 PanelWindow {
     id: root
@@ -285,9 +286,37 @@ PanelWindow {
             DeskState.files([op].concat(paths).concat([dest]), (r2, err2) => { if (err2) say(err2); refresh(); });
         });
     }
+    // Something dragged out of an app onto the desktop (the overhaul's desk-10): a folder, a playlist, a PC or a game
+    // becomes a live block in the room you're in (blocks.js blockForDrop); with desktop icons on you pick: a live
+    // block, or copy / move it here as before. Anything else is copied or moved, as it always was.
+    property var dropAsk: null
+    Process {
+        id: dirCheck
+        property var paths: []
+        property point at
+        command: ["sh", "-c", 'for p in "$@"; do if [ -d "$p" ]; then echo d; else echo f; fi; done', "sh"].concat(paths)
+        stdout: StdioCollector { onStreamFinished: root.dropDecide(dirCheck.paths, dirCheck.uris, text.trim().split("\n"), dirCheck.at) }
+        property var uris: []
+    }
+    function dropDecide(paths, uris, kinds, at) {
+        const what = paths.length === 1 ? { path: paths[0], dir: kinds[0] === "d", uri: uris[0] || "" } : uris.length === 1 && !paths.length ? { uri: uris[0] } : null;
+        const blk = what ? B.blockForDrop(what) : null;
+        const asBlock = () => {
+            const b = SettingsNav.blocks ? SettingsNav.blocks.addHere(blk.kind, blk.cfg) : null;   // (the room you're in: Blocks.qml)
+            if (b) SettingsNav.toast((B.info(blk.kind) || { name: "A block" }).name + " is on your desktop now: a live block");
+        };
+        if (blk && BlockStore.ownsDesktop && !(root.iconsOn && root.dir !== "")) { asBlock(); return; }
+        if (blk && BlockStore.ownsDesktop && menu) {
+            menu.popup(screen, at.x, at.y, { title: "Dropped here" }, [
+                { label: "Make it a live block", icon: "plus", run: asBlock },
+                { label: "Copy it here", icon: "copy", run: () => root.receive(paths, root.dir) }]);
+            return;
+        }
+        if (root.iconsOn && root.dir !== "" && paths.length) root.receive(paths, root.dir);
+    }
     DropArea {
         anchors.fill: parent
-        enabled: root.iconsOn && root.dir !== ""
+        enabled: root.iconsOn && root.dir !== "" || BlockStore.ownsDesktop
         onEntered: drag => drag.accept(Qt.CopyAction)
         onDropped: drop => {
             const src = drop.source;
@@ -297,7 +326,11 @@ PanelWindow {
                 return;
             }
             if (!drop.hasUrls) return;
-            root.receive(root.localPaths(drop.urls), root.dir);
+            const urls = drop.urls.map(u => u.toString());
+            dirCheck.paths = root.localPaths(drop.urls);
+            dirCheck.uris = urls.filter(u => u.indexOf("file://") !== 0);
+            dirCheck.at = Qt.point(drop.x, drop.y);
+            dirCheck.running = true;
             drop.accept(Qt.CopyAction);
         }
     }

@@ -800,6 +800,9 @@ ShellRoot {
         target: "files"
         function open(path: string): void { files.open(path); }
         function home(): void { files.open(Quickshell.env("HOME")); }
+        // Files' Home made of blocks (desk-10): its editor, with the gallery ("true") or without; what it shows
+        function editHome(gallery: string): void { files.editHome(gallery === "true"); }
+        function homeState(): string { return files.homeState(); }
         function toggle(): void { files.toggle(); }
         function close(): void { files.close(); }
     }

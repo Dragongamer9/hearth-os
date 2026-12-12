@@ -15,11 +15,12 @@ Column {
         delegate: Text {
             required property string modelData
             readonly property bool has: !!lr.menu && lr.menu.letters.indexOf(modelData) >= 0
-            width: 18 * lr.k; height: Math.max(9, Math.min(18 * lr.k, lr.railHeight / 27))
+            // never taller than the list beside it (a short screen: smaller letters, red flag 16)
+            width: 18 * lr.k; height: Math.max(6, Math.min(18 * lr.k, lr.railHeight / 27))
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: modelData; color: has ? Theme.text : Theme.muted; opacity: has ? 1 : 0.4
-            font.family: Theme.font; font.pixelSize: 11 * lr.k; font.weight: has ? Font.DemiBold : Font.Normal
+            font.family: Theme.font; font.pixelSize: Math.min(11 * lr.k, height); font.weight: has ? Font.DemiBold : Font.Normal
             Accessible.role: Accessible.Button
             Accessible.name: "Jump to " + modelData
             MouseArea { anchors.fill: parent; enabled: parent.has; cursorShape: Qt.PointingHandCursor; onClicked: lr.jump(parent.modelData) }

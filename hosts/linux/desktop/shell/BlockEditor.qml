@@ -161,7 +161,8 @@ PanelWindow {
     property string kind: "suggested"
     property string query: ""
     property string sizesOf: "weather"            // the block whose sizes are shown
-    readonly property var list: B.gallery(kind, query)
+    // (an app's blocks only where that app lets them go: Files' "Where Files' blocks can go", desk-10)
+    readonly property var list: { void BlockStore.rev; return B.gallery(kind, query).filter(t => !t.app || B.canGo(t.id, ed.surf, B.goOf(BlockStore.raw, t.app)) !== "no"); }
     property int galleryAt: 0
     function galleryPad(b) {
         const n = list.length;

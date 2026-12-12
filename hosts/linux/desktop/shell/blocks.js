@@ -26,9 +26,9 @@ var KINDS = [
     { id: "apps", name: "Apps" }, { id: "hearth", name: "Hearth" }, { id: "people", name: "People" }, { id: "ai", name: "Your AI" }
 ];
 // Sizes in squares. Every block has its own; the grip snaps to the nearest (Alt: any size).
-var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 3], xwide: [8, 2], strip: [6, 1], chip: [1, 1], pill: [2, 1], bar: [4, 1] };
+var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 3], xwide: [8, 2], strip: [6, 1], chip: [1, 1], pill: [2, 1], bar: [4, 1], wide5: [5, 2] };
 function sz(names) { return names.map(function (n) { return { name: n, w: S[n][0], h: S[n][1] }; }); }
-var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip", pill: "Wide", bar: "Slider" };
+var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip", pill: "Wide", bar: "Slider", wide5: "Wide" };
 
 // The catalog. kind: the gallery's kind; sizes: its own; min: the smallest it can be read at; widget: the 1.14
 // desktop widget it grew from (its QML draws it until the block has its own); legacy: Build anything's block names.
@@ -59,6 +59,15 @@ var CATALOG = [
     { id: "keys", name: "Keyboard indicator", line: "Caps Lock, the layout", icon: "kbd", kind: "info", sizes: sz(["small", "medium"]), widget: "keys" },
     { id: "windowlist", name: "Window list", line: "every open window", icon: "window", kind: "apps", sizes: sz(["medium", "tall", "large"]), widget: "windowlist" },
     { id: "pager", name: "Rooms", line: "your rooms, live", icon: "couch", kind: "hearth", sizes: sz(["wide", "medium"]), widget: "pager" },
+    // Hearth Files' own blocks (desk-10: Files' Home is made of them; they go on the desktop, Today, Game Mode and
+    // other apps too, and on the lock screen as counts only). app: whose they are ("From your apps" lists them).
+    { id: "quick", name: "Quick access", line: "your pinned folders", icon: "pin", kind: "apps", app: "hearth-files", sizes: sz(["wide5", "wide", "xwide", "large"]) },
+    { id: "drive", name: "A drive", line: "free space", icon: "drive", kind: "apps", app: "hearth-files", sizes: sz(["medium", "small", "wide"]) },
+    { id: "recent", name: "Recent", line: "files you opened", icon: "clock", kind: "apps", app: "hearth-files", sizes: sz(["xwide", "wide", "large", "tall"]) },
+    { id: "newpics", name: "New pictures", line: "since you last looked", icon: "image", kind: "apps", app: "hearth-files", sizes: sz(["wide", "medium", "large"]) },
+    { id: "tagged", name: "Tagged", line: "files with a tag", icon: "list", kind: "apps", app: "hearth-files", sizes: sz(["medium", "small", "wide"]) },
+    { id: "network", name: "Network places", line: "shares on your PCs", icon: "globe", kind: "apps", app: "hearth-files", sizes: sz(["medium", "wide", "small"]) },
+    { id: "bin", name: "Bin", line: "what's in it, Empty", icon: "trash", kind: "apps", app: "hearth-files", sizes: sz(["small", "medium"]) },
     { id: "own", name: "Your own", line: "made by your AI, boxed in", icon: "sparkle", kind: "ai", sizes: sz(["medium", "small", "wide", "large", "tall"]), legacy: ["own"] },
     // A block the move found but this Mantel can't draw (a newer Hearth's, a hand edit): kept as it was, shown as a
     // plain card that says so, and put back exactly as it was if it's ever moved back.
@@ -457,6 +466,8 @@ var READY = {
     desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
     // Today (desk-07): the month with the next event, weather, a timer, now playing, Your PCs; 4 across
     today: [["calendar", 0, 0, 2, 4], ["weather", 2, 0, 2, 2], ["timer", 2, 2, 2, 2], ["media", 0, 4, 4, 1], ["pcs", 0, 5, 4, 2]],
+    // Hearth Files' Home (desk-10), 8 across: Quick access, the drive, Recent, Downloads, New pictures
+    files: [["quick", 0, 0, 5, 2], ["drive", 5, 0, 3, 2], ["recent", 0, 2, 8, 2], ["downloads", 0, 4, 4, 2], ["newpics", 4, 4, 4, 2]],
     couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]
 };
 function ready(name) {
@@ -498,4 +509,46 @@ function blockForApp(id, name, categories) {
     if (/calendar/.test(s) || /calendar/.test(c)) return pick("calendar", {});
     if (/steam|games|lutris|heroic/.test(s)) return pick("continue", {});
     return { kind: "apps", cfg: { apps: [id] }, name: (name || "App") + " tile" };
+}
+
+// ---- blocks inside apps (desk-10)
+// An app's page of blocks is the surface "app.<app id>.<page>" (Files' Home: app.hearth-files.home), every room's.
+var FILES_HOME = "app.hearth-files.home";
+// Files' Home gallery: its own blocks first (the board's order), then other apps', then Your AI.
+var FILES_OWN = ["quick", "recent", "drive", "folder", "newpics", "tagged", "network", "bin", "downloads"];
+function appGallery(app, tab) {
+    if (tab === "own") return (app === "hearth-files" ? FILES_OWN : []).map(info).filter(function (b) { return !!b; });
+    if (tab === "ai") return CATALOG.filter(function (b) { return b.kind === "ai" && !b.hidden; });
+    return CATALOG.filter(function (b) { return !b.hidden && b.kind !== "ai" && b.app !== app && (app !== "hearth-files" || FILES_OWN.indexOf(b.id) < 0); });
+}
+// Where an app's blocks can go (the board: Desktop, Today, Game Mode, Other apps; the lock screen: counts only).
+// go: the app's own choices ({ desktop: false, lock: "off" … }; missing = the board's), from blocks.json "go:<app>".
+var GO_PLACES = [{ id: "desktop", t: "Desktop" }, { id: "today", t: "Today" }, { id: "gamemode", t: "Game Mode" }, { id: "apps", t: "Other apps" }];
+function surfacePlace(surf) {
+    surf = str(surf);
+    if (surf === "desktop") return "desktop";
+    if (surf === "today") return "today";
+    if (surf === "lock") return "lock";
+    if (surf.indexOf("gamemode.") === 0) return "gamemode";
+    if (surf.indexOf("app.") === 0) return "apps";
+    return surf;
+}
+// "yes" | "counts" (the lock screen: a number and its name, nothing private) | "no"
+function canGo(kind, surf, go) {
+    var t = info(kind);
+    if (!t || !t.app) return "yes";
+    var place = surfacePlace(surf), g = isObj(go) ? go : {};
+    if (str(surf).indexOf("app." + t.app + ".") === 0) return "yes";   // its own app's pages, always
+    if (place === "lock") return g.lock === "off" ? "no" : "counts";
+    return g[place] === false ? "no" : "yes";
+}
+function goOf(parsedRaw, app) { var g = parsedRaw && parsedRaw["go:" + app]; return isObj(g) ? g : {}; }
+// Something dragged out of an app onto the desktop (desk-10): which live block it becomes. what: { path, dir, uri }
+function blockForDrop(what) {
+    var p = str(what && what.path), u = str(what && what.uri);
+    if (u.indexOf("hearthnet://") === 0 || u.indexOf("hearth-pc:") === 0) return { kind: "pcs", cfg: { pc: u } };
+    if (/\.(m3u8?|pls|xspf)$/i.test(p)) return { kind: "media", cfg: { playlist: p } };
+    if (/\.desktop$/i.test(p) && /steam|heroic|lutris|game/i.test(p)) return { kind: "continue", cfg: { game: p } };
+    if (what && what.dir) return { kind: "folder", cfg: { folder: p } };
+    return null;
 }

@@ -160,11 +160,14 @@ Item {
                     visible: !st.searching
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.preferredHeight: 0          // (only the room that's left: the panel never overflows, red flag 16)
                     spacing: 0
                 ListView {
                     id: list
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumHeight: 0
                     clip: true
                     model: st.rows
                     currentIndex: st.cur

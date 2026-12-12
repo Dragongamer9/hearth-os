@@ -32,6 +32,8 @@ Scope {
     }
     property string editRoom: ""                     // a room other than the one you're in (Settings › Rooms › Edit this desktop)
     property string editSurf: ""                     // another surface than the desktop (Today's ✎ Edit: "today")
+    // A block on the desktop of the room you're in (something dragged out of an app onto it, desk-10)
+    function addHere(kind, cfg) { return BlockStore.addBlock(Activities.current, "desktop", kind, cfg); }
     function startEdit(scrName, pick, room, surf) {
         editPick = pick || "";
         editRoom = room || "";

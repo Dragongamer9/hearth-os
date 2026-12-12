@@ -1,5 +1,5 @@
 # The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 5: desk-08's parts in the four other menu styles.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 18.
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 18 (batch 5 and 6: desk-08 styles, desk-09 rows, desk-10 Files Home).
 ov-08c-set=settings set appMenu "centred"
 ov-08c-menu=launcher open
 ov-08c-close=launcher close
@@ -36,3 +36,11 @@ ov-09-state=bardock state
 ov-09-close=bardock close
 hh-ov-09-edit=bardock open
 hh-ov-09-close=bardock close
+ov-10-home=files toggle
+ov-10-state=files homeState
+ov-10-edit=files editHome true
+ov-10-close=files close
+hd-ov-10-edit=files editHome true
+hd-ov-10-close=files close
+hh-ov-10-home=files toggle
+hh-ov-10-close=files close
