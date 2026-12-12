@@ -8,6 +8,21 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Mantel with rooms (the owner, Dec 10: "build it now"; checklist `docs/mockups/checklists/rooms.md`, boards 1 to 5,
+  complete; docs/ROOMS.md): rooms grow out of Mantel's Activities: the room you're in at the start of the bar in every
+  look and layout; "Where are you?" (the bar, Super+Tab, the controller's View button) with a card per room, what's
+  open in each, "You are here" and New room; Settings › Hearth › Rooms in both Settings apps (replaces Couch, Desk and
+  Away): colour, what opens when you walk in, where picture and sound go, who can reach you, night light, what makes
+  Hearth walk in for you; the accent is the room's colour or your own (your pick). Boards 6 to 9 (menu, quick settings,
+  the handheld, an app) wait for the owner's word (`rooms-more.md`, Release: later). Ships as Mantel and Settings app
+  Store updates (needs testing on a device).
+- [x] KDE Plasma removed (the owner, Dec 10: "yes the KDE plasma needs to be removed"): the session never starts it
+  (Desktop Mode is Mantel everywhere) and Settings › Your desktop lists it as retired; a PC whose saved choice was KDE
+  Plasma (or Firehold on Plasma, or the Fedora edition's Plasma) opens Mantel by itself and Mantel says once "KDE Plasma
+  was removed"; the saved choice is kept as it was (tests `test_kwin_session.PlasmaRemoved`). Ships as Session and
+  Mantel Store updates. Left for the next Hearth OS release (image only, harmless until then): nimbus-mode's Plasma
+  sign-out and the labwc autostart's Fedora branch, and any KDE packages still in an image (needs testing on a device).
+
 - [ ] Hearth Cooler Screen, a Hearth Store app for a cooler's own screen (the owner's Corsair Nautilus II 360 RS LCD, a
   640 x 480 DisplayPort screen; Dec 6: mockups "looks good", "Finish it"; checklist docs/mockups/checklists/
   cooler-screen.md, complete): six faces taking turns (temperatures, clock, game stats, a picture or GIF, now playing,
