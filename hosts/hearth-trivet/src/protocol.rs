@@ -214,6 +214,15 @@ pub fn doing(task: &str) -> String {
         "implement" => "Implementing", "finish" => "Finishing", "clean" => "Cleaning", "translate" => "Translating", "answer" => "Answering",
         _ => "",
     };
+    // what it's doing, without the rest of the sentence ("the tests for StereoFeed and StereoCard" → "the tests")
+    let mut rest = rest;
+    for cut in [" for ", " in ", " to ", " with ", " of ", " so ", " and ", ", ", ": "] {
+        if let Some(i) = rest.find(cut) {
+            if rest[..i].split_whitespace().count() >= 1 {
+                rest = &rest[..i];
+            }
+        }
+    }
     let out = if ing.is_empty() { format!("Working: {t}") } else if rest.is_empty() { ing.to_string() } else { format!("{ing} {rest}") };
     short(&out, 40)
 }
@@ -266,6 +275,8 @@ mod tests {
     #[test]
     fn status_words() {
         assert_eq!(doing("write the tests"), "Writing the tests");
+        assert_eq!(doing("write the tests for StereoFeed and StereoCard"), "Writing the tests");
+        assert_eq!(doing("build StereoCard.kt in the Futuristic look, presets 1–6"), "Building StereoCard.kt");
         assert_eq!(doing("review"), "Reviewing");
         assert_eq!(doing("StereoCard please"), "Working: StereoCard please");
     }

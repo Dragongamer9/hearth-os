@@ -116,9 +116,10 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .sr .tx span.bad { color: var(--bad); }
 .loading-msg { color: var(--faint-1); }
 
-/* the spot's header: the status line keeps its words; the site and the role give way first */
-.shdr .light { flex-shrink: 0; max-width: 55%; }
-.shdr .site, .shdr .pill.role { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the spot's header: the site and the role give way first, then the status line; the buttons never */
+.shdr .light { flex-shrink: 1; min-width: 0; }
+.shdr .site, .shdr .pill.role { flex-shrink: 12; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shdr .pill.good, .shdr .pill.acc { flex-shrink: 0; }
 .shdr .who { flex-shrink: 0; }
 .shdr .ibtn { flex-shrink: 0; }
 /* Send back (the job's page) */

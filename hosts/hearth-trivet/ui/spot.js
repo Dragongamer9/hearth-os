@@ -90,7 +90,7 @@
         // beside the bubble, at its foot, as the mockups show it; above its right end when there's no room beside it
         x = r.left - tw - 10;
         y = r.bottom - th;
-        if (x < c.left + 4) { x = r.right - tw; y = r.top - th - 4; if (y < c.top + 2) y = r.bottom + 4; }
+        if (x < c.left + 4) { x = r.right - tw; y = Math.max(c.top + 2, r.top - th - 4); }
       } else {
         const top = Math.max(r.top, c.top), bot = Math.min(r.bottom, c.bottom);
         if (m.line && bot - top > 8) {

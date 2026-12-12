@@ -15,6 +15,8 @@
     box.textContent = t;
   });
   send.addEventListener('click', go);
+  // like the real chats: the thread stays at its newest message when the window changes size
+  addEventListener('resize', () => { thread.scrollTop = thread.scrollHeight; });
   function reply(msg) {
     const R = F.replies;
     for (const [k, v] of R) if (msg.includes(k)) return v;
