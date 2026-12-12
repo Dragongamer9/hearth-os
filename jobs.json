@@ -936,6 +936,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "cmd overlay disable --user 0 com.android.shell:HearthBarCutout; cmd overlay list android | grep -i hearth\necho \"bars before: $(getprop persist.sys.show_navigationbar)\"; dumpsys package dev.hearthos.truck | grep -m2 -E 'versionName|lastUpdateTime'\nL=/data/data/dev.hearthos.truck/files/logs; cat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'stock bars|bar service|our bar came up' | tail -12 | cut -c1-200\nsetprop persist.sys.show_navigationbar 0; echo \"bars now: $(getprop persist.sys.show_navigationbar)\"\necho restarting to undo the cutout; sync; (sleep 3; svc power reboot || reboot) >/dev/null 2>&1 &"
+  },
+  {
+   "id": "cutout-undo2",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "cmd overlay disable --user 0 com.android.shell:HearthBarCutout; cmd overlay list android | grep -i hearth\necho \"bars before: $(getprop persist.sys.show_navigationbar)\"; dumpsys package dev.hearthos.truck | grep -m2 -E 'versionName|lastUpdateTime'\nL=/data/data/dev.hearthos.truck/files/logs; cat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'stock bars|bar service|our bar came up' | tail -12 | cut -c1-200\nsetprop persist.sys.show_navigationbar 0; echo \"bars now: $(getprop persist.sys.show_navigationbar)\"\necho restarting to undo the cutout; sync; (sleep 3; svc power reboot || reboot) >/dev/null 2>&1 &"
   }
  ]
 }
