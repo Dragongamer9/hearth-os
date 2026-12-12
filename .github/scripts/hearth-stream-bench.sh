@@ -12,6 +12,7 @@ chmod +x "$ROOT/bin/hearth-stream-host" "$ROOT/bin/hearth-stream-bench"
 cat > /tmp/sway-bench.conf <<CONF
 output HEADLESS-1 resolution 1920x1080@60Hz position 0 0 bg #1a4f8b solid_color
 default_border none
+for_window [app_id="foot"] fullscreen enable
 CONF
 cat > /tmp/bench-inner.sh <<'INNER'
 #!/bin/bash
@@ -28,7 +29,13 @@ gst-launch-1.0 -q videotestsrc is-live=true pattern=ball motion=sweep background
   video/x-raw,width=1920,height=1080,framerate=60/1 ! videoconvert ! waylandsink fullscreen=true sync=false >/tmp/ball.log 2>&1 &
 BALL=$!
 sleep 2
-kill -0 $BALL 2>/dev/null || echo "::warning title=bench screen::the moving picture didn't start ($(tail -2 /tmp/ball.log | tr '\n' '|')); the desktop's own picture is used"
+if ! kill -0 $BALL 2>/dev/null; then
+  # No GStreamer window on this headless screen: a terminal full of new text every frame instead.
+  foot -e sh -c 'while :; do head -c 9000 /dev/urandom | base64 -w 230; done' >/tmp/foot.log 2>&1 &
+  BALL=$!
+  sleep 2
+  echo "::notice title=bench screen::GStreamer's moving picture didn't start ($(tail -1 /tmp/ball.log | cut -c1-160)); a terminal scrolling new text every frame is streamed instead"
+fi
 port=47900
 for run in "before 0" "now 0" "before 2" "now 2"; do
   set -- $run
