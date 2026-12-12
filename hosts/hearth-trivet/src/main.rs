@@ -75,6 +75,8 @@ struct Spot {
     check_ok: Option<bool>,
     check_why: String,
     limit: String,
+    /// when its page last finished loading (Trivet's script there should speak within seconds)
+    loaded_at: i64,
 }
 
 #[derive(Clone, Copy, Default, Debug, serde::Deserialize, PartialEq)]
@@ -159,7 +161,11 @@ fn spot_view(s: &St, id: &str, idx: usize) -> Value {
     let role_long = ["Lead: plans and reviews", "Writes the code", "Writes the tests"][idx.min(2)];
     let role_short = ["Lead", "Code", "Tests"][idx.min(2)];
     let crew = ["lead: plans, reviews", "writes the code", "writes the tests"][idx.min(2)];
-    let (light, status, short) = if !sp.made || (sp.loading && sp.signed.is_none()) {
+    // its page loaded but Trivet's script there hasn't said a word: say so (never a spinner that doesn't stop)
+    let deaf = sp.made && !sp.loading && sites::page_is(id, &sp.url) && sp.loaded_at > 0 && sp.seen < sp.loaded_at && now_ms() - sp.loaded_at > 15_000;
+    let (light, status, short) = if deaf {
+        ("off", "Can't read its page".to_string(), "Can't read".to_string())
+    } else if !sp.made || (sp.loading && sp.signed.is_none()) {
         ("off", "Opening…".to_string(), "Opening".to_string())
     } else if sp.signed == Some(false) {
         if sp.signing { ("busy", "On its sign-in page".into(), "Signing in".into()) } else if sp.skipped { ("off", "Skipped for now".into(), "Skipped".into()) } else { ("off", "Not set up".into(), "Not set up".into()) }
@@ -196,6 +202,7 @@ fn spot_view(s: &St, id: &str, idx: usize) -> Value {
         "popped": sp.popped, "made": sp.made, "loading": sp.loading, "boxOk": sp.box_ok, "limit": sp.limit,
         "light": light, "status": status, "short": short, "crewStatus": crew_status, "lines": sp.lines,
         "checked": sp.checked, "checkOk": sp.check_ok, "checkWhy": sp.check_why, "url": sp.url, "visible": rect.show,
+        "deaf": deaf,
         "typing": sp.typing.as_ref().map(|t| t.typed).unwrap_or(false), "reading": sp.typing.as_ref().map(|t| t.typed).unwrap_or(false),
     })
 }
@@ -347,6 +354,9 @@ fn make_spot(app: &AppHandle, id: &str) {
                     if let Some(sp) = s.spots.get_mut(&sid) {
                         sp.loading = started;
                         sp.url = url;
+                        if !started {
+                            sp.loaded_at = now_ms();
+                        }
                         if !started {
                             // a page that loaded while Trivet waited to type into a new chat: type now
                             if let Some(t) = sp.typing.as_mut().filter(|t| t.nav && !t.typed) {

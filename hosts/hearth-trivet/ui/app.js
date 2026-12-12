@@ -114,6 +114,8 @@ function sbody(sp) {
       ${p.kind === 'limit' ? `<button class="btn sm" data-act="handmenu">Hand to…</button>` : ''}
       ${p.message ? `<button class="btn sm ghost" data-act="copy" data-text="msg">Copy the message</button>` : ''}
       <button class="btn sm ghost" data-act="job" data-op="retry">Try again</button></div></div>`);
+  } else if (sp.deaf) {
+    parts.push(`<div class="strip warn">${I.warn}<span><b>Trivet can't read ${esc(sp.host)}'s page.</b> Its page opened, but Trivet's reader there hasn't answered. Reload it; if that doesn't help, the site may have changed.</span><span class="sp"></span><div class="acts"><button class="btn sm p" data-act="spot" data-op="reload" data-id="${sp.id}">Reload</button><button class="btn sm" data-act="store">Get the new page reader</button></div></div>`);
   } else if (sp.limit && sp.signed) {
     parts.push(`<div class="strip warn">${I.warn}<span><b>${esc(sp.name)} has hit its plan's limit.</b> “${esc(sp.limit.slice(0, 120))}”</span><span class="sp"></span><div class="acts"><button class="btn sm" data-act="handmenu">Hand to…</button></div></div>`);
   }

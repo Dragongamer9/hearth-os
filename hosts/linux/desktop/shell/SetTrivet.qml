@@ -204,6 +204,7 @@ SetPage {
             sub: "If Trivet can't find a chat's message box or read its answer, it keeps the job paused. Nothing typed is lost."
         }
         SetRow {
+            id: probRow
             Layout.fillWidth: true
             readonly property var pr: page.sites.problem || null
             icon: "warn"; trailing: 470
@@ -213,8 +214,8 @@ SetPage {
                 anchors { right: parent.right; rightMargin: SetStyle.pad; verticalCenter: parent.verticalCenter }
                 spacing: 6
                 SetButton { primary: true; text: "Get the new page reader"; onActivated: if (!getter.running) getter.running = true }
-                SetButton { ghost: true; text: "Show me the box"; enabled: !!parent.parent.pr && !app.running; onActivated: page.run(["--show-box", parent.parent.pr.spot]) }
-                SetButton { ghost: true; text: "Copy the message"; enabled: !!(parent.parent.pr && parent.parent.pr.message); onActivated: { copier.what = parent.parent.pr.message; copier.running = true; } }
+                SetButton { ghost: true; text: "Show me the box"; enabled: !!probRow.pr && !app.running; onActivated: page.run(["--show-box", probRow.pr.spot]) }
+                SetButton { ghost: true; text: "Copy the message"; enabled: !!(probRow.pr && probRow.pr.message); onActivated: { copier.what = probRow.pr.message; copier.running = true; } }
             }
         }
         Repeater {
