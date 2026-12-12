@@ -1,0 +1,201 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.11.2 but the system has updated to Qt 6.11.3 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/shell.qml"
+[32m  INFO[0m: Shell ID: "46d0510b7d07c529e429b39faef616e5" Path ID "46d0510b7d07c529e429b39faef616e5"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/ae81fypt/log.qslog"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/deskmenus.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/fhp.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[34m DEBUG[97m qt.scenegraph.general[0m: threaded render loop
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[31m ERROR[97m quickshell.service.pipewire.loop[0m: Failed to connect pipewire context. Errno: 112
+[33m  WARN[97m quickshell.service.upower[0m: Could not connect to DBus. UPower service will not work.
+[33m  WARN[0m: qs:@/qs/FireholdCards.qml: File not found
+
+[32m  INFO[97m qml[0m: Mantel: loaded in 414 ms (labwc)
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m qt.dbus.integration[0m: QDBusConnection: name 'org.freedesktop.portal.Desktop' had owner '' but we thought it was ':1.7'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206fa841120 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x720717153140 for window 0x7206fa841120
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206fa841540 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x720719a11328 for window 0x7206fa841540
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206fa841810 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x720719611328 for window 0x7206fa841810
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206fa841ae0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x72071800c328 for window 0x7206fa841ae0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206fa841db0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x72070980d9a0 for window 0x7206fa841db0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[658:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[639:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeskState.qml[347:5]: Read of /tmp/home/.config/nimbus/desk.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeskState.qml[320:5]: Read of /tmp/home/.local/state/nimbus/notifications.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[186:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[258:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 366x139
+[33m  WARN[97m scene[0m: QML FileView at @Buttons.qml[45:5]: Read of /tmp/home/.config/nimbus/buttons.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Keyboard.qml[152:5]: Read of /tmp/home/.local/share/nimbus/osk-places.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[204:5]: Read of /tmp/home/.config/nimbus/notify.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[183:5]: Read of /tmp/xdg/hearth-vnc/clients.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[176:5]: Read of /tmp/xdg/hearth-record/state.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BarLayout.qml[79:5]: Read of /tmp/home/.config/nimbus/bar.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenLayout.qml[93:5]: Read of /tmp/home/.local/share/nimbus/screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenEditor.qml[123:5]: Read of /tmp/home/.local/share/nimbus/lock-screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[327:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[326:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[284:5]: Read of /tmp/home/.config/nimbus/activities.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[304:5]: Read of /tmp/home/.cache/hearth/search/rates.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[303:5]: Read of /tmp/home/.config/hearth/search.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[44:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Dwell.qml[28:5]: Read of /tmp/home/.config/nimbus/accessibility.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Firehold.qml[38:5]: Read of /tmp/home/.config/nimbus/firehold.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @WidgetStore.qml[92:5]: Read of /tmp/home/.config/nimbus/widgets.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @InkWatch.qml[19:5]: Read of /tmp/home/.local/state/nimbus/ink-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BtReceive.qml[22:5]: Read of /tmp/home/.local/state/nimbus/bt-received.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Welcome.qml[27:5]: Read of /tmp/home/.local/state/nimbus/welcome.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeviceWatch.qml[27:5]: Read of /tmp/home/.local/state/nimbus/usb-seen.json failed: File does not exist.
+[32m  INFO[97m qml[0m: Mantel: the memory watch reads /proc directly
+[33m  WARN[97m scene[0m: QML FileView at @FirmwareWatch.qml[18:5]: Read of /tmp/home/.local/state/nimbus/firmware-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Mixer.qml[66:5]: Read of /tmp/home/.config/nimbus/app-volumes.json failed: File does not exist.
+[32m  INFO[97m qml[0m: hearth-labwc-im: started /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/../bin/hearth-labwc-im
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-time", "--weather-summary")
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-layout", "features")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-time", "--weather-summary")
+[32m  INFO[97m qml[0m: notifyd: python3-gi is missing (module 'gi' has no attribute 'require_version')
+[32m  INFO[97m qml[0m: Mantel's password prompt: no logind session for this desktop, so it doesn't register; the classic agent asks
+[33m  WARN[97m qml[0m: hearth-labwc-im ended (2)
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[32m  INFO[97m qml[0m: settings: Glass is its own switch now; your Glass look keeps its glass (desktop.json.pre-glass-split.bak kept)
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -22,-10 screen 1920x1080 size 162x48
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 306x44
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 14x14
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -71,-15 screen 1920x1080 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -204,-10 screen 1920x1080 size 52x48
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 42x42
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 70.9375x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -209,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 8,-10 screen 1920x1080 size 16x-16
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 47,-10 screen 1920x1080 size 93x-16
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-2 screen 1920x1080 size -24x72
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206e8534e20 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x720705411328 for window 0x7206e8534e20
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206e7ec97b0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x720703e11328 for window 0x7206e7ec97b0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[32m  INFO[97m qml[0m: Mantel: up 4832 ms after it started loading
+[32m  INFO[97m qml[0m: Mantel's password prompt isn't registered (another agent has this session, or polkit isn't reachable); the classic agent asks
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-70 screen 1920x1080 size 0x140
+[33m  WARN[97m scene[0m: QML FileView at @NotifyRules.qml[35:5]: Read of /tmp/home/.config/nimbus/notify-apps.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Sounds.qml[65:5]: Read of /tmp/home/.config/nimbus/sounds.json failed: File does not exist.
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206ddeaa810 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7206fd611328 for window 0x7206ddeaa810
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206e65bacf0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7206fd411328 for window 0x7206e65bacf0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7206e66da3c0 but 0x0 is focused
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nimbus", "--settings-call", "diskspace.status", "{}")
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7206e0317cb0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7206fd011328 for window 0x7206e0317cb0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7206e003a9e0 but 0x0 is focused
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x7206e003a9e0 but 0x0 is focused
