@@ -83,7 +83,8 @@ Singleton {
     readonly property bool glassy: frame === "frost"
     // Solid (board 8, "glass off"): the Glass look's shapes with no see-through at all: Panel transparency set to
     // Solid (Settings.panelGlass). Nothing is blurred or drawn behind; panels and tiles are the look's own colours.
-    readonly property bool glassOff: glassy && Settings.panelGlass === "solid"
+    // Solid (board 8): Panel transparency's Solid, Reduce see-through, or Glass off on battery while on battery
+    readonly property bool glassOff: glassy && (Settings.panelGlass === "solid" || Settings.reduceSeeThrough || (Settings.glassBattery && DeskState.onBattery))
     readonly property bool clearTiles: glassy && !glassOff
     readonly property color tile: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.11 : 0.5) : panel2
     readonly property color tileOver: clearTiles ? Qt.rgba(1, 1, 1, dark ? 0.2 : 0.7) : panel3

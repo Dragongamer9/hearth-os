@@ -40,6 +40,11 @@ Singleton {
     property string dockMode: ""         // "" (the look's own) | "shown" | "autohide"
     property string deskClock: ""        // the desktop clock and weather: "" (the look's own) | "on" | "off"
     property string panelGlass: ""       // panel transparency: "" (the look's own) | "solid" | "frosted" | "clear"
+    // Glass (board 4, Settings › Personalization › Look). Missing = the default, never written by itself.
+    property int glassClear: 50          // how clear the glass is, 0 (frosted) – 100 (clear)
+    property bool glassTint: false       // tint the glass with your accent
+    property bool glassBattery: false    // turn glass off (Solid) while on battery
+    property bool reduceSeeThrough: false   // Accessibility: no see-through at all, in every look (Solid surfaces)
     property bool sunset: false          // Mode "Sunset": light by day, dark by night on your times. OFF unless you turn it on
     property string sunsetLight: "07:00" // Sunset: light from
     property string sunsetDark: "19:30"  // Sunset: dark from
@@ -131,6 +136,7 @@ Singleton {
         .concat(["btReceive", "btReceiveFolder", "btReceiveTrusted", "inkNotify"])
         .concat(["netSpeed"])
         .concat(["layout", "gameModeAt", "windowButtons", "clockAt", "dockStyle", "statusPill"])
+        .concat(["glassClear", "glassTint", "glassBattery", "reduceSeeThrough"])
     onNightLightChanged: save("nightLight")
     onNightTempChanged: save("nightTemp")
     onNightModeChanged: save("nightMode")
@@ -156,6 +162,10 @@ Singleton {
     onDockModeChanged: save("dockMode")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
+    onGlassClearChanged: save("glassClear")
+    onGlassTintChanged: save("glassTint")
+    onGlassBatteryChanged: save("glassBattery")
+    onReduceSeeThroughChanged: save("reduceSeeThrough")
     onSunsetChanged: save("sunset")
     onSunsetLightChanged: save("sunsetLight")
     onSunsetDarkChanged: save("sunsetDark")

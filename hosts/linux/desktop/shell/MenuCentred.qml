@@ -340,8 +340,8 @@ Item {
         signal picked()
         signal options()
         implicitHeight: st.glass ? (st.roomy ? 70 : 54) : 58
-        // Glass: each one is a clear-glass card
-        radius: st.glass ? 20 : Theme.r(10)
+        // Glass: each one is a clear-glass card; Liquid Glass's concentric corners (the sheet's 34 less its padding)
+        radius: st.glass ? Math.max(10, 34 - st.pad) : Theme.r(10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ra.containsMouse ? (st.glass ? Theme.tileOver : Theme.panel2) : st.glass ? Theme.tile : "transparent"
         border.width: lit ? 2 : st.glass ? 1 : 0
         border.color: lit || !st.glass ? Theme.accent : Theme.tileEdge

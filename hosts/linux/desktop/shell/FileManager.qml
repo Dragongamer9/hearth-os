@@ -3264,7 +3264,8 @@ Scope {
                 z: -1
                 active: Theme.frame === "frost" && !Theme.glassOff
                 source: "Frame.qml"
-                onLoaded: item.rad = Qt.binding(() => Theme.r(22))
+                // Liquid Glass: a window's body is mostly solid (labwc can't show the windows behind it)
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; }
             }
             function endEditPath(go) {
                 const t = pathField.text.trim();

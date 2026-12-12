@@ -9,12 +9,20 @@ app updates in the Hearth Store (red flag 14). Glass is measured on the ROG Ally
 done, and may never make a PC lag (red flags 2 and 19): a PC too slow to blur uses Solid by itself, says so, and the
 person can switch back (red flag 9).
 
+**The material is Apple's Liquid Glass** (the owner, Dec 12, 2026, 5:50 am: "that's what we want to recreate, is
+liquid glass"; 5:51 am: "and that liquid glass will be every part and every app"). The boards' layouts still stand;
+wherever a board's frosted, milky look differs, Liquid Glass wins: mostly clear (a 4-10 % veil), the wallpaper behind
+sharp and bent at the thick rim (lensing), a specular rim (bright top-left, fainter bottom-right), colour from what's
+behind, concentric corners, controls floating as their own layer. One shared material: Mantel's GlassPane.qml (and
+one in hosts/hearth-ui for the Rust apps). App windows can't see the desktop behind them without the compositor
+(labwc has no blur), so their bodies stay mostly solid until that's solved.
+
 Mockups: mantel-glass/glass-01-desk.jpg, mantel-glass/glass-02-menu.jpg, mantel-glass/glass-03-quick.jpg, mantel-glass/glass-04-window.jpg, mantel-glass/glass-05-light.jpg, mantel-glass/glass-06-lock.jpg, mantel-glass/glass-07-game.jpg, mantel-glass/glass-08-solid.jpg, mantel-glass/glass-09-ghome.jpg, mantel-glass/glass-10-rdesk.jpg, mantel-glass/glass-11-rhome.jpg, mantel-glass/glass-12-rmenu.jpg
 Release: next
 
 ## The glass itself (every glass board)
-- [x] A glass surface blurs what's behind it and makes its colours richer — hosts/linux/desktop/shell/Frame.qml: "the blurred wallpaper's own colours stay rich"
-- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/Frame.qml: "bright along the top edge, faint down the sides, a little back at the bottom"
+- [ ] A glass surface blurs what's behind it and makes its colours richer (now Liquid Glass: clear, the wallpaper sharp behind it and bent at the rim — GlassPane.qml; open until the owner has seen it)
+- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/GlassPane.qml: "the specular rim: bright along the top-left, fainter bottom-right"
 - [x] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row — hosts/linux/desktop/shell/Theme.qml: "in the Glass look it is clear glass"
 - [x] Ember glass for the one main action and for switches that are on — hosts/linux/desktop/shell/SetSwitch.qml: "a switch that is on is ember glass"
 - [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 99"

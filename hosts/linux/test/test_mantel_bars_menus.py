@@ -432,7 +432,13 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('not window_buttons_saved()', sys_text)
         frame = read('Frame.qml')
         self.assertIn('f.kind === "frost" && !f.flat ? 3 : 0', frame)
-        self.assertIn('soft glow inside', frame)
+        self.assertIn('source: "GlassPane.qml"', frame)   # Liquid Glass (the owner, Dec 12): one shared material
+        gp = read('GlassPane.qml')
+        self.assertIn('the soft glow inside the rim', gp)
+        self.assertIn('the specular rim: bright along the top-left, fainter bottom-right', gp)
+        # nothing runs at rest (red flag 19): only a few place checks right after it's shown
+        self.assertIn('running: gp.visible && gp.checks < 6', gp)
+        self.assertNotIn('Animation', gp)
 
 
 class BarOnEveryEdge(unittest.TestCase):

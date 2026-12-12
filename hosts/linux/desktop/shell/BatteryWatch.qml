@@ -25,8 +25,8 @@ Scope {
     // brightnessctl each time.
     readonly property bool watching: UPower.onBattery === true || !UPower.displayDevice
     Timer { interval: 30000; repeat: true; running: bw.watching; onTriggered: if (!probe.running) probe.running = true }
-    Connections { target: UPower; function onOnBatteryChanged() { if (!probe.running) probe.running = true; } }
-    Component.onCompleted: probe.running = true
+    Connections { target: UPower; function onOnBatteryChanged() { if (!probe.running) probe.running = true; DeskState.onBattery = UPower.onBattery === true; } }
+    Component.onCompleted: { DeskState.onBattery = UPower.onBattery === true; probe.running = true; }
     Process {
         id: probe
         // capacity and status of every battery (the lowest discharging one counts), your choices, the power mode, brightness
