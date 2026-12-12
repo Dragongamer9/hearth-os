@@ -387,6 +387,13 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
 .steps li{display:flex;gap:14px}
 .steps .n{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);color:var(--onacc);font-weight:700}
 
+.upday{margin-top:28px}.upday:first-child{margin-top:0}
+.upday .when{font:700 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.uplist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.card.up{padding:20px}
+.upname{margin:0 0 8px;font-size:17px;color:var(--hi)}.upname .tag{margin-left:6px}
+.upnotes{margin:0;padding-left:18px;font-size:15px}.upnotes li+li{margin-top:4px}
+#this-week .card .tag{margin-bottom:12px}
 .road{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
 .road article{padding:26px;border-radius:10px;background:var(--panel);box-shadow:0 0 0 1px var(--rule)}
 .road .when{display:flex;align-items:center;gap:10px;font:700 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -428,6 +435,7 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
     <a class="brand" href="#top"><img src="img/logo.svg" alt="" width="30" height="30"><span class="bt">Hearth OS</span></a>
     <nav aria-label="Sections">
       <a href="#update-news">News</a>
+      <a href="#latest-updates">Latest</a>
       <a href="#games">Games</a>
       <a href="#apps">Apps</a>
       <a href="#safe">Updates</a>
@@ -482,6 +490,51 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
       <div class="card"><h3>All in the Store</h3><p>Every Hearth part updates through the Hearth Store, each with a main and a test version, and nothing updates until you say.</p></div>
       <div class="card"><h3>New Settings</h3><p>Every section redone with its values at a glance, and Settings › AI shows what uses your AI, who it's shared with, and fixes what's wrong.</p></div>
     </div>
+  </div>
+</section>
+
+<section id="this-week">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">New this week</span>
+      <h2 class="h2x">Fresh from the Store.</h2>
+      <p class="lede">The biggest things to arrive through the Hearth Store this week. No new Hearth OS needed: each one comes as an update you choose to install.</p>
+    </div>
+    <div class="cards">
+<!-- highlights:start -->
+<div class="card" data-date="2026-12-12"><span class="tag next">Arriving</span><h3>Firebox and Liquid Glass</h3><p>Firebox, Hearth&#x27;s own compositor, lets the desktop&#x27;s glass show the real windows behind it, blurred. It&#x27;s on its way through the Store and switches on for everyone with the next sign-in update.</p></div>
+<div class="card" data-date="2026-12-12"><span class="tag now">New</span><h3>Rooms</h3><p>Mantel&#x27;s Activities grow into rooms: each with its own colour, what opens when you walk in, and where picture and sound go. Switch with &quot;Where are you?&quot; from the bar, Super+Tab or the controller.</p></div>
+<div class="card" data-date="2026-12-12"><span class="tag now">New</span><h3>PC Remote Play, much less lag</h3><p>The picture is drawn on the graphics card the moment it arrives, Stats › Latency shows where the time goes, and Lowest latency matches Moonlight&#x27;s settings.</p></div>
+<div class="card" data-date="2026-12-12"><span class="tag now">New</span><h3>Your home server over Hearth Link</h3><p>Jellyfin and the other home server services are reachable only from your own paired devices, through Hearth Link.</p></div>
+<div class="card" data-date="2026-12-12"><span class="tag now">New</span><h3>Trivet</h3><p>Claude, ChatGPT and Grok working together, side by side, each in its own real web chat on your own accounts.</p></div>
+<div class="card" data-date="2026-12-12"><span class="tag now">New</span><h3>Theater on Hearth Truck</h3><p>Hearth Truck, the app for a truck&#x27;s head-unit screen, gets Theater for shows and movies, and knows when you&#x27;re driving.</p></div>
+<!-- highlights:end -->
+    </div>
+  </div>
+</section>
+
+<section id="latest-updates">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Latest updates</span>
+      <h2 class="h2x">What the Store just sent out.</h2>
+      <p class="lede">Every Hearth app and part updates on its own through the Hearth Store. The newest ones, in plain words:</p>
+    </div>
+<!-- updates:start -->
+<div class="upday"><h3 class="when"><time datetime="2026-12-12">Saturday, December 12, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Mantel (Hearth Classic)</b> <span class="tag next">1.18.25</span></p><ul class="upnotes"><li>Glass shows the real windows behind it on Firebox, blurred as much as Blur says; the classic bar with Glass on too</li><li>Hearth Files sees through on Firebox, with Minimize, Maximize and Close in its tab row, as tall as a tab</li><li>Hearth&#x27;s own windows have no extra title bar or border on Firebox: drag the top row to move, double-click to maximize, pull an edge to resize</li><li>The glass now always shows your real wallpaper (per screen, slideshow, picture of the day), never an old picture</li><li>With the Steam look and Glass on, the dock turns glass too</li></ul></li>
+<li class="card up"><p class="upname"><b>Session (Game Mode and Desktop Mode)</b> <span class="tag next">1.18.6</span></p><ul class="upnotes"><li>Firebox is now the desktop Mantel runs on: other windows show through the glass, blurred</li><li>If Firebox can&#x27;t start or keeps stopping, Mantel opens on the old one by itself, tells you why and has Try Firebox again; your settings never change</li><li>Hearth&#x27;s own windows (Files, Settings, Task Manager and the rest) have no extra title bar or border: Minimize, Maximize and Close are in their top row</li><li>Sign out and back in after updating (the Store says Restart; signing out is enough)</li></ul></li>
+<li class="card up"><p class="upname"><b>Trivet</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>ChatGPT&#x27;s sign-in no longer freezes</li><li>A sign-in that sits now says so, with Reload, Start over and Cancel</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Settings</b> <span class="tag next">1.18.22</span></p><ul class="upnotes"><li>Personalization › Glass: a Glass on/off switch that works with any bar layout</li><li>Personalization › Bar and dock: a new Liquid Glass layout and Bar size (Small, Medium, Large, or a height from 32 to 72) with a preview</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Link</b> <span class="tag next">1.18.12</span></p><ul class="upnotes"><li>PC Remote Play on this PC: much less lag (the encoder set up like Sunshine&#x27;s: the fastest preset, a one-frame buffer, no whole picture every 2 seconds; no frames waiting in queues; big frames sent so none are lost on the way)</li><li>The first picture arrives whole right away</li><li>Tells PC Remote Play how long its part of each frame takes (Stats › Latency)</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth PC Remote Play</b> <span class="tag next">1.18.15</span></p><ul class="upnotes"><li>Much less lag: the picture is drawn on the graphics card the moment it arrives (it used to wait two or three screen refreshes)</li><li>Frames are shown without waiting in vsync&#x27;s queue</li><li>Stats › Latency: how long a frame takes from your PC&#x27;s screen to yours, stage by stage</li><li>Settings › Lowest latency (match Moonlight): Moonlight&#x27;s own settings for the lowest delay, off until you turn it on</li><li>Needs Hearth Link 1.18.12 on the PC you play for the PC&#x27;s own timing</li></ul></li>
+<li class="card up"><p class="upname"><b>Home server helper</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>A service that&#x27;s on but failing to start is found and said, never &quot;started again&quot;</li><li>Jellyfin&#x27;s settings left out at start-up are loaded again, so it starts</li><li>Only reachable through Hearth Link: your paired devices reach Jellyfin, ComfyUI and the AI service (older firewall rules fixed by themselves)</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-12-11">Friday, December 11, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Mods</b> <span class="tag next">1.18.10</span></p><ul class="upnotes"><li>With a controller, Mods never acts behind a game you&#x27;re playing</li><li>Play modded works after Mods was updated while its window was open, and says Restart Mods if it still can&#x27;t start</li><li>NEFARAM and other modlists whose INIs use their own save folder (sLocalSavePath, like __MO_Saves) find their saves, so New game works; saves already there are kept</li></ul></li>
+</ul></div>
+<!-- updates:end -->
+    <p class="small" style="margin-top:20px">Every Store update: <a href="updates/">Latest updates</a>. Every Hearth OS release: <a href="whats-new/">What's new</a>.</p>
   </div>
 </section>
 
@@ -659,6 +712,7 @@ html.has-wall.playing[data-theme="light"] section{background:color-mix(in srgb,v
     <a href="docs/requests.html">Requests</a>
     <a href="docs/releases.html">Release notes</a>
     <a href="whats-new/">What's new</a>
+    <a href="updates/">Latest updates</a>
     <a href="arm-devices/">Supported ARM devices</a>
     <a href="docs/troubleshooting.html#ask">Report a problem</a>
     <a href="https://github.com/Dragongamer9/hearth-os">GitHub</a>

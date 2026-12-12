@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latest updates · Hearth OS</title>
+<meta name="description" content="Hearth OS is a free, Debian-based OS for gaming PCs and handhelds. It plays in Steam Game Mode, with the Mantel desktop and Hearth's own apps one press away, and updates that always keep the previous version startable.">
+<meta property="og:title" content="Hearth OS">
+<meta property="og:description" content="A free, Debian-based gaming OS for PCs and handhelds: Steam Game Mode on the couch, the Mantel desktop with Hearth's apps on the desk.">
+<meta property="og:image" content="../img/desk-classic.webp">
+<meta name="theme-color" content="#171a21">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/figtree-regular.woff" as="font" type="font/woff" crossorigin>
+<script>try{var t=localStorage.getItem('hearth.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var k=localStorage.getItem('hearth.look');if(/^[a-z]{2,20}$/.test(k||''))document.documentElement.dataset.look=k;}catch(e){}document.documentElement.classList.add('js');</script>
+<style>
+/* Hearth OS website, in the spirit of a game client at night: deep blue-slate, cool grey text, one bright blue for
+   what you can act on, and the Hearth flame as the only warm thing on the page.
+   Type: Anybody (wide and heavy, for headings) and Figtree (for reading), both SIL OFL and served from this site. */
+@font-face{font-family:"Anybody";src:url(../fonts/anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:"Figtree";src:url(../fonts/figtree-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Figtree";src:url(../fonts/figtree-semibold.woff) format("woff");font-weight:600;font-display:swap}
+@font-face{font-family:"Figtree";src:url(../fonts/figtree-bold.woff) format("woff");font-weight:700;font-display:swap}
+:root{
+  --deep:#171a21; --page:#1b2838; --panel:#213347; --raise:#2a475e; --rule:#2f4a63; --rule2:#3d5d7a;
+  --hi:#eef5fb; --text:#c7d5e0; --muted:#9ba5ae;
+  --acc:#66c0f4; --acc2:#1a9fff; --onacc:#06121c; --accsoft:rgba(102,192,244,.14);
+  --flame:#ffb35c; --ok:#7ccf8a; --focus:#9fd8ff;
+  --glow:radial-gradient(60% 70% at 70% 0%,rgba(26,159,255,.20),transparent 70%);
+  --display:"Anybody","Arial Black",system-ui,sans-serif;
+  --body:"Figtree","Segoe UI",system-ui,-apple-system,"Cantarell","Noto Sans",Roboto,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --max:1200px; --gut:clamp(16px,4vw,40px);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    --deep:#dfe7ee; --page:#eef3f7; --panel:#ffffff; --raise:#dde8f1; --rule:#c9d6e2; --rule2:#a9bccd;
+    --hi:#0f1b27; --text:#26394b; --muted:#4f5f6e;
+    --acc:#0b67ad; --acc2:#0b67ad; --onacc:#ffffff; --accsoft:rgba(11,103,173,.10);
+    --flame:#a8530a; --ok:#17692b; --focus:#0b67ad;
+    --glow:radial-gradient(60% 70% at 70% 0%,rgba(26,159,255,.16),transparent 70%);
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --deep:#dfe7ee; --page:#eef3f7; --panel:#ffffff; --raise:#dde8f1; --rule:#c9d6e2; --rule2:#a9bccd;
+  --hi:#0f1b27; --text:#26394b; --muted:#4f5f6e;
+  --acc:#0b67ad; --acc2:#0b67ad; --onacc:#ffffff; --accsoft:rgba(11,103,173,.10);
+  --flame:#a8530a; --ok:#17692b; --focus:#0b67ad;
+  --glow:radial-gradient(60% 70% at 70% 0%,rgba(26,159,255,.16),transparent 70%);
+  color-scheme:light;
+}
+/* Accents to try (Mantel's accent colour, previewed on this page). Light mode gets a darker shade of each. */
+:root[data-accent="teal"]{--acc:#4fd6c0;--acc2:#2bbfa6;--accsoft:rgba(79,214,192,.14);--focus:#9ff0e2}
+:root[data-accent="violet"]{--acc:#b9a2ff;--acc2:#9a7dff;--accsoft:rgba(185,162,255,.15);--focus:#d6c9ff}
+:root[data-accent="green"]{--acc:#8fd96b;--acc2:#6cc444;--accsoft:rgba(143,217,107,.14);--focus:#c3f0ab}
+:root[data-accent="ember"]{--acc:#ffa25e;--acc2:#ff8a3d;--accsoft:rgba(255,162,94,.14);--focus:#ffd0a8}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"])[data-accent="teal"]{--acc:#0a7262;--acc2:#0a7262;--focus:#0a7262}
+  :root:not([data-theme="dark"])[data-accent="violet"]{--acc:#5b3fc4;--acc2:#5b3fc4;--focus:#5b3fc4}
+  :root:not([data-theme="dark"])[data-accent="green"]{--acc:#2d6e14;--acc2:#2d6e14;--focus:#2d6e14}
+  :root:not([data-theme="dark"])[data-accent="ember"]{--acc:#a8460a;--acc2:#a8460a;--focus:#a8460a}
+}
+:root[data-theme="light"][data-accent="teal"]{--acc:#0a7262;--acc2:#0a7262;--focus:#0a7262}
+:root[data-theme="light"][data-accent="violet"]{--acc:#5b3fc4;--acc2:#5b3fc4;--focus:#5b3fc4}
+:root[data-theme="light"][data-accent="green"]{--acc:#2d6e14;--acc2:#2d6e14;--focus:#2d6e14}
+:root[data-theme="light"][data-accent="ember"]{--acc:#a8460a;--acc2:#a8460a;--focus:#a8460a}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--text);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--acc);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--hi)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px;box-shadow:0 0 0 6px var(--accsoft)}
+h1,h2,h3{color:var(--hi);margin:0;text-wrap:balance}
+p{margin:0 0 14px}
+b,strong{color:var(--hi);font-weight:700}
+code{font:14px/1.5 var(--mono);color:var(--hi);background:var(--raise);border-radius:4px;padding:1px 6px;overflow-wrap:anywhere}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--acc);color:var(--onacc);padding:8px 14px;border-radius:4px;font-weight:700}
+.skip:focus{top:12px}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* type */
+.h1{font:800 clamp(36px,4.9vw,66px)/1.02 var(--display);font-stretch:112%;letter-spacing:-.02em}
+.h2{font:800 clamp(30px,4vw,48px)/1.04 var(--display);font-stretch:118%;letter-spacing:-.015em}
+.h3{font:700 21px/1.3 var(--body)}
+.lede{font-size:clamp(18px,1.7vw,20px);line-height:1.55;color:var(--text);max-width:36em}
+.small{font-size:15px;color:var(--muted)}
+@media (max-width:560px){.h1{font-stretch:104%}.h2{font-stretch:106%}}
+
+/* status tags: what's out now and what's still coming, the same two everywhere */
+.tag{display:inline-flex;align-items:center;gap:6px;font:600 13px/1 var(--body);padding:6px 9px;border-radius:3px;white-space:nowrap;vertical-align:middle}
+.tag.now{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.tag.next{color:var(--acc);background:var(--accsoft)}
+.tag.off{color:var(--muted);background:color-mix(in srgb,var(--muted) 14%,transparent)}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag.next::before{background:none;border:1.5px solid currentColor;width:5px;height:5px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;font:700 16px/1 var(--body);padding:14px 20px;border-radius:3px;text-decoration:none;border:0;cursor:pointer;min-height:48px}
+.btn.go{color:var(--onacc);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 82%,#fff) 0%,var(--acc2) 100%)}
+.btn.go:hover{color:var(--onacc);filter:brightness(1.08)}
+.btn.line{color:var(--hi);background:var(--raise)}
+.btn.line:hover{color:var(--hi);background:color-mix(in srgb,var(--raise) 70%,var(--acc))}
+.btn small{font-weight:600;opacity:.8;font-size:14px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+
+/* top bar: always the deep slate */
+header.top{position:sticky;top:0;z-index:30;background:var(--deep);border-bottom:1px solid var(--rule)}
+header.top .wrap{display:flex;align-items:center;gap:8px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font:800 19px/1 var(--display);font-stretch:118%;color:var(--hi);text-decoration:none;white-space:nowrap;margin-right:auto}
+.brand:hover{color:var(--hi)}
+.brand img{width:30px;height:30px}
+header nav{display:flex;gap:2px;font-size:15px}
+header nav a{color:var(--text);text-decoration:none;padding:9px 11px;border-radius:3px}
+header nav a:hover{color:var(--hi);background:var(--raise)}
+.theme{display:grid;place-items:center;width:44px;height:44px;background:none;border:0;color:var(--text);border-radius:3px;cursor:pointer}
+.theme:hover{background:var(--raise);color:var(--hi)}
+.theme .sun{display:none}
+:root[data-theme="light"] .theme .sun{display:block}:root[data-theme="light"] .theme .moon{display:none}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .theme .sun{display:block}:root:not([data-theme="dark"]) .theme .moon{display:none}}
+header .dl{font-weight:700;font-size:15px;color:var(--onacc);background:var(--acc2);padding:10px 15px;border-radius:3px;text-decoration:none}
+:root:not([data-theme="light"]) header .dl{background:var(--acc)}
+header .dl:hover{color:var(--onacc);filter:brightness(1.08)}
+@media (max-width:1020px){header nav{display:none}}
+
+/* hero */
+.hero{position:relative;background:var(--glow),linear-gradient(180deg,var(--deep) 0%,var(--page) 100%);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;padding-top:clamp(48px,7vw,96px);padding-bottom:clamp(40px,6vw,80px)}
+.hero .lede{margin:26px 0 30px}
+.status{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:28px;font-size:15px;color:var(--muted)}
+.status span{display:inline-flex;align-items:center;gap:8px}
+.livecount{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font:600 14px/1 var(--body);color:var(--text);background:color-mix(in srgb,var(--ok) 12%,transparent);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent)}
+.livecount[hidden]{display:none}
+.livecount i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent);animation:livepulse 2s infinite}
+@keyframes livepulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.livecount i{animation:none}}
+.stack{width:100%;max-width:600px;justify-self:end}
+.stack svg{display:block;width:100%;height:auto;overflow:visible}
+.stack .plate{transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.stack text{font-family:var(--body)}
+.js .stack:not(.in) .p1{transform:translateY(-46px)}
+.js .stack:not(.in) .p3{transform:translateY(40px)}
+@media (prefers-reduced-motion:reduce){.stack .plate{transition:none}.js .stack:not(.in) .plate{transform:none}}
+@media (max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.stack{justify-self:center;max-width:520px}}
+
+/* sections */
+section{padding:clamp(64px,8vw,112px) 0}
+section.deep{background:var(--deep)}
+.head{max-width:760px;margin-bottom:clamp(32px,4vw,52px)}
+.head .lede{margin-top:18px}
+.head .tag{margin-bottom:16px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+@media (max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.points{list-style:none;padding:0;margin:0}
+.points li{position:relative;padding:12px 0 12px 28px;border-top:1px solid var(--rule)}
+.points li:last-child{border-bottom:1px solid var(--rule)}
+.points li::before{content:"";position:absolute;left:4px;top:22px;width:10px;height:2px;background:var(--acc)}
+
+/* Steam Game Mode: what starts when */
+.flow{background:var(--panel);border-radius:4px;padding:clamp(20px,3vw,32px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.flow ol{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.flow li{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;padding-bottom:26px}
+.flow li:last-child{padding-bottom:0}
+.flow li::after{content:"";position:absolute;left:19px;top:40px;bottom:2px;width:2px;background:var(--rule2)}
+.flow li:last-child::after{display:none}
+.flow .n{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--raise);color:var(--hi);font:800 16px/1 var(--display)}
+.flow li.alt .n{background:none;border:2px dashed var(--rule2);color:var(--muted)}
+.flow h3{font:700 18px/1.3 var(--body);margin:8px 0 4px}
+.flow p{margin:0;font-size:16px}
+.mock{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:3px;background:var(--deep);font-size:15px;color:var(--text)}
+.mock .fake{font-weight:700;font-size:14px;color:var(--onacc);background:var(--acc);padding:7px 12px;border-radius:3px}
+.archived{margin-top:32px;padding:20px 22px;border-left:3px solid var(--rule2);background:color-mix(in srgb,var(--panel) 55%,transparent);border-radius:0 4px 4px 0}
+.archived h3{font:700 17px/1.3 var(--body);margin-bottom:6px}
+.archived p{margin:0;font-size:16px}
+
+/* Hearth Sync: sources become collections */
+.sync{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:center}
+@media (max-width:860px){.sync{grid-template-columns:minmax(0,1fr)}}
+.shelf{background:var(--panel);border-radius:4px;overflow:hidden}
+.shelf .bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:14px 18px;background:var(--raise);font-size:14px;color:var(--text)}
+.shelf .bar b{font-size:15px}
+.shelf ul{list-style:none;margin:0;padding:6px 0}
+.shelf li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:11px 18px}
+.shelf li+li{border-top:1px solid var(--rule)}
+.shelf .src{font-weight:700;color:var(--hi)}
+.shelf .via{grid-column:1;font-size:14px;color:var(--muted)}
+.shelf .col{grid-row:1 / span 2;grid-column:2;font-size:14px;color:var(--acc);white-space:nowrap}
+.shelf figcaption{padding:12px 18px;font-size:14px;color:var(--muted);border-top:1px solid var(--rule)}
+
+/* Mantel */
+.mantel-shot{border-radius:4px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.6),0 0 0 1px var(--rule)}
+figcaption.cap{margin-top:12px;font-size:15px;color:var(--muted)}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:clamp(36px,5vw,56px)}
+@media (max-width:860px){.feats{grid-template-columns:minmax(0,1fr)}}
+.feats h3{margin-bottom:8px}
+.feats p{margin:0;font-size:16px}
+.walls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.walls img{border-radius:3px;aspect-ratio:16/9;object-fit:cover}
+.srv-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media (max-width:860px){.srv-hero{grid-template-columns:minmax(0,1fr)}}
+.srv-hero ul{margin:0;padding:0;list-style:none}
+.srv-hero li{padding:14px 0;border-top:1px solid var(--rule);font-size:16px}
+.srv-hero li b{display:block;color:var(--hi);font-size:17px;margin-bottom:2px}
+.srv-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px);margin-top:clamp(36px,5vw,56px)}
+@media (max-width:860px){.srv-shots{grid-template-columns:minmax(0,1fr)}}
+.srv-shots figure{margin:0}
+.srv-shots img{border-radius:4px;box-shadow:0 0 0 1px var(--rule);width:100%;height:auto}
+.srv-shots figcaption{margin-top:10px;font-size:15px;color:var(--muted)}
+.srv-shots figcaption b{color:var(--hi)}
+.try{margin-top:18px}
+.try p{margin:0 0 10px;font-size:15px;color:var(--muted)}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.swatches button{width:44px;height:44px;border-radius:50%;border:3px solid var(--page);background:var(--c);cursor:pointer;box-shadow:0 0 0 1px var(--rule2)}
+.swatches button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--hi)}
+.swatches button:focus-visible{outline-offset:4px}
+
+/* safety */
+.safe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--rule);border-radius:4px;overflow:hidden}
+.safe>div{background:var(--panel);padding:clamp(22px,3vw,32px)}
+.safe .k{font:800 15px/1 var(--display);font-stretch:118%;color:var(--acc);display:block;margin-bottom:14px}
+.safe h3{margin-bottom:8px}
+.safe p{margin:0;font-size:16px}
+@media (max-width:860px){.safe{grid-template-columns:minmax(0,1fr)}}
+
+/* everything else */
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px)}
+.more>div{padding:20px 0;border-top:1px solid var(--rule)}
+.more h3{font:700 18px/1.3 var(--body);margin-bottom:6px}
+.more p{margin:0;font-size:16px}
+@media (max-width:700px){.more{grid-template-columns:minmax(0,1fr)}}
+.paused{margin-top:clamp(40px,5vw,64px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.paused>div{padding-top:14px;border-top:2px solid var(--rule2)}
+.paused h3{font:700 17px/1.3 var(--body);margin:10px 0 6px}
+.paused p{margin:0;font-size:15.5px}
+@media (max-width:860px){.paused{grid-template-columns:minmax(0,1fr)}}
+
+/* download */
+.get{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.get{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border-radius:4px;padding:clamp(22px,3vw,34px);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.box.main{background:linear-gradient(160deg,color-mix(in srgb,var(--acc2) 18%,var(--panel)) 0%,var(--panel) 60%);box-shadow:inset 0 2px 0 var(--acc)}
+.box h3{font:800 clamp(24px,2.6vw,30px)/1.1 var(--display);font-stretch:115%;margin-bottom:8px}
+.box.alt h3{font:700 20px/1.3 var(--body)}
+.box p{font-size:16px;margin-bottom:10px}
+.box .v{font-size:14px;color:var(--muted);margin:0 0 14px;min-height:1px}
+.box .btn{margin-bottom:12px}
+.side{display:grid;gap:16px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+.stats[hidden]{display:none}
+.stat{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:8px;background:var(--panel);box-shadow:0 0 0 1px var(--rule);min-width:130px}
+.stat b{font:800 26px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.stat>span{font-size:13.5px;color:var(--muted)}
+.stat.live b{display:inline-flex;align-items:center;gap:8px}
+.stat.live b i{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:livepulse 2s infinite}
+@media (prefers-reduced-motion:reduce){.stat.live b i{animation:none}}
+.ember{margin-top:clamp(40px,5vw,64px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:start;padding-top:clamp(32px,4vw,48px);border-top:1px solid var(--rule)}
+@media (max-width:860px){.ember{grid-template-columns:minmax(0,1fr)}}
+.cmd{position:relative;margin:8px 0 14px;background:var(--panel);border-radius:4px;box-shadow:0 0 0 1px var(--rule)}
+.ember .btn.line{background:var(--panel);box-shadow:0 0 0 1px var(--rule)}
+.cmd pre{margin:0 72px 0 0;padding:14px 16px;overflow-x:auto;font:14px/1.6 var(--mono);color:var(--hi)}
+.cmd code{background:none;padding:0;white-space:pre}
+.cmd button{position:absolute;right:8px;top:8px;font:600 14px/1 var(--body);color:var(--hi);background:var(--raise);border:0;border-radius:3px;padding:9px 12px;cursor:pointer}
+
+/* questions */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px)}
+@media (max-width:760px){.faq{grid-template-columns:minmax(0,1fr)}}
+details{border-top:1px solid var(--rule)}
+summary{cursor:pointer;list-style:none;padding:18px 32px 18px 0;position:relative;font-weight:700;color:var(--hi)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:6px;top:26px;width:9px;height:9px;border-right:2px solid var(--acc);border-bottom:2px solid var(--acc);transform:rotate(45deg);transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg);top:30px}
+details p{margin:0 0 18px;font-size:16px}
+
+/* footer */
+footer{background:var(--deep);padding:44px 0 56px;border-top:1px solid var(--rule)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+footer .brand{margin-right:12px;font-size:17px}
+footer a{color:var(--text);font-size:15px}
+footer .legal{flex-basis:100%;margin:18px 0 0;font-size:13.5px;line-height:1.6;color:var(--muted);max-width:80em}
+footer .legal a{font-size:inherit;color:var(--muted)}
+.upday{margin-top:28px}.upday:first-child{margin-top:0}
+.upday .when{font:700 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.uplist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.card.up{padding:20px}
+.upname{margin:0 0 8px;font-size:17px;color:var(--hi)}.upname .tag{margin-left:6px}
+.upnotes{margin:0;padding-left:18px;font-size:15px}.upnotes li+li{margin-top:4px}
+#this-week .card .tag{margin-bottom:12px}
+</style>
+<link rel="stylesheet" href="../looks.css?v=991fb925bb">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3zM13 4.2 21 3v8.5h-8zM3 13h7.5v7L3 19zM13 13h8v8l-8-1.2z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../img/logo.svg" alt="" width="30" height="30">Hearth OS</a>
+    <nav aria-label="Sections">
+      <a href="../#this-week">New this week</a>
+      <a href="../whats-new/">What's new</a>
+      <a href="../docs/releases.html">Release notes</a>
+    </nav>
+    <div class="looks"></div>
+    <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><svg class="ico moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+    <a class="dl" href="../#download">Download</a>
+  </div>
+</header>
+<main id="main">
+<div class="hero"><div class="wrap" style="display:block;padding-top:clamp(40px,6vw,72px);padding-bottom:clamp(24px,4vw,40px)">
+  <h1 class="h1">Latest updates</h1>
+  <p class="lede" style="margin-top:18px">Every Hearth app and part updates on its own through the Hearth Store, with no new Hearth OS needed. These are the newest versions, newest first, in plain words. Hearth OS releases: <a href="../whats-new/">What's new</a>.</p>
+</div></div>
+<section id="updates-list">
+  <div class="wrap">
+<!-- updates:start -->
+<div class="upday"><h3 class="when"><time datetime="2026-12-12">Saturday, December 12, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Mantel (Hearth Classic)</b> <span class="tag next">1.18.25</span></p><ul class="upnotes"><li>Glass shows the real windows behind it on Firebox, blurred as much as Blur says; the classic bar with Glass on too</li><li>Hearth Files sees through on Firebox, with Minimize, Maximize and Close in its tab row, as tall as a tab</li><li>Hearth&#x27;s own windows have no extra title bar or border on Firebox: drag the top row to move, double-click to maximize, pull an edge to resize</li><li>The glass now always shows your real wallpaper (per screen, slideshow, picture of the day), never an old picture</li><li>With the Steam look and Glass on, the dock turns glass too</li></ul></li>
+<li class="card up"><p class="upname"><b>Session (Game Mode and Desktop Mode)</b> <span class="tag next">1.18.6</span></p><ul class="upnotes"><li>Firebox is now the desktop Mantel runs on: other windows show through the glass, blurred</li><li>If Firebox can&#x27;t start or keeps stopping, Mantel opens on the old one by itself, tells you why and has Try Firebox again; your settings never change</li><li>Hearth&#x27;s own windows (Files, Settings, Task Manager and the rest) have no extra title bar or border: Minimize, Maximize and Close are in their top row</li><li>Sign out and back in after updating (the Store says Restart; signing out is enough)</li></ul></li>
+<li class="card up"><p class="upname"><b>Trivet</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>ChatGPT&#x27;s sign-in no longer freezes</li><li>A sign-in that sits now says so, with Reload, Start over and Cancel</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Settings</b> <span class="tag next">1.18.22</span></p><ul class="upnotes"><li>Personalization › Glass: a Glass on/off switch that works with any bar layout</li><li>Personalization › Bar and dock: a new Liquid Glass layout and Bar size (Small, Medium, Large, or a height from 32 to 72) with a preview</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Link</b> <span class="tag next">1.18.12</span></p><ul class="upnotes"><li>PC Remote Play on this PC: much less lag (the encoder set up like Sunshine&#x27;s: the fastest preset, a one-frame buffer, no whole picture every 2 seconds; no frames waiting in queues; big frames sent so none are lost on the way)</li><li>The first picture arrives whole right away</li><li>Tells PC Remote Play how long its part of each frame takes (Stats › Latency)</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth PC Remote Play</b> <span class="tag next">1.18.15</span></p><ul class="upnotes"><li>Much less lag: the picture is drawn on the graphics card the moment it arrives (it used to wait two or three screen refreshes)</li><li>Frames are shown without waiting in vsync&#x27;s queue</li><li>Stats › Latency: how long a frame takes from your PC&#x27;s screen to yours, stage by stage</li><li>Settings › Lowest latency (match Moonlight): Moonlight&#x27;s own settings for the lowest delay, off until you turn it on</li><li>Needs Hearth Link 1.18.12 on the PC you play for the PC&#x27;s own timing</li></ul></li>
+<li class="card up"><p class="upname"><b>Home server helper</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>A service that&#x27;s on but failing to start is found and said, never &quot;started again&quot;</li><li>Jellyfin&#x27;s settings left out at start-up are loaded again, so it starts</li><li>Only reachable through Hearth Link: your paired devices reach Jellyfin, ComfyUI and the AI service (older firewall rules fixed by themselves)</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-12-11">Friday, December 11, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Mods</b> <span class="tag next">1.18.10</span></p><ul class="upnotes"><li>With a controller, Mods never acts behind a game you&#x27;re playing</li><li>Play modded works after Mods was updated while its window was open, and says Restart Mods if it still can&#x27;t start</li><li>NEFARAM and other modlists whose INIs use their own save folder (sLocalSavePath, like __MO_Saves) find their saves, so New game works; saves already there are kept</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Cloud</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)</li><li>Tailscale only is now Your devices only (your saved choice is kept)</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Passwords</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)</li><li>Tailscale only is now Your devices only (your saved choice is kept)</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Forge</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)</li><li>Tailscale only is now Your devices only (your saved choice is kept)</li></ul></li>
+<li class="card up"><p class="upname"><b>Resource monitor</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>The Hearth network shows as its own adapter</li></ul></li>
+<li class="card up"><p class="upname"><b>Task Manager</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>The Hearth network shows as its own adapter with your devices</li></ul></li>
+<li class="card up"><p class="upname"><b>Server mode</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)</li><li>Tailscale only is now Your devices only (your saved choice is kept)</li></ul></li>
+<li class="card up"><p class="upname"><b>AI sharing helper</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)</li><li>Tailscale only is now Your devices only (your saved choice is kept)</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Store</b> <span class="tag next">1.18.8</span></p><ul class="upnotes"><li>An app shows as installed only when it&#x27;s really on this PC</li><li>Built-in apps are checked on this PC: Hearth Link opens its Settings page</li><li>An app whose file went missing says Needs repair, with a Repair button</li><li>When Flatpak doesn&#x27;t answer, the Store says it can&#x27;t tell instead of showing Get</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Helper</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>Screenshots work where grim can&#x27;t make a JPEG</li><li>Commands work even when started without a home folder</li><li>Long commands run as a job you can check on instead of timing out</li><li>Window lists read Mantel&#x27;s answer in every form</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-12-10">Thursday, December 10, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Game Mode host</b> <span class="tag next">1.18.4</span></p><ul class="upnotes"><li>Send logs shows the user name (in the log and in About this device)</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-12-09">Wednesday, December 9, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Hearth Storage helper</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+<li class="card up"><p class="upname"><b>Controller</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+<li class="card up"><p class="upname"><b>File chooser</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Games</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+<li class="card up"><p class="upname"><b>Saves</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+<li class="card up"><p class="upname"><b>Controller Lab</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>First update of its own in the Hearth Store</li><li>The same app as in Hearth OS 1.18, with the fixes made since</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-12-01">Tuesday, December 1, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Hearth Cleanup</b> <span class="tag next">1.18.1</span></p><ul class="upnotes"><li>New: Hearth Cleanup, see what fills your drives and free space safely; your things go to the Trash first; a controller view</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-11-30">Monday, November 30, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Hearth Imagine</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Listen</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Remap</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Beat Maker</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Retro to Steam</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Retro</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth 3D</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Bottles</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Overlay</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Proton Manager</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Game Fixer</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Ideas</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Notes</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Family and friends</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Logitech G15</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Capture</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Hearth Files</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>Reliability history</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+<li class="card up"><p class="upname"><b>System Restore</b> <span class="tag next">1.18.3</span></p><ul class="upnotes"><li>No more Gamescope WSI Layer Error in Desktop Mode</li></ul></li>
+</ul></div>
+<div class="upday"><h3 class="when"><time datetime="2026-11-27">Friday, November 27, 2026</time></h3><ul class="uplist">
+<li class="card up"><p class="upname"><b>Desktop layouts</b> <span class="tag next">1.18.2</span></p><ul class="upnotes"><li>Describe it: answers in a slightly different shape are read (no more &#x27;wasn&#x27;t a layout or feature&#x27;)</li><li>Drag and drop layouts kept the safe way</li><li>Ready-made layouts for Edit desktop&#x27;s Start from</li></ul></li>
+</ul></div>
+<!-- updates:end -->
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../img/logo.svg" alt="" width="26" height="26">Hearth OS</a>
+    <a href="../">Home</a>
+    <a href="../docs/">Documentation</a>
+    <a href="../docs/releases.html">Release notes</a>
+    <a href="../arm-devices/">Supported ARM devices</a>
+    <a href="https://github.com/Dragongamer9/hearth-os">GitHub</a>
+  </div>
+</footer>
+<script src="../looks.js?v=991fb925bb" defer></script>
+<script>
+document.getElementById('theme').addEventListener('click', function(){
+  var root = document.documentElement;
+  var now = root.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  var next = now === 'light' ? 'dark' : 'light'; root.dataset.theme = next;
+  try { localStorage.setItem('hearth.theme', next); } catch (e) {}
+});
+</script>
+</body>
+</html>
