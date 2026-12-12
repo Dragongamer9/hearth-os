@@ -78,6 +78,8 @@ pub mod signin_handoff;
 // ---- Store sign-ins kept through updates (backed up, put back when missing, said in the log at start)
 pub mod signins;
 pub mod space;
+pub mod save_manifest;   // Ludusavi's list of where games keep their saves (Hearth Games' Saves, Hearth Link's save sync)
+pub mod save_locate;   // one game's save files on this PC, from that list
 pub mod settings_file;   // the safe way settings files are read and written (docs/SETTINGS-PERSISTENCE.md)
 pub mod seat_share;   // Multi-seat: games shared between the players (docs/archive/MULTI-SEAT.md)
 pub mod steam;

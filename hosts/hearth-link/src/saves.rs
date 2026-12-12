@@ -22,19 +22,16 @@
 //! files, title}. A push copies into "incoming" (seeded with current, so only what changed is sent) and only replaces
 //! current when it's all there.
 
-use crate::node::Node;
 use crate::storage::PREFIX_SKIP;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// How long asking the server may take before a game: after that the game starts with the save that's here.
 pub const CHECK: Duration = Duration::from_millis(2500);
 const KEEP_REPLACED: usize = 5;
 const KEEP_LOCAL: usize = 3;
-/// A pull before a game: at most this long, then the game starts with the save that's here (it was backed up).
-const PULL_MAX: Duration = Duration::from_secs(120);
 
 static STATE_LOCK: Mutex<()> = Mutex::new(());
 
@@ -140,8 +137,8 @@ pub fn load_state(dir: &Path) -> Value {
     let v: Value = std::fs::read(dir.join("saves.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
     if v.is_object() { v } else { json!({"games": {}, "gogCloud": {}}) }
 }
-fn save_state(dir: &Path, v: &Value) { let _ = crate::write_atomic(&dir.join("saves.json"), serde_json::to_string_pretty(v).unwrap().as_bytes()); }
-fn with_state<T>(dir: &Path, f: impl FnOnce(&mut Value) -> T) -> T {
+pub(crate) fn save_state(dir: &Path, v: &Value) { let _ = crate::write_atomic(&dir.join("saves.json"), serde_json::to_string_pretty(v).unwrap().as_bytes()); }
+pub(crate) fn with_state<T>(dir: &Path, f: impl FnOnce(&mut Value) -> T) -> T {
     let _g = crate::lock(&STATE_LOCK);
     let mut v = load_state(dir);
     if !v["games"].is_object() { v["games"] = json!({}); }
@@ -176,20 +173,20 @@ pub fn info(dir: &Path) -> Value {
 }
 
 /// `cp -a` (keeps times, so a copy into it only sends what changed).
-fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(p) = to.parent() { std::fs::create_dir_all(p).map_err(|e| e.to_string())?; }
     let st = std::process::Command::new("cp").arg("-a").arg("--reflink=auto").arg("--").arg(from).arg(to).status().map_err(|e| e.to_string())?;
     if st.success() { Ok(()) } else { Err(format!("Couldn't copy {}", from.display())) }
 }
 
 /// Keeps the newest `keep` folders in `dir` (their names start with the time).
-fn prune(dir: &Path, keep: usize) {
+pub(crate) fn prune(dir: &Path, keep: usize) {
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
     v.sort();
     while v.len() > keep { let _ = std::fs::remove_dir_all(v.remove(0)); }
 }
 
-fn stamp() -> String {
+pub(crate) fn stamp() -> String {
     let s = crate::now_ms() / 1000;
     let (d, t) = (s / 86400, s % 86400);
     // Days since 1970 → y-m-d (civil from days, Howard Hinnant's algorithm).
@@ -246,7 +243,7 @@ pub fn finalize_push(place: &Path, manifest: &Value) -> Result<String, String> {
 pub fn staging_of(live: &Path) -> PathBuf {
     live.with_file_name(format!(".{}.hearth-pull", live.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))
 }
-fn old_of(live: &Path) -> PathBuf {
+pub(crate) fn old_of(live: &Path) -> PathBuf {
     live.with_file_name(format!(".{}.hearth-old", live.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))
 }
 
@@ -331,295 +328,16 @@ pub fn list(root: &Path) -> Vec<Value> {
         let i = info(&e.path());
         if i.is_null() { continue; }
         let replaced = std::fs::read_dir(e.path().join("replaced")).map(|r| r.count()).unwrap_or(0);
-        out.push(json!({"key": e.file_name().to_string_lossy(), "title": i["title"], "fromName": i["fromName"], "at": i["at"], "size": i["size"], "replaced": replaced}));
+        out.push(json!({"key": e.file_name().to_string_lossy(), "game": i["game"], "title": i["title"], "from": i["from"], "fromName": i["fromName"], "at": i["at"],
+                       "size": i["size"], "files": i["files"], "version": i["version"], "digest": i["digest"], "replaced": replaced}));
     }
     out
 }
 
 // ------------------------------------------------------------------ the service
-
-impl Node {
-    fn saves_root(&self, c: &crate::storage::StorageConfig) -> PathBuf { c.root(&self.home).join("Saves") }
-
-    /// The server this device's saves follow (the one it backs up to), when on.
-    pub(crate) fn save_server(&self) -> Option<String> {
-        let c = self.st();
-        (c.saves_follow && !c.backup_to.is_empty() && crate::lock(&self.peers).may_ask(&c.backup_to, "saves.offer")).then_some(c.backup_to)
-    }
-
-    /// Requests from paired devices: saves.info, saves.offer (server), saves.done (the device that pushed).
-    pub async fn saves_answer(self: Arc<Self>, peer: &str, op: &str, req: &Value) -> Result<Value, String> {
-        match op {
-            "saves.info" | "saves.offer" => {
-                let c = self.storage_allowed(peer)?;
-                if !c.backups { return Err("Backups and saves are off on that device".into()); }
-                let key = save_key(req["game"].as_str().unwrap_or(""));
-                if !crate::storage::key_ok(&key) || !req["game"].as_str().unwrap_or("").contains(':') { return Err("No game".into()); }
-                let dir = self.saves_root(&c).join(&key);
-                let cur = info(&dir);
-                if op == "saves.info" { return Ok(json!({"save": cur})); }
-                let base = req["base"].as_str().unwrap_or("");
-                if !cur.is_null() && cur["version"].as_str() != Some(base) && req["force"] != true {
-                    return Ok(json!({"conflict": true, "save": cur}));
-                }
-                let gid = format!("savedev:{}", req["game"].as_str().unwrap_or(""));
-                if crate::lock(&self.jobs).iter().any(|j| j.peer == peer && j.game_id == gid && !matches!(j.state().as_str(), "done" | "cancelled" | "error")) {
-                    let p: Value = std::fs::read(dir.join("pending.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
-                    return Ok(json!({"accepted": true, "already": true, "version": p["version"]}));
-                }
-                crate::lock(&self.jobs).retain(|j| !(j.peer == peer && j.game_id == gid && j.state() == "error"));
-                let version = crate::hex(&crate::random_bytes::<8>());
-                let from_name = crate::lock(&self.peers).get(peer).map(|p| p.name.clone()).unwrap_or_default();
-                let title: String = req["title"].as_str().unwrap_or("Game").chars().filter(|c| !c.is_control()).take(80).collect();
-                let pending = json!({"version": version, "from": peer, "fromName": from_name, "digest": req["digest"], "title": title, "game": req["game"]});
-                let d2 = dir.clone();
-                let place = tokio::task::spawn_blocking(move || prepare_push(&d2, &pending)).await.map_err(|e| e.to_string())??;
-                self.start_job(peer, &json!({"id": gid, "title": format!("{title} (save from {from_name})"), "store": "savedev"}), place, false)?;
-                eprintln!("hearth-link: saves: taking {title}'s save from {from_name}");
-                Ok(json!({"accepted": true, "version": version}))
-            }
-            "saves.done" => {
-                // From the server: a push of ours is in.
-                let gid = req["game"].as_str().unwrap_or("").to_string();
-                let version = req["version"].as_str().unwrap_or("").to_string();
-                if self.save_server().as_deref() != Some(peer) { return Err("This device doesn't keep its saves there".into()); }
-                with_state(&self.dir, |s| {
-                    let g = &mut s["games"][&gid];
-                    if g["pushing"]["version"].as_str() == Some(version.as_str()) {
-                        g["base"] = json!(version); g["digest"] = g["pushing"]["digest"].clone(); g["pushing"] = Value::Null; g["at"] = json!(crate::now_ms());
-                    }
-                });
-                Ok(json!({"ok": true}))
-            }
-            _ => Err(format!("Unknown request: {op}")),
-        }
-    }
-
-    /// For a copy the server asks for: this device's save of a game (savedev:<game>, only to its save server), or
-    /// the server's kept save (savesrv:<key>).
-    pub(crate) fn saves_find(&self, peer: &str, id: &str) -> Result<crate::games::LocalGame, String> {
-        use crate::games::{LocalGame, Root};
-        if let Some(gid) = id.strip_prefix("savedev:") {
-            if self.save_server().as_deref() != Some(peer) { return Err("This device doesn't keep its saves there".into()); }
-            let cloud = load_state(&self.dir)["gogCloud"][gid.trim_start_matches("gog:")].as_bool().or(Some(false));
-            let Target::Follow(root) = target(&self.home, gid, cloud) else { return Err("That game's save isn't followed".into()) };
-            return Ok(LocalGame { id: id.to_string(), title: "Save".into(), store: "savedev", size: 0, roots: vec![Root { kind: "install", path: root, skip: PREFIX_SKIP.to_vec() }], meta: json!({}) });
-        }
-        if let Some(key) = id.strip_prefix("savesrv:") {
-            let c = self.storage_allowed(peer)?;
-            if !c.backups || !crate::storage::key_ok(key) { return Err("Saves are off on that device".into()); }
-            let dir = self.saves_root(&c).join(key);
-            if info(&dir).is_null() { return Err("No save for that game there".into()); }
-            return Ok(LocalGame { id: id.to_string(), title: "Save".into(), store: "savesrv", size: 0, roots: vec![Root { kind: "install", path: dir.join("current"), skip: vec![] }], meta: json!({}) });
-        }
-        Err("Not a save".into())
-    }
-
-    /// Where this game's save is here, asking GOG once (briefly) whether it has cloud saves.
-    async fn saves_target(self: &Arc<Self>, gid: &str) -> Target {
-        let gog = gid.strip_prefix("gog:").map(str::to_string);
-        let cached = gog.as_ref().and_then(|g| load_state(&self.dir)["gogCloud"][g].as_bool());
-        let (h, g2) = (self.home.clone(), gid.to_string());
-        let t = tokio::task::spawn_blocking(move || target(&h, &g2, cached)).await.unwrap_or(Target::Skip("Couldn't look".into()));
-        let Target::AskGog { id, install } = t else { return t };
-        let (dir, id2) = (self.dir.clone(), id.clone());
-        let ask = tokio::task::spawn_blocking(move || {
-            let r = hearth_core::stores::gog::save_locations(&id2, &install).map(|l| !l.is_empty());
-            if let Ok(b) = r { with_state(&dir, |s| { if !s["gogCloud"].is_object() { s["gogCloud"] = json!({}); } s["gogCloud"][&id2] = json!(b); }); }
-            r
-        });
-        match tokio::time::timeout(CHECK, ask).await {
-            Ok(Ok(Ok(_))) => {
-                let (h, g2) = (self.home.clone(), gid.to_string());
-                let cached = load_state(&self.dir)["gogCloud"][&id].as_bool();
-                tokio::task::spawn_blocking(move || target(&h, &g2, cached)).await.unwrap_or(Target::Skip("Couldn't look".into()))
-            }
-            // GOG didn't answer in time: left alone this time (it may sync it itself); asked again next time.
-            _ => Target::Skip("Couldn't ask GOG whether it keeps this game's saves".into()),
-        }
-    }
-
-    /// The server's newest save of a game, asked quickly (never woken: the game shouldn't wait for that).
-    async fn saves_server_info(self: &Arc<Self>, server: &str, gid: &str, wait: Duration) -> Result<Value, String> {
-        match tokio::time::timeout(wait, self.request(server, &json!({"op": "saves.info", "game": gid}))).await {
-            Ok(Ok(v)) => Ok(v["save"].clone()),
-            Ok(Err(e)) => Err(e.trim_start_matches("connection: ").to_string()),
-            Err(_) => Err("offline".into()),
-        }
-    }
-
-    fn server_name(&self, id: &str) -> String { crate::lock(&self.peers).get(id).map(|p| p.name.clone()).unwrap_or_else(|| "Hearth Storage".into()) }
-
-    /// Before a game: what to do with its save. Answers within about CHECK when the server isn't there.
-    pub async fn saves_before(self: &Arc<Self>, gid: &str, title: &str) -> Result<Value, String> {
-        let Some(server) = self.save_server() else { return Ok(json!({"action": "none", "why": "off"})) };
-        let root = match self.saves_target(gid).await { Target::Follow(r) => r, Target::Skip(why) => return Ok(json!({"action": "skip", "why": why})), Target::AskGog { .. } => return Ok(json!({"action": "skip"})) };
-        let r2 = root.clone();
-        let (d, size, files, newest) = tokio::task::spawn_blocking(move || digest(&r2)).await.map_err(|e| e.to_string())??;
-        let srv = match self.saves_server_info(&server, gid, CHECK).await {
-            Ok(v) => v,
-            Err(e) => { eprintln!("hearth-link: saves: {gid}: the server didn't answer in time ({}), starting with the save here", if e == "offline" { "offline" } else { "error" }); return Ok(json!({"action": "offline"})); }
-        };
-        let name = self.server_name(&server);
-        let (gid_s, title_s) = (gid.to_string(), title.to_string());
-        let p = with_state(&self.dir, |s| {
-            let g = &mut s["games"][&gid_s];
-            if !g.is_object() { *g = json!({}); }
-            if !title_s.is_empty() { g["title"] = json!(title_s); }
-            // A push of ours that the server has: it's the base now.
-            if let Some(v) = g["pushing"]["version"].as_str().map(str::to_string) {
-                if srv["version"].as_str() == Some(v.as_str()) { g["base"] = json!(v); g["digest"] = g["pushing"]["digest"].clone(); }
-                g["pushing"] = Value::Null;
-            }
-            let p = plan(g, &d, &srv);
-            match p {
-                Plan::Adopt => { g["base"] = srv["version"].clone(); g["digest"] = json!(d); g["conflict"] = Value::Null; }
-                Plan::Conflict => { g["conflict"] = json!({"server": srv, "local": {"at": newest, "size": size, "files": files}, "at": crate::now_ms()}); }
-                Plan::Nothing if g["conflict"].is_object() && srv["version"] == g["base"] => { g["conflict"] = Value::Null; }
-                _ => {}
-            }
-            p
-        });
-        Ok(match p {
-            Plan::Nothing | Plan::Adopt => json!({"action": "none"}),
-            Plan::Pull => json!({"action": "pull", "server": server, "serverName": name, "save": srv}),
-            Plan::Conflict => {
-                eprintln!("hearth-link: saves: {gid} changed here and on {name}: asking which to keep");
-                json!({"action": "conflict", "server": server, "serverName": name, "save": srv, "local": {"at": newest, "size": size, "files": files}})
-            }
-        })
-    }
-
-    /// The server's save of a game copied over this device's (which is backed up first). Waits for it, up to PULL_MAX.
-    pub async fn saves_pull(self: &Arc<Self>, gid: &str) -> Result<Value, String> {
-        let server = self.save_server().ok_or("Saves don't follow you on this device: pick a Hearth Storage device to back up to first")?;
-        let Target::Follow(root) = self.saves_target(gid).await else { return Err("This game's save isn't followed".into()) };
-        let srv = self.saves_server_info(&server, gid, Duration::from_secs(8)).await.map_err(|e| if e == "offline" { format!("{} isn't answering", self.server_name(&server)) } else { e })?;
-        let version = srv["version"].as_str().ok_or("There's no save for it there yet")?.to_string();
-        let key = save_key(gid);
-        // Into a staging folder next to the save; swapped in only when it's all there (settle_pull).
-        let staging = staging_of(&root);
-        let s2 = staging.clone();
-        tokio::task::spawn_blocking(move || { let _ = std::fs::remove_dir_all(&s2); std::fs::create_dir_all(&s2) }).await.map_err(|e| e.to_string())?.map_err(|e| format!("Couldn't make room for the save: {e}"))?;
-        let title = load_state(&self.dir)["games"][gid]["title"].as_str().unwrap_or("Game").to_string();
-        let gid_job = format!("savesrv:{key}");
-        crate::lock(&self.jobs).retain(|j| !(j.game_id == gid_job && matches!(j.state().as_str(), "done" | "cancelled" | "error")));
-        let job = match self.start_job(&server, &json!({"id": gid_job, "title": format!("{title} (save)"), "store": "savesrv"}), staging.clone(), false) {
-            Ok(j) => j,
-            Err(e) => { let _ = std::fs::remove_dir_all(&staging); return Err(e); }
-        };
-        use std::sync::atomic::Ordering::SeqCst;
-        let (j1, j2) = (job.clone(), job.clone());
-        let r = settle_pull(move || (j1.state(), j1.running.load(SeqCst), crate::lock(&j1.error).clone()),
-                            move || { j2.cancel.store(true, SeqCst); j2.stop.store(true, SeqCst); },
-                            PULL_MAX, Duration::from_millis(300), &root, &staging, &srv, &self.dir.join("save-backups").join(&key)).await;
-        crate::lock(&self.jobs).retain(|j| j.id != job.id);
-        r?;
-        let r2 = root.clone();
-        let (d, ..) = tokio::task::spawn_blocking(move || digest(&r2)).await.map_err(|e| e.to_string())??;
-        let gid_s = gid.to_string();
-        with_state(&self.dir, |s| {
-            let g = &mut s["games"][&gid_s];
-            if !g.is_object() { *g = json!({}); }
-            g["base"] = json!(version); g["digest"] = json!(d); g["conflict"] = Value::Null; g["pushing"] = Value::Null; g["at"] = json!(crate::now_ms());
-        });
-        eprintln!("hearth-link: saves: {gid}: took the newer save from {}", self.server_name(&server));
-        Ok(json!({"pulled": true, "serverName": self.server_name(&server), "save": srv}))
-    }
-
-    /// After a game (and again later while the server didn't answer): this device's save goes to the server when it
-    /// changed, unless the server's changed too (then it's kept here and the person picks).
-    pub async fn saves_after(self: &Arc<Self>, gid: &str) -> Result<Value, String> {
-        let Some(server) = self.save_server() else { return Ok(json!({"pushed": false})) };
-        let Target::Follow(root) = self.saves_target(gid).await else { return Ok(json!({"pushed": false})) };
-        let r2 = root.clone();
-        let (d, ..) = tokio::task::spawn_blocking(move || digest(&r2)).await.map_err(|e| e.to_string())??;
-        let st = load_state(&self.dir)["games"][gid].clone();
-        if d.is_empty() || (st["digest"].as_str() == Some(d.as_str()) && st["pushing"].is_null()) {
-            let g = gid.to_string();
-            with_state(&self.dir, |s| { if s["games"][&g].is_object() { s["games"][&g]["pending"] = Value::Null; } });
-            return Ok(json!({"pushed": false}));
-        }
-        let mark_pending = |on: bool| { let g = gid.to_string(); with_state(&self.dir, |s| { if !s["games"][&g].is_object() { s["games"][&g] = json!({}); } s["games"][&g]["pending"] = if on { json!(true) } else { Value::Null }; }); };
-        let title = st["title"].as_str().unwrap_or("Game").to_string();
-        let req = json!({"op": "saves.offer", "game": gid, "title": title, "base": st["base"].as_str().unwrap_or(""), "digest": d});
-        let v = match tokio::time::timeout(Duration::from_secs(10), self.request(&server, &req)).await {
-            Ok(Ok(v)) => v,
-            Ok(Err(e)) => { mark_pending(true); return Err(e); }
-            Err(_) => { mark_pending(true); return Ok(json!({"pushed": false, "later": true})); }
-        };
-        let gid_s = gid.to_string();
-        if v["conflict"] == true {
-            let (r3, srv) = (root.clone(), v["save"].clone());
-            let (_, size, files, newest) = tokio::task::spawn_blocking(move || digest(&r3)).await.map_err(|e| e.to_string())??;
-            with_state(&self.dir, |s| { let g = &mut s["games"][&gid_s]; g["pending"] = Value::Null; g["conflict"] = json!({"server": srv, "local": {"at": newest, "size": size, "files": files}, "at": crate::now_ms()}); });
-            eprintln!("hearth-link: saves: {gid} changed here and on the server: kept here until you pick one");
-            return Ok(json!({"pushed": false, "conflict": true}));
-        }
-        let version = v["version"].clone();
-        with_state(&self.dir, |s| { let g = &mut s["games"][&gid_s]; g["pending"] = Value::Null; g["pushing"] = json!({"version": version, "digest": d}); });
-        eprintln!("hearth-link: saves: {gid}: sending the save to {}", self.server_name(&server));
-        Ok(json!({"pushed": true}))
-    }
-
-    /// Saves that didn't reach the server after their game (it was off): tried again now and then.
-    pub async fn saves_retry(self: &Arc<Self>) {
-        if self.save_server().is_none() || crate::game_running() { return; }
-        let games: Vec<String> = load_state(&self.dir)["games"].as_object().map(|o| o.iter().filter(|(_, v)| v["pending"] == true).map(|(k, _)| k.clone()).collect()).unwrap_or_default();
-        for g in games { if let Err(e) = self.saves_after(&g).await { eprintln!("hearth-link: saves: {g}: {e}"); } }
-    }
-
-    /// The server finished taking a device's save: that device is told (so it knows the server has it).
-    pub async fn saves_job_done(self: &Arc<Self>, job: &crate::xfer::Job) {
-        if job.store == "savedev" {
-            let p: Value = std::fs::read(job.place.parent().map(|d| d.join("save.json")).unwrap_or_default()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
-            let req = json!({"op": "saves.done", "game": p["game"], "version": p["version"]});
-            if let Err(e) = tokio::time::timeout(Duration::from_secs(15), self.request(&job.peer, &req)).await.unwrap_or(Err("no answer".into())) {
-                eprintln!("hearth-link: saves: telling the device its save is in: {e}");
-            }
-        }
-        crate::lock(&self.jobs).retain(|j| j.id != job.id);
-    }
-
-    /// The UI's storage.saves.* commands.
-    pub async fn saves_command(self: &Arc<Self>, cmd: &str, a: &Value) -> Result<Value, String> {
-        let gid = || a["game"].as_str().filter(|g| g.contains(':') && g.len() < 200).map(str::to_string).ok_or("Missing 'game'".to_string());
-        match cmd {
-            "storage.saves.before" => self.saves_before(&gid()?, a["title"].as_str().unwrap_or("")).await,
-            "storage.saves.pull" => self.saves_pull(&gid()?).await,
-            "storage.saves.after" => self.saves_after(&gid()?).await,
-            "storage.saves.resolve" => {
-                let g = gid()?;
-                match a["keep"].as_str().unwrap_or("") {
-                    "server" => self.saves_pull(&g).await,
-                    "local" => {
-                        // This device's save wins: the server's version counts as seen, so it's sent (and the server's
-                        // kept in replaced/) after the game, or now when no game is starting.
-                        let st = load_state(&self.dir)["games"][&g].clone();
-                        let base = st["conflict"]["server"]["version"].clone();
-                        let g2 = g.clone();
-                        with_state(&self.dir, |s| { let x = &mut s["games"][&g2]; x["base"] = base; x["conflict"] = Value::Null; });
-                        if a["now"] == true { return self.saves_after(&g).await; }
-                        Ok(json!({"kept": "local"}))
-                    }
-                    _ => Ok(json!({"kept": "both"})),
-                }
-            }
-            "storage.saves.status" => {
-                let c = self.st();
-                let st = load_state(&self.dir);
-                let games: Vec<Value> = st["games"].as_object().into_iter().flatten().map(|(k, v)| json!({"id": k, "title": v["title"], "at": v["at"], "conflict": v["conflict"], "pending": v["pending"] == true})).collect();
-                let mut out = json!({"follow": c.saves_follow, "server": self.save_server(), "games": games});
-                if c.server {
-                    let root = self.saves_root(&c);
-                    out["here"] = json!(tokio::task::spawn_blocking(move || list(&root)).await.unwrap_or_default());
-                }
-                Ok(out)
-            }
-            _ => Err(format!("Unknown command: {cmd}")),
-        }
-    }
-}
+// Moved to savesync.rs (Dec 12, 2026): saves now sync between your own devices through the PC that keeps them (no
+// Hearth Storage server needed), in the background and after each game, in Steam Game Mode too. The pieces above
+// (fingerprints, the server's side of a push, the safe pull) are still the ones it uses.
 
 #[cfg(test)]
 mod tests {

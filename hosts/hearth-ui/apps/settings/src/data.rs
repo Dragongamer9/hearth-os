@@ -659,6 +659,7 @@ pub fn setting_name(k: &str) -> String {
         "lockOnWake" => "Lock when it wakes", "clock24" => "24-hour clock", "clipboardHistory" => "Clipboard history",
         "screenOffMinutes" => "Screen off after", "sleepMinutes" => "Sleep after", "look" => "Look", "mode" => "Mode", "accent" => "Accent colour",
         "barStyle" => "Bar style", "dockMode" => "Dock", "subTheme" => "Sub theme", "sunset" => "Sunset mode", "appMenu" => "App menu",
+        "savesSync" => "Sync my game saves",
         other => return other.to_string(),
     }
     .to_string()

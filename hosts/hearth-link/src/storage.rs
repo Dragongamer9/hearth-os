@@ -1033,11 +1033,10 @@ impl Node {
                 let _ = self.storage_refresh(None).await;
             }
             self.cache_tick().await;
-            // Device health to the servers, and saves that didn't reach the server after their game.
+            // Device health to the servers (saves sync on their own: savesync.rs saves_loop).
             if !crate::game_running() && last_report.map(|t| t.elapsed() > Duration::from_millis(crate::health::REPORT_EVERY_MS)).unwrap_or(true) {
                 last_report = Some(Instant::now());
                 self.health_send().await;
-                self.saves_retry().await;
             }
             let c = self.st();
             let now = crate::now_ms();
@@ -1071,6 +1070,9 @@ impl Node {
         if c.server && std::env::var_os("HEARTH_LINK_NO_FIREWALL").is_none() { self.storage_setup_wake(); }
         let n = self.clone();
         tokio::spawn(async move { n.storage_loop().await });
+        // Saves between your devices (savesync.rs): after games, at sign-in, after sleep, every 15 minutes.
+        let n2 = self.clone();
+        tokio::spawn(async move { n2.saves_loop().await });
     }
 
     fn storage_setup_wake(self: &Arc<Self>) {
