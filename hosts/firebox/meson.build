@@ -204,6 +204,10 @@ endif
 # (before wlroots on the link line: SceneFX's scene replaces wlroots' own, so its objects must be the ones picked)
 scenefx = dependency('scenefx-0.5')
 labwc_deps = [scenefx] + labwc_deps
+# SceneFX carries its own copy of two of wlroots' private output helpers (output_pending_resolution and
+# output_pending_image_description, the same code); linked into one program both copies are there, and the first
+# (SceneFX's) is the one used.
+link_args += ['-Wl,--allow-multiple-definition']
 labwc_sources += files('src/background-effect.c')
 
 # The program is firebox (Hearth's compositor, based on labwc); it reads labwc's own config folders and files.
