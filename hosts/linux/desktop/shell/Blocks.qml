@@ -23,7 +23,7 @@ Scope {
     function gridFor(scr) {
         const s = BlockStore.surface(room, "desktop");
         return B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density,
-                     { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset },
+                     { top: DeskState.topInset + B.handInset(scr ? scr.width : 1920, scr ? scr.height : 1080, Theme.handheld), bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset },
                      B.extent(s.blocks));   // hand-2: a layout a bit bigger than a handheld's grid takes smaller squares, not a 2nd page
     }
     function onScreen(b, name) {

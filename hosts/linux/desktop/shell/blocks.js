@@ -208,6 +208,9 @@ function copyRoom(fileObj, fromRoom, toRoom, surf, now) {
 // it (the handheld's 1280x800, hand-2: all six of Couch's blocks on one screen) takes that many squares, each a bit
 // smaller, as long as a square stays at least NEED_MIN of the density's size; otherwise the layout reflows as before.
 var NEED_MIN = 0.78;
+// hand-2: on a handheld (by name, or a handheld-sized screen) the controller's hints sit along the top right, above the
+// blocks: the grid starts under them
+function handInset(w, h, handheld) { return handheld || (w <= 1300 && h <= 820) ? 56 : 0; }
 function extent(blocks) {
     var c = 0, r = 0;
     for (var i = 0; i < (blocks || []).length; i++) {

@@ -144,12 +144,12 @@ Release: later
 - [x] The Hearth button and Game Mode can't be removed — hosts/linux/desktop/shell/Islands.qml: "!(T.barItem(slot.modelData) || {}).keep"
 
 ## desk-10: blocks inside apps
-- [ ] Hearth Files' Home made of blocks: Quick access, the drive (free of total, what uses it), Recent, Downloads, Pictures: 14 new
-- [ ] Editing Home in the app: "Editing Home", − on each block, Undo, Done, "+ add a block here (Y on the controller)"
-- [ ] Blocks for Files' Home: Files' own, From other apps, Your AI; Quick access, Recent, A drive, A folder, New pictures, Tagged, Network places, Bin
-- [ ] "The same sizes, grips, stacks, undo and controller keys as the desktop. Apps put back their own Home with one press"
-- [ ] Where Files' blocks can go: Desktop, Today, Game Mode, Other apps; Lock screen: counts only
-- [ ] Drag a folder, a playlist, a PC or a game out of an app onto the desktop: it becomes a live block; apps list theirs under From your apps
+- [x] Hearth Files' Home made of blocks: Quick access, the drive (free of total, what uses it), Recent, Downloads, Pictures: 14 new — hosts/linux/desktop/shell/FilesHome.qml: "readonly property real faceK: Math.max(0.72, Math.min(1.0, cw / 112))"
+- [x] Editing Home in the app: "Editing Home", − on each block, Undo, Done, "+ add a block here (Y on the controller)" — hosts/linux/desktop/shell/FilesHome.qml: "+ add a block here (Y on the controller)"
+- [x] Blocks for Files' Home: Files' own, From other apps, Your AI; Quick access, Recent, A drive, A folder, New pictures, Tagged, Network places, Bin — hosts/linux/desktop/shell/FilesHome.qml: "Blocks for Files' Home"
+- [x] "The same sizes, grips, stacks, undo and controller keys as the desktop. Apps put back their own Home with one press" — hosts/linux/desktop/shell/FilesHome.qml: "The same sizes, grips, stacks, undo and controller keys as the desktop. Apps put back their own Home with one press."
+- [x] Where Files' blocks can go: Desktop, Today, Game Mode, Other apps; Lock screen: counts only — hosts/linux/desktop/shell/FilesHome.qml: "Lock screen: counts only"
+- [x] Drag a folder, a playlist, a PC or a game out of an app onto the desktop: it becomes a live block; apps list theirs under From your apps — hosts/linux/desktop/shell/Blocks.qml: "function addHere(kind, cfg) { return BlockStore.addBlock(Activities.current, \"desktop\", kind, cfg); }"
 
 ## hand-1: rooms on the handheld
 - [x] "Where are you?" as a row of live room cards; LB/RB through the rooms, A walk in, Y change, X move window here, B back — hosts/linux/desktop/shell/ActivitySwitcher.qml: "[\"LB RB\", \"#ffffff\", \"rooms\"]"
@@ -157,9 +157,9 @@ Release: later
 - [x] "On this handheld Couch keeps the picture here until a TV is plugged in, then asks to move it" — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"<b>On this handheld</b> \""
 
 ## hand-2: a room's desktop on the handheld
-- [ ] The room's own blocks, bigger and fewer: Continue (your games' pictures), clock and weather, weather, Friends, Now playing with its progress, Remote Play
-- [ ] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode
-- [ ] Hints: A open · Y search · View rooms · ☰ quick settings
+- [x] The room's own blocks, bigger and fewer: Continue (your games' pictures), clock and weather, weather, Friends, Now playing with its progress, Remote Play — hosts/linux/desktop/shell/blocks.js: "couch: [[\"continue\", 0, 0, 5, 4]"
+- [x] The bar as a slim glass strip with big targets: orb, room chip, apps, tray, clock, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
+- [x] Hints: A open · Y search · View rooms · ☰ quick settings — hosts/linux/desktop/shell/Blocks.qml: "[[\"A\", \"open\", \"#3fae5a\"], [\"Y\", \"search\", \"#d9a521\"]"
 
 ## hand-3: editing with the controller
 - [ ] The same editor: Desktop, Bar, Lock, Game Mode, the room ▾, ↶ View, Done · B
@@ -181,4 +181,4 @@ Release: later
 - [x] Notifications as cards with their buttons, the picked one ringed — hosts/linux/desktop/shell/NotifySheet.qml: "readonly property bool picked: root.at === idx"
 - [x] "While you were in Desk, 2 waited", Show them; Earlier today; Notification settings › — hosts/linux/desktop/shell/NotifySheet.qml: "component WaitedBanner: Rectangle {"
 - [x] Today in a strip: the next event, the weather, what's playing, PCs on — hosts/linux/desktop/shell/NotifySheet.qml: "Label2 { anchors.verticalCenter: parent.verticalCenter; text: \"TODAY · RB\" }"
-- [ ] Hints: A open · X buttons · Y reply · LB RB tabs · B close
+- [x] Hints: A open · X buttons · Y reply · LB RB tabs · B close — hosts/linux/desktop/shell/NotifySheet.qml: "[\"Y\", \"reply\", \"#d9a521\"]"

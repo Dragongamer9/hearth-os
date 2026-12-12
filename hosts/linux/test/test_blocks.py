@@ -20,7 +20,7 @@ import hearth_blocks_move as mv  # noqa: E402
 LOAD = r'''
 const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', '');
 const B = {};
-new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS","fitLayout","extent"]) exports[k] = eval(k);')(B);
+new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS","fitLayout","extent","handInset"]) exports[k] = eval(k);')(B);
 const out = {};
 '''
 
@@ -112,8 +112,16 @@ class Grid(unittest.TestCase):
         self.assertEqual(o['c'], o['d'], 'never squares too small to read: it reflows instead')
         o = node('const r = B.ready("couch"); out.ok = r.every((a, i) => r.every((b, j) => i === j || !B.overlaps(a, b)));')
         self.assertTrue(o['ok'], "Couch's ready layout never puts one block on another (Friends sat on Remote Play)")
+        # the hints along the top on a handheld: the grid starts under them, and Couch still fits one screen
+        o = node('const r = B.ready("couch"); const t = B.handInset(1280, 800, false); const g = B.fit(1280, 800, "snug", {top: t, bottom: 96}, B.extent(r));'
+                 'out.t = t; out.g = g; out.p = B.fitLayout(r, g.cols, g.rows).map(b => b.page); out.big = B.handInset(1920, 1080, false); out.named = B.handInset(1920, 1080, true);')
+        self.assertEqual((o['t'], o['big'], o['named']), (56, 0, 56))
+        self.assertGreaterEqual(o['g']['y0'], 56)
+        self.assertEqual(set(o['p']), {0})
         f = (SHELL / 'Blocks.qml').read_text()
         self.assertIn('B.extent(s.blocks));', f)
+        self.assertIn('top: DeskState.topInset + B.handInset(', f)
+        self.assertIn('top: DeskState.topInset + B.handInset(width, height, Theme.handheld)', (SHELL / 'BlockEditor.qml').read_text())
         self.assertIn('B.extent(BlockStore.surface(room, surf).blocks)', (SHELL / 'BlockEditor.qml').read_text(), 'the editor draws the same grid')
 
     def test_python_and_js_grids_agree(self):
