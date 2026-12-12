@@ -372,7 +372,12 @@ PanelWindow {
                     x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0
                     spacing: 6
                     z: 20
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "ITS SIZES"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.2; rightPadding: 4 }
+                    // on its own backing, so the block under it doesn't show through the words (run 27)
+                    Rectangle {
+                        width: sizesT.implicitWidth + 18; height: 30; radius: 15
+                        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9)
+                        Text { id: sizesT; anchors.centerIn: parent; text: "ITS SIZES"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
+                    }
                     Repeater {
                         // smallest first, as the board: Small 2×2, Medium 3×2, Wide 4×2, Large 4×3 (B.sizesInOrder)
                         model: B.sizesInOrder(bv.modelData.kind)

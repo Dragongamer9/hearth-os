@@ -44,6 +44,7 @@ class Inputs(unittest.TestCase):
         self.assertIn('x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0', e)
         self.assertNotIn('anchors { top: parent.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }\n                    spacing: 6\n                    z: 20', e)
         self.assertIn('text: "ITS SIZES"', e)
+        self.assertIn("Text { id: sizesT; anchors.centerIn: parent", e)
 
     def test_size_chips_smallest_first(self):
         load = r'''const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', ''); const B = {};
