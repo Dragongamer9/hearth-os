@@ -191,7 +191,19 @@ def keep(screen, match=False, src=''):
     sys.path.insert(0, HERE)
     import hearth_settings_io as io  # noqa: E402  (the shared, safe settings writer)
     changes = {'on': True, 'match': bool(match), 'from': src if src in READY else '', 'screen': screen}
-    return io.merge_json(lock_file(), changes, who="you")
+    data = io.merge_json(lock_file(), changes, who="you")
+    to_blocks(data)
+    return data
+
+
+def to_blocks(data):
+    """The same into the one block format (blocks.json), which the lock screen reads once it moved there (item 22)."""
+    try:
+        sys.path.insert(0, HERE)
+        import hearth_blocks_move  # noqa: E402
+        hearth_blocks_move.sync('lock-screen.json', data)
+    except Exception as e:  # noqa: BLE001  (lock-screen.json is written; blocks.json catches up at the next keep)
+        sys.stderr.write("blocks.json wasn't updated: %s\n" % e)
 
 
 # ---------------------------------------------------------------- what the blocks read
@@ -351,7 +363,7 @@ def main(argv):
         elif cmd in ('match', 'plain'):
             sys.path.insert(0, HERE)
             import hearth_settings_io as io  # noqa: E402
-            io.merge_json(lock_file(), {'on': cmd == 'match', 'match': True} if cmd == 'match' else {'on': False}, who='you')
+            to_blocks(io.merge_json(lock_file(), {'on': cmd == 'match', 'match': True} if cmd == 'match' else {'on': False}, who='you'))
             print(json.dumps({'ok': True}))
         elif cmd == 'downloads':
             print(json.dumps(downloads()))

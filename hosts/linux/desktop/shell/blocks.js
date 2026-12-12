@@ -169,6 +169,68 @@ function parse(obj) {
     return { rooms: out, moved: isObj(o.moved) ? o.moved : null, skipped: skipped };
 }
 
+// ---- The other places read the one block format (item 22: the lock screen, Game Mode, apps; Game Mode's own reading
+// is hearth-core's gm_blocks_file.rs, the Rust apps' hearth_ui describe.rs read_kept). What each writes still goes into
+// its own file as before AND into blocks.json (hearth-lockscreen keep, hearth-layout app-keep, hearth-core uiprefs.set),
+// so the two never disagree; blocks.json wins, as Mantel's editor (its Lock screen, Game Mode and An app tabs) writes
+// only there.
+
+// A screen made of blocks (the lock screen) as the lock screen draws it (LockBlocks.qml, ScreenEditor.qml's lock mode):
+// { on, match, from, screen: { grid, blocks: [its own blocks], ...the rest it had } }, or null when blocks.json holds no
+// such surface for ROOM. The blocks keep everything they had (their "from"), on the desktop's grid they're kept on.
+function screenOf(raw, parsed, room, surf) {
+    var r = parsed && parsed.rooms && parsed.rooms[room];
+    var s = r && r[surf];
+    if (!s) return null;
+    var sk = isObj(raw) ? raw[surfaceKey(room, surf)] : null;
+    var meta = isObj(sk) && isObj(sk.from) && isObj(sk.from.rec) ? sk.from.rec : {};
+    var g = fit(1920, 1080, s.density, {}, extent(s.blocks));
+    var blocks = s.blocks.filter(function (b) { return b.page === 0; }).map(function (b) {
+        var old = b.from && isObj(b.from.rec) ? b.from.rec : {}, o = {};
+        for (var k in old) o[k] = old[k];
+        for (var c in b.cfg) if (o[c] === undefined) o[c] = b.cfg[c];
+        o.id = b.id;
+        o.block = old.block || (b.kind === "kept" ? "text" : b.kind);
+        o.x = b.x; o.y = b.y; o.w = b.w; o.h = b.h;
+        return o;
+    });
+    var scr = {};
+    if (isObj(s.screen)) for (var k2 in s.screen) scr[k2] = s.screen[k2];
+    scr.grid = { cols: g.cols, rows: g.rows };
+    scr.blocks = blocks;
+    return { on: meta.on !== false, match: meta.match === true, from: typeof meta.from === "string" ? meta.from : "", screen: scr };
+}
+
+// An app's kept layout ({ blocks: { <page>: { <id>: { x, y, w, h, hidden } } }, …}) with its pages taken from
+// blocks.json's "app.<app>.<page>" surfaces where there are any (each block's own record kept: its "from").
+function appLayout(layout, raw, app) {
+    var o = {};
+    if (isObj(layout)) for (var k in layout) o[k] = layout[k];
+    if (!isObj(raw) || !app) return o;
+    var pre = "b:*|app." + app + ".", pages = {};
+    for (var key in raw) {
+        if (key.indexOf(pre) !== 0 || !isObj(raw[key])) continue;
+        var rest = key.slice(pre.length), bar = rest.indexOf("|");
+        if (bar < 1) continue;
+        var pg = rest.slice(0, bar), rec = raw[key], cfg = isObj(rec.cfg) ? rec.cfg : {};
+        var id = typeof cfg.part === "string" && cfg.part ? cfg.part : rest.slice(bar + 1);
+        var b = {}, old = isObj(rec.from) && isObj(rec.from.rec) ? rec.from.rec : {};
+        for (var f in old) b[f] = old[f];
+        b.x = Math.max(0, Math.round(num(rec.x, 0))); b.y = Math.max(0, Math.round(num(rec.y, 0)));
+        b.w = Math.max(1, Math.round(num(rec.w, 1))); b.h = Math.max(1, Math.round(num(rec.h, 1)));
+        if (cfg.hidden === true) b.hidden = true; else delete b.hidden;
+        if (!pages[pg]) pages[pg] = {};
+        pages[pg][id] = b;
+    }
+    if (Object.keys(pages).length) {
+        var bl = {};
+        if (isObj(o.blocks)) for (var p0 in o.blocks) bl[p0] = o.blocks[p0];
+        for (var p1 in pages) bl[p1] = pages[p1];
+        o.blocks = bl;
+    }
+    return o;
+}
+
 // A room's surface (an empty one when it has none yet: a new room starts empty, with the blocks you pick).
 function surface(parsed, room, surf) {
     var r = parsed && parsed.rooms && parsed.rooms[room];

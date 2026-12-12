@@ -283,6 +283,35 @@ def run(home=None, write=True):
     return {'moved': did, 'skipped': skipped, 'blocks': n}
 
 
+def sync(name, obj, home=None):
+    """Write-through (item 22): an old file that still has its own writer (the lock screen's hearth-lockscreen keep /
+    match / plain) was just written as OBJ; the same into blocks.json, so the lock screen (which reads blocks.json once
+    the file moved) shows it. Only once NAME has moved, only when blocks.json can be read, only keys that differ; the
+    surface's blocks that OBJ no longer has are taken out. A file with no screen in it changes only the surface's own
+    record (on, match), never the blocks Mantel's editor made."""
+    home = home or os.environ.get('HOME') or os.path.expanduser('~')
+    nim, srcs = sources(home)
+    conv = next((c for n, _p, c in srcs if n == name), None)
+    target = os.path.join(nim, 'blocks.json')
+    cur, state = read_strict(target)
+    if conv is None or state != 'ok' or not isinstance(cur.get('moved'), dict) or name not in cur['moved']:
+        return {'ok': False, 'changed': 0}
+    new = conv(obj if isinstance(obj, dict) else {}, name)
+    surfs = set()
+    for k in new:
+        sk = k[2:] if k.startswith('s:') else k[2:].rsplit('|', 1)[0]
+        surfs.add(sk)
+    has_blocks = any(k.startswith('b:') for k in new) or isinstance(obj.get('screen') if isinstance(obj, dict) else None, dict)
+    changes = {k: v for k, v in new.items() if cur.get(k) != v}
+    if has_blocks:
+        for k in cur:
+            if k.startswith('b:') and k[2:].rsplit('|', 1)[0] in surfs and k not in new:
+                changes[k] = None
+    if changes:
+        io.merge_json(target, changes)
+    return {'ok': True, 'changed': len(changes)}
+
+
 def main(argv):
     if len(argv) < 2 or argv[1] not in ('run', 'plan'):
         print(__doc__)

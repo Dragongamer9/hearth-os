@@ -682,6 +682,7 @@ pub fn keep(a: &AppSchema, change: &Value) -> Result<Value, String> {
         m.insert("undo".into(), before);
     })
     .map_err(|e| e.to_string())?;
+    sync_blocks(a.app, &m);
     Ok(Value::Object(m))
 }
 
@@ -700,6 +701,7 @@ pub fn undo(app: &str) -> Result<Value, String> {
         m.insert("undo".into(), now);
     })
     .map_err(|e| e.to_string())?;
+    sync_blocks(app, &m);
     Ok(Value::Object(m))
 }
 
@@ -716,12 +718,86 @@ pub fn reset(app: &str) -> Result<Value, String> {
         m.insert("undo".into(), now);
     })
     .map_err(|e| e.to_string())?;
+    sync_blocks(app, &m);
     Ok(Value::Object(m))
+}
+
+// ---- the one block format (the Mantel overhaul, item 22): once hearth_blocks_move.py moved this app's file into
+// ~/.config/nimbus/blocks.json ("b:*|app.<app>.<page>|<id>"), the apps read their pages from there (hearth_ui
+// describe.rs read_kept, Mantel's AppBlocks.qml), so what's kept here is written there too, the same way the move
+// writes it. Only once the file moved, only when blocks.json can be read (red flag 9: never written over), only the
+// keys that differ; a page or block no longer kept is taken out.
+
+fn clean_id(s: &str) -> String {
+    let c: String = s.chars().map(|c| if c.is_alphanumeric() || "-_.".contains(c) { c } else { '-' }).collect();
+    if c.is_empty() { "x".into() } else { c }
+}
+
+pub fn blocks_file() -> std::path::PathBuf {
+    let cfg = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| crate::paths::home().join(".config"));
+    cfg.join("nimbus/blocks.json")
+}
+
+/// The blocks.json changes for APP's kept layout (hearth_blocks_move.py from_app, key for key).
+pub fn blocks_changes(app: &str, cur: &serde_json::Map<String, Value>, kept: &serde_json::Map<String, Value>) -> serde_json::Map<String, Value> {
+    let name = format!("apps/{app}.json");
+    let pre = format!("b:*|app.{}.", clean_id(app));
+    let num = |v: Option<&Value>, d: f64| v.and_then(Value::as_f64).unwrap_or(d);
+    let mut want = serde_json::Map::new();
+    let pages = kept.get("layout").and_then(|l| l.get("blocks")).and_then(Value::as_object).cloned().unwrap_or_default();
+    for (page, blocks) in pages {
+        let Some(blocks) = blocks.as_object() else { continue };
+        for (bid, b) in blocks {
+            let b = if b.is_object() { b.clone() } else { json!({"value": b}) };
+            want.insert(
+                format!("{pre}{}|{}", clean_id(&page), clean_id(bid)),
+                json!({"kind": "kept", "page": 0, "x": num(b.get("x"), 0.0) as i64, "y": num(b.get("y"), 0.0) as i64,
+                       "w": num(b.get("w"), 1.0).max(1.0) as i64, "h": num(b.get("h"), 1.0).max(1.0) as i64,
+                       "cfg": {"part": bid, "hidden": b.get("hidden") == Some(&json!(true))},
+                       "from": {"file": name, "key": format!("layout.blocks.{page}.{bid}"), "rec": b}}),
+            );
+        }
+    }
+    let mut ch: serde_json::Map<String, Value> = want.iter().filter(|(k, v)| cur.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    for k in cur.keys().filter(|k| k.starts_with(&pre) && !want.contains_key(*k)) {
+        ch.insert(k.clone(), Value::Null);
+    }
+    ch
+}
+
+/// What was just kept for APP, into blocks.json too. Returns whether blocks.json holds it now.
+pub fn sync_blocks(app: &str, kept: &serde_json::Map<String, Value>) -> bool {
+    let p = blocks_file();
+    let crate::settings_file::Read::Ok(cur) = crate::settings_file::read(&p) else { return false };
+    if cur.get("moved").and_then(|m| m.get(format!("apps/{app}.json"))).is_none() {
+        return false; // not moved yet: the move takes the file as it is then
+    }
+    let ch = blocks_changes(app, &cur, kept);
+    ch.is_empty() || crate::settings_file::merge_json(&p, &ch).is_ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kept_blocks_go_into_blocks_json_as_the_move_writes_them() {
+        let kept: serde_json::Map<String, Value> = serde_json::from_value(json!({"layout": {"blocks": {"window": {"preview": {"x": 6, "y": 0, "w": 6, "h": 12, "hidden": true}}}}})).unwrap();
+        let mut cur = serde_json::Map::new();
+        cur.insert("b:*|app.files.window|old".into(), json!({"kind": "kept"}));
+        cur.insert("b:*|app.notes.window|x".into(), json!({"kind": "kept"}));
+        let ch = blocks_changes("files", &cur, &kept);
+        let r = &ch["b:*|app.files.window|preview"];
+        assert_eq!((r["x"].as_i64(), r["w"].as_i64(), r["cfg"]["hidden"].as_bool(), r["cfg"]["part"].as_str()), (Some(6), Some(6), Some(true), Some("preview")));
+        assert_eq!(r["from"]["key"], "layout.blocks.window.preview");
+        assert_eq!(ch["b:*|app.files.window|old"], Value::Null, "a block no longer kept is taken out");
+        assert!(!ch.contains_key("b:*|app.notes.window|x"), "another app's blocks are left alone");
+        let mut now = cur.clone();
+        for (k, v) in &ch {
+            if v.is_null() { now.remove(k); } else { now.insert(k.clone(), v.clone()); }
+        }
+        assert!(blocks_changes("files", &now, &kept).is_empty(), "nothing written when nothing changed");
+    }
 
     fn board11() -> Value {
         json!({"kind": "app", "layout": {"sidebar": "icons", "preview": "right-big"},
