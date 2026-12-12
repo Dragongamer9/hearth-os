@@ -912,6 +912,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "date; cat /proc/uptime; echo \"prop=$(getprop persist.sys.show_navigationbar)\"\nL=/data/data/dev.hearthos.truck/files/logs\ncat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'stock bars|OBD-II|obd:' | tail -15 | cut -c1-200\nps -A -o PID,ETIME,ARGS | grep -E 'hearth-truck-bars|sleep 5' | grep -v grep | head -3; cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null"
+  },
+  {
+   "id": "cutout-1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo \"== before\"; cmd overlay lookup android android:string/config_mainBuiltInDisplayCutout 2>&1 | head -3\necho \"== fabricate\"; cmd overlay fabricate --target android --name HearthBarCutout android:string/config_mainBuiltInDisplayCutout 0x03 '@bottom M -1,0 L 1,0 L 1,-182 L -1,-182 Z' 2>&1 | head -5\necho \"== list\"; cmd overlay list android 2>&1 | grep -i -E 'hearth|fabricated' | head\nfor id in com.android.shell:HearthBarCutout android:HearthBarCutout; do cmd overlay enable --user 0 $id 2>&1 | head -2 && echo \"enabled? $id\"; done\necho \"== after\"; cmd overlay list android 2>&1 | grep -i hearth; cmd overlay lookup android android:string/config_mainBuiltInDisplayCutout 2>&1 | head -3"
   }
  ]
 }
