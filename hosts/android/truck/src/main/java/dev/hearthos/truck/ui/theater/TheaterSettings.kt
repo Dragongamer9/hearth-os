@@ -77,7 +77,7 @@ fun TheaterSettingsPage(app: TruckApp, go: (Page) -> Unit) {
         Column(Modifier.fillMaxSize()) {
             TopStrip(r, { go(Page.Quick) }, signals = false, outside = false)
             Row(Modifier.padding(horizontal = 40.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                StripPill(onClick = { go(Page.Settings) }) { Icon("back", l.soft, 30.dp); Text("Settings", color = l.text, fontSize = 24.sp) }
+                StripPill(onClick = { dev.hearthos.truck.ui.pages.openSettings(go, "theater") }) { Icon("back", l.soft, 30.dp); Text("Settings", color = l.text, fontSize = 24.sp) }
                 Text("Theater", color = l.text, fontSize = 64.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
                 ChipButton("Open Theater ›", prime = true) { go(Page.Theater) }
             }
