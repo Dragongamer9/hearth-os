@@ -122,7 +122,7 @@ class OemMapsTests {
 
     @Test fun nothingOpensSettingsAtTheTopForOneThing() {
         // plain go(Page.Settings) only where Settings itself is meant (All settings ›, Settings, Back to Settings)
-        for (f in sources()) {
+        for (f in sources().filter { it.name != "SettingsLink.kt" }) { // the helper itself
             f.readLines().forEachIndexed { i, line ->
                 if (line.contains("go(Page.Settings)") || line.contains("page = Page.Settings")) {
                     assertTrue("${f.name}:${i + 1} opens Settings at the top: use openSettings(go, key)\n$line",
