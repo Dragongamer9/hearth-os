@@ -156,6 +156,16 @@ object OwnWifiLink {
                     !s.obdOwnLink && (st is State.Up || st is State.Starting) -> stop(obd, putWifiBack = true)
                     !s.obdOwnLink && st is State.Failed -> state.value = State.Off
                 }
+                // the OBD link dropped while our Wi-Fi link is still up ("Software caused connection abort", Dec 12, 8:21):
+                // connect it again by itself, every 15 s, so fuel and the battery come back without a restart
+                if (s.obdOwnLink && state.value is State.Up && obd.state.value is LinkState.Failed) {
+                    val now = System.currentTimeMillis()
+                    if (obdRetryDue(obdFailedSeen.let { if (it == 0L) now.also { t -> obdFailedSeen = t } else it }, lastObdRetry, now)) {
+                        lastObdRetry = now
+                        TruckLog.log("own wifi link: the OBD link dropped (${obd.state.value.words}); connecting again")
+                        obd.connectWifi(context, s.obdWifi.ifBlank { currentSubnet().substringBeforeLast('.') + ".10:35000" })
+                    }
+                } else obdFailedSeen = 0L
                 // every 30 s while the link is up: does the SIM really carry data?
                 if (state.value is State.Up && ++ticks % 10 == 0) simData.value = pingSim() else if (state.value !is State.Up) simData.value = null
                 delay(3000)
@@ -163,7 +173,11 @@ object OwnWifiLink {
         }
     }
 
-    /** Whether the cloud SIM really has data while the link is up: 1.1.1.1 answered over the mobile interface (live). */
+    @Volatile private var obdFailedSeen = 0L
+    @Volatile private var lastObdRetry = 0L
+    private fun currentSubnet(): String = (state.value as? State.Up)?.subnet ?: "192.168.0.0"
+
+        /** Whether the cloud SIM really has data while the link is up: 1.1.1.1 answered over the mobile interface (live). */
     val simData = MutableStateFlow<Boolean?>(null)
 
     /** The ping, through the root shell: "ok", "no" or why it couldn't look. */
@@ -175,3 +189,6 @@ object OwnWifiLink {
     /** "Try again" after a failure: back to Off, so the watcher starts it again while the switch is on. */
     fun retry() { if (state.value is State.Failed) state.value = State.Off }
 }
+
+/** Whether to connect the dropped OBD link again now: 5 s after it failed, then every 15 s. */
+fun obdRetryDue(failedAt: Long, lastTry: Long, now: Long): Boolean = now - failedAt >= 5_000 && now - lastTry >= 15_000

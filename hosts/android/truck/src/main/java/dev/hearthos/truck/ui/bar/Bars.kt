@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package dev.hearthos.truck.ui.bar
 
 import androidx.compose.animation.core.animateDpAsState
@@ -7,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -106,15 +109,16 @@ fun CurvedBar(ctl: BarCtl, fan: Boolean, setFan0: (Boolean) -> Unit) {
             Column(Modifier.offset(x.dp, 76.dp).size(w.dp, 100.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { body() }
         @Composable fun ic(name: String, on: Boolean) = Icon(name, if (on) l.accent else l.soft, 44.dp)
         @Composable fun small(t: String) = Text(t, color = l.soft, fontSize = 15.sp)
-        item(4, w = 76, click = ctl.back) { ic("back", false) }
-        item(80, w = 76, click = ctl.apps) { ic("apps", false) }
-        item(156, w = 76, click = ctl.recents) { ic("recents", false) }
+        item(4, w = 58, click = ctl.back) { ic("back", false) }
+        item(62, w = 58, click = ctl.apps) { ic("apps", false) }
+        item(120, w = 58, click = ctl.recents) { ic("recents", false) }
+        item(178, w = 58, click = ctl.stock) { ic("radio", false) }
         Column(Modifier.offset(236.dp, 76.dp).size(110.dp, 100.dp).clip(RoundedCornerShape(20.dp)).tempGesture({ setFan(!fan) }, { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(ctl.driver, color = l.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold); small("driver")
         }
         item(346, w = 80, click = { ctl.nextAir() }) { ic("facefeet", false) }
         item(426, w = 92, click = { ctl.press(ClimateKey.FanUp) }) { ic("fan", false); small(ctl.fan) }
-        Box(Modifier.offset(530.dp, 4.dp).size(140.dp).clip(CircleShape).background(Brush.radialGradient(listOf(mix(home, Color.White, 0.25f), home))).clickable(onClick = ctl.home), contentAlignment = Alignment.Center) {
+        Box(Modifier.offset(530.dp, 4.dp).size(140.dp).clip(CircleShape).background(Brush.radialGradient(listOf(mix(home, Color.White, 0.25f), home))).combinedClickable(onLongClick = ctl.stock, onClick = ctl.home), contentAlignment = Alignment.Center) {
             Icon("home", Color.White, 62.dp)
         }
         item(712, click = { ctl.press(ClimateKey.Ac) }) { ic("snow", ctl.lit(ClimateKey.Ac)) }
@@ -180,8 +184,8 @@ fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel0: (Boolean) -> U
     val setPanel: (Boolean) -> Unit = { if (overlay) ctl.openClimate() else setPanel0(it) }
     val edge = mix(l.bg, l.text, 0.12f)
     Column(Modifier.width(140.dp).fillMaxHeight().background(mix(l.bg, Color.Black, 0.35f)).border(1.dp, edge).padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        @Composable fun b(icon: String, name: String, on: Boolean, click: () -> Unit) =
-            Column(Modifier.size(118.dp, 88.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(10.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        @Composable fun b(icon: String, name: String, on: Boolean, long: (() -> Unit)? = null, click: () -> Unit) =
+            Column(Modifier.size(118.dp, 88.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(10.dp)).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(icon, if (on) l.accent else l.soft, 34.dp); Text(name, color = if (on) l.accent else l.soft, fontSize = 14.sp)
             }
         @Composable fun tv(value: String, name: String, up: () -> Unit, down: () -> Unit, plus: Boolean = false, tap: (() -> Unit)? = null) =
@@ -191,7 +195,8 @@ fun SideBar(ctl: BarCtl, nav: Boolean, panel: Boolean, setPanel0: (Boolean) -> U
                 Text(name.uppercase(), color = l.soft, fontSize = 14.sp, letterSpacing = 1.4.sp)
                 Text(if (plus) "－" else "▼", color = l.soft, fontSize = if (plus) 24.sp else 30.sp, modifier = Modifier.repeatPress(onPress = down))
             }
-        if (nav) { b("home", "Home", false, ctl.home); b("back", "Back", false, ctl.back); b("apps", "Apps", false, ctl.apps); b("recents", "Recents", false, ctl.recents) }
+        if (nav) { b("home", "Home", false, ctl.stock, ctl.home); b("back", "Back", false, click = ctl.back); b("apps", "Apps", false, click = ctl.apps); b("recents", "Recents", false, click = ctl.recents) }
+        b("radio", "Stock", false, click = ctl.stock)
         tv(ctl.driver, "Driver", { ctl.press(ClimateKey.DriverUp) }, { ctl.press(ClimateKey.DriverDown) }, tap = { setPanel(!panel) })
         b("power", if (ctl.climate?.on == false) "Off" else "On", ctl.lit(ClimateKey.Power)) { ctl.press(ClimateKey.Power) }
         b("snow", "A/C", ctl.lit(ClimateKey.Ac)) { ctl.press(ClimateKey.Ac) }
@@ -311,11 +316,11 @@ fun KnobsBar(ctl: BarCtl, turning: (String, Int?) -> Unit) {
             }
         step(340, 192, ctl.fan, "fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) })
         Box(Modifier.offset(556.dp, 30.dp).size(2.dp, 180.dp).background(Color(0xFF333333)))
-        @Composable fun n(x: Int, icon: String, name: String, click: () -> Unit) =
-            Column(Modifier.offset(x.dp, 30.dp).size(92.dp, 84.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        @Composable fun n(x: Int, icon: String, name: String, long: (() -> Unit)? = null, click: () -> Unit) =
+            Column(Modifier.offset(x.dp, 30.dp).size(78.dp, 84.dp).clip(RoundedCornerShape(16.dp)).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(icon, Color(0xFFF3EFE6), 44.dp); Text(name, color = Color(0xFFF3EFE6), fontSize = 15.sp)
             }
-        n(580, "home", "Home", ctl.home); n(676, "back", "Back", ctl.back); n(772, "apps", "Apps", ctl.apps); n(868, "recents", "Recents", ctl.recents)
+        n(578, "home", "Home", ctl.stock, ctl.home); n(658, "radio", "Stock", click = ctl.stock); n(738, "back", "Back", click = ctl.back); n(818, "apps", "Apps", click = ctl.apps); n(898, "recents", "Recents", click = ctl.recents)
         step(580, 284, ctl.volume, "vol", { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute)
         Box(Modifier.offset(980.dp, 22.dp)) { Knob(ctl.passenger, "Passenger", { ctl.press(ClimateKey.PassengerUp) }, { ctl.press(ClimateKey.PassengerDown) }, { turning("Passenger", it) }, l.light) }
     }
@@ -362,7 +367,8 @@ fun PillBar(ctl: BarCtl, sheet: Boolean, setSheet0: (Boolean) -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceAround,
         ) {
             Box(Modifier.size(80.dp).clickable(onClick = ctl.back), contentAlignment = Alignment.Center) { Icon("back", cyan, 44.dp) }
-            Box(Modifier.size(96.dp).clip(CircleShape).border(3.dp, pink, CircleShape).clickable(onClick = ctl.home), contentAlignment = Alignment.Center) { Icon("home", pink, 44.dp) }
+            Box(Modifier.size(96.dp).clip(CircleShape).border(3.dp, pink, CircleShape).combinedClickable(onLongClick = ctl.stock, onClick = ctl.home), contentAlignment = Alignment.Center) { Icon("home", pink, 44.dp) }
+            Box(Modifier.size(80.dp).clickable(onClick = ctl.stock), contentAlignment = Alignment.Center) { Icon("radio", cyan, 44.dp) }
             Box(Modifier.size(80.dp).clickable(onClick = ctl.apps), contentAlignment = Alignment.Center) { Icon("apps", cyan, 44.dp) }
             Box(Modifier.size(80.dp).clickable(onClick = ctl.recents), contentAlignment = Alignment.Center) { Icon("recents", cyan, 44.dp) }
             Box(Modifier.size(2.dp, 60.dp).background(cyan))
@@ -460,10 +466,11 @@ fun SlimBar(ctl: BarCtl) {
                 RugKey(150, 110, click = null, hold = ctl.openClimate) { Text("PASS.", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); Text(ctl.passenger, color = cream, fontSize = 52.sp, fontWeight = FontWeight.Bold) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                RugKey(130, 110, click = ctl.home) { Icon("home", orange, 44.dp); Text("HOME", color = cream, fontSize = 20.sp) }
-                RugKey(130, 110, click = ctl.back) { Icon("back", orange, 44.dp); Text("BACK", color = cream, fontSize = 20.sp) }
-                RugKey(130, 110, click = ctl.apps) { Icon("apps", orange, 44.dp); Text("APPS", color = cream, fontSize = 20.sp) }
-                RugKey(130, 110, click = ctl.recents) { Icon("recents", orange, 44.dp); Text("RECENTS", color = cream, fontSize = 20.sp) }
+                RugKey(116, 110, click = ctl.home, hold = ctl.stock) { Icon("home", orange, 44.dp); Text("HOME", color = cream, fontSize = 20.sp) }
+                RugKey(116, 110, click = ctl.stock) { Icon("radio", orange, 44.dp); Text("STOCK", color = cream, fontSize = 20.sp) }
+                RugKey(116, 110, click = ctl.back) { Icon("back", orange, 44.dp); Text("BACK", color = cream, fontSize = 20.sp) }
+                RugKey(116, 110, click = ctl.apps) { Icon("apps", orange, 44.dp); Text("APPS", color = cream, fontSize = 20.sp) }
+                RugKey(116, 110, click = ctl.recents) { Icon("recents", orange, 44.dp); Text("RECENTS", color = cream, fontSize = 20.sp) }
                 RugKey(250, 110) { Text("FAN", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); RugStep(ctl.fan, { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) }) }
                 RugKey(250, 110) { Text("VOLUME", color = Color(0xFFD9CFB5), fontSize = 20.sp, letterSpacing = 2.sp); RugStep(ctl.volume, { ctl.volStep(-1) }, { ctl.volStep(1) }, ctl.mute) }
             }

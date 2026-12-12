@@ -102,7 +102,8 @@ class MoreLooksTests {
         val nb = src("ui/bar/NewBars.kt")
         for (b in newBars) {
             val f = body(nb, barFun.getValue(b))
-            val stock = f.indexOf("ctl.stock"); val maps = f.indexOf("ctl.maps")
+            // the Stock key itself (holding Home opens the Chevy screen too since Dec 12, so look at the last one before Maps)
+            val maps = f.indexOf("ctl.maps"); val stock = f.lastIndexOf("ctl.stock", maps)
             assertTrue("${b.name} has Stock stereo", stock >= 0)
             assertTrue("${b.name} has Maps", maps >= 0)
             assertTrue("${b.name}: Stock stereo comes right before Maps", stock < maps)

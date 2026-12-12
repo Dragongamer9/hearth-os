@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package dev.hearthos.truck.ui.bar
 
 import android.widget.Toast
@@ -6,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -160,12 +163,12 @@ private val KEY_DIM = Color(0xFF9A978F)
 
 /** A raised factory key with its light (the LED glows in the accent when it's on). */
 @Composable
-private fun HardKey(x: Int, y: Int, w: Int, lit: Boolean, icon: String, label: String, hint: String, ask: (String?) -> Unit, onClick: () -> Unit) {
+private fun HardKey(x: Int, y: Int, w: Int, lit: Boolean, icon: String, label: String, hint: String, ask: (String?) -> Unit, hold: (() -> Unit)? = null, onClick: () -> Unit) {
     val l = LocalLook.current
     val c = if (lit) l.accent else KEY_TEXT
     Box(
         Modifier.offset(x.dp, y.dp).size(w.dp, 94.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(KEY_TOP, KEY_BOTTOM)))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).tapHold(onClick) { ask("hint:$label: $hint") },
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)).tapHold(onClick) { if (hold != null) hold() else ask("hint:$label: $hint") },
     ) {
         Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(28.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(if (lit) l.accent else Color(0xFF4A4D52)))
         Column(Modifier.fillMaxSize().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -199,13 +202,13 @@ fun KeysBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
     val t = nowMillis()
     Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color(0xFF2A2C30), Color(0xFF141517))))) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF45484E)))
-        HardKey(20, 20, 140, ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, ctl.home)
-        HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, ctl.back)
-        HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, ctl.recents)
+        HardKey(20, 20, 140, ctl.here == "home", "home", "Home", "Hearth Truck's main screen", ask, hold = ctl.stock, onClick = ctl.home)
+        HardKey(170, 20, 140, false, "back", "Back", "Back one step", ask, onClick = ctl.back)
+        HardKey(320, 20, 140, ctl.here == "apps", "recents", "Open apps", "Every app that's open; switch or close one", ask, onClick = ctl.recents)
         // Stock stereo right before Maps (the owner, Dec 12)
-        HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, ctl.stock)
-        HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, ctl.maps)
-        HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, ctl.music)
+        HardKey(730, 20, 140, false, "radio", "Stock", "The truck's own Chevy screen", ask, onClick = ctl.stock)
+        HardKey(880, 20, 140, false, "map", "Maps", "Your maps app, full screen", ask, onClick = ctl.maps)
+        HardKey(1030, 20, 140, false, "music", "Music", "The player that's playing", ask, onClick = ctl.music)
         WideKey(20, 132, 250, ctl.driver, null, "Driver", { ctl.press(ClimateKey.DriverDown) }, { ctl.press(ClimateKey.DriverUp) }) { ask("climate") }
         WideKey(280, 132, 180, ctl.fan, "fan", "Fan", { ctl.press(ClimateKey.FanDown) }, { ctl.press(ClimateKey.FanUp) }) { ask("climate") }
         HardKey(740, 132, 86, false, ctl.airMode?.icon ?: "facefeet", "Mode", "Where the air goes, next one round", ask) { ctl.nextAir() }
@@ -275,15 +278,15 @@ fun TabsBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(l.text.copy(alpha = 0.08f)))
         Row(Modifier.fillMaxWidth().height(135.dp)) {
-            @Composable fun RowScope.tab(on: Boolean, label: String, click: () -> Unit, body: @Composable () -> Unit) =
-                Column(Modifier.weight(1f).fillMaxHeight().clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            @Composable fun RowScope.tab(on: Boolean, label: String, click: () -> Unit, long: (() -> Unit)? = null, body: @Composable () -> Unit) =
+                Column(Modifier.weight(1f).fillMaxHeight().combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Box(Modifier.height(58.dp).width(if (label == "Climate") 140.dp else 96.dp).clip(RoundedCornerShape(29.dp)).background(if (on) l.accent.copy(alpha = 0.22f) else Color.Transparent), contentAlignment = Alignment.Center) { body() }
                     Spacer(Modifier.height(8.dp))
                     Text(label, color = if (on) l.text else mut, fontSize = 18.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             @Composable fun ic(name: String, on: Boolean) = Icon(name, if (on) l.accent else mut, 38.dp)
             tab(false, "Back", ctl.back) { ic("back", false) }
-            tab(ctl.here == "home", "Home", ctl.home) { ic("home", ctl.here == "home") }
+            tab(ctl.here == "home", "Home", ctl.home, ctl.stock) { ic("home", ctl.here == "home") }
             // Stock stereo right before Maps (the owner, Dec 12)
             tab(false, "Stock", ctl.stock) { ic("radio", false) }
             tab(false, "Maps", ctl.maps) { ic("map", false) }
@@ -332,7 +335,7 @@ fun CornersBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
             cb("back", "Back", false, ctl.back)
             val home = ctl.here == "home"
             Box(
-                Modifier.size(92.dp).clip(CircleShape).background(if (home) l.accent else Color(0xFF2A3142)).clickable(onClick = ctl.home),
+                Modifier.size(92.dp).clip(CircleShape).background(if (home) l.accent else Color(0xFF2A3142)).combinedClickable(onLongClick = ctl.stock, onClick = ctl.home),
                 contentAlignment = Alignment.Center,
             ) { Icon("home", Color.White, 38.dp) }
             cb("recents", "Apps", panel == "apps" || ctl.here == "apps") { ask(if (panel == "apps") null else "apps") }
@@ -397,8 +400,8 @@ fun DockBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(44.dp)).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            @Composable fun plain(id: String, icon: String, name: String, click: () -> Unit) =
-                Box(Modifier.size(72.dp, 96.dp).pointerInput(click) { detectTapGestures(onPress = { pressed = id; tryAwaitRelease(); pressed = null }, onTap = { click() }) }, contentAlignment = Alignment.Center) {
+            @Composable fun plain(id: String, icon: String, name: String, long: (() -> Unit)? = null, click: () -> Unit) =
+                Box(Modifier.size(72.dp, 96.dp).pointerInput(click) { detectTapGestures(onPress = { pressed = id; tryAwaitRelease(); pressed = null }, onLongPress = { long?.invoke() }, onTap = { click() }) }, contentAlignment = Alignment.Center) {
                     Icon(icon, fg, 42.dp, 2.1f, Modifier.scale(if (pressed == id) 1.22f else 1f))
                 }
             @Composable fun tile(id: String, name: String, colors: List<Color>, open: Boolean, click: () -> Unit, hold: (() -> Unit)? = null, body: @Composable BoxScope.() -> Unit) =
@@ -411,9 +414,9 @@ fun DockBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                     )
                     if (open) Box(Modifier.align(Alignment.BottomCenter).offset(y = 11.dp).size(8.dp).clip(CircleShape).background(fg))
                 }
-            plain("back", "back", "Back", ctl.back)
-            plain("home", "home", "Home", ctl.home)
-            plain("apps", "recents", "Open apps", ctl.recents)
+            plain("back", "back", "Back", click = ctl.back)
+            plain("home", "home", "Home", ctl.stock, ctl.home)
+            plain("apps", "recents", "Open apps", click = ctl.recents)
             Box(Modifier.size(2.dp, 70.dp).background(fg.copy(alpha = 0.2f)))
             // Stock stereo right before Maps (the owner, Dec 12)
             tile("stock", "Stock stereo", listOf(Color(0xFF8E8E93), Color(0xFF3A3A3C)), tasks?.any { t -> FACTORY_SCREEN.any { it.substringBefore("/") == t.pkg } } == true, ctl.stock) { Icon("radio", Color.White, 54.dp, 2f) }
@@ -458,13 +461,13 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 .background(if (l.light) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(66.dp)).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            @Composable fun gb(icon: String, on: Boolean, click: () -> Unit) =
-                Box(Modifier.size(74.dp, 96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.22f) else Color.Transparent).clickable(onClick = click), contentAlignment = Alignment.Center) {
+            @Composable fun gb(icon: String, on: Boolean, long: (() -> Unit)? = null, click: () -> Unit) =
+                Box(Modifier.size(74.dp, 96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.22f) else Color.Transparent).combinedClickable(onLongClick = long, onClick = click), contentAlignment = Alignment.Center) {
                     Icon(icon, if (on) l.accent else fg, 40.dp)
                 }
-            gb("back", false, ctl.back)
-            gb("home", ctl.here == "home", ctl.home)
-            gb("recents", ctl.here == "apps", ctl.recents)
+            gb("back", false, click = ctl.back)
+            gb("home", ctl.here == "home", ctl.stock, ctl.home)
+            gb("recents", ctl.here == "apps", click = ctl.recents)
             // what's playing, in the bar
             Row(
                 Modifier.width(270.dp).height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (panel == "player") Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f))
@@ -481,8 +484,8 @@ fun GlassBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
                 }
             }
             // Stock stereo right before Maps (the owner, Dec 12)
-            gb("radio", false, ctl.stock)
-            gb("map", false, ctl.maps)
+            gb("radio", false, click = ctl.stock)
+            gb("map", false, click = ctl.maps)
             val on = ctl.here == "climate"
             Row(
                 Modifier.height(96.dp).clip(RoundedCornerShape(48.dp)).background(if (on) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)).clickable(onClick = ctl.openClimate).padding(horizontal = 16.dp),
@@ -535,18 +538,18 @@ fun HvacBar(ctl: BarCtl, panel: String?, ask: (String?) -> Unit) {
         temp(false)
         Column(Modifier.align(Alignment.Center).width(800.dp).fillMaxHeight().border(1.dp, line)) {
             Row(Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                @Composable fun hn(icon: String, label: String, on: Boolean, click: () -> Unit) =
-                    Column(Modifier.size(86.dp, 92.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.12f) else Color.Transparent).clickable(onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                @Composable fun hn(icon: String, label: String, on: Boolean, long: (() -> Unit)? = null, click: () -> Unit) =
+                    Column(Modifier.size(86.dp, 92.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.12f) else Color.Transparent).combinedClickable(onLongClick = long, onClick = click), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(icon, if (on) l.accent else dim, 38.dp); Spacer(Modifier.height(4.dp)); Text(label, color = if (on) l.accent else dim, fontSize = 15.sp)
                     }
-                hn("home", "Home", ctl.here == "home", ctl.home)
-                hn("back", "Back", false, ctl.back)
-                hn("recents", "Apps", ctl.here == "apps", ctl.recents)
+                hn("home", "Home", ctl.here == "home", ctl.stock, ctl.home)
+                hn("back", "Back", false, click = ctl.back)
+                hn("recents", "Apps", ctl.here == "apps", click = ctl.recents)
                 Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 56.dp).background(line))
                 // Stock stereo right before Maps (the owner, Dec 12)
-                hn("radio", "Stock", false, ctl.stock)
-                hn("map", "Maps", false, ctl.maps)
-                hn("music", "Music", false, ctl.music)
+                hn("radio", "Stock", false, click = ctl.stock)
+                hn("map", "Maps", false, click = ctl.maps)
+                hn("music", "Music", false, click = ctl.music)
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.clickable { ask("date") }, horizontalAlignment = Alignment.End) {
                     Text(clock(t), color = tx, fontSize = 38.sp, fontWeight = FontWeight.Bold)

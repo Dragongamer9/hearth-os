@@ -123,11 +123,15 @@ object StereoNav {
     }
 
     /** Opens the Stock stereo card's app: the Console as an app, the launcher as a home screen. */
-    fun openStock(ctx: Context, a: StereoApp): String? =
-        if (a.pkg + "/" + a.activity in FACTORY_SCREEN) runCatching {
+    fun openStock(ctx: Context, a: StereoApp): String? {
+        if (a.pkg + "/" + a.activity !in FACTORY_SCREEN) return openHome(ctx, a)
+        val plain = runCatching {
             ctx.startActivity(Intent(Intent.ACTION_MAIN).setComponent(ComponentName(a.pkg, a.activity)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
-        else openHome(ctx, a)
+        }.exceptionOrNull() ?: return null
+        // a system activity Android won't let an app start: through Shizuku's shell instead (am start -n)
+        TruckLog.log("stock stereo: ${plain.javaClass.simpleName}: ${plain.message}; trying the shell")
+        return stockShellFallback(StereoKeys.shizuku(), { dev.hearthos.truck.bridge.Bridge.adb(it, 15) }, "${a.pkg}/${a.activity}", a.label, plain.message)
+    }
 
     /** Android's App info page for an app (long press in Apps). */
     fun info(ctx: Context, pkg: String) = runCatching {
@@ -232,4 +236,14 @@ fun tempWords(t: String?): String {
     val s = t?.trim().orEmpty()
     if (s.isEmpty()) return "--"
     return s.replace("°F", "°").replace("°C", "°").replace(" ", "")
+}
+
+/**
+ * Opening the Chevy screen when a plain start was refused: `am start -n` through Shizuku's shell; null when it opened,
+ * else the words that say why (and what to do).
+ */
+fun stockShellFallback(shizuku: Boolean, sh: (String) -> String, component: String, label: String, why: String?): String? {
+    if (!shizuku) return "Android wouldn't open $label from Hearth Truck (${why ?: "refused"}), and Shizuku isn't running to open it another way. Start Shizuku, then try again."
+    val out = sh("am start -n '$component'")
+    return if (out.contains("Error") || out.contains("Exception") || out.startsWith("can't")) "Couldn't open $label: ${out.lines().firstOrNull { it.contains("Error") || it.contains("Exception") || it.startsWith("can't") } ?: out}" else null
 }

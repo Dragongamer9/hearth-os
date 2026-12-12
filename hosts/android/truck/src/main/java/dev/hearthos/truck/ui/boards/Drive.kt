@@ -149,8 +149,8 @@ fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(34.dp)
     Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != MAP_PAGE) { p ->
-            when (TOP_CARDS[p]) { "maps" -> MapsCard(app, Modifier.fillMaxSize(), stock = false); "stock" -> StockStereoCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = TOP_CARDS[pager.currentPage] == "music") { p ->
+            when (TOP_CARDS[p]) { "maps" -> MapsCard(app, Modifier.fillMaxSize(), stock = false); "stock" -> LiveStockCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
         }
     }
     Dots(TOP_CARDS.size, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }

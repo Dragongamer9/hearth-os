@@ -63,6 +63,13 @@ object Obd {
     /** GM's transmission fluid temperature (mode 22, PID 1940). */
     const val GM_TRANS = "221940"
 
+    /**
+     * The adapter's own reading of the battery at the OBD port (ELM "ATRV": "12.6V"), for trucks whose engine module
+     * doesn't answer 0142 (the owner's Battery showed "--", Dec 12). Null when it isn't a voltage.
+     */
+    fun atrv(answer: String): Double? =
+        Regex("(\\d{1,2}\\.\\d)\\s*V", RegexOption.IGNORE_CASE).find(answer)?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it in 5.0..20.0 }
+
     /** An adapter's answer as bytes: spaces, prompts and "SEARCHING..." taken out; null when it said no. */
     fun bytes(answer: String): List<Int>? {
         val clean = answer.uppercase().replace("SEARCHING...", "").replace(">", "").replace("\r", "\n")

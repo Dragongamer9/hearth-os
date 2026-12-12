@@ -10,11 +10,28 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -83,6 +100,8 @@ object OverlayBar {
     fun show(app: TruckApp) {
         val s = app.settings.value.value
         if (view != null || !s.overlayBar || !allowed(app)) return
+        // Hide by hand lasts while you're in other apps; coming back to Hearth Truck and out again shows the bar
+        BarHide.byHand.value = false; BarHide.peekUntil.value = 0L
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val o = OverlayOwner().also { it.start() }
         val layout0 = Layout.of(s.layout)
@@ -120,7 +139,20 @@ object OverlayBar {
                 CompositionLocalProvider(
                     LocalDensity provides Density(k, 1f), LocalLook provides dev.hearthos.truck.ui.pageLook(st.colors, layout, dev.hearthos.truck.data.BgMode.of(st.background), dev.hearthos.truck.data.Sun.isNight(app.place.value, System.currentTimeMillis(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))), LocalStyle provides StyleNow(layout, bar), LocalOverlay provides true,
                 ) {
-                    Box(if (bar == BarStyle.Side) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()) { BarOnly(bar, ctl) }
+                    val side = bar == BarStyle.Side
+                    // "Apps go full screen": our bar hides (by hand, or while the app in front is full screen); a thin
+                    // edge strip brings it back for a few seconds, so Home and Back are always one swipe away
+                    val hideable = st.appsUnderBar == "full"
+                    val byHand by BarHide.byHand.collectAsState()
+                    val immersive by BarHide.immersive.collectAsState()
+                    val peekUntil by BarHide.peekUntil.collectAsState()
+                    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+                    androidx.compose.runtime.LaunchedEffect(peekUntil) { now = System.currentTimeMillis(); val left = peekUntil - now; if (left > 0) { kotlinx.coroutines.delay(left + 50); now = System.currentTimeMillis() } }
+                    if (BarHide.hidden(hideable, byHand, immersive, peekUntil, now)) EdgeStrip(side) { BarHide.peek() }
+                    else Box((if (side) Modifier.fillMaxHeight() else Modifier.fillMaxWidth()).then(if (hideable) Modifier.keepPeeking() else Modifier)) {
+                        BarOnly(bar, ctl)
+                        if (hideable) HideTab(Modifier.align(if (side) androidx.compose.ui.Alignment.BottomStart else androidx.compose.ui.Alignment.TopEnd)) { BarHide.hideByHand() }
+                    }
                 }
             }
         }
@@ -138,8 +170,14 @@ object OverlayBar {
             // (persist.sys.show_navigationbar) to system apps, so they can't be hidden for other apps without root
             if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.statusBars())
         }
+        // an app going full screen hides the system bars: our bar follows it in "Apps go full screen"
+        cv.setOnApplyWindowInsetsListener { v, insets -> BarHide.insets(insets); v.onApplyWindowInsets(insets) }
         runCatching { wm.addView(cv, lp) }
-            .onSuccess { view = cv; owner = o; TruckLog.log("bar over other apps: shown") }
+            .onSuccess {
+                view = cv; owner = o; TruckLog.log("bar over other apps: shown")
+                // the stereo's bars switched off: if anything turned the setting back on, it goes off again (and it's logged)
+                if (s.stockBarsOffAtRestart) app.scope.launch(Dispatchers.IO) { dev.hearthos.truck.data.StockBars.reapply(app.filesDir, "when our bar came up")?.let { app.stockBars.value = it } }
+            }
             .onFailure { o.stop(); TruckLog.log("bar over other apps: couldn't show it: ${it.message}") }
     }
 
@@ -152,3 +190,58 @@ object OverlayBar {
 
 /** Whether a bar is drawn over other apps (its climate panels then open Hearth Truck's climate page instead). */
 val LocalOverlay = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * Our bar hiding for full-screen apps (the owner, Dec 12: "a way to hide our bar so an app can be completely full
+ * screen"): Hide on the bar, or the app in front going full screen; a swipe up (or a tap) on the bottom edge shows it
+ * for a few seconds. Only in Settings' "Apps go full screen".
+ */
+object BarHide {
+    val byHand = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val immersive = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val peekUntil = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    private var sawStatusBar = false
+    const val PEEK_MS = 6000L
+
+    /** Whether the bar is folded to its edge strip now. */
+    fun hidden(hideable: Boolean, byHand: Boolean, immersive: Boolean, peekUntil: Long, now: Long): Boolean =
+        hideable && (byHand || immersive) && now >= peekUntil
+
+    fun hideByHand() { byHand.value = true; peekUntil.value = 0L }
+    fun peek() { peekUntil.value = System.currentTimeMillis() + PEEK_MS }
+
+    /** The app in front hid the status bar (only after it's been seen, so a stereo without one never hides our bar). */
+    fun insets(i: android.view.WindowInsets) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val shown = i.isVisible(android.view.WindowInsets.Type.statusBars())
+        if (shown) sawStatusBar = true
+        val full = sawStatusBar && !shown
+        if (immersive.value != full) immersive.value = full
+    }
+}
+
+/** The thin edge our hidden bar leaves: a swipe up (or a tap) brings the bar back. */
+@androidx.compose.runtime.Composable
+private fun EdgeStrip(side: Boolean, show: () -> Unit) {
+    val l = LocalLook.current
+    Box(
+        (if (side) Modifier.fillMaxHeight().width(18.dp) else Modifier.fillMaxWidth().height(18.dp))
+            .pointerInput(Unit) { detectDragGestures { _, d -> if ((side && d.x < -6) || (!side && d.y < -6)) show() } }
+            .pointerInput(Unit) { detectTapGestures { show() } },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { Box(Modifier.size(if (side) 5.dp else 90.dp, if (side) 90.dp else 5.dp).clip(RoundedCornerShape(3.dp)).background(l.soft.copy(alpha = 0.45f))) }
+}
+
+/** Hide, on our bar (folds it to the edge strip until a swipe up). */
+@androidx.compose.runtime.Composable
+private fun HideTab(modifier: Modifier, hide: () -> Unit) {
+    val l = LocalLook.current
+    Box(modifier.padding(6.dp).size(64.dp, 34.dp).clip(RoundedCornerShape(17.dp)).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = hide), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.material3.Text("Hide ▾", color = l.text, fontSize = 14.sp)
+    }
+}
+
+/** While the bar is shown after a swipe, every touch on it keeps it up a few seconds more. */
+private fun Modifier.keepPeeking(): Modifier = this.pointerInput(Unit) {
+    awaitEachGesture { awaitFirstDown(requireUnconsumed = false); if (BarHide.peekUntil.value > 0) BarHide.peek() }
+}

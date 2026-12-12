@@ -33,6 +33,7 @@ object StockBars {
     const val WINDOW = "HearthTruckBar"
     const val STOP_FILE = "/data/local/tmp/hearth-truck-bars.stop"
     const val PID_FILE = "/data/local/tmp/hearth-truck-bars.pid"
+    const val APP_PKG = "dev.hearthos.truck"
     /** Said under the switch when even a SystemUI restart left the bars (seen on the owner's stereo, test 126). */
     const val STARTS_ONLY = "The stereo only reads this setting when it starts, so Hearth Truck can't hide its bars (it won't restart the stereo). Everything is back as it was."
 
@@ -72,9 +73,12 @@ object StockBars {
      * either restores and ends. The stop file means Hearth Truck stopped it on purpose (after its own restore).
      */
     fun watchdogScript(was: String?): String =
+        // fine while our bar's window is up or Hearth Truck is running at all (its bar service brings the bar back);
+        // only Hearth Truck gone for 20 s restores (Dec 12: looking only at the focus put the bars back while the screen
+        // was off or a live map had the focus, though nothing was wrong)
         "echo \$\$ > $PID_FILE; rm -f $STOP_FILE; n=0; while true; do sleep 5; " +
             "[ -f $STOP_FILE ] && { rm -f $STOP_FILE $PID_FILE; exit 0; }; " +
-            "if dumpsys window windows | grep -q -e '$WINDOW' -e 'mCurrentFocus=.*dev.hearthos.truck'; then n=0; else n=\$((n+5)); fi; " +
+            "if pidof $APP_PKG >/dev/null || pidof $APP_PKG.debug >/dev/null || dumpsys window windows | grep -q -e '$WINDOW'; then n=0; else n=\$((n+5)); fi; " +
             "if [ \$n -ge 20 ]; then ${restoreCommand(was)}; rm -f $PID_FILE; exit 0; fi; done"
 
     /** The stereo's bar window is there (dumpsys window windows output). */
@@ -159,7 +163,7 @@ object StockBars {
     // his tap sets persist.sys.show_navigationbar 0 and he restarts the stereo himself; Hearth Truck never restarts it.
 
     /** What to do at start-up with "Turn off the stereo's bars" on. */
-    enum class Startup { None, Keep, PutBack, Noted }
+    enum class Startup { None, Keep, PutBack, Noted, Reapply }
 
     /**
      * At start-up (once Shizuku answers): switch off: nothing. On and the stereo's setting is 0: keep it while Hearth
@@ -168,9 +172,11 @@ object StockBars {
      */
     fun startup(switchOn: Boolean, prop: String?, ourBarCan: Boolean): Startup = when {
         !switchOn -> Startup.None
-        prop?.trim() != "0" -> Startup.Noted
-        ourBarCan -> Startup.Keep
-        else -> Startup.PutBack
+        prop == null || prop.isBlank() -> Startup.None // couldn't read it: touch nothing
+        !ourBarCan -> if (prop.trim() == "0") Startup.PutBack else Startup.None
+        prop.trim() == "0" -> Startup.Keep
+        // the switch is on but something put the setting back (seen Dec 12 at 8:23–8:36): off again, his switch stays on
+        else -> Startup.Reapply
     }
 
     fun bootWas(dir: File): String? = (file(dir).load() as? SafeFile.Loaded.Good)?.json?.optString("bootWas")?.ifBlank { null }
@@ -211,8 +217,36 @@ object StockBars {
             Startup.PutBack -> { sh("setprop $PROP ${putBack(bootWas(dir))}", 10); file(dir).save(JSONObject().put("bootWas", JSONObject.NULL)); TruckLog.log("stock bars: put back at start (our bar can't come up)")
                 d to "Hearth Truck's own bar can't come up (Display over other apps isn't allowed), so the stereo's bars are switched back on. Restart the stereo to see them." }
             Startup.Noted -> { file(dir).save(JSONObject().put("bootWas", JSONObject.NULL)); d to "The stereo's bars were switched back on (Hearth Truck's bar was gone for a while), so this is off. Turn it on again if you like." }
+            Startup.Reapply -> d to reapply(dir, "at start")
             Startup.None -> d to null
         }
+    }
+
+    /**
+     * Before our bar may go (the owner, Dec 12: he can never end up with no bar): the stereo's bars back on, both ways
+     * (the setting for the next restart and the live hide). Null when done, else why not. Off the main thread.
+     */
+    @Synchronized
+    fun allBack(dir: File): String? {
+        root()?.let { return "the stereo's bars can't be turned back on ($it)." }
+        onAtRestart(dir)
+        if (load(dir).hidden) restore(dir, "our bar turned off")
+        return if (prop() == "0") "the stereo's bar setting stayed off." else null
+    }
+
+    /**
+     * With the switch on and the setting found back on (by the stereo or anything else): it goes off again, logged
+     * with when and where it was found, and the watchdog runs. Words for Settings. Off the main thread.
+     */
+    @Synchronized
+    fun reapply(dir: File, where: String): String? {
+        if (root() != null) return null
+        val now = prop()
+        if (now == "0") return null
+        sh("setprop $PROP 0", 10)
+        TruckLog.log("stock bars: found $PROP=$now $where with the switch on; set to 0 again (read back ${prop()})")
+        startWatchdog(putBack(bootWas(dir)))
+        return "Something turned the stereo's bar setting back on; Hearth Truck turned it off again. If the stereo's bars are showing, restart the stereo once more."
     }
 
     const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck's bar is gone for 20 s. By hand: $BY_HAND, then restart the stereo."
@@ -241,3 +275,6 @@ object StockBars {
         return null
     }
 }
+
+/** Turning our bar off needs the stereo's bars back first when they're off (either switch). */
+fun ourBarOffNeedsStockBack(offAtRestart: Boolean, hiddenEverywhere: Boolean): Boolean = offAtRestart || hiddenEverywhere

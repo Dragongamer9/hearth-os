@@ -1,8 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package dev.hearthos.truck.ui.bar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -150,11 +153,11 @@ fun barBrush(l: Look): Brush =
 
 /** A bar key: an icon over its name; lit (the look's light, a short glowing line under it) when on in the truck. */
 @Composable
-fun BarKey(icon: String, name: String, lit: Boolean, enabled: Boolean = true, width: Dp = 74.dp, onClick: () -> Unit) {
+fun BarKey(icon: String, name: String, lit: Boolean, enabled: Boolean = true, width: Dp = 74.dp, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val l = LocalLook.current
     val c = if (lit) l.accent else l.soft
     Column(
-        Modifier.width(width).height(118.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = enabled, onClick = onClick),
+        Modifier.width(width).height(118.dp).clip(RoundedCornerShape(22.dp)).combinedClickable(enabled = enabled, onLongClick = onLong, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, c.copy(alpha = if (enabled) 1f else 0.32f), 44.dp)
@@ -211,10 +214,12 @@ fun OneBar(ctl: BarCtl) {
         Modifier.padding(16.dp).fillMaxWidth().height(150.dp).clip(shape).background(barBrush(l)).border(1.dp, l.fx?.edge ?: l.line, shape).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BarKey("home", "Home", false, onClick = ctl.home)
-        BarKey("back", "Back", false, onClick = ctl.back)
-        BarKey("apps", "Apps", false, onClick = ctl.apps)
-        BarKey("recents", "Recents", false, onClick = ctl.recents)
+        // a long press on Home opens the stock Chevy screen; Stock opens it in one tap (the owner, Dec 12)
+        BarKey("home", "Home", false, width = 68.dp, onLong = ctl.stock, onClick = ctl.home)
+        BarKey("radio", "Stock", false, width = 68.dp, onClick = ctl.stock)
+        BarKey("back", "Back", false, width = 68.dp, onClick = ctl.back)
+        BarKey("apps", "Apps", false, width = 68.dp, onClick = ctl.apps)
+        BarKey("recents", "Recents", false, width = 68.dp, onClick = ctl.recents)
         BarSep()
         BarTemp(ctl.driver, "Driver", ctl, ClimateKey.DriverUp, ClimateKey.DriverDown)
         BarKey("defrost", "Defrost", ctl.lit(ClimateKey.FrontDefrost)) { ctl.defrost() }
