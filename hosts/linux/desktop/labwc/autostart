@@ -148,6 +148,11 @@ else
       # home folder, and a call to the built-in one would find nothing (the Windows key did nothing after 1.17.3).
       printf '%s' "$pick" > "${XDG_RUNTIME_DIR:-/tmp}/hearth-mantel-shell" 2>/dev/null || true
       quickshell -p "$pick" >>"$SHELL_LOG" 2>&1
+      code=$?
+      # How it ended, so Send logs shows the cause (Dec 12, 2026: five restarts with nothing before them): the exit
+      # code, or the signal (a crash: 11 SIGSEGV, 6 SIGABRT; 15 SIGTERM: stopped on purpose), and how long it ran.
+      if [ "$code" -gt 128 ]; then how="signal $((code - 128))$(kill -l "$((code - 128))" 2>/dev/null | sed 's/^/ SIG/')"; else how="exit code $code"; fi
+      echo "--- the shell ended: $how, after $(($(date +%s) - started)) s ($pick)" >>"$SHELL_LOG"
       if [ $(($(date +%s) - started)) -lt 20 ]; then
         # The Store's copy closing right away: the built-in one next time (hearth-part says so), not counted here.
         if [ "$pick" != "$shell_dir" ]; then /usr/libexec/hearth/hearth-part failed mantel 2>/dev/null; echo "--- the Store's Mantel closed right away; the built-in one" >>"$SHELL_LOG"; else fails=$((fails + 1)); fi

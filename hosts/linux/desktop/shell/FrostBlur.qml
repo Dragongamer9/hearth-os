@@ -1,5 +1,6 @@
 // Glass's frost (Frost.qml) cut to its island's round corners, on the graphics card. Its own file so a system without
-// QtQuick.Effects (or drawing with the processor) only keeps the frost square under the round milky fill.
+// QtQuick.Effects (or drawing with the processor) only keeps the frost square under the round milky fill. Frost.qml
+// loads it beside the frost and sets its source (never as a layer.effect: that crashed Mantel, Dec 12, 2026).
 import QtQuick
 import QtQuick.Effects
 
