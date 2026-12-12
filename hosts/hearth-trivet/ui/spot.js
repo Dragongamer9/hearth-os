@@ -98,7 +98,9 @@
         else {
           tag.lastChild.textContent = m.text;
           x = r.right - tw;
-          y = r.top - th - 4 >= c.top + 2 ? r.top - th - 4 : r.bottom + 4;
+          // the message's top has scrolled away: no room that wouldn't cover the answer, so no tag till it's back
+          if (r.top - th - 4 < c.top + 2) { tag.remove(); continue; }
+          y = r.top - th - 4;
         }
       } else {
         const top = Math.max(r.top, c.top), bot = Math.min(r.bottom, c.bottom);
