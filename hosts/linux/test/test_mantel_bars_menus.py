@@ -153,7 +153,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'glass': 'centred', 'mantel': 'centred'})
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'_liquid': 'centred', 'mantel': 'centred'})   # _liquid: the Liquid Glass layout
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -181,8 +181,8 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
         with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v)
-        self.assertEqual(with_bar, ['glass', 'mantel'])   # Glass: board 1's floating pill bar
-        g = looks['glass']['bar']
+        self.assertEqual(with_bar, ['_liquid', 'mantel'])   # the Liquid Glass layout: board 1's floating pill bar
+        g = looks['_liquid']['bar']
         self.assertEqual((g['layout'], g['edge'], g['dock'], g['mark']), ('one', 'bottom', 'off', 'dot'))
         self.assertGreaterEqual(g['own']['corners'], g['own']['thick'] / 2 - 1, 'a full pill')
         self.assertNotIn('search', g)
@@ -308,7 +308,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # real web search row behind them), the icons as their own tiles, an ember All apps, four glass cards, and you
         # with this PC's name, lock and power as round glass buttons.
         m = read('MenuCentred.qml')
-        self.assertIn('readonly property bool glass: Theme.look === "glass" && Theme.clearTiles', m)
+        self.assertIn('readonly property bool glass: Theme.liquid && Theme.clearTiles', m)   # the Liquid Glass layout's menu
         self.assertIn('"Search apps, files, settings and the web"', m)
         self.assertIn('webRow: st.glass', m)
         self.assertIn('EmberButton { visible: st.glass; label: "All apps ›"', m)
@@ -358,7 +358,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
         # controller hints only while the controller was used last; the bar and desktop stay bright behind
         self.assertIn('(!st.glass || SettingsNav.input === "pad")', m)
-        self.assertIn('Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
+        self.assertIn('Theme.liquid ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
         # the Hearth button is a glowing orb; the bar's frost lines up with the real wallpaper
         i = read('Islands.qml')
         self.assertIn('id: orb', i)
@@ -410,8 +410,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
         g = looks['glass']
         self.assertGreaterEqual(g['windowCorner'], 22)
-        self.assertEqual(g['bar']['mark'], 'dot')
-        self.assertGreaterEqual(g['bar']['own']['corners'], g['bar']['own']['thick'] / 2 - 1)
+        lq = looks['_liquid']   # board 1's bar is the Liquid Glass layout's (Settings.barLayout "liquid")
+        self.assertEqual(lq['bar']['mark'], 'dot')
+        self.assertGreaterEqual(lq['bar']['own']['corners'], lq['bar']['own']['thick'] / 2 - 1)
         i = read('Islands.qml')
         self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 3)   # the two dividers and the Hearth button's orb
         self.assertIn('Qt.formatDate(clock.date, "ddd, MMM d")', i)
@@ -430,7 +431,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('onClicked: if (card && card.click) card.click()', read('Desktop.qml'))
         # Glass icons: Hearth's own apps only, and only in the Glass look; every name has its picture.
         ai = read('AppIcons.qml')
-        self.assertIn('if (Theme.look === "glass" && GlassIcons.names[i])', ai)
+        self.assertIn('if (Theme.liquid && GlassIcons.names[i])', ai)
         # Files is titled "Hearth Files" in Glass: still Files' own icon, and with Files pinned its window goes with the
         # pin (the dot under it) instead of a second icon.
         self.assertIn('"Hearth Files": "hearth-files"', ai)
