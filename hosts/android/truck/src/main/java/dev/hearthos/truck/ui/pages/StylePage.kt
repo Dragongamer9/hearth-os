@@ -283,7 +283,7 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
         big?.let { lay ->
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable { big = null }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Mini(620.dp, styleLook(s.colors, lay), StyleNow(lay, BarStyle.of(s.bar, lay)), app) { set { copy(layout = lay.id) }; big = null }
+                    Mini(620.dp, styleLook(s.colors, lay), StyleNow(lay, BarStyle.of(s.bar, lay)), app, onPick = { set { copy(layout = lay.id) }; big = null })
                     Spacer(Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ChipButton("Use ${lay.short}", prime = true) { set { copy(layout = lay.id) }; big = null }
@@ -378,7 +378,7 @@ fun ColorsEditor(s: TruckSettings, layout: Layout, set: (TruckSettings.() -> Tru
             Lab("How it looks", 19.sp)
             Spacer(Modifier.height(8.dp))
             val previewLook = lookFor(baseId.ifBlank { layout.palette }).withColors(draft)
-            Mini(300.dp, previewLook, StyleNow(layout, BarStyle.of(s.bar, layout)), app) { save(draft) }
+            Mini(300.dp, previewLook, StyleNow(layout, BarStyle.of(s.bar, layout)), app, onPick = { save(draft) })
             Spacer(Modifier.height(12.dp))
             ChipButton("Use these colors", prime = true) { save(draft) }
         }

@@ -1281,12 +1281,13 @@ fun TrailBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1690) {
         // music
         P(24, 1346, 1152, 120) {
             val (np, _) = nowPlaying()
+            val musicWhy = musicWhyNot()
             Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Art(np, Modifier.size(80.dp), 6.dp, 0.sp)
                 Text(buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 25.sp)) { append(np?.title?.ifBlank { null } ?: if (musicWhyNot() != null) "Allow Music" else "Nothing playing") }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 25.sp)) { append(np?.title?.ifBlank { null } ?: if (musicWhy != null) "Allow Music" else "Nothing playing") }
                     np?.artist?.takeIf { it.isNotBlank() }?.let { withStyle(SpanStyle(color = mut, fontSize = 20.sp)) { append(" · $it") } }
-                }, color = tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clickable { if (musicWhyNot() != null) openNotificationAccess(ctx) else openPlayerApp(ctx) })
+                }, color = tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clickable { if (musicWhy != null) openNotificationAccess(ctx) else openPlayerApp(ctx) })
                 Controls(tx, acc, 40.dp, 20.dp)
             }
         }
