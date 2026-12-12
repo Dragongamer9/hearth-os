@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 192,
+  "serial": 193,
   "apps": [
     {
       "id": "command-center",
@@ -1738,18 +1738,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-session",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "nimbus-session",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.3/hearth-session-1.18.3.tar.gz",
-        "sha256": "6b186f3d5644dd6d4591a5833d979e24255cf1b12496c5b6fb681c81f84f3501",
-        "size": 49116,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-session-1.18.4/hearth-session-1.18.4.tar.gz",
+        "sha256": "fbfc699a2b36a2504c2519807ad624bc452cbf71b40ca3fe084f857ff5f531b6",
+        "size": 44533,
         "notes": [
-          "Steam Game Mode keeps your screen mode unless it really was the problem",
-          "No more back-and-forth loops between desktops and Steam Game Mode",
-          "A Session update counts as working only after its mode stays up 20 seconds",
-          "Game Mode never waits for SteamOS Manager",
-          "Leaving Steam Game Mode closes only its own gamescope"
+          "KDE Plasma is removed: Desktop Mode is always Mantel. A PC that had Plasma picked opens Mantel by itself and is told once; the old choice is kept"
         ]
       },
       "group": "gamemode",
