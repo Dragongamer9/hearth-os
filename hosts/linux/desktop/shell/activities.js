@@ -30,9 +30,13 @@ var ICONS = ["display", "couch", "car", "pad", "moon", "tv", "home", "doc", "fil
 //   reach   "all" | "family" | "none" (Do Not Disturb; family = your favourite contacts and calls only)
 //   night   true = night light on while you're in it
 //   auto    { controller: bool, tv: bool, time: "HH:MM" or "" }: Hearth walks in for you
+//   power   "" = as it is; else "power-saver" (Quiet) | "balanced" | "performance": fan and power while you're in it
+//           (board 8: set from Game Mode's Quick Access or Settings › Hearth › Rooms; hearth-power mode)
 // The default room (id "default") is Desk until you rename it.
 var ROOM_COLORS = ["#f2b01e", "#ff8a3d", "#e8344e", "#8b5cf6", "#2f6bff", "#14b8c6", "#16b97a"];
 var REACH = ["all", "family", "none"];
+var POWER = ["power-saver", "balanced", "performance"];
+var POWER_WORDS = { "": "As it is", "power-saver": "Quiet", balanced: "Balanced", performance: "Performance" };
 var REACH_WORDS = { all: "Everyone", family: "Family only. Everything else waits", none: "Nobody. Everything waits" };
 var PRESETS = [
     { name: "Couch", icon: "couch", line: "TV · controller", color: "#f2b01e" },
@@ -83,11 +87,12 @@ function parse(obj) {
                     color: color(a.color), line: str(a.line).trim() || (id === DEFAULT && !str(a.name).trim() ? "Mouse and keyboard" : ""),
                     opens: strList(a.opens), screen: str(a.screen), sink: str(a.sink),
                     reach: REACH.indexOf(a.reach) >= 0 ? a.reach : "all", night: a.night === true, auto: auto(a.auto),
+                    power: POWER.indexOf(a.power) >= 0 ? a.power : "",
                     wallpaper: str(a.wallpaper), pins: asList(a.pins) ? asList(a.pins).filter(function (p) { return typeof p === "string"; }) : null,
                     order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a) });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
-                                    reach: "all", night: false, auto: auto(null), wallpaper: "", pins: null, order: -1, recent: "own" });
+                                    reach: "all", night: false, auto: auto(null), power: "", wallpaper: "", pins: null, order: -1, recent: "own" });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];

@@ -30,6 +30,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import link_sync  # noqa: E402
+hio = link_sync.hio  # hearth_settings_io, the safe settings writer (docs/SETTINGS-PERSISTENCE.md)
 
 try:
     import decky  # provided by Decky Loader
@@ -788,6 +789,244 @@ def toasts_since(seq):
 # ---- end Discord
 
 
+# ---- Rooms (Mantel with rooms, board 8: docs/mockups/rooms/rooms-8-handheld.png; docs/ROOMS.md)
+# The handheld in Game Mode: the rooms row, walking into a room (the same ~/.config/nimbus/activities.json Mantel keeps,
+# merged in alone through hearth_settings_io: only "current", or the room's own "power", is written, and only when you
+# press), what that room sets that Game Mode can do (its sound output and its fan and power mode), the volume and
+# brightness, Desktop Mode, and which helpers are running. Nothing here changes by itself (red flag 9).
+ROOM_COLORS = ('#f2b01e', '#ff8a3d', '#e8344e', '#8b5cf6', '#2f6bff', '#14b8c6', '#16b97a')
+ROOM_ICONS = ('display', 'couch', 'car', 'pad', 'moon', 'tv', 'home', 'doc', 'film', 'palette', 'globe', 'chat', 'rocket', 'leaf', 'steam')
+ROOM_POWER = ('power-saver', 'balanced', 'performance')
+POWER_HELPERS = ('.local/share/hearth/parts/mantel/shell/hearth-power', '/usr/share/nimbus/desktop/shell/hearth-power',
+                 '/usr/local/share/nimbus/desktop/shell/hearth-power')
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+def activities_path():
+    return os.environ.get('HEARTH_ACTIVITIES_JSON') or os.path.join(home(), '.config', 'nimbus', 'activities.json')
+
+
+def parse_rooms(obj):
+    """activities.js parse(), the parts the panel needs: {current, rooms: [{id, name, icon, color, line, sink, power}]}."""
+    o = obj if isinstance(obj, dict) else {}
+    rooms = []
+    for k, a in o.items():
+        if not k.startswith('act:') or not isinstance(a, dict) or not k[4:]:
+            continue
+        rid = k[4:]
+        name = str(a.get('name') or '').strip()
+        rooms.append({'id': rid, 'name': name or ('Desk' if rid == 'default' else 'Room'),
+                      'icon': a.get('icon') if a.get('icon') in ROOM_ICONS else ('display' if rid == 'default' else 'desktops'),
+                      'color': a['color'].lower() if isinstance(a.get('color'), str) and HEX.match(a['color']) else '',
+                      'line': str(a.get('line') or '').strip() or ('Mouse and keyboard' if rid == 'default' and not name else ''),
+                      'sink': a.get('sink') if isinstance(a.get('sink'), str) else '',
+                      'power': a.get('power') if a.get('power') in ROOM_POWER else '',
+                      'order': a.get('order') if isinstance(a.get('order'), (int, float)) and not isinstance(a.get('order'), bool) else (-1 if rid == 'default' else 0)})
+    if not any(r['id'] == 'default' for r in rooms):
+        rooms.append({'id': 'default', 'name': 'Desk', 'icon': 'display', 'color': '', 'line': 'Mouse and keyboard', 'sink': '', 'power': '', 'order': -1})
+    rooms.sort(key=lambda r: (r['order'], r['name']))
+    cur = o.get('current') if isinstance(o.get('current'), str) else 'default'
+    if not any(r['id'] == cur for r in rooms):
+        cur = 'default'
+    return {'current': cur, 'rooms': rooms}
+
+
+def read_rooms():
+    p = activities_path()
+    try:
+        with open(p, 'rb') as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return parse_rooms({})
+    except OSError as e:
+        return dict(parse_rooms({}), error="Couldn't read your rooms: %s" % e.strerror)
+    try:
+        obj = json.loads(raw.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return dict(parse_rooms({}), error="Your rooms file couldn't be read; Mantel puts back its last good copy. Nothing was changed")
+    return parse_rooms(obj)
+
+
+def power_helper():
+    for p in POWER_HELPERS:
+        full = p if p.startswith('/') else os.path.join(home(), p)
+        if os.path.isfile(full):
+            return full
+    return None
+
+
+def power_call(args, run=subprocess.run):
+    h = power_helper()
+    if not h:
+        return {'error': "Hearth's power helper isn't on this device"}
+    try:
+        r = run(['python3', h] + list(args), capture_output=True, text=True, timeout=20, env=clean_env())
+    except (OSError, subprocess.SubprocessError) as e:
+        return {'error': str(e)[:200]}
+    out = (r.stdout or '').strip().splitlines()
+    for line in out:
+        if line.startswith('error: '):
+            return {'error': line[7:][:200]}
+    for line in reversed(out):
+        if line.startswith('{'):
+            try:
+                v = json.loads(line)
+                return v if isinstance(v, dict) else {}
+            except ValueError:
+                break
+    return {} if r.returncode == 0 else {'error': 'no answer from hearth-power'}
+
+
+def running(name, run=subprocess.run):
+    try:
+        return run(['pgrep', '-x', name], capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def app_path(part, builtin, run=subprocess.run):
+    """Where an app is: the Hearth Store's copy first (red flag 13), else the built-in one; '' when it's neither."""
+    finder = '/usr/libexec/hearth/hearth-part'
+    if os.path.exists(finder):
+        try:
+            r = run([finder, 'path', part, builtin], capture_output=True, text=True, timeout=5, env=clean_env())
+            p = (r.stdout or '').strip().splitlines()
+            if r.returncode == 0 and p and os.path.exists(p[-1]):
+                return p[-1]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    store = os.path.join(home(), '.local', 'bin', os.path.basename(builtin))
+    for p in (store, builtin):
+        if os.path.exists(p):
+            return p
+    return ''
+
+
+def sound_level(run=subprocess.run):
+    """The default output's volume, 0-100, or None."""
+    try:
+        r = run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'], capture_output=True, text=True, timeout=5, env=clean_env())
+        m = re.search(r'Volume:\s*([\d.]+)', r.stdout or '')
+        return round(float(m.group(1)) * 100) if m else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def screen_level(run=subprocess.run):
+    """The built-in screen's brightness, 0-100, or None (no backlight)."""
+    try:
+        r = run(['brightnessctl', '-m', '-c', 'backlight'], capture_output=True, text=True, timeout=5)
+        f = (r.stdout or '').strip().split(',')
+        return int(f[3].rstrip('%')) if r.returncode == 0 and len(f) >= 4 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def rooms_state(run=subprocess.run):
+    """Everything the Rooms panel shows, read live (red flag 18): the rooms, the power mode and limit, volume,
+    brightness, and whether Hearth Game Fixer and Desktop Mode are running."""
+    st = read_rooms()
+    pw = power_call(['status'], run=run)
+    mode = pw.get('mode') if isinstance(pw.get('mode'), dict) else {}
+    tdp = pw.get('tdp') if isinstance(pw.get('tdp'), dict) else {}
+    st['power'] = {'supported': bool(mode.get('supported')), 'mode': mode.get('active') if mode.get('active') in ROOM_POWER else '',
+                   'watts': tdp.get('watts') if tdp.get('supported') and isinstance(tdp.get('watts'), (int, float)) else None,
+                   'error': pw.get('error', '')}
+    st['volume'] = sound_level(run=run)
+    st['brightness'] = screen_level(run=run)
+    st['fixer'] = {'running': running('hearth-game-fixer', run=run), 'path': app_path('hearth-game-fixer', '/usr/bin/hearth-game-fixer', run=run)}
+    st['remotePlay'] = app_path('hearth-pc-remote-play', '/usr/bin/hearth-pc-remote-play', run=run)
+    st['desktop'] = running('quickshell', run=run)
+    return st
+
+
+def rooms_walk(rid, run=subprocess.run):
+    """Walk into room RID: "current" in activities.json (merged in alone), then what Game Mode can do of what the room
+    sets: its sound output (when it's connected) and its fan and power mode. Mantel does the rest when it starts."""
+    st = read_rooms()
+    if st.get('error'):
+        return {'ok': False, 'error': st['error']}
+    room = next((r for r in st['rooms'] if r['id'] == rid), None)
+    if not room:
+        return {'ok': False, 'error': "That room isn't there any more"}
+    try:
+        hio.merge_json(activities_path(), {'current': rid})
+    except OSError as e:
+        return {'ok': False, 'error': "Couldn't save the room you're in: %s" % (e.strerror or e)}
+    said = []
+    if room['sink']:
+        try:
+            r = run(['pactl', 'set-default-sink', room['sink']], capture_output=True, text=True, timeout=5, env=clean_env())
+            if r.returncode != 0:
+                said.append("%s's sound output isn't connected; sound stays where it was" % room['name'])
+        except (OSError, subprocess.SubprocessError):
+            said.append("Sound stays where it was")
+    if room['power']:
+        r = power_call(['mode', room['power']], run=run)
+        if r.get('error'):
+            said.append("Fan and power stay as they were: %s" % r['error'])
+    log('rooms: walked into %s' % room['name'])
+    return {'ok': True, 'note': '. '.join(said)}
+
+
+def rooms_power(run=subprocess.run):
+    """Fan and power for the room you're in: the next of Quiet, Balanced and Performance, kept with the room and used
+    now. Only when you press it."""
+    st = read_rooms()
+    if st.get('error'):
+        return {'ok': False, 'error': st['error']}
+    room = next((r for r in st['rooms'] if r['id'] == st['current']), None)
+    pw = power_call(['status'], run=run)
+    mode = pw.get('mode') if isinstance(pw.get('mode'), dict) else {}
+    if not mode.get('supported'):
+        return {'ok': False, 'error': pw.get('error') or "This device has no power modes Hearth can change"}
+    now = room['power'] or mode.get('active') or 'balanced'
+    nxt = ROOM_POWER[(ROOM_POWER.index(now) + 1) % 3] if now in ROOM_POWER else 'balanced'
+    r = power_call(['mode', nxt], run=run)
+    if r.get('error'):
+        return {'ok': False, 'error': r['error']}
+    try:
+        def put(d):
+            k = 'act:' + room['id']
+            e = dict(d.get(k)) if isinstance(d.get(k), dict) else {'name': room['name'], 'icon': room['icon'], 'order': room['order']}
+            e['power'] = nxt
+            d[k] = e
+        hio.update_json(activities_path(), put)
+    except OSError as e:
+        return {'ok': False, 'error': "It's on now, but couldn't be kept with %s: %s" % (room['name'], e.strerror or e)}
+    return {'ok': True, 'mode': nxt}
+
+
+def rooms_level(kind, value, run=subprocess.run):
+    """Volume or brightness, 0-100, as you slide it."""
+    try:
+        v = max(0, min(100, int(value)))
+    except (TypeError, ValueError):
+        return False
+    cmd = {'volume': ['wpctl', 'set-volume', '@DEFAULT_AUDIO_SINK@', '%d%%' % v],
+           'brightness': ['brightnessctl', '-q', '-c', 'backlight', 'set', '%d%%' % max(1, v)]}.get(kind)
+    if not cmd:
+        return False
+    try:
+        return run(cmd, capture_output=True, timeout=5, env=clean_env()).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def rooms_desktop(popen=subprocess.Popen):
+    """Desktop Mode (Mantel): the session closes Steam properly first."""
+    prog = shutil.which('nimbus-mode', path=clean_env()['PATH']) or ('/usr/bin/nimbus-mode' if os.path.exists('/usr/bin/nimbus-mode') else None)
+    if not prog:
+        return False
+    try:
+        popen([prog, 'desktop'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=clean_env(), start_new_session=True)
+    except OSError:
+        return False
+    log('rooms: going to Desktop Mode')
+    return True
+# ---- end Rooms
+
+
 async def _bg(fn, *a):
     return await asyncio.get_running_loop().run_in_executor(None, fn, *a)
 
@@ -820,6 +1059,22 @@ class Plugin:
 
     async def fetch_plugin(self, folder):
         return await _bg(fetch_plugin, folder)
+
+    # ---- Rooms (board 8)
+    async def rooms(self):
+        return await _bg(rooms_state)
+
+    async def rooms_walk(self, rid):
+        return await _bg(rooms_walk, rid)
+
+    async def rooms_power(self):
+        return await _bg(rooms_power)
+
+    async def rooms_level(self, kind, value):
+        return await _bg(rooms_level, kind, value)
+
+    async def rooms_desktop(self):
+        return await _bg(rooms_desktop)
 
     async def home_server(self):
         return await _bg(home_server, ['quick'])

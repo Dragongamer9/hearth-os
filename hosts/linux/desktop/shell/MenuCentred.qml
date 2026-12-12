@@ -4,6 +4,8 @@
 // Keys / controller: arrows (D-pad) move, Enter (A) opens, Esc (B) goes back or closes, the Menu key (X) for options,
 // typing (Y brings the keyboard) searches, Tab / Shift+Tab (RB / LB) turn the page or change the search filter.
 // Drawn over Launcher.qml (`menu`), which has the lists, search and actions; loaded by file name.
+// Rooms (board 6, docs/mockups/rooms/rooms-6-menu.png): "In this room" first (MenuRoomRow.qml: the apps open in the room
+// you're in, the ones it opens, its own pins), then Pinned in two rows of six, Jump back in, and you with Lock and Power.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -16,9 +18,12 @@ Item {
     readonly property bool wantsLive: false
     property string view: "home"            // home | all
     property int page: 0
-    property int cur: 0                     // the item with the focus ring (home: pinned then recommended; all: the list)
+    property int cur: 0                     // the item with the focus ring (home: the room's apps, pinned, then Jump back in; all: the list)
     readonly property bool searching: field.text.trim() !== ""
-    readonly property int perPage: 18
+    readonly property int perPage: 12       // two rows of six (board 6), so "In this room" fits on every screen
+    // A short screen (720 tall at 150 %: a 1920x1080 handheld): smaller rows so everything fits (red flag 16)
+    readonly property bool compact: panel.height < 740
+    readonly property int roomN: roomRow.item && roomRow.visible ? roomRow.item.count : 0
     readonly property var pinned: menu ? menu.pinnedFirst : []
     readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
@@ -72,11 +77,20 @@ Item {
                 Layout.fillHeight: true
             }
 
+            // ---- In this room (Rooms board 6)
+            Loader {
+                id: roomRow
+                visible: !st.searching && st.view === "home" && status === Loader.Ready
+                Layout.fillWidth: true
+                source: "MenuRoomRow.qml"
+                onLoaded: { item.menu = Qt.binding(() => st.menu); item.cur = Qt.binding(() => st.cur); item.compact = Qt.binding(() => st.compact); }
+            }
+
             // ---- Pinned
             RowLayout {
                 visible: !st.searching && st.view === "home"
                 Layout.fillWidth: true
-                Text { text: "Pinned"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: "PINNED"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.4 }
                 Item { Layout.fillWidth: true }
                 SmallButton { label: "All apps ›"; onPicked: { st.view = "all"; st.cur = 0; } }
             }
@@ -95,9 +109,9 @@ Item {
                         required property int index
                         Layout.fillWidth: true
                         entry: modelData
-                        lit: st.cur === index
+                        lit: st.cur === st.roomN + index
                         onPicked: st.menu.launch(modelData)
-                        onOptions: { st.cur = index; st.options(); }
+                        onOptions: { st.cur = st.roomN + index; st.options(); }
                     }
                 }
             }
@@ -121,26 +135,26 @@ Item {
                 visible: !st.searching && st.view === "home" && recRep.count > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                Text { text: "Recommended"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Text { text: "JUMP BACK IN"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.4 }
                 Item { Layout.fillWidth: true }
             }
             GridLayout {
                 visible: !st.searching && st.view === "home"
                 Layout.fillWidth: true
-                columns: 2
+                columns: 3                          // board 6: three across
                 rowSpacing: 2
                 columnSpacing: 12
                 Repeater {
                     id: recRep
-                    model: st.view === "home" && st.menu ? st.menu.recommended : []
+                    model: st.view === "home" && st.menu ? st.menu.recommended.slice(0, 3) : []
                     delegate: RecRow {
                         required property var modelData
                         required property int index
                         Layout.fillWidth: true
                         row: modelData
-                        lit: st.cur === pinRep.count + index
+                        lit: st.cur === st.roomN + pinRep.count + index
                         onPicked: st.menu.openRow(modelData)
-                        onOptions: { st.cur = pinRep.count + index; st.options(); }
+                        onOptions: { st.cur = st.roomN + pinRep.count + index; st.options(); }
                     }
                 }
             }
@@ -209,7 +223,8 @@ Item {
                     Item { Layout.fillWidth: true }
                     MenuHints { visible: st.width > 1100; model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
                     RoundButton { icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }
-                    RoundButton { id: powerBtn; icon: "power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
+                    RoundButton { icon: "lock"; label: "Lock"; tip: "Lock"; onPicked: st.menu.power("lock") }   // board 6
+                    RoundButton { id: powerBtn; icon: "power"; label: "Power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
                 }
             }
         }
@@ -218,6 +233,7 @@ Item {
     // ------------------------------------------------------------------ keys (the controller types these)
     function navItems() {
         const out = [];
+        for (let i = 0; i < roomN; i++) out.push(roomRow.item.itemAt(i));
         for (let i = 0; i < pinRep.count; i++) out.push(pinRep.itemAt(i));
         for (let i = 0; i < recRep.count; i++) out.push(recRep.itemAt(i));
         return out;
@@ -226,13 +242,15 @@ Item {
         if (view === "all") { const e = menu.allApps[cur]; const it = allList.itemAtIndex(cur); if (e && it) menu.rowMenu({ kind: "app", item: e }, it); return; }
         const items = navItems(), it = items[cur];
         if (!it) return;
-        if (cur < pinRep.count) menu.rowMenu({ kind: "app", item: pageApps[cur] }, it);
-        else menu.rowMenu(menu.recommended[cur - pinRep.count], it);
+        if (cur < roomN) roomRow.item.options(cur, it);
+        else if (cur < roomN + pinRep.count) menu.rowMenu({ kind: "app", item: pageApps[cur - roomN] }, it);
+        else menu.rowMenu(menu.recommended[cur - roomN - pinRep.count], it);
     }
     function activate() {
         if (view === "all") { const e = menu.allApps[cur]; if (e) menu.launch(e); return; }
-        if (cur < pinRep.count) { const e = pageApps[cur]; if (e) menu.launch(e); }
-        else { const r = menu.recommended[cur - pinRep.count]; if (r) menu.openRow(r); }
+        if (cur < roomN) roomRow.item.open(cur);
+        else if (cur < roomN + pinRep.count) { const e = pageApps[cur - roomN]; if (e) menu.launch(e); }
+        else { const r = menu.recommended[cur - roomN - pinRep.count]; if (r) menu.openRow(r); }
     }
     function key(e) {
         if (searching) {
@@ -268,11 +286,11 @@ Item {
             const dx = e.key === Qt.Key_Left ? -1 : e.key === Qt.Key_Right ? 1 : 0, dy = e.key === Qt.Key_Up ? -1 : e.key === Qt.Key_Down ? 1 : 0;
             const n = Nav.nearest(items, cur, dx, dy);
             if (n >= 0) cur = n;
-            else if (dx !== 0 && cur < pinRep.count && pages > 1) { page = (page + dx + pages) % pages; cur = 0; }
+            else if (dx !== 0 && cur >= roomN && cur < roomN + pinRep.count && pages > 1) { page = (page + dx + pages) % pages; cur = roomN; }
             break;
         }
-        case Qt.Key_Tab: page = (page + 1) % pages; cur = 0; break;
-        case Qt.Key_Backtab: page = (page - 1 + pages) % pages; cur = 0; break;
+        case Qt.Key_Tab: page = (page + 1) % pages; cur = roomN; break;
+        case Qt.Key_Backtab: page = (page - 1 + pages) % pages; cur = roomN; break;
         case Qt.Key_Return: case Qt.Key_Enter: activate(); break;
         case Qt.Key_Menu: options(); break;
         case Qt.Key_Escape: menu.close(); break;
@@ -288,7 +306,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: 96
+        implicitHeight: st.compact ? 80 : 96
         radius: Theme.r(10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
@@ -307,7 +325,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: 58
+        implicitHeight: st.compact ? 50 : 58
         radius: Theme.r(10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ra.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
@@ -347,11 +365,20 @@ Item {
         id: rb
         property string icon
         property string tip
+        property string label: ""          // board 6: Lock and Power with their words
         signal picked()
-        implicitWidth: 42; implicitHeight: 42
-        radius: Theme.r(12)
+        implicitWidth: label ? rbRow.implicitWidth + 28 : 42; implicitHeight: 42
+        radius: label ? height / 2 : Theme.r(12)
         color: rba.containsMouse ? Theme.panel3 : Theme.panel2
-        Icon { anchors.centerIn: parent; name: rb.icon; size: 20 }
+        Accessible.role: Accessible.Button
+        Accessible.name: rb.tip
+        Row {
+            id: rbRow
+            anchors.centerIn: parent
+            spacing: 7
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: rb.icon; size: 20 }
+            Text { anchors.verticalCenter: parent.verticalCenter; visible: rb.label !== ""; text: rb.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+        }
         MouseArea { id: rba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rb.picked() }
     }
 }

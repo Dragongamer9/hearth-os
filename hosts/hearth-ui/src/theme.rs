@@ -39,6 +39,9 @@ pub struct Pal {
     /// The look's largest corner (0: none), and its windows' corner.
     pub corner: f32,
     pub window_corner: f32,
+    /// The colour of the room you're in when it gives the accent (Rooms; None: "My own accent", or the room has none).
+    /// Apps that keep a colour of their own (the Hearth Store's orange) use this instead while it's there.
+    pub room: Option<Color>,
 }
 
 impl Pal {
@@ -234,6 +237,7 @@ fn from_plasma() -> Option<Pal> {
         dark,
         corner,
         window_corner: t.get("radius").and_then(Value::as_f64).map(|v| v as f32).unwrap_or(10.0),
+        room: None,
     })
 }
 
@@ -272,7 +276,8 @@ pub fn load() -> Pal {
     };
     let dark = mode == "dark";
     let ember = pick("ember", "#ff8a3d");
-    let chosen = room_color(&d).or_else(|| hex(s(&d, "accent")));
+    let room = room_color(&d);
+    let chosen = room.or_else(|| hex(s(&d, "accent")));
     let defaults_gen = d.get("defaults").and_then(Value::as_i64).unwrap_or(0);
     let sky = look == "steam" && sub.is_none() && defaults_gen >= 2;
     let accent = chosen.unwrap_or(if sky { hex("#66c0f4").unwrap() } else { ember });
@@ -307,6 +312,7 @@ pub fn load() -> Pal {
         dark,
         corner: num("corner", 0.0),
         window_corner: num("windowCorner", 10.0),
+        room,
     }
 }
 
@@ -411,8 +417,10 @@ mod tests {
         std::fs::write(&acts, r##"{"current": "c1", "act:c1": {"name": "Couch", "color": "#f2b01e"}}"##).unwrap();
         std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00"}"##).unwrap();
         assert_eq!(load().accent, hex("#f2b01e").unwrap());
+        assert_eq!(load().room, hex("#f2b01e"), "the room's colour is told apart (the Store's own orange gives way to it)");
         std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00", "roomAccent": "own"}"##).unwrap();
         assert_eq!(load().accent, hex("#00ff00").unwrap());
+        assert_eq!(load().room, None);
         std::fs::write(&acts, r##"{"current": "default"}"##).unwrap();
         std::fs::write(&p, r##"{"look": "hearth", "accent": "#00ff00"}"##).unwrap();
         assert_eq!(load().accent, hex("#00ff00").unwrap(), "Desk, with no colour of its own, keeps yours");

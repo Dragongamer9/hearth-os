@@ -23,9 +23,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   look and layout; "Where are you?" (the bar, Super+Tab, the controller's View button) with a card per room, what's
   open in each, "You are here" and New room; Settings › Hearth › Rooms in both Settings apps (replaces Couch, Desk and
   Away): colour, what opens when you walk in, where picture and sound go, who can reach you, night light, what makes
-  Hearth walk in for you; the accent is the room's colour or your own (your pick). Boards 6 to 9 (menu, quick settings,
-  the handheld, an app) wait for the owner's word (`rooms-more.md`, Release: later). Ships as Mantel and Settings app
+  Hearth walk in for you; the accent is the room's colour or your own (your pick). Ships as Mantel and Settings app
   Store updates (needs testing on a device).
+- [x] Mantel with rooms, boards 6 to 9 (the owner, Dec 12: "start working on everything"; checklist
+  `docs/mockups/checklists/rooms-more.md`, complete; docs/ROOMS.md): the menu's "In this room" row (the apps open in
+  the room, the ones it opens, its pins; Change ›), Pinned in two rows, Jump back in, Lock and Power; quick settings with
+  "Quick settings" and the PC's name, Edit (pick your tiles), On/Off on the tiles, the Rooms row, what's playing, the
+  battery and All settings; Game Mode's Quick Access (Hearth Link) with the rooms row, Remote Play, Saves, Helper and
+  Desktop tiles, volume, brightness and the room's fan and power (also in both Settings apps' Rooms, used when you walk
+  in); the Hearth Store's selected things and main buttons in the room's colour. Ships as Mantel, Settings app, Store
+  app and Hearth Link (Decky, test version) Store updates (needs testing on a device).
 - [x] KDE Plasma removed (the owner, Dec 10: "yes the KDE plasma needs to be removed"): the session never starts it
   (Desktop Mode is Mantel everywhere) and Settings › Your desktop lists it as retired; a PC whose saved choice was KDE
   Plasma (or Firehold on Plasma, or the Fedora edition's Plasma) opens Mantel by itself and Mantel says once "KDE Plasma

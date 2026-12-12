@@ -10,9 +10,36 @@ use iced::widget::canvas::{Frame, Geometry, LineCap, Path, Stroke};
 use iced::widget::{canvas, column, container, mouse_area, row, text, Column, Row, Space};
 use iced::{mouse, Background, Border, Color, Element, Font, Length, Padding, Point, Rectangle, Renderer, Shadow, Theme};
 
-pub const ORANGE: Color = Color { r: 1.0, g: 0.478, b: 0.184, a: 1.0 }; // #ff7a2f
-pub const ORANGE2: Color = Color { r: 1.0, g: 0.604, b: 0.322, a: 1.0 }; // #ff9a52
+pub const STORE_ORANGE: Color = Color { r: 1.0, g: 0.478, b: 0.184, a: 1.0 }; // #ff7a2f
+pub const STORE_ORANGE2: Color = Color { r: 1.0, g: 0.604, b: 0.322, a: 1.0 }; // #ff9a52
 pub const INK: Color = Color { r: 0.106, g: 0.063, b: 0.024, a: 1.0 }; // #1b1006
+
+// Rooms (board 9, docs/mockups/rooms/rooms-9-app.png): the room you're in colours what's selected and the main buttons.
+// The Store's own orange stays whenever the room gives no colour ("My own accent", or a room with none). Set once per
+// frame from the look (theme::Pal::room) by view::view.
+static ROOM: std::sync::Mutex<Option<Color>> = std::sync::Mutex::new(None);
+pub fn follow(p: &Pal) {
+    *ROOM.lock().unwrap_or_else(|e| e.into_inner()) = p.room;
+}
+fn room() -> Option<Color> {
+    *ROOM.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// The accent: the room's colour, else the Store's orange.
+pub fn accent() -> Color {
+    room().unwrap_or(STORE_ORANGE)
+}
+/// The lighter accent (links, "See all ›").
+pub fn accent2() -> Color {
+    room().map(|c| Pal::mix(c, Color::WHITE, 0.22)).unwrap_or(STORE_ORANGE2)
+}
+/// Text on a colour: the Store's dark ink on light colours (its orange too), white on dark ones (a blue or red room).
+pub fn ink_on(c: Color) -> Color {
+    if c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722 > 0.45 { INK } else { Color::WHITE }
+}
+/// Text on the accent.
+pub fn ink() -> Color {
+    ink_on(accent())
+}
 pub const OK_TX: Color = Color { r: 0.498, g: 0.878, b: 0.639, a: 1.0 }; // #7fe0a3
 pub const OK_LINE: Color = Color { r: 0.184, g: 0.420, b: 0.271, a: 1.0 }; // #2f6b45
 pub const OK_DOT: Color = Color { r: 0.298, g: 0.812, b: 0.478, a: 1.0 }; // #4ccf7a
@@ -98,7 +125,7 @@ pub fn click<'a, M: Clone + 'a>(e: impl Into<E<'a, M>>, m: Option<M>) -> E<'a, M
 pub fn ring<'a, M: 'a>(on: bool, r: f32, inner: impl Into<E<'a, M>>) -> E<'a, M> {
     let e: E<'a, M> = container(inner)
         .padding(3.0)
-        .style(move |_: &Theme| container::Style { border: Border { color: if on { ORANGE } else { Color::TRANSPARENT }, width: 2.0, radius: (r + 3.0).into() }, ..container::Style::default() })
+        .style(move |_: &Theme| container::Style { border: Border { color: if on { accent() } else { Color::TRANSPARENT }, width: 2.0, radius: (r + 3.0).into() }, ..container::Style::default() })
         .into();
     // the controller view's page scrolls to the item the controller is on (hearth_ui::follow)
     if on { hearth_ui::follow::focused(e) } else { e }
@@ -127,7 +154,7 @@ pub fn chip<'a, M: 'a>(p: &Pal, label: impl Into<String>, k: Chip) -> E<'a, M> {
     let tn = tone(p);
     let (bg, line, fg, bold) = match k {
         Chip::Ok => (Color::TRANSPARENT, OK_LINE, OK_TX, false),
-        Chip::Up => (ORANGE, ORANGE, INK, true),
+        Chip::Up => (accent(), accent(), ink(), true),
         Chip::Built => (Pal::mix(tn.card, tn.text, 0.04), Pal::mix(tn.line, tn.text, 0.12), Pal::mix(tn.text, tn.muted, 0.35), false),
         Chip::Coming => (Color::TRANSPARENT, tn.line, tn.muted, false),
         Chip::Plain => (Color::TRANSPARENT, Pal::mix(tn.line, tn.text, 0.08), Pal::mix(tn.text, tn.muted, 0.25), false),
@@ -157,7 +184,7 @@ fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
     let tn = tone(p);
     let enabled = on.is_some();
     let (bg, line, fg) = match k {
-        B::Primary => (ORANGE, ORANGE, INK),
+        B::Primary => (accent(), accent(), ink()),
         B::Normal => (Color::TRANSPARENT, Pal::mix(tn.line, tn.text, 0.1), Pal::mix(tn.text, tn.muted, 0.1)),
         B::Danger => (Color::from_rgb8(0x3a, 0x1d, 0x1d), Color::from_rgb8(0x7a, 0x33, 0x33), Color::from_rgb8(0xff, 0xb3, 0xb3)),
     };
@@ -173,20 +200,20 @@ fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
 
 /// "See all ›", "Settings › Updates & recovery ›": a text link in the accent.
 pub fn link<'a, M: Clone + 'a>(label: impl Into<String>, size: f32, m: M) -> E<'a, M> {
-    click(tm(label.into(), size, ORANGE2), Some(m))
+    click(tm(label.into(), size, accent2()), Some(m))
 }
 
 /// A switch as the mockups draw it (`.tog`): the orange track with the dark knob on the right when on.
 pub fn switch<'a, M: Clone + 'a>(p: &Pal, on: bool, focused: bool, m: Option<M>) -> E<'a, M> {
     let tn = tone(p);
     let k = z(20.0).max(13.0);
-    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(bx(if on { INK } else { Color::from_rgb8(0xe9, 0xeb, 0xef) }, k / 2.0, None));
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(bx(if on { ink() } else { Color::from_rgb8(0xe9, 0xeb, 0xef) }, k / 2.0, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
     let track = container(inner)
         .padding(z(5.0))
         .width(Length::Fixed(z(56.0)))
         .height(Length::Fixed(z(30.0)))
-        .style(bx(if on { ORANGE } else { Pal::mix(tn.card2, tn.text, 0.12) }, z(15.0), None));
+        .style(bx(if on { accent() } else { Pal::mix(tn.card2, tn.text, 0.12) }, z(15.0), None));
     ring(focused, z(15.0), click(track, m))
 }
 
@@ -195,9 +222,9 @@ pub fn seg<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, M)>, focused: b
     let tn = tone(p);
     let mut r = Row::new().spacing(2.0);
     for (l, on, m) in items {
-        let c = container(if on { tb(l, f(15.0), INK) } else { t(l, f(15.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None))
+        let c = container(if on { tb(l, f(15.0), ink()) } else { t(l, f(15.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None))
             .padding(pad(z(8.0), z(16.0), z(8.0), z(16.0)))
-            .style(bx(if on { ORANGE } else { Color::TRANSPARENT }, 5.0, None));
+            .style(bx(if on { accent() } else { Color::TRANSPARENT }, 5.0, None));
         r = r.push(click(c, Some(m)));
     }
     ring(focused, 7.0, container(r).padding(z(4.0)).style(bx(Pal::mix(tn.page, tn.card, 0.4), 7.0, None)))
@@ -261,7 +288,7 @@ pub fn bullets<'a, M: 'a>(p: &Pal, lines: &[String], size: f32) -> E<'a, M> {
     let tn = tone(p);
     let mut c = Column::new().spacing(z(8.0));
     for l in lines {
-        let dot = container(Space::new()).width(Length::Fixed(z(7.0).max(4.5))).height(Length::Fixed(z(7.0).max(4.5))).style(bx(ORANGE, 4.0, None));
+        let dot = container(Space::new()).width(Length::Fixed(z(7.0).max(4.5))).height(Length::Fixed(z(7.0).max(4.5))).style(bx(accent(), 4.0, None));
         c = c.push(row![container(dot).padding(pad(size * 0.45, 0.0, 0.0, z(4.0))), gap(z(11.0), 1.0), t(l.clone(), size, Pal::mix(tn.text, tn.muted, 0.12))].align_y(iced::Top));
     }
     c.into()
@@ -270,7 +297,7 @@ pub fn bullets<'a, M: 'a>(p: &Pal, lines: &[String], size: f32) -> E<'a, M> {
 // ------------------------------------------------------------------ the apps' icons
 /// An app's icon (`.app`): its two colours, rounded (22 %), with its letters or its picture (☾ moon, ☺ buddy, ⬡ CAD).
 pub fn app_icon<'a, M: 'a>(e: &Entry, size: f32) -> E<'a, M> {
-    let from = hex(&e.from, ORANGE);
+    let from = hex(&e.from, accent());
     let to = hex(&e.to, Color::from_rgb8(0xd9, 0x53, 0x1e));
     let r = (size * 0.22).round();
     let inner: E<'a, M> = match e.icon.as_str() {
@@ -517,7 +544,7 @@ pub fn progress<'a, M: 'a>(p: &Pal, frac: f32, h: f32, width: Length) -> E<'a, M
     let fr = (frac.clamp(0.0, 1.0) * 1000.0).round() as u16;
     let mut r = Row::new();
     if fr > 0 {
-        r = r.push(container(Space::new()).width(Length::FillPortion(fr)).height(Length::Fixed(h)).style(grad(90.0, ORANGE, ORANGE2, h / 2.0, None)));
+        r = r.push(container(Space::new()).width(Length::FillPortion(fr)).height(Length::Fixed(h)).style(grad(90.0, accent(), accent2(), h / 2.0, None)));
     }
     if fr < 1000 {
         r = r.push(Space::new().width(Length::FillPortion(1000 - fr)).height(Length::Fixed(h)));
@@ -541,7 +568,7 @@ pub fn sweep<'a, M: 'a>(p: &Pal, phase: f32, h: f32, width: Length) -> E<'a, M> 
         r = r.push(Space::new().width(Length::FillPortion(from as u16)).height(Length::Fixed(h)));
     }
     if to > from {
-        r = r.push(container(Space::new()).width(Length::FillPortion((to - from) as u16)).height(Length::Fixed(h)).style(grad(90.0, ORANGE, ORANGE2, h / 2.0, None)));
+        r = r.push(container(Space::new()).width(Length::FillPortion((to - from) as u16)).height(Length::Fixed(h)).style(grad(90.0, accent(), accent2(), h / 2.0, None)));
     }
     if to < 1000 {
         r = r.push(Space::new().width(Length::FillPortion((1000 - to.max(from)) as u16)).height(Length::Fixed(h)));
@@ -552,4 +579,24 @@ pub fn sweep<'a, M: 'a>(p: &Pal, phase: f32, h: f32, width: Length) -> E<'a, M> 
 /// A mono line (file names in What's wrong).
 pub fn mono<'a, M: 'a>(s: impl Into<String>, size: f32, c: Color) -> E<'a, M> {
     text(s.into()).size(size).color(c).font(Font::MONOSPACE).wrapping(text::Wrapping::None).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Rooms board 9: the room's colour for what's selected and the main buttons; the Store's own orange otherwise.
+    #[test]
+    fn the_room_colours_the_main_buttons_and_the_orange_comes_back_without_one() {
+        let p = hearth_ui::theme::load();
+        follow(&Pal { room: hearth_ui::theme::hex("#2f6bff"), ..p });
+        assert_eq!(accent(), hearth_ui::theme::hex("#2f6bff").unwrap());
+        assert_eq!(ink(), Color::WHITE, "white words on a dark room colour");
+        follow(&Pal { room: hearth_ui::theme::hex("#f2b01e"), ..p });
+        assert_eq!(ink(), INK, "dark words on a light one");
+        follow(&Pal { room: None, ..p });
+        assert_eq!(accent(), STORE_ORANGE);
+        assert_eq!(accent2(), STORE_ORANGE2);
+        assert_eq!(ink(), INK);
+    }
 }

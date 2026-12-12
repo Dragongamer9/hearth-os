@@ -4,6 +4,10 @@
 // picks the output) and brightness, the performance profile, Handheld settings and the weather. Sleep is in Power.
 // Opens from the status island, the Hearth menu, ☰, or a swipe in from the right edge.
 // Controller: D-pad to move, left/right to change, A to choose, B to close.
+// Rooms (board 7, docs/mockups/rooms/rooms-7-quick.png): "Quick settings" and this PC's name at the top with Edit (pick
+// which tiles show: Settings.quickHidden), tiles say On or Off and take the room's colour when on (Theme.accent), the
+// Rooms row (QuickRooms.qml: walk into another room from here), what's playing (QuickMedia.qml), and the battery and
+// All settings along the bottom. The look keeps its own shapes (docs/ROOMS.md).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -34,7 +38,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
 
-    onShownChanged: if (shown) { refresh(); r = 1; c = 0; keys.forceActiveFocus(); } else closing.restart()   // (row 1: Return to Game Mode)
+    onShownChanged: if (shown) { refresh(); r = 1; c = 0; keys.forceActiveFocus(); } else { editing = false; closing.restart(); }   // (row 1: Return to Game Mode)
 
     // ------------------------------------------------------------------ state read from the system
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
@@ -43,8 +47,23 @@ PanelWindow {
     property bool wifiOn: false
     property bool wifiKnown: false
     property string profile: ""          // power-saver | balanced | performance; "" = not available
+    property string wifiName: ""         // the Wi-Fi network you're on ("" = none)
+    property string pcName: ""           // this PC's name (the header, under "Quick settings")
+    property bool editing: false         // Edit: pick which tiles show (Settings.quickHidden, only changed here)
+    readonly property var hiddenTiles: Array.isArray(Settings.quickHidden) ? Settings.quickHidden : []
+    function shows(id) { return editing || hiddenTiles.indexOf(id) < 0; }
+    function toggleHidden(id) {
+        const l = hiddenTiles.slice(), i = l.indexOf(id);
+        if (i >= 0) l.splice(i, 1); else l.push(id);
+        Settings.quickHidden = l;
+    }
+    Process {
+        id: hostRead
+        command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
+        stdout: StdioCollector { onStreamFinished: root.pcName = text.trim() }
+    }
 
-    function refresh() { brightRead.running = true; wifiRead.running = true; ppdRead.running = true; weatherRead.running = true; hhdRead.running = true; btRead.running = true; }
+    function refresh() { hostRead.running = true; brightRead.running = true; wifiRead.running = true; ppdRead.running = true; weatherRead.running = true; hhdRead.running = true; btRead.running = true; }
     // Bluetooth (BlueZ through bluetoothctl, as the bar and Settings › Bluetooth): on/off and what's connected.
     property bool btPresent: false
     property bool btPowered: false
@@ -89,8 +108,15 @@ PanelWindow {
     }
     Process {
         id: wifiRead
-        command: ["nmcli", "radio", "wifi"]
-        stdout: StdioCollector { onStreamFinished: { root.wifiOn = text.trim() === "enabled"; root.wifiKnown = text.trim() !== ""; } }
+        command: ["sh", "-c", "nmcli radio wifi; echo ---; nmcli -t -f NAME,TYPE connection show --active 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = text.split("---"), radio = (parts[0] || "").trim();
+                root.wifiOn = radio === "enabled"; root.wifiKnown = radio !== "";
+                const w = (parts[1] || "").split("\n").map(l => l.match(/^(.*):802-11-wireless$/)).find(Boolean);
+                root.wifiName = w ? w[1].replace(/\\:/g, ":") : "";
+            }
+        }
     }
     readonly property string powerHelper: decodeURIComponent(Qt.resolvedUrl("hearth-power").toString().replace(/^file:\/\//, ""))
     Process {
@@ -130,8 +156,23 @@ PanelWindow {
         if (hhdOn) last.push("handheld");
         if (weather.line) last.push("weather");   // Hearth Weather
         if (last.length) rows.push(last);
-        return rows;
+        rows[0].unshift("edit");                                  // board 7: Edit, first in the header
+        // The tiles as the grid shows them (two across), without the ones you hid (Edit); then the rooms row, what's
+        // playing and All settings.
+        const shown = tileIds.filter(id => root.shows(id)), pairs = [];
+        for (let i = 0; i < shown.length; i += 2) pairs.push(shown.slice(i, i + 2));
+        rows.splice(2, 5, ...pairs);
+        const at = rows.findIndex(x => x.indexOf("volume") >= 0);
+        if (roomsRow.item) rows.splice(at, 0, ["rooms"]);
+        if (mediaCard.item && mediaCard.item.has) {
+            let after = rows.findIndex(x => x.indexOf("brightness") >= 0);
+            if (after < 0) after = rows.findIndex(x => x.indexOf("volume") >= 0);
+            rows.splice(after + 1, 0, ["media"]);
+        }
+        rows.push(["allsettings"]);
+        return rows.filter(x => x.length > 0);
     }
+    readonly property var tileIds: ["wifi", "bluetooth", "night", "mouse", "dnd", "keyboard", "activity", "widgets", "phone", "theme"]
     property int r: 0
     property int c: 0
     readonly property string current: navRows[Math.min(r, navRows.length - 1)][c] || ""
@@ -140,6 +181,10 @@ PanelWindow {
         if (dr) {
             r = Math.max(0, Math.min(navRows.length - 1, r + dr));
             c = Math.min(c, navRows[r].length - 1);
+        } else if (current === "rooms") {
+            if (roomsRow.item) roomsRow.item.step(dc);
+        } else if (current === "media") {
+            if (mediaCard.item) mediaCard.item.step(dc);
         } else if (current === "volume") {
             setVolume((audio ? audio.volume : 0) + dc * 0.05);
         } else if (current === "brightness") {
@@ -149,7 +194,11 @@ PanelWindow {
         }
     }
     function activate(id) {
+        if (editing && tileIds.indexOf(id) >= 0) { toggleHidden(id); return; }   // Edit: a tile press shows or hides it
         switch (id) {
+        case "edit": editing = !editing; break;
+        case "rooms": if (roomsRow.item) roomsRow.item.walk(); break;
+        case "media": if (mediaCard.item) mediaCard.item.toggle(); break;
         case "volume": if (audio) audio.muted = !audio.muted; break;
         case "night": Settings.nightLight = !Settings.nightLight; break;
         case "mouse": root.mouseToggled(!root.mouseOn); break;
@@ -160,7 +209,7 @@ PanelWindow {
         case "power": shown = false; root.powerRequested(); break;
         case "friends": shown = false; if (SettingsNav.discord) SettingsNav.discord.toggle(-1); break;
         case "power-saver": case "balanced": case "performance": setProfile(id); break;
-        case "settings": shown = false; root.settingsRequested(); break;
+        case "settings": case "allsettings": shown = false; root.settingsRequested(); break;
         case "handheld": shown = false; root.pageRequested("handheld"); break;
         case "keyboard": shown = false; root.keyboardRequested(); break;
         case "activity": shown = false; if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;   // 1.14: Activities.qml
@@ -237,20 +286,31 @@ PanelWindow {
                 width: parent.width
                 spacing: 12
 
-                // ---- header: you, the battery and time left, Settings / Lock / Power
+                // ---- header: "Quick settings" and this PC's name, Edit, Settings / Lock / Power (board 7)
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 12
-                    Rectangle {
-                        implicitWidth: 46; implicitHeight: 46; radius: 23
-                        color: Theme.accent
-                        Icon { anchors.centerIn: parent; name: "user"; size: 22; color: Theme.accentInk }
-                    }
+                    spacing: 10
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 1
-                        Text { Layout.fillWidth: true; text: Quickshell.env("USER") || "You"; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
-                        Text { Layout.fillWidth: true; text: root.battLine || Qt.formatDate(new Date(), "dddd, d MMMM"); elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                        Text { Layout.fillWidth: true; text: root.editing ? "Pick your tiles" : "Quick settings"; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; text: root.editing ? "Press a tile to show or hide it" : (root.pcName || Quickshell.env("USER") || ""); elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                    }
+                    Focusable {
+                        navId: "edit"
+                        implicitWidth: editRow.implicitWidth + 26; implicitHeight: 40
+                        radius: 20
+                        color: root.editing ? Theme.accent : eda.containsMouse ? Theme.panel3 : Theme.panel2
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.editing ? "Done picking tiles" : "Edit: pick which tiles show"
+                        Row {
+                            id: editRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: root.editing ? "check" : "edit"; size: 16; color: root.editing ? Theme.accentInk : Theme.text }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: root.editing ? "Done" : "Edit"; color: root.editing ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                        }
+                        MouseArea { id: eda; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("edit") }
                     }
                     RoundBtn { navId: "friends"; icon: "chat"; visible: root.screen ? root.screen.width <= 1440 : false; tip: "Discord" }
                     RoundBtn { navId: "settings"; icon: "gear"; tip: "Settings" }
@@ -309,16 +369,25 @@ PanelWindow {
                     columns: 2
                     columnSpacing: 10
                     rowSpacing: 10
-                    Tile { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? "On" : "Off"; lit: root.wifiOn; enabled: root.wifiKnown; page: "wifi" }
-                    Tile { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected.join(", ") : "On"; lit: root.btPresent && root.btPowered; page: "bluetooth" }
-                    Tile { navId: "night"; icon: "moon"; label: "Night light"; detail: root.nightAvailable ? (Settings.nightMode === "always" ? "All the time" : Settings.nightFrom + " to " + Settings.nightTo) : "Not installed"; lit: Settings.nightLight; enabled: root.nightAvailable }
-                    Tile { navId: "mouse"; icon: "mouse"; label: "Controller mouse"; detail: root.mouseOn ? "On" : "Off"; lit: root.mouseOn }
-                    Tile { navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "On" : "Off"; lit: DeskState.dnd }
+                    Tile { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? (root.wifiName || "Not connected") : "Off"; lit: root.wifiOn; onOff: root.wifiKnown; can: root.wifiKnown; page: "wifi" }
+                    Tile { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected.join(", ") : "Nothing connected"; lit: root.btPresent && root.btPowered; onOff: root.btPresent; page: "bluetooth" }
+                    Tile { navId: "night"; icon: "moon"; label: "Night light"; detail: root.nightAvailable ? (Settings.nightMode === "always" ? "All the time" : Settings.nightFrom + " to " + Settings.nightTo) : "Not installed"; lit: Settings.nightLight; onOff: root.nightAvailable; can: root.nightAvailable }
+                    Tile { navId: "mouse"; icon: "mouse"; label: "Controller mouse"; detail: "The stick moves the pointer"; lit: root.mouseOn; onOff: true }
+                    Tile { navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "Everything waits" : SettingsNav.roomReach === "family" ? "Family only in " + SettingsNav.activityName : SettingsNav.roomReach === "none" ? "Nobody in " + SettingsNav.activityName : "Everyone gets through"; lit: DeskState.dnd; onOff: true }
                     Tile { navId: "keyboard"; icon: "kbd"; label: "Keyboard"; detail: "On-screen" }
-                    Tile { navId: "activity"; icon: SettingsNav.activityIcon || "desktops"; label: "Room"; detail: SettingsNav.activityName || "Desk"; lit: true; enabled: SettingsNav.widgets !== null }
-                    Tile { navId: "widgets"; icon: "grid"; label: "Widgets"; detail: "Add or arrange"; enabled: SettingsNav.widgets !== null }
-                    Tile { navId: "phone"; icon: "phone"; label: "Phone"; detail: phoneStatus.line; lit: phoneStatus.on; enabled: phoneStatus.installed; page: "phone" }   // Phone link (PhoneStatus.qml)
+                    Tile { navId: "activity"; icon: SettingsNav.activityIcon || "desktops"; label: "Room"; detail: SettingsNav.activityName || "Desk"; lit: true; can: SettingsNav.widgets !== null }
+                    Tile { navId: "widgets"; icon: "grid"; label: "Widgets"; detail: "Add or arrange"; can: SettingsNav.widgets !== null }
+                    Tile { navId: "phone"; icon: "phone"; label: "Phone"; detail: phoneStatus.line; lit: phoneStatus.on; onOff: phoneStatus.installed; can: phoneStatus.installed; page: "phone" }   // Phone link (PhoneStatus.qml)
                     Tile { navId: "theme"; icon: Theme.dark ? "moon" : "sun"; label: Theme.dark ? "Dark mode" : "Light mode"; detail: Settings.sunset ? "Auto · press for " + (Theme.dark ? "light" : "dark") : "Press for " + (Theme.dark ? "light" : "dark"); lit: Theme.dark; page: "appearance" }   // 1.14
+                }
+
+                // ---- Rooms (board 7): walk into another room from here
+                Loader {
+                    id: roomsRow
+                    Layout.fillWidth: true
+                    visible: status === Loader.Ready
+                    source: "QuickRooms.qml"
+                    onLoaded: { item.focused = Qt.binding(() => root.current === "rooms"); item.walked.connect(() => { root.shown = false; }); }
                 }
 
                 // ---- sliders
@@ -341,6 +410,15 @@ PanelWindow {
                     icon: "sun"
                     value: root.brightness / 100
                     onMoved: v => root.setBrightness(Math.round(v * 100))
+                }
+
+                // ---- what's playing (board 7), only while something has a track
+                Loader {
+                    id: mediaCard
+                    Layout.fillWidth: true
+                    visible: status === Loader.Ready && !!item && item.has
+                    source: "QuickMedia.qml"
+                    onLoaded: item.focused = Qt.binding(() => root.current === "media")
                 }
 
                 // ---- performance profile
@@ -398,6 +476,31 @@ PanelWindow {
                         MouseArea { id: wma; anchors.fill: parent; hoverEnabled: true; onClicked: root.activate("weather") }
                     }
                     // ---- end of Hearth Weather
+                }
+
+                // ---- the battery (only on a device with one, read live) and All settings (board 7)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Icon { visible: root.hasBatt; name: root.hasBatt && root.battDev.state === UPowerDeviceState.Charging ? "batt-charging" : root.hasBatt && root.battDev.percentage < 0.15 ? "batt-low" : "batt"; size: 18; color: Theme.muted }
+                    Text { visible: root.hasBatt; Layout.fillWidth: true; text: root.battLine; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                    Item { visible: !root.hasBatt; Layout.fillWidth: true }
+                    Focusable {
+                        navId: "allsettings"
+                        implicitWidth: asRow.implicitWidth + 28; implicitHeight: 40
+                        radius: 20
+                        color: asa.containsMouse ? Theme.panel3 : Theme.panel2
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "All settings"
+                        Row {
+                            id: asRow
+                            anchors.centerIn: parent
+                            spacing: 7
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: "gear"; size: 16 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: "All settings"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                        }
+                        MouseArea { id: asa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.activate("allsettings") }
+                    }
                 }
 
                 // ---- controller hints
@@ -465,10 +568,15 @@ PanelWindow {
         property string detail
         property bool lit
         property string page: ""
+        property bool onOff: false            // board 7: says On or Off (only where that's the real, live state)
+        property bool can: true               // it works here (else dimmed; Edit can still hide it)
+        enabled: can || root.editing
+        readonly property bool hiddenByYou: root.hiddenTiles.indexOf(navId) >= 0
+        visible: root.shows(navId)
         Layout.fillWidth: true
         Layout.preferredWidth: 200
         implicitHeight: 76
-        opacity: enabled ? 1 : 0.5
+        opacity: !can && !root.editing ? 0.5 : root.editing && hiddenByYou ? 0.45 : 1
         color: lit ? Theme.accent : ta.containsMouse ? Theme.panel3 : Theme.panel2
         Behavior on color { ColorAnimation { duration: Theme.quick } }
         RowLayout {
@@ -482,13 +590,26 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                Text { Layout.fillWidth: true; text: t.label; color: t.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text { Layout.fillWidth: true; text: t.label; color: t.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { visible: t.onOff && !root.editing; text: t.lit ? "On" : "Off"; color: t.lit ? Theme.accentInk : Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                }
                 Text { Layout.fillWidth: true; text: t.detail; color: t.lit ? Theme.accentInk : Theme.muted; opacity: t.lit ? 0.8 : 1; font.family: Theme.font; font.pixelSize: 12; elide: Text.ElideRight }
             }
         }
         MouseArea { id: ta; anchors.fill: parent; hoverEnabled: true; enabled: t.enabled; onClicked: root.activate(t.navId) }
+        Rectangle {   // Edit: shown or hidden
+            visible: root.editing
+            anchors { right: parent.right; top: parent.top; margins: 8 }
+            width: 26; height: 26; radius: 13
+            color: t.hiddenByYou ? Theme.panel3 : Theme.accent
+            Accessible.name: t.hiddenByYou ? t.label + " is hidden" : t.label + " shows"
+            Icon { anchors.centerIn: parent; name: t.hiddenByYou ? "eye" : "check"; size: 15; color: t.hiddenByYou ? Theme.muted : Theme.accentInk }
+        }
         Rectangle {   // the chevron to the list (Settings › Wi-Fi / Bluetooth)
-            visible: t.page !== ""
+            visible: t.page !== "" && !root.editing
             anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 6 }
             width: 32; height: 52; radius: Theme.r(10)
             color: cha.containsMouse ? Qt.rgba(0, 0, 0, 0.15) : "transparent"

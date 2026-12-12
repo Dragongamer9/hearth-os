@@ -2,7 +2,7 @@
 //! docs/mockups/checklists/hearth-store.md): the title bar, the sidebar, each page, the ⋯ menu, the uninstall dialog,
 //! the controller look (store-7) and the buttons' hints at the bottom.
 
-use crate::look::{self, app_icon, btn, bullets, card, chip, click, f, hint, hint2, icon_box, kv, ring, sec, seg, srow, switch, tone, z, Chip, B, E, ORANGE, ORANGE2, PURPLE};
+use crate::look::{self, app_icon, btn, bullets, card, chip, click, f, hint, hint2, icon_box, kv, ring, sec, seg, srow, switch, tone, z, Chip, B, E, accent, accent2, PURPLE};
 use crate::{w11, App, JobKind, Msg, Page, State, SEARCH_ID};
 use hearth_store::catalog::{self, Entry, Kind};
 use hearth_store::{mb, parts, paths, short_version};
@@ -447,6 +447,7 @@ pub fn shown(a: &App) -> E<'_, Msg> {
 }
 
 pub fn view(a: &App) -> E<'_, Msg> {
+    look::follow(&a.p);   // Rooms (board 9): the room's colour for what's selected and the main buttons
     let p = a.p;
     let tn = tone(&p);
     if a.pad {
@@ -480,7 +481,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let body: E<Msg> = if a.note.is_empty() || matches!(a.page, Page::App(_) | Page::Work | Page::Repair(_) | Page::Settings | Page::BuiltIn) {
         body
     } else {
-        let c = if a.note_bad { look::BAD } else { ORANGE2 };
+        let c = if a.note_bad { look::BAD } else { accent2() };
         column![container(t(a.note.clone(), f(15.0), c)).padding(look::pad(0.0, 0.0, z(14.0), 0.0)), body].into()
     };
     let _ = (tn, sidebar as fn(&App) -> E<'_, Msg>, title_bar as fn(&App) -> E<'_, Msg>, bottom as fn(&App) -> E<'_, Msg>);
@@ -527,7 +528,7 @@ fn page_body(a: &App) -> E<'_, Msg> {
     if a.note.is_empty() {
         content
     } else {
-        let c = if a.note_bad { look::BAD } else { ORANGE2 };
+        let c = if a.note_bad { look::BAD } else { accent2() };
         column![container(t(a.note.clone(), f(16.0), c)).padding(look::pad(0.0, 0.0, z(14.0), 0.0)), content].into()
     }
 }
@@ -561,7 +562,7 @@ fn search_box(a: &App) -> E<'_, Msg> {
             icon: tn.muted,
             placeholder: tn.muted,
             value: tn.text,
-            selection: Pal::a(ORANGE, 0.35),
+            selection: Pal::a(accent(), 0.35),
         });
     let cap = container(tm("Y", f(15.0), tn.muted)).padding(look::pad(1.0, z(7.0), 1.0, z(7.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     container(row![t("⌕", f(14.0), tn.muted), field.width(Length::Fill), cap].spacing(z(10.0)).align_y(iced::Center))
@@ -580,10 +581,10 @@ fn sidebar(a: &App) -> E<'_, Msg> {
             || (pg == Page::Yours && matches!(&a.page, Page::App(id) | Page::Repair(id) if a.inst.contains_key(id)))
             || (pg == Page::Home && matches!(&a.page, Page::App(id) if !a.inst.contains_key(id)))
             || (pg == Page::Updates && a.page == Page::Work);
-        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if here { ORANGE } else { Color::TRANSPARENT }, 2.0, None));
+        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if here { accent() } else { Color::TRANSPARENT }, 2.0, None));
         let mut r = row![container(t(icon, f(16.0), tn.muted)).center_x(Length::Fixed(z(22.0))), gap(z(14.0), 1.0), t(label, f(18.0), Pal::mix(tn.text, tn.muted, 0.12))].align_y(iced::Center);
         if pg == Page::Updates && n_up > 0 {
-            r = r.push(Space::new().width(Length::Fill)).push(container(tb(n_up.to_string(), f(13.0), look::INK)).padding(look::pad(1.0, z(9.0), 1.0, z(9.0))).style(look::bx(ORANGE, 8.0, None)));
+            r = r.push(Space::new().width(Length::Fill)).push(container(tb(n_up.to_string(), f(13.0), look::ink())).padding(look::pad(1.0, z(9.0), 1.0, z(9.0))).style(look::bx(accent(), 8.0, None)));
         }
         let item = container(r).padding(look::pad(z(13.0), z(16.0), z(13.0), z(16.0))).width(Length::Fill).style(look::bx(if here { tn.card2 } else { Color::TRANSPARENT }, 7.0, None));
         nav = nav.push(row![bar, click(item, Some(Msg::Go(pg)))].align_y(iced::Center).spacing(0.0));
@@ -710,8 +711,8 @@ fn your_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
 fn hero<'a>(a: &'a App, e: &Entry, st: &State) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
-    let from = look::hex(&e.from, ORANGE);
-    let to = look::hex(&e.to, ORANGE);
+    let from = look::hex(&e.from, accent());
+    let to = look::hex(&e.to, accent());
     let (kicker, title, button): (&str, String, &str) = match st {
         State::Ready(_, r) => ("NEW VERSION · UPDATE READY", format!("{} {}", e.name, short_version(&r.version)), if e.self_updates { "Open to update" } else { "Update" }),
         State::Get(r) => ("NEW IN THE STORE", format!("{} {}", e.name, short_version(&r.version)), "Install"),
@@ -1177,7 +1178,7 @@ fn menu(a: &App) -> E<'_, Msg> {
         let r = container(row![icon, t(label, f(17.0), fg)].spacing(z(12.0)).align_y(iced::Center))
             .padding(look::pad(z(13.0), z(16.0), z(13.0), z(16.0)))
             .width(Length::Fill)
-            .style(look::bx(if on { Pal::mix(tn.card2, tn.text, 0.06) } else { Color::TRANSPARENT }, 6.0, if on { Some((ORANGE, 2.0)) } else { None }));
+            .style(look::bx(if on { Pal::mix(tn.card2, tn.text, 0.06) } else { Color::TRANSPARENT }, 6.0, if on { Some((accent(), 2.0)) } else { None }));
         c = c.push(click(r, Some(m)));
     }
     let m = container(c).padding(z(8.0)).width(Length::Fixed(z(360.0))).style(look::bx(Pal::mix(tn.card, tn.text, 0.03), 9.0, Some((Pal::mix(tn.line, tn.text, 0.08), 1.0))));
@@ -1312,7 +1313,7 @@ fn step_circle<'a>(p: &Pal, n: usize, state: u8) -> E<'a, Msg> {
     let d = z(36.0);
     let (bg, inner): (Color, E<'a, Msg>) = match state {
         2 => (Color::from_rgb8(0x1f, 0x4a, 0x31), ui::glyph(ui::G::Check, look::OK_TX, z(18.0), 2.6)),
-        1 => (ORANGE, tb(n.to_string(), f(16.0), look::INK).into()),
+        1 => (accent(), tb(n.to_string(), f(16.0), look::ink()).into()),
         _ => (Pal::mix(tn.card2, tn.text, 0.05), tb(n.to_string(), f(16.0), tn.muted).into()),
     };
     container(inner).center_x(Length::Fixed(d)).center_y(Length::Fixed(d)).style(look::bx(bg, d / 2.0, None)).into()
@@ -1619,9 +1620,9 @@ fn pad_frame(a: &App) -> E<'_, Msg> {
         let on = a.page == pg;
         let mut r = row![if on { ts(label, f(21.0), tn.text) } else { t(label, f(21.0), Pal::mix(tn.text, tn.muted, 0.25)) }].spacing(z(8.0)).align_y(iced::Center);
         if pg == Page::Updates && n_up > 0 {
-            r = r.push(container(tb(n_up.to_string(), f(12.0), look::INK)).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(look::bx(ORANGE, z(11.0), None)));
+            r = r.push(container(tb(n_up.to_string(), f(12.0), look::ink())).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(look::bx(accent(), z(11.0), None)));
         }
-        let c = container(r).padding(look::pad(z(10.0), z(20.0), z(10.0), z(20.0))).style(look::bx(if on { tn.card2 } else { Color::TRANSPARENT }, z(22.0), if on { Some((ORANGE, 1.5)) } else { None }));
+        let c = container(r).padding(look::pad(z(10.0), z(20.0), z(10.0), z(20.0))).style(look::bx(if on { tn.card2 } else { Color::TRANSPARENT }, z(22.0), if on { Some((accent(), 1.5)) } else { None }));
         tabs = tabs.push(click(c, Some(Msg::Go(pg))));
     }
     tabs = tabs.push(pill("RB"));
@@ -1650,16 +1651,16 @@ fn pad_home(a: &App) -> E<'_, Msg> {
     let mut first = Row::new().spacing(z(30.0)).align_y(iced::Bottom);
     let mut info: Option<E<Msg>> = None;
     if let Some((e, st)) = &hero {
-        let from = look::hex(&e.from, ORANGE);
-        let to = look::hex(&e.to, ORANGE);
+        let from = look::hex(&e.from, accent());
+        let to = look::hex(&e.to, accent());
         let (sub, label) = match st {
             State::Ready(i, r) => (format!("{} → {}{}", i.version, r.version, if e.hero_short.is_empty() { String::new() } else { format!(" · {}", e.hero_short) }), if e.self_updates { "Open to update" } else { "Update" }),
             State::Get(r) => (format!("{} · {}", r.version, e.card), "Install"),
             _ => (e.card.clone(), "Open"),
         };
-        let abtn = container(row![container(tb("A", f(12.0), look::INK)).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(Pal::a(Color::WHITE, 0.35), z(13.0), None)), tb(label, f(19.0), look::INK)].spacing(z(10.0)).align_y(iced::Center))
+        let abtn = container(row![container(tb("A", f(12.0), look::ink())).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(Pal::a(Color::WHITE, 0.35), z(13.0), None)), tb(label, f(19.0), look::ink())].spacing(z(10.0)).align_y(iced::Center))
             .padding(look::pad(z(14.0), z(30.0), z(14.0), z(30.0)))
-            .style(look::bx(ORANGE, 8.0, None));
+            .style(look::bx(accent(), 8.0, None));
         let ybtn = container(row![container(tb("Y", f(12.0), tn.text)).center_x(Length::Fixed(z(26.0))).center_y(Length::Fixed(z(26.0))).style(look::bx(Pal::a(Color::BLACK, 0.35), z(13.0), None)), t("What's new", f(19.0), tn.text)].spacing(z(10.0)).align_y(iced::Center))
             .padding(look::pad(z(14.0), z(30.0), z(14.0), z(30.0)))
             .style(look::bx(Color::TRANSPARENT, 8.0, Some((Pal::mix(tn.line, tn.text, 0.1), 1.0))));
@@ -1697,7 +1698,7 @@ fn pad_home(a: &App) -> E<'_, Msg> {
             State::Coming => "Coming".into(),
             State::Get(r) => format!("{} · Install", r.version),
         };
-        let from = look::hex(&e.from, ORANGE);
+        let from = look::hex(&e.from, accent());
         let id = format!("top-{}", e.id);
         let inner = column![app_icon(e, z(96.0)), gap(1.0, z(30.0)), tb(e.short.clone(), f(25.0), tn.text).wrapping(iced::widget::text::Wrapping::None), t(line, f(19.0), tn.muted)].spacing(z(6.0));
         let tile = container(inner).padding(z(26.0)).width(Length::FillPortion(1)).height(Length::Fixed(z(380.0))).style(look::grad(180.0, Pal::mix(tn.card, from, 0.18), Pal::mix(tn.page, tn.card, 0.5), 12.0, None));

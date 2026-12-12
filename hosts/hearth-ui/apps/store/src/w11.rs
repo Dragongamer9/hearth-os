@@ -4,7 +4,7 @@
 //! top-left corner, and the pages: Home, Apps, Library and Tests (the app's page, a test version's page and Settings
 //! are view.rs's, drawn in this frame).
 
-use crate::look::{self, app_icon, btn, bullets, chip, click, f, tone, z, Chip, B, E, ORANGE, PURPLE};
+use crate::look::{self, app_icon, btn, bullets, chip, click, f, tone, z, Chip, B, E, accent, PURPLE};
 use crate::view;
 use crate::{App, Msg, Page, State, SEARCH_ID};
 use hearth_store::catalog::{self, Entry, Kind};
@@ -75,7 +75,7 @@ fn title_bar<'a>(a: &'a App) -> E<'a, Msg> {
             icon: tn.muted,
             placeholder: tn.muted,
             value: tn.text,
-            selection: Pal::a(ORANGE, 0.35),
+            selection: Pal::a(accent(), 0.35),
         });
     let key = container(t("Ctrl+K", f(11.0), tn.muted)).padding(look::pad(1.0, z(6.0), 1.0, z(6.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     let search = container(row![ui::glyph(G::Search, tn.muted, z(15.0), 1.6), field.width(Length::Fill), key].spacing(z(10.0)).align_y(iced::Center))
@@ -133,10 +133,10 @@ fn rail(a: &App) -> E<'_, Msg> {
     let n_up = a.ready().len() + a.parts_ready();
     let item = |id: &'static str, g: G, label: &'static str, pg: Page, badge: usize| -> E<'_, Msg> {
         let on = here == id;
-        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if on { ORANGE } else { Color::TRANSPARENT }, 2.0, None));
+        let bar = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(z(22.0))).style(look::bx(if on { accent() } else { Color::TRANSPARENT }, 2.0, None));
         let mut icon: E<'_, Msg> = ui::glyph(g, tn.text, z(20.0), 1.6);
         if badge > 0 {
-            let b = container(tb(badge.to_string(), f(10.0), look::INK)).padding(look::pad(0.0, z(4.0), 0.0, z(4.0))).style(look::bx(ORANGE, 8.0, None));
+            let b = container(tb(badge.to_string(), f(10.0), look::ink())).padding(look::pad(0.0, z(4.0), 0.0, z(4.0))).style(look::bx(accent(), 8.0, None));
             icon = iced::widget::stack![container(icon).padding(look::pad(z(4.0), z(10.0), 0.0, 0.0)), container(b).align_right(Length::Fixed(z(34.0)))].into();
         }
         let label_t = t(label, f(11.0), if on { tn.text } else { tn.muted });
@@ -278,8 +278,8 @@ fn tile<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
 /// A side tile on Home (the Command Center, a test version): its colours and picture, kicker and name.
 fn side_tile<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let p = a.p;
-    let from = look::hex(&e.from, ORANGE);
-    let to = look::hex(&e.to, ORANGE);
+    let from = look::hex(&e.from, accent());
+    let to = look::hex(&e.to, accent());
     let kicker: E<'a, Msg> = if e.test { chip_test() } else { ts(if e.tagline.is_empty() { category(e).to_uppercase() } else { e.tagline.split([':', ',', '.']).next().unwrap_or("").trim().to_uppercase() }, f(12.0), Pal::mix(Color::WHITE, from, 0.3)).into() };
     let ver = a.seen.rel(&e.id).map(|r| format!(" {}", hearth_store::short_version(&r.version))).or_else(|| a.inst.get(&e.id).map(|i| format!(" {}", hearth_store::short_version(&i.version)))).unwrap_or_default();
     let name = if e.test { e.short.trim_end_matches(" (test)").to_string() } else { format!("{}{ver}", e.short) };
@@ -460,9 +460,9 @@ pub fn apps(a: &App) -> E<'_, Msg> {
     let mut pills = Row::new().spacing(z(10.0)).align_y(iced::Center);
     for cat in ["All", "AI", "Gaming", "Devices", "Tools", "Fun"] {
         let on = filter == cat || (filter.is_empty() && cat == "All");
-        let pill = container(if on { tb(cat, f(14.0), look::INK) } else { t(cat, f(14.0), tn.text) })
+        let pill = container(if on { tb(cat, f(14.0), look::ink()) } else { t(cat, f(14.0), tn.text) })
             .padding(look::pad(z(6.0), z(16.0), z(6.0), z(16.0)))
-            .style(look::bx(if on { ORANGE } else { Pal::a(Color::WHITE, 0.03) }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
+            .style(look::bx(if on { accent() } else { Pal::a(Color::WHITE, 0.03) }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
         pills = pills.push(click(pill, Some(Msg::Filter(cat.to_string()))));
     }
     pills = pills.push(Space::new().width(Length::Fill)).push(chip(&p, "Sort: Name", Chip::Plain));
@@ -574,9 +574,9 @@ pub fn library(a: &App) -> E<'_, Msg> {
             continue;
         }
         let on = tab == id || (tab.is_empty() && id == "apps");
-        let pill = container(if on { tb(label, f(14.0), look::INK) } else { t(label, f(14.0), tn.text) })
+        let pill = container(if on { tb(label, f(14.0), look::ink()) } else { t(label, f(14.0), tn.text) })
             .padding(look::pad(z(6.0), z(16.0), z(6.0), z(16.0)))
-            .style(look::bx(if on { ORANGE } else { Color::TRANSPARENT }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
+            .style(look::bx(if on { accent() } else { Color::TRANSPARENT }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
         pills = pills.push(click(pill, Some(Msg::LibTab(id.to_string()))));
     }
     pills = pills.push(Space::new().width(Length::Fill)).push(chip(&p, "Sort by: Date updated ▾", Chip::Plain));
@@ -767,7 +767,7 @@ fn wide<'a>(a: &'a App, label: &str, k: B, m: Option<Msg>) -> E<'a, Msg> {
     let tn = tone(&p);
     let enabled = m.is_some();
     let (bg, line, fg) = match k {
-        B::Primary => (ORANGE, ORANGE, look::INK),
+        B::Primary => (accent(), accent(), look::ink()),
         _ => (Pal::a(Color::WHITE, 0.05), Pal::mix(tn.line, tn.text, 0.1), tn.text),
     };
     let (bg, fg) = if enabled { (bg, fg) } else { (Pal::a(bg, 0.4), Pal::a(fg, 0.5)) };
@@ -776,8 +776,8 @@ fn wide<'a>(a: &'a App, label: &str, k: B, m: Option<Msg>) -> E<'a, Msg> {
 
 /// The art across the top of a page, behind its right side (the app's own colours and picture).
 fn backdrop<'a>(e: &Entry, h: f32) -> E<'a, Msg> {
-    let from = look::hex(&e.from, ORANGE);
-    let to = look::hex(&e.to, ORANGE);
+    let from = look::hex(&e.from, accent());
+    let to = look::hex(&e.to, accent());
     let art = iced::widget::canvas(Pic { kind: pic_of(e), from, to }).width(Length::Fill).height(Length::Fill);
     container(art).width(Length::Fill).height(Length::Fixed(h)).style(look::grad(180.0, Pal::mix(from, Color::BLACK, 0.55), Pal::a(Pal::mix(to, Color::BLACK, 0.75), 0.0), 0.0, None)).into()
 }
@@ -804,7 +804,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     };
     // The card on the left
     let mut l = Column::new().push(app_icon(e, z(112.0))).push(gap(1.0, z(18.0)));
-    l = l.push(tb(e.name.clone(), f(28.0), tn.text)).push(t(e.author.clone(), f(15.0), look::hex("#8fb2ff", ORANGE)));
+    l = l.push(tb(e.name.clone(), f(28.0), tn.text)).push(t(e.author.clone(), f(15.0), look::hex("#8fb2ff", accent())));
     l = l.push(gap(1.0, z(18.0)));
     let main: E<Msg> = match &st {
         _ if a.part_busy.contains(&e.id) => wide(a, if a.got(e) { "Updating…" } else { "Getting…" }, B::Primary, None),
@@ -857,7 +857,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let shots: Vec<&iced::widget::image::Handle> = e.pictures.iter().filter_map(|u| a.pics.get(u)).take(3).collect();
     let mut sr = Row::new().spacing(z(16.0));
     if shots.is_empty() {
-        for c in [look::hex(&e.from, ORANGE), PURPLE, look::OK_DOT] {
+        for c in [look::hex(&e.from, accent()), PURPLE, look::OK_DOT] {
             sr = sr.push(container(sketch(&tn, c)).width(Length::FillPortion(1)));
         }
     } else {
@@ -919,7 +919,7 @@ pub fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     .style(look::bx(Pal::a(look::WARN, 0.10), 6.0, Some((Pal::a(look::WARN, 0.55), 1.0))));
     let name = e.short.trim_end_matches(" (test)").to_string();
     let mut l = Column::new().push(app_icon(e, z(112.0))).push(gap(1.0, z(18.0)));
-    l = l.push(tb(name, f(28.0), tn.text)).push(t(format!("{} · Hearth part", e.author), f(15.0), look::ORANGE2)).push(gap(1.0, z(18.0)));
+    l = l.push(tb(name, f(28.0), tn.text)).push(t(format!("{} · Hearth part", e.author), f(15.0), look::accent2())).push(gap(1.0, z(18.0)));
     let busy = a.part_busy.contains(&e.id);
     let fits = pt.as_ref().map(|pt| hearth_store::parts::test_fits(pt, &a.hearth)).unwrap_or(false);
     if have.is_some() {
@@ -1037,7 +1037,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
         more = more.push(container(t("The Store's settings file couldn't be read, so nothing is written over it (it's left for you to look at).", f(14.0), look::BAD)).padding(look::pad(z(14.0), 0.0, 0.0, 0.0)));
     }
     if !a.note.is_empty() {
-        more = more.push(container(t(a.note.clone(), f(14.0), if a.note_bad { look::BAD } else { look::ORANGE2 })).padding(look::pad(z(14.0), 0.0, 0.0, 0.0)));
+        more = more.push(container(t(a.note.clone(), f(14.0), if a.note_bad { look::BAD } else { look::accent2() })).padding(look::pad(z(14.0), 0.0, 0.0, 0.0)));
     }
     // its blocks (view::BLOCKS "settings"); as it was when nothing is (the notes under More)
     let items: Vec<(&'static str, E<Msg>)> = vec![("title", ts("Settings", f(30.0), tn.text).into()), ("updates", updates), ("tests", tests), ("more", more.into())];
@@ -1056,7 +1056,7 @@ fn with_note<'a>(a: &'a App, page: E<'a, Msg>) -> E<'a, Msg> {
     if a.note.is_empty() {
         return page;
     }
-    column![container(t(a.note.clone(), f(14.0), if a.note_bad { look::BAD } else { look::ORANGE2 })).padding(look::pad(0.0, 0.0, z(12.0), 0.0)), page].into()
+    column![container(t(a.note.clone(), f(14.0), if a.note_bad { look::BAD } else { look::accent2() })).padding(look::pad(0.0, 0.0, z(12.0), 0.0)), page].into()
 }
 
 // ------------------------------------------------------------------ Hearth parts (store-everything/store-1)
@@ -1090,7 +1090,7 @@ fn tile_mark<'a>(inner: E<'a, Msg>, from: Color, to: Color, size: f32) -> E<'a, 
 }
 
 fn letters<'a>(s: &str, size: f32) -> E<'a, Msg> {
-    tile_mark(tb(s.to_string(), f(size * 0.42), Color::WHITE).into(), look::ORANGE2, Color::from_rgb8(0xd9, 0x53, 0x1e), size)
+    tile_mark(tb(s.to_string(), f(size * 0.42), Color::WHITE).into(), look::accent2(), Color::from_rgb8(0xd9, 0x53, 0x1e), size)
 }
 
 /// The parts page's groups: (id, pill, section title)
@@ -1194,9 +1194,9 @@ pub fn parts(a: &App) -> E<'_, Msg> {
     }
     for (id, label) in items {
         let on = f_on == id || (f_on.is_empty() && id == "all");
-        let pill = container(if on { tb(label, f(14.0), look::INK) } else { t(label, f(14.0), tn.text) })
+        let pill = container(if on { tb(label, f(14.0), look::ink()) } else { t(label, f(14.0), tn.text) })
             .padding(look::pad(z(6.0), z(16.0), z(6.0), z(16.0)))
-            .style(look::bx(if on { ORANGE } else { Pal::a(Color::WHITE, 0.03) }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
+            .style(look::bx(if on { accent() } else { Pal::a(Color::WHITE, 0.03) }, 16.0, Some((if on { Color::TRANSPARENT } else { Pal::mix(tn.line, tn.text, 0.1) }, 1.0))));
         pills = pills.push(click(pill, Some(Msg::PartsFilter(id))));
     }
     let pick = |g: &str| -> Vec<&Entry> {
@@ -1301,7 +1301,7 @@ pub fn system<'a>(a: &'a App) -> E<'a, Msg> {
     let card = container(
         row![
             letters("H", z(88.0)),
-            column![ts(kicker, f(13.0), ORANGE), tb(title, f(32.0), tn.text), t(line, f(16.0), Pal::mix(tn.text, tn.muted, 0.25))].spacing(z(4.0)).width(Length::Fill),
+            column![ts(kicker, f(13.0), accent()), tb(title, f(32.0), tn.text), t(line, f(16.0), Pal::mix(tn.text, tn.muted, 0.25))].spacing(z(4.0)).width(Length::Fill),
             right
         ]
         .spacing(z(24.0))
@@ -1309,14 +1309,14 @@ pub fn system<'a>(a: &'a App) -> E<'a, Msg> {
     )
     .padding(look::pad(z(24.0), z(28.0), z(24.0), z(28.0)))
     .width(Length::Fill)
-    .style(look::grad(100.0, Pal::mix(tn.card, ORANGE, 0.10), Pal::mix(tn.card, Color::BLACK, 0.06), 8.0, Some((tn.line, 1.0))));
+    .style(look::grad(100.0, Pal::mix(tn.card, accent(), 0.10), Pal::mix(tn.card, Color::BLACK, 0.06), 8.0, Some((tn.line, 1.0))));
     // Three kinds of update
     let kind_row = |mark: E<'a, Msg>, name: String, tag: &str, tag_ok: bool, sub: String, end: E<'a, Msg>, m: Option<Msg>| -> E<'a, Msg> {
         let tagc = container(t(tag.to_string(), f(13.0), if tag_ok { look::OK_TX } else { Pal::mix(tn.text, tn.muted, 0.3) })).padding(look::pad(z(2.0), z(9.0), z(2.0), z(9.0))).style(look::bx(Color::TRANSPARENT, 10.0, Some((if tag_ok { look::OK_LINE } else { tn.line }, 1.0))));
         let r = row![mark, column![row![tb(name, f(15.0), tn.text), tagc].spacing(z(8.0)).align_y(iced::Center), t(sub, f(13.0), tn.muted)].spacing(z(4.0)).width(Length::Fill), end].spacing(z(16.0)).align_y(iced::Center);
         click(container(r).padding(look::pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill), m)
     };
-    let bolt = tile_mark(canvas(Bolt).width(Length::Fixed(z(20.0))).height(Length::Fixed(z(22.0))).into(), look::ORANGE2, Color::from_rgb8(0xd9, 0x53, 0x1e), z(44.0));
+    let bolt = tile_mark(canvas(Bolt).width(Length::Fixed(z(20.0))).height(Length::Fixed(z(22.0))).into(), look::accent2(), Color::from_rgb8(0xd9, 0x53, 0x1e), z(44.0));
     let base_mark = tile_mark(tb(word.chars().next().unwrap_or('S').to_string(), f(20.0), Color::WHITE).into(), Color::from_rgb8(0x4f, 0x8c, 0xff), Color::from_rgb8(0x25, 0x5f, 0xe0), z(44.0));
     let h_mark = tile_mark(tb("H", f(20.0), Color::WHITE).into(), Color::from_rgb8(0x3a, 0x2a, 0x22), Color::from_rgb8(0x1c, 0x14, 0x10), z(44.0));
     let sys_state: E<Msg> = if staged.is_some() { chip(&p, "ready", Chip::Up) } else if running { chip(&p, "downloading", Chip::Plain) } else if avail.is_some() { chip(&p, "out", Chip::Up) } else { chip(&p, "up to date", Chip::Ok) };
@@ -1443,7 +1443,7 @@ pub fn updating(a: &App) -> Option<E<'_, Msg>> {
         )
         .padding(look::pad(z(22.0), z(28.0), z(22.0), z(28.0)))
         .width(Length::Fill)
-        .style(look::bx(Pal::mix(tn.card, ORANGE, 0.05), 8.0, Some((Pal::a(ORANGE, 0.6), 1.0))));
+        .style(look::bx(Pal::mix(tn.card, accent(), 0.05), 8.0, Some((Pal::a(accent(), 0.6), 1.0))));
         c = c.push(gap(1.0, z(20.0))).push(banner);
     }
     let hist = hearth_store::system::history();

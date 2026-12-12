@@ -217,6 +217,13 @@ SetPage {
                     current: page.r ? page.r.reach : "all"
                     onChosen: v => page.set({ reach: v })
                 }
+                SetChoice {
+                    icon: "fan"; title: "Fan and power"
+                    sub: page.r && page.r.power ? A.POWER_WORDS[page.r.power] + " while you're here (also from Game Mode's Quick Access)" : "As it is: this room doesn't change it"
+                    options: [{ value: "", label: "As it is" }, { value: "power-saver", label: "Quiet" }, { value: "balanced", label: "Balanced" }, { value: "performance", label: "Performance" }]
+                    current: page.r ? page.r.power : ""
+                    onChosen: v => page.set({ power: v })
+                }
                 SetSwitch {
                     icon: "moon"; title: "Night light in this room"
                     sub: "Warmer from " + Settings.nightFrom + " while you're here (your times in Display › Night light)"

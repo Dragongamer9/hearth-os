@@ -168,6 +168,8 @@ Singleton {
             const v = raw["act:" + r.id] ? raw["act:" + r.id].vol : undefined;
             if (typeof v === "number" && v >= 0 && v <= 1.5) volumeLater.want = v;
         }
+        // Its fan and power (board 8), when it has one of its own.
+        if (A.POWER.indexOf(r.power) >= 0) Quickshell.execDetached(["python3", powerHelper, "mode", r.power]);
         // The apps that open when you walk in, unless they're already open in this room.
         void AppEntries.rev;
         const here = seen.filter(e => e.act === r.id || e.act === "*").map(e => { const en = AppIcons.entryFor(e.t.appId); return en ? en.id : ""; });
@@ -255,6 +257,7 @@ Singleton {
     function windowsOn(id) { return seen.filter(e => e.act === id).length; }
 
     // ------------------------------------------------ recent files per activity (hearth-files activity-mark / -tidy)
+    readonly property string powerHelper: decodeURIComponent(Qt.resolvedUrl("hearth-power").toString().replace(/^file:\/\//, ""))
     readonly property string filesHelper: decodeURIComponent(Qt.resolvedUrl("hearth-files").toString().replace(/^file:\/\//, ""))
     function markActivity() { if (many) Quickshell.execDetached(["python3", filesHelper, "activity-mark", current]); }   // only Main: nothing to note
     // "own" | "all" | "off" (A.RECENT_WORDS): a choice you make in the switcher or Settings › Recent files.

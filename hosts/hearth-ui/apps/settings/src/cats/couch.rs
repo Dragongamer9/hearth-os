@@ -365,6 +365,15 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         _ => "Everyone",
     };
     right = right.push(srow(&p, G::Bell, "Who can reach you", reach_sub, choice(&p, &r.reach, &[("all", "Everyone"), ("family", "Family only"), ("none", "Nobody")], |v| Msg::Set("reach", json!(v)))));
+    // Fan and power while you're here (Rooms board 8; also from Game Mode's Quick Access): "" = as it is.
+    let power = r.raw.get("power").and_then(Value::as_str).filter(|v| ["power-saver", "balanced", "performance"].contains(v)).unwrap_or("");
+    let power_sub = match power {
+        "power-saver" => "Quiet while you're here",
+        "balanced" => "Balanced while you're here",
+        "performance" => "Performance while you're here",
+        _ => "As it is: this room doesn't change it",
+    };
+    right = right.push(srow(&p, G::Power, "Fan and power", power_sub, choice(&p, power, &[("", "As it is"), ("power-saver", "Quiet"), ("balanced", "Balanced"), ("performance", "Performance")], |v| Msg::Set("power", json!(v)))));
     right = right.push(srow(&p, G::Moon, "Night light in this room", "Warmer on your Night light times while you're here", switch(&p, r.night, Some(Msg::Set("night", json!(!r.night))))));
 
     right = right.push(head(&p, "Hearth walks in for you when"));
