@@ -1,0 +1,1413 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.11.2 but the system has updated to Qt 6.11.3 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/shell.qml"
+[32m  INFO[0m: Shell ID: "46d0510b7d07c529e429b39faef616e5" Path ID "46d0510b7d07c529e429b39faef616e5"
+[33m  WARN[0m: Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[32m  INFO[0m: Saving logs to "/tmp/xdg/quickshell/by-id/6fht2ypt/log.qslog"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/deskmenus.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[33m  WARN[97m quickshell.qmlscanner[0m: Ignoring unresolvable import "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/fhcouch/fhp.js" from "/__w/hearth-os/hearth-os/hosts/linux/desktop/shell/FhpDeskBar.qml"
+[34m DEBUG[97m qt.scenegraph.general[0m: threaded render loop
+[34m DEBUG[97m qt.scenegraph.general[0m: Using sg animation driver
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[31m ERROR[97m quickshell.service.pipewire.loop[0m: Failed to connect pipewire context. Errno: 112
+[33m  WARN[97m quickshell.service.upower[0m: Could not connect to DBus. UPower service will not work.
+[33m  WARN[0m: qs:@/qs/FireholdCards.qml: File not found
+
+[32m  INFO[97m qml[0m: Mantel: loaded in 545 ms (labwc)
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m qt.dbus.integration[0m: QDBusConnection: name 'org.freedesktop.portal.Desktop' had owner '' but we thought it was ':1.7'
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[690:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @shell.qml[671:9]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[182:5]: Read of /etc/nimbus/installed.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Theme.qml[254:5]: Read of /tmp/home/.local/share/nimbus/library.json failed: File does not exist.
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 500x500 size -33.6x85.4
+[33m  WARN[97m scene[0m: QML FileView at @Buttons.qml[45:5]: Read of /tmp/home/.config/nimbus/buttons.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Keyboard.qml[152:5]: Read of /tmp/home/.local/share/nimbus/osk-places.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[425:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Activities.qml[424:5]: Read of /tmp/xdg/hearth-activities-windows.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[204:5]: Read of /tmp/home/.config/nimbus/notify.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[183:5]: Read of /tmp/xdg/hearth-vnc/clients.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @NotifyHub.qml[176:5]: Read of /tmp/xdg/hearth-record/state.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BarLayout.qml[99:5]: Read of /tmp/home/.config/nimbus/bar.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenLayout.qml[93:5]: Read of /tmp/home/.local/share/nimbus/screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @ScreenEditor.qml[124:5]: Read of /tmp/home/.local/share/nimbus/lock-screen.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[334:5]: Read of /tmp/home/.cache/hearth/search/rates.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Launcher.qml[333:5]: Read of /tmp/home/.config/hearth/search.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @MainScreen.qml[44:5]: Read of /tmp/home/.config/nimbus/screens.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Dwell.qml[28:5]: Read of /tmp/home/.config/nimbus/accessibility.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Firehold.qml[38:5]: Read of /tmp/home/.config/nimbus/firehold.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @WidgetStore.qml[92:5]: Read of /tmp/home/.config/nimbus/widgets.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @InkWatch.qml[19:5]: Read of /tmp/home/.local/state/nimbus/ink-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @BtReceive.qml[22:5]: Read of /tmp/home/.local/state/nimbus/bt-received.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Welcome.qml[27:5]: Read of /tmp/home/.local/state/nimbus/welcome.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @DeviceWatch.qml[27:5]: Read of /tmp/home/.local/state/nimbus/usb-seen.json failed: File does not exist.
+[32m  INFO[97m qml[0m: Mantel: the memory watch reads /proc directly
+[33m  WARN[97m scene[0m: QML FileView at @FirmwareWatch.qml[18:5]: Read of /tmp/home/.local/state/nimbus/firmware-told.json failed: File does not exist.
+[33m  WARN[97m scene[0m: QML FileView at @Mixer.qml[66:5]: Read of /tmp/home/.config/nimbus/app-volumes.json failed: File does not exist.
+[32m  INFO[97m qml[0m: hearth-labwc-im: started /__w/hearth-os/hearth-os/hosts/linux/desktop/shell/../bin/hearth-labwc-im
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775262f239a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77524d80c008 for window 0x775262f239a0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775262f23df0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528a036fa8 for window 0x775262f23df0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752630100c0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775288a0c328 for window 0x7752630100c0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263010390 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775284a11328 for window 0x775263010390
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263010660 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775284811328 for window 0x775263010660
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-1086 screen 1920x1080 size 0x-24
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 306x72
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -89,-27 screen 1920x1080 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("hearth-layout", "features")
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device")
+[32m  INFO[97m qml[0m: notifyd: python3-gi is missing (module 'gi' has no attribute 'require_version')
+[32m  INFO[97m qml[0m: Mantel's password prompt: no logind session for this desktop, so it doesn't register; the classic agent asks
+[33m  WARN[97m qml[0m: hearth-labwc-im ended (2)
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752639b3e50 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c328 for window 0x7752639b3e50
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[33m  WARN[97m qt.qpa.services[0m: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-48 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-48 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-272 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-272 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-496 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-496 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-608 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-962 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f14b0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da48 for window 0x7752634f14b0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f1900 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775270c11328 for window 0x7752634f1900
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f2200 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x7752634f2200
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f2860 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a328 for window 0x7752634f2860
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f30d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c280 for window 0x7752634f30d0
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f3670 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267811328 for window 0x7752634f3670
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752634f3f70 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267611328 for window 0x7752634f3f70
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263550630 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267211328 for window 0x775263550630
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[32m  INFO[97m qml[0m: Mantel: up 5060 ms after it started loading
+[32m  INFO[97m qml[0m: Mantel's password prompt isn't registered (another agent has this session, or polkit isn't reachable); the classic agent asks
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-4 screen 1920x1080 size -32x91
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-4 screen 1920x1080 size -32x91
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-41.84 screen 1920x1080 size -32x-19.84
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-16 screen 1920x1080 size 1x1
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526446f910 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e11328 for window 0x77526446f910
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e11328 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775266e11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 58.800002336502075,-11.340000450611115 screen 1920x1080 size 392x36.4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -11.340000450611115,-52.74000209569931 screen 1920x1080 size 367.5x287.94375
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -11.340000450611115,-59.04000234603882 screen 1920x1080 size 294x240.60000000000002
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -11.340000450611115,-59.04000234603882 screen 1920x1080 size 294x241.60000000000002
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -11.340000450611115,-59.04000234603882 screen 1920x1080 size 294x241.60000000000002
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -126.63000503182411,-59.04000234603882 screen 1920x1080 size 280x220.8
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 74.70000296831131,45.48000180721283 screen 1920x1080 size 498.35312500000003x37.8
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7751d2a8b380 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e11328 for window 0x7751d2a8b380
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775266e11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775266e11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x26.599999999999998
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 168x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x168
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 717.4375x52
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da48 was 19 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (71694 bytes) for QRhi 0x77527480da48 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775270c11328 was 16 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (71694 bytes) for QRhi 0x775270c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526f611328 was 15 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79463 bytes) for QRhi 0x77526f611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526dc0a328 was 12 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (71694 bytes) for QRhi 0x77526dc0a328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526c20c280 was 15 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79463 bytes) for QRhi 0x77526c20c280 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267811328 was 17 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (86719 bytes) for QRhi 0x775267811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267611328 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (79463 bytes) for QRhi 0x775267611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267211328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (48292 bytes) for QRhi 0x775267211328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752730efce0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da48 for window 0x7752730efce0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da48 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261d6fda0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775270c11328 for window 0x775261d6fda0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775270c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263822be0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x775263822be0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526f611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752639ddb10 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a328 for window 0x7752639ddb10
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526dc0a328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752639de980 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c098 for window 0x7752639de980
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526c20c098 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752639df6a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267811328 for window 0x7752639df6a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267811328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526129e810 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267611328 for window 0x77526129e810
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526129f8f0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267211328 for window 0x77526129f8f0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267211328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261467ae0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e11328 for window 0x775261467ae0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775266e11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da48 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (107881 bytes) for QRhi 0x77527480da48 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -32,-16 screen 1920x1080 size -64x561
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77524ef348f0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da48 for window 0x77524ef348f0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da48 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da48 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (107881 bytes) for QRhi 0x77527480da48 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 1x1
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -60x-154
+[33m  WARN[97m scene[0m: QML Image at @MenuSheet.qml[343:25]: Cannot open: file:///tmp/home/.face
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77525e35df00 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x77525e35df00
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77528320c328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -18,-1086 screen 1920x1080 size 182x80
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -17,-9 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -17,-9 screen 1920x1080 size 306x44
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -17,-9 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -17.000003814697266,-9 screen 1920x1080 size 107.6x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -17,-9 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -225,-1086 screen 1920x1080 size 532x80
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-1086 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-1086 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-1086 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -788,-1086 screen 1920x1080 size 282x80
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 8,-1086 screen 1920x1080 size 16x-16
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 82,-1086 screen 1920x1080 size 163x-16
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775264dad300 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c0d8 for window 0x775264dad300
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -22,-10 screen 1920x1080 size 166x52
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 306x44
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -75,-17 screen 1920x1080 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -27,-13 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-10 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -208,-10 screen 1920x1080 size 182x52
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -255,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -297,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -213,-13 screen 1920x1080 size 70.9375x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -339,-13 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 8,-10 screen 1920x1080 size 16x-16
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 82,-10 screen 1920x1080 size 163x-16
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12,-2 screen 1920x1080 size -24x72
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263758770 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775254210008 for window 0x775263758770
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775254210008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263759c10 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775248b5e170 for window 0x775263759c10
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775248b5e170 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c0d8 was 3 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77528320c0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261036870 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c0d8 for window 0x775261036870
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (107881 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c0d8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77528320c0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 280x210.8
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526c3ac040 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c0d8 for window 0x77526c3ac040
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c0d8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77528320c0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 1x1
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -60x-182
+[33m  WARN[97m scene[0m: QML Image at @MenuSheet.qml[343:25]: Cannot open: file:///tmp/home/.face
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752632d1000 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c0d8 for window 0x7752632d1000
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x26.599999999999998
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 168x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x168
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 717.4375x52
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775270c11328 was 4 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775270c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526f611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526f611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526dc0a328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526dc0a328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526c20c098 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526c20c098 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267811328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (69402 bytes) for QRhi 0x775267811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (76658 bytes) for QRhi 0x775267611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267211328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775267211328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (48292 bytes) for QRhi 0x775266e11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261d6e1b0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x775261d6e1b0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261f7bb00 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775270c11328 for window 0x775261f7bb00
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775270c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752637ca590 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x7752637ca590
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526f611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263820990 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a328 for window 0x775263820990
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526dc0a328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752638534d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c608 for window 0x7752638534d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526c20c608 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752638ab320 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267811328 for window 0x7752638ab320
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267811328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526392ab10 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267611328 for window 0x77526392ab10
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752639b3b20 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267211328 for window 0x7752639b3b20
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267211328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261036ae0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e11328 for window 0x775261036ae0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775266e11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 5 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (107881 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c0d8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77528320c0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263407d30 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c048 for window 0x775263407d30
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c048 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c048 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77528320c048 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752610368d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c048 for window 0x7752610368d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c048 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c048 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77528320c048 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 61x26 size 61x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x96 size 432x96
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 432x208 size 432x208
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775254210008 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775254210008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775248b5e170 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775248b5e170 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-2 screen 1920x1080 size 0x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-18 screen 1920x1080 size 0x-24
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -23,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -23,-21 screen 1920x1080 size 306x72
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -23.000003814697266,-21 screen 1920x1080 size 107.6x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -23,-21 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1603,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1645,-21 screen 1920x1080 size 46x46
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1561,-21 screen 1920x1080 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1687,-21 screen 1920x1080 size 74x74
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775266c64c60 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c048 for window 0x775266c64c60
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c048 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77524ee6b940 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x77524ee6b940
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -960,-1086 screen 1920x1080 size 0x-24
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 306x72
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -89,-27 screen 1920x1080 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1920x1080 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -657,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -727,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -587,-9 screen 1920x1080 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -797,-9 screen 1920x1080 size 74x74
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77528320c048 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77528320c048 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775264daee60 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77528320c048 for window 0x775264daee60
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77528320c048 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (76658 bytes) for QRhi 0x775267611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267211328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775267211328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1424,46 screen 1920x1080 size -32x69
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1424,-35 screen 1920x1080 size -32x69
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -776,-20 screen 1920x1080 size -32x-19.84
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1780,-64 screen 1920x1080 size 100x44
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752637635f0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x7752637635f0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-99 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -477,-99 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-327 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -477,-327 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-555 screen 1280x800 size 440x98
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -609.5,-656 screen 1280x800 size 61x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -86,-702 screen 1280x800 size 1108x80
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 206x72
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -89,-27 screen 1108x104 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -853,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -993,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -740,146 screen 0x0 size -32x69
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -740,65 screen 0x0 size -32x69
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -740,-307.84000000000003 screen 0x0 size -32x-19.84
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1140,-792 screen 0x0 size 100x44
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261ef1630 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x775261ef1630
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[33m  WARN[0m: Process failed to start, likely because the binary could not be found. Command: QList("brightnessctl", "-m", "-c", "backlight")
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 3 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x26.599999999999998
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 168x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x168
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 717.4375x52
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775270c11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775270c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526f611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526f611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526dc0a328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526dc0a328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526c20c608 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526c20c608 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775267811328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (69402 bytes) for QRhi 0x775267811328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e11328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (48292 bytes) for QRhi 0x775266e11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x800 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752610dbba0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x7752610dbba0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752637ca140 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775270c11328 for window 0x7752637ca140
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775270c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775253e0ac70 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x775253e0ac70
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526f611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752514401a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a0d8 for window 0x7752514401a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526dc0a0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775251441dc0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c398 for window 0x775251441dc0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526c20c398 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752514c7e40 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752678110d0 for window 0x7752514c7e40
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752678110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752514c99d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752676110d0 for window 0x7752514c99d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752676110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-99 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -477,-99 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-327 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -477,-327 screen 1280x800 size 440x212
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -21,-555 screen 1280x800 size 440x98
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -609.5,-656 screen 1280x800 size 61x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -86,-702 screen 1280x800 size 1108x80
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 206x72
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -89,-27 screen 1108x104 size 108x38
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -13,-9 screen 1108x104 size 34x26
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 6x6
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -853,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -783,-9 screen 1108x104 size 98.9375x74
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -993,-9 screen 1108x104 size 74x74
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x26.599999999999998
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size -56x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 168x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 110x168
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 717.4375x52
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775270c11328 was 3 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x775270c11328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526f611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526f611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526dc0a0d8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526dc0a0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526c20c398 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526c20c398 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7752678110d0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (69402 bytes) for QRhi 0x7752678110d0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7752676110d0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (48292 bytes) for QRhi 0x7752676110d0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,-13 screen 0x0 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-74.93600463867188 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-74.93600463867188 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-117.27200317382812 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-117.27200317382812 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-159.60800170898438 screen 0x0 size 140x26.599999999999998
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-117.27200317382812 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -12.543998718261719,-117.27200317382812 screen 0x0 size 140x64.39999999999999
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -28,-28 screen 0x0 size -56x64
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -28,80 screen 0x0 size -56x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -50,58 screen 0x0 size 110x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -172,58 screen 0x0 size 168x110
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -352,58 screen 0x0 size 110x168
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 359,72 screen 0x0 size 717.4375x52
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1280x720 size 0x0
+[32m  INFO[97m qml[0m: block editor: default / desktop: 8 blocks, page 1 of 2
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77528315ef40 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x77528315ef40
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -54,-74 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752610dc4d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775270c11328 for window 0x7752610dc4d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775270c11328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -486,-74 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263642250 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x775263642250
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526f611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -54,-290 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752636cd9d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a0d8 for window 0x7752636cd9d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526dc0a0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -486,-290 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752636f47c0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c090 for window 0x7752636f47c0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526c20c090 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -54,-506 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752636f8eb0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752678110d0 for window 0x7752636f8eb0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752678110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -640,-602 screen 1280x720 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752637578a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752676110d0 for window 0x7752637578a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752676110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 10 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -876.0000081062317,-812.1000022292137 screen 1920x1080 size 392x36.4
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -694.2000008821487,-868.5000044703484 screen 1920x1080 size 367.5x310.54375000000005
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -851.4000071287155,-877.5000048279762 screen 1920x1080 size 294x262.20000000000005
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -978.6000121831894,-877.5000048279762 screen 1920x1080 size 294x262.20000000000005
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1105.8000172376633,-877.5000048279762 screen 1920x1080 size 294x262.20000000000005
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at 0,0 screen 1920x1080 size 280x210.8
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -813.9000056385994,-1035.6000111103058 screen 1920x1080 size 974x37.8
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775264897db0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x775264897db0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-496 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-608 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752638aa390 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da40 for window 0x7752638aa390
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da40 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263820ea0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752672110d0 for window 0x775263820ea0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752672110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-48 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1024,-48 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1024,-272 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -688,-496 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752637625a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e110d0 for window 0x7752637625a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775266e110d0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77526c3ab1a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77525420b008 for window 0x77526c3ab1a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77525420b008 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77525e0100d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775248b5e198 for window 0x77525e0100d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775248b5e198 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x77525e09d410 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x7752665e55b8 for window 0x77525e09d410
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x7752665e55b8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 1024x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775253e08b40 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775288a0c030 for window 0x775253e08b40
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775288a0c030 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7752676110d0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (48292 bytes) for QRhi 0x7752676110d0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526f611328 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526f611328 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526dc0a0d8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526dc0a0d8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77526c20c090 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (61633 bytes) for QRhi 0x77526c20c090 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da40 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (107881 bytes) for QRhi 0x77527480da40 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7752672110d0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x7752672110d0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775288a0c030 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775288a0c030 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752395ab460 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da70 for window 0x7752395ab460
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da70 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x77523b8e9760 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x77523b8e9760 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da70 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da70 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[33m  WARN[0m: QQmlComponent: Cannot create a component in an invalid context
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752528f1850 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da70 for window 0x7752528f1850
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da70 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x1024
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x77523956e120 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[33m  WARN[97m qt.qpa.wayland.textinput[0m: virtual void QtWaylandClient::QWaylandTextInputv3::disableSurface(wl_surface*) Trying to disable 0x77523956e120 but 0x0 is focused
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77527480da70 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77527480da70 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-48 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-272 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-272 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -1472,-496 screen 1920x1080 size 0x0
+[32m  INFO[97m qml[0m: glass: backdrop 1 file:///__w/hearth-os/hearth-os/hosts/linux/desktop/shell/images/wallpapers/hearth-dusk.jpg at -16,-608 screen 1920x1080 size 0x0
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e110d0 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775266e110d0 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x77525420b008 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x77525420b008 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775248b5e198 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775248b5e198 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x7752665e55b8 was 2 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x7752665e55b8 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261f7bec0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77527480da68 for window 0x775261f7bec0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77527480da68 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752638ac9a0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526f611328 for window 0x7752638ac9a0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526f611328 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775263d017d0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526dc0a0d8 for window 0x775263d017d0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526dc0a0d8 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261756db0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x77526c20c1e0 for window 0x775261756db0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x77526c20c1e0 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261d6fec0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267611040 for window 0x775261d6fec0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267611040 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x775261e700e0 (wflags 0x1)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775267211040 for window 0x775261e700e0
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775267211040 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 512x512
+[34m DEBUG[97m qt.scenegraph.general[0m: Animation Driver: using vsync: 16.67 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Creating QRhi with backend OpenGL for window 0x7752514c8e30 (wflags 0x80001)
+  Graphics API debug/validation layers: 0
+  Debug markers: 0
+  Timestamps: 0
+  Prefer software device: 0
+  Shader/pipeline cache collection: 1
+[34m DEBUG[97m qt.scenegraph.general[0m: Created QRhi 0x775266e11040 for window 0x7752514c8e30
+[34m DEBUG[97m qt.scenegraph.general[0m: Attempting to seed pipeline cache for QRhi 0x775266e11040 from '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
+[34m DEBUG[97m qt.scenegraph.general[0m: MSAA sample count for the swapchain is 1. Alpha channel requested = yes.
+[34m DEBUG[97m qt.scenegraph.general[0m: rhi texture atlas dimensions: 2048x2048
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to timer mode
+[34m DEBUG[97m qt.scenegraph.general[0m: animation driver switched to vsync mode
+[34m DEBUG[97m qt.scenegraph.general[0m: Total time spent on pipeline creation during the lifetime of the QRhi 0x775266e11040 was 0 ms
+[34m DEBUG[97m qt.scenegraph.general[0m: Writing pipeline cache contents (92856 bytes) for QRhi 0x775266e11040 to '/tmp/home/.cache/quickshell/qtpipelinecache-x86_64-little_endian-lp64/qqpc_opengl'
