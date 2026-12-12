@@ -616,7 +616,7 @@ PanelWindow {
         id: tg
         readonly property real gap: 14
         readonly property real cw: (width - 3 * gap) / 4
-        readonly property real ch: 88
+        readonly property real ch: Math.max(96, cw * 0.62)   // a wide handheld sheet: taller squares, so faces keep their shape
         height: root.todayBlocks.reduce((m, b) => Math.max(m, (b.y + b.h) * (ch + gap)), 0)
         Repeater {
             model: root.todayBlocks
@@ -632,7 +632,7 @@ PanelWindow {
                 clip: true
                 Rectangle { x: 26; width: parent.width - 52; y: 2; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.55) }
                 Loader {
-                    anchors { fill: parent; margins: 14 }
+                    anchors { fill: parent; margins: tb.modelData.h === 1 ? 8 : 12 }
                     sourceComponent: tb.modelData.kind === "calendar" ? monthC : faceC
                     onLoaded: if (item.block !== undefined) { item.block = tb.modelData; item.live = Qt.binding(() => root.shown); }   // nothing runs while the sheet is closed (red flag 19)
                 }

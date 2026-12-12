@@ -97,6 +97,14 @@ class Controls(unittest.TestCase):
         self.assertEqual(len(o['desk']['list']), 15)
         self.assertEqual(o['every'], 'every')
 
+    def test_handhelds_set_is_hand4(self):
+        o = node('out.p = Q.place(Q.defaults(true)); out.pick = Q.pick([], false, [], false, true).list.length;')
+        p = {x['id']: x for x in o['p']}
+        self.assertEqual([p[i]['shape'] for i in ('wifi', 'bluetooth', 'link', 'quiet', 'night', 'mouse', 'keyboard', 'capture')], ['round'] * 8)
+        self.assertEqual([p[i]['y'] for i in ('wifi', 'bluetooth', 'link', 'quiet')], [0] * 4)
+        self.assertNotIn('gamemode', p, 'Game Mode is the sheet\'s own button along the bottom')
+        self.assertEqual(o['pick'], 13)
+
     def test_controller_rows(self):
         o = node('out.r = Q.rows(Q.place(Q.defaults()));')
         self.assertEqual(o['r'][0], ['wifi', 'bluetooth'])

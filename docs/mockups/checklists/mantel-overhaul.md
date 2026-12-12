@@ -101,25 +101,25 @@ Release: later
 - [ ] The same page in the Rust Settings app (red flag 24)
 
 ## desk-06: quick settings
-- [ ] The room first: Desk ▾ walks into another room from here; the battery with time left; edit, settings, lock, power as round buttons
-- [ ] Controls in sizes: a wide pill with its state and › to its list (Wi-Fi Home 5G, Bluetooth Controller, buds), round ones with a name and state (Hearth Link 3 PCs on, Quiet Desk: everyone, Night light from 9 PM, Game Mode one press, Stick mouse on, Keyboard on-screen, Capture Super+Shift+S, Dark Auto), a big square (what's playing)
-- [ ] Sliders with their device: volume with Speakers ▾, brightness
-- [ ] Performance ▾ (Balanced) and All settings
-- [ ] States read live (Wi-Fi, PCs on, Bluetooth), never remembered; one that can't work is dimmed and says why
-- [ ] Editing: − on each control, a size grip, undo, Done
-- [ ] Add a control: Find a control; Connect (Wi-Fi, Bluetooth, Hearth Link, Hotspot, VPN, Flight mode), Sound and picture (Volume, Microphone, Brightness, Night light, Screens, Dark), Hearth (Rooms, Game Mode, Remote Play, Helper, Edit desktop, Performance), From your apps (Music: play list, Home server, Printer camera, Timer)
-- [ ] This room only / Every room, Put back Hearth's set
+- [x] The room first: Desk ▾ walks into another room from here; the battery with time left; edit, settings, lock, power as round buttons — hosts/linux/desktop/shell/QuickAccess.qml: "case \"roomchip\": menu = menu === \"rooms\" ? \"\" : \"rooms\"; break;"
+- [x] Controls in sizes: a wide pill with its state and › to its list (Wi-Fi Home 5G, Bluetooth Controller, buds), round ones with a name and state (Hearth Link 3 PCs on, Quiet Desk: everyone, Night light from 9 PM, Game Mode one press, Stick mouse on, Keyboard on-screen, Capture Super+Shift+S, Dark Auto), a big square (what's playing) — hosts/linux/desktop/shell/quick.js: "var SHAPES = { round: [1, 1], pill: [2, 1], slider: [4, 1], big: [4, 2] };"
+- [x] Sliders with their device: volume with Speakers ▾, brightness — hosts/linux/desktop/shell/QuickAccess.qml: "Pipewire.preferredDefaultAudioSink = it.node"
+- [x] Performance ▾ (Balanced) and All settings — hosts/linux/desktop/shell/QuickAccess.qml: "TextBtn { navId: \"perf\"; visible: root.profile !== \"\""
+- [x] States read live (Wi-Fi, PCs on, Bluetooth), never remembered; one that can't work is dimmed and says why — hosts/linux/desktop/shell/QuickAccess.qml: "if (s.why) { SettingsNav.toast(s.why); return; }"
+- [x] Editing: − on each control, a size grip, undo, Done — hosts/linux/desktop/shell/QuickAccess.qml: "component EditMarks: Item {"
+- [x] Add a control: Find a control; Connect (Wi-Fi, Bluetooth, Hearth Link, Hotspot, VPN, Flight mode), Sound and picture (Volume, Microphone, Brightness, Night light, Screens, Dark), Hearth (Rooms, Game Mode, Remote Play, Helper, Edit desktop, Performance), From your apps (Music: play list, Home server, Printer camera, Timer) — hosts/linux/desktop/shell/quick.js: "{ id: \"apps\", name: \"From your apps\" }"
+- [x] This room only / Every room, Put back Hearth's set — hosts/linux/desktop/shell/QuickAccess.qml: "function putBackHearth()"
 
 ## desk-07: notification center and Today
-- [ ] The clock opens one glass sheet: Notifications and Today side by side
-- [ ] Quiet ▾ and Clear all
-- [ ] "While you were in Couch, 6 waited" with what (Discord 4 · Mail 2 · nothing urgent) and Show them
-- [ ] Grouped by app, newest first (NOW), with "1 more"/"3 more" and their own buttons (Update, Tonight; Reply, Mark read; Pause, Cancel; Undo)
-- [ ] Earlier today: the rest folded by app (Capture · 3, Printer · 1, Mail · 2), Notification settings ›
-- [ ] Today with the date and ✎ Edit: the month calendar with today ringed and dots on days with events, the next event under it
-- [ ] Today's blocks: weather, a timer (Pause, +1 min), now playing, Your PCs
-- [ ] "The dashboard is blocks too: Edit adds, sizes and stacks them like the desktop"
-- [ ] Controller: A open · X its buttons · LB/RB tabs · B close
+- [x] The clock opens one glass sheet: Notifications and Today side by side — hosts/linux/desktop/shell/shell.qml: "NotifySheet { id: calendar }"
+- [x] Quiet ▾ and Clear all — hosts/linux/desktop/shell/NotifySheet.qml: "Pill { t: \"Clear all\""
+- [x] "While you were in Couch, 6 waited" with what (Discord 4 · Mail 2 · nothing urgent) and Show them — hosts/linux/desktop/shell/NotifySheet.qml: "\"While you were in \" + root.waitedRoom"
+- [x] Grouped by app, newest first (NOW), with "1 more"/"3 more" and their own buttons (Update, Tonight; Reply, Mark read; Pause, Cancel; Undo) — hosts/linux/desktop/shell/NotifySheet.qml: "function groupsOf(list)"
+- [x] Earlier today: the rest folded by app (Capture · 3, Printer · 1, Mail · 2), Notification settings › — hosts/linux/desktop/shell/NotifySheet.qml: "Label2 { visible: root.earlierGroups.length > 0; text: \"EARLIER TODAY\" }"
+- [x] Today with the date and ✎ Edit: the month calendar with today ringed and dots on days with events, the next event under it — hosts/linux/desktop/shell/NotifySheet.qml: "readonly property var eventDays:"
+- [x] Today's blocks: weather, a timer (Pause, +1 min), now playing, Your PCs — hosts/linux/desktop/shell/blocks.js: "today: [[\"calendar\", 0, 0, 2, 4]"
+- [x] "The dashboard is blocks too: Edit adds, sizes and stacks them like the desktop" — hosts/linux/desktop/shell/NotifySheet.qml: "SettingsNav.blocks.startEdit(\"\", \"\", \"*\", \"today\")"
+- [x] Controller: A open · X its buttons · LB/RB tabs · B close — hosts/linux/desktop/shell/NotifySheet.qml: "[\"X\", \"its buttons\", \"#3b82f6\"]"
 
 ## desk-08: the app menu
 - [ ] One sheet: the search first, "Search apps, games, files, settings and the web", Y on the controller
@@ -169,16 +169,16 @@ Release: later
 - [ ] Hints: A add / put down · move · LB RB size · X options · Y blocks · B done
 
 ## hand-4: quick settings on the handheld
-- [ ] ☰ (or the … button) opens a tall sheet: the room at the top, battery and time left, ✎ Edit
-- [ ] Big round controls: Wi-Fi, Bluetooth, Hearth Link, Quiet, Night, Stick mouse, Keyboard, Capture with their states
-- [ ] Volume (with its device) and brightness sliders
-- [ ] Power (TDP, 15 W ◀ ▶) and Fan (Auto), only where the device has them
-- [ ] Now playing, Game Mode, settings and power
-- [ ] Hints: move · A switch · ◀▶ change · X its list · B close
+- [x] ☰ (or the … button) opens a tall sheet: the room at the top, battery and time left, ✎ Edit — hosts/linux/desktop/shell/QuickAccess.qml: "readonly property bool compact: Theme.handheld"
+- [x] Big round controls: Wi-Fi, Bluetooth, Hearth Link, Quiet, Night, Stick mouse, Keyboard, Capture with their states — hosts/linux/desktop/shell/quick.js: "var DEFAULT_HAND = ["
+- [x] Volume (with its device) and brightness sliders — hosts/linux/desktop/shell/QuickAccess.qml: "root.sinkName(Pipewire.defaultAudioSink).toLowerCase()"
+- [x] Power (TDP, 15 W ◀ ▶) and Fan (Auto), only where the device has them — hosts/linux/desktop/shell/QuickAccess.qml: "!Q.info(it.id).device || has(it.id)"
+- [x] Now playing, Game Mode, settings and power — hosts/linux/desktop/shell/QuickAccess.qml: "id: handFoot"
+- [x] Hints: move · A switch · ◀▶ change · X its list · B close — hosts/linux/desktop/shell/QuickAccess.qml: "[\"X\", \"its list\", \"#3b82f6\"]"
 
 ## hand-5: notifications and Today on the handheld
-- [ ] One full sheet with tabs Notifications · 4 and Today (LB/RB), Family only
-- [ ] Notifications as cards with their buttons, the picked one ringed
-- [ ] "While you were in Desk, 2 waited", Show them; Earlier today; Notification settings ›
-- [ ] Today in a strip: the next event, the weather, what's playing, PCs on
+- [x] One full sheet with tabs Notifications · 4 and Today (LB/RB), Family only — hosts/linux/desktop/shell/NotifySheet.qml: "TabPill { t: \"Today\""
+- [x] Notifications as cards with their buttons, the picked one ringed — hosts/linux/desktop/shell/NotifySheet.qml: "readonly property bool picked: root.at === idx"
+- [x] "While you were in Desk, 2 waited", Show them; Earlier today; Notification settings › — hosts/linux/desktop/shell/NotifySheet.qml: "component WaitedBanner: Rectangle {"
+- [x] Today in a strip: the next event, the weather, what's playing, PCs on — hosts/linux/desktop/shell/NotifySheet.qml: "Label2 { anchors.verticalCenter: parent.verticalCenter; text: \"TODAY · RB\" }"
 - [ ] Hints: A open · X buttons · Y reply · LB RB tabs · B close

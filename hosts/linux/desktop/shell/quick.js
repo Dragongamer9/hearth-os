@@ -67,6 +67,16 @@ var DEFAULT = [
     ["media", "big"]
 ];
 
+// A handheld's (hand-4): eight big round ones (Wi-Fi and Bluetooth round too), the sliders, the power limit and the fan,
+// what's playing; Game Mode, Settings and Power are its sheet's own row along the bottom.
+var DEFAULT_HAND = [
+    ["wifi", "round"], ["bluetooth", "round"], ["link", "round"], ["quiet", "round"],
+    ["night", "round"], ["mouse", "round"], ["keyboard", "round"], ["capture", "round"],
+    ["volume", "slider"], ["brightness", "slider"],
+    ["tdp", "pill"], ["fan", "pill"],
+    ["media", "big"]
+];
+
 function info(id) {
     for (var i = 0; i < CONTROLS.length; i++) if (CONTROLS[i].id === id) return CONTROLS[i];
     return null;
@@ -121,13 +131,13 @@ function fromBlocks(blocks) {
     }
     return out;
 }
-function defaults() { return DEFAULT.map(function (d) { return { id: d[0], shape: d[1] }; }); }
+function defaults(hand) { return (hand ? DEFAULT_HAND : DEFAULT).map(function (d) { return { id: d[0], shape: d[1] }; }); }
 
 // Which set a room shows: { list, from: "room" | "every" | "hearth" }. ownRoom / ownEvery: the surface records' own flag.
-function pick(roomBlocks, ownRoom, everyBlocks, ownEvery) {
+function pick(roomBlocks, ownRoom, everyBlocks, ownEvery, hand) {
     if (ownRoom) return { list: fromBlocks(roomBlocks), from: "room" };
     if (ownEvery) return { list: fromBlocks(everyBlocks), from: "every" };
-    return { list: defaults(), from: "hearth" };
+    return { list: defaults(hand), from: "hearth" };
 }
 
 // Editing: each returns a new list (the old one is kept for Undo).

@@ -60,7 +60,7 @@ PanelWindow {
     readonly property string room: Activities.current || "default"
     readonly property var roomRec: { void BlockStore.rev; return BlockStore.surface(room, "quick"); }
     readonly property var everyRec: { void BlockStore.rev; return BlockStore.surface("*", "quick"); }
-    readonly property var picked: Q.pick(roomRec.blocks, roomRec.own === true, everyRec.blocks, everyRec.own === true)
+    readonly property var picked: Q.pick(roomRec.blocks, roomRec.own === true, everyRec.blocks, everyRec.own === true, compact)
     property bool editing: false
     property var draft: []                // the set while editing (kept on Done)
     property var past: []                 // Undo, kept until Done
@@ -90,7 +90,7 @@ PanelWindow {
         if (scope === "every" && roomRec.own === true && !putBack) BlockStore.keep(room, "quick", [], { own: false });   // Every room: this room follows it again
         SettingsNav.toast(putBack ? "Quick settings: Hearth's set is back" : scope === "every" ? "Quick settings kept for every room" : "Quick settings kept for " + Activities.name);
     }
-    function putBackHearth() { past = past.concat([draft]); draft = Q.defaults(); putBack = true; }
+    function putBackHearth() { past = past.concat([draft]); draft = Q.defaults(compact); putBack = true; }
 
     // ------------------------------------------------------------------ state read from the system (live)
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource].filter(n => !!n) }
@@ -754,6 +754,35 @@ PanelWindow {
                             MouseArea { id: mma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menuList.choose(index) }
                         }
                     }
+                }
+            }
+        }
+    }
+    // the controller's hints (hand-4), on a handheld or while the controller was used last
+    Rectangle {
+        id: hints
+        visible: root.shown && !root.closingNow && (root.compact || SettingsNav.input === "pad")
+        readonly property var list: root.editing ? [["D-pad", "move", "#ffffff"], ["A", "next size", "#3fae5a"], ["X", "take out", "#3b82f6"], ["B", "done", "#d9483b"]]
+                                                 : [["D-pad", "move", "#ffffff"], ["A", "switch", "#3fae5a"], ["◀▶", "change", "#ffffff"], ["X", "its list", "#3b82f6"], ["B", "close", "#d9483b"]]
+        width: hintRow.implicitWidth + 36; height: 48; radius: 24
+        x: Math.max(16, Math.min(panel.x - width - 24, (panel.x - width) / 2))
+        y: root.height - height - 40
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
+        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.5)
+        Row {
+            id: hintRow
+            anchors.centerIn: parent
+            spacing: 18
+            Repeater {
+                model: hints.list
+                delegate: Row {
+                    required property var modelData
+                    spacing: 7
+                    Rectangle {
+                        width: Math.max(24, hb.implicitWidth + 12); height: 24; radius: 12; color: modelData[2]
+                        Text { id: hb; anchors.centerIn: parent; text: modelData[0]; color: modelData[2] === "#ffffff" ? "#1b1530" : "white"; font.pixelSize: 11; font.bold: true }
+                    }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; color: "white"; font.family: Theme.font; font.pixelSize: 14 }
                 }
             }
         }
