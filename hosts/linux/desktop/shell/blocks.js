@@ -1,0 +1,459 @@
+// The ONE block system (the Mantel overhaul, approved Dec 12, 2026; docs/BLOCKS.md, checklist
+// docs/mockups/checklists/mantel-overhaul.md). The desktop, the bar and dock, the lock screen, Game Mode, Today, quick
+// settings and apps' pages are all made of the same blocks: one format, one catalog, one grid, one set of keys, one
+// undo/redo, per room. Kept apart from Qt so it can be checked without a screen (test_blocks.py runs it with node).
+//
+// The file: ~/.config/nimbus/blocks.json, one top-level key per block so a change merges in alone (SettingsWriter →
+// hearth_settings_io.py: locked, atomic, a .bak kept; a file that can't be read is never written over):
+//   "b:<room>|<surface>|<id>": { kind, page, x, y, w, h, float, items, cfg, from }
+//        x, y, w, h   in grid squares (the grid fits each screen: fit())
+//        float        true: may sit over other blocks (nothing else ever overlaps)
+//        items        a smart stack's blocks ([{ kind, cfg }]), taking turns (turn())
+//        from         where the one-time move found it ({ file, key }), kept so nothing is ever lost
+//   "s:<room>|<surface>": { pages, density, turns }   pages: how many; density: "snug" | "roomy"
+//   "moved": { "<old file>": "<when>" }               the one-time move (hearth-blocks-move) and what it moved
+// surface: desktop, bar, dock, lock, gamemode.home|library|quick, today, quick, app.<app id>.<page>
+// room: an activities.js room id ("default" is Desk).
+.pragma library
+
+var SURFACES = ["desktop", "bar", "dock", "lock", "gamemode.home", "gamemode.library", "gamemode.quick", "today", "quick"];
+var EDITING = [
+    { id: "desktop", name: "Desktop" }, { id: "bardock", name: "Bar & dock" }, { id: "lock", name: "Lock screen" },
+    { id: "gamemode.home", name: "Game Mode" }, { id: "app", name: "An app" }
+];
+var KINDS = [
+    { id: "suggested", name: "Suggested" }, { id: "info", name: "Info" }, { id: "media", name: "Media" }, { id: "games", name: "Games" },
+    { id: "apps", name: "Apps" }, { id: "hearth", name: "Hearth" }, { id: "people", name: "People" }, { id: "ai", name: "Your AI" }
+];
+// Sizes in squares. Every block has its own; the grip snaps to the nearest (Alt: any size).
+var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 3], xwide: [8, 2], strip: [6, 1], chip: [1, 1] };
+function sz(names) { return names.map(function (n) { return { name: n, w: S[n][0], h: S[n][1] }; }); }
+var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip" };
+
+// The catalog. kind: the gallery's kind; sizes: its own; min: the smallest it can be read at; widget: the 1.14
+// desktop widget it grew from (its QML draws it until the block has its own); legacy: Build anything's block names.
+var CATALOG = [
+    { id: "clock", name: "Clock and weather", line: "the time, the date and the sky", icon: "clock", kind: "info", sizes: sz(["medium", "wide", "large", "small"]), widget: "clock", legacy: ["clock"] },
+    { id: "weather", name: "Weather", line: "now, the next hours, five days", icon: "cloud", kind: "info", sizes: sz(["small", "medium", "tall", "large"]), widget: "weather", legacy: ["weather"] },
+    { id: "calendar", name: "Calendar", line: "up next, the month", icon: "calendar", kind: "info", sizes: sz(["medium", "wide", "large", "small"]), widget: "calendar" },
+    { id: "pcs", name: "Your PCs", line: "on, asleep, away", icon: "display", kind: "hearth", sizes: sz(["medium", "wide", "large"]) },
+    { id: "thispc", name: "This PC", line: "Task Manager's numbers", icon: "cpu", kind: "hearth", sizes: sz(["wide", "medium", "large"]), widget: "monitor" },
+    { id: "media", name: "Now playing", line: "any player", icon: "headphones", kind: "media", sizes: sz(["wide", "medium", "small"]), widget: "media", legacy: ["media", "music"] },
+    { id: "folder", name: "A folder", line: "any folder's files", icon: "folder", kind: "apps", sizes: sz(["wide", "medium", "large"]), widget: "folder" },
+    { id: "downloads", name: "Downloads", line: "the newest files", icon: "download", kind: "apps", sizes: sz(["wide", "medium", "large"]), legacy: ["downloads"] },
+    { id: "photos", name: "Photo frame", line: "an album or folder", icon: "image", kind: "media", sizes: sz(["medium", "small", "large", "tall"]), widget: "photos" },
+    { id: "timer", name: "Timer", line: "count down", icon: "bell", kind: "info", sizes: sz(["small", "medium"]), widget: "timer" },
+    { id: "continue", name: "Continue", line: "your last games", icon: "pad", kind: "games", sizes: sz(["large", "wide", "xwide"]), legacy: ["hero", "tilerow", "iconrow", "play"] },
+    { id: "jump", name: "Jump back in", line: "games, files, pictures", icon: "history", kind: "suggested", sizes: sz(["xwide", "wide", "large"]) },
+    { id: "fixlist", name: "Fix list", line: "a list you tick off", icon: "list", kind: "info", sizes: sz(["medium", "tall", "large"]), widget: "quicknotes", legacy: ["notes", "list"] },
+    { id: "note", name: "Sticky note", line: "a note you type into", icon: "edit", kind: "info", sizes: sz(["small", "medium", "tall"]), widget: "notes", legacy: ["text"] },
+    { id: "friends", name: "Friends", line: "who's playing", icon: "people", kind: "people", sizes: sz(["medium", "small", "tall"]), legacy: ["friends", "profile"] },
+    { id: "remote", name: "Remote Play", line: "your PCs", icon: "tv", kind: "games", sizes: sz(["wide", "medium"]) },
+    { id: "battery", name: "Battery", line: "and controllers", icon: "batt", kind: "hearth", sizes: sz(["small", "medium"]), widget: "battery", legacy: ["battery", "status"] },
+    { id: "apps", name: "App tiles", line: "the apps you open most", icon: "grid", kind: "apps", sizes: sz(["medium", "wide", "large"]), widget: "apps", legacy: ["tabs", "guide", "dock", "bar", "windows"] },
+    { id: "stack", name: "Smart stack", line: "blocks that take turns", icon: "layers", kind: "suggested", sizes: sz(["medium", "wide", "small", "large"]) },
+    { id: "news", name: "News", line: "a feed's headlines", icon: "globe", kind: "info", sizes: sz(["large", "tall", "wide"]), widget: "news" },
+    { id: "web", name: "Web page", line: "fresh every few minutes", icon: "globe", kind: "apps", sizes: sz(["large", "wide"]), widget: "web" },
+    { id: "calc", name: "Calculator", line: "sums, copy the answer", icon: "plus", kind: "apps", sizes: sz(["tall", "large"]), widget: "calc" },
+    { id: "colour", name: "Colour picker", line: "from the screen", icon: "palette", kind: "apps", sizes: sz(["medium", "small"]), widget: "colour" },
+    { id: "keys", name: "Keyboard indicator", line: "Caps Lock, the layout", icon: "kbd", kind: "info", sizes: sz(["small", "medium"]), widget: "keys" },
+    { id: "windowlist", name: "Window list", line: "every open window", icon: "window", kind: "apps", sizes: sz(["medium", "tall", "large"]), widget: "windowlist" },
+    { id: "pager", name: "Rooms", line: "your rooms, live", icon: "couch", kind: "hearth", sizes: sz(["wide", "medium"]), widget: "pager" },
+    { id: "own", name: "Your own", line: "made by your AI, boxed in", icon: "sparkle", kind: "ai", sizes: sz(["medium", "small", "wide", "large", "tall"]), legacy: ["own"] },
+    // A block the move found but this Mantel can't draw (a newer Hearth's, a hand edit): kept as it was, shown as a
+    // plain card that says so, and put back exactly as it was if it's ever moved back.
+    { id: "kept", name: "Kept block", line: "from your old layout", icon: "box", kind: "", sizes: sz(["medium", "small", "wide", "large", "tall"]), hidden: true }
+];
+// Blocks the gallery suggests first (desk-03's "More for you").
+var SUGGESTED = ["calendar", "pcs", "stack", "folder", "media", "photos", "timer", "continue"];
+var GRID = { snug: 92, roomy: 124 };   // a square's side (logical pixels) for each density
+var GAP = 16;
+
+function info(id) {
+    for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i];
+    return null;
+}
+function fromWidget(type) {
+    for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].widget === type) return CATALOG[i].id;
+    return "";
+}
+function fromLegacy(name) {
+    for (var i = 0; i < CATALOG.length; i++) if ((CATALOG[i].legacy || []).indexOf(name) >= 0) return CATALOG[i].id;
+    return "";
+}
+function num(v, d) { return typeof v === "number" && isFinite(v) ? v : d; }
+function str(v) { return typeof v === "string" ? v : ""; }
+function asList(v) {
+    if (v === null || v === undefined || typeof v === "string" || typeof v !== "object") return null;
+    if (Array.isArray(v)) return v;
+    if (typeof v.length !== "number") return null;
+    var o = [];
+    for (var i = 0; i < v.length; i++) o.push(v[i]);
+    return o;
+}
+function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+
+// ---- keys
+function blockKey(room, surface, id) { return "b:" + room + "|" + surface + "|" + id; }
+function surfaceKey(room, surface) { return "s:" + room + "|" + surface; }
+function splitKey(k) {
+    if (typeof k !== "string" || (k.indexOf("b:") !== 0 && k.indexOf("s:") !== 0)) return null;
+    var p = k.slice(2).split("|");
+    if (k.charAt(0) === "b" && p.length !== 3) return null;
+    if (k.charAt(0) === "s" && p.length !== 2) return null;
+    if (!p[0] || !p[1] || (p.length === 3 && !p[2])) return null;
+    return { room: p[0], surface: p[1], id: p[2] || "" };
+}
+
+// One block as the shell uses it (a copy), or null when the entry isn't a block at all.
+function normalize(id, rec) {
+    if (!isObj(rec)) return null;
+    var k = info(rec.kind) ? rec.kind : "kept";
+    var t = info(k);
+    var w = Math.max(1, Math.round(num(rec.w, t.sizes[0].w))), h = Math.max(1, Math.round(num(rec.h, t.sizes[0].h)));
+    var items = (asList(rec.items) || []).filter(function (x) { return isObj(x) && info(x.kind); })
+        .map(function (x) { return { kind: x.kind, cfg: isObj(x.cfg) ? x.cfg : {} }; });
+    return { id: id, kind: k, page: Math.max(0, Math.round(num(rec.page, 0))), x: Math.max(0, Math.round(num(rec.x, 0))),
+             y: Math.max(0, Math.round(num(rec.y, 0))), w: w, h: h, float: rec.float === true, items: items,
+             cfg: isObj(rec.cfg) ? rec.cfg : {}, from: isObj(rec.from) ? rec.from : null, wanted: rec.kind || "" };
+}
+
+// The whole file → { rooms: { <room>: { <surface>: { blocks: [...], pages, density, turns } } }, moved, skipped }.
+function parse(obj) {
+    var out = {}, skipped = 0;
+    var o = isObj(obj) ? obj : {};
+    function slot(room, surface) {
+        if (!out[room]) out[room] = {};
+        if (!out[room][surface]) out[room][surface] = { blocks: [], pages: 1, density: "snug", turns: true };
+        return out[room][surface];
+    }
+    for (var k in o) {
+        var s = splitKey(k);
+        if (!s) continue;
+        if (k.charAt(0) === "s") {
+            var v = o[k];
+            if (!isObj(v)) continue;
+            var sl = slot(s.room, s.surface);
+            sl.pages = Math.max(1, Math.min(9, Math.round(num(v.pages, 1))));
+            sl.density = v.density === "roomy" ? "roomy" : "snug";
+            sl.turns = v.turns !== false;
+            if (isObj(v.screen)) sl.screen = v.screen;
+            continue;
+        }
+        var b = normalize(s.id, o[k]);
+        if (b) slot(s.room, s.surface).blocks.push(b); else skipped++;
+    }
+    for (var r in out) for (var sf in out[r]) {
+        var l = out[r][sf];
+        l.blocks.sort(function (a, b) { return a.page - b.page || a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : 1); });
+        for (var i = 0; i < l.blocks.length; i++) if (l.blocks[i].page + 1 > l.pages) l.pages = Math.min(9, l.blocks[i].page + 1);
+    }
+    return { rooms: out, moved: isObj(o.moved) ? o.moved : null, skipped: skipped };
+}
+
+// A room's surface (an empty one when it has none yet: a new room starts empty, with the blocks you pick).
+function surface(parsed, room, surf) {
+    var r = parsed && parsed.rooms && parsed.rooms[room];
+    return r && r[surf] ? r[surf] : { blocks: [], pages: 1, density: "snug", turns: true };
+}
+function onPage(blocks, page) { return blocks.filter(function (b) { return b.page === (page || 0); }); }
+
+// What goes back into the file for one block (the caller merges this over the entry already there, so fields a newer
+// Hearth added are kept; see entryFor).
+function record(b) {
+    var o = { kind: b.wanted && !info(b.wanted) ? b.wanted : b.kind, page: b.page || 0, x: b.x, y: b.y, w: b.w, h: b.h };
+    if (b.float) o.float = true;
+    if (b.items && b.items.length) o.items = b.items;
+    o.cfg = b.cfg || {};
+    if (b.from) o.from = b.from;
+    return o;
+}
+function entryFor(fileObj, key, changes) {
+    var cur = fileObj && isObj(fileObj[key]) ? fileObj[key] : {};
+    var o = {};
+    for (var k in cur) o[k] = cur[k];
+    for (var c in changes) o[c] = changes[c];
+    return o;
+}
+
+// Copy a room's surface to another room (Start from Desk's, a copy of Desk): the entries to merge in.
+function copyRoom(fileObj, fromRoom, toRoom, surf, now) {
+    var o = {}, pre = "b:" + fromRoom + "|" + surf + "|";
+    for (var k in (fileObj || {})) {
+        if (k.indexOf(pre) !== 0 || !isObj(fileObj[k])) continue;
+        var e = {};
+        for (var f in fileObj[k]) if (f !== "from") e[f] = fileObj[k][f];
+        o[blockKey(toRoom, surf, k.slice(pre.length))] = e;
+    }
+    var sk = surfaceKey(fromRoom, surf);
+    if (isObj(fileObj[sk])) o[surfaceKey(toRoom, surf)] = fileObj[sk];
+    return o;
+}
+
+// ---- the grid: it fits each screen (snug or roomy) whatever its size and scale (the compositor's logical pixels),
+// and is never cut off: a block past the edge is drawn pulled inside (its place in the file isn't changed).
+function fit(w, h, density, insets) {
+    var ins = insets || {};
+    var aw = Math.max(200, w - num(ins.left, 0) - num(ins.right, 0) - 2 * GAP);
+    var ah = Math.max(160, h - num(ins.top, 0) - num(ins.bottom, 0) - 2 * GAP);
+    var target = GRID[density === "roomy" ? "roomy" : "snug"];
+    var cols = Math.max(4, Math.floor((aw + GAP) / (target + GAP)));
+    var rows = Math.max(3, Math.floor((ah + GAP) / (target + GAP)));
+    var cell = Math.floor(Math.min((aw + GAP) / cols, (ah + GAP) / rows) - GAP);
+    var gw = cols * (cell + GAP) - GAP, gh = rows * (cell + GAP) - GAP;
+    return { cols: cols, rows: rows, cell: cell, gap: GAP,
+             x0: Math.round(num(ins.left, 0) + GAP + (aw - gw) / 2), y0: Math.round(num(ins.top, 0) + GAP + (ah - gh) / 2) };
+}
+// A block's place on the screen, in pixels (pulled inside the grid when the screen is smaller than where it was put).
+function rect(b, g) {
+    var w = Math.min(b.w, g.cols), h = Math.min(b.h, g.rows);
+    var x = Math.min(b.x, g.cols - w), y = Math.min(b.y, g.rows - h);
+    return { x: g.x0 + x * (g.cell + g.gap), y: g.y0 + y * (g.cell + g.gap), w: w * (g.cell + g.gap) - g.gap, h: h * (g.cell + g.gap) - g.gap,
+             cx: x, cy: y, cw: w, ch: h };
+}
+// A pixel point → the square under it.
+function cellAt(px, py, g) {
+    return { x: Math.max(0, Math.min(g.cols - 1, Math.floor((px - g.x0 + g.gap / 2) / (g.cell + g.gap)))),
+             y: Math.max(0, Math.min(g.rows - 1, Math.floor((py - g.y0 + g.gap / 2) / (g.cell + g.gap)))) };
+}
+
+// ---- sizes
+function sizeName(kind, w, h) {
+    var t = info(kind);
+    if (!t) return "";
+    for (var i = 0; i < t.sizes.length; i++) if (t.sizes[i].w === w && t.sizes[i].h === h) return SIZE_WORDS[t.sizes[i].name];
+    return "";
+}
+function sizeLabel(kind, w, h) { var n = sizeName(kind, w, h); return (n ? n + " " : "") + w + "×" + h; }
+// The smallest it can be read at (its smallest own size).
+function minSize(kind) {
+    var t = info(kind) || info("kept"), mw = 99, mh = 99;
+    for (var i = 0; i < t.sizes.length; i++) { mw = Math.min(mw, t.sizes[i].w); mh = Math.min(mh, t.sizes[i].h); }
+    return { w: mw, h: mh };
+}
+function tooSmall(kind, w, h) { var m = minSize(kind); return w < m.w || h < m.h; }
+// A size being dragged → the block's own size nearest to it (anyAlt: any size, but never smaller than it can be read).
+function snapSize(kind, w, h, anyAlt, g) {
+    var m = minSize(kind), maxW = g ? g.cols : 99, maxH = g ? g.rows : 99;
+    if (anyAlt) return { w: Math.max(m.w, Math.min(maxW, Math.round(w))), h: Math.max(m.h, Math.min(maxH, Math.round(h))) };
+    var t = info(kind) || info("kept"), best = null, bd = 1e9;
+    for (var i = 0; i < t.sizes.length; i++) {
+        var s = t.sizes[i];
+        if (s.w > maxW || s.h > maxH) continue;
+        var d = Math.abs(s.w - w) + Math.abs(s.h - h);
+        if (d < bd) { bd = d; best = s; }
+    }
+    return best ? { w: best.w, h: best.h } : { w: Math.min(maxW, m.w), h: Math.min(maxH, m.h) };
+}
+// LB / RB (Shift+arrows): the next smaller or bigger of its own sizes (by area, then width).
+function sizeStep(kind, w, h, dir) {
+    var t = info(kind) || info("kept");
+    var l = t.sizes.slice().sort(function (a, b) { return a.w * a.h - b.w * b.h || a.w - b.w; });
+    var i = -1;
+    for (var k = 0; k < l.length; k++) if (l[k].w === w && l[k].h === h) i = k;
+    if (i < 0) { var s = snapSize(kind, w, h); for (var j = 0; j < l.length; j++) if (l[j].w === s.w && l[j].h === s.h) i = j; }
+    var n = Math.max(0, Math.min(l.length - 1, i + (dir < 0 ? -1 : 1)));
+    return { w: l[n].w, h: l[n].h, name: SIZE_WORDS[l[n].name], last: n === i };
+}
+
+// ---- placement: nothing lands on top of another block (unless it floats); others make room
+function overlaps(a, b) {
+    return a.page === b.page && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+function free(blocks, c, skipId) {
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (b.id === skipId || b.float) continue;
+        if (overlaps(b, c)) return false;
+    }
+    return true;
+}
+// The first free place for a W×H block on PAGE (row by row), else on the next page with room: never on top of another.
+function findSpot(blocks, w, h, cols, rows, page, pages) {
+    var p0 = page || 0, last = Math.max(p0, (pages || 1) - 1) + 1;
+    for (var p = p0; p <= last; p++)
+        for (var y = 0; y + h <= rows; y++)
+            for (var x = 0; x + w <= cols; x++)
+                if (free(blocks, { page: p, x: x, y: y, w: w, h: h })) return { page: p, x: x, y: y, newPage: p > (pages || 1) - 1 };
+    return { page: last + 1, x: 0, y: 0, newPage: true };
+}
+function clone(blocks) { return blocks.map(function (b) { var o = {}; for (var k in b) o[k] = b[k]; return o; }); }
+// Block ID was put at its new place: every block it now covers slides out of the way (to the side first, then down,
+// then wherever there's room), and so on until nothing overlaps. Returns { blocks, slid: [ids that moved] }.
+function makeRoom(blocks, id, cols, rows) {
+    var l = clone(blocks), slid = [];
+    var me = null;
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) me = l[i];
+    if (!me || me.float) return { blocks: l, slid: slid };
+    var fixed = {};
+    fixed[id] = true;
+    for (var round = 0; round < 40; round++) {
+        var moved = false;
+        for (var j = 0; j < l.length; j++) {
+            var b = l[j];
+            if (fixed[b.id] || b.float) continue;
+            var hit = null;
+            for (var k = 0; k < l.length; k++) if (fixed[l[k].id] && !l[k].float && overlaps(l[k], b)) { hit = l[k]; break; }
+            if (!hit) continue;
+            var others = l.filter(function (o) { return o.id !== b.id; });
+            var tries = [{ x: hit.x + hit.w, y: b.y }, { x: hit.x - b.w, y: b.y }, { x: b.x, y: hit.y + hit.h }, { x: b.x, y: hit.y - b.h }];
+            var spot = null;
+            for (var t = 0; t < tries.length && !spot; t++) {
+                var c = { page: b.page, x: tries[t].x, y: tries[t].y, w: b.w, h: b.h };
+                if (c.x >= 0 && c.y >= 0 && c.x + c.w <= cols && c.y + c.h <= rows && free(others, c)) spot = c;
+            }
+            if (!spot) { var f = findSpot(others, b.w, b.h, cols, rows, b.page, 1); spot = f; }
+            b.x = spot.x; b.y = spot.y; b.page = spot.page;
+            fixed[b.id] = true;
+            if (slid.indexOf(b.id) < 0) slid.push(b.id);
+            moved = true;
+        }
+        if (!moved) break;
+    }
+    return { blocks: l, slid: slid };
+}
+// Move block ID to (x, y) (clamped inside the grid) and let the others make room.
+function moveTo(blocks, id, x, y, cols, rows, page) {
+    var l = clone(blocks);
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) {
+        var b = l[i];
+        b.x = Math.max(0, Math.min(cols - Math.min(b.w, cols), Math.round(x)));
+        b.y = Math.max(0, Math.min(rows - Math.min(b.h, rows), Math.round(y)));
+        if (page !== undefined && page !== null) b.page = page;
+    }
+    return makeRoom(l, id, cols, rows);
+}
+function resize(blocks, id, w, h, cols, rows) {
+    var l = clone(blocks);
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) {
+        l[i].w = Math.max(1, Math.min(cols, w)); l[i].h = Math.max(1, Math.min(rows, h));
+        l[i].x = Math.min(l[i].x, cols - l[i].w); l[i].y = Math.min(l[i].y, rows - l[i].h);
+    }
+    return makeRoom(l, id, cols, rows);
+}
+// The lines a moving block lines up with (its neighbours' edges), for the pink line while you drag.
+function alignLines(blocks, m) {
+    var xs = [], ys = [];
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (b.id === m.id || b.page !== m.page) continue;
+        [b.x, b.x + b.w].forEach(function (e) { if ((e === m.x || e === m.x + m.w) && xs.indexOf(e) < 0) xs.push(e); });
+        [b.y, b.y + b.h].forEach(function (e) { if ((e === m.y || e === m.y + m.h) && ys.indexOf(e) < 0) ys.push(e); });
+    }
+    return { xs: xs, ys: ys };
+}
+// The free squares of a page (desk-03's "+ empty: drop a block or press here"): the biggest empty rectangle.
+function biggestGap(blocks, cols, rows, page) {
+    var best = null;
+    var l = blocks.filter(function (b) { return b.page === (page || 0) && !b.float; });
+    for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++)
+        for (var h = 1; y + h <= rows; h++) for (var w = 1; x + w <= cols; w++) {
+            var c = { page: page || 0, x: x, y: y, w: w, h: h };
+            if (!free(l, c)) break;
+            if (!best || w * h > best.w * best.h) best = c;
+        }
+    return best && best.w >= 2 && best.h >= 1 ? best : null;
+}
+
+// ---- smart stacks
+// Drop block DROPPED onto block ONTO: one stack in ONTO's place, both inside it (a stack dropped on a block takes it in).
+function makeStack(blocks, ontoId, droppedId, newId) {
+    var onto = null, dropped = null;
+    for (var i = 0; i < blocks.length; i++) { if (blocks[i].id === ontoId) onto = blocks[i]; if (blocks[i].id === droppedId) dropped = blocks[i]; }
+    if (!onto || !dropped || onto === dropped) return null;
+    function inner(b) { return b.kind === "stack" ? b.items : [{ kind: b.kind, cfg: b.cfg || {} }]; }
+    var st = { id: onto.kind === "stack" ? onto.id : newId, kind: "stack", page: onto.page, x: onto.x, y: onto.y, w: onto.w, h: onto.h,
+               float: false, items: inner(onto).concat(inner(dropped)), cfg: onto.kind === "stack" ? onto.cfg : { turns: true }, from: null };
+    return blocks.filter(function (b) { return b.id !== ontoId && b.id !== droppedId; }).concat([st]);
+}
+// Which of a stack's blocks shows now (it takes turns by itself unless told to stop): music while it plays, the next
+// event when it's near (within 90 min), the weather in the morning (5-11), else the one you swiped to (cfg.at).
+function turn(items, ctx, cfg) {
+    var c = ctx || {}, at = cfg && typeof cfg.at === "number" ? cfg.at : 0;
+    if (!items || !items.length) return -1;
+    if (cfg && cfg.turns === false) return Math.max(0, Math.min(items.length - 1, at));
+    function find(k) { for (var i = 0; i < items.length; i++) if (items[i].kind === k) return i; return -1; }
+    if (c.playing && find("media") >= 0) return find("media");
+    if (typeof c.nextEventMin === "number" && c.nextEventMin >= 0 && c.nextEventMin <= 90 && find("calendar") >= 0) return find("calendar");
+    if (typeof c.hour === "number" && c.hour >= 5 && c.hour < 11 && find("weather") >= 0) return find("weather");
+    return Math.max(0, Math.min(items.length - 1, at));
+}
+
+// ---- undo / redo: kept until Done (every change while editing is one step; Done keeps the result)
+function history() { return { past: [], future: [] }; }
+function remember(h, before) {
+    var p = h.past.concat([JSON.stringify(before)]);
+    if (p.length > 100) p = p.slice(p.length - 100);
+    return { past: p, future: [] };
+}
+function undo(h, now) {
+    if (!h.past.length) return null;
+    return { h: { past: h.past.slice(0, -1), future: [JSON.stringify(now)].concat(h.future) }, state: JSON.parse(h.past[h.past.length - 1]) };
+}
+function redo(h, now) {
+    if (!h.future.length) return null;
+    return { h: { past: h.past.concat([JSON.stringify(now)]), future: h.future.slice(1) }, state: JSON.parse(h.future[0]) };
+}
+
+// ---- the keys: controller, keyboard (desk-04's list). holding: a block is picked up. Returns what to do:
+//   { act: "pick" | "drop" | "move" | "focus" | "size" | "options" | "gallery" | "undo" | "redo" | "done" | "putback" | "remove" | "", dx, dy, dir }
+function keyAction(k, holding, mods) {
+    var m = mods || {};
+    var dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    if (dirs[k]) {
+        if (m.shift) return { act: "size", dir: k === "right" || k === "down" ? 1 : -1 };
+        return { act: holding ? "move" : "focus", dx: dirs[k][0], dy: dirs[k][1] };
+    }
+    switch (k) {
+    case "a": case "enter": case "space": return { act: holding ? "drop" : "pick" };
+    case "lb": return { act: "size", dir: -1 };
+    case "rb": return { act: "size", dir: 1 };
+    case "x": case "menu-key": return { act: "options" };
+    case "y": return { act: "gallery" };
+    case "view": return { act: "undo" };
+    case "view-hold": return { act: "redo" };
+    case "z": return m.ctrl ? { act: m.shift ? "redo" : "undo" } : { act: "" };
+    case "y-key": return m.ctrl ? { act: "redo" } : { act: "" };
+    case "delete": case "backspace": return { act: "remove" };
+    case "b": case "escape": return { act: holding ? "putback" : "done" };
+    }
+    return { act: "" };
+}
+// D-pad without a block picked up: the next block that way (the nearest whose middle is in that direction).
+function nearest(blocks, fromId, dx, dy) {
+    var me = null;
+    for (var i = 0; i < blocks.length; i++) if (blocks[i].id === fromId) me = blocks[i];
+    if (!me) return blocks.length ? blocks[0].id : "";
+    var mx = me.x + me.w / 2, my = me.y + me.h / 2, best = "", bd = 1e9;
+    for (var j = 0; j < blocks.length; j++) {
+        var b = blocks[j];
+        if (b.id === fromId || b.page !== me.page) continue;
+        var ox = b.x + b.w / 2 - mx, oy = b.y + b.h / 2 - my;
+        var along = ox * dx + oy * dy, side = Math.abs(ox * dy) + Math.abs(oy * dx);
+        if (along <= 0) continue;
+        var d = along + 2 * side;
+        if (d < bd) { bd = d; best = b.id; }
+    }
+    return best || fromId;
+}
+
+// ---- the gallery: search and kinds
+function gallery(kind, query) {
+    var q = (query || "").toLowerCase().trim();
+    return CATALOG.filter(function (t) {
+        if (t.hidden) return false;
+        if (q) return (t.name + " " + t.line + " " + t.id).toLowerCase().indexOf(q) >= 0;
+        if (!kind || kind === "suggested") return SUGGESTED.indexOf(t.id) >= 0 || t.kind === "suggested";
+        return t.kind === kind;
+    });
+}
+function newId(now, rnd) { return "k" + Math.floor(now || 0).toString(36) + Math.floor((rnd || 0.5) * 46656).toString(36); }
+
+// ---- a ready-made first desktop for a room (only when Start from / a copy is asked for; never by itself)
+var READY = {
+    desk: [["clock", 0, 0, 4, 2], ["calendar", 0, 2, 4, 2], ["media", 0, 4, 4, 1], ["downloads", 0, 5, 4, 2], ["pcs", 12, 0, 4, 2], ["thispc", 12, 2, 4, 2], ["fixlist", 12, 4, 4, 2]],
+    couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]
+};
+function ready(name) {
+    return (READY[name] || []).map(function (r, i) { return { id: name + i, kind: r[0], page: 0, x: r[1], y: r[2], w: r[3], h: r[4], float: false, items: [], cfg: {}, from: null }; });
+}

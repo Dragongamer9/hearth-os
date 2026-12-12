@@ -84,10 +84,12 @@ function parse(obj) {
                     opens: strList(a.opens), screen: str(a.screen), sink: str(a.sink),
                     reach: REACH.indexOf(a.reach) >= 0 ? a.reach : "all", night: a.night === true, auto: auto(a.auto),
                     wallpaper: str(a.wallpaper), pins: asList(a.pins) ? asList(a.pins).filter(function (p) { return typeof p === "string"; }) : null,
-                    order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a) });
+                    order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a),
+                    rules: rules(a), ask: askMode(a), back: str(a.back) });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
-                                    reach: "all", night: false, auto: auto(null), wallpaper: "", pins: null, order: -1, recent: "own" });
+                                    reach: "all", night: false, auto: auto(null), wallpaper: "", pins: null, order: -1, recent: "own",
+                                    rules: [], ask: "ask", back: "" });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];
@@ -183,4 +185,105 @@ function prune(map, keys) {
     for (var i = 0; i < keys.length; i++) live[keys[i]] = true;
     for (var k in map) if (live[k]) o[k] = map[k];
     return o;
+}
+
+// ---- Walk-in rules (the Mantel overhaul, board desk-05: "Walks you in when"). Each room keeps a list of rules, each a
+// switch that's OFF until you turn it on (red flag 9: nothing moves you by itself unless you turned that rule on):
+//   rules: [{ id, when, on, days, from, until, ssid, which, out }]
+//     when   "controller" (one wakes up; which: its name, "" = any) · "tv" (a screen comes on; the room's screen, or any)
+//            "game" (you start a game in Game Mode) · "time" (from HH:MM, until HH:MM or "", days: [0-6] or all)
+//            "wifi" (on the network ssid) · "power" (plugged in)
+//     out    walk back out to the room you came from when the rule stops being true (a game ends, the Wi-Fi is left,
+//            the TV turns off, unplugged, the time is over); on by default for game, wifi, tv, power, time with until
+//   ask: "ask" (Ask first: "The TV just turned on. Walk into Couch?") | "tell" (Walk in and tell me, with Undo in the bar)
+// The 1.18 rooms' three switches (auto: { controller, tv, time }) read as the same rules, so nothing changes for them.
+var RULE_KINDS = ["controller", "tv", "game", "time", "wifi", "power"];
+var RULE_WORDS = { controller: "A controller wakes up", tv: "The TV turns on", game: "You start a game in Game Mode",
+                   time: "After a time of day", wifi: "On a Wi-Fi network", power: "Plugged in" };
+var ASK = ["ask", "tell"];
+function hm(v) { return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : ""; }
+function rule(r, i) {
+    var o = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+    if (RULE_KINDS.indexOf(o.when) < 0) return null;
+    var days = (asList(o.days) || []).filter(function (d) { return typeof d === "number" && d >= 0 && d <= 6; });
+    var out = typeof o.out === "boolean" ? o.out : (o.when === "game" || o.when === "wifi" || o.when === "tv" || o.when === "power" || (o.when === "time" && !!hm(o.until)));
+    return { id: str(o.id) || (o.when + (i || 0)), when: o.when, on: o.on === true, days: days, from: hm(o.from), until: hm(o.until),
+             ssid: str(o.ssid), which: str(o.which), out: out };
+}
+function rules(room) {
+    var a = room && typeof room === "object" ? room : {};
+    var l = (asList(a.rules) || []).map(rule).filter(function (x) { return x; });
+    var have = {};
+    for (var i = 0; i < l.length; i++) have[l[i].when] = true;
+    var old = auto(a.auto);
+    // the 1.18 switches, as rules (only when the room has no rule of that kind of its own)
+    if (!have.controller && old.controller) l.push({ id: "controller", when: "controller", on: true, days: [], from: "", until: "", ssid: "", which: "", out: false });
+    if (!have.tv && old.tv) l.push({ id: "tv", when: "tv", on: true, days: [], from: "", until: "", ssid: "", which: "", out: true });
+    if (!have.time && old.time) l.push({ id: "time", when: "time", on: true, days: [], from: old.time, until: "", ssid: "", which: "", out: false });
+    return l;
+}
+function askMode(room) { return room && ASK.indexOf(room.ask) >= 0 ? room.ask : "ask"; }
+function minutes(t) { return t ? parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10) : -1; }
+// Is a time rule true at DAY (0 Sunday) and NOW ("HH:MM")? From FROM until UNTIL (over midnight too); no UNTIL: only
+// the minute FROM itself (walks you in then, and leaves you there).
+function timeTrue(r, day, now) {
+    if (r.days.length && r.days.indexOf(day) < 0) return false;
+    var n = minutes(now), f = minutes(r.from), u = minutes(r.until);
+    if (f < 0) return false;
+    if (u < 0) return n === f;
+    return f <= u ? n >= f && n < u : n >= f || n < u;
+}
+// An event happened (EV: { kind, detail, day, now, ssid, plugged }): the room whose ON rule it matches, first in the
+// rooms' order, other than the one you're in. → { room, rule, mode } or null. Rules that are off never match.
+function matchRule(list, current, ev) {
+    for (var i = 0; i < list.length; i++) {
+        var room = list[i];
+        if (room.id === current) continue;
+        var rl = room.rules || rules(room);
+        for (var j = 0; j < rl.length; j++) {
+            var r = rl[j];
+            if (!r.on || r.when !== ev.kind) continue;
+            var ok = false;
+            if (r.when === "controller") ok = !r.which || r.which === ev.detail;
+            else if (r.when === "tv") ok = !room.screen || room.screen === ev.detail;
+            else if (r.when === "game") ok = true;
+            else if (r.when === "time") ok = timeTrue(r, ev.day, ev.now);
+            else if (r.when === "wifi") ok = !!r.ssid && r.ssid === ev.ssid;
+            else if (r.when === "power") ok = ev.plugged === true;
+            if (ok) return { room: room.id, rule: r, mode: room.ask || askMode(room) };
+        }
+    }
+    return null;
+}
+// Walked in by rule WALKED ({ room, rule, back }): does EV say that rule stopped (so Hearth walks you back out to
+// BACK)? Only when the rule's "out" is on, and only if you're still in that room.
+function ruleStopped(walked, current, ev) {
+    if (!walked || !walked.rule || !walked.rule.out || walked.room !== current) return false;
+    var r = walked.rule;
+    if (r.when === "game") return ev.kind === "game-end";
+    if (r.when === "tv") return ev.kind === "tv-off";
+    if (r.when === "wifi") return ev.kind === "wifi" && ev.ssid !== r.ssid;
+    if (r.when === "power") return ev.kind === "power" && ev.plugged === false;
+    if (r.when === "time") return ev.kind === "time" && !timeTrue(r, ev.day, ev.now);
+    return false;
+}
+// A rule's line, as desk-05 shows it ("After 7 PM on Fri and Sat", "On the Wi-Fi “Home 5G”").
+var DAY_WORDS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function clock12(t) { var h = parseInt(t.slice(0, 2), 10), m = t.slice(3); return (h % 12 || 12) + (m === "00" ? "" : ":" + m) + " " + (h < 12 ? "AM" : "PM"); }
+function ruleWords(r) {
+    if (r.when === "time") {
+        var d = r.days.length && r.days.length < 7 ? " on " + r.days.map(function (x) { return DAY_WORDS[x]; }).join(r.days.length === 2 ? " and " : ", ") : "";
+        return r.from ? (r.until ? clock12(r.from) + " – " + clock12(r.until) : "After " + clock12(r.from)) + d : RULE_WORDS.time;
+    }
+    if (r.when === "wifi") return r.ssid ? "On the Wi-Fi “" + r.ssid + "”" : RULE_WORDS.wifi;
+    if (r.when === "game") return "You start a game in Game Mode";
+    return RULE_WORDS[r.when];
+}
+// The short line on a room's card in "Where are you?" ("Weekdays 8 AM – 6 PM · asks first", "You start a game · walks out after").
+function ruleLine(room) {
+    var l = (room.rules || rules(room)).filter(function (r) { return r.on; });
+    if (!l.length) return "";
+    var words = l.map(function (r) { return r.when === "game" ? "You start a game" : r.when === "tv" ? "The TV turns on" : r.when === "controller" ? "a controller wakes" : ruleWords(r); });
+    var tail = l.some(function (r) { return r.out && r.when === "game"; }) ? "walks out after" : (room.ask || askMode(room)) === "ask" ? "asks first" : "walks in and tells you";
+    return words.join(" · ") + " · " + tail;
 }
