@@ -471,6 +471,23 @@ function nearest(blocks, fromId, dx, dy) {
 }
 
 // ---- the gallery: search and kinds
+// hand-3: the handheld's blocks sheet: fewer kinds (LB/RB through them) and its own Suggested, the couch's blocks
+var HAND_KINDS = ["suggested", "games", "media", "info", "ai"];
+var HAND_SUGGESTED = ["media", "friends", "remote", "stack", "battery", "timer"];
+function handKinds() { return HAND_KINDS.map(function (id) { return KINDS.filter(function (k) { return k.id === id; })[0]; }).filter(function (k) { return !!k; }); }
+function handGallery(kind, query) {
+    if (!query && (!kind || kind === "suggested")) return HAND_SUGGESTED.map(info).filter(function (t) { return !!t; });
+    return gallery(kind, query);
+}
+// the sizes a block has on a handheld's sheet: its bigger ones (3 squares wide or more, 2 tall or more: "bigger and fewer")
+function handSizes(kind) { var t = info(kind); return t ? t.sizes.filter(function (s) { return s.w >= 3 && s.h >= 2; }) : []; }
+// a card's line on the handheld's sheet (hand-3: Now playing "2 sizes", Smart stack "takes turns")
+function handLine(t) {
+    if (!t) return "";
+    if (t.id === "media") return handSizes("media").length + " sizes";
+    if (t.id === "stack") return "takes turns";
+    return t.line;
+}
 function gallery(kind, query) {
     var q = (query || "").toLowerCase().trim();
     return CATALOG.filter(function (t) {

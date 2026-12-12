@@ -157,6 +157,8 @@ Scope {
         function nextPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) + 1); }
         function previousPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) - 1); }
         function ready(room: string, name: string): void { BlockStore.useReady(room, name); }
+        // pictures and checks: a controller button pressed and let go in the editor (hand-3: Y slides up the sheet)
+        function pad(b: string): void { const e = SettingsNav.blockEditor; if (e) { e.pad(b, true); e.pad(b, false); } }
         function state(): string {
             const e = SettingsNav.blockEditor;
             return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop"),

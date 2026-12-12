@@ -164,13 +164,15 @@ PanelWindow {
     property string query: ""
     property string sizesOf: "weather"            // the block whose sizes are shown
     // (an app's blocks only where that app lets them go: Files' "Where Files' blocks can go", desk-10)
-    readonly property var list: { void BlockStore.rev; return B.gallery(kind, query).filter(t => !t.app || B.canGo(t.id, ed.surf, B.goOf(BlockStore.raw, t.app)) !== "no"); }
+    // hand-3: a narrow screen's sheet has the handheld's kinds and Suggested (B.handGallery)
+    readonly property var kinds: narrow ? B.handKinds() : B.KINDS
+    readonly property var list: { void BlockStore.rev; return (narrow ? B.handGallery(kind, query) : B.gallery(kind, query)).filter(t => !t.app || B.canGo(t.id, ed.surf, B.goOf(BlockStore.raw, t.app)) !== "no"); }
     property int galleryAt: 0
     function galleryPad(b) {
         const n = list.length;
         if (b === "left" || b === "up") galleryAt = Math.max(0, galleryAt - (b === "up" ? 2 : 1));
         else if (b === "right" || b === "down") galleryAt = Math.min(n - 1, galleryAt + (b === "down" ? 2 : 1));
-        else if (b === "lb" || b === "rb") { const i = B.KINDS.findIndex(k => k.id === kind); kind = B.KINDS[(i + (b === "rb" ? 1 : B.KINDS.length - 1)) % B.KINDS.length].id; galleryAt = 0; }
+        else if (b === "lb" || b === "rb") { const ks = kinds, i = ks.findIndex(k => k.id === kind); kind = ks[(i + (b === "rb" ? 1 : ks.length - 1)) % ks.length].id; galleryAt = 0; }
         else if (b === "a" && list[galleryAt]) { place(list[galleryAt].id); galleryFocus = false; }
         else if (b === "b" || b === "y") galleryFocus = false;
         if (list[galleryAt]) sizesOf = list[galleryAt].id;
@@ -213,7 +215,10 @@ PanelWindow {
     readonly property int edge: Math.round(28 * u)
     readonly property int barH: Math.round(64 * u)
     readonly property int galW: narrow ? 0 : Math.round(460 * u)
-    readonly property int sheetH: narrow ? (galleryFocus ? Math.round(height * 0.34) : 0) : 0
+    // hand-3: Y slides the sheet up (the shared motion; Reduce motion: it's just there)
+    property real sheetK: galleryFocus ? 1 : 0
+    Behavior on sheetK { enabled: !Theme.still; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
+    readonly property int sheetH: narrow ? Math.round(height * 0.34 * sheetK) : 0
     readonly property int hintsH: 52
     readonly property rect stageBox: Qt.rect(edge, edge + barH + 14, width - 2 * edge - (narrow ? 0 : galW + edge), height - (edge + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
     // how far the desktop steps back (never NaN while the window is still 0 × 0: a spring that starts from NaN never lands)
@@ -342,7 +347,7 @@ PanelWindow {
                     anchors { bottom: parent.top; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
                     width: lbl.implicitWidth + 26; height: 32; radius: 16
                     color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
-                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.modelData) + " · " + B.sizeLabel(bv.modelData.kind, bv.modelData.w, bv.modelData.h) + (ed.narrow ? " · LB/RB size" : " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.modelData) + " · " + (ed.narrow ? bv.modelData.w + "×" + bv.modelData.h + " · LB/RB size" : B.sizeLabel(bv.modelData.kind, bv.modelData.w, bv.modelData.h) + " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                     MouseArea { anchors.fill: parent; onClicked: ed.optionsOpen = !ed.optionsOpen }
                 }
                 // body: press to pick, drag to move (drop on another block: a stack)
@@ -488,7 +493,10 @@ PanelWindow {
                     Row {
                         id: tabs; anchors.centerIn: parent; spacing: 4
                         Repeater {
-                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }, { id: "today", t: "Today" }, { id: "app", t: "An app ▾" }]
+                            // hand-3: a narrow screen shows the board's four (Today and an app's page open the
+                            // editor from their own ✎ Edit and Edit Home, so nothing is out of reach)
+                            model: [{ id: "desktop", t: "Desktop" }, { id: "bardock", t: ed.narrow ? "Bar" : "Bar & dock" }, { id: "lock", t: ed.narrow ? "Lock" : "Lock screen" }, { id: "gamemode.home", t: "Game Mode" }]
+                                .concat(ed.narrow && ed.surf !== "today" && ed.surf.indexOf("app.") !== 0 ? [] : [{ id: "today", t: "Today" }, { id: "app", t: "An app ▾" }])
                             delegate: Chip {
                                 required property var modelData
                                 text: modelData.t
@@ -499,7 +507,7 @@ PanelWindow {
                     }
                 }
                 Chip { lit: true; text: (ed.narrow ? "" : "Room: ") + (ed.room === "*" ? "Every room" : (Activities.list.find(a => a.id === ed.room) || { name: "Desk" }).name) + " ▾"; onClicked: ed.menu = ed.menu === "room" ? "" : "room" }
-                Chip { visible: ed.surf === "desktop"; text: "Page " + (ed.page + 1) + " of " + ed.pages + " · +"; onClicked: { ed.pages = Math.min(9, ed.pages + 1); ed.page = ed.pages - 1; } }
+                Chip { visible: ed.surf === "desktop" && (!ed.narrow || ed.pages > 1); text: "Page " + (ed.page + 1) + " of " + ed.pages + " · +"; onClicked: { ed.pages = Math.min(9, ed.pages + 1); ed.page = ed.pages - 1; } }
                 Item { Layout.fillWidth: true; implicitWidth: 10 }
                 Chip { text: "↶ " + (ed.narrow ? "View" : "Undo"); enabled2: ed.hist.past.length > 0; why: "Nothing to undo yet"; onClicked: ed.undo() }
                 Chip { visible: !ed.narrow; text: "↷ Redo"; enabled2: ed.hist.future.length > 0; why: "Nothing to redo"; onClicked: ed.redo() }
@@ -547,7 +555,7 @@ PanelWindow {
     // ---- the blocks gallery (desk-03, right; hand-3, a sheet below)
     Item {
         id: gallery
-        visible: !ed.narrow || ed.galleryFocus
+        visible: !ed.narrow || ed.sheetK > 0
         x: ed.narrow ? ed.edge : ed.width - ed.galW - ed.edge
         y: ed.narrow ? ed.height - ed.hintsH - 28 - ed.sheetH : ed.edge
         width: ed.narrow ? ed.width - 2 * ed.edge : ed.galW
@@ -586,7 +594,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: B.KINDS
+                        model: ed.kinds
                         delegate: Chip { required property var modelData; text: modelData.name; on: ed.kind === modelData.id && !ed.query; onClicked: { ed.kind = modelData.id; gsearch.text = ""; } }
                     }
                 }
@@ -644,7 +652,7 @@ PanelWindow {
                                 Column {
                                     Layout.fillWidth: true
                                     Text { width: parent.width; text: modelData.name; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                                    Text { width: parent.width; text: modelData.line; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideRight }
+                                    Text { width: parent.width; text: ed.narrow ? B.handLine(modelData) : modelData.line; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; elide: Text.ElideRight }
                                 }
                             }
                             MouseArea {
@@ -673,7 +681,11 @@ PanelWindow {
                 RowLayout {
                     visible: !ed.narrow
                     Layout.fillWidth: true
-                    Text { text: "Made by people ›"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 14; MouseArea { anchors.fill: parent; onClicked: { gsearch.text = ""; ed.kind = "ai"; } } }
+                    // Made by people: where they come from is the owner's to decide; until then it's dimmed and
+                    // says why (red flag 17), never pointing somewhere else
+                    Text { text: "Made by people ›"; color: Theme.muted; opacity: 0.6; font.family: Theme.font; font.pixelSize: 14
+                           Accessible.role: Accessible.Button; Accessible.name: "Made by people: blocks made by other people are coming later"
+                           MouseArea { anchors.fill: parent; cursorShape: Qt.ForbiddenCursor; onClicked: SettingsNav.toast("Blocks made by other people are coming later") } }
                     Item { Layout.fillWidth: true }
                     Text { text: "From your apps ›"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 14; MouseArea { anchors.fill: parent; onClicked: { gsearch.text = ""; ed.kind = "apps"; } } }
                 }
