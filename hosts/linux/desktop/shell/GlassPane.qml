@@ -41,8 +41,10 @@ Item {
     // A panel that slides in moves its parent, not itself: a few checks just after it's shown catch that, then
     // nothing runs at rest (red flag 19); no repaint unless the place really changed.
     property int checks: 0
-    onVisibleChanged: if (visible) { checks = 0; settle.restart(); }
-    Timer { id: settle; interval: 150; repeat: true; running: gp.visible && gp.checks < 6; onTriggered: { gp.checks++; gp.place(); } }
+    // (its window opening counts too: quick settings and the menu are windows that open and close)
+    readonly property bool shownNow: visible && (gp.Window.window ? gp.Window.window.visible : true)
+    onShownNowChanged: if (shownNow) { checks = 0; settle.restart(); }
+    Timer { id: settle; interval: 150; repeat: true; running: gp.shownNow && gp.checks < 8; onTriggered: { gp.checks++; gp.place(); } }
 
     readonly property real sw: screenSize.width > 0 ? screenSize.width : (gp.Window.window ? gp.Window.window.width : 1920)
     readonly property real sh: screenSize.height > 0 ? screenSize.height : (gp.Window.window ? gp.Window.window.height : 1080)

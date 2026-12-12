@@ -282,7 +282,8 @@ PanelWindow {
                 visible: isl.style === "bar"
                 // its fill, see-through and corners (the bar's own settings), else the look's
                 color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100)
-                    : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100) : Theme.glass
+                    : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
+                    : Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass   // (Liquid Glass draws the bar itself)
                 radius: isl.mb.corners >= 99 ? Math.min(width, height) / 2 : isl.mb.corners >= 0 ? isl.mb.corners : (isl.free || !isl.fullLength ? Theme.r(10) : 0)
                 Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && isl.style === "bar"; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => strip.radius) }
                 Rectangle {   // the line on the side toward the windows
@@ -293,7 +294,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {

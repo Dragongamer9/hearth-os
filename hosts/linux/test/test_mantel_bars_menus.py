@@ -437,7 +437,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('the soft glow inside the rim', gp)
         self.assertIn('the specular rim: bright along the top-left, fainter bottom-right', gp)
         # nothing runs at rest (red flag 19): only a few place checks right after it's shown
-        self.assertIn('running: gp.visible && gp.checks < 6', gp)
+        self.assertIn('running: gp.shownNow && gp.checks < 8', gp)
         self.assertNotIn('Animation', gp)
 
 
