@@ -101,7 +101,9 @@ Singleton {
     readonly property string islandStyle: Settings.barStyle === "floating" || Settings.barStyle === "bar" ? Settings.barStyle : lookIslands
     readonly property bool thin: islandStyle === "bar" && lookDef.thin === true && Settings.barStyle !== "bar"
     readonly property string frame: ["plain", "chamfer", "neon", "wood", "frost"].indexOf(lookDef.frame) >= 0 ? lookDef.frame : "plain"
-    readonly property bool dockAutoHide: Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && lookDef.dockAutoHide === true)
+    readonly property bool dockAutoHide: Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && Settings.dockMode !== "dodge" && lookDef.dockAutoHide === true)
+    // "When a window touches it" (the overhaul, desk-09): the dock hides while a window fills the screen it's on
+    readonly property bool dockDodge: Settings.dockMode === "dodge"
     readonly property bool deskClock: Settings.deskClock === "on" || (Settings.deskClock !== "off" && lookDef.deskClock === true)
     readonly property bool perfIsland: lookDef.perfIsland === true
     readonly property bool edgeGlow: lookDef.edgeGlow === true

@@ -507,7 +507,8 @@ PanelWindow {
     }
     property string menu: ""
     function openTab(id) {
-        if (id === "bardock") { finish(); SettingsNav.openPage("bardock"); return; }
+        // Bar & dock: the bar and dock editor over the real bar (BarDockEdit.qml, desk-09)
+        if (id === "bardock") { finish(); Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]); return; }
         if (id === "app") { menu = menu === "app" ? "" : "app"; return; }
         if (dirty) BlockStore.keep(room, surf, draft, { pages: pages, density: density });
         surf = id;

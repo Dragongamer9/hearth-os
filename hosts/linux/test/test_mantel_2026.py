@@ -123,7 +123,7 @@ class Looks(unittest.TestCase):
             self.assertIn('lookDef.' + tok, t, tok)
         # Your own Bar and dock choice wins over the look's.
         self.assertIn('Settings.barStyle === "floating" || Settings.barStyle === "bar" ? Settings.barStyle : lookIslands', t)
-        self.assertIn('Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && lookDef.dockAutoHide === true)', t)
+        self.assertIn('Settings.dockMode === "autohide" || (Settings.dockMode !== "shown" && Settings.dockMode !== "dodge" && lookDef.dockAutoHide === true)', t)
 
 
 class SettingsNeverChangeByThemselves(unittest.TestCase):

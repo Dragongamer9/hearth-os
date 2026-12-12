@@ -1,5 +1,5 @@
-# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 4: the app menu (desk-08).
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 13.
+# The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 4: the app menu (desk-08), the bar and dock editor (desk-09).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 14.
 ov-08-menu=launcher open
 ov-08-photos=launcher appMenu hearth-photos
 ov-08-state=launcher sheet
@@ -14,3 +14,10 @@ hd-ov-08-menu=launcher open
 hd-ov-08-close=launcher close
 hh-ov-08-menu=launcher open
 hh-ov-08-close=launcher close
+ov-09-edit=bardock open
+ov-09-drag=bardock drag weather
+ov-09-state=bardock state
+ov-09-added=bardock add weather
+ov-09-close=bardock close
+hd-ov-09-edit=bardock open
+hd-ov-09-close=bardock close

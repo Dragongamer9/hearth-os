@@ -160,7 +160,12 @@ var BAR_ITEMS = [
     { id: "appmenus", name: "App menus (File, Edit…)", icon: "menu", zone: "start", extra: true },
     { id: "quickaccess", name: "Quick Access", icon: "grid", zone: "end", extra: true },
     { id: "showdesktop", name: "Show desktop", icon: "desktops", zone: "end", extra: true },
-    { id: "power", name: "Power (shut down, restart, sign out)", icon: "power", zone: "end", extra: true }
+    { id: "power", name: "Power (shut down, restart, sign out)", icon: "power", zone: "end", extra: true },
+    // The overhaul's things for the bar (desk-09): only where you put them
+    { id: "weather", name: "Weather", icon: "cloud", zone: "end", extra: true },
+    { id: "playing", name: "Playing", icon: "play", zone: "end", extra: true },
+    { id: "cpugpu", name: "CPU, GPU", icon: "cpu", zone: "end", extra: true },
+    { id: "space", name: "Space", icon: "dot", zone: "end", extra: true }
 ];
 function barItem(id) {
     var b = baseId(id);

@@ -283,6 +283,7 @@ PanelWindow {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
                 onClicked: mouse => isl.statusMenu(inner, "The bar", [
+                    { label: "Edit the bar and dock…", icon: "edit", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "bardock", "open"]) },
                     { label: "Arrange the bar…", icon: "grid", run: () => BarLayout.arranging = true },
                     { label: "Add a panel…", icon: "plus", run: () => { BarLayout.arranging = true; BarLayout.arrangeTab = "panels"; } },
                     { label: "Describe it…", icon: "sparkle", run: () => Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "describe", "open", "bar"]) },
@@ -612,6 +613,10 @@ PanelWindow {
         case "quickaccess": return cBlock;
         case "showdesktop": return cBlock;
         case "power": return cBlock;
+        case "weather": return cBlock;   // (the overhaul's things for the bar, desk-09: LayoutBlock.qml)
+        case "playing": return cBlock;
+        case "cpugpu": return cBlock;
+        case "space": return cBlock;
         }
         if (id.indexOf("own:") === 0) return cOwn;   // a block you made (OwnBarBlock.qml)
         return null;
@@ -637,6 +642,19 @@ PanelWindow {
                 if (item && item.objectName === "nestedPanel") item.kind = slot.modelData;
             }
             onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar's " + slot.modelData + " couldn't load")
+        }
+        // Editing the bar and dock (desk-09, BarDockEdit.qml): a − on each item takes it out of the bar (the Hearth
+        // button can't be taken out; Game Mode isn't one of these and always stays)
+        Rectangle {
+            readonly property bool can: BarLayout.editing && isl.primary && !(T.barItem(slot.modelData) || {}).keep
+            visible: can
+            z: 20
+            width: 22; height: 22; radius: 11
+            x: (slot.width - width) / 2; y: isl.edge === "top" ? slot.height - 4 : -height + 4
+            color: Qt.rgba(1, 1, 1, 0.92)
+            Accessible.name: "Take " + ((T.barItem(slot.modelData) || {}).name || slot.modelData) + " out of the bar"
+            Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "#1b1b1b" }
+            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: BarLayout.editRemove(slot.modelData) }
         }
     }
     // a panel inside the main bar (NestedPanel.qml, by file name: a problem there only loses the panel inside)

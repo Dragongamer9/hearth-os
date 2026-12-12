@@ -52,12 +52,14 @@ ShellRoot {
                 property bool newFailed: false
                 property string builtKey: ""
                 // the bar's look and, from the desktop editor (drag and drop board 2), the main bar's own edge
-                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey; }
+                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens); }
                 function makeNew() {
                     dropNew();
                     // Build anything: a whole-screen desktop that does what the bar and dock do (its guide, menu and
                     // Game Mode) has them away while it's drawn; they come back the moment it isn't.
                     if (perScreen.primary && ScreenLayout.hidesBars && perScreen.screenWin) { builtKey = perScreen.wantKey(); newFailed = false; return; }
+                    // Bar and dock › Screens › Main only (desk-09): no bar or dock on the other screens
+                    if (!perScreen.primary && Settings.barScreens === "main") { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     const wantDock = Theme.dockFloats;
                     const ci = Qt.createComponent("Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
                     if (ci.status !== Component.Ready || cd && cd.status !== Component.Ready) {
@@ -110,6 +112,10 @@ ShellRoot {
                 Connections {
                     target: BarLayout
                     function onMainKeyChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
+                }
+                Connections {
+                    target: Settings
+                    function onBarScreensChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
                 }
                 Timer { id: rebuild; interval: 300; onTriggered: if (!perScreen.portrait && perScreen.wantKey() !== perScreen.builtKey) perScreen.makeNew() }
                 onPortraitChanged: { if (portrait) dropNew(); else if (settingsReady) makeNew(); }
@@ -584,6 +590,8 @@ ShellRoot {
     Loader { source: "SystemOsd.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the keyboard and microphone messages (SystemOsd.qml) couldn't load") }
     // Dwell click's ring (Settings › Accessibility, hearth-dwell): only does anything on KWin while it's turned on.
     Loader { source: "Dwell.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: dwell click (Dwell.qml) couldn't load") }
+    // The overhaul's bar and dock editor (desk-09), by file name: a problem there only loses the editor
+    Loader { id: barDockEdit; source: "BarDockEdit.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the bar and dock editor (BarDockEdit.qml) couldn't load") }
     Loader { source: "BarArrange.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: Arrange the bar (BarArrange.qml) couldn't load") }
     Loader { source: "ExtraPanels.qml"; onStatusChanged: if (status === Loader.Error) console.warn("Mantel: extra panels (ExtraPanels.qml) couldn't load") }
     // The media keys (MPRIS) and turning the screen off / sleeping when idle: loaded separately, so a Quickshell

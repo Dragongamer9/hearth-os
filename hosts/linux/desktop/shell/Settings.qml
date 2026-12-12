@@ -110,6 +110,10 @@ Singleton {
     property string windowButtons: ""    // labwc's titlebar text (hearth-system window-buttons puts it on)
     property string clockAt: ""          // the main bar's clock: "" (the look's own) | "end" | "end-one" (one line)
     property string dockStyle: ""        // the dock: "" (the look's own) | "floating" | "attached"
+    // The overhaul's bar and dock editor (desk-09). Missing = the default, never written by itself.
+    property string barScreens: ""       // "" (a bar on every screen) | "main" (the main screen only)
+    property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
+    property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
     // A layout's keys go back to their default when the file doesn't have them (a layout put in place, or Undo), so the
     // desktop follows the file; every other key keeps what it had (the file is never written from this).
@@ -126,6 +130,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
+        .concat(["barScreens", "dockIconSize", "dockGrow"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -163,6 +168,9 @@ Singleton {
     onCountMeChanged: save("countMe")
     onBarStyleChanged: save("barStyle")
     onDockModeChanged: save("dockMode")
+    onBarScreensChanged: save("barScreens")
+    onDockIconSizeChanged: save("dockIconSize")
+    onDockGrowChanged: save("dockGrow")
     onDeskClockChanged: save("deskClock")
     onPanelGlassChanged: save("panelGlass")
     onGlassClearChanged: save("glassClear")
