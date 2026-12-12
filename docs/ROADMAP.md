@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] The Mantel overhaul (the owner, Dec 12, 6:55 am: "looks good, but needs the see-through option like real liquid
+  glass and animations as well, other than that approved"; 7:04: each room its own look, bar, wallpaper; 15 boards
+  `docs/mockups/mantel-overhaul`, checklist `docs/mockups/checklists/mantel-overhaul.md`; docs/BLOCKS.md, docs/ROOMS.md):
+  rooms replace the 1 2 3 4 desktops, each room its own desktop of blocks; ONE block system for the desktop, bar and
+  dock, lock screen, Game Mode, Today and apps (one format, gallery, grid, keys, undo/redo) with a one-time move of the
+  old files that keeps them; walk-in rules (ask first, or walk in and tell me with Undo); quick settings, notifications
+  and Today, the app menu, bar and dock redone. On `feature/mantel-overhaul` (from `feature/mantel-glass`): batch 1
+  built and pictured (rooms, a room's desktop of blocks, the editor, Settings › Rooms in Mantel); the rest open. Ships as
+  Mantel and Settings app Store updates once the checklist is complete (needs testing on a device).
+
 - [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
   (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";
   side by side is the main layout, stacked the other). Jobs with a lead, hand-offs typed into each chat's own box and
@@ -25,8 +35,9 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   Away): colour, what opens when you walk in, where picture and sound go, who can reach you, night light, what makes
   Hearth walk in for you; the accent is the room's colour or your own (your pick). Ships as Mantel and Settings app
   Store updates (needs testing on a device).
-- [x] Mantel with rooms, boards 6 to 9 (the owner, Dec 12: "start working on everything"; checklist
-  `docs/mockups/checklists/rooms-more.md`, complete; docs/ROOMS.md): the menu's "In this room" row (the apps open in
+- [ ] Mantel with rooms, boards 6 to 9 (the owner, Dec 12: "start working on everything"; checklist
+  `docs/mockups/checklists/rooms-more.md`; its menu and quick settings parts were built before Liquid Glass and move into
+  the Mantel overhaul's (desk-06, desk-08), so they're open again; docs/ROOMS.md): the menu's "In this room" row (the apps open in
   the room, the ones it opens, its pins; Change ›), Pinned in two rows, Jump back in, Lock and Power; quick settings with
   "Quick settings" and the PC's name, Edit (pick your tiles), On/Off on the tiles, the Rooms row, what's playing, the
   battery and All settings; Game Mode's Quick Access (Hearth Link) with the rooms row, Remote Play, Saves, Helper and
