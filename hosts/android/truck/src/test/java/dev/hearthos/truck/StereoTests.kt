@@ -217,7 +217,9 @@ class StockBarsTest {
     @Test fun theWatchdogRestoresAfter20sWithoutOurBar() {
         val w = B.watchdogScript("1")
         assertTrue(w.contains("sleep 5")); assertTrue(w.contains("-ge 20"))
-        assertTrue(w.contains(B.WINDOW)); assertTrue(w.contains("dev.hearthos.truck"))
+        assertTrue(w.contains(B.WINDOW)); assertTrue(w.contains("pidof dev.hearthos.truck"))
+        // Dec 12: the focus alone never restores (a dark screen or a live map's focus put the bars back for nothing)
+        assertFalse(w.contains("mCurrentFocus"))
         assertTrue(w.contains(B.restoreCommand("1")))
         assertTrue(w.contains(B.STOP_FILE))
         assertTrue(B.barWindowShown("  Window #3 Window{d128626 u0 NavigationBar0}:"))
@@ -260,9 +262,14 @@ class StockBarsAtRestartTest {
         assertEquals(dev.hearthos.truck.data.StockBars.Startup.Keep, B.startup(true, "0", true))
         // our bar can't come up (no Display over other apps): the stereo's bars go back on
         assertEquals(dev.hearthos.truck.data.StockBars.Startup.PutBack, B.startup(true, "0", false))
-        // the watchdog (or anyone) put them back on: the switch goes off and says so
-        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Noted, B.startup(true, "1", true))
-        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Noted, B.startup(true, null, true))
+        // something put them back on with the switch on (Dec 12, 8:23–8:36): off again, and his switch stays on
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.Reapply, B.startup(true, "1", true))
+        // couldn't read it: nothing is touched
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.None, B.startup(true, null, true))
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.None, B.startup(true, "1", false))
+        // the switch off: Hearth Truck never touches the setting
+        assertEquals(dev.hearthos.truck.data.StockBars.Startup.None, B.startup(false, "1", true))
+        assertFalse(File("src/main/java/dev/hearthos/truck/TruckApp.kt").readText().contains("Startup.Noted) settings.change"))
     }
 
     @Test fun theWordsSayRestartAndTheUndo() {

@@ -98,6 +98,7 @@ import dev.hearthos.truck.data.towingMpg
 import dev.hearthos.truck.ui.BoardFit
 import dev.hearthos.truck.ui.Icon
 import dev.hearthos.truck.ui.LocalLook
+import dev.hearthos.truck.ui.asDark
 import dev.hearthos.truck.ui.Page
 import dev.hearthos.truck.ui.bar.BarCtl
 import dev.hearthos.truck.ui.bar.LocalPreview
@@ -140,6 +141,13 @@ fun findInMaps(ctx: Context, what: String) {
 }
 
 private fun deg0(v: Double?) = v?.roundToInt()?.let { "$it °F" } ?: "--"
+
+/** The map's own dark words and buttons, also on a light page (a light look's dark text was lost on the map). */
+@Composable
+private fun DarkMap(content: @Composable () -> Unit) {
+    val l = LocalLook.current
+    if (!l.light) content() else androidx.compose.runtime.CompositionLocalProvider(LocalLook provides l.asDark()) { content() }
+}
 
 /** A card saying why something can't be shown (the trailer's sensors, the brake gain), with OK. */
 @Composable
@@ -348,7 +356,7 @@ fun TowHaulBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1670) {
         P(24, 772, 440, 290) {
             Column(Modifier.padding(horizontal = 26.dp, vertical = 20.dp)) {
                 K("Speed")
-                Text(n(r.speedMph ?: r.gpsMph), color = l.text, fontSize = 180.sp, fontWeight = heavy, lineHeight = 184.sp, maxLines = 1)
+                Text(n(r.speedMph ?: r.gpsMph), color = l.text, fontSize = 168.sp, fontWeight = heavy, lineHeight = 168.sp, maxLines = 1)
                 Text(listOfNotNull("mph", r.gear, r.rpm?.let { "%,d rpm".format(it.roundToInt()) }, grade?.let { "grade " + gradeWords(it) }).joinToString(" · "), color = dim, fontSize = 21.sp, maxLines = 1)
             }
         }
@@ -364,11 +372,11 @@ fun TowHaulBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1670) {
                         Text(r.fuelPct?.roundToInt()?.toString() ?: "--", color = l.text, fontSize = 110.sp, fontWeight = heavy, lineHeight = 116.sp)
                         Text("%", color = l.text, fontSize = 50.sp, fontWeight = heavy, modifier = Modifier.padding(bottom = 14.dp))
                     }
-                    Column(Modifier.padding(bottom = 14.dp).clickable { if (!tankSet(b.s.tankGal)) openSettings(go, "tank") else go(Page.Trip) }) {
+                    Column(Modifier.padding(bottom = 14.dp).width(200.dp).clickable { if (!tankSet(b.s.tankGal)) openSettings(go, "tank") else go(Page.Trip) }) {
                         Text(range?.let { "≈ %,d mi".format(it) } ?: if (!tankSet(b.s.tankGal)) "Set the tank size" else "-- mi", color = l.text, fontSize = 26.sp)
                         Text(
                             when { mpg != null -> "%.1f mpg".format(mpg) + if (towing) " towing" else ""; towing -> "no towing trips logged yet"; else -> "mpg after a few miles" },
-                            color = dim, fontSize = 20.sp,
+                            color = dim, fontSize = 18.sp, lineHeight = 22.sp, maxLines = 2,
                         )
                     }
                 }
@@ -380,7 +388,7 @@ fun TowHaulBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1670) {
         }
 
         // the map (Stock stereo right before it), the next turn on a truck route, the trailer it's set for; now playing
-        MapsCard(app, Modifier.at(24, 1082, 740, 260).clip(RoundedCornerShape(14.dp)), buttons = false, stockWidth = 150.dp) {
+        DarkMap { MapsCard(app, Modifier.at(24, 1082, 740, 260).clip(RoundedCornerShape(14.dp)), buttons = false, stockWidth = 150.dp) {
             Row(Modifier.padding(start = 20.dp, top = 18.dp).clip(RoundedCornerShape(10.dp)).background(l.bg.copy(alpha = 0.92f)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 b.turn?.let { TurnArrow(it.left(), amber, 40.dp) }
                 Column {
@@ -392,7 +400,7 @@ fun TowHaulBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1670) {
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).clip(RoundedCornerShape(10.dp)).background(l.bg.copy(alpha = 0.92f)).clickable { openMapsApp(app, ctx) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon("map", amber, 30.dp); Text(dev.hearthos.truck.ui.boards.MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps", color = l.text, fontSize = 19.sp)
             }
-        }
+        } }
         P(784, 1082, 392, 260) {
             val (np, _) = nowPlaying()
             Column(Modifier.padding(20.dp)) {
@@ -584,7 +592,7 @@ fun CoPilotBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1200
             Text(listOfNotNull("mph", r.gear, r.rpm?.let { "%,d rpm".format(it.roundToInt()) }).joinToString(" · "), color = mut, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.offset(y = 270.dp).fillMaxWidth())
         }
         // the map, Stock stereo right before it
-        MapsCard(app, Modifier.at(24, 504, 552, 230).clip(RoundedCornerShape(22.dp)), buttons = false, stockWidth = 130.dp) {
+        DarkMap { MapsCard(app, Modifier.at(24, 504, 552, 230).clip(RoundedCornerShape(22.dp)), buttons = false, stockWidth = 130.dp) {
             b.turn?.let { t ->
                 Row(Modifier.padding(start = 18.dp, top = 18.dp).clip(RoundedCornerShape(16.dp)).background(l.bg.copy(alpha = 0.92f)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TurnArrow(t.left(), blue, 40.dp)
@@ -597,7 +605,7 @@ fun CoPilotBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1200
             Row(Modifier.align(Alignment.BottomEnd).padding(16.dp).clip(RoundedCornerShape(14.dp)).background(l.bg.copy(alpha = 0.92f)).clickable { openMapsApp(app, ctx) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon("map", l.text, 30.dp); Text(MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps", color = l.text, fontSize = 18.sp)
             }
-        }
+        } }
         C(24, 754, 552, 200) {
             Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
                 K("Fuel")
@@ -848,7 +856,7 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
         "speed" -> W(light, { go(Page.Truck) }, 34.dp) {
             Column {
                 K("truck", "Speed")
-                Row(verticalAlignment = Alignment.Bottom) { Text(n(r.speedMph ?: r.gpsMph), color = ink, fontSize = if (spot.size == "s") 90.sp else 130.sp, fontWeight = FontWeight.SemiBold, lineHeight = 136.sp); Text(" mph", color = sub, fontSize = 36.sp, modifier = Modifier.padding(bottom = 22.dp)) }
+                Row(verticalAlignment = Alignment.Bottom) { Text(n(r.speedMph ?: r.gpsMph), color = ink, fontSize = if (spot.size == "s") 90.sp else 124.sp, fontWeight = FontWeight.SemiBold, lineHeight = 118.sp); Text(" mph", color = sub, fontSize = 36.sp, modifier = Modifier.padding(bottom = 22.dp)) }
                 Text(listOfNotNull(r.gear, r.rpm?.let { "%,d rpm".format(it.roundToInt()) }).joinToString(" · ").ifEmpty { "Not read yet" }, color = sub, fontSize = 19.sp)
             }
         }
@@ -864,7 +872,7 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
         }
         "maps" -> Box(m.clip(RoundedCornerShape(52.dp))) {
             // the map (Stock stereo right before it), the next turn over it
-            MapsCard(app, Modifier.fillMaxSize(), buttons = false, stockWidth = 140.dp) {
+            DarkMap { MapsCard(app, Modifier.fillMaxSize(), buttons = false, stockWidth = 140.dp) {
                 Row(Modifier.padding(22.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = 0.92f)).clickable(enabled = !editing) { openMapsApp(app, ctx) }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TurnArrow(b.turn?.left() == true, l.accent, 40.dp)
                     Column {
@@ -872,7 +880,7 @@ private fun Tile(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl, spot: TileSpot,
                         Text((MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps") + " · tap for full screen", color = sub, fontSize = 16.sp, maxLines = 1)
                     }
                 }
-            }
+            } }
         }
         "music" -> W(dark, { openPlayerApp(ctx) }, 34.dp) {
             val (np, _) = nowPlaying()
@@ -1039,7 +1047,7 @@ fun GlassBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1200, 
             Box(Modifier.align(Alignment.TopEnd).padding(top = 86.dp, end = 26.dp)) { Mb("trip", false) { go(Page.Trip) } }
         }
         // the map (Stock stereo right before it) and now playing
-        MapsCard(app, Modifier.at(24, 1112, 680, 300).clip(RoundedCornerShape(36.dp)).border(1.dp, edge, RoundedCornerShape(36.dp)), buttons = false, stockWidth = 140.dp) {
+        DarkMap { MapsCard(app, Modifier.at(24, 1112, 680, 300).clip(RoundedCornerShape(36.dp)).border(1.dp, edge, RoundedCornerShape(36.dp)), buttons = false, stockWidth = 140.dp) {
             Row(Modifier.padding(20.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(24.dp)).clickable { openMapsApp(app, ctx) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TurnArrow(b.turn?.left() == true, fg, 40.dp)
                 Column {
@@ -1047,7 +1055,7 @@ fun GlassBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) = BoardFit(1200, 
                     Text((MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps") + " · tap for full screen", color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
                 }
             }
-        }
+        } }
         G(724, 1112, 452, 300, 26.dp) {
             Column {
                 Row(Modifier.clickable { openPlayerApp(ctx) }, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1160,7 +1168,7 @@ fun TrailBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1690) {
         Row(Modifier.offset(30.dp, 20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("TRAIL", color = acc, fontSize = 44.sp, fontWeight = heavy)
             Text(
-                when { !gpsOn -> "GPS off · allow location"; fix == null -> "Waiting for a GPS fix"; else -> "GPS fix" + (fix?.satellites?.let { " · $it satellites" } ?: "") },
+                when { !gpsOn -> "GPS off · allow location"; fix == null -> "Waiting for a GPS fix"; else -> "GPS fix" + (fix?.satellites?.takeIf { it > 0 }?.let { " · $it satellites" } ?: "") },
                 color = mut, fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp).clickable(enabled = !gpsOn) { app.startGps() },
             )
         }
@@ -1251,12 +1259,12 @@ fun TrailBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1690) {
         }
 
         // the terrain map (Stock stereo right before it), and the trip like an odometer
-        MapsCard(app, Modifier.at(24, 996, 760, 330).clip(RoundedCornerShape(10.dp)).border(1.dp, edge, RoundedCornerShape(10.dp)), buttons = false, stockWidth = 150.dp) {
+        DarkMap { MapsCard(app, Modifier.at(24, 996, 760, 330).clip(RoundedCornerShape(10.dp)).border(1.dp, edge, RoundedCornerShape(10.dp)), buttons = false, stockWidth = 150.dp) {
             Column(Modifier.padding(18.dp).clip(RoundedCornerShape(8.dp)).background(panel).clickable { openMapsApp(app, ctx) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(b.turn?.what ?: "No directions running", color = tx, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text((MAPS_CHOICES.firstOrNull { it.first == b.s.mapsApp }?.second ?: "Maps") + (b.turn?.detail?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: " · tap for full screen"), color = mut, fontSize = 17.sp, maxLines = 1)
             }
-        }
+        } }
         P(804, 996, 372, 330) {
             val cur = app.meter.current()
             val lastFill = fills.maxOfOrNull { it.at } ?: 0L

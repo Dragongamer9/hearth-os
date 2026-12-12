@@ -32,7 +32,20 @@ sealed class MapsState(val words: String) {
  * card and touched there, through LiveMapsService (a Shizuku user service). Without Shizuku the card says why and
  * offers split screen instead.
  */
-object LiveMaps {
+object LiveMaps : LiveWindow("maps")
+
+/**
+ * The stock Chevy screen live in its card (the owner, Dec 12: "can we have it show instead of requiring to open a
+ * different app?"): the stereo's Console app on a display of its own, the same way as Maps, in its own helper process.
+ * The Console is an ordinary app window (no video surface; bridge job bars-who2), so it draws there like Maps does.
+ */
+object LiveConsole : LiveWindow("console") {
+    /** The card's Expand: the Console fills the main screen (Hearth Truck's own page over everything). */
+    val expanded = MutableStateFlow(false)
+}
+
+/** One app shown live inside a Hearth Truck card, on its own display (a Shizuku user service per window). */
+open class LiveWindow(private val tag: String) {
     private val _state = MutableStateFlow<MapsState>(MapsState.Off)
     val state: StateFlow<MapsState> = _state
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -41,7 +54,7 @@ object LiveMaps {
     private var bound = false
 
     private fun args(ctx: Context) = Shizuku.UserServiceArgs(ComponentName(ctx.packageName, LiveMapsService::class.java.name))
-        .daemon(false).processNameSuffix("maps").debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE + BuildConfig.BUILD_NUMBER)
+        .daemon(false).processNameSuffix(tag).tag(tag).debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE + BuildConfig.BUILD_NUMBER)
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -81,6 +94,13 @@ object LiveMaps {
     fun show(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, pkg: String) {
         whyNot()?.let { _state.value = MapsState.NeedsShizuku(it); return }
         val comp = component(ctx, pkg) ?: run { _state.value = MapsState.Failed("That maps app isn't on this stereo."); return }
+        showComponent(ctx, surface, w, h, dpi, comp)
+    }
+
+    /** Shows one app's screen ("package/activity") on this surface. */
+    fun showComponent(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, comp: String) {
+        lastShow = System.currentTimeMillis()
+        whyNot()?.let { _state.value = MapsState.NeedsShizuku(it); return }
         _state.value = MapsState.Starting
         withService(ctx) {
             val b = binder ?: return@withService
@@ -93,7 +113,7 @@ object LiveMaps {
                 reply.readException()
                 val id = reply.readInt(); val err = reply.readString().orEmpty()
                 _state.value = if (id >= 0) MapsState.Showing(id) else MapsState.Failed("Android wouldn't make the Maps window here: $err")
-                TruckLog.log("live maps: display $id ${err.ifBlank { "" }}")
+                TruckLog.log("live $tag: display $id ${err.ifBlank { "" }}")
             } catch (e: Exception) {
                 _state.value = MapsState.Failed("The Maps helper didn't answer: ${e.message}")
             } finally { data.recycle(); reply.recycle() }
@@ -122,8 +142,12 @@ object LiveMaps {
         call(LiveMapsService.LAUNCH) { it.writeString(comp) }
     }
 
-    /** The card went away: the display is let go (the maps app keeps running, as usual). */
+    @Volatile private var lastShow = 0L
+
+    /** The card went away: the display is let go (the maps app keeps running, as usual). Not when another card just
+     *  took the window over (Expand / Shrink swap one view for another). */
     fun hide() {
+        if (System.currentTimeMillis() - lastShow < 1500) return
         call(LiveMapsService.STOP) {}
         _state.value = MapsState.Off
     }

@@ -76,6 +76,17 @@ the truck starts, so starting Shizuku is one tap on Start (this stereo's Shizuku
 (Cockpit) no longer put a button on the map's words. Links open Settings at their own row and light it for a moment (Set
 the tank size, Internet, Updates, Send logs, Warnings; a long press on a Quick settings switch). (Needs testing on the
 truck.)
+
+Dec 12 morning, round 2 (test builds): Our bar is the stereo's bottom bar now: it comes up by itself at power-on
+(without opening Hearth Truck) and stays when Hearth Truck is swiped away; turning it off while the stereo's bars are
+off first turns those back on, so there's never no bar. "Turn off the stereo's bars": if anything turns the stereo's
+setting back on, Hearth Truck turns it off again and notes it; the safety watchdog now only steps in when Hearth Truck
+itself is gone. Settings › Other apps and our bar › Full screen: apps use the whole screen, Hide on our bar folds it
+away (and it folds by itself while an app is full screen); a swipe up from the bottom edge brings it back. Your Chevy
+screen is live inside the Stock stereo card (touch it in place, Expand, Full app) and on every bar (a Stock key, and
+holding Home); if Android won't open it, Hearth Truck opens it through Shizuku. The OBD link connects again by itself
+when it drops (fuel and the battery come back), and the battery comes from the adapter when the engine doesn't say.
+(Needs testing on the truck.)
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

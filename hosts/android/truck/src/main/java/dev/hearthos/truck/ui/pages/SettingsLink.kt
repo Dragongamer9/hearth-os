@@ -33,7 +33,7 @@ object SettingsSpot {
     /** Every row (or section) a link can open, by key. */
     val KEYS = setOf(
         "tank", "truck-data", "internet", "style", "door-popup", "stock-bars", "stock-bars-restart", "warnings",
-        "home-screen", "shizuku-boot", "updates", "claude", "logs", "hide-bars", "night", "open-on-start", "theater",
+        "home-screen", "shizuku-boot", "updates", "claude", "logs", "hide-bars", "night", "open-on-start", "bar-room", "theater",
     )
 
     /** The row to open at (taken by the Settings page once it has scrolled there). */
