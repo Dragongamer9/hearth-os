@@ -147,7 +147,9 @@ object OwnWifiLink {
                 dev.hearthos.truck.bridge.Bridge.adb("[ -f $DIR/wifi_on.old ] && echo left", 10).contains("left")
             ) stop(null, putWifiBack = true)
             while (true) {
-                val s = settings()
+                val s0 = settings()
+                // Pause OBD counts as the switch off for the OBD side: nothing goes to the adapter (Dec 12)
+                val s = if (s0.obdPaused) s0.copy(obdOwnLink = false) else s0
                 val st = state.value
                 when {
                     s.obdOwnLink && st is State.Up && androidWifiOn(context) ->
@@ -157,7 +159,7 @@ object OwnWifiLink {
                     !s.obdOwnLink && st is State.Failed -> state.value = State.Off
                     // it couldn't start because Shizuku wasn't running yet after the stereo started (Dec 12: fuel and battery stayed
                     // blank all morning): try again every 30 s, and at once when Shizuku comes up. Never after Android's
-                    // Wi-Fi was turned on (that's his choice)
+                    // Wi-Fi was turned on (that's his choice). This joins the Wi-Fi only; the adapter sees nothing until then
                     s.obdOwnLink && st is State.Failed && ownLinkWaitsForShizuku(st.words) -> {
                         val now = System.currentTimeMillis()
                         if (failedAt == 0L) failedAt = now
@@ -167,13 +169,17 @@ object OwnWifiLink {
                     }
                 }
                 if (state.value !is State.Failed) failedAt = 0L
-                // the OBD link dropped while our Wi-Fi link is still up ("Software caused connection abort", Dec 12, 8:21):
-                // connect it again by itself, every 15 s, so fuel and the battery come back without a restart
+                // the OBD link dropped while our Wi-Fi link is still up: connect it again after 15 s, 1 min, 5 min, then not
+                // again until Hearth Truck starts again or he taps Connect (the owner's lights, Dec 12; was every 15 s)
+                if (obd.state.value is LinkState.Reading) obdFailures = 0
                 if (s.obdOwnLink && state.value is State.Up && obd.state.value is LinkState.Failed) {
                     val now = System.currentTimeMillis()
-                    if (obdRetryDue(obdFailedSeen.let { if (it == 0L) now.also { t -> obdFailedSeen = t } else it }, lastObdRetry, now)) {
-                        lastObdRetry = now
-                        TruckLog.log("own wifi link: the OBD link dropped (${obd.state.value.words}); connecting again")
+                    if (obdFailedSeen == 0L) obdFailedSeen = now
+                    val wait = ObdBackoff.next(obdFailures)
+                    if (wait == null) { if (!gaveUp) { gaveUp = true; TruckLog.log("own wifi link: the OBD link dropped $obdFailures times; not connecting again until Hearth Truck starts again or Connect is tapped") } }
+                    else if (now - obdFailedSeen >= wait) {
+                        obdFailures++; obdFailedSeen = 0L
+                        TruckLog.log("own wifi link: the OBD link dropped (${obd.state.value.words}); connecting again (try $obdFailures)")
                         obd.connectWifi(context, s.obdWifi.ifBlank { currentSubnet().substringBeforeLast('.') + ".10:35000" })
                     }
                 } else obdFailedSeen = 0L
@@ -187,7 +193,11 @@ object OwnWifiLink {
     @Volatile private var failedAt = 0L
     @Volatile private var shzWas = false
     @Volatile private var obdFailedSeen = 0L
-    @Volatile private var lastObdRetry = 0L
+    @Volatile private var obdFailures = 0
+    @Volatile private var gaveUp = false
+
+    /** He tapped Connect (or Hearth Truck started): the backoff starts over. */
+    fun resetBackoff() { obdFailures = 0; obdFailedSeen = 0L; gaveUp = false }
     private fun currentSubnet(): String = (state.value as? State.Up)?.subnet ?: "192.168.0.0"
 
         /** Whether the cloud SIM really has data while the link is up: 1.1.1.1 answered over the mobile interface (live). */
@@ -203,8 +213,6 @@ object OwnWifiLink {
     fun retry() { if (state.value is State.Failed) state.value = State.Off }
 }
 
-/** Whether to connect the dropped OBD link again now: 5 s after it failed, then every 15 s. */
-fun obdRetryDue(failedAt: Long, lastTry: Long, now: Long): Boolean = now - failedAt >= 5_000 && now - lastTry >= 15_000
 
 /** Whether our own OBD link that couldn't start should try again now: 30 s after, or at once when Shizuku just came up. */
 fun ownLinkRetryDue(failedAt: Long, now: Long, shizukuJustUp: Boolean): Boolean = shizukuJustUp || now - failedAt >= 30_000

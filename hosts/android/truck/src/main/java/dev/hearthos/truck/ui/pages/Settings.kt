@@ -129,6 +129,10 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Label("Truck data")
             Row2("Where readings come from", found?.words?.let { "CAN box: $it · OBD-II: ${link.words}" } ?: "Looking for the CAN box…", spot = "truck-data") { Pill("Find truck data") { go(Page.FindData) } }
+            // Pause OBD (the owner's traction-light scare, Dec 12): nothing at all goes to the adapter; shown live
+            Row2("Pause OBD", spot = "obd-pause", about = if (s.obdPaused) "On: Hearth Truck sends nothing to the OBD adapter, not even a connect. The CAN box still gives what it can." else "Off: the OBD adapter is read (${link.words.lowercase()}). Only plain reads go to the truck.") {
+                Toggle(s.obdPaused) { v -> set { copy(obdPaused = v) }; if (v) app.obd.stop() }
+            }
         }
 
         // Internet: its own section (the cloud SIM and Wi-Fi together; the owner, Dec 11)

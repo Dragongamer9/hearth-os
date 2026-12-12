@@ -298,10 +298,18 @@ class TruckApp : Application() {
         // the OBD adapter's Wi-Fi on Hearth Truck's own link (root), so the cloud SIM keeps running (Settings › Internet)
         dev.hearthos.truck.data.OwnWifiLink.watch(this, scope, { settings.value.value }, obd)
         startGps()
-        // The OBD-II adapter it was last paired with reconnects by itself.
+        // Pause OBD: nothing to the adapter while it's on (checked before every connect and every command), and the
+        // protocol that worked is remembered (CAN 11-bit 500k unless one auto search found another)
+        obd.paused = { settings.value.value.obdPaused }
+        obd.protocolFile = java.io.File(filesDir, "obd-protocol.txt")
+        scope.launch { settings.value.map { it.obdPaused }.distinctUntilChanged().collect { p -> if (p) { obd.stop(); dev.hearthos.truck.data.TruckLog.log("obd: paused") } } }
+        // The OBD-II adapter it was last paired with reconnects by itself (never while paused; never a Wi-Fi adapter
+        // Hearth Truck joins on its own link when that's switched off: OBD + cloud SIM off means nothing is sent)
         val addr = settings.value.value.obdAddress
-        if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
+        if (settings.value.value.obdPaused) Unit
+        else if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
         else if (settings.value.value.obdOwnLink) Unit // OwnWifiLink joins the adapter and connects the OBD link itself
+        else if (settings.value.value.obdLinkSsid.isNotEmpty()) Unit // its own-link adapter, with that switched off
         else if (settings.value.value.obdWifi.isNotEmpty() || settings.value.value.obdSsid.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi, settings.value.value.obdSsid, settings.value.value.obdPass)
     }
 

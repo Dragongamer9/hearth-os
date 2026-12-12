@@ -6,8 +6,18 @@ package dev.hearthos.truck.data
  * from mode 03 and are cleared with mode 04.
  */
 object Obd {
-    /** Sent once after connecting: reset, no echo, no line feeds, no spaces, no headers, find the protocol. */
-    val INIT = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
+    /**
+     * Sent once after connecting: the adapter's settings to defaults (ATD; never ATZ, which restarts it), no echo, no
+     * line feeds, no spaces, no headers, and the truck's own protocol, CAN 11-bit 500k (ATSP6), never a search that
+     * tries other speeds on the truck's bus (the owner's traction and StabiliTrak lights, Dec 12).
+     */
+    fun init(protocol: String = "6"): List<String> = listOf("ATD", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP$protocol")
+
+    /** Whether the truck answered the first reading on the set protocol (else: one auto search, once). */
+    fun answered(reply: String): Boolean {
+        val u = reply.uppercase()
+        return !(u.contains("NO DATA") || u.contains("UNABLE TO CONNECT") || u.contains("CAN ERROR") || u.contains("BUS INIT") || u.contains("ERROR") || u.isBlank())
+    }
 
     /** The standard readings asked in turn: (command, name). */
     val POLL = listOf(
