@@ -292,8 +292,10 @@ PanelWindow {
                     spacing: 10
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 96
                         spacing: 1
-                        Text { Layout.fillWidth: true; text: root.editing ? "Pick your tiles" : "Quick settings"; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; text: root.editing ? "Pick your tiles" : "Quick settings"; color: Theme.text; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.DemiBold
+                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13 }   // the whole title, even beside five buttons (a handheld at 150 %)
                         Text { Layout.fillWidth: true; text: root.editing ? "Press a tile to show or hide it" : (root.pcName || Quickshell.env("USER") || ""); elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
                     }
                     Focusable {
