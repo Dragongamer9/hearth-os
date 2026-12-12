@@ -248,7 +248,7 @@ function snapSize(kind, w, h, anyAlt, g) {
 // LB / RB (Shift+arrows): the next smaller or bigger of its own sizes (by area, then width).
 function sizeStep(kind, w, h, dir) {
     var t = info(kind) || info("kept");
-    var l = t.sizes.slice().sort(function (a, b) { return a.w * a.h - b.w * b.h || a.w - b.w; });
+    var l = t.sizes.slice().sort(function (a, b) { return a.w * a.h - b.w * b.h || b.w - a.w; });
     var i = -1;
     for (var k = 0; k < l.length; k++) if (l[k].w === w && l[k].h === h) i = k;
     if (i < 0) { var s = snapSize(kind, w, h); for (var j = 0; j < l.length; j++) if (l[j].w === s.w && l[j].h === s.h) i = j; }

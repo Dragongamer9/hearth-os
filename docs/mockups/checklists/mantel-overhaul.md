@@ -94,6 +94,10 @@ Release: later
 - [ ] Walks you in when: a controller wakes up (which), the TV turns on (TV is on, live), you start a game in Game Mode (walks out when you're done), after a time on days, on a Wi-Fi network (no GPS); each a switch
 - [ ] + Add a rule; When one matches: Ask first ▾ / Walk in and tell me (with Undo in the bar); walks you back out to the room you came from when the rule stops
 - [ ] Walk in now, Copy this room, Show in Quick settings, Remove Couch…
+- [ ] Its own look (the owner, Dec 12, 7:04: "each room can have its own settings, as in looks, bar, wallpaper, etc."): Look (any look, Glass too), Mode (dark, light, sunset), Accent, Wallpaper (still or moving), Bar (layout and edge), Dock (on or off, hiding, its apps), App menu style, Right-click menu style, Glass (blur and clarity), Font and text size, Sounds, All of Personalization ›
+- [ ] Each look setting with a live preview and "Every room / Just this room", Every room by default so nothing changes until you pick (red flag 9)
+- [ ] Walking in changes the look with a ripple of Liquid Glass (Reduce motion: a fade; light on the processor)
+- [ ] Rooms › a room › Look lists these with live previews in both Settings apps
 - [ ] The same page in the Rust Settings app (red flag 24)
 
 ## desk-06: quick settings
