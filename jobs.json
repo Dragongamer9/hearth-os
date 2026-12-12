@@ -960,6 +960,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "cat /proc/uptime; echo \"bars=$(getprop persist.sys.show_navigationbar)\"; cmd overlay list android | grep -i hearth\ndumpsys window windows | grep -E 'Window\\{.*(NavigationBar0|HearthTruckBar)' | cut -c1-120\nL=/data/data/dev.hearthos.truck/files/logs; tail -c 20000 $L/truck.log | grep -E 'stock bars|bar service' | tail -4 | cut -c1-200\necho \"== boot log\"; logcat -d -b main,system -t 60000 | grep -iE 'show_navigationbar' | grep -v HearthTruck | head -10 | cut -c1-200\necho \"== small grep\"; timeout 25 grep -rlsiE 'show_navigationbar|navigation_bar' /data/data/com.szchoiceway.eventcenter /data/data/com.szchoiceway.settings /data/user_de/0/com.szchoiceway.eventcenter /data/user_de/0/com.szchoiceway.settings /mnt/vendor/persist 2>/dev/null | head"
+  },
+  {
+   "id": "console-look1",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "dumpsys display | grep -E 'Hearth Truck Maps|mDisplayId=|uniqueId=.*virtual' | grep -iE 'hearth|virtual' | head -6 | cut -c1-220\ndumpsys activity activities | grep -B2 -A12 'atslcarconsole' | grep -E 'displayId|mBounds|mAppBounds|Hist|state=' | head -10 | cut -c1-200\nscreencap -j /data/local/tmp/ht.jpg 2>&1 | head -2; ls -l /data/local/tmp/ht.jpg 2>&1\nfor d in $(dumpsys display | grep -oE 'mDisplayId=[0-9]+' | cut -d= -f2 | sort -u); do echo \"display $d\"; done\necho \"== obd\"; L=/data/data/dev.hearthos.truck/files/logs; tail -c 60000 $L/truck.log | grep -E 'OBD|obd:|own wifi link' | tail -14 | cut -c1-220\ngrep -oE '\"obd(OwnLink|Ssid|Wifi|Address|LinkSsid)\": ?[^,]*' /data/data/dev.hearthos.truck/files/settings.json | sed -E 's/(\"obdSsid\": ?\")[^\"]*/\\1(name)/' "
   }
  ]
 }
