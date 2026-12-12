@@ -31,7 +31,7 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         sourceSize.width: 128; sourceSize.height: 84
-        readonly property string w: String(sw.v.wallpaper || "") || Theme.wall
+        readonly property string w: (String(sw.v.wallpaper || "") || Theme.wall).replace(/^builtin:/, "")
         source: !visible || !w ? "" : w.indexOf("/") === 0 ? "file://" + w : w.indexOf("file:") === 0 ? w : Qt.resolvedUrl("images/wallpapers/" + w + (/\.(jpg|png|webp)$/.test(w) ? "" : ".jpg"))
     }
     // Look and Glass: a glass tile over the wallpaper's colours (clearer with more clarity)
@@ -61,11 +61,12 @@ Rectangle {
     }
     // App menu: tiles or a list
     Grid {
+        id: menuGrid
         visible: sw.group === "appMenu"
         anchors.centerIn: parent
         columns: String(sw.v.appMenu || "") === "tiles" || String(sw.v.appMenu || "") === "start" ? 3 : 1
         spacing: 3
-        Repeater { model: columns === 3 ? 6 : 3; delegate: Rectangle { width: parent.columns === 3 ? 10 : 34; height: parent.columns === 3 ? 10 : 5; radius: 2; color: Qt.rgba(1, 1, 1, 0.7) } }
+        Repeater { model: menuGrid.columns === 3 ? 6 : 3; delegate: Rectangle { width: menuGrid.columns === 3 ? 10 : 34; height: menuGrid.columns === 3 ? 10 : 5; radius: 2; color: Qt.rgba(1, 1, 1, 0.7) } }
     }
     // Right-click menu: a small menu
     Column {

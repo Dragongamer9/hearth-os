@@ -86,14 +86,14 @@ Release: later
 
 ## desk-05: Settings › Hearth › Rooms › a room
 - [x] The rooms listed with their colour dot and icon (here on yours), + New room, "Turn rooms off: one desktop for everything, as before" — hosts/linux/desktop/shell/SetRooms.qml: "title: \"Turn rooms off\""
-- [ ] The room's icon, name and line; its seven colours, the picked one ringed
+- [x] The room's icon, name and line; its seven colours, the picked one ringed — hosts/linux/desktop/shell/SetRooms.qml: "model: A.ROOM_COLORS"
 - [x] Its own desktop: its live picture, Edit this desktop, Start from Desk's, Ready-made ›, "5 blocks · 1 page" — hosts/linux/desktop/shell/SetRooms.qml: "text: \"Start from Desk's\""
-- [ ] Bar and dock: its apps as chips with +, Its own apps / Same as Desk, "Bigger icons on the TV: on"
-- [ ] Who can reach you: Family only, "everything else waits ›", people and apps as chips (Mom, Dad, Discord: only mentions, Hearth Helper), + Person or app, "Hearth's own warnings always come through", "When you leave Couch: '6 waited for you' in the notification center"
-- [ ] Picture and sound: the screen (connected now, read live), its resolution, text size and picture mode; Sound to it; "volume as you left it"; Night light here with its time
+- [x] Bar and dock: its apps as chips with +, Its own apps / Same as Desk, "Bigger icons on the TV: on" — hosts/linux/desktop/shell/SetRooms.qml: "\"Bigger icons on the TV: \""
+- [x] Who can reach you: Family only, "everything else waits ›", people and apps as chips (Mom, Dad, Discord: only mentions, Hearth Helper), + Person or app, "Hearth's own warnings always come through", "When you leave Couch: '6 waited for you' in the notification center" — hosts/linux/desktop/shell/activities.js: "function lets(through, appName, summary, body, me)"
+- [x] Picture and sound: the screen (connected now, read live), its resolution, text size and picture mode; Sound to it; "volume as you left it"; Night light here with its time — hosts/linux/desktop/shell/SetRooms.qml: "chip: page.scr ? \"connected now\" : \"not connected\""
 - [x] Walks you in when: a controller wakes up (which), the TV turns on (TV is on, live), you start a game in Game Mode (walks out when you're done), after a time on days, on a Wi-Fi network (no GPS); each a switch — hosts/linux/desktop/shell/SetRooms.qml: "title: \"Walks you in when\""
 - [x] + Add a rule; When one matches: Ask first ▾ / Walk in and tell me (with Undo in the bar); walks you back out to the room you came from when the rule stops — hosts/linux/desktop/shell/SetRooms.qml: "title: \"When one matches\""
-- [ ] Walk in now, Copy this room, Show in Quick settings, Remove Couch…
+- [x] Walk in now, Copy this room, Show in Quick settings, Remove Couch… — hosts/linux/desktop/shell/SetRooms.qml: "\"Show in Quick settings\""
 - [ ] Its own look (the owner, Dec 12, 7:04: "each room can have its own settings, as in looks, bar, wallpaper, etc."): Look (any look, Glass too), Mode (dark, light, sunset), Accent, Wallpaper (still or moving), Bar (layout and edge), Dock (on or off, hiding, its apps), App menu style, Right-click menu style, Glass (blur and clarity), Font and text size, Sounds, All of Personalization ›
 - [ ] Each look setting with a live preview and "Every room / Just this room", Every room by default so nothing changes until you pick (red flag 9)
 - [x] Walking in changes the look with a ripple of Liquid Glass (Reduce motion: a fade; light on the processor) — hosts/linux/desktop/shell/RoomRipple.qml: "a ring of Liquid Glass spreads from the room chip"

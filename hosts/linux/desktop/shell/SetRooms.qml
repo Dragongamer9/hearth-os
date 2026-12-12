@@ -340,7 +340,7 @@ SetPage {
                 title: "Who can reach you"
                 SetChoice {
                     icon: "bell-off"; title: page.r && page.r.reach === "family" ? "Family only" : page.r && page.r.reach === "none" ? "Nobody" : "Everyone"
-                    sub: page.r && page.r.reach !== "all" ? "everything else waits ›" : A.REACH_WORDS.all
+                    sub: page.r && page.r.reach !== "all" ? "everything else waits ›" : "Everything comes through"
                     options: [{ value: "all", label: "Everyone" }, { value: "family", label: "Family only" }, { value: "none", label: "Nobody" }]
                     current: page.r ? page.r.reach : "all"
                     onChosen: v => page.set({ reach: v })
@@ -401,7 +401,7 @@ SetPage {
                     Layout.fillWidth: true; Layout.margins: 12; wrapMode: Text.Wrap
                     // how many waited in this room so far (read from the notification history, never remembered)
                     readonly property int waitedHere: { const n = page.r ? page.r.name : ""; return (DeskState.history || []).filter(h => h.held === true && h.room === n && new Date(h.time).getTime() > DeskState.waitSeen).length; }
-                    text: "🔒 Hearth's own warnings always come through\nWhen you leave " + (page.r ? page.r.name : "") + ": \u201c" + (waitedHere > 0 ? waitedHere : "N") + " waited for you\u201d in the notification center"
+                    text: "Hearth's own warnings always come through\nWhen you leave " + (page.r ? page.r.name : "") + ": \u201c" + (waitedHere > 0 ? waitedHere : "N") + " waited for you\u201d in the notification center"
                     color: Theme.muted; font.family: Theme.font; font.pixelSize: 13
                 }
             }
