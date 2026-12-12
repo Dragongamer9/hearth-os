@@ -930,6 +930,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "cat /proc/uptime; echo \"prop=$(getprop persist.sys.show_navigationbar)\"; cmd overlay list android | grep -i hearth\ndumpsys window | grep -E 'mDisplayCutout=' | head -1 | cut -c1-220\necho \"== app windows\"; dumpsys window windows | grep -E 'Window #|frame=' | grep -B1 'frame=' | grep -E 'Window #|frame=' | head -30 | cut -c1-200\necho \"== focus\"; dumpsys window | grep -E 'mCurrentFocus' | head -2"
+  },
+  {
+   "id": "cutout-undo1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "cmd overlay disable --user 0 com.android.shell:HearthBarCutout; cmd overlay list android | grep -i hearth; echo restarting to undo the cutout; sync; (sleep 3; svc power reboot || reboot) >/dev/null 2>&1 &"
   }
  ]
 }
