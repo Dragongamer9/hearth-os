@@ -31,6 +31,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 
 /** A finished fueling on its sheet: whether its fill-up is saved (false: he types the gallons), and what went wrong. */
 data class FuelSheet(val done: dev.hearthos.truck.data.FuelDone, val saved: Boolean, val error: String?)
@@ -150,6 +152,17 @@ class TruckApp : Application() {
         }
         // Shizuku's state, live: whatever needs it fills in the moment it starts (no restart; the owner, Dec 12)
         dev.hearthos.truck.bridge.ShizukuWatch.start()
+        // the picked bar or its side changed: our bar over other apps is laid out again, and with "Apps stop above our bar"
+        // the cutout moves with it (the owner, Dec 12: "have the cutout move as well")
+        scope.launch {
+            settings.value.map { Triple(it.bar + "/" + it.layout, it.sideBarLeft, it.appsUnderBar) }.distinctUntilChanged().drop(1).collect { (_, _, mode) ->
+                if (!MainActivity.inFront && dev.hearthos.truck.ui.bar.OverlayBar.showing) { dev.hearthos.truck.ui.bar.OverlayBar.hide(this@TruckApp); dev.hearthos.truck.ui.bar.OverlayBar.show(this@TruckApp) }
+                if (mode == "above") launch(Dispatchers.IO) {
+                    kotlinx.coroutines.delay(1500)
+                    if (dev.hearthos.truck.bridge.ShizukuWatch.ready) applyBarCutout()?.let { stockBars.value = "Apps above our bar: $it" }
+                }
+            }
+        }
         // our bar's service (it holds the bar over other apps even when Hearth Truck is swiped away)
         dev.hearthos.truck.ui.bar.BarService.start(this)
         // Wireless debugging on when the truck starts (his switch), so Start Shizuku is one tap; once per start
@@ -276,6 +289,20 @@ class TruckApp : Application() {
         if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
         else if (settings.value.value.obdOwnLink) Unit // OwnWifiLink joins the adapter and connects the OBD link itself
         else if (settings.value.value.obdWifi.isNotEmpty() || settings.value.value.obdSsid.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi, settings.value.value.obdSsid, settings.value.value.obdPass)
+    }
+
+    /**
+     * "Apps stop above our bar": the cutout where the picked bar is (its edge and real size), drawn for the display's
+     * rotation and the panel's natural size, both read live. Null when it's on, else why not. Off the main thread.
+     */
+    fun applyBarCutout(): String? {
+        val s = settings.value.value
+        val style = dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout))
+        val area = dev.hearthos.truck.data.BarCutout.area(style, s.sideBarLeft, dev.hearthos.truck.ui.bar.OverlayBar.sizePx)
+        val d = (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            ?: return "the screen couldn't be read"
+        val m = d.mode
+        return dev.hearthos.truck.data.BarCutout.apply(area, d.rotation, m.physicalWidth, m.physicalHeight)
     }
 
     /** Listens to the GPS when location is allowed: the map, parked spot, and speed when nothing else has it. */

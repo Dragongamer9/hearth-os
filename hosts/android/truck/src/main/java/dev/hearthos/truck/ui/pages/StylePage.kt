@@ -220,7 +220,7 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                             Modifier.width(368.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp)).clickable(onClick = pick).padding(6.dp),
                         ) {
                             Box(Modifier.size(352.dp, 74.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2244)), contentAlignment = Alignment.BottomCenter) {
-                                if (bar == BarStyle.Side) Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail), StyleNow(Layout.Rail, bar), app, pick) }
+                                if (bar == BarStyle.Side) Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail), StyleNow(Layout.Rail, bar, s.sideBarLeft), app, pick) }
                                 else MiniBar(352.dp, bar, styleLook(s.colors, style.layout), pick)
                             }
                             Text(bar.pick + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
@@ -228,6 +228,14 @@ fun StylePage(app: TruckApp, go: (Page) -> Unit) {
                         }
                     }
                 }
+            }
+
+            // the Side bar's edge: left or right (the owner, Dec 12); "Apps stop above our bar" moves its cutout with it
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Text("Side bar on the", color = l.text, fontSize = 19.sp)
+                chip("Left" + if (s.sideBarLeft) " ✓" else "", s.sideBarLeft) { set { copy(sideBarLeft = true) } }
+                chip("Right" + if (!s.sideBarLeft) " ✓" else "", !s.sideBarLeft) { set { copy(sideBarLeft = false) } }
+                Text(sideEdgeWords(s.appsUnderBar == "above"), color = dim, fontSize = 15.sp, modifier = Modifier.weight(1f))
             }
 
             // ---- Colors: eight accents and your own; the background; the text size
@@ -433,3 +441,7 @@ fun ColorWheel(argb: Int, change: (Int) -> Unit, done: () -> Unit) {
         }
     }
 }
+
+/** What the Side bar's Left / Right choice says (the picture above it shows the side). */
+fun sideEdgeWords(above: Boolean): String =
+    if (above) "Other apps stay beside it: their edge moves with it (straight away on this stereo)." else "The picture above shows it."
