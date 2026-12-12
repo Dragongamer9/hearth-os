@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 211,
+  "serial": 212,
   "apps": [
     {
       "id": "command-center",
@@ -276,15 +276,16 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.22",
+        "version": "1.18.23",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.22/hearth-settings-app-1.18.22.tar.gz",
-        "sha256": "b6edfd97ed06594177ba2e16b38f3d11b95ae88d0e62ac0bb17272afba27a5d1",
-        "size": 12280749,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.23/hearth-settings-app-1.18.23.tar.gz",
+        "sha256": "dbd6bffda5898c85f580adc25d7abf1eec7ec27288728ce3e01c3fd886a3b879",
+        "size": 12495930,
         "notes": [
-          "Personalization › Glass: a Glass on/off switch that works with any bar layout",
-          "Personalization › Bar and dock: a new Liquid Glass layout and Bar size (Small, Medium, Large, or a height from 32 to 72) with a preview"
+          "Settings › Hearth › Firebox: what your desktop is running on right now and why, Try Firebox again, and Blur quality",
+          "Glass page: says plainly when the glass can see through, when it's solid, and when it shows only your wallpaper (not on Firebox)",
+          "Hearth's apps see through on Firebox whenever Glass is on, on any look"
         ]
       },
       "group": "apps"
