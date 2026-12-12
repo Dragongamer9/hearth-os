@@ -181,7 +181,8 @@ Scope {
         case "radial": radial.update(m); break;
         // Y: the Tiles / Start screen menus take it to move a tile when one has the focus ring (launcher.padY).
         // Y with the desktop in front (no window, no menu): the search bar with the keyboard to type in it (SearchBar.qml).
-        case "osk": if (m.open) { if (!(typeof launcher.padY === "function" && launcher.padY()) && !pad.deskY()) openKeyboard(); } else closeKeyboard(); break;
+        // Y on the notification sheet (hand-5): reply to the picked card (SettingsNav.notifyPadY)
+        case "osk": if (m.open) { if (typeof SettingsNav.notifyPadY === "function" && SettingsNav.notifyPadY()) break; if (!(typeof launcher.padY === "function" && launcher.padY()) && !pad.deskY()) openKeyboard(); } else closeKeyboard(); break;
         case "oskpad": keyboard.padButton(m.b, !!m.down); break;
         case "oskaxes": keyboard.padAxes(m.lx || 0, m.ly || 0, m.rx || 0, m.ry || 0); break;
         case "launcher": launcher.toggle(); break;

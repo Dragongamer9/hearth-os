@@ -72,6 +72,39 @@ Scope {
                     model: per.ids
                     delegate: Component { BlockWindow { screen: per.modelData; room: root.room; grid: per.grid; editor: root; placed: per.layout } }
                 }
+                // hand-2: on a handheld, what the controller does on the desktop (Pad.qml: A opens, Y the search, a View tap
+                // "Where are you?", ☰ quick settings), top right, as a slim glass pill; only while the controller is used
+                PanelWindow {
+                    screen: per.modelData
+                    visible: Theme.handheld && SettingsNav.input === "pad" && per.modelData.name === MainScreen.name && root.editOn === "" && !DeskState.overlayShown
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    WlrLayershell.namespace: "hearth-block-hints"
+                    exclusionMode: ExclusionMode.Ignore
+                    anchors { top: true; right: true }
+                    margins { top: DeskState.topInset + 12; right: 16 }
+                    implicitWidth: deskHints.implicitWidth + 28
+                    implicitHeight: 44
+                    color: "transparent"
+                    GlassPane { anchors.fill: parent; rad: 22 }
+                    Row {
+                        id: deskHints
+                        anchors.centerIn: parent
+                        spacing: 14
+                        Repeater {
+                            model: [["A", "open", "#3fae5a"], ["Y", "search", "#d9a521"], ["View", "rooms", "#ffffff"], ["☰", "quick settings", "#ffffff"]]
+                            delegate: Row {
+                                required property var modelData
+                                spacing: 6
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(24, hbT.implicitWidth + 12); height: 24; radius: 12; color: modelData[2]
+                                    Text { id: hbT; anchors.centerIn: parent; text: modelData[0]; color: modelData[2] === "#ffffff" ? "#1b1b1b" : "white"; font.family: Theme.font; font.pixelSize: 12; font.bold: true }
+                                }
+                                Text { anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                            }
+                        }
+                    }
+                }
                 // the page dots above the bar when the room has more than one page (desk-02); press one to go there
                 PanelWindow {
                     screen: per.modelData

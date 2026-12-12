@@ -43,6 +43,16 @@ class CouchBlocks(unittest.TestCase):
         self.assertIn('couch: [["continue", 0, 0, 5, 3], ["clock", 5, 0, 4, 3], ["weather", 9, 0, 3, 2], ["friends", 9, 2, 3, 2], ["media", 0, 3, 6, 2], ["remote", 6, 3, 6, 2]]', read('blocks.js'))
 
 
+class Hints(unittest.TestCase):
+    def test_handheld_desktop_hints_match_the_controller(self):
+        b = read('Blocks.qml')
+        self.assertIn('[["A", "open", "#3fae5a"], ["Y", "search", "#d9a521"], ["View", "rooms", "#ffffff"], ["☰", "quick settings", "#ffffff"]]', b)
+        self.assertIn('visible: Theme.handheld && SettingsNav.input === "pad"', b)
+        p = read('Pad.qml')
+        self.assertIn('!pad.deskY()', p, 'Y with the desktop in front: the search')
+        self.assertIn('case "rooms": if (SettingsNav.widgets) SettingsNav.widgets.openActivities(); break;', p, 'a View tap: Where are you?')
+
+
 class TheBar(unittest.TestCase):
     def test_game_mode_in_every_look(self):
         i = read('Islands.qml')

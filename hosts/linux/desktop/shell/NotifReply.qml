@@ -12,6 +12,8 @@ Rectangle {
     property bool engaged: false       // clicked into: the pop-up asks for the keyboard (it has none till then)
     readonly property bool typing: engaged || input.activeFocus
     signal sent()
+    signal cancelled()
+    function focusInput() { engaged = true; input.forceActiveFocus(); }   // (the notification sheet's Y reply, hand-5)
     visible: wanted
     Layout.fillWidth: true
     implicitHeight: wanted ? 36 : 0
@@ -41,7 +43,7 @@ Rectangle {
         clip: true
         selectByMouse: true
         onAccepted: nr.send()
-        Keys.onEscapePressed: { input.focus = false; nr.engaged = false; }
+        Keys.onEscapePressed: { input.focus = false; nr.engaged = false; nr.cancelled(); }
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: { nr.engaged = true; input.forceActiveFocus(); } }
         Text {
             visible: !input.text && !input.activeFocus

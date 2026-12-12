@@ -39,7 +39,22 @@ PanelWindow {
         DeskState.unseen = 0;
         keys.forceActiveFocus();
     }
+    // Y reply (hand-5): the picked card's notification, when it's still live and takes a reply (a phone's message, a
+    // chat app's inline reply); anything else says why instead of doing nothing (red flag 17)
+    property var replyTo: null
+    function liveOf(c) { const h = c && c.items ? c.items[0] : null; return h ? DeskState.live[h.key] || null : null; }
+    function canReply(c) { const n = liveOf(c); return !!n && n.hasInlineReply === true; }
+    function reply() {
+        const c = cards[at];
+        if (!c || c.job) return;
+        if (!canReply(c)) { SettingsNav.toast(liveOf(c) ? "That one can't be answered from here: open it (A)" : "That notification's app closed, so it can't be answered here"); return; }
+        replyTo = liveOf(c);
+        if (SettingsNav.input === "pad") Quickshell.execDetached(["quickshell", "ipc", "-p", Quickshell.shellDir, "call", "keyboard", "open"]);
+    }
+    function padY() { if (!shown || tab !== "notes") return false; reply(); return true; }
+    Component.onCompleted: SettingsNav.notifyPadY = () => root.padY()
     function close() {
+        replyTo = null;
         if (!shown || closingNow) return;
         if (showWaited) DeskState.waitSeen = Date.now();
         closingNow = true; menu = ""; morph.close();
@@ -229,6 +244,7 @@ PanelWindow {
             case Qt.Key_PageUp: case Qt.Key_PageDown: case Qt.Key_Tab: case Qt.Key_Backtab: root.tab = root.tab === "notes" ? "today" : "notes"; break;
             case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.openCard(c); break;
             case Qt.Key_Menu: if (root.buttonsOf(c).length) { root.buttonsFor = root.at; root.buttonAt = 0; } break;
+            case Qt.Key_Y: if (root.tab === "notes") root.reply(); break;
             case Qt.Key_Delete: case Qt.Key_Backspace: root.dropCard(c); break;
             case Qt.Key_Escape: root.close(); break;
             default: return;
@@ -403,11 +419,26 @@ PanelWindow {
             }
         }
     }
+    // Y reply: the box for the picked card's answer (NotifReply.qml: Enter sends it back to the app; Esc closes)
+    Rectangle {
+        visible: !!root.replyTo && root.shown
+        anchors { horizontalCenter: hints.horizontalCenter; bottom: hints.top; bottomMargin: 12 }
+        width: Math.min(root.width - 40, 560); height: replyCol.implicitHeight + 28; radius: 22
+        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.96); border.width: 1; border.color: Theme.tileEdge
+        ColumnLayout {
+            id: replyCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+            spacing: 8
+            Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.replyTo ? "Reply to " + (root.replyTo.appName || "it") + (root.replyTo.summary ? ": " + root.replyTo.summary : "") : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
+            NotifReply { id: replyBox; notification: root.replyTo; onSent: { SettingsNav.toast("Sent"); root.replyTo = null; keys.forceActiveFocus(); } onCancelled: { root.replyTo = null; keys.forceActiveFocus(); } }
+        }
+        onVisibleChanged: if (visible) Qt.callLater(() => replyBox.focusInput())
+    }
     // the controller's hints, under the sheet (a handheld) or beside it
     Rectangle {
         id: hints
         visible: root.shown && !root.closingNow && (root.compact || SettingsNav.input === "pad")
-        readonly property var list: root.compact ? [["A", "open", "#3fae5a"], ["X", "buttons", "#3b82f6"], ["LB RB", "tabs", "#ffffff"], ["B", "close", "#d9483b"]]
+        readonly property var list: root.compact ? [["A", "open", "#3fae5a"], ["X", "buttons", "#3b82f6"], ["Y", "reply", "#d9a521"], ["LB RB", "tabs", "#ffffff"], ["B", "close", "#d9483b"]]
                                                  : [["A", "open", "#3fae5a"], ["X", "its buttons", "#3b82f6"], ["LB/RB", "tabs", "#ffffff"], ["B", "close", "#d9483b"]]
         width: hintRow.implicitWidth + 36; height: 48; radius: 24
         x: root.compact ? (root.width - width) / 2 : 40
