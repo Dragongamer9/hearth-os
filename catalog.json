@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 199,
+  "serial": 200,
   "apps": [
     {
       "id": "command-center",
@@ -274,14 +274,14 @@
       "open": "hearth-settings-app",
       "part": {
         "id": "hearth-settings-app",
-        "version": "1.18.19",
+        "version": "1.18.20",
         "os": "1.18",
         "path": "hearth-settings-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.19/hearth-settings-app-1.18.19.tar.gz",
-        "sha256": "51dfba76ca887129b5469eb5cb8b3288cd50731bb02bd6cce2f94857ddf0cd44",
-        "size": 12279753,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-settings-app-1.18.20/hearth-settings-app-1.18.20.tar.gz",
+        "sha256": "65396dc5fdccdcc5e8c326e5a11061576a8ee86dd3327faf443e3bef35ce01a5",
+        "size": 12325317,
         "notes": [
-          "Settings › Hearth › Trivet: which AI goes where, hand-offs, layout and house rules"
+          "Settings › Personalization › Glass: Blur, How clear the glass is, Tint with your accent, Solid glass on battery, and Use Firebox"
         ]
       },
       "group": "apps"
