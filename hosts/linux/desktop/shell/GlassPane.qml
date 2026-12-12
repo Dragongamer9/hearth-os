@@ -26,6 +26,13 @@ Item {
     property Item source: null
     property real blurValue: -1
     property real clearValue: -1
+    // Liquid merge: a second glass shape in this pane (x, y, width, height; width 0 = none) that flows into the first
+    // like a droplet when they come close (a selected tab's glass sliding to the next tab, dock items, chips).
+    // `shape` is the first one (the whole pane by default).
+    property rect shape: Qt.rect(0, 0, width, height)
+    property rect twin: Qt.rect(0, 0, 0, 0)
+    property real twinRad: rad
+    property real mergeAt: 18
 
     // Settings › Personalization › Glass › Blur, 0 (clear) – 100 (frosted), as pixels: 25 is about 2.5 px (Liquid
     // Glass's light blur), 50 about 7, 100 about 20
@@ -39,7 +46,7 @@ Item {
     // the plain-item glass below draws instead, by itself.
     readonly property bool useShader: gpu && fx.status !== ShaderEffect.Error && (through || source !== null || picture !== "")
     // On Firebox (Hearth's compositor) the real windows behind show through, blurred by Firebox: the window asks for
-    // it (BackgroundEffect, GlassRegion.qml) and this pass draws only the veil, the rim and the glow on top. Under
+    // it (BackgroundEffect, FireboxBlur.qml) and this pass draws only the veil, the rim and the glow on top. Under
     // stock labwc the backdrop is the wallpaper, drawn here.
     readonly property bool through: DeskState.firebox && source === null
 
@@ -149,10 +156,48 @@ Item {
         property real veil: gp.body ? 0.62 : (gp.solid ? 0.08 : 0.05) + (50 - clearness) / 50 * 0.06
         property real tint: Settings.glassTint ? 1 : 0
         property real through: gp.through ? 1 : 0
+        property point light: Qt.point(Math.cos(gp.lightAngle), Math.sin(gp.lightAngle))
+        property rect shapeA: gp.shape
+        property rect shapeB: gp.twin
+        property real radB: Math.min(gp.twinRad, gp.twin.width / 2, gp.twin.height / 2)
+        property real merge: gp.mergeAt
         property color accent: Theme.accent
         fragmentShader: "shaders/glass.frag.qsb"
         onStatusChanged: if (status === ShaderEffect.Error) console.warn("Mantel: Liquid Glass's shader couldn't load; the plain glass draws instead: " + log)
     }
+
+    // ---- moving light (Liquid Glass): the rim's highlight comes from the top-left at rest, turns toward the pointer
+    // over the glass and toward what the controller just moved to, then drifts back. Only while something moves
+    // (red flag 19); Reduce motion keeps it still.
+    readonly property real restAngle: Math.atan2(-1, -1)
+    property real lightAngle: restAngle
+    Behavior on lightAngle { enabled: !Theme.still; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
+    function lightToward(x, y) {
+        if (Theme.still) return;
+        const a = Math.atan2(y - height / 2, x - width / 2);
+        // the short way round
+        let d = a - lightAngle;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        lightAngle = lightAngle + d;
+    }
+    HoverHandler {
+        id: hov
+        enabled: gp.useShader && !Theme.still
+        onPointChanged: if (hovered) gp.lightToward(point.position.x, point.position.y)
+        onHoveredChanged: if (!hovered) gp.lightAngle = gp.restAngle
+    }
+    readonly property Item focusNow: gp.Window.activeFocusItem
+    onFocusNowChanged: {
+        if (!focusNow || Theme.still || SettingsNav.input !== "pad") return;
+        let it = focusNow, inside = false;
+        while (it) { if (it === gp.parent) { inside = true; break; } it = it.parent; }
+        if (!inside) return;
+        const c = focusNow.mapToItem(gp, focusNow.width / 2, focusNow.height / 2);
+        gp.lightToward(c.x, c.y);
+        lightBack.restart();
+    }
+    Timer { id: lightBack; interval: 900; onTriggered: if (!hov.hovered) gp.lightAngle = gp.restAngle }
 
     // ---- the plain glass: ONE rounded shape, a clear uniform fill (the rim is drawn below, on its outline)
     Rectangle {

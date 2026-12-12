@@ -594,6 +594,17 @@ PanelWindow {
         onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.look === "glass") root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")
     }
+    // Liquid Glass on Firebox: the real windows behind the styled menu's glass show through, blurred by Firebox
+    Loader {
+        active: DeskState.firebox
+        source: "FireboxBlur.qml"
+        onLoaded: {
+            item.window = root;
+            item.glass = Qt.binding(() => styleLoader.item && styleLoader.item.glassItem ? styleLoader.item.glassItem : null);
+            item.radius = Qt.binding(() => styleLoader.item && styleLoader.item.glassRad ? styleLoader.item.glassRad : 0);
+            item.on = Qt.binding(() => Theme.look === "glass" && !Theme.glassOff && root.shown);
+        }
+    }
     Item {
         id: box
         visible: !root.styled

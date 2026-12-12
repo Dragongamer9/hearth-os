@@ -42,6 +42,9 @@ Item {
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
     function searchText(t) { field.text = t; field.cursorPosition = t.length; field.forceActiveFocus(); }   // (the "launcher query" IPC)
     function opened() { view = "home"; page = 0; cur = 0; field.text = ""; field.forceActiveFocus(); }
+    // the glass sheet and its corners (Launcher.qml asks Firebox to blur what's behind it, on Firebox)
+    readonly property Item glassItem: panel
+    readonly property real glassRad: st.glass ? 34 : Theme.r(18)
 
     MouseArea { anchors.fill: parent; onClicked: st.menu.close() }
 

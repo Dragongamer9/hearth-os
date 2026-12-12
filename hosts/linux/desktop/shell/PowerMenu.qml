@@ -74,6 +74,8 @@ PanelWindow {
         focus: root.shown
         // Liquid Glass (the Glass look): the shared material behind the card
         Loader { z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => card.radius); } }
+        // Liquid Glass on Firebox: the real windows behind the card show through, blurred by Firebox
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = card; item.radius = Qt.binding(() => card.radius); item.on = Qt.binding(() => Theme.look === "glass" && !Theme.glassOff && root.visible); } }
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) root.sel = (root.sel + 1) % root.items.length;
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) root.sel = (root.sel + root.items.length - 1) % root.items.length;

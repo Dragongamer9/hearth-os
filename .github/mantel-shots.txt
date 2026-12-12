@@ -1,6 +1,6 @@
 # Glass boards (docs/mockups/mantel-glass) in Liquid Glass, drawn with OpenGL. The look, pins, recent apps and files,
 # new pictures, two notifications, stand-in apps, folders and weather are in mantel-shots-start.json (push runs on
-# feature/mantel-glass only). hh- is the same at 150 %. Run 26 (Dec 12): the Glass settings page (Blur and how clear). No semicolons in these notes.
+# feature/mantel-glass only). hh- is the same at 150 %. Run 26 (Dec 12): the Glass settings page (Blur and how clear) and Liquid Glass's motion held at key frames (glassdemo). No semicolons in these notes.
 glass-01-desk=files open hearth:home
 glass-02-menu=launcher open
 glass-02-search=launcher query fix
@@ -19,3 +19,19 @@ glass-04-settings=settings page glass
 glass-04-close=settings close
 hh-glass-04-settings=settings page glass
 hh-glass-04-close=settings close
+glass-m-morph-0=glassdemo morph 0.0
+glass-m-morph-1=glassdemo morph 0.3
+glass-m-morph-2=glassdemo morph 0.6
+glass-m-morph-3=glassdemo morph 1.0
+glass-m-press-0=glassdemo press 0.0
+glass-m-press-1=glassdemo press 1.0
+glass-m-press-2=glassdemo press -0.15
+glass-m-merge-0=glassdemo merge 90
+glass-m-merge-1=glassdemo merge 24
+glass-m-merge-2=glassdemo merge 4
+glass-m-light-0=glassdemo light -135
+glass-m-light-1=glassdemo light 0
+glass-m-light-2=glassdemo light 90
+glass-m-run=glassdemo run
+glass-m-frames=glassdemo frames
+glass-m-hide=glassdemo hide

@@ -464,7 +464,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertFalse((SHELL / 'GlassMask.qml').exists())
         # nothing runs at rest (red flag 19): only a few place checks right after it's shown
         self.assertIn('running: gp.shownNow && gp.checks < 8', gp)
-        self.assertNotIn('Animation', gp)
+        # the only animation is the moving light, which runs only while the pointer or the focus moves (and never
+        # under Reduce motion); nothing loops, nothing runs by itself
+        self.assertEqual(gp.count('Animation'), 1, 'only the moving light animates')
+        self.assertIn('Behavior on lightAngle { enabled: !Theme.still; NumberAnimation', gp)
+        self.assertNotIn('loops:', gp)
+        self.assertNotIn('FrameAnimation', gp)
 
 
 class BarOnEveryEdge(unittest.TestCase):
@@ -754,9 +759,69 @@ class GlassBlurSetting(unittest.TestCase):
         gp = read('GlassPane.qml')
         self.assertIn('readonly property bool through: DeskState.firebox && source === null', gp)
         self.assertIn('if (through > 0.5) {', read('shaders/glass.frag'))
+        # the windows ask Firebox for the blur behind their glass, from a file only Firebox loads (a Quickshell older
+        # than 0.3, without BackgroundEffect, never reads it)
+        fb = read('FireboxBlur.qml')
+        self.assertIn('fb.window.BackgroundEffect.blurRegion = fb.on && fb.glass ? area : null', fb)
+        for f in ('QuickAccess.qml', 'PowerMenu.qml', 'Launcher.qml'):
+            t = read(f)
+            self.assertIn('Loader { active: DeskState.firebox; source: "FireboxBlur.qml"', t.replace('Loader {\n        active: DeskState.firebox\n        source: "FireboxBlur.qml"', 'Loader { active: DeskState.firebox; source: "FireboxBlur.qml"'), f)
+        for f in SHELL.glob('*.qml'):
+            if f.name != 'FireboxBlur.qml':
+                self.assertNotIn('BackgroundEffect.', f.read_text().replace('(BackgroundEffect, FireboxBlur.qml)', ''), f.name)
         c = (ROOT / 'hosts/firebox/src/background-effect.c')
         if c.exists():   # (on the Firebox branch) Firebox reads the same file
             self.assertIn('%s/hearth/firebox.conf', c.read_text())
+
+
+class LiquidGlassMotion(unittest.TestCase):
+    """The owner, Dec 12, 2026: "I want it to have animations like liquid glass as well": morphing, gel press, liquid
+    merge, moving light and springs, in the shared material; Reduce motion fades only; frames only while moving."""
+
+    def spring(self, t):
+        import math
+        z, w = 0.72, 6.8
+        wd = w * math.sqrt(1 - z * z)
+        return 0.0 if t <= 0 else 1.0 if t >= 1 else 1 - math.exp(-z * w * t) * (math.cos(wd * t) + (z * w / wd) * math.sin(wd * t))
+
+    def test_one_spring_curve_in_mantel_and_the_rust_apps(self):
+        th = read('Theme.qml')
+        self.assertIn('readonly property int spring: 420', th)
+        self.assertIn('const z = 0.72, w = 6.8', th)
+        rs = (ROOT / 'hosts/hearth-ui/src/motion.rs').read_text()
+        self.assertIn('pub const SPRING: u64 = 420;', rs)
+        self.assertIn('let (zeta, w) = (0.72_f32, 6.8_f32);', rs)
+        peak = max(self.spring(i / 200) for i in range(1, 200))
+        self.assertTrue(1.01 < peak < 1.08, peak)          # a slight overshoot, not a bounce
+        self.assertLess(abs(self.spring(0.97) - 1), 0.02)  # settled by the end
+
+    def test_morph_press_merge_and_light_live_in_the_shared_material(self):
+        gm = read('GlassMorph.qml')
+        self.assertIn('GlassPane {', gm)
+        self.assertIn('Theme.springAt(lin)', gm)
+        self.assertIn('if (Theme.still) { progress = 1; fadeIn = 0; fade.restart(); return; }', gm)   # Reduce motion: fade only
+        gel = read('GelPress.qml')
+        self.assertIn('yScale: 1 - 0.04 * shown', gel)     # 0.96 as tall when pressed
+        self.assertIn('xScale: 1 + 0.02 * shown', gel)     # a little wider
+        self.assertIn('if (Theme.still) { amount = 0; return; }', gel)
+        frag = read('shaders/glass.frag')
+        self.assertIn('return mix(b, a, h) - k * h * (1.0 - h);', frag)   # liquid merge: a smooth union
+        self.assertIn('float tl = max(0.0, dot(n, ld));', frag)          # moving light
+        gp = read('GlassPane.qml')
+        self.assertIn('property rect twin:', gp)
+        self.assertIn('HoverHandler {', gp)
+        self.assertIn('enabled: gp.useShader && !Theme.still', gp)
+        self.assertIn('Behavior on lightAngle { enabled: !Theme.still;', gp)
+
+    def test_key_frames_and_frame_times_are_pictured(self):
+        shots = (ROOT / '.github/mantel-shots.txt').read_text()
+        for n in ('glass-m-morph-0=glassdemo morph 0.0', 'glass-m-morph-3=glassdemo morph 1.0', 'glass-m-press-1=glassdemo press 1.0',
+                  'glass-m-merge-2=glassdemo merge 4', 'glass-m-frames=glassdemo frames'):
+            self.assertIn(n, shots)
+        demo = read('GlassMotionDemo.qml')
+        self.assertIn('FrameAnimation {', demo)
+        self.assertIn('running: demo.what === "run" && grow.lin < 1', demo)   # only while it moves
+        self.assertIn('Loader { active: !!Quickshell.env("HEARTH_CHECKS"); source: "GlassMotionDemo.qml" }', read('shell.qml'))
 
 
 if __name__ == '__main__':

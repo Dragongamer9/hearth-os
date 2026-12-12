@@ -24,14 +24,31 @@ layout(std140, binding = 0) uniform buf {
     float veil;     // the base veil (4-10 %), more for a window's body
     float tint;     // 1: tint the veil with the accent
     float through;  // 1: on Firebox: the real windows show through (Firebox blurs them); only the veil and rim here
+    vec2 light;     // where the light comes from (moving light: follows the pointer and the controller's focus)
+    vec4 shapeA;    // the glass's shape: x, y, width, height in the surface (the whole surface by default)
+    vec4 shapeB;    // liquid merge: a second shape that flows into the first when close (width 0: none)
+    float radB;     // its corner radius
+    float merge;    // how far apart two shapes start to flow together, in pixels
     vec4 accent;
 };
 layout(binding = 1) uniform sampler2D src;
 
+float box(vec2 p, vec4 r, float k) {
+    vec2 c = r.xy + r.zw * 0.5;
+    float rr = min(k, min(r.z, r.w) * 0.5);
+    vec2 q = abs(p - c) - (r.zw * 0.5 - vec2(rr));
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;
+}
+
+// The glass's shape: one rounded box, or two that flow together like droplets when they come close (a smooth union
+// of their distance fields), so a selected tab's glass slides from one tab to the next as one liquid shape.
 float sdf(vec2 p) {
-    vec2 c = size * 0.5;
-    vec2 q = abs(p - c) - (c - vec2(rad));
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+    float a = box(p, shapeA, rad);
+    if (shapeB.z <= 0.5) return a;
+    float b = box(p, shapeB, radB);
+    float k = max(merge, 0.001);
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
 }
 
 vec4 back(vec2 p, float lod) {
@@ -66,8 +83,9 @@ void main() {
     float t = clamp(1.0 - inside / max(edge, 1.0), 0.0, 1.0);
     float bend = strength * t * t;                       // smooth: nothing in the middle, most at the rim
 
-    float tl = max(0.0, dot(n, normalize(vec2(-1.0, -1.0))));
-    float br = max(0.0, dot(n, normalize(vec2(1.0, 1.0))));
+    vec2 ld = normalize(light + vec2(1e-5));
+    float tl = max(0.0, dot(n, ld));                     // the rim facing the light
+    float br = max(0.0, dot(n, -ld));                    // and the far side's softer echo
     float rimBand = smoothstep(1.8, 0.0, inside);
     float a = clamp(0.5 - d, 0.0, 1.0);                  // the rounded shape, antialiased
 
