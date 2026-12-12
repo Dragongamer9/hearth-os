@@ -270,6 +270,14 @@ pub fn firebox_running() -> bool {
     if let Some(v) = std::env::var_os("HEARTH_FIREBOX_RUNNING") {
         return v == "1";
     }
+    // the compositor that started this app's desktop (labwc's LABWC_PID, which Firebox sets too): its own process name
+    for v in ["HEARTH_DESKTOP_PID", "LABWC_PID"] {
+        if let Some(pid) = std::env::var(v).ok().and_then(|p| p.trim().parse::<u32>().ok()) {
+            if std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|c| c.trim() == "firebox").unwrap_or(false) {
+                return true;
+            }
+        }
+    }
     let Some(run) = std::env::var_os("XDG_RUNTIME_DIR") else { return false };
     std::fs::read_to_string(PathBuf::from(run).join("firebox.pid"))
         .ok()

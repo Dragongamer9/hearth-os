@@ -562,7 +562,8 @@ fn zone_titlebar(a: &App) -> El<'_> {
         }
     }
     let bar = container(r).width(Length::Fill).height(Length::Fixed(40.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, if p.dark { 0.3 } else { 0.06 }), 0.0, None));
-    hearth_ui::describe::outline(&p, a.describe.zone_changing("titlebar") || a.describe.changing("winbuttons") || a.describe.changing("tabs"), bar.into())
+    // every empty part of the tab row moves the window (ui::drag_band), not only the space after the tabs
+    hearth_ui::describe::outline(&p, a.describe.zone_changing("titlebar") || a.describe.changing("winbuttons") || a.describe.changing("tabs"), ui::drag_band(bar, Msg::Drag, Msg::Maximize))
 }
 
 // ------------------------------------------------------------------ back, forward, up, refresh, the address, search

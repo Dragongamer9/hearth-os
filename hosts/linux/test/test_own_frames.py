@@ -157,6 +157,60 @@ class OwnFramesOnLabwc(unittest.TestCase):
         self.assertIn("Your settings weren't changed.", fw)
 
 
+class OnFireboxWhateverTheAutostartSays(unittest.TestCase):
+    """The owner's laptop, 4:29 pm: on Firebox with no title bar and no buttons, and no see-through: 1.18.0's labwc
+    autostart says HEARTH_WM=labwc for Firebox too, so Mantel thought it was on labwc."""
+
+    def test_mantel_asks_the_compositors_process(self):
+        ds = read(SHELL / 'DeskState.qml')
+        self.assertIn('"/proc/" + root.desktopPid + "/comm"', ds)
+        self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox" || fireboxProc', ds)
+        self.assertIn('"LABWC_PID"', read(ROOT / 'hosts/hearth-ui/src/theme.rs'))
+
+    def test_status_says_firebox(self):
+        import os
+        import tempfile
+        import importlib.machinery
+        import importlib.util
+        import sys
+        sys.path.insert(0, str(SHELL))
+        loader = importlib.machinery.SourceFileLoader('hyd_wm', str(SHELL / 'hearth-your-desktop'))
+        spec = importlib.util.spec_from_loader('hyd_wm', loader)
+        m = importlib.util.module_from_spec(spec)
+        loader.exec_module(m)
+        t = tempfile.mkdtemp()
+        os.makedirs(os.path.join(t, '77'))
+        with open(os.path.join(t, '77', 'comm'), 'w') as f:
+            f.write('firebox\n')
+        old = {k: os.environ.get(k) for k in ('HEARTH_PROC', 'HEARTH_WM', 'HEARTH_DESKTOP_PID')}
+        os.environ.update(HEARTH_PROC=t, HEARTH_WM='labwc', HEARTH_DESKTOP_PID='77')
+        try:
+            self.assertEqual(m.wm_now(), 'firebox')
+            with open(os.path.join(t, '77', 'comm'), 'w') as f:
+                f.write('labwc\n')
+            self.assertEqual(m.wm_now(), 'labwc')
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
+class HeaderMovesTheWindow(unittest.TestCase):
+    """The owner, 4:32 pm: the Store moved only by its name; every empty part of a header moves the window."""
+
+    def test_headers_are_drag_bands(self):
+        ui = read(ROOT / 'hosts/hearth-ui/src/ui.rs')
+        self.assertIn('pub fn drag_band<', ui)
+        self.assertIn('mouse_area(band).on_press(drag).on_double_click(maximize)', ui)
+        self.assertIn('drag_band(container(r)', ui, 'every Hearth app title bar')
+        self.assertIn('ui::drag_band(band, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/one.rs'))
+        self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/store/src/w11.rs'))
+        self.assertIn('ui::drag_band(bar, Msg::Drag, Msg::Maximize)', read(ROOT / 'hosts/hearth-ui/apps/files/src/view.rs'))
+        self.assertIn('helpers_come_from_the_mantel_running_now', read(ROOT / 'hosts/hearth-ui/src/run.rs'))
+
+
 class DockFollowsGlass(unittest.TestCase):
     def test_an_attached_dock_is_glass_when_glass_is_on(self):
         # the Steam look (an attached dock) with Glass on: the dock turned glass with the bar, not left solid

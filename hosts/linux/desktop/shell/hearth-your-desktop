@@ -394,10 +394,23 @@ def cmd_firebox(v):
     return status()
 
 
+def proc_name(pid):
+    """A process's name (/proc/<pid>/comm), '' if it can't be read."""
+    try:
+        with open(os.path.join(E('HEARTH_PROC', '/proc'), str(int(pid)), 'comm'), encoding='utf-8') as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return ''
+
+
 def wm_now():
     """The window manager Desktop Mode is on right now ('' outside Desktop Mode)."""
     w = E('HEARTH_WM', '')
-    if w in WMS and (E('HEARTH_DESKTOP_PID') or E('LABWC_PID')):
+    pid = E('HEARTH_DESKTOP_PID') or E('LABWC_PID')
+    if w in WMS and pid:
+        # 1.18.0's labwc autostart says labwc for Firebox too: the compositor's own process says which (red flag 18)
+        if w == 'labwc' and proc_name(pid) == 'firebox':
+            return 'firebox'
         return w
     try:
         with open(os.path.join(RUN, 'nimbus-mode-now'), encoding='utf-8') as f:
