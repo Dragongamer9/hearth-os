@@ -870,6 +870,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "echo prop=$(getprop persist.sys.show_navigationbar); dumpsys window windows | grep -E 'Window\\{.*(NavigationBar0|HearthTruckBar)' | cut -c1-150; cat /proc/uptime; logcat -d -t 3000 | grep -i -E 'StockBars|stock bars' | tail -15 | cut -c1-220; grep -o -E '\"(barOverApps|ourBar[A-Za-z]*|stockBars[A-Za-z]*)\"[^,}]*' /data/data/dev.hearthos.truck/files/settings.json"
+  },
+  {
+   "id": "bars-who1",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "echo \"== now\"; date; cat /proc/uptime; getprop persist.sys.show_navigationbar; getprop | grep -iE 'navigation|navbar|show_nav' | head\nfor P in dev.hearthos.truck dev.hearthos.truck.debug; do D=/data/data/$P/files; [ -d $D ] || continue; echo \"== $P\"\n echo \"-- stock-bars.json\"; cat $D/stock-bars.json 2>&1; echo\n echo \"-- settings\"; cat $D/settings.json 2>/dev/null | tr ',' '\\n' | grep -iE 'overlayBar|hideStockBars|stockBarsOff|hideStereoBars' \n echo \"-- log\"; cat $D/truck.log.1 $D/truck.log 2>/dev/null | grep -iE 'stock bars|show_navigation|wireless debugging at start|shizuku:' | tail -40 | cut -c1-220\ndone\necho \"== watchdog\"; ls -l /data/local/tmp/hearth-truck-bars.* 2>&1; ps -A -o PID,PPID,ETIME,ARGS 2>/dev/null | grep -E 'hearth-truck-bars|sleep 5' | grep -v grep | head\necho \"== firmware\"; grep -rls show_navigationbar /system/etc/init /vendor/etc/init /product/etc /system_ext/etc /odm/etc /system/build.prop /vendor/build.prop /product/build.prop /system_ext/build.prop 2>/dev/null | head; for f in $(grep -rls show_navigationbar /system/etc/init /vendor/etc/init /system_ext/etc/init 2>/dev/null); do echo \"-- $f\"; grep -n -B3 show_navigationbar $f | head -20; done\necho \"== apks mentioning it\"; for a in /system/priv-app/*/*.apk /system_ext/priv-app/*/*.apk /product/app/*/*.apk /system/app/*/*.apk; do grep -a -q show_navigationbar \"$a\" 2>/dev/null && echo \"$a\"; done | head -20\necho \"== logcat since boot\"; logcat -d -b main,system -t 40000 | grep -iE 'show_navigationbar|navigationbar|StockBars|stock bars' | head -30 | cut -c1-220"
   }
  ]
 }
