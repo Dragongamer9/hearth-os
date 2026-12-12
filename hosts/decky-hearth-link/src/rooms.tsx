@@ -99,13 +99,13 @@ export function RoomsSection() {
   const walk = async (r: Room) => {
     if (r.id === st.current) return;
     setMsg(null);
-    const v = await walkRoom(r.id).catch(() => ({ ok: false, error: "That didn't work" }));
+    const v: { ok: boolean; error?: string; note?: string } = await walkRoom(r.id).catch(() => ({ ok: false, error: "That didn't work" }));
     if (!v.ok) setMsg({ t: v.error || "That didn't work", bad: true });
     else setMsg(v.note ? { t: v.note } : { t: `You're in ${r.name}` });
     again();
   };
   const power = async () => {
-    const v = await roomPower().catch(() => ({ ok: false, error: "That didn't work" }));
+    const v: { ok: boolean; error?: string; mode?: string } = await roomPower().catch(() => ({ ok: false, error: "That didn't work" }));
     setMsg(v.ok ? { t: `${here.name}: ${POWER_WORDS[v.mode || ""] || "Balanced"}` } : { t: v.error || "That didn't work", bad: true });
     again();
   };
