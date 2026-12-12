@@ -26,10 +26,11 @@ pointer back in that window (again: the app's). The shell says which window is i
 Talks to the shell with one JSON object per line: events out on stdout, commands in on stdin.
 Out: ready, error, radial {open, sel, pick}, osk {open} (Y: please open the on-screen keyboard), launcher, help, overview,
      mouse {on}, toast {text}, owner {app, mouse} (the app that owns the controller now, '' for none; mouse: Guide + R3
-     gave the pointer back); while the keyboard is open: oskpad {b, down} (every button but Guide and RT) and
+     gave the pointer back), game {on, app, why} (a game is in front: Hearth's controller controls stand aside for it;
+     also written to $XDG_RUNTIME_DIR/hearth/game-front.json for Hearth's apps); while the keyboard is open: oskpad {b, down} (every button but Guide and RT) and
      oskaxes {lx, ly, rx, ry} (the left stick; the right one too with split sticks).
 In:  locked {on} (the screen is locked: D-pad arrows, A Enter, B Esc, X Backspace only, the controller held from
-     everything else), focus {app, title} (the window in front: its Wayland app id), padmouse (the pointer in the controller app in
+     everything else), focus {app, title, fullscreen} (the window in front: its Wayland app id), padmouse (the pointer in the controller app in
      front, on / off), pause {on} (a fullscreen app is in front), keys {on, why, ttl} (a menu or window with keyboard
      focus is in front: A is Enter, B is Esc, the D-pad arrows; RT / LT still click, and A / X click once the right
      stick has moved the pointer, until the D-pad is used again; ttl: it ends by itself unless said again in time;
@@ -291,6 +292,102 @@ def app_key(app):
     return a[:-len('.desktop')] if a.endswith('.desktop') else a
 
 
+# ---------------------------------------------------------------------- a game in front (the owner, Dec 11, 2026)
+# "Hearth's own controller controls stay active while a game is running": with NEFARAM (Skyrim through Mods, Proton) in
+# a window, every press was also the desktop's (clicks, Esc, arrows, Alt+Tab, the launcher...). The one rule for that,
+# shared by the whole desktop: hearth-pad decides it from the window in front (Pad.qml: labwc's foreign-toplevel list,
+# app id, title, fullscreen) and says it everywhere: to Mantel ({t: game}, the taskbar steps aside), and in
+# $XDG_RUNTIME_DIR/hearth/game-front.json, which Hearth's Rust apps read before acting on a press (hearth_ui::focus).
+# While a game is in front it owns the controller like a controller app: nothing from here but Guide (the Hearth menu,
+# its chords) and Menu + R3 (Hearth Overlay); the controller is held only while the Hearth menu or keyboard is open.
+
+# Hearth's own windows are never "a game", even full screen.
+HEARTH_APP_PREFIXES = ('hearth', 'io.github.dragongamer9', 'nimbus', 'org.hearth', 'quickshell', 'org.quickshell', 'mantel')
+# Windows that are Wine / Proton (Wine names a window after its program: skyrimse.exe) or a nested game screen.
+WINE_APPS = ('wine', 'wine64', 'wine-preloader', 'wine64-preloader', 'proton', 'steam_proton', 'umu-run', 'gamescope')
+
+
+def runtime_hearth():
+    run = os.environ.get('XDG_RUNTIME_DIR') or '/run/user/%d' % os.getuid()
+    return os.path.join(run, 'hearth')
+
+
+def game_front_path():
+    return os.path.join(runtime_hearth(), 'game-front.json')
+
+
+def pid_alive(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    return os.path.exists('/proc/%d' % pid)
+
+
+def games_running(folder=None):
+    """What Mods says is playing now ($XDG_RUNTIME_DIR/hearth/game-running/<pid>.json, hearth-gaming launch.rs
+    GameRunning): the window names each game can have. A file whose process is gone counts for nothing."""
+    folder = folder or os.path.join(runtime_hearth(), 'game-running')
+    names = set()
+    try:
+        files = os.listdir(folder)
+    except OSError:
+        return names
+    for n in files:
+        if not n.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(folder, n), encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not pid_alive(d.get('pid')):
+            continue
+        for x in d.get('names') or []:
+            if isinstance(x, str) and x:
+                names.add(x.lower())
+    return names
+
+
+def hearth_app(app):
+    a = app_key(app)
+    return any(a == p or a.startswith(p + '.') or a.startswith(p + '-') or a.startswith(p + '_') for p in HEARTH_APP_PREFIXES)
+
+
+def game_reason(app, title='', fullscreen=False, running=()):
+    """Why the window in front is a game, in a few words ('' when it isn't). running: the window names Mods' games
+    can have (games_running)."""
+    a = app_key(app)
+    if not a or hearth_app(a):
+        return ''
+    if a.startswith('steam_app_'):
+        return 'a Steam game'
+    if a.endswith('.exe') or a in WINE_APPS or a.startswith('wine'):
+        return 'a Windows game (Wine / Proton)'
+    if a in running or (a + '.exe') in running:
+        return 'a game Mods started'
+    if fullscreen:
+        return 'a full-screen app'
+    return ''
+
+
+def write_game_front(why, app, path=None):
+    """$XDG_RUNTIME_DIR/hearth/game-front.json, all at once: {game, app, why, pid} (pid: this helper; a file whose
+    helper is gone counts as no game)."""
+    path = path or game_front_path()
+    data = {'game': bool(why), 'app': app if why else '', 'why': why, 'pid': os.getpid()}
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        tmp = '%s.%d.tmp' % (path, os.getpid())
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except OSError as err:
+        note('game in front: couldn\'t say so to Hearth\'s apps (%s)' % err)
+
+
 def desktop_json_path():
     home = os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')
     return os.path.join(home, 'nimbus', 'desktop.json')
@@ -449,6 +546,12 @@ class Pad:
         self.front = ''            # the window in front (its app id, from the shell: focus {app})
         self.owner = ''            # that window when it reads the controller itself: the helper stays out of its way
         self.owner_mouse = False   # Guide + R3: the pointer in that window anyway (until it leaves the front)
+        self.front_title = ''      # the window in front's title and whether it's full screen (focus {title}, pause {on})
+        self.front_fs = False
+        self.game_why = ''         # the window in front is a game (game_reason): it owns the controller, '' otherwise
+        self.game_checked = -1e9   # when Mods' running games were last looked at (tick)
+        self.game_file = None      # where game-front.json goes (None: the real place; tests give their own)
+        self.games_dir = None      # where Mods' game-running files are (None: the real place)
         self.game = game           # --game: Game Mode's controller mouse, nothing else
         self.osk_only = osk_only   # --osk: Hearth Plasma's keyboard only: Guide + X, and the keyboard while it's open
         self.plasma = plasma       # --plasma: Hearth Plasma's whole controller (plasma_* below)
@@ -504,22 +607,45 @@ class Pad:
         return bool(self.owner) and not self.owner_mouse and not self.keys_ctx
 
     # ------------------------------------------------------------------ controller apps (docs/CONTROLLER-FOCUS.md)
-    def set_front(self, app, title=''):
+    def set_front(self, app, title=None, fullscreen=None):
         """The shell: this window is in front now. Decides who has the controller."""
         app = str(app or '')
         if app != self.front:
             self.owner_mouse = False
         self.front = app
-        owner = app if (self.owners is not None and not self.game and app and self.owners.owns(app)) else ''
+        if title is not None:
+            self.front_title = str(title)
+        if fullscreen is not None:
+            self.front_fs = bool(fullscreen)
+        title = self.front_title
+        why = ''
+        if self.owners is not None and not self.game and app:
+            why = game_reason(app, title, self.front_fs, games_running(self.games_dir))
+        if why != self.game_why:
+            self.game_why = why
+            if why:
+                note('controller: %r in front is %s: Hearth\'s controller controls are off, the game has it '
+                     '(Guide: Hearth menu, Menu + R3: Hearth Overlay)%s' % (app, why, (' [%s]' % title[:60]) if title else ''))
+            write_game_front(why, app, self.game_file)
+            self.out.send({'t': 'game', 'on': bool(why), 'app': app if why else '', 'why': why})
+        owner = app if (self.owners is not None and not self.game and app and (why or self.owners.owns(app))) else ''
         if owner != self.owner:
             self.release_all()
-            if owner:
+            if owner and not why:
                 note('controller: %r in front reads the controller itself: desktop controls off (Guide: Hearth menu, '
                      'Guide + R3: pointer)%s' % (owner, (' [%s]' % title[:60]) if title else ''))
             else:
                 note('controller: %r in front: desktop controls on' % (app or 'the desktop'))
             self.owner = owner
             self.send_owner()
+
+    def recheck_game(self, now):
+        """Mods' games starting and ending (their files) change what the window in front is: looked at every 2 s."""
+        if self.owners is None or self.game or now - self.game_checked < 2.0:
+            return
+        self.game_checked = now
+        if self.front:
+            self.set_front(self.front)
 
     def send_owner(self):
         self.out.send({'t': 'owner', 'app': self.owner, 'mouse': self.owner_mouse})
@@ -972,6 +1098,7 @@ class Pad:
         self.sticks = (lx, ly, rx, ry)
 
     def tick(self, now, dt):
+        self.recheck_game(now)
         up = getattr(self, 'overlay_up', None)
         if up and now >= up[0]:
             for k in reversed(up[1]):
@@ -1053,7 +1180,7 @@ class Pad:
         if self.gnome and self.gnome_command(m):
             return
         if c == 'focus':
-            self.set_front(m.get('app', ''), str(m.get('title') or ''))
+            self.set_front(m.get('app', ''), str(m.get('title') or ''), m.get('fullscreen') if 'fullscreen' in m else None)
             if 'keys' in m:            # Pad.qml says the keys again with every focus change (they can't drift apart)
                 self.set_keys(m.get('keys'), m.get('why', ''), m.get('ttl'), m.get('now'))
         elif c == 'padmouse':
@@ -1067,6 +1194,8 @@ class Pad:
             self.fs_pause = bool(m.get('on'))
             if self.paused and self.mode == 'desk':
                 self.release_all()
+            if not self.game and self.owners is not None:
+                self.set_front(self.front, None, bool(m.get('on')))
         elif c == 'locked':
             self.set_locked(m.get('on'))
         elif c == 'firehold':
@@ -2145,6 +2274,8 @@ def main():
             olink = OwnerLink(owner_socket_path())
         except OSError as err:
             note('controller apps socket: %s (the list and .desktop files still work)' % err)
+    if classic and not sim_dir:
+        write_game_front('', '')      # no game in front until Mantel says what is (a file from before is replaced)
     if owners is not None:
         note('controller apps: %d listed, %d by .desktop files' % (len(owners.listed), (owners.scan(time.monotonic()) or len(owners.desktop))))
     if game:

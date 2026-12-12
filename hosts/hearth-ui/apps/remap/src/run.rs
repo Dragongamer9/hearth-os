@@ -54,7 +54,9 @@ pub fn front() -> Front {
         .ok()
         .map(|o| front_of(&String::from_utf8_lossy(&o.stdout)))
         .unwrap_or_default();
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").map(|d| !d.to_lowercase().contains("gamescope")).unwrap_or(false);
+    // A game in front (Mods' NEFARAM, any Proton window: hearth-pad's one rule, hearth_ui::focus) isn't "the desktop": a
+    // Desktop profile's remapped keys never reach a game (the owner, Dec 11, 2026). A profile for that game still fits.
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").map(|d| !d.to_lowercase().contains("gamescope")).unwrap_or(false) && !hearth_ui::focus::game_in_front();
     Front { game, app, desktop }
 }
 

@@ -205,6 +205,9 @@ pub fn page(a: &App) -> E<'_, Msg> {
     let mut c = Column::new().push(container(body).height(Length::Fill));
     if !a.said.is_empty() {
         c = c.push(container(k::said(&a.p, &a.said)).padding(k::pad(0.0, 16.0, 6.0, 16.0)));
+        if a.restart {
+            c = c.push(container(crate::nav::chip(&a.p, "Restart Mods", Ch::Acc, Sz::Sm, Some(Msg::RestartMods))).padding(k::pad(0.0, 16.0, 6.0, 16.0)));
+        }
     }
     c.into()
 }

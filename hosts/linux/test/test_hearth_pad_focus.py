@@ -58,6 +58,12 @@ class Base(unittest.TestCase):
         self.appdir = os.path.join(self.tmp.name, 'applications')
         os.makedirs(self.appdir)
         self.owners = hp.Owners(apps, dirs=[self.appdir])
+        # game-front.json and Mods' game-running files go to this test's own runtime folder
+        old_run = os.environ.get('XDG_RUNTIME_DIR')
+        self.run = os.path.join(self.tmp.name, 'run')
+        os.makedirs(self.run)
+        os.environ['XDG_RUNTIME_DIR'] = self.run
+        self.addCleanup(lambda: os.environ.__setitem__('XDG_RUNTIME_DIR', old_run) if old_run is not None else os.environ.pop('XDG_RUNTIME_DIR', None))
 
     def make(self, **kw):
         out = Out()
@@ -302,6 +308,131 @@ class FocusModeTest(Base):
         pad.command({'cmd': 'pause', 'on': False})
         press(pad, 'a')
         self.assertEqual(out.log, [])
+
+
+class GameInFrontTest(Base):
+    """The owner, Dec 11, 2026: with NEFARAM (modded Skyrim, Mods → SKSE / Proton) in front, every press also drove
+    Hearth (clicks, Esc, arrows, Alt+Tab, the launcher, Game Mode). A game in front owns the controller: nothing from
+    here but Guide (the Hearth menu) and Menu + R3 (Hearth Overlay); back when it leaves the front."""
+
+    def front(self):
+        with open(os.path.join(self.run, 'hearth', 'game-front.json')) as f:
+            return json.load(f)
+
+    def test_the_rule(self):
+        r = hp.game_reason
+        self.assertEqual(r('steam_app_489830'), 'a Steam game')
+        self.assertEqual(r('skyrimse.exe'), 'a Windows game (Wine / Proton)')
+        self.assertEqual(r('SKSE64_Loader.exe'), 'a Windows game (Wine / Proton)')
+        self.assertEqual(r('wine'), 'a Windows game (Wine / Proton)')
+        self.assertEqual(r('explorer.exe'), 'a Windows game (Wine / Proton)')
+        self.assertEqual(r('gamescope'), 'a Windows game (Wine / Proton)')
+        self.assertEqual(r('mygame', running={'mygame.exe'}), 'a game Mods started')
+        self.assertEqual(r('some-native-game', fullscreen=True), 'a full-screen app')
+        self.assertEqual(r('foot'), '')
+        self.assertEqual(r('firefox'), '')
+        self.assertEqual(r(''), '')
+        # Hearth's own windows never, even full screen
+        for own in ('hearth-mods', 'io.github.dragongamer9.hearth.logs', 'org.quickshell', 'hearth-settings-app', 'nimbus'):
+            self.assertEqual(r(own, fullscreen=True), '', own)
+
+    def test_a_windowed_proton_game_gets_every_press(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'skyrimse.exe', 'title': 'Skyrim Special Edition', 'fullscreen': False})
+        self.assertEqual(pad.owner, 'skyrimse.exe')
+        self.assertIn({'t': 'game', 'on': True, 'app': 'skyrimse.exe', 'why': 'a Windows game (Wine / Proton)'}, out.sent)
+        d = self.front()
+        self.assertEqual((d['game'], d['app'], d['pid']), (True, 'skyrimse.exe', os.getpid()))
+        for b in ('a', 'b', 'x', 'y', 'rt', 'lt', 'l3', 'up', 'down', 'left', 'right', 'menu', 'view', 'lb', 'rb'):
+            press(pad, b)
+        pad.button('view', True, 2.0)
+        press(pad, 'menu', 2.05)               # View + Menu (Game Mode's way out elsewhere) does nothing here either
+        pad.button('view', False, 2.2)
+        pad.axes(0.9, 0.9, 1.0, 1.0)
+        pad.tick(3.0, 0.05)
+        self.assertEqual(out.log, [], 'no clicks, keys, Alt+Tab, Esc or arrows into the game')
+        self.assertEqual(out.moved, [0, 0])
+        self.assertEqual(out.wheeled, [0, 0])
+        self.assertFalse([m for m in out.sent if m.get('t') in ('osk', 'launcher', 'help', 'overview')], out.sent)
+        self.assertFalse(pad.wants_grab, 'the game reads the controller: never held')
+        self.assertIn('is a Windows game (Wine / Proton)', self.padlog())
+
+    def test_guide_still_opens_the_hearth_menu_over_a_game(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'steam_app_489830'})
+        pad.button('guide', True, 0.0)
+        self.assertEqual(out.sent[-1], {'t': 'radial', 'open': True, 'sel': -1})
+        self.assertTrue(pad.wants_grab, 'held while the Hearth menu is open, so the game does not act on it')
+        pad.button('guide', False, 0.1)
+        pad.button('guide', True, 0.5)
+        pad.button('guide', False, 0.6)
+        self.assertFalse(pad.wants_grab, 'let go when it closes')
+        self.assertEqual(out.log, [])
+
+    def test_menu_r3_still_shows_hearth_overlay_over_a_game(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'skyrimse.exe'})
+        pad.button('menu', True, 0.0)
+        pad.button('r3', True, 0.05)
+        self.assertTrue(any(down for _, down in out.log), 'MangoHud\'s keys are pressed')
+
+    def test_back_to_hearth_when_the_game_leaves_the_front(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'skyrimse.exe'})
+        pad.command({'cmd': 'focus', 'app': 'foot'})
+        self.assertEqual(pad.owner, '')
+        self.assertIn({'t': 'game', 'on': False, 'app': '', 'why': ''}, out.sent)
+        self.assertFalse(self.front()['game'])
+        press(pad, 'a')
+        self.assertEqual(out.log, [('BTN_LEFT', True), ('BTN_LEFT', False)], 'the desktop controls are back')
+        # Mods itself in front: its own controls (a controller app), but no game
+        pad.command({'cmd': 'focus', 'app': 'hearth-mods'})
+        self.assertFalse(self.front()['game'])
+
+    def test_full_screen_counts_and_ends(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'native-game'})
+        self.assertEqual(pad.owner, '')
+        pad.command({'cmd': 'pause', 'on': True})
+        self.assertEqual(pad.owner, 'native-game')
+        self.assertEqual(self.front()['why'], 'a full-screen app')
+        pad.command({'cmd': 'pause', 'on': False})
+        self.assertEqual(pad.owner, '')
+        self.assertFalse(self.front()['game'])
+
+    def test_a_game_mods_started_is_known_by_its_window_name(self):
+        pad, out = self.make()
+        pad.command({'cmd': 'focus', 'app': 'nefaram-launcher'})
+        self.assertEqual(pad.owner, '')
+        folder = os.path.join(self.run, 'hearth', 'game-running')
+        os.makedirs(folder)
+        with open(os.path.join(folder, '%d.json' % os.getpid()), 'w') as f:
+            json.dump({'pid': os.getpid(), 'title': 'organizer NEFARAM: SKSE', 'names': ['nefaram-launcher.exe']}, f)
+        pad.tick(10.0, 0.05)                  # looked at again within 2 s
+        self.assertEqual(pad.owner, 'nefaram-launcher')
+        self.assertEqual(self.front()['why'], 'a game Mods started')
+        os.remove(os.path.join(folder, '%d.json' % os.getpid()))
+        pad.tick(13.0, 0.05)
+        self.assertEqual(pad.owner, '')
+        # a file left by a game whose process is gone counts for nothing
+        with open(os.path.join(folder, 'old.json'), 'w') as f:
+            json.dump({'pid': 999999999, 'names': ['nefaram-launcher.exe']}, f)
+        self.assertEqual(hp.games_running(folder), set())
+
+    def test_game_mode_helper_and_other_desktops_dont_write_it(self):
+        out = Out()
+        game = hp.Pad(out, game=True, owners=self.owners)
+        game.command({'cmd': 'focus', 'app': 'skyrimse.exe'})
+        self.assertEqual(game.owner, '')
+        self.assertFalse(os.path.exists(os.path.join(self.run, 'hearth', 'game-front.json')))
+
+    def test_mantel_reads_it(self):
+        pad_qml = (SHELL / 'Pad.qml').read_text()
+        self.assertIn('case "game": DeskState.gameFront', pad_qml)
+        self.assertIn('m.fullscreen = fullscreenApp', pad_qml)
+        for f in ('Islands.qml', 'Dock.qml', 'Bar.qml'):
+            self.assertIn('DeskState.gameFront', (SHELL / f).read_text(), f + ': steps aside for a game')
+        self.assertIn('property bool gameFront', (SHELL / 'DeskState.qml').read_text())
 
 
 class SocketTest(Base):
