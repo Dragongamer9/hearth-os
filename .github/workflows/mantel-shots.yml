@@ -50,7 +50,7 @@ jobs:
           DEMO_APPS: ${{ inputs.apps }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          export DEMO_NAMES=""
+          export DEMO_NAMES="" DEMO_JUMP=""
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
           # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
           # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
@@ -118,6 +118,12 @@ jobs:
               open(path, "a").close()
               t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * f.get("agoMin", 0)))
               marks.append('<bookmark href="file://%s" added="%s" modified="%s" visited="%s"><info><metadata owner="http://freedesktop.org"><bookmark:applications><bookmark:application name="%s" exec="&apos;%s %%u&apos;" modified="%s" count="1"/></bookmark:applications></metadata></info></bookmark>' % (urllib.parse.quote(path), t, t, t, f.get("app", ""), f.get("app", "").lower(), t))
+          notes = {}
+          for i, n in enumerate(d.get("notifications") or []):
+              notes["n:%d" % (i + 1)] = {"app": n["app"], "summary": n.get("summary", ""), "body": n.get("body", ""), "icon": n.get("icon", ""), "time": int((now - 60 * n.get("agoMin", 0)) * 1000)}
+          if notes:
+              os.makedirs(os.path.join(home, ".local", "state", "nimbus"), exist_ok=True)
+              open(os.path.join(home, ".local", "state", "nimbus", "notifications.json"), "w").write(json.dumps(notes))
           if marks:
               os.makedirs(os.path.join(home, ".local", "share"), exist_ok=True)
               open(os.path.join(home, ".local", "share", "recently-used.xbel"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">' + "".join(marks) + "</xbel>\n")

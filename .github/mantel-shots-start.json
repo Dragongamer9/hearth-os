@@ -109,6 +109,22 @@
     "app": "Text",
     "agoMin": 180
    }
+  ],
+  "notifications": [
+   {
+    "app": "Hearth Store",
+    "summary": "Mantel is ready",
+    "body": "Needs signing out.",
+    "icon": "hearth-gamestore",
+    "agoMin": 12
+   },
+   {
+    "app": "Hearth Helper",
+    "summary": "Set Elden Ring to Proton 10",
+    "body": "Undo is in the Helper.",
+    "icon": "hearth-helper",
+    "agoMin": 0
+   }
   ]
  }
 }

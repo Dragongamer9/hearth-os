@@ -356,6 +356,21 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('windowAt: isl.frostAt; screenSize: isl.frostScreen', i)
         self.assertIn('x: -fr.at.x - fr.windowAt.x', read('Frost.qml'))
 
+    def test_glass_board_three_quick(self):
+        # Board 3: six round glass switches (live states), thick sliders, what's playing, battery and All settings,
+        # notifications as glass cards above; the rest of the panel stays, folded under More (the main session's
+        # call, Dec 12), and is still reachable by controller (navRows) once opened.
+        q = read('QuickAccess.qml')
+        for label in ('"Wi-Fi"', '"Bluetooth"', '"Hearth Link"', '"Game Mode"', '"Night light"', '"Quiet"'):
+            self.assertIn('label: ' + label, q)
+        self.assertIn('case "link": shown = false; root.pageRequested("link"); break;', q)
+        self.assertIn('(r.peers || []).filter(p => p && p.online).length', q)
+        self.assertIn('source: "MediaCard.qml"', q)
+        self.assertIn('DeskState.history.slice(0, 2).reverse()', q)
+        self.assertIn('readonly property bool moreShown: !glass || moreOpen', q)
+        self.assertIn('if (!moreOpen) return g;', q)
+        self.assertIn('case "more": moreOpen = !moreOpen; break;', q)
+
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
         # the date under the clock, coloured folder tiles, a glass title on the left, an ember Ask the Helper.
