@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +88,8 @@ fun previewCtl(climate: dev.hearthos.truck.data.Climate?, vol: dev.hearthos.truc
  * `width`, with the real readings and the given look. Nothing in it can be touched (a tap picks it).
  */
 @Composable
-fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Unit, onHold: (() -> Unit)? = null) {
     val d = LocalDensity.current
     val k = width.value / 1200f
     val r by TruckData.readings.collectAsState()
@@ -98,7 +100,7 @@ fun Mini(width: Dp, look: Look, style: StyleNow, app: TruckApp, onPick: () -> Un
                 BarFrame(style.bar, previewCtl(r.climate, vol)) { MainBoard(app, {}, previewCtl(r.climate, vol)) }
             }
         }
-        Box(Modifier.matchParentSize().clickable(onClick = onPick))
+        Box(Modifier.matchParentSize().then(if (onHold != null) Modifier.combinedClickable(onClick = onPick, onLongClick = onHold) else Modifier.clickable(onClick = onPick)))
     }
 }
 
@@ -122,80 +124,174 @@ fun MiniBar(width: Dp, bar: BarStyle, look: Look, onPick: () -> Unit) {
     }
 }
 
-/** Settings › Style: the main screen's layout, the bottom bar and the colors, each picked on its own, with live pictures. */
+/**
+ * Settings › Look (the owner's approved board, Dec 12: docs/mockups/hearth-truck-more-layouts, S): all 16 layouts
+ * and all 12 bars as real pictures (NEW on the six more), each picked on its own; then the colors: eight accents and
+ * your own, Dark / Light / Day & night, and the text size. A tap changes it right away and it stays (saved the safe way;
+ * if it can't be saved it says so and the earlier choice is kept).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun StylePage(app: TruckApp, go: (Page) -> Unit) {
     val l = LocalLook.current
     val s by app.settings.value.collectAsState()
-    val r by TruckData.readings.collectAsState()
     val style = LocalStyle.current
     var failed by remember { mutableStateOf<String?>(null) }
-    fun set(f: TruckSettings.() -> TruckSettings) { failed = if (app.settings.change(f)) null else "Not saved: ${app.settings.problem ?: "the settings file couldn't be written"}. Your earlier settings are kept." }
-    Column(Modifier.fillMaxSize()) {
-        TopStrip(r, { go(Page.Quick) }, signals = false, outside = false)
-        Column(
-            Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth().weight(1f).clip(RoundedCornerShape(40.dp)).background(l.fx?.glass ?: l.panel)
-                .border(1.dp, l.fx?.edge ?: l.line, RoundedCornerShape(40.dp)).verticalScroll(rememberScrollState()).padding(horizontal = 40.dp, vertical = 34.dp),
-        ) {
+    var filter by remember { mutableStateOf(dev.hearthos.truck.data.LayoutFilter.All) }
+    var big by remember { mutableStateOf<Layout?>(null) }
+    var own by remember { mutableStateOf(ColorChoice.parse(s.colors) is ColorChoice.Custom) }
+    fun set(f: TruckSettings.() -> TruckSettings) { failed = if (app.settings.change(f)) null else "Not saved: ${app.settings.problem ?: "the settings file couldn't be written"}. Your earlier choice is kept." }
+    val dim = l.muted
+    val edge = l.fx?.edge ?: l.line
+    @Composable fun chip(words: String, on: Boolean, click: () -> Unit) = Box(
+        Modifier.height(46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) l.accent.copy(alpha = 0.25f) else Color.Transparent).border(1.dp, if (on) l.accent else edge, RoundedCornerShape(23.dp)).clickable(onClick = click).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(words, color = if (on) l.text else dim, fontSize = 18.sp) }
+    @Composable fun seg(items: List<Pair<String, String>>, now: String, pick: (String) -> Unit) = Row(Modifier.clip(RoundedCornerShape(26.dp)).border(1.dp, edge, RoundedCornerShape(26.dp))) {
+        items.forEach { (id, words) ->
+            val on = id == now
+            Box(Modifier.height(52.dp).background(if (on) l.accent.copy(alpha = 0.3f) else Color.Transparent).clickable { pick(id) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                Text(words, color = if (on) l.text else dim, fontSize = 19.sp)
+            }
+        }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Style", color = l.text, fontSize = 56.sp, fontWeight = FontWeight.Light)
-                    Lab("The main screen, the bar and the colors, each on its own. Tap a picture to use it.", 23.sp)
+                    Text("Settings › Look", color = dim, fontSize = 19.sp)
+                    Text("Look", color = l.text, fontSize = 50.sp, fontWeight = FontWeight.SemiBold)
+                    Text("The main screen, the bar and the colors, each on its own. Tap a picture: it changes right away and stays until you change it.", color = l.soft, fontSize = 21.sp)
                 }
-                ChipButton("Done") { go(Page.Main) }
+                Spacer(Modifier.width(24.dp))
+                // back to Settings at this row (the owner, Dec 12: links open Settings at their row)
+                Box(Modifier.height(64.dp).clip(RoundedCornerShape(32.dp)).background(l.accent.copy(alpha = 0.3f)).clickable { openSettings(go, "style") }.padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
+                    Text("Done", color = l.text, fontSize = 22.sp)
+                }
             }
             failed?.let { Lab(it, 21.sp, l.warn) }
 
-            Spacer(Modifier.height(36.dp))
-            Lab("Layout", 26.sp, l.text)
+            // ---- Layout: 16, filters, real pictures, NEW on the six more, hold for a bigger preview
+            Spacer(Modifier.height(30.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Layout", color = l.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text("  ${dev.hearthos.truck.data.LOOK_LAYOUTS.size} · tap to use · hold for a bigger preview", color = dim, fontSize = 19.sp, modifier = Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.hearthos.truck.data.LayoutFilter.entries.forEach { f -> chip(f.words, filter == f) { filter = f } }
+                }
+            }
             Spacer(Modifier.height(16.dp))
-            Layout.entries.filter { it.built }.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 24.dp)) {
+            val shown = dev.hearthos.truck.data.filterLayouts(filter) { styleLook(s.colors, it).light }
+            shown.chunked(8).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                     row.forEach { lay ->
                         val on = lay == style.layout
                         val pick = { set { copy(layout = lay.id) } }
-                        Column(Modifier.width(340.dp).clip(RoundedCornerShape(24.dp)).border(if (on) 4.dp else 1.dp, if (on) l.accent else (l.fx?.edge ?: l.line), RoundedCornerShape(24.dp)).clickable(onClick = pick).padding(20.dp)) {
-                            Mini(300.dp, styleLook(s.colors, lay), StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick)
-                            Spacer(Modifier.height(12.dp))
-                            Text(lay.label + if (on) "  ✓" else "", color = if (on) l.accent else l.text, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                            Lab(lay.about, 19.sp)
+                        Column(
+                            Modifier.width(131.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp))
+                                .combinedClickable(onClick = pick, onLongClick = { big = lay }).padding(6.dp),
+                        ) {
+                            Box(Modifier.size(115.dp, 184.dp).clip(RoundedCornerShape(9.dp))) {
+                                Mini(115.dp, styleLook(s.colors, lay), StyleNow(lay, BarStyle.of(s.bar, lay)), app, pick, onHold = { big = lay })
+                                if (lay.isNew) Text("NEW", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF8A3D)).padding(horizontal = 8.dp, vertical = 3.dp))
+                            }
+                            Text(lay.short + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
             }
+            if (shown.isEmpty()) Lab("None of the layouts fit that.", 19.sp)
 
-            Spacer(Modifier.height(20.dp))
-            Lab("Bottom bar", 26.sp, l.text)
-            Spacer(Modifier.height(16.dp))
+            // ---- Bar: 12, each a real picture; or each layout's own
+            Spacer(Modifier.height(24.dp))
             val auto = s.bar !in BarStyle.entries.map { it.id }
-            val bars = listOf<BarStyle?>(null) + BarStyle.entries.filter { it.built }
-            bars.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 24.dp)) {
-                    row.forEach { b ->
-                        val shown = b ?: BarStyle.of("auto", style.layout)
-                        val on = if (b == null) auto else !auto && s.bar == b.id
-                        val pick = { set { copy(bar = b?.id ?: "auto") } }
-                        Column(Modifier.width(530.dp).clip(RoundedCornerShape(24.dp)).border(if (on) 4.dp else 1.dp, if (on) l.accent else (l.fx?.edge ?: l.line), RoundedCornerShape(24.dp)).clickable(onClick = pick).padding(20.dp)) {
-                            if (shown == BarStyle.Side) Row { MiniBar(28.dp, shown, l, pick); Spacer(Modifier.width(16.dp)); BarWords(b, shown, on) }
-                            else { MiniBar(490.dp, shown, l, pick); Spacer(Modifier.height(12.dp)); BarWords(b, shown, on) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Bar", color = l.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text("  ${BarStyle.entries.size} · replaces the stereo's own two bars", color = dim, fontSize = 19.sp, modifier = Modifier.weight(1f))
+                chip("Each layout's own" + if (auto) " ✓" else "", auto) { set { copy(bar = "auto") } }
+            }
+            Spacer(Modifier.height(12.dp))
+            BarStyle.entries.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                    row.forEach { bar ->
+                        val on = bar == style.bar
+                        val pick = { set { copy(bar = bar.id) } }
+                        Column(
+                            Modifier.width(368.dp).clip(RoundedCornerShape(14.dp)).background(if (on) l.accent.copy(alpha = 0.1f) else Color.Transparent).border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(14.dp)).clickable(onClick = pick).padding(6.dp),
+                        ) {
+                            Box(Modifier.size(352.dp, 74.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF1A2244)), contentAlignment = Alignment.BottomCenter) {
+                                if (bar == BarStyle.Side) Box(Modifier.size(352.dp, 563.dp)) { Mini(352.dp, styleLook(s.colors, Layout.Rail), StyleNow(Layout.Rail, bar), app, pick) }
+                                else MiniBar(352.dp, bar, styleLook(s.colors, style.layout), pick)
+                            }
+                            Text(bar.pick + if (on) " ✓" else "", color = if (on) l.accent else l.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                            Text(bar.tag, color = dim, fontSize = 14.sp)
                         }
                     }
                 }
             }
 
+            // ---- Colors: eight accents and your own; the background; the text size
+            Spacer(Modifier.height(28.dp))
+            Text("Colors", color = l.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(16.dp))
+            val choice = ColorChoice.parse(s.colors)
+            val ownAccent = styleLook("", style.layout).accent
+            val ownName = dev.hearthos.truck.data.ACCENTS.firstOrNull { (_, c) -> Color(c) == ownAccent }?.first
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                dev.hearthos.truck.data.ACCENTS.forEach { (name, c) ->
+                    val isOwn = name == ownName
+                    val on = (choice is ColorChoice.Accent && choice.argb == c) || (choice is ColorChoice.Style && isOwn)
+                    Box(
+                        Modifier.size(76.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c))
+                            .border(if (on) 4.dp else 3.dp, if (on) Color.White else Color.White.copy(alpha = 0.15f), androidx.compose.foundation.shape.CircleShape)
+                            .clickable { own = false; set { copy(colors = if (isOwn) "" else ColorChoice.Accent(c).encode()) } },
+                    )
+                }
+                Row(
+                    Modifier.height(76.dp).clip(RoundedCornerShape(38.dp)).border(if (own || choice is ColorChoice.Custom) 2.dp else 1.dp, if (own || choice is ColorChoice.Custom) l.accent else edge, RoundedCornerShape(38.dp)).clickable { own = !own }.padding(start = 10.dp, end = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))))
+                    Text("Your own…", color = l.text, fontSize = 20.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                when (choice) {
+                    ColorChoice.Style -> (ownName ?: "The layout's own color") + (if (ownName != null) " (the layout's own)" else "")
+                    is ColorChoice.Accent -> (dev.hearthos.truck.data.ACCENTS.firstOrNull { it.second == choice.argb }?.first ?: "Your accent")
+                    is ColorChoice.Preset -> dev.hearthos.truck.ui.lookFor(choice.id).label + " colors"
+                    is ColorChoice.Custom -> "Your own colors"
+                } + " · the accent colors buttons, lights and needles; your own color is kept with the layout you pick",
+                color = dim, fontSize = 18.sp,
+            )
             Spacer(Modifier.height(20.dp))
-            ColorsEditor(s, style.layout) { set(it) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Text("Background", color = l.text, fontSize = 20.sp)
+                seg(dev.hearthos.truck.data.BgMode.entries.map { it.id to it.words }, dev.hearthos.truck.data.BgMode.of(s.background).id) { v -> set { copy(background = v) } }
+                Spacer(Modifier.width(16.dp))
+                Text("Text", color = l.text, fontSize = 20.sp)
+                seg(dev.hearthos.truck.data.TextSize.entries.map { it.id to it.words }, dev.hearthos.truck.data.TextSize.of(s.textSize).id) { v -> set { copy(textSize = v) } }
+            }
+            if (own) {
+                Spacer(Modifier.height(30.dp))
+                ColorsEditor(s, style.layout) { set(it) }
+            }
             Spacer(Modifier.height(30.dp))
         }
-    }
-}
-
-@Composable
-private fun BarWords(b: BarStyle?, shown: BarStyle, on: Boolean) {
-    val l = LocalLook.current
-    Column {
-        Text((if (b == null) "The layout's own: ${shown.label}" else shown.label) + if (on) "  ✓" else "", color = if (on) l.accent else l.text, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-        Lab(shown.about, 19.sp)
+        // hold a picture: the layout bigger, with Use it
+        big?.let { lay ->
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable { big = null }, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Mini(620.dp, styleLook(s.colors, lay), StyleNow(lay, BarStyle.of(s.bar, lay)), app, onPick = { set { copy(layout = lay.id) }; big = null })
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ChipButton("Use ${lay.short}", prime = true) { set { copy(layout = lay.id) }; big = null }
+                        ChipButton("Close") { big = null }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -210,7 +306,7 @@ fun ColorsEditor(s: TruckSettings, layout: Layout, set: (TruckSettings.() -> Tru
     val choice = ColorChoice.parse(s.colors)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as TruckApp
     // where your own colors start from: your saved ones, or the colors in use now
-    val baseId = when (choice) { is ColorChoice.Custom -> choice.base; is ColorChoice.Preset -> choice.id; ColorChoice.Style -> layout.palette }
+    val baseId = when (choice) { is ColorChoice.Custom -> choice.base; is ColorChoice.Preset -> choice.id; ColorChoice.Style, is ColorChoice.Accent -> layout.palette }
     val saved = (choice as? ColorChoice.Custom)?.colors ?: styleLook(s.colors, layout).colors5()
     var draft by remember(s.colors, layout) { mutableStateOf(saved) }
     var slot by remember { mutableIntStateOf(0) }
@@ -282,7 +378,7 @@ fun ColorsEditor(s: TruckSettings, layout: Layout, set: (TruckSettings.() -> Tru
             Lab("How it looks", 19.sp)
             Spacer(Modifier.height(8.dp))
             val previewLook = lookFor(baseId.ifBlank { layout.palette }).withColors(draft)
-            Mini(300.dp, previewLook, StyleNow(layout, BarStyle.of(s.bar, layout)), app) { save(draft) }
+            Mini(300.dp, previewLook, StyleNow(layout, BarStyle.of(s.bar, layout)), app, onPick = { save(draft) })
             Spacer(Modifier.height(12.dp))
             ChipButton("Use these colors", prime = true) { save(draft) }
         }

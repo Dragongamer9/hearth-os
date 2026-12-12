@@ -66,6 +66,21 @@ nl trip-fuel Trip --ez demo true
 for bar in curved side knobs pill slim; do nl bar-$bar Main --ez demo true --es layout drive --es bar $bar; done
 nl orbit-with-one-bar Main --ez demo true --es layout orbit --es bar one
 nl drive-in-rail-colors Main --ez demo true --es layout drive --es colors preset:rail
+# the six more layouts, each with its own bar, and the six more bars on their own (Drive) and in use (their panels),
+# and Settings › Look (docs/mockups/hearth-truck-more-layouts)
+for lay in towhaul calm copilot tiles trail; do WAIT=8 nl more-$lay Main --ez demo true --es layout $lay; done
+WAIT=14 nl more-glass Main --ez demo true --es layout glass
+for bar in keys tabs corners dock glass hvac; do nl more-bar-$bar Main --ez demo true --es layout drive --es bar $bar; done
+nl more-bar-keys-vol Main --ez demo true --es layout towhaul --es panel vol
+nl more-bar-tabs-climate Main --ez demo true --es layout calm --es panel climate
+nl more-bar-corners-apps Main --ez demo true --es layout copilot --es panel apps
+nl more-bar-dock-player Main --ez demo true --es layout tiles --es panel player
+WAIT=8 nl more-bar-glass-player Main --ez demo true --es layout glass --es panel player
+nl more-bar-hvac-mode Main --ez demo true --es layout trail --es panel mode
+nl more-calm-dark Main --ez demo true --es layout calm --es background dark
+nl more-towhaul-light Main --ez demo true --es layout towhaul --es background light
+nl more-towhaul-red Main --ez demo true --es layout towhaul --es colors accent:#E0322B
+WAIT=12 nl more-look-picker Style --ez demo true --es layout towhaul --es bar keys
 nl climate Climate --ez demo true
 nl climate-waiting Climate
 nl quick Quick --ez demo true

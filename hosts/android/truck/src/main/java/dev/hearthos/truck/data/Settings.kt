@@ -73,6 +73,12 @@ data class TruckSettings(
     val obdOwnLink: Boolean = false,
     /** The adapter's Wi-Fi name for the own link when obdSsid is empty (set with the bridge's lasting link, Dec 11). */
     val obdLinkSsid: String = "",
+    /** Settings › Look › Background (BgMode ids): "dark", "light" or "daynight" (the layout's own by day, dark at night). */
+    val background: String = "daynight",
+    /** Settings › Look › Text (TextSize ids): "a", "a+", "a++". */
+    val textSize: String = "a",
+    /** The Tiles layout's tiles, sizes, order and pages ("speed:m,fuel:m,…,|,…"; "" the usual ones; see parseTiles). */
+    val tiles: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("truck", truck); put("cabBed", cabBed); put("engine", engine); put("tankGal", tankGal); put("paint", paint)
@@ -85,6 +91,7 @@ data class TruckSettings(
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
         put("hideStereoDoorPopup", hideStereoDoorPopup); put("wirelessDebugAtStart", wirelessDebugAtStart); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
         put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
+        put("background", background); put("textSize", textSize); put("tiles", tiles)
     }
 
     companion object {
@@ -113,6 +120,7 @@ data class TruckSettings(
                 hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
                 stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
                 keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink), obdLinkSsid = j.optString("obdLinkSsid", d.obdLinkSsid),
+                background = j.optString("background", d.background), textSize = j.optString("textSize", d.textSize), tiles = j.optString("tiles", d.tiles),
             )
         }
     }

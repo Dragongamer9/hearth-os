@@ -77,6 +77,14 @@ class BarCtl(
     /** Hearth Truck's own SYNC (the truck has none): on, and turning it on or off. */
     val sync: Boolean = false,
     val toggleSync: () -> Unit = {},
+    /** The Dec 12 bars' own keys: the maps app full screen, the player, the stock stereo (the truck's factory screen). */
+    val maps: () -> Unit = {},
+    val music: () -> Unit = {},
+    val stock: () -> Unit = {},
+    /** The outside temperature (the Tab bar's status line), null until read. */
+    val outsideF: Double? = null,
+    /** Where Hearth Truck is now ("home", "apps", "climate"; "" in another app), so a bar lights that key. */
+    val here: String = "",
 ) {
     val airMode: dev.hearthos.truck.data.AirMode? get() = dev.hearthos.truck.data.AirMode.of(climate)
     /** The bar's Air button: the next direction round. */
@@ -268,6 +276,15 @@ fun BarFrame(style: BarStyle, ctl: BarCtl, content: @Composable () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             Box(dim) { SlimBar(ctl) }
         }
+        // the six more (docs/mockups/hearth-truck-more-layouts): the bar along the bottom, its panel over the page
+        BarStyle.Keys, BarStyle.Tabs, BarStyle.Corners, BarStyle.Dock, BarStyle.Glass, BarStyle.Hvac -> Box(Modifier.fillMaxSize()) {
+            var panel by androidx.compose.runtime.remember(style) { mutableStateOf(demoPanel) }
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                Box(dim) { NewBar(style, ctl, panel) { panel = it } }
+            }
+            panel?.let { p -> NewBarPanel(style, ctl, p) { panel = null } }
+        }
     }
 }
 
@@ -315,5 +332,7 @@ fun BarOnly(style: BarStyle, ctl: BarCtl) {
         BarStyle.Knobs -> KnobsBar(ctl) { _, _ -> }
         BarStyle.Pill -> PillBar(ctl, false) {}
         BarStyle.Slim -> SlimBar(ctl)
+        // over other apps a panel can't open above the bar: its key opens Hearth Truck's page for it instead
+        BarStyle.Keys, BarStyle.Tabs, BarStyle.Corners, BarStyle.Dock, BarStyle.Glass, BarStyle.Hvac -> NewBar(style, ctl, null) {}
     }
 }

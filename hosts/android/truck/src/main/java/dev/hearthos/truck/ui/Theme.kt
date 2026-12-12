@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -57,8 +58,43 @@ fun Look.withColors(c: Colors5): Look {
 /** The look for a color choice on a layout: the layout's own, a preset (any look), or your own colors over one. */
 fun styleLook(colors: String, layout: Layout): Look = when (val ch = ColorChoice.parse(colors)) {
     ColorChoice.Style -> lookFor(layout.palette)
+    is ColorChoice.Accent -> lookFor(layout.palette).withAccent(Color(ch.argb))
     is ColorChoice.Preset -> lookFor(ch.id)
     is ColorChoice.Custom -> lookFor(ch.base.ifBlank { layout.palette }).withColors(ch.colors)
+}
+
+/** The look with one of Settings › Look's accents: only the lit color (buttons, lights, needles) changes. */
+fun Look.withAccent(acc: Color): Look {
+    val inkOn = if (acc.red * 0.3f + acc.green * 0.59f + acc.blue * 0.11f > 0.55f) Color(0xFF101010) else Color.White
+    return copy(ember = acc, flame = mix(acc, Color.White, 0.3f), ink = inkOn, fx = fx?.let { f -> f.copy(glow = acc, glow2 = acc, rpmA = acc, halo = if (f.halo.alpha > 0f) acc.copy(alpha = f.halo.alpha) else f.halo) })
+}
+
+/** The look drawn dark (a light layout at night, or Background › Dark): its accent kept, the page dark. */
+fun Look.asDark(): Look {
+    if (!light) return this
+    val bg = mix(fx?.bgMid ?: bg, Color(0xFF141414), 0.9f)
+    val acc = if (accent.luminance() < 0.35f) mix(accent, Color.White, 0.35f) else accent
+    return withColors(Colors5(acc.toArgb(), bg.toArgb(), mix(bg, Color.White, 0.07f).toArgb(), mix(text, Color.White, 0.94f).toArgb(), warn.toArgb()))
+        .let { l -> l.copy(fx = l.fx?.copy(light = false, glass = mix(bg, Color.White, 0.07f).copy(alpha = 0.92f))) }
+}
+
+/** The look drawn light (Background › Light on a dark layout): its accent kept, the page paper-light. */
+fun Look.asLight(): Look {
+    if (light) return this
+    val bg = mix(Color(0xFFF4F2EC), fx?.bgMid ?: this.bg, 0.06f)
+    val acc = if (accent.luminance() > 0.6f) mix(accent, Color.Black, 0.35f) else accent
+    return withColors(Colors5(acc.toArgb(), bg.toArgb(), mix(bg, Color.White, 0.6f).toArgb(), Color(0xFF1D1D22).toArgb(), warn.toArgb()))
+        .let { l -> l.copy(fx = l.fx?.copy(light = true, glass = Color.White.copy(alpha = 0.75f), edge = Color(0x22000000))) }
+}
+
+/**
+ * The look a page is drawn in: the colors chosen, then Settings › Look › Background (Dark, Light, or Day & night: the
+ * layout's own by day and dark after sunset).
+ */
+fun pageLook(colors: String, layout: Layout, bg: dev.hearthos.truck.data.BgMode, night: Boolean): Look {
+    val l = styleLook(colors, layout)
+    val dark = dev.hearthos.truck.data.drawDark(bg, l.light, night)
+    return if (dark) l.asDark() else l.asLight()
 }
 
 /**
@@ -67,12 +103,13 @@ fun styleLook(colors: String, layout: Layout): Look = when (val ch = ColorChoice
  * every size is the mockup's pixel size (`120.dp` is 120 mockup pixels).
  */
 @Composable
-fun DesignUnits(content: @Composable () -> Unit) {
+fun DesignUnits(textScale: Float = 1f, content: @Composable () -> Unit) {
     val base = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
         val d = minOf(w / 1200f, h / 1920f).coerceAtLeast(0.3f)
-        CompositionLocalProvider(LocalDensity provides Density(d, 1f), LocalBaseDensity provides base) { content() }
+        // Settings › Look › Text (A, A+, A++): every page's words that much bigger
+        CompositionLocalProvider(LocalDensity provides Density(d, textScale), LocalBaseDensity provides Density(base.density, base.fontScale * textScale)) { content() }
     }
 }
 

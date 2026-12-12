@@ -35,6 +35,13 @@ fun MainBoard(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
         dev.hearthos.truck.data.Layout.Lanes -> LanesBoard(app, go)
         dev.hearthos.truck.data.Layout.Outrun -> OutrunBoard(app, go)
         dev.hearthos.truck.data.Layout.Rugged -> RuggedBoard(app, go)
+        // the six more (docs/mockups/hearth-truck-more-layouts)
+        dev.hearthos.truck.data.Layout.TowHaul -> TowHaulBoard(app, go)
+        dev.hearthos.truck.data.Layout.Calm -> CalmBoard(app, go, ctl)
+        dev.hearthos.truck.data.Layout.CoPilot -> CoPilotBoard(app, go, ctl)
+        dev.hearthos.truck.data.Layout.Tiles -> TilesBoard(app, go, ctl)
+        dev.hearthos.truck.data.Layout.Glass -> GlassBoard(app, go, ctl)
+        dev.hearthos.truck.data.Layout.Trail -> TrailBoard(app, go)
         else -> Column(Modifier.fillMaxSize()) {
             TopStrip(r, { go(Page.Quick) })
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {

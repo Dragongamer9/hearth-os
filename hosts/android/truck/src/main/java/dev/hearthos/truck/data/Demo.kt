@@ -15,5 +15,11 @@ object Demo {
                 climate = Climate(on = true, ac = true, auto = false, fan = 3, left = "82°F", right = "82°F", recirculate = false, defrost = true, blowing = "Face and feet", seatHeatLeft = 2, sync = true),
             )
         }, listOf("speed", "rpm", "coolant", "trans", "oil", "battery", "fuel", "doors", "tires", "climate"))
+        Gps.demo(System.currentTimeMillis())
+    }
+
+    /** Tow & haul's picture: the trailer plugged in and Tow/Haul on (as the truck would say). */
+    fun towing() {
+        TruckData.put(Source.CanBox, { copy(trailerPlugged = true, towHaul = true) }, listOf("trailer", "towhaul"))
     }
 }
