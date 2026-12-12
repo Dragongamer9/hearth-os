@@ -41,7 +41,7 @@ import dev.hearthos.truck.ui.mix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The stock stereo's home screen as it is now: the launcher, or why there's none (checked live when shown). */
+/** The Stock stereo card's app as it is now: the Console (the truck's factory screen) or the launcher, or why there's none (checked live when shown). */
 data class StockNow(val app: StereoApp?, val why: String?, val looked: Boolean)
 
 @Composable
@@ -52,20 +52,20 @@ fun rememberStock(): StockNow {
     return now
 }
 
-/** Opens the stock stereo (its own launcher); a toast says why when it can't. */
+/** Opens the stock stereo (the truck's factory screen); a toast says why when it can't. */
 fun openStock(ctx: android.content.Context, s: StockNow) {
     val words = when {
-        s.app != null -> StereoNav.openHome(ctx, s.app)
-        !s.looked -> "Still looking for the stereo's own home screen…"
+        s.app != null -> StereoNav.openStock(ctx, s.app)
+        !s.looked -> "Still looking for the stock stereo…"
         else -> s.why ?: "The stereo's own home screen wasn't found."
     }
     if (words != null) Toast.makeText(ctx, words, Toast.LENGTH_LONG).show()
 }
 
 /**
- * The Stock stereo card (in the home screen's slider, right after Maps; the owner, Dec 11): opens the stereo's own
- * launcher, which is how he gets back to the stock stereo screens with Hearth Truck as the home screen. Disabled, with
- * the reason, when the stereo's launcher isn't there.
+ * The Stock stereo card (in the home screen's slider, right before Maps; the owner, Dec 12): opens the truck's factory
+ * Chevy screen (the stereo's Console app), or the stereo's own launcher when there's no Console. Disabled, with the
+ * reason, when neither is there.
  */
 @Composable
 fun StockStereoCard(modifier: Modifier = Modifier) {
@@ -90,8 +90,8 @@ fun StockStereoCard(modifier: Modifier = Modifier) {
                     Text("Stock stereo", color = if (ok) l.text else l.muted, fontSize = 54.sp)
                     Lab(
                         when {
-                            !s.looked -> "Looking for the stereo's own home screen…"
-                            ok -> "The stereo's own screens: its radio, settings and car pages (${s.app!!.label}). Home on the bar brings you back."
+                            !s.looked -> "Looking for the stock stereo…"
+                            ok -> stockWords(s.app!!)
                             else -> s.why!!
                         },
                         24.sp,
@@ -124,5 +124,35 @@ fun StockStereoButton(modifier: Modifier = Modifier, label: String = "Stock ster
             dev.hearthos.truck.ui.Icon("home", if (ok) l.text else l.muted, 28.dp)
             Text(label, color = if (ok) l.text else l.muted, fontSize = 23.sp)
         }
+    }
+}
+
+/** What the Stock stereo card says about the app it opens. */
+fun stockWords(a: StereoApp): String =
+    if (a.pkg + "/" + a.activity in dev.hearthos.truck.data.FACTORY_SCREEN) "Your truck's own Chevy screen: its home, music, phone and settings (${a.label}). Home on the bar brings you back."
+    else "The stereo's own screens: its radio, settings and car pages (${a.label}). Home on the bar brings you back."
+
+/**
+ * The Stock stereo strip right before the map, on its left (layouts with no slider; the owner, Dec 12): the factory
+ * screen's icon and "Stock stereo", one tap. Greyed, and says why on a tap, when it isn't there.
+ */
+@Composable
+fun StockStereoStrip(modifier: Modifier = Modifier) {
+    val l = LocalLook.current
+    val ctx = LocalContext.current
+    val s = rememberStock()
+    val ok = s.app != null
+    val icon by androidx.compose.runtime.produceState<ImageBitmap?>(null, s.app) {
+        value = s.app?.let { a -> withContext(Dispatchers.IO) { runCatching { StereoNav.icon(ctx, a)?.toBitmap(128, 128)?.asImageBitmap() }.getOrNull() } }
+    }
+    Column(
+        modifier.background(Brush.verticalGradient(listOf(mix(l.bg, l.accent, 0.14f), mix(l.bg, Color.Black, 0.3f)))).clickable { openStock(ctx, s) }.padding(horizontal = 10.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).background(mix(l.bg, l.text, 0.08f)), contentAlignment = Alignment.Center) {
+            icon?.let { Image(it, null, Modifier.size(64.dp)) } ?: dev.hearthos.truck.ui.Icon("home", if (ok) l.accent else l.muted, 48.dp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Stock stereo", color = if (ok) l.text else l.muted, fontSize = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
     }
 }

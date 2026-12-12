@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) dev.hearthos.truck.ui.boards.startOnStock = intent.getStringExtra("card") == "stock"
         // CI's pictures of the Fueling up button while fueling, and of the sheet after (never saved)
         if (BuildConfig.DEBUG) intent.getStringExtra("fueling")?.let { demoFueling(app, it) }
+        // Settings opened at one row (a link's deep link: &settings=tank; the owner, Dec 12), with screen=Settings
+        intent.getStringExtra("settings")?.let { k -> if (k in dev.hearthos.truck.ui.pages.SettingsSpot.KEYS) dev.hearthos.truck.ui.pages.SettingsSpot.target.value = k }
         dev.hearthos.truck.data.StereoVolume.start(this)
         // Hide the stereo's own two bottom bars (its Android navigation bar) while this is in front, when that's on.
         lifecycleScope.launch { app.settings.value.collect { applyBars(it.hideStereoBars) } }
@@ -224,7 +226,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
                 note?.let { n -> dev.hearthos.truck.ui.bar.NoteBanner(n) { note = null } }
                 // a finished fueling (the Fueling up button): its price, or its gallons, over every page
                 val fuelSheet by app.fuelSheet.collectAsState()
-                fuelSheet?.let { fs -> dev.hearthos.truck.ui.boards.FuelSheetView(app, fs) { page = Page.Settings } }
+                fuelSheet?.let { fs -> dev.hearthos.truck.ui.boards.FuelSheetView(app, fs) { dev.hearthos.truck.ui.pages.openSettings({ p -> page = p }, "tank") } }
                 // the fueling couldn't be kept on disk: say so (it still runs)
                 val fuelProblem by app.fueling.problem.collectAsState()
                 fuelProblem?.let { p -> androidx.compose.runtime.LaunchedEffect(p) { note = dev.hearthos.truck.ui.bar.Note(p, "OK", run = { app.fueling.problem.value = null }) } }

@@ -3,6 +3,7 @@ package dev.hearthos.truck.ui.pages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -91,9 +92,11 @@ fun Swatch(look: Look, on: Boolean, size: Int = 70, onClick: () -> Unit) {
 
 /** A Quick settings switch card (an icon, its name, what it's doing now, the switch). */
 @Composable
-private fun SwitchCard(icon: String, name: String, now: String, on: Boolean, modifier: Modifier, nowColor: Color? = null, change: (Boolean) -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun SwitchCard(icon: String, name: String, now: String, on: Boolean, modifier: Modifier, nowColor: Color? = null, settings: (() -> Unit)? = null, change: (Boolean) -> Unit) {
     val l = LocalLook.current
-    GlassPanel(modifier.height(150.dp), lit = on, radius = 30.dp) {
+    // a tap flips it; a long press opens Settings at its own row (the owner, Dec 12)
+    GlassPanel(modifier.height(150.dp).then(if (settings != null) Modifier.combinedClickable(onLongClick = settings) { change(!on) } else Modifier), lit = on, radius = 30.dp) {
         Row(Modifier.fillMaxSize().padding(horizontal = 30.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (on) l.accent else l.soft, 48.dp)
             Spacer(Modifier.width(22.dp))
@@ -180,13 +183,13 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                     !s.hideStereoBars -> "Off: the stereo's own bars show"
                     barsShowing == true -> "The stereo kept its bars showing"
                     else -> "On: Hearth Truck's own bar"
-                }, s.hideStereoBars, Modifier.weight(1f), if (s.hideStereoBars && barsShowing == true) l.warn else null) { v -> set { copy(hideStereoBars = v) } }
-                SwitchCard("moon", "Darker at night", "Dims after sunset", s.darkerAtNight, Modifier.weight(1f)) { v -> set { copy(darkerAtNight = v) } }
+                }, s.hideStereoBars, Modifier.weight(1f), if (s.hideStereoBars && barsShowing == true) l.warn else null, { openSettings(go, "hide-bars") }) { v -> set { copy(hideStereoBars = v) } }
+                SwitchCard("moon", "Darker at night", "Dims after sunset", s.darkerAtNight, Modifier.weight(1f), settings = { openSettings(go, "night") }) { v -> set { copy(darkerAtNight = v) } }
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                SwitchCard("speak", "Say warnings out loud", if (s.speakWarnings) "On" else "Off", s.speakWarnings, Modifier.weight(1f)) { v -> set { copy(speakWarnings = v) } }
-                SwitchCard("power", "Open when the truck starts", if (s.openOnStart) "On" else "Off", s.openOnStart, Modifier.weight(1f)) { v -> set { copy(openOnStart = v) } }
+                SwitchCard("speak", "Say warnings out loud", if (s.speakWarnings) "On" else "Off", s.speakWarnings, Modifier.weight(1f), settings = { openSettings(go, "warnings") }) { v -> set { copy(speakWarnings = v) } }
+                SwitchCard("power", "Open when the truck starts", if (s.openOnStart) "On" else "Off", s.openOnStart, Modifier.weight(1f), settings = { openSettings(go, "open-on-start") }) { v -> set { copy(openOnStart = v) } }
             }
             Spacer(Modifier.height(20.dp))
             // Internet: which way it goes now, and the cloud SIM kept on with Wi-Fi (Settings › Internet has the rest)
@@ -199,8 +202,8 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                     !s.obdOwnLink -> if (n?.working == true) "Off · internet: ${n?.way?.words}" else "Off"
                     own is dev.hearthos.truck.data.OwnWifiLink.State.Up -> "On · internet: " + (n?.way?.words ?: "…")
                     else -> own.words.substringBefore(". ")
-                }, s.obdOwnLink, Modifier.weight(1f), if (s.obdOwnLink && own is dev.hearthos.truck.data.OwnWifiLink.State.Failed || n != null && !n.working || netNote?.bad == true) l.warn else null) { v -> set { copy(obdOwnLink = v) } }
-                SwitchCard("signal", "Back to the SIM when Wi-Fi drops", if (s.simBackOnWifiDrop) "On" else "Off", s.simBackOnWifiDrop, Modifier.weight(1f)) { v -> set { copy(simBackOnWifiDrop = v) } }
+                }, s.obdOwnLink, Modifier.weight(1f), if (s.obdOwnLink && own is dev.hearthos.truck.data.OwnWifiLink.State.Failed || n != null && !n.working || netNote?.bad == true) l.warn else null, { openSettings(go, "internet") }) { v -> set { copy(obdOwnLink = v) } }
+                SwitchCard("signal", "Back to the SIM when Wi-Fi drops", if (s.simBackOnWifiDrop) "On" else "Off", s.simBackOnWifiDrop, Modifier.weight(1f), settings = { openSettings(go, "internet") }) { v -> set { copy(simBackOnWifiDrop = v) } }
             }
             if (net?.working == false || netNote?.bad == true) {
                 Spacer(Modifier.height(12.dp))
@@ -208,7 +211,7 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
                     val fix = netNote?.fix ?: net?.let { dev.hearthos.truck.data.InternetRules.explain(it, s.keepSimWithWifi, dev.hearthos.truck.data.CloudSim.installed(ctx)).second }
                     val whyNot = if (fix == "sim") simButtonWhyNot(net, dev.hearthos.truck.data.CloudSim.installed(ctx)) else null
                     if (fix != null) ChipButton(internetFixLabel(fix, s.obdSsid), prime = true, enabled = whyNot == null) { runInternetFix(app, fix, go) }
-                    ChipButton("Internet settings ›") { go(Page.Settings) }
+                    ChipButton("Internet settings ›") { openSettings(go, "internet") }
                     whyNot?.let { Lab(it, 21.sp) }
                 }
             }
@@ -249,14 +252,14 @@ fun QuickPage(app: TruckApp, go: (Page) -> Unit, ctl: BarCtl) {
             val found by app.canFound.collectAsState()
             val link by app.obd.state.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                QuickTile("update", "Updates", (if (s.updates == "test") "Test" else "Main") + " · " + when (up) { is UpdateState.Idle -> "check now"; else -> up.words.lowercase() }, Modifier.weight(1f)) { go(Page.Settings) }
-                QuickTile("log", "Send logs", "To the developer", Modifier.weight(1f)) { go(Page.Settings) }
+                QuickTile("update", "Updates", (if (s.updates == "test") "Test" else "Main") + " · " + when (up) { is UpdateState.Idle -> "check now"; else -> up.words.lowercase() }, Modifier.weight(1f)) { openSettings(go, "updates") }
+                QuickTile("log", "Send logs", "To the developer", Modifier.weight(1f)) { openSettings(go, "logs") }
                 QuickTile("claude", "Talk to Claude", if (s.bridge) "Bridge on" else "Bridge off", Modifier.weight(1f)) { go(Page.Claude) }
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 QuickTile(null, "Find truck data", "CAN box " + (if (found != null) "✓" else "?") + " · OBD " + (if (link is dev.hearthos.truck.data.LinkState.Reading) "✓" else "?"), Modifier.weight(1f)) { go(Page.FindData) }
-                QuickTile(null, "Warnings", "Engine ${s.warnCoolantF.toInt()} °F · trans ${s.warnTransF.toInt()} °F", Modifier.weight(1f)) { go(Page.Settings) }
+                QuickTile(null, "Warnings", "Engine ${s.warnCoolantF.toInt()} °F · trans ${s.warnTransF.toInt()} °F", Modifier.weight(1f)) { openSettings(go, "warnings") }
                 QuickTile(null, "Your truck", (PAINTS.firstOrNull { it.second.equals(s.paint, true) }?.first ?: "Paint") + " · " + s.engine.substringBefore(" V"), Modifier.weight(1f)) { go(Page.Truck) }
             }
         }

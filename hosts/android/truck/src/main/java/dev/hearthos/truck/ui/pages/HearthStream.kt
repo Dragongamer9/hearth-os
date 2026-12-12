@@ -79,7 +79,7 @@ fun HearthStreamCard(go: (Page) -> Unit) {
         when (val s = state) {
             LinkState.NotHere -> {
                 Label("Hearth Link isn't in this copy of Hearth Truck (it needs Android 9 or newer and the full build). Get the latest in Settings › Updates.", l.warn, 14.sp)
-                Pill("Open Updates") { go(Page.Settings) }
+                Pill("Open Updates") { openSettings(go, "updates") }
             }
             LinkState.Starting -> {
                 Label("Hearth Link is starting on this screen…", l.soft, 14.sp)

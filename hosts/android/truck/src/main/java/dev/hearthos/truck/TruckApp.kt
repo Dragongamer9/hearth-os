@@ -148,6 +148,8 @@ class TruckApp : Application() {
             canFound.value = runCatching { CanProbe.look() }.onFailure { dev.hearthos.truck.data.TruckLog.log("CAN box look failed: ${it.message}") }.getOrNull()
             canFound.value?.let { f -> dev.hearthos.truck.data.TruckLog.log("CAN box: ${f.words}; lines ${f.ports.joinToString { p -> "${p.path}${if (p.readable) "" else " (locked)"}" }}; settings ${f.properties.size}") }
         }
+        // Shizuku's state, live: whatever needs it fills in the moment it starts (no restart; the owner, Dec 12)
+        dev.hearthos.truck.bridge.ShizukuWatch.start()
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
         // The stereo's own bars, hidden in every app (StockBars): back by themselves the moment they may not stay hidden
@@ -173,28 +175,19 @@ class TruckApp : Application() {
         }
         // "Turn off the stereo's bars" (from the next restart): checked once at start-up, after Hearth Truck's own bar
         // has had 20 s to come up; the root watchdog brings the stock bars back if our bar is gone.
+        // Waits for Shizuku however long it takes (it often starts minutes after the stereo; the owner, Dec 12).
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(20_000)
-            repeat(20) {
-                if (dev.hearthos.truck.data.StereoKeys.shizuku()) {
-                    val s = settings.value.value
-                    val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
-                    if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack || d == dev.hearthos.truck.data.StockBars.Startup.Noted) settings.change { copy(stockBarsOffAtRestart = false) }
-                    if (words != null) stockBars.value = words
-                    return@launch
-                }
-                kotlinx.coroutines.delay(15_000)
-            }
+            dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
+            val s = settings.value.value
+            val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
+            if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack || d == dev.hearthos.truck.data.StockBars.Startup.Noted) settings.change { copy(stockBarsOffAtRestart = false) }
+            if (words != null) stockBars.value = words
         }
-        // The stereo's own door pop-up matches Settings' switch (once Shizuku is up; tries for a few minutes after start)
+        // The stereo's own door pop-up matches Settings' switch (as soon as Shizuku is up, whenever that is)
         scope.launch(Dispatchers.IO) {
-            repeat(20) {
-                if (dev.hearthos.truck.data.StereoKeys.shizuku()) {
-                    doorPopup.value = dev.hearthos.truck.data.StereoDoorPopup.apply(filesDir, settings.value.value.hideStereoDoorPopup)
-                    return@launch
-                }
-                kotlinx.coroutines.delay(15_000)
-            }
+            dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
+            doorPopup.value = dev.hearthos.truck.data.StereoDoorPopup.apply(filesDir, settings.value.value.hideStereoDoorPopup)
         }
         // ask the CAN box for the readings it doesn't send by itself (its data request only; the owner, Dec 11)
         dev.hearthos.truck.data.BoxAsk.start(this, scope)

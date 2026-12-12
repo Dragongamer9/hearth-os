@@ -44,6 +44,17 @@ gallons are worked out from the level before and after and your tank, the fill-u
 Settings › Your truck. The last fuel level is saved too, so a fill-up made while the stereo was off is still spotted
 by itself, and the two never save the same fill-up. (Needs testing on the truck.)
 
+
+Dec 12 fixes (test builds): The Stock stereo card opens your truck's own Chevy screen (the stereo's Console app, its
+home, music and phone bar), and it sits right before Maps on every layout: first in the slider (Drive, Rugged; it still
+opens on Maps), a Stock stereo strip on the map's left (Cockpit, Cards, Orbit, Rail, Lanes, Outrun), first in Map
+first's buttons; Night keeps it in its top line. Maps without Shizuku: the card says Maps needs Shizuku to sit inside
+Hearth Truck, with Open full screen, Beside and Start Shizuku, and the map fills itself in the moment Shizuku starts (no
+restart); the stock bars and the door pop-up wait for Shizuku however long it takes. Settings › Starting › "Start Shizuku
+by itself when the truck starts" (your tap allows it; then switch on Start on boot in Shizuku). Small map cards
+(Cockpit) no longer put a button on the map's words. Links open Settings at their own row and light it for a moment (Set
+the tank size, Internet, Updates, Send logs, Warnings; a long press on a Quick settings switch). (Needs testing on the
+truck.)
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

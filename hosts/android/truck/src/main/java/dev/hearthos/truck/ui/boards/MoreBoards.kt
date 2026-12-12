@@ -111,6 +111,8 @@ fun MapFirstBoard(app: TruckApp, go: (Page) -> Unit) {
             var menu by remember { mutableStateOf(false) }
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val s by app.settings.value.collectAsState()
+            // Stock stereo first, right before Maps (the owner, Dec 12)
+            StockStereoButton()
             Box {
                 MapButton("Maps ▾") { menu = true }
                 androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
@@ -121,7 +123,6 @@ fun MapFirstBoard(app: TruckApp, go: (Page) -> Unit) {
             }
             MapButton("⤢") { dev.hearthos.truck.ui.pages.MapsApps.open(ctx, s.mapsApp, beside = false) }
             MapButton(if (music) "Map" else "♪ Music") { music = !music }
-            StockStereoButton()
             // Fueling up, one tap (the owner, Dec 11)
             FuelUpButton(app, lines = 2, height = 72.dp, fill = mix(l.bg, Color.Black, 0.2f).copy(alpha = 0.82f))
         }

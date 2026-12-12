@@ -108,7 +108,7 @@ private fun endedBy(how: String): String = when (how) {
  * end: Later / Not a fill-up close it, a failed save says why with Try again, a missing tank size links to Settings.
  */
 @Composable
-fun FuelSheetView(app: TruckApp, sheet: FuelSheet, openSettings: () -> Unit) {
+fun FuelSheetView(app: TruckApp, sheet: FuelSheet, openSettings: () -> Unit) { // openSettings opens Settings at the Tank row
     val l = LocalLook.current
     val d = sheet.done
     val s = d.session
