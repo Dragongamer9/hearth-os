@@ -29,4 +29,5 @@ SHOT_WAIT=8 run settings-rooms-2-walks-in hearth-settings 0 env XDG_CONFIG_HOME=
 # below the fold: Who can reach you, Picture and sound, Walks you in when; then Its own look (desk-05)
 SHOT_WAIT=8 run settings-rooms-3-reach hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 18))"
 SHOT_WAIT=8 run settings-rooms-4-look hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 34))"
+SHOT_WAIT=8 run settings-rooms-5-look-all hearth-settings 0 env XDG_CONFIG_HOME="$ROOMS_CFG" HEARTH_ACTIVITIES_JSON="$ROOMS_CFG/nimbus/activities.json" "$BIN/hearth-settings-app" --page rooms --press "right $(printf 'down %.0s' $(seq 1 46))"
 rm -rf "$ROOMS_CFG"

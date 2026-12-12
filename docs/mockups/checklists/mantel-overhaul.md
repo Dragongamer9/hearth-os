@@ -14,9 +14,9 @@ Mockups: mantel-overhaul/desk-01-rooms.jpg, mantel-overhaul/desk-02-desk.jpg, ma
 Release: later
 
 ## Every board: Liquid Glass (the owner's condition)
-- [ ] Every surface of every board is see-through Liquid Glass (GlassPane.qml): the apps behind it show through when Firebox runs, the wallpaper otherwise
-- [ ] Liquid Glass animations: the room chip and menus morph out of what opened them; controls press like gel; blocks and chips merge like liquid; springs from the shared motion
-- [ ] Reduce motion: every one of these animations becomes a plain fade; nothing moves at rest (red flag 19)
+- [x] Every surface of every board is see-through Liquid Glass (GlassPane.qml): the apps behind it show through when Firebox runs, the wallpaper otherwise (after the glass/layout split: whenever Glass is on, on any layout, every overhaul surface through Frame/GlassMorph; the look's own panel with Glass off; pictures run 28 in both layouts and with Glass off) — hosts/linux/desktop/shell/Theme.qml: "readonly property string frame: glassOn ? \"frost\" : lookFrame === \"frost\" ? \"plain\" : lookFrame"
+- [x] Liquid Glass animations: the room chip and menus morph out of what opened them; controls press like gel; blocks and chips merge like liquid; springs from the shared motion (GlassMorph for quick settings, notifications, the menu sheet and the room peek; GlassGrow for right-click menus and Where are you?; a new stack swells and settles; GelPress on controls) — hosts/linux/desktop/shell/GlassGrow.qml: "readonly property real k: Theme.still ? 1 : from + (1 - from) * Theme.springAt(p)"
+- [x] Reduce motion: every one of these animations becomes a plain fade; nothing moves at rest (red flag 19) — hosts/linux/desktop/shell/GlassGrow.qml: "Behavior on p { enabled: !Theme.still; NumberAnimation { duration: Theme.spring } }"
 
 ## The one block system (under every board)
 - [x] One block format for the desktop, bar and dock, lock screen, Game Mode, Today, quick settings and apps, per room, per page (the lock screen, Game Mode and the apps read blocks.json once their file moved; their own writers write both: hearth-core gm_blocks_file.rs, hearth-layout app.rs sync_blocks, hearth-lockscreen to_blocks) — hosts/linux/desktop/shell/blocks.js: "function screenOf(raw, parsed, room, surf)"

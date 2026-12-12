@@ -1093,7 +1093,12 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if r.id != "default" {
         dbtn = dbtn.push(button(&p, "Start from Desk's", ui::Kind::Normal, Some(Msg::Desk("copy"))));
     }
-    dbtn = dbtn.push(dropdown(&p, G::Grid, "Ready-made ›", "", "Pick one", st.open_dd == "ready", Msg::Toggle("ready"), READY.iter().map(|(v, l)| (l.to_string(), false, Msg::Ready(*v))).collect()));
+    // Ready-made ›: its two desktops as pills (a drop-down was squeezed in this column: pictures, Dec 12)
+    let mut ready = Row::new().spacing(8.0).align_y(iced::Center).push(t("Ready-made ›", sz(14.0), p.muted));
+    for &(v, l) in READY {
+        ready = ready.push(pill(&p, l.split(':').next().unwrap_or(l).to_string(), false, Some(Msg::Ready(v))));
+    }
+    dbtn = dbtn.push(ready.wrap());
     dbtn = dbtn.push(t(format!("{nb} {} · {np} {}", if nb == 1 { "block" } else { "blocks" }, if np == 1 { "page" } else { "pages" }), sz(13.0), p.muted));
     right = right.push(card(&p, row![mini, dbtn].spacing(18.0).align_y(iced::alignment::Vertical::Top)));
 
@@ -1221,9 +1226,9 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             let mut ed = Row::new().spacing(8.0).align_y(iced::Center).push(Space::new().width(Length::Fixed(sz(48.0))));
             if x.when == "time" {
                 ed = ed
-                    .push(field(&p, "19:00", &val("from", &x.from), move |s| Msg::RuleEdit(i, "from", s)).on_submit(Msg::RuleEditDone).width(Length::Fixed(sz(100.0))))
+                    .push(field(&p, "19:00", &val("from", &x.from), move |s| Msg::RuleEdit(i, "from", s)).on_submit(Msg::RuleEditDone).width(Length::Fixed(sz(84.0))))
                     .push(t("until", sz(14.0), p.muted))
-                    .push(field(&p, "(stay)", &val("until", &x.until), move |s| Msg::RuleEdit(i, "until", s)).on_submit(Msg::RuleEditDone).width(Length::Fixed(sz(100.0))));
+                    .push(field(&p, "(stay)", &val("until", &x.until), move |s| Msg::RuleEdit(i, "until", s)).on_submit(Msg::RuleEditDone).width(Length::Fixed(sz(84.0))));
                 for (d, l) in ["S", "M", "T", "W", "T", "F", "S"].iter().enumerate() {
                     ed = ed.push(pill(&p, *l, x.days.contains(&(d as u8)), Some(Msg::Day(i, d as u8))));
                 }
