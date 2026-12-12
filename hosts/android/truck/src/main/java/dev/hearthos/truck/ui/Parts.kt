@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.hearthos.truck.ui.pages.spot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -134,9 +135,10 @@ fun Bar(share: Float?, color: Color? = null) {
 
 /** A setting's row: its name (and a line under it), and its control on the right. */
 @Composable
-fun Row2(name: String, about: String = "", control: @Composable RowScope.() -> Unit) {
+fun Row2(name: String, about: String = "", spot: String? = null, control: @Composable RowScope.() -> Unit) {
     val l = LocalLook.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // `spot`: the row's key, so a link can open Settings right here (dev.hearthos.truck.ui.pages.openSettings)
+    Row((if (spot != null) Modifier.spot(spot) else Modifier).fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Words(name, 15.sp)
             if (about.isNotEmpty()) Label(about)

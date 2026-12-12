@@ -56,6 +56,9 @@ for lay in cards orbit rail lanes outrun rugged; do nl main-$lay Main --ez demo 
 for lay in drive map cockpit night cards orbit rail lanes outrun rugged; do WAIT=8 nl main-$lay-fueling Main --ez demo true --es layout $lay --es fueling active; done
 WAIT=8 nl fueling-price-sheet Main --ez demo true --es layout drive --es fueling sheet
 WAIT=8 nl fueling-gallons-sheet Main --ez demo true --es layout drive --es fueling ask
+# Settings opened at a row from a link (the Fueling sheet's Set the tank size; the owner, Dec 12)
+WAIT=8 nl settings-at-tank Settings --ez demo true --es settings tank
+WAIT=8 nl settings-at-shizuku-boot Settings --ez demo true --es settings shizuku-boot
 WAIT=14 nl your-truck Truck --ez demo true
 WAIT=14 nl truck-3d Truck3D --ez demo true
 nl trip-fuel Trip --ez demo true

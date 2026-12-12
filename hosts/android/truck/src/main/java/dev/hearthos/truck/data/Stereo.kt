@@ -100,17 +100,34 @@ object StereoNav {
     }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
 
     /**
-     * The stock stereo's own home screen (the Stock stereo card): the stereo's launcher, com.szchoiceway.customerui, when
-     * there's more than one other home; with none, why not. Checked live each time.
+     * The Stock stereo card's app: the stereo's Console app, which shows the truck's factory Chevy screen (the owner,
+     * Dec 12); without it, the stereo's own launcher (com.szchoiceway.customerui), as before. With neither, why not.
+     * Checked live each time.
      */
     fun stockHome(ctx: Context): Pair<StereoApp?, String?> {
+        val pm = ctx.packageManager
+        val factory = pickFactoryScreen { comp ->
+            runCatching { pm.getActivityInfo(ComponentName.unflattenFromString(comp)!!, 0).enabled }.getOrDefault(false)
+        }
+        if (factory != null) {
+            val label = runCatching { pm.getActivityInfo(ComponentName.unflattenFromString(factory)!!, 0).loadLabel(pm).toString() }.getOrNull()
+            val c = ComponentName.unflattenFromString(factory)!!
+            return StereoApp(label?.takeIf { it.isNotBlank() && it != c.packageName } ?: "Console", c.packageName, c.className) to null
+        }
         val homes = otherHomes(ctx)
         val system = homes.filter { h ->
-            runCatching { (ctx.packageManager.getApplicationInfo(h.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }.getOrDefault(false)
+            runCatching { (pm.getApplicationInfo(h.pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }.getOrDefault(false)
         }.map { it.pkg }.toSet()
         val pick = pickStockHome(homes, system)
-        return pick to (if (pick != null) null else if (homes.isEmpty()) "The stereo's own home screen wasn't found on this stereo." else "There's more than one other home screen and none is the stereo's own.")
+        return pick to (if (pick != null) null else if (homes.isEmpty()) "The stereo's Console (the truck's factory screen) and its own home screen weren't found on this stereo." else "There's more than one other home screen and none is the stereo's own.")
     }
+
+    /** Opens the Stock stereo card's app: the Console as an app, the launcher as a home screen. */
+    fun openStock(ctx: Context, a: StereoApp): String? =
+        if (a.pkg + "/" + a.activity in FACTORY_SCREEN) runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_MAIN).setComponent(ComponentName(a.pkg, a.activity)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.exceptionOrNull()?.let { "Couldn't open ${a.label}: ${it.message}" }
+        else openHome(ctx, a)
 
     /** Android's App info page for an app (long press in Apps). */
     fun info(ctx: Context, pkg: String) = runCatching {
@@ -140,6 +157,16 @@ object StereoNav {
     fun icon(ctx: Context, a: StereoApp): android.graphics.drawable.Drawable? =
         runCatching { ctx.packageManager.getActivityIcon(ComponentName(a.pkg, a.activity)) }.getOrNull()
 }
+
+/**
+ * The app that shows the truck's factory Chevy stereo screen (its home, music and phone bar, "Which phone would you like
+ * to use?"; the owner's photo, Dec 12): the stereo's Console app, com.android.atslcarconsole (seen in front through the
+ * bridge, job oem-front2/3). First found wins.
+ */
+val FACTORY_SCREEN = listOf("com.android.atslcarconsole/com.android.atslcarconsole.MainActivity")
+
+/** Which factory-screen app is on this stereo (`has` checks a "package/activity"), or null. */
+fun pickFactoryScreen(has: (String) -> Boolean): String? = FACTORY_SCREEN.firstOrNull(has)
 
 /** The stereo maker's launcher (its stock home screen with the radio, settings and car pages). */
 const val STOCK_LAUNCHER = "com.szchoiceway.customerui"

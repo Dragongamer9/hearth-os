@@ -116,7 +116,7 @@ fun SwitchRow(app: TruckApp, s: TruckSettings, modifier: Modifier) {
     }
 }
 
-/** The page dots under the top card (Maps · Stock stereo · Music); tap one to go there. */
+/** The page dots under the top card (Stock stereo · Maps · Music); tap one to go there. */
 @Composable
 fun Dots(count: Int, on: Int, modifier: Modifier, pick: (Int) -> Unit) {
     val l = LocalLook.current
@@ -128,21 +128,32 @@ fun Dots(count: Int, on: Int, modifier: Modifier, pick: (Int) -> Unit) {
 }
 
 /**
- * Board 1's top card: live Maps, swiped (or a dot tapped) to Stock stereo (the stereo's own launcher) and Music. On the map, sideways drags pan the map, so the
- * card only swipes from Music back to Maps; the dots work both ways.
+ * The slider's cards, in order: Stock stereo right before Maps (the owner, Dec 12: "That's the app I want before the
+ * maps on my main screen, my stock Chevy stereo"), then Music. It opens on Maps.
+ */
+val TOP_CARDS = listOf("stock", "maps", "music")
+val MAP_PAGE = TOP_CARDS.indexOf("maps")
+
+/** Which card the slider opens on (Maps; CI's pictures can ask for Stock stereo or Music). */
+fun startPage(music: Boolean, stock: Boolean): Int = TOP_CARDS.indexOf(if (music) "music" else if (stock) "stock" else "maps")
+
+/**
+ * Board 1's top card: Stock stereo (the truck's factory Chevy screen), live Maps, Music; swiped or a dot tapped. On
+ * the map, sideways drags pan the map, so the card only swipes away from the others back to Maps; the dots work both
+ * ways.
  */
 @Composable
 fun TopCard(app: TruckApp, card: Modifier, dots: Modifier) {
     val l = LocalLook.current
-    val pager = rememberPagerState(initialPage = if (startOnMusic) 2 else if (startOnStock) 1 else 0) { 3 }
+    val pager = rememberPagerState(initialPage = startPage(startOnMusic, startOnStock)) { TOP_CARDS.size }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(34.dp)
     Box(card.clip(shape).border(1.dp, l.fx?.edge ?: l.line, shape)) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != 0) { p ->
-            when (p) { 0 -> MapsCard(app, Modifier.fillMaxSize(), stock = false); 1 -> StockStereoCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != MAP_PAGE) { p ->
+            when (TOP_CARDS[p]) { "maps" -> MapsCard(app, Modifier.fillMaxSize(), stock = false); "stock" -> StockStereoCard(Modifier.fillMaxSize()); else -> MusicCard(Modifier.fillMaxSize()) }
         }
     }
-    Dots(3, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
+    Dots(TOP_CARDS.size, pager.currentPage, dots) { k -> scope.launch { pager.animateScrollToPage(k) } }
 }
 
 /** CI's pictures of board 1b open the top card on Music (debug builds, --es card music). */

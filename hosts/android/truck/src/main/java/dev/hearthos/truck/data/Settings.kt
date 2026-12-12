@@ -60,6 +60,8 @@ data class TruckSettings(
     val stockBarsOffAtRestart: Boolean = false,
     /** Turns the stereo's own door pop-up off (its setting, put back when this is off; StereoDoorPopup). */
     val hideStereoDoorPopup: Boolean = true,
+    /** Turns on Wireless debugging when the truck starts, so Shizuku starts with one tap (ShizukuBoot; off until he turns it on). */
+    val wirelessDebugAtStart: Boolean = false,
     /** Internet (Settings › Internet): keep the cloud SIM's internet while Hearth Truck is on a no-internet Wi-Fi (the
      *  OBD adapter's): that Wi-Fi is joined for Hearth Truck alone, and the SIM is watched (the owner, Dec 11: "we need
      *  to figure out how to get the cloud sim and the wifi working at the same time"). */
@@ -81,7 +83,7 @@ data class TruckSettings(
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
-        put("hideStereoDoorPopup", hideStereoDoorPopup); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
+        put("hideStereoDoorPopup", hideStereoDoorPopup); put("wirelessDebugAtStart", wirelessDebugAtStart); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
         put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
     }
 
@@ -107,6 +109,7 @@ data class TruckSettings(
                 hideStereoBars = j.optBoolean("hideStereoBars", d.hideStereoBars), cardOrder = j.optString("cardOrder", d.cardOrder),
                 mapsApp = j.optString("mapsApp", d.mapsApp), syncTemps = j.optBoolean("syncTemps", d.syncTemps), overlayBar = j.optBoolean("overlayBar", d.overlayBar),
                 hideStereoDoorPopup = j.optBoolean("hideStereoDoorPopup", d.hideStereoDoorPopup),
+                wirelessDebugAtStart = j.optBoolean("wirelessDebugAtStart", d.wirelessDebugAtStart),
                 hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
                 stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
                 keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink), obdLinkSsid = j.optString("obdLinkSsid", d.obdLinkSsid),

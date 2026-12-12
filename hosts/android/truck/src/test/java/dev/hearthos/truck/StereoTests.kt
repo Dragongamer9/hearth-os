@@ -247,7 +247,7 @@ class StockBarsMessageTest {
         assertTrue(dev.hearthos.truck.data.StockBars.STARTS_ONLY.contains("back as it was"))
         // and Settings shows what the last try said under the switch, before anything else
         val settings = File("src/main/java/dev/hearthos/truck/ui/pages/Settings.kt").readText()
-        assertTrue(settings.contains("Row2(\"Hide the stereo's bars in every app\", barsWords ?:"))
+        assertTrue(settings.contains("Row2(\"Hide the stereo's bars in every app\", spot = \"stock-bars\", about = barsWords ?:"))
     }
 }
 

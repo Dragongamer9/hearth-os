@@ -10,6 +10,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -282,27 +288,74 @@ fun MusicCard(modifier: Modifier) {
 val MAPS_CHOICES = listOf(MapsApps.GOOGLE to "Google Maps", MapsApps.WAZE to "Waze", MapsApps.CARPLAY to "Apple Maps (CarPlay)")
 
 /**
- * Board 1's live Maps card: Google Maps (or Waze, Apple Maps through CarPlay) running on its own display inside the
- * card, touched here (LiveMaps, through Shizuku). Without Shizuku: why, and Maps opened beside Hearth Truck instead.
- * `buttons`: Full screen and Maps ▾ over it (the mockups' corner buttons); `extra` draws more over it (a next turn).
- * `stock`: the Stock stereo button in its bottom-left corner (layouts with no slider; the slider has its own card).
+ * What the Maps card says when the live map can't sit in it (no blank card, red flag 20): the title, the words, and the
+ * Shizuku button (null when Shizuku isn't the reason). Null when the live map can show.
  */
+data class MapsFallback(val title: String, val body: String, val shizukuButton: String?)
+
+fun mapsFallback(mapsName: String, installed: Boolean, why: String?, shizuku: String): MapsFallback? = when {
+    !installed -> MapsFallback("$mapsName isn't on this stereo", "Pick another from Maps ▾, or get it from Google Play.", null)
+    why == null -> null
+    else -> MapsFallback(
+        "$mapsName needs Shizuku to sit inside Hearth Truck",
+        "$why It shows up here by itself as soon as Shizuku starts. Until then, open it full screen" +
+            (if (shizuku.contains("isn't running")) "; Start Shizuku opens Shizuku, tap Start there." else "."),
+        when {
+            shizuku.contains("isn't allowed") -> "Allow Shizuku"
+            shizuku.contains("isn't running") -> "Start Shizuku"
+            shizuku.contains("isn't installed") -> "Get Shizuku"
+            why.contains("too old") -> "Update Shizuku"
+            else -> null
+        },
+    )
+}
+
+/** Opens the Shizuku app (where Start is), or its download page when it isn't on the stereo. */
+fun openShizuku(ctx: android.content.Context) {
+    val open = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+    runCatching { ctx.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { android.widget.Toast.makeText(ctx, "Couldn't open Shizuku: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }
+}
+
+/**
+ * Board 1's live Maps card: Google Maps (or Waze, Apple Maps through CarPlay) running on its own display inside the
+ * card, touched here (LiveMaps, through Shizuku). Without Shizuku it says why, with Open full screen, Beside and Start
+ * Shizuku, and fills itself in the moment Shizuku starts (ShizukuWatch; the owner, Dec 12).
+ * `buttons`: Full screen and Maps ▾ over it (the mockups' corner buttons); `extra` draws more over it (a next turn).
+ * `stock`: the Stock stereo strip right before the map, on its left (layouts with no slider; the slider has its own
+ * card; the owner, Dec 12: the stock Chevy stereo "before the maps").
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttonsAt: Alignment = Alignment.TopEnd, buttonsTop: Dp = 180.dp, stock: Boolean = true, extra: @Composable BoxScope.() -> Unit = {}) {
+fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttonsAt: Alignment = Alignment.TopEnd, buttonsTop: Dp = 180.dp, stock: Boolean = true, stockWidth: Dp = 160.dp, extra: @Composable BoxScope.() -> Unit = {}) {
+    if (stock) {
+        Row(modifier) {
+            StockStereoStrip(Modifier.fillMaxHeight().width(stockWidth))
+            MapsCard(app, Modifier.weight(1f).fillMaxHeight(), buttons, buttonsAt, buttonsTop, stock = false, extra = extra)
+        }
+        return
+    }
     val l = LocalLook.current
     val ctx = LocalContext.current
     val s by app.settings.value.collectAsState()
     val pkg = s.mapsApp
     val preview = LocalPreview.current
     var why by remember { mutableStateOf(if (preview) null else LiveMaps.whyNot()) }
-    var shizuku by remember { mutableStateOf("") }
-    if (!preview) LaunchedEffect(Unit) { while (true) { why = withContext(Dispatchers.IO) { LiveMaps.whyNot() }; shizuku = withContext(Dispatchers.IO) { Bridge.shizuku() }; delay(3000) } }
+    val shizuku by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
     val state by LiveMaps.state.collectAsState()
     var said by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
+    // Shizuku started, stopped or answered: look again at once, and a map that couldn't start tries again by itself
+    if (!preview) LaunchedEffect(shizuku) {
+        why = withContext(Dispatchers.IO) { LiveMaps.whyNot() }
+        val st = LiveMaps.state.value
+        if (why == null && (st is MapsState.NeedsShizuku || st is MapsState.Failed)) retry++
+    }
     val installed = remember(pkg) { MapsApps.installed(ctx, pkg) }
+    val mapsName = MAPS_CHOICES.firstOrNull { it.first == pkg }?.second ?: "Maps"
     Box(modifier.background(Color(0xFF1D2533))) {
+        val fallback = if (preview) null else mapsFallback(mapsName, installed, why, shizuku)
         when {
             preview -> Canvas(Modifier.fillMaxSize()) {
                 // a sketch of a map, only for the small pictures in Settings › Style
@@ -311,25 +364,31 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
                 drawLine(Color(0xFF3D4A60), Offset(w * 0.55f, 0f), Offset(w * 0.57f, h), h * 0.025f)
                 drawLine(Color(0xFF4AA3FF), Offset(w * 0.08f, h * 0.92f), Offset(w * 0.84f, h * 0.1f), h * 0.018f, StrokeCap.Round)
             }
-            why != null || !installed -> Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon("map", l.accent, 72.dp)
-                Spacer(Modifier.height(16.dp))
-                Text(if (!installed) "${MAPS_CHOICES.firstOrNull { it.first == pkg }?.second ?: "That maps app"} isn't on this stereo" else "Live Maps can't show here yet", color = l.text, fontSize = 32.sp)
-                Spacer(Modifier.height(8.dp))
-                Lab(if (!installed) "Pick another from Maps ▾, or get it from Google Play." else "$why Until then, Maps opens beside Hearth Truck (split screen).", 23.sp)
-                Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (installed) dev.hearthos.truck.ui.pages.ChipButton("Open beside (split screen)", prime = true) { said = MapsApps.open(ctx, pkg, beside = true) }
-                    else dev.hearthos.truck.ui.pages.ChipButton("Get it", prime = true) { MapsApps.store(ctx, pkg) }
-                    when {
-                        shizuku.contains("isn't allowed") -> dev.hearthos.truck.ui.pages.ChipButton("Allow Shizuku") { Bridge.askShizuku() }
-                        shizuku.contains("isn't running") || shizuku.contains("isn't installed") -> dev.hearthos.truck.ui.pages.ChipButton(if (shizuku.contains("installed")) "Get Shizuku" else "Open Shizuku") {
-                            val open = ctx.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-                            runCatching { ctx.startActivity((open ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            fallback != null -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                // small cards (Cockpit, Outrun, Lanes, Orbit) get the short form, so nothing overlaps (the owner's CI pictures, Dec 12)
+                val small = maxHeight < 380.dp || maxWidth < 560.dp
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (small) 22.dp else if (buttons) 200.dp else 40.dp, vertical = if (small) 16.dp else 40.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (!small) { Icon("map", l.accent, 72.dp); Spacer(Modifier.height(16.dp)) }
+                    Text(fallback.title, color = l.text, fontSize = if (small) 22.sp else 32.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(if (small) 4.dp else 8.dp))
+                    Text(fallback.body, color = l.soft, fontSize = if (small) 17.sp else 23.sp, maxLines = if (small) 3 else 5, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Spacer(Modifier.height(if (small) 10.dp else 22.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (installed) {
+                            dev.hearthos.truck.ui.pages.ChipButton(if (small) "Full screen" else "Open $mapsName full screen", prime = true) { said = MapsApps.open(ctx, pkg, beside = false) }
+                            if (!small) dev.hearthos.truck.ui.pages.ChipButton("Beside (split screen)") { said = MapsApps.open(ctx, pkg, beside = true) }
+                        } else dev.hearthos.truck.ui.pages.ChipButton("Get it", prime = true) { MapsApps.store(ctx, pkg) }
+                        when (val sb = fallback.shizukuButton) {
+                            null -> {}
+                            "Allow Shizuku" -> dev.hearthos.truck.ui.pages.ChipButton(sb) { Bridge.askShizuku(); dev.hearthos.truck.bridge.ShizukuWatch.check("Allow tapped") }
+                            else -> dev.hearthos.truck.ui.pages.ChipButton(sb) { openShizuku(ctx) }
                         }
                     }
+                    said?.let { Lab(it, if (small) 17.sp else 21.sp, l.warn) }
                 }
-                said?.let { Lab(it, 21.sp, l.warn) }
             }
             else -> {
                 val dpi = ctx.resources.displayMetrics.densityDpi
@@ -372,8 +431,9 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
                 }
             }
         }
-        extra()
-        if (stock) StockStereoButton(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 20.dp))
+        // what a layout draws over the map (a next turn, its own ⤢ button) only over a map: the card's own words and
+        // buttons are there otherwise, and nothing may sit on them (Cockpit's overlap, Dec 12)
+        if (fallback == null) extra()
         if (buttons) Column(Modifier.align(buttonsAt).padding(top = if (buttonsAt == Alignment.TopEnd) buttonsTop else 0.dp, end = 24.dp, bottom = if (buttonsAt == Alignment.BottomEnd) 24.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.End) {
             MapButton("⤢ Full screen", enabled = installed) { said = MapsApps.open(ctx, pkg, beside = false) }
             Box {

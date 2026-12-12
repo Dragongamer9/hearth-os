@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +95,12 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
     var home by remember { mutableStateOf(homeAliasOn(context)) }
     fun set(f: TruckSettings.() -> TruckSettings) { failed = if (app.settings.change(f)) null else "Not saved: ${app.settings.problem ?: "the settings file couldn't be written"}. Your earlier settings are kept." }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // a link opens Settings at its row (SettingsLink.kt; the owner, Dec 12), not at the top
+    val spots = remember { SpotRows() }
+    val scroll = rememberScrollState()
+    ScrollToSpot(spots, scroll)
+    androidx.compose.runtime.CompositionLocalProvider(LocalSpotRows provides spots) {
+    Column(Modifier.fillMaxSize().onGloballyPositioned { spots.top = it }.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         (failed ?: app.settings.problem)?.let { Card(Modifier.fillMaxWidth(), border = l.warn) { Label(it, l.warn, 13.sp) } }
 
         Card(Modifier.fillMaxWidth()) {
@@ -104,7 +110,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             Pair2("Engine", s.engine)
             // the tank: Fueling up and the fill-ups work the gallons out from it (one gallon a tap)
             val tankOk = dev.hearthos.truck.data.tankSet(s.tankGal)
-            Row2("Tank", if (tankOk) "${s.tankGal.toInt()} gal · fill-ups work the gallons out from it" else "Not set: fill-ups can't work out the gallons until it is") {
+            Row2("Tank", spot = "tank", about = if (tankOk) "${s.tankGal.toInt()} gal · fill-ups work the gallons out from it" else "Not set: fill-ups can't work out the gallons until it is") {
                 Pill("−", enabled = tankOk && s.tankGal > 5) { set { copy(tankGal = (tankGal - 1).coerceAtLeast(5.0)) } }
                 Text(if (tankOk) "${s.tankGal.toInt()} gal" else "--", color = l.text, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 10.dp))
                 Pill("+", enabled = !tankOk || s.tankGal < 100) { set { copy(tankGal = if (tankSet(tankGal)) (tankGal + 1).coerceAtMost(100.0) else 36.0) } }
@@ -121,30 +127,30 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Label("Truck data")
-            Row2("Where readings come from", found?.words?.let { "CAN box: $it · OBD-II: ${link.words}" } ?: "Looking for the CAN box…") { Pill("Find truck data") { go(Page.FindData) } }
+            Row2("Where readings come from", found?.words?.let { "CAN box: $it · OBD-II: ${link.words}" } ?: "Looking for the CAN box…", spot = "truck-data") { Pill("Find truck data") { go(Page.FindData) } }
         }
 
         // Internet: its own section (the cloud SIM and Wi-Fi together; the owner, Dec 11)
-        InternetCard(app, s, { f -> set(f) }, go)
+        Box(Modifier.fillMaxWidth().spot("internet")) { InternetCard(app, s, { f -> set(f) }, go) }
 
         Card(Modifier.fillMaxWidth()) {
             Label("Style")
             val lay = dev.hearthos.truck.data.Layout.of(s.layout)
-            Row2("Layout, bar and colors", "${lay.label} · ${dev.hearthos.truck.data.BarStyle.of(s.bar, lay).label} · " + when (val c = dev.hearthos.truck.data.ColorChoice.parse(s.colors)) {
+            Row2("Layout, bar and colors", spot = "style", about = "${lay.label} · ${dev.hearthos.truck.data.BarStyle.of(s.bar, lay).label} · " + when (val c = dev.hearthos.truck.data.ColorChoice.parse(s.colors)) {
                 dev.hearthos.truck.data.ColorChoice.Style -> "the layout's own colors"
                 is dev.hearthos.truck.data.ColorChoice.Preset -> "${dev.hearthos.truck.ui.lookFor(c.id).label} colors"
                 is dev.hearthos.truck.data.ColorChoice.Custom -> "your own colors"
             }) { Pill("Change", ember = true) { go(Page.Style) } }
-            Row2("Hide the stereo's bars", "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
+            Row2("Hide the stereo's bars", spot = "hide-bars", about = "Its two bottom bars hide while Hearth Truck is in front; swipe up from the bottom to see them for a moment") { Toggle(s.hideStereoBars) { v -> set { copy(hideStereoBars = v) } } }
             // the stereo's own door pop-up (its own setting, put back as it was when this is off)
             val doorWords by app.doorPopup.collectAsState()
-            Row2("Hide the stereo's door pop-up", (doorWords ?: if (s.hideStereoDoorPopup) "On: needs Shizuku running to change the stereo's setting" else "Off: the stereo shows its own door pop-up") + " Hearth Truck shows open doors on its truck picture.") {
+            Row2("Hide the stereo's door pop-up", spot = "door-popup", about = (doorWords ?: if (s.hideStereoDoorPopup) "On: needs Shizuku running to change the stereo's setting" else "Off: the stereo shows its own door pop-up") + " Hearth Truck shows open doors on its truck picture.") {
                 Toggle(s.hideStereoDoorPopup) { v ->
                     set { copy(hideStereoDoorPopup = v) }
                     app.scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.doorPopup.value = dev.hearthos.truck.data.StereoDoorPopup.apply(app.filesDir, v) }
                 }
             }
-            Row2("Darker at night", "Dims the screen after sunset") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
+            Row2("Darker at night", "Dims the screen after sunset", spot = "night") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
             // our bar over every other app (the stereo's own bar is left as it is, so there's always a way back)
             var overlayOk by remember { mutableStateOf(dev.hearthos.truck.ui.bar.OverlayBar.allowed(context)) }
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { overlayOk = dev.hearthos.truck.ui.bar.OverlayBar.allowed(context); kotlinx.coroutines.delay(2000) } }
@@ -155,7 +161,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             // the stereo's own bars hidden in every app too (root stereos; his tap, since the bottom flashes)
             val barsWords by app.stockBars.collectAsState()
             val canHide = overlayOk && s.overlayBar
-            Row2("Hide the stereo's bars in every app", barsWords ?: if (!canHide) "Needs \"Our bar over every app\" on first" else if (s.hideStockBarsEverywhere) "On: they come back by themselves if our bar goes away" else "Turning it on makes the bottom of the screen flash once. They come back by themselves if our bar goes away, and when you turn this off.") {
+            Row2("Hide the stereo's bars in every app", spot = "stock-bars", about = barsWords ?: if (!canHide) "Needs \"Our bar over every app\" on first" else if (s.hideStockBarsEverywhere) "On: they come back by themselves if our bar goes away" else "Turning it on makes the bottom of the screen flash once. They come back by themselves if our bar goes away, and when you turn this off.") {
                 Toggle(s.hideStockBarsEverywhere && canHide) { v ->
                     if (!canHide) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
                     else {
@@ -170,7 +176,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
                 }
             }
             // this stereo reads its bar setting only at power-on: off from the next restart (he restarts it himself)
-            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once. By hand: ${dev.hearthos.truck.data.StockBars.BY_HAND}, then restart.") {
+            Row2("Turn off the stereo's bars (takes effect after you restart the stereo)", spot = "stock-bars-restart", about = if (s.stockBarsOffAtRestart) dev.hearthos.truck.data.StockBars.OFF_WORDS else if (!canHide) "Needs \"Our bar over every app\" on first" else "Hearth Truck never restarts the stereo: you restart it once. By hand: ${dev.hearthos.truck.data.StockBars.BY_HAND}, then restart.") {
                 Toggle(s.stockBarsOffAtRestart) { v ->
                     if (!canHide && v) app.stockBars.value = "Turn on \"Our bar over every app\" first (and allow Display over other apps)."
                     else {
@@ -186,7 +192,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().spot("warnings")) {
             Label("Warnings")
             Pair2("Engine hotter than", "${s.warnCoolantF.toInt()} °F")
             Pair2("Transmission hotter than", "${s.warnTransF.toInt()} °F")
@@ -197,13 +203,30 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Label("Starting")
-            Row2("Open when the truck starts", "When the head unit turns on") { Toggle(s.openOnStart) { v -> set { copy(openOnStart = v) } } }
+            Row2("Open when the truck starts", "When the head unit turns on", spot = "open-on-start") { Toggle(s.openOnStart) { v -> set { copy(openOnStart = v) } } }
+            // Shizuku when the truck starts (the owner, Dec 12): his tap allows it, never Hearth Truck by itself; checked live
+            val shz by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
+            var shzNow by remember { mutableStateOf(dev.hearthos.truck.data.ShizukuBoot.now(context)) }
+            var shzSaid by remember { mutableStateOf<String?>(null) }
+            androidx.compose.runtime.LaunchedEffect(shz) { while (true) { shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }; kotlinx.coroutines.delay(3000) } }
+            val plan = dev.hearthos.truck.data.ShizukuBoot.plan(shzNow, shz, s.wirelessDebugAtStart)
+            Row2("Start Shizuku when the truck starts", spot = "shizuku-boot", about = (shzSaid?.let { "$it " } ?: "") + plan.words) {
+                val b = plan.button
+                if (b == null) Toggle(s.wirelessDebugAtStart) { v -> set { copy(wirelessDebugAtStart = v) } }
+                else Pill(b, ember = plan is dev.hearthos.truck.data.ShizukuBoot.Plan.Allow, enabled = plan.enabled) {
+                    if (plan is dev.hearthos.truck.data.ShizukuBoot.Plan.GetShizuku) dev.hearthos.truck.ui.boards.openShizuku(context)
+                    else scope.launch {
+                        shzSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.allow(context) }
+                        shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }
+                    }
+                }
+            }
             // the home screen (the owner, Dec 11: "i want our Launcher to become the new default one"), read live
             var homeNow by remember { mutableStateOf(dev.hearthos.truck.data.StereoNav.currentHome(context)) }
             var homeSaid by remember { mutableStateOf<String?>(null) }
             val ours = homeNow?.startsWith(context.packageName + "/") == true
             val stock = remember { dev.hearthos.truck.data.StereoNav.otherHomes(context) }
-            Row2("Make Hearth Truck the home screen", if (ours) "On: Home opens Hearth Truck" else "Home opens ${stock.firstOrNull()?.label ?: "the stereo's launcher"} now") {
+            Row2("Make Hearth Truck the home screen", spot = "home-screen", about = if (ours) "On: Home opens Hearth Truck" else "Home opens ${stock.firstOrNull()?.label ?: "the stereo's launcher"} now") {
                 Pill(if (ours) "It is" else "Make it", ember = !ours, enabled = !ours) {
                     setHomeAlias(context, true); home = homeAliasOn(context); set { copy(homeScreen = true) }
                     scope.launch {
@@ -224,7 +247,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             Row2("Home screen layout") { Pill("Open") { go(Page.Home) } }
         }
 
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().spot("updates")) {
             Label("Updates")
             Row2("Version", BuildConfig.VERSION_NAME + if (BuildConfig.BUILD_NUMBER > 0) " (build ${BuildConfig.BUILD_NUMBER})" else "") {}
             Row2("Channel", if (s.updates == "test") "Test: newest builds first, may have bugs" else "Main: finished releases") {
@@ -243,14 +266,14 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             (up as? UpdateState.Available)?.release?.notes?.takeIf { it.isNotBlank() }?.let { Label(it.take(600), l.soft, 13.sp) }
         }
 
-        ClaudeCards(app)
+        Box(Modifier.fillMaxWidth().spot("claude")) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { ClaudeCards(app) } }
 
         // Help & logs: the same "Send logs to the developer" as Hearth OS (the report lands in hearth-logs, with a code).
         var note by remember { mutableStateOf("") }
         var sending by remember { mutableStateOf(false) }
         var sent by remember { mutableStateOf<String?>(null) }
         var sendFailed by remember { mutableStateOf<String?>(null) }
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().spot("logs")) {
             Label("Help & logs")
             Words("Send logs to the developer", 15.sp)
             Label("Sends Hearth Truck's log, what it found of the CAN box and the last recording. No places, trips or accounts.", l.soft, 13.sp)
@@ -281,6 +304,7 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         }
         Words("Hearth Truck ${BuildConfig.VERSION_NAME}", 12.sp, l.muted, FontWeight.Normal, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
         Box(Modifier.height(4.dp))
+    }
     }
 }
 
