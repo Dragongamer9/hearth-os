@@ -369,8 +369,8 @@ PanelWindow {
                     columns: 2
                     columnSpacing: 10
                     rowSpacing: 10
-                    Tile { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? (root.wifiName || "Not connected") : "Off"; lit: root.wifiOn; onOff: root.wifiKnown; can: root.wifiKnown; page: "wifi" }
-                    Tile { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "Off" : root.btConnected.length ? root.btConnected.join(", ") : "Nothing connected"; lit: root.btPresent && root.btPowered; onOff: root.btPresent; page: "bluetooth" }
+                    Tile { navId: "wifi"; icon: "wifi"; label: "Wi-Fi"; detail: !root.wifiKnown ? "Not available" : root.wifiOn ? (root.wifiName || "Not connected") : ""; lit: root.wifiOn; onOff: root.wifiKnown; can: root.wifiKnown; page: "wifi" }
+                    Tile { navId: "bluetooth"; icon: "bt"; label: "Bluetooth"; detail: !root.btPresent ? "No adapter" : !root.btPowered ? "" : root.btConnected.length ? root.btConnected.join(", ") : "Nothing connected"; lit: root.btPresent && root.btPowered; onOff: root.btPresent; page: "bluetooth" }
                     Tile { navId: "night"; icon: "moon"; label: "Night light"; detail: root.nightAvailable ? (Settings.nightMode === "always" ? "All the time" : Settings.nightFrom + " to " + Settings.nightTo) : "Not installed"; lit: Settings.nightLight; onOff: root.nightAvailable; can: root.nightAvailable }
                     Tile { navId: "mouse"; icon: "mouse"; label: "Controller mouse"; detail: "The stick moves the pointer"; lit: root.mouseOn; onOff: true }
                     Tile { navId: "dnd"; icon: "bell-off"; label: "Do not disturb"; detail: DeskState.dnd ? "Everything waits" : SettingsNav.roomReach === "family" ? "Family only in " + SettingsNav.activityName : SettingsNav.roomReach === "none" ? "Nobody in " + SettingsNav.activityName : "Everyone gets through"; lit: DeskState.dnd; onOff: true }
@@ -590,13 +590,15 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
+                Text { Layout.fillWidth: true; text: t.label; color: t.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
-                    Text { Layout.fillWidth: true; text: t.label; color: t.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { visible: t.onOff && !root.editing; text: t.lit ? "On" : "Off"; color: t.lit ? Theme.accentInk : Theme.muted; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    spacing: 5
+                    // board 7: On or Off, first on the line under the name (the name keeps its whole width)
+                    Text { visible: t.onOff && !root.editing; text: t.lit ? "On" : "Off"; color: t.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Bold }
+                    Text { visible: t.onOff && !root.editing && t.detail !== ""; text: "·"; color: t.lit ? Theme.accentInk : Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                    Text { Layout.fillWidth: true; text: t.detail; color: t.lit ? Theme.accentInk : Theme.muted; opacity: t.lit ? 0.8 : 1; font.family: Theme.font; font.pixelSize: 12; elide: Text.ElideRight }
                 }
-                Text { Layout.fillWidth: true; text: t.detail; color: t.lit ? Theme.accentInk : Theme.muted; opacity: t.lit ? 0.8 : 1; font.family: Theme.font; font.pixelSize: 12; elide: Text.ElideRight }
             }
         }
         MouseArea { id: ta; anchors.fill: parent; hoverEnabled: true; enabled: t.enabled; onClicked: root.activate(t.navId) }

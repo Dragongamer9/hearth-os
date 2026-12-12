@@ -175,7 +175,7 @@ export function RoomsSection() {
       )}
       <PanelSectionRow>
         <DialogButton className="hr-row" disabled={!st.power.supported} onClick={power}
-          style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, textAlign: "left", background: "rgba(255,255,255,0.05)",
+          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 12, textAlign: "left", background: "rgba(255,255,255,0.05)",
             border: "2px solid rgba(255,255,255,0.10)", color: "#f2f4f7", opacity: st.power.supported ? 1 : 0.55 }}>
           <span style={{ fontSize: 18 }}>🌡</span>
           <span style={{ display: "flex", flexDirection: "column", flex: 1 }}>
