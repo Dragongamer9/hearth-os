@@ -608,7 +608,7 @@ impl Node {
     fn saves_store(&self) -> PathBuf { self.st().root(&self.home).join("Saves") }
     fn mirror_of(&self, gid: &str) -> PathBuf { self.dir.join("save-mirror").join(save_key(gid)) }
     fn backups_of(&self, gid: &str) -> PathBuf { self.dir.join("save-backups").join(save_key(gid)) }
-    fn peer_name(&self, id: &str) -> String { crate::lock(&self.peers).get(id).map(|p| p.name.clone()).unwrap_or_else(|| "the PC that keeps your saves".into()) }
+    fn holder_name(&self, id: &str) -> String { crate::lock(&self.peers).get(id).map(|p| p.name.clone()).unwrap_or_else(|| "the PC that keeps your saves".into()) }
 
     /// Where this device's saves are kept, or why there's nowhere (off, not picked, not paired anymore).
     pub(crate) fn saves_hub(&self) -> Result<Hub, String> {
@@ -654,7 +654,7 @@ impl Node {
                     if v["holding"] != true { continue; }
                     self.remember_macs(&v);
                     match write_cfg(&self.dir, &[("savesSync", json!(true)), ("savesHolder", json!(id)), ("defaulted", now.clone())], Some(WHO_DEFAULT)) {
-                        Ok(()) => eprintln!("hearth-link: saves: your saves sync with {} (a one-time default; Settings › Your devices › Saves)", self.peer_name(&id)),
+                        Ok(()) => eprintln!("hearth-link: saves: your saves sync with {} (a one-time default; Settings › Your devices › Saves)", self.holder_name(&id)),
                         Err(e) => eprintln!("hearth-link: saves: {e}"),
                     }
                     break;
@@ -688,16 +688,16 @@ impl Node {
     /// Wakes the PC that keeps the saves (when there's a save to send), and waits up to about a minute and a half.
     async fn hub_wake(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let macs: Vec<String> = load_state(&self.dir)["holderMacs"].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_string)).collect();
-        if macs.is_empty() { return Err(format!("{} isn't answering, and this device doesn't know how to wake it yet (it learns that the next time both are on)", self.peer_name(id))); }
+        if macs.is_empty() { return Err(format!("{} isn't answering, and this device doesn't know how to wake it yet (it learns that the next time both are on)", self.holder_name(id))); }
         crate::storage::wake(&macs);
-        eprintln!("hearth-link: saves: woke {} to send saves", self.peer_name(id));
+        eprintln!("hearth-link: saves: woke {} to send saves", self.holder_name(id));
         let t = Instant::now();
         while t.elapsed() < Duration::from_secs(90) {
             tokio::time::sleep(Duration::from_secs(5)).await;
             if t.elapsed().as_secs() % 20 < 5 { crate::storage::wake(&macs); }
             if let Ok(Ok(_)) = tokio::time::timeout(Duration::from_secs(8), self.connect(id)).await { return Ok(()); }
         }
-        Err(format!("{} didn't wake up. If it's set to wake from the network, try again in a minute", self.peer_name(id)))
+        Err(format!("{} didn't wake up. If it's set to wake from the network, try again in a minute", self.holder_name(id)))
     }
 
     /// The kept save of a game copied into `into` (a new folder).
@@ -934,7 +934,7 @@ impl Node {
         if !c.defaulted { self.saves_default().await; c = read_cfg(&self.dir); }
         if !c.on { return json!({"at": now, "off": true}); }
         let hub = match self.saves_hub() { Ok(h) => h, Err(e) => return json!({"at": now, "error": e}) };
-        let hub_name = match &hub { Hub::Me => self.name(), Hub::Peer(id) => self.peer_name(id) };
+        let hub_name = match &hub { Hub::Me => self.name(), Hub::Peer(id) => self.holder_name(id) };
         if tokio::task::spawn_blocking(playing_now).await.unwrap_or(true) { return json!({"at": now, "playing": true, "hubName": hub_name}); }
         let mut listed = self.hub_list(&hub).await;
         let home = self.home.clone();
@@ -1063,7 +1063,7 @@ impl Node {
                 }
                 crate::lock(&self.jobs).retain(|j| !(j.peer == peer && j.game_id == gid && j.state() == "error"));
                 let version = crate::hex(&crate::random_bytes::<8>());
-                let from_name = self.peer_name(peer);
+                let from_name = self.holder_name(peer);
                 let title: String = req["title"].as_str().unwrap_or("Game").chars().filter(|c| !c.is_control()).take(80).collect();
                 let pending = json!({"version": version, "from": peer, "fromName": from_name, "digest": req["digest"], "title": title, "game": game});
                 let d2 = dir.clone();
@@ -1216,10 +1216,10 @@ impl Node {
         let (holder, devices, live_err) = match &hub {
             Ok(Hub::Me) => (json!({"id": "me", "name": self.name(), "me": true, "online": true}), json!(self.devices_here()), Value::Null),
             Ok(Hub::Peer(id)) => match tokio::time::timeout(Duration::from_secs(5), self.request(id, &json!({"op": "saves.devices"}))).await {
-                Ok(Ok(v)) if v["error"].is_null() => (json!({"id": id, "name": self.peer_name(id), "me": false, "online": true}), v["devices"].clone(), Value::Null),
-                Ok(Ok(v)) => (json!({"id": id, "name": self.peer_name(id), "me": false, "online": true}), Value::Null, v["error"].clone()),
-                Ok(Err(e)) => (json!({"id": id, "name": self.peer_name(id), "me": false, "online": false}), Value::Null, json!(format!("{} isn't answering ({}). It may be asleep or off: Hearth wakes it when there's a save to send", self.peer_name(id), e.trim_start_matches("connection: ")))),
-                Err(_) => (json!({"id": id, "name": self.peer_name(id), "me": false, "online": false}), Value::Null, json!(format!("{} isn't answering. It may be asleep or off: Hearth wakes it when there's a save to send", self.peer_name(id)))),
+                Ok(Ok(v)) if v["error"].is_null() => (json!({"id": id, "name": self.holder_name(id), "me": false, "online": true}), v["devices"].clone(), Value::Null),
+                Ok(Ok(v)) => (json!({"id": id, "name": self.holder_name(id), "me": false, "online": true}), Value::Null, v["error"].clone()),
+                Ok(Err(e)) => (json!({"id": id, "name": self.holder_name(id), "me": false, "online": false}), Value::Null, json!(format!("{} isn't answering ({}). It may be asleep or off: Hearth wakes it when there's a save to send", self.holder_name(id), e.trim_start_matches("connection: ")))),
+                Err(_) => (json!({"id": id, "name": self.holder_name(id), "me": false, "online": false}), Value::Null, json!(format!("{} isn't answering. It may be asleep or off: Hearth wakes it when there's a save to send", self.holder_name(id)))),
             },
             Err(_) => (Value::Null, Value::Null, Value::Null),
         };
