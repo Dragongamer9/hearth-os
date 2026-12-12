@@ -27,7 +27,7 @@ jobs:
             libegl1-mesa-dev libpixman-1-dev libxkbcommon-dev libinput-dev libudev-dev libseat-dev libdisplay-info-dev \
             libliftoff-dev hwdata libxcb1-dev libxcb-composite0-dev libxcb-render0-dev libxcb-res0-dev libxcb-xfixes0-dev \
             libxcb-icccm4-dev libxcb-ewmh-dev libxcb-errors-dev xwayland libglib2.0-dev libcairo2-dev libpango1.0-dev \
-            libpng-dev librsvg2-dev >/dev/null
+            libpng-dev librsvg2-dev bison xkb-data >/dev/null
       - uses: actions/checkout@v4
         with:
           sparse-checkout: hosts/firebox
@@ -40,8 +40,10 @@ jobs:
             --force-fallback-for=wayland-server,wayland-client,wayland-scanner,wayland-egl,wayland-cursor,wayland-protocols,wlroots-0.20,scenefx-0.5 \
             -Dman-pages=disabled -Dnls=disabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 \
             -Dwlroots:backends=drm,libinput -Dwayland:documentation=false -Dwayland:tests=false \
-            -Dwayland:dtd_validation=false -Dwayland-protocols:tests=false -Dscenefx:examples=false 2>&1 | tee /tmp/setup.log \
-            || { echo "::error title=Firebox setup::$(grep -iE 'error|not found' /tmp/setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
+            -Dwayland:dtd_validation=false -Dwayland-protocols:tests=false -Dscenefx:examples=false \
+            -Dlibxkbcommon:enable-tools=false -Dlibxkbcommon:enable-docs=false -Dlibxkbcommon:enable-wayland=false \
+            -Dlibxkbcommon:enable-x11=false -Dlibxkbcommon:enable-bash-completion=false 2>&1 | tee /tmp/setup.log \
+            || { echo "::error title=Firebox setup::$(grep -iE '^(meson.build|subprojects/|src/|protocols/).*ERROR|^ERROR|Dependency .* found: NO|Program .* found: NO' /tmp/setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
           ninja -C build 2>&1 | tee /tmp/build.log \
             || { echo "::error title=Firebox build::$(grep -E 'error|undefined' /tmp/build.log | head -12 | tr '\n' ' ' | cut -c1-1500)"; exit 1; }
           ./build/firebox --version

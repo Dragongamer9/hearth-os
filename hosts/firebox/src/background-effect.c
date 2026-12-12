@@ -2,9 +2,9 @@
 /*
  * Firebox (Hearth's compositor, based on labwc): ext-background-effect-v1.
  *
- * A surface that asks for blur gets a SceneFX blur node just below its own picture in the scene, the size of the
- * region it asked for, masked by the surface's own pixels (so a rounded glass panel gets a rounded blur, never a
- * square one). SceneFX redraws it only where something changed; nothing runs at rest.
+ * A surface that asks for blur gets SceneFX blur just below its own picture in the scene: one blur per shape in the
+ * region it asked for, each with that shape's own rounded corners (read from the region), so a rounded glass panel
+ * gets a rounded blur, never a square one. SceneFX redraws it only where something changed; nothing runs at rest.
  *
  * Strength 0-100 (Hearth's Settings > Personalization > Glass > Blur), from FIREBOX_BLUR or firebox.conf in labwc's
  * config folder ("blur=60"). 0 turns the effect off: Firebox advertises no blur and removes every blur node; windows
@@ -38,7 +38,8 @@ struct effect_surface {
 	bool pending_set;
 
 	struct wlr_scene_buffer *buffer; /* the surface's own picture in the scene */
-	struct wlr_scene_blur *blur;     /* the blur just below it */
+	struct wlr_scene_tree *blur;     /* just below it: one rounded blur per shape in the region */
+	bool shapes_dirty;               /* the region changed: its shapes are worked out again */
 
 	struct wl_listener commit;
 	struct wl_listener map;
@@ -62,11 +63,33 @@ static int
 read_strength(void)
 {
 	int strength = 60;
-	/* the first firebox.conf found in labwc's config folders (yours first, then the system's) */
+	/*
+	 * Hearth's (Mantel writes it from Settings > Personalization > Glass > Blur: ~/.config/hearth/firebox.conf), else
+	 * the first firebox.conf in labwc's config folders
+	 */
 	struct wl_list paths;
 	paths_config_create(&paths, "firebox.conf");
 	struct path *path;
 	bool done = false;
+	char hearth[4096];
+	const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+	if (xdg && *xdg) {
+		snprintf(hearth, sizeof(hearth), "%s/hearth/firebox.conf", xdg);
+	} else {
+		snprintf(hearth, sizeof(hearth), "%s/.config/hearth/firebox.conf", home ? home : "");
+	}
+	FILE *hf = fopen(hearth, "r");
+	if (hf) {
+		char line[256];
+		while (fgets(line, sizeof(line), hf)) {
+			int v;
+			if (sscanf(line, " blur = %d", &v) == 1) {
+				strength = v;
+			}
+		}
+		fclose(hf);
+		done = true;
+	}
 	wl_list_for_each(path, &paths, link) {
 		FILE *f = done ? NULL : fopen(path->string, "r");
 		if (!f) {
@@ -146,10 +169,101 @@ drop_blur(struct effect_surface *es)
 	if (es->blur) {
 		wl_list_remove(&es->blur_destroy.link);
 		wl_list_init(&es->blur_destroy.link);
-		struct wlr_scene_blur *blur = es->blur;
+		struct wlr_scene_tree *blur = es->blur;
 		es->blur = NULL;
 		wlr_scene_node_destroy(&blur->node);
 	}
+	es->shapes_dirty = true;
+}
+
+/*
+ * The region's separate shapes (a bar's islands, a card and its pill), each a rounded rectangle: its box and its
+ * corner radius, read from the region itself (a rounded rectangle's top rows are narrower than it: as many rows as
+ * its radius). Each gets its own blur node with that radius, so the blur has the glass's own rounded shape.
+ */
+static int
+find_root(int *parent, int i)
+{
+	while (parent[i] != i) {
+		parent[i] = parent[parent[i]];
+		i = parent[i];
+	}
+	return i;
+}
+
+static void
+build_shapes(struct effect_surface *es, pixman_region32_t *region)
+{
+	int n = 0;
+	pixman_box32_t *r = pixman_region32_rectangles(region, &n);
+	if (n <= 0) {
+		return;
+	}
+	int *parent = calloc(n, sizeof(int));
+	if (!parent) {
+		return;
+	}
+	for (int i = 0; i < n; i++) {
+		parent[i] = i;
+	}
+	for (int i = 0; i < n; i++) {
+		for (int j = i + 1; j < n; j++) {
+			if (r[j].y1 > r[i].y2) {
+				break;   /* rectangles come top to bottom: nothing further down can touch r[i] */
+			}
+			if (r[i].x1 <= r[j].x2 && r[j].x1 <= r[i].x2) {
+				int a = find_root(parent, i), b = find_root(parent, j);
+				if (a != b) {
+					parent[b] = a;
+				}
+			}
+		}
+	}
+	for (int i = 0; i < n; i++) {
+		if (find_root(parent, i) != i) {
+			continue;
+		}
+		/* shape i: its box */
+		pixman_box32_t box = r[i];
+		for (int j = 0; j < n; j++) {
+			if (find_root(parent, j) == i) {
+				box.x1 = r[j].x1 < box.x1 ? r[j].x1 : box.x1;
+				box.y1 = r[j].y1 < box.y1 ? r[j].y1 : box.y1;
+				box.x2 = r[j].x2 > box.x2 ? r[j].x2 : box.x2;
+				box.y2 = r[j].y2 > box.y2 ? r[j].y2 : box.y2;
+			}
+		}
+		/* its radius: the rows at the top narrower than the box */
+		int radius = 0, y = box.y1;
+		while (y < box.y2) {
+			int lo = box.x2, hi = box.x1, y2 = box.y2;
+			for (int j = 0; j < n; j++) {
+				if (find_root(parent, j) == i && r[j].y1 <= y && r[j].y2 > y) {
+					lo = r[j].x1 < lo ? r[j].x1 : lo;
+					hi = r[j].x2 > hi ? r[j].x2 : hi;
+					y2 = r[j].y2 < y2 ? r[j].y2 : y2;
+				}
+			}
+			if (lo <= box.x1 && hi >= box.x2) {
+				break;
+			}
+			radius += y2 - y;
+			y = y2;
+		}
+		int w = box.x2 - box.x1, h = box.y2 - box.y1;
+		if (radius * 2 > w) {
+			radius = w / 2;
+		}
+		if (radius * 2 > h) {
+			radius = h / 2;
+		}
+		struct wlr_scene_blur *blur = wlr_scene_blur_create(es->blur, w, h);
+		if (blur) {
+			wlr_scene_blur_set_corner_radius(blur, radius);
+			wlr_scene_node_set_position(&blur->node, box.x1, box.y1);
+		}
+	}
+	free(parent);
 }
 
 static void
@@ -193,30 +307,29 @@ update(struct effect_surface *es)
 		}
 		wl_signal_add(&es->buffer->node.events.destroy, &es->buffer_destroy);
 	}
-	/* clipped to the surface (the protocol's rule) */
-	pixman_region32_t clipped;
-	pixman_region32_init(&clipped);
-	pixman_region32_intersect_rect(&clipped, &es->current, 0, 0,
-		es->surface->current.width, es->surface->current.height);
-	pixman_box32_t *ext = pixman_region32_extents(&clipped);
-	int w = ext->x2 - ext->x1, h = ext->y2 - ext->y1;
-	int x = ext->x1, y = ext->y1;
-	pixman_region32_fini(&clipped);
-	if (w <= 0 || h <= 0) {
-		drop_blur(es);
-		return;
-	}
 	if (!es->blur) {
-		es->blur = wlr_scene_blur_create(es->buffer->node.parent, w, h);
+		es->blur = wlr_scene_tree_create(es->buffer->node.parent);
 		if (!es->blur) {
 			return;
 		}
 		wl_signal_add(&es->blur->node.events.destroy, &es->blur_destroy);
-		/* the surface's own pixels shape it: a rounded panel gets a rounded blur */
-		wlr_scene_blur_set_transparency_mask_source(es->blur, es->buffer);
+		es->shapes_dirty = true;
 	}
-	wlr_scene_blur_set_size(es->blur, w, h);
-	wlr_scene_node_set_position(&es->blur->node, es->buffer->node.x + x, es->buffer->node.y + y);
+	if (es->shapes_dirty) {
+		struct wlr_scene_node *child, *tmp;
+		wl_list_for_each_safe(child, tmp, &es->blur->children, link) {
+			wlr_scene_node_destroy(child);
+		}
+		/* clipped to the surface (the protocol's rule) */
+		pixman_region32_t clipped;
+		pixman_region32_init(&clipped);
+		pixman_region32_intersect_rect(&clipped, &es->current, 0, 0,
+			es->surface->current.width, es->surface->current.height);
+		build_shapes(es, &clipped);
+		pixman_region32_fini(&clipped);
+		es->shapes_dirty = false;
+	}
+	wlr_scene_node_set_position(&es->blur->node, es->buffer->node.x, es->buffer->node.y);
 	wlr_scene_node_place_below(&es->blur->node, &es->buffer->node);
 	wlr_scene_node_set_enabled(&es->blur->node, es->buffer->node.enabled);
 }
@@ -228,7 +341,10 @@ handle_commit(struct wl_listener *listener, void *data)
 {
 	struct effect_surface *es = wl_container_of(listener, es, commit);
 	if (es->pending_set) {
-		pixman_region32_copy(&es->current, &es->pending);
+		if (!pixman_region32_equal(&es->current, &es->pending)) {
+			pixman_region32_copy(&es->current, &es->pending);
+			es->shapes_dirty = true;
+		}
 		es->pending_set = false;
 	}
 	update(es);
