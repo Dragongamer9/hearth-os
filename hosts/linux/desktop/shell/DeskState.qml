@@ -17,6 +17,7 @@ Singleton {
     property string sortBy: "name"         // name | type | size | date
     property var muted: []                 // app names whose notifications only go to the history
     property var recent: []                // .desktop ids opened from the app menu, newest first
+    property var recentAt: ({})            // when each of those was opened (seconds; hearth-desk)
     property var history: []               // newest first: {key, app, summary, body, icon, entry, time, urgency, progress, actions}
     property int unseen: 0                 // added since the panel was last opened
     property double seq: Date.now()       // history keys: increasing across restarts too
@@ -102,6 +103,7 @@ Singleton {
         sortBy = r.sortBy || "name";
         muted = Array.isArray(r.muted) ? r.muted : [];
         recent = Array.isArray(r.recent) ? r.recent : [];
+        recentAt = r.recentAt && typeof r.recentAt === "object" ? r.recentAt : ({});
     }
 
     // A change that couldn't be saved says so and shows what's really saved again: it used to keep showing your

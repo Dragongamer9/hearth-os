@@ -50,6 +50,7 @@ jobs:
           DEMO_APPS: ${{ inputs.apps }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          export DEMO_NAMES=""
           [ -n "$SHOTS" ] || SHOTS=$(tr '\n' ';' < .github/mantel-shots.txt | sed 's/;*$//')
           # A push has no dispatch inputs. .github/mantel-shots-start.json is the look, the pins, the stand-in apps and
           # the stand-in weather for that push, and only on the branch it names ("branch"), so a branch that merges it
@@ -66,8 +67,17 @@ jobs:
                       val = json.dumps(val, separators=(",", ":"))
                   print("%s=%s" % (key, shlex.quote(val)))
               emit("START_SETTINGS", d.get("settings"))
-              emit("START_DESK", d.get("desk"))
-              emit("DEMO_APPS", d.get("apps"))
+              desk = dict(d.get("desk") or {})
+              ago = desk.pop("recentAgoMin", None)   # minutes ago, made into times now (for the menu: 20 min ago)
+              if isinstance(ago, dict):
+                  import time
+                  desk["recentAt"] = {k: int(time.time() - 60 * v) for k, v in ago.items()}
+              emit("START_DESK", desk or None)
+              apps = d.get("apps")
+              if isinstance(apps, list):          # [[id, name], ...]: stand-ins with the names of the real apps
+                  emit("DEMO_NAMES", {a[0]: a[1] for a in apps})
+                  apps = " ".join(a[0] for a in apps)
+              emit("DEMO_APPS", apps)
               emit("DEMO_WEATHER", d.get("weather"))
               emit("DEMO_FOLDERS", " ".join(f for f in d.get("folders", []) if f.isalnum()))
               if d.get("noTerminals"):
@@ -82,7 +92,8 @@ jobs:
           mkdir -p "$HOME/.local/share/applications"
           for a in $DEMO_APPS; do
             case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
-            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "${a#hearth-}" "$a" > "$HOME/.local/share/applications/$a.desktop"
+            n=$(A="$a" python3 -c 'import json, os; print(json.loads(os.environ.get("DEMO_NAMES") or "{}").get(os.environ["A"], os.environ["A"].replace("hearth-", "")))')
+            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$n" "$a" > "$HOME/.local/share/applications/$a.desktop"
           done
           # A home folder's usual folders (a new account has them), for Hearth Files' Home page.
           for f in $DEMO_FOLDERS; do mkdir -p "$HOME/$f"; done

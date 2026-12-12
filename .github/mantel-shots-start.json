@@ -18,9 +18,64 @@
    "hearth-controller-lab",
    "hearth-files",
    "hearth-player"
-  ]
+  ],
+  "recentAgoMin": {
+   "hearth-notes": 20,
+   "hearth-controller-lab": 1440,
+   "hearth-files": 90,
+   "hearth-player": 300
+  }
  },
- "apps": "hearth-files hearth-browser hearth-controller-lab hearth-gamestore hearth-settings hearth-notes hearth-player",
+ "apps": [
+  [
+   "hearth-files",
+   "Files"
+  ],
+  [
+   "hearth-browser",
+   "Browser"
+  ],
+  [
+   "hearth-controller-lab",
+   "Games"
+  ],
+  [
+   "hearth-gamestore",
+   "Store"
+  ],
+  [
+   "hearth-settings",
+   "Settings"
+  ],
+  [
+   "hearth-notes",
+   "Notes"
+  ],
+  [
+   "hearth-player",
+   "Music"
+  ],
+  [
+   "hearth-connect",
+   "Chat"
+  ],
+  [
+   "hearth-photos",
+   "Photos"
+  ],
+  [
+   "hearth-helper",
+   "Helper"
+  ],
+  [
+   "hearth-theater",
+   "Remote Play"
+  ],
+  [
+   "hearth-terminal",
+   "Terminal"
+  ]
+ ],
  "weather": {
   "place": "Picture stand-in",
   "temp": "38°",

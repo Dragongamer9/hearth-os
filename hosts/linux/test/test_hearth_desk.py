@@ -59,7 +59,7 @@ class Base(unittest.TestCase):
 class Pins(Base):
     def test_defaults_without_a_file(self):
         self.assertEqual(self.hd.public(self.hd.load()), {'pins': [], 'desktopIcons': True, 'dnd': False,
-                                                          'autoArrange': False, 'sortBy': 'name', 'muted': [], 'recent': []})
+                                                          'autoArrange': False, 'sortBy': 'name', 'muted': [], 'recent': [], 'recentAt': {}})
 
     def test_beacon_pinned_for_a_new_user_when_installed(self):
         share = os.path.join(self.tmp, 'share')
@@ -377,6 +377,10 @@ class Order(Base):
         for i in range(12):
             self.hd.note_recent('app%d' % i)
         self.assertEqual(len(self.hd.load()['recent']), 8)
+        # when each was opened goes with it (Glass's "20 min ago"), and only for apps still in the list
+        at = self.hd.load()['recentAt']
+        self.assertEqual(sorted(at), sorted(self.hd.load()['recent']))
+        self.assertTrue(all(isinstance(v, int) and v > 0 for v in at.values()))
         with self.assertRaises(self.hd.Fail):
             self.hd.note_recent('../x')
 

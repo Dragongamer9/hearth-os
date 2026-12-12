@@ -354,7 +354,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 1
                 Text { Layout.fillWidth: true; text: st.menu ? st.menu.rowTitle(rr.row) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Text { Layout.fillWidth: true; text: st.menu ? st.menu.rowSub(rr.row) : ""; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
+                Text { Layout.fillWidth: true; text: st.menu ? (st.glass ? st.menu.rowSubWhen(rr.row) : st.menu.rowSub(rr.row)) : ""; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.font; font.pixelSize: 12 }
             }
         }
         MouseArea { id: ra; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: mouse => mouse.button === Qt.RightButton ? rr.options() : rr.picked() }

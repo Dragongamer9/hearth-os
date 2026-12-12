@@ -4457,7 +4457,11 @@ Scope {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 y: 2
                                                 width: 136; height: 82; radius: 20
-                                                color: qaMouse.containsMouse ? Qt.lighter(qa.own, 1.12) : qa.own
+                                                // lit from the top, like the board's folder tiles
+                                                gradient: Gradient {
+                                                    GradientStop { position: 0; color: Qt.lighter(qa.own, qaMouse.containsMouse ? 1.3 : 1.18) }
+                                                    GradientStop { position: 1; color: qaMouse.containsMouse ? Qt.lighter(qa.own, 1.08) : Qt.darker(qa.own, 1.06) }
+                                                }
                                                 border.width: qaDrop.containsDrag ? 2 : 0
                                                 border.color: Theme.accent
                                                 Rectangle { x: 12; y: 2; width: parent.width - 24; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.72) }
@@ -4882,6 +4886,8 @@ Scope {
                             // Empty, loading, searching, or can't open.
                             Column {
                                 anchors.centerIn: parent
+                                // On Home: under Quick access, not over its tiles (Dec 11, the Glass pictures)
+                                anchors.verticalCenterOffset: app.atHome && quick.visible ? quick.height / 2 + 24 : 0
                                 width: Math.min(parent.width - 80, 460)
                                 spacing: 8
                                 visible: app.entries.length === 0 && !app.onSpecial

@@ -359,6 +359,26 @@ PanelWindow {
         if (row.kind === "page") return "Settings page";
         return (row.item.dir ? "Folder" : "File") + " · " + (row.item.folder || "");
     }
+    // "20 min ago", "yesterday"… for a time in milliseconds ("" when unknown).
+    function agoText(ms) {
+        if (!ms || ms <= 0) return "";
+        const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+        if (m < 2) return "just now";
+        if (m < 60) return m + " min ago";
+        const h = Math.round(m / 60);
+        if (h < 24) return h + " h ago";
+        const d = Math.round(h / 24);
+        return d === 1 ? "yesterday" : d < 14 ? d + " days ago" : Qt.formatDate(new Date(ms), "MMM d");
+    }
+    // A row's line with when you had it last (Glass's Jump back in cards: "what it is, and when").
+    function rowSubWhen(row) {
+        if (!row) return "";
+        const id = row.kind === "app" ? row.item.id : row.kind === "game" ? "game:" + row.item.id : row.kind === "page" ? "page:" + row.item.page : "";
+        const ms = row.kind === "file" ? row.item.when : (id && DeskState.recentAt[id] ? DeskState.recentAt[id] * 1000 : 0);
+        const what = row.kind === "app" ? "App" : row.kind === "game" ? "Game" : row.kind === "page" ? "Settings" : row.item.dir ? "Folder" : "File" + (row.item.folder ? " · " + row.item.folder : "");
+        const ago = agoText(ms);
+        return ago ? what + " · " + ago : rowSub(row);
+    }
     // The menu for a row or tile (X on the controller, right-click): an app's (shell.qml), others just Open.
     function rowMenu(row, item, extra) {
         if (!row || !item) return;
