@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 189,
+  "serial": 190,
   "apps": [
     {
       "id": "command-center",
@@ -218,17 +218,16 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.18",
+        "version": "1.18.19",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.18/mantel-1.18.18.tar.gz",
-        "sha256": "43686e5db12f20fd92169f667938ba8cc5572bf65900ec71201bb59456188dd0",
-        "size": 10746985,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.19/mantel-1.18.19.tar.gz",
+        "sha256": "ec50fbab8b8f3aa95ee729f6e7e3232e0a4ce6c9ecf3cfb0409a5c220326f1ec",
+        "size": 10748724,
         "notes": [
-          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
-          "Tailscale only is now Your devices only (your saved choice is kept)",
-          "AI sharing, ComfyUI, voices, Files on the web, server apps, backups and sync reach your devices over the Hearth network",
-          "Background AI and server services now use the Store's copy of Mantel"
+          "With a controller, a game you're playing gets every press: Hearth's controls step aside (Guide still opens the Hearth menu, Menu + R3 Hearth Overlay) and come back when you leave the game",
+          "Steam games, Windows games through Proton or Wine (like NEFARAM from Mods) and anything full screen count",
+          "The taskbar and dock get out of the way while a game is in front"
         ]
       },
       "group": "desktop"
