@@ -869,7 +869,7 @@ pub fn glass(a: &App) -> E<'_> {
             let paused = d["fireboxPaused"] == true;
             let running = d["wmNow"] == "firebox";
             let sub = if !here {
-                "Firebox isn't on this PC yet: get it in the Hearth Store, then turn this on."
+                "Firebox isn't on this PC yet: it comes with the Session update in the Hearth Store (Hearth parts). Get that, then turn this on."
             } else if paused {
                 "It couldn't start twice in a row, so Mantel is on labwc. Turn it off and on to try again."
             } else if on && running {

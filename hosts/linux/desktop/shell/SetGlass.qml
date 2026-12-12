@@ -110,7 +110,7 @@ SetPage {
             chip: !page.desk ? "" : !here ? "not installed" : page.desk.fireboxPaused ? "paused" : page.desk.wmNow === "firebox" ? "running" : ""
             chipKind: !page.desk || !here || page.desk.fireboxPaused ? "warn" : "ok"
             sub: !page.desk ? "Checking…"
-                : !here ? "Firebox isn't on this PC yet: get it in the Hearth Store, then turn this on."
+                : !here ? "Firebox isn't on this PC yet: it comes with the Session update in the Hearth Store (Hearth parts). Get that, then turn this on."
                 : page.desk.fireboxPaused ? "It couldn't start twice in a row, so Mantel is on labwc. Turn it off and on to try again."
                 : page.desk.firebox ? (page.desk.wmNow === "firebox" ? "On: you can see the windows behind the glass, blurred." : "On from the next time Desktop Mode starts. If it can't start, Mantel opens on labwc as usual and says why.")
                 : "Hearth's own compositor shows the windows behind the glass, blurred. Takes effect the next time Desktop Mode starts."

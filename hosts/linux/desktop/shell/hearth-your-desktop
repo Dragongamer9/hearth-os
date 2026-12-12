@@ -134,7 +134,7 @@ def texts(what, why):
         detail = ' Details: ' + detail if detail else ''
         return {
             'missing': ('Firebox isn\'t on this PC yet', 'You turned on "Use Firebox", but it isn\'t installed here, '
-                        'so Mantel opened on labwc as usual. Get Firebox in the Hearth Store; your choice stays saved.'),
+                        'so Mantel opened on labwc as usual. It comes with the Session update in the Hearth Store; your choice stays saved.'),
             'failed': ('Firebox couldn\'t start', 'So Mantel opened on labwc as usual for this sign-in, without the blur '
                        'behind windows. Next time Hearth tries Firebox again.' + detail),
             'twice': ('Firebox couldn\'t start twice in a row', 'So Mantel opens on labwc as usual until you turn '
