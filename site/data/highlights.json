@@ -1,0 +1,17 @@
+{
+ "_comment": "New this week on hearthos.fun, kept by hand: the big features of the last 7 days (each shows for 7 days from its date, US Central). status: new (out now in the Store) or arriving (on its way). tools/site-updates.py puts them on the home page; plain words, and only what's true.",
+ "highlights": [
+  {"date": "2026-12-12", "status": "arriving", "title": "Firebox and Liquid Glass",
+   "text": "Firebox, Hearth's own compositor, lets the desktop's glass show the real windows behind it, blurred. It's on its way through the Store and switches on for everyone with the next sign-in update."},
+  {"date": "2026-12-12", "status": "new", "title": "Rooms",
+   "text": "Mantel's Activities grow into rooms: each with its own color, what opens when you walk in, and where picture and sound go. Switch with \"Where are you?\" from the bar, Super+Tab or the controller."},
+  {"date": "2026-12-12", "status": "new", "title": "PC Remote Play, much less lag",
+   "text": "The picture is drawn on the graphics card the moment it arrives, Stats › Latency shows where the time goes, and Lowest latency matches Moonlight's settings."},
+  {"date": "2026-12-12", "status": "new", "title": "Your home server over Hearth Link",
+   "text": "Jellyfin and the other home server services are reachable only from your own paired devices, through Hearth Link."},
+  {"date": "2026-12-12", "status": "new", "title": "Trivet",
+   "text": "Claude, ChatGPT and Grok working together, side by side, each in its own real web chat on your own accounts."},
+  {"date": "2026-12-12", "status": "new", "title": "Theater on Hearth Truck",
+   "text": "Hearth Truck, the app for a truck's head-unit screen, gets Theater for shows and movies, and knows when you're driving."}
+ ]
+}

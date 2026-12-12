@@ -1,0 +1,494 @@
+{
+ "generated": "2026-12-12T22:32:21+00:00",
+ "serial": 211,
+ "updates": [
+  {
+   "id": "mantel",
+   "name": "Mantel (Hearth Classic)",
+   "version": "1.18.25",
+   "date": "2026-12-12T21:55:24Z",
+   "day": "2026-12-12",
+   "notes": [
+    "Glass shows the real windows behind it on Firebox, blurred as much as Blur says; the classic bar with Glass on too",
+    "Hearth Files sees through on Firebox, with Minimize, Maximize and Close in its tab row, as tall as a tab",
+    "Hearth's own windows have no extra title bar or border on Firebox: drag the top row to move, double-click to maximize, pull an edge to resize",
+    "The glass now always shows your real wallpaper (per screen, slideshow, picture of the day), never an old picture",
+    "With the Steam look and Glass on, the dock turns glass too"
+   ]
+  },
+  {
+   "id": "part-hearth-session",
+   "name": "Session (Game Mode and Desktop Mode)",
+   "version": "1.18.6",
+   "date": "2026-12-12T21:00:22Z",
+   "day": "2026-12-12",
+   "notes": [
+    "Firebox is now the desktop Mantel runs on: other windows show through the glass, blurred",
+    "If Firebox can't start or keeps stopping, Mantel opens on the old one by itself, tells you why and has Try Firebox again; your settings never change",
+    "Hearth's own windows (Files, Settings, Task Manager and the rest) have no extra title bar or border: Minimize, Maximize and Close are in their top row",
+    "Sign out and back in after updating (the Store says Restart; signing out is enough)"
+   ]
+  },
+  {
+   "id": "trivet",
+   "name": "Trivet",
+   "version": "1.18.3",
+   "date": "2026-12-12T20:01:32Z",
+   "day": "2026-12-12",
+   "notes": [
+    "ChatGPT's sign-in no longer freezes",
+    "A sign-in that sits now says so, with Reload, Start over and Cancel"
+   ]
+  },
+  {
+   "id": "settings",
+   "name": "Hearth Settings",
+   "version": "1.18.22",
+   "date": "2026-12-12T19:57:13Z",
+   "day": "2026-12-12",
+   "notes": [
+    "Personalization › Glass: a Glass on/off switch that works with any bar layout",
+    "Personalization › Bar and dock: a new Liquid Glass layout and Bar size (Small, Medium, Large, or a height from 32 to 72) with a preview"
+   ]
+  },
+  {
+   "id": "hearth-link",
+   "name": "Hearth Link",
+   "version": "1.18.12",
+   "date": "2026-12-12T18:24:15Z",
+   "day": "2026-12-12",
+   "notes": [
+    "PC Remote Play on this PC: much less lag (the encoder set up like Sunshine's: the fastest preset, a one-frame buffer, no whole picture every 2 seconds; no frames waiting in queues; big frames sent so none are lost on the way)",
+    "The first picture arrives whole right away",
+    "Tells PC Remote Play how long its part of each frame takes (Stats › Latency)"
+   ]
+  },
+  {
+   "id": "part-hearth-pc-remote-play",
+   "name": "Hearth PC Remote Play",
+   "version": "1.18.15",
+   "date": "2026-12-12T17:38:44Z",
+   "day": "2026-12-12",
+   "notes": [
+    "Much less lag: the picture is drawn on the graphics card the moment it arrives (it used to wait two or three screen refreshes)",
+    "Frames are shown without waiting in vsync's queue",
+    "Stats › Latency: how long a frame takes from your PC's screen to yours, stage by stage",
+    "Settings › Lowest latency (match Moonlight): Moonlight's own settings for the lowest delay, off until you turn it on",
+    "Needs Hearth Link 1.18.12 on the PC you play for the PC's own timing"
+   ]
+  },
+  {
+   "id": "home-server-helper",
+   "name": "Home server helper",
+   "version": "1.18.3",
+   "date": "2026-12-12T16:40:06Z",
+   "day": "2026-12-12",
+   "notes": [
+    "A service that's on but failing to start is found and said, never \"started again\"",
+    "Jellyfin's settings left out at start-up are loaded again, so it starts",
+    "Only reachable through Hearth Link: your paired devices reach Jellyfin, ComfyUI and the AI service (older firewall rules fixed by themselves)"
+   ]
+  },
+  {
+   "id": "mods",
+   "name": "Mods",
+   "version": "1.18.10",
+   "date": "2026-12-12T01:26:52Z",
+   "day": "2026-12-11",
+   "notes": [
+    "With a controller, Mods never acts behind a game you're playing",
+    "Play modded works after Mods was updated while its window was open, and says Restart Mods if it still can't start",
+    "NEFARAM and other modlists whose INIs use their own save folder (sLocalSavePath, like __MO_Saves) find their saves, so New game works; saves already there are kept"
+   ]
+  },
+  {
+   "id": "part-hearth-cloud-app",
+   "name": "Hearth Cloud",
+   "version": "1.18.1",
+   "date": "2026-12-12T00:40:04Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+    "Tailscale only is now Your devices only (your saved choice is kept)"
+   ]
+  },
+  {
+   "id": "part-hearth-passwords-app",
+   "name": "Hearth Passwords",
+   "version": "1.18.1",
+   "date": "2026-12-11T23:55:33Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+    "Tailscale only is now Your devices only (your saved choice is kept)"
+   ]
+  },
+  {
+   "id": "part-hearth-forge-app",
+   "name": "Hearth Forge",
+   "version": "1.18.4",
+   "date": "2026-12-11T23:04:14Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+    "Tailscale only is now Your devices only (your saved choice is kept)"
+   ]
+  },
+  {
+   "id": "resmon",
+   "name": "Resource monitor",
+   "version": "1.18.4",
+   "date": "2026-12-11T22:28:53Z",
+   "day": "2026-12-11",
+   "notes": [
+    "The Hearth network shows as its own adapter"
+   ]
+  },
+  {
+   "id": "task-manager",
+   "name": "Task Manager",
+   "version": "1.18.4",
+   "date": "2026-12-11T21:53:12Z",
+   "day": "2026-12-11",
+   "notes": [
+    "The Hearth network shows as its own adapter with your devices"
+   ]
+  },
+  {
+   "id": "server",
+   "name": "Server mode",
+   "version": "1.18.4",
+   "date": "2026-12-11T20:59:26Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+    "Tailscale only is now Your devices only (your saved choice is kept)"
+   ]
+  },
+  {
+   "id": "ai-share-helper",
+   "name": "AI sharing helper",
+   "version": "1.18.2",
+   "date": "2026-12-11T20:06:14Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
+    "Tailscale only is now Your devices only (your saved choice is kept)"
+   ]
+  },
+  {
+   "id": "part-hearth-store-app",
+   "name": "Hearth Store",
+   "version": "1.18.8",
+   "date": "2026-12-11T13:56:01Z",
+   "day": "2026-12-11",
+   "notes": [
+    "An app shows as installed only when it's really on this PC",
+    "Built-in apps are checked on this PC: Hearth Link opens its Settings page",
+    "An app whose file went missing says Needs repair, with a Repair button",
+    "When Flatpak doesn't answer, the Store says it can't tell instead of showing Get"
+   ]
+  },
+  {
+   "id": "part-hearth-helper",
+   "name": "Hearth Helper",
+   "version": "1.18.4",
+   "date": "2026-12-11T06:36:04Z",
+   "day": "2026-12-11",
+   "notes": [
+    "Screenshots work where grim can't make a JPEG",
+    "Commands work even when started without a home folder",
+    "Long commands run as a job you can check on instead of timing out",
+    "Window lists read Mantel's answer in every form"
+   ]
+  },
+  {
+   "id": "game-mode",
+   "name": "Game Mode host",
+   "version": "1.18.4",
+   "date": "2026-12-11T04:57:41Z",
+   "day": "2026-12-10",
+   "notes": [
+    "Send logs shows the user name (in the log and in About this device)"
+   ]
+  },
+  {
+   "id": "storage-helper",
+   "name": "Hearth Storage helper",
+   "version": "1.18.1",
+   "date": "2026-12-09T10:58:06Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "controller",
+   "name": "Controller",
+   "version": "1.18.1",
+   "date": "2026-12-09T10:50:06Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "file-chooser",
+   "name": "File chooser",
+   "version": "1.18.1",
+   "date": "2026-12-09T09:58:53Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "gamestore",
+   "name": "Hearth Games",
+   "version": "1.18.1",
+   "date": "2026-12-09T06:47:00Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "saves",
+   "name": "Saves",
+   "version": "1.18.1",
+   "date": "2026-12-09T06:41:31Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "controller-lab",
+   "name": "Controller Lab",
+   "version": "1.18.1",
+   "date": "2026-12-09T06:35:23Z",
+   "day": "2026-12-09",
+   "notes": [
+    "First update of its own in the Hearth Store",
+    "The same app as in Hearth OS 1.18, with the fixes made since"
+   ]
+  },
+  {
+   "id": "part-hearth-cleanup-app",
+   "name": "Hearth Cleanup",
+   "version": "1.18.1",
+   "date": "2026-12-01T12:29:29Z",
+   "day": "2026-12-01",
+   "notes": [
+    "New: Hearth Cleanup, see what fills your drives and free space safely; your things go to the Trash first; a controller view"
+   ]
+  },
+  {
+   "id": "part-hearth-imagine-app",
+   "name": "Hearth Imagine",
+   "version": "1.18.2",
+   "date": "2026-12-01T05:37:19Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-listen-app",
+   "name": "Hearth Listen",
+   "version": "1.18.2",
+   "date": "2026-12-01T05:02:25Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-remap-app",
+   "name": "Hearth Remap",
+   "version": "1.18.2",
+   "date": "2026-12-01T04:23:14Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-beat-maker-app",
+   "name": "Hearth Beat Maker",
+   "version": "1.18.2",
+   "date": "2026-12-01T03:36:50Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-retro-to-steam-app",
+   "name": "Retro to Steam",
+   "version": "1.18.2",
+   "date": "2026-12-01T02:47:29Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-retro-app",
+   "name": "Hearth Retro",
+   "version": "1.18.2",
+   "date": "2026-12-01T02:00:17Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-3d",
+   "name": "Hearth 3D",
+   "version": "1.18.2",
+   "date": "2026-12-01T01:25:50Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-bottles",
+   "name": "Hearth Bottles",
+   "version": "1.18.2",
+   "date": "2026-12-01T00:49:15Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-overlay",
+   "name": "Hearth Overlay",
+   "version": "1.18.2",
+   "date": "2026-12-01T00:03:58Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-proton-manager",
+   "name": "Proton Manager",
+   "version": "1.18.2",
+   "date": "2026-11-30T23:18:48Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "part-hearth-game-fixer",
+   "name": "Hearth Game Fixer",
+   "version": "1.18.2",
+   "date": "2026-11-30T22:43:54Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "ideas",
+   "name": "Hearth Ideas",
+   "version": "1.18.3",
+   "date": "2026-11-30T21:15:48Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "hearth-notes",
+   "name": "Hearth Notes",
+   "version": "1.18.3",
+   "date": "2026-11-30T20:41:08Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "family",
+   "name": "Family and friends",
+   "version": "1.18.3",
+   "date": "2026-11-30T20:06:27Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "g15",
+   "name": "Logitech G15",
+   "version": "1.18.3",
+   "date": "2026-11-30T18:21:37Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "capture",
+   "name": "Capture",
+   "version": "1.18.3",
+   "date": "2026-11-30T17:49:07Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "files",
+   "name": "Hearth Files",
+   "version": "1.18.3",
+   "date": "2026-11-30T16:13:25Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "reliability",
+   "name": "Reliability history",
+   "version": "1.18.3",
+   "date": "2026-11-30T15:42:27Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "system-restore",
+   "name": "System Restore",
+   "version": "1.18.3",
+   "date": "2026-11-30T15:06:15Z",
+   "day": "2026-11-30",
+   "notes": [
+    "No more Gamescope WSI Layer Error in Desktop Mode"
+   ]
+  },
+  {
+   "id": "desktop-layouts",
+   "name": "Desktop layouts",
+   "version": "1.18.2",
+   "date": "2026-11-27T06:08:42Z",
+   "day": "2026-11-27",
+   "notes": [
+    "Describe it: answers in a slightly different shape are read (no more 'wasn't a layout or feature')",
+    "Drag and drop layouts kept the safe way",
+    "Ready-made layouts for Edit desktop's Start from"
+   ]
+  }
+ ]
+}

@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['site/**', 'tools/build-docs.py', 'tools/site-check.js', 'docs/ROADMAP.md', 'hosts/windows/Nimbus.Host/Nimbus.Host.csproj', '.github/workflows/site.yml',
+    paths: ['site/**', 'tools/build-docs.py', 'tools/site-updates.py', 'tools/site-check.js', 'docs/ROADMAP.md', 'hosts/windows/Nimbus.Host/Nimbus.Host.csproj', '.github/workflows/site.yml',
             'os/system_files/usr/share/hearth/store/catalog.json']
 
 permissions:
@@ -84,6 +84,21 @@ jobs:
             echo "::warning title=Hearth Store list::signed, but the public key in Hearth OS (os/system_files/usr/share/hearth/store/catalog-key.pub) isn't this key's: Hearth OS will ignore the list until it is ($pub)"
           fi
           echo "::notice title=Hearth Store list::site/store/catalog.json signed ($(wc -c < site/store/catalog.json) bytes)"
+      # Latest updates and New this week (tools/site-updates.py): from the Store list being published (or the store
+      # branch's, or the built-in one) and each part's release date, rendered into the pages as plain HTML, so every
+      # Store publish (store.yml runs this workflow on main) updates the website without a push to main.
+      - name: Latest updates from the Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat=site/store/catalog.json
+          if [ ! -s "$cat" ]; then
+            cat="$RUNNER_TEMP/updates-catalog.json"
+            git fetch --depth=1 origin store 2>/dev/null && git show FETCH_HEAD:catalog.json > "$cat" 2>/dev/null \
+              || cp os/system_files/usr/share/hearth/store/catalog.json "$cat"
+          fi
+          python3 -m unittest discover -s hosts/linux/test -p 'test_site_*.py'
+          python3 tools/site-updates.py --catalog "$cat" --site site
       # The display face (Anybody, SIL Open Font License) is served from the site itself, never from a font CDN.
       # It's committed in site/fonts; if it's ever missing it's fetched here so the page still gets it.
       - name: Self-hosted fonts
