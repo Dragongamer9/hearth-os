@@ -24,6 +24,8 @@ Item {
     // A preview (Settings › Personalization › Glass): the glass over this item instead of the wallpaper, with these
     // values instead of the saved ones (-1: the saved ones), so the page shows a change while the slider moves.
     property Item source: null
+    // On Firebox, for glass whose window asks Firebox for the blur behind it (Frame.qml's firebox, FireboxBlur.qml)
+    property bool firebox: false
     property real blurValue: -1
     property real clearValue: -1
     // Liquid merge: a second glass shape in this pane (x, y, width, height; width 0 = none) that flows into the first
@@ -48,7 +50,7 @@ Item {
     // On Firebox (Hearth's compositor) the real windows behind show through, blurred by Firebox: the window asks for
     // it (BackgroundEffect, FireboxBlur.qml) and this pass draws only the veil, the rim and the glow on top. Under
     // stock labwc the backdrop is the wallpaper, drawn here.
-    readonly property bool through: DeskState.firebox && source === null
+    readonly property bool through: DeskState.firebox && firebox && source === null
 
     // Where this surface is in its window (and so on the screen), looked at again when it moves or changes size.
     property point at: Qt.point(0, 0)

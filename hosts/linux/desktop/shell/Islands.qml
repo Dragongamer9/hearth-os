@@ -77,6 +77,21 @@ PanelWindow {
     readonly property string style: mb.islands === "islands" ? "floating" : mb.islands === "strip" ? "bar"
         : vertical && Theme.mainStyle === "shelf" ? "bar" : Theme.mainStyle   // floating | bar | shelf
     readonly property bool floating: style === "floating"
+    // Liquid Glass on Firebox: the bar's pieces of glass (its islands, and the strip in a full-width bar), each asking
+    // Firebox to blur the windows behind it in its own rounded shape (FireboxBlur.qml, loaded only on Firebox)
+    property var glassIslands: []
+    property int glassRev: 0
+    function glassAdd(i) { if (glassIslands.indexOf(i) < 0) glassIslands = glassIslands.concat([i]); }
+    function glassRemove(i) { const k = glassIslands.indexOf(i); if (k >= 0) { const l = glassIslands.slice(); l.splice(k, 1); glassIslands = l; } }
+    readonly property var glassShapes: {
+        glassRev;
+        if (Theme.frame !== "frost" || Theme.glassOff) return [];
+        if (style === "bar" && mb.fill === "" && !mb.blur && glassStrip) return [{ item: glassStrip, radius: glassStrip.radius }];
+        return glassIslands.filter(i => i.visible && i.framed && !i.ownFill && i.width > 0)
+            .map(i => ({ item: i, radius: i.pill && !floating ? Theme.r(i.height / 2) : i.rad }));
+    }
+    property Item glassStrip: null
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = isl; item.items = Qt.binding(() => isl.glassShapes); item.on = Qt.binding(() => Theme.look === "glass" && isl.visible); } }
     readonly property bool shelf: style === "shelf"
     readonly property bool compact: screen && screen.width <= 1440 && !shelf
     readonly property real k: shelf ? 1.4 : 1
@@ -280,6 +295,7 @@ PanelWindow {
                 id: strip
                 anchors.fill: parent
                 visible: isl.style === "bar"
+                Component.onCompleted: isl.glassStrip = strip
                 // its fill, see-through and corners (the bar's own settings), else the look's
                 color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100)
                     : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
@@ -294,7 +310,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.firebox = true; item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {
@@ -1082,11 +1098,17 @@ PanelWindow {
         readonly property bool framed: isl.floating || pill
         // the bar's own fill, see-through or blur (drag and drop board 2) instead of the look's frame
         readonly property bool ownFill: isl.mb.fill !== "" || isl.mb.see > 0 || isl.mb.blur
+        // (on Firebox each one asks for the blur behind it: the window's list of glass, glassShapes)
+        Component.onCompleted: isl.glassAdd(this)
+        Component.onDestruction: isl.glassRemove(this)
+        onVisibleChanged: isl.glassRev++
+        property bool hadWidth: false
+        onWidthChanged: if ((width > 0) !== hadWidth) { hadWidth = width > 0; isl.glassRev++; }
         Layout.fillHeight: !isl.vertical || grows
         Layout.fillWidth: isl.vertical || grows
         Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : along
         Layout.preferredHeight: isl.vertical ? along : (isl.islandH || 52)
-        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad; windowAt: isl.frostAt; screenSize: isl.frostScreen }
+        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad; windowAt: isl.frostAt; screenSize: isl.frostScreen; firebox: true }
         Rectangle {
             id: ownIsland
             anchors.fill: parent

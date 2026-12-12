@@ -1,6 +1,6 @@
 # Glass boards (docs/mockups/mantel-glass) in Liquid Glass, drawn with OpenGL. The look, pins, recent apps and files,
 # new pictures, two notifications, stand-in apps, folders and weather are in mantel-shots-start.json (push runs on
-# feature/mantel-glass only). hh- is the same at 150 %. Run 27 (Dec 12): the Glass settings page (Blur and how clear) and Liquid Glass's motion held at key frames (glassdemo). No semicolons in these notes.
+# feature/mantel-glass only). hh- is the same at 150 %. Run 28 (Dec 12): solid glass title bars, the Use Firebox switch: the Glass settings page (Blur and how clear) and Liquid Glass's motion held at key frames (glassdemo). No semicolons in these notes.
 glass-01-desk=files open hearth:home
 glass-02-menu=launcher open
 glass-02-search=launcher query fix

@@ -1566,6 +1566,16 @@ var ENTRIES = [
 "i": "batt"
 },
 {
+"t": "Use Firebox (Liquid Glass behind windows)",
+"p": "glass",
+"i": "desktops"
+},
+{
+"t": "Couldn't check Firebox",
+"p": "glass",
+"i": "restart"
+},
+{
 "t": "Check again",
 "p": "handheld",
 "i": "restart"

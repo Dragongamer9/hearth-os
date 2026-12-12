@@ -12,12 +12,29 @@ Item {
     property var window: null      // the PanelWindow the glass is in
     property Item glass: null       // the piece of glass (its frame)
     property real radius: 0
+    // several pieces of glass in one window (the bar's islands): [{item, radius}], each its own rounded shape
+    property var items: []
     property bool on: true          // only while that window's glass is Liquid Glass
-    Region { id: area; item: fb.glass; radius: Math.round(fb.radius) }
-    function apply() { if (fb.window) fb.window.BackgroundEffect.blurRegion = fb.on && fb.glass ? area : null; }
+    Region { id: area; item: fb.items.length ? null : fb.glass; radius: Math.round(fb.radius) }
+    Component { id: one; Region {} }
+    property var made: []
+    function build() {
+        for (const r of made) r.destroy();
+        const list = [];
+        for (const it of fb.items)
+            if (it && it.item) list.push(one.createObject(fb, { item: it.item, radius: Math.round(it.radius || 0) }));
+        made = list;
+        area.regions = list;
+    }
+    onItemsChanged: { build(); apply(); }
+    function apply() {
+        if (!fb.window) return;
+        const want = fb.on && (fb.items.length ? made.length > 0 : !!fb.glass);
+        fb.window.BackgroundEffect.blurRegion = want ? area : null;
+    }
     onWindowChanged: apply()
     onGlassChanged: apply()
     onOnChanged: apply()
-    Component.onCompleted: apply()
+    Component.onCompleted: { if (items.length) build(); apply(); }
     Component.onDestruction: if (fb.window) fb.window.BackgroundEffect.blurRegion = null
 }

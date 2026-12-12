@@ -399,16 +399,26 @@ def write_glass_buttons(mode):
 
 
 def glass_window_theme(themerc, mode):
-    """Board 1: a see-through title bar with the title on the left, and minimize, maximize and close as one glass
-    pill on the right (the pictures come from write_glass_buttons; these are only sizes and colours)."""
+    """Board 1: a frosted title bar (solid: labwc can't blur what's behind it) with the title on the left, and minimize,
+    maximize and close as one glass pill on the right (the pictures come from write_glass_buttons; these are only sizes and colours)."""
     themerc = re.sub(r'(?m)^window\.label\.text\.justify:\s*\S+', 'window.label.text.justify: left', themerc)
     light = mode == 'light'
+
+    def over(key, white, fallback):
+        """The look's own colour for `key` with `white` (0-1) of white over it, as one solid colour. labwc can't blur
+        behind a title bar, so a see-through one showed the title of the window behind it (Dec 12, run 26 at 150 %:
+        "HeaHearth Settings"): the frosted look, solid."""
+        m = re.search(r'(?m)^%s:\s*#([0-9a-fA-F]{6})' % re.escape(key), themerc)
+        base = m.group(1) if m else fallback
+        r, g, b = (int(base[i:i + 2], 16) for i in (0, 2, 4))
+        mix = lambda c: round(c + (255 - c) * white)
+        return '#%02x%02x%02x' % (mix(r), mix(g), mix(b))
     colors = {
         'window.label.text.justify': 'left',
-        'window.active.title.bg.color': '#ffffff66' if light else '#ffffff2e',
-        'window.inactive.title.bg.color': '#ffffff44' if light else '#ffffff1c',
-        'window.active.border.color': '#ffffffcc' if light else '#ffffff70',
-        'window.inactive.border.color': '#ffffff88' if light else '#ffffff38',
+        'window.active.title.bg.color': over('window.active.title.bg.color', 0.40 if light else 0.18, 'e9ecf4' if light else '24212f'),
+        'window.inactive.title.bg.color': over('window.inactive.title.bg.color', 0.27 if light else 0.11, 'e9ecf4' if light else '24212f'),
+        'window.active.border.color': over('window.active.border.color', 0.80 if light else 0.44, 'e9ecf4' if light else '24212f'),
+        'window.inactive.border.color': over('window.inactive.border.color', 0.53 if light else 0.22, 'e9ecf4' if light else '24212f'),
         'window.active.label.text.color': '#17203a' if light else '#ffffff',
         'window.inactive.label.text.color': '#5b6685' if light else '#d8dbe6',
         'window.button.width': '36',

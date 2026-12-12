@@ -80,6 +80,9 @@ pub struct State {
     pub glass_blur: Option<f32>,
     pub glass_clear: Option<f32>,
     pub glass_due: bool,
+    /// hearth-your-desktop status (Use Firebox), read when Glass opens
+    pub desk: Option<Value>,
+    pub desk_err: String,
     /// Windows & desktops on labwc (hearth-system windows): what's in use.
     pub win: Option<Value>,
 }
@@ -159,6 +162,9 @@ pub enum Msg {
     GlassBlur(f32),
     GlassClear(f32),
     GlassFlush,
+    DeskSt(run::Output),
+    Firebox(bool),
+    DeskAgain,
     // Window frames & splash
     Tint(f32),
     TintFlush,
@@ -222,7 +228,8 @@ pub fn open(sh: &mut Shared, st: &mut State, page: &'static str) -> Task<Msg> {
         "glass" => {
             st.glass_blur = None;
             st.glass_clear = None;
-            Task::none()
+            st.desk_err.clear();
+            Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["status"]), String::new()), Msg::DeskSt)
         }
         p if p.starts_with("kwin-") => st.kw.open(p).map(Msg::K),
         "windows" => Task::perform(kit::run_in(kit::job("hearth-system", &["windows"]), String::new()), Msg::Win),

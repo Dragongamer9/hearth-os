@@ -314,7 +314,7 @@ PanelWindow {
         MouseArea { anchors.fill: parent }   // clicks inside don't close
         // The look's panel (Frame.qml, loaded on its own); a plain one underneath in case it can't load.
         Rectangle { anchors.fill: parent; radius: Theme.radius + 8; color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.94, Theme.glassAlpha)); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => root.glass ? 34 : Theme.radius + 8); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = true; item.rad = Qt.binding(() => root.glass ? 34 : Theme.radius + 8); } }
         // Liquid Glass on Firebox: the real windows behind the panel show through, blurred by Firebox
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = panel; item.radius = 34; item.on = Qt.binding(() => root.glass && root.visible); } }
 

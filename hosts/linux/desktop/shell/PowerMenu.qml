@@ -73,7 +73,7 @@ PanelWindow {
         border.color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.line
         focus: root.shown
         // Liquid Glass (the Glass look): the shared material behind the card
-        Loader { z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => card.radius); } }
+        Loader { z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = true; item.rad = Qt.binding(() => card.radius); } }
         // Liquid Glass on Firebox: the real windows behind the card show through, blurred by Firebox
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = card; item.radius = Qt.binding(() => card.radius); item.on = Qt.binding(() => Theme.look === "glass" && !Theme.glassOff && root.visible); } }
         Keys.onPressed: e => {

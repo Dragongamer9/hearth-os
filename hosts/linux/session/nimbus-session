@@ -779,7 +779,124 @@ run_classic() {
     settle_kwin
     have labwc || return 1
   fi
+  # Firebox (Hearth's compositor based on labwc, hosts/firebox: Liquid Glass behind windows): only when it's turned on,
+  # with the safe start; anything wrong → stock labwc right after, and Mantel says why once.
+  if firebox_ok; then
+    FIREBOX_WHY=""
+    run_firebox; frc=$?
+    [ "$frc" -ne 200 ] && return "$frc"
+    mkdir -p "$DESK_STATE"; printf '%s\n' "${FIREBOX_WHY:-it ended before Mantel came up}" >"$DESK_STATE/firebox-why.tmp" \
+      && mv -f "$DESK_STATE/firebox-why.tmp" "$DESK_STATE/firebox-why"
+    : >"$RUN/firebox-failed"; desk_fails_add firebox
+    if [ "$(desk_fails firebox)" -ge 2 ]; then
+      log "desktop: Firebox didn't start twice in a row; labwc until it's turned on again in Settings"; desk_notice firebox twice
+    else
+      log "desktop: Firebox didn't start; labwc for this sign-in"; desk_notice firebox failed
+    fi
+    settle_firebox
+  fi
   run_labwc
+}
+
+# ---- Firebox (hosts/firebox; the owner, Dec 12, 2026: "it actually needs to be like liquid glass, should be able to
+# see stuff behind it like other apps"): labwc with SceneFX and the blur behind glass, started instead of labwc only
+# when "Use Firebox" is on (session.conf HEARTH_FIREBOX=on, written only by hearth-your-desktop; off by default for
+# everyone). It reads labwc's own config folder, so Mantel and your labwc settings work the same. The same safe start
+# as KWin had: not there, ends within FIREBOX_EARLY_SECS (15 s), Mantel not up within FIREBOX_UP_SECS (45 s), or a
+# crash → stock labwc for this sign-in, counted and told once (desk_notice firebox missing|failed|twice); twice in a
+# row → labwc until it's turned on again. Safe graphics and a second player's seat never use it. Its program: the
+# Hearth Store's copy (hearth-part firebox), else one built into the image; FIREBOX_BIN for tests.
+FIREBOX_UP_SECS="${FIREBOX_UP_SECS:-45}"
+FIREBOX_EARLY_SECS="${FIREBOX_EARLY_SECS:-15}"
+firebox_on() {
+  v=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_FIREBOX=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  [ "$v" = on ]
+}
+firebox_bin() {
+  if [ -n "$FIREBOX_BIN" ]; then
+    if [ -x "$FIREBOX_BIN" ]; then echo "$FIREBOX_BIN"; return 0; fi
+    have "$FIREBOX_BIN" && { command -v "$FIREBOX_BIN"; return 0; }
+    return 1
+  fi
+  b=""
+  [ -x "$HEARTH_PART_TOOL" ] && b=$("$HEARTH_PART_TOOL" path firebox /usr/libexec/hearth/firebox 2>/dev/null)
+  [ -n "$b" ] && [ -x "$b" ] && { echo "$b"; return 0; }
+  [ -x /usr/libexec/hearth/firebox ] && { echo /usr/libexec/hearth/firebox; return 0; }
+  return 1
+}
+firebox_ok() {
+  [ -z "$HEARTH_SEAT" ] || return 1
+  firebox_on || return 1
+  if [ -f "${HEARTH_SAFE_FLAG:-/run/hearth/safe-graphics}" ]; then log "desktop: safe graphics this time, labwc instead of Firebox"; return 1; fi
+  if [ -e "$RUN/firebox-failed" ]; then log "desktop: Firebox didn't start earlier this sign-in, labwc instead"; return 1; fi
+  if [ "$(desk_fails firebox)" -ge 2 ]; then log "desktop: Firebox didn't start twice in a row; labwc until it's turned on again in Settings"; return 1; fi
+  if ! firebox_bin >/dev/null; then
+    log "desktop: Firebox isn't installed; labwc instead"
+    [ -e "$RUN/firebox-missing-told" ] || { : >"$RUN/firebox-missing-told"; desk_notice firebox missing; }
+    return 1
+  fi
+  return 0
+}
+run_firebox() {
+  log "desktop mode: Mantel on Firebox (Liquid Glass behind windows)"
+  FIREBOX_LOGF="$(dirname "$LOG")/firebox.log"
+  [ -f "$FIREBOX_LOGF" ] && [ "$(wc -c <"$FIREBOX_LOGF")" -gt 1000000 ] && mv -f "$FIREBOX_LOGF" "$FIREBOX_LOGF.old"
+  echo "--- $(date '+%F %T') Desktop Mode (Firebox)" >>"$FIREBOX_LOGF"
+  bin=$(firebox_bin)
+  if [ -d /sys/module/nvidia_drm ]; then
+    export WLR_NO_HARDWARE_CURSORS=1
+    log "nvidia: software cursor"
+  fi
+  mantel_rust_archived
+  rm -f "$RUN/hearth-shell-up"
+  HEARTH_WM=firebox sh -c 'HEARTH_DESKTOP_PID=$$; export HEARTH_DESKTOP_PID HEARTH_WM; exec "$1" -C "$2"' sh "$bin" "$CONF" >>"$FIREBOX_LOGF" 2>&1 &
+  fpid=$!
+  echo "$fpid" >"$RUN/firebox.pid"
+  started=$(date +%s); up=0
+  while kill -0 "$fpid" 2>/dev/null; do
+    [ -e "$RUN/hearth-shell-up" ] && { up=1; break; }
+    [ $(( $(date +%s) - started )) -ge "$FIREBOX_UP_SECS" ] && break
+    sleep 1
+  done
+  if [ "$up" = 0 ] && kill -0 "$fpid" 2>/dev/null && [ ! -s "$NEXT" ]; then
+    log "firebox: Mantel didn't say it's up after ${FIREBOX_UP_SECS}s; ending it"
+    FIREBOX_WHY="the desktop (Mantel) wasn't up after ${FIREBOX_UP_SECS} seconds"
+    kill -TERM "$fpid" 2>/dev/null; sleep 3; kill -KILL "$fpid" 2>/dev/null
+  fi
+  [ "$up" = 1 ] && log "firebox: Mantel up after $(( $(date +%s) - started ))s"
+  wait "$fpid"; rc=$?
+  rm -f "$RUN/firebox.pid"
+  if [ -s "$NEXT" ]; then [ "$up" = 1 ] && desk_fails_reset firebox; log "firebox ended (code $rc)"; return "$rc"; fi
+  last=$(grep -E "ERROR|error" "$FIREBOX_LOGF" 2>/dev/null | tail -n 1 | cut -c1-200)
+  if [ "$up" = 0 ]; then
+    log "firebox ended before Mantel came up (code $rc)"
+    [ -n "$FIREBOX_WHY" ] || FIREBOX_WHY="firebox ended before the desktop came up (code $rc)${last:+: $last}"
+    return 200
+  fi
+  if [ $(( $(date +%s) - started )) -lt "$FIREBOX_EARLY_SECS" ]; then
+    log "firebox ended right after starting (code $rc)"
+    FIREBOX_WHY="firebox ended right after starting (code $rc)${last:+: $last}"
+    return 200
+  fi
+  # Ended by itself with no switch asked for: a crash is a failure like not starting (red flag 2: returning its code
+  # would end the session, and one that keeps crashing would loop the sign-in); labwc for the rest of this sign-in.
+  if [ "$rc" -ne 0 ]; then
+    log "firebox crashed after $(( $(date +%s) - started ))s (code $rc); labwc for the rest of this sign-in"
+    FIREBOX_WHY="firebox stopped (code $rc)${last:+: $last}"
+    return 200
+  fi
+  desk_fails_reset firebox
+  log "firebox ended (code $rc)"
+  return "$rc"
+}
+# What a Firebox that didn't come up leaves behind, before labwc starts.
+settle_firebox() {
+  pkill -TERM -u "$(id -u)" -x quickshell 2>/dev/null
+  [ -n "$fpid" ] && kill -KILL "$fpid" 2>/dev/null
+  pkill -KILL -u "$(id -u)" -x firebox 2>/dev/null
+  rm -f "$RUN/firebox.pid" "$RUN/hearth-shell-up"
+  sleep 1
+  return 0
 }
 
 run_labwc() {

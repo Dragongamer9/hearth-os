@@ -266,6 +266,15 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
                 self.assertIn('window.label.text.justify: left', rc)
                 self.assertIn('window.button.spacing: 0', rc)
                 self.assertNotIn('.image:', rc)                               # no keys labwc doesn't read
+                # The title bar and edges are solid (labwc can't blur behind them): a see-through one showed the
+                # title of the window behind it (run 26 at 150 %: "HeaHearth Settings" over Files)
+                import re as _re
+                for mode in ('dark', 'light'):
+                    rc = theme.glass_window_theme('window.active.title.bg.color: #1e1b2a\n', mode)
+                    for key in ('window.active.title.bg.color', 'window.inactive.title.bg.color',
+                                'window.active.border.color', 'window.inactive.border.color'):
+                        v = _re.search(r'(?m)^%s: (\S+)$' % _re.escape(key), rc).group(1)
+                        self.assertRegex(v, r'^#[0-9a-f]{6}$', '%s %s must be solid, not %s' % (mode, key, v))
                 hs = load('hearth_system_glass', SHELL / 'hearth-system')
                 os.makedirs(hs.THEME_DIR, exist_ok=True)
                 with open(os.path.join(hs.THEME_DIR, 'labwc.json'), 'w') as f:
@@ -757,13 +766,24 @@ class GlassBlurSetting(unittest.TestCase):
         self.assertIn('Loader { source: "FireboxLink.qml" }', read('shell.qml'))
         self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"', read('DeskState.qml'))
         gp = read('GlassPane.qml')
-        self.assertIn('readonly property bool through: DeskState.firebox && source === null', gp)
+        # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
+        # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass
+        self.assertIn('readonly property bool through: DeskState.firebox && firebox && source === null', gp)
+        for f, mark in (('QuickAccess.qml', 'item.firebox = true'), ('PowerMenu.qml', 'item.firebox = true'),
+                        ('MenuCentred.qml', 'item.firebox = true'), ('Islands.qml', 'firebox: true')):
+            self.assertIn(mark, read(f), f)
+        self.assertNotIn('firebox', read('DeskClock.qml'))
+        # the bar: each island (and the strip) its own rounded blur
+        isl = read('Islands.qml')
+        self.assertIn('Component.onCompleted: isl.glassAdd(this)', isl)
+        self.assertIn('item.items = Qt.binding(() => isl.glassShapes)', isl)
         self.assertIn('if (through > 0.5) {', read('shaders/glass.frag'))
         # the windows ask Firebox for the blur behind their glass, from a file only Firebox loads (a Quickshell older
         # than 0.3, without BackgroundEffect, never reads it)
         fb = read('FireboxBlur.qml')
-        self.assertIn('fb.window.BackgroundEffect.blurRegion = fb.on && fb.glass ? area : null', fb)
-        for f in ('QuickAccess.qml', 'PowerMenu.qml', 'Launcher.qml'):
+        self.assertIn('fb.window.BackgroundEffect.blurRegion = want ? area : null;', fb)
+        self.assertIn('area.regions = list;', fb)   # several shapes (the bar's islands), each rounded
+        for f in ('QuickAccess.qml', 'PowerMenu.qml', 'Launcher.qml', 'Islands.qml'):
             t = read(f)
             self.assertIn('Loader { active: DeskState.firebox; source: "FireboxBlur.qml"', t.replace('Loader {\n        active: DeskState.firebox\n        source: "FireboxBlur.qml"', 'Loader { active: DeskState.firebox; source: "FireboxBlur.qml"'), f)
         for f in SHELL.glob('*.qml'):

@@ -5,7 +5,7 @@
 //! once, when pressed. On Plasma, hearth-plasma-looks puts them on as the look's Global Theme, and what is Plasma's own
 //! (the wallpaper on the desktop, the accent from the wallpaper, the splash) goes through KDE's tools too.
 
-use super::kit::{self, dropdown, iact, ilink, irow, small, Ic};
+use super::kit::{self, dropdown, iact, ilink, irow, irow_if, irow_off, small, Ic};
 use super::{kde, save, For, Msg, State};
 use crate::shared::Shared;
 use crate::widgets::*;
@@ -459,6 +459,22 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
                 return save(sh, Value::Object(v));
             }
         }
+        Msg::DeskSt(o) => match kit::answer(&o) {
+            Ok(v) if v.is_object() => {
+                st.desk = Some(v);
+                st.desk_err.clear();
+            }
+            Ok(_) => st.desk_err = "Hearth's desktop helper didn't answer".into(),
+            Err(e) => st.desk_err = e,
+        },
+        Msg::DeskAgain => {
+            st.desk_err.clear();
+            return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["status"]), String::new()), Msg::DeskSt);
+        }
+        // "Use Firebox": session.conf's HEARTH_FIREBOX through hearth-your-desktop (off by default)
+        Msg::Firebox(on) => {
+            return Task::perform(kit::run_in(kit::job("hearth-your-desktop", &["firebox", if on { "on" } else { "off" }]), String::new()), Msg::DeskSt);
+        }
         // ---- Window frames & sign-in splash
         Msg::Tint(v) => {
             st.tint = Some((v * 20.0).round() * 5.0);
@@ -843,7 +859,34 @@ pub fn glass(a: &App) -> E<'_> {
     c = c.push(irow(&p, Ic::G(G::Palette), "Tint the glass with your accent", "", switch(&p, tint, Some(Msg::Set(json!({"glassTint": !tint}))))));
     let batt = sh.d_bool("glassBattery", false);
     c = c.push(irow(&p, Ic::G(G::Palette), "Solid glass on battery", "Uses a little less power while the PC runs on its battery", switch(&p, batt, Some(Msg::Set(json!({"glassBattery": !batt}))))));
-    let firebox = std::env::var("HEARTH_WM").map(|w| w == "firebox").unwrap_or(false);
+    // Firebox (Hearth's compositor, based on labwc): the real windows behind the glass, blurred. Off unless you turn it
+    // on; from the next start of Desktop Mode; stock labwc whenever it can't start (and Mantel says why).
+    let fb_title = "Use Firebox (Liquid Glass behind windows)";
+    match &st.desk {
+        Some(d) => {
+            let on = d["firebox"] == true;
+            let here = d["fireboxHere"] == true;
+            let paused = d["fireboxPaused"] == true;
+            let running = d["wmNow"] == "firebox";
+            let sub = if !here {
+                "Firebox isn't on this PC yet: get it in the Hearth Store, then turn this on."
+            } else if paused {
+                "It couldn't start twice in a row, so Mantel is on labwc. Turn it off and on to try again."
+            } else if on && running {
+                "On: you can see the windows behind the glass, blurred."
+            } else if on {
+                "On from the next time Desktop Mode starts. If it can't start, Mantel opens on labwc as usual and says why."
+            } else {
+                "Hearth's own compositor shows the windows behind the glass, blurred. Takes effect the next time Desktop Mode starts."
+            };
+            c = c.push(irow_if(&p, here || on, Ic::Desktops, fb_title, sub, switch(&p, on, if here || on { Some(Msg::Firebox(!on)) } else { None })));
+        }
+        None if !st.desk_err.is_empty() => {
+            c = c.push(iact(&p, Ic::G(G::Sync), "Couldn't check Firebox", format!("{} · Try again", st.desk_err), false, Some(Msg::DeskAgain)));
+        }
+        None => c = c.push(irow_off(&p, Ic::Desktops, fb_title, "Checking…", Space::new().into())),
+    }
+    let firebox = st.desk.as_ref().map(|d| d["wmNow"] == "firebox").unwrap_or(false);
     c = c.push(small(&p, if sh.d_str("look") != "glass" { "These change the Glass look (Personalization › Look); the look you have now isn't glass." } else if firebox { "On Firebox the glass blurs the windows behind it too." } else { "The glass blurs your wallpaper behind it. With Firebox (Hearth's compositor) it blurs the windows behind it too." }));
     if !st.msg.is_empty() {
         c = c.push(kit::said(&p, &st.msg, st.msg_bad));

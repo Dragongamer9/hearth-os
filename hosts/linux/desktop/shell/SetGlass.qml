@@ -16,6 +16,12 @@ SetPage {
     Connections { target: Settings; function onGlassBlurChanged() { page.blur = Settings.glassBlur; } function onGlassClearChanged() { page.clear = Settings.glassClear; } }
     Timer { id: saveBlur; interval: 300; onTriggered: Settings.glassBlur = page.blur }
     Timer { id: saveClear; interval: 300; onTriggered: Settings.glassClear = page.clear }
+    // "Use Firebox": hearth-your-desktop (session.conf HEARTH_FIREBOX, off by default), read live when the page opens
+    property var desk: null
+    property string fbMsg: ""
+    property bool fbBad: false
+    SetJob { id: deskJob; helper: "hearth-your-desktop" }
+    Component.onCompleted: deskJob.run(["status"], r => page.desk = r, e => { page.fbMsg = e; page.fbBad = true; })
 
     readonly property string wall: Theme.wall
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
@@ -93,6 +99,35 @@ SetPage {
             sub: "Uses a little less power while the PC runs on its battery"
             checked: Settings.glassBattery
             onToggled: v => Settings.glassBattery = v
+        }
+        // Firebox (Hearth's compositor, based on labwc): the real windows behind the glass, blurred. Off unless you
+        // turn it on; from the next start of Desktop Mode; stock labwc whenever it can't start (and Mantel says why).
+        SetSwitch {
+            icon: "desktops"; title: "Use Firebox (Liquid Glass behind windows)"
+            readonly property bool here: !!page.desk && !!page.desk.fireboxHere
+            interactive: here || (!!page.desk && page.desk.firebox)
+            checked: !!page.desk && !!page.desk.firebox
+            chip: !page.desk ? "" : !here ? "not installed" : page.desk.fireboxPaused ? "paused" : page.desk.wmNow === "firebox" ? "running" : ""
+            chipKind: !page.desk || !here || page.desk.fireboxPaused ? "warn" : "ok"
+            sub: !page.desk ? "Checking…"
+                : !here ? "Firebox isn't on this PC yet: get it in the Hearth Store, then turn this on."
+                : page.desk.fireboxPaused ? "It couldn't start twice in a row, so Mantel is on labwc. Turn it off and on to try again."
+                : page.desk.firebox ? (page.desk.wmNow === "firebox" ? "On: you can see the windows behind the glass, blurred." : "On from the next time Desktop Mode starts. If it can't start, Mantel opens on labwc as usual and says why.")
+                : "Hearth's own compositor shows the windows behind the glass, blurred. Takes effect the next time Desktop Mode starts."
+            onToggled: v => deskJob.run(["firebox", v ? "on" : "off"], r => { page.desk = r; page.fbMsg = v ? "Firebox is on from the next time Desktop Mode starts ✓" : "Firebox is off from the next time Desktop Mode starts ✓"; page.fbBad = false; },
+                                        e => { page.fbMsg = e; page.fbBad = true; })
+        }
+        SetRow {   // (red flag 20: never a dead end) the state couldn't be read: say so, and try again
+            visible: !page.desk && page.fbBad
+            icon: "restart"; title: "Couldn't check Firebox"
+            sub: page.fbMsg + " · Try again"
+            onActivated: { page.fbMsg = ""; page.fbBad = false; deskJob.run(["status"], r => page.desk = r, e => { page.fbMsg = e; page.fbBad = true; }); }
+        }
+        Text {
+            visible: page.fbMsg !== "" && !!page.desk
+            Layout.fillWidth: true; Layout.leftMargin: 4
+            text: page.fbMsg
+            color: page.fbBad ? Theme.danger : Theme.muted; font.family: Theme.font; font.pixelSize: 12; wrapMode: Text.WordWrap
         }
         Text {
             Layout.fillWidth: true; Layout.leftMargin: 4
