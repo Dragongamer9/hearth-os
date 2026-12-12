@@ -1,0 +1,120 @@
+# Trivet (hosts/hearth-trivet; approved mockups docs/mockups/trivet, checklist docs/mockups/checklists/trivet.md): a Hearth
+# Store app. Built and tested only here, in Debian trixie as Hearth OS on Debian is: cargo test (its settings, the
+# hand-off words, the jobs, the git branch, the house rules), then the window on a headless Wayland screen against
+# stand-ins for the three chats (hosts/hearth-trivet/tests/fixtures/sites), a whole job run from start to JOB DONE, and every
+# board pictured at 100 % and 150 % and on a 1280 x 800 handheld (the trivet-shots artifact, and the ci/trivet-shots
+# branch). Its Store releases go through quick-update.yml (hearth-trivet), on the owner's word.
+name: Trivet
+
+on:
+  push:
+    branches: ['feature/trivet', 'bughunt']
+    paths: ['hosts/hearth-trivet/**', 'hosts/hearth-apptheme/**', '.github/workflows/trivet.yml', '.github/scripts/trivet-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivet-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: debian:trixie
+    steps:
+      - name: Rust, WebKitGTK and git
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl gcc libc6-dev pkg-config file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev libxdo-dev python3 nodejs >/dev/null
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null 2>&1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v4
+      - name: The pages' scripts read
+        run: |
+          for f in hosts/hearth-trivet/ui/app.js hosts/hearth-trivet/ui/spot.js hosts/hearth-trivet/tests/fixtures/sites/fake.js hosts/hearth-trivet/tests/fixtures/sites/replies.js; do node --check "$f"; done
+          python3 -c "import json; json.load(open('hosts/hearth-trivet/src/readers.json'))"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hosts/hearth-trivet/target
+          key: trivet-trixie-${{ hashFiles('hosts/hearth-trivet/Cargo.toml') }}-${{ github.sha }}
+          restore-keys: trivet-trixie-${{ hashFiles('hosts/hearth-trivet/Cargo.toml') }}-
+      - name: Build
+        run: |
+          set -o pipefail
+          cd hosts/hearth-trivet
+          echo "::notice title=toolchain::$(rustc --version) · WebKitGTK $(pkg-config --modversion webkit2gtk-4.1)"
+          if ! cargo build --release 2>&1 | tee ../../build.log; then
+            grep -E '^(error|warning: unused)' -A14 ../../build.log | grep -v '^--$' | head -900 > ../../errs.txt
+            awk '/^error/{if (b) print b; b=$0; next} {b=b "|" $0} END{print b}' ../../errs.txt | grep '^error' | head -45 | while read -r l; do
+              echo "::error title=cargo build::$(echo "$l" | cut -c1-3800)"
+            done
+            exit 1
+          fi
+          echo "::notice title=size::$(du -h target/release/hearth-trivet | cut -f1)"
+      - name: Tests
+        run: |
+          set -o pipefail
+          cd hosts/hearth-trivet
+          git config --global user.name "CI" && git config --global user.email ci@example.invalid
+          cargo test --release -- --test-threads=1 2>&1 | tee ../../test.log || { grep -E "panicked|FAILED|^error" -A6 ../../test.log | head -60 | while read -r l; do echo "::error title=cargo test::$l"; done; exit 1; }
+          echo "::notice title=cargo test::$(grep -E '^test result' ../../test.log | tr '\n' ' ' | cut -c1-500)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivet
+          path: hosts/hearth-trivet/target/release/hearth-trivet
+          retention-days: 7
+
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: debian:trixie
+    permissions:
+      contents: write   # the pictures' branch (ci/trivet-shots)
+    steps:
+      - name: A screen in memory (sway), grim, fonts, WebKitGTK, git
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq >/dev/null
+          apt-get install -y -qq --no-install-recommends git ca-certificates sway grim procps python3 fonts-inter fonts-dejavu-core fonts-noto-core \
+            libwebkit2gtk-4.1-0 libgtk-3-0 librsvg2-common libsoup-3.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good dbus dbus-user-session \
+            mesa-vulkan-drivers libegl1 libgl1-mesa-dri xdg-desktop-portal-gtk passwd imagemagick >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            hosts/hearth-trivet
+            hosts/linux/desktop/theme
+            .github/scripts
+            docs/mockups/trivet
+      - uses: actions/download-artifact@v4
+        with:
+          name: trivet
+          path: bin
+      - name: A whole job, and every board pictured
+        timeout-minutes: 45
+        run: bash .github/scripts/trivet-shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivet-shots
+          path: shots
+          retention-days: 14
+      - name: Publish the pictures to a branch
+        if: always()
+        shell: bash
+        run: |
+          cd shots
+          git init -q -b ci/trivet-shots && git add -A
+          git -c user.name=Dragongamer9 -c user.email=Dragongamer9@users.noreply.github.com commit -qm "Trivet pictures ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci/trivet-shots

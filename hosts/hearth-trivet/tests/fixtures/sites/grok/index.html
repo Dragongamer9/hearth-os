@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Grok</title>
+<style>
+body{margin:0;background:#0a0a0a;color:#f2f2f2;font:14px Inter,system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+.rail{width:46px;background:#000;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:12px}.rail i{width:18px;height:18px;border:1.6px solid #9a9a9a;border-radius:5px;opacity:.55}
+main{flex:1;display:flex;flex-direction:column;min-width:0}header{height:34px;display:flex;align-items:center;padding:0 14px;font-size:13px}
+#thread{flex:1;overflow:auto;padding:8px 0;display:flex;flex-direction:column;gap:10px}
+.lane{max-width:760px;margin:0 auto;width:100%;padding:0 24px;box-sizing:border-box;display:flex;flex-direction:column}.items-end{align-items:flex-end}.items-start{align-items:flex-start}
+.items-end .message-bubble{max-width:72%;background:#1f1f1f;padding:9px 14px;border-radius:20px;line-height:1.45;white-space:pre-wrap}
+.items-start .message-bubble{background:#141414;border-radius:16px;padding:10px 14px;max-width:100%;line-height:1.55}.message-bubble p{margin:4px 0}
+pre{background:#050505;padding:9px 12px;border-radius:9px;overflow:hidden;font:12px/1.5 'DejaVu Sans Mono',monospace}
+.comp{padding:0 24px 10px}form{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;background:#141414;border:1px solid #2a2a2a;border-radius:99px;padding:7px 8px 7px 16px}
+textarea{flex:1;background:none;border:0;color:#f2f2f2;font:inherit;resize:none;height:22px;outline:none}
+button{width:30px;height:30px;border-radius:50%;border:0;background:#f2f2f2;color:#000;font-size:16px}button.stop{display:none}body.busy button.stop{display:block}
+</style></head><body>
+<div class="rail"><i></i><i></i><i></i></div>
+<main><header>Grok ⌄</header><div id="thread"></div>
+<div class="comp"><form onsubmit="return false"><textarea aria-label="Ask Grok anything" placeholder="What do you want to know?"></textarea><button type="submit" aria-label="Submit">↑</button><button type="button" class="stop" aria-label="Stop model response">■</button></form></div></main>
+<script src="../replies.js"></script>
+<script>
+window.FAKE = {
+  box: 'textarea', send: 'button[type="submit"]', replies: FAKE_REPLIES.grok,
+  user(t) { const l = document.createElement('div'); l.className = 'lane items-end'; const u = document.createElement('div'); u.className = 'message-bubble'; u.textContent = t.length > 220 ? t.slice(0, 200) + '…' : t; l.appendChild(u); return l; },
+  answer() { const l = document.createElement('div'); l.className = 'lane items-start'; const a = document.createElement('div'); a.className = 'message-bubble'; l.appendChild(a); return { el: l, set: (t) => FAKE_RENDER(a, t) }; },
+  streaming(on) { document.body.classList.toggle('busy', on); },
+};
+</script><script src="../fake.js"></script></body></html>

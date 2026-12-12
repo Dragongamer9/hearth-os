@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
+  (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";
+  side by side is the main layout, stacked the other). Jobs with a lead, hand-offs typed into each chat's own box and
+  answers read back off the page (page readers, Show me the box when a site changes), a visible pause with Hold, the
+  team room, stepping in, Pause/Stop, a job's page with its branch, CI and house rules check, Approve (never main) and
+  Send back; code saved on the job's own branch as the checkout's own git name (Trivet never handles tokens); its own
+  section in both Settings apps. Mockups and checklist docs/mockups/checklists/trivet.md (complete); docs/TRIVET.md.
+  Ships as the Store app hearth-trivet (main and test), plus Settings and Mantel Store updates for its Settings
+  section (needs testing on a device: signing in to each real site, and the first real job).
+
 - [x] Mantel with rooms (the owner, Dec 10: "build it now"; checklist `docs/mockups/checklists/rooms.md`, boards 1 to 5,
   complete; docs/ROOMS.md): rooms grow out of Mantel's Activities: the room you're in at the start of the bar in every
   look and layout; "Where are you?" (the bar, Super+Tab, the controller's View button) with a card per room, what's

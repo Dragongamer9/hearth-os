@@ -1036,6 +1036,30 @@
       "about": "Play the games on your own Hearth PCs from your laptop or the ROG Ally, at home or away, over Tailscale. No PIN between your own devices: Hearth Link pairs them. Its streaming core is Moonlight's (GPL-3.0), with Sunshine on your PCs. Get it from the Hearth Store, which keeps it up to date."
     },
     {
+      "id": "trivet",
+      "name": "Trivet",
+      "short": "Trivet",
+      "card": "Claude, ChatGPT and Grok working together",
+      "icon": "TV",
+      "from": "#ffb26b",
+      "to": "#b8401a",
+      "partId": "hearth-trivet",
+      "open": "hearth-trivet",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "builtOn": "each AI's own web chat, on your own accounts",
+      "licence": "GPL-3.0",
+      "tagline": "Claude, ChatGPT and Grok working together, side by side",
+      "about": "Claude, ChatGPT and Grok in their own real chats (claude.ai, chatgpt.com, grok.com), side by side, signed in with your own accounts: your plans, no API keys or bills. Give the team a job: the lead plans it, Trivet types each hand-off into the next AI's own chat and reads the answer back, and code from the answers can be saved to a branch of your own git checkout. You see every step, can hold or step in at any time, and approve the result. Get it from the Hearth Store, which keeps it up to date.",
+      "data": [
+        "~/.local/share/hearth-trivet",
+        "~/.config/nimbus/trivet.json"
+      ],
+      "dataNote": "Your sign-ins to the three sites, your jobs and Trivet's settings",
+      "keepNote": "Your sign-ins, jobs and settings stay in your home folder ({size}) and are there again if you install it later"
+    },
+    {
       "id": "cleanup",
       "name": "Hearth Cleanup",
       "short": "Cleanup",

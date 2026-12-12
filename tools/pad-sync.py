@@ -35,6 +35,7 @@ TARGETS = {
     'hosts/hearth-share/ui': 'nav.js',
     'hosts/hearth-time/ui': 'hearth.js',
     'hosts/hearth-tools/ui': 'common.js',
+    'hosts/hearth-trivet/ui': 'app.js',
 }
 TAG = '<script src="hearth-gamepad.js"></script>'
 # Pages next to ui/pad that load the reader from there (no copy): the page → its src. The USB installer's screens

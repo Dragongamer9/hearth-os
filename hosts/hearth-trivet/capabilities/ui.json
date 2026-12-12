@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ui",
+  "description": "Trivet's own page (ui/): its one call to the Rust side, and Tauri's events.",
+  "webviews": ["ui"],
+  "permissions": ["core:default", "allow-call"]
+}

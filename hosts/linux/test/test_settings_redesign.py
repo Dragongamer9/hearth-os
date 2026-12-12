@@ -28,7 +28,7 @@ OLD_IDS = ['install', 'wifi', 'bluetooth', 'link', 'remote', 'hs-overview', 'hs-
            'claude', 'updates', 'about']
 # AI between Gaming and Accounts: the approved Settings cleanup (docs/mockups/settings-cleanup, Nov 23, 2026).
 CATEGORIES = ['home', 'system', 'bt', 'net', 'pers', 'apps', 'accounts', 'time', 'gaming', 'a11y', 'privacy', 'updates',
-              'gamemode', 'remote', 'link', 'hnet', 'ai', 'hs', 'rooms', 'memory', 'store', 'g15', 'cooler', 'helper', 'help']
+              'gamemode', 'remote', 'link', 'hnet', 'ai', 'hs', 'rooms', 'memory', 'store', 'g15', 'cooler', 'helper', 'help', 'trivet']
 
 
 def pages():
@@ -66,7 +66,7 @@ class Registry(unittest.TestCase):
                                                        'Apps', 'Accounts', 'Time & language', 'Gaming', 'Accessibility',
                                                        'Privacy & security', 'Updates',
                                                        'Game Mode', 'Remote play & desktop', 'Your devices', 'Hearth network', 'AI', 'Home server',
-                                                       'Rooms', 'Memory', 'Hearth Store', 'Logitech G15', 'Cooler screen', 'Hearth Helper', 'Help & logs'])
+                                                       'Rooms', 'Memory', 'Hearth Store', 'Logitech G15', 'Cooler screen', 'Hearth Helper', 'Help & logs', 'Trivet'])
         self.assertEqual([c['id'] for c in cats if c['group'] == 'hearth'], CATEGORIES[12:])
         ps = pages()
         for c in cats:
