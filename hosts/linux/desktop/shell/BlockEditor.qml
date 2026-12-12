@@ -329,6 +329,19 @@ PanelWindow {
                 Behavior on y { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
                 rotation: bv.dragged && !Theme.still ? -2 : 0
                 Behavior on rotation { NumberAnimation { duration: 160 } }
+                // desk-04 touch: two fingers pinch it bigger or smaller; it snaps to its own sizes when let go
+                PinchHandler {
+                    id: pinch
+                    target: null
+                    onActiveChanged: {
+                        if (active) { ed.picked = bv.modelData.id; return; }
+                        const f = activeScale;
+                        if (Math.abs(f - 1) < 0.15) return;
+                        const s = B.snapSize(bv.modelData.kind, bv.modelData.w * f, bv.modelData.h * f, false, ed.grid);
+                        if (s.w !== bv.modelData.w || s.h !== bv.modelData.h) { const r = B.resize(ed.draft, bv.modelData.id, s.w, s.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); }
+                        else SettingsNav.toast(f < 1 ? "That's the smallest it can be read at" : "That's its biggest size");
+                    }
+                }
                 Frame { anchors.fill: parent; rad: 22; lit: bv.isPicked }
                 Item {
                     anchors.fill: parent
@@ -349,6 +362,33 @@ PanelWindow {
                     color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
                     Text { id: lbl; anchors.centerIn: parent; text: ed.name(bv.modelData) + " · " + (ed.narrow ? bv.modelData.w + "×" + bv.modelData.h + " · LB/RB size" : B.sizeLabel(bv.modelData.kind, bv.modelData.w, bv.modelData.h) + " · ⓧ Options"); color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 14; font.weight: Font.DemiBold }
                     MouseArea { anchors.fill: parent; onClicked: ed.optionsOpen = !ed.optionsOpen }
+                }
+                // desk-04: its own sizes as chips under it (the one it is ringed), "Any size: hold Alt"
+                Row {
+                    visible: bv.isPicked && !ed.narrow && !bv.dragged
+                    anchors { top: parent.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }
+                    spacing: 6
+                    z: 20
+                    Repeater {
+                        model: (B.info(bv.modelData.kind) || { sizes: [] }).sizes
+                        delegate: Rectangle {
+                            id: szChip
+                            required property var modelData
+                            readonly property bool on: modelData.w === bv.modelData.w && modelData.h === bv.modelData.h
+                            width: szT.implicitWidth + 22; height: 30; radius: 15
+                            color: on ? "white" : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9)
+                            border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.line
+                            Accessible.role: Accessible.Button; Accessible.name: szT.text
+                            transform: GelPress { pressed: szMa.pressed; item: szChip }
+                            Text { id: szT; anchors.centerIn: parent; text: B.sizeLabel(bv.modelData.kind, szChip.modelData.w, szChip.modelData.h); color: szChip.on ? "#1b1b22" : Theme.text; font.family: Theme.font; font.pixelSize: 13; font.weight: szChip.on ? Font.DemiBold : Font.Normal }
+                            MouseArea { id: szMa; anchors.fill: parent; onClicked: { if (!szChip.on) { const r = B.resize(ed.draft, bv.modelData.id, szChip.modelData.w, szChip.modelData.h, ed.grid.cols, ed.grid.rows); ed.change(r.blocks, ""); } } }
+                        }
+                    }
+                    Rectangle {
+                        width: altT.implicitWidth + 22; height: 30; radius: 15
+                        color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.9); border.width: 1; border.color: Theme.line
+                        Text { id: altT; anchors.centerIn: parent; text: "Any size: hold Alt"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 13 }
+                    }
                 }
                 // body: press to pick, drag to move (drop on another block: a stack)
                 MouseArea {

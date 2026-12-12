@@ -501,7 +501,8 @@ PanelWindow {
         onReleased: banding = false
         onCanceled: banding = false
         onClicked: mouse => { if (mouse.button === Qt.RightButton) root.backgroundMenu(mouse.x, mouse.y); }
-        onPressAndHold: mouse => { if (mouse.button === Qt.LeftButton && !banding) root.backgroundMenu(mouse.x, mouse.y); }
+        // desk-03: a long press on the desktop opens Build anything's editor (the right-click menu stays on right-click)
+        onPressAndHold: mouse => { if (mouse.button !== Qt.LeftButton || banding) return; if (BlockStore.ownsDesktop && SettingsNav.blocks) SettingsNav.blocks.startEdit("", ""); else root.backgroundMenu(mouse.x, mouse.y); }
     }
     // Glass's clock and weather card sits on the wallpaper under this layer: a click on it opens Hearth Weather (or,
     // without it, the Hearth Store), so the card's "Choose a place" pill is never a dead button (red flag 17).

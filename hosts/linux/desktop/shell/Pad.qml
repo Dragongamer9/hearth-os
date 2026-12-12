@@ -51,6 +51,7 @@ Scope {
     property double usedAt: 0            // the controller's last press (hearth-pad's "used", at most once a second)
     readonly property string frontApp: active !== null ? (active.appId || "") : ""
     // What has the keys (hearth-pad's pad.log says it, so a controller that "only does D-pad and A" shows why).
+    function handheldish() { const s = MainScreen.screen; return Theme.handheld || (!!s && s.width <= 1300 && s.height <= 820); }
     function keysWhy() {
         if (!keysContext) return "";
         if (SettingsNav.blockEditor !== null) return "block editor";   // hearth-pad sends its buttons as they are (fhpad)
@@ -185,7 +186,10 @@ Scope {
         case "osk": if (m.open) { if (typeof SettingsNav.notifyPadY === "function" && SettingsNav.notifyPadY()) break; if (!(typeof launcher.padY === "function" && launcher.padY()) && !pad.deskY()) openKeyboard(); } else closeKeyboard(); break;
         case "oskpad": keyboard.padButton(m.b, !!m.down); break;
         case "oskaxes": keyboard.padAxes(m.lx || 0, m.ly || 0, m.rx || 0, m.ry || 0); break;
-        case "launcher": launcher.toggle(); break;
+        // ☰: the Hearth menu; on a handheld (by name or a handheld-sized screen) quick settings, as hand-2 and hand-4 show
+        case "launcher": if (pad.handheldish()) quick.shown = !quick.shown; else launcher.toggle(); break;
+        // holding ☰ (hearth-pad: menuhold) where its press opened a menu: Build anything's editor instead (desk-03)
+        case "menuhold": if (launcher.shown || quick.shown) { launcher.shown = false; quick.shown = false; if (SettingsNav.blocks) SettingsNav.blocks.startEdit("", ""); } break;
         // View + Y: KWin's Overview (Mantel on KWin; labwc has none, so it says so).
         case "overview": if (WinList.kwin) WinList.effect("overview"); else help.toast("The overview needs Mantel on KWin"); break;
         case "help": help.toggle(); break;
