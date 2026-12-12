@@ -23,5 +23,14 @@
   "day": true,
   "line": "38° Partly cloudy"
  },
- "noTerminals": true
+ "noTerminals": true,
+ "folders": [
+  "Desktop",
+  "Documents",
+  "Downloads",
+  "Games",
+  "Music",
+  "Pictures",
+  "Videos"
+ ]
 }

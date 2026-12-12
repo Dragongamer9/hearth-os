@@ -62,7 +62,7 @@ Item {
         anchors.fill: parent
         // Drawn by the processor, the frost can't be cut to the round corners: it is held inside them instead, so
         // no square corner shows past the rim.
-        anchors.margins: item && !item.gpu ? Math.ceil(Math.min(f.rad, width / 2, height / 2) * 0.3) : 0
+        anchors.margins: item && !item.gpu ? Math.ceil(Math.min(f.rad, f.width / 2, f.height / 2) * 0.3) : 0   // (the frame's size: its own made a binding loop)
         active: f.kind === "frost" && !Theme.glassOff      // Solid: nothing is drawn behind
         source: "Frost.qml"
         onLoaded: item.rad = Qt.binding(() => f.rad)

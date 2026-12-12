@@ -320,6 +320,10 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         # Glass icons: Hearth's own apps only, and only in the Glass look; every name has its picture.
         ai = read('AppIcons.qml')
         self.assertIn('if (Theme.look === "glass" && GlassIcons.names[i])', ai)
+        # Files is titled "Hearth Files" in Glass: still Files' own icon, and with Files pinned its window goes with the
+        # pin (the dot under it) instead of a second icon.
+        self.assertIn('"Hearth Files": "hearth-files"', ai)
+        self.assertIn('if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }', read('TaskStrip.qml'))
         names = json.loads(re.search(r'var names = (\{.*\});', read('glass-icons.js')).group(1))
         self.assertIn('hearth-files', names)
         for n in names:

@@ -69,6 +69,7 @@ jobs:
               emit("START_DESK", d.get("desk"))
               emit("DEMO_APPS", d.get("apps"))
               emit("DEMO_WEATHER", d.get("weather"))
+              emit("DEMO_FOLDERS", " ".join(f for f in d.get("folders", []) if f.isalnum()))
               if d.get("noTerminals"):
                   print("NO_TERMINALS=1")
           ')"
@@ -83,6 +84,8 @@ jobs:
             case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
             printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "${a#hearth-}" "$a" > "$HOME/.local/share/applications/$a.desktop"
           done
+          # A home folder's usual folders (a new account has them), for Hearth Files' Home page.
+          for f in $DEMO_FOLDERS; do mkdir -p "$HOME/$f"; done
           # Hearth's icon set, where the image installs it (hicolor), so pinned Hearth apps show their own pictures.
           mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps" && cp branding/icons/apps/*.svg "$HOME/.local/share/icons/hicolor/scalable/apps/"
           # Stand-in weather for the pictures only (Hearth Weather isn't built here): hearth-time --weather-summary.

@@ -53,6 +53,9 @@ Item {
             if (SettingsNav.activityShows) { try { if (!SettingsNav.activityShows(t)) continue; } catch (e) {} }
             const own = ownWindow(t);
             const entry = own ? null : AppIcons.entryFor(t.appId);
+            // One of Hearth's own windows (Files…) whose app is pinned goes with its pin (the dot under it, board 1).
+            const ownPin = own ? AppIcons.ownName(t.title) : "";
+            if (ownPin && byKey[ownPin] && byKey[ownPin].pinned) { byKey[ownPin].windows.push(t); continue; }
             const key = own ? "own:" + t.title : entry ? entry.id : "app:" + (t.appId || t.title);
             if (!byKey[key]) {
                 byKey[key] = { key: key, id: entry ? entry.id : "", entry: entry, pinned: false, own: own, windows: [] };

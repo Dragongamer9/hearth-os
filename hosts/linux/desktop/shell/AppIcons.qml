@@ -107,11 +107,17 @@ Singleton {
     // Hearth's own windows (part of this shell, so their app id is Quickshell's): their icons by window title.
     readonly property var ownIcons: ({
         "Hearth Settings": "hearth-settings", "Task Manager": "hearth-tasks", "Task Manager (always on top)": "hearth-tasks", "Files": "hearth-files",
+        "Hearth Files": "hearth-files",   // Files' title in the Glass look (board 1)
         "System Restore": "hearth-restore", "Reliability history": "hearth-reliability", "Resource Monitor": "hearth-resmon"
     })
-    function own(title) {
+    // The icon name of one of Hearth's own windows ("" when it isn't one of them).
+    function ownName(title) {
         const t = String(title || "");
-        const name = ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
-        return themed(name) || themed("hearth") || Qt.resolvedUrl("images/hearth-logo.png");
+        return ownIcons[t] || (/ – Files$/.test(t) ? "hearth-files" : "");
+    }
+    function own(title) {
+        const name = ownName(title);
+        // (Glass: the coloured glass picture, through fromIcon)
+        return (name ? fromIcon(name) : "") || fromIcon("hearth") || Qt.resolvedUrl("images/hearth-logo.png");
     }
 }
