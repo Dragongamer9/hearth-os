@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 195,
+  "serial": 196,
   "apps": [
     {
       "id": "command-center",
@@ -218,16 +218,16 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.20",
+        "version": "1.18.21",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.20/mantel-1.18.20.tar.gz",
-        "sha256": "450b5a5290264fa0d0014ae10de0b7fc010d59786bc7e5756b4c37a148776f52",
-        "size": 10756025,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.21/mantel-1.18.21.tar.gz",
+        "sha256": "ba14c5ce1871428892c41a663ee2e42c79a6628e2ac6baa92167c4eec65147e1",
+        "size": 10761487,
         "notes": [
-          "Rooms: where you are (Desk, Couch, Game…) in the bar, Where are you? (Super+Tab, View button), each room's colour, sound, screen and who can reach you",
-          "KDE Plasma is gone: a PC that had it picked opens Mantel and says so once (your choice is kept)",
-          "Super+Tab opens Where are you?; Alt+Tab switches windows"
+          "Hearth Files: the Home page works again (Quick access and recent files) instead of saying the folder is empty",
+          "Hearth Files fits the screen at 150 %",
+          "Settings has a Trivet section under Hearth"
         ]
       },
       "group": "desktop"
