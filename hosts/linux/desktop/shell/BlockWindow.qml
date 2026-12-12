@@ -35,7 +35,7 @@ PanelWindow {
         id: lift
         anchors.fill: parent
         // Liquid Glass coming in: a little spring from 96 % (Reduce motion: only the fade)
-        scale: shown ? 1 : (Settings.reduceMotion ? 1 : 0.96)
+        scale: shown ? 1 : (Theme.still ? 1 : 0.96)
         opacity: shown ? 1 : 0
         property bool shown: false
         Component.onCompleted: shown = true
@@ -43,6 +43,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
 
         Frame {
+            id: glass
             anchors.fill: parent
             rad: Theme.r(Math.min(30, 12 + Math.min(win.at.w, win.at.h) / 12))
             windowAt: Qt.point(win.at.x, win.at.y)
@@ -67,5 +68,11 @@ PanelWindow {
             acceptedButtons: Qt.RightButton
             onTapped: if (win.editor) win.editor.startEdit(win.screen ? win.screen.name : "", win.bid)
         }
+    }
+    // on Firebox: the real windows behind this glass, blurred (Liquid Glass's see-through; the glass worker's FireboxBlur)
+    Loader {
+        active: DeskState.firebox
+        source: "FireboxBlur.qml"
+        onLoaded: { item.window = win; item.glass = glass; item.radius = Qt.binding(() => glass.rad); }
     }
 }

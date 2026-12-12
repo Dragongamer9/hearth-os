@@ -222,7 +222,7 @@ PanelWindow {
     // stepping back and lifting (Liquid Glass: a spring; Reduce motion: none)
     property real enter: 0
     property bool settled: false      // the blocks' springs only once it's open (they make room after that)
-    NumberAnimation { id: shownAnim; target: ed; property: "enter"; from: 0; to: 1; duration: Settings.reduceMotion ? 1 : 420; easing.type: Easing.OutBack; easing.overshoot: 1.1; onFinished: ed.settled = true }
+    NumberAnimation { id: shownAnim; target: ed; property: "enter"; from: 0; to: 1; duration: Theme.still ? 1 : Theme.spring; easing.type: Easing.OutBack; easing.overshoot: 1.1; onFinished: ed.settled = true }
 
     component Chip: Rectangle {
         id: chip
@@ -237,8 +237,7 @@ PanelWindow {
         color: on ? "#ffffff" : lit ? Theme.accent : Qt.rgba(1, 1, 1, ma.containsMouse ? 0.22 : 0.12)
         border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
         opacity: enabled2 ? 1 : 0.45
-        scale: ma.pressed && enabled2 && !Settings.reduceMotion ? 0.94 : 1        // a gel press
-        Behavior on scale { SpringAnimation { spring: 5; damping: 0.28; epsilon: 0.003 } }
+        transform: GelPress { pressed: ma.pressed && chip.enabled2; item: chip }   // Liquid Glass's gel press (shared)
         Text { id: ct; anchors.centerIn: parent; text: chip.text; color: chip.on ? "#1b1b22" : chip.lit ? Theme.accentInk : Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: chip.on || chip.lit ? Font.DemiBold : Font.Normal }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.enabled2 ? chip.clicked() : SettingsNav.toast(chip.why) }
     }
@@ -317,9 +316,9 @@ PanelWindow {
                 height: (sizer.active && sizer.bid === modelData.id ? sizer.h : r.h) * ed.k
                 z: dragged ? 10 : isPicked ? 5 : 1
                 // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
-                Behavior on x { enabled: ed.settled && !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
-                Behavior on y { enabled: ed.settled && !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
-                rotation: bv.dragged && !Settings.reduceMotion ? -2 : 0
+                Behavior on x { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                Behavior on y { enabled: ed.settled && !bv.dragged && !Theme.still; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                rotation: bv.dragged && !Theme.still ? -2 : 0
                 Behavior on rotation { NumberAnimation { duration: 160 } }
                 Frame { anchors.fill: parent; rad: 22; lit: bv.isPicked }
                 Item {
@@ -623,6 +622,7 @@ PanelWindow {
                     Repeater {
                         model: ed.list
                         delegate: Rectangle {
+                            id: gcard
                             required property var modelData
                             required property int index
                             readonly property bool foc: ed.galleryFocus && ed.galleryAt === index
@@ -631,8 +631,7 @@ PanelWindow {
                             radius: ed.narrow ? 22 : 18
                             color: foc ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55) : Qt.rgba(1, 1, 1, gma.containsMouse ? 0.2 : 0.12)
                             border.width: foc ? 4 : 1; border.color: foc ? "#ffffff" : Qt.rgba(1, 1, 1, 0.25)
-                            scale: gma.pressed && !Settings.reduceMotion ? 0.95 : 1
-                            Behavior on scale { SpringAnimation { spring: 5; damping: 0.28; epsilon: 0.003 } }
+                            transform: GelPress { pressed: gma.pressed; item: gcard }
                             GridLayout {
                                 anchors { fill: parent; margins: 14 }
                                 columns: ed.narrow ? 1 : 2

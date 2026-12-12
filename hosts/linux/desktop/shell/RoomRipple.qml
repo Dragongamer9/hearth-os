@@ -22,7 +22,7 @@ PanelWindow {
     property real fadeOut: 1
     function run(fn) {
         then = fn;
-        if (Settings.reduceMotion) { fn(); then = null; fadeOut = 0.5; done.start(); return; }
+        if (Theme.still) { fn(); then = null; fadeOut = 0.5; done.start(); return; }
         r = 0; fadeOut = 1; anim.restart();
     }
     readonly property real far: Math.hypot(width, height)
@@ -32,9 +32,9 @@ PanelWindow {
         width: rp.r * 2; height: width; radius: rp.r
         color: Qt.rgba(1, 1, 1, 0.10 * rp.fadeOut)
         border.width: Math.max(2, 26 * (1 - rp.r / rp.far)); border.color: Qt.rgba(1, 1, 1, 0.45 * rp.fadeOut)
-        visible: !Settings.reduceMotion
+        visible: !Theme.still
     }
-    Rectangle { anchors.fill: parent; color: "black"; opacity: Settings.reduceMotion ? 0.25 * rp.fadeOut : 0 }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: Theme.still ? 0.25 * rp.fadeOut : 0 }
     SequentialAnimation {
         id: anim
         NumberAnimation { target: rp; property: "r"; to: rp.far * 0.55; duration: 260; easing.type: Easing.OutCubic }

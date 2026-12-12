@@ -12,11 +12,13 @@ PanelWindow {
     id: pk
     property bool shown: false
     property real fromX: 0
-    function openAt(scr, x) { if (scr) screen = scr; fromX = x; at = Math.max(0, Activities.list.findIndex(a => a.id === Activities.current)); shown = true; }
-    function close() { shown = false; }
+    function openAt(scr, x) { if (scr) screen = scr; fromX = x; at = Math.max(0, Activities.list.findIndex(a => a.id === Activities.current)); closing = false; shown = true; morph.open(); }
+    // it grows out of the room chip and shrinks back into it (Liquid Glass's morph, the glass worker's GlassMorph)
+    property bool closing: false
+    function close() { if (!shown || closing) return; closing = true; morph.close(); }
     Component.onCompleted: Activities.peeker = pk
     screen: MainScreen.screen
-    visible: shown || grow.running
+    visible: shown
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hearth-room-peek"
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -47,12 +49,6 @@ PanelWindow {
         height: col.implicitHeight + 36
         x: Math.max(16, Math.min(pk.width - width - 16, pk.fromX - width / 2))
         y: pk.height - DeskState.bottomInset - height - 16
-        // grows out of the chip
-        transformOrigin: Item.Bottom
-        scale: pk.shown ? 1 : (Settings.reduceMotion ? 1 : 0.6)
-        opacity: pk.shown ? 1 : 0
-        Behavior on scale { SpringAnimation { spring: 3.6; damping: 0.32; epsilon: 0.004 } }
-        Behavior on opacity { NumberAnimation { id: grow; duration: Settings.reduceMotion ? 120 : 200 } }
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape) pk.close();
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) pk.at = Math.max(0, pk.at - 1);
@@ -63,7 +59,13 @@ PanelWindow {
             e.accepted = true;
         }
         MouseArea { anchors.fill: parent }
-        Frame { anchors.fill: parent; rad: 30; solid: true }
+        GlassMorph {
+          id: morph
+          anchors.fill: parent
+          from: Qt.rect(pk.fromX - panel.x - 60, panel.height + 10, 120, 40)
+          fromRad: 20; rad: 30; solid: true
+          windowAt: Qt.point(0, 0)
+          onClosed: { pk.shown = false; pk.closing = false; }
         ColumnLayout {
             id: col
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
@@ -134,5 +136,12 @@ PanelWindow {
                 }
             }
         }
+        }
+    }
+    // on Firebox: the real windows behind the peek, blurred
+    Loader {
+        active: DeskState.firebox
+        source: "FireboxBlur.qml"
+        onLoaded: { item.window = pk; item.glass = Qt.binding(() => morph.glass); item.radius = 30; }
     }
 }

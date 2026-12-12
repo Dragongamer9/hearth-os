@@ -146,10 +146,10 @@ PanelWindow {
         id: stage
         anchors.fill: parent
         opacity: sw.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { id: fade; duration: Settings.reduceMotion ? 0 : 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { id: fade; duration: Theme.still ? 0 : 220; easing.type: Easing.OutCubic } }
         // Liquid Glass: the rooms rise and settle with a spring (Reduce motion: the fade alone)
         property real rise: sw.shown ? 0 : 1
-        Behavior on rise { enabled: !Settings.reduceMotion; SpringAnimation { spring: 2.6; damping: 0.3; epsilon: 0.005 } }
+        Behavior on rise { enabled: !Theme.still; SpringAnimation { spring: 2.6; damping: 0.3; epsilon: 0.005 } }
 
         Rectangle {
             anchors.fill: parent
@@ -222,7 +222,7 @@ PanelWindow {
             flickableDirection: Flickable.HorizontalFlick
             // keep the picked one in view on a narrow screen
             contentX: { const c = cards.children[sw.at]; return c && sw.narrow ? Math.max(0, Math.min(contentWidth - width, c.x)) : 0; }
-            Behavior on contentX { enabled: !Settings.reduceMotion; SpringAnimation { spring: 3; damping: 0.35 } }
+            Behavior on contentX { enabled: !Theme.still; SpringAnimation { spring: 3; damping: 0.35 } }
             Row {
                 id: cards
                 x: row.side; y: 20

@@ -91,7 +91,7 @@ Scope {
                                 required property int index
                                 width: index === per.page ? 22 : 8; height: 8; radius: 4
                                 color: Theme.text; opacity: index === per.page ? 0.95 : 0.45
-                                Behavior on width { NumberAnimation { duration: Settings.reduceMotion ? 0 : Theme.calm; easing.type: Easing.OutCubic } }
+                                Behavior on width { NumberAnimation { duration: Theme.still ? 0 : Theme.calm; easing.type: Easing.OutCubic } }
                                 MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: { const o = Object.assign({}, BlockStore.pageOf); o[root.room] = index; BlockStore.pageOf = o; } }
                             }
                         }
