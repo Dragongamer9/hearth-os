@@ -43,7 +43,7 @@ class Qml(unittest.TestCase):
         # 1.14: nor while Hearth Capture is open or a password prompt is up (a refresh would cancel the request).
         self.assertIn('if (inUse || DeskState.overlayShown || SettingsNav.captureOpen || SettingsNav.polkitShown) return;', q)
         shell = open(os.path.join(SHELL, 'shell.qml')).read()
-        self.assertIn('item.inUse = Qt.binding(() => settings.shown || tasks.shown || files.shown)', shell)
+        self.assertIn('item.inUse = Qt.binding(() => settings.shown || tasks.shown || files.shown || (glassNotes.item && glassNotes.item.shown))', shell)
 
     def test_every_call_process_is_destroyed_even_when_the_callback_throws(self):
         for f in ('DeskState.qml', 'FileManager.qml', 'FileProperties.qml'):

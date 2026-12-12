@@ -52,20 +52,20 @@ Item {
         id: glassCard
         visible: root.look === "glass"
         anchors { right: parent.right; top: parent.top; rightMargin: 28 * root.k; topMargin: 28 * root.k }
-        width: Math.min(parent.width - 56 * root.k, Math.max(220, 300 * root.k))
-        height: glassRow.implicitHeight + 28 * root.k
+        width: Math.min(parent.width - 48 * root.k, Math.max(320, 440 * root.k))
+        height: glassCol.implicitHeight + 28 * root.k
         Loader {
             anchors.fill: parent
             source: "Frame.qml"
             onLoaded: item.rad = Qt.binding(() => Math.min(glassCard.width, glassCard.height) / 2)
         }
-        RowLayout {
-            id: glassRow
-            anchors { fill: parent; leftMargin: 22 * root.k; rightMargin: 22 * root.k; topMargin: 12 * root.k; bottomMargin: 12 * root.k }
-            spacing: 16 * root.k
-            ColumnLayout {
+        ColumnLayout {
+            id: glassCol
+            anchors { fill: parent; leftMargin: 22 * root.k; rightMargin: 22 * root.k; topMargin: 14 * root.k; bottomMargin: 14 * root.k }
+            spacing: 2
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: 12 * root.k
                 Text {
                     text: root.timeText
                     color: Theme.text
@@ -73,31 +73,25 @@ Item {
                     font.pixelSize: Math.round(40 * root.k)
                     font.weight: Font.Light
                 }
-                Text {
-                    text: Qt.formatDate(clock.date, "dddd, MMMM d")
-                    color: Theme.muted
-                    font.family: Theme.font
-                    font.pixelSize: Math.round(14 * root.k)
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-            }
-            ColumnLayout {
-                spacing: 2
-                Layout.alignment: Qt.AlignVCenter
+                Item { Layout.fillWidth: true }
                 RowLayout {
                     spacing: 6
-                    Layout.alignment: Qt.AlignRight
+                    Layout.alignment: Qt.AlignVCenter
                     Icon { name: root.wxIcon; size: Math.round(22 * root.k); color: Theme.text; visible: root.degreesF !== "" }
                     Text {
                         text: root.degreesF !== "" ? root.degreesF : (root.wxNote !== "" ? root.wxNote : "Weather isn't set")
                         color: Theme.text
                         font.family: Theme.font
-                        font.pixelSize: Math.round(root.degreesF !== "" ? 16 * root.k : 12 * root.k)
-                        wrapMode: Text.WordWrap
-                        Layout.maximumWidth: 110 * root.k
+                        font.pixelSize: Math.round(root.degreesF !== "" ? 16 * root.k : 13 * root.k)
                     }
                 }
+            }
+            Text {
+                text: Qt.formatDate(clock.date, "dddd, MMMM d")
+                color: Theme.muted
+                font.family: Theme.font
+                font.pixelSize: Math.round(15 * root.k)
+                Layout.fillWidth: true
             }
         }
         MouseArea {

@@ -1,5 +1,17 @@
 {
   "settings": {"look": "glass"},
-  "desk": {"pins": ["files", "notes", "settings", "firefox"]},
-  "apps": "files notes settings firefox"
+  "desk": {"pins": ["files", "notes", "settings", "photos"]},
+  "apps": "files notes settings photos",
+  "icons": {
+    "files": "branding/icons/png/128x128/hearth-files.png",
+    "notes": "branding/icons/png/128x128/hearth-notes.png",
+    "settings": "branding/icons/png/128x128/hearth-settings.png",
+    "photos": "branding/icons/png/128x128/hearth-photos.png"
+  },
+  "folders": ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Games"],
+  "note": "Fix list\nElden Ring: Proton 10, shader cache\n",
+  "weather": {
+    "place": {"name": "Hearth", "latitude": 40.7128, "longitude": -74.006, "timezone": "America/New_York"},
+    "summary": {"temp": "38°", "unit": "°F", "text": "Cloudy", "day": true, "line": "38° Cloudy", "place": "Hearth"}
+  }
 }

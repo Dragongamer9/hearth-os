@@ -820,7 +820,8 @@ Scope {
         return d ? d.label : base(mount);
     }
     readonly property var quickAccess: places.filter(q => q.path && q.path !== homePage && !q.child
-        && (q.section === "places" || q.section === "bookmarks" || q.section === "games") && q.kind !== "trash").slice(0, 15)
+        && (q.section === "places" || q.section === "bookmarks" || q.section === "games") && q.kind !== "trash"
+        && !(Theme.clearTiles && q.kind === "home")).slice(0, 15)
     // The child of `to` that `from` is inside: picked when going back or up.
     function childOn(to, from) {
         if (!from || from === to || !under(from, to)) return "";
@@ -3205,8 +3206,8 @@ Scope {
         FloatingWindow {
             id: win
             title: app.picking ? (app.pick.title || "Choose") + " – Files" : (Theme.clearTiles ? "Hearth Files" : (app.path ? app.titleOf(app.path) + " – Files" : "Files"))
-            implicitWidth: 1180
-            implicitHeight: 740
+            implicitWidth: Theme.clearTiles ? 900 : 1180
+            implicitHeight: Theme.clearTiles ? 600 : 740
             color: Theme.clearTiles ? "transparent" : Theme.bg
             visible: app.shown
             onVisibleChanged: { if (!visible) { if (app.shown) app.close(); } else keys.forceActiveFocus(); }
@@ -4486,7 +4487,7 @@ Scope {
                                         }
                                     }
                                 }
-                                Text { topPadding: 8; text: "Recent"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { visible: app.recent.length > 0 || !Theme.clearTiles; topPadding: 8; text: "Recent"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
                             }
 
                             // Icons and Compact: a grid (Compact: small icons in columns).
@@ -4668,7 +4669,7 @@ Scope {
                             // Details: sortable columns, groups with a heading.
                             ListView {
                                 id: list
-                                visible: app.shownView === "details" && !app.onSpecial
+                                visible: app.shownView === "details" && !app.onSpecial && !(Theme.clearTiles && app.onHome && app.recent.length === 0)
                                 anchors { fill: parent; leftMargin: 14; rightMargin: 14; topMargin: app.onHome ? quick.height : 0 }
                                 model: visible ? app.entries : []       // the hidden view makes no rows (1.11: big folders)
                                 clip: true

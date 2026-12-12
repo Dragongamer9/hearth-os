@@ -66,7 +66,12 @@ jobs:
           emit("START_SETTINGS", d.get("settings"))
           emit("START_DESK", d.get("desk"))
           emit("DEMO_APPS", d.get("apps"))
+          emit("START_ICONS", d.get("icons"))
+          emit("START_FOLDERS", d.get("folders"))
+          emit("START_NOTE", d.get("note"))
+          emit("START_WEATHER", d.get("weather"))
           ')"
+            export START_ICONS START_FOLDERS START_NOTE START_WEATHER
           fi
           mkdir -p shots
           export XDG_RUNTIME_DIR=/tmp/xdg HOME=/tmp/home
@@ -76,8 +81,52 @@ jobs:
           mkdir -p "$HOME/.local/share/applications"
           for a in $DEMO_APPS; do
             case "$a" in *[!a-z0-9-]*) echo "::error title=Stand-in apps::\"$a\" isn't a plain id"; continue ;; esac
-            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$a" "$a" > "$HOME/.local/share/applications/$a.desktop"
+            icon="$a"
+            if [ -n "$START_ICONS" ]; then
+              mapped=$(python3 -c 'import json,os,sys; m=json.loads(os.environ.get("START_ICONS") or "{}"); print(m.get(sys.argv[1], "") or "")' "$a")
+              if [ -n "$mapped" ]; then
+                case "$mapped" in /*) icon="$mapped" ;; *) icon="$PWD/$mapped" ;; esac
+                [ -f "$icon" ] || icon="$a"
+              fi
+            fi
+            printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' "$a" "$icon" > "$HOME/.local/share/applications/$a.desktop"
           done
+          # Real folders, so Files' Home page has coloured tiles. A dispatch with no companion file skips this.
+          if [ -n "$START_FOLDERS" ]; then
+            python3 -c 'import json, os
+          home = os.environ["HOME"]
+          for name in json.loads(os.environ["START_FOLDERS"]):
+              if isinstance(name, str) and name and "/" not in name and name not in (".", ".."):
+                  os.makedirs(os.path.join(home, name), exist_ok=True)
+          '
+          fi
+          if [ -n "$START_NOTE" ]; then
+            mkdir -p "$HOME/Documents/Notes"
+            printf '%s\n' "$START_NOTE" > "$HOME/Documents/Notes/Fix list.md"
+          fi
+          # A local weather stand-in: no network and no secrets. hearth-time is not in this picture, so a
+          # small stand-in on PATH prints the saved summary. A dispatch with no companion file leaves weather unset.
+          if [ -n "$START_WEATHER" ]; then
+            python3 -c 'import json, os
+          w = json.loads(os.environ["START_WEATHER"])
+          home = os.environ["HOME"]
+          cfg = os.path.join(home, ".config", "hearth-weather")
+          cache = os.path.join(home, ".cache", "hearth-weather")
+          os.makedirs(cfg, exist_ok=True)
+          os.makedirs(cache, exist_ok=True)
+          with open(os.path.join(cfg, "weather.json"), "w", encoding="utf-8") as f:
+              json.dump({"place": w.get("place") or {}, "units": "imperial"}, f)
+          with open(os.path.join(cache, "summary.json"), "w", encoding="utf-8") as f:
+              json.dump(w.get("summary") or {}, f)
+          bindir = os.path.join(home, ".local", "bin")
+          os.makedirs(bindir, exist_ok=True)
+          path = os.path.join(bindir, "hearth-time")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write("#!/bin/sh\nif [ \"$1\" = \"--weather-summary\" ]; then\n  cat \"$HOME/.cache/hearth-weather/summary.json\"\n  echo\nfi\nexit 0\n")
+          os.chmod(path, 0o755)
+          '
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
           export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
           export QT_QUICK_BACKEND=software NIMBUS_SHARE="$PWD/hosts/linux" HEARTH_CHECKS=1
           chmod +x hosts/linux/desktop/labwc/autostart hosts/linux/desktop/theme/apply.sh
@@ -106,7 +155,7 @@ jobs:
           wlr-randr --output HEADLESS-1 --custom-mode 1920x1080 || true
           sleep 20
           # a couple of windows to switch between
-          foot -T "Notes" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 &
+          foot -T "Sample" sh -c 'sleep 600' >/dev/null 2>&1 & foot -T "Files — Pictures" sh -c 'sleep 600' >/dev/null 2>&1 &
           sleep 5
           ipc() { quickshell ipc -p "$NIMBUS_SHARE/desktop/shell" call "$@" 2>&1 || echo "ipc $* failed"; }
           IFS=';' read -ra list <<< "$SHOTS"
@@ -117,6 +166,11 @@ jobs:
             case "$name" in hh-*) wlr-randr --output HEADLESS-1 --scale 1.5 ;; *) wlr-randr --output HEADLESS-1 --scale 1 ;; esac; sleep 1
             # shellcheck disable=SC2086
             ipc $cmd > "shots/$name.cmd.txt"; sleep 2
+            # Snap again at this scale (the window rule already placed them; a scale change needs it once more).
+            case "$name" in
+              *files*) command -v labwc-msg >/dev/null 2>&1 && labwc-msg action SnapToRegion region=glass-files || true ;;
+              *desk*) command -v labwc-msg >/dev/null 2>&1 && labwc-msg action SnapToRegion region=glass-notes || true ;;
+            esac
             grim "shots/$name.png" || echo "no picture for $name"
             ipc ring state > "shots/$name.txt" 2>&1 || true
             echo "::notice title=STATE $name::$( (grep -v -E 'locale|UTF-8|reconfigure|for more information' "shots/$name.txt" || true) | head -c 700)"

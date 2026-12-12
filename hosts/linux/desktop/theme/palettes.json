@@ -614,7 +614,7 @@
     "windowCorner": 28,
     "wallpaper": "builtin:hearth-dusk",
     "islandStyle": "bar",
-    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "centred", "clock": "end", "items": {"hidden": ["desktops"]}, "lift": 18, "own": {"len": "fit", "corners": 40, "thick": 64}},
+    "bar": {"layout": "one", "edge": "bottom", "dock": "off", "tiles": true, "mark": "dot", "menu": "centred", "clock": "end", "items": {"hidden": ["desktops", "activity"]}, "lift": 18, "own": {"len": "fit", "corners": 40, "thick": 64}},
     "frame": "frost",
     "deskClock": true,
     "desc": "See-through glass, light on the rim",

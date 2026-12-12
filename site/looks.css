@@ -71,7 +71,7 @@
 :root[data-look="steam"]{--lrad:4px}
 :root[data-look="gaming"]{--lrad:3px;--lstretch:78%}
 :root[data-look="zen"]{--lrad:8px;--lstretch:100%}
-:root[data-look="glass"]{--lrad:22px}
+:root[data-look="glass"]{--lrad:28px}
 :root[data-look="synthwave"]{--lrad:6px}
 :root[data-look="cabin"]{--lrad:10px}
 :root[data-look="console"]{--lrad:12px}

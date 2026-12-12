@@ -246,6 +246,11 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         g = looks['glass']
         self.assertGreaterEqual(g['windowCorner'], 22)
         self.assertEqual(g['bar']['mark'], 'dot')
+        self.assertIn('activity', g['bar']['items']['hidden'])   # board 1's pill has no Desk chip; Rooms stays in Settings and on Super+Tab
+        rc = (ROOT / 'hosts/linux/desktop/labwc/rc.xml').read_text()
+        self.assertIn('name="glass-files"', rc)
+        self.assertIn('name="glass-notes"', rc)
+        self.assertIn('region="glass-notes"', rc)
         self.assertGreaterEqual(g['bar']['own']['corners'], g['bar']['own']['thick'] / 2 - 1)
         i = read('Islands.qml')
         self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 2)
@@ -257,6 +262,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('degreesF', read('DeskClock.qml'))
         self.assertIn('top: parent.top', read('DeskClock.qml'))
         self.assertIn('"Search this PC"', read('FileManager.qml'))
+        ipc = read('FilesIpc.qml')
+        self.assertIn('f.navigate(f.homePage, "")', ipc)
+        self.assertNotIn('function home(): void { ipc.get().open("");', ipc)
         self.assertIn('readonly property bool glassTile: Theme.clearTiles', read('FileManager.qml'))
         self.assertIn('Theme.clearTiles ? Theme.tile : Theme.panel3', read('FileManager.qml'))
         self.assertIn('label: note.helperMissing ? "Get Hearth Helper" : "Ask the Helper"', read('GlassNote.qml'))

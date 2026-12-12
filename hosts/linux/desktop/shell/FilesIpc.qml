@@ -22,7 +22,15 @@ Scope {
         function select(name: string): void { const i = ipc.get().entries.findIndex(e => e.name === name); if (i >= 0) ipc.get().cur = i; }
         function activate(name: string): void { if (ipc.get().found !== null) ipc.get().clearSearch(); const i = ipc.get().entries.findIndex(e => e.name === name); if (i >= 0) { ipc.get().cur = i; ipc.get().activate(ipc.get().entries[i]); } }
         function close(): void { ipc.get().closeOverlay(); }
-        function home(): void { ipc.get().open(""); ipc.get().navigate(ipc.get().homePage, ""); }
+        // Home is the page (hearth:home): the search pill and the coloured folder tiles. open("") would
+// reload whatever was already showing once settings came back, so this waits, then goes to Home.
+function home(): void {
+    const f = ipc.get();
+    f.shown = true;
+    const go = () => { f.navigate(f.homePage, ""); f.refreshPlaces(); };
+    if (!f.prefsLoaded) f.loadPrefs(go);
+    else go();
+}
         // This PC and Installed apps (the Desktop Mode test's pictures); letter: the drive with that letter.
         function thispc(): void { ipc.get().open(""); ipc.get().navigate(ipc.get().thisPcPage, ""); }
         function installed(): void { ipc.get().open(""); ipc.get().navigate(ipc.get().appsPage, ""); }

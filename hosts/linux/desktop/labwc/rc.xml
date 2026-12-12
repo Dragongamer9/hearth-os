@@ -47,6 +47,9 @@
     <region name="narrow-left" x="0%" y="0%" width="25%" height="100%" />
     <region name="wide-middle" x="25%" y="0%" width="50%" height="100%" />
     <region name="narrow-right" x="75%" y="0%" width="25%" height="100%" />
+    <!-- Glass board 1: Hearth Files on the left, Notes on the right, under the clock card. Percentages, so 100% and 150% both fit. -->
+    <region name="glass-files" x="2%" y="8%" width="50%" height="70%" />
+    <region name="glass-notes" x="68%" y="16%" width="28%" height="36%" />
   </regions>
 
   <!-- Virtual desktops: the numbered buttons on the taskbar, Super+Ctrl+Left/Right, Super+Ctrl+1-4. -->
@@ -284,6 +287,13 @@
     <!-- Task Manager › Settings › Always on top: the window takes this title when that's on (TaskManager.qml). -->
     <windowRule title="Task Manager (always on top)">
       <action name="ToggleAlwaysOnTop" />
+    </windowRule>
+    <!-- Glass board 1. "Hearth Files" is the glass title only. Notes is the glass notes window. Dragging either one puts it back to its own size. -->
+    <windowRule title="Hearth Files">
+      <action name="SnapToRegion" region="glass-files" />
+    </windowRule>
+    <windowRule title="Notes">
+      <action name="SnapToRegion" region="glass-notes" />
     </windowRule>
   </windowRules>
 </labwc_config>

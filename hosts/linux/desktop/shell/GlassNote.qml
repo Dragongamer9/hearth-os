@@ -95,8 +95,8 @@ Scope {
         FloatingWindow {
             id: win
             title: "Notes"
-            implicitWidth: 520
-            implicitHeight: 340
+            implicitWidth: 420
+            implicitHeight: 300
             color: "transparent"
             visible: note.shown
             onVisibleChanged: if (!visible) note.shown = false
