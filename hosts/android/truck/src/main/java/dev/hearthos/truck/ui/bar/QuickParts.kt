@@ -181,17 +181,22 @@ fun SwapFace(ctl: BarCtl, color: Color, icon: Dp = 34.dp, words: Boolean = true,
 
 /** C: the Swap key as most bars draw it (a rounded key with SwapFace), its own size and colors. */
 @Composable
-fun SwapKey(ctl: BarCtl, w: Dp, h: Dp, color: Color, bg: Color = Color.Transparent, edge: Color? = null, radius: Dp = 20.dp, icon: Dp = 34.dp, words: Boolean = true, size: TextUnit = 14.sp, modifier: Modifier = Modifier) {
+fun SwapKey(ctl: BarCtl, w: Dp, h: Dp, color: Color, bg: Color? = null, edge: Color? = null, radius: Dp = 20.dp, icon: Dp = 34.dp, words: Boolean = true, size: TextUnit = 15.sp, modifier: Modifier = Modifier) {
+    val l = LocalLook.current
     val overlay = LocalOverlay.current
     val shape = RoundedCornerShape(radius)
+    // the board's Swap key stands out: tinted in the look's light, with its edge lit
     Box(
-        modifier.size(w, h).clip(shape).background(bg).then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+        modifier.size(w, h).clip(shape).background(bg ?: l.accent.copy(alpha = 0.16f)).border(1.5.dp, edge ?: l.accent.copy(alpha = 0.6f), shape)
             .swapGesture(ctl, overlay).semantics { contentDescription = "Swap to ${ctl.swapTo.label}; hold for all three" },
         contentAlignment = Alignment.Center,
     ) { SwapFace(ctl, color, icon, words, size) }
 }
 
 // ---------------------------------------------------------------- the wedges
+
+/** Where the wedges' hub sits, down the screen: just over a bottom bar (the board), the middle beside the side rail. */
+fun wedgeHubY(side: Boolean): Float = if (side) 0.55f else 0.78f
 
 /** The wedges' sizes (design units): the hub's radius and the wedges' outer radius. */
 const val WEDGE_INNER = 120f
@@ -259,7 +264,7 @@ fun WedgesLayer(ctl: BarCtl) {
     var lastHover by remember { mutableStateOf<QApp?>(null) }
     var seen by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        val center = Offset(constraints.maxWidth / 2f, constraints.maxHeight * 0.62f)
+        val center = Offset(constraints.maxWidth / 2f, constraints.maxHeight * wedgeHubY(dev.hearthos.truck.ui.LocalStyle.current.bar == dev.hearthos.truck.data.BarStyle.Side))
         val inner = with(d) { WEDGE_INNER.dp.toPx() }
         val outer = with(d) { WEDGE_OUTER.dp.toPx() }
         val hover = finger?.let { (fx, fy) -> wedgeAt(fx - origin.x - center.x, fy - origin.y - center.y, inner, outer) }

@@ -225,11 +225,13 @@ fun OneBar(ctl: BarCtl) {
     ) {
         // a long press on Home opens the stock Chevy screen; Stock opens it in one tap (the owner, Dec 12); with the
         // quick switch's A on, Stock moves into the raised tab, and C's Swap key sits right after Home
+        // (with Swap, Back and Apps give it room: the board's wider Swap key)
+        val nk = if (ctl.quick.swap) 57.dp else 68.dp
         BarKey("home", "Home", false, width = 68.dp, onLong = ctl.stock, onClick = ctl.home)
-        if (ctl.quick.swap) SwapKey(ctl, 68.dp, 118.dp, LocalLook.current.soft, radius = 22.dp, icon = 30.dp, size = 13.sp)
+        if (ctl.quick.swap) SwapKey(ctl, 90.dp, 118.dp, LocalLook.current.accent, radius = 22.dp, icon = 32.dp, size = 15.sp)
         else if (!ctl.quick.bar) BarKey("radio", "Stock", false, width = 68.dp, onClick = ctl.stock)
-        BarKey("back", "Back", false, width = 68.dp, onClick = ctl.back)
-        BarKey("apps", "Apps", false, width = 68.dp, onClick = ctl.apps)
+        BarKey("back", "Back", false, width = nk, onClick = ctl.back)
+        BarKey("apps", "Apps", false, width = nk, onClick = ctl.apps)
         BarKey("recents", "Recents", false, width = 68.dp, onClick = ctl.recents)
         BarSep()
         BarTemp(ctl.driver, "Driver", ctl, ClimateKey.DriverUp, ClimateKey.DriverDown)

@@ -142,6 +142,9 @@ over quick-over-app-b --es quick b --es quickfront maps
 over quick-over-app-c --es quick c --es quickfront maps
 HOLD="128 1829" over quick-over-app-c-held --es quick c --es quickfront maps
 over quick-over-app-side --es quick a,b,c --es bar side --es quickfront stock
+# what Android says about our bar's window over other apps (beside the pictures)
+{ echo "== appops"; adb shell appops get $pkg SYSTEM_ALERT_WINDOW; echo "== windows"; adb shell dumpsys window windows | grep -iE "hearth|mCurrentFocus" | head -40
+  echo "== log"; adb logcat -d -s HearthTruck:I | grep -iE "bar over|quick switch|overlay" | tail -30; } > "$out/new-quick-overlay-debug.txt" 2>&1
 adb shell am force-stop com.android.settings || true
 adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"

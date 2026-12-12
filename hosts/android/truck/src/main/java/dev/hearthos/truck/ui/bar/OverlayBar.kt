@@ -332,7 +332,8 @@ object QuickOverlay {
         main.post {
             add(app, "wedges", params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val c = androidx.compose.ui.geometry.Offset(constraints.maxWidth / 2f, constraints.maxHeight * 0.62f)
+                    val st by app.settings.value.collectAsState()
+                    val c = androidx.compose.ui.geometry.Offset(constraints.maxWidth / 2f, constraints.maxHeight * wedgeHubY(BarStyle.of(st.bar, Layout.of(st.layout)) == BarStyle.Side))
                     Wedges(c, dev.hearthos.truck.data.QuickSwitch.demoHover, emptySet(), { a -> remove(app, "wedges"); QuickGo.overApps(app, a) }) { remove(app, "wedges") }
                 }
             }
