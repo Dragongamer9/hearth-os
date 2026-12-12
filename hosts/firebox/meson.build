@@ -201,8 +201,9 @@ endif
 
 # Firebox: SceneFX (the wlroots scene graph with effects: blur, shadows, rounded corners; MIT, from the SwayFX
 # project), built here with its own wlroots 0.20 (subprojects/), as Debian trixie has neither.
+# (before wlroots on the link line: SceneFX's scene replaces wlroots' own, so its objects must be the ones picked)
 scenefx = dependency('scenefx-0.5')
-labwc_deps += [scenefx]
+labwc_deps = [scenefx] + labwc_deps
 labwc_sources += files('src/background-effect.c')
 
 # The program is firebox (Hearth's compositor, based on labwc); it reads labwc's own config folders and files.

@@ -46,7 +46,7 @@ jobs:
             -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled 2>&1 | tee /tmp/setup.log \
             || { echo "::error title=Firebox setup::$(grep -iE '^(meson.build|subprojects/|src/|protocols/).*ERROR|^ERROR|Dependency .* found: NO|Program .* found: NO' /tmp/setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
           ninja -C build 2>&1 | tee /tmp/build.log \
-            || { echo "::error title=Firebox build::$(grep -E 'error|undefined' /tmp/build.log | head -12 | tr '\n' ' ' | cut -c1-1500)"; exit 1; }
+            || { grep -E 'error:|undefined reference|multiple definition|ld returned' /tmp/build.log | grep -v '^cc \|^c++ ' | sed 's/^.*\/\(subprojects\|firebox.p\|src\)/\1/' | sort | uniq -c | sort -rn | head -25 > /tmp/errs.txt; while read -r l; do echo "::error title=Firebox build::$l"; done < /tmp/errs.txt; exit 1; }
           ./build/firebox --version
           echo "::notice title=Firebox::built $(./build/firebox --version 2>&1 | head -1); $(du -h build/firebox | cut -f1); needs: $(ldd build/firebox | awk '{print $1}' | tr '\n' ' ' | cut -c1-700)"
           mkdir -p /tmp/out && cp build/firebox /tmp/out/ && strip /tmp/out/firebox
