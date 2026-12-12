@@ -888,6 +888,12 @@
    "do": "adb",
    "timeout": 90,
    "cmd": "echo \"== prop\"; cat /proc/uptime; getprop persist.sys.show_navigationbar; getprop persist.sys.navigation_bar_height\nL=/data/data/dev.hearthos.truck/files/logs\necho \"== obd log\"; cat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'obd:|OBD|can bus:|head unit car' | tail -30 | cut -c1-260\necho \"== stock bars log\"; cat $L/truck.log.1 $L/truck.log 2>/dev/null | grep -E 'stock bars|wireless debugging at start|bar over other apps' | tail -15 | cut -c1-200\necho \"== visible windows\"; dumpsys window windows | grep -E 'Window #|mFrame=|isVisible=true|mHasSurface=true' | grep -B1 -A2 'Window #' | grep -E 'Window #|mFrame' | head -60 | cut -c1-200\necho \"== overlays\"; dumpsys window windows | grep -E 'ty=APPLICATION_OVERLAY|TYPE_APPLICATION_OVERLAY|ty=2038' -B3 | grep -E 'Window #|package=' | head -20 | cut -c1-200"
+  },
+  {
+   "id": "bars-gap1",
+   "do": "adb",
+   "timeout": 120,
+   "cmd": "for k in persist.sy.auto.navigation.gap persist.sys.navigation_bar_height show_navigationbar; do echo \"== who has $k\"; for f in /system/framework/*.jar /system/framework/*.apk /system_ext/priv-app/*/*.apk /system/priv-app/*/*.apk /product/app/*/*.apk /product/priv-app/*/*.apk /system_ext/framework/*.jar /system/framework/oat/arm64/*.odex /system/framework/arm64/*.oat /system/framework/arm64/*.art /system/framework/*.vdex /system/framework/oat/arm64/*.vdex; do [ -f \"$f\" ] && grep -a -q \"$k\" \"$f\" 2>/dev/null && echo \"$f\"; done | head -20; done\necho \"== gap strings\"; for f in /system/framework/services.jar /system/framework/oat/arm64/services.odex /system/framework/oat/arm64/services.vdex /system/framework/framework.jar; do [ -f $f ] && grep -a -o -E '[ -~]{0,80}navigation\\.gap[ -~]{0,80}' $f | head -5; done\necho \"== systemui\"; pm path com.android.systemui"
   }
  ]
 }
