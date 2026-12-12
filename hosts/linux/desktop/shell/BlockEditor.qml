@@ -204,7 +204,8 @@ PanelWindow {
     readonly property int sheetH: narrow ? (galleryFocus ? Math.round(height * 0.34) : 0) : 0
     readonly property int hintsH: 52
     readonly property rect stageBox: Qt.rect(edge, edge + barH + 14, width - 2 * edge - (narrow ? 0 : galW + edge), height - (edge + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
-    readonly property real k: Math.min(stageBox.width / width, stageBox.height / height)     // how far the desktop steps back
+    // how far the desktop steps back (never NaN while the window is still 0 × 0: a spring that starts from NaN never lands)
+    readonly property real k: width > 0 && height > 0 ? Math.max(0.1, Math.min(stageBox.width / width, stageBox.height / height)) : 0.7
     readonly property real sx: stageBox.x + (stageBox.width - width * k) / 2
     readonly property real sy: stageBox.y + (stageBox.height - height * k) / 2
     function toStage(r) { return Qt.rect(sx + r.x * k, sy + r.y * k, r.w * k, r.h * k); }
@@ -212,7 +213,8 @@ PanelWindow {
 
     // stepping back and lifting (Liquid Glass: a spring; Reduce motion: none)
     property real enter: 0
-    NumberAnimation { id: shownAnim; target: ed; property: "enter"; from: 0; to: 1; duration: Settings.reduceMotion ? 1 : 420; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+    property bool settled: false      // the blocks' springs only once it's open (they make room after that)
+    NumberAnimation { id: shownAnim; target: ed; property: "enter"; from: 0; to: 1; duration: Settings.reduceMotion ? 1 : 420; easing.type: Easing.OutBack; easing.overshoot: 1.1; onFinished: ed.settled = true }
 
     component Chip: Rectangle {
         id: chip
@@ -307,8 +309,8 @@ PanelWindow {
                 height: (sizer.active && sizer.bid === modelData.id ? sizer.h : r.h) * ed.k
                 z: dragged ? 10 : isPicked ? 5 : 1
                 // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
-                Behavior on x { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
-                Behavior on y { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                Behavior on x { enabled: ed.settled && !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
+                Behavior on y { enabled: ed.settled && !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
                 rotation: bv.dragged && !Settings.reduceMotion ? -2 : 0
                 Behavior on rotation { NumberAnimation { duration: 160 } }
                 Frame { anchors.fill: parent; rad: 22; lit: bv.isPicked }

@@ -209,10 +209,10 @@ Item {
             Muted { anchors.top: hd.bottom; anchors.topMargin: face.t(12); visible: fl.missing || fl.files.length === 0; text: fl.missing ? "This folder isn't there any more" : "Nothing here yet"; font.pixelSize: face.t(13) }
             Grid {
                 anchors { top: hd.bottom; topMargin: face.t(14); left: parent.left; right: parent.right }
-                columns: Math.max(2, Math.floor(width / face.t(100)))
+                columns: Math.max(2, Math.floor(width / face.t(90)))
                 rowSpacing: face.t(10)
                 Repeater {
-                    model: fl.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(100))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
+                    model: fl.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(90))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
                     delegate: Item {
                         id: fileCell
                         required property string modelData
