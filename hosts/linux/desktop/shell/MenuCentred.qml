@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import "menu-nav.js" as Nav
 
 Item {
@@ -20,10 +21,20 @@ Item {
     readonly property bool searching: field.text.trim() !== ""
     // Mantel refreshed (board 12): two rows of six, "Jump back in", the board's search words
     readonly property bool refreshed: Theme.lookBar.tiles === true
+    // Glass (board 2): one see-through sheet, the icons as their own coloured tiles, four "Jump back in" glass cards,
+    // and you (picture, name, this PC's name) with lock and power as round glass buttons.
+    readonly property bool glass: Theme.look === "glass" && Theme.clearTiles
+    property string pcName: ""
+    Process {
+        running: st.glass
+        command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
+        stdout: StdioCollector { onStreamFinished: st.pcName = text.trim() }
+    }
     readonly property int perPage: refreshed ? 12 : 18
     readonly property var pinned: menu ? menu.pinnedFirst : []
     readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
+    function searchText(t) { field.text = t; field.cursorPosition = t.length; field.forceActiveFocus(); }   // (the "launcher query" IPC)
     function opened() { view = "home"; page = 0; cur = 0; field.text = ""; field.forceActiveFocus(); }
 
     MouseArea { anchors.fill: parent; onClicked: st.menu.close() }
@@ -36,7 +47,7 @@ Item {
         x: pos.x; y: pos.y
         MouseArea { anchors.fill: parent }
         Rectangle { anchors.fill: parent; radius: Theme.r(18); color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.r(18)); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = Qt.binding(() => !st.glass); item.rad = Qt.binding(() => st.glass ? 34 : Theme.r(18)); } }
 
         ColumnLayout {
             anchors { fill: parent; margins: 26; bottomMargin: 0 }
@@ -45,11 +56,11 @@ Item {
             // ---- search
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 48
-                radius: Theme.r(24)
-                color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
-                border.width: 2
-                border.color: field.activeFocus && (st.searching || st.cur < 0) ? Theme.accent : Theme.line
+                implicitHeight: st.glass ? 54 : 48
+                radius: st.glass ? height / 2 : Theme.r(24)
+                color: st.glass ? Theme.tile : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.85)
+                border.width: st.glass && !(field.activeFocus && (st.searching || st.cur < 0)) ? 1 : 2
+                border.color: field.activeFocus && (st.searching || st.cur < 0) ? Theme.accent : st.glass ? Theme.tileEdge : Theme.line
                 Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: Theme.muted }
                 TextInput {
                     id: field
@@ -59,7 +70,7 @@ Item {
                     font.family: Theme.font; font.pixelSize: 16
                     focus: true
                     onTextChanged: { results.query = text; st.cur = 0; }
-                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: st.refreshed ? "Search apps, files and settings" : "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: st.glass ? "Search apps, files, settings and the web" : st.refreshed ? "Search apps, files and settings" : "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
                     Keys.onPressed: e => st.key(e)
                 }
                 MenuHints { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
@@ -68,6 +79,7 @@ Item {
             // ---- search results
             MenuSearch {
                 id: results
+                webRow: st.glass
                 visible: st.searching
                 menu: st.menu
                 Layout.fillWidth: true
@@ -80,7 +92,8 @@ Item {
                 Layout.fillWidth: true
                 Text { text: "Pinned"; color: Theme.text; font.family: Theme.font; font.pixelSize: 16; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
-                SmallButton { label: "All apps ›"; onPicked: { st.view = "all"; st.cur = 0; } }
+                SmallButton { visible: !st.glass; label: "All apps ›"; onPicked: { st.view = "all"; st.cur = 0; } }
+                EmberButton { visible: st.glass; label: "All apps ›"; implicitHeight: 32; onClicked: { st.view = "all"; st.cur = 0; } }
             }
             GridLayout {
                 id: grid
@@ -130,11 +143,11 @@ Item {
                 visible: !st.searching && st.view === "home"
                 Layout.fillWidth: true
                 columns: 2
-                rowSpacing: 2
-                columnSpacing: 12
+                rowSpacing: st.glass ? 12 : 2
+                columnSpacing: st.glass ? 14 : 12
                 Repeater {
                     id: recRep
-                    model: st.view === "home" && st.menu ? st.menu.recommended : []
+                    model: st.view === "home" && st.menu ? (st.glass ? st.menu.recommended.slice(0, 4) : st.menu.recommended) : []
                     delegate: RecRow {
                         required property var modelData
                         required property int index
@@ -196,21 +209,25 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: -26; Layout.rightMargin: -26
-                implicitHeight: 66
-                color: Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.45)
+                implicitHeight: st.glass ? 84 : 66
+                color: st.glass ? "transparent" : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.45)
                 radius: Theme.r(18)
-                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
+                Rectangle { visible: !st.glass; anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
                 RowLayout {
                     anchors { fill: parent; leftMargin: 26; rightMargin: 20 }
                     spacing: 12
                     Rectangle {
-                        implicitWidth: 36; implicitHeight: 36; radius: 18; color: Theme.accent
-                        Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: 16; font.bold: true }
+                        implicitWidth: st.glass ? 46 : 36; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Theme.accent
+                        clip: true
+                        Text { anchors.centerIn: parent; text: st.menu ? st.menu.userName.charAt(0).toUpperCase() : ""; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: st.glass ? 19 : 16; font.bold: true }
+                        // Glass: your picture (~/.face, as the lock screen shows it); the letter without one
+                        Image { anchors.fill: parent; visible: st.glass && status === Image.Ready; source: st.glass ? "file://" + Quickshell.env("HOME") + "/.face" : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
-                    Text { text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    Text { text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 17 : 15; font.weight: Font.DemiBold }
+                    Text { visible: st.glass && st.pcName !== ""; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
                     Item { Layout.fillWidth: true }
                     MenuHints { visible: st.width > 1100; model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
-                    RoundButton { icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }
+                    RoundButton { visible: !st.glass; icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }   // (Glass: Settings is pinned, and found by search)
                     RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }   // board 12
                     RoundButton { id: powerBtn; icon: "power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
                 }
@@ -291,7 +308,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: st.refreshed ? 112 : 96
+        implicitHeight: st.glass ? 126 : st.refreshed ? 112 : 96
         radius: Theme.r(st.refreshed ? 14 : 10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
@@ -299,13 +316,13 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 8
-            Rectangle {   // Mantel refreshed (board 12): each app's icon sits in its own rounded tile
+            Rectangle {   // Mantel refreshed (board 12): each app's icon sits in its own rounded tile (Glass: the icon is the tile)
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
-                color: st.refreshed ? Theme.panel2 : "transparent"; border.width: st.refreshed ? 1 : 0; border.color: Theme.line
-                AppIcon { anchors.centerIn: parent; size: st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
+                width: st.glass ? 64 : st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
+                color: st.refreshed && !st.glass ? Theme.panel2 : "transparent"; border.width: st.refreshed && !st.glass ? 1 : 0; border.color: Theme.line
+                AppIcon { anchors.centerIn: parent; size: st.glass ? 64 : st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
             }
-            Text { width: c.width - 10; horizontalAlignment: Text.AlignHCenter; text: c.entry ? c.entry.name : ""; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
+            Text { width: c.width - 10; horizontalAlignment: Text.AlignHCenter; text: c.entry ? c.entry.name : ""; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 14 : 12 }
         }
         MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: mouse => mouse.button === Qt.RightButton ? c.options() : c.picked() }
     }
@@ -315,11 +332,12 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: 58
-        radius: Theme.r(10)
-        color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ra.containsMouse ? Theme.panel2 : "transparent"
-        border.width: lit ? 2 : 0
-        border.color: Theme.accent
+        implicitHeight: st.glass ? 70 : 58
+        // Glass: each one is a clear-glass card
+        radius: st.glass ? 20 : Theme.r(10)
+        color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ra.containsMouse ? (st.glass ? Theme.tileOver : Theme.panel2) : st.glass ? Theme.tile : "transparent"
+        border.width: lit ? 2 : st.glass ? 1 : 0
+        border.color: lit || !st.glass ? Theme.accent : Theme.tileEdge
         RowLayout {
             anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
             spacing: 12
@@ -356,9 +374,11 @@ Item {
         property string icon
         property string tip
         signal picked()
-        implicitWidth: 42; implicitHeight: 42
-        radius: Theme.r(12)
-        color: rba.containsMouse ? Theme.panel3 : Theme.panel2
+        implicitWidth: st.glass ? 48 : 42; implicitHeight: implicitWidth
+        radius: st.glass ? width / 2 : Theme.r(12)
+        color: st.glass ? (rba.containsMouse ? Theme.tileOver : Theme.tile) : rba.containsMouse ? Theme.panel3 : Theme.panel2
+        border.width: st.glass ? 1 : 0
+        border.color: Theme.tileEdge
         Icon { anchors.centerIn: parent; name: rb.icon; size: 20 }
         MouseArea { id: rba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rb.picked() }
     }

@@ -12,6 +12,12 @@
    "hearth-settings",
    "hearth-notes",
    "hearth-player"
+  ],
+  "recent": [
+   "hearth-notes",
+   "hearth-controller-lab",
+   "hearth-files",
+   "hearth-player"
   ]
  },
  "apps": "hearth-files hearth-browser hearth-controller-lab hearth-gamestore hearth-settings hearth-notes hearth-player",

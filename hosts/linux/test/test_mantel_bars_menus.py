@@ -221,10 +221,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         c = read('MenuCentred.qml')
         self.assertIn('readonly property int perPage: refreshed ? 12 : 18', c)
         self.assertIn('st.refreshed ? "Jump back in" : "Recommended"', c)
-        # the board says "…and the web": not until the menu can really search the web (red flag 17: no words
-        # for something that isn't there)
+        # the board says "…and the web": only where the menu really searches the web (red flag 17: no words for
+        # something that isn't there); Glass has the web row (MenuSearch's webRow), the refreshed look not yet
         self.assertIn('st.refreshed ? "Search apps, files and settings" :', c)
-        self.assertNotIn('and the web', c)
+        self.assertEqual(c.count('and the web'), 1)
+        self.assertIn('text: st.glass ? "Search apps, files, settings and the web"', c)
+        self.assertIn('webRow: st.glass', c)
         # quick settings in this look: the battery (only with one) and All settings along the bottom; All settings
         # really opens Settings and can be reached with a controller
         q = read('QuickAccess.qml')
@@ -291,6 +293,22 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('if d.get("branch") == os.environ.get("GITHUB_REF_NAME"):', wf)
         start = json.loads((ROOT / '.github/mantel-shots-start.json').read_text())
         self.assertEqual(start['branch'], 'feature/mantel-glass')
+
+    def test_glass_board_two_menu(self):
+        # Board 2 (docs/mockups/mantel-glass/glass-02-menu.jpg): one sheet of glass, the board's search words (and a
+        # real web search row behind them), the icons as their own tiles, an ember All apps, four glass cards, and you
+        # with this PC's name, lock and power as round glass buttons.
+        m = read('MenuCentred.qml')
+        self.assertIn('readonly property bool glass: Theme.look === "glass" && Theme.clearTiles', m)
+        self.assertIn('"Search apps, files, settings and the web"', m)
+        self.assertIn('webRow: st.glass', m)
+        self.assertIn('EmberButton { visible: st.glass; label: "All apps ›"', m)
+        self.assertIn('st.menu.recommended.slice(0, 4)', m)
+        self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"', m)  # (Glass is a refreshed look too)
+        self.assertIn('cat /etc/hostname', m)
+        ms = read('MenuSearch.qml')
+        self.assertIn('Search the web for “', ms)
+        self.assertIn('action: { type: "url", value: "https://duckduckgo.com/?q="', ms)
 
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
