@@ -1255,10 +1255,13 @@ impl Node {
                 Ok(self.saves_status().await)
             }
             "storage.saves.now" => {
-                let r = self.saves_sweep("you").await;
-                if r["busy"] == true {
-                    let t = Instant::now();
-                    while BUSY.load(Ordering::SeqCst) && t.elapsed() < Duration::from_secs(120) { tokio::time::sleep(Duration::from_millis(500)).await; }
+                // A sweep already running may have looked at a game before its newest save: this one waits for it and
+                // then goes through every game again (Sync now always sees what's there now).
+                let t = Instant::now();
+                loop {
+                    if self.saves_sweep("you").await["busy"] != true { break; }
+                    while BUSY.load(Ordering::SeqCst) && t.elapsed() < Duration::from_secs(240) { tokio::time::sleep(Duration::from_millis(500)).await; }
+                    if t.elapsed() >= Duration::from_secs(240) { return Err("Hearth is still busy syncing saves: try again in a minute".into()); }
                 }
                 Ok(self.saves_status().await)
             }
