@@ -150,6 +150,12 @@ class TruckApp : Application() {
         }
         // Shizuku's state, live: whatever needs it fills in the moment it starts (no restart; the owner, Dec 12)
         dev.hearthos.truck.bridge.ShizukuWatch.start()
+        // Wireless debugging on when the truck starts (his switch), so Start Shizuku is one tap; once per start
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(8_000)
+            val why = dev.hearthos.truck.data.ShizukuBoot.atStart(this@TruckApp, settings.value.value.wirelessDebugAtStart, dev.hearthos.truck.bridge.Bridge.shizuku() == "Ready")
+            dev.hearthos.truck.data.TruckLog.log("wireless debugging at start: ${why ?: "turned on"}")
+        }
         // The stereo's own CAN app (ZXW): its speed, rpm and doors become readings.
         dev.hearthos.truck.data.StereoFeed.start(this)
         // The stereo's own bars, hidden in every app (StockBars): back by themselves the moment they may not stay hidden

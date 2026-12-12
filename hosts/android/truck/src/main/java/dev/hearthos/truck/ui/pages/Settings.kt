@@ -205,25 +205,20 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Label("Starting")
             Row2("Open when the truck starts", "When the head unit turns on", spot = "open-on-start") { Toggle(s.openOnStart) { v -> set { copy(openOnStart = v) } } }
-            // Shizuku by itself at power-on (the owner, Dec 12): his tap grants it, never Hearth Truck by itself; checked live
+            // Shizuku when the truck starts (the owner, Dec 12): his tap allows it, never Hearth Truck by itself; checked live
             val shz by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
             var shzNow by remember { mutableStateOf(dev.hearthos.truck.data.ShizukuBoot.now(context)) }
             var shzSaid by remember { mutableStateOf<String?>(null) }
-            androidx.compose.runtime.LaunchedEffect(shz) { shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) } }
-            val plan = dev.hearthos.truck.data.ShizukuBoot.plan(shzNow, shz)
-            Row2("Start Shizuku by itself when the truck starts", spot = "shizuku-boot", about = (shzSaid?.let { "$it " } ?: "") + plan.words) {
-                plan.button?.let { b ->
-                    Pill(b, ember = plan is dev.hearthos.truck.data.ShizukuBoot.Plan.Allow, enabled = plan.enabled) {
-                        when (plan) {
-                            is dev.hearthos.truck.data.ShizukuBoot.Plan.Allow -> scope.launch {
-                                shzSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.allow(context) }
-                                shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }
-                            }
-                            is dev.hearthos.truck.data.ShizukuBoot.Plan.Update, is dev.hearthos.truck.data.ShizukuBoot.Plan.GetShizuku -> runCatching {
-                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/RikkaApps/Shizuku/releases/latest")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }.onFailure { shzSaid = "Couldn't open the download page: ${it.message}" }
-                            else -> dev.hearthos.truck.ui.boards.openShizuku(context)
-                        }
+            androidx.compose.runtime.LaunchedEffect(shz) { while (true) { shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }; kotlinx.coroutines.delay(3000) } }
+            val plan = dev.hearthos.truck.data.ShizukuBoot.plan(shzNow, shz, s.wirelessDebugAtStart)
+            Row2("Start Shizuku when the truck starts", spot = "shizuku-boot", about = (shzSaid?.let { "$it " } ?: "") + plan.words) {
+                val b = plan.button
+                if (b == null) Toggle(s.wirelessDebugAtStart) { v -> set { copy(wirelessDebugAtStart = v) } }
+                else Pill(b, ember = plan is dev.hearthos.truck.data.ShizukuBoot.Plan.Allow, enabled = plan.enabled) {
+                    if (plan is dev.hearthos.truck.data.ShizukuBoot.Plan.GetShizuku) dev.hearthos.truck.ui.boards.openShizuku(context)
+                    else scope.launch {
+                        shzSaid = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.allow(context) }
+                        shzNow = withContext(Dispatchers.IO) { dev.hearthos.truck.data.ShizukuBoot.now(context) }
                     }
                 }
             }

@@ -4,56 +4,62 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * Shizuku starting by itself when the stereo powers on (the owner, Dec 12: "If Shizuku isn't running then my maps etc
- * don't show up on first start"). Shizuku 13.6 and newer does it through wireless debugging once it may write secure
- * settings; Settings › Starting › "Start Shizuku by itself when the truck starts" grants that with his tap (never by
- * itself) and says what's left. The stereo had Shizuku 13.6.0 with the permission already granted (bridge job
- * oem-front2, Dec 12).
+ * Shizuku when the stereo powers on (the owner, Dec 12: "If Shizuku isn't running then my maps etc don't show up on
+ * first start"). The stereo's Shizuku (13.6.0, the official build) only starts by itself on rooted phones ("Start on
+ * boot (root)"), and this stereo has no su for apps; its adb shell is root, but only through Wireless debugging (bridge
+ * jobs oem-front2..5, Dec 12). So Hearth Truck turns Wireless debugging on when the stereo starts (with Android's
+ * "write secure settings", which his tap in Settings allows once through Shizuku's root shell; never by itself), and
+ * Start Shizuku is then one tap in Shizuku, with no trip through Developer options.
  */
 object ShizukuBoot {
-    const val PKG = "moe.shizuku.privileged.api"
+    const val SHIZUKU = "moe.shizuku.privileged.api"
     const val PERMISSION = "android.permission.WRITE_SECURE_SETTINGS"
+    const val ADB_WIFI = "adb_wifi_enabled"
 
-    /** Shizuku on the stereo now, checked live: installed, its version, whether it may write secure settings. */
-    data class Now(val installed: Boolean, val version: String?, val mayWriteSecure: Boolean)
+    /** Live: Shizuku installed, Hearth Truck may write secure settings, Wireless debugging is on now. */
+    data class Now(val installed: Boolean, val mayWriteSecure: Boolean, val wirelessOn: Boolean)
 
-    fun now(ctx: Context): Now = runCatching {
-        val pm = ctx.packageManager
-        val info = pm.getPackageInfo(PKG, 0)
-        Now(true, info.versionName, pm.checkPermission(PERMISSION, PKG) == PackageManager.PERMISSION_GRANTED)
-    }.getOrElse { Now(false, null, false) }
+    fun now(ctx: Context): Now = Now(
+        runCatching { ctx.packageManager.getPackageInfo(SHIZUKU, 0); true }.getOrDefault(false),
+        ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED,
+        runCatching { android.provider.Settings.Global.getInt(ctx.contentResolver, ADB_WIFI, 0) == 1 }.getOrDefault(false),
+    )
 
-    /** What the row shows and its one button. */
+    /** What the row shows; `button` null means its switch shows instead. */
     sealed class Plan(val words: String, val button: String?, val enabled: Boolean = true) {
         class GetShizuku : Plan("Shizuku isn't on the stereo. Get it, start it once, then come back here.", "Get Shizuku")
-        class Update(v: String) : Plan("Shizuku $v can't start by itself; 13.6 or newer can. Update it, then come back here.", "Update Shizuku")
-        class Allow : Plan("One tap lets Shizuku turn on wireless debugging by itself when the stereo starts (Android's \"write secure settings\" for Shizuku).", "Allow it")
-        class StartFirst : Plan("Shizuku needs to be running once to allow this: start it in Shizuku, then tap Allow it here.", "Allow it", enabled = false)
-        class LastStep : Plan("Allowed. Last step, once: in Shizuku's settings switch on \"Start on boot\" (wireless debugging). It needs the stereo on a Wi-Fi network when it starts; without one, start it in Shizuku as before.", "Open Shizuku")
+        class StartFirst : Plan("Allowing this needs Shizuku running once: start it in Shizuku, then tap Allow it here.", "Allow it", enabled = false)
+        class Allow : Plan("This stereo's Shizuku can only start itself on rooted phones. Hearth Truck can turn on Wireless debugging when the truck starts, so starting Shizuku is one tap on Start. One tap here allows that (Android's \"write secure settings\" for Hearth Truck).", "Allow it")
+        class Allowed(on: Boolean, wireless: Boolean) : Plan(
+            (if (on) "On: when the truck starts, Hearth Truck turns on Wireless debugging (it needs a Wi-Fi network), then Start Shizuku is one tap. " else "Off: start Shizuku as before. ") +
+                "Wireless debugging is ${if (wireless) "on" else "off"} now.",
+            null,
+        )
     }
 
-    /** Shizuku 13.6 or newer ("13.6.0.r1086.2650830c"). */
-    fun canStartOnBoot(version: String?): Boolean {
-        val bits = version?.split('.', '-', ' ')?.mapNotNull { it.toIntOrNull() } ?: return false
-        val major = bits.getOrNull(0) ?: return false
-        val minor = bits.getOrNull(1) ?: 0
-        return major > 13 || (major == 13 && minor >= 6)
-    }
-
-    /** The row's state from Shizuku now and whether it's running (Bridge.shizuku()'s words). */
-    fun plan(n: Now, shizuku: String): Plan = when {
+    fun plan(n: Now, shizuku: String, on: Boolean): Plan = when {
         !n.installed -> Plan.GetShizuku()
-        !canStartOnBoot(n.version) -> Plan.Update(n.version ?: "")
-        n.mayWriteSecure -> Plan.LastStep()
+        n.mayWriteSecure -> Plan.Allowed(on, n.wirelessOn)
         shizuku == "Ready" -> Plan.Allow()
         else -> Plan.StartFirst()
     }
 
-    /** His tap on Allow it: grants Shizuku the permission through its own root shell. Off the main thread. */
+    /** His tap on Allow it: Hearth Truck may write secure settings (through Shizuku's root shell). Off the main thread. */
     fun allow(ctx: Context): String {
         if (dev.hearthos.truck.bridge.Bridge.shizuku() != "Ready") return "Shizuku isn't running: start it in Shizuku, then tap Allow it again."
-        val out = dev.hearthos.truck.bridge.Bridge.adb("pm grant $PKG $PERMISSION", 15)
-        TruckLog.log("shizuku boot: pm grant → ${out.ifBlank { "ok" }}")
+        val out = dev.hearthos.truck.bridge.Bridge.adb("pm grant ${ctx.packageName} $PERMISSION", 15)
+        TruckLog.log("shizuku at start: pm grant → ${out.ifBlank { "ok" }}")
         return if (now(ctx).mayWriteSecure) "Allowed." else "Android didn't allow it: ${out.ifBlank { "no answer" }}"
+    }
+
+    /** At start-up, when his switch is on and Shizuku isn't running: Wireless debugging on. Null when done, or why not. */
+    fun atStart(ctx: Context, on: Boolean, shizukuReady: Boolean): String? {
+        if (!on) return "switched off"
+        if (shizukuReady) return "Shizuku is already running"
+        if (!now(ctx).mayWriteSecure) return "not allowed yet (Settings › Starting)"
+        return runCatching {
+            android.provider.Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, 1)
+            null
+        }.getOrElse { "couldn't: ${it.message}" }
     }
 }
