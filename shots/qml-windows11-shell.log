@@ -1,0 +1,4 @@
+quickshell: /usr/bin/../lib64/libQt6Quick.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell)
+quickshell: /usr/bin/../lib64/libQt6WaylandClient.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell)
+quickshell: /usr/bin/../lib64/libQt6Gui.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell)
+quickshell: /usr/bin/../lib64/libQt6Qml.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell)

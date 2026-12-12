@@ -1,0 +1,57 @@
+hearth-settings: layout plasma put in place (undo: /tmp/home-qml-plasma/.config/nimbus/layouts/undo.json)
+Plasma-style is in place. Undo: hearth-layout undo
+hearth-settings: layout gnome put in place (undo: /tmp/home-qml-gnome/.config/nimbus/layouts/undo.json)
+GNOME-style is in place. Undo: hearth-layout undo
+hearth-settings: layout windows11 put in place (undo: /tmp/home-qml-windows11/.config/nimbus/layouts/undo.json)
+Windows 11-style is in place. Undo: hearth-layout undo
+hearth-settings: layout macos put in place (undo: /tmp/home-qml-macos/.config/nimbus/layouts/undo.json)
+macOS-style is in place. Undo: hearth-layout undo
+hearth-settings: layout steam put in place (undo: /tmp/home-qml-steam/.config/nimbus/layouts/undo.json)
+Steam-style is in place. Undo: hearth-layout undo
+hearth-settings: layout hearth put in place (undo: /tmp/home-qml-hearth/.config/nimbus/layouts/undo.json)
+Hearth is in place. Undo: hearth-layout undo
+screen console: 
+ERROR screen console: didn't come on ()
+screen iconrow: 
+ERROR screen iconrow: didn't come on ()
+screen cockpit: 
+ERROR screen cockpit: didn't come on ()
+screen cabin: 
+ERROR screen cabin: didn't come on ()
+screen notebook: 
+ERROR screen notebook: didn't come on ()
+screen retro: 
+ERROR screen retro: didn't come on ()
+ERROR board 5: the made block didn't come up ()
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,os;d=json.load(open(os.path.expanduser('~/.local/share/nimbus/screen.json')));assert d.get('on') is False and d.get('chosen') is True, d
+                               ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/home-screens/.local/share/nimbus/screen.json'
+ERROR screen: Back to Hearth OS Mantel wasn't kept
+lock editor: 
+ERROR lock editor: didn't open in lock mode
+/usr/share/cracklib/pw_dict.pwd.gz: No such file or directory
+BAD PASSWORD: The password fails the dictionary check - error loading dictionary
+ERROR qml-lock-1-made-of-blocks: it didn't lock (quickshell: /usr/bin/../lib64/libQt6Qml.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell))
+qml-lock-1-made-of-blocks: still locked after the right password (typing into the lock screen may not reach it here); restarting Mantel
+ERROR qml-lock-2-in-the-1995-look: it didn't lock (quickshell: /usr/bin/../lib64/libQt6Qml.so.6: version `Qt_6.11_PRIVATE_API' not found (required by quickshell))
+qml-lock-2-in-the-1995-look: still locked after the right password (typing into the lock screen may not reach it here); restarting Mantel
+screens log: 
+pair anything-4-block-editor
+pair anything-5-ai-made-block
+pair anything-7-first-start
+pair anything-console
+pair anything-console-guide
+pair anything-iconrow
+pair describe-feature
+pair describe-layout
+pair describe-needs
+pair gnome-1-desktop
+pair gnome-3-overview
+pair lock-1-made-of-blocks
+pair lock-2-in-the-1995-look
+pair lock-3-the-editor
+pair macos-1-desktop
+pair plasma-1-desktop
+pair windows11-2-menu
