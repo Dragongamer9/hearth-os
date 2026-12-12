@@ -153,11 +153,40 @@ fun SettingsPage(app: TruckApp, go: (Page) -> Unit) {
             }
             Row2("Darker at night", "Dims the screen after sunset", spot = "night") { Toggle(s.darkerAtNight) { v -> set { copy(darkerAtNight = v) } } }
             // our bar over every other app (the stereo's own bar is left as it is, so there's always a way back)
+            var confirmBarOff by remember { mutableStateOf(false) }
+            var barOffSaid by remember { mutableStateOf<String?>(null) }
+            if (confirmBarOff) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmBarOff = false },
+                title = { Text("Turn our bar off?") },
+                text = { Text("The stereo's own bars are off, so without ours you'd have no bar at all. Hearth Truck turns the stereo's bars back on first (they come back after you restart the stereo), then turns ours off.") },
+                confirmButton = { androidx.compose.material3.TextButton({
+                    confirmBarOff = false
+                    app.scope.launch(Dispatchers.IO) {
+                        val back = dev.hearthos.truck.data.StockBars.allBack(app.filesDir)
+                        if (back == null) {
+                            app.settings.change { copy(overlayBar = false, stockBarsOffAtRestart = false, hideStockBarsEverywhere = false) }
+                            dev.hearthos.truck.ui.bar.BarService.stop(context)
+                            barOffSaid = "The stereo's bars are back on (restart the stereo to see them) and our bar is off."
+                        } else barOffSaid = "Our bar stays on: $back"
+                    }
+                }) { Text("Bring the stereo's bars back, then turn ours off") } },
+                dismissButton = { androidx.compose.material3.TextButton({ confirmBarOff = false }) { Text("Keep our bar") } },
+            )
+            barOffSaid?.let { Label(it, l.soft, 13.sp) }
             var overlayOk by remember { mutableStateOf(dev.hearthos.truck.ui.bar.OverlayBar.allowed(context)) }
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { overlayOk = dev.hearthos.truck.ui.bar.OverlayBar.allowed(context); kotlinx.coroutines.delay(2000) } }
             Row2("Our bar over every app", if (!overlayOk) "Needs Android's \"Display over other apps\" for Hearth Truck (once)" else if (s.overlayBar) "On: shown while another app is in front" else "Off: other apps show the stereo's own bar") {
                 if (!overlayOk) Pill("Allow it", ember = true) { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                else Toggle(s.overlayBar) { v -> set { copy(overlayBar = v) } }
+                else Toggle(s.overlayBar) { v ->
+                    // never no bar at all: with the stereo's bars off, ours only goes after they're back (the owner, Dec 12)
+                    if (!v && dev.hearthos.truck.data.ourBarOffNeedsStockBack(s.stockBarsOffAtRestart, s.hideStockBarsEverywhere)) confirmBarOff = true
+                    else { set { copy(overlayBar = v) }; if (v) dev.hearthos.truck.ui.bar.BarService.start(context) else { dev.hearthos.truck.ui.bar.BarService.stop(context); dev.hearthos.truck.ui.bar.OverlayBar.hide(context) } }
+                }
+            }
+            // other apps and our bar (the owner, Dec 12): full screen with our bar hiding, or (being worked out) apps above it
+            Row2("Other apps and our bar", spot = "bar-room", about = appsUnderBarWords(s.appsUnderBar)) {
+                Pill("Full screen", ember = s.appsUnderBar == "full", enabled = s.overlayBar) { set { copy(appsUnderBar = if (appsUnderBar == "full") "" else "full") } }
+                Pill("Above our bar", ember = s.appsUnderBar == "above", enabled = false) {}
             }
             // the stereo's own bars hidden in every app too (root stereos; his tap, since the bottom flashes)
             val barsWords by app.stockBars.collectAsState()
@@ -380,4 +409,10 @@ fun ClaudeCards(app: TruckApp) {
 @Composable
 fun ClaudePage(app: TruckApp) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { ClaudeCards(app) }
+}
+
+/** What Settings says about other apps and our bar. */
+fun appsUnderBarWords(mode: String): String = when (mode) {
+    "full" -> "Full screen: other apps use the whole screen while they're full screen, and Hide on our bar folds it away. A swipe up from the bottom edge brings it back for a few seconds, so Home and Back are always there."
+    else -> "Apps draw under our bar now. Full screen lets them use the whole screen and our bar hides. \"Above our bar\" (apps stop at its top) needs a change to the stereo that's still being tried, so it can't be picked yet."
 }

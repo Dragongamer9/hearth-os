@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,5 +155,107 @@ fun StockStereoStrip(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         Text("Stock stereo", color = if (ok) l.text else l.muted, fontSize = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+    }
+}
+
+/** What the live Chevy screen card says when the Console can't show in it (null: it can). */
+fun liveStockWhy(isConsole: Boolean, why: String?): String? = when {
+    !isConsole -> null
+    why == null -> null
+    else -> "Your Chevy screen needs Shizuku to show here. $why It shows up here by itself as soon as Shizuku starts; until then, Open full opens it as its own app."
+}
+
+/**
+ * The Stock stereo card, live (the owner, Dec 12: "can we have it show instead of requiring to open a different app?"):
+ * the truck's factory Chevy screen (the Console app) on its own display inside the card, touched in place, like Maps.
+ * Expand makes it fill the main screen, Full app opens it as its own app. Without Shizuku it says why, with Open full and
+ * Start Shizuku, and fills itself in the moment Shizuku starts. Without the Console (another stereo) it's the plain
+ * Stock stereo card (the stereo's own launcher).
+ */
+@Composable
+fun LiveStockCard(modifier: Modifier = Modifier, expandedView: Boolean = false) {
+    val l = LocalLook.current
+    val ctx = LocalContext.current
+    val preview = dev.hearthos.truck.ui.bar.LocalPreview.current
+    val s = rememberStock()
+    val isConsole = s.app?.let { it.pkg + "/" + it.activity in dev.hearthos.truck.data.FACTORY_SCREEN } == true
+    if (preview || (s.looked && !isConsole)) { StockStereoCard(modifier); return }
+    val live = dev.hearthos.truck.maps.LiveConsole
+    val shizuku by dev.hearthos.truck.bridge.ShizukuWatch.state.collectAsState()
+    var why by remember { mutableStateOf(live.whyNot()) }
+    val state by live.state.collectAsState()
+    val big by live.expanded.collectAsState()
+    var retry by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(shizuku) {
+        why = withContext(Dispatchers.IO) { live.whyNot() }
+        val st = live.state.value
+        if (why == null && (st is dev.hearthos.truck.maps.MapsState.NeedsShizuku || st is dev.hearthos.truck.maps.MapsState.Failed)) retry++
+    }
+    val words = liveStockWhy(isConsole, why)
+    Box(modifier.background(Color(0xFF15181E))) {
+        when {
+            !s.looked -> Lab("Looking for the stock stereo…", 24.sp, modifier = Modifier.align(Alignment.Center))
+            // the card while the Console fills the main screen: the one display is there
+            big && !expandedView -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Lab("Your Chevy screen is open full size.", 24.sp)
+                Spacer(Modifier.height(14.dp))
+                dev.hearthos.truck.ui.pages.ChipButton("Shrink", prime = true) { live.expanded.value = false }
+            }
+            words != null -> Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Stock stereo", color = l.text, fontSize = 30.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(words, color = l.soft, fontSize = 19.sp, maxLines = 4, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    dev.hearthos.truck.ui.pages.ChipButton("Open full", prime = true) { openStock(ctx, s) }
+                    if (shizuku.contains("isn't allowed")) dev.hearthos.truck.ui.pages.ChipButton("Allow Shizuku") { dev.hearthos.truck.bridge.Bridge.askShizuku(); dev.hearthos.truck.bridge.ShizukuWatch.check("Allow tapped") }
+                    else dev.hearthos.truck.ui.pages.ChipButton(if (shizuku.contains("isn't installed")) "Get Shizuku" else "Start Shizuku") { openShizuku(ctx) }
+                }
+            }
+            else -> {
+                val a = s.app!!
+                val comp = a.pkg + "/" + a.activity
+                val dpi = ctx.resources.displayMetrics.densityDpi
+                androidx.compose.runtime.key(retry, expandedView) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { c ->
+                            android.view.TextureView(c).apply {
+                                var surface: android.view.Surface? = null
+                                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                        st.setDefaultBufferSize(w, h); surface = android.view.Surface(st)
+                                        live.showComponent(c, surface!!, w, h, dpi, comp)
+                                    }
+                                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                        st.setDefaultBufferSize(w, h); surface?.let { live.showComponent(c, it, w, h, dpi, comp) }
+                                    }
+                                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean { live.hide(); surface?.release(); surface = null; return true }
+                                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                                }
+                                setOnTouchListener { _, ev -> live.touch(ev); true }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                when (val st = state) {
+                    is dev.hearthos.truck.maps.MapsState.Starting -> Lab("Opening your Chevy screen here…", 24.sp, modifier = Modifier.align(Alignment.Center))
+                    is dev.hearthos.truck.maps.MapsState.Failed, is dev.hearthos.truck.maps.MapsState.NeedsShizuku -> Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(24.dp)).background(l.bg.copy(alpha = 0.88f)).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(st.words, color = l.text, fontSize = 21.sp, maxLines = 3)
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            dev.hearthos.truck.ui.pages.ChipButton("Try again", prime = true) { retry++ }
+                            dev.hearthos.truck.ui.pages.ChipButton("Open full") { openStock(ctx, s) }
+                        }
+                    }
+                    else -> {}
+                }
+                // Expand / Shrink and Full app over the screen's top-right corner
+                Row(Modifier.align(Alignment.TopEnd).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MapButton(if (expandedView) "Shrink" else "⤢ Expand") { live.expanded.value = !expandedView }
+                    MapButton("Full app") { live.expanded.value = false; openStock(ctx, s) }
+                }
+            }
+        }
     }
 }

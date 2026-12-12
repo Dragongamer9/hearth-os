@@ -577,12 +577,12 @@ fun RuggedBoard(app: TruckApp, go: (Page) -> Unit) = BoardFit(1200, 1824) {
             // Stock stereo right before Maps, then Music (TOP_CARDS); it opens on Maps
             val pager = rememberPagerState(initialPage = MAP_PAGE) { TOP_CARDS.size }
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
-                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = pager.currentPage != MAP_PAGE) { p ->
+                HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = TOP_CARDS[pager.currentPage] == "music") { p ->
                     when (TOP_CARDS[p]) {
                         "maps" -> MapsCard(app, Modifier.fillMaxSize(), buttons = false, stock = false) {
                             b.turn?.let { t -> TurnChip(t, Modifier.padding(14.dp), upper = true) }
                         }
-                        "stock" -> StockStereoCard(Modifier.fillMaxSize())
+                        "stock" -> LiveStockCard(Modifier.fillMaxSize())
                         else -> MusicCard(Modifier.fillMaxSize())
                     }
                 }

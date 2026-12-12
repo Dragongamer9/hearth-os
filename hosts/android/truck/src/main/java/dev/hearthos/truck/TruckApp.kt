@@ -150,6 +150,8 @@ class TruckApp : Application() {
         }
         // Shizuku's state, live: whatever needs it fills in the moment it starts (no restart; the owner, Dec 12)
         dev.hearthos.truck.bridge.ShizukuWatch.start()
+        // our bar's service (it holds the bar over other apps even when Hearth Truck is swiped away)
+        dev.hearthos.truck.ui.bar.BarService.start(this)
         // Wireless debugging on when the truck starts (his switch), so Start Shizuku is one tap; once per start
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(8_000)
@@ -187,7 +189,7 @@ class TruckApp : Application() {
             dev.hearthos.truck.bridge.ShizukuWatch.whenReady()
             val s = settings.value.value
             val (d, words) = dev.hearthos.truck.data.StockBars.startupCheck(filesDir, s.stockBarsOffAtRestart, s.overlayBar && dev.hearthos.truck.ui.bar.OverlayBar.allowed(this@TruckApp))
-            if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack || d == dev.hearthos.truck.data.StockBars.Startup.Noted) settings.change { copy(stockBarsOffAtRestart = false) }
+            if (d == dev.hearthos.truck.data.StockBars.Startup.PutBack) settings.change { copy(stockBarsOffAtRestart = false) }
             if (words != null) stockBars.value = words
         }
         // The stereo's own door pop-up matches Settings' switch (as soon as Shizuku is up, whenever that is)
@@ -310,6 +312,8 @@ class TruckApp : Application() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? TruckApp ?: return
+        // our bar over every app from power-on, without opening Hearth Truck (the owner, Dec 12)
+        dev.hearthos.truck.ui.bar.BarService.start(context)
         if (!app.settings.value.value.openOnStart) return
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

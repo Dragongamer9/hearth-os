@@ -23,6 +23,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Open when the truck starts (Settings › Screen). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Our bar as the stereo's bottom bar from power-on (BarService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Wireless debugging on when the truck starts, so Shizuku starts with one tap (only after his tap grants it). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
@@ -118,6 +121,13 @@
         <receiver android:name=".update.InstallResult" android:exported="false" />
 
         <!-- The bridge's screen: off until the owner turns it on in Android's accessibility settings. -->
+        <service
+            android:name=".ui.bar.BarService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="The head unit's bottom bar (Home, Back, climate) over every app, replacing the stereo's own" />
+        </service>
+
         <service
             android:name=".bridge.ScreenService"
             android:exported="false"

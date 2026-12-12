@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         inFront = false
         dev.hearthos.truck.ui.bar.OverlayBar.show(application as TruckApp)
+        dev.hearthos.truck.ui.bar.BarService.start(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -200,7 +201,7 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     val ctl = dev.hearthos.truck.ui.bar.BarCtl(
         climate = readings.climate, climateWhyNot = climateWhyNot, vol = vol,
         moving = (readings.speedMph ?: readings.gpsMph ?: 0.0) > 3.0,
-        home = { if (!dev.hearthos.truck.data.StereoNav.home(context)) page = Page.Main },
+        home = { dev.hearthos.truck.maps.LiveConsole.expanded.value = false; if (!dev.hearthos.truck.data.StereoNav.home(context)) page = Page.Main },
         back = back,
         apps = { page = Page.Apps },
         openClimate = { page = Page.Climate },
@@ -228,8 +229,13 @@ fun HearthTruck(app: TruckApp, start: Page?, o: Overrides, activity: ComponentAc
     CompositionLocalProvider(LocalLook provides look, dev.hearthos.truck.ui.LocalStyle provides dev.hearthos.truck.ui.StyleNow(layout, barStyle), dev.hearthos.truck.ui.boards.LocalOpenData provides { page = Page.AllData }) {
         Box((if (look.fx != null) Modifier.fillMaxSize().futureBackground(look.fx) else Modifier.fillMaxSize().background(look.bg)).systemBarsPadding()) {
             dev.hearthos.truck.ui.DesignUnits(dev.hearthos.truck.data.TextSize.of(settings.textSize).scale) {
+                // the stock Chevy screen expanded from its card fills the main area (Shrink, Home or another page ends it)
+                val consoleBig by dev.hearthos.truck.maps.LiveConsole.expanded.collectAsState()
+                var lastPage by remember { mutableStateOf(page) }
+                if (lastPage != page) { lastPage = page; dev.hearthos.truck.maps.LiveConsole.expanded.value = false }
                 val body: @Composable () -> Unit = {
-                    if (page.ownTop) NewPage(app, page, go, ctl)
+                    if (consoleBig && page == Page.Main) dev.hearthos.truck.ui.boards.LiveStockCard(Modifier.fillMaxSize(), expandedView = true)
+                    else if (page.ownTop) NewPage(app, page, go, ctl)
                     else OldPage(app, page, go, back, settings, readings)
                 }
                 if (page == Page.FirstStart) body()

@@ -172,6 +172,8 @@ class ObdLink(private val scope: CoroutineScope) {
                         val v = Obd.bytes(ask(input, output, cmd))?.let { Obd.value(cmd, it) } ?: continue
                         put(what, v)
                     }
+                    // the battery from the adapter itself when the engine module doesn't give it (0142)
+                    if (System.currentTimeMillis() - batteryAt > 10_000 && round % 8 == 0) Obd.atrv(ask(input, output, "ATRV"))?.let { put("battery", it) }
                     if (round == 0) protocolCheck(input, output)
                     gmRound(input, output)
                     extrasRound(input, output, round)
@@ -187,7 +189,10 @@ class ObdLink(private val scope: CoroutineScope) {
         }
     }
 
+    @Volatile private var batteryAt = 0L
+
     private fun put(what: String, v: Double) {
+        if (what == "battery") batteryAt = System.currentTimeMillis()
         when (what) {
             "speed" -> TruckData.put(Source.Obd, { copy(speedMph = v) }, listOf("speed"))
             "rpm" -> TruckData.put(Source.Obd, { copy(rpm = v) }, listOf("rpm"))
