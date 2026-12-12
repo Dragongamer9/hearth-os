@@ -954,6 +954,12 @@
    "do": "adb",
    "timeout": 90,
    "cmd": "cat /proc/uptime; echo \"bars=$(getprop persist.sys.show_navigationbar)\"\necho \"== props\"; getprop | grep -iE 'nav|zxw|ksw|szchoice' | grep -viE 'token|key|serial|imei' | head -30\necho \"== files\"; grep -rlsiE 'show_navigationbar|navigationbar|navigation_bar|NavBar|navi_bar' /data/data/com.szchoiceway.* /data/user_de/0/com.szchoiceway.* /mnt/vendor /data/local/*.xml /data/local/zxw_lcd 2>/dev/null | head -20\necho \"== matches\"; for f in $(grep -rlsiE 'show_navigationbar|navigationbar|navigation_bar|navi_bar' /data/data/com.szchoiceway.* /data/user_de/0/com.szchoiceway.* /mnt/vendor 2>/dev/null | head -8); do echo \"-- $f\"; grep -aoiE '.{0,60}(show_navigationbar|navigationbar|navigation_bar|navi_bar).{0,60}' \"$f\" | grep -viE 'token|key' | head -4; done\necho \"== log since boot\"; logcat -d -b main,system -t 60000 | grep -iE 'show_navigationbar|navigationbar' | grep -v HearthTruck | head -15 | cut -c1-200"
+  },
+  {
+   "id": "navstore-2",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "cat /proc/uptime; echo \"bars=$(getprop persist.sys.show_navigationbar)\"; cmd overlay list android | grep -i hearth\ndumpsys window windows | grep -E 'Window\\{.*(NavigationBar0|HearthTruckBar)' | cut -c1-120\nL=/data/data/dev.hearthos.truck/files/logs; tail -c 20000 $L/truck.log | grep -E 'stock bars|bar service' | tail -4 | cut -c1-200\necho \"== boot log\"; logcat -d -b main,system -t 60000 | grep -iE 'show_navigationbar' | grep -v HearthTruck | head -10 | cut -c1-200\necho \"== small grep\"; timeout 25 grep -rlsiE 'show_navigationbar|navigation_bar' /data/data/com.szchoiceway.eventcenter /data/data/com.szchoiceway.settings /data/user_de/0/com.szchoiceway.eventcenter /data/user_de/0/com.szchoiceway.settings /mnt/vendor/persist 2>/dev/null | head"
   }
  ]
 }
