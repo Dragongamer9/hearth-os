@@ -8,6 +8,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
+  (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";
+  side by side is the main layout, stacked the other). Jobs with a lead, hand-offs typed into each chat's own box and
+  answers read back off the page (page readers, Show me the box when a site changes), a visible pause with Hold, the
+  team room, stepping in, Pause/Stop, a job's page with its branch, CI and house rules check, Approve (never main) and
+  Send back; code saved on the job's own branch as the checkout's own git name (Trivet never handles tokens); its own
+  section in both Settings apps. Mockups and checklist docs/mockups/checklists/trivet.md (complete); docs/TRIVET.md.
+  Ships as the Store app hearth-trivet (main and test), plus Settings and Mantel Store updates for its Settings
+  section (needs testing on a device: signing in to each real site, and the first real job).
+
 - [x] A game in front has the controller to itself (the owner, Dec 11: with NEFARAM in front "the controller drives
   Hearth and the game at the same time"): one rule, hearth-pad's game_reason (a Steam game `steam_app_*`, a Wine /
   Proton window `*.exe` / wine / gamescope, a game Mods started (`$XDG_RUNTIME_DIR/hearth/game-running/`), or any
