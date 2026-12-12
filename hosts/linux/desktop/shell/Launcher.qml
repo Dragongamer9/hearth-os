@@ -153,8 +153,11 @@ PanelWindow {
     // ==================================================================== the other app menus (Theme.appMenu)
     // Everything below is shared by the four styles: they draw it their own way.
     readonly property string style: Theme.appMenu
-    readonly property var styleFiles: ({ centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml" })
-    readonly property bool styled: style !== "hearth" && styleLoader.status === Loader.Ready && styleLoader.item !== null
+    // The Hearth menu itself is the overhaul's one sheet (MenuSheet.qml, desk-08); this window's own grid below is what
+    // shows if a style can't load.
+    readonly property var styleFiles: ({ hearth: "MenuSheet.qml", centred: "MenuCentred.qml", tiles: "MenuTiles.qml", start: "MenuStart.qml", classic: "MenuClassic.qml" })
+    readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready && styleLoader.item !== null
+    readonly property var styleItem: styled ? styleLoader.item : null
     readonly property string menuHelper: decodeURIComponent(Qt.resolvedUrl("hearth-appmenu").toString().replace(/^file:\/\//, ""))
     readonly property string userName: Quickshell.env("USER") || "You"
     function close() { shown = false; }
@@ -196,7 +199,9 @@ PanelWindow {
     // Pinned (Centred's grid): the apps pinned to the dock or bar first, then your other apps (Hearth's own first).
     readonly property var pinnedFirst: {
         const out = [], seen = {};
-        for (const id of DeskState.pins) { const e = apps.find(a => a.id === id); if (e && !seen[e.id]) { seen[e.id] = true; out.push(e); } }
+        // this room's pins first (Pinned in [room], desk-08: Activities.menuPins), then your other apps
+        void Activities.list; void Activities.everyRoom; void DeskState.deskPins;
+        for (const id of Activities.menuPins()) { const e = apps.find(a => a.id === id); if (e && !seen[e.id]) { seen[e.id] = true; out.push(e); } }
         for (const e of mainApps.filter(a => ours(a)).concat(mainApps.filter(a => !ours(a)))) if (!seen[e.id]) { seen[e.id] = true; out.push(e); }
         return out;
     }
@@ -589,7 +594,7 @@ PanelWindow {
         // Loaded only while the menu is open (1.17 fix, the owner's dad's PC): a loaded menu left in the window when
         // the window went away was resized later on its own (Loader → setSize) and crashed Quickshell on Fedora's Qt.
         // It's put away as the menu closes, while the window is still up (see linger), so nothing of it is left.
-        active: root.shown && root.style !== "hearth" && root.styleFiles[root.style] !== undefined
+        active: root.shown && root.styleFiles[root.style] !== undefined
         source: active ? root.styleFiles[root.style] : ""
         onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.look === "glass") root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")

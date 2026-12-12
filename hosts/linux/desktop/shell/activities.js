@@ -89,19 +89,38 @@ function parse(obj) {
                     reach: REACH.indexOf(a.reach) >= 0 ? a.reach : "all", night: a.night === true, auto: auto(a.auto),
                     power: POWER.indexOf(a.power) >= 0 ? a.power : "",
                     wallpaper: str(a.wallpaper), pins: asList(a.pins) ? asList(a.pins).filter(function (p) { return typeof p === "string"; }) : null,
+                    menuPins: asList(a.menuPins) ? strList(a.menuPins) : null,
                     order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a),
                     rules: rules(a), ask: askMode(a), back: str(a.back),
                     look: a.look && typeof a.look === "object" && !Array.isArray(a.look) ? a.look : {} });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
                                     reach: "all", night: false, auto: auto(null), power: "", wallpaper: "", pins: null, order: -1, recent: "own",
-                                    rules: [], ask: "ask", back: "", look: {} });
+                                    rules: [], ask: "ask", back: "", look: {}, menuPins: null });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];
     var cur = str(o.current);
     if (!list.some(function (a) { return a.id === cur; })) cur = DEFAULT;   // shown as Main; the file isn't changed
-    return { current: cur, list: list, apps: apps };
+    return { current: cur, list: list, apps: apps, everyRoom: strList(o["menu:*"]) };
+}
+
+// The app menu's "Pinned in [room]" (the Mantel overhaul, desk-08): the room's own menu pins once you've changed them;
+// before that Desk shows the taskbar's pinned apps (what the menu always showed) and any other room its own taskbar
+// pins, or nothing ("Couch has nothing pinned yet"). Apps pinned in every room come after, once each.
+function menuPinsOf(room, deskPins, everyRoom) {
+    var own = !room ? [] : room.menuPins !== null && room.menuPins !== undefined ? room.menuPins
+            : room.id === DEFAULT ? strList(deskPins) : (room.pins || []);
+    var out = [], seen = {};
+    var all = own.concat(strList(everyRoom));
+    for (var i = 0; i < all.length; i++) if (!seen[all[i]]) { seen[all[i]] = true; out.push(all[i]); }
+    return out;
+}
+// The room's own list with APP in or out (the every-room list isn't touched: "Pin in every room" does that).
+function toggledPin(room, deskPins, everyRoom, app, on) {
+    var cur = menuPinsOf(room, deskPins, []).filter(function (x) { return x !== app; });
+    if (on) cur.push(app);
+    return cur;
 }
 
 function find(list, id) {

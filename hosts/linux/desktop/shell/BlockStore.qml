@@ -85,6 +85,18 @@ Singleton {
         for (const k in raw) if (k.indexOf("b:" + to + "|" + (surf || "desktop") + "|") === 0 && o[k] === undefined) o[k] = null;
         applyChanges(o);
     }
+    // One new block on ROOM's SURF (the app menu's "Add it as a block"): its first size, in the first free place on
+    // the page you're on (a new page when that one's full), never on top of another. Returns the block, or null.
+    function addBlock(room, surf, kind, cfg) {
+        const t = B.info(kind);
+        if (!t || unreadable) { if (unreadable) SettingsNav.toast("Your blocks file couldn't be read, so nothing was written over it"); return null; }
+        const s = surface(room, surf), scr = MainScreen.screen;
+        const g = B.fit(scr ? scr.width : 1920, scr ? scr.height : 1080, s.density, { top: DeskState.topInset, bottom: DeskState.bottomInset, left: DeskState.leftInset, right: DeskState.rightInset });
+        const w = t.sizes[0].w, h = t.sizes[0].h, pg = surf === "desktop" ? page(room) : 0;
+        const spot = B.findSpot(s.blocks, w, h, g.cols, g.rows, pg, Math.max(1, s.pages));
+        const b = { id: B.newId(Date.now(), Math.random()), kind: kind, page: spot.page, x: spot.x, y: spot.y, w: w, h: h, float: false, items: [], cfg: cfg || {}, from: null };
+        return keep(room, surf, s.blocks.concat([b]), spot.newPage ? { pages: spot.page + 1 } : null) ? b : null;
+    }
     function useReady(room, name) { keep(room, "desktop", B.ready(name), { pages: 1 }); }
     function applyChanges(o) {
         if (unreadable) return;

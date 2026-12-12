@@ -485,3 +485,17 @@ function fitLayout(blocks, cols, rows) {
     }
     return out;
 }
+
+// "Add it as a block" (the app menu's right-click, desk-08): the block an app becomes. A photo viewer is a Photo frame,
+// a music or video player Now playing, a file manager a folder, a calendar the Calendar, a game launcher Continue;
+// anything else a tile of that app (App tiles with just it). { kind, cfg, name }.
+function blockForApp(id, name, categories) {
+    var s = (String(id || "") + " " + String(name || "")).toLowerCase(), c = String(categories || "").toLowerCase();
+    var pick = function (kind, cfg) { return { kind: kind, cfg: cfg || {}, name: info(kind).name }; };
+    if (/photo|image|picture|gallery|shotwell|gwenview|loupe/.test(s) || /photography|viewer/.test(c) && /graphics/.test(c)) return pick("photos", { app: id });
+    if (/music|spotify|rhythmbox|elisa|audio|player|vlc|mpv|lollypop/.test(s) || /audio|music|player/.test(c)) return pick("media", { app: id });
+    if (/files|nautilus|dolphin|thunar|nemo/.test(s) || /filemanager/.test(c)) return pick("folder", { app: id });
+    if (/calendar/.test(s) || /calendar/.test(c)) return pick("calendar", {});
+    if (/steam|games|lutris|heroic/.test(s)) return pick("continue", {});
+    return { kind: "apps", cfg: { apps: [id] }, name: (name || "App") + " tile" };
+}

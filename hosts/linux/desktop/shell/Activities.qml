@@ -30,6 +30,7 @@ Singleton {
     property var raw: ({})
     property var list: A.parse({}).list     // Desk alone until the file is read (and when there is none)
     property var apps: ({})
+    property var everyRoom: []                // app menu pins shown in every room ("menu:*")
     property string current: "default"
     property bool loaded: false
     readonly property var cur: A.find(list, current) || list[0]
@@ -302,6 +303,22 @@ Singleton {
     function setWallpaper(id, w) { put(id, { wallpaper: w || "" }); }
     // Own pinned apps: on = start from what the taskbar shows now; off = back to the taskbar's own.
     function setOwnPins(id, on) { put(id, { pins: on ? (DeskState.pins || []).slice() : null }); }
+    // ---- the app menu's pins (desk-08): this room's own, and those in every room
+    function menuPins(id) { void list; void everyRoom; return A.menuPinsOf(A.find(list, id || current), DeskState.deskPins, everyRoom); }
+    function menuPinned(appId, id) { return menuPins(id).indexOf(appId) >= 0; }
+    function pinnedEverywhere(appId) { return everyRoom.indexOf(appId) >= 0; }
+    function setMenuPins(id, l) { put(id || current, { menuPins: (l || []).slice() }); }
+    function setMenuPin(appId, on, id) {
+        const rid = id || current;
+        if (!on && everyRoom.indexOf(appId) >= 0) pinEveryRoom(appId, false);
+        setMenuPins(rid, A.toggledPin(A.find(list, rid), DeskState.deskPins, everyRoom, appId, on));
+    }
+    function pinEveryRoom(appId, on) {
+        const l = everyRoom.filter(x => x !== appId).concat(on ? [appId] : []);
+        const r = Object.assign({}, raw); r["menu:*"] = l; raw = r;
+        writer.merge({ "menu:*": l });
+        everyRoom = l;
+    }
     function remove(id) {
         if (id === "default") return;
         if (current === id) switchTo("default");
@@ -334,6 +351,7 @@ Singleton {
         const p = A.parse(raw);
         list = p.list;
         apps = p.apps;
+        everyRoom = p.everyRoom;
         if (!A.find(list, current)) current = "default";
         applyPins();
     }

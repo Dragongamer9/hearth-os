@@ -17,7 +17,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 SHELL = ROOT / 'hosts' / 'linux' / 'desktop' / 'shell'
-STYLES = {'centred': 'MenuCentred.qml', 'tiles': 'MenuTiles.qml', 'start': 'MenuStart.qml', 'classic': 'MenuClassic.qml'}
+STYLES = {'hearth': 'MenuSheet.qml', 'centred': 'MenuCentred.qml', 'tiles': 'MenuTiles.qml', 'start': 'MenuStart.qml', 'classic': 'MenuClassic.qml'}
 NEW = {'barLayout': ('string', '""'), 'barEdge': ('string', '""'), 'dockFloat': ('string', '""'), 'appMenu': ('string', '""'),
        'menuTiles': ('var', '({})')}
 NEW_FILES = ['TaskStrip.qml', 'BarLayoutPicker.qml', 'AppMenuPicker.qml', 'MenuSearch.qml', 'MenuTile.qml', 'MenuHints.qml',
@@ -549,7 +549,9 @@ class FiveAppMenus(unittest.TestCase):
         for style, f in STYLES.items():
             self.assertIn('%s: "%s"' % (style, f), la)
             self.assertTrue((SHELL / f).exists(), f)
-        self.assertIn('readonly property bool styled: style !== "hearth" && styleLoader.status === Loader.Ready', la)
+        # (the overhaul, desk-08: the Hearth menu is MenuSheet.qml; Launcher's own grid shows if a style can't load)
+        self.assertIn('hearth: "MenuSheet.qml"', la)
+        self.assertIn('readonly property bool styled: styleFiles[style] !== undefined && styleLoader.status === Loader.Ready', la)
         self.assertIn('visible: !root.styled', la)
         self.assertIn('readonly property string style: Theme.appMenu', la)
         self.assertNotRegex(la, r'(?<![\w.])(MenuCentred|MenuTiles|MenuStart|MenuClassic)\s*\{')
