@@ -347,7 +347,7 @@ PanelWindow {
         // On a handheld: the picture stays here until a TV is plugged in (hand-1)
         Rectangle {
             visible: sw.narrow && !!sw.sel && !!sw.sel.screen && !Quickshell.screens.some(s => s.name === sw.sel.screen)
-            x: row.side; anchors { top: row.bottom; topMargin: 4 }
+            x: row.side; y: Math.min(row.y + row.height + 4, hintBar.y - height - 8)   // (never under the hints on a short screen)
             width: 490 * sw.k; height: hhT.implicitHeight + 24; radius: 22
             color: Qt.rgba(1, 1, 1, 0.12); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.3)
             Text { id: hhT; anchors { fill: parent; margins: 12 } wrapMode: Text.Wrap; textFormat: Text.StyledText; text: "<b>On this handheld</b> " + (sw.sel ? sw.sel.name : "") + " keeps the picture here until a TV is plugged in, then asks to move it."; color: "white"; font.family: Theme.font; font.pixelSize: Math.round(15 * sw.k) }

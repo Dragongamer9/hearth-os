@@ -52,7 +52,7 @@ Release: later
 - [x] The room chip's peek: "Rooms", each room with its live picture, what it would do ("TV is on · would open Games, Music"), Here on yours — hosts/linux/desktop/shell/RoomPeek.qml: "would open \""
 - [x] The peek's buttons: + New room, Change Desk…, Edit this desktop; "Super+Tab for all of them" — hosts/linux/desktop/shell/RoomPeek.qml: "\"Super+Tab for all of them\""
 - [x] A page dot pill above the bar when the room has more than one page — hosts/linux/desktop/shell/Blocks.qml: "namespace: \"hearth-block-pages\""
-- [ ] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode
+- [x] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode — hosts/linux/desktop/shell/Islands.qml: "anchors.margins: gmb.white ? 6 : 0"
 
 ## desk-03: Build anything, edit mode
 - [ ] Opens with a long press on the desktop, Super+Shift+E (the owner, Dec 12, 8:18: Super+E stays Hearth Files) or holding the controller's ☰
@@ -130,15 +130,15 @@ Release: later
 - [x] Pinned in Desk ✓, Pin in every room, In the dock, Add it as a block (which block), Show it in another room ›, App settings, Uninstall… — hosts/linux/desktop/shell/shell.qml: "label: \"Add it as a block\", icon: \"plus\", hint: blk.name"
 - [x] A room with nothing pinned: "Couch has nothing pinned yet", its most used apps, Pin those three, Copy Desk's (never an empty page) — hosts/linux/desktop/shell/MenuSheet.qml: "\" has nothing pinned yet\""
 - [x] The person (picture, name, PC name), Lock, Sleep, Power ▾ — hosts/linux/desktop/shell/MenuSheet.qml: "label: \"Power ▾\""
-- [ ] All five menu styles (Hearth, Centered, Tiles, Start, Classic) get these parts
+- [x] All five menu styles (Hearth, Centered, Tiles, Start, Classic) get these parts — hosts/linux/desktop/shell/MenuRoomPins.qml: "with Edit, for every app menu style (the Mantel overhaul, desk-08"
 
 ## desk-09: the bar and the dock
 - [x] One place: "Bar and dock — drag items into the bar below, or out of it", Undo, Done — hosts/linux/desktop/shell/BarDockEdit.qml: "drag items into the bar below, or out of it"
 - [x] Four layouts drawn as pictures: One bar, Bar on top dock below, Dock only, Down the side — hosts/linux/desktop/shell/BarDockEdit.qml: "onClicked: root.setMany(lc.modelData.set)"
 - [x] Things for the bar: Hearth, Room, Search, Your apps, Windows, Tray, Wi-Fi, Sound, Battery, Notifications, Clock, Weather, Playing, CPU GPU, Game Mode, Show desktop, Space, Your own…; ones already in it dimmed — hosts/linux/desktop/shell/BarDockEdit.qml: "opacity: there ? 0.45 : 1"
 - [x] The real bar in edit state: a − on each item, an item dragged in shows where it drops ("Drop it between the apps and the tray") — hosts/linux/desktop/shell/BarDockEdit.qml: "Drop it between the apps and the tray"
-- [ ] Screens: Every screen / Main only; the TV: Its own bar ▾
-- [ ] Apps in this room: Desk's own / Same in every room; Open windows from: This room ▾
+- [x] Screens: Every screen / Main only; the TV: Its own bar ▾ — hosts/linux/desktop/shell/BarDockEdit.qml: "{ v: \"big\", t: \"Bigger, for the couch\" }"
+- [x] Apps in this room: Desk's own / Same in every room; Open windows from: This room ▾ — hosts/linux/desktop/shell/Activities.qml: "function barShows(t) { return !!cur && cur.windows === \"every\" || shows(t); }"
 - [x] Size and feel: Icon size, Grow under the pointer — hosts/linux/desktop/shell/Dock.qml: "scale: Settings.dockGrow && !Theme.still && grows ? 1.22 : 1"
 - [x] Hide it: Never, When a window touches it, Always; games and full screen always hide it, a push to the edge brings it back — hosts/linux/desktop/shell/Dock.qml: "readonly property bool dodging: Theme.dockDodge"
 - [x] The Hearth button and Game Mode can't be removed — hosts/linux/desktop/shell/Islands.qml: "!(T.barItem(slot.modelData) || {}).keep"
@@ -152,9 +152,9 @@ Release: later
 - [ ] Drag a folder, a playlist, a PC or a game out of an app onto the desktop: it becomes a live block; apps list theirs under From your apps
 
 ## hand-1: rooms on the handheld
-- [ ] "Where are you?" as a row of live room cards; LB/RB through the rooms, A walk in, Y change, X move window here, B back
-- [ ] The room you're in big with You are here; the TV rule's state ("TV off: stays on this screen")
-- [ ] "On this handheld Couch keeps the picture here until a TV is plugged in, then asks to move it"
+- [x] "Where are you?" as a row of live room cards; LB/RB through the rooms, A walk in, Y change, X move window here, B back — hosts/linux/desktop/shell/ActivitySwitcher.qml: "[\"LB RB\", \"#ffffff\", \"rooms\"]"
+- [x] The room you're in big with You are here; the TV rule's state ("TV off: stays on this screen") — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"TV off: stays on this screen\""
+- [x] "On this handheld Couch keeps the picture here until a TV is plugged in, then asks to move it" — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"<b>On this handheld</b> \""
 
 ## hand-2: a room's desktop on the handheld
 - [ ] The room's own blocks, bigger and fewer: Continue (your games' pictures), clock and weather, weather, Friends, Now playing with its progress, Remote Play

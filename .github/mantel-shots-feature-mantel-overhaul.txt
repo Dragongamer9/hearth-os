@@ -1,5 +1,5 @@
 # The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 5: desk-08's parts in the four other menu styles.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 22 (+ hand-1, hand-2, the bar with Game Mode).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 23 (+ hand-1, hand-2, the bar with Game Mode).
 ov-08c-set=settings set appMenu "centred"
 ov-08c-menu=launcher open
 ov-08c-close=launcher close
