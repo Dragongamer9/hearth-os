@@ -258,12 +258,14 @@ PanelWindow {
         Behavior on y { enabled: !Settings.reduceMotion; NumberAnimation { duration: Theme.calm; easing.type: Easing.OutCubic } }
         HoverHandler { id: hov; onHoveredChanged: if (!hovered) holdOpen.restart() }
 
-        Frame { id: dockFrame; anchors.fill: parent; visible: !dock.shelf && !dock.attached; firebox: true; rad: Theme.look === "gaming" ? 0 : Theme.r(22) }
+        // Glass on (Theme.glassy: the material, on any look and layout): an attached dock is glass too, square (the
+        // owner, Dec 12: with the Steam look and Glass on the dock stayed solid while the bar turned glass)
+        Frame { id: dockFrame; anchors.fill: parent; visible: !dock.shelf && (!dock.attached || Theme.glassy); firebox: true; rad: Theme.look === "gaming" || dock.attached ? 0 : Theme.r(22) }
         // Liquid Glass on Firebox: the real windows behind the dock show through, blurred by Firebox
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = dock; item.glass = body; item.radius = Qt.binding(() => dockFrame.rad); item.on = Qt.binding(() => Theme.seeThrough && dockFrame.visible && !dock.hiddenNow && dock.visible); } }
         Rectangle {   // attached to the edge: one flat strip
             anchors.fill: parent
-            visible: dock.attached
+            visible: dock.attached && !Theme.glassy
             color: Theme.glass
             Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
         }

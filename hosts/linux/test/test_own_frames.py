@@ -87,5 +87,15 @@ class OwnFrames(unittest.TestCase):
         self.assertIn('bool background_effect_own_frame(const char *app_id);', read(FIREBOX / 'include/background-effect.h'))
 
 
+class DockFollowsGlass(unittest.TestCase):
+    def test_an_attached_dock_is_glass_when_glass_is_on(self):
+        # the Steam look (an attached dock) with Glass on: the dock turned glass with the bar, not left solid
+        d = read(SHELL / 'Dock.qml')
+        self.assertIn('visible: !dock.shelf && (!dock.attached || Theme.glassy)', d)
+        self.assertIn('visible: dock.attached && !Theme.glassy', d)
+        self.assertIn('readonly property bool glassy: frame === "frost"', read(SHELL / 'Theme.qml'))
+        self.assertIn('readonly property string frame: glassOn ? "frost"', read(SHELL / 'Theme.qml'))
+
+
 if __name__ == '__main__':
     unittest.main()
