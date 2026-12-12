@@ -296,9 +296,15 @@ Item {
             // Mantel refreshed (board 10; the look's "bar": {tiles: true}): each app is its own rounded tile.
             readonly property bool tiles: Theme.lookBar.tiles === true
             radius: Theme.r(tiles ? 13 : 10)
-            color: area.containsMouse ? Theme.panel3 : tiles ? Theme.panel2 : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
+            // In the Glass look (docs/mockups/mantel-glass, board 1) a tile is clear glass with a lit top edge.
+            color: area.containsMouse ? (tiles && Theme.clearTiles ? Theme.tileOver : Theme.panel3) : tiles ? (Theme.clearTiles ? Theme.tile : Theme.panel2) : btn.active ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
             border.width: tiles ? 1 : 0
-            border.color: Theme.line
+            border.color: tiles && Theme.clearTiles ? Theme.tileEdge : Theme.line
+            Rectangle {   // glass tile: light along the top edge
+                visible: parent.tiles && Theme.clearTiles
+                x: parent.radius * 0.6; width: parent.width - 2 * x; y: 1; height: 1
+                color: Qt.rgba(1, 1, 1, Theme.dark ? 0.6 : 0.95)
+            }
         }
         Item { id: holder; anchors.fill: parent; opacity: btn.dragging ? 0.75 : 1 }
         Rectangle {
@@ -312,13 +318,15 @@ Item {
         Rectangle {   // running mark, on the bar's outer side (a dock's dot): long and lit for the window in front
             visible: btn.active || btn.running
             readonly property bool tiles: Theme.lookBar.tiles === true   // board 10: an ember line under the open ones
-            readonly property int len: tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
-            width: strip.vertical ? 3 : len
-            height: strip.vertical ? len : 3
-            radius: 1.5
-            x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - 3) : (parent.width - width) / 2
-            y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - 3)
-            color: btn.active || tiles ? Theme.accent : Theme.muted
+            // Glass (board 1, the look's "bar": {mark: "dot"}): a round dot under each open app instead
+            readonly property bool dot: Theme.lookBar.mark === "dot"
+            readonly property int len: dot ? 5 : tiles ? Math.max(12, strip.side - (btn.active ? 16 : 26)) : btn.active ? 16 : btn.count > 1 ? 9 : 5
+            width: strip.vertical ? (dot ? 5 : 3) : len
+            height: strip.vertical ? len : (dot ? 5 : 3)
+            radius: dot ? 2.5 : 1.5
+            x: strip.vertical ? (strip.edge === "left" ? 0 : parent.width - width) : (parent.width - width) / 2
+            y: strip.vertical ? (parent.height - height) / 2 : (strip.edge === "top" ? 0 : parent.height - height)
+            color: dot ? Theme.text : btn.active || tiles ? Theme.accent : Theme.muted
         }
         MouseArea {
             id: area

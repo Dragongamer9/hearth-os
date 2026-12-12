@@ -153,7 +153,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('readonly property string lookMenu: appMenus.indexOf(lookBar.menu) >= 0 ? lookBar.menu : "hearth"', t)
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
-        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'mantel': 'centred'})
+        self.assertEqual({k: v['bar'].get('menu') for k, v in looks.items() if isinstance(v, dict) and 'bar' in v}, {'glass': 'centred', 'mantel': 'centred'})
         self.assertIn('appMenus.indexOf(Settings.appMenu) >= 0 ? Settings.appMenu : appMenuDefault', t)
         self.assertIn('path: "/etc/nimbus/installed.json"', t)
         self.assertNotRegex(code(t), r'Settings\.\w+\s*=(?!=)')
@@ -181,7 +181,11 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         import json
         looks = json.loads((ROOT / 'hosts/linux/desktop/theme/palettes.json').read_text())
         with_bar = sorted(k for k, v in looks.items() if isinstance(v, dict) and 'bar' in v)
-        self.assertEqual(with_bar, ['mantel'])
+        self.assertEqual(with_bar, ['glass', 'mantel'])   # Glass: board 1's floating pill bar
+        g = looks['glass']['bar']
+        self.assertEqual((g['layout'], g['edge'], g['dock'], g['mark']), ('one', 'bottom', 'off', 'dot'))
+        self.assertGreaterEqual(g['own']['corners'], g['own']['thick'] / 2 - 1, 'a full pill')
+        self.assertNotIn('search', g)
         bar = looks['mantel']['bar']
         self.assertEqual((bar['layout'], bar['edge'], bar['dock']), ('one', 'bottom', 'off'))
         self.assertNotEqual(bar['own'].get('len'), 'full')
@@ -199,7 +203,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIs(bar['tiles'], True)
         ts = read('TaskStrip.qml')
         self.assertIn('readonly property bool tiles: Theme.lookBar.tiles === true', ts)
-        self.assertIn('color: btn.active || tiles ? Theme.accent : Theme.muted', ts)
+        self.assertIn('color: dot ? Theme.text : btn.active || tiles ? Theme.accent : Theme.muted', ts)
         # the Hearth button and the search box are tiles as well; the search box stays on a small screen, shorter
         i = read('Islands.qml')
         self.assertIn('parent.tile ? "Search" : "Type to search"', i)
