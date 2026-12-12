@@ -1,0 +1,41 @@
+# Mantel with the Glass look (frost islands) on Qt's OpenGL renderer (Mesa llvmpipe), under gdb, while the launcher,
+# Quick Access, the calendar and Settings open and close, the scale changes and the screen goes off and on (as a
+# laptop's lid does): a crash shows up as a backtrace (STACK notice) and fails the run. The owner's laptop (Intel,
+# Dec 12, 2026) kept restarting Mantel with Glass picked ("Segmentation fault" in its shell log).
+name: Mantel Glass crash check
+
+on:
+  push:
+    branches: ['fix/mantel-glass-crash']
+    paths: ['.github/workflows/mantel-glass-crash.yml', '.github/repro/glass-stress.sh', 'hosts/linux/desktop/shell/Frost.qml', 'hosts/linux/desktop/shell/FrostBlur.qml', 'hosts/linux/desktop/shell/Frame.qml']
+  workflow_dispatch:
+
+jobs:
+  glass:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [glass, steam]
+    steps:
+      - name: Install labwc, Quickshell, gdb and Mesa
+        run: |
+          dnf -y install dnf5-plugins git labwc xorg-x11-server-Xwayland qt6-qtsvg procps-ng grim wlr-randr python3 python3-evdev qt6ct \
+            google-noto-sans-fonts adwaita-icon-theme hicolor-icon-theme dbus-daemon wl-clipboard foot gdb mesa-dri-drivers mesa-libEGL \
+            elfutils-debuginfod-client >/dev/null
+          dnf -y install rsms-inter-fonts >/dev/null || true
+          dnf -y copr enable errornointernet/quickshell >/dev/null
+          dnf -y install quickshell >/dev/null
+      - uses: actions/checkout@v4
+      - name: Run Mantel (${{ matrix.look }}) and stress it
+        shell: bash
+        env:
+          LOOK: ${{ matrix.look }}
+        run: bash .github/repro/glass-stress.sh "$LOOK"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glass-${{ matrix.look }}
+          path: out/
