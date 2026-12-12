@@ -44,6 +44,7 @@ pub fn cat_glyph(id: &str) -> G {
         "g15" => G::Keyboard,
         "cooler" => G::Display,
         "helper" => G::Help,
+        "trivet" => G::Users,
         "hnet" => G::Globe,
         "help" => G::Help,
         _ => G::Update,

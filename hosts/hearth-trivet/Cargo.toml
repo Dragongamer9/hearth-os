@@ -25,6 +25,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["unstable"] }
+# Window::start_resize_dragging takes tauri_runtime's ResizeDirection (the window has no frame of its own: its edges are the page's).
+tauri-runtime = "2"
 # Choosing the folder a job's code is saved in: the desktop portal (Hearth Files), as Hearth Games does.
 tauri-plugin-dialog = { version = "2.5", default-features = false, features = ["xdg-portal"] }
 serde = { version = "1", features = ["derive"] }

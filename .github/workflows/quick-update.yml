@@ -22,7 +22,7 @@ on:
         type: choice
         options: [mantel, hearth-files-app, hearth-settings-app, hearth-task-manager, hearth-capture-app, hearth-notes-app,
                   hearth-g15-app, hearth-family-app, hearth-server-app, hearth-resmon-app, hearth-system-restore,
-                  hearth-reliability-history, hearth-file-chooser, hearth-pad-host, hearth-store-app, hearth-ideas-app, hearth-retro-app, hearth-retro-to-steam-app, hearth-studio-app, hearth-beat-maker-app, hearth-game-fixer, hearth-helper, hearth-proton-manager, hearth-overlay, hearth-bottles, hearth-3d, hearth-lights-app, hearth-remap-app, hearth-mouse-app, hearth-shield-app, hearth-listen-app, hearth-imagine-app, hearth-passwords-app, hearth-cloud-app, hearth-home-app, hearth-forge-app, hearth-cleanup-app, hearth-memory-app, hearth-cooler-screen-app, hearth-pc-remote-play, hearth-link,
+                  hearth-reliability-history, hearth-file-chooser, hearth-pad-host, hearth-store-app, hearth-ideas-app, hearth-retro-app, hearth-retro-to-steam-app, hearth-studio-app, hearth-beat-maker-app, hearth-game-fixer, hearth-helper, hearth-proton-manager, hearth-overlay, hearth-bottles, hearth-3d, hearth-lights-app, hearth-remap-app, hearth-mouse-app, hearth-shield-app, hearth-listen-app, hearth-imagine-app, hearth-passwords-app, hearth-cloud-app, hearth-home-app, hearth-forge-app, hearth-cleanup-app, hearth-memory-app, hearth-cooler-screen-app, hearth-pc-remote-play, hearth-trivet, hearth-link,
                   hearth-layout, hearth-game-mode, hearth-home-server-helper, hearth-storage-helper, hearth-ai-share-helper,
                   hearth-controller-lab, hearth-saves, hearth-mods, hearth-gamestore, hearth-gamma, hearth-steam, hearth-session,
                   decky-hearth-sync, decky-hearth-link, decky-hearth-music]
@@ -144,6 +144,15 @@ jobs:
             cp -a hosts/pc-remote-play/share /tmp/part/share
             install -m644 hosts/pc-remote-play/LICENSE /tmp/part/LICENSE
             echo "INNER=hearth-pc-remote-play" >> "$GITHUB_ENV"
+          elif [ "$APP" = hearth-trivet ]; then
+            # Trivet (hosts/hearth-trivet, its own crate: Tauri 2 / WebKitGTK, the gaming apps' libraries): a Store app, never in
+            # the image (red flag 15). Its menu entry and icon come with it (share/); its page is built into the program.
+            base=$(grep -oP '(?<=^ARG BASE_IMAGE=).*' os-bases/peppermint/Containerfile | head -1)
+            docker pull -q "$base"
+            docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/cargo-part-build.sh hearth-trivet hearth-trivet webkit 2>&1 | tail -40
+            mkdir -p /tmp/part && install -m755 /tmp/out/hearth-trivet /tmp/part/hearth-trivet
+            cp -a hosts/hearth-trivet/share /tmp/part/share
+            echo "INNER=hearth-trivet" >> "$GITHUB_ENV"
           elif [ "$APP" = hearth-session ]; then
             # The session (hosts/linux/session/nimbus-session: Steam Game Mode, Desktop Mode, Hearth Game Mode and
             # Server mode, and the switches between them; the owner, Nov 29: "Add a store part"). The built-in
@@ -247,7 +256,7 @@ jobs:
               "hearth-g15-app": "Logitech G15", "hearth-family-app": "Family and friends", "hearth-server-app": "Server mode",
               "hearth-resmon-app": "Resource monitor", "hearth-system-restore": "System Restore",
               "hearth-reliability-history": "Reliability history", "hearth-file-chooser": "File chooser",
-              "hearth-pad-host": "Controller", "hearth-store-app": "Hearth Store", "hearth-link": "Hearth Link", "hearth-cleanup-app": "Hearth Cleanup", "hearth-memory-app": "Hearth Memory", "hearth-cooler-screen-app": "Hearth Cooler Screen", "hearth-ideas-app": "Hearth Ideas", "hearth-retro-app": "Hearth Retro", "hearth-retro-to-steam-app": "Retro to Steam", "hearth-studio-app": "Hearth Studio", "hearth-beat-maker-app": "Hearth Beat Maker", "hearth-3d": "Hearth 3D", "hearth-bottles": "Hearth Bottles", "hearth-overlay": "Hearth Overlay", "hearth-proton-manager": "Proton Manager", "hearth-game-fixer": "Hearth Game Fixer", "hearth-helper": "Hearth Helper", "hearth-lights-app": "Hearth Lights", "hearth-remap-app": "Hearth Remap", "hearth-mouse-app": "Hearth Mouse", "hearth-shield-app": "Hearth Shield", "hearth-listen-app": "Hearth Listen", "hearth-imagine-app": "Hearth Imagine", "hearth-passwords-app": "Hearth Passwords", "hearth-cloud-app": "Hearth Cloud", "hearth-home-app": "Hearth Home", "hearth-forge-app": "Hearth Forge", "hearth-pc-remote-play": "Hearth PC Remote Play", "mantel-rust": "Mantel in Rust",
+              "hearth-pad-host": "Controller", "hearth-store-app": "Hearth Store", "hearth-link": "Hearth Link", "hearth-cleanup-app": "Hearth Cleanup", "hearth-memory-app": "Hearth Memory", "hearth-cooler-screen-app": "Hearth Cooler Screen", "hearth-ideas-app": "Hearth Ideas", "hearth-retro-app": "Hearth Retro", "hearth-retro-to-steam-app": "Retro to Steam", "hearth-studio-app": "Hearth Studio", "hearth-beat-maker-app": "Hearth Beat Maker", "hearth-3d": "Hearth 3D", "hearth-bottles": "Hearth Bottles", "hearth-overlay": "Hearth Overlay", "hearth-proton-manager": "Proton Manager", "hearth-game-fixer": "Hearth Game Fixer", "hearth-helper": "Hearth Helper", "hearth-lights-app": "Hearth Lights", "hearth-remap-app": "Hearth Remap", "hearth-mouse-app": "Hearth Mouse", "hearth-shield-app": "Hearth Shield", "hearth-listen-app": "Hearth Listen", "hearth-imagine-app": "Hearth Imagine", "hearth-passwords-app": "Hearth Passwords", "hearth-cloud-app": "Hearth Cloud", "hearth-home-app": "Hearth Home", "hearth-forge-app": "Hearth Forge", "hearth-pc-remote-play": "Hearth PC Remote Play", "hearth-trivet": "Trivet", "mantel-rust": "Mantel in Rust",
               "hearth-layout": "Desktop layouts", "hearth-game-mode": "Game Mode host", "hearth-home-server-helper": "Home server helper",
               "hearth-storage-helper": "Hearth Storage helper", "hearth-ai-share-helper": "AI sharing helper",
               "hearth-controller-lab": "Controller Lab", "hearth-saves": "Saves", "hearth-mods": "Mods", "hearth-gamestore": "Hearth Games",
@@ -269,7 +278,7 @@ jobs:
           store_apps = ("hearth-retro-app", "hearth-retro-to-steam-app", "hearth-studio-app", "hearth-beat-maker-app", "hearth-game-fixer", "hearth-helper",
                         "hearth-proton-manager", "hearth-overlay", "hearth-bottles", "hearth-3d", "hearth-lights-app", "hearth-remap-app",
                         "hearth-mouse-app", "hearth-shield-app", "hearth-listen-app", "hearth-imagine-app", "hearth-passwords-app",
-                        "hearth-cloud-app", "hearth-home-app", "hearth-forge-app", "hearth-cleanup-app", "hearth-memory-app", "hearth-pc-remote-play", "hearth-cooler-screen-app")
+                        "hearth-cloud-app", "hearth-home-app", "hearth-forge-app", "hearth-cleanup-app", "hearth-memory-app", "hearth-pc-remote-play", "hearth-cooler-screen-app", "hearth-trivet")
           try:
               image_list = json.load(open(os.path.join(os.environ["GITHUB_WORKSPACE"], "os/system_files/usr/share/hearth/store/catalog.json"), encoding="utf-8"))["apps"]
           except (OSError, ValueError, KeyError):

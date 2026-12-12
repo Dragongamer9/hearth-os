@@ -876,7 +876,7 @@ fn handle(app: &AppHandle, method: &str, a: &Value) -> Result<Value, String> {
                 "close" => { let _ = w.close(); }
                 "drag" => { let _ = w.start_dragging(); }
                 "resize" => {
-                    use tauri::window::ResizeDirection as D;
+                    use tauri_runtime::ResizeDirection as D;
                     let d = match arg(a, "dir") { "n" => D::North, "s" => D::South, "e" => D::East, "w" => D::West, "ne" => D::NorthEast, "nw" => D::NorthWest, "se" => D::SouthEast, _ => D::SouthWest };
                     let _ = w.start_resize_dragging(d);
                 }

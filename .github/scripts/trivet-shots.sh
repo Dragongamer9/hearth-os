@@ -1,6 +1,6 @@
 #!/bin/bash
 # trivet.yml's "run" job: Trivet on a headless Wayland screen (sway), as an ordinary user, against stand-ins for the
-# three chats (hosts/trivet/tests/fixtures/sites, served on 127.0.0.1:8765; HEARTH_TRIVET_SITES points Trivet at them).
+# three chats (hosts/hearth-trivet/tests/fixtures/sites, served on 127.0.0.1:8765; HEARTH_TRIVET_SITES points Trivet at them).
 # HEARTH_TRIVET_SCRIPT drives the same calls Trivet's page makes, at the moments the boards show, and takes the pictures
 # (grim) from inside, so each one is of the state it names. Three sizes: desk (1920 x 1080), desk150 (the same screen at
 # 150 %) and hand (1280 x 800, as Game Mode opens it: --fullscreen, controller hints).
@@ -10,7 +10,7 @@
 set -u
 ROOT="$PWD"
 B="$ROOT/bin/hearth-trivet"
-SITES="$ROOT/hosts/trivet/tests/fixtures/sites"
+SITES="$ROOT/hosts/hearth-trivet/tests/fixtures/sites"
 chmod +x "$B"
 mkdir -p "$ROOT/shots" && chmod 777 "$ROOT/shots"
 id ci >/dev/null 2>&1 || useradd -m ci
@@ -59,7 +59,7 @@ home() {
   ( cd "$H/hearth-os" && git config user.name Dragongamer9 && git config user.email Dragongamer9@users.noreply.github.com &&
     git remote add origin https://github.com/Dragongamer9/hearth-os &&
     git config "url.$H/origin.git.pushInsteadOf" https://github.com/Dragongamer9/hearth-os &&
-    printf '# hearth-os\n' > README.md && cp "$ROOT/hosts/trivet/tests/fixtures/CLAUDE.md" CLAUDE.md && git add -A && git commit -qm "Hearth Truck so far" )
+    printf '# hearth-os\n' > README.md && cp "$ROOT/hosts/hearth-trivet/tests/fixtures/CLAUDE.md" CLAUDE.md && git add -A && git commit -qm "Hearth Truck so far" )
   cat > "$H/bin/gh" <<'GH'
 #!/bin/sh
 case "$1 $2" in
