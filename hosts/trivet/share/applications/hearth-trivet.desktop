@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Trivet
+GenericName=Claude, ChatGPT and Grok together
+Comment=Claude, ChatGPT and Grok working together in their own chats, on your own accounts
+Exec=/usr/bin/hearth-trivet
+Icon=hearth-trivet
+Terminal=false
+Categories=Development;Utility;
+Keywords=ai;claude;chatgpt;grok;team;chat;jobs;
+StartupWMClass=hearth-trivet
+X-Hearth-Controller=true
