@@ -7,7 +7,7 @@ name: Mantel Glass crash check
 on:
   push:
     branches: ['fix/mantel-glass-crash']
-    paths: ['.github/workflows/mantel-glass-crash.yml', '.github/repro/glass-stress.sh', 'hosts/linux/desktop/shell/Frost.qml', 'hosts/linux/desktop/shell/FrostBlur.qml', 'hosts/linux/desktop/shell/Frame.qml']
+    paths: ['.github/workflows/mantel-glass-crash.yml', '.github/repro/glass-stress.sh', '.github/repro/variants/**', 'hosts/linux/desktop/shell/Frost.qml', 'hosts/linux/desktop/shell/FrostBlur.qml', 'hosts/linux/desktop/shell/Frame.qml']
   workflow_dispatch:
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         look: [glass]
-        variant: [as-is, nolayer, stable]
+        variant: [sibling, inset]
     steps:
       - name: Install labwc, Quickshell, gdb and Mesa
         run: |

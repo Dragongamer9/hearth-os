@@ -1,0 +1,63 @@
+// Glass's faux frost (Mantel 2026): labwc has no background blur for layer surfaces (no ext-background-effect-v1),
+// so an island draws its own copy of the wallpaper, lined up with the real one, and blurs it: the copy is drawn
+// small (a 24th of its size) and stretched back smoothly, which blurs it on any PC, graphics card or not, and costs
+// next to nothing (Hearth's panel on KDE Plasma uses this same file). Over windows it is simply a translucent panel.
+import QtQuick
+import QtQuick.Window
+
+Item {
+    id: fr
+    property real rad: 18
+    clip: true
+    readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+    // On the graphics card the frost is cut to the island's round corners (FrostBlur.qml, QtQuick.Effects).
+    property bool cornersOn: false
+    property point at: Qt.point(0, 0)
+    function place() { const p = fr.mapToItem(null, 0, 0); at = Qt.point(p.x, p.y); }
+    onWidthChanged: Qt.callLater(place)
+    onHeightChanged: Qt.callLater(place)
+    Component.onCompleted: Qt.callLater(place)
+    Timer { interval: 1500; running: fr.visible; repeat: true; onTriggered: fr.place() }
+
+    readonly property string wall: Theme.wall
+    readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
+    Item {
+    id: body
+    anchors.fill: parent
+    layer.enabled: fr.cornersOn
+    visible: !fr.cornersOn
+    Item {
+        id: copy
+        x: -fr.at.x; y: -fr.at.y
+        width: fr.Window.window ? fr.Window.window.width : 1920
+        height: fr.Window.window ? fr.Window.window.height : 1080
+        // The blur: drawn into a small picture, stretched back with smooth scaling.
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(8, Math.round(width / 24)), Math.max(4, Math.round(height / 24)))
+        Rectangle { anchors.fill: parent; color: Theme.bg }
+        Loader {
+            anchors.fill: parent
+            active: ["neon", "zen", "glass", "synth"].indexOf(fr.scene) >= 0
+            source: "Scene.qml"
+            onLoaded: item.name = Qt.binding(() => fr.scene)
+        }
+        Image {
+            anchors.fill: parent
+            visible: status === Image.Ready
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize.width: 960
+            source: fr.wall.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + fr.wall.slice(8) + ".jpg")
+                : fr.wall.startsWith("/") ? "file://" + fr.wall.split("/").map(encodeURIComponent).join("/")
+                : ["lava", "aurora", "tide", "ridges", "motes"].indexOf(fr.scene) >= 0 ? Qt.resolvedUrl("images/wall-" + fr.scene + ".jpg") : ""
+        }
+    }
+    }
+    Loader {
+        anchors.fill: parent
+        active: fr.gpu
+        source: "FrostBlur.qml"
+        onLoaded: { item.source = body; fr.cornersOn = true; }
+    }
+}

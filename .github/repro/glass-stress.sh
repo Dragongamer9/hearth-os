@@ -19,6 +19,7 @@ s = s.replace('readonly property var corners: gpu ? Qt.createComponent("FrostBlu
 s = s.replace('Component.onCompleted: Qt.callLater(place)', 'Component.onCompleted: { makeCorners(); Qt.callLater(place); }'); open(p, 'w').write(s)
 PY
   ;;
+  sibling|inset) cp ".github/repro/variants/$variant/Frost.qml" hosts/linux/desktop/shell/Frost.qml ;;
 esac
 git diff --stat
 mkdir -p out
