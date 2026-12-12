@@ -108,12 +108,16 @@ Scope {
     IpcHandler {
         target: "blocks"
         function list(): string { return JSON.stringify(BlockStore.shown(root.room, "desktop", BlockStore.page(root.room)).map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, page: b.page }))); }
-        function edit(): void { root.startEdit("", ""); }
+        function edit(): string { root.startEdit("", ""); return "editing"; }
         function done(): void { if (SettingsNav.blockEditor) SettingsNav.blockEditor.finish(); else root.stopEdit(); }
         function page(n: int): void { BlockStore.setPage(root.room, n); }
         function nextPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) + 1); }
         function previousPage(): void { BlockStore.setPage(root.room, BlockStore.page(root.room) - 1); }
         function ready(room: string, name: string): void { BlockStore.useReady(room, name); }
-        function state(): string { return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop") }); }
+        function state(): string {
+            const e = SettingsNav.blockEditor;
+            return JSON.stringify({ owns: BlockStore.ownsDesktop, room: root.room, moved: BlockStore.moveResult, editing: root.editOn, pages: BlockStore.pages(root.room, "desktop"),
+                                    editor: e ? { room: e.room, surf: e.surf, draft: e.draft.length, here: e.here.length, page: e.page, picked: e.picked, k: e.k, cols: e.grid.cols } : null });
+        }
     }
 }

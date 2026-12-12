@@ -20,7 +20,7 @@ Item {
     readonly property var cfg: block && block.cfg ? block.cfg : ({})
     readonly property var meta: B.info(kind)
     // how big it's drawn: everything inside follows (k: 1 at a medium block on a 1080p screen)
-    readonly property real k: Math.max(0.55, Math.min(1.6, Math.min(width / 300, height / 200)))
+    readonly property real k: Math.max(0.55, Math.min(1.6, Math.min(width / 300, height / (width > height * 3 ? 100 : 200))))
     readonly property bool wide: width > height * 1.7
     readonly property bool tall: height > width * 1.2
     readonly property bool big: width >= 360 && height >= 260
@@ -110,11 +110,12 @@ Item {
     Component {
         id: calendarFace
         Item {
+            id: cal
             property var events: []
             Process {
                 id: ev
                 command: ["python3", face.shellDir + "/hearth-widgets", "events"]
-                stdout: StdioCollector { onStreamFinished: { try { parent.events = JSON.parse(text.trim().split("\n").pop()).events || []; } catch (e) { parent.events = []; } } }
+                stdout: StdioCollector { onStreamFinished: { try { cal.events = JSON.parse(text.trim().split("\n").pop()).events || []; } catch (e) { cal.events = []; } } }
             }
             Timer { interval: 300000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ev.running = true }
             readonly property var next: { const n = Date.now(); return events.filter(e => e.start ? new Date(e.start).getTime() > n - 1800000 : (e.date || "") >= Qt.formatDate(new Date(), "yyyy-MM-dd")).slice(0, 2); }
@@ -135,16 +136,16 @@ Item {
             Column {
                 anchors { top: head.bottom; topMargin: face.t(8); left: parent.left; right: parent.right }
                 spacing: face.t(4)
-                Line { width: parent.width; text: parent.parent.next.length ? parent.parent.next[0].title : "Nothing coming up"; font.pixelSize: face.t(22); font.weight: Font.Bold }
-                Line { width: parent.width; visible: parent.parent.next.length > 0; text: parent.parent.next.length ? parent.parent.soon(parent.parent.next[0]) : ""; font.pixelSize: face.t(14); opacity: 0.85 }
+                Line { width: parent.width; text: cal.next.length ? cal.next[0].title : "Nothing coming up"; font.pixelSize: face.t(22); font.weight: Font.Bold }
+                Line { width: parent.width; visible: cal.next.length > 0; text: cal.next.length ? cal.soon(cal.next[0]) : ""; font.pixelSize: face.t(14); opacity: 0.85 }
                 Item { width: 1; height: face.t(8) }
                 Row {
-                    visible: parent.parent.next.length > 1
+                    visible: cal.next.length > 1
                     spacing: face.t(10)
                     Rectangle { width: 3; height: face.t(34); radius: 1.5; color: "#5aa8ff" }
                     Column {
-                        Line { text: parent.parent.parent.parent.next.length > 1 ? parent.parent.parent.parent.next[1].title : ""; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
-                        Line { text: parent.parent.parent.parent.next.length > 1 ? parent.parent.parent.parent.soon(parent.parent.parent.parent.next[1]) : ""; font.pixelSize: face.t(12); opacity: 0.8 }
+                        Line { text: cal.next.length > 1 ? cal.next[1].title : ""; font.pixelSize: face.t(13); font.weight: Font.DemiBold }
+                        Line { text: cal.next.length > 1 ? cal.soon(cal.next[1]) : ""; font.pixelSize: face.t(12); opacity: 0.8 }
                     }
                 }
             }
@@ -154,28 +155,29 @@ Item {
     Component {
         id: mediaFace
         RowLayout {
+            id: md
             readonly property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values.find(p => p.canControl) || null
             spacing: face.t(14)
             Rectangle {
                 Layout.preferredWidth: Math.min(parent.height, face.t(64)); Layout.preferredHeight: Layout.preferredWidth
                 radius: face.t(14)
                 gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#ffb36b" } GradientStop { position: 1; color: "#7a4dff" } }
-                Image { anchors.fill: parent; source: parent.parent.player ? parent.parent.player.trackArtUrl || "" : ""; fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready; sourceSize.width: 128 }
+                Image { anchors.fill: parent; source: md.player ? md.player.trackArtUrl || "" : ""; fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready; sourceSize.width: 128 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Line { Layout.fillWidth: true; text: parent.parent.player ? (parent.parent.player.trackTitle || parent.parent.player.identity) : "Nothing playing"; font.pixelSize: face.t(17); font.weight: Font.Bold }
-                Muted { Layout.fillWidth: true; text: parent.parent.player ? [parent.parent.player.trackArtist, parent.parent.player.identity].filter(x => !!x).join(" · ") : "Play something and it shows here"; font.pixelSize: face.t(13); color: Theme.text; opacity: 0.8 }
+                Line { Layout.fillWidth: true; text: md.player ? (md.player.trackTitle || md.player.identity) : "Nothing playing"; font.pixelSize: face.t(17); font.weight: Font.Bold }
+                Muted { Layout.fillWidth: true; text: md.player ? [md.player.trackArtist, md.player.identity].filter(x => !!x).join(" · ") : "Play something and it shows here"; font.pixelSize: face.t(13); color: Theme.text; opacity: 0.8 }
             }
             Repeater {
                 model: [["back", "previous"], ["pause", "togglePlaying"], ["forward", "next"]]
                 delegate: Icon {
                     required property var modelData
-                    name: modelData[0] === "pause" && parent.player && !parent.player.isPlaying ? "play" : modelData[0]
+                    name: modelData[0] === "pause" && md.player && !md.player.isPlaying ? "play" : modelData[0]
                     size: face.t(18); color: Theme.text
-                    opacity: parent.player ? 1 : 0.35
-                    MouseArea { anchors.fill: parent; anchors.margins: -8; enabled: !face.preview && !!parent.parent.player; onClicked: parent.parent.player[modelData[1]]() }
+                    opacity: md.player ? 1 : 0.35
+                    MouseArea { anchors.fill: parent; anchors.margins: -8; enabled: !face.preview && !!md.player; onClicked: md.player[modelData[1]]() }
                 }
             }
         }
@@ -184,14 +186,15 @@ Item {
     Component {
         id: filesFace
         Item {
+            id: fl
             readonly property string dir: face.kind === "downloads" ? (Quickshell.env("HOME") + "/Downloads") : (face.cfg.folder || face.cfg.path || (Quickshell.env("HOME") + "/Downloads"))
             property var files: []
             property bool missing: false
             Process {
                 id: ls
-                command: ["sh", "-c", 'cd "$1" 2>/dev/null || exit 3; ls -t -p | grep -v /$ | head -8; echo "--"; find . -maxdepth 1 -type f -newermt "-1 day" | wc -l', "sh", parent.dir]
-                stdout: StdioCollector { onStreamFinished: { const p = text.split("--"); parent.files = (p[0] || "").split("\n").filter(x => !!x); parent.fresh = parseInt((p[1] || "0").trim()) || 0; } }
-                onExited: code => parent.missing = code === 3
+                command: ["sh", "-c", 'cd "$1" 2>/dev/null || exit 3; ls -t -p | grep -v /$ | head -8; echo "--"; find . -maxdepth 1 -type f -newermt "-1 day" | wc -l', "sh", fl.dir]
+                stdout: StdioCollector { onStreamFinished: { const p = text.split("--"); fl.files = (p[0] || "").split("\n").filter(x => !!x); fl.fresh = parseInt((p[1] || "0").trim()) || 0; } }
+                onExited: code => fl.missing = code === 3
             }
             property int fresh: 0
             Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: ls.running = true }
@@ -200,23 +203,23 @@ Item {
                 id: hd
                 width: parent.width
                 Icon { name: "folder"; size: face.t(18); color: Theme.text }
-                Line { text: face.kind === "downloads" ? "Downloads" : (parent.parent.dir.split("/").pop() || "Folder"); font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
-                Muted { visible: parent.parent.fresh > 0; text: parent.parent.fresh + " new"; font.pixelSize: face.t(12) }
+                Line { text: face.kind === "downloads" ? "Downloads" : (fl.dir.split("/").pop() || "Folder"); font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
+                Muted { visible: fl.fresh > 0; text: fl.fresh + " new"; font.pixelSize: face.t(12) }
             }
-            Muted { anchors.top: hd.bottom; anchors.topMargin: face.t(12); visible: parent.missing || parent.files.length === 0; text: parent.missing ? "This folder isn't there any more" : "Nothing here yet"; font.pixelSize: face.t(13) }
+            Muted { anchors.top: hd.bottom; anchors.topMargin: face.t(12); visible: fl.missing || fl.files.length === 0; text: fl.missing ? "This folder isn't there any more" : "Nothing here yet"; font.pixelSize: face.t(13) }
             Grid {
                 anchors { top: hd.bottom; topMargin: face.t(14); left: parent.left; right: parent.right }
                 columns: Math.max(2, Math.floor(width / face.t(100)))
                 rowSpacing: face.t(10)
                 Repeater {
-                    model: parent.parent.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(100))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
+                    model: fl.files.slice(0, Math.max(2, Math.floor(parent.width / face.t(100))) * Math.max(1, Math.floor((face.height - face.t(90)) / face.t(80))))
                     delegate: Column {
                         required property string modelData
                         width: parent.width / parent.columns
                         spacing: 4
-                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: parent.parent.parent.parent.icon(modelData); size: face.t(30); color: Theme.text }
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: fl.icon(modelData); size: face.t(30); color: Theme.text }
                         Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: face.t(12) }
-                        MouseArea { anchors.fill: parent; enabled: !face.preview; onClicked: Quickshell.execDetached(["xdg-open", parent.parent.parent.parent.dir + "/" + modelData]) }
+                        MouseArea { anchors.fill: parent; enabled: !face.preview; onClicked: Quickshell.execDetached(["xdg-open", fl.dir + "/" + modelData]) }
                     }
                 }
             }
@@ -226,13 +229,14 @@ Item {
     Component {
         id: pcsFace
         Item {
+            id: pcs
             property var st: null
             property bool down: false
             property double at: 0
             Process {
                 id: link
                 command: ["python3", face.shellDir + "/hearth-link-settings", "status"]
-                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); parent.st = r.error ? null : r; parent.down = !!r.error; } catch (e) { parent.st = null; parent.down = true; } parent.at = Date.now(); } }
+                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); pcs.st = r.error ? null : r; pcs.down = !!r.error; } catch (e) { pcs.st = null; pcs.down = true; } pcs.at = Date.now(); } }
             }
             Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: face.live; onTriggered: link.running = true }
             readonly property var rows: {
@@ -245,14 +249,14 @@ Item {
                 id: ph
                 width: parent.width
                 Line { text: "Your PCs"; font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
-                Muted { text: parent.parent.at ? "checked just now" : "checking…"; font.pixelSize: face.t(12) }
+                Muted { text: pcs.at ? "checked just now" : "checking…"; font.pixelSize: face.t(12) }
             }
-            Muted { anchors.top: ph.bottom; anchors.topMargin: face.t(10); visible: parent.down; width: parent.width; wrapMode: Text.Wrap; text: "Hearth Link isn't running, so your PCs can't be checked. Settings › Hearth › Your devices"; font.pixelSize: face.t(13) }
+            Muted { anchors.top: ph.bottom; anchors.topMargin: face.t(10); visible: pcs.down; width: parent.width; wrapMode: Text.Wrap; text: "Hearth Link isn't running, so your PCs can't be checked. Settings › Hearth › Your devices"; font.pixelSize: face.t(13) }
             Column {
                 anchors { top: ph.bottom; topMargin: face.t(10); left: parent.left; right: parent.right }
                 spacing: face.t(6)
                 Repeater {
-                    model: parent.parent.rows.slice(0, Math.max(1, Math.floor((face.height - face.t(70)) / face.t(26))))
+                    model: pcs.rows.slice(0, Math.max(1, Math.floor((face.height - face.t(70)) / face.t(26))))
                     delegate: RowLayout {
                         required property var modelData
                         width: parent.width
@@ -268,6 +272,7 @@ Item {
     Component {
         id: thisPcFace
         Item {
+            id: tp
             property var last: null
             Process {
                 id: sample
@@ -276,7 +281,7 @@ Item {
                     onStreamFinished: {
                         try {
                             const o = JSON.parse(text.trim().split("\n").pop()), t = o.totals || {}, g = (o.gpus || [])[0];
-                            parent.last = { cpu: t.cpu || 0, gpu: g ? (t.gpu || g.busy || 0) : -1, memUsed: o.mem ? o.mem.used : 0, memPct: o.mem && o.mem.total ? o.mem.used / o.mem.total * 100 : 0 };
+                            tp.last = { cpu: t.cpu || 0, gpu: g ? (t.gpu || g.busy || 0) : -1, memUsed: o.mem ? o.mem.used : 0, memPct: o.mem && o.mem.total ? o.mem.used / o.mem.total * 100 : 0 };
                         } catch (e) {}
                     }
                 }
@@ -294,19 +299,19 @@ Item {
                     model: [["CPU", "cpu"], ["Graphics", "gpu"], ["Memory", "mem"]]
                     delegate: Column {
                         required property var modelData
-                        readonly property var l: parent.parent.last
+                        readonly property var l: tp.last
                         readonly property real pct: !l ? 0 : modelData[1] === "mem" ? l.memPct : Math.max(0, l[modelData[1]])
                         width: parent.width / 3
                         spacing: face.t(4)
-                        Row {
-                            spacing: face.t(3)
+                        Item {
+                            width: face.t(8 * 9); height: face.t(30)
                             Repeater {
                                 model: 8
                                 delegate: Rectangle {
                                     required property int index
-                                    width: face.t(6); radius: width / 2
+                                    x: index * face.t(9); width: face.t(6); radius: width / 2
                                     height: face.t(8) + face.t(22) * Math.min(1, Math.max(0.1, (pct / 100) * 1.2 - index * 0.02 + (index % 3) * 0.05))
-                                    anchors.bottom: parent.bottom
+                                    y: parent.height - height
                                     color: Theme.text; opacity: index / 8 < pct / 100 ? 0.95 : 0.35
                                 }
                             }
@@ -325,22 +330,28 @@ Item {
     Component {
         id: fixFace
         Column {
+            id: fixList
             spacing: face.t(6)
             readonly property var items: Array.isArray(face.cfg.items) ? face.cfg.items : []
             Line { text: face.cfg.title || "Fix list"; font.pixelSize: face.t(17); font.weight: Font.Bold }
             Muted { visible: parent.items.length === 0; text: "Nothing on the list. Add things in its options (X)"; font.pixelSize: face.t(13) }
             Repeater {
                 model: parent.items
-                delegate: Row {
+                delegate: Item {
+                    id: fixRow
                     required property var modelData
                     required property int index
-                    spacing: face.t(8)
-                    Line { text: modelData.done ? "☑" : "☐"; font.pixelSize: face.t(15) }
-                    Line { text: modelData.text || ""; font.pixelSize: face.t(14); font.strikeout: !!modelData.done; opacity: modelData.done ? 0.6 : 1 }
+                    width: parent.width; height: fixRowIn.implicitHeight
+                    Row {
+                        id: fixRowIn
+                        spacing: face.t(8)
+                        Line { text: fixRow.modelData.done ? "☑" : "☐"; font.pixelSize: face.t(15) }
+                        Line { text: fixRow.modelData.text || ""; font.pixelSize: face.t(14); font.strikeout: !!fixRow.modelData.done; opacity: fixRow.modelData.done ? 0.6 : 1 }
+                    }
                     MouseArea {
-                        width: parent.width; height: parent.height
+                        anchors.fill: parent
                         enabled: !face.preview && !!face.block
-                        onClicked: { const l = parent.parent.items.map(x => Object.assign({}, x)); l[index].done = !l[index].done; face.setCfg("items", l); }
+                        onClicked: { const l = fixList.items.map(x => Object.assign({}, x)); l[fixRow.index].done = !l[fixRow.index].done; face.setCfg("items", l); }
                     }
                 }
             }
@@ -350,6 +361,7 @@ Item {
     Component {
         id: jumpFace
         Item {
+            id: jb
             readonly property var recent: (DeskState.recent || []).slice(0, face.kind === "continue" ? 3 : 4)
             RowLayout {
                 id: jh
@@ -357,13 +369,13 @@ Item {
                 Line { text: face.kind === "continue" ? "Continue" : "Jump back in"; font.pixelSize: face.t(17); font.weight: Font.Bold; Layout.fillWidth: true }
                 Muted { text: face.kind === "continue" ? "" : "games, files, pictures"; font.pixelSize: face.t(12) }
             }
-            Muted { anchors.top: jh.bottom; anchors.topMargin: face.t(10); visible: parent.recent.length === 0; text: "What you open shows here"; font.pixelSize: face.t(13) }
+            Muted { anchors.top: jh.bottom; anchors.topMargin: face.t(10); visible: jb.recent.length === 0; text: "What you open shows here"; font.pixelSize: face.t(13) }
             Grid {
                 anchors { top: jh.bottom; topMargin: face.t(12); left: parent.left; right: parent.right }
                 columns: face.kind === "continue" ? 3 : 2
                 columnSpacing: face.t(14); rowSpacing: face.t(10)
                 Repeater {
-                    model: parent.parent.recent
+                    model: jb.recent
                     delegate: Row {
                         required property var modelData
                         width: (parent.width - parent.columnSpacing * (parent.columns - 1)) / parent.columns
@@ -379,19 +391,20 @@ Item {
     Component {
         id: stackFace
         Item {
+            id: stk
             readonly property var items: face.block ? face.block.items || [] : []
             readonly property int at: B.turn(items, { hour: face.now.getHours(), playing: Mpris.players.values.some(p => p.isPlaying) }, face.cfg)
             Loader {
                 anchors { fill: parent; margins: -face.t(18) }
                 source: "BlockFace.qml"
-                onLoaded: { item.preview = Qt.binding(() => face.preview); item.block = Qt.binding(() => parent.at >= 0 ? { id: face.block.id + ":" + parent.at, kind: parent.items[parent.at].kind, w: face.block.w, h: face.block.h, cfg: parent.items[parent.at].cfg || {} } : null); }
+                onLoaded: { item.preview = Qt.binding(() => face.preview); item.block = Qt.binding(() => stk.at >= 0 ? { id: face.block.id + ":" + parent.at, kind: stk.items[stk.at].kind, w: face.block.w, h: face.block.h, cfg: stk.items[stk.at].cfg || {} } : null); }
             }
             Column {   // the stack's page dots, at the right edge
                 anchors { right: parent.right; rightMargin: -face.t(8); verticalCenter: parent.verticalCenter }
                 spacing: face.t(5)
-                Repeater { model: parent.parent.items.length; delegate: Rectangle { required property int index; width: face.t(5); height: index === parent.parent.parent.at ? face.t(14) : face.t(5); radius: width / 2; color: Theme.text; opacity: index === parent.parent.parent.at ? 0.95 : 0.4 } }
+                Repeater { model: stk.items.length; delegate: Rectangle { required property int index; width: face.t(5); height: index === stk.at ? face.t(14) : face.t(5); radius: width / 2; color: Theme.text; opacity: index === stk.at ? 0.95 : 0.4 } }
             }
-            WheelHandler { enabled: !face.preview; onWheel: e => face.setCfg("at", ((face.cfg.at || 0) + (e.angleDelta.y < 0 ? 1 : -1) + parent.items.length) % Math.max(1, parent.items.length)) }
+            WheelHandler { enabled: !face.preview; onWheel: e => face.setCfg("at", ((face.cfg.at || 0) + (e.angleDelta.y < 0 ? 1 : -1) + stk.items.length) % Math.max(1, stk.items.length)) }
         }
     }
     // ---- a 1.14 widget's own drawing (kinds that grew from one)

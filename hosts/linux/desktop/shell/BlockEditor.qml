@@ -50,6 +50,7 @@ PanelWindow {
         page = Math.min(page, pages - 1);
         hist = B.history();
         if (!draft.some(b => b.id === picked)) picked = (B.onPage(draft, page)[0] || { id: "" }).id;
+        if (Quickshell.env("HEARTH_CHECKS")) console.info("block editor: " + room + " / " + surf + ": " + draft.length + " blocks, page " + (page + 1) + " of " + pages);
     }
     Component.onCompleted: { picked = pick; load(); SettingsNav.blockEditor = ed; shownAnim.start(); keys.forceActiveFocus(); }
     Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
@@ -195,12 +196,12 @@ PanelWindow {
     // ---- look and size: a wide screen (desk-03) or a narrow one (hand-3: the sheet below); never smaller than readable
     readonly property bool narrow: width < 1600
     readonly property real u: narrow ? 1 : Math.min(1.25, width / 1920)
-    readonly property int pad: Math.round(28 * u)
+    readonly property int edge: Math.round(28 * u)
     readonly property int barH: Math.round(64 * u)
     readonly property int galW: narrow ? 0 : Math.round(460 * u)
     readonly property int sheetH: narrow ? (galleryFocus ? Math.round(height * 0.34) : 0) : 0
     readonly property int hintsH: 52
-    readonly property rect stageBox: Qt.rect(pad, pad + barH + 14, width - 2 * pad - (narrow ? 0 : galW + pad), height - (pad + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
+    readonly property rect stageBox: Qt.rect(edge, edge + barH + 14, width - 2 * edge - (narrow ? 0 : galW + edge), height - (edge + barH + 14) - hintsH - 28 - sheetH - (sheetH ? 14 : 0))
     readonly property real k: Math.min(stageBox.width / width, stageBox.height / height)     // how far the desktop steps back
     readonly property real sx: stageBox.x + (stageBox.width - width * k) / 2
     readonly property real sy: stageBox.y + (stageBox.height - height * k) / 2
@@ -242,7 +243,7 @@ PanelWindow {
         Frame { anchors.fill: parent; rad: 34; solid: true }
         // dots on the grid only while something is dragged (desk-04)
         Repeater {
-            model: drag.active ? ed.grid.cols * ed.grid.rows : 0
+            model: mover.active ? ed.grid.cols * ed.grid.rows : 0
             delegate: Rectangle {
                 required property int index
                 readonly property var r: B.rect({ x: index % ed.grid.cols, y: Math.floor(index / ed.grid.cols), w: 1, h: 1 }, ed.grid)
@@ -269,7 +270,7 @@ PanelWindow {
         Item {
             readonly property var gap: B.biggestGap(ed.draft, ed.grid.cols, ed.grid.rows, ed.page)
             readonly property var r: gap ? B.rect(gap, ed.grid) : null
-            visible: !!r && !drag.active
+            visible: !!r && !mover.active
             x: r ? r.x * ed.k : 0; y: r ? r.y * ed.k : 0; width: r ? r.w * ed.k : 0; height: r ? r.h * ed.k : 0
             Rectangle { anchors.fill: parent; radius: 22; color: "transparent"; border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.35) }
             Text { anchors.centerIn: parent; text: "+ empty: drop a block or press here"; color: Theme.text; opacity: 0.85; font.family: Theme.font; font.pixelSize: 16 }
@@ -277,14 +278,14 @@ PanelWindow {
         }
         // where the dragged block will land (dashed)
         Rectangle {
-            visible: drag.active && !!drag.target
-            readonly property var r: drag.target ? B.rect(drag.target, ed.grid) : null
+            visible: mover.active && !!mover.target
+            readonly property var r: mover.target ? B.rect(mover.target, ed.grid) : null
             x: r ? r.x * ed.k : 0; y: r ? r.y * ed.k : 0; width: r ? r.w * ed.k : 0; height: r ? r.h * ed.k : 0
             radius: 22; color: Qt.rgba(1, 1, 1, 0.08); border.width: 2; border.color: Qt.rgba(1, 1, 1, 0.6)
         }
         // the line it lines up with (pink)
         Repeater {
-            model: drag.active && drag.target ? B.alignLines(ed.here, drag.target).xs : []
+            model: mover.active && mover.target ? B.alignLines(ed.here, mover.target).xs : []
             delegate: Rectangle { required property int modelData; x: (ed.grid.x0 + modelData * (ed.grid.cell + ed.grid.gap) - ed.grid.gap / 2) * ed.k - 1; y: 0; width: 2; height: stage.height; color: "#ff5c9a"; opacity: 0.9 }
         }
 
@@ -297,11 +298,11 @@ PanelWindow {
                 required property int index
                 readonly property var r: B.rect(modelData, ed.grid)
                 readonly property bool isPicked: ed.picked === modelData.id
-                readonly property bool dragged: drag.active && drag.bid === modelData.id
-                x: dragged ? drag.at.x - stage.x : r.x * ed.k
-                y: dragged ? drag.at.y - stage.y : r.y * ed.k
-                width: (resize.active && resize.bid === modelData.id ? resize.w : r.w) * ed.k
-                height: (resize.active && resize.bid === modelData.id ? resize.h : r.h) * ed.k
+                readonly property bool dragged: mover.active && mover.bid === modelData.id
+                x: dragged ? mover.at.x - stage.x : r.x * ed.k
+                y: dragged ? mover.at.y - stage.y : r.y * ed.k
+                width: (sizer.active && sizer.bid === modelData.id ? sizer.w : r.w) * ed.k
+                height: (sizer.active && sizer.bid === modelData.id ? sizer.h : r.h) * ed.k
                 z: dragged ? 10 : isPicked ? 5 : 1
                 // the others make room with springs; lift a little and tilt while editing (Reduce motion: still)
                 Behavior on x { enabled: !bv.dragged && !Settings.reduceMotion; SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.25 } }
@@ -332,10 +333,10 @@ PanelWindow {
                 // body: press to pick, drag to move (drop on another block: a stack)
                 MouseArea {
                     anchors.fill: parent
-                    cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    onPressed: m => { ed.picked = bv.modelData.id; drag.begin(bv.modelData, mapToItem(null, m.x, m.y), Qt.point(m.x, m.y)); }
-                    onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
-                    onReleased: drag.end()
+                    cursorShape: mover.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: m => { ed.picked = bv.modelData.id; mover.begin(bv.modelData, mapToItem(null, m.x, m.y), Qt.point(m.x, m.y)); }
+                    onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
+                    onReleased: mover.end()
                 }
                 // − takes it away (Undo brings it back)
                 Rectangle {
@@ -362,9 +363,9 @@ PanelWindow {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.SizeFDiagCursor
-                            onPressed: m => resize.begin(bv.modelData, parent.modelData, mapToItem(null, m.x, m.y))
-                            onPositionChanged: m => resize.update(mapToItem(null, m.x, m.y), m.modifiers & Qt.AltModifier)
-                            onReleased: resize.end()
+                            onPressed: m => sizer.begin(bv.modelData, parent.modelData, mapToItem(null, m.x, m.y))
+                            onPositionChanged: m => sizer.update(mapToItem(null, m.x, m.y), m.modifiers & Qt.AltModifier)
+                            onReleased: sizer.end()
                         }
                     }
                 }
@@ -372,17 +373,17 @@ PanelWindow {
         }
         // "Others make room: nothing lands on top of another block" / what slid over
         Rectangle {
-            visible: (drag.active && drag.slid.length > 0) || ed.slidNote !== ""
+            visible: (mover.active && mover.slid.length > 0) || ed.slidNote !== ""
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 18 }
             width: noteT.implicitWidth + 30; height: 40; radius: 12
             color: "#000000c0"
-            Text { id: noteT; anchors.centerIn: parent; textFormat: Text.StyledText; text: drag.active ? "<b>Others make room</b>: nothing lands on top of another block" : ed.slidNote; color: "white"; font.family: Theme.font; font.pixelSize: 15 }
+            Text { id: noteT; anchors.centerIn: parent; textFormat: Text.StyledText; text: mover.active ? "<b>Others make room</b>: nothing lands on top of another block" : ed.slidNote; color: "white"; font.family: Theme.font; font.pixelSize: 15 }
         }
     }
 
     // moving a block (or one dragged in from the gallery)
     QtObject {
-        id: drag
+        id: mover
         property bool active: false
         property string bid: ""
         property string kind: ""                      // from the gallery: a new block of this kind
@@ -424,7 +425,7 @@ PanelWindow {
     }
     // sizing from any side or corner
     QtObject {
-        id: resize
+        id: sizer
         property bool active: false
         property string bid: ""
         property var side: [1, 1]
@@ -455,7 +456,7 @@ PanelWindow {
     // ---- the top bar: what you're editing, the room, the page, Undo, Redo, the grid, Done
     Item {
         id: top
-        x: ed.pad; y: ed.pad
+        x: ed.edge; y: ed.edge
         width: ed.stageBox.width; height: ed.barH
         opacity: ed.enter
         Frame { anchors.fill: parent; rad: height / 2 }
@@ -502,7 +503,7 @@ PanelWindow {
     // the room and app lists
     Rectangle {
         visible: ed.menu !== ""
-        x: ed.pad + 300; y: ed.pad + ed.barH + 6
+        x: ed.edge + 300; y: ed.edge + ed.barH + 6
         width: 300; height: menuCol.implicitHeight + 20; radius: 18
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.96); border.width: 1; border.color: Theme.line
         Column {
@@ -531,10 +532,10 @@ PanelWindow {
     Item {
         id: gallery
         visible: !ed.narrow || ed.galleryFocus
-        x: ed.narrow ? ed.pad : ed.width - ed.galW - ed.pad
-        y: ed.narrow ? ed.height - ed.hintsH - 28 - ed.sheetH : ed.pad
-        width: ed.narrow ? ed.width - 2 * ed.pad : ed.galW
-        height: ed.narrow ? ed.sheetH : ed.height - 2 * ed.pad - ed.hintsH - 28
+        x: ed.narrow ? ed.edge : ed.width - ed.galW - ed.edge
+        y: ed.narrow ? ed.height - ed.hintsH - 28 - ed.sheetH : ed.edge
+        width: ed.narrow ? ed.width - 2 * ed.edge : ed.galW
+        height: ed.narrow ? ed.sheetH : ed.height - 2 * ed.edge - ed.hintsH - 28
         opacity: ed.enter
         Frame { anchors.fill: parent; rad: 34; solid: true }
         Flickable {
@@ -592,9 +593,9 @@ PanelWindow {
                                     BlockFace { width: parent.width / 0.55; height: parent.height / 0.55; scale: 0.55; transformOrigin: Item.TopLeft; preview: true; block: ({ id: "g", kind: ed.sizesOf, w: modelData.w, h: modelData.h, cfg: {} }) } }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onPressed: m => { drag.kind = ed.sizesOf; drag.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
-                                    onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
-                                    onReleased: { if (drag.active) drag.end(); else { const s = B.findSpot(ed.draft, modelData.w, modelData.h, ed.grid.cols, ed.grid.rows, ed.page, ed.pages); ed.place(ed.sizesOf, { x: s.x, y: s.y, w: modelData.w, h: modelData.h }); } }
+                                    onPressed: m => { mover.kind = ed.sizesOf; mover.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                    onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
+                                    onReleased: { if (mover.active) mover.end(); else { const s = B.findSpot(ed.draft, modelData.w, modelData.h, ed.grid.cols, ed.grid.rows, ed.page, ed.pages); ed.place(ed.sizesOf, { x: s.x, y: s.y, w: modelData.w, h: modelData.h }); } }
                                 }
                             }
                             Text { anchors.horizontalCenter: parent.horizontalCenter; text: B.sizeLabel(ed.sizesOf, modelData.w, modelData.h).replace("×", "×"); color: Theme.text; font.family: Theme.font; font.pixelSize: 13 }
@@ -634,9 +635,9 @@ PanelWindow {
                                 id: gma
                                 anchors.fill: parent; hoverEnabled: true
                                 onEntered: ed.sizesOf = modelData.id
-                                onPressed: m => { ed.sizesOf = modelData.id; drag.kind = modelData.id; drag.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
-                                onPositionChanged: m => drag.update(mapToItem(null, m.x, m.y))
-                                onReleased: { if (drag.active) drag.end(); else ed.place(modelData.id); }
+                                onPressed: m => { ed.sizesOf = modelData.id; mover.kind = modelData.id; mover.begin(null, mapToItem(null, m.x, m.y), Qt.point(10, 10)); }
+                                onPositionChanged: m => mover.update(mapToItem(null, m.x, m.y))
+                                onReleased: { if (mover.active) mover.end(); else ed.place(modelData.id); }
                             }
                         }
                     }
