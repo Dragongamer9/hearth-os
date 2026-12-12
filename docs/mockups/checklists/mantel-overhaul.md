@@ -20,83 +20,83 @@ Release: later
 
 ## The one block system (under every board)
 - [ ] One block format for the desktop, bar and dock, lock screen, Game Mode, Today, quick settings and apps, per room, per page
-- [ ] The one-time move of widgets.json, screen.json, bar.json's blocks, lock-screen.json, the apps' layouts and Game Mode's blocks into it: the old files kept (a .bak copy, never deleted), no widget lost, a file that can't be read is left alone and never written over
-- [ ] One catalog: every block with its own sizes (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3, Tall 2x3 …) and the smallest it can be read at
-- [ ] One grid that fits each screen (snug or roomy) at 100, 125, 150 and 200 %, never cut off
-- [ ] One set of keys (controller, keyboard), one undo/redo kept until Done
+- [x] The one-time move of widgets.json, screen.json, bar.json's blocks, lock-screen.json, the apps' layouts and Game Mode's blocks into it: the old files kept (a .bak copy, never deleted), no widget lost, a file that can't be read is left alone and never written over — hosts/linux/desktop/shell/hearth_blocks_move.py: "def keep_copy(path):"
+- [x] One catalog: every block with its own sizes (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3, Tall 2x3 …) and the smallest it can be read at — hosts/linux/desktop/shell/blocks.js: "var CATALOG = ["
+- [x] One grid that fits each screen (snug or roomy) at 100, 125, 150 and 200 %, never cut off — hosts/linux/desktop/shell/blocks.js: "function fitLayout(blocks, cols, rows)"
+- [x] One set of keys (controller, keyboard), one undo/redo kept until Done — hosts/linux/desktop/shell/blocks.js: "function keyAction(k, holding, mods)"
 
 ## desk-01: Where are you?
-- [ ] Opens from Super+Tab, the room in the bar and the controller's View button
-- [ ] Title "Where are you?" and "Each room is its own desktop: its blocks, its apps, its sound and picture, who can reach you"
-- [ ] A search pill: "Find a room, or a window in any room", with Tab
-- [ ] One card per room showing the room live: its own blocks and its windows, its bar strip in the room's colour
-- [ ] Each card: the room's colour dot, icon and name; what's open in it (or "Nothing open"); its walk-in rule with "asks first" or "walks out after"
-- [ ] The room you're in larger, outlined in its colour, with "You are here"
-- [ ] A room whose rule is true now says so on its card ("TV is on now")
-- [ ] Drag a window onto a room to move it there ("Drag a window onto a room to move it there: Music → Couch")
-- [ ] A "New room" card: "Start from: Work · Study · Stream · Kids · Away · a copy of Desk", "or empty, with the blocks you pick"
-- [ ] The question when a rule matches (only when that rule is on): "The TV just turned on", what walking in does, Walk in, Not now, "Always ask ▾"
-- [ ] Hints: Super Tab next room · Super 1-5 go to a room · A walk in · Y change this room · X move the window here · B back
-- [ ] Rooms replace the 1 2 3 4 desktops: the bar shows one thing, the room; a room can have more than one page of blocks (swipe or Super+PgDn)
-- [ ] Every walk-in can be undone from the bar
+- [x] Opens from Super+Tab, the room in the bar and the controller's View button — hosts/linux/desktop/shell/ActivitySwitcher.qml: "Opens from the room in the"
+- [x] Title "Where are you?" and "Each room is its own desktop: its blocks, its apps, its sound and picture, who can reach you" — hosts/linux/desktop/shell/ActivitySwitcher.qml: "Each room is its own desktop: its blocks, its apps, its sound and picture, who can reach you"
+- [x] A search pill: "Find a room, or a window in any room", with Tab — hosts/linux/desktop/shell/ActivitySwitcher.qml: "Find a room, or a window in any room"
+- [x] One card per room showing the room live: its own blocks and its windows, its bar strip in the room's colour — hosts/linux/desktop/shell/RoomMini.qml: "the room's own blocks as glass where they"
+- [x] Each card: the room's colour dot, icon and name; what's open in it (or "Nothing open"); its walk-in rule with "asks first" or "walks out after" — hosts/linux/desktop/shell/ActivitySwitcher.qml: "A.ruleLine(card.modelData)"
+- [x] The room you're in larger, outlined in its colour, with "You are here" — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"You are here\""
+- [x] A room whose rule is true now says so on its card ("TV is on now") — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"TV is on now\""
+- [x] Drag a window onto a room to move it there ("Drag a window onto a room to move it there: Music → Couch") — hosts/linux/desktop/shell/ActivitySwitcher.qml: "keys: [\"hearth-window\"]"
+- [x] A "New room" card: "Start from: Work · Study · Stream · Kids · Away · a copy of Desk", "or empty, with the blocks you pick" — hosts/linux/desktop/shell/activities.js: "var STARTS = ["
+- [x] The question when a rule matches (only when that rule is on): "The TV just turned on", what walking in does, Walk in, Not now, "Always ask ▾" — hosts/linux/desktop/shell/RoomAsk.qml: "Walk in and tell me (Undo in the bar)"
+- [x] Hints: Super Tab next room · Super 1-5 go to a room · A walk in · Y change this room · X move the window here · B back — hosts/linux/desktop/shell/ActivitySwitcher.qml: "\"move the window here\""
+- [x] Rooms replace the 1 2 3 4 desktops: the bar shows one thing, the room; a room can have more than one page of blocks (swipe or Super+PgDn) — hosts/linux/desktop/labwc/rc.xml: "call blocks nextPage"
+- [x] Every walk-in can be undone from the bar — hosts/linux/desktop/shell/ActivityChip.qml: "\"↶ Undo\""
 
 ## desk-02: a room's own desktop
-- [ ] The room's own blocks in glass on a calm grid, under every window
-- [ ] Clock and weather block: the time big, the date, °F and the sky now, "Clear tonight", the next five hours
-- [ ] Up next block: the next event (title, time, "in 1 h 54 min"), the one after it, Calendar, a page dot rail
-- [ ] Now playing block: cover, title, where from, back / pause / next
-- [ ] Downloads block: the newest files with their icons, "4 new"
-- [ ] Your PCs block: each PC with its live state (This PC, On · 4 ms, Asleep, On · away), "checked just now"
-- [ ] This PC block: CPU, graphics, memory bars with Task Manager's numbers
-- [ ] Fix list block: a list you tick off, ticked ones struck through
-- [ ] The room chip's peek: "Rooms", each room with its live picture, what it would do ("TV is on · would open Games, Music"), Here on yours
-- [ ] The peek's buttons: + New room, Change Desk…, Edit this desktop; "Super+Tab for all of them"
-- [ ] A page dot pill above the bar when the room has more than one page
+- [x] The room's own blocks in glass on a calm grid, under every window — hosts/linux/desktop/shell/BlockWindow.qml: "WlrLayershell.layer: WlrLayer.Bottom"
+- [x] Clock and weather block: the time big, the date, °F and the sky now, "Clear tonight", the next five hours — hosts/linux/desktop/shell/BlockFace.qml: "// ---- Clock and weather (desk-02)"
+- [x] Up next block: the next event (title, time, "in 1 h 54 min"), the one after it, Calendar, a page dot rail — hosts/linux/desktop/shell/BlockFace.qml: "\"UP NEXT\""
+- [x] Now playing block: cover, title, where from, back / pause / next — hosts/linux/desktop/shell/BlockFace.qml: "// ---- Now playing: cover, title, where from"
+- [x] Downloads block: the newest files with their icons, "4 new" — hosts/linux/desktop/shell/BlockFace.qml: "\" new\""
+- [x] Your PCs block: each PC with its live state (This PC, On · 4 ms, Asleep, On · away), "checked just now" — hosts/linux/desktop/shell/BlockFace.qml: "\"checked just now\""
+- [x] This PC block: CPU, graphics, memory bars with Task Manager's numbers — hosts/linux/desktop/shell/BlockFace.qml: "\"Task Manager's numbers\""
+- [x] Fix list block: a list you tick off, ticked ones struck through — hosts/linux/desktop/shell/BlockFace.qml: "font.strikeout: !!fixRow.modelData.done"
+- [x] The room chip's peek: "Rooms", each room with its live picture, what it would do ("TV is on · would open Games, Music"), Here on yours — hosts/linux/desktop/shell/RoomPeek.qml: "would open \""
+- [x] The peek's buttons: + New room, Change Desk…, Edit this desktop; "Super+Tab for all of them" — hosts/linux/desktop/shell/RoomPeek.qml: "\"Super+Tab for all of them\""
+- [x] A page dot pill above the bar when the room has more than one page — hosts/linux/desktop/shell/Blocks.qml: "namespace: \"hearth-block-pages\""
 - [ ] The bar: the Hearth orb, the room chip (icon, name, ▾) in the room's colour, the apps with dots, the tray with a count on the bell, the clock and date, Game Mode
 
 ## desk-03: Build anything, edit mode
 - [ ] Opens with a long press on the desktop, Super+E or holding the controller's ☰
-- [ ] The desktop steps back (smaller, rounded) and every block lifts with a − to take it away and a size grip
-- [ ] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them)
-- [ ] Room: Desk ▾ (which room's desktop), Page 1 of 2 · +
-- [ ] Undo, Redo, Grid: snug ▾, Done
-- [ ] The picked block's label above it: "Jump back in · Wide 8x2 · ⓧ Options"
-- [ ] A block being dragged in shows where it lands (dashed) and "Others make room: nothing lands on top of another block"
-- [ ] An empty space says "+ empty: drop a block or press here"
-- [ ] The Blocks gallery: "drag one in, or press it", a search "Find a block: weather, a folder, a PC…"
-- [ ] Its kinds: Suggested, Info, Media, Games, Apps, Hearth, People, Your AI
-- [ ] Pick a size: the block drawn live in each of its sizes (Small 2x2, Medium 3x2, Tall 2x3), the picked one ringed
-- [ ] More for you: Calendar, Your PCs, Smart stack, A folder, Now playing, Photo frame, Timer, Continue (each with its line)
-- [ ] "Describe a block that isn't here": your AI makes it, boxed in
+- [x] The desktop steps back (smaller, rounded) and every block lifts with a − to take it away and a size grip — hosts/linux/desktop/shell/BlockEditor.qml: "// how far the desktop steps back"
+- [x] What you're editing: Desktop, Bar & dock, Lock screen, Game Mode, An app ▾ (one editor for all of them) — hosts/linux/desktop/shell/BlockEditor.qml: "t: ed.narrow ? \"Lock\" : \"Lock screen\""
+- [x] Room: Desk ▾ (which room's desktop), Page 1 of 2 · + — hosts/linux/desktop/shell/BlockEditor.qml: "\"Page \" + (ed.page + 1) + \" of \" + ed.pages + \" · +\""
+- [x] Undo, Redo, Grid: snug ▾, Done — hosts/linux/desktop/shell/BlockEditor.qml: "\"▦ Grid: \" + ed.density + \" ▾\""
+- [x] The picked block's label above it: "Jump back in · Wide 8x2 · ⓧ Options" — hosts/linux/desktop/shell/BlockEditor.qml: "\" · ⓧ Options\""
+- [x] A block being dragged in shows where it lands (dashed) and "Others make room: nothing lands on top of another block" — hosts/linux/desktop/shell/BlockEditor.qml: "<b>Others make room</b>: nothing lands on top of another block"
+- [x] An empty space says "+ empty: drop a block or press here" — hosts/linux/desktop/shell/BlockEditor.qml: "\"+ empty: drop a block or press here\""
+- [x] The Blocks gallery: "drag one in, or press it", a search "Find a block: weather, a folder, a PC…" — hosts/linux/desktop/shell/BlockEditor.qml: "\"Find a block: weather, a folder, a PC…\""
+- [x] Its kinds: Suggested, Info, Media, Games, Apps, Hearth, People, Your AI — hosts/linux/desktop/shell/blocks.js: "{ id: \"ai\", name: \"Your AI\" }"
+- [x] Pick a size: the block drawn live in each of its sizes (Small 2x2, Medium 3x2, Tall 2x3), the picked one ringed — hosts/linux/desktop/shell/BlockEditor.qml: "\" · PICK A SIZE\""
+- [x] More for you: Calendar, Your PCs, Smart stack, A folder, Now playing, Photo frame, Timer, Continue (each with its line) — hosts/linux/desktop/shell/blocks.js: "var SUGGESTED = ["
+- [x] "Describe a block that isn't here": your AI makes it, boxed in — hosts/linux/desktop/shell/BlockEditor.qml: "\"✨ Describe a block that isn't here\""
 - [ ] Made by people ›, From your apps ›
-- [ ] The controller hints: A pick up / put down · D-pad move a square · LB RB smaller / bigger · X its options · Y blocks · View undo · B done
-- [ ] Jump back in block: games, files and pictures you had last, with when
+- [x] The controller hints: A pick up / put down · D-pad move a square · LB RB smaller / bigger · X its options · Y blocks · View undo · B done — hosts/linux/desktop/shell/BlockEditor.qml: "\"pick up / put down\""
+- [x] Jump back in block: games, files and pictures you had last, with when — hosts/linux/desktop/shell/BlockFace.qml: "\"games, files, pictures\""
 
 ## desk-04: size it, move it, stack them, with a controller
-- [ ] Grips on every corner and side, 40 px for a finger
-- [ ] The size snaps to the block's own sizes and the content redraws as you drag (38° → the next hours → five days)
-- [ ] Too small to read: it says so and won't go smaller
+- [x] Grips on every corner and side, 40 px for a finger — hosts/linux/desktop/shell/BlockEditor.qml: "// grips on every side and corner, 40 px for a finger"
+- [x] The size snaps to the block's own sizes and the content redraws as you drag (38° → the next hours → five days) — hosts/linux/desktop/shell/blocks.js: "function snapSize(kind, w, h, anyAlt, g)"
+- [x] Too small to read: it says so and won't go smaller — hosts/linux/desktop/shell/BlockEditor.qml: "\"That's the smallest it can be read at\""
 - [ ] Its sizes as chips (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3), "Any size: hold Alt"
-- [ ] Move it: dots show only while you drag; a line lines it up with its neighbour; it snaps
-- [ ] Others make room ("Calendar slid over ▶"); nothing overlaps unless a block is set to Float
-- [ ] Stack them: drop one block on another: Make a stack
-- [ ] A smart stack takes turns by itself (weather in the morning, the next event near it, music while it plays); swipe or scroll it; Stop taking turns in its options
-- [ ] With a controller: A pick it up, put it down; D-pad one square (dashed: where it'll go); LB/RB smaller / bigger; X its options (shows, look, stack, float, remove); Y the blocks sheet; View undo, hold: redo; B done, twice: put back
+- [x] Move it: dots show only while you drag; a line lines it up with its neighbour; it snaps — hosts/linux/desktop/shell/BlockEditor.qml: "// the line it lines up with (pink)"
+- [x] Others make room ("Calendar slid over ▶"); nothing overlaps unless a block is set to Float — hosts/linux/desktop/shell/BlockEditor.qml: "\" slid over\""
+- [x] Stack them: drop one block on another: Make a stack — hosts/linux/desktop/shell/BlockEditor.qml: "\"Made a stack: they take turns\""
+- [x] A smart stack takes turns by itself (weather in the morning, the next event near it, music while it plays); swipe or scroll it; Stop taking turns in its options — hosts/linux/desktop/shell/blocks.js: "function turn(items, ctx, cfg)"
+- [x] With a controller: A pick it up, put it down; D-pad one square (dashed: where it'll go); LB/RB smaller / bigger; X its options (shows, look, stack, float, remove); Y the blocks sheet; View undo, hold: redo; B done, twice: put back — hosts/linux/desktop/shell/BlockEditor.qml: "function pad(b, down)"
 - [ ] Keyboard: arrows move, Shift+arrows size, Enter, Delete, Ctrl+Z. Touch: hold, drag, pinch to size
 
 ## desk-05: Settings › Hearth › Rooms › a room
-- [ ] The rooms listed with their colour dot and icon (here on yours), + New room, "Turn rooms off: one desktop for everything, as before"
+- [x] The rooms listed with their colour dot and icon (here on yours), + New room, "Turn rooms off: one desktop for everything, as before" — hosts/linux/desktop/shell/SetRooms.qml: "title: \"Turn rooms off\""
 - [ ] The room's icon, name and line; its seven colours, the picked one ringed
-- [ ] Its own desktop: its live picture, Edit this desktop, Start from Desk's, Ready-made ›, "5 blocks · 1 page"
+- [x] Its own desktop: its live picture, Edit this desktop, Start from Desk's, Ready-made ›, "5 blocks · 1 page" — hosts/linux/desktop/shell/SetRooms.qml: "text: \"Start from Desk's\""
 - [ ] Bar and dock: its apps as chips with +, Its own apps / Same as Desk, "Bigger icons on the TV: on"
 - [ ] Who can reach you: Family only, "everything else waits ›", people and apps as chips (Mom, Dad, Discord: only mentions, Hearth Helper), + Person or app, "Hearth's own warnings always come through", "When you leave Couch: '6 waited for you' in the notification center"
 - [ ] Picture and sound: the screen (connected now, read live), its resolution, text size and picture mode; Sound to it; "volume as you left it"; Night light here with its time
-- [ ] Walks you in when: a controller wakes up (which), the TV turns on (TV is on, live), you start a game in Game Mode (walks out when you're done), after a time on days, on a Wi-Fi network (no GPS); each a switch
-- [ ] + Add a rule; When one matches: Ask first ▾ / Walk in and tell me (with Undo in the bar); walks you back out to the room you came from when the rule stops
+- [x] Walks you in when: a controller wakes up (which), the TV turns on (TV is on, live), you start a game in Game Mode (walks out when you're done), after a time on days, on a Wi-Fi network (no GPS); each a switch — hosts/linux/desktop/shell/SetRooms.qml: "title: \"Walks you in when\""
+- [x] + Add a rule; When one matches: Ask first ▾ / Walk in and tell me (with Undo in the bar); walks you back out to the room you came from when the rule stops — hosts/linux/desktop/shell/SetRooms.qml: "title: \"When one matches\""
 - [ ] Walk in now, Copy this room, Show in Quick settings, Remove Couch…
 - [ ] Its own look (the owner, Dec 12, 7:04: "each room can have its own settings, as in looks, bar, wallpaper, etc."): Look (any look, Glass too), Mode (dark, light, sunset), Accent, Wallpaper (still or moving), Bar (layout and edge), Dock (on or off, hiding, its apps), App menu style, Right-click menu style, Glass (blur and clarity), Font and text size, Sounds, All of Personalization ›
 - [ ] Each look setting with a live preview and "Every room / Just this room", Every room by default so nothing changes until you pick (red flag 9)
-- [ ] Walking in changes the look with a ripple of Liquid Glass (Reduce motion: a fade; light on the processor)
+- [x] Walking in changes the look with a ripple of Liquid Glass (Reduce motion: a fade; light on the processor) — hosts/linux/desktop/shell/RoomRipple.qml: "a ring of Liquid Glass spreads from the room chip"
 - [ ] Rooms › a room › Look lists these with live previews in both Settings apps
 - [ ] The same page in the Rust Settings app (red flag 24)
 

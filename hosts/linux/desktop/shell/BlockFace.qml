@@ -337,7 +337,7 @@ Item {
         Column {
             id: fixList
             spacing: face.t(6)
-            readonly property var items: Array.isArray(face.cfg.items) ? face.cfg.items : []
+            readonly property var items: B.asList(face.cfg.items) || []   // (a list from the file, whatever form Qt hands it over in)
             Line { text: face.cfg.title || "Fix list"; font.pixelSize: face.t(17); font.weight: Font.Bold }
             Muted { visible: parent.items.length === 0; text: "Nothing on the list. Add things in its options (X)"; font.pixelSize: face.t(13) }
             Repeater {

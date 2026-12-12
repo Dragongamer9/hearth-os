@@ -46,17 +46,24 @@ PanelWindow {
     function probe() { return stage.children.map(c => [Math.round(c.x), Math.round(c.y), Math.round(c.width), Math.round(c.height), c.visible, c.opacity, String(c).slice(0, 24)]); }
     function load() {
         const s = BlockStore.surface(room, surf);
-        draft = s.blocks.map(b => Object.assign({}, b));
+        // on a screen smaller than the layout was made on, edit what's shown here (blocks.js fitLayout); it's only
+        // written if you change something
+        const own = s.blocks.map(b => Object.assign({}, b));
+        draft = !sized ? own : B.fitLayout(own, grid.cols, grid.rows).map(b => { const o = Object.assign({}, b); delete o.moved; return o; });
         pages = Math.max(1, s.pages);
         density = s.density;
         page = Math.min(page, pages - 1);
         hist = B.history();
+        pages = Math.max(pages, draft.reduce((m, b) => Math.max(m, b.page + 1), 1));
         if (!draft.some(b => b.id === picked)) picked = (B.onPage(draft, page)[0] || { id: "" }).id;
         if (Quickshell.env("HEARTH_CHECKS")) console.info("block editor: " + room + " / " + surf + ": " + draft.length + " blocks, page " + (page + 1) + " of " + pages);
     }
     Component.onCompleted: { picked = pick; load(); SettingsNav.blockEditor = ed; shownAnim.start(); keys.forceActiveFocus(); }
     Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
     onRoomChanged: load()
+    // (the window has no size for a moment when it opens: load again once it has, never fitting to a 0 × 0 grid)
+    readonly property bool sized: width > 0 && height > 0
+    onSizedChanged: if (sized && hist.past.length === 0) load()
     onSurfChanged: load()
 
     readonly property bool dirty: hist.past.length > 0
@@ -259,7 +266,7 @@ PanelWindow {
         Rectangle {
             visible: DeskState.bottomInset > 0
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 * ed.k }
-            width: Math.min(parent.width * 0.55, 1040 * ed.k); height: Math.max(20, DeskState.bottomInset * ed.k * 0.9); radius: height / 2
+            width: Math.min(parent.width * 0.55, 1040 * ed.k); height: Math.max(16, DeskState.bottomInset * ed.k * 0.7); radius: height / 2
             color: Qt.rgba(1, 1, 1, 0.14); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.3)
             Row {
                 anchors.centerIn: parent
@@ -317,7 +324,7 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     clip: true
-                    BlockFace { width: bv.r.w; height: bv.r.h; scale: ed.k; transformOrigin: Item.TopLeft; block: bv.modelData; preview: true }
+                    BlockFace { width: bv.r.w; height: bv.r.h; scale: ed.k; transformOrigin: Item.TopLeft; block: bv.modelData; preview: false; enabled: false }   // the real thing, live, stepped back
                 }
                 Rectangle {   // the ring of the picked one
                     anchors { fill: parent; margins: -4 }
