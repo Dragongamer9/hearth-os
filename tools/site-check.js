@@ -81,7 +81,7 @@ function inspect() {
   fs.mkdirSync(OUT, { recursive: true });
   const after = await serve(SITE), base = `http://127.0.0.1:${after.address().port}`;
   const browser = await chromium.launch();
-  const pages = ['index.html', 'updates/index.html', ...fs.readdirSync(path.join(SITE, 'docs')).filter(f => f.endsWith('.html')).map(f => 'docs/' + f)];
+  const pages = ['index.html', ...fs.readdirSync(path.join(SITE, 'docs')).filter(f => f.endsWith('.html')).map(f => 'docs/' + f)];
   const errors = [], warns = [], external = new Set(), checked = new Set();
   for (const [wname, w, h] of WIDTHS) {
     for (const scheme of ['dark', 'light']) {
@@ -130,7 +130,7 @@ function inspect() {
             if (!new RegExp(`id=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`).test(fs.readFileSync(f, 'utf8'))) errors.push(`${p}: link to a missing anchor ${href}`);
           }
         }
-        const name = p === 'index.html' ? `after-${wname}${scheme === 'light' ? '-light' : ''}` : `${p.startsWith('docs/') ? 'docs-' + path.basename(p, '.html') : p.replace(/\/index\.html$/, '').replace(/\W+/g, '-')}-${wname}`;
+        const name = p === 'index.html' ? `after-${wname}${scheme === 'light' ? '-light' : ''}` : `docs-${path.basename(p, '.html')}-${wname}`;
         if (p === 'index.html' || wname !== 'tablet') await page.screenshot({ path: path.join(OUT, name + '.jpg'), fullPage: p === 'index.html', type: 'jpeg', quality: 78 });
         if (p === 'index.html') await page.screenshot({ path: path.join(OUT, name + '-top.png') });
       }

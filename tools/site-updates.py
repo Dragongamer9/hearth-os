@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""The website's "Latest updates" and "New this week" (hearthos.fun), built from the Hearth Store's list.
+"""The Hearth Store's updates in the website's Release notes (hearthos.fun/docs/releases.html).
 
   python3 tools/site-updates.py --catalog CATALOG.json --site site [--dates DATES.json]
 
 Reads the Store list (catalog.json), looks up each part's GitHub release date (REST: releases/tags/part-<id>-<version>,
 with GH_TOKEN or GITHUB_TOKEN when set) and writes:
-  site/data/updates.json      the updates, newest first (what the pages show)
-  site/index.html             "New this week" and the newest few updates, as plain HTML between the markers
-  site/updates/index.html     every update, grouped by day
-so the pages work with JavaScript off. "New this week" comes from the hand-kept site/data/highlights.json.
+  site/data/updates.json      the updates, newest first
+  site/docs/releases.html     "Store updates since <the latest release>", grouped by day, as plain HTML between the
+                              markers tools/build-docs.py leaves (so it works with JavaScript off)
 
 Never listed: the Store's test list and test versions, anything marked hidden, owner-only or not public, and the
-owner's private things (Ithil / Hearth AI). Run by site.yml on every website build, so each Store publish shows up.
+owner's private things (Ithil / Hearth AI). Run by site.yml after build-docs on every website build, so each Store
+publish (store.yml runs site.yml on main) shows up.
 """
 import argparse
 import datetime as dt
@@ -25,9 +25,6 @@ from zoneinfo import ZoneInfo
 
 REPO = 'Dragongamer9/hearth-os'
 CENTRAL = ZoneInfo('America/Chicago')
-HOME_DAYS = 3          # days of updates on the home page
-HOME_MAX = 8           # and at most this many there
-WEEK = dt.timedelta(days=7)
 # Private or owner-only: never on the website, whatever the list says.
 PRIVATE_IDS = {'hearth-ai', 'ithil'}
 PRIVATE_WORDS = re.compile(r'\bithil\b', re.I)
@@ -117,44 +114,23 @@ def day_label(day):
     return f'{d:%A}, {d:%B} {d.day}, {d.year}'
 
 
-def render_updates(updates, limit_days=None, limit=None, h='h3'):
+def render_updates(updates):
+    """The Release notes' plain lists: a day heading, then each part's name, version and notes."""
     e = html.escape
-    groups = by_day(updates)
-    if limit_days:
-        groups = [g for g in groups if g[0]][:limit_days] or groups[:1]
-    parts, shown = [], 0
-    for day, items in groups:
-        if limit:
-            items = items[:max(0, limit - shown)]
-        if not items:
-            break
-        shown += len(items)
+    parts = []
+    for day, items in by_day(updates):
         when = f'<time datetime="{e(day)}">{e(day_label(day))}</time>' if day else e(day_label(day))
-        parts.append(f'<div class="upday"><{h} class="when">{when}</{h}><ul class="uplist">')
-        for u in items:
-            notes = ''.join(f'<li>{e(n)}</li>' for n in u['notes'])
-            parts.append(f'<li class="card up"><p class="upname"><b>{e(u["name"])}</b> <span class="tag next">{e(u["version"])}</span></p>'
-                         f'<ul class="upnotes">{notes}</ul></li>')
-        parts.append('</ul></div>')
+        parts.append(f'<h3>{when}</h3><ul>' + ''.join(
+            f'<li><b>{e(u["name"])} {e(u["version"])}</b><ul>' + ''.join(f'<li>{e(n)}</li>' for n in u['notes']) + '</ul></li>'
+            for u in items) + '</ul>')
     if not parts:
-        return '<p class="lede">No Store updates to show right now.</p>'
+        return '<p>No Store updates since this release yet.</p>'
     return '\n'.join(parts)
 
 
-def week_highlights(highlights, now):
-    today = now.astimezone(CENTRAL).date()
-    keep = [h for h in highlights if today - dt.date.fromisoformat(h['date']) < dt.timedelta(days=7)
-            and today >= dt.date.fromisoformat(h['date'])]
-    return sorted(keep, key=lambda h: h['date'], reverse=True)
-
-
-def render_highlights(items):
-    e = html.escape
-    cards = []
-    for h in items:
-        tag = '<span class="tag next">Arriving</span>' if h.get('status') == 'arriving' else '<span class="tag now">New</span>'
-        cards.append(f'<div class="card" data-date="{e(h["date"])}">{tag}<h3>{e(h["title"])}</h3><p>{e(h["text"])}</p></div>')
-    return '\n'.join(cards)
+def since(updates, day):
+    """The updates on or after a release's day (all of them when the release has no date)."""
+    return [u for u in updates if not day or (u['day'] and u['day'] >= day)]
 
 
 def put_between(text, name, body):
@@ -177,10 +153,6 @@ def main(argv=None):
     ups = updates_from(catalog)
     dates = json.load(open(a.dates)) if a.dates else fetch_dates([u['tag'] for u in ups])
     ups = sort_updates(ups, dates)
-    hl_path = os.path.join(a.site, 'data', 'highlights.json')
-    highlights = json.load(open(hl_path, encoding='utf-8')).get('highlights', []) if os.path.exists(hl_path) else []
-    week = week_highlights(highlights, now)
-
     os.makedirs(os.path.join(a.site, 'data'), exist_ok=True)
     with open(os.path.join(a.site, 'data', 'updates.json'), 'w', encoding='utf-8') as f:
         json.dump({'generated': now.replace(microsecond=0).isoformat(), 'serial': catalog.get('serial'),
@@ -188,19 +160,17 @@ def main(argv=None):
                   f, indent=1, ensure_ascii=False)
         f.write('\n')
 
-    index = os.path.join(a.site, 'index.html')
-    text = open(index, encoding='utf-8').read()
-    text = put_between(text, 'highlights', render_highlights(week))
-    text = put_between(text, 'updates', render_updates(ups, HOME_DAYS, HOME_MAX))
-    # With nothing new this week the section stays out of the way.
-    text = re.sub(r'<section id="this-week"( hidden)?', '<section id="this-week"' + ('' if week else ' hidden'), text)
-    open(index, 'w', encoding='utf-8').write(text)
-
-    page = os.path.join(a.site, 'updates', 'index.html')
-    text = open(page, encoding='utf-8').read()
-    open(page, 'w', encoding='utf-8').write(put_between(text, 'updates', render_updates(ups, h='h2')))
-    print(f'::notice title=Latest updates::{len(ups)} Store updates ({sum(1 for u in ups if u["date"])} dated), '
-          f'{len(week)} new this week')
+    # Release notes (built by tools/build-docs.py): the Store updates since the latest release.
+    notes = os.path.join(a.site, 'docs', 'releases.html')
+    if os.path.exists(notes):
+        text = open(notes, encoding='utf-8').read()
+        m = re.search(r'data-since="([0-9-]*)"', text)
+        if m:
+            open(notes, 'w', encoding='utf-8').write(
+                put_between(text, 'store-updates', render_updates(since(ups, m.group(1)))))
+        else:
+            print('::warning title=Store updates::site/docs/releases.html has no Store updates section (tools/build-docs.py)')
+    print(f'::notice title=Store updates::{len(ups)} Store updates ({sum(1 for u in ups if u["date"])} dated)')
 
 
 if __name__ == '__main__':
