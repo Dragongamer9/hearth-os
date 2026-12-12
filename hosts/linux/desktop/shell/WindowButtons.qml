@@ -34,7 +34,10 @@ Row {
                 visible: b.modelData === "max" && wb.maxed; x: parent.width / 2 - 2; y: parent.height / 2 - 8; width: 10; height: 10; radius: 2
                 color: "transparent"; border.width: 1.5; border.color: b.ink; z: -1
             }
-            Icon { visible: b.modelData === "close"; anchors.centerIn: parent; name: "close"; size: 14; color: b.ink }
+            Repeater {   // close: a plain ✕, drawn like the other two (the same weight)
+                model: b.modelData === "close" ? [45, -45] : []
+                delegate: Rectangle { required property int modelData; anchors.centerIn: parent; width: 13; height: 1.5; color: b.ink; rotation: modelData; antialiasing: true }
+            }
             MouseArea {
                 id: hov
                 anchors.fill: parent
