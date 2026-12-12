@@ -1,0 +1,32 @@
+# Firebox (hosts/firebox, Hearth's compositor based on labwc): step 1, read only. Which labwc and wlroots Debian
+# trixie (and its backports) give Hearth OS, and which SceneFX fits them. Results come back as notices.
+name: Firebox
+
+on:
+  push:
+    branches: ['feature/firebox']
+    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Versions in Debian
+        shell: bash
+        run: |
+          echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/bpo.list
+          echo 'deb http://deb.debian.org/debian sid main' > /etc/apt/sources.list.d/sid.list
+          printf 'Package: *\nPin: release a=unstable\nPin-Priority: 50\n' > /etc/apt/preferences.d/sid
+          apt-get update -qq >/dev/null
+          for p in labwc libwlroots-0.18-dev libwlroots-0.19-dev libwlroots-0.20-dev libscenefx-0.4-dev libscenefx-0.5-dev libscenefx-dev wayland-protocols libwayland-dev mesa-utils libgles-dev; do
+            v=$(apt-cache policy "$p" 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-400)
+            echo "::notice title=$p::${v:-not in Debian}"
+          done
+          apt-cache show labwc 2>/dev/null | grep -E '^(Version|Depends):' | head -6 | while read -r l; do echo "::notice title=labwc deps::$l"; done
+          apt-cache search scenefx | while read -r l; do echo "::notice title=scenefx::$l"; done
