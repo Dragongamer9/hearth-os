@@ -128,7 +128,7 @@ object OverlayBar {
                 if (qOpts.bar || qOpts.pages || qOpts.swap) androidx.compose.runtime.LaunchedEffect(Unit) { QuickOverlay.watchFront(app) }
                 val ctl = BarCtl(
                     climate = r.climate, climateWhyNot = why, vol = vol, moving = (r.speedMph ?: r.gpsMph ?: 0.0) > 3.0,
-                    home = { dev.hearthos.truck.data.QuickSwitch.front.value = null; open(app, "Main") },
+                    home = { open(app, "Main") },
                     back = { app.scope.launch(Dispatchers.IO) { say(app, StereoKeys.back()) } },
                     apps = { open(app, "Apps") },
                     openClimate = { open(app, "Climate") },
@@ -136,7 +136,7 @@ object OverlayBar {
                     volStep = { d -> StereoVolume.step(app, d) },
                     mute = { StereoVolume.toggleMute(app) },
                     setVol = { v -> StereoVolume.set(app, v) },
-                    recents = { dev.hearthos.truck.data.QuickSwitch.front.value = null; open(app, "OpenApps") }, // Hearth Truck's own Open apps page, never Android's Recents
+                    recents = { open(app, "OpenApps") }, // Hearth Truck's own Open apps page, never Android's Recents
                     air = { m -> if (why != null) say(app, why) else ClimateDriver.setAir(app, m) { out -> if (!out.ok) say(app, out.words) } },
                     sync = st.syncTemps,
                     toggleSync = { val on = !st.syncTemps; if (app.settings.change { copy(syncTemps = on) } && on) ClimateDriver.sync(app) },
