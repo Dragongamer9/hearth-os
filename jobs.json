@@ -894,6 +894,12 @@
    "do": "adb",
    "timeout": 120,
    "cmd": "for k in persist.sy.auto.navigation.gap persist.sys.navigation_bar_height show_navigationbar; do echo \"== who has $k\"; for f in /system/framework/*.jar /system/framework/*.apk /system_ext/priv-app/*/*.apk /system/priv-app/*/*.apk /product/app/*/*.apk /product/priv-app/*/*.apk /system_ext/framework/*.jar /system/framework/oat/arm64/*.odex /system/framework/arm64/*.oat /system/framework/arm64/*.art /system/framework/*.vdex /system/framework/oat/arm64/*.vdex; do [ -f \"$f\" ] && grep -a -q \"$k\" \"$f\" 2>/dev/null && echo \"$f\"; done | head -20; done\necho \"== gap strings\"; for f in /system/framework/services.jar /system/framework/oat/arm64/services.odex /system/framework/oat/arm64/services.vdex /system/framework/framework.jar; do [ -f $f ] && grep -a -o -E '[ -~]{0,80}navigation\\.gap[ -~]{0,80}' $f | head -5; done\necho \"== systemui\"; pm path com.android.systemui"
+  },
+  {
+   "id": "bars-gap2",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "echo \"== overlay help\"; cmd overlay help 2>&1 | grep -A12 -i fabricate | head -30\necho \"== overlays on android\"; cmd overlay list android 2>&1 | head -30\necho \"== cutout\"; dumpsys display | grep -iE 'cutout' | head -5 | cut -c1-200; dumpsys window | grep -iE 'DisplayCutout|cutout=' | head -3 | cut -c1-200"
   }
  ]
 }
