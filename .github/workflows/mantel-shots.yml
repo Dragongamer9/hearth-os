@@ -79,6 +79,7 @@ jobs:
                   apps = " ".join(a[0] for a in apps)
               emit("DEMO_APPS", apps)
               emit("DEMO_WEATHER", d.get("weather"))
+              emit("DEMO_JUMP", d.get("jump"))
               emit("DEMO_FOLDERS", " ".join(f for f in d.get("folders", []) if f.isalnum()))
               if d.get("noTerminals"):
                   print("NO_TERMINALS=1")
@@ -97,6 +98,31 @@ jobs:
           done
           # A home folder's usual folders (a new account has them), for Hearth Files' Home page.
           for f in $DEMO_FOLDERS; do mkdir -p "$HOME/$f"; done
+          # Things you had lately, for the menu (picture run only): files listed in the freedesktop recent list (as an
+          # app that opened them would), and new pictures in a Pictures folder (tiny ones, made now).
+          if [ -n "$DEMO_JUMP" ]; then
+            python3 - <<'JUMP'
+          import json, os, time, struct, zlib, urllib.parse
+          d = json.loads(os.environ["DEMO_JUMP"]); home = os.environ["HOME"]; now = time.time()
+          def png(path):
+              raw = b"\x00\xff\xff\xff"
+              chunk = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xffffffff)
+              open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+          for folder, n in (d.get("pictures") or {}).items():
+              p = os.path.join(home, "Pictures", folder); os.makedirs(p, exist_ok=True)
+              for i in range(int(n)):
+                  png(os.path.join(p, "Screenshot %02d.png" % (i + 1)))
+          marks = []
+          for f in d.get("files") or []:
+              path = os.path.join(home, f["path"]); os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, "a").close()
+              t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 60 * f.get("agoMin", 0)))
+              marks.append('<bookmark href="file://%s" added="%s" modified="%s" visited="%s"><info><metadata owner="http://freedesktop.org"><bookmark:applications><bookmark:application name="%s" exec="&apos;%s %%u&apos;" modified="%s" count="1"/></bookmark:applications></metadata></info></bookmark>' % (urllib.parse.quote(path), t, t, t, f.get("app", ""), f.get("app", "").lower(), t))
+          if marks:
+              os.makedirs(os.path.join(home, ".local", "share"), exist_ok=True)
+              open(os.path.join(home, ".local", "share", "recently-used.xbel"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">' + "".join(marks) + "</xbel>\n")
+          JUMP
+          fi
           # Hearth's icon set, where the image installs it (hicolor), so pinned Hearth apps show their own pictures.
           mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps" && cp branding/icons/apps/*.svg "$HOME/.local/share/icons/hicolor/scalable/apps/"
           # Stand-in weather for the pictures only (Hearth Weather isn't built here): hearth-time --weather-summary.

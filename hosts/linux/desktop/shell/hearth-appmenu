@@ -10,7 +10,8 @@ besides apps, games and Settings pages. Only reads; never changes a file.
   hearth-appmenu tiles             the live tiles' data Hearth already has: the weather and the next events (Hearth
                                    Weather / Calendar, hearth-time), the Home server in short (hearth-home-server
                                    quick) and games with an update ready (Hearth's games list, when it says so)
-
+  hearth-appmenu new-pictures     the picture folder with the most pictures from the last day (~/Pictures and the
+                                   folders right inside it): {"path", "name", "count"}, or {} when there are none
 Each prints one JSON line. Anything missing is just left out (a tile with no data shows its plain icon).
 """
 import json
@@ -227,6 +228,33 @@ def tiles(now_ms=None):
     return out
 
 
+PICTURE_EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.heic', '.bmp', '.tif', '.tiff')
+
+
+def new_pictures(pics=None, now=None, day=86400):
+    """For Glass's Jump back in: the folder in Pictures with the most pictures added or changed in the last day."""
+    pics = pics or os.path.join(home(), 'Pictures')
+    now = time.time() if now is None else now
+    best = {}
+    try:
+        folders = [pics] + [os.path.join(pics, n) for n in sorted(os.listdir(pics))
+                            if not n.startswith('.') and os.path.isdir(os.path.join(pics, n))]
+    except OSError:
+        return {}
+    for d in folders[:200]:
+        n = 0
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    if e.is_file() and e.name.lower().endswith(PICTURE_EXT) and now - e.stat().st_mtime < day:
+                        n += 1
+        except OSError:
+            continue
+        if n > best.get('count', 0):
+            best = {'path': d, 'name': os.path.basename(d.rstrip('/')) or d, 'count': n}
+    return best
+
+
 def main(argv):
     if not argv:
         print(__doc__.strip())
@@ -238,6 +266,8 @@ def main(argv):
         print(json.dumps(find_files(' '.join(rest))))
     elif cmd == 'tiles':
         print(json.dumps(tiles()))
+    elif cmd == 'new-pictures':
+        print(json.dumps(new_pictures()))
     else:
         print('error: unknown command ' + cmd)
         return 2

@@ -4,6 +4,8 @@ started through Hearth.
 
   hearth-games cached      the games from last time, at once (a copy kept in $XDG_CACHE_HOME/hearth/desktop-games.json)
   hearth-games list        ask Hearth for the games now (`nimbus --list-games`), keep the copy, and print them
+  hearth-games recent      the games you played last (`nimbus --list-games --all`): up to 3, newest first, as
+                           [{"id", "title", "icon", "cover", "lastPlayed" (milliseconds), "minutes"}]; [] without Hearth
   hearth-games play ID     play a game through Hearth: handed to the Hearth window that's open, or Hearth opens
                            in a window and plays it (`nimbus --windowed --play ID`)
 
@@ -121,6 +123,35 @@ def list_games():
     return games
 
 
+def recent_games(limit=3, raw=None):
+    """The games played last (installed or not), newest first: for Glass's Jump back in (MenuCentred.qml).
+    lastPlayed is in milliseconds, as Hearth's library keeps it (desktop_games.rs list_all)."""
+    if raw is None:
+        exe = app()
+        if not exe:
+            return []
+        try:
+            r = subprocess.run([exe, '--list-games', '--all'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, timeout=LIST_TIMEOUT, check=False)
+            lines = [l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.strip()]
+            raw = json.loads(lines[-1]) if r.returncode == 0 and lines else []
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return []
+    out = []
+    for g in raw if isinstance(raw, list) else []:
+        if not isinstance(g, dict) or not valid_id(g.get('id')):
+            continue
+        last = g.get('lastPlayed')
+        if not isinstance(last, int) or isinstance(last, bool) or last <= 0:
+            continue
+        mins = g.get('minutes') if isinstance(g.get('minutes'), int) and not isinstance(g.get('minutes'), bool) else 0
+        title = g.get('title') if isinstance(g.get('title'), str) and g.get('title').strip() else g['id']
+        out.append({'id': g['id'], 'title': title, 'icon': picture(g.get('icon')), 'cover': picture(g.get('cover')),
+                    'lastPlayed': last, 'minutes': max(0, mins)})
+    out.sort(key=lambda g: g['lastPlayed'], reverse=True)
+    return out[:max(0, limit)]
+
+
 def running_hearth(proc='/proc', uid=None):
     """The process id of a windowed Hearth of this user that's open (`nimbus --windowed ...`), or None."""
     uid = os.getuid() if uid is None else uid
@@ -176,6 +207,8 @@ def main(argv):
             out = read_cache()
         elif what == 'list':
             out = list_games()
+        elif what == 'recent':
+            out = recent_games()
         elif what == 'play' and len(argv) > 2:
             out = play(argv[2])
         else:

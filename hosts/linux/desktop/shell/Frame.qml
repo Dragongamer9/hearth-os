@@ -10,6 +10,10 @@ Item {
     property bool lit: false               // what it opens is open: an accent edge
     property bool flat: false              // part of a full-width bar (draws nothing of its own)
     property bool solid: false             // a big panel (Quick settings, the launcher): a little less see-through
+    // Where this frame's window is on its screen, and the screen's size (a bar or dock that isn't the whole screen):
+    // the frost lines its copy of the wallpaper up with the real one. Unset: the window is the screen.
+    property point windowAt: Qt.point(0, 0)
+    property size screenSize: Qt.size(0, 0)
     readonly property string kind: flat ? "none" : Theme.frame
     readonly property color edge: lit ? Theme.accent : Theme.line
     readonly property color fill: solid ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(Theme.glassAlpha, 0.9)) : Theme.glass
@@ -65,24 +69,25 @@ Item {
         anchors.margins: item && !item.gpu ? Math.ceil(Math.min(f.rad, f.width / 2, f.height / 2) * 0.3) : 0   // (the frame's size: its own made a binding loop)
         active: f.kind === "frost" && !Theme.glassOff      // Solid: nothing is drawn behind
         source: "Frost.qml"
-        onLoaded: item.rad = Qt.binding(() => f.rad)
+        onLoaded: { item.rad = Qt.binding(() => f.rad); item.windowAt = Qt.binding(() => f.windowAt); item.screenSize = Qt.binding(() => f.screenSize); }
     }
     Rectangle {                            // a light wash only: the blurred wallpaper's own colours stay rich
         anchors.fill: parent
         visible: f.kind === "frost" && (Theme.dark || Theme.glassOff)
         radius: f.rad
         // Your Panel transparency still counts (Settings › Appearance): the look's own is the board's light wash.
-        readonly property real wash: Settings.panelGlass === "solid" ? 0.5 : Settings.panelGlass === "frosted" ? 0.3 : Settings.panelGlass === "clear" ? 0.08 : 0.14
-        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.max(0.38, wash) : wash)
+        // The board's glass is light: the wallpaper's own pink, blue and purple come through with a white haze (Dec 12).
+        readonly property real wash: Settings.panelGlass === "solid" ? 0.5 : Settings.panelGlass === "frosted" ? 0.3 : Settings.panelGlass === "clear" ? 0.02 : 0.04
+        color: Theme.glassOff ? Theme.panel : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, f.solid ? Math.max(0.12, wash) : wash)
     }
     Rectangle {                            // the tint, and the soft glow inside: brighter along the top
         anchors.fill: parent
         visible: f.kind === "frost" && !Theme.glassOff
         radius: f.rad
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
-            GradientStop { position: 0.22; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, f.solid ? 0.74 : Math.max(0.3, Theme.glassAlpha - 0.2)) }
-            GradientStop { position: 1; color: Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha) }
+            GradientStop { position: 0; color: Theme.dark ? Qt.rgba(1, 1, 1, f.solid ? 0.36 : 0.34) : Qt.rgba(1, 1, 1, f.solid ? 0.86 : Math.min(0.8, Theme.glassAlpha + 0.1)) }
+            GradientStop { position: 0.22; color: Theme.dark ? Qt.rgba(1, 1, 1, f.solid ? 0.2 : 0.18) : Qt.rgba(1, 1, 1, f.solid ? 0.74 : Math.max(0.3, Theme.glassAlpha - 0.2)) }
+            GradientStop { position: 1; color: Theme.dark ? Qt.rgba(1, 1, 1, f.solid ? 0.16 : 0.13) : Qt.rgba(1, 1, 1, f.solid ? 0.8 : Theme.glassAlpha) }
         }
     }
     Canvas {                               // light on the rim

@@ -13,7 +13,8 @@ import "menu-nav.js" as Nav
 Item {
     id: st
     property var menu: null
-    readonly property color scrim: Qt.rgba(0.02, 0.02, 0.03, 0.35)
+    // (Glass: the board's desktop stays bright behind the menu, the bar and its icons too)
+    readonly property color scrim: Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06) : Qt.rgba(0.02, 0.02, 0.03, 0.35)
     readonly property bool wantsLive: false
     property string view: "home"            // home | all
     property int page: 0
@@ -34,6 +35,8 @@ Item {
         stdout: StdioCollector { onStreamFinished: st.pcName = text.trim() }
     }
     readonly property int perPage: refreshed ? 12 : 18
+    // Glass: Jump back in (real things you had lately, Launcher.qml jumpBack); the other menus: Recommended
+    readonly property var recList: !menu ? [] : glass ? menu.jumpBack : menu.recommended
     readonly property var pinned: menu ? menu.pinnedFirst : []
     readonly property int pages: Math.max(1, Math.ceil(pinned.length / perPage))
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
@@ -77,7 +80,7 @@ Item {
                     Text { anchors.verticalCenter: parent.verticalCenter; visible: !field.text; text: st.glass ? "Search apps, files, settings and the web" : st.refreshed ? "Search apps, files and settings" : "Search apps, games, Settings and files"; color: Theme.muted; font: field.font }
                     Keys.onPressed: e => st.key(e)
                 }
-                MenuHints { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
+                MenuHints { visible: !st.glass || SettingsNav.input === "pad"; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } model: [{ b: st.searching ? "B" : "Y", t: "" }] }
             }
 
             // ---- search results
@@ -151,7 +154,7 @@ Item {
                 columnSpacing: st.glass ? 14 : 12
                 Repeater {
                     id: recRep
-                    model: st.view === "home" && st.menu ? (st.glass ? st.menu.recommended.slice(0, 4) : st.menu.recommended) : []
+                    model: st.view === "home" ? st.recList : []
                     delegate: RecRow {
                         required property var modelData
                         required property int index
@@ -230,7 +233,7 @@ Item {
                     Text { text: st.menu ? st.menu.userName : ""; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 17 : 15; font.weight: Font.DemiBold }
                     Text { visible: st.glass && st.pcName !== ""; text: st.pcName; color: Theme.muted; font.family: Theme.font; font.pixelSize: 15 }
                     Item { Layout.fillWidth: true }
-                    MenuHints { visible: st.width > 1100; model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
+                    MenuHints { visible: st.width > 1100 && (!st.glass || SettingsNav.input === "pad"); model: [{ b: "A", t: "Open" }, { b: "B", t: "Close" }, { b: "X", t: "Options" }, { b: "Y", t: "Search" }] }
                     RoundButton { visible: !st.glass; icon: "gear"; tip: "Settings"; onPicked: st.menu.power("settings") }   // (Glass: Settings is pinned, and found by search)
                     RoundButton { visible: st.refreshed; icon: "lock"; tip: "Lock"; onPicked: st.menu.power("lock") }   // board 12
                     RoundButton { id: powerBtn; icon: "power"; tip: "Power"; onPicked: st.menu.powerMenu(powerBtn, true) }
@@ -251,12 +254,12 @@ Item {
         const items = navItems(), it = items[cur];
         if (!it) return;
         if (cur < pinRep.count) menu.rowMenu({ kind: "app", item: pageApps[cur] }, it);
-        else menu.rowMenu(menu.recommended[cur - pinRep.count], it);
+        else menu.rowMenu(recList[cur - pinRep.count], it);
     }
     function activate() {
         if (view === "all") { const e = menu.allApps[cur]; if (e) menu.launch(e); return; }
         if (cur < pinRep.count) { const e = pageApps[cur]; if (e) menu.launch(e); }
-        else { const r = menu.recommended[cur - pinRep.count]; if (r) menu.openRow(r); }
+        else { const r = recList[cur - pinRep.count]; if (r) menu.openRow(r); }
     }
     function key(e) {
         if (searching) {
@@ -349,9 +352,9 @@ Item {
                 implicitWidth: 40; implicitHeight: 40
                 AppIcon { anchors.centerIn: parent; visible: !!rr.row && rr.row.kind === "app"; size: 36; icon: rr.row && rr.row.kind === "app" ? (rr.row.item.icon || "") : ""; appId: rr.row && rr.row.kind === "app" ? (rr.row.item.id || "") : "" }
                 Rectangle {
-                    anchors.fill: parent; visible: !!rr.row && rr.row.kind !== "app"; radius: Theme.r(8); color: Theme.panel3; clip: true
+                    anchors.fill: parent; visible: !!rr.row && rr.row.kind !== "app"; radius: Theme.r(8); color: st.glass ? Theme.tileOver : Theme.panel3; clip: true
                     Image { anchors.fill: parent; visible: status === Image.Ready; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: rr.row && rr.row.kind === "game" ? (rr.row.item.icon || rr.row.item.cover || "") : "" }
-                    Icon { anchors.centerIn: parent; size: 18; visible: !rr.row || rr.row.kind !== "game"; name: !rr.row ? "file" : rr.row.kind === "page" ? (rr.row.item.icon || "gear") : rr.row.item.dir ? "folder" : "file" }
+                    Icon { anchors.centerIn: parent; size: 18; visible: !rr.row || rr.row.kind !== "game"; name: !rr.row ? "file" : rr.row.kind === "page" ? (rr.row.item.icon || "gear") : rr.row.kind === "game" ? "pad" : rr.row.item.pics ? "image" : rr.row.item.dir ? "folder" : "file" }
                 }
             }
             ColumnLayout {

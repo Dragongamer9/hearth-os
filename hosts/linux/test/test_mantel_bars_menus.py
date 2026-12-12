@@ -303,7 +303,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('"Search apps, files, settings and the web"', m)
         self.assertIn('webRow: st.glass', m)
         self.assertIn('EmberButton { visible: st.glass; label: "All apps ›"', m)
-        self.assertIn('st.menu.recommended.slice(0, 4)', m)
+        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
         self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"', m)  # (Glass is a refreshed look too)
         self.assertIn('cat /etc/hostname', m)
         # fits a 720-tall screen (150 % on a 1920x1080 handheld): smaller cells and the content held inside the sheet
@@ -312,6 +312,49 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         ms = read('MenuSearch.qml')
         self.assertIn('Search the web for “', ms)
         self.assertIn('action: { type: "url", value: "https://duckduckgo.com/?q="', ms)
+
+    def test_glass_jump_back_in_is_real(self):
+        # Board 2's Jump back in: the game played last (Hearth's library, lastPlayed in milliseconds), files from the
+        # freedesktop list, the picture folder with new pictures; fewer cards when there's less, never made-up ones.
+        def load(name, path):
+            loader = importlib.machinery.SourceFileLoader(name, str(path))
+            mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+            loader.exec_module(mod)
+            return mod
+        games = load('hearth_games_jump', SHELL / 'hearth-games')
+        raw = [{'id': 'steam:1245620', 'title': 'Elden Ring', 'lastPlayed': 1797000000000, 'minutes': 3720},
+               {'id': 'steam:1', 'title': 'Never played', 'lastPlayed': 0, 'minutes': 0},
+               {'id': 'emu:2', 'title': 'Older', 'lastPlayed': 1790000000000, 'minutes': 30}, {'id': '../x', 'lastPlayed': 5}]
+        got = games.recent_games(raw=raw)
+        self.assertEqual([g['title'] for g in got], ['Elden Ring', 'Older'])
+        self.assertEqual((got[0]['lastPlayed'], got[0]['minutes']), (1797000000000, 3720))
+        self.assertEqual(games.recent_games(raw='nonsense'), [])
+        menu = load('hearth_appmenu_jump', SHELL / 'hearth-appmenu')
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(menu.new_pictures(os.path.join(d, 'none')), {})
+            shots = os.path.join(d, 'Screens')
+            os.makedirs(shots)
+            for i in range(3):
+                open(os.path.join(shots, 'a%d.png' % i), 'w').close()
+            old = os.path.join(d, 'old.jpg')
+            open(old, 'w').close()
+            os.utime(old, (1, 1))
+            open(os.path.join(d, 'notes.txt'), 'w').close()
+            self.assertEqual(menu.new_pictures(d), {'path': shots, 'name': 'Screens', 'count': 3})
+        l = read('Launcher.qml')
+        self.assertIn('readonly property var jumpBack:', l)
+        self.assertIn('"Played " + agoText(g.lastPlayed)', l)
+        self.assertIn('"Pictures · " + newPics.count + " new"', l)
+        m = read('MenuCentred.qml')
+        self.assertIn('glass ? menu.jumpBack : menu.recommended', m)
+        # controller hints only while the controller was used last; the bar and desktop stay bright behind
+        self.assertIn('(!st.glass || SettingsNav.input === "pad")', m)
+        self.assertIn('Theme.look === "glass" ? Qt.rgba(0.02, 0.02, 0.03, 0.06)', m)
+        # the Hearth button is a glowing orb; the bar's frost lines up with the real wallpaper
+        i = read('Islands.qml')
+        self.assertIn('id: orb', i)
+        self.assertIn('windowAt: isl.frostAt; screenSize: isl.frostScreen', i)
+        self.assertIn('x: -fr.at.x - fr.windowAt.x', read('Frost.qml'))
 
     def test_glass_board_one(self):
         # Board 1 (docs/mockups/mantel-glass/glass-01-desk.jpg): one pill, a dot under open apps, dividers,
@@ -323,7 +366,7 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertEqual(g['bar']['mark'], 'dot')
         self.assertGreaterEqual(g['bar']['own']['corners'], g['bar']['own']['thick'] / 2 - 1)
         i = read('Islands.qml')
-        self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 2)
+        self.assertEqual(i.count('Theme.lookBar.mark === "dot" && !isl.vertical'), 3)   # the two dividers and the Hearth button's orb
         self.assertIn('Qt.formatDate(clock.date, "ddd, MMM d")', i)
         self.assertIn('Theme.lookBar.mark !== "dot" && !isl.vertical', i)
         ts = read('TaskStrip.qml')

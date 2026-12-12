@@ -88,7 +88,7 @@ PanelWindow {
         if (shown) freshRates();
         if (!shown) { linger.restart(); fileHits = []; return; }
         search.text = ""; folderOpen = false; grid.currentIndex = 0; tabFocus = false; loadGames(); systemList.running = true;
-        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (styleLoader.item.wantsLive) readLive(); }
+        if (styled) { styleLoader.item.opened(); readRecentFiles(); if (Theme.look === "glass") readJump(); if (styleLoader.item.wantsLive) readLive(); }
         else search.forceActiveFocus();
     }
     function closeFolder() { folderOpen = false; grid.currentIndex = Math.max(0, mainApps.length); }
@@ -221,6 +221,37 @@ PanelWindow {
         id: recentProc
         command: ["python3", root.menuHelper, "recent", "60"]
         stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); if (Array.isArray(r)) root.recentFiles = r; } catch (e) {} } }
+    }
+    // ---- Glass's Jump back in (board 2): real things you had lately, newest kinds first: the game you played last
+    // (Hearth's library: "Played yesterday · 62 h"), your newest file ("Notes · 20 min ago"), the picture folder with
+    // new pictures ("Pictures · 14 new"), then more files and apps. Only what's there: fewer cards, never made-up ones.
+    property var jumpGames: []
+    property var newPics: ({})
+    function readJump() {
+        if (!jumpGamesProc.running) jumpGamesProc.running = true;
+        if (!newPicsProc.running) newPicsProc.running = true;
+    }
+    Process {
+        id: jumpGamesProc
+        command: ["python3", root.gamesHelper, "recent"]
+        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "[]"); root.jumpGames = Array.isArray(r) ? r : []; } catch (e) { root.jumpGames = []; } } }
+    }
+    Process {
+        id: newPicsProc
+        command: ["python3", root.menuHelper, "new-pictures"]
+        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text.trim().split("\n").pop() || "{}"); root.newPics = r && r.count > 0 ? r : ({}); } catch (e) { root.newPics = ({}); } } }
+    }
+    readonly property var jumpBack: {
+        const out = [], seen = {};
+        const add = (row, key) => { if (out.length < 4 && !seen[key]) { seen[key] = true; out.push(row); } };
+        const g = jumpGames[0];
+        if (g) add({ kind: "game", item: g, sub: "Played " + agoText(g.lastPlayed) + (g.minutes >= 60 ? " · " + Math.round(g.minutes / 60) + " h" : g.minutes > 0 ? " · " + g.minutes + " min" : "") }, "game:" + g.id);
+        const files = recentFiles.filter(f => !f.dir);
+        if (files[0]) add({ kind: "file", item: files[0], sub: ((files[0].apps || [])[0] || files[0].folder || "File") + " · " + agoText(files[0].when) }, files[0].path);
+        if (newPics.count > 0) add({ kind: "file", item: { path: newPics.path, name: newPics.name, dir: true, pics: true }, sub: "Pictures · " + newPics.count + " new" }, newPics.path);
+        for (const f of recentFiles) add({ kind: "file", item: f, sub: ((f.apps || [])[0] || f.folder || (f.dir ? "Folder" : "File")) + " · " + agoText(f.when) }, f.path);
+        for (const id of DeskState.recent) { const e = recentEntry(id); if (e) add({ kind: e.page !== undefined ? "page" : e.title !== undefined ? "game" : "app", item: e, sub: "" }, id); }
+        return out;
     }
     // An app's recent files (its own name, desktop id or program in the list), newest first.
     function recentFor(entry) {
@@ -373,6 +404,7 @@ PanelWindow {
     // A row's line with when you had it last (Glass's Jump back in cards: "what it is, and when").
     function rowSubWhen(row) {
         if (!row) return "";
+        if (row.sub) return row.sub;
         const id = row.kind === "app" ? row.item.id : row.kind === "game" ? "game:" + row.item.id : row.kind === "page" ? "page:" + row.item.page : "";
         const ms = row.kind === "file" ? row.item.when : (id && DeskState.recentAt[id] ? DeskState.recentAt[id] * 1000 : 0);
         const what = row.kind === "app" ? "App" : row.kind === "game" ? "Game" : row.kind === "page" ? "Settings" : row.item.dir ? "Folder" : "File" + (row.item.folder ? " · " + row.item.folder : "");
@@ -559,7 +591,7 @@ PanelWindow {
         // It's put away as the menu closes, while the window is still up (see linger), so nothing of it is left.
         active: root.shown && root.style !== "hearth" && root.styleFiles[root.style] !== undefined
         source: active ? root.styleFiles[root.style] : ""
-        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (item.wantsLive) root.readLive(); } }
+        onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.look === "glass") root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")
     }
     Item {

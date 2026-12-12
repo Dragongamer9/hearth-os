@@ -93,5 +93,22 @@
   "Music",
   "Pictures",
   "Videos"
- ]
+ ],
+ "jump": {
+  "pictures": {
+   "Screens": 14
+  },
+  "files": [
+   {
+    "path": "Documents/Notes/Fix list.md",
+    "app": "Notes",
+    "agoMin": 20
+   },
+   {
+    "path": "Documents/Iron Horizon/build-notes.txt",
+    "app": "Text",
+    "agoMin": 180
+   }
+  ]
+ }
 }

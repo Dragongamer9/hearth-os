@@ -117,6 +117,11 @@ PanelWindow {
     implicitHeight: vertical ? (fullLength ? 0 : alongLen) : band
     implicitWidth: vertical ? band : (fullLength ? 0 : alongLen)
     exclusiveZone: reserved
+    // Where this bar is on its screen, for the Glass frost to line its wallpaper up with the real one (Frame.qml)
+    readonly property point frostAt: !screen ? Qt.point(0, 0) : Qt.point(
+        anchors.left ? margins.left : anchors.right ? screen.width - width : Math.round((screen.width - width) / 2),
+        anchors.top ? margins.top : anchors.bottom ? screen.height - height : Math.round((screen.height - height) / 2))
+    readonly property size frostScreen: screen ? Qt.size(screen.width, screen.height) : Qt.size(0, 0)
     color: "transparent"
     WlrLayershell.namespace: "hearth-islands"
     WlrLayershell.layer: mb.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Top
@@ -288,7 +293,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml" }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {
@@ -687,7 +692,41 @@ PanelWindow {
             tip: "Apps (Super)"
             onClicked: isl.launcherRequested()
             onRightClicked: if (SettingsNav.winTools) SettingsNav.winTools.winxFrom(isl.screen, startMenuBtn, isl.edge)   // the Super+X menu
-            Image { anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Image { visible: !orb.visible; anchors.centerIn: parent; width: 26 * isl.k; height: width; source: Qt.resolvedUrl("images/hearth-logo.png"); smooth: true; mipmap: true }
+            Item {   // Glass (boards 1 and 2): the Hearth button is a round glowing orb, a warm ember inside
+                id: orb
+                visible: Theme.lookBar.mark === "dot" && !isl.vertical
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height) - 4; height: width
+                Repeater {   // the glow
+                    model: 3
+                    delegate: Rectangle {
+                        required property int index
+                        anchors.centerIn: parent
+                        width: orb.width + (index + 1) * 4; height: width; radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Qt.rgba(1, 0.55, 0.5, (isl.menuOpen ? 0.34 : 0.22) - index * 0.06)
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent; radius: width / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#ffb3a4" }
+                        GradientStop { position: 1; color: "#f2557a" }
+                    }
+                    border.width: isl.menuOpen ? 2 : 1
+                    border.color: isl.menuOpen ? Theme.accent : Qt.rgba(1, 1, 1, 0.7)
+                }
+                Rectangle {   // the ember: an upright egg, lit from the top
+                    anchors.centerIn: parent; anchors.verticalCenterOffset: orb.height * 0.03
+                    width: orb.width * 0.4; height: orb.height * 0.5; radius: width / 2
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#ffd98a" }
+                        GradientStop { position: 1; color: "#ff7a2f" }
+                    }
+                }
+            }
             Rectangle {   // Mantel refreshed (board 10): the Hearth button is a rounded tile too. Glass (board 1) is the logo itself.
                 visible: Theme.lookBar.tiles === true && Theme.lookBar.mark !== "dot" && !isl.vertical
                 anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; z: -1
@@ -1046,7 +1085,7 @@ PanelWindow {
         Layout.fillWidth: isl.vertical || grows
         Layout.preferredWidth: isl.vertical ? (isl.islandH || 52) : along
         Layout.preferredHeight: isl.vertical ? along : (isl.islandH || 52)
-        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad }
+        Frame { anchors.fill: parent; visible: !(parent.ownFill && parent.framed); flat: !isl.floating && !parent.pill; lit: parent.lit; rad: parent.pill && !isl.floating ? Theme.r(height / 2) : parent.rad; windowAt: isl.frostAt; screenSize: isl.frostScreen }
         Rectangle {
             id: ownIsland
             anchors.fill: parent

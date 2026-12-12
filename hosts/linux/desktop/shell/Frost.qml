@@ -15,6 +15,8 @@ Item {
     layer.enabled: !!corners && corners.status === Component.Ready
     layer.effect: corners
     property point at: Qt.point(0, 0)
+    property point windowAt: Qt.point(0, 0)   // where the window is on the screen (Frame.qml; a bar or a dock)
+    property size screenSize: Qt.size(0, 0)   // the screen's size, when the window isn't the whole screen
     function place() { const p = fr.mapToItem(null, 0, 0); at = Qt.point(p.x, p.y); }
     onWidthChanged: Qt.callLater(place)
     onHeightChanged: Qt.callLater(place)
@@ -25,9 +27,9 @@ Item {
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     Item {
         id: copy
-        x: -fr.at.x; y: -fr.at.y
-        width: fr.Window.window ? fr.Window.window.width : 1920
-        height: fr.Window.window ? fr.Window.window.height : 1080
+        x: -fr.at.x - fr.windowAt.x; y: -fr.at.y - fr.windowAt.y
+        width: fr.screenSize.width > 0 ? fr.screenSize.width : fr.Window.window ? fr.Window.window.width : 1920
+        height: fr.screenSize.height > 0 ? fr.screenSize.height : fr.Window.window ? fr.Window.window.height : 1080
         // The blur: drawn into a small picture, stretched back with smooth scaling.
         layer.enabled: true
         layer.smooth: true
