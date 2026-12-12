@@ -117,7 +117,7 @@ def day_label(day):
     return f'{d:%A}, {d:%B} {d.day}, {d.year}'
 
 
-def render_updates(updates, limit_days=None, limit=None):
+def render_updates(updates, limit_days=None, limit=None, h='h3'):
     e = html.escape
     groups = by_day(updates)
     if limit_days:
@@ -130,7 +130,7 @@ def render_updates(updates, limit_days=None, limit=None):
             break
         shown += len(items)
         when = f'<time datetime="{e(day)}">{e(day_label(day))}</time>' if day else e(day_label(day))
-        parts.append(f'<div class="upday"><h3 class="when">{when}</h3><ul class="uplist">')
+        parts.append(f'<div class="upday"><{h} class="when">{when}</{h}><ul class="uplist">')
         for u in items:
             notes = ''.join(f'<li>{e(n)}</li>' for n in u['notes'])
             parts.append(f'<li class="card up"><p class="upname"><b>{e(u["name"])}</b> <span class="tag next">{e(u["version"])}</span></p>'
@@ -198,7 +198,7 @@ def main(argv=None):
 
     page = os.path.join(a.site, 'updates', 'index.html')
     text = open(page, encoding='utf-8').read()
-    open(page, 'w', encoding='utf-8').write(put_between(text, 'updates', render_updates(ups)))
+    open(page, 'w', encoding='utf-8').write(put_between(text, 'updates', render_updates(ups, h='h2')))
     print(f'::notice title=Latest updates::{len(ups)} Store updates ({sum(1 for u in ups if u["date"])} dated), '
           f'{len(week)} new this week')
 
