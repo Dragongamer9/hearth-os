@@ -52,6 +52,26 @@ pub fn newer(a: &str, b: &str) -> bool {
     cmp_versions(a, b) == std::cmp::Ordering::Greater
 }
 
+/// Is the release newer than what's installed, for one app? Most apps: plain numbers. An app that moved to the Store's
+/// numbers (`old_up_to`, e.g. the Command Center: 3.16 then 1.18.1) counts every Store number as newer than every old
+/// one, like the app's own updater (its updater-deb.cjs `newer`). Old: up to `old_up_to` and ending in .0 (Store
+/// numbers never do), or 1.0–1.17.
+pub fn app_newer(remote: &str, installed: &str, old_up_to: &str) -> bool {
+    if old_up_to.is_empty() {
+        return newer(remote, installed);
+    }
+    let old = |v: &str| {
+        let p: Vec<u64> = v.trim().trim_start_matches(['v', 'V']).split(['.', '-', '+']).map(|x| x.parse().unwrap_or(0)).collect();
+        let (m, n, f) = (p.first().copied().unwrap_or(0), p.get(1).copied().unwrap_or(0), p.get(2).copied().unwrap_or(0));
+        cmp_versions(v, old_up_to) != std::cmp::Ordering::Greater && (f == 0 || m == 0 || (m == 1 && n <= 17))
+    };
+    match (old(remote), old(installed)) {
+        (false, true) => true,
+        (true, false) => false,
+        _ => newer(remote, installed),
+    }
+}
+
 pub fn cmp_versions(a: &str, b: &str) -> std::cmp::Ordering {
     let parts = |s: &str| -> Vec<u64> {
         s.trim().trim_start_matches(['v', 'V']).split(['.', '-', '+']).map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0)).collect()
@@ -96,6 +116,15 @@ mod tests {
     #[test]
     fn versions_compare_as_numbers() {
         assert!(newer("0.6.0", "0.5.0"));
+        // The Command Center moved to the Store's numbers after 3.16 (the owner, Dec 10).
+        assert!(app_newer("1.18.1", "3.15.0", "3.16.0"));
+        assert!(app_newer("1.18.1", "3.16.0", "3.16.0"));
+        assert!(app_newer("3.16.0", "3.15.0", "3.16.0"));
+        assert!(app_newer("1.18.2", "1.18.1", "3.16.0"));
+        assert!(app_newer("1.19.1", "1.18.9", "3.16.0"));
+        assert!(!app_newer("3.16.0", "1.18.1", "3.16.0"), "never back to an old number");
+        assert!(!app_newer("1.18.1", "1.18.1", "3.16.0"));
+        assert!(!app_newer("1.18.1", "3.15.0", ""), "other apps: plain numbers");
         assert!(newer("0.10.0", "0.9.9"));
         assert!(!newer("v3.13.0", "3.13.0"));
         assert!(newer("3.13.1", "3.13"));

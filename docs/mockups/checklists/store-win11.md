@@ -18,7 +18,7 @@ Release: next
 - [x] Home and "Checked 2 min ago · 3 updates" with Check for updates — hosts/hearth-ui/apps/store/src/w11.rs: "format!(\"Checked {}{}\""
 - [x] The featured app, big (Hearth AI 0.6: its picture, NEW VERSION, its line, Update, See details), the carousel's dots — hosts/hearth-ui/apps/store/src/w11.rs: "\"NEW VERSION\""
 - [x] Two side tiles (Command Center 3.15; Mantel in Rust, TEST) — hosts/hearth-ui/apps/store/src/w11.rs: "fn side_picks"
-- [x] Your apps as tiles: icon, name, kind, Up to date / Update / the new version / Built in / Installed — hosts/hearth-ui/apps/store/src/w11.rs: "State::BuiltIn => chip(&p, \"Built in\", Chip::Built)"
+- [x] Your apps as tiles: icon, name, kind, Up to date / Update / the new version / Built in / Installed — hosts/hearth-ui/apps/store/src/w11.rs: "State::BuiltIn => chip(&p, view::built_word(e), Chip::Built)"
 
 ## 2. Apps
 - [x] Filter pills (All, AI, Gaming, Devices, Tools, Fun) and Sort — hosts/hearth-ui/apps/store/src/w11.rs: "\"Sort: Name\""

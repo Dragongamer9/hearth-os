@@ -37,7 +37,7 @@ pub fn call(cmd: &str, args: Value, timeout_s: u64) -> Result<Value, String> {
     if let Some(f) = fixture() {
         let id = args["id"].as_str().or(args["peer"].as_str()).unwrap_or("");
         let key = match cmd { "peer.remote" => format!("remote:{id}"), "games" => format!("games:{id}"), c => c.to_string() };
-        if matches!(cmd, "peer.wake" | "peer.launch" | "peer.remote.pin" | "peer.note") {
+        if matches!(cmd, "peer.wake" | "peer.launch" | "peer.remote.pin" | "peer.note" | "tv.send") {
             return Ok(json!({"ok": true}));
         }
         return f.get("link").and_then(|l| l.get(&key)).cloned().ok_or_else(|| format!("{cmd} isn't in the fixture"));
@@ -71,6 +71,8 @@ pub struct Device {
 #[derive(Debug, Clone, Default)]
 pub struct Status {
     pub me: String,
+    /// This device's own Hearth Link id (to play this PC on your TV).
+    pub me_id: String,
     pub devices: Vec<Device>,
 }
 
@@ -98,7 +100,7 @@ pub fn parse_status(v: &Value) -> Status {
             last_seen: when(&p["lastSeen"]),
         })
     }).collect()).unwrap_or_default();
-    Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), devices }
+    Status { me: v["me"]["name"].as_str().unwrap_or("").to_string(), me_id: v["me"]["id"].as_str().unwrap_or("").to_string(), devices }
 }
 
 /// One of your devices on Tailscale (`tailscale status --json`): signed in with this device's own account.
@@ -243,7 +245,22 @@ pub fn remote(id: &str) -> Result<Remote, String> {
 /// then at the address this gives, on this device itself. No Tailscale and no router port, the same at home and away
 /// (the owner, Dec 5, 2026: "hearth link already links my devices, can we piggyback on that for the pc remoteplay").
 pub fn tunnel(id: &str) -> Result<Remote, String> {
-    let ask = || call("moonlight.app.connect", json!({"id": id}), 200);
+    tunnel_kind(id, false)
+}
+
+/// The same connection for Hearth Stream (docs/HEARTH-STREAM.md): that PC starts Hearth's own streaming host instead
+/// of Sunshine, on Hearth Stream's ports. No PIN and no pairing step: Hearth Link already knows the device.
+pub fn tunnel_stream(id: &str) -> Result<Remote, String> {
+    tunnel_kind(id, true)
+}
+
+/// That PC can't do Hearth Stream yet (it doesn't have it, or its Hearth Link is older): play the old way (Sunshine).
+pub fn no_stream_there(e: &str) -> bool {
+    ["doesn't have Hearth Stream", "Unknown request", "Unknown command", "needs a Hearth OS update"].iter().any(|w| e.contains(w))
+}
+
+fn tunnel_kind(id: &str, stream: bool) -> Result<Remote, String> {
+    let ask = || call("moonlight.app.connect", json!({"id": id, "kind": if stream { "stream" } else { "sunshine" }}), 200);
     let v = match ask() {
         // A session left open (the app closed without ending it): ended, and asked once more.
         Err(e) if e.contains("connected to another one already") => {
@@ -411,6 +428,36 @@ pub fn launch(id: &str, game: &str) -> Result<(), String> {
     call("peer.launch", json!({"id": id, "game": game}), 65).map(|_| ())
 }
 
+/// Your Hearth TV plays one of your PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): Hearth Link sends the TV
+/// `tv.play {kind: "stream", stream: {pc}}` and Hearth TV opens its Hearth Stream player for that PC. `pc` is a PC's
+/// Hearth Link id, or this device's own. The TV then asks that PC itself, the same way this app does.
+/// Hearth Truck (`truck`) takes the same `tv.send` and plays the PC on the truck's screen.
+pub fn play_on_tv(tv: &str, tv_name: &str, pc: &str, truck: bool) -> Result<(), String> {
+    call("tv.send", json!({"peer": tv, "stream": {"pc": pc}}), 45).map(|_| ()).map_err(|e| if truck { truck_words(&e, tv_name) } else { tv_words(&e, tv_name) })
+}
+
+/// What went wrong sending a PC to the truck, in words that say what to do.
+pub fn truck_words(e: &str, truck: &str) -> String {
+    if e.contains("isn't a Hearth TV") || e.contains("doesn't know what to do with that") {
+        format!("{truck} needs Hearth Truck's update to play your PCs: on the truck's screen, open Settings › Updates, then Try again")
+    } else if e.contains("didn't answer") {
+        format!("{truck} didn't answer: start the truck (or wake its screen) and open Hearth Truck, then Try again")
+    } else {
+        tv_words(e, truck)
+    }
+}
+
+/// What went wrong sending a PC to the TV, in words that say what to do (an older Hearth TV or Hearth Link).
+pub fn tv_words(e: &str, tv: &str) -> String {
+    if e.contains("doesn't know what to do with that") {
+        format!("{tv} needs Hearth TV's update to play your PCs: on the TV, open Settings › About › Check for updates, then Try again")
+    } else if e.contains("isn't a web link") || e.contains("Unknown command") {
+        "Hearth Link on this device needs its update to send a PC to the TV: open Hearth Store › Updates, then Try again".into()
+    } else {
+        e.to_string()
+    }
+}
+
 /// A short note to a family member's devices ("Message Dad").
 pub fn note(id: &str, text: &str) -> Result<(), String> {
     call("peer.note", json!({"id": id, "text": text}), 30).map(|_| ())
@@ -441,6 +488,38 @@ mod tests {
         assert!(!tunnel_unavailable("Turn on Settings › Remote play › Use this PC from anywhere on chris-hearth first"));
         assert!(!tunnel_unavailable("chris-hearth didn't answer"));
         assert!(!tunnel_unavailable("Someone is playing on this PC right now, so it can't play on another PC at the same time"));
+    }
+
+    #[test]
+    fn sending_a_pc_to_the_tv_says_what_to_do_when_either_end_is_older() {
+        // An older Hearth TV (its Hearth Link doesn't know "stream" yet).
+        let w = tv_words("Couldn't send it to Living room TV: The TV doesn't know what to do with that", "Living room TV");
+        assert!(w.starts_with("Living room TV needs Hearth TV's update") && w.contains("Check for updates"), "{w}");
+        // An older Hearth Link here reads a stream as a link.
+        assert!(tv_words("That isn't a web link (it has to start with https://)", "TV").contains("Hearth Store"));
+        assert!(tv_words("Unknown command: tv.send", "TV").contains("Hearth Store"));
+        // Anything else is said as it is (Hearth Link's own words are plain already).
+        assert_eq!(tv_words("Living room TV didn't answer (is it on?)", "Living room TV"), "Living room TV didn't answer (is it on?)");
+    }
+
+    #[test]
+    fn sending_a_pc_to_the_truck_says_what_to_do() {
+        // An older Hearth Link on the truck's screen (it doesn't take "truck" yet) or an older Hearth Truck.
+        let w = truck_words("Couldn't send it to Truck: Truck isn't a Hearth TV", "Truck");
+        assert!(w.starts_with("Truck needs Hearth Truck's update") && w.contains("Settings › Updates"), "{w}");
+        assert!(truck_words("Truck didn't answer (is it on?)", "Truck").contains("start the truck"));
+        // An older Hearth Link here: its own words.
+        assert!(truck_words("Unknown command: tv.send", "Truck").contains("Hearth Store"));
+        assert_eq!(truck_words("That isn't one of your paired devices", "Truck"), "That isn't one of your paired devices");
+    }
+
+    #[test]
+    fn this_devices_own_id_is_read_for_playing_it_on_the_tv() {
+        let s = parse_status(&json!({"me": {"id": "abc", "name": "Nvidia PC"}, "peers": [
+            {"id": "tv1", "name": "Living room TV", "online": true, "relation": "mine", "kind": "tv"}]}));
+        assert_eq!((s.me_id.as_str(), s.me.as_str()), ("abc", "Nvidia PC"));
+        assert_eq!(s.devices[0].kind, "tv");
+        assert_eq!(parse_status(&json!({})).me_id, "");
     }
 
     #[test]

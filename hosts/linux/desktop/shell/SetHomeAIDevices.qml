@@ -71,7 +71,7 @@ SetPage {
         else if (d.online) bits.push("plugged in");
         if (d.gpu) bits.push(d.gpu.vendor === "nvidia" ? "Nvidia card" : d.gpu.vendor === "amd" ? "AMD graphics" : "Intel graphics");
         const sv = (d.services || []).map(s => page.svcLine(s, false));   // (map's index isn't "here")
-        return bits.join(" · ") + (sv.length ? "\n" + sv.join("\n") : d.via === "hearth link" ? "\nPaired over Hearth Link; turn on Share this device's AI and Tailscale on it" : "");
+        return bits.join(" · ") + (sv.length ? "\n" + sv.join("\n") : d.via === "hearth link" ? "\nPaired over Hearth Link; it shows here once its Hearth network and Share this device's AI are on" : "");
     }
     Component.onCompleted: { refresh(); }
     onListShownChanged: refreshList()
@@ -83,7 +83,7 @@ SetPage {
 
     Text {
         Layout.fillWidth: true
-        text: "Each of your Hearth devices runs its own AI jobs: big chat and pictures on the PC with the strongest card, voices or speech to text on the others. Share a device's AI and your other devices, and the Hearth AI Command Center, can use it through Tailscale. Nothing is shared until you turn it on."
+        text: "Each of your Hearth devices runs its own AI jobs: big chat and pictures on the PC with the strongest card, voices or speech to text on the others. Share a device's AI and your other devices, and the Hearth AI Command Center, find it by themselves over the Hearth network. It's on unless you turn it off, and only your own devices reach it."
         color: Theme.muted; font.family: Theme.font; font.pixelSize: 13; wrapMode: Text.WordWrap
     }
     Text {
@@ -102,17 +102,17 @@ SetPage {
              : page.st.reason === "playing" ? "Paused while you play: your devices use another one"
              : page.st.reason === "battery" ? "Paused on battery: shares again when plugged in"
              : page.st.reason === "nothing" ? "On, but no AI service was found on this device"
-             : !page.st.tailscale ? "On this device only: turn on Tailscale (Home server › Tailscale) for your other devices"
+             : !page.st.tailscale ? "On this device only: turn on the Hearth network (Settings › Hearth network) for your other devices"
              : !page.st.firewall && !page.cfg.lan ? "Waiting for Hearth's firewall rule: on this device only until it loads"
-             : "Shared with your devices through Tailscale as " + page.st.device
+             : "Shared with your devices over the Hearth network as " + page.st.device
         checked: !!page.cfg && page.cfg.on
         onToggled: v => page.set("on", v, v ? "Sharing this device's AI with your devices" : "Not sharing this device's AI")
     }
     SetRow {
         visible: !!page.cfg && page.cfg.on
         icon: "lock"; chevron: false; interactive: false; title: "Who can see it"
-        sub: page.cfg && page.cfg.lan ? "Your devices through Tailscale, this device, and everything on your home network"
-             : "Your devices through Tailscale, and this device. Never your home network or the internet: Hearth's firewall rule lets only Tailscale reach it. It's a read-only list of what's here, with no keys or files"
+        sub: page.cfg && page.cfg.lan ? "Your devices (the Hearth network), this device, and everything on your home network"
+             : "Your devices (the Hearth network), and this device. Never your home network or the internet: Hearth's firewall rule lets only your devices reach it. It's a read-only list of what's here, with no keys or files"
     }
 
     SetHeader { text: "What to share"; visible: !!page.cfg }
@@ -151,7 +151,7 @@ SetPage {
     SetSwitch {
         visible: !!page.cfg && page.cfg.on
         icon: "wired"; title: "Also on my home network"
-        sub: "Off: only Tailscale and this device. On: anything on your home network can read the list too (the services keep their own rules)"
+        sub: "Off: only your devices and this device. On: anything on your home network can read the list too (the services keep their own rules)"
         checked: !!page.cfg && page.cfg.lan
         onToggled: v => page.set("lan", v)
     }
@@ -181,12 +181,12 @@ SetPage {
         visible: !!page.cfg && page.cfg.hub
         icon: "globe"; title: "Command Center address"
         sub: page.st && page.st.commandCenter ? page.st.commandCenter + " · paste it into the Command Center once: it finds every device from there"
-             : "Turn on Tailscale and sign in (Home server › Tailscale) to get the address. On this device: " + (page.st ? page.st.local : "")
+             : "Turn on the Hearth network (Settings › Hearth network) to get the address. On this device: " + (page.st ? page.st.local : "")
         value: page.st && page.st.commandCenter ? "Copy" : ""
         onActivated: if (page.st && page.st.commandCenter) { Quickshell.execDetached(["wl-copy", page.st.commandCenter]); page.say("Copied ✓"); }
     }
     // One AI address (1.11): apps that speak OpenAI's API use this one address, and the server sends each request on
-    // to the best free device (off until you turn it on; Tailscale only, and the share code if you set one)
+    // to the best free device (off until you turn it on; your devices only, and the share code if you set one)
     SetSwitch {
         visible: !!page.cfg && page.cfg.hub
         icon: "globe"; title: "One AI address"

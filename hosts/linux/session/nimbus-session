@@ -516,6 +516,30 @@ retired_desktop() {
   case "$d" in kde|plasma) echo kde ;; gnome) echo gnome ;; esac
 }
 
+# KDE Plasma removed (Dec 10, 2026). Whoever had it as Desktop Mode (session.conf's HEARTH_PLASMA_DESKTOP=plasma or
+# =firehold, from Settings › Your desktop or Plasma's own menu; or no pick on the Fedora edition's image, where Plasma
+# was the default) gets Mantel by itself and is told once (desk_notice plasma removed; plasma-removed-told keeps it
+# quiet). The saved line is only read, never changed or removed (red flag 9), so nothing of theirs is lost. Never
+# stops the desktop from starting (red flag 2): every step may fail.
+plasma_pick_saved() {
+  c=$(sed -n 's/^[[:space:]]*\(export[[:space:]]*\)\{0,1\}HEARTH_PLASMA_DESKTOP=["'"'"']*\([a-z]*\).*/\2/p' "$SESSION_CONF" 2>/dev/null | tail -n 1)
+  case "$c" in
+    plasma|firehold) echo "$c" ;;
+    "") [ "$(cat "${HEARTH_DESKTOP_MODE_FILE:-/usr/share/nimbus/desktop-mode}" 2>/dev/null)" = plasma ] && echo plasma ;;
+  esac
+  return 0
+}
+plasma_removed_tell() {
+  [ -z "$HEARTH_SEAT" ] || return 0
+  p=$(plasma_pick_saved)
+  [ -n "$p" ] || return 0
+  log "desktop: KDE Plasma ($p) was picked; Plasma was removed (Dec 10, 2026), so Mantel opens (the pick is kept as it is)"
+  [ -e "$DESK_STATE/plasma-removed-told" ] && return 0
+  { mkdir -p "$DESK_STATE" && : >"$DESK_STATE/plasma-removed-told"; } 2>/dev/null || return 0
+  desk_notice plasma removed 2>/dev/null || true
+  return 0
+}
+
 # Steam Game Mode didn't start and Desktop Mode opened instead: Mantel shows why with a "Try Steam Game Mode again"
 # button itself (desktop/shell/SteamFallback.qml). (Hearth Plasma, GNOME and COSMIC got a notify-send instead; they're
 # gone, so there's nothing else to do here. Kept as a no-op for the call below.)
@@ -543,6 +567,7 @@ run_desktop() {
   # (desktop/shell/DesktopNotice.qml through hearth-your-desktop notice; desktop-retired-told then keeps it quiet).
   # (KDE Plasma, the Fedora edition's Desktop Mode, was removed on Dec 10, 2026: the owner, "the KDE plasma needs to be
   # removed". Mantel is Desktop Mode everywhere.)
+  plasma_removed_tell
   d=$(retired_desktop)
   if [ -n "$d" ] && [ -z "$HEARTH_SEAT" ] && [ ! -e "$DESK_STATE/desktop-retired-told" ]; then
     log "$d: KDE Plasma and GNOME were retired in 1.14; Mantel instead (the notice says so once)"

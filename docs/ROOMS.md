@@ -35,3 +35,11 @@ grown), and has a colour, a line under its name, and what Hearth sets when you w
 
 `activities switcher | close | switchTo <id or name> | create <name> | set <id or name> <json> | current | list`;
 `settings set <key> <json or text>` (one of Settings.keys).
+
+## Every look with rooms (CI pictures)
+
+Mantel pictures (mantel-shots, branch ci/mantel-shots-<branch>) of the room in the bar, "Where are you?" and Settings ›
+Hearth › Rooms in every look (Hearth, Steam-style, Gaming, Zen light, Glass, Synthwave, Cabin, Console, Hearth light) and
+in the Windows 11 and left-bar layouts, at 100 % and 150 % (hh-* pictures, as on a 1920x1080 handheld): runs
+48701157592, 48703651834 (100 %), 48704561431, 48707184762 (150 %); the Rust Settings app's Rooms: hearth-apps-rust
+48710594752.

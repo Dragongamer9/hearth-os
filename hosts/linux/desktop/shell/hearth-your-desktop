@@ -90,6 +90,10 @@ def texts(what, why):
                 'You had %s picked for Desktop Mode. Hearth 1.14 retired KDE Plasma and GNOME as desktops: Desktop '
                 'Mode is Mantel, which now runs on KWin, KDE\'s own window manager. Your apps, files and settings are '
                 'all still here.' % name)
+    if what == 'plasma' and why == 'removed':
+        return ('KDE Plasma was removed',
+                'You had KDE Plasma picked for Desktop Mode. Hearth doesn\'t have KDE Plasma any more, so Desktop Mode '
+                'is Mantel now. Your apps, files and settings are all still here, and your old choice is kept.')
     if what == 'firehold':
         try:
             with open(FIREHOLD_WHY, encoding='utf-8') as f:

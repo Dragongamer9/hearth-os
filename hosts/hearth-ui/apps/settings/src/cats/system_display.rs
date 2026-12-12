@@ -28,11 +28,28 @@ const DD_SCALE: &str = "dd:scale";
 const DD_RES: &str = "dd:res";
 const DD_HZ: &str = "dd:hz";
 const DD_ORI: &str = "dd:ori";
+const DD_GAMES: &str = "dd:games";
 
 /// A drop-down row (Windows' Display page): what's picked on its button; pressed, every choice opens under it.
 fn dd<'a>(p: &Pal, st: &State, g: G, title: &str, sub: impl Into<String>, shown: impl Into<String>, key: &'static str, opts: Vec<(String, bool, Msg)>) -> E<'a, Msg> {
     crate::cats::net::kit::dropdown(p, g, title.to_string(), sub, shown, st.open == key, Msg::Open(key.to_string()), opts)
 }
+/// Settings › Display › Games open on: the main display (automatic) or a screen you pick; never a cooler's screen.
+fn games_row<'a>(p: &Pal, st: &State, sc: &Value) -> E<'a, Msg> {
+    let pick = vs(sc, "games.pick");
+    let now = vs(sc, "games.screen");
+    let mut opts = vec![("The main display (automatic)".to_string(), pick == "auto" || pick.is_empty(),
+        pick_then(DD_GAMES, Msg::Exec(Ex::new(screens(&["games", "auto"])).store("screens").ok("Games open on the main display").fail("Couldn't change where games open"))))];
+    for o in outs(st).iter().filter(|o| vb(o, "enabled") && !vb(o, "cooler")) {
+        let name = vs(o, "name");
+        opts.push((name_of(o), pick == name, pick_then(DD_GAMES, Msg::Exec(Ex::new(screens(&["games", &name])).store("screens")
+            .ok(&format!("Games open on {}", name_of(o))).fail("Couldn't change where games open")))));
+    }
+    let shown = outs(st).iter().find(|o| vs(o, "name") == now).map(name_of).unwrap_or_else(|| "No screen".into());
+    let sub = if now.is_empty() { vs(sc, "games.why") } else { format!("Windows games (Wine and Proton) open here and draw at its size · {}", vs(sc, "games.why")) };
+    dd(p, st, G::Pad, "Games open on", sub, shown, DD_GAMES, opts)
+}
+
 /// A choice in an open list: the list closes, then the change.
 fn pick_then(key: &'static str, m: Msg) -> Msg {
     Msg::Seq(vec![Msg::Open(key.to_string()), m])
@@ -826,6 +843,11 @@ pub fn view(a: &App) -> El<'_> {
         let corner = vb(sc, "barrier.corner");
         if k {
         c = c.push(srow(&p, G::Grid, "Sticky corners", if !k { NEEDS_KWIN } else { "The pointer doesn't slip into the next screen at a corner" }, switch(&p, corner, if k { Some(option(json!({"barrier": {"corner": !corner}}), if corner { "Sticky corners off" } else { "Sticky corners on" })) } else { None })));
+        }
+        // Games open on (labwc): Xwayland's primary screen, so Wine/Proton games never open on a cooler's little screen
+        // (the owner's PC, Dec 11, 2026: Skyrim drew at 640 px from the cooler's LCD). KWin uses the main display.
+        if !k {
+            c = c.push(games_row(&p, st, sc));
         }
         let dm = vs(sc, "desktops.mode");
         if k {

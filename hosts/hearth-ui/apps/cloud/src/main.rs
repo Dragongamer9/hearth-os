@@ -602,7 +602,7 @@ fn side(a: &App) -> Element<'_, Msg> {
         w::cap(&p, "From outside home"),
         {
             use iced::widget::text::Span;
-            let spans: Vec<Span<'_, (), iced::Font>> = vec![iced::widget::span("Reached over Tailscale only · ").color(p.text).size(12.0), iced::widget::span("not open to the internet").color(p.muted).size(12.0)];
+            let spans: Vec<Span<'_, (), iced::Font>> = vec![iced::widget::span("Reached by your devices only · ").color(p.text).size(12.0), iced::widget::span("not open to the internet").color(p.muted).size(12.0)];
             Element::from(iced::widget::rich_text(spans))
         },
         ui::gap(1.0, 14.0),

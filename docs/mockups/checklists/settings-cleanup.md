@@ -26,7 +26,7 @@ Release: 1.18
 - [x] This PC: Name with Rename, Hearth OS, Graphics, Memory in use, Send logs with Send (replaced by the Windows 11 look, settings-windows-11.md, the owner, Nov 28) — hosts/hearth-ui/apps/settings/src/cats/home.rs: "btn(&p, \"About this PC\""
 
 ## 02. System
-- [x] Screen and sound: Display, Sound, Notifications, Couch Desk and Away (each with its value) (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"couch\", icon:"
+- [x] Screen and sound: Display, Sound, Notifications, Couch Desk and Away (each with its value) (moved to its own Hearth section by the approved settings-sections-w11, Dec 3, red flag 24) (Couch Desk and Away is Rooms since Dec 10, 2026) — hosts/linux/desktop/shell/settings-pages.js: "{ id: \"rooms\", icon: \"couch\", label: \"Rooms\""
 - [x] Power and storage: Power & battery, Memory, Storage, Drives & folders — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"drives\", \"Drives & folders\", \"Hearth (C:), drive letters\", V::K(\"drives\"))"
 - [x] Starting and the desktop: Startup, Your desktop, Boot splash (Install Hearth only on the live USB: the owner, Nov 24, "remove the annouying install hearth os in the settings") — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "(x.go != \"install\" || live)"
 - [x] Language and time: Date & time, Region & language, Clipboard, Search — hosts/hearth-ui/apps/settings/src/cats/sections.rs: "r(\"search\", \"Search\", \"File index, inside documents\", V::K(\"search\"))"

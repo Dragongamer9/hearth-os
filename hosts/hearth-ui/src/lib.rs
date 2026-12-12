@@ -16,6 +16,7 @@ pub mod blocks;
 pub mod focus;
 pub mod follow;
 pub mod motion;
+pub mod net;
 pub mod describe;
 pub mod run;
 pub mod studio;

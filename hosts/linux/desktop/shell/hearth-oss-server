@@ -8,7 +8,8 @@ Assistant (Apache-2.0, Hearth Home). Each is the project's own container image i
   * your own user service (hearth-vaultwarden / hearth-nextcloud / hearth-home-assistant .service) with no [Install],
     started by its timer a minute after you sign in, the timer enabled only while it's on. Never part of starting the PC,
     the session or Game Mode: before it's installed its unit doesn't start at all (ConditionPathExists);
-  * listening on 127.0.0.1 and this PC's Tailscale address only (never the whole network or the internet), with no
+  * listening on 127.0.0.1 and this PC's addresses for your own devices only (the Hearth network's, Tailscale's while
+    it's there; never the whole network or the internet), with no
     capabilities beyond what the image needs;
   * its data in ~/.local/share/hearth/<name> (your vault, your files, your home's setup), never removed by Off.
 
@@ -93,9 +94,20 @@ def ts_ip():
     return ip if TS_IP_RE.fullmatch(ip) else ''
 
 
+def hearth_ip():
+    """This PC's Hearth network address (hearth_net.py), or '' while it doesn't run here. Never raises."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import hearth_net
+        return hearth_net.hearth_ip4_safe()
+    except Exception:  # noqa: BLE001
+        return ''
+
+
 def listen():
-    ip = ts_ip()
-    return ['127.0.0.1'] + ([ip] if ip else [])
+    """This PC, its Hearth network address (your devices, the owner's Dec 11 move off Tailscale) and Tailscale's while
+    it's there."""
+    return ['127.0.0.1'] + [ip for ip in dict.fromkeys((hearth_ip(), ts_ip())) if ip]
 
 
 def unit_active(unit):

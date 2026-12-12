@@ -177,7 +177,7 @@ fn time_ok(tm: &str) -> bool {
 
 pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
     match m {
-        Msg::Arrange(_) => {}
+        Msg::Arrange(_) => return Task::none(),
         Msg::Pick(id) => {
             st.sel = id;
             st.naming = None;

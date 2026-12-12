@@ -377,6 +377,31 @@ class Receive(Stage2):
         with self.assertRaises(hh.Fail):
             hh.receive_apply({'on': True, 'path': '/etc'}, USER, self.home)
 
+    def test_it_listens_on_the_hearth_network_too_and_alone_without_tailscale(self):
+        # docs/TAILSCALE-MOVE.md: backups come over the Hearth network (hearth0's 10.77 address), first.
+        self.rec.tools |= {'rclone'}
+        orig = self.rec.run
+        def fake(cmd, stdin=None, timeout=60):
+            if cmd[:3] == ['ip', '-4', '-o']:
+                return 0, '7: hearth0    inet 10.77.218.148/16 scope global hearth0\n'
+            return orig(cmd, stdin, timeout)
+        self.rec.run = fake
+        hh.run = self.rec.run
+        r = hh.receive_apply({'on': True, 'path': os.path.join(self.home, 'Games')}, USER, self.home)
+        self.assertEqual(r['address'], '10.77.218.148:8095')
+        self.assertIn('--addr 10.77.218.148:8095', open(hh.RECEIVE_DROPIN).read())
+
+
+    def test_backups_go_to_the_hearth_name_when_it_answers(self):
+        def res(name):
+            if name == 'chris-hearth.hearth':
+                return '10.77.218.148'
+            raise OSError('no')
+        self.assertEqual(hh.peer_address('chris-hearth.tail0e2082.ts.net', res), 'chris-hearth.hearth')
+        self.assertEqual(hh.peer_address('chris-hearth', res), 'chris-hearth.hearth')
+        self.assertEqual(hh.peer_address('dad-hearth', res), 'dad-hearth', 'not on the Hearth network: the saved name')
+        self.assertEqual(hh.peer_address('100.84.12.7', res), '100.84.12.7')
+
 
 # ---------------------------------------------------------------------------------------------------- alerts
 
@@ -412,6 +437,35 @@ class Alerts(Stage2):
         self.assertEqual(hh.clean_alerts({})['on'], False, 'off until you turn it on')
         self.assertEqual(hh.clean_alerts({'peers': ['phone', 'bad;peer']})['peers'], ['phone'])
         self.assertEqual(hh.taildrop_alert([], 'x', 1), [])
+
+    def test_sent_to_your_devices_over_hearth_link_with_no_tailscale(self):
+        # The owner, Dec 11: everything on the Hearth network. The alert goes to each picked device of yours as a
+        # Hearth Link note (a notification there), asked as you; Taildrop only for one Hearth Link didn't reach.
+        self.accounts[USER] = FakePw(USER, uid=1000)
+        self.rec.tools.update({'runuser', 'hearth-link'})
+        self.rec.tools.discard('tailscale')
+        orig = self.rec.run
+        notes = []
+
+        def run(cmd, stdin=None, timeout=60):
+            if 'hearth-link' in ' '.join(cmd):
+                self.rec.calls.append(list(cmd))
+                self.assertEqual(cmd[:5], ['runuser', '-u', USER, '--', 'env'], 'as you, never as root')
+                if cmd[-2] == 'status':
+                    return 0, json.dumps({'peers': [{'id': 'ally', 'name': 'ROG Ally', 'relation': 'mine'},
+                                                    {'id': 'dad', 'name': 'Dad PC', 'relation': 'family'}]})
+                if cmd[-2] == 'peer.note':
+                    notes.append(json.loads(cmd[-1]))
+                    return 0, '{"sent": 1}'
+            return orig(cmd, stdin, timeout)
+        hh.run = run
+        self.assertEqual(hh.link_alert(USER, ['rog-ally.hearth', 'dad-pc', 'phone'], 'A drive is almost full'), ['rog-ally.hearth'])
+        self.assertEqual(notes, [{'id': 'ally', 'text': 'Home server (nvidia-pc): A drive is almost full'}])
+        self.assertEqual(hh.link_alert(USER, ['rog-ally.tail4f2a.ts.net'], 'x'), ['rog-ally.tail4f2a.ts.net'], 'a Tailscale name finds it too')
+        self.accounts['zero'] = FakePw('zero', uid=0)
+        self.assertEqual(hh.link_alert('zero', ['rog-ally'], 'x'), [], 'never root\'s own')
+        self.assertEqual(hh.link_alert('nobody-here', ['rog-ally'], 'x'), [], 'no such account')
+        self.assertEqual(hh.taildrop_alert(['phone'], 'x', 1), [], 'no Tailscale: nothing else is tried')
 
     def test_a_degraded_mirror(self):
         self.rec.run_answers = {}

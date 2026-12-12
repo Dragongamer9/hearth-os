@@ -80,7 +80,11 @@ fn pcs(a: &App) -> E<'_, Msg> {
                 };
                 others = others.push(click(ring0(f(3 + i.saturating_sub(1)), 14.0, CARD, srow(Some(ri(G::Pc, 40.0)), &o.name, Some(t(line, 16.0, MUT).into()), Some(power_chip(op, 14.0)), 20.0, Color::TRANSPARENT, pad(14.0, 18.0, 14.0, 18.0), false)), Some(Msg::Pick(o.id.clone()))));
             }
-            scrollable(column![card, gap(1.0, 14.0), others]).height(Length::Fill).into()
+            let mut list = column![card, gap(1.0, 14.0), others];
+            if let Some(tv) = crate::desk::tv_section(a, 16.0) {
+                list = list.push(gap(1.0, 14.0)).push(tv);
+            }
+            scrollable(list).height(Length::Fill).into()
         }
         (Load::Failed(e), _) => t(e.clone(), 16.0, WARN).into(),
         (Load::Ready(_), None) => t("None of your PCs is paired with this device yet.", 16.0, MUT).into(),
@@ -130,7 +134,7 @@ fn stream(a: &App) -> E<'_, Msg> {
     let s = &a.stats;
     let info = format!("{} ms · {} {} · {} Mbps · {}", s.rtt_ms.unwrap_or(0), s.size(), s.fps, s.kbps / 1000, s.path().to_lowercase());
     let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
-    let mut layers: Vec<E<'_, Msg>> = vec![picture];
+    let mut layers: Vec<E<'_, Msg>> = vec![crate::desk::over_picture(picture, a.mouse_on)];
     if a.stats_on && !a.menu {
         layers.push(container(container(one(t(info.clone(), 14.0, TX))).padding(pad(6.0, 12.0, 6.0, 12.0)).style(bx(Color { a: 0.75, ..Color::BLACK }, 8.0, None))).padding(14.0).into());
     }
@@ -141,7 +145,7 @@ fn stream(a: &App) -> E<'_, Msg> {
     let c = a.conn.as_ref();
     let f = |i: usize| a.menu_focus == i;
     let head = column![one(t6(c.map(|c| format!("{} · {}", c.pc, c.game)).unwrap_or_default(), 22.0, TX)), one(t(info, 15.5, MUT))].spacing(4.0);
-    let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother"))], 15.0, 6.0, 14.0, false);
+    let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother")), ("Low signal".into(), a.prefs.quality == "low", Msg::Quality("low"))], 15.0, 6.0, 14.0, false);
     let item = |i: usize, g: G, l: &str, end: Option<E<'static, Msg>>, bg: Color, m: Option<Msg>| -> E<'static, Msg> {
         let r = row![container(glyph(g, SOFT, 20.0)).center_x(Length::Fixed(40.0)), one(t(l.to_string(), 19.0, TX)), fill()].spacing(14.0).align_y(iced::Center);
         let r = match end { Some(e) => r.push(e), None => r };

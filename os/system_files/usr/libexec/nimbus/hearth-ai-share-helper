@@ -3,17 +3,17 @@
 hearth-ai-share through pkexec (/usr/share/polkit-1/rules.d/49-hearth-storage.rules: the person at the device, local and
 active, in the wheel group, without a prompt), and by hearth-ai-share-firewall.service (root, from its timer).
 
-  firewall on     the rule that keeps port 8189 (the AI sharing address) to this device and Tailscale: Hearth's own
-                  nftables table inet hearth_ai_share (lo and tailscale0 let in, TCP 8189 dropped from everything
+  firewall on     the rule that keeps port 8189 (the AI sharing address) to this device and your own devices: Hearth's
+                  own nftables table inet hearth_ai_share (lo, hearth0 and tailscale0 let in, TCP 8189 dropped from everything
                   else), written to /etc/hearth/ai-share.nft, loaded now and again by hearth-ai-share-firewall.timer
                   (15 s after the PC starts, then every 5 minutes, enabled only while sharing is on)
   firewall off    the table, its file and the timer go
   firewall-load   the table loaded again from its file (nothing when there's no file)
-  firewall-default the timer's run (1.17: sharing is on by default, only to your own Tailscale devices): the rule
+  firewall-default the timer's run (1.17: sharing is on by default, only to your own devices): the rule
                   written when it was never turned off here (no /etc/hearth/ai-share.off), then loaded
 
 It only ever writes its own table and file, and /run/hearth/ai-share-firewall.json (whether the rule is loaded, which
-the sharing service reads before it listens on the Tailscale address). Nothing goes through a shell; no argument
+the sharing service reads before it listens on its Hearth network and Tailscale addresses). Nothing goes through a shell; no argument
 names a path. One JSON line on stdout: {"ok": true, ...} or {"ok": false, "error": "..."}.
 """
 # A newer copy from the Hearth Store (a root-owned system part, hearth-system-part; docs/STORE-SYSTEM-PARTS.md) is
@@ -41,6 +41,7 @@ STATE = '/run/hearth/ai-share-firewall.json'
 TIMER = 'hearth-ai-share-firewall.timer'
 PORT = 8189
 TAILSCALE_IFACE = 'tailscale0'
+HEARTH_IFACE = 'hearth0'   # the Hearth network (Hearth Link): your own devices, as Tailscale's are (docs/TAILSCALE-MOVE.md)
 
 
 def run(args):
@@ -75,18 +76,19 @@ def remove(path):
 
 
 def nft_text():
-    """Port 8189 only through Tailscale (and this device itself). A table of Hearth's own: a drop here is final whatever
+    """Port 8189 only for your own devices: the Hearth network (hearth0) and Tailscale while it's there (and this device
+    itself). A table of Hearth's own: a drop here is final whatever
     other firewall runs, and deleting the table takes the rule away again."""
     return '\n'.join([
         '#!/usr/sbin/nft -f',
-        '# Hearth: "Share this device\'s AI" answers only this device and Tailscale (Settings > Home server > AI devices).',
+        '# Hearth: "Share this device\'s AI" answers only this device and your devices (Settings > Home server > AI devices).',
         '# Written by hearth-ai-share-helper; turning sharing off deletes this table.',
         'table inet %s' % NFT_TABLE,
         'delete table inet %s' % NFT_TABLE,
         'table inet %s {' % NFT_TABLE,
         '\tchain input {',
         '\t\ttype filter hook input priority -10; policy accept;',
-        '\t\tiifname { "lo", "%s" } accept' % TAILSCALE_IFACE,
+        '\t\tiifname { "lo", "%s", "%s" } accept' % (TAILSCALE_IFACE, HEARTH_IFACE),
         '\t\ttcp dport %d counter drop' % PORT,
         '\t}', '}', ''])
 
@@ -115,7 +117,7 @@ def firewall(on):
         run(['systemctl', 'enable', '--now', TIMER])
         return res
     had = remove(NFT_FILE)
-    write(OFF_MARK, 'Share this device\'s AI: the Tailscale-only rule was turned off here (Settings).\n')
+    write(OFF_MARK, 'Share this device\'s AI: the rule for your devices was turned off here (Settings).\n')
     if which('nft'):
         run([which('nft'), 'delete', 'table', 'inet', NFT_TABLE])
     remove(STATE)

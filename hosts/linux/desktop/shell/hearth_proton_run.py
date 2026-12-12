@@ -220,6 +220,73 @@ def plan(exe, args, environ, cwd=None):
     return cmd, env, said
 
 
+# Windows parts winetricks fetches from a slow mirror: fetched first from Microsoft's own server into winetricks' shared
+# cache (one copy for every prefix), checked against winetricks' own checksum. If that fails, winetricks fetches it
+# its usual way. The owner, Dec 11, 2026: DirectX Jun 2010 from files.holarse-linuxgaming.de at ~27 KB/s took an hour.
+FAST_PARTS = {
+    'directx9/directx_Jun2010_redist.exe': (
+        'https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe',
+        '8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d'),
+}
+# winetricks verbs that unpack DirectX Jun 2010 (d3dx*, d3dcompiler_42/43, xact, xinput, x3daudio, xaudio, directx9...)
+DX_VERB = re.compile(r'^(d3dx|d3dcompiler_4[23]$|xact|xinput|x3daudio|xaudio|directx9|directmusic|dsound|devenum|quartz|dinput|dxdiag|amstream)')
+
+
+def winetricks_cache(environ):
+    """winetricks' own cache folder: W_CACHE, else $XDG_CACHE_HOME/winetricks, else ~/.cache/winetricks."""
+    if environ.get('W_CACHE'):
+        return environ['W_CACHE']
+    return os.path.join(environ.get('XDG_CACHE_HOME') or os.path.join(_home(), '.cache'), 'winetricks')
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def prefetch_parts(verbs, environ, fetch=None):
+    """Puts the parts these verbs need into winetricks' cache from the fast source. Returns what it said (a list)."""
+    said = []
+    if not any(DX_VERB.match(v) for v in verbs):
+        return said
+    cache = winetricks_cache(environ)
+    for rel, (url, sha) in FAST_PARTS.items():
+        dest = os.path.join(cache, rel)
+        if os.path.isfile(dest) and _sha256(dest) == sha:
+            said.append('%s: already in the shared cache' % os.path.basename(dest))
+            continue
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        part = dest + '.hearth-part'
+        ok = False
+        try:
+            (fetch or _curl)(url, part)
+            ok = os.path.isfile(part) and _sha256(part) == sha
+        except Exception as e:  # noqa: BLE001 -- winetricks fetches it its own way instead
+            said.append("%s: Microsoft's download didn't work (%s)" % (os.path.basename(dest), e))
+        if ok:
+            os.replace(part, dest)
+            said.append("%s: fetched from Microsoft into the shared cache" % os.path.basename(dest))
+        else:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            said.append("%s: winetricks fetches it its usual way" % os.path.basename(dest))
+    return said
+
+
+def _curl(url, out):
+    import subprocess
+    r = subprocess.run(['curl', '-fsSL', '--proto', '=https', '--proto-redir', '=https', '--retry', '3',
+                        '--connect-timeout', '30', '--speed-limit', '20000', '--speed-time', '60', '-o', out, url])
+    if r.returncode != 0:
+        raise RuntimeError('curl ended with code %d' % r.returncode)
+
+
 def main(argv):
     if argv[:1] == ['--in-proton'] and len(argv) >= 3:
         run_in_proton(argv[1], argv[2:])
@@ -242,6 +309,9 @@ def main(argv):
     cmd, env, said = plan(argv[0], argv[1:], os.environ)
     for line in said:
         log(line)
+    if argv[0] == 'winetricks':
+        for line in prefetch_parts([v for v in argv[1:] if not v.startswith('-')], os.environ):
+            log(line)
     prepare_prefix(env['WINEPREFIX'])
     key = (os.environ.get('HEARTH_PROTON_KEY') or '').strip()
     if not key:

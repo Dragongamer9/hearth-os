@@ -31,6 +31,14 @@ pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want 
         _ => (sw.max(640), sh.max(360)),
     };
     let mut fps = if p.fps == 0 { shz.clamp(30, 240) } else { p.fps };
+    // Low signal (the owner, Dec 11, 2026: "lower video bit rate so i can actually connect and see stuff with low
+    // signal"): 720p at 30 pictures a second and about 1 Mbps, which the PC lowers further (to 0.5 Mbps) if pictures
+    // still get lost.
+    let low = p.quality == "low";
+    if low {
+        if h > 720 { w = w * 720 / h; h = 720; }
+        fps = fps.min(30);
+    }
     let lower = away && p.away_lower && !full;
     if lower {
         if h > 1080 { w = w * 1080 / h; h = 1080; }
@@ -40,10 +48,11 @@ pub fn want(p: &Prefs, screen: (u32, u32, u32), away: bool, full: bool) -> Want 
     let mut kbps = match p.quality.as_str() {
         "sharper" => base * 2,
         "smoother" => base / 2,
+        "low" => 1_000,
         _ => base,
     }
-    .clamp(2_000, 150_000);
-    if full { kbps = (kbps * 3 / 2).min(150_000); }
+    .clamp(if low { 500 } else { 2_000 }, 150_000);
+    if full && !low { kbps = (kbps * 3 / 2).min(150_000); }
     if lower { kbps = kbps.min(30_000); }
     let codecs = match p.codec.as_str() {
         "av1" => vec!["av1"],
@@ -86,5 +95,15 @@ mod tests {
         assert_eq!((s.width, s.height, s.codecs.clone()), (3840, 2160, vec!["hevc"]));
         assert!(s.kbps < want(&Prefs { quality: "sharper".into(), ..p2.clone() }, (1920, 1080, 60), false, false).kbps);
         assert_eq!(size_words(3840, 2160), "4K");
+    }
+
+    #[test]
+    fn low_signal_asks_for_little() {
+        // The owner, Dec 11, 2026: connect and see something on a weak signal.
+        let p = Prefs { quality: "low".into(), ..Prefs::default() };
+        let w = want(&p, (2560, 1440, 144), true, false);
+        assert_eq!((w.width, w.height, w.fps, w.kbps), (1280, 720, 30, 1_000));
+        let full = want(&p, (2560, 1440, 144), true, true);
+        assert_eq!(full.kbps, 1_000, "Play at full quality doesn't undo Low signal");
     }
 }

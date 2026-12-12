@@ -244,9 +244,53 @@ fn pcs(a: &App) -> E<'_, Msg> {
     .padding(24.0)
     .width(Length::Fixed(560.0))
     .style(bx(CARD, 16.0, None));
-    let body = row![column![card, sec("Your other PCs", 22.0), others].width(Length::Fill), gap(26.0, 1.0), right_now];
+    let mut left = column![card, sec("Your other PCs", 22.0), others].width(Length::Fill);
+    if let Some(tv) = tv_section(a, 14.0) {
+        let kinds: Vec<&str> = a.tvs().iter().map(|d| d.kind.as_str()).collect();
+        left = left.push(sec(crate::screens_title(&kinds), 22.0)).push(tv);
+    }
+    let body = row![left, gap(26.0, 1.0), right_now];
     col = col.push(body);
     frame(a, true, page_pad(col), vec![hint(&["A"], "Play", 16.0), hint(&["X"], "Desktop", 16.0), hint(&["Y"], "Games", 16.0), hint(&["☰"], "Settings", 16.0)], vec![lbrb()])
+}
+
+/// "Your TV" on My PCs (docs/HEARTH-STREAM.md, "Playing on the TV"): each of your Hearth TVs and Hearth Truck, with a button to play
+/// the picked PC on it and one for this device. A TV that's off says how to bring it in (no button that can't work).
+/// `size` is the buttons' text size (the Game Mode pages use bigger).
+pub fn tv_section<'a>(a: &'a App, size: f32) -> Option<E<'a, Msg>> {
+    let tvs = a.tvs();
+    if tvs.is_empty() {
+        return None;
+    }
+    let plays = a.tv_plays();
+    let base = a.tv_focus_base();
+    let mut col = Column::new().spacing(8.0);
+    for tv in tvs {
+        let truck = tv.kind == "truck";
+        let (line, end): (String, E<'a, Msg>) = if tv.online {
+            let mut r = Row::new().spacing(10.0).align_y(iced::Center);
+            let mine: Vec<(usize, &crate::TvPlay)> = plays.iter().enumerate().filter(|(_, p)| p.tv == tv.id).collect();
+            for (j, p) in &mine {
+                let label = if p.pc == a.me_id { "Play this PC".to_string() } else { format!("Play {}", p.pc_name) };
+                r = r.push(btn(&label, Some(G::Play), B::Normal, false, size, a.ring && a.focus == base + j, Some(Msg::ToTv((*p).clone()))));
+            }
+            let line = if mine.is_empty() {
+                "Pick one of your PCs that's on, or turn on Settings › This PC › Let my devices play on this PC".to_string()
+            } else if truck {
+                "Hearth Truck · plays your PCs with Hearth Stream (touch or a controller)".to_string()
+            } else {
+                "Hearth TV · plays your PCs with Hearth Stream (the remote or a controller)".to_string()
+            };
+            (line, r.into())
+        } else if truck {
+            ("Start the truck (or wake its screen) and open Hearth Truck to play your PCs on it".to_string(), power_chip(Power::Off, 13.0))
+        } else {
+            ("Turn the TV on and open Hearth TV to play your PCs on it".to_string(), power_chip(Power::Off, 13.0))
+        };
+        let icon = if truck { G::Truck } else { G::Desktop };
+        col = col.push(srow(Some(ri(icon, 40.0)), &tv.name, Some(t(line, 14.0, MUT).into()), Some(end), 16.0, CARD, pad(12.0, 18.0, 12.0, 18.0), false));
+    }
+    Some(col.into())
 }
 
 /// A game's tile: its art on top, its name and store under it, on a card (rung when picked).
@@ -409,7 +453,8 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         Some(h) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into(),
     };
-    let mut layers: Vec<E<'_, Msg>> = vec![container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into()];
+    let picture: E<'_, Msg> = container(pic).width(Length::Fill).height(Length::Fill).style(bx(Color::BLACK, 0.0, None)).into();
+    let mut layers: Vec<E<'_, Msg>> = vec![over_picture(picture, a.mouse_on)];
     let s = &a.stats;
     let glass = Color { a: 0.9, ..Color::from_rgb8(0x17, 0x19, 0x1e) };
     if a.bar || a.shows("bar") || a.shows("stats") {
@@ -424,7 +469,7 @@ fn stream_view(a: &App) -> E<'_, Msg> {
         let place = if s.lan { "At home".to_string() } else { format!("Away from home · {}", s.path().to_lowercase()) };
         let sep = || container(Space::new()).width(Length::Fixed(1.0)).height(Length::Fixed(30.0)).style(bx(LINE, 0.0, None));
         let ms = container(one(t7(format!("{} ms", s.rtt_ms.unwrap_or(0)), 13.5, OK))).padding(pad(3.0, 8.0, 3.0, 8.0)).style(bx(Color { a: 0.18, ..OK }, 6.0, None));
-        let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother"))], 14.0, 5.0, 11.0, false);
+        let q = seg(vec![("Auto".into(), a.prefs.quality == "auto", Msg::Quality("auto")), ("Sharper".into(), a.prefs.quality == "sharper", Msg::Quality("sharper")), ("Smoother".into(), a.prefs.quality == "smoother", Msg::Quality("smoother")), ("Low signal".into(), a.prefs.quality == "low", Msg::Quality("low"))], 14.0, 5.0, 11.0, false);
         let flat = |g: G, l: &str, on: bool, m: Msg| -> E<'_, Msg> { click(container(row![glyph(g, if on { TX } else { SOFT }, 18.0), one(t(l.to_string(), 15.0, if on { TX } else { SOFT }))].spacing(8.0).align_y(iced::Center)).padding(pad(9.0, 12.0, 9.0, 12.0)).style(bx(if on { CARD2 } else { Color::TRANSPARENT }, 8.0, None)), Some(m)) };
         let stats_btn = column![
             if a.shows("stats") || a.stats_on { container(one(t("What the stream is doing", 13.0, INK))).padding(pad(4.0, 10.0, 4.0, 10.0)).style(bx(SOFT, 6.0, None)).into() } else { gap(1.0, 1.0) },
@@ -477,6 +522,21 @@ fn stream_view(a: &App) -> E<'_, Msg> {
     stack(layers).width(Length::Fill).height(Length::Fill).into()
 }
 
+/// The picture with this device's own pointer hidden over it while the mouse plays the PC: the PC's pointer is
+/// already in the picture, so two showed (the owner, Dec 11: "it show my laptops mouse and my connected devices
+/// mouse"). The bar on top still shows this device's pointer for its buttons.
+pub fn over_picture<'a>(picture: E<'a, Msg>, mouse_plays: bool) -> E<'a, Msg> {
+    if !hide_pointer(mouse_plays) {
+        return picture;
+    }
+    mouse_area(picture).interaction(iced::mouse::Interaction::Hidden).into()
+}
+
+/// This device's pointer is hidden over the picture exactly when its mouse plays the PC.
+pub fn hide_pointer(mouse_plays: bool) -> bool {
+    mouse_plays
+}
+
 /// A setting's row with its control on the right (board 5).
 fn set_row<'a>(a: &'a App, i: usize, g: G, title: &str, line: &str, end: E<'a, Msg>) -> E<'a, Msg> {
     let icon = container(glyph(g, SOFT, 19.0)).center_x(Length::Fixed(38.0)).center_y(Length::Fixed(38.0)).style(bx(CARD2, 9.0, None));
@@ -526,7 +586,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     }
     left = left.push(column![
         set_row(a, 1, G::Stats, "Frame rate", "As high as this screen goes", segm(&[("30", "30"), ("60", "60"), ("120", "120"), ("0", "Screen's")], &fps, "fps")),
-        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother")], &p.quality, "quality")),
+        set_row(a, 2, G::Arrows, "Quality", "Auto watches the connection and changes it as it goes; Low signal: 720p at 30 fps and about 1 Mbps, for a weak connection", segm(&[("auto", "Auto"), ("sharper", "Sharper"), ("smoother", "Smoother"), ("low", "Low signal")], &p.quality, "quality")),
         set_row(a, 3, G::Sun, "HDR", "When both screens can", tog(p.hdr, "hdr")),
         set_row(a, 4, G::Bolt, "Video format", "AV1 when both can, else HEVC, else H.264", dd(codec_l, 200.0, false, Msg::Dd(Some("codec")))),
     ].spacing(8.0));
@@ -567,7 +627,7 @@ fn settings(a: &App) -> E<'_, Msg> {
 
 fn trouble(a: &App) -> E<'_, Msg> {
     let Some((name, checks, id)) = &a.trouble else { return pcs(a) };
-    let mut col = Column::new().spacing(10.0).push(h1(&format!("Can't reach {name}"))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
+    let mut col = Column::new().spacing(10.0).push(h1(&crate::trouble_title(a.fail_step, name))).push(t(crate::trouble_line(checks), 16.0, MUT)).push(gap(1.0, 12.0));
     let mut first = true;
     for (i, c) in checks.iter().enumerate() {
         let needs = c.state == 1;

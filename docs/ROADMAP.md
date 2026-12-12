@@ -46,7 +46,15 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
     Tailscale need to use the New hearth link"; to start after the Helper, the Mod Manager fixes and the cooler screen
     are out): file sending, wake from away, shared folders, the phone, PC Remote Play and Remote desktop, AI sharing,
     Your devices in Settings, the server's services. First step: list every place the code asks Tailscale for
-    something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it
+    something, so none is missed; Tailscale itself is only retired once that list is empty and he has tried it.
+    Dec 11 (the owner: "all need to just auto connect"): AI sharing, the home server's AI, its services, server apps,
+    folder sync, alerts, Remote desktop's check, Send logs and the firewall moved, "Your devices only" in Settings,
+    the services started from the Store's Mantel copy (docs/TAILSCALE-MOVE.md, "Where it stands"); still to do there:
+    Hearth Link file sending, the ad blocker's per-device switches, the network on by itself (needs testing on a device)
+  - [x] Your home internet, anywhere (the owner, Dec 10: "Build our own" exit node): one of your PCs lets your own
+    devices use its internet, another of yours uses it while away; routes back by themselves when that PC stops
+    answering; Settings › Hearth network in both Settings apps (docs/TAILSCALE-MOVE.md, "Exit node on the Hearth
+    network"). Ships as Hearth Link and Settings Store updates (needs testing on a device)
   - [ ] Every server service runs over the Hearth network and connects by itself (the owner, Dec 8: "all my server
     services are going to run and auto connect on the new hearth link as well correct"): Jellyfin, the AI engines,
     the game servers, backups, the ad blocker, Hearth Cloud and the rest are found by the server's `.hearth` name from
@@ -134,6 +142,11 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   - [ ] Programs to make into Store parts (start through hearth-part with the built-in copy as the fallback, added to quick-update.yml, main and test): hearth-time (Clock, Calendar, Notes, Weather), hearth-tools (Disk Usage, Benchmark, Logs, Network Tools, Passwords & Keys, Printers & Scanner, System Info, Welcome & Tips), hearth-office (Write, Sheets, Slides), and one each for Calculator, Camera, Contacts, Disks (with the USB maker), Documents, Emoji & Symbols, Fonts, Browser, Connect, Player, Maps, Nearby Share, Paint, Photos, Recorder, Share Screen, Terminal, Text Editor, Theater, Windows App, Beacon
   - Update with something else, by design, and say so in the Store: Wallpapers and looks, Hearth sounds and the AI engines (with Mantel), Accessibility (with Settings), Hearth core (with the Game Mode host), Recovery and Safe start (only with a system update, so the PC can always start), Colour filter and the Steam engine (to be checked), Reader (KDE's Okular, not Hearth's program)
 - [x] The file index can't be stopped by one file, and says when it has stopped (the owner's PC, Dec 8, 2026: a name that wasn't UTF-8 crashed hearth-search three times, the system gave up, and search went stale with no word). Any error on one file or folder is logged with its path and stepped over; the service now runs the hearth-search in use (the Store's Mantel copy, falling back to the built-in one: the Dec 4 fix had never reached the service, which only ran the built-in copy); Mantel starts it again at sign-in even after the system gave up; Settings › Search says "stopped working" with Start again, in both Settings apps. Tests in `test_hearth_search.py`. Ships as Mantel and Settings Store updates (needs testing on a device)
+- [ ] Mod Manager: LoversLab files download by themselves when you're signed in to LoversLab, like Nexus Premium (the owner, Dec 10, 2026: "LOVERS LAB MODS download bythemself like Nexus mods ones does for premium users"; docs/MODS.md "LoversLab downloads by Hearth"; ships as a Hearth Store update of hearth-mods; branch `feature/mods-loverslab`)
+  - [x] Accounts › LoversLab: sign in with your name and password (sent once, never kept) or take Hearth Browser's sign-in; only LoversLab's sign-in is kept, readable by you only; Sign out (`hosts/hearth-gaming/src/loverslab.rs`) (needs testing on a device)
+  - [x] Add mods › paste a LoversLab file page: one file downloads by itself, several are listed to choose from, files kept on MEGA / Google Drive / MediaFire say so with Open; signed out and Cloudflare's check say so with a button; the download queue gets the file with progress and it waits to go in like a Nexus file (needs testing on a device)
+  - [x] Modlists: a Wabbajack list's LoversLab files download by themselves with the sign-in, into the list's downloads; anything LoversLab won't give stays in the guided flow with the reason (needs testing on a device)
+  - [x] The sign-in is checked with LoversLab live when Accounts opens (Signed in / Sign in again / Can't check, and why; Check again); signing out deletes it (needs testing on a device)
 - [ ] Mod Manager: fixes from the owner's Tuxborn test (Dec 8, 2026, "Fixes that need to be done to mod manager"; his list is in hearth-workspace `hearth/research/2026-12-08-mods-tuxborn-test`; ships as Hearth Store updates of hearth-mods; branch `feature/mods-tuxborn-fixes`)
   - [x] Community Shaders compiles: when the list has it, Microsoft's d3dcompiler_47.dll (the list's own copy, never Wine's stand-in) is put next to the game before the start; a list that brings none says so on the game's page (`organizer/start.rs`, `<instance> checks`) (needs testing on a device)
   - [x] A crash no longer leaves the mods laid over the game: once the game's own program has gone, Wine's helpers that stay 30 seconds are stopped, the mods come off, and a notification says it crashed with the crash log's path (`launch::run_watched`, `watch_step`) (needs testing on a device)
@@ -183,6 +196,31 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   never let in twice; stream the screen Hearth's own screen settings name (Sunshine had none set and wouldn't have
   picked the TV); take setting changes without a restart; never hold a request open waiting on a second step; and say
   on the playing device which step failed (reaching the PC, the trust step, starting the stream).
+  Dec 10, 2026 (the owner: "work on it now and get it out"; first release Desktop Mode first; family without Hearth
+  through Hearth devices and a web page): **Hearth Stream** (docs/HEARTH-STREAM.md). Built on `feature/hearth-stream`:
+  - [x] The protocol (hosts/hearth-stream: control messages, picture and sound as datagrams with Reed-Solomon
+    parity, keys), unit-tested.
+  - [x] The host, hearth-stream-host: labwc's screen copy, GStreamer's encoders (NVENC, VA-API, else x264), Opus
+    sound, virtual controller/mouse/keyboard (uinput). CI end to end on a headless desktop: 240 whole pictures in 8
+    seconds, a keyframe on request, the stream decodes (hearth-stream.yml).
+  - [x] Hearth Link starts it for a session (moonlight.ask kind stream, its own ports, stopped with the session; an
+    older PC is played with Sunshine), and it ships inside Hearth Link's Store part.
+  - [x] PC Remote Play plays with it first, no PIN; Sunshine and Moonlight only for a PC without it (needs testing on
+    a device).
+  - [x] Game Mode's picture: gamescope's own PipeWire stream when the desktop isn't there (built ahead of the next
+    update; needs testing on a device).
+  - [x] Playing on the TV (the owner, Dec 10: "Also want the ability to Stream to it in the PC remote app like i can
+    do on all my PCs"): PC Remote Play's My PCs › Your TV › Play <PC> / Play this PC; Hearth TV's own Hearth Stream
+    player (MediaCodec picture and Opus sound, the remote and controllers, each step's error with Try again).
+    docs/HEARTH-STREAM.md "Playing on the TV and the truck". Built on `feature/tv-stream` (needs testing on a device:
+    the TV). The player is now shared code (`hosts/android-shared/hearth-stream`), touch is the PC's mouse (tap,
+    drag, hold to right-click, two fingers to scroll) and a ⋯ button opens the menu on a touch screen.
+  - [x] Playing on the truck (the owner, Dec 11: "i also want the Hearth truck to be able to do it as well"): Hearth
+    Truck carries Hearth Link (kind `truck`) and the same player; Laptop › Hearth Stream pairs and plays your PCs;
+    PC Remote Play's My PCs › Your truck › Play <PC> / Play this PC. Built on `feature/truck-stream` (Hearth Truck's
+    branch plus `feature/tv-stream`; needs testing on a device: the head unit).
+  - [ ] Rumble, DMA-BUF capture, Settings › Remote play & desktop's own
+    switch and screen, the web page for family, then Sunshine and Moonlight taken out.
 - [ ] Remote play's helper in Rust (same ask): hearth-remote-desktop (Sunshine's settings and tuning, the PIN, paired
   devices, Tailscale reach, its firewall rule, the session prep command) rewritten in Rust, same files and commands so
   Settings, Hearth Link and Sunshine's prep command don't change. A Store part, the Python one kept as its fallback.

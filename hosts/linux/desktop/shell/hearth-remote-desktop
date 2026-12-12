@@ -751,8 +751,44 @@ def stream_view(ls, ts, sess):
 PING_RE = re.compile(r'via (DERP\(([\w-]+)\)|peer-relay[^ ]*|[\[\]0-9a-fA-F.:]+) in ([\d.]+) ?ms')
 
 
+HEARTH_NET = ipaddress.ip_network('10.77.0.0/16')
+PLAIN_PING_RE = re.compile(r'time[=<]([\d.]+) ?ms')
+
+
+def hearth_check(ip):
+    """One of your devices on the Hearth network (docs/TAILSCALE-MOVE.md): Hearth Link says whether its connection is
+    direct or through a relay (net.status), and one plain ping says how long it takes. No Tailscale needed."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+        import hearth_net
+        st = hearth_net.hearth_status()
+    except Exception:  # noqa: BLE001
+        st = {}
+    if st.get('running') is not True:
+        raise Fail("The Hearth network isn't running on this PC (Settings › Hearth network)")
+    peer = next((p for p in st.get('peers') or [] if isinstance(p, dict) and p.get('address') == ip), None)
+    if not peer:
+        raise Fail('Not one of your devices on the Hearth network')
+    code, out = run(['ping', '-n', '-c', '1', '-W', '5', ip], 10)
+    m = PLAIN_PING_RE.search(out or '')
+    if code != 0 or not m:
+        raise Fail("It didn't answer (it may be asleep, or off the Hearth network)")
+    ms = float(m.group(1))
+    path = 'relay' if peer.get('relay') is True else 'direct'
+    res = {'ok': True, 'ip': ip, 'path': path, 'relay': '', 'ms': round(ms), 'hint': hint(path, ms), 'via': 'hearth'}
+    if path == 'relay':
+        res['tip'] = RELAY_TIP
+    return res
+
+
 def check(ip=None):
-    """One tailscale ping to that device: direct or relay, and how long it took."""
+    """One ping to that device: direct or relay, and how long it took. Over the Hearth network (Hearth Link's own view)
+    for a 10.77 address; one tailscale ping for a Tailscale one while it's there."""
+    try:
+        if ip is not None and ipaddress.ip_address(ip) in HEARTH_NET:
+            return hearth_check(ip)
+    except ValueError:
+        raise Fail('Not one of your devices\' addresses')
     ts = ts_info()
     if not ts.get('running'):
         raise Fail("Tailscale isn't connected on this PC")

@@ -68,6 +68,8 @@ whatever app is on).
   one TV for 12 hours under a random token, and the TV plays it from Hearth Link's own 127.0.0.1 address there (Hearth
   Storage's media links), each piece read from the PC over Hearth Link, with seeking. A **show or movie** of your
   library opens in My Media (the same Jellyfin or Plex on the PC).
+- **One of your PCs** (PC Remote Play › My PCs › Your TV › Play <PC>): the TV plays that PC full screen with Hearth
+  Stream, the remote or a controller playing it (docs/HEARTH-STREAM.md, "Playing on the TV").
 - Only your own devices: a friend's device can't send to your TV or read a file shared with it. Hearth Link on the TV
   keeps what was sent until Hearth TV takes it (`tv.inbox`, every 2 seconds: `SendToTv.kt`); nothing plays behind
   another app.

@@ -226,6 +226,47 @@ class Prefix(Base):
         self.assertEqual(os.readlink(os.path.join(p, 'pfx')), '.')
 
 
+class FastParts(Base):
+    """The owner, Dec 11: DirectX Jun 2010 from winetricks' mirror took an hour; Microsoft's own copy goes first."""
+    def fake(self, data, calls):
+        def fetch(url, out):
+            calls.append(url)
+            with open(out, 'wb') as f:
+                f.write(data)
+        return fetch
+
+    def test_directx_comes_from_microsoft_into_the_shared_cache_once(self):
+        cache = os.path.join(self.tmp, 'wt')
+        data = b'dx'
+        sha = __import__('hashlib').sha256(data).hexdigest()
+        saved = dict(hpr.FAST_PARTS)
+        hpr.FAST_PARTS.clear(); hpr.FAST_PARTS['directx9/directx_Jun2010_redist.exe'] = ('https://download.microsoft.com/x.exe', sha)
+        try:
+            calls = []
+            said = hpr.prefetch_parts(['-q', 'd3dx9_43', 'xact'], {'W_CACHE': cache}, fetch=self.fake(data, calls))
+            self.assertEqual(calls, ['https://download.microsoft.com/x.exe'])
+            self.assertTrue(os.path.isfile(os.path.join(cache, 'directx9', 'directx_Jun2010_redist.exe')), said)
+            hpr.prefetch_parts(['d3dcompiler_43'], {'W_CACHE': cache}, fetch=self.fake(data, calls))
+            self.assertEqual(len(calls), 1, 'the second list uses the shared copy')
+        finally:
+            hpr.FAST_PARTS.clear(); hpr.FAST_PARTS.update(saved)
+
+    def test_a_bad_copy_is_never_kept_and_winetricks_falls_back(self):
+        cache = os.path.join(self.tmp, 'wt')
+        said = hpr.prefetch_parts(['d3dx9'], {'W_CACHE': cache}, fetch=self.fake(b'wrong', []))
+        self.assertFalse(os.path.exists(os.path.join(cache, 'directx9', 'directx_Jun2010_redist.exe')))
+        self.assertFalse(os.path.exists(os.path.join(cache, 'directx9', 'directx_Jun2010_redist.exe.hearth-part')))
+        self.assertIn('usual way', said[-1])
+
+    def test_lists_without_directx_fetch_nothing(self):
+        self.assertEqual(hpr.prefetch_parts(['vcrun2022', 'dotnet8'], {'W_CACHE': self.tmp}, fetch=lambda *a: 1 / 0), [])
+
+    def test_the_real_checksum_is_winetricks_own(self):
+        self.assertEqual(hpr.FAST_PARTS['directx9/directx_Jun2010_redist.exe'][1],
+                         '8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d')
+        self.assertTrue(hpr.FAST_PARTS['directx9/directx_Jun2010_redist.exe'][0].startswith('https://download.microsoft.com/'))
+
+
 class Offline(Base):
     def test_start_path_never_touches_the_network(self):
         """plan, prepare_prefix and resolve with every way to the network made to fail the test."""

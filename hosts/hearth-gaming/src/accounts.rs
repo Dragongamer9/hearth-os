@@ -50,7 +50,11 @@ pub fn write_secret(path: &Path, v: &Value) -> Result<(), String> {
 }
 fn load(p: &str) -> Option<Value> { let v = util::read_json(&file_of(p)); if v.is_object() { Some(v) } else { None } }
 fn save(p: &str, v: &Value) -> Result<(), String> { write_secret(&file_of(p), v) }
-pub fn sign_out(p: &str) { if PROVIDERS.contains(&p) { let _ = std::fs::remove_file(file_of(p)); } }
+pub fn sign_out(p: &str) {
+    if PROVIDERS.contains(&p) { let _ = std::fs::remove_file(file_of(p)); }
+    // LoversLab's website sign-in too (loverslab.rs), and any wait for the browser's
+    if p == "loverslab" { crate::loverslab::sign_out(); crate::loverslab::stop_waiting(); }
+}
 
 // ------------------------------------------------------------------ OAuth clients
 
@@ -300,14 +304,21 @@ pub fn google_download(file_id: &str, dest: &Path) -> Result<(), String> {
 
 pub fn label(p: &str) -> &'static str { match p { "loverslab" => "LoversLab", "mega" => "MEGA", "google" => "Google", _ => "that site" } }
 
-/// One account for the page: never the token.
+/// One account for the page: never the token. LoversLab's also says whether Hearth itself downloads its files with
+/// your website sign-in (`site`, loverslab.rs); signed in either way counts.
 pub fn status(p: &str) -> Value {
     let rec = load(p);
     let pending = PENDING.lock().unwrap_or_else(|e| e.into_inner()).get(p).cloned().unwrap_or_default();
     let registered = match p { "mega" => true, _ => oauth_client(p).is_some() };
-    json!({"id": p, "name": label(p), "signedIn": rec.is_some(), "registered": registered,
+    let mut v = json!({"id": p, "name": label(p), "signedIn": rec.is_some(), "registered": registered,
            "who": rec.as_ref().and_then(|r| r["email"].as_str()).unwrap_or(""), "since": rec.as_ref().and_then(|r| r["signedIn"].as_u64()),
-           "pending": if pending == "done" { "" } else { pending.as_str() }})
+           "pending": if pending == "done" { "" } else { pending.as_str() }});
+    if p == "loverslab" {
+        let site = crate::loverslab::status();
+        if site["signedIn"] == true { v["signedIn"] = json!(true); v["who"] = site["name"].clone(); v["since"] = site["since"].clone(); }
+        v["site"] = site;
+    }
+    v
 }
 pub fn all() -> Value { json!(PROVIDERS.iter().map(|p| status(p)).collect::<Vec<_>>()) }
 

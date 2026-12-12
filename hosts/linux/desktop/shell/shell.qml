@@ -668,7 +668,7 @@ ShellRoot {
             }
         }
         Timer { id: settle; interval: 3000; onTriggered: { reconnect.last = Date.now(); putBack.running = true; } }
-        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore"] }
+        Process { id: putBack; command: ["python3", Quickshell.shellDir + "/hearth-screens", "restore", "reconnect"] }
     }
 
     Component.onCompleted: {
@@ -683,7 +683,7 @@ ShellRoot {
     // How long Mantel took (the Ally's Firehold start was slower than KWin's: the log says where the time went):
     // when this file started being read, when it was all loaded, and when "up" was written.
     readonly property double loadStartedAt: Date.now()
-    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); } }
+    Timer { interval: 3000; running: true; onTriggered: { console.info("Mantel: up " + (Date.now() - loadStartedAt) + " ms after it started loading"); Quickshell.execDetached(["sh", "-c", ': > "${XDG_RUNTIME_DIR:-/tmp}/hearth-shell-up"']); Quickshell.execDetached(["sh", Quickshell.shellDir + "/hearth-mantel-answer", Quickshell.shellDir]); Quickshell.execDetached(["sh", "-c", 'python3 "$1/hearth-store-units" >/dev/null 2>&1 || true', "sh", Quickshell.shellDir]); } }
     // labwc's key bindings for the volume and power keys (a backup for what hearth-buttons can't read).
     IpcHandler {
         target: "buttons"

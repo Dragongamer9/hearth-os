@@ -126,6 +126,63 @@ class Retired(Base):
         self.assertNotIn('Mantel on KWin', log)
 
 
+class PlasmaRemoved(Base):
+    """KDE Plasma removed (the owner, Dec 10, 2026: "the KDE plasma needs to be removed"). Whoever had Plasma (or
+    Firehold on Plasma, or KWin / GNOME before) as Desktop Mode lands in Mantel on labwc by itself, is told once, and
+    the saved choice in session.conf is kept exactly as it was (red flags 2 and 9). KDE being installed changes
+    nothing: it is never started."""
+    def setUp(self):
+        super().setUp()
+        # KDE Plasma still on the device: it must never be started.
+        self.write_bin('startplasma-wayland', '#!/bin/sh\necho ran >> "$HOME/plasma-ran"\nexit 0\n')
+        self.mode_file = os.path.join(self.tmp, 'desktop-mode')
+
+    def check(self, conf, told=True, image=None):
+        if image:
+            with open(self.mode_file, 'w') as f:
+                f.write(image + '\n')
+        r, log = self.session(conf, HEARTH_DESKTOP_MODE_FILE=self.mode_file)
+        self.assertIn('desktop mode: Mantel on labwc', log, r.stderr[-2000:])
+        self.assertEqual(self.lines('plasma-ran'), [], 'KDE Plasma was started')
+        self.assertTrue(self.lines('labwc-ran'), 'Mantel (labwc) never started')
+        with open(self.conf) as f:
+            self.assertEqual(f.read(), conf, 'the saved choice was changed')
+        if told:
+            self.assertEqual(self.notice(), ['plasma', 'removed'])
+            n = self.helper('notice')
+            self.assertEqual(n['title'], 'KDE Plasma was removed')
+            self.assertIn('Mantel', n['sub'])
+        return log
+
+    def test_a_plasma_pick_opens_mantel_and_is_told_once(self):
+        conf = 'NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=plasma\n'
+        self.check(conf)
+        for f in (os.path.join(self.state, 'desktop-notice'), os.path.join(self.home, 'labwc-ran')):
+            if os.path.exists(f):
+                os.remove(f)
+        self.check(conf, told=False)
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'desktop-notice')), 'told twice')
+
+    def test_firehold_on_plasma_pick_opens_mantel(self):
+        self.check('NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=firehold\n')
+
+    def test_the_fedora_images_default_plasma_opens_mantel(self):
+        self.check('NIMBUS_START_MODE=desktop\n', image='plasma')
+
+    def test_a_mantel_pick_is_not_told(self):
+        self.check('NIMBUS_START_MODE=desktop\nHEARTH_PLASMA_DESKTOP=classic\n', told=False, image='plasma')
+        self.assertFalse(os.path.exists(os.path.join(self.state, 'plasma-removed-told')))
+
+    def test_kwin_and_old_kde_gnome_picks_open_mantel_too(self):
+        for conf in ('NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP_WM=kwin\n',
+                     'NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP=plasma\n',
+                     'NIMBUS_START_MODE=desktop\nHEARTH_DESKTOP=gnome\n'):
+            self.check(conf, told=False)
+            self.assertTrue(self.notice(), 'not told about ' + conf)
+            os.remove(os.path.join(self.state, 'desktop-notice'))
+            self.assertNotEqual(self.notice(), ['plasma', 'removed'])
+
+
 @unittest.skip('KWin retired as Desktop Mode in 1.18 (the owner, Nov 23): kept for its history; desktop_wm_choice is always labwc')
 class KWinStart(Base):
     def test_kwin_is_the_default(self):

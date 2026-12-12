@@ -823,9 +823,9 @@ fn remote(a: &App) -> El<'_> {
     }
     c = c.push(head(&p, "Who can connect and what they can do"));
     let reach = vs(v, "reach");
-    c = c.push(srow(&p, G::Wifi, "Reachable", if reach == "home" { "Never from the internet. Anyone on your home network or Wi-Fi can reach its sign-in (they still need the password)" } else { "Never from the internet. Tailscale only keeps it closed to your home network too" }, choice(&p, vec![
-        ("Tailscale only".into(), reach != "home", set("reach", "tailscale", "Only through Tailscale now: anyone connected from the home network was disconnected.")),
-        ("Tailscale and home network".into(), reach == "home", set("reach", "home", "Your home network can connect too.")),
+    c = c.push(srow(&p, G::Wifi, "Reachable", if reach == "home" { "Never from the internet. Anyone on your home network or Wi-Fi can reach its sign-in (they still need the password)" } else { "Never from the internet. Your devices only keeps it closed to your home network too" }, choice(&p, vec![
+        ("Your devices only".into(), reach != "home", set("reach", "tailscale", "Only your devices now: anyone connected from the home network was disconnected.")),
+        ("Your devices and home network".into(), reach == "home", set("reach", "home", "Your home network can connect too.")),
     ])));
     let view_only = vb(v, "viewOnly");
     let input_line = if view_only { "View only: they see the screen but can't type or click".to_string() } else {

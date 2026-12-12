@@ -752,6 +752,16 @@ SetPage {
         checked: !!page.sinfo && !!page.sinfo.barrier && page.sinfo.barrier.corner
         onToggled: v => page.option({ barrier: { corner: v } }, v ? "Sticky corners on" : "Sticky corners off")
     }
+    // Games open on (labwc): Xwayland's primary screen, so Wine/Proton games never open on a cooler's little screen
+    // (the owner's PC, Dec 11, 2026: Skyrim drew at 640 px from the cooler's LCD). KWin uses the main screen.
+    SetChoice {
+        visible: page.outs.length > 1 && !!page.sinfo && !page.kwin
+        icon: "pad"; title: "Games open on"
+        sub: page.sinfo && page.sinfo.games ? (page.sinfo.games.screen ? "Windows games (Wine and Proton) open here and draw at its size · " + page.sinfo.games.why : page.sinfo.games.why) : ""
+        options: [{ value: "auto", label: "The main screen (automatic)" }].concat(page.outs.filter(o => o.enabled && !o.cooler).map(o => ({ value: o.name, label: o.model || o.name })))
+        current: page.sinfo && page.sinfo.games ? page.sinfo.games.pick : "auto"
+        onChosen: v => screensJob.run(["games", v], r => { page.took(r); SettingsNav.toast(v === "auto" ? "Games open on the main screen" : "Games open on " + v); }, err => { page.problem = err; page.load(); })
+    }
     // Virtual desktops with several screens: on every screen (KWin's own), or only on the main one (Hearth's KWin
     // script keeps the other screens' windows on every desktop). Each screen its own: a newer KWin.
     SetChoice {

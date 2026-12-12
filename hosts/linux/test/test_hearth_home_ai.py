@@ -56,7 +56,7 @@ class RootPart(Stage3):
         self.assertEqual(hh.services_plan({}, USER)['ports'], {'tcp': [], 'udp': []}, 'off: no rule')
         hh.apply({'shares': [], 'pictures': {'on': True}})
         self.assertIn('tcp dport { 8188 } counter drop', open(hh.NFT_FILE).read())
-        self.assertIn('iifname { "lo", "tailscale0" } accept', open(hh.NFT_FILE).read())
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', open(hh.NFT_FILE).read())
         plan = json.load(open(hh.PLAN))
         self.assertEqual(plan['pictures'], {'on': True, 'pause': True})
         self.assertEqual(plan['voices'], {'on': False, 'pause': False})
@@ -224,7 +224,8 @@ class MantelAI(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         names = ('SETTINGS', 'APPLIED', 'SEEN', 'SEEN_SYS', 'SERVICES_STATE', 'APP_STATE', 'CONFIG_HOME', 'HOME_AI_STATE',
-                 'KOKORO_DIGEST', 'KOKORO_TAG', 'me', 'apply_now', 'root', 'unit_active', 'cmd', 'have', 'free_gb', 'ts_ip4', 'http_json')
+                 'KOKORO_DIGEST', 'KOKORO_TAG', 'me', 'apply_now', 'root', 'unit_active', 'cmd', 'have', 'free_gb', 'ts_ip4', 'http_json',
+                 'hearth_me')
         self.saved = {k: getattr(hs, k) for k in names}
         self.addCleanup(lambda: [setattr(hs, k, v) for k, v in self.saved.items()])
         for k, v in (('SETTINGS', 'c/nimbus/home-server.json'), ('APPLIED', 's/applied.json'), ('SEEN', 's/seen.json'),
@@ -245,6 +246,7 @@ class MantelAI(unittest.TestCase):
         hs.have = lambda n: n in self.tools
         hs.free_gb = lambda p: 500
         hs.ts_ip4 = lambda: '100.72.99.97'
+        hs.hearth_me = lambda: ('', '')
         hs.http_json = lambda m, u, b=None, timeout=5: None
         hs.KOKORO_DIGEST = DIGEST
         hs.KOKORO_TAG = 'v0.9.2'
@@ -326,6 +328,41 @@ class MantelAI(unittest.TestCase):
         hs.ai_run('comfyui')
         self.assertEqual(got['argv'][got['argv'].index('--listen') + 1], '127.0.0.1', 'no Tailscale: this PC only')
         self.assertNotIn('0.0.0.0', json.dumps(got))
+
+    def test_on_the_hearth_network_with_no_tailscale_at_all(self):
+        # The owner, Dec 11: everything on the Hearth network, connecting by itself. AI pictures and voices listen on
+        # this PC's Hearth network address (and Tailscale's while it's there), and your devices get its .hearth name.
+        hs.hearth_me = lambda: ('nvidia-pc.hearth', '10.77.4.9')
+        self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9', '100.72.99.97'])
+        self.tools.discard('tailscale')
+        hs.ts_ip4 = lambda: ''
+        self.assertEqual(hs.ai_listen(), ['127.0.0.1', '10.77.4.9'])
+        self.assertEqual(hs.ts_name_ip(), ('nvidia-pc.hearth', '10.77.4.9'))
+        got = {}
+        saved = hs.os.execvp
+        self.addCleanup(setattr, hs.os, 'execvp', saved)
+        hs.os.execvp = lambda p, argv: got.update(argv=argv)
+        hs.ai_run('kokoro')
+        a = got['argv']
+        self.assertEqual([a[i + 1] for i, x in enumerate(a) if x == '-p'], ['127.0.0.1:8880:8880', '10.77.4.9:8880:8880'])
+        hs.hearth_me = lambda: ('', '')
+        self.assertEqual(hs.ai_listen(), ['127.0.0.1'], 'neither: this PC only')
+
+    def test_your_devices_for_backups_and_sync_come_from_the_hearth_network(self):
+        import hearth_net
+        saved = (hearth_net.hearth_status, hearth_net.tailscale_status, hs.ts_status)
+        self.addCleanup(lambda: (setattr(hearth_net, 'hearth_status', saved[0]), setattr(hearth_net, 'tailscale_status', saved[1]),
+                                 setattr(hs, 'ts_status', saved[2])))
+        hearth_net.hearth_status = lambda: {'running': True, 'host': 'nvidia-pc.hearth', 'address': '10.77.4.9',
+                                            'peers': [{'name': 'ROG Ally', 'host': 'rog-ally.hearth', 'address': '10.77.8.1', 'connected': True}]}
+        hearth_net.tailscale_status = lambda: {}
+        hs.ts_status = lambda: {'installed': False}
+        devs = hs.my_devices()
+        self.assertEqual([(d['peer'], d['via'], d['address']) for d in devs], [('rog-ally.hearth', 'hearth', '10.77.8.1')])
+        self.assertEqual(hs.peer_ips('rog-ally.hearth'), ['10.77.8.1'])
+        self.assertEqual(hs.peer_ips('rog-ally.tail4f2a.ts.net'), ['10.77.8.1'], 'a sync saved with its Tailscale name finds it too')
+        with self.assertRaises(hs.Fail):
+            hs.peer_ips('someone-else')
 
     def test_kokoro_runs_only_by_its_pinned_digest_on_this_pc_and_tailscale(self):
         got = {}

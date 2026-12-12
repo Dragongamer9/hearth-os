@@ -95,7 +95,11 @@ pub fn find() -> Value {
     let link = hearth_link_status();
     let home: Vec<String> = link.as_ref().map(|l| l["storage"]["servers"].as_array().into_iter().flatten().filter_map(|s| s["name"].as_str().map(String::from)).collect()).unwrap_or_default();
     let ts = tailscale_status();
-    let mut spots = th::jf::tailscale_spots(&ts, &home);
+    // The Hearth network's devices first (docs/TAILSCALE-MOVE.md), then Tailscale's while it's there.
+    let net = std::process::Command::new("timeout").args(["6", "hearth-link", "call", "net.status"]).stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null()).output().ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or(Value::Null);
+    let mut spots = th::jf::hearth_spots(&net, &home);
+    spots.extend(th::jf::tailscale_spots(&ts, &home));
     spots.extend(lan_spots());
     spots.push(th::jf::Spot { url: format!("http://127.0.0.1:{}/", th::jf::PORT), where_: "on this device".into(), rank: 4 });
     spots.truncate(40);

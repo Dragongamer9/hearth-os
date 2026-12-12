@@ -1142,6 +1142,11 @@ var ENTRIES = [
 "i": "mouse"
 },
 {
+"t": "Games open on",
+"p": "display",
+"i": "pad"
+},
+{
 "t": "Virtual desktops",
 "p": "display",
 "i": "desktops"
@@ -1659,6 +1664,12 @@ var ENTRIES = [
 "i": "wifi"
 },
 {
+"t": "Your phone",
+"p": "hearth-network",
+"d": "Save the certificate authority to Downloads and copy it to your phone. Android: Settings › Security › Encryption & credentials › Install a certificate › CA certificate. iPhone: open it, install it, then turn it on in General › About › Certificate Trust Settings",
+"i": "phone"
+},
+{
 "t": "Open another PC's files",
 "p": "hearth-network",
 "d": "Hearth Files › Network shows each of your PCs by its .hearth name",
@@ -1670,9 +1681,20 @@ var ENTRIES = [
 "i": "speed"
 },
 {
+"t": "Update Hearth Link",
+"p": "hearth-network",
+"d": "Hearth Store › Updates › Hearth Link",
+"i": "update"
+},
+{
+"t": "Try again now",
+"p": "hearth-network",
+"i": "warn"
+},
+{
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
-"d": "Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list",
+"d": "Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list",
 "i": "desktops"
 },
 {
@@ -1688,7 +1710,7 @@ var ENTRIES = [
 {
 "t": "Who can reach it",
 "p": "hs-ai",
-"d": "Your devices through Tailscale, and this PC. Never your home network or the internet: Hearth's firewall rule lets only Tailscale in, and without it the service listens on this PC only",
+"d": "Your devices (the Hearth network), and this PC. Never your home network or the internet: Hearth's firewall rule lets only your devices in, and without it the service listens on this PC only",
 "i": "lock"
 },
 {
@@ -1801,7 +1823,7 @@ var ENTRIES = [
 {
 "t": "Also on my home network",
 "p": "hs-aidevices",
-"d": "Off: only Tailscale and this device. On: anything on your home network can read the list too (the services keep their own rules)",
+"d": "Off: only your devices and this device. On: anything on your home network can read the list too (the services keep their own rules)",
 "i": "wired"
 },
 {
@@ -1949,6 +1971,11 @@ var ENTRIES = [
 "t": "Shut down cleanly on battery",
 "p": "hs-alerts",
 "i": "batt"
+},
+{
+"t": "Secure address on the Hearth network",
+"p": "hs-apps",
+"i": "lock"
 },
 {
 "t": "I accept Minecraft's EULA",
@@ -2541,7 +2568,7 @@ var ENTRIES = [
 {
 "t": "Take over your own Kokoro",
 "p": "hs-services",
-"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, Tailscale only",
+"d": "Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, your devices only",
 "i": "wave"
 },
 {
@@ -3642,7 +3669,7 @@ var ENTRIES = [
 {
 "t": "Share this device's AI",
 "p": "link",
-"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, through Tailscale",
+"d": "Its AI (chat, voices, pictures, speech to text) for your other devices and the Command Center, over the Hearth network",
 "i": "mic"
 },
 {
@@ -4635,7 +4662,7 @@ var ENTRIES = [
 {
 "t": "Reachable",
 "p": "remote",
-"d": "Never from the internet. Tailscale only keeps this PC's streaming closed to your home network too"
+"d": "Never from the internet. Your devices only keeps this PC's streaming closed to your home network too"
 },
 {
 "t": "Stay awake while connected",
@@ -4646,7 +4673,7 @@ var ENTRIES = [
 {
 "t": "Wake this PC from away",
 "p": "remote",
-"d": "If it's asleep, another device at home (a phone or a Hearth device on Tailscale) can wake it: Home server › Alerts & power",
+"d": "If it's asleep, Hearth Link wakes it for you: another of your Hearth devices at home sends the wake-up. Turn on Wake-on-LAN in Home server › Alerts & power",
 "i": "power"
 },
 {

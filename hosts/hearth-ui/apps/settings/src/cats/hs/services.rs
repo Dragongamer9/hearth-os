@@ -169,8 +169,8 @@ fn run_chip(a: &Value, healthy: bool) -> (String, Ck) {
 
 fn listen_line(a: &Value, port: &str, tail_one: &str) -> String {
     let l = arr(a, "listen");
-    let mid = if l.len() > 1 { format!(" and {}", vs(&l[1])) } else if l.len() == 1 { tail_one.to_string() } else { " and its Tailscale address".into() };
-    format!("Your devices through Tailscale, and this PC: it listens only on this PC{mid}, and Hearth's firewall rule lets only Tailscale reach port {port}")
+    let mid = if l.len() > 1 { format!(" and {}", vs(&l[1])) } else if l.len() == 1 { tail_one.to_string() } else { " and its Hearth network address".into() };
+    format!("Your devices (the Hearth network), and this PC: it listens only on this PC{mid}, and Hearth's firewall rule lets only your devices reach port {port}")
 }
 
 // ------------------------------------------------------------------ Services
@@ -206,13 +206,13 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("film", "Media server")
             .sub(format!("{}. Jellyfin: your movies, shows, music and photos on TVs, phones and Hearth devices", app_line(media, "Jellyfin")))
             .chip(chip, if on && b(media, "active") { Ck::Ok } else { Ck::Off })
-            .value(if on { if ts_only || s(media, "reach") == "tailscale" { "Tailscale only" } else { "Home and Tailscale" } } else { "" })
+            .value(if on { if ts_only || s(media, "reach") == "tailscale" { "Your devices only" } else { "Home and your devices" } } else { "" })
             .switch(p, on, Some(hs_set("mediaOn", onoff(!on), if on { "Media server off" } else { "Media server on: open it to add your shared folders as libraries" })))
             .el(p));
         let mut inner = Vec::new();
         if on {
             let reach = if ts_only { "tailscale".to_string() } else { s(media, "reach") };
-            inner.push(choice(p, "", "Reachable", if ts_only { "Only through Tailscale for everything (Tailscale page)" } else { "Home network: your TVs find it. Tailscale only: just your own devices, anywhere" }, opts(&[("home", "Home network and Tailscale", ts_only), ("tailscale", "Tailscale only", false)], &reach, |v| hs_set("mediaReach", v, ""))));
+            inner.push(choice(p, "", "Reachable", if ts_only { "Only your devices for everything (Tailscale page)" } else { "Home network: your TVs find it. Your devices only: just your own devices, anywhere" }, opts(&[("home", "Home network and your devices", ts_only), ("tailscale", "Your devices only", false)], &reach, |v| hs_set("mediaReach", v, ""))));
             let pause = b(media, "pause");
             inner.push(r("pad", "Pause in Game Mode").sub("Stops the media server while Game Mode or a game runs (with Light mode on), and starts it again after. Off: people can keep watching while you play").switch(p, pause, Some(hs_set("mediaPause", onoff(!pause), ""))).el(p));
             for (i, u) in arr(media, "urls").iter().enumerate() {
@@ -243,7 +243,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
                 inner.push(tfield_in(p, st, "webpw", "A web password (at least 8 characters), then Enter", true));
             }
             let reach = if ts_only { "tailscale".to_string() } else if s(web, "reach").is_empty() { "tailscale".into() } else { s(web, "reach") };
-            inner.push(choice(p, "", "Reachable (also share links and the drop-off)", "", opts(&[("tailscale", "Tailscale only", false), ("home", "Home network and Tailscale", ts_only)], &reach, |v| hs_set("webReach", v, ""))));
+            inner.push(choice(p, "", "Reachable (also share links and the drop-off)", "", opts(&[("tailscale", "Your devices only", false), ("home", "Home network and your devices", ts_only)], &reach, |v| hs_set("webReach", v, ""))));
             for u in arr(web, "urls") {
                 inner.push(r("open", "Open").sub(vs(u)).on(Msg::Open(vs(u))).el(p));
             }
@@ -260,7 +260,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("image", format!("Installing ComfyUI… {}%", n(pic, "progress"))).sub(format!("{}. It keeps going if you leave this page", if s(pic, "step").is_empty() { "starting".into() } else { s(pic, "step") })).el(p));
     }
     if pic_owner_runs {
-        rs.add(r("image", "Take over your own ComfyUI").sub(format!("Your ComfyUI in ~/ComfyUI runs from your own script (comfyui.service{}). Take it over: Hearth runs the same folder and models, Tailscale only, and stops it while you play. Your service is switched off, never deleted; Give it back undoes this", if b(pic, "owner.active") { ", running now" } else { "" })).value("Take over").on(act(H::Hs, &["pictures-takeover"]).ok("{note|Hearth runs your ComfyUI now}").msg()).el(p));
+        rs.add(r("image", "Take over your own ComfyUI").sub(format!("Your ComfyUI in ~/ComfyUI runs from your own script (comfyui.service{}). Take it over: Hearth runs the same folder and models, your devices only, and stops it while you play. Your service is switched off, never deleted; Give it back undoes this", if b(pic, "owner.active") { ", running now" } else { "" })).value("Take over").on(act(H::Hs, &["pictures-takeover"]).ok("{note|Hearth runs your ComfyUI now}").msg()).el(p));
     }
     if pic.is_object() && !b(pic, "installed") && !b(pic, "installing") && !pic_owner_runs {
         let existing = b(pic, "existing");
@@ -283,12 +283,12 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             "Starting…".into()
         };
         let (c, k) = run_chip(pic, b(pic, "healthy"));
-        rs.add(r("image", "AI pictures").sub(sub).chip(c, k).value(if on { "Tailscale only" } else { "" }).switch(p, on, Some(hs_set("picturesOn", onoff(!on), if on { "AI pictures off" } else { "AI pictures on: only your devices through Tailscale, and this PC" }))).el(p));
+        rs.add(r("image", "AI pictures").sub(sub).chip(c, k).value(if on { "Your devices only" } else { "" }).switch(p, on, Some(hs_set("picturesOn", onoff(!on), if on { "AI pictures off" } else { "AI pictures on: only your devices (the Hearth network), and this PC" }))).el(p));
         let mut inner = Vec::new();
         if on {
-            inner.push(r("lock", "Who can reach it").sub(format!("Your devices through Tailscale, and this PC. Never your home network: ComfyUI listens only on this PC{}, and Hearth's firewall rule lets only Tailscale reach port 8188. ComfyUI has no password, so it stays this way", { let l = arr(pic, "listen"); if l.len() > 1 { format!(" and {}", vs(&l[1])) } else if l.len() == 1 { " (Tailscale wasn't up when it started: turn it off and on again once it is)".into() } else { " and its Tailscale address".into() } })).el(p));
+            inner.push(r("lock", "Who can reach it").sub(format!("Your devices (the Hearth network), and this PC. Never your home network: ComfyUI listens only on this PC{}, and Hearth's firewall rule lets only your devices reach port 8188. ComfyUI has no password, so it stays this way", { let l = arr(pic, "listen"); if l.len() > 1 { format!(" and {}", vs(&l[1])) } else if l.len() == 1 { " (the Hearth network wasn't up when it started: turn it off and on again once it is)".into() } else { " and its Hearth network address".into() } })).el(p));
             let url = s(pic, "url");
-            inner.push(r("open", "Open ComfyUI").sub(if url.is_empty() { format!("On this PC: {}. Turn on Tailscale (Tailscale page) for your other devices", s(pic, "local")) } else { format!("{url} (from your devices on Tailscale) · on this PC: {}", s(pic, "local")) }).on(Msg::Open(if url.is_empty() { s(pic, "local") } else { url })).el(p));
+            inner.push(r("open", "Open ComfyUI").sub(if url.is_empty() { format!("On this PC: {}. Turn on the Hearth network (Settings › Hearth network) for your other devices", s(pic, "local")) } else { format!("{url} (from your devices) · on this PC: {}", s(pic, "local")) }).on(Msg::Open(if url.is_empty() { s(pic, "local") } else { url })).el(p));
         }
         let mf: Vec<String> = arr(pic, "modelFiles").iter().map(vs).collect();
         let msub = if mf.is_empty() { "No models yet. ".to_string() } else { format!("{}: {}{}. ", plural(mf.len() as f64, "model", "models"), mf.iter().take(3).cloned().collect::<Vec<_>>().join(", "), if mf.len() > 3 { "…" } else { "" }) };
@@ -353,10 +353,10 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         };
         let pinned = b(vs_, "pin") || b(vs_, "serverPin");
         let (c, k) = run_chip(vs_, b(vs_, "healthy"));
-        rs.add(r("vol", "Voice Studio").sub(sub).chip(c, k).value(if on { "Tailscale only" } else { "" }).switch(p, on, Some(hs_set("studioOn", onoff(!on), if on { "Voice Studio off" } else if pinned { "Voice Studio on: only your devices through Tailscale, and this PC" } else { "Voice Studio on. Set its PIN below so you can open it" }))).el(p));
+        rs.add(r("vol", "Voice Studio").sub(sub).chip(c, k).value(if on { "Your devices only" } else { "" }).switch(p, on, Some(hs_set("studioOn", onoff(!on), if on { "Voice Studio off" } else if pinned { "Voice Studio on: only your devices (the Hearth network), and this PC" } else { "Voice Studio on. Set its PIN below so you can open it" }))).el(p));
         let addr = if s(vs_, "url").is_empty() { s(vs_, "local") } else { s(vs_, "url") };
         if on {
-            rs.add(r("open", "Open Voice Studio").sub(format!("{addr}{}", if pinned { " · on your phone or laptop too, through Tailscale" } else { " · set a PIN first (below)" })).on(Msg::Open(s(vs_, "local"))).el(p));
+            rs.add(r("open", "Open Voice Studio").sub(format!("{addr}{}", if pinned { " · on your laptop too, over the Hearth network" } else { " · set a PIN first (below)" })).on(Msg::Open(s(vs_, "local"))).el(p));
         }
         let mut inner = Vec::new();
         let open = st.lb("vsPinOpen");
@@ -367,11 +367,11 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         if b(vs_, "pin") {
             inner.push(r("back", if b(vs_, "serverPin") { "Use Server mode's PIN instead" } else { "Clear Voice Studio's PIN" }).sub(if b(vs_, "serverPin") { "Its own PIN goes; Server mode's PIN opens it" } else { "Nobody can open the page until a PIN is set again" }).on(act(H::Hs, &["studio-pin-clear"]).ok("Done").msg()).el(p));
         }
-        inner.push(r("clipboard", "Address for the Command Center").sub(format!("{addr} · in Settings › Voice › Add a speech server › OpenAI-compatible speech API{}", if s(vs_, "url").is_empty() { " (turn on Tailscale for the address your other devices use)" } else { "" })).value("Copy").on(Msg::Copy(addr.clone())).el(p));
+        inner.push(r("clipboard", "Address for the Command Center").sub(format!("{addr} · in Settings › Voice › Add a speech server › OpenAI-compatible speech API{}", if s(vs_, "url").is_empty() { " (turn on the Hearth network for the address your other devices use)" } else { "" })).value("Copy").on(Msg::Copy(addr.clone())).el(p));
         inner.push(r("lock", "API key for apps").sub("The Command Center and other apps send it with each request. Copy it into the speech server's key field").value("Copy").on(act(H::Hs, &["studio-key"]).copy("key").ok("Key copied ✓").no_reload().msg()).el(p));
         inner.push(r("restart", "Make a new key").sub("The old key stops working: apps using it need the new one").on(act(H::Hs, &["studio-key-new"]).copy("key").ok("New key copied ✓").msg()).el(p));
         if on {
-            inner.push(r("lock", "Who can reach it").sub(format!("Your devices through Tailscale, and this PC: it listens only on this PC{}, Hearth's firewall rule lets only Tailscale reach port 8890, and the page asks for the PIN", { let l = arr(vs_, "listen"); if l.len() > 1 { format!(" and {}", vs(&l[1])) } else { " and its Tailscale address".into() } })).el(p));
+            inner.push(r("lock", "Who can reach it").sub(format!("Your devices (the Hearth network), and this PC: it listens only on this PC{}, Hearth's firewall rule lets only your devices reach port 8890, and the page asks for the PIN", { let l = arr(vs_, "listen"); if l.len() > 1 { format!(" and {}", vs(&l[1])) } else { " and its Hearth network address".into() } })).el(p));
         }
         let pause = b(vs_, "pause");
         inner.push(r("pad", "Stop it while I play").sub("Voice Studio uses the graphics card. On: it stops when Game Mode or a game starts (with Light mode on); audiobooks and dubs waiting in its queue carry on after").switch(p, pause, Some(hs_set("studioPause", onoff(!pause), ""))).el(p));
@@ -394,7 +394,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("wave", format!("Installing Kokoro… {}%", n(voi, "progress"))).sub(s(voi, "step")).el(p));
     }
     if b(voi, "owner.active") && !b(voi, "takenOver") {
-        rs.add(r("wave", "Take over your own Kokoro").sub("Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, Tailscale only").value("Take over").on(act(H::Hs, &["voices-takeover"]).ok("{note|Hearth runs Kokoro now}").msg()).el(p));
+        rs.add(r("wave", "Take over your own Kokoro").sub("Your \"kokoro\" container is running, and it answers your home network too. Take it over: it's stopped (never deleted; Give it back starts it again) and Hearth runs its own copy, your devices only").value("Take over").on(act(H::Hs, &["voices-takeover"]).ok("{note|Hearth runs Kokoro now}").msg()).el(p));
     }
     if voi.is_object() && !b(voi, "installed") && !b(voi, "installing") {
         let can = b(voi, "pinned") && b(voi, "podman");
@@ -413,12 +413,12 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             "Starting…".into()
         };
         let (c, k) = run_chip(voi, b(voi, "healthy"));
-        rs.add(r("wave", "AI voices").sub(sub).chip(c, k).value(if on { "Tailscale only" } else { "" }).switch(p, on, Some(hs_set("voicesOn", onoff(!on), if on { "AI voices off" } else { "AI voices on: only your devices through Tailscale, and this PC" }))).el(p));
+        rs.add(r("wave", "AI voices").sub(sub).chip(c, k).value(if on { "Your devices only" } else { "" }).switch(p, on, Some(hs_set("voicesOn", onoff(!on), if on { "AI voices off" } else { "AI voices on: only your devices (the Hearth network), and this PC" }))).el(p));
         let mut inner = Vec::new();
         let url = s(voi, "url");
-        inner.push(r("clipboard", "Paste this into the Command Center").sub(if url.is_empty() { format!("Turn on Tailscale and sign in (Tailscale page) to get the address for your other devices. On this PC: {}", s(voi, "local")) } else { format!("{url} · in Settings › Voice › Speech servers › Kokoro-FastAPI") }).value(if url.is_empty() { "" } else { "Copy" }).on_maybe((!url.is_empty()).then(|| Msg::Copy(url.clone()))).el(p));
+        inner.push(r("clipboard", "Paste this into the Command Center").sub(if url.is_empty() { format!("Turn on the Hearth network (Settings › Hearth network) to get the address for your other devices. On this PC: {}", s(voi, "local")) } else { format!("{url} · in Settings › Voice › Speech servers › Kokoro-FastAPI") }).value(if url.is_empty() { "" } else { "Copy" }).on_maybe((!url.is_empty()).then(|| Msg::Copy(url.clone()))).el(p));
         if on {
-            inner.push(r("lock", "Who can reach it").sub(listen_line(voi, "8880", " (Tailscale wasn't up when it started: turn it off and on again once it is)")).el(p));
+            inner.push(r("lock", "Who can reach it").sub(listen_line(voi, "8880", " (the Hearth network wasn't up when it started: turn it off and on again once it is)")).el(p));
         }
         let pause = b(voi, "pause");
         inner.push(r("pad", "Stop it while I play").sub("Kokoro runs on the CPU and leaves the graphics card alone, so it can keep talking while you play. On: it stops when Game Mode or a game starts (with Light mode on)").switch(p, pause, Some(hs_set("voicesPause", onoff(!pause), ""))).el(p));
@@ -434,7 +434,7 @@ pub fn services<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     // AI chat: its own page.
     if ai_shown || b(cfg, "showHidden") {
         let chip = if b(ai, "on") { if b(ai, "active") { "Running" } else { "Starting" } } else { "" };
-        rs.add(r("chat", "AI chat").sub(format!("{}. For the Hearth AI Command Center: chat models on the graphics card, reachable only through Tailscale or on this PC", app_line(ai, "Ollama"))).chip(chip, Ck::Ok).chev().on(Msg::Go("hs-ai")).el(p));
+        rs.add(r("chat", "AI chat").sub(format!("{}. For the Hearth AI Command Center: chat models on the graphics card, reachable only by your devices (the Hearth network) or on this PC", app_line(ai, "Ollama"))).chip(chip, Ck::Ok).chev().on(Msg::Go("hs-ai")).el(p));
     }
 
     rs.add(h(p, "Also on this PC"));
@@ -536,11 +536,11 @@ pub fn ai<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let installed = b(svc, "installed");
     let cc_days = if n(ai_, "ccDays") > 0.0 { s(ai_, "ccDays") } else { "30".into() };
     let mut rs = Rows::new();
-    rs.add(words(p, "A local AI on this PC's graphics card for the Hearth AI Command Center. It answers only your own devices (through Tailscale) and this PC. Nothing leaves your home."));
+    rs.add(words(p, "A local AI on this PC's graphics card for the Hearth AI Command Center. It answers only your own devices (over the Hearth network, by themselves) and this PC. Nothing leaves your home."));
     if b(ai_, "error") {
         rs.add(words_c(s(ai_, "error"), p.danger));
     }
-    rs.add(r("desktops", "Share this device's AI · AI devices").sub("Let your other devices and the Command Center use this PC's AI through Tailscale, and see every device's AI in one list").chev().on(Msg::Go("hs-aidevices")).el(p));
+    rs.add(r("desktops", "Share this device's AI · AI devices").sub("Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list").chev().on(Msg::Go("hs-aidevices")).el(p));
     if ai_.is_object() && !shown {
         rs.add(r("info", "Shows once the Command Center is seen").sub(format!("These items appear when the Hearth AI Command Center was used on one of your devices in the last {cc_days} days: on this PC, or when it talks to this PC's AI service. Overview › Show hidden items shows them anyway. Hiding never turns anything off.")).el(p));
     }
@@ -563,9 +563,9 @@ pub fn ai<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             } else {
                 "Starting…".into()
             };
-            rs.add(r("mic", "AI service").sub(sub).switch(p, on, Some(hs_set("aiOn", onoff(!on), if on { "AI service off" } else { "AI service on: reachable through Tailscale and on this PC only" }))).el(p));
+            rs.add(r("mic", "AI service").sub(sub).switch(p, on, Some(hs_set("aiOn", onoff(!on), if on { "AI service off" } else { "AI service on: reachable by your devices and on this PC only" }))).el(p));
             if on {
-                rs.add(r("lock", "Who can reach it").sub("Your devices through Tailscale, and this PC. Never your home network or the internet: Hearth's firewall rule lets only Tailscale in, and without it the service listens on this PC only").el(p));
+                rs.add(r("lock", "Who can reach it").sub("Your devices (the Hearth network), and this PC. Never your home network or the internet: Hearth's firewall rule lets only your devices in, and without it the service listens on this PC only").el(p));
             }
             rs.add(h(p, "Models"));
             let std_: Vec<&Value> = models.iter().filter(|m| s(m, "group") != "adult").collect();
@@ -604,7 +604,7 @@ pub fn ai<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     rs.add(h(p, "Pictures and voices"));
     if pic.is_object() {
         let mf = arr(pic, "modelFiles").len() as f64;
-        rs.add(r("palette", "AI pictures (ComfyUI)").sub(format!("{}. Pictures on the graphics card, from your devices through Tailscale{}", svc_line(pic), if b(pic, "installed") { format!(" · {}", plural(mf, "model", "models")) } else { String::new() })).value(if b(pic, "on") { "On" } else { "" }).chev().on(Msg::Go("hs-services")).el(p));
+        rs.add(r("palette", "AI pictures (ComfyUI)").sub(format!("{}. Pictures on the graphics card, from your devices over the Hearth network{}", svc_line(pic), if b(pic, "installed") { format!(" · {}", plural(mf, "model", "models")) } else { String::new() })).value(if b(pic, "on") { "On" } else { "" }).chev().on(Msg::Go("hs-services")).el(p));
         if b(pic, "installed") && b(pic, "on") {
             let url = if s(pic, "url").is_empty() { s(pic, "local") } else { s(pic, "url") };
             rs.add(r("open", "Open ComfyUI").sub(if s(pic, "url").is_empty() { format!("{} (on this PC)", s(pic, "local")) } else { s(pic, "url") }).on(Msg::Open(url)).el(p));
@@ -620,7 +620,7 @@ pub fn ai<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("vol", "AI voices (Kokoro)").sub(format!("{}. Natural voices for the Command Center, on the CPU", svc_line(voi))).value(if b(voi, "on") { "On" } else { "" }).chev().on(Msg::Go("hs-services")).el(p));
         if b(voi, "installed") {
             let url = s(voi, "url");
-            rs.add(r("clipboard", "Voices address for the Command Center").sub(if url.is_empty() { format!("Turn on Tailscale for the address; on this PC: {}", s(voi, "local")) } else { format!("{url} · Settings › Voice › Speech servers › Kokoro-FastAPI") }).value(if url.is_empty() { "" } else { "Copy" }).on_maybe((!url.is_empty()).then(|| Msg::Copy(url.clone()))).el(p));
+            rs.add(r("clipboard", "Voices address for the Command Center").sub(if url.is_empty() { format!("Turn on the Hearth network for the address; on this PC: {}", s(voi, "local")) } else { format!("{url} · Settings › Voice › Speech servers › Kokoro-FastAPI") }).value(if url.is_empty() { "" } else { "Copy" }).on_maybe((!url.is_empty()).then(|| Msg::Copy(url.clone()))).el(p));
         }
     }
 
@@ -636,7 +636,7 @@ pub fn ai<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(h(p, "For the Command Center"));
         rs.add(r("info", format!("Seen {}{}", ago_ms(n(cc, "lastSeen")), if s(cc, "device").is_empty() { String::new() } else { format!(" on {}", s(cc, "device")) })).sub(format!("Shown because the Command Center was used on one of your devices in the last {cc_days} days")).el(p));
         let addr = s(ai_, "address");
-        rs.add(r("globe", "Paste this into the Command Center").sub(if addr.is_empty() { format!("Turn on Tailscale and sign in (Tailscale page) to get the address for your other devices. On this PC: {}", s(ai_, "local")) } else { format!("{addr} · in Settings › Accounts › Your own GPU server: type \"OpenAI-compatible chat\", no key, model {}", if ask.is_empty() { "qwen3:30b-a3b".to_string() } else { ask.clone() }) }).value(if addr.is_empty() { "" } else { "Copy" }).on_maybe((!addr.is_empty()).then(|| Msg::Copy(addr.clone()))).el(p));
+        rs.add(r("globe", "Paste this into the Command Center").sub(if addr.is_empty() { format!("Turn on the Hearth network (Settings › Hearth network) to get the address for your other devices. On this PC: {}", s(ai_, "local")) } else { format!("{addr} · in Settings › Accounts › Your own GPU server: type \"OpenAI-compatible chat\", no key, model {}", if ask.is_empty() { "qwen3:30b-a3b".to_string() } else { ask.clone() }) }).value(if addr.is_empty() { "" } else { "Copy" }).on_maybe((!addr.is_empty()).then(|| Msg::Copy(addr.clone()))).el(p));
         let vsub = if b(vs_, "installed") {
             format!("{} in Settings › Voice › Add a speech server › OpenAI-compatible speech API, with Voice Studio's key (Services › Voice Studio){}", if s(vs_, "url").is_empty() { s(vs_, "local") } else { s(vs_, "url") }, if b(vs_, "on") { "" } else { " (turn Voice Studio on in Services)" })
         } else if b(voi, "installed") {
@@ -730,7 +730,7 @@ fn dev_line(d: &Value) -> String {
         bits.push(gpu_word(&s(d, "gpu.vendor")).into());
     }
     let sv_: Vec<String> = arr(d, "services").iter().map(|x| svc_ai_line(x, false)).collect();
-    format!("{}{}", bits.join(" · "), if !sv_.is_empty() { format!("\n{}", sv_.join("\n")) } else if s(d, "via") == "hearth link" { "\nPaired over Hearth Link; turn on Share this device's AI and Tailscale on it".into() } else { String::new() })
+    format!("{}{}", bits.join(" · "), if !sv_.is_empty() { format!("\n{}", sv_.join("\n")) } else if s(d, "via") == "hearth link" { "\nPaired over Hearth Link; it shows here once its Hearth network and Share this device's AI are on".into() } else { String::new() })
 }
 
 pub fn aidevices<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
@@ -741,7 +741,7 @@ pub fn aidevices<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     let list = st.get("list");
     let set = |k: &str, v: bool, ok: &str| act(H::AiShare, &["set", k, onoff(v)]).ok(format!("{{note|{}}}", if ok.is_empty() { "Saved" } else { ok })).msg();
     let mut rs = Rows::new();
-    rs.add(words(p, "Each of your Hearth devices runs its own AI jobs: big chat and pictures on the PC with the strongest card, voices or speech to text on the others. Share a device's AI and your other devices, and the Hearth AI Command Center, can use it through Tailscale. Nothing is shared until you turn it on."));
+    rs.add(words(p, "Each of your Hearth devices runs its own AI jobs: big chat and pictures on the PC with the strongest card, voices or speech to text on the others. Share a device's AI and your other devices, and the Hearth AI Command Center, find it by themselves over the Hearth network. It's on unless you turn it off, and only your own devices reach it."));
     if b(sh, "error") {
         rs.add(words_c(s(sh, "error"), p.danger));
     }
@@ -760,15 +760,15 @@ pub fn aidevices<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         } else if reason == "nothing" {
             "On, but no AI service was found on this device".into()
         } else if !b(sh, "tailscale") {
-            "On this device only: turn on Tailscale (Home server › Tailscale) for your other devices".into()
+            "On this device only: turn on the Hearth network (Settings › Hearth network) for your other devices".into()
         } else if !b(sh, "firewall") && !b(cfg, "lan") {
             "Waiting for Hearth's firewall rule: on this device only until it loads".into()
         } else {
-            format!("Shared with your devices through Tailscale as {}", s(sh, "device"))
+            format!("Shared with your devices over the Hearth network as {}", s(sh, "device"))
         };
         rs.add(r("mic", "Share this device's AI").sub(sub).switch(p, on, Some(set("on", !on, if on { "Not sharing this device's AI" } else { "Sharing this device's AI with your devices" }))).el(p));
         if on {
-            rs.add(r("lock", "Who can see it").sub(if b(cfg, "lan") { "Your devices through Tailscale, this device, and everything on your home network" } else { "Your devices through Tailscale, and this device. Never your home network or the internet: Hearth's firewall rule lets only Tailscale reach it. It's a read-only list of what's here, with no keys or files" }).el(p));
+            rs.add(r("lock", "Who can see it").sub(if b(cfg, "lan") { "Your devices (the Hearth network), this device, and everything on your home network" } else { "Your devices (the Hearth network), and this device. Never your home network or the internet: Hearth's firewall rule lets only your devices reach it. It's a read-only list of what's here, with no keys or files" }).el(p));
         }
         rs.add(h(p, "What to share"));
         let found = arr(sh, "found");
@@ -796,7 +796,7 @@ pub fn aidevices<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
         rs.add(r("pad", "Not while I'm playing").sub(format!("While Game Mode or a game runs, this device says it's playing and your devices use another one{}", if b(sh, "gaming") { " · playing now" } else { "" })).switch(p, nwp, Some(set("notWhilePlaying", !nwp, ""))).el(p));
         if on {
             let lan = b(cfg, "lan");
-            rs.add(r("wired", "Also on my home network").sub("Off: only Tailscale and this device. On: anything on your home network can read the list too (the services keep their own rules)").switch(p, lan, Some(set("lan", !lan, ""))).el(p));
+            rs.add(r("wired", "Also on my home network").sub("Off: only your devices and this device. On: anything on your home network can read the list too (the services keep their own rules)").switch(p, lan, Some(set("lan", !lan, ""))).el(p));
         }
         if on || b(cfg, "hub") {
             let code_on = b(cfg, "codeOn");
@@ -815,7 +815,7 @@ pub fn aidevices<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             rs.add(r("globe", "Let the Command Center find my devices here").sub("This home server lists every device's AI at one address, so the Command Center needs only that").switch(p, hub, Some(set("hub", !hub, if hub { "Not listing your devices any more" } else { "Listing your devices' AI for the Command Center" }))).el(p));
             if hub {
                 let ccad = s(sh, "commandCenter");
-                rs.add(r("globe", "Command Center address").sub(if ccad.is_empty() { format!("Turn on Tailscale and sign in (Home server › Tailscale) to get the address. On this device: {}", s(sh, "local")) } else { format!("{ccad} · paste it into the Command Center once: it finds every device from there") }).value(if ccad.is_empty() { "" } else { "Copy" }).on_maybe((!ccad.is_empty()).then(|| Msg::Copy(ccad.clone()))).el(p));
+                rs.add(r("globe", "Command Center address").sub(if ccad.is_empty() { format!("Turn on the Hearth network (Settings › Hearth network) to get the address. On this device: {}", s(sh, "local")) } else { format!("{ccad} · paste it into the Command Center once: it finds every device from there") }).value(if ccad.is_empty() { "" } else { "Copy" }).on_maybe((!ccad.is_empty()).then(|| Msg::Copy(ccad.clone()))).el(p));
                 let router = b(cfg, "router");
                 rs.add(r("globe", "One AI address").sub(if router && !ccad.is_empty() { format!("Use {ccad}/v1 in any app that speaks OpenAI's API: chat, voices and speech to text go to the first free device in the order below") } else { "Any app that speaks OpenAI's API uses this server's address, and each request goes to the first free device that has the model".into() }).switch(p, router, Some(set("router", !router, if router { "One AI address is off" } else { "One AI address is on" }))).el(p));
             }
@@ -875,7 +875,7 @@ fn line(a: &Value) -> String {
         return "Starting…".into();
     }
     let addrs = arr(a, "addresses");
-    format!("Running · {}{}", if s(a, "reach") == "home" { "your home network and Tailscale" } else { "Tailscale and this PC only" }, if addrs.is_empty() { String::new() } else { format!(" · {}", s(&addrs[0], "url")) })
+    format!("Running · {}{}", if s(a, "reach") == "home" { "your home network and your devices" } else { "Your devices and this PC only" }, if addrs.is_empty() { String::new() } else { format!(" · {}", s(&addrs[0], "url")) })
 }
 
 fn wago(t_: f64) -> String {
@@ -908,6 +908,38 @@ fn cap(c: &str) -> String {
     }
 }
 
+/// The secure address row: Copy when it's ready; otherwise why, with what fixes it (turn the Hearth network on, or
+/// make this PC's certificate again), or nothing to press when it only waits for the app to start.
+fn https_row<'a>(p: &Pal, id: &str, h: &Value) -> E<'a, Msg> {
+    let state = s(h, "state");
+    let url = s(h, "url");
+    let sub = if state == "ready" {
+        if h.get("trusted").and_then(Value::as_bool) == Some(false) {
+            format!("{url} · this PC doesn't trust your Hearth certificate authority yet: Settings › Hearth network")
+        } else {
+            format!("{url} · for the Bitwarden apps on your devices that trust your Hearth certificate authority")
+        }
+    } else {
+        s(h, "why")
+    };
+    let (chip, k) = match state.as_str() {
+        "ready" => ("Ready", Ck::Ok),
+        "off" => ("Off", Ck::Off),
+        _ => ("Not yet", Ck::Off),
+    };
+    let row = r("lock", "Secure address on the Hearth network").sub(sub).chip(chip, k);
+    let row = if state == "ready" {
+        row.value("Copy").on(Msg::Copy(url))
+    } else {
+        match s(h, "fix").as_str() {
+            "network" => row.value("Open Hearth network").on(Msg::Go("hearth-network")),
+            "renew" => row.value("Try again").on(act_v(H::Apps, vec!["https-renew".into(), id.to_string()]).ok("This PC's certificate is ready ✓").secs(120).msg()),
+            _ => row,
+        }
+    };
+    row.el(p)
+}
+
 fn app_card<'a>(p: &Pal, st: &St, a: &Value) -> Vec<E<'a, Msg>> {
     let id = s(a, "id");
     let name = s(a, "name");
@@ -927,13 +959,18 @@ fn app_card<'a>(p: &Pal, st: &St, a: &Value) -> Vec<E<'a, Msg>> {
     for ad in arr(a, "addresses") {
         inner.push(r("link", s(ad, "where")).sub(s(ad, "url")).value("Copy").on(Msg::Copy(s(ad, "url"))).el(p));
     }
+    // Its secure address on the Hearth network (Vaultwarden: Bitwarden's apps need https), as it is now:
+    // hearth-server-apps asks Hearth Link and the address itself each time (docs/TAILSCALE-MOVE.md).
+    if let Some(h) = a.get("https").filter(|h| h.is_object()) {
+        inner.push(https_row(p, &id, h));
+    }
     if has(a, "eula") {
         let e = at(a, "eula") == &Value::Bool(true);
         inner.push(r("doc", "I accept Minecraft's EULA").sub(format!("Mojang's rules for running a server ({}). Needed before it can start", s(a, "eulaUrl"))).switch(p, e, Some(aok(vec!["set".into(), id.clone(), "eula".into(), onoff(!e).into()], String::new()))).el(p));
     }
     let id2 = id.clone();
-    inner.push(choice(p, "", "Who can reach it", "", opts(&[("home", "Home network and Tailscale", false), ("tailscale", "Tailscale only", false)], &s(a, "reach"), move |v| {
-        act_v(H::Apps, vec!["set".into(), id2.clone(), "reach".into(), v.into()]).ok(if v == "home" { "Your home network and Tailscale can reach it" } else { "Only Tailscale and this PC can reach it" }).msg()
+    inner.push(choice(p, "", "Who can reach it", "", opts(&[("home", "Home network and your devices", false), ("tailscale", "Your devices only", false)], &s(a, "reach"), move |v| {
+        act_v(H::Apps, vec!["set".into(), id2.clone(), "reach".into(), v.into()]).ok(if v == "home" { "Your home network and your devices can reach it" } else { "Only your devices and this PC can reach it" }).msg()
     })));
     for o in arr(a, "opts") {
         let key = s(o, "key");

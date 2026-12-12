@@ -235,5 +235,98 @@ class HearthNetwork(unittest.TestCase):
             self.run_admin('net-setup', self.GOT, rc=1, err='hearth-net: no room\n')
         self.assertIn('no room', str(e.exception))
 
+
+class UseMyHomeInternet(unittest.TestCase):
+    """Settings › Hearth network › Use my home internet (hosts/hearth-link/src/exit.rs): the calls, and the one-time
+    setup run in the person's session with the script on stdin before turning either half on."""
+
+    def test_the_calls(self):
+        self.assertEqual(hls.request(['exit-status']), ('net.exit.status', {}))
+        self.assertEqual(hls.request(['exit-find']), ('net.exit.find', {}))
+        self.assertEqual(hls.request(['exit-offer', 'on']), ('net.exit.offer', {'on': True}))
+        self.assertEqual(hls.request(['exit-offer', 'off']), ('net.exit.offer', {'on': False}))
+        self.assertEqual(hls.request(['exit-use', ID]), ('net.exit.use', {'peer': ID}))
+        self.assertEqual(hls.request(['exit-use', 'off']), ('net.exit.use', {'peer': None}))
+        for bad in (['exit-offer'], ['exit-offer', 'maybe'], ['exit-use'], ['exit-use', '; reboot'], ['exit-status', 'x'], ['exit-use', ID, 'x']):
+            with self.assertRaises(hls.Fail):
+                hls.request(bad)
+
+    GOT = {'run': ['pkexec', '/bin/bash', '-s'], 'script': 'set -eu\necho exit\n', 'remove': 'echo gone\n', 'setup': 'needed'}
+
+    def run_main(self, argv, got, rc=0):
+        calls, ran, out = [], [], []
+
+        def fake(cmd, args, timeout=120):
+            calls.append((cmd, args))
+            return got if cmd == 'net.exit.setup.script' else {'ok': cmd}
+
+        def fake_run(a, **kw):
+            ran.append((a, kw.get('input')))
+            return subprocess.CompletedProcess(a, rc, '', '')
+
+        with mock.patch.object(hls, 'link', fake), mock.patch.object(hls.subprocess, 'run', fake_run), \
+                mock.patch.object(hls.os.path, 'exists', lambda p: True), mock.patch('builtins.print', lambda x: out.append(x)):
+            code = hls.main(['hearth-link-settings'] + argv)
+        return code, calls, ran, out
+
+    def test_turning_it_on_sets_it_up_once_then_turns_it_on(self):
+        code, calls, ran, out = self.run_main(['exit-offer', 'on'], self.GOT)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(ran, [(['pkexec', '/bin/bash', '-s'], 'set -eu\necho exit\n')])
+        self.assertEqual(calls[-1], ('net.exit.offer', {'on': True}))
+        code, calls, ran, out = self.run_main(['exit-use', ID], dict(self.GOT, setup='ready'))
+        self.assertEqual(ran, [], 'already set up: no password box')
+        self.assertEqual(calls[-1], ('net.exit.use', {'peer': ID}))
+
+    def test_turning_it_off_never_asks_for_a_password(self):
+        for argv in (['exit-offer', 'off'], ['exit-use', 'off']):
+            calls, ran = [], []
+
+            def fake_run(a, **kw):
+                ran.append(a)
+                return subprocess.CompletedProcess(a, 0, '{"use": {"state": "off"}}', '')
+
+            with mock.patch.object(hls.subprocess, 'run', fake_run), mock.patch.object(hls.os.path, 'exists', lambda p: True), \
+                    mock.patch('builtins.print', lambda x: None):
+                self.assertEqual(hls.main(['hearth-link-settings'] + argv), 0)
+            self.assertEqual(len(ran), 1)
+            self.assertNotIn('pkexec', ran[0])
+
+    def test_a_closed_password_box_changes_nothing(self):
+        code, calls, ran, out = self.run_main(['exit-offer', 'on'], self.GOT, rc=126)
+        self.assertEqual(code, 1)
+        self.assertIn("password wasn't given", out[-1])
+        self.assertNotIn(('net.exit.offer', {'on': True}), calls)
+
+    def test_nothing_else_is_ever_run_as_admin(self):
+        for got in (dict(self.GOT, run=['pkexec', '/bin/sh', '-c', 'id']), dict(self.GOT, script=''), {}):
+            code, calls, ran, out = self.run_main(['exit-offer', 'on'], got)
+            self.assertEqual((code, ran), (1, []))
+
+    def test_both_settings_apps_have_it_on_the_hearth_network_page(self):
+        # Red flag 24: Hearth's own section (Hearth › Hearth network), in Mantel's Settings and the Rust Settings app,
+        # findable by search ("exit node", "home internet").
+        qml = (SHELL / 'SetHearthNet.qml').read_text()
+        rs = (ROOT / 'hosts' / 'hearth-ui' / 'apps' / 'settings' / 'src' / 'cats' / 'hnet.rs').read_text()
+        for text in ('Your home internet, anywhere', "internet\"", 'Use its internet', 'Your internet went back to normal by itself', 'Stop using it'):
+            self.assertIn(text, qml, text)
+            self.assertIn(text, rs, text)
+        for call in ('"exit-status"', '"exit-find"', '"exit-offer"', '"exit-use"'):
+            self.assertIn(call, qml)
+        for call in ('"net.exit.status"', '"net.exit.find"', '"net.exit.offer"', '"net.exit.use"', '"net.exit.setup.script"'):
+            self.assertIn(call, rs)
+        pages = (SHELL / 'settings-pages.js').read_text()
+        line = next(l for l in pages.splitlines() if 'id: "hearth-network"' in l)
+        self.assertIn('exit node', line)
+        self.assertIn('home internet', line)
+
+    def test_its_state_is_asked_again_only_while_one_half_is_on(self):
+        # Red flag 19 (no work at rest) and 18 (the real state, the fail-safe as it happens).
+        qml = (SHELL / 'SetHearthNet.qml').read_text()
+        self.assertIn('running: page.board3 && page.exKnown && (page.offerOn || page.usePeer !== "")', qml)
+        rs = (ROOT / 'hosts' / 'hearth-ui' / 'apps' / 'settings' / 'src' / 'cats' / 'hnet.rs').read_text()
+        self.assertIn('Msg::ExTick', rs)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1077,7 +1077,7 @@ fn detail(a: &App) -> Element<'_, Msg> {
     // where your vault is
     let base = a.base();
     let host = hearth_oss::http::split(&base).map(|x| x.0).unwrap_or_default();
-    let how = if host.starts_with("100.") || host.ends_with(".ts.net") { "reached over Tailscale" } else if host == "127.0.0.1" || host == "localhost" { "on this PC" } else { "on your network" };
+    let how = if host.starts_with("10.77.") || host.ends_with(".hearth") { "reached over the Hearth network" } else if host.starts_with("100.") || host.ends_with(".ts.net") { "reached over Tailscale" } else if host == "127.0.0.1" || host == "localhost" { "on this PC" } else { "on your network" };
     let laptop = std::fs::read_to_string("/sys/class/dmi/id/chassis_type").ok().and_then(|s| s.trim().parse::<u32>().ok()).map(|c| matches!(c, 8 | 9 | 10 | 14 | 31 | 32)).unwrap_or(false);
     let others: Vec<String> = a.devices.iter().filter(|d| hearth_oss::ci_str(d, &["identifier", "Identifier"]) != a.device).map(|d| hearth_oss::ci_str(d, &["name", "Name"])).filter(|n| !n.is_empty()).collect();
     let others_t = match others.len() {
@@ -1183,7 +1183,7 @@ fn lock_screen(a: &App) -> Element<'_, Msg> {
     c = c.push(w::wide(&p, if a.busy { "Opening…" } else { "Unlock" }, (!a.busy && !a.pw.is_empty() && !a.email.trim().is_empty()).then_some(Msg::Unlock)));
     c = c.push(row![t("Your server", 12.0, p.muted), w::input(&p, "http://nvidia-pc:8222", &a.prefs.s("server", "http://127.0.0.1:8222"), 12.0, Msg::Server)].spacing(10.0).align_y(iced::Center));
     if srv.is_object() && !srv.get("installed").and_then(Value::as_bool).unwrap_or(false) {
-        c = c.push(w::card2(&p, column![t("Vaultwarden isn't on this PC yet. Hearth installs its own image in your Podman, listening only here and on Tailscale.", 12.0, p.text), w::chip(&p, "Install Vaultwarden", true, Sz::Sm, Some(Msg::Install))].spacing(8.0)));
+        c = c.push(w::card2(&p, column![t("Vaultwarden isn't on this PC yet. Hearth installs its own image in your Podman, listening only here and for your own devices (the Hearth network).", 12.0, p.text), w::chip(&p, "Install Vaultwarden", true, Sz::Sm, Some(Msg::Install))].spacing(8.0)));
     } else if srv.is_object() && !srv.get("on").and_then(Value::as_bool).unwrap_or(false) {
         c = c.push(w::card2(&p, column![t("Vaultwarden is installed but off.", 12.0, p.text), w::chip(&p, "Turn it on", true, Sz::Sm, Some(Msg::TurnOn))].spacing(8.0)));
     }

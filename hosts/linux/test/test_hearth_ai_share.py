@@ -92,11 +92,23 @@ class Base(unittest.TestCase):
 
 
 class Settings(Base):
-    def test_on_by_default_tailscale_only_and_nothing_written(self):
+    def test_on_by_default_your_devices_only_and_nothing_written(self):
         # 1.17 (the owner: every connection automatic): on by default, never on the home network by default.
+        # Dec 11 ("all need to just auto connect"): every device also lists your devices' AI for the Command Center
+        # by default (hub), still only to your own devices.
         cfg = ais.load()
-        self.assertTrue(cfg['on'])
-        self.assertFalse(cfg['hub'] or cfg['lan'] or cfg['codeOn'])
+        self.assertTrue(cfg['on'] and cfg['hub'])
+        self.assertFalse(cfg['lan'] or cfg['codeOn'])
+        self.assertFalse(os.path.exists(ais.SETTINGS), 'reading never writes')
+        # hub never chosen follows sharing; once chosen, it's yours
+        self.write('config/nimbus/ai-share.json', json.dumps({'on': False}))
+        self.assertFalse(ais.load()['hub'], 'sharing off: nothing listed either')
+        self.write('config/nimbus/ai-share.json', json.dumps({'on': True, 'hub': False}))
+        self.assertFalse(ais.load()['hub'], 'turned off by you: stays off')
+        self.write('config/nimbus/ai-share.json', json.dumps({'on': False, 'hub': True}))
+        self.assertTrue(ais.peek()['hub'], 'turned on by you: stays on')
+        os.remove(ais.SETTINGS)
+        cfg = ais.load()
         self.assertTrue(cfg['pluggedOnly'] and cfg['notWhilePlaying'])
         self.assertFalse(os.path.exists(ais.SETTINGS), 'reading never writes')
         ais.set_key('on', 'off')
@@ -426,7 +438,7 @@ class ServerTest(Base):
         return r.status, json.loads(body) if body else None
 
     def test_answers_read_only(self):
-        port = self.start({'on': True})
+        port = self.start({'on': True, 'hub': False})
         st, doc = self.get(port, '/v1/hearth/ai')
         self.assertEqual((st, doc['os'], doc['protocol'], doc['device']), (200, 'hearth', 1, 'nvidia-pc'))
         self.assertEqual(self.get(port, '/v1/hearth/ai/devices')[0], 404, 'only when "find my devices here" is on')
@@ -520,7 +532,7 @@ class RootHelper(Base):
     def test_the_rule(self):
         t = helper.nft_text()
         self.assertIn('table inet hearth_ai_share {', t)
-        self.assertIn('iifname { "lo", "tailscale0" } accept', t)
+        self.assertIn('iifname { "lo", "tailscale0", "hearth0" } accept', t)   # the Hearth network too (docs/TAILSCALE-MOVE.md)
         self.assertIn('tcp dport 8189 counter drop', t)
         self.assertIn('delete table inet hearth_ai_share', t, 'loading twice replaces it')
         self.assertNotIn('11434', t, 'only its own port; the services keep their own rules')
@@ -616,6 +628,48 @@ class Wiring(unittest.TestCase):
         d = self.read('docs/AI-SHARE.md')
         for k in ('/v1/hearth/ai', '/v1/hearth/ai/devices', '"protocol": 1', '8189', 'X-Hearth-Share-Code'):
             self.assertIn(k, d)
+
+
+class NoTailscale(Base):
+    """The owner, Dec 11 ("all need to just auto connect"): with no Tailscale at all, your devices' AI is found over the
+    Hearth network by their .hearth names, each device says its .hearth address, and nothing needs setting up."""
+    NET = {'on': True, 'running': True, 'address': '10.77.4.9', 'host': 'nvidia-pc.hearth',
+           'peers': [{'id': 'a', 'name': 'ROG Ally', 'host': 'rog-ally.hearth', 'address': '10.77.8.1', 'connected': True, 'relay': False},
+                     {'id': 'b', 'name': 'Laptop', 'host': 'laptop.hearth', 'address': '10.77.8.2', 'connected': False, 'relay': None}]}
+
+    def setUp(self):
+        super().setUp()
+        import hearth_net
+        self.patch(hearth_net, 'hearth_status', lambda: self.NET)
+        self.patch(ais.shutil, 'which', lambda n: None)          # no tailscale
+        ais._TS.update(at=0, v=None)
+        self.addCleanup(lambda: ais._TS.update(at=0, v=None))
+
+    def test_found_and_reached_over_the_hearth_network(self):
+        ts = ais.ts_status(fresh=True)
+        self.assertTrue(ts['running'])
+        self.assertEqual((ts['dns'], ts['ips']), ('nvidia-pc.hearth', ['10.77.4.9']))
+        me = ais.document(dict(ais.load(), on=True), ts, self.found())
+        self.assertEqual(me['address'], 'nvidia-pc.hearth')
+        self.assertTrue(all(v['url'].startswith('http://nvidia-pc.hearth:') for v in me['services']), me['services'])
+        asked = []
+        docs = {'10.77.8.1': peer_doc('rog-ally', 'amd')}
+        out = ais.devices(ais.load(), fetch=lambda ip, code: asked.append(ip) or docs.get(ip), links=lambda: [], ts=ts, me=me)
+        self.assertEqual(asked, ['10.77.8.1'], 'only the devices that are on, by their Hearth network address')
+        by = {d['device']: d for d in out['devices']}
+        self.assertEqual(by['rog-ally']['via'], 'hearth network')
+        self.assertTrue(ais.allowed('10.77.8.1', False) and not ais.allowed('192.168.1.20', False))
+        # Listens on its Hearth network address once the rule is loaded (nothing to set up).
+        self.assertEqual(ais.want_addresses(ais.load(), ts, True), ['127.0.0.1', '10.77.4.9'])
+        self.assertEqual(ais.want_addresses(ais.load(), ts, False), ['127.0.0.1'], 'never without the firewall rule')
+
+
+class HearthNetwork(unittest.TestCase):
+    """docs/TAILSCALE-MOVE.md: AI sharing answers and finds your devices over the Hearth network, Tailscale or not."""
+    def test_hearth_network_addresses_are_your_own_devices(self):
+        src = (SHELL / 'hearth-ai-share').read_text()
+        self.assertIn("ipaddress.ip_network('10.77.0.0/16')", src)
+        self.assertIn('hearth_net.hearth_status()', src)
 
 
 if __name__ == '__main__':

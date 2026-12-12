@@ -39,6 +39,16 @@ class OssServer(unittest.TestCase):
             self.assertTrue(a[-1].endswith('@' + dig), a[-1])
             self.assertNotIn('--privileged', a)
 
+    def test_your_devices_on_the_hearth_network_with_or_without_tailscale(self):
+        saved = (self.m.hearth_ip, self.m.ts_ip)
+        self.addCleanup(lambda: (setattr(self.m, 'hearth_ip', saved[0]), setattr(self.m, 'ts_ip', saved[1])))
+        self.m.hearth_ip, self.m.ts_ip = (lambda: '10.77.4.9'), (lambda: '')
+        self.assertEqual(self.m.listen(), ['127.0.0.1', '10.77.4.9'])
+        self.m.ts_ip = lambda: '100.64.1.2'
+        self.assertEqual(self.m.listen(), ['127.0.0.1', '10.77.4.9', '100.64.1.2'])
+        self.m.hearth_ip, self.m.ts_ip = (lambda: ''), (lambda: '')
+        self.assertEqual(self.m.listen(), ['127.0.0.1'])
+
     def test_nothing_runs_before_install_and_off_keeps_the_data(self):
         with self.assertRaises(self.m.Fail):
             self.m.switch('vaultwarden', True)

@@ -80,7 +80,7 @@ SetPage {
         remote: [
             { head: "Play this PC from elsewhere", rows: [
                 { icon: "wifi", title: "Remote play", sub: "Your devices play this PC's games", kind: "switch", key: "remote_on", set: "remote_play" },
-                { icon: "lock", title: "Who can connect", sub: "Your Tailscale devices only, or your home network too", key: "remote_reach", page: "remote" },
+                { icon: "lock", title: "Who can connect", sub: "Your devices only, or your home network too", key: "remote_reach", page: "remote" },
                 { icon: "moon", title: "Turn the screen off while I play", sub: "The TV here goes dark while you play from another room", kind: "switch", key: "remote_screen", set: "remote_screen_off" }] },
             { head: "Use this PC's desktop", rows: [
                 { icon: "display", title: "Remote desktop", sub: "See and use this desktop from another PC (VNC through Tailscale)", kind: "switch", key: "vnc_on", set: "vnc" },
