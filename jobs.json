@@ -990,6 +990,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "dumpsys activity activities | grep -B3 -A25 'atslcarconsole/.MainActivity' | grep -E 'mDisplayId|displayId|windowingMode|mBounds|mAppBounds|theme' | head -8 | cut -c1-220\necho \"== views\"; dumpsys activity com.android.atslcarconsole 2>/dev/null | sed -n '/View Hierarchy/,/Looper/p' | head -40 | cut -c1-200"
+  },
+  {
+   "id": "cutout-try4",
+   "do": "adb",
+   "timeout": 90,
+   "cmd": "ID=com.android.shell:HearthBarCutout\nshow() { sleep 3; dumpsys window displays | grep -m1 -oE \"mDisplayCutout=DisplayCutout\\{insets=Rect\\([^)]*\\)\"; dumpsys activity activities 2>/dev/null | grep -m1 -oE \"mAppBounds=Rect\\([^)]*\\)\"; dumpsys window windows 2>/dev/null | grep -A40 \"dev.hearthos.truck/dev.hearthos.truck\" | grep -m1 -oE \" frame=\\[[^ ]*\"; }\necho \"== bottom 182: @bind_right_cutout M 778,599 L 960,599 L 960,601 L 778,601 Z\"; cmd overlay fabricate --target android --name HearthBarCutout android:string/config_mainBuiltInDisplayCutout 0x03 '@bind_right_cutout M 778,599 L 960,599 L 960,601 L 778,601 Z' >/dev/null 2>&1; cmd overlay enable --user 0 $ID >/dev/null 2>&1; show; cmd overlay disable --user 0 $ID >/dev/null 2>&1\necho \"== side right 140: M -1,0 L 1,0 L 1,140 L -1,140 Z\"; cmd overlay fabricate --target android --name HearthBarCutout android:string/config_mainBuiltInDisplayCutout 0x03 'M -1,0 L 1,0 L 1,140 L -1,140 Z' >/dev/null 2>&1; cmd overlay enable --user 0 $ID >/dev/null 2>&1; show; cmd overlay disable --user 0 $ID >/dev/null 2>&1\necho \"== side left 140: @bottom M -1,0 L 1,0 L 1,-140 L -1,-140 Z\"; cmd overlay fabricate --target android --name HearthBarCutout android:string/config_mainBuiltInDisplayCutout 0x03 '@bottom M -1,0 L 1,0 L 1,-140 L -1,-140 Z' >/dev/null 2>&1; cmd overlay enable --user 0 $ID >/dev/null 2>&1; show; cmd overlay disable --user 0 $ID >/dev/null 2>&1\nsleep 2; echo \"== off (he has Full screen picked)\"; cmd overlay list android | grep -i hearth; show"
   }
  ]
 }
