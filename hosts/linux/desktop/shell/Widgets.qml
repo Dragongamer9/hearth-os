@@ -71,7 +71,7 @@ Scope {
         };
         WidgetStore.ui = root;
         SettingsNav.widgets = root;
-        SettingsNav.activityShows = t => Activities.shows(t);
+        SettingsNav.activityShows = t => Activities.barShows(t);   // (the bar and dock; desk-09's Open windows from ▾)
         SettingsNav.activityMoveItems = t => root.moveItems(t);
     }
     Component.onDestruction: {

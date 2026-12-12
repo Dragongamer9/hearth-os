@@ -58,6 +58,7 @@ PanelWindow {
     onScreenAlongChanged: Qt.callLater(fitSearch)
     property var menu: null                // PopMenu
     property bool primary: false
+    property bool tvBig: false             // the TV's bar, bigger for the couch (desk-09: Screens › The TV ▾ › Bigger)
     property bool quickOpen: false         // Quick settings is open: the status island is ringed
     property bool menuOpen: false         // the app menu is open (board 12: the Hearth button is ringed in ember then)
     property bool calendarOpen: false      // the dashboard is open: the pill is ringed
@@ -75,7 +76,7 @@ PanelWindow {
     readonly property real fitLength: (vertical ? mainRow.implicitHeight : mainRow.implicitWidth) + (pillCentred ? pill.width + 24 : 0) + (centred ? centreIsland.width + 24 : 0) + inner.along * 2 + 16
     readonly property real alongLen: T.lengthOf(mb.len === "full" && free ? "fit" : mb.len, mb.lenV, screenAlong, fitLength)
     readonly property string style: mb.islands === "islands" ? "floating" : mb.islands === "strip" ? "bar"
-        : vertical && Theme.mainStyle === "shelf" ? "bar" : Theme.mainStyle   // floating | bar | shelf
+        : vertical && Theme.mainStyle === "shelf" ? "bar" : tvBig && !vertical ? "shelf" : Theme.mainStyle   // floating | bar | shelf
     readonly property bool floating: style === "floating"
     // Liquid Glass on Firebox: the bar's pieces of glass (its islands, and the strip in a full-width bar), each asking
     // Firebox to blur the windows behind it in its own rounded shape (FireboxBlur.qml, loaded only on Firebox)

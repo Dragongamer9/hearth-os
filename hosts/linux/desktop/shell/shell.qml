@@ -52,7 +52,9 @@ ShellRoot {
                 property bool newFailed: false
                 property string builtKey: ""
                 // the bar's look and, from the desktop editor (drag and drop board 2), the main bar's own edge
-                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens); }
+                // the TV (desk-09: Screens › The TV ▾): a screen that isn't the main one and that a room sends its picture to
+                readonly property bool isTv: !primary && Activities.tvScreens.indexOf(modelData.name) >= 0
+                function wantKey() { return Theme.barKey + "|" + BarLayout.mainKey + "|" + (perScreen.primary ? "" : Settings.barScreens) + "|" + (perScreen.isTv ? Settings.barTv : ""); }
                 function makeNew() {
                     dropNew();
                     // Build anything: a whole-screen desktop that does what the bar and dock do (its guide, menu and
@@ -60,6 +62,8 @@ ShellRoot {
                     if (perScreen.primary && ScreenLayout.hidesBars && perScreen.screenWin) { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     // Bar and dock › Screens › Main only (desk-09): no bar or dock on the other screens
                     if (!perScreen.primary && Settings.barScreens === "main") { builtKey = perScreen.wantKey(); newFailed = false; return; }
+                    // …and The TV › No bar: none on the TV (the picture alone, for watching)
+                    if (perScreen.isTv && Settings.barTv === "none") { builtKey = perScreen.wantKey(); newFailed = false; return; }
                     const wantDock = Theme.dockFloats;
                     const ci = Qt.createComponent("Islands.qml"), cd = wantDock ? Qt.createComponent("Dock.qml") : null;
                     if (ci.status !== Component.Ready || cd && cd.status !== Component.Ready) {
@@ -68,7 +72,7 @@ ShellRoot {
                         return;
                     }
                     builtKey = perScreen.wantKey();
-                    islandsWin = ci.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, menu: popMenu, edge: BarLayout.mainSide(Theme.barEdge), holdsApps: !wantDock && !Theme.appsNowhere });
+                    islandsWin = ci.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, tvBig: perScreen.isTv && Settings.barTv === "big", menu: popMenu, edge: BarLayout.mainSide(Theme.barEdge), holdsApps: !wantDock && !Theme.appsNowhere });
                     dockWin = wantDock ? cd.createObject(perScreen, { screen: perScreen.modelData, primary: perScreen.primary, menu: popMenu }) : null;
                     if (!islandsWin || wantDock && !dockWin) {
                         console.warn("Mantel: the top islands or the dock couldn't start; using the classic taskbar");
@@ -116,7 +120,10 @@ ShellRoot {
                 Connections {
                     target: Settings
                     function onBarScreensChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
+                    function onBarTvChanged() { if (perScreen.settingsReady && !perScreen.portrait && !perScreen.newFailed && perScreen.wantKey() !== perScreen.builtKey) rebuild.restart(); }
                 }
+                // a room's Picture goes to changed (this screen became, or stopped being, the TV)
+                onIsTvChanged: if (settingsReady && !portrait && !newFailed && wantKey() !== builtKey) rebuild.restart()
                 Timer { id: rebuild; interval: 300; onTriggered: if (!perScreen.portrait && perScreen.wantKey() !== perScreen.builtKey) perScreen.makeNew() }
                 onPortraitChanged: { if (portrait) dropNew(); else if (settingsReady) makeNew(); }
                 Component.onCompleted: { makeHints(); if (ScreenLayout.loaded) makeScreen(); if (!portrait && settingsReady) makeNew(); }   // the hints first: Console's strip sits at the very bottom, the dock above it

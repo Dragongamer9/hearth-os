@@ -32,9 +32,14 @@ var ICONS = ["display", "couch", "car", "pad", "moon", "tv", "home", "doc", "fil
 //   auto    { controller: bool, tv: bool, time: "HH:MM" or "" }: Hearth walks in for you
 //   power   "" = as it is; else "power-saver" (Quiet) | "balanced" | "performance": fan and power while you're in it
 //           (board 8: set from Game Mode's Quick Access or Settings › Hearth › Rooms; hearth-power mode)
+//   windows "" = the bar and dock show this room's open windows (as rooms always did) | "every" = every room's
+//           (the overhaul's desk-09: Bar and dock › Apps in this room › Open windows from ▾)
 // The default room (id "default") is Desk until you rename it.
 var ROOM_COLORS = ["#f2b01e", "#ff8a3d", "#e8344e", "#8b5cf6", "#2f6bff", "#14b8c6", "#16b97a"];
 var REACH = ["all", "family", "none"];
+// Open windows from ▾ (desk-09): what the bar and dock list in a room
+var WINDOWS_FROM = [{ v: "", t: "This room" }, { v: "every", t: "Every room" }];
+function windowsWords(v) { return v === "every" ? "Every room" : "This room"; }
 var POWER = ["power-saver", "balanced", "performance"];
 var POWER_WORDS = { "": "As it is", "power-saver": "Quiet", balanced: "Balanced", performance: "Performance" };
 var REACH_WORDS = { all: "Everyone", family: "Family only. Everything else waits", none: "Nobody. Everything waits" };
@@ -91,12 +96,12 @@ function parse(obj) {
                     wallpaper: str(a.wallpaper), pins: asList(a.pins) ? asList(a.pins).filter(function (p) { return typeof p === "string"; }) : null,
                     menuPins: asList(a.menuPins) ? strList(a.menuPins) : null,
                     order: typeof a.order === "number" ? a.order : (id === DEFAULT ? -1 : 0), recent: recentMode(a),
-                    rules: rules(a), ask: askMode(a), back: str(a.back),
+                    rules: rules(a), ask: askMode(a), back: str(a.back), windows: a.windows === "every" ? "every" : "",
                     look: a.look && typeof a.look === "object" && !Array.isArray(a.look) ? a.look : {} });
     }
     if (!seen[DEFAULT]) list.push({ id: DEFAULT, name: "Desk", icon: "display", color: "", line: "Mouse and keyboard", opens: [], screen: "", sink: "",
                                     reach: "all", night: false, auto: auto(null), power: "", wallpaper: "", pins: null, order: -1, recent: "own",
-                                    rules: [], ask: "ask", back: "", look: {}, menuPins: null });
+                                    rules: [], ask: "ask", back: "", look: {}, menuPins: null, windows: "" });
     list.sort(function (a, b) { return a.order - b.order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     var apps = {};
     for (var j in o) if (j.indexOf("app:") === 0 && typeof o[j] === "string") apps[j.slice(4)] = o[j];

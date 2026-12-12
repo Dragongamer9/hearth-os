@@ -45,8 +45,18 @@ PanelWindow {
         if (!undoList.length) return;
         const last = undoList[undoList.length - 1];
         undoList = undoList.slice(0, -1);
-        if (last.bar) BarLayout.undo(); else Settings[last.key] = last.value;
+        if (last.bar) BarLayout.undo(); else if (last.room !== undefined) Activities.setWindowsFrom(last.room, last.windows); else Settings[last.key] = last.value;
     }
+    // Open windows from ▾ (a room's own, kept in activities.json), with Undo
+    function setWindowsFrom(v) {
+        const r = Activities.cur;
+        if (!r || r.windows === v) return;
+        undoList = undoList.concat([{ room: r.id, windows: r.windows }]).slice(-30);
+        Activities.setWindowsFrom(r.id, v);
+    }
+    // The TV ▾ (Screens): its own bar, bigger for the couch, or none
+    readonly property var tvChoices: [{ v: "", t: "Its own bar" }, { v: "big", t: "Bigger, for the couch" }, { v: "none", t: "No bar" }]
+    readonly property bool hasTv: Activities.tvScreens.length > 0
 
     // ---- the four layouts (Settings › Personalization › Bar and dock keeps the same keys)
     readonly property var layouts: [
@@ -220,6 +230,20 @@ PanelWindow {
                 Card {
                     title: "SCREENS"
                     Choices { model: [{ v: "", t: "Every screen" }, { v: "main", t: "Main only" }]; value: Settings.barScreens; onPicked: v => root.setS("barScreens", v) }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "The TV"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                        Item { Layout.fillWidth: true }
+                        Drop {
+                            // no TV yet: dimmed, and it says why (red flag 17)
+                            on: root.hasTv && Settings.barScreens !== "main"
+                            why: !root.hasTv ? "No TV yet: pick one in Settings › Hearth › Rooms › a room › Picture goes to" : "Main only: the TV has no bar. Pick Every screen first"
+                            label: (root.tvChoices.find(c => c.v === Settings.barTv) || root.tvChoices[0]).t
+                            choices: root.tvChoices
+                            value: Settings.barTv
+                            onPicked: v => root.setS("barTv", v)
+                        }
+                    }
                 }
                 Card {
                     title: "APPS IN THIS ROOM"
@@ -227,6 +251,17 @@ PanelWindow {
                         model: [{ v: "own", t: Activities.name + "'s own" }, { v: "same", t: "Same in every room" }]
                         value: Activities.cur && Activities.cur.pins !== null ? "own" : "same"
                         onPicked: v => Activities.setOwnPins(Activities.current, v === "own")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "Open windows from"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+                        Item { Layout.fillWidth: true }
+                        Drop {
+                            choices: [{ v: "", t: "This room" }, { v: "every", t: "Every room" }]
+                            value: Activities.cur ? Activities.cur.windows : ""
+                            label: value === "every" ? "Every room" : "This room"
+                            onPicked: v => root.setWindowsFrom(v)
+                        }
                     }
                 }
                 Card {
@@ -323,7 +358,7 @@ PanelWindow {
             root.dragAt = Qt.point(root.width * 0.6, root.barAtTop ? 50 : root.height - Math.max(110, DeskState.bottomInset + 70));
         }
         function state(): string {
-            return JSON.stringify({ shown: root.shown, editing: BarLayout.editing, layout: root.layoutNow, bar: BarLayout.layout, screens: Settings.barScreens,
+            return JSON.stringify({ shown: root.shown, editing: BarLayout.editing, layout: root.layoutNow, bar: BarLayout.layout, screens: Settings.barScreens, tv: Settings.barTv, hasTv: root.hasTv, windowsFrom: Activities.cur ? Activities.cur.windows : "",
                                     icon: Settings.dockIconSize, grow: Settings.dockGrow, hide: Settings.dockMode, undo: root.undoList.length,
                                     dimmed: root.things.filter(t => root.inBar(t)).map(t => t.t), overBar: root.overBar, hint: root.overBar ? root.dropHint : "" });
         }
@@ -347,6 +382,32 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
             spacing: 12
             Head { text: cd.title }
+        }
+    }
+    // a pill with ▾ that opens its choices (the TV ▾, Open windows from ▾); off: dimmed, and pressing it says why
+    component Drop: Rectangle {
+        id: dp
+        property string label
+        property var choices: []
+        property string value: ""
+        property bool on: true
+        property string why: ""
+        signal picked(string v)
+        implicitWidth: dpT.implicitWidth + 30; implicitHeight: 34; radius: 17
+        opacity: on ? 1 : 0.5
+        color: dpMa.containsMouse && on ? Theme.tileOver : Theme.tile
+        border.width: 1; border.color: Theme.tileEdge
+        Accessible.role: Accessible.ComboBox
+        Accessible.name: label + (on ? "" : ". " + why)
+        transform: GelPress { pressed: dpMa.pressed && dp.on; item: dp }
+        Text { id: dpT; anchors.centerIn: parent; text: dp.label + " ▾"; color: Theme.text; font.family: Theme.font; font.pixelSize: 14 }
+        MouseArea {
+            id: dpMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (!dp.on) { SettingsNav.toast(dp.why); return; }
+                const p = dp.mapToItem(null, 0, dp.height);
+                DeskState.popMenu.popup(root.screen, p.x, p.y + 4, { title: "" }, dp.choices.map(c => ({ label: c.t, checked: c.v === dp.value, run: () => dp.picked(c.v) })));
+            }
         }
     }
     component Choices: Flow {

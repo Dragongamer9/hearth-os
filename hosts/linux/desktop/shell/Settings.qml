@@ -112,6 +112,7 @@ Singleton {
     property string dockStyle: ""        // the dock: "" (the look's own) | "floating" | "attached"
     // The overhaul's bar and dock editor (desk-09). Missing = the default, never written by itself.
     property string barScreens: ""       // "" (a bar on every screen) | "main" (the main screen only)
+    property string barTv: ""            // the TV (a room's Picture goes to screen): "" its own bar | "big" bigger, for the couch | "none" no bar
     property int dockIconSize: 0         // the dock's icons, 0 = the look's own size, else 28–64 pixels
     property bool dockGrow: false        // icons grow under the pointer
     property string statusPill: ""       // the status icons in a pill in a full-width bar: "" | "on"
@@ -130,7 +131,7 @@ Singleton {
         .concat(["barLayout", "barEdge", "dockFloat", "appMenu", "menuTiles"])
         .concat(["shareStatus"])
         .concat(["menuStyle"])
-        .concat(["barScreens", "dockIconSize", "dockGrow"])
+        .concat(["barScreens", "barTv", "dockIconSize", "dockGrow"])
         .concat(["subTheme", "wallMatch"])
         .concat(["nightTemp", "nightMode", "nightFrom", "nightTo"])
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
@@ -169,6 +170,7 @@ Singleton {
     onBarStyleChanged: save("barStyle")
     onDockModeChanged: save("dockMode")
     onBarScreensChanged: save("barScreens")
+    onBarTvChanged: save("barTv")
     onDockIconSizeChanged: save("dockIconSize")
     onDockGrowChanged: save("dockGrow")
     onDeskClockChanged: save("deskClock")

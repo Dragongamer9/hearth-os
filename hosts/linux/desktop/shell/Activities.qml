@@ -93,6 +93,12 @@ Singleton {
         const a = actOf(t);
         return a === "*" || a === current;
     }
+    // The bar and the dock (desk-09: Open windows from ▾): this room's windows, or every room's when the room says so.
+    // Alt+Tab and the window list keep shows().
+    function barShows(t) { return !!cur && cur.windows === "every" || shows(t); }
+    function setWindowsFrom(id, v) { put(id || current, { windows: v === "every" ? "every" : "" }); }
+    // The TV (desk-09: Screens › The TV ▾): a screen some room sends its picture to (Rooms › a room › Picture goes to)
+    readonly property var tvScreens: { const out = []; for (const r of list) if (r.screen && out.indexOf(r.screen) < 0) out.push(r.screen); return out; }
     function moveWindow(t, id) {
         const e = entryOf(t);
         if (!e || !A.find(list, id) && id !== "*") return;
