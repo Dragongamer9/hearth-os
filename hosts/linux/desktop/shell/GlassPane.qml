@@ -85,7 +85,10 @@ Item {
     readonly property string scene: wall.startsWith("anim:") ? wall.slice(5) : ""
     // The wallpaper as a picture: a file, a built-in one, or a moving one's still picture (the moving ones drawn in
     // QML, Scene.qml, are drawn into the backdrop once).
-    readonly property string picture: wall.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + wall.slice(8) + ".jpg")
+    // An app window's body (Files) never draws a copy of the wallpaper: it can't know where on the screen the window
+    // is, so the copy never lined up (the owner, Dec 12: "the moon inside the window doesn't line up with the real
+    // one"). On Firebox it's the real windows behind (through); on stock labwc a mostly solid veil.
+    readonly property string picture: body && !through ? "" : wall.startsWith("builtin:") ? Qt.resolvedUrl("images/wallpapers/" + wall.slice(8) + ".jpg")
         : wall.startsWith("/") ? "file://" + wall.split("/").map(encodeURIComponent).join("/")
         : ["lava", "aurora", "tide", "ridges", "motes"].indexOf(scene) >= 0 ? Qt.resolvedUrl("images/wall-" + scene + ".jpg") : ""
 

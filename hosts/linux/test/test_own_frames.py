@@ -65,7 +65,10 @@ class OwnFrames(unittest.TestCase):
 
     def test_frame_only_on_firebox_and_it_works(self):
         for f in ('WindowButtons.qml', 'WindowMove.qml', 'WindowEdges.qml'):
-            self.assertIn('DeskState.firebox', read(SHELL / f), f + ': on labwc its title bar does it')
+            self.assertIn('OwnFrames.on', read(SHELL / f), f + ': only once the desktop draws no title bar')
+        of = read(SHELL / 'OwnFrames.qml')
+        self.assertIn('readonly property bool on: DeskState.firebox || ruled', of)
+        self.assertIn('of.ruled = r.on === true;', of)
         mv = read(SHELL / 'WindowMove.qml')
         self.assertIn('startSystemMove()', mv)
         self.assertIn('onDoubleClicked: WinAct.toggleMax(', mv)
@@ -85,6 +88,73 @@ class OwnFrames(unittest.TestCase):
         body = body[:body.index('\n}\n')]
         self.assertLess(body.index('background_effect_own_frame(view->app_id)'), body.index('view->ssd_preference'))
         self.assertIn('bool background_effect_own_frame(const char *app_id);', read(FIREBOX / 'include/background-effect.h'))
+
+
+class OwnFramesOnLabwc(unittest.TestCase):
+    """The owner, 4:11 pm: no title bar or border on stock labwc too ("either way")."""
+
+    def setUp(self):
+        import importlib.machinery
+        import importlib.util
+        import sys
+        import tempfile
+        sys.path.insert(0, str(SHELL))
+        loader = importlib.machinery.SourceFileLoader('hyd_frames', str(SHELL / 'hearth-your-desktop'))
+        spec = importlib.util.spec_from_loader('hyd_frames', loader)
+        self.m = importlib.util.module_from_spec(spec)
+        loader.exec_module(self.m)
+        self.tmp = tempfile.mkdtemp()
+
+    def fake_wm(self, name, conf):
+        import os
+        proc = os.path.join(self.tmp, 'proc')
+        d = os.path.join(proc, '4242')
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, 'cmdline'), 'wb') as f:
+            f.write(b'\0'.join([name.encode(), b'-C', conf.encode()]) + b'\0')
+        return proc
+
+    def test_the_rule_goes_into_this_sign_ins_folder_once(self):
+        import os
+        import shutil
+        conf = os.path.join(self.tmp, 'labwc')
+        os.makedirs(conf)
+        shutil.copy(ROOT / 'hosts/linux/desktop/labwc/rc.xml', conf)
+        before = read(os.path.join(conf, 'rc.xml'))
+        os.environ['HEARTH_PROC'] = self.fake_wm('/usr/bin/labwc', conf)
+        try:
+            r = self.m.cmd_own_frames('')
+            self.assertEqual((r['on'], r['changed'], r['pid'], r['folder']), (True, True, 4242, conf))
+            after = read(os.path.join(conf, 'rc.xml'))
+            self.assertEqual(after.count(self.m.OWN_FRAMES_RULE), 1)
+            self.assertEqual(after.replace('\n    ' + self.m.OWN_FRAMES_RULE, ''), before, 'nothing else changes')
+            self.assertEqual(self.m.cmd_own_frames('')['changed'], False)
+        finally:
+            del os.environ['HEARTH_PROC']
+
+    def test_no_desktop_or_read_only_folder_keeps_the_title_bars(self):
+        import os
+        os.environ['HEARTH_PROC'] = os.path.join(self.tmp, 'empty')
+        try:
+            self.assertFalse(self.m.cmd_own_frames('')['on'])
+        finally:
+            del os.environ['HEARTH_PROC']
+        self.assertFalse(self.m.cmd_own_frames(os.path.join(self.tmp, 'missing'))['on'])
+        self.assertIsNone(self.m.own_frames_rc('<openbox_config/>'))
+        self.assertIn('<windowRules>', self.m.own_frames_rc('<labwc_config>\n</labwc_config>\n'))
+        self.assertIn(self.m.OWN_FRAMES_RULE, self.m.own_frames_rc('<labwc_config><windowRules/></labwc_config>'))
+
+    def test_files_body_never_draws_a_copy_of_the_wallpaper(self):
+        self.assertIn('readonly property string picture: body && !through ? "" :', read(SHELL / 'GlassPane.qml'))
+
+    def test_the_fallback_is_told_as_a_notification(self):
+        fw = read(SHELL / 'FireboxWatch.qml')
+        self.assertIn('Loader { source: "FireboxWatch.qml"', read(SHELL / 'shell.qml'))
+        self.assertIn('"notify-send"', fw)
+        self.assertIn('d.wmNow !== "labwc" || !d.firebox', fw)
+        self.assertIn('if (kind === "safe" || kind === "off") return;', fw)
+        self.assertIn('"firebox", "retry"', fw)
+        self.assertIn("Your settings weren't changed.", fw)
 
 
 class DockFollowsGlass(unittest.TestCase):

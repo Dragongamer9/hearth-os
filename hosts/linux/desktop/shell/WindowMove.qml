@@ -10,7 +10,7 @@ import QtQuick.Window
 MouseArea {
     id: mv
     anchors.fill: parent
-    enabled: DeskState.firebox
+    enabled: OwnFrames.on
     acceptedButtons: Qt.LeftButton
     property point at: Qt.point(0, 0)
     property bool moved: false
