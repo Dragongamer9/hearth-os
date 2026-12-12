@@ -119,6 +119,27 @@ class Firebox(Base):
         self.assertIn('safe graphics this time, labwc instead of Firebox', log)
         self.assertEqual(self.lines('fb-ran'), [])
 
+    def test_it_comes_with_the_session_part_next_to_it(self):
+        # The Hearth Store's Session part carries Firebox next to its nimbus-session: that copy finds it there.
+        import shutil, subprocess
+        part = os.path.join(self.tmp, 'parts', 'hearth-session', '1.18.9')
+        os.makedirs(part)
+        shutil.copy(SESSION, os.path.join(part, 'nimbus-session'))
+        with open(os.path.join(part, 'firebox'), 'w') as f:
+            f.write(WORKS)
+        os.chmod(os.path.join(part, 'firebox'), 0o755)
+        with open(self.conf, 'w') as f:
+            f.write(ON)
+        env = self.env()
+        env.pop('FIREBOX_BIN')
+        subprocess.run(['sh', os.path.join(part, 'nimbus-session')], env=env, capture_output=True, text=True, timeout=90)
+        log = pathlib.Path(self.home, '.local/share/nimbus/session.log').read_text()
+        self.assertIn('desktop mode: Mantel on Firebox', log)
+        self.assertTrue(self.lines('fb-ran'), log)
+        # the built-in session (no Firebox next to it, none in the image): labwc, and "not on this PC yet" once
+        r, log = self.session(ON, FIREBOX_BIN='')
+        self.assertIn("Firebox isn't installed; labwc instead", log)
+
     def test_the_switch_writes_only_its_line(self):
         with open(self.conf, 'w') as f:
             f.write('NIMBUS_START_MODE=desktop\nHEARTH_MANTEL=mantel\n')
@@ -131,6 +152,22 @@ class Firebox(Base):
         st = self.helper('firebox', 'off')
         self.assertFalse(st['firebox'])
         self.assertIn('HEARTH_FIREBOX=off', pathlib.Path(self.conf).read_text())
+
+
+class FireboxShips(unittest.TestCase):
+    def test_the_session_part_carries_firebox_and_its_source(self):
+        qu = (ROOT / '.github/workflows/quick-update.yml').read_text()
+        sess = qu[qu.index('elif [ "$APP" = hearth-session ]'):qu.index('elif [ "$APP" = hearth-gamma ]')]
+        self.assertIn('.github/scripts/firebox-build.sh /src /out/fb', sess)
+        self.assertIn('install -m755 /tmp/out/fb/firebox /tmp/part/firebox', sess)
+        self.assertIn('hosts/firebox/LICENSE /tmp/part/firebox-LICENSE', sess)   # GPL: its license and source go with it
+        self.assertIn('firebox-SOURCE.txt', sess)
+        # never an app of its own in the Store, never in the image (red flag 15)
+        self.assertNotIn('firebox', (ROOT / 'os-bases/peppermint/build.sh').read_text().lower())
+        self.assertNotIn('"firebox"', (ROOT / 'os/system_files/usr/share/hearth/store/catalog.json').read_text())
+        # labwc's credits and license stay
+        self.assertIn('GNU GENERAL PUBLIC LICENSE', (ROOT / 'hosts/firebox/LICENSE').read_text())
+        self.assertIn('Firebox is based on [labwc]', (ROOT / 'hosts/firebox/README.md').read_text())
 
 
 if __name__ == '__main__':

@@ -34,13 +34,13 @@ Step 2 (Dec 12): labwc 0.20.3 (the release for wlroots 0.20) is in this folder a
 Firebox's changes on top:
 
 - SceneFX's scene and renderer in place of wlroots' (`#include <scenefx/types/wlr_scene.h>`, `fx_renderer_create`).
-- `src/background-effect.c`: ext-background-effect-v1. A surface that asks gets a blur just below it, shaped by its own
-  pixels (a rounded panel gets a rounded blur). Strength 0-100 from `firebox.conf` in labwc's config folder
+- `src/background-effect.c`: ext-background-effect-v1. A surface that asks gets a blur just below it, one per shape in the
+  region it asks for, each with that shape's own rounded corners (read from the region). Strength 0-100 from `firebox.conf` in labwc's config folder
   (`blur=25`, Mantel writes Hearth's own in ~/.config/hearth) or `FIREBOX_BLUR`; 0 turns it off. `firebox --reconfigure` (the same as labwc's) applies a change live.
 - The program is `firebox`; it reads labwc's own config folders and files, so Mantel's labwc setup works unchanged.
 - `subprojects/`: wayland 1.24, wayland-protocols 1.47, pixman 0.46, xkbcommon, wlroots 0.20 and SceneFX 0.5, built into the one program
-  (trixie has older ones). Their sources are pinned there (all MIT); a source bundle goes with every Firebox Store
-  update.
+  (trixie has older ones). Their sources are pinned there (all MIT); the Session part that carries Firebox has its
+  license and a note of exactly which source it was built from (firebox-LICENSE, firebox-SOURCE.txt).
 - `hearth/blur-demo`: the picture test (firebox.yml): an app window with a glass panel over it.
 
 First working build (Dec 12, firebox.yml run 48979335373): Firebox builds on trixie (3.9 MB, labwc 0.20.3 on wlroots
@@ -48,4 +48,11 @@ First working build (Dec 12, firebox.yml run 48979335373): Firebox builds on tri
 Its picture shows an app window behind a glass panel, blurred inside the panel's rounded shape (blur 70), and sharp
 with blur 0 (ci/firebox-shots). Not shipped: the next steps are the session part (start Firebox, stock labwc as the
 automatic fallback), a test on a real PC, then the Store.
+
+How it ships (Dec 12): with the Hearth Store's Session part (quick-update.yml hearth-session builds it with
+`.github/scripts/firebox-build.sh` and puts it next to nimbus-session). Nothing in the Hearth OS image, never an app of
+its own. It runs only with "Use Firebox (Liquid Glass behind windows)" on (Settings › Personalization › Glass, off by
+default; session.conf HEARTH_FIREBOX). nimbus-session's safe start: missing, ending right away, Mantel not up in 45 s or
+a crash → stock labwc for that sign-in, said once; twice in a row → labwc until it's turned on again
+(hosts/linux/test/test_firebox_session.py, with a broken Firebox). Needs testing on a device.
 

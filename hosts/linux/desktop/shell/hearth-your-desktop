@@ -75,8 +75,8 @@ LOCKED = [
      'What the Super key opens on its own', 'it opens Mantel\'s app menu (Settings › Desktop › App menu picks which)'),
 ]
 WMS = {'kwin': 'KWin', 'labwc': 'labwc', 'firehold': 'Firehold', 'firebox': 'Firebox'}
-# Firebox (hosts/firebox): Why it didn't start last time (nimbus-session writes it with the notice), and where the
-# image keeps one (the Hearth Store's copy is hearth-part's "firebox").
+# Firebox (hosts/firebox): Why it didn't start last time (nimbus-session writes it with the notice), and where an
+# image would keep one (it comes with the Hearth Store's Session part, next to its nimbus-session).
 FIREBOX_WHY = os.path.join(DESK_STATE, 'firebox-why')
 FIREBOX_PATHS = ('/usr/libexec/hearth/firebox',)
 PART_TOOL = E('HEARTH_PART_TOOL') or '/usr/libexec/hearth/hearth-part'
@@ -302,12 +302,14 @@ def firebox_here():
         return bool((os.path.isfile(b) and os.access(b, os.X_OK)) or shutil.which(b))
     if any(os.access(p, os.X_OK) for p in FIREBOX_PATHS):
         return True
+    # It comes with the Session part (next to the Store's nimbus-session, which starts it)
     try:
         import subprocess
-        r = subprocess.run([PART_TOOL, 'path', 'firebox', FIREBOX_PATHS[0]], capture_output=True, text=True, timeout=10)
+        r = subprocess.run([PART_TOOL, 'path', 'hearth-session', '/usr/bin/nimbus-session'], capture_output=True, text=True, timeout=10)
         p = r.stdout.strip()
-        return bool(p) and os.access(p, os.X_OK)
-    except (OSError, ValueError, Exception):  # noqa: BLE001 - not there, or the tool can't run: not here
+        f = os.path.join(os.path.dirname(p), 'firebox') if p and p != '/usr/bin/nimbus-session' else ''
+        return bool(f) and os.path.isfile(f) and os.access(f, os.X_OK)
+    except Exception:  # noqa: BLE001 - not there, or the tool can't run: not here
         return False
 
 

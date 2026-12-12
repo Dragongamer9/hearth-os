@@ -146,6 +146,7 @@ automatically from now on"): a push to the `store` branch that changes catalog.j
 - `docs/ROADMAP.md`: what's planned, done and released. Keep it current (tick with "(needs testing on a device)"
   when only CI has proven it). Other docs: `docs/OSK.md` (on-screen keyboard), `docs/archive/PLASMA.md`, `docs/KDE-APPS.md`, `docs/APP-KINDS.md`,
   `docs/HEARTH-LINK.md`, `docs/archive/MULTI-SEAT.md`, `docs/STEAM.md`, `docs/RENDERERS.md`, `docs/ARCHIVED.md`.
+- Firebox: Hearth's compositor based on labwc ("Mantel on Firebox", Liquid Glass behind windows): `hosts/firebox` (labwc 0.20.3 with SceneFX, GPL-2.0, labwc's credits kept), built by `.github/scripts/firebox-build.sh` (`firebox.yml` pictures it); it comes with the Session part from the Store and runs only when "Use Firebox" is on, with stock labwc as the safe start's fallback (nimbus-session).
 - Core: `hosts/hearth-core` (Rust); Game Mode host: `hosts/hearth-rs`; UI: `ui/`; Desktop Mode: `hosts/linux/desktop`;
   shared system files: `os/system_files`; bug-report and counter service: `counter/`.
 - Hearth for Android: `hosts/android` (Kotlin WebView host for `ui/index.html`, plus `ui/android-settings.js`; test

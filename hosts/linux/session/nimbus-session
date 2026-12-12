@@ -804,8 +804,8 @@ run_classic() {
 # everyone). It reads labwc's own config folder, so Mantel and your labwc settings work the same. The same safe start
 # as KWin had: not there, ends within FIREBOX_EARLY_SECS (15 s), Mantel not up within FIREBOX_UP_SECS (45 s), or a
 # crash → stock labwc for this sign-in, counted and told once (desk_notice firebox missing|failed|twice); twice in a
-# row → labwc until it's turned on again. Safe graphics and a second player's seat never use it. Its program: the
-# Hearth Store's copy (hearth-part firebox), else one built into the image; FIREBOX_BIN for tests.
+# row → labwc until it's turned on again. Safe graphics and a second player's seat never use it. Its program comes with
+# the Session part from the Hearth Store (next to this script), else one built into the image; FIREBOX_BIN for tests.
 FIREBOX_UP_SECS="${FIREBOX_UP_SECS:-45}"
 FIREBOX_EARLY_SECS="${FIREBOX_EARLY_SECS:-15}"
 firebox_on() {
@@ -818,10 +818,12 @@ firebox_bin() {
     have "$FIREBOX_BIN" && { command -v "$FIREBOX_BIN"; return 0; }
     return 1
   fi
-  b=""
-  [ -x "$HEARTH_PART_TOOL" ] && b=$("$HEARTH_PART_TOOL" path firebox /usr/libexec/hearth/firebox 2>/dev/null)
-  [ -n "$b" ] && [ -x "$b" ] && { echo "$b"; return 0; }
-  [ -x /usr/libexec/hearth/firebox ] && { echo /usr/libexec/hearth/firebox; return 0; }
+  # It comes with the Session part from the Hearth Store (next to this copy of nimbus-session); a Hearth OS that has
+  # one built in keeps it in /usr/libexec/hearth.
+  here=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+  for b in "$here/firebox" /usr/libexec/hearth/firebox; do
+    [ -x "$b" ] && [ -f "$b" ] && { echo "$b"; return 0; }
+  done
   return 1
 }
 firebox_ok() {

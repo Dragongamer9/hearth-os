@@ -6,8 +6,8 @@ name: Firebox
 
 on:
   push:
-    branches: ['feature/firebox']
-    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml']
+    branches: ['feature/firebox', 'feature/mantel-glass']
+    paths: ['hosts/firebox/**', '.github/workflows/firebox.yml', '.github/scripts/firebox-build.sh']
   workflow_dispatch:
 
 permissions:
@@ -19,37 +19,16 @@ jobs:
     container: debian:trixie
     timeout-minutes: 40
     steps:
-      - name: Tools and libraries
-        run: |
-          apt-get update -qq >/dev/null
-          apt-get install -y -qq --no-install-recommends git ca-certificates build-essential meson ninja-build pkg-config \
-            cmake python3 libffi-dev libexpat1-dev libxml2-dev libdrm-dev libgbm-dev libegl-dev libgles-dev \
-            libegl1-mesa-dev libpixman-1-dev libxkbcommon-dev libinput-dev libudev-dev libseat-dev libdisplay-info-dev \
-            libliftoff-dev hwdata libxcb1-dev libxcb-composite0-dev libxcb-render0-dev libxcb-res0-dev libxcb-xfixes0-dev \
-            libxcb-icccm4-dev libxcb-ewmh-dev libxcb-errors-dev xwayland libglib2.0-dev libcairo2-dev libpango1.0-dev \
-            libpng-dev librsvg2-dev bison xkb-data >/dev/null
+      - name: git (for the checkout)
+        run: apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: hosts/firebox
-      - name: Build Firebox (with its own wayland 1.24, wayland-protocols 1.47, pixman 0.46, xkbcommon, wlroots 0.20 and SceneFX 0.5)
+          sparse-checkout: |
+            hosts/firebox
+            .github/scripts
+      - name: Build Firebox (with its own wayland, wayland-protocols, pixman, xkbcommon, wlroots 0.20 and SceneFX 0.5)
         shell: bash
-        run: |
-          cd hosts/firebox
-          set -o pipefail
-          meson setup build --buildtype=release --prefix=/usr --default-library=static --wrap-mode=default \
-            --force-fallback-for=wayland-server,wayland-client,wayland-scanner,wayland-egl,wayland-cursor,wayland-protocols,pixman-1,wlroots-0.20,scenefx-0.5 \
-            -Dman-pages=disabled -Dnls=disabled -Dwlroots:examples=false -Dwlroots:renderers=gles2 \
-            -Dwlroots:backends=drm,libinput -Dwayland:documentation=false -Dwayland:tests=false \
-            -Dwayland:dtd_validation=false -Dwayland-protocols:tests=false -Dscenefx:examples=false \
-            -Dlibxkbcommon:enable-tools=false -Dlibxkbcommon:enable-docs=false -Dlibxkbcommon:enable-wayland=false \
-            -Dlibxkbcommon:enable-x11=false -Dlibxkbcommon:enable-bash-completion=false \
-            -Dpixman:tests=disabled -Dpixman:demos=disabled -Dpixman:gtk=disabled -Dpixman:libpng=disabled 2>&1 | tee /tmp/setup.log \
-            || { echo "::error title=Firebox setup::$(grep -iE '^(meson.build|subprojects/|src/|protocols/).*ERROR|^ERROR|Dependency .* found: NO|Program .* found: NO' /tmp/setup.log | tail -8 | tr '\n' ' ' | cut -c1-900)"; exit 1; }
-          ninja -C build 2>&1 | tee /tmp/build.log \
-            || { grep -E 'error:|undefined reference|multiple definition|ld returned' /tmp/build.log | grep -v '^cc \|^c++ ' | sed 's/^.*\/\(subprojects\|firebox.p\|src\)/\1/' | sort | uniq -c | sort -rn | head -25 > /tmp/errs.txt; while read -r l; do echo "::error title=Firebox build::$l"; done < /tmp/errs.txt; exit 1; }
-          ./build/firebox --version
-          echo "::notice title=Firebox::built $(./build/firebox --version 2>&1 | head -1); $(du -h build/firebox | cut -f1); needs: $(ldd build/firebox | awk '{print $1}' | tr '\n' ' ' | cut -c1-700)"
-          mkdir -p /tmp/out && cp build/firebox /tmp/out/ && strip /tmp/out/firebox
+        run: bash .github/scripts/firebox-build.sh "$PWD" /tmp/out
       - uses: actions/upload-artifact@v4
         with:
           name: firebox
