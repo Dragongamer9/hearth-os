@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 202,
+  "serial": 203,
   "apps": [
     {
       "id": "command-center",
@@ -218,16 +218,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.22",
+        "version": "1.18.23",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.22/mantel-1.18.22.tar.gz",
-        "sha256": "cf3bb5de78e40bff1594bf0399cc03c513c1ee370a4a340e55f4237356d7bcd7",
-        "size": 10920457,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.23/mantel-1.18.23.tar.gz",
+        "sha256": "e2f07d85b497d55c66892d44f84e3c39256a4aeac4a81302ac78ba816e4ba004",
+        "size": 10923487,
         "notes": [
-          "Fixed: Mantel crashing and restarting with the Glass look",
-          "Liquid Glass for the bar, menu, quick settings, power menu, clock card and notifications, with the Blur setting and its animations",
-          "Old helper copies stop when Mantel ends, so the keyboard finds the text again"
+          "Settings › Home server: a service that's on but failing to start says so, with Try again and Show log",
+          "Only reachable through Hearth Link (was Tailscale), and each service's .hearth address with Copy and Open"
         ]
       },
       "group": "desktop"
