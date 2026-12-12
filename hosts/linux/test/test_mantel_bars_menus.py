@@ -306,6 +306,9 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('st.menu.recommended.slice(0, 4)', m)
         self.assertIn('RoundButton { visible: st.refreshed; icon: "lock"', m)  # (Glass is a refreshed look too)
         self.assertIn('cat /etc/hostname', m)
+        # fits a 720-tall screen (150 % on a 1920x1080 handheld): smaller cells and the content held inside the sheet
+        self.assertIn('readonly property bool roomy: panel.height >= 760', m)
+        self.assertIn('clip: true', m[m.index('anchors { fill: parent; margins: st.pad; bottomMargin: 0 }') - 200:][:400])
         ms = read('MenuSearch.qml')
         self.assertIn('Search the web for “', ms)
         self.assertIn('action: { type: "url", value: "https://duckduckgo.com/?q="', ms)

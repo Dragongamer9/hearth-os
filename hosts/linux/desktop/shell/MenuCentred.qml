@@ -25,6 +25,9 @@ Item {
     // and you (picture, name, this PC's name) with lock and power as round glass buttons.
     readonly property bool glass: Theme.look === "glass" && Theme.clearTiles
     property string pcName: ""
+    // Glass on a short screen (a 1920x1080 handheld at 150 % is 720 tall): smaller cells so every row fits (red flag 16)
+    readonly property bool roomy: panel.height >= 760
+    readonly property int pad: glass && !roomy ? 18 : 26
     Process {
         running: st.glass
         command: ["sh", "-c", "cat /etc/hostname 2>/dev/null || hostname"]
@@ -50,8 +53,9 @@ Item {
         Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = Qt.binding(() => !st.glass); item.rad = Qt.binding(() => st.glass ? 34 : Theme.r(18)); } }
 
         ColumnLayout {
-            anchors { fill: parent; margins: 26; bottomMargin: 0 }
-            spacing: 14
+            anchors { fill: parent; margins: st.pad; bottomMargin: 0 }
+            spacing: st.glass && !st.roomy ? 8 : 14
+            clip: true
 
             // ---- search
             Rectangle {
@@ -208,13 +212,13 @@ Item {
             // ---- you, hints, Settings and Power
             Rectangle {
                 Layout.fillWidth: true
-                Layout.leftMargin: -26; Layout.rightMargin: -26
-                implicitHeight: st.glass ? 84 : 66
+                Layout.leftMargin: -st.pad; Layout.rightMargin: -st.pad
+                implicitHeight: st.glass ? (st.roomy ? 84 : 60) : 66
                 color: st.glass ? "transparent" : Qt.rgba(Theme.bg2.r, Theme.bg2.g, Theme.bg2.b, 0.45)
                 radius: Theme.r(18)
                 Rectangle { visible: !st.glass; anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.line }
                 RowLayout {
-                    anchors { fill: parent; leftMargin: 26; rightMargin: 20 }
+                    anchors { fill: parent; leftMargin: st.pad; rightMargin: 20 }
                     spacing: 12
                     Rectangle {
                         implicitWidth: st.glass ? 46 : 36; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Theme.accent
@@ -308,7 +312,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: st.glass ? 126 : st.refreshed ? 112 : 96
+        implicitHeight: st.glass ? (st.roomy ? 126 : 86) : st.refreshed ? 112 : 96
         radius: Theme.r(st.refreshed ? 14 : 10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ca.containsMouse ? Theme.panel2 : "transparent"
         border.width: lit ? 2 : 0
@@ -318,9 +322,9 @@ Item {
             spacing: 8
             Rectangle {   // Mantel refreshed (board 12): each app's icon sits in its own rounded tile (Glass: the icon is the tile)
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: st.glass ? 64 : st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
+                width: st.glass ? (st.roomy ? 64 : 46) : st.refreshed ? 60 : 40; height: width; radius: Theme.r(14)
                 color: st.refreshed && !st.glass ? Theme.panel2 : "transparent"; border.width: st.refreshed && !st.glass ? 1 : 0; border.color: Theme.line
-                AppIcon { anchors.centerIn: parent; size: st.glass ? 64 : st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
+                AppIcon { anchors.centerIn: parent; size: st.glass ? (st.roomy ? 64 : 46) : st.refreshed ? 36 : 40; icon: c.entry ? (c.entry.icon || "") : ""; appId: c.entry ? (c.entry.id || "") : "" }
             }
             Text { width: c.width - 10; horizontalAlignment: Text.AlignHCenter; text: c.entry ? c.entry.name : ""; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; color: Theme.text; font.family: Theme.font; font.pixelSize: st.glass ? 14 : 12 }
         }
@@ -332,7 +336,7 @@ Item {
         property bool lit: false
         signal picked()
         signal options()
-        implicitHeight: st.glass ? 70 : 58
+        implicitHeight: st.glass ? (st.roomy ? 70 : 54) : 58
         // Glass: each one is a clear-glass card
         radius: st.glass ? 20 : Theme.r(10)
         color: lit ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16) : ra.containsMouse ? (st.glass ? Theme.tileOver : Theme.panel2) : st.glass ? Theme.tile : "transparent"
