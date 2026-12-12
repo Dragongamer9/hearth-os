@@ -46,8 +46,9 @@ for run in "before 0" "now 0" "before 2" "now 2"; do
   "$ROOT/bin/hearth-stream-bench" $port 12 --loss "$loss" --label "$t$([ "$loss" = 0 ] || echo " with $loss% loss")" --json "/tmp/bench-$t-$loss.json"
   for i in $(seq 1 50); do kill -0 $HOST 2>/dev/null || break; sleep 0.1; done
   kill $HOST 2>/dev/null
-  grep -E "picture:|wants" /tmp/host-$t-$loss.log | head -2 | while read -r l; do echo "::notice title=host ($t, $loss%)::$l"; done
 done
+# The hosts' own words in one notice (a step keeps only 10 notices: the numbers come first).
+echo "::notice title=bench hosts::$(grep -hE "picture:" /tmp/host-*.log | sort -u | tr '\n' '|' | cut -c1-600)"
 kill $BALL 2>/dev/null
 exit 0
 INNER
