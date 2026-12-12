@@ -222,4 +222,21 @@ class TheaterTests {
         val run = File(main, "dev/hearthos/truck/ui/theater/TheaterRun.kt").readText()
         assertTrue(run.contains("failedAt[it] ?: 0L") && run.contains("!held"))
     }
+
+    // Dec 12, 3:55 pm (test 184 still slow): the stereo showed the app's one web page process busy for minutes and a
+    // Maps window drawing 60 times a second into a gone card; Theater's pages share that process and the screen
+    @Test fun nothingElseKeepsDrawingBesideTheater() {
+        val html = File("src/main/assets/truck/truck.html").readText()
+        // the 3D truck asks for frames only while it owes a draw or a signal blinks; no endless frame loop at rest
+        assertFalse(html.contains("if (dirty && paintMat) { dirty = false; draw(); }\n    requestAnimationFrame(tick);"))
+        assertTrue(html.contains("else ticking = false;") && html.contains("kick = () => { if (!ticking)"))
+        val page = File("src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt").readText()
+        assertTrue("the 3D truck's page is let go when its card goes", page.contains("DisposableEffect(view) { onDispose {") && page.contains("view.destroy()"))
+        val maps = File("src/main/java/dev/hearthos/truck/maps/LiveMaps.kt").readText()
+        assertTrue(maps.contains("if (!gone && System.currentTimeMillis() - lastShow < 1500) return"))
+        for (f in listOf("ui/boards/Parts.kt", "ui/boards/StockStereo.kt")) {
+            val t = File("src/main/java/dev/hearthos/truck/" + f).readText()
+            assertTrue("$f: a gone card surface always takes its window off", t.contains(".hide(gone = true); surface?.release()"))
+        }
+    }
 }

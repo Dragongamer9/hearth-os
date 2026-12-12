@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -83,7 +84,10 @@ fun Truck3D(r: Readings, paint: String, accent: String, modifier: Modifier = Mod
     }
     val state = openState(r, paint)
     LaunchedEffect(state) { view.evaluateJavascript("window.setTruck && window.setTruck($state)", null) }
-    AndroidView({ view }, modifier)
+    // let go of the page when the card goes: a page left alive kept the app's one web page process busy (Theater's
+    // pages share it) and loaded the stereo's model again beside it (the owner, Dec 12)
+    DisposableEffect(view) { onDispose { (view.parent as? android.view.ViewGroup)?.removeView(view); runCatching { view.stopLoading(); view.destroy() } } }
+    AndroidView({ (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier)
 }
 
 @Composable

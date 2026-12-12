@@ -146,8 +146,13 @@ open class LiveWindow(private val tag: String) {
 
     /** The card went away: the display is let go (the maps app keeps running, as usual). Not when another card just
      *  took the window over (Expand / Shrink swap one view for another). */
-    fun hide() {
-        if (System.currentTimeMillis() - lastShow < 1500) return
+    /**
+     * Takes the window off. [gone]: the card's picture surface is gone, so the window always goes (a window left on a
+     * gone surface kept the maps app and the screen drawing 60 times a second into nothing, which slowed Theater's
+     * pages; the owner, Dec 12).
+     */
+    fun hide(gone: Boolean = false) {
+        if (!gone && System.currentTimeMillis() - lastShow < 1500) return
         call(LiveMapsService.STOP) {}
         _state.value = MapsState.Off
     }
