@@ -20,7 +20,7 @@ Scope {
     readonly property var adminOps: ["mkdir", "new-file", "rename", "delete", "copy", "move", "chmod"]
     function inHome(p) { const h = app ? app.home : ""; return !!p && !!h && (p === h || p.indexOf(h + "/") === 0); }
     function systemPath(p) { return !!p && p.indexOf("/") === 0 && !inHome(p) && p.indexOf("/run/media/") !== 0 && p.indexOf("/media/") !== 0 && p.indexOf("/tmp") !== 0 && p.indexOf("/run/user/") !== 0; }
-    readonly property bool canAdmin: !!app && !!app.listing && !app.onHome && !app.onSpecial && !app.inTrash && systemPath(app.listing.path)
+    readonly property bool canAdmin: !!app && !!app.listing && !app.atHome && !app.onSpecial && !app.inTrash && systemPath(app.listing.path)
     readonly property bool adminHere: admin && canAdmin
     function setAdmin(on) {
         if (!on) { admin = false; app.say("Not acting as administrator any more"); return app.reload(); }
@@ -75,7 +75,7 @@ Scope {
     function tagColor(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return tagColors[h % tagColors.length]; }
     function refreshTags() { app.call(["tag-list"], (r, err) => { if (r && r.tags) { x.tags = r.tags; app.places = app.buildNav(app.rawPlaces); } }); }
     function openTag(t) {
-        if (!app.listing || app.onSpecial || app.onHome) { pendingTag = t; return app.navigate(app.home, ""); }
+        if (!app.listing || app.onSpecial || app.atHome) { pendingTag = t; return app.navigate(app.home, ""); }
         app.runTagSearch(t);
     }
     function tagMenu(t) {
@@ -126,7 +126,7 @@ Scope {
     Timer {
         id: svcLater; interval: 250
         onTriggered: {
-            if (!x.app || !x.app.shown || x.app.onSpecial || x.app.onHome) return;
+            if (!x.app || !x.app.shown || x.app.onSpecial || x.app.atHome) return;
             const t = x.app.targets();
             const k = x.svcKey(t);
             if (!t.length || k === x.svc.key) return;

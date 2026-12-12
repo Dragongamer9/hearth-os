@@ -14,7 +14,7 @@ Scope {
 
     property var known: []            // hearth-briefcase list: the Briefcases this device knows
     property var st: null             // hearth-briefcase status of the Briefcase shown now
-    readonly property bool inBriefcase: !!app.listing && !!app.listing.briefcase && !app.onHome
+    readonly property bool inBriefcase: !!app.listing && !!app.listing.briefcase && !app.atHome
     readonly property bool locked: !!st && st.locked
     readonly property bool unlocked: !!st && st.unlocked
     readonly property string bcName: st ? st.name : ""
@@ -197,7 +197,7 @@ Scope {
     function others() { return known.filter(k => !k.missing && (!st || k.path !== st.path)); }
     function menuItems(e, n, t, onFolder) {
         const out = [];
-        if (app.picking || app.inTrash || app.onHome && !e) return out;
+        if (app.picking || app.inTrash || app.atHome && !e) return out;
         if (inBriefcase) {
             const mine = itemsIn(t);
             if (e && mine.length) {

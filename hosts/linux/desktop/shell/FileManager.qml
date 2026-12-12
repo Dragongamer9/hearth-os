@@ -83,7 +83,7 @@ Scope {
     property bool termPanel: false             // the terminal panel under the files (F4; FilesTerminal.qml), this window only
     property bool splitView: false             // a second folder beside this one (F9; FilesSplitPane.qml), this window only
     readonly property string homePage: "hearth:home"   // the Home page: Quick access and recent files
-    readonly property bool onHome: path === homePage
+    readonly property bool atHome: path === homePage
     // This PC (FilesThisPc.qml) and Installed apps (FilesApps.qml): Hearth's own pages, like the Home page.
     readonly property string thisPcPage: "hearth:thispc"
     readonly property string appsPage: "hearth:apps"
@@ -121,7 +121,7 @@ Scope {
     property var undoStack: []                 // file changes that can be undone (Ctrl+Z), newest last
     property var redoStack: []
     // The view as drawn: the Home page is always a list (Quick access tiles above it).
-    readonly property string shownView: onHome ? "details" : view
+    readonly property string shownView: atHome ? "details" : view
     readonly property var views: ["xlarge", "large", "grid", "small", "tiles", "compact", "details"]
     property var prefs: ({})
     property bool prefsLoaded: false
@@ -531,7 +531,7 @@ Scope {
         const folders = Object.assign({}, p.folders || {});
         const v = { view: view, sort: sort, desc: desc, group: group };
         const ch = Object.assign({}, prefsPending);
-        if (path && !onHome && !onSpecial) {
+        if (path && !atHome && !onSpecial) {
             delete folders[path];
             folders[path] = v;               // newest last: hearth-files keeps the newest 400
             const cf = Object.assign({}, ch.folders || {});
@@ -819,7 +819,9 @@ Scope {
         const d = rawPlaces.find(p => p.letter && p.path === mount);
         return d ? d.label : base(mount);
     }
-    readonly property var quickAccess: places.filter(q => q.path && q.path !== homePage && !q.child
+    // From the helper's own list (rawPlaces): the left menu (places) files these under "folders", which left Quick
+    // access empty (Dec 11, found in the Glass pictures).
+    readonly property var quickAccess: sortPlaces(rawPlaces).filter(q => q.path && q.path !== homePage && !q.child && q.id !== "home"
         && (q.section === "places" || q.section === "bookmarks" || q.section === "games") && q.kind !== "trash").slice(0, 15)
     // The child of `to` that `from` is inside: picked when going back or up.
     function childOn(to, from) {
@@ -845,7 +847,7 @@ Scope {
     function goUp(closeAtTop) {
         if (found !== null) { clearSearch(); return; }
         if (!listing) return;
-        if (onHome || onThisPc) { if (closeAtTop) close(); return; }
+        if (atHome || onThisPc) { if (closeAtTop) close(); return; }
         if (onApps) return navigate(thisPcPage, "");
         // Hearth (C:)'s view: up is the step before in the address bar (Firefox → Program Files → Hearth (C:) → This PC).
         const cc = crumbs;
@@ -900,7 +902,10 @@ Scope {
     // any app, a download, the terminal or another PC on a share), and Files lists it again quietly: the selection,
     // the marks and where you scrolled stay. While you're renaming something it waits until you're done. "gone": the
     // folder itself was deleted or moved, so Files goes up to the nearest folder that's still there.
-    readonly property string watchPath: (shown && listing && !listing.error && found === null && !onSpecial && !onHome && path === listing.path) ? listing.path : ""
+    // Only a real folder (a path from /) or a Hearth Link folder (hearth://) is watched: a page or a C:\ name has no
+    // folder of that name, so its watch said "gone" at once and Files jumped to the whole computer (Dec 11).
+    readonly property string watchPath: (shown && listing && !listing.error && found === null && !onSpecial && !atHome && path === listing.path
+        && (String(listing.path).startsWith("/") || String(listing.path).startsWith("hearth://"))) ? listing.path : ""
     property bool refreshWaiting: false
     property int quietSeq: 0
     onWatchPathChanged: { folderWatch.running = false; if (watchPath !== "") watchStart.restart(); }
@@ -912,6 +917,8 @@ Scope {
     }
     onRenamingChanged: if (renaming === "" && refreshWaiting) { refreshWaiting = false; refreshQuiet(); }
     function folderEvent(word) {
+        // A line from a watch that's already over (you went to Home or This PC meanwhile) is about a folder you've left.
+        if (watchPath === "") return;
         if (word === "gone") {
             let up = parentOf(path);
             say("This folder was moved or deleted");
@@ -1757,7 +1764,7 @@ Scope {
         if (onCView) return !onFolder && current ? [current.path] : (listing ? [listing.path] : []);
         if (!onFolder && current && current.cv && !markCount) return [current.path];
         if (t && t.length && !onFolder) return t;
-        return listing && !onHome ? [listing.path] : [];
+        return listing && !atHome ? [listing.path] : [];
     }
     // Copy path (the form Settings › System › Drives & folders picked: C:\ or Linux) first, the other one after it.
     // linuxToo: there's a Linux path to copy (Hearth (C:)'s own folders have none). sub: what Copy path gives.
@@ -2070,7 +2077,7 @@ Scope {
             if (n === 1 && isAppImage(e)) items.push({ id: "airun", label: "Run" }, e.inMenu ? { id: "aimenurm", label: "Remove from app menu" } : { id: "aimenu", label: "Add to app menu" });
             if (n === 1 && isDeb(e)) items.push({ id: "debinstall", label: "Install" });
             if (n === 1 && isWinApp(e)) items.push({ id: "winapp", label: "Open with Hearth (Windows app)" });
-            if (e && (found !== null || onHome)) items.push({ id: "showin", label: "Show in its folder", icon: "folder", group: "Open" });
+            if (e && (found !== null || atHome)) items.push({ id: "showin", label: "Show in its folder", icon: "folder", group: "Open" });
             if (e && n === 1 && kindOf(e) !== "folder") items.push({ id: "preview", label: "Preview", key: "Space", icon: "eye", group: "Open" });
             for (const it of briefcase.menuItems(e, n, t)) items.push(it);
             for (const it of extras.menuItems(e, n, t)) items.push(it);
@@ -2108,12 +2115,12 @@ Scope {
             if (!e) items.push({ id: "newtab", label: "New tab", key: "Ctrl+T", icon: "plus", group: "View" });
             if (tabs.length > 1 && !e) items.push({ id: "closetab", label: "Close tab", key: "Ctrl+W", icon: "close", group: "View" });
             if (!e) for (const it of extras.folderMenuItems()) items.push(it);
-            const bmPath = e ? (e.dir ? e.path : "") : (listing && !onHome ? listing.path : "");
+            const bmPath = e ? (e.dir ? e.path : "") : (listing && !atHome ? listing.path : "");
             if (bmPath && !places.some(p => p.bookmark && p.path === bmPath)) items.push({ id: "bookmark", label: "Pin to the left menu", key: "Ctrl+D", icon: "pin" });
-            if ((!e && !onHome) || (e && e.dir)) items.push({ id: "terminal", label: "Open in Terminal", key: "Shift+F4", icon: "kbd", group: "Open" });
+            if ((!e && !atHome) || (e && e.dir)) items.push({ id: "terminal", label: "Open in Terminal", key: "Shift+F4", icon: "kbd", group: "Open" });
             if (!e && !picking) items.push({ id: "termpanel", label: termPanel ? "Hide the terminal panel" : "Terminal panel", key: "F4", icon: "kbd", group: "View" },
                                            { id: "splitview", label: splitView ? "Close split view" : "Split view", key: "F9", icon: "grid", group: "View" });
-            if (e || !onHome) items.push(sep(), { id: "props", label: e ? "Properties" : "Folder properties", key: "Alt+Enter", icon: "info" });
+            if (e || !atHome) items.push(sep(), { id: "props", label: e ? "Properties" : "Folder properties", key: "Alt+Enter", icon: "info" });
         }
         // Describe it and Edit layout are here too (at the bottom of empty space's menu), so a Files whose View button
         // was moved away or hidden can always be changed back
@@ -2657,7 +2664,7 @@ Scope {
             break;
         }
         case "terminal":
-            call(["terminal", e && e.dir ? e.path : onHome ? home : listing.path], (r, err) => { if (err) say(err, true); });
+            call(["terminal", e && e.dir ? e.path : atHome ? home : listing.path], (r, err) => { if (err) say(err, true); });
             break;
         case "termpanel": termPanel = !termPanel; break;
         case "splitview": splitView = !splitView; break;
@@ -2665,7 +2672,7 @@ Scope {
         case "props":
             if (onCView || (e && e.cv)) { showCProps(onFolder ? null : e); break; }
             if (onSpecial) { if (onThisPc && current && current.path.indexOf("/") === 0) properties([current.path]); break; }
-            properties(t.length ? t : [listing && !onHome ? listing.path : home]);
+            properties(t.length ? t : [listing && !atHome ? listing.path : home]);
             break;
         case "p-open": openPlace(placeIndex); break;
         case "p-letter": {
@@ -3205,8 +3212,9 @@ Scope {
         FloatingWindow {
             id: win
             title: app.picking ? (app.pick.title || "Choose") + " – Files" : app.path ? app.titleOf(app.path) + " – Files" : "Files"
-            implicitWidth: 1180
-            implicitHeight: 740
+            // Never bigger than the screen (red flag 16: at 150 % a 1920x1080 handheld is 1280x720 to Files).
+            implicitWidth: Math.min(1180, (screen ? screen.width : 1920) - 60)
+            implicitHeight: Math.min(740, (screen ? screen.height : 1080) - 120)
             color: Theme.bg
             visible: app.shown
             onVisibleChanged: { if (!visible) { if (app.shown) app.close(); } else keys.forceActiveFocus(); }
@@ -3885,7 +3893,7 @@ Scope {
                     spacing: 6
                     Chip { icon: "back"; label: ""; flat: true; dim: !app.back.length; focused: app.toolLit("back"); onClicked: { keys.forceActiveFocus(); app.goBack(); } }
                     Chip { icon: "forward"; label: ""; flat: true; dim: !app.fwd.length; focused: app.toolLit("forward"); onClicked: { keys.forceActiveFocus(); app.goForward(); } }
-                    Chip { icon: "chevu"; label: ""; flat: true; dim: app.path === "/" || app.onHome; focused: app.toolLit("up"); onClicked: { keys.forceActiveFocus(); app.goUp(false); } }
+                    Chip { icon: "chevu"; label: ""; flat: true; dim: app.path === "/" || app.atHome; focused: app.toolLit("up"); onClicked: { keys.forceActiveFocus(); app.goUp(false); } }
                     Chip { icon: "sync"; label: ""; flat: true; focused: app.toolLit("refresh"); onClicked: { keys.forceActiveFocus(); app.command("refresh"); } }
                     Rectangle {
                         Layout.fillWidth: true
@@ -4011,7 +4019,7 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: !search.text
-                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : app.onHome ? "Search recent files" : "Search " + app.titleOf(app.path)
+                                text: app.found !== null ? "Found “" + app.foundQuery + "”" : app.atHome ? "Search recent files" : "Search " + app.titleOf(app.path)
                                 color: Theme.muted
                                 elide: Text.ElideRight
                                 width: parent.width
@@ -4069,7 +4077,7 @@ Scope {
                                 required property var modelData
                                 readonly property bool on: {
                                     const t = modelData.t;
-                                    if (t === "cut" || t === "copy" || t === "delete" || t === "copypath") return app.targets().length > 0 || (t === "copypath" && !app.onHome && !app.onApps);
+                                    if (t === "cut" || t === "copy" || t === "delete" || t === "copypath") return app.targets().length > 0 || (t === "copypath" && !app.atHome && !app.onApps);
                                     if (t === "rename") return !!app.current && !app.onSpecial;
                                     if (t === "new" || t === "paste") return app.writable;
                                     if (t === "undo") return app.undoStack.length > 0;
@@ -4394,7 +4402,7 @@ Scope {
                             // Click opens, middle-click opens in a new tab, drop files on one to put them there.
                             Column {
                                 id: quick
-                                visible: app.onHome
+                                visible: app.atHome
                                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14 }
                                 height: visible ? implicitHeight : 0
                                 spacing: 10
@@ -4624,7 +4632,7 @@ Scope {
                             ListView {
                                 id: list
                                 visible: app.shownView === "details" && !app.onSpecial
-                                anchors { fill: parent; leftMargin: 14; rightMargin: 14; topMargin: app.onHome ? quick.height : 0 }
+                                anchors { fill: parent; leftMargin: 14; rightMargin: 14; topMargin: app.atHome ? quick.height : 0 }
                                 model: visible ? app.entries : []       // the hidden view makes no rows (1.11: big folders)
                                 clip: true
                                 interactive: !app.mouseMode
@@ -4823,6 +4831,8 @@ Scope {
                             // Empty, loading, searching, or can't open.
                             Column {
                                 anchors.centerIn: parent
+                                // On Home: under Quick access, not over its tiles (Dec 11)
+                                anchors.verticalCenterOffset: app.atHome && quick.visible ? quick.height / 2 + 24 : 0
                                 width: Math.min(parent.width - 80, 460)
                                 spacing: 8
                                 visible: app.entries.length === 0 && !app.onSpecial
@@ -4834,7 +4844,7 @@ Scope {
                                         : app.loading && !app.listing ? "Opening…"
                                         : app.found !== null ? (app.searching ? "Searching for “" + app.foundQuery + "”…" : "Nothing inside matches “" + app.foundQuery + "”")
                                         : app.query ? "Nothing here matches “" + app.query + "”"
-                                        : app.onHome ? "No recent files yet" : app.inTrash ? "The Trash is empty" : "This folder is empty"
+                                        : app.atHome ? "No recent files yet" : app.inTrash ? "The Trash is empty" : "This folder is empty"
                                     color: Theme.text; font.family: Theme.font; font.pixelSize: 17; font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -5175,7 +5185,7 @@ Scope {
                                     if (!e) {
                                         const lr = [];
                                         if (app.onCView) return [["In Hearth", app.winPath(app.path)], ["On Linux", "several places: see each folder"]];
-                                        const ll = app.listing && !app.onSpecial && !app.onHome ? app.letterLocation(app.listing.path) : "";
+                                        const ll = app.listing && !app.onSpecial && !app.atHome ? app.letterLocation(app.listing.path) : "";
                                         if (ll) lr.push(["Location", ll]);
                                         if (ll && app.cdriveOn) lr.push(["In Hearth", app.winPath(app.listing.path)]);
                                         if (ll) lr.push(["On Linux", app.listing.path]);
