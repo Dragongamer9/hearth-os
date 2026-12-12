@@ -42,6 +42,9 @@ Singleton {
     property var navTarget: null
     property string pageAnchor: ""    // a part of the page to open at ("appearance:bar": Settings › Appearance › Bar and dock)
     property real anchorAt: 0         // when it was asked for (a page loaded more than once in a moment still sees it)
+    // Scroll the page that's open to Y (CI's pictures: "settings scroll 1400" pictures what's below the fold; -1 = the end)
+    property real scrollTo: 0
+    property real scrollAt: 0
     property var settingsApp: null    // Hearth Settings (SettingsApp.qml): a page can open another (openPage)
     property var ruleFor: null        // {wmclass, title}: Window rules opened for a window (its menu's "Special window settings…")
     function openPage(p) { if (settingsApp) settingsApp.open(p); }

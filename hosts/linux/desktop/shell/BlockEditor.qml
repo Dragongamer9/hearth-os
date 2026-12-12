@@ -365,12 +365,17 @@ PanelWindow {
                 }
                 // desk-04: its own sizes as chips under it (the one it is ringed), "Any size: hold Alt"
                 Row {
+                    id: sizeRow
                     visible: bv.isPicked && !ed.narrow && !bv.dragged
-                    anchors { top: parent.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }
+                    // under it, from its left edge, never past the grid's sides (run 26: centred, its first chip was cut off)
+                    anchors { top: parent.bottom; topMargin: 10 }
+                    x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0
                     spacing: 6
                     z: 20
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "ITS SIZES"; color: Theme.muted; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.2; rightPadding: 4 }
                     Repeater {
-                        model: (B.info(bv.modelData.kind) || { sizes: [] }).sizes
+                        // smallest first, as the board: Small 2×2, Medium 3×2, Wide 4×2, Large 4×3 (B.sizesInOrder)
+                        model: B.sizesInOrder(bv.modelData.kind)
                         delegate: Rectangle {
                             id: szChip
                             required property var modelData

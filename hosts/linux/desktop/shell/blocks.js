@@ -30,6 +30,12 @@ var S = { small: [2, 2], medium: [3, 2], wide: [4, 2], large: [4, 3], tall: [2, 
 function sz(names) { return names.map(function (n) { return { name: n, w: S[n][0], h: S[n][1] }; }); }
 var SIZE_WORDS = { small: "Small", medium: "Medium", wide: "Wide", large: "Large", tall: "Tall", xwide: "Wide", strip: "Strip", chip: "Chip", pill: "Wide", bar: "Slider", wide5: "Wide" };
 
+// A kind's own sizes, smallest first (Small 2x2, Medium 3x2, Wide 4x2, Large 4x3, as desk-04's chips show them); the
+// catalog keeps its default size first, so this sorts a copy by area, then width.
+function sizesInOrder(kind) {
+    var t = info(kind);
+    return (t ? t.sizes : []).slice().sort(function (a, b) { return a.w * a.h - b.w * b.h || a.w - b.w; });
+}
 // The catalog. kind: the gallery's kind; sizes: its own; min: the smallest it can be read at; widget: the 1.14
 // desktop widget it grew from (its QML draws it until the block has its own); legacy: Build anything's block names.
 var CATALOG = [

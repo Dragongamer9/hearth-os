@@ -24,6 +24,15 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     Behavior on contentY { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
+    // "settings scroll Y" (shell.qml): the page that's showing scrolls to Y (-1: its end), never past it
+    Connections {
+        target: SettingsNav
+        function onScrollAtChanged() {
+            if (!page.visible) return;
+            const end = Math.max(0, page.contentHeight - page.height);
+            page.contentY = SettingsNav.scrollTo < 0 ? end : Math.max(0, Math.min(SettingsNav.scrollTo, end));
+        }
+    }
     function focusFirst() { const n = start.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); }
 
     // Lists that refresh by themselves (Wi-Fi networks, Bluetooth devices) rebuild their rows. Without this

@@ -768,6 +768,8 @@ ShellRoot {
         target: "settings"
         function open(): void { settings.open(""); }
         function page(name: string): void { settings.open(name); }
+        // Scroll the open page to Y px (-1: its end), so CI's pictures show what's below the fold (desk-05's Its own look)
+        function scroll(y: int): string { SettingsNav.scrollTo = y; SettingsNav.scrollAt = Date.now(); return "ok"; }
         // Window rules for a window's app, as its menu's "Special window settings…" opens them (checks).
         function windowRules(wmclass: string, title: string): void { settings.openWindowRules({ wmclass: wmclass, title: title }); }
         function state(): string { return JSON.stringify({ shown: settings.shown, page: settings.page, ruleFor: SettingsNav.ruleFor }); }

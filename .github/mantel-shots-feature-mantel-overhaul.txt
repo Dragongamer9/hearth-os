@@ -1,5 +1,5 @@
 # The Mantel overhaul (docs/mockups/checklists/mantel-overhaul.md), batch 5: desk-08's parts in the four other menu styles.
-# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 24 (Files' Home sized from its cells, the gallery beside it; hand-2 on one screen; hand-2, hand-3 and hand-5 in controller mode).
+# ov- at 1920x1080 100 %, hh- at 150 %, hd- a 1280x800 handheld at 100 %. Start: mantel-shots-start-feature-mantel-overhaul.json. Run 27: desk-04's size chips smallest first from the block's left edge, desk-05 scrolled (settings scroll Y, -1 the end). No semicolons in these comments: the list is split on them.
 ov-08c-set=settings set appMenu "centred"
 ov-08c-menu=launcher open
 ov-08c-close=launcher close
@@ -64,9 +64,15 @@ ov-h2-couch=blocks state
 ov-h2-desk=activities switchTo default
 ov-05-couch=activities switchTo couch
 ov-05-roomset=settings page rooms
+ov-05-mid=settings scroll 1100
+ov-05-look=settings scroll -1
 ov-05-close=settings close
 hh-ov-05-roomset=settings page rooms
+hh-ov-05-look=settings scroll -1
 hh-ov-05-close=settings close
+hd-ov-05-roomset=settings page rooms
+hd-ov-05-look=settings scroll -1
+hd-ov-05-close=settings close
 ov-05-back=activities switchTo default
 ov-04-edit=blocks edit
 ov-04-state=blocks state

@@ -37,9 +37,22 @@ class WaysIn(unittest.TestCase):
 class Inputs(unittest.TestCase):
     def test_size_chips_and_alt(self):
         e = read('BlockEditor.qml')
-        self.assertIn('model: (B.info(bv.modelData.kind) || { sizes: [] }).sizes', e)
+        self.assertIn('model: B.sizesInOrder(bv.modelData.kind)', e)
         self.assertIn('text: "Any size: hold Alt"', e)
         self.assertIn('m.modifiers & Qt.AltModifier', e)
+        # pictures run 26: the chips were centred under the block and the first one was cut off at the screen's edge
+        self.assertIn('x: bv.parent ? Math.max(-bv.x, Math.min(0, bv.parent.width - bv.x - width)) : 0', e)
+        self.assertNotIn('anchors { top: parent.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }\n                    spacing: 6\n                    z: 20', e)
+        self.assertIn('text: "ITS SIZES"', e)
+
+    def test_size_chips_smallest_first(self):
+        load = r'''const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', ''); const B = {};
+new Function('exports', src + '; exports.sizesInOrder = sizesInOrder;')(B);
+console.log(JSON.stringify([B.sizesInOrder("clock").map(s => s.w + "x" + s.h), B.sizesInOrder("nope")]));'''
+        r = subprocess.run(['node', '-e', load, str(SHELL / 'shell/blocks.js')], capture_output=True, text=True, check=True)
+        o = json.loads(r.stdout)
+        self.assertEqual(o[0][:4], ['2x2', '3x2', '4x2', '4x3'], 'Small 2x2, Medium 3x2, Wide 4x2, Large 4x3 as desk-04')
+        self.assertEqual(o[1], [])
 
     def test_keyboard(self):
         load = r'''const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', ''); const B = {};
