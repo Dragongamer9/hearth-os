@@ -87,7 +87,7 @@ Scope {
                     implicitWidth: deskHints.implicitWidth + 28
                     implicitHeight: 44
                     color: "transparent"
-                    GlassPane { anchors.fill: parent; rad: 22 }
+                    Frame { anchors.fill: parent; rad: 22 }   // Glass when Glass is on (Theme.glassOn), the look's own otherwise
                     Row {
                         id: deskHints
                         anchors.centerIn: parent

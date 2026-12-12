@@ -40,7 +40,9 @@ Item {
     NumberAnimation { id: fade; target: gm; property: "fadeIn"; to: 1; duration: Theme.quick }
 
     function mix(a, b) { return a + (b - a) * gm.k; }
-    GlassPane {
+    // Glass when Glass is on (Theme.glassOn: Frame's frost is GlassPane), the look's own panel when it's off: on any
+    // layout (the glass/layout split; the overhaul's every-board condition)
+    Frame {
         id: pane
         // the glass's own shape on its way: from the control's box to the whole panel (overshoot stretches it a hair)
         x: gm.mix(gm.from.x - gm.x, 0); y: gm.mix(gm.from.y - gm.y, 0)

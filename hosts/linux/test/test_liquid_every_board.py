@@ -52,5 +52,33 @@ class Animations(unittest.TestCase):
                     self.assertIn('!Theme.still', line, '%s: %s' % (f, line))
 
 
+class GlassOnEveryBoard(unittest.TestCase):
+    """Item 17: every surface of every board is Glass when Glass is on, on any layout (Frame's frost is GlassPane;
+    Theme.frame follows Theme.glassOn), and the look's own panel when it's off."""
+    SURFACES = ('ActivitySwitcher.qml', 'BlockEditor.qml', 'QuickAccess.qml', 'NotifySheet.qml', 'MenuSheet.qml', 'RoomPeek.qml',
+                'BarDockEdit.qml', 'Blocks.qml', 'BlockWindow.qml')
+
+    def test_theme_frame_follows_the_glass_switch(self):
+        t = read('Theme.qml')
+        self.assertIn('readonly property string frame: glassOn ? "frost" : lookFrame === "frost" ? "plain" : lookFrame', t)
+        self.assertIn('readonly property bool glassOn: Settings.glassMaterial === "on" || (Settings.glassMaterial !== "off" && (lookFrame === "frost" || liquid))', t)
+
+    def test_every_overhaul_surface_goes_through_frame(self):
+        for f in self.SURFACES:
+            src = read(f)
+            self.assertTrue('Frame {' in src or 'GlassMorph {' in src, f)
+            self.assertNotIn('GlassPane {', src, f + ": a GlassPane of its own would be glass even with Glass off")
+        self.assertIn('Frame {\n        id: pane', read('GlassMorph.qml'))
+
+    def test_no_glass_board_part_waits_for_the_glass_look(self):
+        for f in self.SURFACES + ('DeskClock.qml', 'Islands.qml', 'Launcher.qml', 'MenuCentred.qml', 'PowerMenu.qml'):
+            self.assertNotRegex(read(f), r'look [!=]== "glass"', f)
+
+    def test_pictured_in_both_layouts_and_with_glass_off(self):
+        lst = (SHELL.parents[3] / '.github/mantel-shots-feature-mantel-overhaul.txt').read_text()
+        for line in ('gc-set=set {"barLayout": ""}', 'go-set=set {"glassMaterial": "off"}', 'gl-back=set {"barLayout": "liquid", "glassMaterial": "on"}'):
+            self.assertIn(line, lst)
+
+
 if __name__ == '__main__':
     unittest.main()

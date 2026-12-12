@@ -121,7 +121,7 @@ PanelWindow {
         x: (root.width - width) / 2
         y: root.barAtTop ? DeskState.topInset + 120 : Math.max(DeskState.topInset + 16, root.height - DeskState.bottomInset - height - 130)
         MouseArea { anchors.fill: parent }
-        GlassPane { anchors.fill: parent; rad: 34; solid: true; firebox: true }
+        Frame { anchors.fill: parent; rad: 34; solid: true; firebox: true }   // Glass when Glass is on, the look's panel otherwise
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = sheet; item.radius = 34; item.on = Qt.binding(() => root.shown); } }
 
         ColumnLayout {

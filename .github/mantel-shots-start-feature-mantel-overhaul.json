@@ -1,7 +1,10 @@
 {
  "branch": "feature/mantel-overhaul",
  "settings": {
-  "look": "glass"
+  "look": "glass",
+  "glassMaterial": "on",
+  "glassSplit": 1,
+  "barLayout": "liquid"
  },
  "desk": {
   "pins": [

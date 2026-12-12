@@ -420,7 +420,7 @@ PanelWindow {
                 required property var modelData
                 width: notes.width
                 height: cardRow.implicitHeight + 32
-                GlassPane { anchors.fill: parent; rad: 28; solid: true; firebox: true }
+                Frame { anchors.fill: parent; rad: 28; solid: true; firebox: true }
                 RowLayout {
                     id: cardRow
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 }
@@ -457,7 +457,7 @@ PanelWindow {
         y: root.compact ? panel.y + panel.height - height : panel.y
         z: 2
         MouseArea { anchors.fill: parent }
-        GlassPane { anchors.fill: parent; rad: 32; solid: true; firebox: true }
+        Frame { anchors.fill: parent; rad: 32; solid: true; firebox: true }   // Glass when Glass is on, the look's panel otherwise
         Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = gallery; item.radius = 32; item.on = Qt.binding(() => gallery.visible); } }
         Flickable {
             anchors { fill: parent; margins: 22 }
