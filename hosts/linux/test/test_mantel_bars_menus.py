@@ -450,8 +450,11 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertIn('f.kind === "frost" && !f.flat ? 4 : 0', frame)
         self.assertIn('source: "GlassPane.qml"', frame)   # Liquid Glass (the owner, Dec 12): one shared material
         gp = read('GlassPane.qml')
-        self.assertIn('the soft glow inside the rim', gp)
         self.assertIn('the specular rim: bright along the top-left, fainter bottom-right', gp)
+        # ONE seamless rounded shape (the owner, Dec 12: "it just needs to be glass"): no inset box, no bands
+        self.assertNotIn('sceneBox', gp)
+        self.assertNotIn('component Band', gp)
+        self.assertFalse((SHELL / 'GlassMask.qml').exists())
         # nothing runs at rest (red flag 19): only a few place checks right after it's shown
         self.assertIn('running: gp.shownNow && gp.checks < 8', gp)
         self.assertNotIn('Animation', gp)

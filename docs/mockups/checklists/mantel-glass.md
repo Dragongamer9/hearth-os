@@ -22,7 +22,7 @@ Release: next
 
 ## The glass itself (every glass board)
 - [ ] A glass surface blurs what's behind it and makes its colours richer (now Liquid Glass: clear, the wallpaper sharp behind it and bent at the rim — GlassPane.qml; open until the owner has seen it)
-- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/GlassPane.qml: "the specular rim: bright along the top-left, fainter bottom-right"
+- [x] Light on the rim: a bright top edge, a faint bottom edge, a soft glow inside — hosts/linux/desktop/shell/shaders/glass.frag: "the specular rim: bright where the edge faces the top-left light"
 - [x] Clear glass (less blur, brighter) for small controls: buttons, the search box, the selected row — hosts/linux/desktop/shell/Theme.qml: "in the Glass look it is clear glass"
 - [x] Ember glass for the one main action and for switches that are on — hosts/linux/desktop/shell/SetSwitch.qml: "a switch that is on is ember glass"
 - [x] Round shapes: big corners on windows and panels, full pills for bars and buttons — hosts/linux/desktop/theme/palettes.json: "\"corners\": 99"

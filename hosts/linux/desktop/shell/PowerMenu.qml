@@ -69,9 +69,11 @@ PanelWindow {
         width: 360
         height: col.implicitHeight + 40
         radius: Theme.r(20)
-        color: Theme.glass
-        border.color: Theme.line
+        color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass
+        border.color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.line
         focus: root.shown
+        // Liquid Glass (the Glass look): the shared material behind the card
+        Loader { z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => card.radius); } }
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) root.sel = (root.sel + 1) % root.items.length;
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) root.sel = (root.sel + root.items.length - 1) % root.items.length;

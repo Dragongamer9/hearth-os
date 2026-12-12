@@ -41,9 +41,18 @@ PanelWindow {
         id: card
         anchors.fill: parent
         radius: height / 2
-        color: Theme.glass
-        border.color: Theme.line
+        color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass
+        border.color: Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.line
         opacity: root.showing ? 1 : 0
+        // Liquid Glass: the shared material, lined up with the wallpaper (this window sits at the top middle)
+        Loader {
+            z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"
+            onLoaded: {
+                item.rad = Qt.binding(() => card.radius);
+                item.windowAt = Qt.binding(() => root.screen ? Qt.point(Math.round((root.screen.width - root.width) / 2), root.margins.top) : Qt.point(0, 0));
+                item.screenSize = Qt.binding(() => root.screen ? Qt.size(root.screen.width, root.screen.height) : Qt.size(0, 0));
+            }
+        }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
         RowLayout {
             anchors { fill: parent; leftMargin: 20; rightMargin: 22 }
