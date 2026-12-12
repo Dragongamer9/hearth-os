@@ -245,7 +245,11 @@ fun DriveCover(d: DriveGate.State, soundPaused: Boolean, sound: () -> Unit, back
         ) {
             Icon("truck", l.accent, 110.dp)
             Text("Video pauses while driving —\nsound keeps playing", color = l.text, fontSize = 50.sp, lineHeight = 58.sp, textAlign = TextAlign.Center)
-            DrivePill(d)
+            // why, from the real readings: "Moving · 38 mph · D · from the CAN box"
+            dev.hearthos.truck.ui.boards.StripPill {
+                dev.hearthos.truck.ui.boards.GlowDot(l.warn)
+                Text(DriveGate.line(d), color = l.text, fontSize = 26.sp, maxLines = 1)
+            }
             Lab(when (d.why) {
                 DriveGate.Why.NoSpeed -> "The truck's speed isn't being read (CAN box, OBD and GPS are quiet), so the picture stays hidden until it says you're parked."
                 DriveGate.Why.InGear -> "Put it in Park and the picture comes back by itself."

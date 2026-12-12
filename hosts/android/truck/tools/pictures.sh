@@ -92,20 +92,15 @@ for p in carbon hud daylight hearth; do nl one-bar-$p Climate --ez demo true --e
 WAIT=8 nl theater-home Theater --ez demo true --ez theaterdemo true --es drive parked
 WAIT=8 nl theater-title TheaterTitle --ez demo true --ez theaterdemo true --es drive parked
 WAIT=8 nl theater-driving TheaterViewer --ez demo true --ez theaterdemo true --es drive moving
+# no speed at all: the GPS off too (the emulator's GPS says it's standing still)
+adb shell pm revoke $pkg android.permission.ACCESS_FINE_LOCATION || true
 WAIT=9 nl theater-no-speed TheaterViewer --ez theaterdemo true --es drive unknown
+adb shell pm grant $pkg android.permission.ACCESS_FINE_LOCATION || true
 WAIT=8 nl theater-settings TheaterSettings --ez demo true --ez theaterdemo true --es drive parked
 WAIT=8 nl theater-note TheaterSettings --ez demo true --ez theaterdemo true --es drive parked --ez theaternote true
 WAIT=8 nl theater-empty Theater --ez demo true
 WAIT=8 nl theater-quick Quick --ez demo true --ez theaterdemo true
 WAIT=8 nl theater-home-light Theater --ez demo true --ez theaterdemo true --es drive parked --es colors preset:daylight
-# and at 150 % (the screen's text and pictures half again as big)
-base=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
-if [ -n "$base" ]; then
-  adb shell wm density $((base * 3 / 2))
-  WAIT=8 nl theater-home-150 Theater --ez demo true --ez theaterdemo true --es drive parked
-  WAIT=8 nl theater-title-150 TheaterTitle --ez demo true --ez theaterdemo true --es drive parked
-  adb shell wm density reset
-fi
 adb shell wm size reset
 adb logcat -d -s AndroidRuntime:E | tail -40 > "$out/crashes.txt"
 if grep -q "FATAL EXCEPTION" "$out/crashes.txt"; then
