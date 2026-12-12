@@ -93,7 +93,7 @@ void main() {
         // Firebox draws the blurred windows behind; this pass adds the veil, the rim and the glow (premultiplied)
         vec3 vc = tint > 0.5 ? accent.rgb : (dark > 0.5 ? vec3(0.04, 0.04, 0.07) : vec3(1.0));
         float va = clamp(veil + 0.06, 0.0, 0.9);
-        float glow = rimBand * (0.18 + 0.75 * tl + 0.35 * br) + exp(-inside / 7.0) * 0.06;
+        float glow = rimBand * (0.18 + 0.75 * tl + 0.35 * br) + exp(-inside / 7.0) * 0.06 + exp(-inside / 12.0) * 0.12 * tl;
         vec3 c = vc * va * (1.0 - glow) + vec3(1.0) * glow;
         float al = clamp(va + glow * (1.0 - va), 0.0, 1.0);
         fragColor = vec4(clamp(c, 0.0, 1.0) * a, al * a) * qt_Opacity;
@@ -116,6 +116,7 @@ void main() {
     // the specular rim and the soft glow inside
     col += vec3(1.0) * rimBand * (0.18 + 0.75 * tl + 0.35 * br);
     col += vec3(1.0) * exp(-inside / 7.0) * 0.06;
+    col += vec3(1.0) * exp(-inside / 12.0) * 0.12 * tl;  // a soft sheen on the lit side: the moving light shows
 
     fragColor = vec4(clamp(col, 0.0, 1.0) * a, a) * qt_Opacity;
 }
