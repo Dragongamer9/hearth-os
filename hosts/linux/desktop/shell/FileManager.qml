@@ -3284,11 +3284,15 @@ Scope {
             Loader {   // Glass: the window itself is a glass surface (the wallpaper, blurred, with light on the rim).
                 anchors.fill: parent
                 z: -1
+                id: winGlass
                 active: Theme.frame === "frost" && !Theme.glassOff
                 source: "Frame.qml"
-                // Liquid Glass: a window's body is mostly solid (labwc can't show the windows behind it)
-                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; }
+                // Liquid Glass: on Firebox the real windows and desktop behind, blurred by Firebox (FireboxBlur below);
+                // on stock labwc a window's body is mostly solid (labwc can't show the windows behind it)
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; item.firebox = Qt.binding(() => DeskState.firebox); }
             }
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = win; item.glass = winGlass; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough); } }
+            WindowEdges { z: 10000 }
             function endEditPath(go) {
                 const t = pathField.text.trim();
                 app.editingPath = false;
@@ -3811,6 +3815,13 @@ Scope {
                     Layout.preferredHeight: app.picking ? 0 : 46
                     visible: !app.picking
                     color: Theme.clearTiles ? "transparent" : Theme.bg2
+                    // Firebox: the window's own frame (no title bar or border from the desktop): the empty part of
+                    // the tab row moves the window, Minimize, Maximize and Close sit in it, as tall as a tab
+                    WindowMove {}
+                    WindowButtons {
+                        anchors { right: parent.right; rightMargin: 6; bottom: parent.bottom }
+                        size: 38
+                    }
                     Row {
                         anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom }
                         spacing: 2

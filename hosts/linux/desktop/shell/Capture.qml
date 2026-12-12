@@ -457,6 +457,9 @@ Scope {
     LazyLoader {
         active: cap.shown && !cap.hiding
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 64; z: -1 }
+            WindowChrome { barHeight: 64; size: 38 }
             id: win
             title: "Capture"
             implicitWidth: 1120

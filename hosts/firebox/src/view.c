@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "view.h"
+#include "background-effect.h"
 #include <assert.h>
 #include <strings.h>
 #include <wlr/types/wlr_cursor.h>
@@ -1494,6 +1495,11 @@ view_wants_decorations(struct view *view)
 		return false;
 	default:
 		break;
+	}
+
+	/* Firebox: Hearth's own windows that draw their own frame (Mantel's WindowChrome.qml; background-effect.c) */
+	if (background_effect_own_frame(view->app_id)) {
+		return false;
 	}
 
 	/*

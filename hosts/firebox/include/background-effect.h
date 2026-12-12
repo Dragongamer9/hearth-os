@@ -21,5 +21,10 @@ void background_effect_finish(void);
  */
 struct wlr_surface;
 void background_effect_auto(struct wlr_surface *surface, const char *app_id);
+/*
+ * Windows that bring their own frame (firebox.conf own_frames=<app id>, written by Mantel for its own windows): Firebox
+ * draws no title bar or border for them (view_wants_decorations).
+ */
+bool background_effect_own_frame(const char *app_id);
 
 #endif /* FIREBOX_BACKGROUND_EFFECT_H */

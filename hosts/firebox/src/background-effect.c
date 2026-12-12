@@ -74,6 +74,14 @@ static char quality[16] = "auto";
 static char apps[64] = "hearth-";
 static int window_radius = 0;   /* Hearth's app windows are square (their own title bar, no rounded window) */
 
+/*
+ * Hearth's own frames (the owner, Dec 12, 2026: "need to remove the ugly border"): windows with this app id bring
+ * their own top row with Minimize, Maximize and Close (Mantel's WindowChrome.qml), so Firebox draws no title bar or
+ * border for them. Only when Mantel says so (firebox.conf "own_frames = org.quickshell", FireboxLink.qml): an older
+ * Mantel without its own buttons keeps Firebox's title bar. "" = every window gets Firebox's title bar.
+ */
+static char own_frames[64] = "";
+
 static void
 read_line(const char *line, int *strength)
 {
@@ -85,6 +93,8 @@ read_line(const char *line, int *strength)
 		snprintf(quality, sizeof(quality), "%s", q);
 	} else if (sscanf(line, " window_radius = %d", &v) == 1) {
 		window_radius = v < 0 ? 0 : v > 64 ? 64 : v;
+	} else if (sscanf(line, " own_frames = %63[a-zA-Z0-9._-]", q) == 1) {
+		snprintf(own_frames, sizeof(own_frames), "%s", q);
 	} else if (sscanf(line, " apps = %63[a-z0-9._-]", q) == 1) {
 		snprintf(apps, sizeof(apps), "%s", q);
 	} else {
@@ -105,6 +115,7 @@ read_strength(void)
 	int strength = 25;   /* the same as Mantel's Glass › Blur default */
 	snprintf(quality, sizeof(quality), "auto");
 	snprintf(apps, sizeof(apps), "hearth-");
+	own_frames[0] = '\0';
 	window_radius = 0;
 	/*
 	 * Hearth's (Mantel writes it from Settings > Personalization > Glass > Blur: ~/.config/hearth/firebox.conf), else
@@ -595,6 +606,12 @@ auto_refresh(struct effect_surface *es)
 		es->auto_r = effects.window_radius;
 		es->shapes_dirty = true;
 	}
+}
+
+bool
+background_effect_own_frame(const char *app_id)
+{
+	return own_frames[0] && app_id && !strcmp(app_id, own_frames);
 }
 
 void

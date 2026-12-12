@@ -134,7 +134,12 @@ jobs:
             how=$(sed 's/^WORKED: //' /shots/how.txt)
             pkill -x quickshell; pkill -x firebox; sleep 1; rm -f "$XDG_RUNTIME_DIR"/wayland-*
             mkdir -p "$HOME/.local/share/nimbus"
-            printf '{"look": "glass", "mode": "dark"}' > "$HOME/.local/share/nimbus/desktop.json"
+            # the classic bar with Glass on (Mantel 1.18.24's split: Glass is its own switch on any layout)
+            printf '{"look": "hearth", "glassMaterial": "on", "mode": "dark"}' > "$HOME/.local/share/nimbus/desktop.json"
+            # Mantel's own frames (FireboxLink.qml writes this; here before Firebox starts, as on a second sign-in)
+            mkdir -p "$HOME/.config/hearth" && printf 'blur=60\nquality=auto\nown_frames=org.quickshell\n' > "$HOME/.config/hearth/firebox.conf"
+            # the window behind reaches down under the bar, so the bar's glass has a window behind it
+            printf '<labwc_config><windowRules><windowRule title="A window behind the glass"><action name="MoveTo" x="140" y="430"/></windowRule></windowRules></labwc_config>\n' > /tmp/fbconf/rc.xml
             case "$how" in
               drm:*) export WLR_BACKENDS=drm WLR_DRM_DEVICES="${how#drm:}" ;;
               headless:*) export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDER_DRM_DEVICE="${how#headless:}" ;;
@@ -158,6 +163,22 @@ jobs:
             quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 2
             quickshell ipc -p /mantel/desktop/shell call launcher open > /dev/null 2>&1; sleep 4
             grim /shots/mantel-menu.png
+            quickshell ipc -p /mantel/desktop/shell call launcher close > /dev/null 2>&1; sleep 2
+            # Hearth's own window frames (the owner, Dec 12: no title bar or border, Minimize, Maximize and Close in
+            # the top row as tall as a tab): Hearth Files, then Task Manager
+            quickshell ipc -p /mantel/desktop/shell call files home > /dev/null 2>&1; sleep 6
+            grim /shots/mantel-files.png
+            quickshell ipc -p /mantel/desktop/shell call files close > /dev/null 2>&1; sleep 2
+            quickshell ipc -p /mantel/desktop/shell call tasks open > /dev/null 2>&1; sleep 6
+            grim /shots/mantel-tasks.png
+            quickshell ipc -p /mantel/desktop/shell call tasks close > /dev/null 2>&1; sleep 1
+            # the fallback's notice (Firebox didn't start twice: labwc until Try Firebox again), as Mantel shows it
+            pkill -f 'quickshell -p /mantel' ; sleep 2
+            mkdir -p "$HOME/.local/state/hearth" && echo "firebox twice $(date +%s)" > "$HOME/.local/state/hearth/desktop-notice"
+            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel-notice.log 2>&1 &
+            sleep 20
+            grim /shots/mantel-fallback-notice.png
+            echo '<labwc_config/>' > /tmp/fbconf/rc.xml
           fi
           pkill -x quickshell; pkill -x firebox
           # One app over another (the owner, Dec 12: "so one app can see the other app behind it"): a see-through

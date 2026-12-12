@@ -477,6 +477,9 @@ Scope {
     LazyLoader {
         active: pr.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: win
             title: pr.info ? (pr.multi ? pr.info.count + " items" : pr.info.name) + " – Properties" : "Properties"
             implicitWidth: 600

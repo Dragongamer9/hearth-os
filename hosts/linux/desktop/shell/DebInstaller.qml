@@ -65,6 +65,9 @@ Scope {
     LazyLoader {
         active: inst.shown
         FloatingWindow {
+            // Firebox: the window's own frame (no title bar or border from the desktop; WindowChrome.qml)
+            WindowMove { anchors.fill: undefined; anchors { left: parent.left; right: parent.right; top: parent.top } height: 44; z: -1 }
+            WindowChrome { barHeight: 44; size: 34 }
             id: win
             title: "Install Package"
             implicitWidth: 760

@@ -35,7 +35,16 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   once and "See through" sets how clear or frosted; on stock labwc it's the wallpaper-only glass and the Glass page
   says so (CI pictures: ci/firebox-shots app-over-app-blur-15/50/90). Ships as Session, Mantel and Settings app Store
   updates; Hearth's other apps get the see-through window with their next Store update (needs testing on a device:
-  the laptop, the ROG Ally, the Nvidia PC).
+  the laptop, the ROG Ally, the Nvidia PC). With Mantel 1.18.24's split, the classic bar with Glass on sees the windows
+  behind it too, and Hearth's apps follow the Glass switch (not only the Glass look); with Glass off Firebox blurs
+  nothing. Hearth's own window frames (the owner, Dec 12: "remove the ugly border and have the maximise, minimise and
+  exit the same height as the file tab"): on Firebox, Mantel's app windows (Files, Settings, Task Manager, Capture and
+  the rest) have no title bar or border from the desktop; Minimize, Maximize and Close sit in their top row (in Files,
+  in the tab row, as tall as a tab), the row moves the window, a double click maximizes, the edges resize it
+  (WindowChrome.qml; Firebox's own_frames, only when Mantel asks, so an older Mantel keeps its title bars; on stock
+  labwc the title bar stays). Files sees through on Firebox, and every glass surface shows the picture the desktop
+  shows on its screen (slideshow, per screen, picture of the day, activity), never another stored one
+  (test_own_frames.py; CI pictures mantel-files, mantel-tasks, mantel-fallback-notice).
 
 - [x] Trivet, a Hearth Store app: Claude, ChatGPT and Grok working together, each in its own real, signed-in web chat
   (claude.ai, chatgpt.com, grok.com) in one window, on the owner's own accounts (the owner, Dec 11: "make it for me";

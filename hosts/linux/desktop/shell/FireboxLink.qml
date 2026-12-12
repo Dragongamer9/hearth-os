@@ -7,6 +7,9 @@
 // program on PATH and the Session part's copy isn't). While the glass is solid (Solid glass on battery while on battery,
 // Reduce see-through, Panel transparency Solid: Theme.glassOff) or Glass is off it says blur=0, so Firebox blurs nothing at all, for
 // any app (red flag 19). Your Blur setting itself is never changed. Under stock labwc the file is only kept ready.
+// own_frames=org.quickshell: Mantel's app windows bring their own frame (WindowChrome.qml: Minimize, Maximize and Close
+// in their top row, moved by it, resized from the edges), so Firebox draws no title bar or border for them; a Mantel
+// older than this never writes it and keeps Firebox's title bars.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -21,7 +24,7 @@ Item {
     Timer { id: later; interval: 400; onTriggered: { send.running = false; send.running = true; } }
     Process {
         id: send
-        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s" "$1" "$2"); '
+        command: ["sh", "-c", 'd="${XDG_CONFIG_HOME:-$HOME/.config}/hearth"; f="$d/firebox.conf"; want=$(printf "blur=%s\\nquality=%s\\nown_frames=org.quickshell" "$1" "$2"); '
             + '[ "$(cat "$f" 2>/dev/null)" = "$want" ] && exit 0; '
             + 'mkdir -p "$d" && printf "%s\\n" "$want" > "$f.tmp" && mv -f "$f.tmp" "$f" || exit 1; '
             + 'if [ "$3" = 1 ] && [ -n "$HEARTH_DESKTOP_PID" ]; then kill -HUP "$HEARTH_DESKTOP_PID"; fi',
