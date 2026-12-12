@@ -7,6 +7,10 @@ was read again in a hidden page every time Theater's home came back, and that pa
 Now no reading runs while a page is open, a site that failed waits an hour before Theater tries it by itself, the
 page being watched comes first, and while it opens the viewer says "Opening <site>…" with how far it's got. With no
 speed yet, Pause video while driving says it's checking the CAN box, OBD and GPS before it says the speed isn't read.
+Still slow after that (3:55 pm, test 184): the 3D truck asked for a new picture 60 times a second forever and its page
+was never let go, and a live Maps or Console card that went away kept its window drawing into nothing. Theater's pages
+share that web page process and the screen, so they crawled. Now the 3D truck draws only when something changes and
+is let go with its card, and a card that goes takes its window with it.
 
 Theater (test builds; the owner, Dec 12: "Also need to include a version of our Theater in it as well"): add your
 video sites and their shows and movies come up in rows (Continue with how far you got, Favorites, each site's own
