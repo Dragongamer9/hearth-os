@@ -846,6 +846,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "echo \"== console app\"; dumpsys package com.android.atslcarconsole | grep -E 'versionName|codePath|flags=|com.android.atslcarconsole/[A-Za-z0-9_.$]+' | head -30\ncmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -i atsl\ncmd package resolve-activity --brief com.android.atslcarconsole 2>/dev/null\npm list packages -f 2>/dev/null | grep -iE 'atsl|carconsole|console' \necho \"== labels\"; for p in com.android.atslcarconsole com.szchoiceway.zxwlink com.szchoiceway.zxwcarplayer; do dumpsys package $p | grep -m1 -E 'versionName'; done\necho \"== recents with times\"; dumpsys activity recents | grep -E 'realActivity|lastActiveTime' | head -14\necho \"== shizuku prefs\"; for f in /data/user_de/0/moe.shizuku.privileged.api/shared_prefs/*.xml /data/data/moe.shizuku.privileged.api/shared_prefs/*.xml; do echo \"-- $f\"; cat \"$f\" 2>&1 | grep -viE 'token|key=\\\"adb|cert|private' | head -30; done\necho \"== wifi\"; settings get global wifi_on; dumpsys wifi | grep -m3 -E 'mNetworkInfo|current SSID|Wi-Fi is'; ip -o -4 addr show wlan0 2>/dev/null | awk '{print $4}'\necho \"== shizuku start log\"; logcat -d -b main -t 20000 | grep -iE 'shizuku|AdbStarter|BootComplete' | head -20"
+  },
+  {
+   "id": "oem-front4",
+   "do": "adb",
+   "timeout": 60,
+   "cmd": "P=$(pm path moe.shizuku.privileged.api | head -1 | cut -d: -f2); echo \"apk $P\"; ls -l $P\necho \"== boot strings\"; grep -a -o -i -E '(start|run)[_ ]on[_ ]boot[A-Za-z_ ()]{0,40}|[A-Za-z_]*boot[A-Za-z_]*wireless[A-Za-z_]*|[A-Za-z_]*wireless[A-Za-z_]*boot[A-Za-z_]*' \"$P\" | sort -u | head -30\necho \"== shizuku activities\"; dumpsys package moe.shizuku.privileged.api | grep -oE 'moe.shizuku.privileged.api/[A-Za-z0-9_.$]+' | sort -u | head -30"
   }
  ]
 }
