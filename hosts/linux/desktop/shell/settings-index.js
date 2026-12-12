@@ -4758,6 +4758,11 @@ var ENTRIES = [
 "i": "bell-off"
 },
 {
+"t": "Fan and power",
+"p": "rooms",
+"i": "fan"
+},
+{
 "t": "Night light in this room",
 "p": "rooms",
 "i": "moon"

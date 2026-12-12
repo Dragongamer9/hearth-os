@@ -64,6 +64,7 @@ Singleton {
     // itself) | "today" | "windows" (Windows 11 style) | "compact" (Compact list) | "tiles" (Tiles and groups). Theme.menuStyle.
     property string menuStyle: ""
     property var menuTiles: ({})
+    property var quickHidden: []         // Quick settings › Edit: the tiles you hid there (ids), only changed by you
     // ---- Sub themes (Settings › Personalisation; palettes.json "subThemes"). Missing = the default, never written by
     // itself: "" is the look's own colours (today's), so nobody's desktop changes until they pick one.
     property string subTheme: ""         // "" (the look's first: Firelight, Steam blue, Cyber…) | a sub theme's id
@@ -128,7 +129,7 @@ Singleton {
         .concat(["nightPlace", "nightLat", "nightLon", "nightFade"])
         .concat(["restoreApps"])
         .concat(["gameModeOff"])
-        .concat(["roomAccent"])
+        .concat(["roomAccent", "quickHidden"])
         .concat(["kbdLights", "confirmLogout", "leaveDefault"])
         .concat(["dockScrollVolume", "pttOn", "pttKey", "screenOffBattery", "sleepBattery", "wallScreens", "wallShow", "frameTint",
                  "signinSplash", "removable", "usbNotify", "firmwareNotify", "welcomeAfterUpdates", "oomNotice"])
@@ -177,6 +178,7 @@ Singleton {
     onDockFloatChanged: save("dockFloat")
     onAppMenuChanged: save("appMenu")
     onMenuTilesChanged: save("menuTiles")
+    onQuickHiddenChanged: save("quickHidden")
     onShareStatusChanged: save("shareStatus")
     onMenuStyleChanged: save("menuStyle")
     onSubThemeChanged: save("subTheme")

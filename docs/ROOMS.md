@@ -36,6 +36,30 @@ grown), and has a colour, a line under its name, and what Hearth sets when you w
 `activities switcher | close | switchTo <id or name> | create <name> | set <id or name> <json> | current | list`;
 `settings set <key> <json or text>` (one of Settings.keys).
 
+## Boards 6 to 9: the menu, quick settings, Game Mode, an app
+
+(Checklist `docs/mockups/checklists/rooms-more.md`, the owner's "start working on everything", Dec 12.) The boards were
+drawn in the plain Mantel look; as on board 5, every look keeps its own shapes and surfaces (the glass in the boards is
+the Glass look's, feature/mantel-glass) and the room only gives the colour. What the boards add, in every look:
+
+- The Centred app menu: "In this room" first (`MenuRoomRow.qml`, loaded by file name): the room as a chip in its
+  colour, Change › ("Where are you?"), and up to six apps: the ones open in the room (pressing one brings its window
+  back), then the ones it opens when you walk in, then its own pins. Then Pinned (two rows of six), Jump back in (three
+  across), and you with Lock and Power. Smaller rows on a short screen (a handheld at 150 %).
+- Quick settings: "Quick settings" and the PC's name, Edit (press tiles to show or hide them: `Settings.quickHidden`,
+  written only there), On/Off on the tiles (on = the room's colour), Wi-Fi's network, Do not disturb saying the room's
+  "who can reach you", the Rooms row (`QuickRooms.qml`: a tap or A walks in), what's playing (`QuickMedia.qml`), the
+  battery and All settings. QuickAccess.qml itself never reads Activities.
+- Game Mode (Steam's pages stay Valve's): Hearth Link's Quick Access panel (`hosts/decky-hearth-link/src/rooms.tsx`,
+  backend `main.py` rooms*): the room you're in, the rooms row (walking in writes only "current" to activities.json,
+  merged in alone, then its sound output and its fan and power), Remote Play (one of your devices is on; opens PC
+  Remote Play as a Steam shortcut), Saves (Saves follow you, Hearth Link's switch), Helper (Hearth Game Fixer, "Fix
+  this game"), Desktop (Mantel, after a second press), volume, brightness, and Fan and power for this room.
+- A room's fan and power (`power`: power-saver "Quiet" / balanced / performance, "" = as it is): set from Game Mode or
+  Settings › Hearth › Rooms in both Settings apps; used when you walk in (`hearth-power mode`).
+- The Hearth Store: what's selected and the main buttons take the room's colour (`look::accent()`, from
+  `theme::Pal::room`); its own orange whenever the room gives none. Words on them stay readable (`look::ink_on`).
+
 ## Every look with rooms (CI pictures)
 
 Mantel pictures (mantel-shots, branch ci/mantel-shots-<branch>) of the room in the bar, "Where are you?" and Settings ›

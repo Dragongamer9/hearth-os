@@ -52,8 +52,23 @@ const type = (text) => page.evaluate((t) => { const i = document.querySelector("
 const wait = (ms) => page.waitForTimeout(ms);
 const toggle = (label) => page.evaluate((l) => { const f = [...document.querySelectorAll(".qam-kv")].find((x) => x.querySelector(".qam-label")?.textContent === l);
   const b = f && f.querySelector(".qam-toggle"); if (b) b.click(); return !!b; }, label);
+// Rooms (src/rooms.tsx, board 8): the controller's focus on a room chip, as Steam marks it (gpfocus)
+const chip = (label, press) => page.evaluate(([l, p]) => {
+  document.querySelectorAll(".gpfocus").forEach((x) => x.classList.remove("gpfocus"));
+  const b = [...document.querySelectorAll(".hr-chip, .hr-tile, .hr-row")].find((x) => x.textContent.includes(l));
+  if (b) { if (p) b.click(); else b.classList.add("gpfocus"); } return !!b; }, [label, press]);
 // [picture, state, what to do, what it must show]
 const shots = [
+  ["hearth-link-rooms", "rooms", async () => chip("Couch"),
+    ["Hearth", "Rooms", "Game", "Couch", "Desk", "Away", "Remote Play", "Living room PC is on", "Saves", "Follow you", "Helper", "Fix this game",
+     "Desktop", "Go to Mantel", "Volume", "Brightness", "Quiet · 15 W", "Fan and power for Game", "Pick", "Close"]],
+  ["hearth-link-rooms-walk", "rooms", async () => { await chip("Couch", true); await wait(600); await chip("Couch"); },
+    ["You're in Couch", "Fan and power for Couch"]],
+  ["hearth-link-rooms-power", "rooms", async () => { await chip("Fan and power", true); await wait(600); await chip("Fan and power"); },
+    ["Balanced · 20 W", "Game: Balanced"]],
+  ["hearth-link-rooms-desktop", "rooms", async () => { await chip("Go to Mantel", true); await wait(300); await chip("Desktop"); },
+    ["Press again: Steam closes first"]],
+  ["hearth-link-rooms-desk", "rooms-desk", async () => chip("Remote Play"), ["Desk", "Stay on this device"]],
   ["hearth-link-devices", "devices", async () => focus("Get a game from Living room PC"),
     ["Hearth Link", "ROG Ally (this device)", "Online · on this network", "Online · over the internet", "Offline · last seen 3 hours ago", "Wake", "Tower · Hearth Storage"]],
   ["hearth-link-get-from-device", "browse", async () => { await btn("Get a game from Living room PC"); await wait(400); await focus("Get Baldur's Gate 3"); },
@@ -142,6 +157,18 @@ for (const [name, st, act, wants] of shots) {
   await page.setViewportSize({ width: 1280, height: Math.min(h, 4000) });
   await page.screenshot({ path: join(out, name + "-full.png"), fullPage: true });
   console.log("drew " + name);
+}
+// Rooms at 150 % (a 1920x1080 handheld, as Hearth gives it): the same panel with every part inside Quick Access.
+{
+  const big = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+  big.on("pageerror", (e) => errors.push(String(e)));
+  await big.setContent(page0("rooms"));
+  await big.waitForTimeout(900);
+  const over = await big.evaluate(() => { const q = document.querySelector(".qam").getBoundingClientRect();
+    return [...document.querySelectorAll(".hearth-rooms *")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && (r.right > q.right + 0.5 || r.left < q.left - 0.5); }).length; });
+  if (over) errors.push(`hearth-link-rooms-150: ${over} parts stick out of Quick Access`);
+  await big.screenshot({ path: join(out, "hearth-link-rooms-150.png") });
+  console.log("drew hearth-link-rooms-150");
 }
 await browser.close();
 if (errors.length) { console.log("::error title=Hearth Link panel::" + errors.join(" | ")); process.exit(1); }

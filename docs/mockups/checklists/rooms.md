@@ -6,7 +6,7 @@ accent or each room's colour); rooms work with every look and every window/deskt
 included. Sources: hearth-workspace `hearth/mockups/2026-12-09-mantel-rooms` (rooms.html). Design: docs/ROOMS.md.
 
 Mockups: rooms/rooms-1-desk.png, rooms/rooms-2-couch.png, rooms/rooms-3-pick.png, rooms/rooms-4-change.png, rooms/rooms-5-looks.png
-(rooms/rooms-6-menu.png to rooms/rooms-9-app.png: drawn after "looks good", waiting on the owner's word: rooms-more.md)
+(rooms/rooms-6-menu.png to rooms/rooms-9-app.png: built, checklist rooms-more.md)
 Release: next
 
 ## 1 and 2: the desktop in a room
