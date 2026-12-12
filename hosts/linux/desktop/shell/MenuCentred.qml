@@ -42,6 +42,9 @@ Item {
     readonly property var pageApps: pinned.slice(page * perPage, page * perPage + perPage)
     function searchText(t) { field.text = t; field.cursorPosition = t.length; field.forceActiveFocus(); }   // (the "launcher query" IPC)
     function opened() { view = "home"; page = 0; cur = 0; field.text = ""; field.forceActiveFocus(); }
+    // the glass sheet and its corners (Launcher.qml asks Firebox to blur what's behind it, on Firebox)
+    readonly property Item glassItem: panel
+    readonly property real glassRad: st.glass ? 34 : Theme.r(18)
 
     MouseArea { anchors.fill: parent; onClicked: st.menu.close() }
 
@@ -53,7 +56,7 @@ Item {
         x: pos.x; y: pos.y
         MouseArea { anchors.fill: parent }
         Rectangle { anchors.fill: parent; radius: Theme.r(18); color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true;   /* (Glass too: labwc cannot blur windows behind it, so a thinner sheet let their words show through) */ item.rad = Qt.binding(() => st.glass ? 34 : Theme.r(18)); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = true;   /* (Glass too: labwc cannot blur windows behind it, so a thinner sheet let their words show through) */ item.rad = Qt.binding(() => st.glass ? 34 : Theme.r(18)); } }
 
         ColumnLayout {
             anchors { fill: parent; margins: st.pad; bottomMargin: 0 }

@@ -11,6 +11,9 @@ Item {
     property bool flat: false              // part of a full-width bar (draws nothing of its own)
     property bool solid: false             // a big panel (Quick settings, the launcher): a little less see-through
     property bool body: false              // an app window's body (Liquid Glass: mostly solid, labwc can't see behind it)
+    // On Firebox: its window asks Firebox to blur the windows behind this glass (FireboxBlur.qml), so the glass shows
+    // them instead of the wallpaper. Only for windows that ask: anywhere else the glass keeps its own wallpaper.
+    property bool firebox: false
     // Where this frame's window is on its screen, and the screen's size (a bar or dock that isn't the whole screen):
     // the frost lines its copy of the wallpaper up with the real one. Unset: the window is the screen.
     property point windowAt: Qt.point(0, 0)
@@ -66,7 +69,8 @@ Item {
         // Liquid Glass (the owner, Dec 12): the one glass material, GlassPane.qml
         source: "GlassPane.qml"
         onLoaded: { item.rad = Qt.binding(() => f.rad); item.windowAt = Qt.binding(() => f.windowAt); item.screenSize = Qt.binding(() => f.screenSize);
-                    item.solid = Qt.binding(() => f.solid); item.body = Qt.binding(() => f.body); }
+                    item.solid = Qt.binding(() => f.solid); item.body = Qt.binding(() => f.body);
+                    item.firebox = Qt.binding(() => f.firebox); }
     }
     Rectangle {                            // Solid (board 8): a plain fill where the glass would be
         anchors.fill: parent

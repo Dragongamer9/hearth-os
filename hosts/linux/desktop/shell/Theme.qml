@@ -179,6 +179,17 @@ Singleton {
     // Slow, calm motion everywhere.
     readonly property int quick: 140
     readonly property int calm: 260
+    // Liquid Glass's spring (the owner, Dec 12, 2026: "I want it to have animations like liquid glass"): damped, a
+    // slight overshoot (about 4 %), settled by the end; the same curve as hearth_ui::motion::spring. Animate a
+    // progress 0..1 linearly over `spring` ms and show springAt(progress). Reduce motion: no spring (fades only).
+    readonly property int spring: 420
+    readonly property bool still: Settings.reduceMotion
+    function springAt(t) {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        const z = 0.72, w = 6.8, wd = w * Math.sqrt(1 - z * z);
+        return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+    }
 
     readonly property string font: lookDef.font || "sans-serif"
     readonly property int radius: r(14)

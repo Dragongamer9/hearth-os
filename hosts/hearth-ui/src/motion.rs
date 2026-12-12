@@ -1,6 +1,8 @@
 //! Motion for every Hearth app (the owner, Dec 3, 2026: "EVERYTHING must work and look nice with good animations"):
 //! one set of timings (quick 140 ms, normal 180 ms, slow 260 ms) and one easing (OutCubic, the one Mantel's QML uses
-//! for things coming into place), so the desktop and the apps move alike.
+//! for things coming into place), so the desktop and the apps move alike. Liquid Glass (the owner, Dec 12, 2026: "I
+//! want it to have animations like liquid glass") adds a spring next to it ([`spring`], [`SPRING`] ms, the same curve
+//! as Mantel's Theme.qml): damped, with a slight overshoot, for glass that grows, squishes and settles.
 //!
 //! * [`Motion`]: an app's moving values by name ("page", "dd:sound", "toggle:mic"…), each going from where it is to
 //!   where it's sent over its time. Light at rest (red flag: never lag): [`Motion::subscription`] asks for frames only
@@ -26,6 +28,32 @@ pub fn ease(t: f32) -> f32 {
     1.0 - (1.0 - t).powi(3)
 }
 
+/// The spring's time: long enough to settle after its small overshoot.
+pub const SPRING: u64 = 420;
+
+/// The spring (Liquid Glass): a damped spring (damping 0.72, so about 4 % overshoot) that has settled by t = 1, and is
+/// exactly 1 from there on. The same curve as Mantel's Theme.qml (springCurve), so glass moves alike everywhere.
+pub fn spring(t: f32) -> f32 {
+    if t <= 0.0 {
+        return 0.0;
+    }
+    if t >= 1.0 {
+        return 1.0;
+    }
+    let (zeta, w) = (0.72_f32, 6.8_f32);
+    let wd = w * (1.0 - zeta * zeta).sqrt();
+    1.0 - (-zeta * w * t).exp() * ((wd * t).cos() + (zeta * w / wd) * (wd * t).sin())
+}
+
+/// Which curve a moving value follows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Curve {
+    /// OutCubic: things coming into place.
+    Out,
+    /// The spring: glass growing into a panel, a press springing back.
+    Spring,
+}
+
 /// The person's Reduce motion (desktop.json `reduceMotion`; HEARTH_REDUCE_MOTION=1 for tests and CI's pictures).
 pub fn reduced() -> bool {
     if let Ok(v) = std::env::var("HEARTH_REDUCE_MOTION") {
@@ -44,6 +72,7 @@ struct Anim {
     to: f32,
     start: Instant,
     dur: Duration,
+    curve: Curve,
 }
 
 impl Anim {
@@ -52,7 +81,8 @@ impl Anim {
         if d <= 0.0 {
             return self.to;
         }
-        let k = ease(now.saturating_duration_since(self.start).as_secs_f32() / d);
+        let t = now.saturating_duration_since(self.start).as_secs_f32() / d;
+        let k = if self.curve == Curve::Spring { spring(t) } else { ease(t) };
         self.from + (self.to - self.from) * k
     }
     fn done(&self, now: Instant) -> bool {
@@ -87,6 +117,15 @@ impl Motion {
 
     /// Sends `key` to `target` over `ms` from wherever it is now (a value never set starts at `from`).
     pub fn go(&mut self, key: &str, from: f32, target: f32, ms: u64) {
+        self.go_with(key, from, target, ms, Curve::Out);
+    }
+
+    /// As [`Motion::go`], on the spring (Liquid Glass): over [`SPRING`] ms, with a slight overshoot. Reduce motion: at once.
+    pub fn spring_to(&mut self, key: &str, from: f32, target: f32) {
+        self.go_with(key, from, target, SPRING, Curve::Spring);
+    }
+
+    fn go_with(&mut self, key: &str, from: f32, target: f32, ms: u64, curve: Curve) {
         let now = Instant::now();
         let cur = self.value_at(key, from, now);
         if self.reduced || ms == 0 || (cur - target).abs() < 1e-4 {
@@ -94,7 +133,7 @@ impl Motion {
             self.rest.insert(key.to_string(), target);
             return;
         }
-        self.anims.insert(key.to_string(), Anim { from: cur, to: target, start: now, dur: Duration::from_millis(ms) });
+        self.anims.insert(key.to_string(), Anim { from: cur, to: target, start: now, dur: Duration::from_millis(ms), curve });
     }
 
     /// Starts `key` again from `from` to `target` (a page coming in each time it opens).
@@ -194,6 +233,17 @@ pub fn press<'a, M: Clone + 'a>(inner: impl Into<Element<'a, M>>, on: Option<M>,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_spring_overshoots_a_little_and_settles() {
+        assert_eq!(spring(0.0), 0.0);
+        assert_eq!(spring(1.0), 1.0);
+        let peak = (1..100).map(|i| spring(i as f32 / 100.0)).fold(0.0_f32, f32::max);
+        assert!(peak > 1.01 && peak < 1.08, "a slight overshoot, not a bounce: {peak}");
+        assert!((spring(0.97) - 1.0).abs() < 0.02, "settled before the end");
+        // the same curve as Mantel's Theme.qml (springAt): halfway it's already past the middle
+        assert!(spring(0.25) > 0.55);
+    }
 
     #[test]
     fn values_travel_and_rest() {

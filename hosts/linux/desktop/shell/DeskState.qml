@@ -29,6 +29,9 @@ Singleton {
     // On battery right now (UPower, from BatteryWatch.qml, loaded by file name so a Quickshell without UPower only
     // loses this): Glass's "Turn glass off on battery".
     property bool onBattery: false
+    // Mantel on Firebox (Hearth's compositor, hosts/firebox; the session says so with HEARTH_WM=firebox, only when it
+    // really started Firebox): the glass shows the real windows behind it, blurred by Firebox (GlassPane.qml).
+    readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"
     property var mainBar: null             // the main screen's taskbar (Super+1-9): the dock (Dock.qml), or the classic Bar.qml
     // ---- Mantel 2026: where the main bar and the dock are, so panels open next to them (Islands.qml, Dock.qml).
     // The main bar can be on any edge (Settings › Appearance › Bar layout); the classic bar (Bar.qml, the safe

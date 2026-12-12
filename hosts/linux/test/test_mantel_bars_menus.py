@@ -266,6 +266,15 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
                 self.assertIn('window.label.text.justify: left', rc)
                 self.assertIn('window.button.spacing: 0', rc)
                 self.assertNotIn('.image:', rc)                               # no keys labwc doesn't read
+                # The title bar and edges are solid (labwc can't blur behind them): a see-through one showed the
+                # title of the window behind it (run 26 at 150 %: "HeaHearth Settings" over Files)
+                import re as _re
+                for mode in ('dark', 'light'):
+                    rc = theme.glass_window_theme('window.active.title.bg.color: #1e1b2a\n', mode)
+                    for key in ('window.active.title.bg.color', 'window.inactive.title.bg.color',
+                                'window.active.border.color', 'window.inactive.border.color'):
+                        v = _re.search(r'(?m)^%s: (\S+)$' % _re.escape(key), rc).group(1)
+                        self.assertRegex(v, r'^#[0-9a-f]{6}$', '%s %s must be solid, not %s' % (mode, key, v))
                 hs = load('hearth_system_glass', SHELL / 'hearth-system')
                 os.makedirs(hs.THEME_DIR, exist_ok=True)
                 with open(os.path.join(hs.THEME_DIR, 'labwc.json'), 'w') as f:
@@ -464,7 +473,12 @@ class SettingsOnlyWhenYouChangeThem(unittest.TestCase):
         self.assertFalse((SHELL / 'GlassMask.qml').exists())
         # nothing runs at rest (red flag 19): only a few place checks right after it's shown
         self.assertIn('running: gp.shownNow && gp.checks < 8', gp)
-        self.assertNotIn('Animation', gp)
+        # the only animation is the moving light, which runs only while the pointer or the focus moves (and never
+        # under Reduce motion); nothing loops, nothing runs by itself
+        self.assertEqual(gp.count('Animation'), 1, 'only the moving light animates')
+        self.assertIn('Behavior on lightAngle { enabled: !Theme.still; NumberAnimation', gp)
+        self.assertNotIn('loops:', gp)
+        self.assertNotIn('FrameAnimation', gp)
 
 
 class BarOnEveryEdge(unittest.TestCase):
@@ -691,6 +705,146 @@ class DesktopTestCoversIt(unittest.TestCase):
                      'menu_shot start', 'menu_shot classic', 'menu-search-centred', 'menu-picker', 'glass-menu-classic'):
             self.assertIn(shot, wf, shot)
         self.assertIn("'barLayout', 'barEdge', 'dockFloat', 'appMenu', 'menuTiles'", wf)
+
+
+class GlassBlurSetting(unittest.TestCase):
+    """The owner, Dec 12, 2026: "it actually needs to be like liquid glass, should be able to see stuff behind it like
+    other apps etc, also needs a blur setting". Settings › Personalization › Glass in both Settings apps: Blur (Clear 0
+    to Frosted 100) and how clear the glass is, remembered, never changed by itself, live, with a preview; it drives
+    the shader's blur and goes to Firebox."""
+
+    def test_the_setting_is_remembered_only_when_changed(self):
+        st = read('Settings.qml')
+        self.assertIn('property int glassBlur: 25', st)
+        self.assertIn('"glassBlur"', st)
+        self.assertIn('onGlassBlurChanged: save("glassBlur")', st)
+
+    def test_mantels_page_has_both_sliders_and_a_live_preview(self):
+        pages = read('settings-pages.js')
+        self.assertIn('{ id: "glass", file: "SetGlass.qml", cat: "pers", label: "Glass"', pages)
+        g = read('SetGlass.qml')
+        self.assertIn('title: "Blur"', g)
+        self.assertIn('page.blur === 0 ? "Clear" : page.blur === 100 ? "Frosted"', g)
+        self.assertIn('title: "How clear the glass is"', g)
+        # the preview is the glass itself, over the page's own picture, with the slider's value while it moves
+        self.assertIn('GlassPane {', g)
+        self.assertIn('source: behind', g)
+        self.assertIn('blurValue: page.blur', g)
+        self.assertIn('clearValue: page.clear', g)
+        # saved a moment after the slider stops, never by itself
+        self.assertIn('onTriggered: Settings.glassBlur = page.blur', g)
+        self.assertNotIn('Settings.glassBlur =', g.replace('onTriggered: Settings.glassBlur = page.blur', ''))
+        self.assertIn('"p": "glass"', read('settings-index.js'))   # its cards are found by search
+
+    def test_the_rust_settings_app_has_the_same_page_and_keys(self):
+        rs = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/pers/looks.rs').read_text()
+        self.assertIn('pub fn glass(a: &App)', rs)
+        self.assertIn('sh.d_num("glassBlur", 25.0)', rs)
+        self.assertIn('v.insert("glassBlur".into()', rs)
+        self.assertIn('v.insert("glassClear".into()', rs)
+        self.assertIn('"Frosted".into()', rs)
+        pers = (ROOT / 'hosts/hearth-ui/apps/settings/src/cats/pers.rs').read_text()
+        self.assertIn('"glass" => looks::glass(a)', pers)
+        self.assertIn('Page { id: "glass", cat: "pers", label: "Glass"', (ROOT / 'hosts/hearth-ui/apps/settings/src/pages_list.rs').read_text())
+
+    def test_it_drives_the_shader_blur_live(self):
+        gp = read('GlassPane.qml')
+        self.assertIn('blurValue >= 0 ? blurValue : Settings.glassBlur', gp)
+        self.assertIn('property real blur: gp.blurPx', gp)
+        self.assertIn('mipmap: true', gp)
+        frag = read('shaders/glass.frag')
+        self.assertIn('float lod = max(0.0, log2(blur / 3.0));', frag)
+        self.assertIn('if (blur < 0.25) return back(p, 0.0);', frag)   # Clear: no blur at all
+        # without the graphics card more blur makes the plain glass frostier instead
+        self.assertIn('gp.blurAmount / 100 * 0.15', gp)
+
+    def test_firebox_gets_it_and_glass_shows_the_real_windows_there(self):
+        fl = read('FireboxLink.qml')
+        self.assertIn('hearth/firebox.conf', fl)
+        self.assertIn('mv -f "$f.tmp" "$f"', fl)                      # atomic
+        self.assertIn('firebox --reconfigure', fl)
+        self.assertIn('Loader { source: "FireboxLink.qml" }', read('shell.qml'))
+        self.assertIn('readonly property bool firebox: Quickshell.env("HEARTH_WM") === "firebox"', read('DeskState.qml'))
+        gp = read('GlassPane.qml')
+        # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
+        # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass
+        self.assertIn('readonly property bool through: DeskState.firebox && firebox && source === null', gp)
+        for f, mark in (('QuickAccess.qml', 'item.firebox = true'), ('PowerMenu.qml', 'item.firebox = true'),
+                        ('MenuCentred.qml', 'item.firebox = true'), ('Islands.qml', 'firebox: true')):
+            self.assertIn(mark, read(f), f)
+        self.assertNotIn('firebox', read('DeskClock.qml'))
+        # the bar: each island (and the strip) its own rounded blur
+        isl = read('Islands.qml')
+        self.assertIn('Component.onCompleted: isl.glassAdd(this)', isl)
+        self.assertIn('item.items = Qt.binding(() => isl.glassShapes)', isl)
+        self.assertIn('if (through > 0.5) {', read('shaders/glass.frag'))
+        # the windows ask Firebox for the blur behind their glass, from a file only Firebox loads (a Quickshell older
+        # than 0.3, without BackgroundEffect, never reads it)
+        fb = read('FireboxBlur.qml')
+        self.assertIn('fb.window.BackgroundEffect.blurRegion = want ? area : null;', fb)
+        self.assertIn('area.regions = list;', fb)   # several shapes (the bar's islands), each rounded
+        for f in ('QuickAccess.qml', 'PowerMenu.qml', 'Launcher.qml', 'Islands.qml'):
+            t = read(f)
+            self.assertIn('Loader { active: DeskState.firebox; source: "FireboxBlur.qml"', t.replace('Loader {\n        active: DeskState.firebox\n        source: "FireboxBlur.qml"', 'Loader { active: DeskState.firebox; source: "FireboxBlur.qml"'), f)
+        for f in SHELL.glob('*.qml'):
+            if f.name != 'FireboxBlur.qml':
+                self.assertNotIn('BackgroundEffect.', f.read_text().replace('(BackgroundEffect, FireboxBlur.qml)', ''), f.name)
+        c = (ROOT / 'hosts/firebox/src/background-effect.c')
+        if c.exists():   # (on the Firebox branch) Firebox reads the same file
+            self.assertIn('%s/hearth/firebox.conf', c.read_text())
+
+
+class LiquidGlassMotion(unittest.TestCase):
+    """The owner, Dec 12, 2026: "I want it to have animations like liquid glass as well": morphing, gel press, liquid
+    merge, moving light and springs, in the shared material; Reduce motion fades only; frames only while moving."""
+
+    def spring(self, t):
+        import math
+        z, w = 0.72, 6.8
+        wd = w * math.sqrt(1 - z * z)
+        return 0.0 if t <= 0 else 1.0 if t >= 1 else 1 - math.exp(-z * w * t) * (math.cos(wd * t) + (z * w / wd) * math.sin(wd * t))
+
+    def test_one_spring_curve_in_mantel_and_the_rust_apps(self):
+        th = read('Theme.qml')
+        self.assertIn('readonly property int spring: 420', th)
+        self.assertIn('const z = 0.72, w = 6.8', th)
+        rs = (ROOT / 'hosts/hearth-ui/src/motion.rs').read_text()
+        self.assertIn('pub const SPRING: u64 = 420;', rs)
+        self.assertIn('let (zeta, w) = (0.72_f32, 6.8_f32);', rs)
+        peak = max(self.spring(i / 200) for i in range(1, 200))
+        self.assertTrue(1.01 < peak < 1.08, peak)          # a slight overshoot, not a bounce
+        self.assertLess(abs(self.spring(0.97) - 1), 0.02)  # settled by the end
+
+    def test_morph_press_merge_and_light_live_in_the_shared_material(self):
+        gm = read('GlassMorph.qml')
+        self.assertIn('GlassPane {', gm)
+        self.assertIn('Theme.springAt(lin)', gm)
+        self.assertIn('if (Theme.still) { progress = 1; fadeIn = 0; fade.restart(); return; }', gm)   # Reduce motion: fade only
+        gel = read('GelPress.qml')
+        self.assertIn('yScale: 1 - 0.04 * shown', gel)     # 0.96 as tall when pressed
+        self.assertIn('xScale: 1 + 0.02 * shown', gel)     # a little wider
+        self.assertIn('if (Theme.still) { amount = 0; return; }', gel)
+        # (a Scale takes no children: run 26 said "Cannot assign to non-existent default property" and the demo didn't load)
+        self.assertIn('property NumberAnimation squish: NumberAnimation {', gel)
+        self.assertNotIn('\n    NumberAnimation {', gel)
+        frag = read('shaders/glass.frag')
+        self.assertIn('return mix(b, a, h) - k * h * (1.0 - h);', frag)   # liquid merge: a smooth union
+        self.assertIn('float tl = max(0.0, dot(n, ld));', frag)          # moving light
+        gp = read('GlassPane.qml')
+        self.assertIn('property rect twin:', gp)
+        self.assertIn('HoverHandler {', gp)
+        self.assertIn('enabled: gp.useShader && !Theme.still', gp)
+        self.assertIn('Behavior on lightAngle { enabled: !Theme.still;', gp)
+
+    def test_key_frames_and_frame_times_are_pictured(self):
+        shots = (ROOT / '.github/mantel-shots.txt').read_text()
+        for n in ('glass-m-morph-0=glassdemo morph 0.0', 'glass-m-morph-3=glassdemo morph 1.0', 'glass-m-press-1=glassdemo press 1.0',
+                  'glass-m-merge-2=glassdemo merge 4', 'glass-m-frames=glassdemo frames'):
+            self.assertIn(n, shots)
+        demo = read('GlassMotionDemo.qml')
+        self.assertIn('FrameAnimation {', demo)
+        self.assertIn('running: demo.what === "run" && grow.lin < 1', demo)   # only while it moves
+        self.assertIn('Loader { active: !!Quickshell.env("HEARTH_CHECKS"); source: "GlassMotionDemo.qml" }', read('shell.qml'))
 
 
 if __name__ == '__main__':
