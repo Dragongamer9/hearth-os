@@ -457,3 +457,26 @@ var READY = {
 function ready(name) {
     return (READY[name] || []).map(function (r, i) { return { id: name + i, kind: r[0], page: 0, x: r[1], y: r[2], w: r[3], h: r[4], float: false, items: [], cfg: {}, from: null }; });
 }
+
+// A smaller screen than the layout was made on (the handheld, 150 %): every block that still fits stays where it is;
+// one that doesn't is drawn in the first free place, or on a page after the last (hand-2: "bigger and fewer"). Only
+// how it's drawn on this screen: the file isn't changed, so the big screen keeps its layout. Never overlapping.
+function fitLayout(blocks, cols, rows) {
+    var out = [], placed = [];
+    var l = blocks.slice().sort(function (a, b) { return a.page - b.page || a.y - b.y || a.x - b.x; });
+    var lastPage = 0;
+    for (var i = 0; i < l.length; i++) lastPage = Math.max(lastPage, l[i].page);
+    for (var j = 0; j < l.length; j++) {
+        var b = l[j], c = {};
+        for (var k in b) c[k] = b[k];
+        c.w = Math.min(b.w, cols); c.h = Math.min(b.h, rows);
+        var fits = b.x + c.w <= cols && b.y + c.h <= rows && (b.float || free(placed, c));
+        if (!fits) {
+            var s = findSpot(placed, c.w, c.h, cols, rows, b.page, lastPage + 1);
+            c.x = s.x; c.y = s.y; c.page = s.page; c.moved = true;
+        }
+        placed.push(c);
+        out.push(c);
+    }
+    return out;
+}

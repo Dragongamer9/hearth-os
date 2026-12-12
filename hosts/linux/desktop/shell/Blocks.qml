@@ -59,15 +59,19 @@ Scope {
                 required property ShellScreen modelData
                 readonly property var grid: root.gridFor(per.modelData)
                 readonly property int page: BlockStore.page(root.room)
-                readonly property var ids: { void BlockStore.rev; return BlockStore.shown(root.room, "desktop", page).filter(b => root.onScreen(b, per.modelData.name)).map(b => b.id); }
+                // drawn to fit this screen (a smaller one reflows; the file isn't changed): blocks.js fitLayout
+                readonly property var layout: { void BlockStore.rev; const all = BlockStore.surface(root.room, "desktop").blocks.concat(root.room === "*" ? [] : BlockStore.surface("*", "desktop").blocks);
+                                                 return B.fitLayout(all.filter(b => root.onScreen(b, per.modelData.name)), per.grid.cols, per.grid.rows); }
+                readonly property var ids: layout.filter(b => b.page === page).map(b => b.id)
+                readonly property int pageCount: Math.max(BlockStore.pages(root.room, "desktop"), layout.reduce((m, b) => Math.max(m, b.page + 1), 1))
                 Variants {
                     model: per.ids
-                    delegate: Component { BlockWindow { screen: per.modelData; room: root.room; grid: per.grid; editor: root } }
+                    delegate: Component { BlockWindow { screen: per.modelData; room: root.room; grid: per.grid; editor: root; placed: per.layout } }
                 }
                 // the page dots above the bar when the room has more than one page (desk-02); press one to go there
                 PanelWindow {
                     screen: per.modelData
-                    visible: BlockStore.pages(root.room, "desktop") > 1 && per.modelData.name === MainScreen.name && root.editOn === ""
+                    visible: per.pageCount > 1 && per.modelData.name === MainScreen.name && root.editOn === ""
                     WlrLayershell.layer: WlrLayer.Bottom
                     WlrLayershell.namespace: "hearth-block-pages"
                     exclusionMode: ExclusionMode.Ignore
@@ -82,13 +86,13 @@ Scope {
                         anchors.centerIn: parent
                         spacing: 7
                         Repeater {
-                            model: BlockStore.pages(root.room, "desktop")
+                            model: per.pageCount
                             delegate: Rectangle {
                                 required property int index
                                 width: index === per.page ? 22 : 8; height: 8; radius: 4
                                 color: Theme.text; opacity: index === per.page ? 0.95 : 0.45
                                 Behavior on width { NumberAnimation { duration: Settings.reduceMotion ? 0 : Theme.calm; easing.type: Easing.OutCubic } }
-                                MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: BlockStore.setPage(root.room, index) }
+                                MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: { const o = Object.assign({}, BlockStore.pageOf); o[root.room] = index; BlockStore.pageOf = o; } }
                             }
                         }
                     }

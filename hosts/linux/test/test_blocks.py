@@ -20,7 +20,7 @@ import hearth_blocks_move as mv  # noqa: E402
 LOAD = r'''
 const src = require('fs').readFileSync(process.argv[1], 'utf8').replace('.pragma library', '');
 const B = {};
-new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS"]) exports[k] = eval(k);')(B);
+new Function('exports', src + '; for (const k of ["parse","surface","onPage","record","entryFor","copyRoom","fit","rect","cellAt","sizeLabel","minSize","tooSmall","snapSize","sizeStep","overlaps","findSpot","makeRoom","moveTo","resize","alignLines","biggestGap","makeStack","turn","history","remember","undo","redo","keyAction","nearest","gallery","ready","info","CATALOG","KINDS","fitLayout"]) exports[k] = eval(k);')(B);
 const out = {};
 '''
 
@@ -136,6 +136,20 @@ class Placement(unittest.TestCase):
         o = node('out.l = B.alignLines(%s, {id: "m", page: 0, x: 4, y: 0, w: 2, h: 2}); out.gap = B.biggestGap(%s, 8, 4, 0);' % (json.dumps(l), json.dumps(l)))
         self.assertIn(0, o['l']['ys'])
         self.assertEqual(o['gap']['w'] * o['gap']['h'], 16)
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs node')
+class SmallScreens(unittest.TestCase):
+    def test_a_smaller_screen_reflows_without_overlaps_and_keeps_the_file(self):
+        l = [blk('clock', 0, 0, 4, 2), blk('next', 0, 2, 4, 2), blk('play', 0, 4, 4, 1), blk('dl', 0, 5, 4, 2), blk('pcs', 13, 0, 4, 2)]
+        o = node('const l = %s; const f = B.fitLayout(l, 11, 6); out.f = f; out.ov = [];'
+                 'for (const a of f) for (const b of f) if (a.id < b.id && B.overlaps(a, b)) out.ov.push([a.id, b.id]); out.same = JSON.stringify(l);' % json.dumps(l))
+        self.assertEqual(o['ov'], [])
+        f = {b['id']: b for b in o['f']}
+        self.assertEqual((f['clock']['x'], f['clock']['y']), (0, 0), 'what fits stays')
+        self.assertTrue(f['pcs'].get('moved'))
+        self.assertTrue(all(b['x'] + b['w'] <= 11 and b['y'] + b['h'] <= 6 for b in o['f']))
+        self.assertEqual(json.loads(o['same'])[4]['x'], 13, 'the blocks themselves are not changed')
 
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
