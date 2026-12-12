@@ -583,7 +583,8 @@ fn swap_file(inst: &Instance, a: &mut Active, store: &Path, src: &Path, dest: &P
 pub fn restore_swap(s: &Swap) -> Result<(), String> {
     if s.link {
         if std::fs::symlink_metadata(&s.path).map(|m| m.file_type().is_symlink()).unwrap_or(false) { std::fs::remove_file(&s.path).map_err(|e| e.to_string())?; }
-        if let Some(b) = &s.backup { if b.exists() { std::fs::rename(b, &s.path).map_err(|e| format!("{} ({e})", s.path.display()))?; } }
+        // symlink_metadata: an old link set aside (even one pointing nowhere) goes back too
+        if let Some(b) = &s.backup { if std::fs::symlink_metadata(b).is_ok() { std::fs::rename(b, &s.path).map_err(|e| format!("{} ({e})", s.path.display()))?; } }
         return Ok(());
     }
     if let Some(back) = &s.back_to { if s.path.is_file() { let _ = mods::copy_file(&s.path, back); } }
