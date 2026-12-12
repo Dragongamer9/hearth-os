@@ -62,8 +62,9 @@ PanelWindow {
     Component.onDestruction: if (SettingsNav.blockEditor === ed) SettingsNav.blockEditor = null
     onRoomChanged: load()
     // (the window has no size for a moment when it opens: load again once it has, never fitting to a 0 × 0 grid)
-    readonly property bool sized: width > 0 && height > 0
-    onSizedChanged: if (sized && hist.past.length === 0) load()
+    readonly property bool sized: width > 200 && height > 200
+    readonly property string gridKey: sized ? grid.cols + "x" + grid.rows : ""
+    onGridKeyChanged: if (sized && hist.past.length === 0) load()
     onSurfChanged: load()
 
     readonly property bool dirty: hist.past.length > 0
