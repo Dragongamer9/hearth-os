@@ -536,7 +536,8 @@ PanelWindow {
         const out = [];
         // Rooms (docs/ROOMS.md): the room you're in is always in the bar. A layout that places it ("activity") keeps it
         // where it put it; any other layout gets it right after the Hearth button (or first, with no Hearth button).
-        const room = !isl.roomPlaced();
+        // Glass board 1's pill has no room chip (Hearth, the apps, the tray, the clock).
+        const room = !isl.roomPlaced() && Theme.lookBar.mark !== "dot";
         let roomDone = false;
         for (const id of l) {
             out.push(id);

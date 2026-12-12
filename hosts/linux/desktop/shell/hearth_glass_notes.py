@@ -87,16 +87,18 @@ def save_note(directory, text):
 
 
 def main():
-    try:
-        req = json.loads(sys.stdin.read() or '{}')
-    except ValueError:
-        req = {}
     directory = notes_dir()
-    op = req.get('op')
-    if op == 'save':
-        out = save_note(directory, req.get('text') or '')
-    else:
+    if len(sys.argv) > 1 and sys.argv[1] == 'read':
         out = read_notes(directory)
+    else:
+        try:
+            req = json.loads(sys.stdin.readline() or '{}')
+        except ValueError:
+            req = {}
+        if req.get('op') == 'save':
+            out = save_note(directory, req.get('text') or '')
+        else:
+            out = read_notes(directory)
     sys.stdout.write(json.dumps(out))
     return 0
 

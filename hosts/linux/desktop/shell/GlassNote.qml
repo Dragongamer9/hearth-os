@@ -22,7 +22,6 @@ Scope {
     function toggle() { shown ? close() : open(); }
 
     function reload() {
-        reader.input = "{\"op\":\"read\"}\n";
         reader.running = false;
         reader.running = true;
     }
@@ -46,14 +45,14 @@ Scope {
     Process {
         id: reader
         property string input: ""
-        command: ["python3", note.script]
+        command: ["python3", note.script, "read"]
         stdinEnabled: true
         onStarted: { if (input !== "") { write(input); input = ""; } }
         stdout: StdioCollector {
             onStreamFinished: {
                 let r = {};
                 try { r = JSON.parse(text.trim() || "{}"); } catch (e) { r = { ok: false, error: "Notes couldn't be read." }; }
-                if (!r.ok) { note.problem = r.error || "Notes couldn't be read."; note.latest = null; return; }
+                if (!r.ok) { note.problem = r.error || "Notes couldn't be read. Nothing was changed."; note.latest = null; return; }
                 note.problem = r.unreadable ? "A note couldn't be read. It was left as it is." : "";
                 note.unreadable = !!r.unreadable;
                 note.latest = (r.notes && r.notes.length) ? r.notes[0] : null;
@@ -96,8 +95,8 @@ Scope {
         FloatingWindow {
             id: win
             title: "Notes"
-            implicitWidth: 460
-            implicitHeight: 280
+            implicitWidth: 520
+            implicitHeight: 340
             color: "transparent"
             visible: note.shown
             onVisibleChanged: if (!visible) note.shown = false

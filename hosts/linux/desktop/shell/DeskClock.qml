@@ -3,6 +3,7 @@
 // never in the way of a click). Each look dresses it its own way: Gaming glows, Synthwave is chrome, Cabin is a
 // wooden plaque, Glass is thin.
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
