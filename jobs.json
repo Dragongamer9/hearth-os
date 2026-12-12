@@ -864,6 +864,12 @@
    "do": "adb",
    "timeout": 40,
    "cmd": "id -u; echo before=$(getprop persist.sys.show_navigationbar); dumpsys package dev.hearthos.truck | grep -m1 versionName; dumpsys window windows | grep -c -E 'HearthTruckBar'; grep -o -E '\"(barOverApps|ourBar[A-Za-z]*|stockBars[A-Za-z]*)\"[^,}]*' /data/data/dev.hearthos.truck/files/settings.json 2>/dev/null | head; setprop persist.sys.show_navigationbar 0; echo after=$(getprop persist.sys.show_navigationbar)"
+  },
+  {
+   "id": "bars-chk2",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "echo prop=$(getprop persist.sys.show_navigationbar); dumpsys window windows | grep -E 'Window\\{.*(NavigationBar0|HearthTruckBar)' | cut -c1-150; cat /proc/uptime; logcat -d -t 3000 | grep -i -E 'StockBars|stock bars' | tail -15 | cut -c1-220; grep -o -E '\"(barOverApps|ourBar[A-Za-z]*|stockBars[A-Za-z]*)\"[^,}]*' /data/data/dev.hearthos.truck/files/settings.json"
   }
  ]
 }
