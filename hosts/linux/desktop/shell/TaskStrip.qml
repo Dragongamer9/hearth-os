@@ -237,7 +237,7 @@ Item {
                     visible: BarLayout.editing && strip.primary && task.modelData.pinned === true
                     z: 20
                     width: 22; height: 22; radius: 11
-                    x: (task.width - width) / 2; y: strip.edge === "top" ? task.height - 6 : -height + 2
+                    x: task.width - width + 4; y: -4   // (inside the bar's window: a badge above it would be cut off)
                     color: Qt.rgba(1, 1, 1, 0.92)
                     Accessible.name: "Take " + strip.appName(task.modelData) + " out of the bar"
                     Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "#1b1b1b" }

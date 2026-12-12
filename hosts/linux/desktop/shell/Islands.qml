@@ -650,7 +650,7 @@ PanelWindow {
             visible: can
             z: 20
             width: 22; height: 22; radius: 11
-            x: (slot.width - width) / 2; y: isl.edge === "top" ? slot.height - 4 : -height + 4
+            x: slot.width - width + 4; y: -4   // (inside the bar's window)
             color: Qt.rgba(1, 1, 1, 0.92)
             Accessible.name: "Take " + ((T.barItem(slot.modelData) || {}).name || slot.modelData) + " out of the bar"
             Rectangle { anchors.centerIn: parent; width: 10; height: 2; radius: 1; color: "#1b1b1b" }

@@ -122,26 +122,26 @@ Release: later
 - [x] Controller: A open · X its buttons · LB/RB tabs · B close — hosts/linux/desktop/shell/NotifySheet.qml: "[\"X\", \"its buttons\", \"#3b82f6\"]"
 
 ## desk-08: the app menu
-- [ ] One sheet: the search first, "Search apps, games, files, settings and the web", Y on the controller
-- [ ] Pinned in [room chip]: this room's own pinned apps, Edit
-- [ ] Jump back in: what you had last with when
-- [ ] All apps A-Z grouped by letter, A-Z ▾, and a letter rail to jump
-- [ ] Right-click or X: the app's name and where it's from; Open, New window, the app's own actions ("Pictures: 14 new", app's own)
-- [ ] Pinned in Desk ✓, Pin in every room, In the dock, Add it as a block (which block), Show it in another room ›, App settings, Uninstall…
-- [ ] A room with nothing pinned: "Couch has nothing pinned yet", its most used apps, Pin those three, Copy Desk's (never an empty page)
-- [ ] The person (picture, name, PC name), Lock, Sleep, Power ▾
+- [x] One sheet: the search first, "Search apps, games, files, settings and the web", Y on the controller — hosts/linux/desktop/shell/MenuSheet.qml: "Search apps, games, files, settings and the web"
+- [x] Pinned in [room chip]: this room's own pinned apps, Edit — hosts/linux/desktop/shell/MenuSheet.qml: "Activities.menuPins().map(id => menu.apps.find(a => a.id === id))"
+- [x] Jump back in: what you had last with when — hosts/linux/desktop/shell/MenuSheet.qml: "text: \"Jump back in\""
+- [x] All apps A-Z grouped by letter, A-Z ▾, and a letter rail to jump — hosts/linux/desktop/shell/MenuSheet.qml: "function jumpTo(l)"
+- [x] Right-click or X: the app's name and where it's from; Open, New window, the app's own actions ("Pictures: 14 new", app's own) — hosts/linux/desktop/shell/shell.qml: "hint: \"app's own\""
+- [x] Pinned in Desk ✓, Pin in every room, In the dock, Add it as a block (which block), Show it in another room ›, App settings, Uninstall… — hosts/linux/desktop/shell/shell.qml: "label: \"Add it as a block\", icon: \"plus\", hint: blk.name"
+- [x] A room with nothing pinned: "Couch has nothing pinned yet", its most used apps, Pin those three, Copy Desk's (never an empty page) — hosts/linux/desktop/shell/MenuSheet.qml: "\" has nothing pinned yet\""
+- [x] The person (picture, name, PC name), Lock, Sleep, Power ▾ — hosts/linux/desktop/shell/MenuSheet.qml: "label: \"Power ▾\""
 - [ ] All five menu styles (Hearth, Centered, Tiles, Start, Classic) get these parts
 
 ## desk-09: the bar and the dock
-- [ ] One place: "Bar and dock — drag items into the bar below, or out of it", Undo, Done
-- [ ] Four layouts drawn as pictures: One bar, Bar on top dock below, Dock only, Down the side
-- [ ] Things for the bar: Hearth, Room, Search, Your apps, Windows, Tray, Wi-Fi, Sound, Battery, Notifications, Clock, Weather, Playing, CPU GPU, Game Mode, Show desktop, Space, Your own…; ones already in it dimmed
-- [ ] The real bar in edit state: a − on each item, an item dragged in shows where it drops ("Drop it between the apps and the tray")
+- [x] One place: "Bar and dock — drag items into the bar below, or out of it", Undo, Done — hosts/linux/desktop/shell/BarDockEdit.qml: "drag items into the bar below, or out of it"
+- [x] Four layouts drawn as pictures: One bar, Bar on top dock below, Dock only, Down the side — hosts/linux/desktop/shell/BarDockEdit.qml: "onClicked: root.setMany(lc.modelData.set)"
+- [x] Things for the bar: Hearth, Room, Search, Your apps, Windows, Tray, Wi-Fi, Sound, Battery, Notifications, Clock, Weather, Playing, CPU GPU, Game Mode, Show desktop, Space, Your own…; ones already in it dimmed — hosts/linux/desktop/shell/BarDockEdit.qml: "opacity: there ? 0.45 : 1"
+- [x] The real bar in edit state: a − on each item, an item dragged in shows where it drops ("Drop it between the apps and the tray") — hosts/linux/desktop/shell/BarDockEdit.qml: "Drop it between the apps and the tray"
 - [ ] Screens: Every screen / Main only; the TV: Its own bar ▾
 - [ ] Apps in this room: Desk's own / Same in every room; Open windows from: This room ▾
-- [ ] Size and feel: Icon size, Grow under the pointer
-- [ ] Hide it: Never, When a window touches it, Always; games and full screen always hide it, a push to the edge brings it back
-- [ ] The Hearth button and Game Mode can't be removed
+- [x] Size and feel: Icon size, Grow under the pointer — hosts/linux/desktop/shell/Dock.qml: "scale: Settings.dockGrow && !Theme.still && grows ? 1.22 : 1"
+- [x] Hide it: Never, When a window touches it, Always; games and full screen always hide it, a push to the edge brings it back — hosts/linux/desktop/shell/Dock.qml: "readonly property bool dodging: Theme.dockDodge"
+- [x] The Hearth button and Game Mode can't be removed — hosts/linux/desktop/shell/Islands.qml: "!(T.barItem(slot.modelData) || {}).keep"
 
 ## desk-10: blocks inside apps
 - [ ] Hearth Files' Home made of blocks: Quick access, the drive (free of total, what uses it), Recent, Downloads, Pictures: 14 new
