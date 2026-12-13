@@ -15,6 +15,7 @@ SESSIONS = Path('usr/local/share/wayland-sessions')
 BUILTIN_ENTRY = Path('usr/share/wayland-sessions/nimbus.desktop')
 DROP_IN = Path('etc/sddm.conf.d/zzzzz-hearth-signin.conf')
 FILES = (STARTER, UNDO_TOOL, SESSIONS / 'hearth-signin.desktop', BUILTIN_ENTRY, DROP_IN)
+OWNER_OFF = Path('etc/hearth/signin-owner-off')
 BACKUP = Path('etc/hearth/signin.bak')
 BUILTIN = Path('usr/bin/nimbus-session')
 SELECTION = b'[Autologin]\nSession=hearth-signin.desktop\n'
@@ -78,7 +79,7 @@ def check_sddm(root):
         raise ValueError('The built-in Hearth session is missing or cannot run.')
 
 
-def restore(root):
+def restore_files(root):
     backup = root / BACKUP
     if not (backup / 'ready').is_file():
         return
@@ -93,19 +94,30 @@ def restore(root):
     shutil.rmtree(backup)
 
 
-def install(root, starter):
+def restore(root):
+    restore_files(root)
+    atomic_write(root / OWNER_OFF, b'turned off by owner\n', 0o644)
+
+
+def install(root, starter, *, explicit=False):
+    if (root / OWNER_OFF).exists() and not explicit:
+        return
     check_sddm(root)
-    backup = root / BACKUP
-    if (backup / 'ready').exists():
-        if ((root / DROP_IN).is_file() and (root / DROP_IN).read_bytes() == SELECTION
-                and all((root / path).is_file() for path in FILES)):
-            return
-        raise ValueError('An earlier switch-over was interrupted. Undo it and try again.')
     data = starter.read_bytes()
     undo_tool = Path(__file__).read_bytes()
     subprocess.run(['/bin/sh', '-n'], input=data, check=True)
     if not data.startswith(b'#!/bin/sh\n'):
         raise ValueError('The Hearth starter is missing its shell header.')
+    backup = root / BACKUP
+    if (backup / 'ready').exists():
+        if ((root / DROP_IN).is_file() and (root / DROP_IN).read_bytes() == SELECTION
+                and all((root / path).is_file() for path in FILES)):
+            atomic_write(root / STARTER, data, 0o755)
+            atomic_write(root / UNDO_TOOL, undo_tool, 0o644)
+            if explicit:
+                (root / OWNER_OFF).unlink(missing_ok=True)
+            return
+        raise ValueError('An earlier switch-over was interrupted. Undo it and try again.')
     # A backup without the ready marker means no destination writes began.
     if backup.exists():
         raise ValueError('An incomplete sign-in backup exists: ' + str(backup))
@@ -135,8 +147,10 @@ def install(root, starter):
     try:
         for path, content in zip(FILES, payloads):
             atomic_write(root / path, content, 0o755 if path == STARTER else 0o644)
+        if explicit:
+            (root / OWNER_OFF).unlink(missing_ok=True)
     except Exception:
-        restore(root)
+        restore_files(root)
         raise
 
 
@@ -147,8 +161,8 @@ def main(action):
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open('a') as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        if action == 'install':
-            install(Path('/'), Path(__file__).with_name('hearth-signin-start'))
+        if action in ('install', 'enable'):
+            install(Path('/'), Path(__file__).with_name('hearth-signin-start'), explicit=action == 'enable')
         elif action == 'undo':
             restore(Path('/'))
         else:

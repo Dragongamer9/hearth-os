@@ -28,10 +28,18 @@ SCRIPT
 cat >"$root/DEBIAN/prerm" <<'SCRIPT'
 #!/bin/sh
 set -eu
-if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+if [ "$1" = remove ]; then
     /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py undo
 fi
 SCRIPT
+cat >"$root$lib/hearth-signin-enable" <<'SCRIPT'
+#!/bin/sh
+# pkexec authenticates this fixed entry point on images with the older hearth-admin.
+set -eu
+exec /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py enable
+SCRIPT
+chmod 0755 "$root$lib/hearth-signin-enable"
+sh -n "$root$lib/hearth-signin-enable"
 chmod 0755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm"
 sh -n "$root/DEBIAN/postinst"
 sh -n "$root/DEBIAN/prerm"

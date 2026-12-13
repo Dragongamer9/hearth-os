@@ -3337,7 +3337,8 @@ def main(argv):
         setup = '/usr/libexec/nimbus/hearth-signin-setup.py'
         if not os.path.isfile(setup):
             fail('The Hearth sign-in installer is missing. Get the Session update in the Hearth Store.')
-        result = subprocess.run(['/usr/bin/python3', '-I', setup, argv[2]], capture_output=True, text=True)
+        action = 'enable' if argv[2] == 'install' else 'undo'
+        result = subprocess.run(['/usr/bin/python3', '-I', setup, action], capture_output=True, text=True)
         if result.returncode:
             fail(result.stderr.strip() or 'Hearth could not change the sign-in session.')
         print(json.dumps({'ok': True, 'message': result.stdout.strip()}))

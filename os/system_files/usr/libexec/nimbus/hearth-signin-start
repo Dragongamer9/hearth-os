@@ -16,7 +16,7 @@ use_builtin() {
 stop() {
     trap '' HUP INT TERM
     if [ -n "$child" ]; then
-        kill -s "$1" "$child" 2>/dev/null
+        pkill "-$1" -s "$child" 2>/dev/null || kill -s "$1" "$child" 2>/dev/null
         wait "$child"
     fi
     exit 0
@@ -45,19 +45,63 @@ if [ "$store" -ef "$builtin" ] || [ ! -f "$store" ] || [ ! -x "$store" ] ||
     use_builtin "$@"
 fi
 
+# A marker from a previous SDDM login does not prove this login came up.
+shell_up=
+if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+    shell_up=$XDG_RUNTIME_DIR/hearth-shell-up
+    rm -f -- "$shell_up" || shell_up=
+fi
+command -v setsid >/dev/null 2>&1 || use_builtin "$@"
+command -v ps >/dev/null 2>&1 || use_builtin "$@"
+command -v pkill >/dev/null 2>&1 || use_builtin "$@"
+up_secs=${HEARTH_SIGNIN_UP_SECS:-90}
+case "$up_secs" in
+    ''|*[!0-9]*) up_secs=90 ;;
+esac
+
+# Use switch_watch's mode processes, scoped to this login's new session ID.
+# gamescope is Steam Game Mode's compositor, including before Steam's web helper opens.
+game_app=${NIMBUS_APP:-}
+if [ -z "$game_app" ] && [ -r "${XDG_CONFIG_HOME:-"$HOME/.config"}/nimbus/app-path" ]; then
+    IFS= read -r game_app <"${XDG_CONFIG_HOME:-"$HOME/.config"}/nimbus/app-path" || :
+fi
+game_app=$(printf '%s' "${game_app##*/}" | cut -c1-15)
+mode_up() {
+    [ -n "$shell_up" ] && [ -e "$shell_up" ] && return 0
+    ps -s "$child" -o comm= 2>/dev/null | awk -v app="${game_app:-nimbus}" '
+        $1 ~ /^(quickshell|hearth-mantel|steamwebhelper|gamescope|labwc)$/ || $1 == app { up = 1 }
+        END { exit !up }
+    '
+}
+
 started=$(date +%s) || use_builtin "$@"
 trap 'stop HUP' HUP
 trap 'stop INT' INT
 trap 'stop TERM' TERM
-HEARTH_SESSION_FROM_STORE=1 HEARTH_SESSION_BUILTIN="$builtin" "$store" "$@" <&0 &
+HEARTH_SESSION_FROM_STORE=1 HEARTH_SESSION_BUILTIN="$builtin" setsid "$store" "$@" <&0 &
 child=$!
+elapsed=0
+timed_out=0
+while kill -0 "$child" 2>/dev/null; do
+    mode_up && break
+    if [ "$elapsed" -ge "$up_secs" ]; then
+        if pkill -TERM -s "$child" 2>/dev/null; then
+            timed_out=1
+            sleep 1
+            pkill -KILL -s "$child" 2>/dev/null || :
+        fi
+        break
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+done
 wait "$child"
 status=$?
 child=
-# A clean end (status 0) is signing out, or switching modes: never a crash, never the built-in session after it.
-[ "$status" = 0 ] && exit 0
-ended=$(date +%s) || exit "$status"
-if [ "$ended" -lt "$started" ] || [ "$((ended - started))" -ge 60 ]; then
+# A clean end is a sign-out unless the watchdog had to stop a hung session.
+[ "$timed_out" = 0 ] && [ "$status" = 0 ] && exit 0
+ended=$(date +%s) || ended=$started
+if [ "$timed_out" = 0 ] && { [ "$ended" -lt "$started" ] || [ "$((ended - started))" -ge 60 ]; }; then
     exit "$status"
 fi
 

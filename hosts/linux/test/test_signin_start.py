@@ -2,6 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -37,10 +38,13 @@ class SignInTests(unittest.TestCase):
             .replace('$(id -u)', '1000')
         )
 
-    def start_session(self, *args):
+    def start_session(self, *args, up_secs=2):
+        runtime = self.root / 'runtime'
+        runtime.mkdir(exist_ok=True)
         return subprocess.run(
             ['sh', self.start, *args], check=True, text=True, capture_output=True, timeout=10,
-            env={**os.environ, 'XDG_STATE_HOME': str(self.state.parent)},
+            env={**os.environ, 'XDG_STATE_HOME': str(self.state.parent),
+                 'XDG_RUNTIME_DIR': str(runtime), 'HEARTH_SIGNIN_UP_SECS': str(up_secs)},
         ).stdout.splitlines()
 
     def test_missing_and_broken_store_fall_back(self):
@@ -64,6 +68,35 @@ class SignInTests(unittest.TestCase):
         script(self.store, 'echo store; exit 0')
         for _ in range(3):
             self.assertEqual(self.start_session(), ['store'])
+        self.assertFalse((self.state / 'signin-crash').exists())
+
+    def test_hung_store_falls_back_and_counts_toward_crash_guard(self):
+        script(self.store, 'echo store; sleep 30')
+        self.assertEqual(self.start_session(), ['store', 'builtin'])
+        self.assertTrue((self.state / 'signin-crash').read_text().strip().isdigit())
+        self.assertEqual(self.start_session(), ['store', 'builtin'])
+        self.assertEqual((self.state / 'signin-crash').read_text(), 'blocked\n')
+        self.assertIn('signin twice ', (self.state / 'desktop-notice').read_text())
+
+    def test_stale_shell_marker_cannot_hide_a_hung_session(self):
+        runtime = self.root / 'runtime'
+        runtime.mkdir()
+        marker = runtime / 'hearth-shell-up'
+        marker.touch()
+        script(self.store, 'echo store; sleep 30')
+        self.assertEqual(self.start_session(), ['store', 'builtin'])
+        self.assertFalse(marker.exists())
+
+    def test_fresh_shell_marker_keeps_desktop_running(self):
+        script(self.store, 'echo store; touch "$XDG_RUNTIME_DIR/hearth-shell-up"; sleep 3')
+        self.assertEqual(self.start_session(), ['store'])
+        self.assertFalse((self.state / 'signin-crash').exists())
+
+    def test_game_mode_in_this_session_is_ready_without_a_shell_marker(self):
+        gamescope = self.root / 'gamescope'
+        shutil.copy2(shutil.which('sleep'), gamescope)
+        script(self.store, f'echo store; exec {shlex.quote(str(gamescope))} 4')
+        self.assertEqual(self.start_session(), ['store'])
         self.assertFalse((self.state / 'signin-crash').exists())
 
     def test_the_notice_can_try_the_store_session_again(self):
@@ -113,3 +146,29 @@ class SignInTests(unittest.TestCase):
         self.assertEqual(entry.read_bytes(), original_entry)
         self.assertEqual(autologin.read_bytes(), original)
         self.assertEqual(workaround.read_bytes(), override)
+
+        marker = self.root / setup.OWNER_OFF
+        self.assertEqual(marker.read_text(), 'turned off by owner\n')
+        setup.restore(self.root)
+        setup.install(self.root, START)
+        self.assertFalse(drop_in.exists())
+        self.assertTrue(marker.exists())
+        self.assertEqual(autologin.read_bytes(), original)
+
+        setup.install(self.root, START, explicit=True)
+        self.assertEqual(drop_in.read_bytes(), setup.SELECTION)
+        self.assertFalse(marker.exists())
+        self.assertEqual(autologin.read_bytes(), original)
+        self.assertEqual(workaround.read_bytes(), override)
+
+    def test_package_configure_does_not_opt_back_in(self):
+        repo = Path(__file__).resolve().parents[3]
+        admin = (NIMBUS / 'hearth-admin').read_text()
+        deb = (repo / '.github/scripts/hearth-signin-deb.sh').read_text()
+        signin_action = admin.split("elif cmd == 'signin-session'", 1)[1].split('elif', 1)[0]
+        self.assertIn("action = 'enable' if argv[2] == 'install' else 'undo'", signin_action)
+        postinst = deb.split('DEBIAN/postinst', 1)[1].split('DEBIAN/prerm', 1)[0]
+        self.assertIn('hearth-signin-setup.py install', postinst)
+        self.assertNotIn('hearth-signin-setup.py enable', postinst)
+        prerm = deb.split('DEBIAN/prerm', 1)[1].split("cat >", 1)[0]
+        self.assertNotIn('deconfigure', prerm)

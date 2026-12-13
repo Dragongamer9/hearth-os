@@ -1044,13 +1044,7 @@ fn signin_command(
     Ok(cmd)
 }
 
-fn signin_change(enable: bool) -> Result<bool, String> {
-    if signin_locked() {
-        return Err(SIGNIN_LOCKED.into());
-    }
-    let native = std::path::Path::new(SIGNIN_NATIVE).is_file();
-    let bootstrapped = std::path::Path::new("/usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py").is_file();
-    let mut cmd = signin_command(enable, native, bootstrapped, signin_package().as_deref())?;
+fn run_signin_command(mut cmd: std::process::Command) -> Result<(), String> {
     let out = cmd.output().map_err(|_| "Hearth couldn't open the administrator prompt.")?;
     if !out.status.success() {
         if matches!(out.status.code(), Some(126 | 127)) {
@@ -1061,6 +1055,22 @@ fn signin_change(enable: bool) -> Result<bool, String> {
         let detail = stdout.lines().rev().find_map(|line| line.strip_prefix("error: "))
             .or_else(|| stderr.lines().rev().find(|line| !line.trim().is_empty()));
         return Err(detail.unwrap_or("Hearth couldn't change how this PC signs in. Try again.").into());
+    }
+    Ok(())
+}
+
+fn signin_change(enable: bool) -> Result<bool, String> {
+    if signin_locked() {
+        return Err(SIGNIN_LOCKED.into());
+    }
+    let native = std::path::Path::new(SIGNIN_NATIVE).is_file();
+    let bootstrapped = std::path::Path::new("/usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py").is_file();
+    run_signin_command(signin_command(enable, native, bootstrapped, signin_package().as_deref())?)?;
+    if enable && !native && !signin_enabled() {
+        // Package configure cannot override Undo. Only this confirmed Store action can.
+        let mut cmd = std::process::Command::new("pkexec");
+        cmd.arg("/usr/libexec/hearth-signin-bootstrap/hearth-signin-enable");
+        run_signin_command(cmd)?;
     }
     if (enable && !signin_enabled()) || (!enable && signin_installed()) {
         return Err("The sign-in selection couldn't be verified. Check it here before signing out.".into());
