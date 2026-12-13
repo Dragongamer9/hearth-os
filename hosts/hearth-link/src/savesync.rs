@@ -65,7 +65,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 /// The last sweep: {at, online, error, hubName, ...}.
 static LAST: Mutex<Option<Value>> = Mutex::new(None);
 /// Each file's content hash, by (size, time): saves are hashed again only when they change.
-static HASHES: Mutex<Option<HashMap<PathBuf, (u64, i64, String)>>> = Mutex::new(None);
+static HASHES: Mutex<Option<HashMap<PathBuf, (u64, u128, String)>>> = Mutex::new(None);
 
 // ------------------------------------------------------------------ the switch (saves-sync.json)
 
@@ -409,9 +409,14 @@ pub fn wanted(set: &SaveSet) -> (Vec<(PathBuf, PathBuf)>, u64) {
     (out, newest)
 }
 
+/// A file's time to the nanosecond (a save rewritten in the same second with the same size is still a change).
+fn nanos(m: &std::fs::Metadata) -> u128 {
+    m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0)
+}
+
 fn same_meta(a: &Path, b: &Path) -> bool {
     match (std::fs::metadata(a), std::fs::metadata(b)) {
-        (Ok(x), Ok(y)) => x.len() == y.len() && mtime_ms(&x) / 1000 == mtime_ms(&y) / 1000,
+        (Ok(x), Ok(y)) => x.len() == y.len() && nanos(&x) == nanos(&y),
         _ => false,
     }
 }
@@ -446,7 +451,7 @@ pub fn refresh_mirror(set: &SaveSet, mirror: &Path) -> Result<usize, String> {
     Ok(want.len())
 }
 
-fn file_hash(p: &Path, size: u64, m: i64) -> Result<String, String> {
+fn file_hash(p: &Path, size: u64, m: u128) -> Result<String, String> {
     {
         let g = crate::lock(&HASHES);
         if let Some((s, t, h)) = g.as_ref().and_then(|h| h.get(p)) { if *s == size && *t == m { return Ok(h.clone()); } }
@@ -472,7 +477,7 @@ pub fn content_digest(root: &Path) -> Result<(String, u64, usize, u64), String> 
     let mut h = blake3::Hasher::new();
     let (mut size, mut newest) = (0u64, 0u64);
     for e in &f {
-        let fh = file_hash(&root.join(&e.p), e.s, e.m)?;
+        let fh = file_hash(&root.join(&e.p), e.s, e.m.max(0) as u128 * 1_000_000_000 + e.n as u128)?;
         h.update(format!("{}\0{}\0{}\n", e.p, e.s, fh).as_bytes());
         size += e.s;
         newest = newest.max(e.m.max(0) as u64 * 1000);
@@ -484,8 +489,7 @@ pub fn content_digest(root: &Path) -> Result<(String, u64, usize, u64), String> 
 fn same_content(a: &Path, b: &Path) -> bool {
     match (std::fs::metadata(a), std::fs::metadata(b)) {
         (Ok(x), Ok(y)) if x.len() == y.len() => {
-            let t = |m: &std::fs::Metadata| m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
-            matches!((file_hash(a, x.len(), t(&x)), file_hash(b, y.len(), t(&y))), (Ok(p), Ok(q)) if p == q)
+            matches!((file_hash(a, x.len(), nanos(&x)), file_hash(b, y.len(), nanos(&y))), (Ok(p), Ok(q)) if p == q)
         }
         _ => false,
     }
@@ -820,13 +824,13 @@ impl Node {
             if crate::now_ms().saturating_sub(newest) < QUIET_MS { return Err("A save is still being written: it syncs in a moment".into()); }
             Ok(())
         }).await.unwrap_or_else(|e| Err(e.to_string()));
-        if let Err(w) = check { note(&dir, gid, "waiting", &w); return "waiting"; }
+        if let Err(w) = check { eprintln!("hearth-link: saves: {gid}: waiting: {w}"); note(&dir, gid, "waiting", &w); return "waiting"; }
         let (set3, mirror) = (set.clone(), self.mirror_of(gid));
         let m2 = mirror.clone();
         let fp = tokio::task::spawn_blocking(move || { refresh_mirror(&set3, &m2)?; content_digest(&m2) }).await.unwrap_or_else(|e| Err(e.to_string()));
         let (d, size, files, newest) = match fp {
             Ok(x) => x,
-            Err(e) => { note(&dir, gid, "error", &format!("Couldn't read this game's save here: {e}")); return "error"; }
+            Err(e) => { eprintln!("hearth-link: saves: {gid}: {e}"); note(&dir, gid, "error", &format!("Couldn't read this game's save here: {e}")); return "error"; }
         };
         // A push the PC that keeps them has finished: that's the base now.
         let st = {
@@ -851,6 +855,7 @@ impl Node {
             return "synced";
         }
         let p = plan(&st, &d, srv);
+        if p != Plan::Nothing { eprintln!("hearth-link: saves: {gid}: {p:?}"); }
         let local = json!({"at": newest, "size": size, "files": files});
         let conflict = |dir: &Path, srv: &Value| {
             let (srv, local, gid2) = (srv.clone(), local.clone(), gid.to_string());
@@ -912,7 +917,7 @@ impl Node {
                         }
                         "conflict"
                     }
-                    Err(e) => { note(&dir, gid, "pending", &format!("Not sent yet: {e}")); "pending" }
+                    Err(e) => { eprintln!("hearth-link: saves: {gid}: not sent: {e}"); note(&dir, gid, "pending", &format!("Not sent yet: {e}")); "pending" }
                 }
             }
         }
@@ -923,6 +928,7 @@ impl Node {
         if BUSY.swap(true, Ordering::SeqCst) { return json!({"busy": true}); }
         let r = self.sweep_inner(why).await;
         BUSY.store(false, Ordering::SeqCst);
+        if r["playing"] == true { eprintln!("hearth-link: saves: a game is running: syncing later"); }
         *crate::lock(&LAST) = Some(r.clone());
         r
     }

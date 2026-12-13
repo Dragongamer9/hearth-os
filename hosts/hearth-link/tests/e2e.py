@@ -935,7 +935,10 @@ def saves(a, b):
     # 2. B's newer save reaches A (A's own is backed up first).
     put_save(b, 'from B v2')
     b.call('storage.saves.now', timeout=200)
-    wait_for('A to keep B\'s save', lambda: kept_save(a) == 'from B v2', 90)
+    try:
+        wait_for('A to keep B\'s save', lambda: kept_save(a) == 'from B v2', 90)
+    except SystemExit:
+        fail('B\'s save did not reach A; B says %s' % json.dumps(b.call('storage.saves.status'))[:2500])
     a.call('storage.saves.now', timeout=200)
     pa = os.path.join(a.home, '.local/share/TestNative/slot1.sav')
     if read_text(pa) != 'from B v2':
