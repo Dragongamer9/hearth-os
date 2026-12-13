@@ -1,0 +1,35 @@
+#!/bin/sh
+# hearth-link-desktop-env: Hearth Link sees the desktop that's running now (Mantel runs this a few seconds after it
+# starts: every desktop start or change, Firebox, labwc, the Firebox → labwc fallback, a Mantel restart).
+#
+# hearth-link.service is a user service: it keeps the environment it started with, and PC Remote Play's
+# hearth-stream-host inherits it. On the owner's PC (Dec 12, 2026) it was restarted during the Firebox → labwc switch
+# with no WAYLAND_DISPLAY, and Remote Play said "Could not find wayland compositor" in Desktop Mode. So: the user manager
+# gets this desktop's WAYLAND_DISPLAY / DISPLAY / XDG_RUNTIME_DIR, and a running Hearth Link whose desktop differs is
+# restarted once (try-restart: never started when it wasn't running, never restarted when it already matches, so a
+# save sync or a stream isn't cut for nothing). Nothing here is a setting. Never fails: it can't stop Mantel's start.
+PROC="${HEARTH_PROC:-/proc}"
+command -v systemctl >/dev/null 2>&1 || exit 0
+[ -n "${WAYLAND_DISPLAY:-}" ] || exit 0
+
+vars=""
+for v in WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR; do
+  eval "val=\${$v:-}"
+  [ -n "$val" ] && vars="$vars $v"
+done
+# shellcheck disable=SC2086
+timeout 5 systemctl --user import-environment $vars >/dev/null 2>&1
+
+pid=$(timeout 5 systemctl --user show -p MainPID --value hearth-link.service 2>/dev/null)
+case "$pid" in ''|0|*[!0-9]*) exit 0 ;; esac
+
+envof() { tr '\0' '\n' <"$PROC/$pid/environ" 2>/dev/null | sed -n "s/^$1=//p" | head -n 1; }
+have_w=$(envof WAYLAND_DISPLAY)
+have_x=$(envof DISPLAY)
+[ "$have_w" = "$WAYLAND_DISPLAY" ] && [ "$have_x" = "${DISPLAY:-}" ] && exit 0
+
+msg="Hearth Link had the desktop '${have_w:-none}', this desktop is '$WAYLAND_DISPLAY': restarting it so PC Remote Play finds the screen"
+command -v logger >/dev/null 2>&1 && logger -t hearth-link-desktop-env "$msg" 2>/dev/null
+echo "$msg"
+timeout 15 systemctl --user try-restart hearth-link.service >/dev/null 2>&1
+exit 0
