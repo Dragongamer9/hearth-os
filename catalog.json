@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 217,
+  "serial": 218,
   "apps": [
     {
       "id": "command-center",
@@ -218,18 +218,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.26",
+        "version": "1.18.27",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.26/mantel-1.18.26.tar.gz",
-        "sha256": "ee5ac0702e9a9a7055f36f1d3a8a340580bde83ff8b9c3054b753d92473e33c1",
-        "size": 10947741,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.27/mantel-1.18.27.tar.gz",
+        "sha256": "74ae97a7a70d0957deb99e3c65e89c2d806bfe71366f749e764dc503fa97faf2",
+        "size": 10942248,
         "notes": [
-          "Hearth Files, Settings, Task Manager and Mantel's other windows: Minimize, Maximize and Close in their top row, on Firebox and on the normal desktop, with no extra title bar or border",
-          "Drag any empty part of the top row to move the window, double-click it to maximize, pull an edge to resize",
-          "On Firebox the glass now shows the windows really behind it (Mantel didn't know it was on Firebox before)",
-          "Files no longer shows a misplaced copy of your wallpaper",
-          "If Mantel isn't on Firebox, a notification says why, with Try Firebox again"
+          "Settings › Your devices › Saves: your game saves on all your devices, the PC that keeps them, every device's last sync, saves to pick from with Try again",
+          "Sync my game saves is in Changed lately with Undo"
         ]
       },
       "group": "desktop"
