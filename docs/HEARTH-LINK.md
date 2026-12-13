@@ -393,19 +393,28 @@ Servers & devices (and in its menu, and under Advanced). Media plays through a l
 device itself (`http://127.0.0.1:<port>/<random>/<name>`, one link per file, 12 hours) that Hearth Player opens; the
 device fetches the bytes from the server over Hearth Link as the player asks for them.
 
-**Saves follow you** (`saves.rs`, on by default once a device backs up to a server; Backups & saves › Saves follow
-you): before a game starts, Hearth asks the server (at most 2.5 seconds, never waking it; then the game starts as
-always) whether it has a newer save for that game, and if so copies it over the one here first; after the game, the
-save here goes to the server. Only games whose store doesn't sync saves itself: Steam games without Steam Cloud, Epic
-games without Epic's cloud saves, GOG games without GOG's cloud saves (or with Cloud saves turned off for the game),
-Beacon's games. A game's save is its Windows user folder in its own prefix (caches left out). Each device remembers
-the server version it last had and what its save looked like then; when both changed, both are kept and you pick
-(a controller prompt before the game, or the "Pick a save" row): never silently overwritten. What's replaced is kept:
-on the server the last 5 in `Hearth Storage/Saves/<game>/replaced/`, on the device the last 3 in Hearth Link's
-`save-backups/<game>/`. A pull goes into a staging folder next to the save, is checked against the server's file
-count and size, and is swapped in with renames; one that fails, times out or comes in short is deleted and the save
-here isn't touched. A push copies into `incoming/` and only replaces `current/` when it's all there. A save that
-couldn't reach the server (it was off) is sent later.
+**Saves between your devices** (`savesync.rs`, Settings › Your devices › Saves; replaces Saves follow you, which
+needed a Hearth Storage server nobody had set up and only ran from the archived Game Mode). One desktop keeps the
+saves (`Hearth Storage/Saves/<game>/current`, the last 5 replaced versions in `replaced/`); every other device of
+yours sends its saves there and gets the newest, over Hearth Link, at home or away. It runs after a game closes
+(Steam's game processes are watched, so Steam Game Mode counts; Hearth's own starts say so too), at sign-in, after
+sleep and every 15 minutes, never while a game runs. Every game Hearth finds saves for: Steam (with or without Steam
+Cloud), Epic, GOG, native Linux games and Proton prefixes through Ludusavi's list (hearth-core `save_manifest.rs` /
+`save_locate.rs`, shared with Hearth Games' Saves), and emulators' save folders; a Proton game the list doesn't know
+keeps its whole Windows user folder. Only saves at rest: not while Steam syncs its cloud (its cloud log changed in the
+last 2 minutes), not a save written in the last 90 seconds, Steam's own userdata folder left to Steam, and a game
+Steam Cloud is asking about is left alone until Steam's question is answered. Saves are compared by content, so a
+store's cloud putting the same files back isn't a change. Both changed: both are kept and you pick (Keep this
+device's, Keep the other one, Keep both: the other one is copied into `~/Saved Games/Hearth save copies/`); what's
+replaced on the device is backed up in Hearth Link's `save-backups/<game>/` (last 3). A save that couldn't be sent
+waits, and the keeping PC is woken (its network cards are learned from its answers) when there's one to send.
+The switch is `savesSync` in Hearth Link's `saves-sync.json` (read fresh, merged, .bak; never written over when it
+can't be read). It's set once by itself: a desktop whose name starts the names of your other devices
+(chris-hearth for chris-hearth-laptop) keeps them; other devices use the desktop that says it keeps them
+(`saves.role`); any other desktop stays off. That one-time change is in Changed lately with Undo, and `defaulted`
+keeps it from ever being decided again. Requests: `saves.role|list|info|offer|done|report|devices`; the UI's
+`storage.saves.status|set|now|resolve|after` (`hearth-link-settings saves-status|saves-set|saves-holder|saves-now|
+saves-keep`). Tested end to end in `tests/e2e.py lan` (saves()).
 
 **Device health** (`health.rs`): every device reports to its servers every 10 minutes (`device.report`: name, kind,
 edition, Hearth version, battery, free space, last backup, and hearth-boot-guard's state, only read from grubenv's

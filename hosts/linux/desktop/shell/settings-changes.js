@@ -12,7 +12,8 @@ var NAMES = {
     barLayout: "Bar layout", barEdge: "Main bar's edge", dockFloat: "Floating dock", appMenu: "App menu",
     shareStatus: "Share this device's status", menuStyle: "Right-click menu", subTheme: "Sub theme", wallMatch: "Match sub theme",
     nightTemp: "Night light warmth", nightMode: "Night light on", nightFrom: "Night light from", nightTo: "Night light until",
-    nightPlace: "Night light's place", nightFade: "Night light's fade"
+    nightPlace: "Night light's place", nightFade: "Night light's fade",
+    savesSync: "Sync my game saves"
 };
 // Keys that change with another one and mean nothing on their own: never listed.
 var HIDDEN = { accentFrom: true, wallSwatches: true, menuTiles: true, nightLat: true, nightLon: true };

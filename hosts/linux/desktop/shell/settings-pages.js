@@ -147,6 +147,8 @@ var PAGES = [
 
     // ---- Hearth Link (its own category; the page is the landing)
     { id: "link", file: "SetLink.qml", cat: "link", label: "Hearth Link", icon: "desktops", words: "phone devices sync pair storage backups saves", old: "Hearth Link", landing: true },
+    // Saves between your devices (hosts/hearth-link savesync.rs; the Rust Settings' cats/savesync.rs is the same page).
+    { id: "saves-sync", file: "SetSaveSync.qml", cat: "link", label: "Saves", icon: "sync", desc: "Your game saves on all your devices: the PC that keeps them, every device's last sync, saves to pick from", words: "saves save sync game saves savegame cloud saves steam cloud other devices conflict keep both handheld laptop desktop emulator" },
     { id: "devices", file: "SetDevices.qml", cat: "link", label: "Your devices", icon: "cpu", desc: "Your other devices' battery, use, temperatures, drives and what's playing", words: "devices status battery ram memory cpu gpu temperature vram storage uptime other pc handheld laptop monitor" },
 
     // ---- Personalization

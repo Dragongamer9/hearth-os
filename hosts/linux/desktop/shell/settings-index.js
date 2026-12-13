@@ -4949,6 +4949,50 @@ var ENTRIES = [
 "i": "palette"
 },
 {
+"t": "Couldn't check your saves",
+"p": "saves-sync",
+"i": "restart"
+},
+{
+"t": "Checking…",
+"p": "saves-sync",
+"i": "sync"
+},
+{
+"t": "Sync my game saves",
+"p": "saves-sync",
+"i": "sync"
+},
+{
+"t": "The PC that keeps your saves",
+"p": "saves-sync",
+"i": "desktops"
+},
+{
+"t": "Your other devices can't be shown right now",
+"p": "saves-sync",
+"d": "The PC that keeps your saves isn't answering: they show here once it does",
+"i": "warn"
+},
+{
+"t": "No saves synced yet",
+"p": "saves-sync",
+"d": "Games with saves on this device show here after the first sync",
+"i": "info"
+},
+{
+"t": "What's synced",
+"p": "saves-sync",
+"d": "Every game Hearth finds saves for: Steam, Epic and GOG (with or without their own cloud saves), native Linux games and emulators. Only saves at rest: never while a game runs, while Steam syncs its cloud, or while a save is being written. When Steam asks which save to keep, Steam's answer wins.",
+"i": "info"
+},
+{
+"t": "Nothing is overwritten",
+"p": "saves-sync",
+"d": "When a save changed on two devices, both are kept and you pick. What's replaced is kept too: the last 5 versions on the PC that keeps your saves, the last 3 here.",
+"i": "info"
+},
+{
 "t": "Restore all saves",
 "p": "savedgames",
 "d": "Puts every backed-up save back where its game looks for it (after a reinstall, or on another PC). What it replaces is kept by Ludusavi.",
