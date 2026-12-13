@@ -66,8 +66,9 @@ everything again.
                                                 mediaReach, webReach (home|tailscale); guardLimit (500|1000|5000)
   hearth-home-server services                   the media server, the AI service and Files on the web: installed, on, where
   hearth-home-server app-install ollama|jellyfin | app-remove ollama|jellyfin    (verified downloads, only when asked)
-  hearth-home-server svc-fix ollama|jellyfin | svc-log ollama|jellyfin    (Try again and Show log for a service that's on
-                        but failing to start: services gives "failing" and "failReason", checked live)
+  hearth-home-server svc-fix ollama|jellyfin|kokoro | svc-log ollama|jellyfin|kokoro
+                        (Try again and Show log for a service that's on but failing to start: services gives
+                        "failing" and "failReason", checked live. kokoro is your own user service)
   hearth-home-server web-password               your password for Files on the web on stdin (only its hash is kept)
   hearth-home-server ai | ai-pull MODEL | ai-remove MODEL | ai-unload | ai-ask MODEL (question on stdin)
   hearth-home-server files | files-scan | files-search TEXT | files-recycle (JSON list on stdin) | files-putback
@@ -1833,10 +1834,10 @@ GUARD_EARLY = '/run/systemd/generator.early'
 APP_DROPIN = '/etc/systemd/system/%s.service.d/hearth.conf'
 
 
-def unit_show(unit):
-    """systemctl show's few lines Settings reads (a system unit, read as you). Tests replace this."""
+def unit_show(unit, user=False):
+    """systemctl show's few lines Settings reads (a system unit, or yours with user=True). Tests replace this."""
     try:
-        p = subprocess.run(['systemctl', 'show', '-p', 'LoadState,ActiveState,SubState,Result,NRestarts,ExecMainStatus,ExecStart', unit],
+        p = subprocess.run(['systemctl'] + (['--user'] if user else []) + ['show', '-p', 'LoadState,ActiveState,SubState,Result,NRestarts,ExecMainStatus,ExecStart', unit],
                            capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
         out = p.stdout or ''
     except (OSError, subprocess.SubprocessError):
@@ -1897,18 +1898,23 @@ def app_health(a, unit):
 
 
 def svc_log(name):
-    """The service's last lines for Show log: read as you when the system log lets you, else through the helper."""
-    unit = {'ollama': 'hearth-ollama', 'jellyfin': 'hearth-jellyfin'}.get(name)
+    """The service's last lines for Show log: read as you when the log lets you, else through the helper.
+    AI voices is your own user service, so its log is journalctl --user (the helper only has the system ones)."""
+    user_units = {'kokoro': 'hearth-kokoro'}
+    unit = {'ollama': 'hearth-ollama', 'jellyfin': 'hearth-jellyfin'}.get(name) or user_units.get(name)
     if not unit:
         raise Fail('Unknown app')
+    lines = []
     try:
-        p = subprocess.run(['journalctl', '-u', unit + '.service', '-n', '40', '--no-pager', '-o', 'short-iso'],
+        p = subprocess.run(['journalctl'] + (['--user'] if name in user_units else []) + ['-u', unit + '.service', '-n', '40', '--no-pager', '-o', 'short-iso'],
                            capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
         lines = [l[:300] for l in (p.stdout or '').splitlines() if l.strip() and not l.startswith('-- No entries')]
         if p.returncode == 0 and lines and not all(l.startswith(('Hint:', 'No journal files')) for l in lines):
             return {'app': name, 'lines': lines[-40:]}
     except (OSError, subprocess.SubprocessError):
         pass
+    if name in user_units:
+        return {'app': name, 'lines': lines or ['Nothing in the log yet']}
     r = root(['app-log', name])
     return {'app': name, 'lines': r.get('lines') or ['Nothing in the log yet']}
 
@@ -2260,6 +2266,10 @@ KOKORO_TAG = 'v0.9.2'                                          # the release the
 KOKORO_DIGEST = 'sha256:cbcc28802fb5d1eaaba8b91e38b0e872a669e85831c513cf6a29c709cbe25405'   # v0.9.2: pulled and run only by this
 KOKORO_PORT = 8880
 KOKORO_NAME = 'hearth-kokoro'
+# A start that dies this fast never got the voice program going. A few of those, then stop (state, not a setting).
+KOKORO_QUICK_SEC = 20
+KOKORO_GIVE_UP = 3
+KOKORO_FAIL_WINDOW = 300
 HOME_AI_STATE = os.path.join(STATE_HOME, 'nimbus', 'home-ai.json')
 AI_UNITS = {'comfyui': 'hearth-comfyui.service', 'kokoro': 'hearth-kokoro.service', 'voicestudio': 'hearth-voice-studio.service',
             'colibri': 'hearth-colibri.service'}
@@ -2368,6 +2378,120 @@ def ai_listen():
     return ['127.0.0.1'] + [ip for ip in dict.fromkeys((hearth_me()[1], ts_ip4())) if ip]
 
 
+def kokoro_argv(addrs):
+    """Podman command for AI voices. The image is only ever the pinned digest.
+
+    v0.9.2's own command is ./entrypoint.sh (github.com/remsky/Kokoro-FastAPI 06902e7,
+    docker/cpu/Dockerfile.optimized: CMD ["./entrypoint.sh"], working directory /app). crun joins that to
+    /app/./entrypoint.sh and says it isn't there, so the service exits 127 (chris-hearth log SR3Q). The script
+    is /app/entrypoint.sh and the shell is /usr/bin/bash, so both are named in full. DOWNLOAD_MODEL defaults to
+    true and would download the model again; the image already has it (docker/scripts/entrypoint.sh)."""
+    ref = kokoro_ref()
+    if not ref:
+        raise Fail('Kokoro\'s image isn\'t pinned in this Hearth version')
+    argv = ['podman', 'run', '--rm', '--replace', '--name', KOKORO_NAME, '--pull=never', '--cap-drop=all',
+            '--security-opt', 'no-new-privileges', '-e', 'DOWNLOAD_MODEL=false']
+    for a in addrs:
+        argv += ['-p', '%s:%d:%d' % (a, KOKORO_PORT, KOKORO_PORT)]
+    argv += [ref, '/usr/bin/bash', '/app/entrypoint.sh']
+    return argv
+
+
+def kokoro_reason(code):
+    """Why a voice start failed, in plain words. 127 is crun saying the program inside the image could not be started."""
+    if int(code) == 127:
+        return "the voice program couldn't be started"
+    return 'it stopped with an error'
+
+
+def kokoro_gave_up():
+    """The reason AI voices were stopped after repeated quick failures, or '' while they may still try."""
+    s = ai_state().get('kokoro')
+    if isinstance(s, dict) and s.get('stopped') and isinstance(s.get('stopReason'), str):
+        return s['stopReason']
+    return ''
+
+
+def kokoro_clear_stop():
+    """A new try (the switch turned on, or Try again). Remembered in home-ai.json, never in settings."""
+    def change(d):
+        cur = dict(d.get('kokoro')) if isinstance(d.get('kokoro'), dict) else {}
+        cur.update(stopped=False, stopReason='', quickFails=0, quickAt=0)
+        d['kokoro'] = cur
+    sio.update_json(HOME_AI_STATE, change)
+
+
+def kokoro_note_fail(code):
+    """Count a start that died at once. After a few inside a few minutes, stop and remember why. (stop, reason)."""
+    now = int(time.time())
+    reason = kokoro_reason(code)
+    box = {}
+
+    def change(d):
+        cur = dict(d.get('kokoro')) if isinstance(d.get('kokoro'), dict) else {}
+        prev = int(cur.get('quickAt') or 0)
+        n = int(cur.get('quickFails') or 0)
+        if now - prev > KOKORO_FAIL_WINDOW:
+            n = 0
+        n += 1
+        stop = n >= KOKORO_GIVE_UP
+        cur.update(quickFails=n, quickAt=now, stopped=stop, stopReason=reason if stop else '')
+        d['kokoro'] = cur
+        box['stop'] = stop
+    sio.update_json(HOME_AI_STATE, change)
+    return bool(box.get('stop')), reason
+
+
+def kokoro_finish(code, ran_sec):
+    """Once the container has exited: ('ok',), ('retry', code) or ('stop', reason).
+    A start that dies within KOKORO_QUICK_SEC counts. One that stayed up resets the count."""
+    if code == 0 or ran_sec >= KOKORO_QUICK_SEC:
+        ai_state_set('kokoro', quickFails=0, quickAt=0, stopped=False, stopReason='')
+        return ('ok',) if code == 0 else ('retry', int(code))
+    stop, why = kokoro_note_fail(code)
+    return ('stop', why) if stop else ('retry', int(code))
+
+
+def kokoro_exec(argv):
+    """Run the container until it exits. Its own output stays on this process, so the log keeps it. Tests replace this."""
+    try:
+        return subprocess.call(argv, stdin=subprocess.DEVNULL)
+    except OSError:
+        return 127
+
+
+def voices_health(k):
+    """(failing, reason) for AI voices. Empty while they're off, paused, not installed, or actually running."""
+    if not k.get('on') or not k.get('installed') or k.get('paused') or k.get('active'):
+        return False, ''
+    why = kokoro_gave_up()
+    if why:
+        return True, why
+    props = unit_show(AI_UNITS['kokoro'], user=True)
+    if str(props.get('ExecMainStatus') or '') == '127' and props.get('ActiveState') not in ('active', 'reloading'):
+        if props.get('Result') in ('exit-code', 'start-limit-hit') or props.get('SubState') == 'auto-restart' or props.get('ActiveState') == 'failed':
+            return True, kokoro_reason(127)
+    why = fail_reason(props)
+    return bool(why), why
+
+
+def voices_row(on, paused):
+    """Home server's overview line for AI voices: on, running, and (when it isn't) why."""
+    active = unit_active(AI_UNITS['kokoro'], user=True)
+    failing, reason = voices_health({'on': on, 'installed': bool(on), 'paused': paused, 'active': active})
+    return {'on': on, 'active': active, 'failing': failing, 'failReason': reason}
+
+
+def kokoro_try_again():
+    """Settings › Try again: forget the stop and start the user service once more."""
+    kokoro_clear_stop()
+    cmd(['systemctl', '--user', 'reset-failed', AI_UNITS['kokoro']], 20)
+    code, out = cmd(['systemctl', '--user', 'restart', AI_UNITS['kokoro']], 40)
+    if code != 0:
+        raise Fail((out or 'AI voices didn\'t start').strip()[-200:])
+    return {'restarted': True}
+
+
 def ai_run(kind):
     """hearth-comfyui.service / hearth-kokoro.service / hearth-voice-studio.service: becomes ComfyUI, Kokoro's container
     or Voice Studio (exec), on 127.0.0.1 and the Tailscale address only. Where it listens is noted in your runtime folder
@@ -2400,13 +2524,19 @@ def ai_run(kind):
     ref = kokoro_ref()
     if not ref:
         raise Fail('Kokoro\'s image isn\'t pinned in this Hearth version')
-    argv = ['podman', 'run', '--rm', '--replace', '--name', KOKORO_NAME, '--pull=never', '--cap-drop=all',
-            '--security-opt', 'no-new-privileges']
-    for a in addrs:
-        argv += ['-p', '%s:%d:%d' % (a, KOKORO_PORT, KOKORO_PORT)]
-    argv.append(ref)
-    os.execvp('podman', argv)
-    return {}
+    # Already stopped after repeated quick failures. Exit 0 so Restart=on-failure does not start it again.
+    why = kokoro_gave_up()
+    if why:
+        return {'stopped': True, 'reason': why}
+    argv = kokoro_argv(addrs)
+    started = time.monotonic()
+    code = kokoro_exec(argv)
+    done = kokoro_finish(code, time.monotonic() - started)
+    if done[0] == 'stop':
+        return {'stopped': True, 'reason': done[1]}
+    if done[0] == 'retry':
+        raise SystemExit(done[1] if isinstance(done[1], int) and 0 < done[1] < 256 else 1)
+    return {'ok': True}
 
 
 def user_app_switch(name, on):
@@ -2417,6 +2547,8 @@ def user_app_switch(name, on):
             else os.path.isfile(COLIBRI_COLI) if name == 'colibri' else studio_installed()
         if not installed:
             return 'not installed'
+        if name == 'kokoro':
+            kokoro_clear_stop()
         cmd(['systemctl', '--user', 'enable', timer], 30)
         cmd(['systemctl', '--user', 'restart', unit], 30)
         return 'on'
@@ -3095,6 +3227,7 @@ def home_ai_view(data=None, deep=True):
             k['voices'] = len(vs.get('voices') or []) if isinstance(vs, dict) else 0
     else:
         k['installed'] = bool((st.get('kokoro') or {}).get('digest'))
+    k['failing'], k['failReason'] = voices_health(k)
     out['studio'] = studio_view(data, st, paused, run_st, ts_dns, deep)
     return out
 
@@ -3825,7 +3958,7 @@ def status():
            'web': {'on': web_needed(data), 'active': unit_active(WEB_UNIT, user=True)},
            'links': len([l for l in data['links'] if isinstance(l, dict)]), 'guardTripped': guard.get('tripped', 0),
            'pictures': {'on': data['pictures']['on'], 'active': unit_active(AI_UNITS['comfyui'], user=True)},
-           'voices': {'on': data['voices']['on'], 'active': unit_active(AI_UNITS['kokoro'], user=True)},
+           'voices': voices_row(data['voices']['on'], 'kokoro' in (sv_now.get('paused') or [])),
            'studio': {'on': data['studio']['on'], 'active': unit_active(AI_UNITS['voicestudio'], user=True)}}
     alerts = sio.load_json(ALERT_STATE, {}, repair=False) if os.path.exists(ALERT_STATE) else {}
     power = sio.load_json(POWER_STATE, {}, repair=False) if os.path.exists(POWER_STATE) else {}
@@ -3995,7 +4128,9 @@ def main(argv):
             res = services_status()
         elif len(a) == 2 and a[0] == 'svc-fix' and a[1] in ('ollama', 'jellyfin'):
             res = root(['app-fix', a[1]])
-        elif len(a) == 2 and a[0] == 'svc-log' and a[1] in ('ollama', 'jellyfin'):
+        elif len(a) == 2 and a[0] == 'svc-fix' and a[1] == 'kokoro':
+            res = kokoro_try_again()
+        elif len(a) == 2 and a[0] == 'svc-log' and a[1] in ('ollama', 'jellyfin', 'kokoro'):
             res = svc_log(a[1])
         elif len(a) == 2 and a[0] == 'app-install':
             res = app_install(a[1])
