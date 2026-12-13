@@ -206,7 +206,9 @@ pub(crate) fn stamp() -> String {
 pub fn prepare_push(dir: &Path, pending: &Value) -> Result<PathBuf, String> {
     let inc = dir.join("incoming");
     let _ = std::fs::remove_dir_all(&inc);
-    if dir.join("current").is_dir() { copy_tree(&dir.join("current"), &inc)?; } else { std::fs::create_dir_all(&inc).map_err(|e| e.to_string())?; }
+    // Not seeded with current: a copy skips files whose size and time look the same, and two devices' saves of the
+    // same size written in the same second would then never arrive (found by savesync's e2e). Saves are small.
+    std::fs::create_dir_all(&inc).map_err(|e| e.to_string())?;
     crate::write_atomic(&dir.join("pending.json"), pending.to_string().as_bytes())?;
     Ok(inc)
 }
@@ -394,7 +396,8 @@ mod tests {
         std::fs::write(dir.join("current/kept"), b"k").unwrap();
         std::fs::write(dir.join("save.json"), json!({"version": "v1", "fromName": "Deck"}).to_string()).unwrap();
         let inc = prepare_push(&dir, &json!({"version": "v2", "fromName": "Desk", "game": "steam:620"})).unwrap();
-        assert!(inc.join("old").exists());
+        assert!(!inc.join("old").exists(), "every file of a push is sent");
+        std::fs::write(inc.join("kept"), b"k").unwrap();
         std::fs::write(inc.join("new"), b"new").unwrap();
         let m = json!({"files": [{"p": "kept", "k": "f"}, {"p": "new", "k": "f"}], "size": 4});
         finalize_push(&inc, &m).unwrap();
