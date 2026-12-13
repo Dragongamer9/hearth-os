@@ -38,6 +38,8 @@ sleep 3
 exit 0
 ''')
 BROKEN = fb('echo "args=$*" >> "$HOME/fb-ran"\necho "ERROR: no GLES2 here" >&2\nexit 1\n')
+# up, then quits cleanly at once (the owner's NVIDIA PC, Dec 12, 2026: code 0 three seconds after Mantel was up)
+UP_THEN_QUITS = fb('echo x >> "$HOME/fb-ran"\n: > "$XDG_RUNTIME_DIR/hearth-shell-up"\nsleep 1\necho "wlr: the GPU went away" >&2\nexit 0\n')
 NO_SHELL = fb('echo "args=$*" >> "$HOME/fb-ran"\nexec sleep 60\n')
 # up, then stops by itself after a while (past FIREBOX_EARLY_SECS), every time
 CRASHES = fb('echo x >> "$HOME/fb-ran"\n: > "$XDG_RUNTIME_DIR/hearth-shell-up"\nsleep 3\necho "ERROR: lost the GPU" >&2\nexit 134\n')
@@ -204,6 +206,19 @@ class Firebox(Base):
         self.write_bin('firebox', WORKS)
         r, log = self.session(DEFAULT)
         self.assertIn('desktop mode: Mantel on Firebox', log)
+
+    def test_firebox_own_lines_reach_the_session_log(self):
+        # Send logs on a 1.18.0 image has session.log, not firebox.log: a failed start copies Firebox's own lines in.
+        self.write_bin('firebox', BROKEN)
+        r, log = self.session(DEFAULT)
+        self.assertIn('firebox| ERROR: no GLES2 here', log)
+        os.remove(os.path.join(self.run_dir, 'firebox-failed'))
+        self.write_bin('firebox', UP_THEN_QUITS)
+        r, log = self.session(DEFAULT)
+        self.assertIn('firebox ended right after starting (code 0)', log)
+        self.assertIn('firebox| wlr: the GPU went away', log)
+        self.assertNotIn('firebox| ERROR: no GLES2 here', log.split('Mantel on Firebox')[-1], 'only this start')
+        self.same_conf(DEFAULT)
 
     def test_try_again_in_the_same_sign_in(self):
         self.write_bin('firebox', BROKEN)
