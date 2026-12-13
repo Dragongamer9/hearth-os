@@ -1750,6 +1750,8 @@ SHIM
     # Xwayland waits for each frame's buffers to go idle before handing them to gamescope, which can hang a game's
     # first frames: vk_xwayland_wait_ready=false, as SteamOS. vkd3d-proton's swap chain latency (older vkd3d set it
     # too low: a game stuck or stuttering at its first frames). Each is only a default: one you set yourself stays.
+    # dash (Debian's sh) has ulimit -n and -H
+    # shellcheck disable=SC3045
     ulimit -n 524288 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || :
     export vk_xwayland_wait_ready="${vk_xwayland_wait_ready:-false}" VKD3D_SWAPCHAIN_LATENCY_FRAMES="${VKD3D_SWAPCHAIN_LATENCY_FRAMES:-3}"
     # The rest of what SteamOS tells Steam (its Settings' tearing, scaling and drive options, its keyboard in Qt
