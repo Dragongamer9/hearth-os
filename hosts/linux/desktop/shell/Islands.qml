@@ -86,8 +86,9 @@ PanelWindow {
     readonly property var glassShapes: {
         glassRev;
         if (Theme.frame !== "frost" || Theme.glassOff) return [];
-        if (style === "bar" && mb.fill === "" && !mb.blur && glassStrip) return [{ item: glassStrip, radius: glassStrip.radius }];
-        return glassIslands.filter(i => i.visible && i.framed && !i.ownFill && i.width > 0)
+        // A bar set to blur still uses the strip on Firebox (real windows), and Frost's wallpaper copy on stock labwc.
+        if (style === "bar" && mb.fill === "" && (!mb.blur || DeskState.firebox) && glassStrip) return [{ item: glassStrip, radius: glassStrip.radius }];
+        return glassIslands.filter(i => i.visible && i.framed && i.width > 0 && (!i.ownFill || (DeskState.firebox && mb.blur)))
             .map(i => ({ item: i, radius: i.pill && !floating ? Theme.r(i.height / 2) : i.rad }));
     }
     property Item glassStrip: null
@@ -307,7 +308,7 @@ PanelWindow {
                     : isl.mb.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
                     : Theme.frame === "frost" && !Theme.glassOff ? "transparent" : Theme.glass   // (Liquid Glass draws the bar itself)
                 radius: isl.mb.corners >= 99 ? Math.min(width, height) / 2 : isl.mb.corners >= 0 ? isl.mb.corners : (isl.free || !isl.fullLength ? Theme.r(10) : 0)
-                Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && isl.style === "bar"; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => strip.radius) }
+                Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && isl.style === "bar" && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => strip.radius) }
                 Rectangle {   // the line on the side toward the windows
                     visible: isl.fullLength && !isl.free
                     color: Theme.line
@@ -316,7 +317,7 @@ PanelWindow {
                     x: isl.edge === "left" ? parent.width - 1 : 0
                     y: isl.edge === "top" ? parent.height - 1 : 0
                 }
-                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && !isl.mb.blur && isl.mb.fill === ""; source: "Frame.qml"; onLoaded: { item.firebox = true; item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
+                Loader { anchors.fill: parent; active: Theme.frame === "frost" && isl.style === "bar" && isl.mb.fill === "" && (!isl.mb.blur || DeskState.firebox); source: "Frame.qml"; onLoaded: { item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => strip.radius); item.windowAt = Qt.binding(() => isl.frostAt); item.screenSize = Qt.binding(() => isl.frostScreen); } }
             }
 
             GridLayout {
@@ -1123,7 +1124,7 @@ PanelWindow {
             color: isl.mb.fill !== "" ? BL.argb(isl.mb.fill, 1 - isl.mb.see / 100) : Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - isl.mb.see / 100)
             border.width: 1
             border.color: parent.lit ? Theme.accent : Theme.line
-            Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && ownIsland.visible; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => ownIsland.radius) }
+            Loader { z: -1; anchors.fill: parent; active: isl.mb.blur && ownIsland.visible && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => ownIsland.radius) }
         }
     }
 

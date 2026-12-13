@@ -271,7 +271,7 @@ PanelWindow {
                 required property var modelData
                 width: notes.width
                 height: cardRow.implicitHeight + 32
-                Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = 28; } }
+                Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = 28; } }
                 RowLayout {
                     id: cardRow
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 20; rightMargin: 20 }
@@ -315,9 +315,20 @@ PanelWindow {
         MouseArea { anchors.fill: parent }   // clicks inside don't close
         // The look's panel (Frame.qml, loaded on its own); a plain one underneath in case it can't load.
         Rectangle { anchors.fill: parent; radius: Theme.radius + 8; color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.94, Theme.glassAlpha)); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = true; item.rad = Qt.binding(() => root.glass ? 34 : Theme.radius + 8); } }
-        // Liquid Glass on Firebox: the real windows behind the panel show through, blurred by Firebox
-        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = panel; item.radius = 34; item.on = Qt.binding(() => root.glass && root.visible); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => root.glass ? 34 : Theme.radius + 8); } }
+        // Liquid Glass on Firebox: the panel and the notification cards above it. Glass on any layout, not only the
+        // Liquid Glass layout (root.glass): classic + Glass was still painting the wallpaper copy.
+        readonly property var glassShapes: {
+            void cardsRep.count; void frame.status;
+            const a = [];
+            if (panel.width > 0 && panel.height > 0) a.push({ item: panel, radius: root.glass ? 34 : Theme.radius + 8 });
+            for (let i = 0; i < cardsRep.count; i++) {
+                const c = cardsRep.itemAt(i);
+                if (c && c.visible && c.width > 0) a.push({ item: c, radius: 28 });
+            }
+            return a;
+        }
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.items = Qt.binding(() => panel.glassShapes); item.on = Qt.binding(() => Theme.seeThrough && root.visible); } }
 
         Flickable {
             anchors { fill: parent; margins: 20 }

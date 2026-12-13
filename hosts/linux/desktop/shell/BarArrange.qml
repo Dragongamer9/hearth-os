@@ -58,7 +58,7 @@ PanelWindow {
         color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97)
         border.color: Theme.line
         MouseArea { anchors.fill: parent }
-        Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.radius + 8); } }
+        Loader { anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => Theme.radius + 8); } }
 
         ColumnLayout {
             anchors { fill: parent; margins: 22 }
@@ -239,6 +239,9 @@ PanelWindow {
             }
         }
     }
+    // The card is centred on a full-screen window, so stock labwc lines the wallpaper up by itself. On Firebox the
+    // real windows behind the card show through.
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = card; item.radius = Qt.binding(() => card.radius); item.on = Qt.binding(() => Theme.seeThrough && root.shown); } }
 
     component Btn: Rectangle {
         property string text: ""

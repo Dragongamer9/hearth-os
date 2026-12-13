@@ -136,7 +136,9 @@ Scope {
                         z: -1; anchors.fill: parent; active: Theme.frame === "frost" && !Theme.glassOff; source: "Frame.qml"
                         onLoaded: {
                             item.solid = true;
-                            item.firebox = true;   // on Firebox: the real windows behind, blurred (FireboxBlur below)
+                            // Files' window (FileManager.qml): a binding, so Firebox stays the real windows behind
+                            // and stock labwc keeps the lined-up wallpaper (GlassPane draws that only while not through)
+                            item.firebox = Qt.binding(() => DeskState.firebox);
                             item.rad = Qt.binding(() => card.radius);
                             item.windowAt = Qt.binding(() => !popups.screen ? Qt.point(0, 0) : Qt.point(popups.anchors.right ? popups.screen.width - popups.width - popups.margins.right : Math.round((popups.screen.width - popups.width) / 2), popups.margins.top));
                             item.screenSize = Qt.binding(() => popups.screen ? Qt.size(popups.screen.width, popups.screen.height) : Qt.size(0, 0));
