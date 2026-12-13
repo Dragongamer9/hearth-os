@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 215,
+  "serial": 216,
   "apps": [
     {
       "id": "command-center",
@@ -249,14 +249,15 @@
       "open": "hearth-files-app",
       "part": {
         "id": "hearth-files-app",
-        "version": "1.18.3",
+        "version": "1.18.4",
         "os": "1.18",
         "path": "hearth-files-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.3/hearth-files-app-1.18.3.tar.gz",
-        "sha256": "b7a0a935d7c032d6252a6fb4922d6700110d60c447867128aa484081283ae6bf",
-        "size": 8862387,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-files-app-1.18.4/hearth-files-app-1.18.4.tar.gz",
+        "sha256": "6684d4f8b241eabf630922150fcce0aa38c573d1ce0756de54fac73d0b6b1ee5",
+        "size": 8917341,
         "notes": [
-          "No more Gamescope WSI Layer Error in Desktop Mode"
+          "Drag any empty part of the tab row to move the window; double-click it to maximize",
+          "See-through on Firebox, even where the desktop calls itself labwc"
         ]
       },
       "group": "apps"
