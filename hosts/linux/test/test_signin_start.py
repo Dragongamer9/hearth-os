@@ -93,9 +93,11 @@ class SignInTests(unittest.TestCase):
         self.assertFalse((self.state / 'signin-crash').exists())
 
     def test_game_mode_in_this_session_is_ready_without_a_shell_marker(self):
+        # A script named gamescope (its process name is the file's): a copied sleep isn't one on every runner
+        # (a multi-call coreutils looks at its own name and quits).
         gamescope = self.root / 'gamescope'
-        shutil.copy2(shutil.which('sleep'), gamescope)
-        script(self.store, f'echo store; exec {shlex.quote(str(gamescope))} 4')
+        script(gamescope, 'sleep 4')
+        script(self.store, f'echo store; exec {shlex.quote(str(gamescope))}')
         # up_secs well past the fake Game Mode's start: on a busy CI machine (the full suite) 2 s could run out first
         self.assertEqual(self.start_session(up_secs=8), ['store'])
         self.assertFalse((self.state / 'signin-crash').exists())
