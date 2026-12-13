@@ -96,7 +96,8 @@ class SignInTests(unittest.TestCase):
         gamescope = self.root / 'gamescope'
         shutil.copy2(shutil.which('sleep'), gamescope)
         script(self.store, f'echo store; exec {shlex.quote(str(gamescope))} 4')
-        self.assertEqual(self.start_session(), ['store'])
+        # up_secs well past the fake Game Mode's start: on a busy CI machine (the full suite) 2 s could run out first
+        self.assertEqual(self.start_session(up_secs=8), ['store'])
         self.assertFalse((self.state / 'signin-crash').exists())
 
     def test_the_notice_can_try_the_store_session_again(self):

@@ -773,8 +773,10 @@ class GlassBlurSetting(unittest.TestCase):
         # see-through only for glass whose window asks Firebox for the blur behind it (else the windows behind would
         # show unblurred); the clock card sits on the wallpaper itself and keeps its own wallpaper glass
         self.assertIn('readonly property bool through: DeskState.firebox && firebox && source === null', gp)
-        for f, mark in (('QuickAccess.qml', 'item.firebox = true'), ('PowerMenu.qml', 'item.firebox = true'),
-                        ('MenuCentred.qml', 'item.firebox = true'), ('Islands.qml', 'firebox: true')):
+        # (Dec 13, 2026: every glass panel follows Firebox like Files: the frame's firebox is bound to DeskState.firebox)
+        for f, mark in (('QuickAccess.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'),
+                        ('PowerMenu.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'),
+                        ('MenuCentred.qml', 'item.firebox = Qt.binding(() => DeskState.firebox)'), ('Islands.qml', 'firebox: true')):
             self.assertIn(mark, read(f), f)
         self.assertNotIn('firebox', read('DeskClock.qml'))
         # the bar: each island (and the strip) its own rounded blur
