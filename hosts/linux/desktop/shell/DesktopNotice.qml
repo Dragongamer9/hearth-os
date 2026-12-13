@@ -35,6 +35,9 @@ PanelWindow {
             : notice.what === "firebox" && notice.kind === "missing"
             ? [{ icon: "store", label: "Get the Session update", sub: "Firebox comes with it, in the Hearth Store", cmd: "firebox-get" },
                { icon: "close", label: "Stay on labwc for now", sub: "Mantel works the same, without the blur behind windows", cmd: "" }]
+            : notice.what === "signin"
+            ? [{ icon: "store", label: "Try the Store session again", sub: "From the next sign-in; Hearth falls back to the built-in one again if it closes twice", cmd: "signin-retry" },
+               { icon: "check", label: "Keep the built-in session", sub: "Desktop Mode and Game Mode work the same", cmd: "" }]
             : notice.what === "firehold" && notice.kind === "intro"
             ? [{ icon: "check", label: "Got it", sub: "Ctrl+Alt+Backspace: back to the normal desktop", cmd: "" }]
             : [{ icon: "check", label: "Got it", sub: notice.what === "kwin" ? "Mantel works the same on labwc"
@@ -42,7 +45,7 @@ PanelWindow {
                    : notice.what === "firehold" ? "Mantel works the same on KWin"
                    : notice.what === "kwin-lock" ? "The screen won't lock until it's fixed"
                    : notice.what === "kwin-mine" ? "Your own KDE files aren't changed" : "Mantel is your desktop", cmd: "" }])
-        .concat([notice.what === "firebox"
+        .concat(notice.what === "signin" ? [] : [notice.what === "firebox"
             ? { icon: "desktops", label: "Open Firebox in Settings", sub: "Settings › Hearth › Firebox: what Mantel is on, and why", cmd: "settings-firebox" }
             : { icon: "desktops", label: "Open Your desktop in Settings", sub: "Settings › System › Your desktop", cmd: "settings" }])
     function pick(i) {
@@ -52,6 +55,7 @@ PanelWindow {
         else if (c === "settings-firebox" && settingsApp) settingsApp.open("firebox");
         else if (c === "firebox-retry") Quickshell.execDetached(["python3", helper, "firebox", "retry"]);
         else if (c === "firebox-get") Quickshell.execDetached(["hearth-store-app", "--app", "part-hearth-session"]);
+        else if (c === "signin-retry") Quickshell.execDetached(["sh", "-c", 'rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/hearth/signin-crash"']);
         else if (c === "kwin") Quickshell.execDetached(["python3", helper, "wm", "kwin"]);
         else if (c === "firehold") Quickshell.execDetached(["python3", helper, "wm", "firehold"]);
         again.restart();   // the next one waiting, if there is one (KDE retired and KWin didn't start can both be)

@@ -215,6 +215,22 @@ pub fn targets(a: &App) -> Vec<Target> {
                 if e.part.is_some() {
                     v.push(tg("builtin-one", 1, Some(Msg::PartRemove(id.clone()))));
                     v.push(tg("whats-new", 1, Some(Msg::ToggleNew(id.clone()))));
+                    if !e.test && e.part.as_ref().is_some_and(|p| p.id == "hearth-session") {
+                        let locked = !a.signin_busy && crate::signin_locked();
+                        if locked {
+                            v.push(tg("signin-unlock", 2, Some(Msg::OpenSettings("updates".into()))));
+                        } else if a.signin_confirm.is_some() {
+                            v.push(tg("signin-cancel", 2, Some(Msg::SigninCancel)));
+                            v.push(tg("signin-confirm", 2, Some(Msg::SigninConfirm)));
+                        } else if !a.signin_busy && crate::signin_available() {
+                            v.push(tg("signin-action", 2, Some(Msg::SigninAsk)));
+                        }
+                        if (a.signin_confirm.is_none() || locked) && !a.offline()
+                            && !a.part_busy.contains(id) && a.part_offer(e).is_some()
+                        {
+                            v.push(tg("signin-update", 2, Some(Msg::PartUpdate(id.clone()))));
+                        }
+                    }
                 }
             }
         }
@@ -1038,6 +1054,47 @@ fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     Column::new().push(app_head(a, e)).push(lower).into()
 }
 
+fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
+    let p = a.p;
+    let tn = tone(&p);
+    let on = crate::signin_installed();
+    let locked = !a.signin_busy && crate::signin_locked();
+    let confirmation = a.signin_confirm.filter(|_| !locked);
+    let change = match confirmation {
+        None if locked => crate::SIGNIN_LOCKED,
+        Some(false) => "Restore the sign-in setup you had before? It applies the next time you sign in.",
+        Some(true) => "Use the Store Session the next time you sign in? You can still choose Hearth (built-in) and undo this here.",
+        None if on && crate::signin_enabled() => "Sign-in is set up to use Session updates. The built-in Session is still available.",
+        None if on => "The sign-in helper is installed, but Hearth couldn't verify the current selection. You can undo the setup here.",
+        None if !crate::signin_available() => "Get the Session update to set up Store Session updates on this PC.",
+        None => "Set up this PC to use Session updates when you sign in.",
+    };
+    let mut body = column![ts("Session updates at sign-in", f(21.0), tn.text), t(change, f(16.0), tn.muted)].spacing(z(10.0));
+    if let Some(enable) = confirmation {
+        body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
+        body = body.push(row![
+            btn(&p, "Cancel", B::Normal, false, lit(a, "signin-cancel"), Some(Msg::SigninCancel)),
+            btn(&p, if enable { "Set up sign-in" } else { "Restore previous setup" }, B::Primary, false, lit(a, "signin-confirm"), Some(Msg::SigninConfirm)),
+        ].spacing(z(10.0)));
+    } else {
+        let msg = if !a.signin_busy && crate::signin_available() { Some(Msg::SigninAsk) } else { None };
+        let label = if a.signin_busy { "Changing sign-in…" } else if on { "Undo sign-in change" } else { "Set up sign-in…" };
+        let mut actions = Row::new().spacing(z(10.0));
+        if locked {
+            actions = actions.push(btn(&p, "Open Updates & Recovery", B::Primary, false, lit(a, "signin-unlock"), Some(Msg::OpenSettings("updates".into()))));
+        } else if crate::signin_available() || a.signin_busy {
+            actions = actions.push(btn(&p, label, if on { B::Normal } else { B::Primary }, false, lit(a, "signin-action"), msg));
+        }
+        if a.part_offer(e).is_some() {
+            let updating = a.part_busy.contains(&e.id);
+            let get = if !a.offline() && !updating { Some(Msg::PartUpdate(e.id.clone())) } else { None };
+            actions = actions.push(btn(&p, if updating { "Getting Session update…" } else { "Get Session update" }, B::Normal, false, lit(a, "signin-update"), get));
+        }
+        body = body.push(actions);
+    }
+    card(&p, body, false)
+}
+
 fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let p = a.p;
     let tn = tone(&p);
@@ -1076,7 +1133,11 @@ fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     .spacing(z(10.0));
     facts = facts.push(container(buttons).padding(look::pad(z(16.0), 0.0, 0.0, 0.0)));
     let lower = row![card(&p, left, false).into_width(140), card(&p, facts, false).into_width(100)].spacing(z(18.0));
-    Column::new().push(app_head(a, e)).push(lower).into()
+    let mut page = Column::new().push(app_head(a, e));
+    if e.part.as_ref().is_some_and(|p| p.id == "hearth-session") {
+        page = page.push(container(signin_card(a, e)).padding(look::pad(0.0, 0.0, z(18.0), 0.0)));
+    }
+    page.push(lower).into()
 }
 
 fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {

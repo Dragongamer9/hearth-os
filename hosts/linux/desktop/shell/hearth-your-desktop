@@ -102,6 +102,10 @@ class Fail(Exception):
 
 def texts(what, why):
     """(title, sub) for a notice."""
+    if what == 'signin' and why == 'twice':
+        return ('Hearth started the built-in session',
+                'The Store session closed in under a minute twice within five minutes. '
+                'Hearth uses the built-in session until you try the Store one again.')
     if why == 'retired':
         name = NAMES.get(what, 'KDE Plasma or GNOME')
         return ('KDE Plasma and GNOME were retired',

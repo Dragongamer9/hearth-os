@@ -1,0 +1,86 @@
+#!/bin/sh
+# SDDM runs this as the signed-in user. Keep the image session available even
+# on images where nimbus-session can itself delegate to the Store.
+builtin=/usr/bin/nimbus-session
+part=/usr/libexec/hearth/hearth-part
+state=${XDG_STATE_HOME:-"$HOME/.local/state"}/hearth
+guard=$state/signin-crash
+child=
+
+use_builtin() {
+    HEARTH_SESSION_BUILTIN_FLAG=/dev/null
+    export HEARTH_SESSION_BUILTIN_FLAG
+    exec "$builtin" "$@"
+}
+
+stop() {
+    trap '' HUP INT TERM
+    if [ -n "$child" ]; then
+        kill -s "$1" "$child" 2>/dev/null
+        wait "$child"
+    fi
+    exit 0
+}
+
+# Recovery boot always bypasses the Store.
+if [ "$(id -u)" = 0 ] || [ -e /run/hearth/safe-graphics ] ||
+   [ -e /run/hearth/builtin-session ] || [ ! -x "$part" ]; then
+    use_builtin "$@"
+fi
+
+umask 077
+mkdir -p "$state" || use_builtin "$@"
+previous=$(cat "$guard" 2>/dev/null)
+if [ "$previous" = blocked ]; then
+    use_builtin "$@"
+fi
+
+store=$(timeout 5 "$part" path hearth-session "$builtin" 2>/dev/null) || use_builtin "$@"
+case "$store" in
+    /*) ;;
+    *) use_builtin "$@" ;;
+esac
+if [ "$store" -ef "$builtin" ] || [ ! -f "$store" ] || [ ! -x "$store" ] ||
+   [ "$(head -n 1 "$store" 2>/dev/null)" != '#!/bin/sh' ] || ! sh -n "$store" 2>/dev/null; then
+    use_builtin "$@"
+fi
+
+started=$(date +%s) || use_builtin "$@"
+trap 'stop HUP' HUP
+trap 'stop INT' INT
+trap 'stop TERM' TERM
+HEARTH_SESSION_FROM_STORE=1 HEARTH_SESSION_BUILTIN="$builtin" "$store" "$@" <&0 &
+child=$!
+wait "$child"
+status=$?
+child=
+# A clean end (status 0) is signing out, or switching modes: never a crash, never the built-in session after it.
+[ "$status" = 0 ] && exit 0
+ended=$(date +%s) || exit "$status"
+if [ "$ended" -lt "$started" ] || [ "$((ended - started))" -ge 60 ]; then
+    exit "$status"
+fi
+
+record=$ended
+case "$previous" in
+    ''|*[!0-9]*) ;;
+    *) if [ "$previous" -le "$ended" ] && [ "$previous" -ge "$((ended - 300))" ]; then
+           record=blocked
+       fi ;;
+esac
+tmp=$(mktemp "$guard.XXXXXX") && {
+    if printf '%s\n' "$record" >"$tmp" && mv -f "$tmp" "$guard" && [ "$record" = blocked ]; then
+        # Use the same lock and format as nimbus-session's desk_notice.
+        (
+            flock -w 5 9 || exit 1
+            notice=$state/desktop-notice
+            note=$(mktemp "$notice.XXXXXX") || exit 1
+            if { if [ -e "$notice" ]; then cat "$notice" || exit 1; fi
+                 printf 'signin twice %s\n' "$ended"; } >"$note"; then
+                mv -f "$note" "$notice"
+            fi
+        ) 9>>"$state/.desktop-notice.lock" || :
+    fi
+    rm -f "$tmp"
+}
+use_builtin "$@"
