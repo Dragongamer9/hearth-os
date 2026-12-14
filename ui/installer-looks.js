@@ -146,24 +146,24 @@ window.HEARTH_LOOKS = {
  },
  "glass": {
   "label": "Glass",
-  "desc": "Frosted islands over aurora",
+  "desc": "See-through glass, light on the rim",
   "order": 5,
   "font": "Inter",
   "frame": "frost",
   "islandStyle": "floating",
   "dark": {
-   "bg": "#0a1020",
-   "bg2": "#0e1630",
-   "panel": "#1b2440",
-   "panel2": "#232e50",
-   "panel3": "#2e3a60",
-   "line": "#3c4a72",
-   "text": "#f2f6ff",
-   "muted": "#a6b1cc",
+   "bg": "#120a26",
+   "bg2": "#1a1240",
+   "panel": "#241a3e",
+   "panel2": "#30244f",
+   "panel3": "#3d2f63",
+   "line": "#514079",
+   "text": "#ffffff",
+   "muted": "#cfc6e6",
    "danger": "#ff6b81",
-   "ember": "#5cf2c0",
-   "flame": "#b8f7e4",
-   "ink": "#04261c"
+   "ember": "#ff9a57",
+   "flame": "#ffd08a",
+   "ink": "#2a1206"
   },
   "light": {
    "bg": "#eef2fb",
@@ -175,8 +175,8 @@ window.HEARTH_LOOKS = {
    "text": "#17203a",
    "muted": "#5b6685",
    "danger": "#d23c55",
-   "ember": "#1aa57a",
-   "flame": "#4fd1a5",
+   "ember": "#e2541e",
+   "flame": "#ff9a57",
    "ink": "#ffffff"
   }
  },
