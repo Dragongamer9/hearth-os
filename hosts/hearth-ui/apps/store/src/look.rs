@@ -166,19 +166,6 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
 
 fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool, focused: bool, on: Option<M>) -> E<'a, M> {
     let label: String = label.into();
-    if p.glass_alpha().is_some() {
-        let mut glass = *p;
-        glass.accent = ORANGE;
-        glass.ink = INK;
-        glass.danger = Color::from_rgb8(0x3a, 0x1d, 0x1d);
-        let kind = match k {
-            B::Primary => ui::Kind::Primary,
-            B::Normal => ui::Kind::Normal,
-            B::Danger => ui::Kind::Danger,
-        };
-        let size = if big { f(19.0) } else { f(16.0) };
-        return ui::with_face(None, size / 13.0, || ui::btn(&glass, label, kind, focused, on));
-    }
     let tn = tone(p);
     let enabled = on.is_some();
     let (bg, line, fg) = match k {
@@ -186,12 +173,20 @@ fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
         B::Normal => (Color::TRANSPARENT, Pal::mix(tn.line, tn.text, 0.1), Pal::mix(tn.text, tn.muted, 0.1)),
         B::Danger => (Color::from_rgb8(0x3a, 0x1d, 0x1d), Color::from_rgb8(0x7a, 0x33, 0x33), Color::from_rgb8(0xff, 0xb3, 0xb3)),
     };
-    let (fg, bg) = if enabled { (fg, bg) } else { (Pal::a(fg, 0.4), Pal::a(bg, if k == B::Primary { 0.4 } else { bg.a })) };
     let size = if big { f(19.0) } else { f(16.0) };
-    let tx = if k == B::Normal { t(label, size, fg) } else { tb(label, size, fg) };
     let (pv, ph) = if big { (z(14.0), z(30.0)) } else { (z(10.0), z(20.0)) };
+    let padding = pad(pv, ph, pv, ph);
     let r = if big { 8.0 } else { 6.0 };
-    let c = container(tx.wrapping(text::Wrapping::None)).padding(pad(pv, ph, pv, ph)).style(bx(bg, r, Some((if enabled { line } else { Pal::a(line, 0.4) }, 1.0))));
+    let font = if k == B::Normal { iced::font::Weight::Normal } else { iced::font::Weight::Bold };
+    let tx = ui::label(label, size, font).wrapping(text::Wrapping::None);
+    if p.glass_alpha().is_some() {
+        let tint = if bg.a == 0.0 || !enabled { tn.card } else { bg };
+        let ink = if enabled { fg } else { tn.muted };
+        let content = ui::glass_button(*p, tx, tint, ink, padding, r, on);
+        return ring(focused, r, content);
+    }
+    let (fg, bg) = if enabled { (fg, bg) } else { (Pal::a(fg, 0.4), Pal::a(bg, if k == B::Primary { 0.4 } else { bg.a })) };
+    let c = container(tx.color(fg)).padding(padding).style(bx(bg, r, Some((if enabled { line } else { Pal::a(line, 0.4) }, 1.0))));
     ring(focused, r, click(c, on))
 }
 

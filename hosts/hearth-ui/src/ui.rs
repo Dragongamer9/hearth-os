@@ -65,6 +65,11 @@ pub fn weight(w: font::Weight) -> Font {
     }
 }
 
+/// Text with the shared typography, inheriting ink from its containing widget.
+pub fn label<'a>(s: impl text::IntoFragment<'a>, size: f32, w: font::Weight) -> Text<'a> {
+    text(s).size(scaled(size)).font(weight(w))
+}
+
 /// Text in Inter at this size and colour.
 pub fn t<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
     text(s).size(scaled(size)).color(c).font(weight(font::Weight::Normal))
@@ -322,6 +327,34 @@ impl<M> Widget<M, Theme, Renderer> for GlassButton<'_, M> {
     }
 }
 
+/// Glass button paint and motion with caller-supplied content and padding.
+pub fn glass_button<'a, M: Clone + 'a>(
+    p: Pal, inner: impl Into<Element<'a, M>>, tint: Color, fg: Color,
+    padding: Padding, radius: f32, on: Option<M>,
+) -> Element<'a, M> {
+    let amount = on.is_some().then(|| Rc::new(Cell::new(0.0)));
+    let paint = amount.clone();
+    let b = button(inner).padding(padding).on_press_maybe(on).style(move |_, _| {
+        let motion = paint.as_ref().map_or(0.0, |amount| amount.get());
+        let tint = if motion >= 0.0 {
+            motion::mix(tint, Color::WHITE, motion * 0.12)
+        } else {
+            motion::mix(tint, Color::BLACK, -motion * 0.14)
+        };
+        let ink = readable_ink(tint, fg);
+        button::Style {
+            background: Some(p.glass_surface(tint, ink).into()),
+            text_color: ink,
+            border: Border { color: p.glass_rim(), width: 1.0, radius: radius.into() },
+            ..button::Style::default()
+        }
+    });
+    match amount {
+        Some(amount) => Element::new(GlassButton { inner: b.into(), amount }),
+        None => b.into(),
+    }
+}
+
 /// A button as Hearth's mockups draw them: accent (primary), outlined, or red; a ring when the controller is on it.
 pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Kind, focused: bool, on: Option<M>) -> Element<'a, M> {
     let p = *p;
@@ -333,36 +366,22 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
         Kind::Normal => if enabled { p.text } else { p.muted },
     };
     let semi = kind != Kind::Normal;
-    let glass = p.glass_alpha().is_some();
-    let amount = (glass && enabled).then(|| Rc::new(Cell::new(0.0)));
-    let paint = amount.clone();
     let lbl = text(label).size(scaled(13.0)).font(weight(if semi { font::Weight::Semibold } else { font::Weight::Normal })).wrapping(text::Wrapping::None);
-    let lbl = if glass { lbl } else { lbl.color(fg) };
     let r = p.r(6.0);
-    let b = button(container(lbl).center_y(Length::Fixed(20.0)))
-        .padding(Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } })
+    let padding = Padding { top: 7.0, right: if semi { 18.0 } else { 14.0 }, bottom: 7.0, left: if semi { 18.0 } else { 14.0 } };
+    if p.glass_alpha().is_some() {
+        let tint = match kind {
+            Kind::Primary if enabled => p.accent,
+            Kind::Danger if enabled => p.danger,
+            _ => p.panel,
+        };
+        let b = glass_button(p, container(lbl).center_y(Length::Fixed(20.0)), tint, fg, padding, r, on);
+        return ring(p, focused, r, b);
+    }
+    let b = button(container(lbl.color(fg)).center_y(Length::Fixed(20.0)))
+        .padding(padding)
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| {
-            if glass {
-                let tint = match kind {
-                    Kind::Primary if enabled => p.accent,
-                    Kind::Danger if enabled => p.danger,
-                    _ => p.panel,
-                };
-                let motion = paint.as_ref().map_or(0.0, |amount| amount.get());
-                let tint = if motion >= 0.0 {
-                    crate::motion::mix(tint, Color::WHITE, motion * 0.12)
-                } else {
-                    crate::motion::mix(tint, Color::BLACK, -motion * 0.14)
-                };
-                let ink = readable_ink(tint, fg);
-                return button::Style {
-                    background: Some(p.glass_surface(tint, ink).into()),
-                    text_color: ink,
-                    border: Border { color: p.glass_rim(), width: 1.0, radius: r.into() },
-                    ..button::Style::default()
-                };
-            }
             let hover = matches!(st, button::Status::Hovered);
             // Pressed: a little darker than at rest, so a press is felt (motion.rs's press does the same).
             let down = matches!(st, button::Status::Pressed) && enabled;
@@ -380,11 +399,7 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind:
                 snap: true,
             }
         });
-    let b = match amount {
-        Some(amount) => Element::new(GlassButton { inner: b.into(), amount }),
-        None => b.into(),
-    };
-    ring(p, focused, r, b)
+    ring(p, focused, r, b.into())
 }
 
 /// The controller's focus ring around anything (2 px in the accent), or nothing.
