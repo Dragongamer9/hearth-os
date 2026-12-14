@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 224,
+  "serial": 225,
   "apps": [
     {
       "id": "command-center",
@@ -481,14 +481,14 @@
       "kind": "builtin",
       "part": {
         "id": "hearth-store-app",
-        "version": "1.18.10",
+        "version": "1.18.11",
         "os": "1.18",
         "path": "hearth-store-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.10/hearth-store-app-1.18.10.tar.gz",
-        "sha256": "72283ec892d9cceb866dee7cf724dc5e859c3d9ef11082e82b1132efd025d125",
-        "size": 8243991,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-store-app-1.18.11/hearth-store-app-1.18.11.tar.gz",
+        "sha256": "d4281669401dfd6c000b99ec56cf15ae311c7486ab10bf121a87517ac5cac7e5",
+        "size": 8199490,
         "notes": [
-          "Session page: Set up sign-in… so Store updates of the Session run at sign-in, with Undo (asks first)"
+          "Liquid Glass inside the Store: buttons, cards, chips, switches, rows, search, menus and dialogs are glass with Glass on (Firebox); nothing changes size, and Glass off looks the same as before"
         ]
       },
       "open": "hearth-store-app",
