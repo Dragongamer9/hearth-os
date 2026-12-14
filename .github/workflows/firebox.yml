@@ -155,8 +155,31 @@ jobs:
             pkill -f 'quickshell -p /demo' ; sleep 1
             foot -o colors.background=f5f1e8 -o colors.foreground=111111 -T "A window behind the glass" sh -c 'for i in $(seq 1 60); do echo "Hearth behind the glass  ||||||||||||||||||||||||||||||  $i"; done; sleep 600' > /dev/null 2>&1 &
             sleep 3
+            # session bus so notify-send reaches Mantel's notification server (same as mantel-shots.yml)
+            command -v dbus-daemon >/dev/null && dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" || true
             HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
             sleep 25
+            # see-through glass on Firebox (this branch's shell): desk, quick settings, a notification, the centre.
+            # The foot window is already up. Every new command ends with || true so a missing one cannot stop the run.
+            grim /shots/firebox-glass-desk.png || true
+            quickshell ipc -p /mantel/desktop/shell call quick toggle >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-quick.png || true
+            quickshell ipc -p /mantel/desktop/shell call quick toggle >/dev/null 2>&1 || true
+            sleep 2
+            if command -v dbus-daemon >/dev/null && command -v notify-send >/dev/null; then
+              notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
+              sleep 2
+              grim /shots/firebox-glass-notify.png || true
+              quickshell ipc -p /mantel/desktop/shell call notify unpopAll >/dev/null 2>&1 || true
+            else
+              { echo "skipped: dbus or libnotify-bin (notify-send) missing"; command -v dbus-daemon >/dev/null || echo "no dbus-daemon"; command -v notify-send >/dev/null || echo "no notify-send"; } > /shots/firebox-glass-notify.txt || true
+            fi
+            quickshell ipc -p /mantel/desktop/shell call calendar open >/dev/null 2>&1 || true
+            sleep 3
+            grim /shots/firebox-glass-centre.png || true
+            quickshell ipc -p /mantel/desktop/shell call calendar close >/dev/null 2>&1 || true
+            sleep 1
             grim /shots/mantel-desk.png
             quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 4
             grim /shots/mantel-quick.png
