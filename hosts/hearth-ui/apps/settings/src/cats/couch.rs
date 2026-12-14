@@ -335,7 +335,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
 
     let mut right = Column::new().spacing(8.0).width(Length::Fill);
     let name: E<'a, Msg> = match &st.naming {
-        Some(n) => text_input("Room name", n).on_input(Msg::Name).on_submit(Msg::NameDone).size(sz(28.0)).width(Length::Fixed(sz(360.0))).into(),
+        Some(n) => text_input("Room name", n).on_input(Msg::Name).on_submit(Msg::NameDone).style(hearth_ui::ui::field_style(p)).size(sz(28.0)).width(Length::Fixed(sz(360.0))).into(),
         None => mouse_area(tb(r.name.clone(), sz(44.0), p.text)).on_press(Msg::Name(r.name.clone())).interaction(mouse::Interaction::Text).into(),
     };
     let mut dots = Row::new().spacing(10.0).align_y(iced::Center);
@@ -383,7 +383,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         switch(&p, false, Some(Msg::Set("auto", with("time", json!("21:00")))))
     } else {
         let shown = if st.time.is_empty() { tm.clone() } else { st.time.clone() };
-        row![text_input("21:00", &shown).on_input(Msg::Time).on_submit(Msg::TimeDone).width(Length::Fixed(sz(90.0))), switch(&p, true, Some(Msg::Set("auto", with("time", json!("")))))]
+        row![text_input("21:00", &shown).on_input(Msg::Time).on_submit(Msg::TimeDone).style(hearth_ui::ui::field_style(p)).width(Length::Fixed(sz(90.0))), switch(&p, true, Some(Msg::Set("auto", with("time", json!("")))))]
             .spacing(12.0)
             .align_y(iced::Center)
             .into()

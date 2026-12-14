@@ -249,7 +249,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
         st.err.clone()
     };
     let mark = container(hearth_ui::ui::glyph(G::Pad, if running { p.ink } else { p.muted }, 24.0, 1.8)).center_x(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).style(ui::boxed(if running { p.accent } else { p.panel3 }, p.r(12.0), None));
-    v.push(container(row![mark, column![tm(title, sz(16.0), p.text), t(sub, sz(12.0), if h.is_null() && !st.err.is_empty() { p.danger } else { p.muted })].spacing(3.0).width(Length::Fill)].spacing(14.0).align_y(iced::Center)).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(12.0), None)).into());
+    v.push(container(row![mark, column![tm(title, sz(16.0), p.text), t(sub, sz(12.0), if h.is_null() && !st.err.is_empty() { p.danger } else { p.muted })].spacing(3.0).width(Length::Fill)].spacing(14.0).align_y(iced::Center)).padding(16.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel2, p.r(12.0), None)).into());
     if !running {
         v.push(r(G::Update, "Check again", "").on(M::Load).view(&p));
         return page(v);

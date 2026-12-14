@@ -608,7 +608,7 @@ fn text_of(v: &Value, k: &str) -> String {
 /// A small label on the right of a row (Connected · direct, 4 ms / Asleep / Not on it).
 fn chip<'a>(p: &Pal, label: String, good: bool) -> E<'a, Msg> {
     let c = if good { p.good } else { p.muted };
-    container(t(label, sz(13.0), c)).padding(Padding { top: 4.0, right: 10.0, bottom: 4.0, left: 10.0 }).style(ui::boxed(Pal::mix(p.panel, c, 0.14), p.r(6.0), None)).into()
+    container(t(label, sz(13.0), c)).padding(Padding { top: 4.0, right: 10.0, bottom: 4.0, left: 10.0 }).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, c, 0.14), p.r(6.0), None)).into()
 }
 
 /// One of the three steps (boards 2 and 4): done (a tick), now (the accent), next (empty), bad (!).
@@ -619,7 +619,7 @@ fn step_row<'a>(p: &Pal, kind: &str, title: &str, sub: String) -> E<'a, Msg> {
         "now" => (p.accent, Space::new().width(Length::Fixed(sz(8.0))).height(Length::Fixed(sz(8.0))).into()),
         _ => (p.muted, Space::new().width(Length::Fixed(sz(8.0))).height(Length::Fixed(sz(8.0))).into()),
     };
-    let dot = container(mark).center_x(Length::Fixed(sz(26.0))).center_y(Length::Fixed(sz(26.0))).style(ui::boxed(Pal::mix(p.panel, c, 0.22), sz(13.0), Some((c, if kind == "now" { 2.0 } else { 0.0 }))));
+    let dot = container(mark).center_x(Length::Fixed(sz(26.0))).center_y(Length::Fixed(sz(26.0))).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, c, 0.22), sz(13.0), Some((c, if kind == "now" { 2.0 } else { 0.0 }))));
     row![dot, column![tm(title.to_string(), sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(3.0).width(Length::Fill)].spacing(14.0).align_y(iced::Center).padding(Padding { top: 10.0, right: 4.0, bottom: 10.0, left: 4.0 }).into()
 }
 
@@ -699,7 +699,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         ]
         .spacing(12.0)
         .align_y(iced::Center);
-        col = col.push(container(top).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.warn, 0.16), p.r(10.0), None)));
+        col = col.push(container(top).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.warn, 0.16), p.r(10.0), None)));
         col = col.push(srow(&p, G::Globe, "Hearth network", "On, but not running right now", switch(&p, true, if busy { None } else { Some(Msg::Toggle(false)) })));
         col = col.push(head(&p, "What Hearth checked"));
         let setup = text_of(v, "setup");
@@ -787,7 +787,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
             // Its state and Copy name under its name and address: nothing is squeezed or cut at 150 % and up.
             let words = column![tm(name, sz(15.0), p.text), t(sub, sz(13.0), p.muted)].spacing(3.0).width(Length::Fill);
             let card = column![row![icon_box(&p, g), words].spacing(16.0).align_y(iced::Center), row![Space::new().width(Length::Fill), chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center)].spacing(10.0);
-            col = col.push(container(card).padding(Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+            col = col.push(container(card).padding(Padding { top: 14.0, right: 20.0, bottom: 14.0, left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
         } else {
             let right: E<'a, Msg> = row![chip(&p, label, good), copy].spacing(10.0).align_y(iced::Center).into();
             col = col.push(srow(&p, g, name, sub, right));
@@ -880,7 +880,7 @@ fn exit_view<'a>(a: &'a App, mut col: Column<'a, Msg>, pc: &'static str) -> Colu
                 ]
                 .spacing(12.0)
                 .align_y(iced::Center);
-                col = col.push(container(top).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.warn, 0.16), p.r(10.0), None)));
+                col = col.push(container(top).padding(Padding { top: 12.0, right: 16.0, bottom: 12.0, left: 16.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.warn, 0.16), p.r(10.0), None)));
             }
             _ => {
                 let right: E<'a, Msg> = row![chip(&p, "Waiting".into(), false), stop("Stop")].spacing(10.0).align_y(iced::Center).into();

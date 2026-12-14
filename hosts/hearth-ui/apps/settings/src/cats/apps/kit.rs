@@ -447,7 +447,7 @@ pub fn line_row<'a, M: 'a>(p: &Pal, g: G, title: String, color: Color, sub: Stri
     container(row![icon_box(p, g), w.width(Length::Fill), control].spacing(16.0).align_y(iced::Center))
         .padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 })
         .width(Length::Fill)
-        .style(ui::boxed(p.panel, p.r(10.0), None))
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None))
         .into()
 }
 
@@ -469,7 +469,7 @@ pub fn choice_wide<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Int
     container(column![row![icon_box(p, g), w.width(Length::Fill)].spacing(16.0).align_y(iced::Center), container(seg(p, items)).padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 56.0 })].spacing(10.0))
         .padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 })
         .width(Length::Fill)
-        .style(ui::boxed(p.panel, p.r(10.0), None))
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None))
         .into()
 }
 /// SetExpander's top row: › closed, ⌄ open.

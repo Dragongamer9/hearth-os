@@ -202,7 +202,7 @@ fn gm_card<'a>(p: &Pal, st: &St, v: &'static str) -> E<'a, M> {
     let c = container(column![picture(steam), head, line].spacing(10.0))
         .padding(10.0)
         .width(Length::Fill)
-        .style(ui::boxed(p.panel, p.r(12.0), Some((if chosen { p.accent } else { Pal::a(p.text, 0.08) }, if chosen { 2.0 } else { 1.0 }))));
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if chosen { p.accent } else { Pal::a(p.text, 0.08) }, if chosen { 2.0 } else { 1.0 }))));
     mouse_area(c).on_press(M::Pick(v)).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -224,7 +224,7 @@ pub fn view<'a>(sh: &'a Shared, st: &'a St) -> E<'a, M> {
         )
         .padding(Padding { top: 14.0, right: 16.0, bottom: 14.0, left: 16.0 })
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.panel, p.danger, 0.16), p.r(10.0), Some((Pal::a(p.danger, 0.55), 1.0))));
+        .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.danger, 0.16), p.r(10.0), Some((Pal::a(p.danger, 0.55), 1.0))));
         v.push(warn.into());
     }
     // ---- which Game Mode, and Switch to Game Mode beside it

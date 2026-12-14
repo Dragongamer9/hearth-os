@@ -287,7 +287,7 @@ pub fn xrow<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<Strin
     if let Some(x) = right {
         r = r.push(x);
     }
-    let c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None));
+    let c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
     match msg {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -352,7 +352,7 @@ pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<S
     let pp = *p;
     let cur = container(row![t1(current.into(), sz(13.0), p.text), glyph(G::Down, if open { p.accent } else { p.muted }, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(6.0), right: 12.0, bottom: sz(6.0), left: 14.0 })
-        .style(ui::boxed(Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
+        .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
     let mut c = Column::new().spacing(6.0).push(srow(p, g, title, sub, mouse_area(cur).on_press(toggle).interaction(mouse::Interaction::Pointer).into()));
     if open {
         let mut l = Column::new().spacing(4.0);
@@ -362,7 +362,7 @@ pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<S
                 mouse_area(container(row![t(label, sz(14.0), fg).width(Length::Fill), if on { glyph(G::Check, pp.accent, 14.0, 2.2) } else { Space::new().width(Length::Fixed(14.0)).into() }].align_y(iced::Center))
                     .padding(Padding { top: 8.0, right: 14.0, bottom: 8.0, left: 14.0 })
                     .width(Length::Fill)
-                    .style(ui::boxed(if on { Pal::mix(pp.panel, pp.accent, 0.08) } else { pp.panel }, pp.r(8.0), None)))
+                    .style(crate::widgets::surface(pp.to_owned(), if on { Pal::mix(pp.panel, pp.accent, 0.08) } else { pp.panel }, pp.r(8.0), None)))
                 .on_press(m)
                 .interaction(mouse::Interaction::Pointer),
             );
@@ -402,7 +402,7 @@ pub fn banner<'a, M: Clone + Send + 'static>(p: &Pal, g: G, title: impl Into<Str
     if let Some((l, m)) = action {
         r = r.push(btn(p, l, Kind::Primary, false, Some(m)));
     }
-    container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, tint, 0.12), p.r(10.0), Some((Pal::a(tint, 0.45), 1.0)))).into()
+    container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, tint, 0.12), p.r(10.0), Some((Pal::a(tint, 0.45), 1.0)))).into()
 }
 /// A text field, secret or not, Enter sending `submit`.
 pub fn input<'a, M: Clone + Send + 'static>(p: &Pal, placeholder: &str, value: &str, secret: bool, on: impl Fn(String) -> M + 'a, submit: Option<M>) -> E<'a, M> {

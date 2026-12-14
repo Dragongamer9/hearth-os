@@ -747,7 +747,7 @@ fn remote<'a>(p: &hearth_ui::Pal, s: &'a S, ph: &Value) -> E<'a, M> {
         top = top.push(chipk(&p, if kb { "Keyboard ready" } else { "Pointer only" }, if kb { "ok" } else { "off" }));
     }
     let label = if ready { format!("Touchpad for {name}\nDrag to move · click to tap · right-click for a long press · wheel to scroll") } else { "Touchpad".into() };
-    let surface = container(t(label, sz(13.0), p.muted).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(200.0)).style(ui::boxed(Pal::mix(p.panel, p.bg, 0.5), p.r(10.0), Some((Pal::a(p.text, 0.08), 1.0))));
+    let surface = container(t(label, sz(13.0), p.muted).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(200.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.5), p.r(10.0), Some((Pal::a(p.text, 0.08), 1.0))));
     let pad = iced::widget::stack![surface, canvas::Canvas::new(Pad { ready }).width(Length::Fill).height(Length::Fixed(200.0))];
     let en = |m: M| if ready { Some(m) } else { None };
     let keys = buttons(&p, vec![
@@ -757,7 +757,7 @@ fn remote<'a>(p: &hearth_ui::Pal, s: &'a S, ph: &Value) -> E<'a, M> {
         ("Back space".into(), Kind::Normal, en(M::RKey("Backspace"))),
     ]);
     let body = column![top, pad, keys].spacing(10.0);
-    container(body).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), Some((if s.typing { p.accent } else { Pal::a(p.text, 0.05) }, if s.typing { 2.0 } else { 1.0 })))).into()
+    container(body).padding(16.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), Some((if s.typing { p.accent } else { Pal::a(p.text, 0.05) }, if s.typing { 2.0 } else { 1.0 })))).into()
 }
 
 use hearth_ui::Pal;

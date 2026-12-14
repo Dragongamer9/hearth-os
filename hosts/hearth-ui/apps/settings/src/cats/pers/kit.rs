@@ -396,7 +396,7 @@ pub fn icon<'a, M: 'a>(i: Ic, c: Color, size: f32, w: f32) -> E<'a, M> {
 
 pub fn ibox<'a, M: 'a>(p: &Pal, i: Ic) -> E<'a, M> {
     let s = sz(40.0);
-    container(icon(i, p.text, sz(18.0), 1.8)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None)).into()
+    container(icon(i, p.text, sz(18.0), 1.8)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None)).into()
 }
 
 // ------------------------------------------------------------------ rows
@@ -411,7 +411,7 @@ fn boxed_row<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, dim: bool) -> conta
     container(inner)
         .padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 })
         .width(Length::Fill)
-        .style(ui::boxed(if dim { Pal::mix(p.panel, p.bg, 0.45) } else { p.panel }, p.r(10.0), None))
+        .style(crate::widgets::surface(p.to_owned(), if dim { Pal::mix(p.panel, p.bg, 0.45) } else { p.panel }, p.r(10.0), None))
 }
 
 /// A setting's row (as widgets::srow) with one of these pages' icons.
@@ -487,7 +487,7 @@ pub fn banner<'a, M: Clone + Send + 'static>(p: &Pal, i: Ic, title: impl Into<St
     if let Some((l, m)) = action {
         r = r.push(crate::widgets::btn(p, l, ui::Kind::Normal, false, Some(m)));
     }
-    container(r).padding(16.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, c, 0.08), p.r(10.0), Some((Pal::a(c, 0.5), 1.0)))).into()
+    container(r).padding(16.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, c, 0.08), p.r(10.0), Some((Pal::a(c, 0.5), 1.0)))).into()
 }
 
 /// The page's own line (what happened), in the flame colour, or red when it went wrong.
@@ -504,7 +504,7 @@ pub fn dropdown<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>
     let on = msg.is_some();
     let c = container(row![t1(label.into(), sz(13.0), if on { p.text } else { p.muted }), glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center))
         .padding(Padding { top: sz(7.0), right: 12.0, bottom: sz(7.0), left: 14.0 })
-        .style(ui::boxed(Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
+        .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.bg, 0.4), p.r(8.0), Some((p.line, 1.0))));
     match msg {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -522,7 +522,7 @@ pub fn pick_dialog<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, items: V
         }
         let mark: E<'a, M> = if on { glyph(G::Check, p.accent, 16.0, 2.4) } else { Space::new().width(Length::Fixed(16.0)).into() };
         c = c.push(
-            mouse_area(container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(8.0), None)))
+            mouse_area(container(row![w.width(Length::Fill), mark].spacing(10.0).align_y(iced::Center)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if on { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(8.0), None)))
                 .on_press(m)
                 .interaction(mouse::Interaction::Pointer),
         );

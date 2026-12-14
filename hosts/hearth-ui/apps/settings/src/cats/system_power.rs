@@ -277,7 +277,7 @@ fn column2<'a>(p: &Pal, g: G, title: &'a str, sub: &'a str, body: Column<'a, Msg
     .spacing(14.0))
     .padding(18.0)
     .width(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))))
+    .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((p.line, 1.0))))
     .into()
 }
 

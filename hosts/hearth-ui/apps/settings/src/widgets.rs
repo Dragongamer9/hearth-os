@@ -13,7 +13,7 @@ use hearth_ui::ui::{self, glyph, t, t1, tb, tm, ts, Kind as BtnKind, G};
 use hearth_ui::Pal;
 use iced::widget::text::IntoFragment;
 use iced::widget::{column, container, mouse_area, row, slider, text_input, Column, Row, Space};
-use iced::{mouse, Background, Border, Color, Element, Length, Padding, Shadow, Theme};
+use iced::{mouse, Background, Border, Color, Element, Length, Padding, Theme};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
@@ -50,19 +50,40 @@ pub fn act<M: Send + 'static>(m: M) -> nav::Act {
 /// accent outline"; A2's outlined row), else `bg` with the card's faint edge.
 pub fn row_style(p: Pal, bg: Color, r: f32, lit: bool) -> impl Fn(&Theme) -> container::Style {
     let b = big();
-    move |_| container::Style {
-        text_color: None,
-        background: Some(Background::Color(if lit && b { Pal::mix(bg, p.accent, 0.12) } else { bg })),
-        border: Border {
-            color: if lit { p.accent } else if bg.a > 0.0 && b { Pal::a(p.text, 0.05) } else { Color::TRANSPARENT },
-            width: if lit { if b { 3.0 } else { 2.0 } } else if b && bg.a > 0.0 { 1.0 } else { 0.0 },
-            radius: r.into(),
-        },
-        // No shadow: a blur reaches outside the widget, and when only part of the window is drawn again it leaves
-        // marks there. The controller look's second ring is `ring` instead.
-        shadow: Shadow::default(),
-        snap: true,
+    let tint = if lit && b { Pal::mix(bg, p.accent, 0.12) } else { bg };
+    let line = if lit {
+        Some((p.accent, if b { 3.0 } else { 2.0 }))
+    } else if b && bg.a > 0.0 {
+        Some((Pal::a(p.text, 0.05), 1.0))
+    } else {
+        None
+    };
+    surface(p, tint, r, line)
+}
+
+/// Use the shared glass paint while preserving explicit accent outlines and existing layout.
+pub fn surface(p: Pal, bg: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    let base = ui::surface(p, bg, radius, line);
+    move |theme| {
+        let mut style = base(theme);
+        if let Some((color, width)) = line {
+            if color == p.accent || width > 1.0 {
+                style.border.color = color;
+                style.border.width = width;
+            }
+        }
+        style
     }
+}
+
+/// Glass for an accent track or chip, using the ink actually drawn on top.
+pub fn accent_surface(p: Pal, tint: Color, ink: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    let (fill, border) = if p.glass_alpha().is_some() {
+        (p.glass_surface(tint, ink), Some((p.glass_rim(), 1.0)))
+    } else {
+        (tint, line)
+    };
+    ui::boxed(fill, radius, border)
 }
 
 /// The controller look's focus ring around a row (Mantel's SetBase: a soft accent ring just outside the outline),
@@ -96,6 +117,11 @@ fn own<'a, M: 'a>(p: Pal, slot: usize, r: f32, el: impl Into<E<'a, M>>) -> E<'a,
         .into()
 }
 
+fn switch_track_style(p: Pal, on: bool, large: bool, knob: Color) -> impl Fn(&Theme) -> container::Style {
+    let tint = if on { p.accent } else { Pal::mix(p.panel2, p.text, 0.12) };
+    accent_surface(p, tint, knob, if large { 14.0 } else { 12.0 }, None)
+}
+
 /// A switch: the accent track with the knob on the right when on, "On" / "Off" before it (the controller look: the
 /// switch alone, as settings-B2 draws it). A turns it on or off.
 pub fn switch<'a, M: Clone + Send + 'static>(p: &Pal, on: bool, msg: Option<M>) -> E<'a, M> {
@@ -103,13 +129,14 @@ pub fn switch<'a, M: Clone + Send + 'static>(p: &Pal, on: bool, msg: Option<M>) 
     let b = big();
     let slot = nav::control(Kind::Toggle(on), msg.iter().cloned().map(act).collect(), Vec::new(), Vec::new(), String::new(), if on { "On".into() } else { "Off".into() });
     let k = if b { 20.0 } else { 16.0 };
-    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(ui::boxed(if on { p.ink } else if b { Pal::mix(p.text, p.muted, 0.3) } else { p.text }, k / 2.0, None));
+    let knob_color = if on { p.ink } else if b { Pal::mix(p.text, p.muted, 0.3) } else { p.text };
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(ui::boxed(knob_color, k / 2.0, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
     let track = container(inner)
         .padding(Padding { top: 4.0, right: 4.0, bottom: 4.0, left: 4.0 })
         .width(Length::Fixed(if b { 52.0 } else { 46.0 }))
         .height(Length::Fixed(if b { 28.0 } else { 24.0 }))
-        .style(ui::boxed(if on { p.accent } else { Pal::mix(p.panel2, p.text, 0.12) }, if b { 14.0 } else { 12.0 }, None));
+        .style(switch_track_style(p, on, b, knob_color));
     let r: E<'a, M> = if b { track.into() } else { row![t(if on { "On" } else { "Off" }, sz(13.0), p.muted), track].spacing(12.0).align_y(iced::Center).into() };
     let r = match msg {
         Some(m) => mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer).into(),
@@ -156,13 +183,19 @@ fn segmented<'a, M: Clone + 'a>(p: Pal, items: Vec<(String, bool, Option<M>)>) -
         let fg = if on { p.ink } else if msg.is_some() { if b { p.muted } else { p.text } } else { Pal::a(p.muted, 0.6) };
         let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
             .padding(Padding { top: sz(6.0), right: if b { 18.0 } else { 14.0 }, bottom: sz(6.0), left: if b { 18.0 } else { 14.0 } })
-            .style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, p.r(if b { 8.0 } else { 6.0 }), None));
+            .style({
+                let radius = p.r(if b { 8.0 } else { 6.0 });
+                move |theme| {
+                    if on { accent_surface(p, p.accent, p.ink, radius, None)(theme) }
+                    else { ui::boxed(Color::TRANSPARENT, radius, None)(theme) }
+                }
+            });
         r = r.push(match msg {
             Some(m) if !on => E::from(mouse_area(cell).on_press(m).interaction(mouse::Interaction::Pointer)),
             _ => cell.into(),
         });
     }
-    container(r).padding(3.0).style(ui::boxed(Pal::mix(p.panel, p.bg, 0.4), p.r(if b { 10.0 } else { 8.0 }), None)).into()
+    container(r).padding(3.0).style(surface(p, Pal::mix(p.panel, p.bg, 0.4), p.r(if b { 10.0 } else { 8.0 }), None)).into()
 }
 
 /// Choices side by side, the picked one in the accent (Scale 100% 125% 150%, Start in Game Mode / Desktop Mode). The
@@ -183,7 +216,7 @@ pub fn seg_flat<'a, M: Clone + Send + 'static>(p: &Pal, items: Vec<(String, bool
 
 pub fn icon_box<'a, M: 'a>(p: &Pal, g: G) -> E<'a, M> {
     let s = sz(40.0);
-    container(glyph(g, p.text, sz(18.0), 1.8)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(ui::boxed(Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None)).into()
+    container(glyph(g, p.text, sz(18.0), 1.8)).center_x(Length::Fixed(s)).center_y(Length::Fixed(s)).style(surface(*p, Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None)).into()
 }
 
 /// A setting's row: its icon, name, the line under it, and its control on the right. The controller look's rows are
@@ -258,9 +291,11 @@ pub fn titled_card<'a, M: Clone + Send + 'static>(p: &Pal, title: impl Into<Stri
 pub fn pill<'a, M: Clone + Send + 'static>(p: &Pal, label: impl Into<String>, accent: bool, msg: Option<M>) -> E<'a, M> {
     let label: String = label.into();
     let slot = nav::control(Kind::Press, msg.iter().cloned().map(act).collect(), Vec::new(), Vec::new(), label.clone(), String::new());
-    let c = container(t1(label, sz(13.0), if accent { p.accent } else { p.muted }))
+    let ink = if accent { p.accent } else { p.muted };
+    let tint = if p.glass_alpha().is_some() { p.panel } else { Color::TRANSPARENT };
+    let c = container(t1(label, sz(13.0), ink))
         .padding(Padding { top: 4.0, right: 12.0, bottom: 4.0, left: 12.0 })
-        .style(ui::boxed(Color::TRANSPARENT, 14.0, Some((if accent { p.accent } else { p.line }, 1.0))));
+        .style(accent_surface(*p, tint, ink, 14.0, Some((if accent { p.accent } else { p.line }, 1.0))));
     let el: E<'a, M> = match msg {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -299,13 +334,21 @@ pub fn drive_rows<'a, M: 'a>(p: &Pal, drives: &[crate::data::Drive]) -> Column<'
 }
 
 pub fn input_style(p: Pal) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
-    move |_t, _s| text_input::Style {
-        background: iced::Background::Color(Pal::mix(p.panel, p.bg, 0.5)),
-        border: iced::Border { color: p.line, width: 1.0, radius: p.r(8.0).into() },
-        icon: p.muted,
-        placeholder: p.muted,
-        value: p.text,
-        selection: Pal::a(p.accent, 0.35),
+    move |theme, status| {
+        if p.glass_alpha().is_some() {
+            let mut field = ui::field_style(p)(theme, status);
+            field.border.radius = p.r(8.0).into();
+            field.selection = Pal::a(p.accent, 0.35);
+            return field;
+        }
+        text_input::Style {
+            background: iced::Background::Color(Pal::mix(p.panel, p.bg, 0.5)),
+            border: iced::Border { color: p.line, width: 1.0, radius: p.r(8.0).into() },
+            icon: p.muted,
+            placeholder: p.muted,
+            value: p.text,
+            selection: Pal::a(p.accent, 0.35),
+        }
     }
 }
 
@@ -436,6 +479,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn row_and_switch_track_stay_solid_when_see_through_is_off() {
+        let mut p = hearth_ui::theme::load();
+        p.bg.a = 1.0;
+        p.panel.a = 1.0;
+
+        let row = row_style(p, p.panel, 10.0, false)(&Theme::Dark);
+        assert_eq!(row.background, Some(Background::Color(p.panel)));
+        let enabled = switch_track_style(p, true, false, p.ink)(&Theme::Dark);
+        assert_eq!(enabled.background, Some(Background::Color(p.accent)));
+        assert_eq!(enabled.border.width, 0.0);
+        let disabled = switch_track_style(p, false, false, p.text)(&Theme::Dark);
+        let tint = Pal::mix(p.panel2, p.text, 0.12);
+        assert_eq!(disabled.background, Some(Background::Color(tint)));
+        assert_eq!(disabled.border.width, 0.0);
+    }
+
+    #[test]
     fn choices_step_both_ways_and_round() {
         let items = vec![("100%".to_string(), false, Some(1)), ("125%".to_string(), true, Some(2)), ("150%".to_string(), false, Some(3))];
         let (idx, prev, next, round) = choice_acts(&items);
@@ -513,7 +573,7 @@ pub fn value_chev<'a, M: 'a>(p: &Pal, v: &str) -> E<'a, M> {
 /// A small chip on a row (connected, signed in, online).
 pub fn sec_chip<'a, M: 'a>(p: &Pal, s: &str, good: bool) -> E<'a, M> {
     let c = if good { p.good } else { p.muted };
-    container(t1(s.to_string(), 12.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(Pal::a(c, 0.12), 12.0, Some((Pal::a(c, 0.5), 1.0)))).into()
+    container(t1(s.to_string(), 12.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(accent_surface(*p, Pal::a(c, 0.12), c, 12.0, Some((Pal::a(c, 0.5), 1.0)))).into()
 }
 
 /// A card of rows with its heading in small capitals (SCREEN AND SOUND).
@@ -523,7 +583,7 @@ pub fn scard<'a, M: 'a>(p: &Pal, head: &str, rows: Vec<E<'a, M>>) -> E<'a, M> {
     for r in rows {
         c = c.push(r);
     }
-    container(c).padding(Padding { top: 22.0, right: 18.0, bottom: 14.0, left: 18.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
+    container(c).padding(Padding { top: 22.0, right: 18.0, bottom: 14.0, left: 18.0 }).width(Length::Fill).style(surface(*p, p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
 }
 
 /// The banner across a section's top: a coloured dot (or a picture), the title, the line under it, its buttons.
@@ -533,7 +593,7 @@ pub fn sec_banner<'a, M: 'a>(p: &Pal, lead: E<'a, M>, title: String, line: Strin
     for b in buttons {
         r = r.push(b);
     }
-    container(r).padding(Padding { top: 20.0, right: 26.0, bottom: 20.0, left: 22.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.05), p.r(14.0), Some((Pal::a(p.accent, 0.18), 1.0)))).into()
+    container(r).padding(Padding { top: 20.0, right: 26.0, bottom: 20.0, left: 22.0 }).width(Length::Fill).style(surface(*p, Pal::mix(p.panel, p.accent, 0.05), p.r(14.0), Some((Pal::a(p.accent, 0.18), 1.0)))).into()
 }
 
 /// The banner's dot: green (fine), yellow (something waits for you), red (something's wrong).

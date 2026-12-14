@@ -1166,7 +1166,7 @@ fn startup(a: &App) -> El<'_> {
         .spacing(8.0);
         let msg = if !usable { Msg::Go("hs-server") } else { Msg::Exec(Ex::new(py("hearth-server-mode", &["start-in", id])).ok(format!("Starts in {name} ✓")).re("server")) };
         cards = cards.push(
-            iced::widget::mouse_area(iced::widget::container(body).padding(16.0).width(Length::Fill).style(hearth_ui::ui::boxed(p.panel, p.r(12.0), Some((if chosen { p.accent } else { p.line }, if chosen { 2.0 } else { 1.0 })))))
+            iced::widget::mouse_area(iced::widget::container(body).padding(16.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if chosen { p.accent } else { p.line }, if chosen { 2.0 } else { 1.0 })))))
                 .on_press(msg)
                 .interaction(iced::mouse::Interaction::Pointer),
         );

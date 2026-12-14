@@ -107,7 +107,7 @@ pub fn tabs<'a>(p: &Pal, page: &str) -> El<'a> {
     let mut r = Row::new().spacing(6.0);
     for (id, label) in TABS {
         let lit = id == page;
-        let tab = container(t1(label, sz(13.0), if lit { p.ink } else { p.text })).padding(iced::Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 }).style(ui::boxed(if lit { p.accent } else { p.panel }, 17.0, None));
+        let tab = container(t1(label, sz(13.0), if lit { p.ink } else { p.text })).padding(iced::Padding { top: 7.0, right: 14.0, bottom: 7.0, left: 14.0 }).style(crate::widgets::accent_surface(p.to_owned(), if lit { p.accent } else { p.panel }, if lit { p.ink } else { p.text }, 17.0, None));
         r = r.push(if lit { El::from(tab) } else { mouse_area(tab).on_press(Msg::Go(id)).interaction(iced::mouse::Interaction::Pointer).into() });
     }
     r.wrap().into()
@@ -166,7 +166,7 @@ fn info<'a>(a: &'a App, page: &'static str) -> El<'a> {
             let mut br = Row::new().spacing(3.0).align_y(iced::Alignment::End);
             for b in bars {
                 let f = (vf(b, "", 0.0) / top).clamp(0.0, 1.0) as f32;
-                br = br.push(container(container(iced::widget::Space::new()).width(Length::Fixed(9.0)).height(Length::Fixed((46.0 * f).max(1.0))).style(ui::boxed(p.accent, 2.0, None))).height(Length::Fixed(46.0)).align_y(iced::Alignment::End).style(ui::boxed(p.panel3, 2.0, None)));
+                br = br.push(container(container(iced::widget::Space::new()).width(Length::Fixed(9.0)).height(Length::Fixed((46.0 * f).max(1.0))).style(ui::boxed(p.accent, 2.0, None))).height(Length::Fixed(46.0)).align_y(iced::Alignment::End).style(crate::widgets::surface(p.to_owned(), p.panel3, 2.0, None)));
             }
             sc = sc.push(br);
         }
