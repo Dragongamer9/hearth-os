@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 219,
+  "serial": 220,
   "apps": [
     {
       "id": "command-center",
@@ -1041,16 +1041,15 @@
       "about": "Pairing, sharing AI and files. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-link",
-        "version": "1.18.13",
+        "version": "1.18.14",
         "os": "1.18",
         "path": "hearth-link",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.13/hearth-link-1.18.13.tar.gz",
-        "sha256": "a2e2a95a7ce42bd10ee61490b02252ed7cd0930c041b7246b9dfe6b9705cce6a",
-        "size": 11753415,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-link-1.18.14/hearth-link-1.18.14.tar.gz",
+        "sha256": "a01e9838da6bcbf6f5610ba221327d801836887ce2d5f5a8f4266a58ac73f5c0",
+        "size": 11764052,
         "notes": [
-          "Game saves now sync between your own devices: one desktop keeps them, every device syncs after games, at sign-in, after sleep and every 15 minutes (Steam Game Mode too)",
-          "Two different saves of a game: both are kept and you pick",
-          "Steam, Epic, GOG, native Linux games and emulators; only saves at rest, Steam Cloud's own question wins"
+          "PC Remote Play finds the desktop again after it changes (no more \"Could not find wayland compositor\")",
+          "If it still can't, it says restarting Hearth Link fixes it"
         ]
       }
     },
