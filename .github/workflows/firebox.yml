@@ -33,7 +33,7 @@ jobs:
         run: |
           sh -n hosts/linux/session/nimbus-session && bash -n hosts/linux/session/nimbus-session
           fail=0
-          for t in test_firebox_session test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
+          for t in test_firebox_session test_glass_app_windows test_kwin_session test_desktop_retired test_session_part test_settings_redesign test_mantel_bars_menus; do
             if python3 -m unittest -q "$t" > "/tmp/$t.out" 2>&1; then echo "::notice title=$t::$(tail -1 /tmp/$t.out)"
             else fail=1; echo "::error title=$t::$(grep -E '^(FAIL|ERROR)|Error:' /tmp/$t.out | head -8 | tr '\n' '|' | cut -c1-1500)"; fi
           done
@@ -201,6 +201,40 @@ jobs:
             sleep 3
             grim /shots/firebox-glass-centre.png || true
             quickshell ipc -p /mantel/desktop/shell call calendar close >/dev/null 2>&1 || true
+            sleep 1
+            # Mantel app windows (this branch): see-through on Firebox the way Files is. Close each before the next.
+            quickshell ipc -p /mantel/desktop/shell call tasks open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-tasks.png || true
+            quickshell ipc -p /mantel/desktop/shell call tasks close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call resmon open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-resmon.png || true
+            quickshell ipc -p /mantel/desktop/shell call resmon close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call reliability open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-reliability.png || true
+            quickshell ipc -p /mantel/desktop/shell call reliability close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call restore open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-restore.png || true
+            quickshell ipc -p /mantel/desktop/shell call restore close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call capture open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-capture.png || true
+            quickshell ipc -p /mantel/desktop/shell call capture close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call fileprops open /tmp >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-fileprops.png || true
+            quickshell ipc -p /mantel/desktop/shell call fileprops close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call debs open /tmp/mantel-glass.deb >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-debs.png || true
+            quickshell ipc -p /mantel/desktop/shell call debs close >/dev/null 2>&1 || true
+            quickshell ipc -p /mantel/desktop/shell call devices open >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-wintools.png || true
+            quickshell ipc -p /mantel/desktop/shell call devices close >/dev/null 2>&1 || true
             sleep 1
             grim /shots/mantel-desk.png
             quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 4

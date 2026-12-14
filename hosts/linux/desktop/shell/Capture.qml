@@ -464,7 +464,16 @@ Scope {
             title: "Capture"
             implicitWidth: 1120
             implicitHeight: 720
-            color: Theme.bg
+            color: Theme.clearTiles ? "transparent" : Theme.bg
+            Loader {
+                anchors.fill: parent
+                z: -1
+                id: winGlass
+                active: Theme.frame === "frost" && !Theme.glassOff
+                source: "Frame.qml"
+                onLoaded: { item.rad = Qt.binding(() => Theme.r(22)); item.body = true; item.firebox = Qt.binding(() => DeskState.firebox); }
+            }
+            Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = win; item.glass = winGlass; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough); } }
             visible: true
             onVisibleChanged: if (!visible && !cap.hiding) cap.shown = false
             onScreenChanged: if (screen) cap.screenName = screen.name
@@ -475,7 +484,7 @@ Scope {
             Rectangle {
                 id: head
                 anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 64; color: Theme.bg2
+                height: 64; color: Theme.clearTiles ? "transparent" : Theme.bg2
                 Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
                 Row {
                     anchors { left: parent.left; leftMargin: 22; verticalCenter: parent.verticalCenter }
