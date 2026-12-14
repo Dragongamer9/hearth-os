@@ -123,6 +123,17 @@ pub enum Chip {
     Warn,
 }
 
+fn chip_style(p: Pal, bg: Color, line: Color, fg: Color) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        if p.glass_alpha().is_some() {
+            let tint = if bg.a == 0.0 { p.panel } else { bg };
+            bx(p.glass_surface(tint, fg), 13.0, Some((p.glass_rim(), 1.0)))(theme)
+        } else {
+            bx(bg, 13.0, Some((line, 1.0)))(theme)
+        }
+    }
+}
+
 pub fn chip<'a, M: 'a>(p: &Pal, label: impl Into<String>, k: Chip) -> E<'a, M> {
     let tn = tone(p);
     let (bg, line, fg, bold) = match k {
@@ -137,7 +148,7 @@ pub fn chip<'a, M: 'a>(p: &Pal, label: impl Into<String>, k: Chip) -> E<'a, M> {
     };
     let lbl: String = label.into();
     let tx = if bold { tb(lbl, f(14.0), fg) } else { t(lbl, f(14.0), fg) };
-    container(tx.wrapping(text::Wrapping::None)).padding(pad(z(5.0), z(13.0), z(5.0), z(13.0))).style(bx(bg, 13.0, Some((line, 1.0)))).into()
+    container(tx.wrapping(text::Wrapping::None)).padding(pad(z(5.0), z(13.0), z(5.0), z(13.0))).style(chip_style(*p, bg, line, fg)).into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -154,6 +165,20 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
 }
 
 fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool, focused: bool, on: Option<M>) -> E<'a, M> {
+    let label: String = label.into();
+    if p.glass_alpha().is_some() {
+        let mut glass = *p;
+        glass.accent = ORANGE;
+        glass.ink = INK;
+        glass.danger = Color::from_rgb8(0x3a, 0x1d, 0x1d);
+        let kind = match k {
+            B::Primary => ui::Kind::Primary,
+            B::Normal => ui::Kind::Normal,
+            B::Danger => ui::Kind::Danger,
+        };
+        let size = if big { f(19.0) } else { f(16.0) };
+        return ui::with_face(None, size / 13.0, || ui::btn(&glass, label, kind, focused, on));
+    }
     let tn = tone(p);
     let enabled = on.is_some();
     let (bg, line, fg) = match k {
@@ -163,8 +188,7 @@ fn btn_raw<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
     };
     let (fg, bg) = if enabled { (fg, bg) } else { (Pal::a(fg, 0.4), Pal::a(bg, if k == B::Primary { 0.4 } else { bg.a })) };
     let size = if big { f(19.0) } else { f(16.0) };
-    let lbl: String = label.into();
-    let tx = if k == B::Normal { t(lbl, size, fg) } else { tb(lbl, size, fg) };
+    let tx = if k == B::Normal { t(label, size, fg) } else { tb(label, size, fg) };
     let (pv, ph) = if big { (z(14.0), z(30.0)) } else { (z(10.0), z(20.0)) };
     let r = if big { 8.0 } else { 6.0 };
     let c = container(tx.wrapping(text::Wrapping::None)).padding(pad(pv, ph, pv, ph)).style(bx(bg, r, Some((if enabled { line } else { Pal::a(line, 0.4) }, 1.0))));
@@ -176,17 +200,28 @@ pub fn link<'a, M: Clone + 'a>(label: impl Into<String>, size: f32, m: M) -> E<'
     click(tm(label.into(), size, ORANGE2), Some(m))
 }
 
+fn glass_fill(p: Pal, tint: Color, ink: Color, radius: f32) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        if p.glass_alpha().is_some() && tint.a > 0.0 {
+            bx(p.glass_surface(tint, ink), radius, Some((p.glass_rim(), 1.0)))(theme)
+        } else {
+            bx(tint, radius, None)(theme)
+        }
+    }
+}
+
 /// A switch as the mockups draw it (`.tog`): the orange track with the dark knob on the right when on.
 pub fn switch<'a, M: Clone + 'a>(p: &Pal, on: bool, focused: bool, m: Option<M>) -> E<'a, M> {
     let tn = tone(p);
     let k = z(20.0).max(13.0);
-    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(bx(if on { INK } else { Color::from_rgb8(0xe9, 0xeb, 0xef) }, k / 2.0, None));
+    let knob_color = if on { INK } else { Color::from_rgb8(0xe9, 0xeb, 0xef) };
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(bx(knob_color, k / 2.0, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
     let track = container(inner)
         .padding(z(5.0))
         .width(Length::Fixed(z(56.0)))
         .height(Length::Fixed(z(30.0)))
-        .style(bx(if on { ORANGE } else { Pal::mix(tn.card2, tn.text, 0.12) }, z(15.0), None));
+        .style(glass_fill(*p, if on { ORANGE } else { Pal::mix(tn.card2, tn.text, 0.12) }, knob_color, z(15.0)));
     ring(focused, z(15.0), click(track, m))
 }
 
@@ -197,16 +232,16 @@ pub fn seg<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, M)>, focused: b
     for (l, on, m) in items {
         let c = container(if on { tb(l, f(15.0), INK) } else { t(l, f(15.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None))
             .padding(pad(z(8.0), z(16.0), z(8.0), z(16.0)))
-            .style(bx(if on { ORANGE } else { Color::TRANSPARENT }, 5.0, None));
+            .style(glass_fill(*p, if on { ORANGE } else { Color::TRANSPARENT }, INK, 5.0));
         r = r.push(click(c, Some(m)));
     }
-    ring(focused, 7.0, container(r).padding(z(4.0)).style(bx(Pal::mix(tn.page, tn.card, 0.4), 7.0, None)))
+    ring(focused, 7.0, container(r).padding(z(4.0)).style(ui::surface(*p, Pal::mix(tn.page, tn.card, 0.4), 7.0, None)))
 }
 
 /// A row's icon box (`.ri`): a symbol on the second card colour.
 pub fn icon_box<'a, M: 'a>(p: &Pal, sym: &'a str) -> E<'a, M> {
     let tn = tone(p);
-    container(t(sym, f(18.0), Pal::mix(tn.text, tn.muted, 0.2))).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(bx(tn.card2, 7.0, None)).into()
+    container(t(sym, f(18.0), Pal::mix(tn.text, tn.muted, 0.2))).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(ui::surface(*p, tn.card2, 7.0, None)).into()
 }
 
 /// The section title (`.sec`): muted, semibold, with something on the right (See all ›).
@@ -218,10 +253,13 @@ pub fn sec<'a, M: 'a>(p: &Pal, s: impl Into<String>, right: Option<E<'a, M>>) ->
     container(r).padding(pad(z(22.0), 0.0, z(12.0), 0.0)).width(Length::Fill).into()
 }
 
+fn card_style(p: Pal) -> impl Fn(&Theme) -> container::Style {
+    ui::surface(p, tone(&p).card, 10.0, None)
+}
+
 /// A card (`.card`).
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, focused: bool) -> E<'a, M> {
-    let tn = tone(p);
-    ring(focused, 10.0, container(inner).padding(pad(z(22.0), z(24.0), z(22.0), z(24.0))).width(Length::Fill).style(bx(tn.card, 10.0, None)))
+    ring(focused, 10.0, container(inner).padding(pad(z(22.0), z(24.0), z(22.0), z(24.0))).width(Length::Fill).style(card_style(*p)))
 }
 
 /// A row (`.row`): its icon, title and line, and what's on its right.
@@ -238,7 +276,7 @@ fn srow_raw<'a, M: Clone + 'a>(p: &Pal, icon: E<'a, M>, title: impl Into<String>
         txt = txt.push(t(sub, f(15.0), tn.muted));
     }
     let r = row![icon, txt.width(Length::Fill), end].spacing(z(18.0)).align_y(iced::Center);
-    ring(focused, 9.0, click(container(r).padding(pad(z(18.0), z(22.0), z(18.0), z(22.0))).width(Length::Fill).style(bx(tn.card, 9.0, None)), m))
+    ring(focused, 9.0, click(container(r).padding(pad(z(18.0), z(22.0), z(18.0), z(22.0))).width(Length::Fill).style(ui::surface(*p, tn.card, 9.0, None)), m))
 }
 
 /// One line of a facts table (`.kv`): the name muted on the left, the value on the right (and a second, smaller line).
@@ -492,7 +530,7 @@ pub fn hints<'a, M: 'a>(p: &Pal, left: Vec<E<'a, M>>, right: Vec<E<'a, M>>) -> E
     }
     column![
         ui::hline(tn.line),
-        container(row![l, Space::new().width(Length::Fill), r].align_y(iced::Center)).padding(pad(0.0, z(30.0), 0.0, z(30.0))).center_y(Length::Fixed(z(56.0))).width(Length::Fill).style(bx(tn.page, 0.0, None))
+        container(row![l, Space::new().width(Length::Fill), r].align_y(iced::Center)).padding(pad(0.0, z(30.0), 0.0, z(30.0))).center_y(Length::Fixed(z(56.0))).width(Length::Fill).style(ui::surface(*p, tn.page, 0.0, None))
     ]
     .into()
 }
@@ -515,14 +553,19 @@ pub fn dot<'a, M: 'a>(c: Color, size: f32) -> E<'a, M> {
 pub fn progress<'a, M: 'a>(p: &Pal, frac: f32, h: f32, width: Length) -> E<'a, M> {
     let tn = tone(p);
     let fr = (frac.clamp(0.0, 1.0) * 1000.0).round() as u16;
+    let (start, end, rim) = if p.glass_alpha().is_some() {
+        (p.glass_surface(ORANGE, INK), p.glass_surface(ORANGE2, INK), Some((p.glass_rim(), 1.0)))
+    } else {
+        (ORANGE, ORANGE2, None)
+    };
     let mut r = Row::new();
     if fr > 0 {
-        r = r.push(container(Space::new()).width(Length::FillPortion(fr)).height(Length::Fixed(h)).style(grad(90.0, ORANGE, ORANGE2, h / 2.0, None)));
+        r = r.push(container(Space::new()).width(Length::FillPortion(fr)).height(Length::Fixed(h)).style(grad(90.0, start, end, h / 2.0, rim)));
     }
     if fr < 1000 {
         r = r.push(Space::new().width(Length::FillPortion(1000 - fr)).height(Length::Fixed(h)));
     }
-    container(r).width(width).height(Length::Fixed(h)).clip(true).style(bx(Pal::mix(tn.card2, tn.text, 0.05), h / 2.0, None)).into()
+    container(r).width(width).height(Length::Fixed(h)).clip(true).style(ui::surface(*p, Pal::mix(tn.card2, tn.text, 0.05), h / 2.0, None)).into()
 }
 
 /// A bar for work whose size isn't known yet (looking for updates, putting one in place): a short piece sliding
@@ -552,4 +595,25 @@ pub fn sweep<'a, M: 'a>(p: &Pal, phase: f32, h: f32, width: Length) -> E<'a, M> 
 /// A mono line (file names in What's wrong).
 pub fn mono<'a, M: 'a>(s: impl Into<String>, size: f32, c: Color) -> E<'a, M> {
     text(s.into()).size(size).color(c).font(Font::MONOSPACE).wrapping(text::Wrapping::None).into()
+}
+
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+
+    #[test]
+    fn card_and_chip_keep_their_solid_styles_when_see_through_is_off() {
+        let mut p = hearth_ui::theme::load();
+        p.bg.a = 1.0;
+        p.panel.a = 1.0;
+
+        let card = card_style(p)(&Theme::Dark);
+        assert_eq!(card.background, Some(Background::Color(p.panel)));
+        assert_eq!(card.border.width, 0.0);
+
+        let chip = chip_style(p, ORANGE, ORANGE, INK)(&Theme::Dark);
+        assert_eq!(chip.background, Some(Background::Color(ORANGE)));
+        assert_eq!(chip.border.color, ORANGE);
+        assert_eq!(chip.border.width, 1.0);
+    }
 }
