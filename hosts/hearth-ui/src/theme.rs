@@ -42,6 +42,19 @@ pub struct Pal {
 }
 
 impl Pal {
+    /// Widget glass is available only in a window opened with see-through support.
+    pub fn glass_alpha(&self) -> Option<f32> {
+        (self.bg.a < 1.0).then_some(self.bg.a)
+    }
+
+    pub fn glass_surface(&self, tint: Color, ink: Color) -> Color {
+        self.glass_alpha().map_or(tint, |alpha| readable_glass(tint, ink, alpha))
+    }
+
+    pub fn glass_rim(&self) -> Color {
+        Self::a(Color::WHITE, if self.dark { 0.28 } else { 0.72 })
+    }
+
     /// A corner of `r` px, capped by the look (Steam-style is square-ish).
     pub fn r(&self, r: f32) -> f32 {
         if self.corner > 0.0 { r.min(self.corner.max(2.0)) } else { r }
@@ -61,6 +74,44 @@ impl Pal {
     pub fn hover(&self) -> Color {
         Pal::mix(self.bg2, self.text, 0.05)
     }
+}
+
+fn luminance(color: Color) -> f32 {
+    let linear = |channel: f32| {
+        if channel <= 0.04045 { channel / 12.92 } else { ((channel + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+pub(crate) fn contrast(a: Color, b: Color) -> f32 {
+    let a = luminance(a);
+    let b = luminance(b);
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Keep the requested tint and use the requested alpha where the text can support it.
+/// Test the whole range of possible blurred backdrops, including their intermediate luminances.
+pub(crate) fn readable_glass(mut tint: Color, ink: Color, alpha: f32) -> Color {
+    let extreme = if contrast(ink, Color::BLACK) >= contrast(ink, Color::WHITE) {
+        Color::BLACK
+    } else {
+        Color::WHITE
+    };
+    while contrast(tint, ink) < 4.5 {
+        tint = Pal::mix(tint, extreme, 0.15);
+    }
+    let worst = if luminance(ink) > luminance(tint) { Color::WHITE } else { Color::BLACK };
+    let mut alpha = alpha;
+    let readable = |alpha| {
+        let back = luminance(Pal::mix(worst, tint, alpha));
+        let ink = luminance(ink);
+        if worst == Color::WHITE { ink + 0.05 >= 4.5 * (back + 0.05) }
+        else { back + 0.05 >= 4.5 * (ink + 0.05) }
+    };
+    while !readable(alpha) && alpha < 1.0 {
+        alpha = (alpha + 0.02).min(1.0);
+    }
+    Pal::a(tint, alpha)
 }
 
 pub fn hex(s: &str) -> Option<Color> {
@@ -492,6 +543,64 @@ fn watch_loop(tx: futures::channel::mpsc::UnboundedSender<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn solid_widget_styles_match_the_previous_styles() {
+        use iced::widget::{pick_list, text_input};
+
+        let p = load_solid();
+        let theme = iced::Theme::Dark;
+        let surface = crate::ui::surface(p, p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        let solid = crate::ui::boxed(p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        assert_eq!(surface.background, solid.background);
+        assert_eq!(surface.border, solid.border);
+        assert_eq!(crate::ui::field_style(p)(&theme, text_input::Status::Active),
+                   text_input::default(&theme, text_input::Status::Active));
+        assert_eq!(crate::ui::dropdown_style(p)(&theme, pick_list::Status::Active),
+                   pick_list::default(&theme, pick_list::Status::Active));
+        assert_eq!(crate::ui::menu_style(p)(&theme), iced::overlay::menu::default(&theme));
+    }
+
+    #[test]
+    fn see_through_widgets_use_translucent_tints_and_light_rims() {
+        use iced::widget::{pick_list, text_input};
+
+        let mut p = with_see_through(load_solid(), 0.9);
+        p.dark = true;
+        p.panel = Color::BLACK;
+        p.text = Color::WHITE;
+        p.muted = Color::WHITE;
+        let theme = iced::Theme::Dark;
+        let expected = iced::Background::Color(Pal::a(Color::BLACK, 0.9));
+        let card = crate::ui::surface(p, p.panel, 10.0, Some((p.line, 1.0)))(&theme);
+        let field = crate::ui::field_style(p)(&theme, text_input::Status::Active);
+        let dropdown = crate::ui::dropdown_style(p)(&theme, pick_list::Status::Active);
+        let menu = crate::ui::menu_style(p)(&theme);
+        assert_eq!(card.background, Some(expected));
+        for (background, border) in [
+            (card.background.unwrap(), card.border),
+            (field.background, field.border),
+            (dropdown.background, dropdown.border),
+            (menu.background, menu.border),
+        ] {
+            assert_eq!(background, expected);
+            assert_eq!(border.color, p.glass_rim());
+            assert_eq!(border.width, 1.0);
+        }
+    }
+
+    #[test]
+    fn widget_glass_retains_alpha_when_readable_and_strengthens_it_when_needed() {
+        let p = load_solid();
+        assert_eq!(p.glass_alpha(), None);
+        assert_eq!(p.glass_surface(p.panel, p.text), p.panel);
+        let p = with_see_through(p, 0.4);
+        assert_eq!(p.glass_alpha(), Some(0.4));
+        let tint = readable_glass(Color::BLACK, Color::WHITE, 0.4);
+        assert!(tint.a > 0.4 && tint.a < 1.0);
+        assert!(contrast(Pal::mix(Color::WHITE, tint, tint.a), Color::WHITE) >= 4.5);
+        assert_eq!(readable_glass(Color::BLACK, Color::WHITE, 0.9).a, 0.9);
+    }
 
     #[test]
     fn see_through_only_with_glass_on_firebox_and_never_when_solid() {
