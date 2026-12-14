@@ -456,7 +456,7 @@ fn engines_card<'a>(p: &Pal, st: &'a State, gpu: &str) -> Element<'a, Msg> {
 }
 
 fn engine_row<'a>(p: &Pal, letter: &str, name: Element<'a, Msg>, line: String, right: Element<'a, Msg>) -> Element<'a, Msg> {
-    let badge = container(tb(letter.to_string(), 16.0, p.accent)).center_x(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.1), p.r(10.0), None));
+    let badge = container(tb(letter.to_string(), 16.0, p.accent)).center_x(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.accent, 0.1), p.r(10.0), None));
     let r = row![badge, column![name, t(line, 13.0, p.muted)].spacing(3.0).width(Length::Fill), right].spacing(16.0).align_y(iced::Center);
     column![container(r).padding(Padding { top: 12.0, right: 6.0, bottom: 12.0, left: 6.0 }), ui::hline(Pal::a(p.text, 0.07))].into()
 }
@@ -468,7 +468,7 @@ fn titled<'a>(p: &Pal, head: &str, right: &str, rows: Vec<Element<'a, Msg>>) -> 
     for r in rows {
         c = c.push(r);
     }
-    container(c).padding(Padding { top: 22.0, right: 18.0, bottom: 14.0, left: 18.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
+    container(c).padding(Padding { top: 22.0, right: 18.0, bottom: 14.0, left: 18.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
 }
 
 fn sharing_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
@@ -552,7 +552,7 @@ fn sources_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
         // drag it by its handle onto another to change the order (saved: hearth-ai-check order)
         let lit = st.over.as_deref() == Some(kind.as_str()) && st.drag.is_some();
         let handle = mouse_area(container(t("⠿", 18.0, p.muted)).padding(Padding { top: 0.0, right: 4.0, bottom: 0.0, left: 0.0 })).on_press(Msg::DragStart(kind.clone())).interaction(mouse::Interaction::Grab);
-        let body = container(row![handle, g.width(Length::Fill)].spacing(6.0).align_y(iced::Center)).style(ui::boxed(if lit { Pal::mix(p.panel, p.accent, 0.08) } else { Color::TRANSPARENT }, p.r(10.0), None));
+        let body = container(row![handle, g.width(Length::Fill)].spacing(6.0).align_y(iced::Center)).style(crate::widgets::surface(p.to_owned(), if lit { Pal::mix(p.panel, p.accent, 0.08) } else { Color::TRANSPARENT }, p.r(10.0), None));
         rows.push(mouse_area(body).on_enter(Msg::DragOver(kind.clone())).on_release(Msg::DragEnd).into());
     }
     rows.push(container(t("If your PC is asleep or away, Hearth tries the next one, and says which answered. Drag to change the order.", 13.0, p.muted)).padding(Padding { top: 10.0, right: 6.0, bottom: 0.0, left: 6.0 }).into());
@@ -560,7 +560,7 @@ fn sources_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
 }
 
 fn numbered<'a>(p: &Pal, n: usize, name: Element<'a, Msg>, line: String, right: Element<'a, Msg>) -> Element<'a, Msg> {
-    let badge = container(tb(n.to_string(), 16.0, p.accent)).center_x(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.08), p.r(10.0), None));
+    let badge = container(tb(n.to_string(), 16.0, p.accent)).center_x(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.accent, 0.08), p.r(10.0), None));
     let r = row![badge, column![name, t(line, 13.0, p.muted)].spacing(3.0).width(Length::Fill), right].spacing(16.0).align_y(iced::Center);
     column![container(r).padding(Padding { top: 12.0, right: 6.0, bottom: 12.0, left: 6.0 }), ui::hline(Pal::a(p.text, 0.07))].into()
 }
@@ -599,7 +599,7 @@ fn uses_card<'a>(p: &Pal, st: &'a State, laptop: bool) -> Element<'a, Msg> {
         let own = b(u, "own");
         let ai = if own { s(u, "label") } else { which.clone() };
         let ready = if u.is_object() { b(u, "ready") } else { !st.st["answering"].is_null() };
-        let picker = container(t(format!("{ai} ▾"), 14.0, p.text)).padding(Padding { top: 8.0, right: 14.0, bottom: 8.0, left: 14.0 }).style(ui::boxed(Pal::mix(p.panel, p.text, 0.05), p.r(8.0), Some((Pal::a(p.text, 0.1), 1.0))));
+        let picker = container(t(format!("{ai} ▾"), 14.0, p.text)).padding(Padding { top: 8.0, right: 14.0, bottom: 8.0, left: 14.0 }).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.05), p.r(8.0), Some((Pal::a(p.text, 0.1), 1.0))));
         let picker = mouse_area(picker).on_press(Msg::Menu(Some(id))).interaction(mouse::Interaction::Pointer);
         let mut col = Column::new().spacing(4.0).push(tb(name.to_string(), 15.0, p.text));
         if !laptop {
@@ -623,15 +623,15 @@ fn uses_card<'a>(p: &Pal, st: &'a State, laptop: bool) -> Element<'a, Msg> {
             if choices.is_empty() {
                 list = list.push(t("No other AI answers right now", 13.0, p.muted));
             }
-            col = col.push(container(list).padding(6.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(8.0), Some((Pal::a(p.text, 0.12), 1.0)))));
+            col = col.push(container(list).padding(6.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(8.0), Some((Pal::a(p.text, 0.12), 1.0)))));
         }
-        r = r.push(container(col).padding(18.0).width(Length::FillPortion(1)).style(ui::boxed(Pal::mix(p.panel, p.text, 0.02), p.r(12.0), Some((Pal::a(p.text, 0.07), 1.0)))));
+        r = r.push(container(col).padding(18.0).width(Length::FillPortion(1)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.02), p.r(12.0), Some((Pal::a(p.text, 0.07), 1.0)))));
     }
     let mut c = Column::new().spacing(12.0).push(container(row![tb("WHAT USES YOUR AI", 12.5, p.muted), Space::new().width(Length::Fill), tb(if laptop { "" } else { "EACH ONE CAN HAVE ITS OWN" }, 12.5, p.muted)]).padding(Padding { top: 0.0, right: 6.0, bottom: 0.0, left: 6.0 })).push(r);
     if !laptop {
         c = c.push(t("\"Hearth's AI\" is the one at the top of this page. Pick another for one thing only and the rest stay as they are. Nothing here changes by itself.", 13.0, p.muted));
     }
-    container(c).padding(22.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
+    container(c).padding(22.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((Pal::a(p.text, 0.06), 1.0)))).into()
 }
 
 /// Describe it uses… (the owner, Nov 24): where Describe it asks first, and which AI that is now.
@@ -735,7 +735,7 @@ fn none_card<'a>(p: &Pal, st: &'a State) -> Element<'a, Msg> {
         container(column![tb(title.to_string(), 15.0, p.text), t(line, 13.0, p.muted), Space::new().height(Length::Fixed(6.0)), btn(p, label, if primary { BtnKind::Primary } else { BtnKind::Normal }, false, Some(m))].spacing(4.0))
             .padding(16.0)
             .width(Length::FillPortion(1))
-            .style(ui::boxed(Pal::mix(p.panel, p.text, 0.02), p.r(12.0), Some((Pal::a(p.text, 0.07), 1.0))))
+            .style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.02), p.r(12.0), Some((Pal::a(p.text, 0.07), 1.0))))
             .into()
     };
     let mut r = Row::new().spacing(12.0);
@@ -862,7 +862,7 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
         if b(m, "thinks") {
             line = line.push(sec_chip(&p, "thinks · skipped", false));
         }
-        let boxed = container(line).padding(14.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.06) } else { Color::TRANSPARENT }, p.r(10.0), if on { Some((p.accent, 1.5)) } else { None }));
+        let boxed = container(line).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if on { Pal::mix(p.panel, p.accent, 0.06) } else { Color::TRANSPARENT }, p.r(10.0), if on { Some((p.accent, 1.5)) } else { None }));
         c = c.push(if writes { Element::from(mouse_area(boxed).on_press(Msg::PickModel(name.clone())).interaction(mouse::Interaction::Pointer)) } else { boxed.into() });
     }
     if arr(&st.models, "models").is_empty() {
@@ -870,6 +870,6 @@ pub fn dialog<'a>(a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
     }
     let use_label = format!("Use {picked}");
     c = c.push(row![btn(&p, "Get another model…", BtnKind::Normal, false, Some(Msg::Go("hs-ai"))), Space::new().width(Length::Fill), btn(&p, "Cancel", BtnKind::Normal, false, Some(Msg::Pick(false))), btn(&p, use_label, BtnKind::Primary, false, if picked.is_empty() { None } else { Some(Msg::UseModel) })].spacing(12.0).align_y(iced::Center));
-    let d = container(c).padding(24.0).width(Length::Fixed(720.0)).style(ui::boxed(p.panel, p.r(16.0), Some((Pal::a(p.text, 0.1), 1.0))));
+    let d = container(c).padding(24.0).width(Length::Fixed(720.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(16.0), Some((Pal::a(p.text, 0.1), 1.0))));
     Some((d.into(), Some(Msg::Pick(false))))
 }

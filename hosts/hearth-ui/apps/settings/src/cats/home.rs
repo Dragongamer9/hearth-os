@@ -595,12 +595,12 @@ fn big_switch<'a>(p: &Pal, on: bool) -> Element<'a, Msg> {
     let p = *p;
     let knob = container(Space::new()).width(Length::Fixed(22.0)).height(Length::Fixed(22.0)).style(ui::boxed(if on { p.ink } else { p.muted }, 11.0, None));
     let inner: Element<Msg> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    container(inner).padding(4.0).width(Length::Fixed(54.0)).height(Length::Fixed(30.0)).style(ui::boxed(if on { p.accent } else { p.panel3 }, 15.0, None)).into()
+    container(inner).padding(4.0).width(Length::Fixed(54.0)).height(Length::Fixed(30.0)).style(crate::widgets::accent_surface(p.to_owned(), if on { p.accent } else { p.panel3 }, if on { p.ink } else { p.muted }, 15.0, None)).into()
 }
 
 fn onoff_chip<'a>(p: &Pal, on: bool) -> Element<'a, Msg> {
     let c = if on { p.accent } else { p.muted };
-    container(t(if on { "On" } else { "Off" }, 13.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((c, 1.2)))).into()
+    container(t(if on { "On" } else { "Off" }, 13.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(crate::widgets::accent_surface(p.to_owned(), if p.glass_alpha().is_some() { p.panel } else { Color::TRANSPARENT }, c, 12.0, Some((c, 1.2)))).into()
 }
 
 /// One big tile (settings-B1): its icon, name and state; a switch, an On/Off badge or a slider.
@@ -631,7 +631,7 @@ fn qtile<'a>(p: &Pal, ic: kit::I, title: &str, sub: String, corner: Option<Eleme
             col = col.push(container(b).padding(Padding { top: 10.0, right: 0.0, bottom: 0.0, left: 0.0 }));
         }
     }
-    let c = container(col).padding(24.0).width(Length::FillPortion(if wide { 2 } else { 1 })).height(Length::Fixed(176.0)).style(ui::boxed(p.panel, p.r(14.0), None));
+    let c = container(col).padding(24.0).width(Length::FillPortion(if wide { 2 } else { 1 })).height(Length::Fixed(176.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), None));
     match on {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -692,7 +692,7 @@ fn quick_view<'a>(a: &'a App) -> Element<'a, Msg> {
         .padding(24.0)
         .width(Length::FillPortion(2))
         .height(Length::Fixed(176.0))
-        .style(ui::boxed(p.panel, p.r(14.0), None));
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), None));
         tiles.push((2, c.into()));
     }
     if shown(st, "updates") {

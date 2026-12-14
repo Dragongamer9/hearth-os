@@ -737,7 +737,7 @@ fn device_card<'a>(p: &Pal, d: &Value, on: Option<Msg>) -> E<'a, Msg> {
     if on.is_some() {
         line = line.push(hearth_ui::ui::glyph(hearth_ui::ui::G::Chevron, p.muted, 14.0, 2.0));
     }
-    let c = container(line).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(ui::boxed(if online { p.panel } else { Pal::mix(p.panel, p.bg, 0.3) }, p.r(10.0), None));
+    let c = container(line).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), if online { p.panel } else { Pal::mix(p.panel, p.bg, 0.3) }, p.r(10.0), None));
     match on {
         Some(m) => iced::widget::mouse_area(c).on_press(m).interaction(iced::mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -751,7 +751,7 @@ fn graph_card<'a>(p: &Pal, hist: &[Value], label: &str, unit: &str, key: &str) -
     }
     let last = pts[pts.len() - 1];
     let g = hearth_ui::ui::graph(hearth_ui::ui::Graph { values: pts, dashed: Vec::new(), max: 100.0, min: 0.0, color: p.accent, grid: p.line, fill: true, width: 2.0, centred: false, gridlines: Vec::new() }, Length::Fill, Length::Fixed(64.0));
-    Some(container(column![row![t(label.to_string(), sz(12.0), p.muted), iced::widget::Space::new().width(Length::Fill), ts(format!("{}{unit}", last.round()), sz(15.0), p.text)], g].spacing(8.0)).padding(12.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(10.0), None)).into())
+    Some(container(column![row![t(label.to_string(), sz(12.0), p.muted), iced::widget::Space::new().width(Length::Fill), ts(format!("{}{unit}", last.round()), sz(15.0), p.text)], g].spacing(8.0)).padding(12.0).width(Length::FillPortion(1)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)).into())
 }
 
 fn devices_page<'a>(a: &'a App) -> E<'a, Msg> {

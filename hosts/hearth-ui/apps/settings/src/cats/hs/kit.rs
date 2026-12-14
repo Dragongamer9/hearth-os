@@ -867,7 +867,7 @@ pub fn pinpad<'a>(p: &Pal, st: &St, key: &str, hint: &str, min: usize, max: usiz
     let dots: String = if cur.is_empty() { "—".into() } else { "●".repeat(cur.len()) };
     let keyb = |label: &str, m: Option<Msg>| -> E<'a, Msg> {
         let fg = if m.is_some() { p.text } else { p.muted };
-        let c = container(tm(label.to_string(), sz(16.0), fg)).center_x(Length::Fixed(sz(58.0))).center_y(Length::Fixed(sz(40.0))).style(ui::boxed(Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None));
+        let c = container(tm(label.to_string(), sz(16.0), fg)).center_x(Length::Fixed(sz(58.0))).center_y(Length::Fixed(sz(40.0))).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.06), p.r(8.0), None));
         match m {
             Some(x) => mouse_area(c).on_press(x).interaction(mouse::Interaction::Pointer).into(),
             None => c.into(),
@@ -1276,7 +1276,7 @@ pub fn choices<'a, M: Clone + Send + 'static>(p: &Pal, items: Vec<(String, bool,
         let fg = if on { p.ink } else if msg.is_some() { p.text } else { p.muted };
         let cell = container(t1(label, sz(13.0), fg).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
             .padding(Padding { top: sz(6.0), right: 14.0, bottom: sz(6.0), left: 14.0 })
-            .style(ui::boxed(if on { p.accent } else { Pal::mix(p.panel, p.bg, 0.4) }, p.r(6.0), None));
+            .style(crate::widgets::accent_surface(p.to_owned(), if on { p.accent } else { Pal::mix(p.panel, p.bg, 0.4) }, if on { p.ink } else { p.text }, p.r(6.0), None));
         r = r.push(match msg {
             Some(m) if !on => E::from(mouse_area(cell).on_press(m).interaction(mouse::Interaction::Pointer)),
             _ => cell.into(),
@@ -1301,7 +1301,7 @@ pub fn choice<'a, M: Clone + Send + 'static>(p: &Pal, ic: &str, title: impl Into
     } else {
         column![row![lead, words.width(Length::Fill)].spacing(16.0).align_y(iced::Center), choices(&p, opts)].spacing(10.0).into()
     };
-    container(inner).padding(Padding { top: sz(12.0), right: 20.0, bottom: sz(12.0), left: 20.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)).into()
+    container(inner).padding(Padding { top: sz(12.0), right: 20.0, bottom: sz(12.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)).into()
 }
 
 /// The options of a SetChoice from (value, label, disabled), `cur` picked, `f` what picking one sends.
@@ -1339,7 +1339,7 @@ pub fn banner<'a, M: Clone + Send + 'static>(p: &Pal, kind: &str, ic: &str, titl
     if !action.is_empty() {
         r = r.push(crate::widgets::btn(&p, action.to_string(), ui::Kind::Primary, false, m.clone()));
     }
-    let c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, tone, 0.12), p.r(10.0), Some((Pal::a(tone, 0.5), 1.0))));
+    let c = container(r).padding(Padding { top: sz(14.0), right: 20.0, bottom: sz(14.0), left: 20.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, tone, 0.12), p.r(10.0), Some((Pal::a(tone, 0.5), 1.0))));
     match m {
         Some(x) => mouse_area(c).on_press(x).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),

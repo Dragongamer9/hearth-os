@@ -250,7 +250,7 @@ pub fn drives<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     if !pick_.is_empty() && b(plan, "canFormat") {
         if step < 2 {
             let txt = format!("{}{}. Hearth asks twice. The system drive can never be picked.", if use_ == "mirror" { "Setting it up erases everything on " } else { "Formatting erases everything on " }, s(plan, "confirm"));
-            rs.add(container(t(txt, sz(13.0), p.text)).padding(14.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, p.flame, 0.12), p.r(12.0), None)).into());
+            rs.add(container(t(txt, sz(13.0), p.text)).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.flame, 0.12), p.r(12.0), None)).into());
         }
         if step == 0 {
             rs.add(r("check", "Set up this drive…").sub("First of two confirmations").on(lv("step", json!(1))).el(p));
@@ -490,7 +490,7 @@ pub fn backups<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
     }
     if !st.ls("code").is_empty() {
         let c = column![t("Type this on the other device (Backups & sync › Add a backup › this PC). It's shown only now.", sz(12.0), p.muted), tb(st.ls("code"), sz(20.0), p.text).font(iced::Font::MONOSPACE)].spacing(6.0);
-        rs.add(container(c).padding(14.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(12.0), None)).into());
+        rs.add(container(c).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel2, p.r(12.0), None)).into());
     }
 
     rs.add(h(p, "Phone photos"));
@@ -735,7 +735,7 @@ pub fn alerts<'a>(p: &Pal, st: &'a St) -> E<'a, Msg> {
             let blue = iced::Color::from_rgb8(0x66, 0xc0, 0xf4);
             let orange = iced::Color::from_rgb8(0xff, 0x9a, 0x4d);
             let g = iced::widget::stack![graph(cpu, blue), graph(both, orange)];
-            rs.add(container(column![t(head_, sz(13.0), p.text), g, t("Blue: processor · orange: processor and graphics card together", sz(11.0), p.muted)].spacing(6.0)).padding(14.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(12.0), None)).into());
+            rs.add(container(column![t(head_, sz(13.0), p.text), g, t("Blue: processor · orange: processor and graphics card together", sz(11.0), p.muted)].spacing(6.0)).padding(14.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel2, p.r(12.0), None)).into());
         }
     }
     if n(stv, "power.quietSince") > 0.0 {

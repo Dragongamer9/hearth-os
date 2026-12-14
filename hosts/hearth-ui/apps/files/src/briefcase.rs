@@ -1655,6 +1655,14 @@ fn did(a: &mut App, then: BThen, r: Value) -> Task<Msg> {
 }
 
 // ------------------------------------------------------------------ drawing the dialogs (BriefcaseDialog.qml)
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
 fn pill<'a>(p: &Pal, label: String, primary: bool, focused: bool, msg: Msg) -> Element<'a, Msg> {
     let p = *p;
     button(container(tb(label, 14.0, if primary { p.ink } else { p.text })).center_y(Length::Fixed(24.0)))
@@ -1662,14 +1670,16 @@ fn pill<'a>(p: &Pal, label: String, primary: bool, focused: bool, msg: Msg) -> E
         .on_press(msg)
         .style(move |_: &Theme, st: button::Status| {
             let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
-            let bg = if primary { if hover { Pal::mix(p.accent, Color::WHITE, 0.1) } else { p.accent } } else if hover { Pal::mix(p.panel3, p.text, 0.06) } else { p.panel3 };
+            let tint = if primary { if hover { Pal::mix(p.accent, Color::WHITE, 0.1) } else { p.accent } } else if hover { Pal::mix(p.panel3, p.text, 0.06) } else { p.panel3 };
+            let bg = if primary { glass_ink(&p, tint) } else { glass_tint(&p, tint) };
             button::Style { background: Some(Background::Color(bg)), text_color: p.text, border: Border { color: if focused { p.text } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(20.0).into() }, shadow: Shadow::default(), snap: true }
         })
         .into()
 }
 
 fn row_style(p: Pal, on: bool, base_bg: Color) -> impl Fn(&Theme) -> container::Style {
-    move |_| container::Style { background: Some(Background::Color(if on { p.panel3 } else { base_bg })), border: Border { color: if on { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() }, ..container::Style::default() }
+    let fill = glass_tint(&p, if on { p.panel3 } else { base_bg });
+    move |_| container::Style { background: Some(Background::Color(fill)), border: Border { color: if on { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() }, ..container::Style::default() }
 }
 
 fn grow<'a>(p: &Pal, dim: bool, k: &str, w: Element<'a, Msg>) -> Element<'a, Msg> {
@@ -1691,15 +1701,26 @@ fn field<'a>(a: &'a App, id: &'static str, value: &str, hint: &str, secret: bool
         .secure(secret)
         .size(15.0)
         .padding(Padding { top: 10.0, right: 14.0, bottom: 10.0, left: 14.0 })
-        .style(move |_t, st| {
+        .style(move |theme, st| {
             let focused = matches!(st, text_input::Status::Focused { .. });
-            text_input::Style {
-                background: Background::Color(p.panel3),
-                border: Border { color: if focused || on { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() },
-                icon: p.muted,
-                placeholder: p.muted,
-                value: p.text,
-                selection: Pal::a(p.accent, 0.35),
+            if p.glass_alpha().is_some() {
+                let mut s = ui::field_style(p)(theme, st);
+                s.background = Background::Color(p.glass_surface(p.panel3, p.text));
+                s.icon = p.muted;
+                s.placeholder = p.muted;
+                s.value = p.text;
+                s.selection = Pal::a(p.accent, 0.35);
+                s.border = Border { color: if focused || on { p.accent } else { p.glass_rim() }, width: 2.0, radius: p.r(10.0).into() };
+                s
+            } else {
+                text_input::Style {
+                    background: Background::Color(p.panel3),
+                    border: Border { color: if focused || on { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() },
+                    icon: p.muted,
+                    placeholder: p.muted,
+                    value: p.text,
+                    selection: Pal::a(p.accent, 0.35),
+                }
             }
         });
     input.into()
@@ -1712,7 +1733,7 @@ fn check<'a>(a: &'a App, id: &str, text: &str, on: bool, dim: bool) -> Element<'
     let box_ = container(if on { t1("✓", 13.0, Pal::a(p.ink, k)).font(ui::weight(iced::font::Weight::Bold)) } else { t1(" ", 13.0, p.ink) })
         .center_x(Length::Fixed(20.0))
         .center_y(Length::Fixed(20.0))
-        .style(ui::boxed(if on { Pal::a(p.accent, k) } else { Color::TRANSPARENT }, 5.0, Some((if on { Pal::a(p.accent, k) } else { Pal::a(p.muted, k) }, 2.0))));
+        .style(ui::boxed(if on { p.glass_surface(Pal::a(p.accent, k), Pal::a(p.ink, k)) } else { Color::TRANSPARENT }, 5.0, Some((if on { Pal::a(p.accent, k) } else if p.glass_alpha().is_some() { Pal::a(p.glass_rim(), k) } else { Pal::a(p.muted, k) }, 2.0))));
     let r = row![box_, t1(text.to_string(), 14.0, if dim { Pal::a(p.text, 0.5) } else { p.text })].spacing(10.0).align_y(iced::Center).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 });
     let i = rows(a).iter().position(|r| r.1 == id).unwrap_or(0);
     mouse_area(container(r).width(Length::Fill).height(Length::Fixed(40.0)).center_y(Length::Fixed(40.0)).style(row_style(p, lt, Color::TRANSPARENT)))
@@ -1737,7 +1758,7 @@ fn picker<'a>(a: &'a App, id: &str, text: String, swatch: Option<Color>, dim: bo
         .width(Length::Fill)
         .height(Length::Fixed(40.0))
         .center_y(Length::Fixed(40.0))
-        .style(move |_: &Theme| container::Style { background: Some(Background::Color(p.panel3)), border: Border { color: if lt { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() }, ..container::Style::default() })
+        .style(move |_: &Theme| container::Style { background: Some(Background::Color(glass_tint(&p, p.panel3))), border: Border { color: if lt { p.accent } else { Color::TRANSPARENT }, width: 2.0, radius: p.r(10.0).into() }, ..container::Style::default() })
         .into()
 }
 
@@ -1853,7 +1874,7 @@ pub fn dialog(a: &App) -> Element<'_, Msg> {
                 let red = kind.starts_with("conflict") || kind.starts_with("changed-");
                 let item = format!("{}{}", sv(r, "item"), if sv(r, "rel").is_empty() { String::new() } else { format!(" › {}", sv(r, "rel")) });
                 let (abg, afg) = if act == "skip" { (p.panel3, p.text) } else if act.starts_with("delete") { (p.danger, Color::WHITE) } else { (p.accent, p.ink) };
-                let chip = mouse_area(container(tb(format!("‹  {aname}  ›"), 13.0, afg)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(34.0)).style(ui::boxed(abg, p.r(17.0), None)))
+                let chip = mouse_area(container(tb(format!("‹  {aname}  ›"), 13.0, afg)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(34.0)).style(ui::boxed(if abg.a == 0.0 { abg } else { p.glass_surface(abg, afg) }, p.r(17.0), None)))
                     .on_press(Msg::Bc(BMsg::Press(i, 1)))
                     .interaction(mouse::Interaction::Pointer);
                 let rr = row![column![t1(ui::fit(&item, 70), 14.0, p.text), t1(kname, 12.0, if red { p.danger } else { p.muted })].spacing(0.0).width(Length::Fill), chip]
@@ -1975,7 +1996,7 @@ pub fn dialog(a: &App) -> Element<'_, Msg> {
     let body = scrollable(col.padding(Padding { top: 22.0, right: 22.0, bottom: 4.0, left: 22.0 })).height(if tall { Length::Fixed(room) } else { Length::Shrink });
     let card = container(column![body, container(btns).padding(Padding { top: 6.0, right: 22.0, bottom: 18.0, left: 22.0 })])
         .width(Length::Fixed(if wide { 760.0 } else { 560.0 }))
-        .style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0))));
+        .style(ui::boxed(if p.glass_alpha().is_some() { p.glass_surface(p.panel, p.text) } else { p.panel }, p.r(14.0), Some((if p.glass_alpha().is_some() { p.glass_rim() } else { p.line }, 1.0))));
     let _ = gap::<Msg>(1.0, 1.0);
     card.into()
 }

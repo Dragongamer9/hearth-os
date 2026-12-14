@@ -215,7 +215,7 @@ pub fn x_label(st: &State) -> &'static str {
 
 fn chip<'a>(p: &Pal, on: bool) -> Element<'a, Msg> {
     let c = if on { p.accent } else { p.muted };
-    container(t1(if on { "On" } else { "Off" }, 13.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(ui::boxed(Color::TRANSPARENT, 12.0, Some((c, 1.2)))).into()
+    container(t1(if on { "On" } else { "Off" }, 13.0, c)).padding(Padding { top: 2.0, right: 10.0, bottom: 2.0, left: 10.0 }).style(crate::widgets::accent_surface(p.to_owned(), if p.glass_alpha().is_some() { p.panel } else { Color::TRANSPARENT }, c, 12.0, Some((c, 1.2)))).into()
 }
 
 fn knob_switch<'a>(p: &Pal, on: bool) -> Element<'a, Msg> {
@@ -223,7 +223,7 @@ fn knob_switch<'a>(p: &Pal, on: bool) -> Element<'a, Msg> {
     let k = 20.0;
     let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(ui::boxed(if on { p.ink } else { Pal::mix(p.text, p.muted, 0.3) }, k / 2.0, None));
     let inner: Element<'a, Msg> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    container(inner).padding(4.0).width(Length::Fixed(52.0)).height(Length::Fixed(28.0)).style(ui::boxed(if on { p.accent } else { Pal::mix(p.panel2, p.text, 0.12) }, 14.0, None)).into()
+    container(inner).padding(4.0).width(Length::Fixed(52.0)).height(Length::Fixed(28.0)).style(crate::widgets::accent_surface(p.to_owned(), if on { p.accent } else { Pal::mix(p.panel2, p.text, 0.12) }, if on { p.ink } else { Pal::mix(p.text, p.muted, 0.3) }, 14.0, None)).into()
 }
 
 fn tile_slider<'a>(p: &Pal, v: f32, on: impl Fn(f32) -> Msg + 'a, release: Msg) -> Element<'a, Msg> {

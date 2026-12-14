@@ -35,10 +35,18 @@ pub fn frame<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
     let page = container(scrollable(container(body).padding(look::pad(z(26.0), z(44.0), z(30.0), z(44.0))).width(Length::Fill)).height(Length::Fill))
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(layer(&p))),
-            border: iced::Border { color: tn.line, width: 1.0, radius: iced::border::Radius { top_left: z(10.0), top_right: 0.0, bottom_left: 0.0, bottom_right: 0.0 } },
-            ..container::Style::default()
+        .style(move |_: &Theme| {
+            let fill = layer(&p);
+            let (bg, line) = if p.glass_alpha().is_some() {
+                (p.glass_surface(fill, p.text), p.glass_rim())
+            } else {
+                (fill, tn.line)
+            };
+            container::Style {
+                background: Some(iced::Background::Color(bg)),
+                border: iced::Border { color: line, width: 1.0, radius: iced::border::Radius { top_left: z(10.0), top_right: 0.0, bottom_left: 0.0, bottom_right: 0.0 } },
+                ..container::Style::default()
+            }
         });
     // its blocks (view::BLOCKS "window"): the title bar with the search, the rail and the page; as it was when nothing is
     view::studio_values(a);
@@ -53,7 +61,7 @@ pub fn frame<'a>(a: &'a App, body: E<'a, Msg>) -> E<'a, Msg> {
         let main = row![ps.take("rail"), ps.take("page")].height(Length::Fill);
         column![ps.take("title"), main].into()
     });
-    container(body).width(Length::Fill).height(Length::Fill).style(look::bx(tn.page, 0.0, None)).into()
+    container(body).width(Length::Fill).height(Length::Fill).style(ui::surface(p, tn.page, 0.0, None)).into()
 }
 
 fn title_bar<'a>(a: &'a App) -> E<'a, Msg> {
@@ -69,19 +77,29 @@ fn title_bar<'a>(a: &'a App) -> E<'a, Msg> {
         .on_input(Msg::Search)
         .size(f(15.0))
         .padding(0.0)
-        .style(move |_t: &Theme, _s| text_input::Style {
-            background: iced::Background::Color(Color::TRANSPARENT),
-            border: iced::Border::default(),
-            icon: tn.muted,
-            placeholder: tn.muted,
-            value: tn.text,
-            selection: Pal::a(ORANGE, 0.35),
+        .style(move |theme: &Theme, status| {
+            if p.glass_alpha().is_some() {
+                let mut st = ui::field_style(p)(theme, status);
+                st.background = iced::Background::Color(Color::TRANSPARENT);
+                st.border = iced::Border::default();
+                st.selection = Pal::a(ORANGE, 0.35);
+                st
+            } else {
+                text_input::Style {
+                    background: iced::Background::Color(Color::TRANSPARENT),
+                    border: iced::Border::default(),
+                    icon: tn.muted,
+                    placeholder: tn.muted,
+                    value: tn.text,
+                    selection: Pal::a(ORANGE, 0.35),
+                }
+            }
         });
     let key = container(t("Ctrl+K", f(11.0), tn.muted)).padding(look::pad(1.0, z(6.0), 1.0, z(6.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     let search = container(row![ui::glyph(G::Search, tn.muted, z(15.0), 1.6), field.width(Length::Fill), key].spacing(z(10.0)).align_y(iced::Center))
         .padding(look::pad(z(8.0), z(14.0), z(8.0), z(14.0)))
         .width(Length::Fixed(z(640.0)))
-        .style(look::bx(Pal::a(Color::WHITE, 0.05), 8.0, Some((tn.line, 1.0))));
+        .style(ui::surface(p, Pal::a(Color::WHITE, 0.05), 8.0, Some((tn.line, 1.0))));
     let me = container(tb(initial(), f(13.0), Color::WHITE)).center_x(Length::Fixed(z(32.0))).center_y(Length::Fixed(z(32.0))).style(look::grad(135.0, Color::from_rgb8(0x5b, 0x8c, 0xff), Color::from_rgb8(0x8f, 0x5b, 0xff), z(16.0), None));
     let wbtn = |g: G, m: Msg| -> E<'static, Msg> { click(container(ui::glyph(g, tn.muted, 10.0, 1.6)).center_x(Length::Fixed(z(58.0))).center_y(Length::Fixed(z(56.0))), Some(m)) };
     let drag = |e: E<'a, Msg>| -> E<'a, Msg> { mouse_area(container(e).width(Length::Fill).center_y(Length::Fixed(z(56.0)))).on_press(Msg::Drag).on_double_click(Msg::Maximize).into() };
@@ -864,7 +882,7 @@ pub fn app_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     } else {
         for h in shots {
             let im = iced::widget::image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Cover);
-            sr = sr.push(container(im).width(Length::FillPortion(1)).height(Length::Fixed(z(236.0))).clip(true).style(look::bx(Color::from_rgb8(0x0f, 0x11, 0x15), 6.0, Some((tn.line, 1.0)))));
+            sr = sr.push(container(im).width(Length::FillPortion(1)).height(Length::Fixed(z(236.0))).clip(true).style(ui::surface(p, Color::from_rgb8(0x0f, 0x11, 0x15), 6.0, Some((tn.line, 1.0)))));
         }
     }
     let shots_el: E<'a, Msg> = r.push(sr).into();

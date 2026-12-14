@@ -794,7 +794,7 @@ pub fn my_looks_page(a: &App) -> E<'_> {
         ].spacing(6.0))
         .padding(12.0)
         .width(Length::Fixed(sz(280.0)))
-        .style(ui::boxed(p.panel, p.r(10.0), None));
+        .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None));
         r = r.push(tile);
         if i % 3 == 2 {
             g = g.push(r);
@@ -854,7 +854,7 @@ pub fn glass(a: &App) -> E<'_> {
             .padding(14.0)
             .width(Length::Fixed(260.0))
             .height(Length::Fixed(170.0))
-            .style(ui::boxed(p.panel, 10.0, Some((p.line, 1.0))))
+            .style(crate::widgets::surface(p.to_owned(), p.panel, 10.0, Some((p.line, 1.0))))
             .into()
     };
     // the glass: what's behind shows softer the more blur, and takes more of the look's colour the less clear
@@ -960,7 +960,7 @@ pub fn look_more(a: &App) -> E<'_> {
         container(row![Space::new().width(Length::FillPortion(3)), win(true, "Text editor"), Space::new().width(Length::FillPortion(2))]).padding(Padding { top: 34.0, right: 0.0, bottom: 0.0, left: 0.0 }),
     ]
     .height(Length::Fixed(190.0));
-    c = c.push(container(wins).padding(Padding { top: 20.0, right: 10.0, bottom: 20.0, left: 10.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+    c = c.push(container(wins).padding(Padding { top: 20.0, right: 10.0, bottom: 20.0, left: 10.0 }).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
     let shown = if tint == 0.0 { "Off".to_string() } else { format!("{}%", tint as i64) };
     c = c.push(irow(&p, Ic::G(G::Palette), "Accent colour in the frames", if plasma { "0% keeps the look's own frames. More tints Hearth's window frames with your accent (KDE's frames take the look's colour scheme)" } else { "0% keeps the look's own frames. More tints the title bars and edges with your accent" }, kit::slide(&p, tint / 100.0, 0.0..=1.0, 0.05, shown, Msg::Tint)));
     c = c.push(head(&p, "Apps"));
@@ -984,7 +984,7 @@ pub fn look_more(a: &App) -> E<'_> {
         let card_ = container(column![pic, ts(title, sz(14.0), p.text), t1(sub, sz(12.0), p.muted)].spacing(6.0))
             .padding(10.0)
             .width(Length::FillPortion(1))
-            .style(ui::boxed(p.panel, p.r(12.0), Some((if lit { p.accent } else { Pal::a(p.text, 0.07) }, if lit { 2.0 } else { 1.0 }))));
+            .style(crate::widgets::surface(p.to_owned(), p.panel, p.r(12.0), Some((if lit { p.accent } else { Pal::a(p.text, 0.07) }, if lit { 2.0 } else { 1.0 }))));
         grid = grid.push(mouse_area(card_).on_press(Msg::Splash(v.into())).interaction(mouse::Interaction::Pointer));
     }
     c = c.push(grid);

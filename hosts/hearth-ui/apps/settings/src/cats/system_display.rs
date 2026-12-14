@@ -313,14 +313,14 @@ pub fn view(a: &App) -> El<'_> {
                 container(tb(format!("{n}"), if lit { 34.0 } else { 26.0 }, p.text))
                     .center_x(Length::Fixed(w))
                     .center_y(Length::Fixed(h))
-                    .style(ui::boxed(if lit { Pal::mix(p.panel2, p.accent, 0.08) } else { p.panel2 }, p.r(8.0), Some((if lit { p.accent } else { p.line }, 2.0)))),
+                    .style(crate::widgets::surface(p.to_owned(), if lit { Pal::mix(p.panel2, p.accent, 0.08) } else { p.panel2 }, p.r(8.0), Some((if lit { p.accent } else { p.line }, 2.0)))),
             )
             .on_press(Msg::Pick(vs(x, "name")))
             .interaction(iced::mouse::Interaction::Pointer),
         );
     }
     if placed.is_empty() {
-        boxes = boxes.push(container(tb("1", 26.0, p.muted)).center_x(Length::Fixed(156.0)).center_y(Length::Fixed(88.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 2.0)))));
+        boxes = boxes.push(container(tb("1", 26.0, p.muted)).center_x(Length::Fixed(156.0)).center_y(Length::Fixed(88.0)).style(crate::widgets::surface(p.to_owned(), p.panel2, p.r(8.0), Some((p.line, 2.0)))));
     }
     let hdr_word = if vb(gm, "hdr") { "HDR on in Game Mode" } else { "HDR off" };
     let mut facts: Vec<String> = Vec::new();

@@ -1604,7 +1604,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<E<'a>> {
                     let it = nav::item(s(x, "name"), "", false);
                     let pic: E<'a> = match crate::pics::get(s(x, "thumb"), crate::pics::WALL) {
                         Some(h) => crate::pics::tile(h, 190.0, 96.0),
-                        None => container(Space::new()).width(Length::Fixed(190.0)).height(Length::Fixed(96.0)).style(hearth_ui::ui::boxed(Pal::mix(p.panel, p.text, 0.08), p.r(8.0), None)).into(),
+                        None => container(Space::new()).width(Length::Fixed(190.0)).height(Length::Fixed(96.0)).style(crate::widgets::surface(p.to_owned(), Pal::mix(p.panel, p.text, 0.08), p.r(8.0), None)).into(),
                     };
                     let words_ = column![tm(s(x, "name").to_string(), sz(15.0), p.text), t(format!("by {} · {} downloads{}", s(x, "by"), s(x, "downloads"), if s(x, "score").is_empty() { String::new() } else { format!(" · rated {}%", s(x, "score")) }), sz(12.0), p.muted), t(s(x, "summary").to_string(), sz(12.0), p.muted)].spacing(3.0).width(Length::Fill);
                     let b = btn(&p, if busy { if inst { "Removing…" } else { "Installing…" } } else if inst { "Remove" } else { "Install" }, if inst { hearth_ui::ui::Kind::Normal } else { hearth_ui::ui::Kind::Primary }, false, m);
@@ -1787,7 +1787,7 @@ fn hdr_view(a: &App) -> E<'_> {
     for m in [Msg::HdrCancel, Msg::HdrReset, Msg::HdrStep(-1), Msg::HdrStep(1)] {
         nav::control(Kind::Press, vec![act(m)], Vec::new(), Vec::new(), String::new(), String::new());
     }
-    let card = container(card).padding(20.0).width(Length::Fixed(760.0)).style(hearth_ui::ui::boxed(p.panel, p.r(18.0), Some((p.line, 1.0))));
+    let card = container(card).padding(20.0).width(Length::Fixed(760.0)).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(18.0), Some((p.line, 1.0))));
     let pic: E<'_> = if h.step == 1 { picture } else { container(picture).center_x(Length::Fill).center_y(Length::Fill).into() };
     container(iced::widget::stack![pic, container(card).center_x(Length::Fill).align_bottom(Length::Fill).padding(48.0)])
         .width(Length::Fill)
@@ -1885,7 +1885,7 @@ pub fn dialog<'a>(a: &'a App) -> Option<(E<'a>, Option<Msg>)> {
         scrollable(c).height(Length::Fixed((n as f32 * sz(44.0)).clamp(60.0, 460.0))),
     ]
     .spacing(12.0);
-    let d = container(body).padding(20.0).width(Length::Fixed(sz(460.0))).style(hearth_ui::ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0))));
+    let d = container(body).padding(20.0).width(Length::Fixed(sz(460.0))).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(14.0), Some((p.line, 1.0))));
     Some((d.into(), Some(Msg::Pick(None))))
 }
 

@@ -822,19 +822,39 @@ fn title2<'a>(s: impl text::IntoFragment<'a>, size: f32, c: Color) -> Text<'a> {
     ts(s, size, c).font(TITLE2)
 }
 
-fn glow_box(bg: Color, r: f32, line: Option<(Color, f32)>, glow: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
-    move |_| container::Style {
-        text_color: None,
-        background: Some(Background::Color(bg)),
-        border: match line {
-            Some((c, w)) => Border { color: c, width: w, radius: r.into() },
-            None => iced::border::rounded(r),
-        },
-        shadow: match glow {
-            Some((c, b)) => Shadow { color: c, offset: Vector::new(0.0, z(6.0)), blur_radius: b },
-            None => Shadow::default(),
-        },
-        snap: true,
+fn glow_box(bg: Color, r: f32, line: Option<(Color, f32)>, glow: Option<(Color, f32)>, glass: Option<(Pal, Color)>) -> impl Fn(&Theme) -> container::Style {
+    let (bg, line) = match glass {
+        Some((p, ink)) if p.glass_alpha().is_some() => (p.glass_surface(bg, ink), Some((p.glass_rim(), 1.0))),
+        _ => (bg, line),
+    };
+    move |theme| {
+        let mut style = look::bx(bg, r, line)(theme);
+        if let Some((color, blur_radius)) = glow {
+            style.shadow = Shadow { color, offset: Vector::new(0.0, z(6.0)), blur_radius };
+        }
+        style
+    }
+}
+
+fn source_surface(p: Pal, tint: Color, ink: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    glow_box(tint, radius, line, None, Some((p, ink)))
+}
+
+fn search_style(p: Pal, accent: Color) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+    move |theme, status| {
+        if p.glass_alpha().is_some() {
+            let mut style = ui::field_style(p)(theme, status);
+            // The enclosing search box paints the glass so the whole row has one surface.
+            style.background = Color::TRANSPARENT.into();
+            style.border = Border::default();
+            style.selection = Pal::a(accent, 0.35);
+            return style;
+        }
+        let tn = tone(&p);
+        text_input::Style {
+            background: Background::Color(Color::TRANSPARENT), border: Border::default(),
+            icon: tn.muted, placeholder: tn.muted, value: tn.text, selection: Pal::a(accent, 0.35),
+        }
     }
 }
 
@@ -862,12 +882,12 @@ fn icon<'a>(a: &App, url: &str, name: &str, col: Color, size: f32) -> E<'a, Msg>
             .style(look::grad(135.0, Pal::mix(col, Color::WHITE, 0.18), Pal::mix(col, Color::BLACK, 0.18), size * 0.24, None))
             .into(),
     };
-    container(inner).style(glow_box(Color::TRANSPARENT, size * 0.24, None, Some((Pal::a(col, 0.35), size * 0.4)))).into()
+    container(inner).style(glow_box(Color::TRANSPARENT, size * 0.24, None, Some((Pal::a(col, 0.35), size * 0.4)), None)).into()
 }
 
 /// A Hearth app's own icon, on its ember glow.
 fn hearth_icon<'a>(e: &hearth_store::catalog::Entry, size: f32) -> E<'a, Msg> {
-    container(look::app_icon(e, size)).style(glow_box(Color::TRANSPARENT, size * 0.24, None, Some((Pal::a(EMBER, 0.35), size * 0.4)))).into()
+    container(look::app_icon(e, size)).style(glow_box(Color::TRANSPARENT, size * 0.24, None, Some((Pal::a(EMBER, 0.35), size * 0.4)), None)).into()
 }
 
 /// The from-badge: a glowing dot and where it's from.
@@ -889,17 +909,18 @@ fn tick<'a>() -> E<'a, Msg> {
 }
 
 /// Get in the source's colour with its soft shadow; Update; Installed; or how far it is.
-fn get_btn<'a>(col: Color, label: &str, big: bool, m: Option<Msg>) -> E<'a, Msg> {
+fn get_btn<'a>(p: Pal, col: Color, label: &str, big: bool, m: Option<Msg>) -> E<'a, Msg> {
     let (pv, ph, sz) = if big { (z(15.0), z(34.0), f(19.0)) } else { (z(9.0), z(20.0), f(15.0)) };
     let on = m.is_some();
-    let c = container(tb(label.to_string(), sz, if col == COBALT { Color::WHITE } else { INK }).wrapping(text::Wrapping::None))
+    let ink = if col == COBALT { Color::WHITE } else { INK };
+    let c = container(tb(label.to_string(), sz, ink).wrapping(text::Wrapping::None))
         .padding(look::pad(pv, ph, pv, ph))
-        .style(glow_box(if on { col } else { Pal::a(col, 0.4) }, z(9.0), None, on.then_some((Pal::a(col, 0.4), z(18.0)))));
+        .style(glow_box(if on { col } else { Pal::a(col, 0.4) }, z(9.0), None, on.then_some((Pal::a(col, 0.4), z(18.0))), Some((p, ink))));
     click(c, m)
 }
 
-fn upd_btn<'a>(m: Option<Msg>) -> E<'a, Msg> {
-    let c = container(tb("Update", f(14.0), INK).wrapping(text::Wrapping::None)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(look::bx(EMBER, z(14.0), None));
+fn upd_btn<'a>(p: Pal, m: Option<Msg>) -> E<'a, Msg> {
+    let c = container(tb("Update", f(14.0), INK).wrapping(text::Wrapping::None)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(source_surface(p, EMBER, INK, z(14.0), None));
     click(c, m)
 }
 
@@ -930,7 +951,7 @@ fn flat_action<'a>(a: &App, id: &str) -> E<'a, Msg> {
         return working(&p, w);
     }
     if a.one.flat_ups.iter().any(|u| u.id == id) {
-        return upd_btn(Some(Msg::One(M::FlatUpdate(Some(id.to_string())))));
+        return upd_btn(a.p, Some(Msg::One(M::FlatUpdate(Some(id.to_string())))));
     }
     if a.one.flat_have.iter().any(|h| h.id == id) {
         return installed_chip(&p);
@@ -939,7 +960,7 @@ fn flat_action<'a>(a: &App, id: &str) -> E<'a, Msg> {
         // flatpak didn't answer: it may be here or not, so neither "Installed" nor "Get" (Check again asks again)
         return flat_unknown_btn(&p);
     }
-    get_btn(COBALT, "Get", false, Some(Msg::One(M::FlatGet(id.to_string()))))
+    get_btn(a.p, COBALT, "Get", false, Some(Msg::One(M::FlatGet(id.to_string()))))
 }
 
 fn hub_action<'a>(a: &App, app: &HubApp) -> E<'a, Msg> {
@@ -949,26 +970,26 @@ fn hub_action<'a>(a: &App, app: &HubApp) -> E<'a, Msg> {
         return working(&p, w);
     }
     if hub_updates(a).iter().any(|(s, _)| *s == slug) {
-        return upd_btn(Some(Msg::One(M::HubGet(slug))));
+        return upd_btn(a.p, Some(Msg::One(M::HubGet(slug))));
     }
     if a.one.hub_have.iter().any(|(s, _)| *s == slug) {
         return installed_chip(&p);
     }
     // its newest isn't looked up yet: its page looks it up (Get there)
-    get_btn(JADE, "Get", false, Some(Msg::One(M::OpenHub(slug))))
+    get_btn(a.p, JADE, "Get", false, Some(Msg::One(M::OpenHub(slug))))
 }
 
 fn hearth_action<'a>(a: &App, e: &hearth_store::catalog::Entry) -> E<'a, Msg> {
     let p = a.p;
     let st = a.state(e);
     match &st {
-        State::Ready(..) => upd_btn(view::primary(e, &st)),
+        State::Ready(..) => upd_btn(a.p, view::primary(e, &st)),
         // a built-in one is "Installed" only when it's really on this PC (red flag 18; looked at live)
         State::BuiltIn if e.here == hearth_store::catalog::Here::Yes => installed_chip(&p),
         State::BuiltIn => look::chip(&p, view::built_word(e), Chip::Built),
         State::UpToDate(_) => installed_chip(&p),
         State::Coming => look::chip(&p, "Coming", Chip::Coming),
-        State::Get(_) => get_btn(EMBER, a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
+        State::Get(_) => get_btn(a.p, EMBER, a.get_word(e, "Get"), false, view::primary(e, &st).or(Some(Msg::OpenApp(e.id.clone())))),
     }
 }
 
@@ -984,7 +1005,7 @@ fn app_row<'a>(a: &App, ic: E<'a, Msg>, name: String, verified: bool, line: Stri
     let r = row![body, end].spacing(z(14.0)).align_y(iced::Center);
     let pad = if tall { z(22.0) } else { z(12.0) };
     let bg = tint.map(|c| Pal::a(c, 0.06)).unwrap_or(tn.card);
-    container(r).padding(look::pad(pad, z(20.0), pad, z(20.0))).width(Length::Fill).style(look::bx(bg, z(14.0), Some((Pal::a(tn.line, 0.9), 1.0)))).into()
+    container(r).padding(look::pad(pad, z(20.0), pad, z(20.0))).width(Length::Fill).style(ui::surface(a.p, bg, z(14.0), Some((Pal::a(tn.line, 0.9), 1.0)))).into()
 }
 
 fn pill<'a>(p: &Pal, label: &str, count: Option<usize>, on: bool, m: Msg) -> E<'a, Msg> {
@@ -993,7 +1014,7 @@ fn pill<'a>(p: &Pal, label: &str, count: Option<usize>, on: bool, m: Msg) -> E<'
     if let Some(n) = count {
         r = r.push(t(fmt_count(n), f(16.0), if on { Pal::a(INK, 0.6) } else { tn.muted }));
     }
-    click(container(r).padding(look::pad(z(9.0), z(20.0), z(9.0), z(20.0))).style(look::bx(if on { Color::from_rgb8(0xf2, 0xee, 0xe8) } else { Pal::a(Color::WHITE, 0.04) }, z(20.0), Some((tn.line, 1.0)))), Some(m))
+    click(container(r).padding(look::pad(z(9.0), z(20.0), z(9.0), z(20.0))).style(source_surface(*p, if on { Color::from_rgb8(0xf2, 0xee, 0xe8) } else { Pal::a(Color::WHITE, 0.04) }, if on { INK } else { tn.muted }, z(20.0), Some((tn.line, 1.0)))), Some(m))
 }
 
 fn fmt_count(n: usize) -> String {
@@ -1050,12 +1071,12 @@ fn top_bar<'a>(a: &'a App) -> E<'a, Msg> {
         .on_submit(Msg::One(M::FindGo))
         .size(f(17.0))
         .padding(0.0)
-        .style(move |_t: &Theme, _s| text_input::Style { background: Background::Color(Color::TRANSPARENT), border: Border::default(), icon: tn.muted, placeholder: tn.muted, value: tn.text, selection: Pal::a(ORANGE, 0.35) });
+        .style(search_style(a.p, ORANGE));
     let key = container(t("Ctrl K", f(13.0), tn.muted)).padding(look::pad(1.0, z(8.0), 1.0, z(8.0))).style(look::bx(Color::TRANSPARENT, 4.0, Some((Pal::mix(tn.line, tn.text, 0.12), 1.0))));
     let search = container(row![ui::glyph(G::Search, tn.muted, z(16.0), 1.6), field.width(Length::Fill), key].spacing(z(12.0)).align_y(iced::Center))
         .padding(look::pad(z(13.0), z(18.0), z(13.0), z(18.0)))
         .width(Length::Fill)
-        .style(look::bx(Pal::a(Color::WHITE, 0.04), z(12.0), Some((tn.line, 1.0))));
+        .style(ui::surface(a.p, Pal::a(Color::WHITE, 0.04), z(12.0), Some((tn.line, 1.0))));
     let n = updates_count(a);
     let mut lib = Row::new().spacing(z(10.0)).align_y(iced::Center).push(ui::glyph(G::List, tn.text, z(18.0), 1.6)).push(tm("Library", f(18.0), tn.text));
     if n > 0 {
@@ -1109,11 +1130,11 @@ pub fn home(a: &App) -> E<'_, Msg> {
         .on_submit(Msg::One(M::FindGo))
         .size(f(24.0))
         .padding(0.0)
-        .style(move |_t: &Theme, _s| text_input::Style { background: Background::Color(Color::TRANSPARENT), border: Border::default(), icon: tn.muted, placeholder: tn.muted, value: tn.text, selection: Pal::a(ORANGE, 0.35) });
-    let big = fring(a, "big-search", z(24.0), container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(EMBER, "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
+        .style(search_style(a.p, ORANGE));
+    let big = fring(a, "big-search", z(24.0), container(row![ui::glyph(G::Search, tn.muted, z(22.0), 1.8), field.width(Length::Fill), get_btn(a.p, EMBER, "Search", true, Some(Msg::One(M::FindGo)))].spacing(z(18.0)).align_y(iced::Center))
         .padding(look::pad(z(12.0), z(12.0), z(12.0), z(32.0)))
         .width(Length::Fixed(z(1024.0)))
-        .style(look::bx(Pal::a(Color::WHITE, 0.05), z(24.0), Some((Pal::mix(tn.line, tn.text, 0.1), 1.0)))).into());
+        .style(ui::surface(a.p, Pal::a(Color::WHITE, 0.05), z(24.0), Some((Pal::mix(tn.line, tn.text, 0.1), 1.0)))).into());
     let mut sug = Row::new().spacing(z(10.0)).align_y(iced::Center).push(t("People here look for", f(16.0), tn.muted));
     for s in SUGGEST {
         let w = s.to_string();
@@ -1216,7 +1237,7 @@ pub fn flatpak(a: &App) -> E<'_, Msg> {
     let head = row![
         column![title("Flatpak", f(80.0), tn.text), t("Apps from Flathub, each in a sandbox that only reaches what you allow. They update here with everything else, and parts they share are downloaded once.", f(19.0), tn.muted).width(Length::Fixed(z(960.0)))].spacing(z(14.0)),
         Space::new().width(Length::Fill),
-        row![blue_switch(a.one.verified_only, Msg::One(M::Verified(!a.one.verified_only))), t("Verified makers only", f(18.0), Pal::mix(tn.text, tn.muted, 0.3)), gap(z(18.0), 1.0), sort].spacing(z(14.0)).align_y(iced::Center),
+        row![blue_switch(a.p, a.one.verified_only, Msg::One(M::Verified(!a.one.verified_only))), t("Verified makers only", f(18.0), Pal::mix(tn.text, tn.muted, 0.3)), gap(z(18.0), 1.0), sort].spacing(z(14.0)).align_y(iced::Center),
     ]
     .align_y(iced::Bottom);
     let mut cats = Row::new().spacing(z(10.0));
@@ -1254,11 +1275,12 @@ pub fn flatpak(a: &App) -> E<'_, Msg> {
     column![head, gap(1.0, z(36.0)), cats, gap(1.0, z(26.0)), body].into()
 }
 
-fn blue_switch<'a>(on: bool, m: Msg) -> E<'a, Msg> {
+fn blue_switch<'a>(p: Pal, on: bool, m: Msg) -> E<'a, Msg> {
     let k = z(22.0);
-    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(look::bx(if on { Color::from_rgb8(0x14, 0x16, 0x1c) } else { Color::from_rgb8(0xe9, 0xeb, 0xef) }, k / 2.0, None));
+    let knob_color = if on { Color::from_rgb8(0x14, 0x16, 0x1c) } else { Color::from_rgb8(0xe9, 0xeb, 0xef) };
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(look::bx(knob_color, k / 2.0, None));
     let inner: E<'a, Msg> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    click(container(inner).padding(z(5.0)).width(Length::Fixed(z(56.0))).height(Length::Fixed(z(32.0))).style(look::bx(if on { COBALT } else { Color::from_rgb8(0x3a, 0x3f, 0x4a) }, z(16.0), None)), Some(m))
+    click(container(inner).padding(z(5.0)).width(Length::Fixed(z(56.0))).height(Length::Fixed(z(32.0))).style(source_surface(p, if on { COBALT } else { Color::from_rgb8(0x3a, 0x3f, 0x4a) }, knob_color, z(16.0), None)), Some(m))
 }
 
 fn pick_card<'a>(a: &'a App, x: &'a FlatApp) -> E<'a, Msg> {
@@ -1292,7 +1314,7 @@ fn flat_action_big<'a>(a: &App, id: &str) -> E<'a, Msg> {
     if a.one.work.keys().any(|k| k.contains(id)) || a.one.flat_have.iter().any(|h| h.id == id) || a.one.flat_unknown {
         return flat_action(a, id);
     }
-    get_btn(COBALT, "Get", true, Some(Msg::One(M::FlatGet(id.to_string()))))
+    get_btn(a.p, COBALT, "Get", true, Some(Msg::One(M::FlatGet(id.to_string()))))
 }
 
 // ------------------------------------------------------------------ 3. A Flatpak's page
@@ -1404,7 +1426,7 @@ pub fn flat_app<'a>(a: &'a App, id: &'a str) -> E<'a, Msg> {
         let taken = off.contains(&r.off);
         let allowed = r.allowed && !taken;
         let state: E<Msg> = if a.one.reach_edit && !r.off.is_empty() && installed.is_some() {
-            blue_switch(allowed, Msg::One(M::Reach(id.to_string(), r.off.clone(), !allowed)))
+            blue_switch(a.p, allowed, Msg::One(M::Reach(id.to_string(), r.off.clone(), !allowed)))
         } else if r.what == "Sound and microphone" && allowed {
             look::chip(&p, "Asks", Chip::Plain)
         } else if allowed {
@@ -1487,12 +1509,12 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
         .on_input(|s| Msg::One(M::HubQuery(s)))
         .size(f(22.0))
         .padding(0.0)
-        .style(move |_t: &Theme, _s| text_input::Style { background: Background::Color(Color::TRANSPARENT), border: Border::default(), icon: tn.muted, placeholder: tn.muted, value: tn.text, selection: Pal::a(JADE, 0.35) });
+        .style(search_style(a.p, JADE));
     let all = hub::search(&a.one.hub, &a.one.hub_q);
     let found_words = if a.one.hub_loading && a.one.hub.is_empty() { "Getting AppImageHub's list…".to_string() } else { format!("{} found online", all.len()) };
     let bx = container(row![ui::glyph(G::Search, JADE, z(20.0), 1.8), field.width(Length::Fill), t(found_words, f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center))
         .padding(look::pad(z(20.0), z(26.0), z(20.0), z(26.0)))
-        .style(look::bx(Pal::a(JADE, 0.06), z(16.0), Some((Pal::a(JADE, 0.45), 1.0))));
+        .style(ui::surface(a.p, Pal::a(JADE, 0.06), z(16.0), Some((Pal::a(JADE, 0.45), 1.0))));
     let gh = all.iter().filter(|x| !x.github.is_empty()).count();
     // "Updates itself" and "Test versions" are known once their releases are looked up (picking the filter looks up
     // the first results); the count is of the ones known so far
@@ -1539,7 +1561,7 @@ pub fn appimage(a: &App) -> E<'_, Msg> {
     if let Some(file) = &a.one.local {
         let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         top = top.push(
-            container(row![ui::glyph(G::Folder, JADE, z(22.0), 1.8), column![tm(format!("Keep {name} in your Applications folder?"), f(18.0), tn.text), t("It's copied there (the file you opened stays), added to your apps and, if that's on, to Game Mode. It isn't sandboxed.", f(15.0), tn.muted)].spacing(2.0).width(Length::Fill), get_btn(JADE, "Keep it", false, Some(Msg::One(M::LocalKeep))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::One(M::LocalNo)))].spacing(z(16.0)).align_y(iced::Center))
+            container(row![ui::glyph(G::Folder, JADE, z(22.0), 1.8), column![tm(format!("Keep {name} in your Applications folder?"), f(18.0), tn.text), t("It's copied there (the file you opened stays), added to your apps and, if that's on, to Game Mode. It isn't sandboxed.", f(15.0), tn.muted)].spacing(2.0).width(Length::Fill), get_btn(a.p, JADE, "Keep it", false, Some(Msg::One(M::LocalKeep))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::One(M::LocalNo)))].spacing(z(16.0)).align_y(iced::Center))
                 .padding(z(22.0))
                 .style(look::bx(Pal::a(JADE, 0.08), z(16.0), Some((Pal::a(JADE, 0.45), 1.0)))),
         );
@@ -1552,7 +1574,7 @@ fn source_off<'a>(a: &App, title_: &'static str, why: &'static str, key: &'stati
     column![
         title(title_, f(80.0), tn.text),
         t(why, f(19.0), tn.muted),
-        row![get_btn(EMBER, "Turn it on", false, Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(true))))), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].spacing(z(12.0)),
+        row![get_btn(a.p, EMBER, "Turn it on", false, Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(true))))), look::btn(&a.p, "Store settings", look::B::Normal, false, false, Some(Msg::Go(Page::Settings)))].spacing(z(12.0)),
     ]
     .spacing(z(18.0))
     .into()
@@ -1608,8 +1630,8 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
                 let up = have.map(|(_, v)| v != &pk.version).unwrap_or(false);
                 let btn: E<Msg> = match (have, up) {
                     (Some(_), false) => row![installed_chip(&p), look::btn(&p, "Remove", look::B::Danger, false, false, Some(Msg::One(M::HubRemove(slug.to_string()))))].spacing(z(12.0)).align_y(iced::Center).into(),
-                    (Some(_), true) => upd_btn(Some(Msg::One(M::HubGet(slug.to_string())))),
-                    _ => get_btn(JADE, "Get", true, Some(Msg::One(M::HubGet(slug.to_string())))),
+                    (Some(_), true) => upd_btn(a.p, Some(Msg::One(M::HubGet(slug.to_string())))),
+                    _ => get_btn(a.p, JADE, "Get", true, Some(Msg::One(M::HubGet(slug.to_string())))),
                 };
                 let mut c = column![row![btn, t(format!("{}, nothing else to install.", size_words(pk.size)), f(16.0), tn.muted)].spacing(z(16.0)).align_y(iced::Center)].spacing(z(10.0));
                 if let Some(tv) = &pk.test {
@@ -1619,11 +1641,11 @@ pub fn hub_app<'a>(a: &'a App, slug: &'a str) -> E<'a, Msg> {
             }
         }
     } else {
-        column![t("It's downloaded from its maker's website.", f(16.0), tn.muted), get_btn(JADE, "Open its website", false, Some(Msg::One(M::OpenUrl(x.download.clone()))))].spacing(z(10.0)).into()
+        column![t("It's downloaded from its maker's website.", f(16.0), tn.muted), get_btn(a.p, JADE, "Open its website", false, Some(Msg::One(M::OpenUrl(x.download.clone()))))].spacing(z(10.0)).into()
     };
     let mut gc = column![fring(a, "get", z(9.0), get)].spacing(z(12.0));
     if a.one.ask.as_deref() == Some(slug) {
-        gc = gc.push(column![t("Its maker didn't publish a checksum, so Hearth can't check this download against what they made. Get it anyway?", f(15.0), look::WARN), row![get_btn(JADE, "Get it anyway", false, Some(Msg::One(M::HubGetAnyway(slug.to_string())))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::Back))].spacing(z(10.0))].spacing(z(10.0)));
+        gc = gc.push(column![t("Its maker didn't publish a checksum, so Hearth can't check this download against what they made. Get it anyway?", f(15.0), look::WARN), row![get_btn(a.p, JADE, "Get it anyway", false, Some(Msg::One(M::HubGetAnyway(slug.to_string())))), look::btn(&p, "Not now", look::B::Normal, false, false, Some(Msg::Back))].spacing(z(10.0))].spacing(z(10.0)));
     }
     if let Some(Err(e)) = a.one.done.get(&key) {
         gc = gc.push(row![t(e.clone(), f(15.0), look::BAD).width(Length::Fill), look::btn(&p, "Try again", look::B::Normal, false, false, Some(Msg::One(M::HubGet(slug.to_string()))))].spacing(z(10.0)).align_y(iced::Center));
@@ -1677,9 +1699,9 @@ pub fn find<'a>(a: &'a App, word: &'a str) -> E<'a, Msg> {
     let best: Option<E<Msg>> = flat.first().map(|fl| {
         let twin = hubs.iter().find(|h| h.name.eq_ignore_ascii_case(&fl.name)).copied();
         let why = if twin.is_some() { "It comes both ways; the Flatpak is first because it's sandboxed and updates with everything else." } else { "The closest match on Flathub." };
-        let mut btns = Row::new().spacing(z(12.0)).push(get_btn(COBALT, "Get the Flatpak", false, Some(Msg::One(M::OpenFlat(fl.id.clone())))));
+        let mut btns = Row::new().spacing(z(12.0)).push(get_btn(a.p, COBALT, "Get the Flatpak", false, Some(Msg::One(M::OpenFlat(fl.id.clone())))));
         if let Some(h) = twin {
-            btns = btns.push(get_btn(JADE, "Get the AppImage", false, Some(Msg::One(M::OpenHub(h.slug())))));
+            btns = btns.push(get_btn(a.p, JADE, "Get the AppImage", false, Some(Msg::One(M::OpenHub(h.slug())))));
         }
         container(row![icon(a, &fl.icon, &fl.name, COBALT, z(96.0)), column![t("Best match", f(16.0), tn.muted), title(fl.name.clone(), f(40.0), tn.text), t(fl.summary.clone(), f(17.0), tn.muted), t(why, f(15.0), tn.muted), btns].spacing(z(8.0))].spacing(z(26.0)).align_y(iced::Center))
             .padding(z(28.0))
@@ -1734,7 +1756,7 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         Space::new().width(Length::Fill),
         look::btn(&p, if a.checking { crate::w11::checking_word(a) } else { "Check now" }, look::B::Normal, false, false, (!a.checking).then_some(Msg::One(M::CheckNow))),
         gap(z(12.0), 1.0),
-        fring(a, "update-all", z(9.0), get_btn(EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
+        fring(a, "update-all", z(9.0), get_btn(a.p, EMBER, &format!("Update all {n_up}"), false, (n_up > 0).then_some(Msg::One(M::UpdateEverything)))),
     ]
     .align_y(iced::Center);
     let lf = a.one.lib_filter.as_str();
@@ -1760,10 +1782,10 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
     if lf.is_empty() {
         for (e, i, r) in &hearth_ups {
             let st = a.state(e);
-            rows = rows.push(line(Src::Hearth, e.name.clone(), format!("{} → {}", short(&i.version), short(&r.version)), upd_btn(view::primary(e, &st))));
+            rows = rows.push(line(Src::Hearth, e.name.clone(), format!("{} → {}", short(&i.version), short(&r.version)), upd_btn(a.p, view::primary(e, &st))));
         }
         for (e, part) in &parts {
-            rows = rows.push(line(Src::Hearth, e.name.clone(), format!("Hearth part, {}", part.version), upd_btn(Some(Msg::PartUpdate(e.id.clone())))));
+            rows = rows.push(line(Src::Hearth, e.name.clone(), format!("Hearth part, {}", part.version), upd_btn(a.p, Some(Msg::PartUpdate(e.id.clone())))));
         }
         for u in &flat_apps {
             let end = fring(a, &format!("up:{}", u.id), z(14.0), flat_action(a, &u.id));
@@ -1771,12 +1793,12 @@ pub fn library<'a>(a: &'a App) -> E<'a, Msg> {
         }
         if !flat_shared.is_empty() {
             let size: Vec<String> = flat_shared.iter().map(|u| u.size.clone()).filter(|s| !s.is_empty()).collect();
-            rows = rows.push(line(Src::Flat, format!("Flatpak shared platforms ({})", flat_shared.len()), format!("Shared by your Flatpaks{}", if size.is_empty() { String::new() } else { format!(": {}", size.join(" + ")) }), upd_btn(Some(Msg::One(M::FlatUpdate(None))))));
+            rows = rows.push(line(Src::Flat, format!("Flatpak shared platforms ({})", flat_shared.len()), format!("Shared by your Flatpaks{}", if size.is_empty() { String::new() } else { format!(": {}", size.join(" + ")) }), upd_btn(a.p, Some(Msg::One(M::FlatUpdate(None))))));
         }
         for (slug, v) in &hub_ups {
             let name = a.one.hub.iter().find(|x| &x.slug() == slug).map(|x| x.name.clone()).unwrap_or_else(|| slug.clone());
             let old = a.one.hub_have.iter().find(|(s, _)| s == slug).map(|(_, v)| v.clone()).unwrap_or_default();
-            rows = rows.push(line(Src::Image, name, format!("{old} → {v}"), upd_btn(Some(Msg::One(M::HubGet(slug.clone()))))));
+            rows = rows.push(line(Src::Image, name, format!("{old} → {v}"), upd_btn(a.p, Some(Msg::One(M::HubGet(slug.clone()))))));
         }
         if n_up == 0 {
             rows = rows.push(t("Everything's up to date.", f(18.0), tn.muted));
@@ -1895,9 +1917,10 @@ fn set_group<'a>(a: &App, title_: &str, rows: Vec<E<'a, Msg>>) -> E<'a, Msg> {
 
 fn sw<'a>(a: &App, on: bool, col: Color, key: &'static str) -> E<'a, Msg> {
     let k = z(22.0);
-    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(look::bx(if on { Color::from_rgb8(0x14, 0x16, 0x1c) } else { Color::from_rgb8(0xd9, 0xdb, 0xdf) }, k / 2.0, None));
+    let knob_color = if on { Color::from_rgb8(0x14, 0x16, 0x1c) } else { Color::from_rgb8(0xd9, 0xdb, 0xdf) };
+    let knob = container(Space::new()).width(Length::Fixed(k)).height(Length::Fixed(k)).style(look::bx(knob_color, k / 2.0, None));
     let inner: E<'a, Msg> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    fring(a, &format!("set:{key}"), z(16.0), click(container(inner).padding(z(5.0)).width(Length::Fixed(z(56.0))).height(Length::Fixed(z(32.0))).style(look::bx(if on { col } else { Color::from_rgb8(0x3a, 0x3f, 0x4a) }, z(16.0), None)), Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(!on))))))
+    fring(a, &format!("set:{key}"), z(16.0), click(container(inner).padding(z(5.0)).width(Length::Fixed(z(56.0))).height(Length::Fixed(z(32.0))).style(source_surface(a.p, if on { col } else { Color::from_rgb8(0x3a, 0x3f, 0x4a) }, knob_color, z(16.0), None)), Some(Msg::One(M::SetSource(key, serde_json::Value::Bool(!on))))))
 }
 
 fn chooser<'a>(a: &App, label: String, m: Msg) -> E<'a, Msg> {
@@ -1905,8 +1928,8 @@ fn chooser<'a>(a: &App, label: String, m: Msg) -> E<'a, Msg> {
     click(container(row![tb(label, f(17.0), tn.text), t("▾", f(14.0), tn.text)].spacing(z(6.0))).padding(look::pad(z(8.0), z(16.0), z(8.0), z(16.0))).style(look::bx(Pal::a(Color::WHITE, 0.05), z(8.0), Some((tn.line, 1.0)))), Some(m))
 }
 
-fn link_chip<'a>(label: &str) -> E<'a, Msg> {
-    container(row![ui::glyph(G::Link, JADE, z(14.0), 1.6), tm(label.to_string(), f(16.0), JADE)].spacing(z(8.0)).align_y(iced::Center)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(look::bx(Pal::a(JADE, 0.08), z(14.0), None)).into()
+fn link_chip<'a>(p: Pal, label: &str) -> E<'a, Msg> {
+    container(row![ui::glyph(G::Link, JADE, z(14.0), 1.6), tm(label.to_string(), f(16.0), JADE)].spacing(z(8.0)).align_y(iced::Center)).padding(look::pad(z(6.0), z(14.0), z(6.0), z(14.0))).style(source_surface(p, Pal::a(JADE, 0.08), JADE, z(14.0), None)).into()
 }
 
 pub fn settings(a: &App) -> E<'_, Msg> {
@@ -1924,7 +1947,7 @@ pub fn settings(a: &App) -> E<'_, Msg> {
         container(tm("The only store on this PC", f(17.0), Pal::mix(tn.text, tn.muted, 0.35))).padding(look::pad(0.0, 0.0, 0.0, z(4.0))),
         container(column![
             t("Everything you install and update goes through here. Other app stores aren't on Hearth, and these open in the Hearth Store:", f(18.0), Pal::mix(tn.text, tn.muted, 0.2)),
-            row![link_chip("flathub.org links"), link_chip(".flatpakref files"), link_chip(".AppImage files"), link_chip("appimage.github.io links")].spacing(z(10.0)),
+            row![link_chip(p, "flathub.org links"), link_chip(p, ".flatpakref files"), link_chip(p, ".AppImage files"), link_chip(p, "appimage.github.io links")].spacing(z(10.0)),
             t("A link pasted into the search at the top opens its app here too.", f(14.0), tn.muted),
         ].spacing(z(18.0)))
         .padding(z(28.0))
@@ -2125,7 +2148,7 @@ fn flatpak_pad(a: &App) -> E<'_, Msg> {
     let mut head = Row::new().spacing(z(12.0)).align_y(iced::Center).push(title("Flatpak", f(72.0), tn.text)).push(gap(z(30.0), 1.0));
     for n in std::iter::once("Everything").chain(fh::CATEGORIES.iter().map(|(n, _)| *n)) {
         let on = cur == n;
-        let c = container(tm(n.to_string(), f(20.0), if on { INK } else { Pal::mix(tn.text, tn.muted, 0.2) })).padding(look::pad(z(12.0), z(24.0), z(12.0), z(24.0))).style(look::bx(if on { Color::from_rgb8(0xf2, 0xee, 0xe8) } else { Pal::a(Color::WHITE, 0.04) }, z(26.0), Some((tn.line, 1.0))));
+        let c = container(tm(n.to_string(), f(20.0), if on { INK } else { Pal::mix(tn.text, tn.muted, 0.2) })).padding(look::pad(z(12.0), z(24.0), z(12.0), z(24.0))).style(source_surface(a.p, if on { Color::from_rgb8(0xf2, 0xee, 0xe8) } else { Pal::a(Color::WHITE, 0.04) }, if on { INK } else { tn.muted }, z(26.0), Some((tn.line, 1.0))));
         head = head.push(fring(a, &format!("cat:{n}"), z(26.0), click(c, Some(Msg::One(M::FlatCat(n.to_string()))))));
     }
     let list = flat_list(a);
@@ -2142,7 +2165,7 @@ fn flatpak_pad(a: &App) -> E<'_, Msg> {
             } else if a.one.flat_unknown {
                 flat_unknown_btn(&p)
             } else if a.focus == format!("fp:{}", x.id) {
-                get_btn(COBALT, "Get", false, Some(Msg::One(M::FlatGet(x.id.clone()))))
+                get_btn(a.p, COBALT, "Get", false, Some(Msg::One(M::FlatGet(x.id.clone()))))
             } else {
                 look::btn(&p, "Get", look::B::Normal, false, false, Some(Msg::One(M::FlatGet(x.id.clone()))))
             };

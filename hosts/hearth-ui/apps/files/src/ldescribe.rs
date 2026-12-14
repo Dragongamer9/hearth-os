@@ -67,7 +67,11 @@ pub fn buttons(a: &App) -> Option<Element<'_, Msg>> {
         let act = f.pointer("/click/action").and_then(Value::as_str).unwrap_or("none").to_string();
         let bx = container(t(label, 14.0, p.text).wrapping(iced::widget::text::Wrapping::None))
             .padding(Padding { top: 6.0, right: 14.0, bottom: 6.0, left: 14.0 })
-            .style(ui::boxed(Color::TRANSPARENT, 8.0, Some((p.line, 1.0))));
+            .style(ui::boxed(
+                if p.glass_alpha().is_some() { p.glass_surface(p.panel, p.text) } else { Color::TRANSPARENT },
+                8.0,
+                Some((if p.glass_alpha().is_some() { p.glass_rim() } else { p.line }, 1.0)),
+            ));
         let el: Element<'_, Msg> = if act == "none" { bx.into() } else { mouse_area(bx).on_press(Msg::DescAct(act)).interaction(mouse::Interaction::Pointer).into() };
         r = r.push(el);
     }

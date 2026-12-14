@@ -218,7 +218,7 @@ pub fn page(a: &App) -> E<'_> {
         inner = inner.push(container(column![
             t(format!("Window title in {ti}"), px(tis), p.text).font(Font { weight: iced::font::Weight::Bold, ..font_named(&ti) }),
             t(format!("A small caption in {sm}"), px(sms), p.muted).font(font_named(&sm)),
-        ].spacing(6.0)).padding(18.0).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), None)));
+        ].spacing(6.0)).padding(18.0).width(Length::Fill).style(crate::widgets::surface(p.to_owned(), p.panel, p.r(10.0), None)));
         c = c.push(kit::indent(inner));
     }
     c = c.push(kit::ilink(&p, Ic::G(G::Gear), "Font smoothing and DPI", "For sharp or soft text on your screen", "", Msg::SmoothOpen));
