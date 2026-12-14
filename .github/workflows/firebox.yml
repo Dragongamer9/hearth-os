@@ -171,8 +171,27 @@ jobs:
             sleep 2
             if command -v dbus-daemon >/dev/null && command -v notify-send >/dev/null; then
               gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames >> /shots/firebox-glass-notify.txt 2>&1 || true
+              {
+                echo "GetNameOwner:"
+                owner_out=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>&1) || true
+                echo "$owner_out"
+                owner=$(printf '%s\n' "$owner_out" | sed -n "s/.*'\\([^']*\\)'.*/\\1/p")
+                echo "GetConnectionUnixProcessID owner=$owner"
+                if [ -n "$owner" ]; then
+                  pid_out=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID "$owner" 2>&1) || true
+                  echo "$pid_out"
+                  pid=$(printf '%s\n' "$pid_out" | sed -n 's/.*uint32 \([0-9]*\).*/\1/p')
+                  echo "ps pid=$pid"
+                  [ -n "$pid" ] && ps -o pid,comm -p "$pid" || true
+                fi
+              } >> /shots/firebox-glass-notify.txt 2>&1 || true
               notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
-              sleep 2
+              for i in 1 2 3 4 5; do
+                shown=$(quickshell ipc -p /mantel/desktop/shell call notify popupsShown 2>/dev/null) || true
+                echo "popupsShown try $i: $shown" >> /shots/firebox-glass-notify.txt || true
+                case "$shown" in *[1-9]*) break ;; esac
+                sleep 1
+              done || true
               grim /shots/firebox-glass-notify.png || true
               quickshell ipc -p /mantel/desktop/shell call notify unpopAll >/dev/null 2>&1 || true
             else
