@@ -155,9 +155,11 @@ jobs:
             pkill -f 'quickshell -p /demo' ; sleep 1
             foot -o colors.background=f5f1e8 -o colors.foreground=111111 -T "A window behind the glass" sh -c 'for i in $(seq 1 60); do echo "Hearth behind the glass  ||||||||||||||||||||||||||||||  $i"; done; sleep 600' > /dev/null 2>&1 &
             sleep 3
-            # session bus so notify-send reaches Mantel's notification server (same as mantel-shots.yml)
-            command -v dbus-daemon >/dev/null && dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" || true
-            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
+            # session bus in this shell, exported before Mantel starts, so it registers org.freedesktop.Notifications here
+            command -v dbus-daemon >/dev/null && dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" || true
+            export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" || true
+            for i in $(seq 1 20); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.2; done || true
+            DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
             sleep 25
             # see-through glass on Firebox (this branch's shell): desk, quick settings, a notification, the centre.
             # The foot window is already up. Every new command ends with || true so a missing one cannot stop the run.
@@ -168,6 +170,7 @@ jobs:
             quickshell ipc -p /mantel/desktop/shell call quick toggle >/dev/null 2>&1 || true
             sleep 2
             if command -v dbus-daemon >/dev/null && command -v notify-send >/dev/null; then
+              gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames >> /shots/firebox-glass-notify.txt 2>&1 || true
               notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
               sleep 2
               grim /shots/firebox-glass-notify.png || true
@@ -198,7 +201,7 @@ jobs:
             # the fallback's notice (Firebox didn't start twice: labwc until Try Firebox again), as Mantel shows it
             pkill -f 'quickshell -p /mantel' ; sleep 2
             mkdir -p "$HOME/.local/state/hearth" && echo "firebox twice $(date +%s)" > "$HOME/.local/state/hearth/desktop-notice"
-            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel-notice.log 2>&1 &
+            DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel-notice.log 2>&1 &
             sleep 20
             grim /shots/mantel-fallback-notice.png
             echo '<labwc_config/>' > /tmp/fbconf/rc.xml
