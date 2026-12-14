@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 222,
+  "serial": 223,
   "apps": [
     {
       "id": "command-center",
@@ -218,15 +218,18 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.27",
+        "version": "1.18.28",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.27/mantel-1.18.27.tar.gz",
-        "sha256": "74ae97a7a70d0957deb99e3c65e89c2d806bfe71366f749e764dc503fa97faf2",
-        "size": 10942248,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.28/mantel-1.18.28.tar.gz",
+        "sha256": "ffe218e36cc7807832c35b6e2814d6f29484de7f6ec451fe32e49a8ff046273d",
+        "size": 10957480,
         "notes": [
-          "Settings › Your devices › Saves: your game saves on all your devices, the PC that keeps them, every device's last sync, saves to pick from with Try again",
-          "Sync my game saves is in Changed lately with Undo"
+          "Liquid Glass: notifications, the notification centre, quick settings, menus, the volume bar, widgets and the bar see through to the windows behind on Firebox, like Files",
+          "AI voices: no more restarting every 30 seconds; if they can't start, Home server says why with Try again",
+          "PC Remote Play keeps working after the desktop changes (Hearth Link is refreshed when Mantel starts)",
+          "Use Firebox shows what's really running",
+          "A notice with Try the Store session again if the Store's Session ever falls back at sign-in"
         ]
       },
       "group": "desktop"
