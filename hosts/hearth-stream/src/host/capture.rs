@@ -179,7 +179,14 @@ unsafe impl Send for Capture {}
 impl Capture {
     /// The compositor's screens, and the one to stream: `want` by name ("DP-1") when it's there, else the biggest.
     pub fn open(want: Option<&str>) -> Result<Capture, String> {
-        let conn = Connection::connect_to_env().map_err(|e| format!("Can't reach the desktop on this PC ({e}). Hearth Stream shows Desktop Mode: switch this PC to Desktop Mode"))?;
+        // The live desktop's socket, found here (WAYLAND_DISPLAY is only a hint: Hearth Link may have started before
+        // the desktop, or kept an old one's; the owner's PC, Dec 12, 2026: "Could not find wayland compositor").
+        let runtime = crate::desk_socket::runtime_dir();
+        let hint = std::env::var("WAYLAND_DISPLAY").ok();
+        let conn = match crate::desk_socket::find_live(hint.as_deref(), &runtime) {
+            Some((_, sock)) => Connection::from_socket(sock).map_err(|e| format!("Can't reach this PC's desktop ({e})"))?,
+            None => return Err(crate::desk_socket::no_desktop_message(&runtime, &crate::desk_socket::candidates(hint.as_deref(), &runtime))),
+        };
         let mut queue = conn.new_event_queue::<State>();
         let qh = queue.handle();
         let _reg = conn.display().get_registry(&qh, ());

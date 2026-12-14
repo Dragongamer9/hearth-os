@@ -397,6 +397,12 @@ pub fn report(version: &str) -> String {
     }
     for (f, name) in [(data.join("session.log"), "Session log"), (run.join("nimbus-shell.log"), "Desktop shell log"), (data.join("pad.log"), "Desktop controller helper (hearth-pad)"),
                       (data.join("labwc.log"), "Desktop Mode compositor (labwc)"),
+                      // Firebox, the default compositor (nimbus-session's run_firebox writes its own messages here). The
+                      // owner's NVIDIA PC, Dec 12, 2026: Firebox ended 3 s after starting and Send logs didn't say why.
+                      (data.join("firebox.log"), "Desktop Mode compositor (Firebox)"),
+                      // The screens Desktop Mode sets at every start (Settings › Display saves it; a "--off" line keeps a
+                      // screen off). The owner's cooler LCD (DP-3) kept going dark and no report showed this file.
+                      (crate::paths::home().join(".config/nimbus/display.sh"), "Saved screen layout (display.sh, run at every Desktop Mode start)"),
                       // Steam Game Mode's gamescope (nimbus-session keeps its own messages here; the owner's Dec 9, 2026
                       // report: gamescope crashed at once and nothing said why).
                       (data.join("gamescope.log"), "Steam Game Mode's gamescope (its own messages)"),
@@ -820,6 +826,12 @@ mod tests {
         // The Firehold preview's log too.
         assert!(session.contains("/firehold.log\""));
         assert!(include_str!("logs.rs").contains("data.join(\"firehold.log\")"));
+        // Firebox, the default compositor: the session writes firebox.log next to session.log, and Send logs has it
+        // (the owner's NVIDIA PC, Dec 12, 2026: "firebox ended right after starting" and nothing said why).
+        assert!(session.contains("/firebox.log\""));
+        assert!(include_str!("logs.rs").contains("data.join(\"firebox.log\")"));
+        // The saved screen layout too (a screen kept off shows as "--off" there).
+        assert!(include_str!("logs.rs").contains(".config/nimbus/display.sh"));
         assert!(include_str!("../../linux/desktop/cosmic/hearth-cosmic").contains("cosmic-companion.log"));
     }
     #[test]

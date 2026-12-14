@@ -2672,6 +2672,11 @@ var ENTRIES = [
 "i": "wave"
 },
 {
+"t": "AI voices are on, but failing to start",
+"p": "hs-services",
+"i": "warn"
+},
+{
 "t": "AI voices: address, while you play",
 "p": "hs-services",
 "d": "The address for the Command Center, who can reach it, removing it",

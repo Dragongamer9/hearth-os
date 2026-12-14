@@ -928,6 +928,15 @@ firebox_ok() {
   fi
   return 0
 }
+# Firebox's own last lines (this start only, up to 40) copied into the session log when it fails: Send logs on a 1.18.0
+# image has session.log but not firebox.log (the owner's NVIDIA PC, Dec 12, 2026: "firebox ended right after starting
+# (code 0)" and nothing said why).
+firebox_log_tail() {
+  [ -f "$FIREBOX_LOGF" ] || return 0
+  log "firebox: its own last lines ($FIREBOX_LOGF):"
+  awk '/^--- /{n=0; next} {b[n++]=$0} END{s=(n>40?n-40:0); for(i=s;i<n;i++) print "firebox| " substr(b[i],1,300)}' "$FIREBOX_LOGF" >>"$LOG" 2>/dev/null
+  return 0
+}
 run_firebox() {
   pref=$(firebox_pref)
   log "desktop mode: Mantel on Firebox (Liquid Glass behind windows$([ "$pref" = default ] && echo '; the default'))"
@@ -970,11 +979,13 @@ run_firebox() {
   last=$(grep -E "ERROR|error" "$FIREBOX_LOGF" 2>/dev/null | tail -n 1 | cut -c1-200)
   if [ "$up" = 0 ]; then
     log "firebox ended before Mantel came up (code $rc)"
+    firebox_log_tail
     [ -n "$FIREBOX_WHY" ] || FIREBOX_WHY="firebox ended before the desktop came up (code $rc)${last:+: $last}"
     return 200
   fi
   if [ $(( $(date +%s) - started )) -lt "$FIREBOX_EARLY_SECS" ]; then
     log "firebox ended right after starting (code $rc)"
+    firebox_log_tail
     FIREBOX_WHY="firebox ended right after starting (code $rc)${last:+: $last}"
     return 200
   fi
@@ -988,11 +999,13 @@ run_firebox() {
     desk_fails_reset firebox   # it did start: a crash isn't "didn't start"
     if [ -n "$prev" ] && [ $(( now - prev )) -lt "$FIREBOX_CRASH_WINDOW" ]; then
       log "firebox crashed again after $(( now - started ))s (code $rc), $(( now - prev ))s after the last crash"
+      firebox_log_tail
       FIREBOX_WHY="firebox stopped twice within a few minutes (code $rc)${last:+: $last}"
       FIREBOX_KIND=crashed
       return 200
     fi
     log "firebox crashed after $(( now - started ))s (code $rc); starting it again"
+    firebox_log_tail
     desk_notice firebox restarted
     return 202
   fi
@@ -1737,6 +1750,8 @@ SHIM
     # Xwayland waits for each frame's buffers to go idle before handing them to gamescope, which can hang a game's
     # first frames: vk_xwayland_wait_ready=false, as SteamOS. vkd3d-proton's swap chain latency (older vkd3d set it
     # too low: a game stuck or stuttering at its first frames). Each is only a default: one you set yourself stays.
+    # dash (Debian's sh) has ulimit -n and -H
+    # shellcheck disable=SC3045
     ulimit -n 524288 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null || :
     export vk_xwayland_wait_ready="${vk_xwayland_wait_ready:-false}" VKD3D_SWAPCHAIN_LATENCY_FRAMES="${VKD3D_SWAPCHAIN_LATENCY_FRAMES:-3}"
     # The rest of what SteamOS tells Steam (its Settings' tearing, scaling and drive options, its keyboard in Qt

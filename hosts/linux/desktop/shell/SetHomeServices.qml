@@ -528,13 +528,30 @@ SetPage {
         icon: "wave"; title: "AI voices"
         sub: !page.voi ? "" : !page.voi.on ? "Off · Kokoro-FastAPI " + (page.voi.version || page.voi.tag) + " is installed"
              : page.voi.paused ? "Stopped while you play (Light mode); it starts again after"
+             : page.voi.failing ? "On, but failing to start: " + (page.voi.failReason || "it stopped")
              : page.voi.active ? (page.voi.healthy ? "Running · " + (page.voi.voices ? page.voi.voices + " voices" : "ready") : "Starting… (loading the voice model)")
              : "Starting…"
-        chip: page.voi && page.voi.on ? (page.voi.paused ? "Paused" : page.voi.active && page.voi.healthy ? "Running" : "Starting") : "Off"
-        chipKind: page.voi && page.voi.on && page.voi.active && page.voi.healthy ? "ok" : "off"
+        chip: page.voi && page.voi.on ? (page.voi.paused ? "Paused" : page.voi.failing ? "Not running" : page.voi.active && page.voi.healthy ? "Running" : "Starting") : "Off"
+        chipKind: page.voi && page.voi.on && page.voi.active && page.voi.healthy ? "ok" : page.voi && page.voi.on && page.voi.failing ? "warn" : "off"
         value: page.voi && page.voi.on ? "Your devices only" : ""
         checked: !!page.voi && page.voi.on
         onToggled: v => page.set("voicesOn", v ? "on" : "off", v ? "AI voices on: only your devices (the Hearth network), and this PC" : "AI voices off")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.voi && page.voi.installed && page.voi.on && !!page.voi.failing
+        icon: "warn"; title: "AI voices are on, but failing to start"
+        sub: page.cap(page.voi ? page.voi.failReason : "") + ". Try again starts them once more; Show log says what they printed"
+        value: "Try again"
+        onActivated: page.fixSvc("kokoro", "AI voices")
+    }
+    SetRow {
+        boxed: true
+        visible: !!page.voi && page.voi.installed && page.voi.on && !!page.voi.failing
+        icon: "file"; title: "Show log"
+        sub: page.svcLog.kokoro || "The last lines they printed"
+        value: "Show"
+        onActivated: page.showLog("kokoro")
     }
     SetExpander {
         visible: !!page.voi && page.voi.installed

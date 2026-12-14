@@ -38,12 +38,16 @@ SetPage {
             icon: "desktops"; title: "Use Firebox"
             readonly property bool here: !!page.desk && !!page.desk.fireboxHere
             interactive: !!page.desk
-            checked: !page.desk || !!page.desk.firebox
+            // Live (red flag 18; the Rust Settings' use_switch): on when Firebox runs now or the setting is on (no
+            // HEARTH_FIREBOX line means on). Running with the setting off: on, and pressing it writes "on".
+            readonly property bool runningSetOff: !!page.desk && page.desk.wmNow === "firebox" && !page.desk.firebox
+            checked: !page.desk || !!page.desk.firebox || runningSetOff
             sub: !page.desk ? "Checking…"
+                : runningSetOff ? "Running now, but your setting says off, so the next start uses stock labwc. Press to keep Firebox on."
                 : page.desk.firebox ? "Mantel runs on Firebox, Hearth's own compositor, with the blur behind windows. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
                 : "Off: Mantel runs on stock labwc. Turn it on to use Firebox from the next time Desktop Mode starts."
-            onToggled: v => deskJob.run(["firebox", v ? "on" : "off"], r => { page.desk = r; page.msg = v ? "Firebox is on from the next time Desktop Mode starts ✓" : "Stock labwc from the next time Desktop Mode starts ✓"; page.bad = false; },
-                                        e => { page.msg = e; page.bad = true; })
+            onToggled: v => { if (runningSetOff) v = true; deskJob.run(["firebox", v ? "on" : "off"], r => { page.desk = r; page.msg = v ? "Firebox is on from the next time Desktop Mode starts ✓" : "Stock labwc from the next time Desktop Mode starts ✓"; page.bad = false; },
+                                        e => { page.msg = e; page.bad = true; }) }
         }
         SetChoice {
             icon: "sparkle"; title: "Blur quality"

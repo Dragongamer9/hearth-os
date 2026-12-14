@@ -8,7 +8,7 @@
 - a controller that doesn't connect (?padfail) shows Couldn't connect with Try again, which looks again;
 - no script errors.
 
-The look picker (the same eight looks as Mantel, from ui/installer-looks.js, made from palettes.json):
+The look picker (the eight looks supported during installation, from ui/installer-looks.js):
 - ui/installer-looks.js matches palettes.json, and the page's built-in look is Mantel's Hearth, dark;
 - every screen shows in the pretend PC with no script errors (also on a sideways 800x1280 screen);
 - the picker opens with X and with the Look chip, the D-pad moves through it, A picks, B closes;
@@ -185,7 +185,10 @@ with sync_playwright() as p:
     shot(page, 'welcome')
     # X opens the picker, the D-pad moves through it, B closes
     page.evaluate("padPress('x', true)"); page.wait_for_timeout(300)
-    check(page.evaluate("PICK.on && document.querySelectorAll('#picker .lk').length") == 8, 'X opens the picker with the eight looks')
+    tiles = page.evaluate("Array.from(document.querySelectorAll('#picker .lk'), tile => tile.dataset.v)")
+    expected = ['hearth', 'steam', 'gaming', 'zen', 'glass', 'synthwave', 'cabin', 'console']
+    check(page.evaluate("PICK.on") and tiles == expected,
+          'X opens the picker with the eight supported installer looks: ' + ', '.join(tiles))
     check(fkey(page) == 'lk-hearth', 'the picker opens on the look in use')
     shot(page, 'picker')
     page.evaluate("padPress('right', true)"); page.wait_for_timeout(150)

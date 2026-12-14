@@ -74,6 +74,11 @@ Scope {
                 WlrLayershell.namespace: "hearth-panel"
                 WlrLayershell.layer: p.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Top
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                // Where this panel is on its screen, so stock labwc's glass lines its wallpaper up with the real one
+                readonly property point frostAt: !screen ? Qt.point(0, 0) : Qt.point(
+                    anchors.left ? margins.left : anchors.right ? screen.width - width : Math.round((screen.width - width) / 2),
+                    anchors.top ? margins.top : anchors.bottom ? screen.height - height : Math.round((screen.height - height) / 2))
+                readonly property size frostScreen: screen ? Qt.size(screen.width, screen.height) : Qt.size(0, 0)
 
                 PanelBlocks { id: pb }
 
@@ -108,8 +113,9 @@ Scope {
                         : pw.p.fill !== "" ? BL.argb(pw.p.fill, 1 - pw.p.see / 100)
                         : pw.p.see > 0 ? Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 1 - pw.p.see / 100) : Theme.glass
                     HoverHandler { id: hov }
-                    // blur behind it: the wallpaper, blurred (Frost.qml), under its fill
-                    Loader { z: -1; anchors.fill: parent; active: pw.p.blur && !pw.p.islands; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => body.radius) }
+                    // blur behind it: the wallpaper, blurred (Frost.qml), under its fill. On Firebox the real windows
+                    // show through instead (the Frame below, and one FireboxBlur for this window).
+                    Loader { z: -1; anchors.fill: parent; active: pw.p.blur && !pw.p.islands && !DeskState.firebox; source: "Frost.qml"; onLoaded: item.rad = Qt.binding(() => body.radius) }
                     Rectangle {   // the line toward the windows
                         visible: !pw.floats && !pw.p.islands
                         color: Theme.line
@@ -118,7 +124,17 @@ Scope {
                         x: pw.p.edge === "left" ? parent.width - 1 : 0
                         y: pw.p.edge === "top" ? parent.height - 1 : 0
                     }
-                    Loader { anchors.fill: parent; active: Theme.frame === "frost" && !pw.p.islands && !pw.p.blur && pw.p.fill === ""; source: "Frame.qml" }
+                    Loader {
+                        anchors.fill: parent
+                        active: Theme.frame === "frost" && !pw.p.islands && pw.p.fill === "" && (!pw.p.blur || DeskState.firebox)
+                        source: "Frame.qml"
+                        onLoaded: {
+                            item.firebox = Qt.binding(() => DeskState.firebox);
+                            item.rad = Qt.binding(() => body.radius);
+                            item.windowAt = Qt.binding(() => pw.frostAt);
+                            item.screenSize = Qt.binding(() => pw.frostScreen);
+                        }
+                    }
                 }
                 MouseArea {
                     anchors.fill: body
@@ -158,6 +174,17 @@ Scope {
                                 onStatusChanged: if (status === Loader.Error) console.warn("panels: " + slot.modelData + " couldn't load")
                             }
                         }
+                    }
+                }
+                // One blur for this window. Island blocks keep their own glass and do not take a second region.
+                Loader {
+                    active: DeskState.firebox
+                    source: "FireboxBlur.qml"
+                    onLoaded: {
+                        item.window = pw;
+                        item.glass = body;
+                        item.radius = Qt.binding(() => body.radius);
+                        item.on = Qt.binding(() => !pw.p.islands && !pw.hiddenNow && ((Theme.seeThrough && pw.p.fill === "") || (pw.p.blur && DeskState.firebox)));
                     }
                 }
             }

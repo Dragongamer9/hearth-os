@@ -8,6 +8,10 @@
 Description=Hearth home server: AI voices (Kokoro-FastAPI)
 ConditionPathExists=/usr/bin/podman
 After=network.target
+# systemd only honors a start limit in this section (the owner's Dec 5 log). A backstop for a new image.
+# PCs that already have this file stop the loop in hearth-home-server (it exits 0 after a few quick failures).
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 ExecStart=/usr/bin/python3 /usr/share/nimbus/desktop/shell/hearth-home-server ai-run kokoro

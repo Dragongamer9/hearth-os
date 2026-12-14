@@ -594,17 +594,6 @@ PanelWindow {
         onLoaded: { item.menu = root; if (root.shown) { item.opened(); root.readRecentFiles(); if (Theme.liquid) root.readJump(); if (item.wantsLive) root.readLive(); } }
         onStatusChanged: if (status === Loader.Error) console.warn("Mantel: the " + root.style + " app menu couldn't load; showing the Hearth menu")
     }
-    // Liquid Glass on Firebox: the real windows behind the styled menu's glass show through, blurred by Firebox
-    Loader {
-        active: DeskState.firebox
-        source: "FireboxBlur.qml"
-        onLoaded: {
-            item.window = root;
-            item.glass = Qt.binding(() => styleLoader.item && styleLoader.item.glassItem ? styleLoader.item.glassItem : null);
-            item.radius = Qt.binding(() => styleLoader.item && styleLoader.item.glassRad ? styleLoader.item.glassRad : 0);
-            item.on = Qt.binding(() => Theme.glassOn && !Theme.glassOff && root.shown);
-        }
-    }
     Item {
         id: box
         visible: !root.styled
@@ -618,7 +607,7 @@ PanelWindow {
         y: topRoom + Math.max(10, (parent.height - topRoom - bottomRoom - height) / 2)
         MouseArea { anchors.fill: parent } // clicks inside don't close
         Rectangle { anchors.fill: parent; radius: Theme.r(26); color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.96); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; active: root.shown; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.r(26)); } }
+        Loader { id: frame; anchors.fill: parent; active: root.shown; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => Theme.r(26)); } }
 
         ColumnLayout {
             anchors { fill: parent; margins: 30 }
@@ -937,6 +926,18 @@ PanelWindow {
                     }
                 }
             }
+        }
+    }
+    // Liquid Glass on Firebox: the real windows behind the menu's glass show through, blurred by Firebox.
+    // A styled menu names its sheet (glassItem). The Hearth menu's sheet is `frame`.
+    Loader {
+        active: DeskState.firebox
+        source: "FireboxBlur.qml"
+        onLoaded: {
+            item.window = root;
+            item.glass = Qt.binding(() => root.styled && styleLoader.item && styleLoader.item.glassItem ? styleLoader.item.glassItem : (!root.styled && root.shown ? frame : null));
+            item.radius = Qt.binding(() => root.styled && styleLoader.item && styleLoader.item.glassRad ? styleLoader.item.glassRad : Theme.r(26));
+            item.on = Qt.binding(() => Theme.glassOn && !Theme.glassOff && root.shown);
         }
     }
 

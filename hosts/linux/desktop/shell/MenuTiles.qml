@@ -49,6 +49,9 @@ Item {
         return out;
     }
     function opened() { cancelMove(); zone = "list"; cur = 1; tileId = ""; field.text = ""; field.forceActiveFocus(); list.positionViewAtBeginning(); }
+    // Launcher.qml asks Firebox to blur this sheet (the same as MenuCentred.qml's glassItem).
+    readonly property Item glassItem: panel
+    readonly property real glassRad: Theme.r(8)
 
     MouseArea { anchors.fill: parent; onClicked: st.menu.close() }
 
@@ -61,7 +64,7 @@ Item {
         x: pos.x; y: pos.y
         MouseArea { anchors.fill: parent }
         Rectangle { anchors.fill: parent; radius: Theme.r(8); color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.r(8)); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => Theme.r(8)); } }
 
         RowLayout {
             anchors { fill: parent; bottomMargin: 44 }

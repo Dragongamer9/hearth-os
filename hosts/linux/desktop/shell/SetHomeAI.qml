@@ -31,6 +31,7 @@ SetPage {
         if (!a.installed) return "Not installed yet: install it in Services";
         if (!a.on) return "Off";
         if (a.paused) return "Stopped while you play; it starts again after";
+        if (a.failing) return "On, but failing to start: " + (a.failReason || "it stopped");
         return a.active ? (a.healthy ? "Running" : "Starting…") : "Starting…";
     }
     function say(t, b) { msg = t; bad = !!b; }

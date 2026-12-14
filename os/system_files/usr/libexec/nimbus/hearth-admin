@@ -5,6 +5,7 @@ Run by the Hearth app through pkexec; /usr/share/polkit-1/rules.d/49-hearth-admi
 signed in at the device (local, active session, in the wheel group) run it without a password prompt,
 which a handheld with no keyboard couldn't answer. Each command does one narrow job and checks its input.
 
+  hearth-admin signin-session install|undo  opt in to or undo the SDDM Store Session switch-over
   hearth-admin autologin on|off      sign straight into Hearth at boot, or show the login screen
   hearth-admin hostname NAME         the device's name on the network
   hearth-admin password              change your password; stdin: {"old": "...", "new": "..."}
@@ -3332,6 +3333,15 @@ def main(argv):
     # ---- end system tools
     if cmd == 'autologin' and len(argv) == 3:
         autologin(argv[2])
+    elif cmd == 'signin-session' and len(argv) == 3 and argv[2] in ('install', 'undo'):
+        setup = '/usr/libexec/nimbus/hearth-signin-setup.py'
+        if not os.path.isfile(setup):
+            fail('The Hearth sign-in installer is missing. Get the Session update in the Hearth Store.')
+        action = 'enable' if argv[2] == 'install' else 'undo'
+        result = subprocess.run(['/usr/bin/python3', '-I', setup, action], capture_output=True, text=True)
+        if result.returncode:
+            fail(result.stderr.strip() or 'Hearth could not change the sign-in session.')
+        print(json.dumps({'ok': True, 'message': result.stdout.strip()}))
     elif cmd == 'hostname' and len(argv) == 3:
         hostname(argv[2])
     elif cmd == 'password':

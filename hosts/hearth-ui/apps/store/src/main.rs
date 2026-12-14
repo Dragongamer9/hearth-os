@@ -191,6 +191,10 @@ pub enum Msg {
     Details,
     /// Quick updates (parts.rs): update, back to the built-in one, try a copy that failed again, and when it's done.
     PartUpdate(String),
+    SigninAsk,
+    SigninCancel,
+    SigninConfirm,
+    SigninDone(Result<bool, String>),
     /// Get a test version (Mantel in Rust): it isn't an update to anything built in.
     PartGet(String),
     PartRemove(String),
@@ -264,6 +268,8 @@ pub struct App {
     pub menu: bool,
     pub menu_at: usize,
     pub dlg: Option<Uninst>,
+    pub signin_confirm: Option<bool>,
+    pub signin_busy: bool,
     pub shown_new: BTreeSet<String>,
     pub hidden_new: BTreeSet<String>,
     pub job: Option<Job>,
@@ -403,6 +409,8 @@ impl App {
             menu: false,
             menu_at: 0,
             dlg: None,
+            signin_confirm: None,
+            signin_busy: false,
             shown_new: BTreeSet::new(),
             hidden_new: BTreeSet::new(),
             job: None,
@@ -752,6 +760,9 @@ impl App {
     }
 
     pub fn go(&mut self, pg: Page) -> Task<Msg> {
+        if pg != self.page {
+            self.signin_confirm = None;
+        }
         self.menu = false;
         // Library's "done" rows are for the visit they happened in.
         if self.page == Page::Updates && pg != Page::Updates {
@@ -807,6 +818,10 @@ impl App {
     }
 
     fn back(&mut self) -> Task<Msg> {
+        if self.signin_confirm.take().is_some() {
+            self.focus = "signin-action".into();
+            return Task::none();
+        }
         if self.menu {
             self.menu = false;
             return Task::none();
@@ -934,7 +949,7 @@ pub fn done_line(e: &Entry, secs: Option<u64>) -> String {
     if pid == "hearth-session" {
         // Red flag 14: an update that needs signing out says so, before (its page, "Updating…") and after; nothing
         // signs you out by itself.
-        "Installed · used from your next sign-in (sign out or restart when it suits you)".into()
+        "Installed · check Session updates at sign-in on its Store page".into()
     } else if pid == "mantel" || pid == "mantel-rust" {
         match secs {
             Some(s) => format!("Installed · your desktop came back in {s} s with the new one"),
@@ -966,6 +981,101 @@ fn clock() -> Task<Msg> {
 fn detached(cmd: &str) {
     let parts: Vec<&str> = cmd.split_whitespace().collect();
     run::detached(&parts);
+}
+
+const SIGNIN_SELECTION: &str = "/etc/sddm.conf.d/zzzzz-hearth-signin.conf";
+const SIGNIN_PACKAGE: &str = "hearth-signin-bootstrap";
+const SIGNIN_NATIVE: &str = "/usr/libexec/nimbus/hearth-signin-setup.py";
+
+pub fn signin_enabled() -> bool {
+    std::fs::read_to_string(SIGNIN_SELECTION).is_ok_and(|s| s == "[Autologin]\nSession=hearth-signin.desktop\n")
+}
+
+fn signin_package() -> Option<std::path::PathBuf> {
+    parts::copy_dir("hearth-session")
+        .map(|p| p.join("hearth-signin-bootstrap.deb"))
+        .filter(|p| p.is_file())
+}
+
+pub fn signin_installed() -> bool {
+    std::path::Path::new("/usr/local/libexec/hearth/hearth-signin-setup.py").is_file()
+}
+
+pub fn signin_available() -> bool {
+    signin_installed() || signin_package().is_some()
+}
+
+pub const SIGNIN_LOCKED: &str =
+    "The system is locked. Open Updates & Recovery in Settings and turn on Unlocked system first.";
+
+fn signin_writable(mountinfo: &str) -> bool {
+    // Match the same live /usr mount that hearth-unlock requires for deb-install.
+    mountinfo.lines().any(|line| {
+        let Some((left, right)) = line.split_once(" - ") else { return false };
+        let mut filesystem = right.split_whitespace();
+        left.split_whitespace().nth(4) == Some("/usr")
+            && filesystem.next() == Some("overlay")
+            && filesystem.next() == Some("hearth-usr")
+    })
+}
+
+pub fn signin_locked() -> bool {
+    std::path::Path::new("/usr/bin/hearth-unlock").is_file()
+        && !std::fs::read_to_string("/proc/self/mountinfo").is_ok_and(|mountinfo| signin_writable(&mountinfo))
+}
+
+fn signin_command(
+    enable: bool,
+    native: bool,
+    bootstrapped: bool,
+    deb: Option<&std::path::Path>,
+) -> Result<std::process::Command, String> {
+    let mut cmd = std::process::Command::new("pkexec");
+    cmd.arg("/usr/libexec/nimbus/hearth-admin");
+    match (enable, native, bootstrapped) {
+        (false, _, true) => { cmd.args(["deb-remove", SIGNIN_PACKAGE]); }
+        (_, true, _) => { cmd.args(["signin-session", if enable { "install" } else { "undo" }]); }
+        (true, false, _) => {
+            let deb = deb.ok_or("Get the Session update in the Store first.")?;
+            cmd.arg("deb-install").arg(deb);
+        }
+        (false, false, false) => return Err("Hearth could not find the sign-in installer. Get the Session update and try again.".into()),
+    }
+    Ok(cmd)
+}
+
+fn run_signin_command(mut cmd: std::process::Command) -> Result<(), String> {
+    let out = cmd.output().map_err(|_| "Hearth couldn't open the administrator prompt.")?;
+    if !out.status.success() {
+        if matches!(out.status.code(), Some(126 | 127)) {
+            return Err("Administrator approval is needed to change sign-in.".into());
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let detail = stdout.lines().rev().find_map(|line| line.strip_prefix("error: "))
+            .or_else(|| stderr.lines().rev().find(|line| !line.trim().is_empty()));
+        return Err(detail.unwrap_or("Hearth couldn't change how this PC signs in. Try again.").into());
+    }
+    Ok(())
+}
+
+fn signin_change(enable: bool) -> Result<bool, String> {
+    if signin_locked() {
+        return Err(SIGNIN_LOCKED.into());
+    }
+    let native = std::path::Path::new(SIGNIN_NATIVE).is_file();
+    let bootstrapped = std::path::Path::new("/usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py").is_file();
+    run_signin_command(signin_command(enable, native, bootstrapped, signin_package().as_deref())?)?;
+    if enable && !native && !signin_enabled() {
+        // Package configure cannot override Undo. Only this confirmed Store action can.
+        let mut cmd = std::process::Command::new("pkexec");
+        cmd.arg("/usr/libexec/hearth-signin-bootstrap/hearth-signin-enable");
+        run_signin_command(cmd)?;
+    }
+    if (enable && !signin_enabled()) || (!enable && signin_installed()) {
+        return Err("The sign-in selection couldn't be verified. Check it here before signing out.".into());
+    }
+    Ok(enable)
 }
 
 pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
@@ -1050,6 +1160,37 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say(format!("{} isn't on this PC yet: Get it here.", e.name), true);
             }
         }
+        Msg::SigninAsk => {
+            if !a.signin_busy && signin_available() && !signin_locked() {
+                a.signin_confirm = Some(!signin_installed());
+                a.focus = "signin-cancel".into();
+            }
+        }
+        Msg::SigninCancel => {
+            a.signin_confirm = None;
+            a.focus = "signin-action".into();
+        }
+        Msg::SigninConfirm => {
+            let Some(enable) = a.signin_confirm.take() else { return Task::none() };
+            if a.signin_busy || signin_installed() == enable {
+                return Task::none();
+            }
+            a.signin_busy = true;
+            return Task::perform(net::off(move || signin_change(enable)), |r| {
+                Msg::SigninDone(r.unwrap_or_else(|| Err("The sign-in change stopped. Check this page before signing out.".into())))
+            });
+        }
+        Msg::SigninDone(result) => {
+            a.signin_busy = false;
+            if matches!(&a.page, Page::App(id) if a.entry(id).and_then(|e| e.part.as_ref()).is_some_and(|p| p.id == "hearth-session")) {
+                a.focus = if signin_locked() { "signin-unlock" } else { "signin-action" }.into();
+            }
+            match result {
+                Ok(true) => a.say("Store Session updates are set for your next sign-in. Sign out when you're ready.", false),
+                Ok(false) => a.say("Your previous sign-in setup will be used the next time you sign in.", false),
+                Err(why) => a.say(why, true),
+            }
+        }
         Msg::PartUpdate(id) => {
             let Some(e) = a.entry(&id).cloned() else { return Task::none() };
             let Some(pt) = a.part_offer(&e) else { return Task::none() };
@@ -1062,7 +1203,7 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                 a.say(format!("Updating {} to {}…", e.name, pt.version), false);
             }
             let done = if pt.id == "hearth-session" {
-                format!("{} is on {}: it's used from your next sign-in (sign out or restart when it suits you).", e.name, pt.version)
+                format!("{} {} was downloaded. On this PC, check Session updates at sign-in before signing out.", e.name, pt.version)
             } else if pt.id == "mantel" {
                 format!("{} is on {}: your desktop restarts with it in a moment.", e.name, pt.version)
             } else if pt.id == "hearth-store-app" {
@@ -2099,6 +2240,37 @@ fn main() -> iced::Result {
 #[cfg(test)]
 mod store_app_tests {
     use super::*;
+
+    #[test]
+    fn signin_buttons_use_the_admin_command_for_setup_and_undo() {
+        for (enable, action) in [(true, "install"), (false, "undo")] {
+            let cmd = signin_command(enable, true, false, None).unwrap();
+            assert_eq!(cmd.get_program(), "pkexec");
+            let args: Vec<_> = cmd.get_args().map(|arg| arg.to_str().unwrap()).collect();
+            assert_eq!(args, ["/usr/libexec/nimbus/hearth-admin", "signin-session", action]);
+        }
+    }
+
+    #[test]
+    fn signin_buttons_use_the_existing_package_commands_on_older_images() {
+        let package = std::path::Path::new("/tmp/Session update/hearth-signin-bootstrap.deb");
+        let cmd = signin_command(true, false, false, Some(package)).unwrap();
+        assert_eq!(cmd.get_program(), "pkexec");
+        let args: Vec<_> = cmd.get_args().map(|arg| arg.to_str().unwrap()).collect();
+        assert_eq!(args, ["/usr/libexec/nimbus/hearth-admin", "deb-install", package.to_str().unwrap()]);
+
+        let cmd = signin_command(false, true, true, None).unwrap();
+        let args: Vec<_> = cmd.get_args().map(|arg| arg.to_str().unwrap()).collect();
+        assert_eq!(args, ["/usr/libexec/nimbus/hearth-admin", "deb-remove", "hearth-signin-bootstrap"]);
+    }
+
+    #[test]
+    fn signin_uses_the_live_hearth_writable_layer() {
+        assert!(signin_writable("42 30 0:59 / /usr rw - overlay hearth-usr rw"));
+        assert!(!signin_writable("42 30 0:59 / /usr ro - ext4 /dev/root ro"));
+        assert!(!signin_writable("42 30 0:59 / / rw - overlay hearth-usr rw"));
+        assert!(!signin_writable("42 30 0:59 / /usr rw - overlay unrelated rw"));
+    }
 
     fn forge() -> catalog::Part {
         catalog::Part { id: "hearth-forge-app".into(), version: "1.18.1".into(), os: "1.18".into(), path: "hearth-forge-app".into(), url: "https://x/y".into(), sha256: "0".repeat(64), size: 9, notes: vec!["first".into()], missing: vec![], system: false }

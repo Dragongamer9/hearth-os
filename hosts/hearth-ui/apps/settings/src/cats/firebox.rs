@@ -158,6 +158,22 @@ pub fn now_words(d: &Value) -> (String, String) {
     }
 }
 
+/// "Use Firebox" as shown (red flag 18): on when Firebox is running now, or when the setting is on (no HEARTH_FIREBOX
+/// line means on). Returns (shown on, what pressing it writes, the line under it). The owner, Dec 12, 2026: Firebox was
+/// running and the switch said off. When Firebox runs but the setting says off, the switch shows on and pressing it
+/// writes "on", so the next start stays on Firebox; nothing is written until it's pressed (red flag 9).
+pub fn use_switch(d: &Value) -> (bool, bool, &'static str) {
+    let pref_on = d["firebox"] == true;
+    let running = d["wmNow"] == "firebox";
+    if running && !pref_on {
+        (true, true, "Running now, but your setting says off, so the next start uses stock labwc. Press to keep Firebox on.")
+    } else if pref_on {
+        (true, false, "Mantel runs on Firebox, Hearth's own compositor, with the blur behind windows. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why.")
+    } else {
+        (false, true, "Off: Mantel runs on stock labwc. Turn it on to use Firebox from the next time Desktop Mode starts.")
+    }
+}
+
 /// Try Firebox again is offered wherever it fell back for a reason trying again can fix.
 pub fn can_retry(d: &Value) -> bool {
     let kind = d["fireboxFallback"]["kind"].as_str().unwrap_or("");
@@ -199,13 +215,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
 
     c = c.push(head(&p, "Firebox"));
-    let on = d["firebox"] == true;
-    let sub = if on {
-        "Mantel runs on Firebox, Hearth's own compositor, with the blur behind windows. If it can't start, Mantel opens on stock labwc, the safe fallback, and says why."
-    } else {
-        "Off: Mantel runs on stock labwc. Turn it on to use Firebox from the next time Desktop Mode starts."
-    };
-    c = c.push(srow(&p, G::Display, "Use Firebox", sub, switch(&p, on, (!st.busy).then_some(Msg::Use(!on)))));
+    let (on, press, sub) = use_switch(d);
+    c = c.push(srow(&p, G::Display, "Use Firebox", sub, switch(&p, on, (!st.busy).then_some(Msg::Use(press)))));
     let q = match a.sh.d_str("fireboxQuality").as_str() {
         "full" => "full",
         "light" => "light",
@@ -270,5 +281,21 @@ mod tests {
         let on = json!({"wmNow": "firebox", "firebox": true, "fireboxHere": true, "fireboxLight": {"light": true, "why": "battery"}});
         assert!(now_words(&on).1.contains("light blur"));
         assert!(!can_retry(&on));
+    }
+
+    #[test]
+    fn use_firebox_shows_the_live_state() {
+        // The owner's PC, Dec 12, 2026: Firebox running, the switch off.
+        let running_set_off = json!({"wmNow": "firebox", "firebox": false, "fireboxPref": "off", "fireboxHere": true});
+        let (on, press, sub) = use_switch(&running_set_off);
+        assert!(on, "Firebox is running: the switch is on");
+        assert!(press, "pressing it keeps Firebox on (writes on), never off");
+        assert!(sub.contains("Running now"), "{sub}");
+        // No HEARTH_FIREBOX line (the helper says firebox: true, fireboxPref: default): on.
+        let default = json!({"wmNow": "labwc", "firebox": true, "fireboxPref": "default", "fireboxHere": true});
+        assert_eq!(use_switch(&default).0, true);
+        assert_eq!(use_switch(&default).1, false, "pressing it turns it off");
+        let off = json!({"wmNow": "labwc", "firebox": false, "fireboxPref": "off", "fireboxHere": true});
+        assert_eq!((use_switch(&off).0, use_switch(&off).1), (false, true));
     }
 }

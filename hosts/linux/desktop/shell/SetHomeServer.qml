@@ -38,7 +38,8 @@ SetPage {
     }
     // A service that's on but failing to start (checked live by hearth-home-server status; never "fine" when it isn't).
     function servicesFailing() {
-        return [svc.media && svc.media.failing ? "The media server" : "", svc.ai && svc.ai.failing ? "The AI service" : ""].filter(x => x).join(" and ");
+        return [svc.media && svc.media.failing ? "The media server" : "", svc.ai && svc.ai.failing ? "The AI service" : "",
+                svc.voices && svc.voices.failing ? "The AI voices" : ""].filter(x => x).join(" and ");
     }
     function backupBig() {
         const jobs = st ? (st.backups || []) : [];

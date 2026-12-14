@@ -62,7 +62,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(parent.width - 80, g.cols * 250 + 60)
         height: Math.min(parent.height - 80, 66 + 52 + Math.ceil(g.cards.length / g.cols) * 196 + 36 + 80)
-        Frame { anchors.fill: parent; rad: Theme.r(22); solid: true }
+        Frame { anchors.fill: parent; rad: Theme.r(22); solid: true; firebox: DeskState.firebox }
         MouseArea { anchors.fill: parent }          // clicks on the panel don't close it
         ColumnLayout {
             anchors { fill: parent; margins: 26 }
@@ -145,4 +145,6 @@ PanelWindow {
             }
         }
     }
+    // Full-screen window: stock labwc lines the wallpaper up by itself. On Firebox the real desktop shows through.
+    Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = g; item.glass = panel; item.radius = Qt.binding(() => Theme.r(22)); item.on = Qt.binding(() => Theme.seeThrough && g.shown); } }
 }

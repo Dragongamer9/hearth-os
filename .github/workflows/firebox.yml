@@ -155,8 +155,53 @@ jobs:
             pkill -f 'quickshell -p /demo' ; sleep 1
             foot -o colors.background=f5f1e8 -o colors.foreground=111111 -T "A window behind the glass" sh -c 'for i in $(seq 1 60); do echo "Hearth behind the glass  ||||||||||||||||||||||||||||||  $i"; done; sleep 600' > /dev/null 2>&1 &
             sleep 3
-            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
+            # session bus in this shell, exported before Mantel starts, so it registers org.freedesktop.Notifications here
+            command -v dbus-daemon >/dev/null && dbus-daemon --session --fork --address="unix:path=$XDG_RUNTIME_DIR/bus" || true
+            export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" || true
+            for i in $(seq 1 20); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.2; done || true
+            DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel.log 2>&1 &
             sleep 25
+            # see-through glass on Firebox (this branch's shell): desk, quick settings, a notification, the centre.
+            # The foot window is already up. Every new command ends with || true so a missing one cannot stop the run.
+            grim /shots/firebox-glass-desk.png || true
+            quickshell ipc -p /mantel/desktop/shell call quick toggle >/dev/null 2>&1 || true
+            sleep 4
+            grim /shots/firebox-glass-quick.png || true
+            quickshell ipc -p /mantel/desktop/shell call quick toggle >/dev/null 2>&1 || true
+            sleep 2
+            if command -v dbus-daemon >/dev/null && command -v notify-send >/dev/null; then
+              gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames >> /shots/firebox-glass-notify.txt 2>&1 || true
+              {
+                echo "GetNameOwner:"
+                owner_out=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetNameOwner org.freedesktop.Notifications 2>&1) || true
+                echo "$owner_out"
+                owner=$(printf '%s\n' "$owner_out" | sed -n "s/.*'\\([^']*\\)'.*/\\1/p")
+                echo "GetConnectionUnixProcessID owner=$owner"
+                if [ -n "$owner" ]; then
+                  pid_out=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID "$owner" 2>&1) || true
+                  echo "$pid_out"
+                  pid=$(printf '%s\n' "$pid_out" | sed -n 's/.*uint32 \([0-9]*\).*/\1/p')
+                  echo "ps pid=$pid"
+                  [ -n "$pid" ] && ps -o pid,comm -p "$pid" || true
+                fi
+              } >> /shots/firebox-glass-notify.txt 2>&1 || true
+              notify-send -a Hearth -t 6000 -i dialog-information "Mantel" "A notification on the glass" || true
+              for i in 1 2 3 4 5; do
+                shown=$(quickshell ipc -p /mantel/desktop/shell call notify popupsShown 2>/dev/null) || true
+                echo "popupsShown try $i: $shown" >> /shots/firebox-glass-notify.txt || true
+                case "$shown" in *[1-9]*) break ;; esac
+                sleep 1
+              done || true
+              grim /shots/firebox-glass-notify.png || true
+              quickshell ipc -p /mantel/desktop/shell call notify unpopAll >/dev/null 2>&1 || true
+            else
+              { echo "skipped: dbus or libnotify-bin (notify-send) missing"; command -v dbus-daemon >/dev/null || echo "no dbus-daemon"; command -v notify-send >/dev/null || echo "no notify-send"; } > /shots/firebox-glass-notify.txt || true
+            fi
+            quickshell ipc -p /mantel/desktop/shell call calendar open >/dev/null 2>&1 || true
+            sleep 3
+            grim /shots/firebox-glass-centre.png || true
+            quickshell ipc -p /mantel/desktop/shell call calendar close >/dev/null 2>&1 || true
+            sleep 1
             grim /shots/mantel-desk.png
             quickshell ipc -p /mantel/desktop/shell call quick toggle > /dev/null 2>&1; sleep 4
             grim /shots/mantel-quick.png
@@ -175,7 +220,7 @@ jobs:
             # the fallback's notice (Firebox didn't start twice: labwc until Try Firebox again), as Mantel shows it
             pkill -f 'quickshell -p /mantel' ; sleep 2
             mkdir -p "$HOME/.local/state/hearth" && echo "firebox twice $(date +%s)" > "$HOME/.local/state/hearth/desktop-notice"
-            HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel-notice.log 2>&1 &
+            DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" HEARTH_WM=firebox NIMBUS_SHARE=/mantel QSG_RHI_BACKEND=opengl HEARTH_CHECKS=1 quickshell -p /mantel/desktop/shell > /shots/mantel-notice.log 2>&1 &
             sleep 20
             grim /shots/mantel-fallback-notice.png
             echo '<labwc_config/>' > /tmp/fbconf/rc.xml

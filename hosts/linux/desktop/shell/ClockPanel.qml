@@ -205,7 +205,9 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
         MouseArea { anchors.fill: parent }   // clicks inside don't close
         Rectangle { anchors.fill: parent; radius: Theme.radius + 8; color: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Math.max(0.94, Theme.glassAlpha)); border.color: Theme.line; visible: frame.status !== Loader.Ready }
-        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.rad = Qt.binding(() => Theme.radius + 8); } }
+        Loader { id: frame; anchors.fill: parent; source: "Frame.qml"; onLoaded: { item.solid = true; item.firebox = Qt.binding(() => DeskState.firebox); item.rad = Qt.binding(() => Theme.radius + 8); } }
+        // This window is the whole screen, so on stock labwc the glass lines its wallpaper up by itself.
+        Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = root; item.glass = panel; item.radius = Qt.binding(() => Theme.radius + 8); item.on = Qt.binding(() => Theme.seeThrough && root.shown); } }
 
         GridLayout {
             id: content

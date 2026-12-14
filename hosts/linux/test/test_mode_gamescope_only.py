@@ -24,7 +24,11 @@ class OnlyTheModesGamescope(unittest.TestCase):
         fn = re.search(r'^mode_gamescopes\(\) \{\n.*?^\}\n', MODE, re.M | re.S).group(0)
         d = tempfile.mkdtemp()
         gs = os.path.join(d, 'gamescope')
-        shutil.copy('/bin/sleep', gs)
+        # a script named gamescope (its process name is the file's): a copied sleep quits on runners whose coreutils
+        # is one multi-call program that looks at its own name
+        with open(gs, 'w') as f:
+            f.write('#!/bin/sh\nsleep "$@"\n')
+        os.chmod(gs, 0o755)
         procs = []
         try:
             # the mode's session: a shell whose child is gamescope, which has a game's own gamescope inside it

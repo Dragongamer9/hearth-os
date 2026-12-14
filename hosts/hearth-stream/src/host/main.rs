@@ -6,6 +6,7 @@
 //! `hearth-stream-host check`  (what this PC can stream with, as JSON: Settings and CI read it)
 
 mod capture;
+mod desk_socket;
 mod encode;
 mod gpu;
 mod input;
