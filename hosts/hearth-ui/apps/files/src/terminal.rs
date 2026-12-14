@@ -380,12 +380,16 @@ pub fn view(a: &App, height: f32) -> Element<'_, Msg> {
         .height(Length::Fixed(30.0))
         .center_y(Length::Fixed(30.0))
         .width(Length::Fill)
-        .style(ui::boxed(p.panel2, p.r(6.0), Some((if focused { p.accent } else { p.line }, 1.0))));
+        .style(ui::boxed(
+            if p.glass_alpha().is_some() { p.glass_surface(p.panel2, p.text) } else { p.panel2 },
+            p.r(6.0),
+            Some((if focused { p.accent } else if p.glass_alpha().is_some() { p.glass_rim() } else { p.line }, 1.0)),
+        ));
     let field = mouse_area(field).on_press(Msg::Term(TMsg::Focus));
     let body = column![head, out, field].spacing(4.0).padding(Padding { top: 6.0, right: 8.0, bottom: 8.0, left: 8.0 });
     container(column![hline::<Msg>(p.line), body])
         .width(Length::Fill)
         .height(Length::Fixed(height))
-        .style(ui::boxed(p.panel, 0.0, None))
+        .style(ui::boxed(if p.glass_alpha().is_some() { p.glass_surface(p.panel, p.text) } else { p.panel }, 0.0, None))
         .into()
 }

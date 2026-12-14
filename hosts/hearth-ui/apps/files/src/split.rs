@@ -167,18 +167,24 @@ fn chip<'a>(p: &Pal, label: String, on: bool, msg: Msg) -> Element<'a, Msg> {
     button(container(t1(label, 12.0, if on { p.text } else { p.muted })).center_y(Length::Fixed(20.0)))
         .padding(Padding { top: 4.0, right: 11.0, bottom: 4.0, left: 11.0 })
         .on_press_maybe(if on { Some(msg) } else { None })
-        .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if !on {
+        .style(move |_: &Theme, st: button::Status| {
+            let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
+            let tint = if !on {
                 Color::TRANSPARENT
-            } else if matches!(st, button::Status::Hovered | button::Status::Pressed) {
+            } else if hover {
                 p.panel3
             } else {
                 p.panel2
-            })),
-            text_color: p.text,
-            border: Border { color: p.line, width: 1.0, radius: p.r(6.0).into() },
-            shadow: Shadow::default(),
-            snap: true,
+            };
+            let bg = if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) };
+            let line = if p.glass_alpha().is_some() { p.glass_rim() } else { p.line };
+            button::Style {
+                background: Some(Background::Color(bg)),
+                text_color: p.text,
+                border: Border { color: line, width: 1.0, radius: p.r(6.0).into() },
+                shadow: Shadow::default(),
+                snap: true,
+            }
         })
         .into()
 }
@@ -219,7 +225,8 @@ pub fn view(a: &App) -> Element<'_, Msg> {
         if !e.dir {
             r = r.push(t1(model::fmt_size(e.size), 11.0, p.muted));
         }
-        let bg = if on { Pal::a(p.accent, if lit_zone { 0.24 } else { 0.14 }) } else { Color::TRANSPARENT };
+        let tint = if on { Pal::a(p.accent, if lit_zone { 0.24 } else { 0.14 }) } else { Color::TRANSPARENT };
+        let bg = if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) };
         let bc = if over { p.accent } else { Color::TRANSPARENT };
         let cell = container(r).width(Length::Fill).height(Length::Fixed(30.0)).center_y(Length::Fixed(30.0)).style(ui::boxed(bg, p.r(6.0), Some((bc, if over { 1.5 } else { 0.0 }))));
         let mut m = mouse_area(cell).on_press(Msg::Split(SMsg::Press(i))).on_middle_press(Msg::Split(SMsg::Middle(i)));
@@ -233,7 +240,8 @@ pub fn view(a: &App) -> Element<'_, Msg> {
         col = col.push(t1(s.error.clone(), 12.0, p.danger));
     }
     let over_pane = a.drag.is_some() && target.as_deref() == Some(s.path.as_str());
-    let body = container(col).width(Length::Fill).height(Length::Fill).style(ui::boxed(if over_pane { Pal::mix(p.panel, p.accent, 0.08) } else { p.panel }, 0.0, None));
+    let pane = if over_pane { Pal::mix(p.panel, p.accent, 0.08) } else { p.panel };
+    let body = container(col).width(Length::Fill).height(Length::Fill).style(ui::boxed(if pane.a == 0.0 { pane } else { p.glass_surface(pane, p.text) }, 0.0, None));
     let mut m = mouse_area(body);
     if a.drag.is_some() {
         m = m.on_enter(Msg::Dnd(crate::dnd::DMsg::Over(1, s.path.clone()))).on_exit(Msg::Dnd(crate::dnd::DMsg::Out(1, s.path.clone())));
