@@ -920,7 +920,17 @@ fn type_and_make(a: &App) -> Element<'_, Msg> {
     }
     let what = column![
         w::cap(&p, "What to make"),
-        container(text_editor(&a.prompt).on_action(Msg::Prompt).height(Length::Fixed(120.0)).size(14.0).padding(12.0)).style(ui::boxed(p.bg, p.r(10.0), Some((p.line, 1.0)))),
+        container(text_editor(&a.prompt).on_action(Msg::Prompt).height(Length::Fixed(120.0)).size(14.0).padding(12.0)
+            .style(move |theme, status| {
+                let mut style = text_editor::default(theme, status);
+                if p.glass_alpha().is_some() {
+                    // The surrounding field paints the tint and rim once.
+                    style.background = Color::TRANSPARENT.into();
+                    style.value = p.text;
+                    style.placeholder = p.muted;
+                }
+                style
+            })).style(field_box_style(p)),
     ];
     let leave = column![w::cap(&p, "Leave out"), w::input(&p, "people, text, blurry", &a.leave, 13.0, Msg::Leave)];
     let look = a.look();
@@ -1044,7 +1054,7 @@ fn tile<'a>(p: &Pal, img: Option<&iced::widget::image::Handle>, label: String, h
     };
     let mut layers = vec![inner];
     if !label.is_empty() {
-        layers.push(container(container(t(label, 11.0, Color::WHITE)).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.62), 5.0, None))).width(Length::Fill).height(Length::Fixed(h)).align_y(iced::alignment::Vertical::Bottom).padding(8.0).into());
+        layers.push(container(container(t(label, 11.0, Color::WHITE)).padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 }).style(hearth_oss::w::glass_box(p, Color::WHITE, Color::from_rgba(0.0, 0.0, 0.0, 0.62), 5.0, None))).width(Length::Fill).height(Length::Fixed(h)).align_y(iced::alignment::Vertical::Bottom).padding(8.0).into());
     }
     let c = container(iced::widget::Stack::with_children(layers)).clip(true).style(ui::boxed(Color::TRANSPARENT, p.r(12.0), Some((if sel { p.accent } else { Color::TRANSPARENT }, 2.0))));
     match msg {
@@ -1136,7 +1146,7 @@ fn results(a: &App) -> Element<'_, Msg> {
         |ps| column![ps.take("head"), ui::gap(1.0, 12.0), ps.take("pictures"), ui::gap(1.0, 10.0), ps.take("actions"), ps.take("waiting"), ps.take("earlier"), ps.take("models")].into(),
         Msg::Describe,
     );
-    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(420.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 }).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)).into()
+    container(scrollable(body).height(Length::Fill)).width(Length::Fixed(420.0)).height(Length::Fill).padding(Padding { top: 18.0, right: 20.0, bottom: 18.0, left: 20.0 }).style(hearth_oss::w::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)).into()
 }
 
 use hearth_ui::blocks::{bl, bls, PageDef};
@@ -1204,7 +1214,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     let middle: Element<'_, Msg> = container(row![seg, Space::new().width(Length::Fill), tag].spacing(8.0).align_y(iced::Center)).width(Length::FillPortion(30)).into();
     let bar = hearth_ui::describe::title_bar(&p, &a.describe, G::Palette, "Hearth Imagine", Some(middle), TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close }, Pal::mix(p.bg, Color::BLACK, 0.3), Msg::Describe(hearth_ui::describe::DMsg::Open));
     let bar: Element<'_, Msg> = if a.describe.zone("titlebar").is_none() { iced::widget::stack![bar, container(w::mark("IM", "pu", 22.0)).padding(Padding { top: 9.0, right: 0.0, bottom: 0.0, left: 11.0 })].into() } else { bar };
-    let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+    let all = container(column![bar, ui::hline(p.line), base]).width(Length::Fill).height(Length::Fill).style(hearth_oss::w::glass_box(&p, p.text, p.bg, p.window_corner, Some((p.line, 1.0))));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -1300,4 +1310,20 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-imagine", (1840.0, 970.0), (1200.0, 640.0));
     iced::application(App::new, update, shown).title(|_: &App| "Hearth Imagine".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+fn field_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    hearth_oss::w::glass_box(&p, p.text, p.bg, p.r(10.0), Some((p.line, 1.0)))
+}
+
+#[test]
+fn imagine_field_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = field_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.bg)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

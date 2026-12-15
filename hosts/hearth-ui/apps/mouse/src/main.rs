@@ -495,7 +495,7 @@ udevadm trigger --subsystem-match=hidraw || true")?;
 fn field<'a>(p: &Pal, s: String, w: f32, m: Option<Msg>) -> E<'a, Msg> {
     let p = *p;
     click(
-        container(row![t(s, 12.0, p.text), Space::new().width(Length::Fill), t("▾", 12.0, p.muted)].align_y(iced::Center)).padding(pad(6.0, 10.0, 6.0, 10.0)).width(Length::Fixed(w)).style(ui::boxed(p.bg, 8.0, Some((p.line, 1.0)))),
+        container(row![t(s, 12.0, p.text), Space::new().width(Length::Fill), t("▾", 12.0, p.muted)].align_y(iced::Center)).padding(pad(6.0, 10.0, 6.0, 10.0)).width(Length::Fixed(w)).style(ui::surface(p, p.bg, 8.0, Some((p.line, 1.0)))),
         m,
     )
 }
@@ -553,7 +553,7 @@ fn dpi_block(a: &App) -> E<'_, Msg> {
         let on = k == i;
         let label = if r.active { format!("Step {} · now", k + 1) } else { format!("Step {}", k + 1) };
         let inner = column![t(label, 12.0, p.muted), tb(r.x.to_string(), 24.0, p.text), container(Space::new()).width(Length::Fixed(28.0)).height(Length::Fixed(6.0)).style(ui::boxed(hc(STEP_COLOURS[k % 5]), 3.0, None))].spacing(6.0).align_x(iced::Center);
-        let tile = container(inner).center_x(Length::Fill).center_y(Length::Fixed(118.0)).style(ui::boxed(if on { Color::from_rgb8(0x3b, 0x2a, 0x1d) } else { p.panel2 }, 12.0, Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 }))));
+        let tile = container(inner).center_x(Length::Fill).center_y(Length::Fixed(118.0)).style(ui::boxed(p.glass_surface(if on { Color::from_rgb8(0x3b, 0x2a, 0x1d) } else { p.panel2 }, p.text), 12.0, Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 }))));
         tiles = tiles.push(container(click(tile, Some(Msg::Step(k)))).width(Length::FillPortion(1)));
     }
     let head = row![ts("How fast it moves (DPI)", 18.0, p.text), t(format!("{} steps · the DPI button goes through them", res.len()), 12.0, p.muted), Space::new().width(Length::Fill), chip(&p, "＋ Step", Some(Msg::AddStep))].spacing(10.0).align_y(iced::Center);
@@ -580,7 +580,7 @@ fn buttons_block(a: &App) -> E<'_, Msg> {
     let mut bs: Vec<&rb::Button> = a.profile().map(|p| p.buttons.iter().collect()).unwrap_or_default();
     bs.sort_by_key(|b| pin_of(b.index).parse::<u32>().unwrap_or(99));
     let num = |s: String, on: bool| -> E<'static, Msg> {
-        container(tb(s, 12.0, if on { p.ink } else { p.text })).center_x(Length::Fixed(26.0)).center_y(Length::Fixed(26.0)).style(ui::boxed(if on { p.accent } else { p.bg }, 13.0, Some((if on { p.accent } else { p.line }, 1.0)))).into()
+        container(tb(s, 12.0, if on { p.ink } else { p.text })).center_x(Length::Fixed(26.0)).center_y(Length::Fixed(26.0)).style(ui::boxed(if on { p.glass_surface(p.accent, p.ink) } else { p.glass_surface(p.bg, p.text) }, 13.0, Some((if on { p.accent } else { p.line }, 1.0)))).into()
     };
     let mut rows = Column::new();
     for b in bs {
@@ -595,7 +595,7 @@ fn buttons_block(a: &App) -> E<'_, Msg> {
                     opts = opts.push(click(t(w, 12.0, if b.kind == k && b.value == v { p.accent } else { p.text }), Some(Msg::Action(b.index, k, v))));
                 }
             }
-            rows = rows.push(container(opts).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0)))));
+            rows = rows.push(container(opts).padding(10.0).width(Length::Fill).style(ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0)))));
         }
         rows = rows.push(ui::hline(Color::from_rgb8(0x2c, 0x26, 0x22)));
     }
@@ -696,11 +696,11 @@ fn profiles_block(a: &App) -> E<'_, Msg> {
         let name = if !pr.enabled { "empty".to_string() } else if pr.name.is_empty() { format!("Profile {}", i + 1) } else { pr.name.clone() };
         let words = format!("{} · {name}", i + 1);
         let tile: E<'_, Msg> = if pr.active {
-            container(ts(words, 13.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(44.0)).style(ui::boxed(p.accent, 10.0, None)).into()
+            container(ts(words, 13.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(44.0)).style(ui::boxed(p.glass_surface(p.accent, p.ink), 10.0, None)).into()
         } else if !pr.enabled {
             container(t(words, 13.0, p.muted)).center_x(Length::Fill).center_y(Length::Fixed(44.0)).style(ui::boxed(Color::TRANSPARENT, 10.0, Some((p.line, 1.0)))).into()
         } else {
-            container(t(words, 13.0, p.text)).center_x(Length::Fill).center_y(Length::Fixed(44.0)).style(ui::boxed(p.panel2, 10.0, Some((p.line, 1.0)))).into()
+            container(t(words, 13.0, p.text)).center_x(Length::Fill).center_y(Length::Fixed(44.0)).style(panel_box_style(p)).into()
         };
         r = r.push(container(click(tile, Some(Msg::Profile(i)))).width(Length::FillPortion(1)));
     }
@@ -817,7 +817,7 @@ fn view(a: &App) -> E<'_, Msg> {
     let mut base: E<'_, Msg> = container(column![bar, container(body).height(Length::Fill), row![container(click(row![ui::glyph(G::Pencil, p.muted, 12.0, 1.8), t("Edit layout", 11.0, p.muted)].spacing(6.0).align_y(iced::Center), Some(Msg::Describe(hearth_ui::arrange::edit_layout())))).padding(pad(5.0, 0.0, 0.0, 22.0)), kit::credit(&p, "Hearth Mouse", "Piper (GPL-2) and libratbag (MIT)")]])
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))))
+        .style(ui::surface(p, p.bg, p.window_corner, Some((p.line, 1.0))))
         .into();
     if a.pop == Pop::Mice {
         let mut l = Column::new().spacing(8.0).push(ts("Your mice", 15.0, p.text));
@@ -908,4 +908,20 @@ mod tests {
         assert_eq!(pin_of(5), "4");
         assert_eq!(pin_of(3), "6");
     }
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.panel2, 10.0, Some((p.line, 1.0)))
+}
+
+#[test]
+fn mouse_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel2)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

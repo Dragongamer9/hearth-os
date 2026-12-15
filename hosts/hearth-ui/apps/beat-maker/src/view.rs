@@ -56,12 +56,12 @@ fn chip<'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Ck, fg_over: Opti
         .padding(pad(0.0, 10.0, 0.0, 10.0))
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(match (kind, matches!(st, button::Status::Hovered)) {
+            background: Some(Background::Color(p.glass_surface(match (kind, matches!(st, button::Status::Hovered)) {
                 (Ck::Acc, false) => p.accent,
                 (Ck::Acc, true) => Pal::mix(p.accent, Color::WHITE, 0.1),
                 (Ck::Normal, false) => p.panel2,
                 (Ck::Normal, true) => Pal::mix(p.panel2, p.text, 0.06),
-            })),
+            }, fg))),
             text_color: fg,
             border: Border { color: if kind == Ck::Acc { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
             shadow: Shadow::default(),
@@ -71,7 +71,7 @@ fn chip<'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Ck, fg_over: Opti
 }
 
 fn field<'a>(p: &Pal, s: String, m: Option<Msg>) -> E<'a> {
-    let f = container(t1(s, 12.0, p.text)).padding(pad(0.0, 10.0, 0.0, 10.0)).height(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(p.bg, 8.0, Some((p.line, 1.0))));
+    let f = container(t1(s, 12.0, p.text)).padding(pad(0.0, 10.0, 0.0, 10.0)).height(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::surface(*p, p.bg, 8.0, Some((p.line, 1.0))));
     match m {
         Some(m) => mouse_area(f).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => f.into(),
@@ -87,7 +87,7 @@ fn seg<'a>(p: &Pal, parts: Vec<(&'a str, bool, Msg)>) -> E<'a> {
                 .padding(0.0)
                 .on_press(m)
                 .style(move |_: &Theme, st: button::Status| button::Style {
-                    background: Some(Background::Color(if on { p.accent } else if matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT })),
+                    background: Some(Background::Color(if on { p.glass_surface(p.accent, p.ink) } else if matches!(st, button::Status::Hovered) { p.glass_surface(p.hover(), p.text) } else { Color::TRANSPARENT })),
                     text_color: p.text,
                     border: Border::default(),
                     shadow: Shadow::default(),
@@ -101,7 +101,7 @@ fn seg<'a>(p: &Pal, parts: Vec<(&'a str, bool, Msg)>) -> E<'a> {
 fn switch<'a>(p: &Pal, on: bool, m: Msg) -> E<'a> {
     let knob = container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(ui::boxed(Color::WHITE, 7.0, None));
     let inner: E = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(if on { p.accent } else { p.line }, 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
+    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(p.glass_surface(if on { p.accent } else { p.line }, Color::WHITE), 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
 }
 
 /// A pane (.pn): the panel, a line, its heading bar (40 high, a line under it), its body.
@@ -113,7 +113,7 @@ fn pane<'a>(p: &Pal, head: E<'a>, body: E<'a>) -> E<'a> {
 }
 
 fn paned<'a>(p: &Pal, inner: E<'a>) -> E<'a> {
-    container(inner).width(Length::Fill).height(Length::Fill).clip(true).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))).into()
+    container(inner).width(Length::Fill).height(Length::Fill).clip(true).style(panel_box_style(*p)).into()
 }
 
 fn ctext(s: impl Into<String>, at: Point, size: f32, c: Color, bold: bool) -> canvas::Text {
@@ -162,7 +162,7 @@ fn title_bar(a: &App) -> E<'_> {
             .style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(match st {
                     button::Status::Hovered if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
-                    button::Status::Hovered => p.hover(),
+                    button::Status::Hovered => p.glass_surface(p.hover(), p.text),
                     _ => Color::TRANSPARENT,
                 })),
                 text_color: p.text,
@@ -203,7 +203,7 @@ fn inst_find(a: &App) -> E<'_> {
             .on_input(Msg::Find)
             .size(13.0)
             .padding(pad(7.0, 12.0, 7.0, 12.0))
-            .style(move |_: &Theme, _st| text_input::Style { background: Background::Color(p.bg), border: Border { color: p.line, width: 1.0, radius: 10.0.into() }, icon: p.muted, placeholder: p.muted, value: p.text, selection: Pal::a(p.accent, 0.35) }),
+            .style(move |_: &Theme, _st| text_input::Style { background: Background::Color(p.glass_surface(p.bg, p.text)), border: Border { color: p.line, width: 1.0, radius: 10.0.into() }, icon: p.muted, placeholder: p.muted, value: p.text, selection: Pal::a(p.accent, 0.35) }),
     )
     .padding(pad(10.0, 10.0, 0.0, 10.0))
     .into()
@@ -218,7 +218,7 @@ fn inst_list(a: &App) -> E<'_> {
         }
         let on = a.sel_track == i;
         let body = row![mark(tr.inst.mark.clone(), tr.inst.from, tr.inst.to, 28.0), column![t1(tr.inst.name.clone(), 13.0, p.text), t1(tr.inst.sub.clone(), 11.0, p.muted)]].spacing(10.0).align_y(iced::Center);
-        c = c.push(mouse_area(container(body).padding(pad(8.0, 12.0, 8.0, 12.0)).width(Length::Fill).style(ui::boxed(if on { hexc(0x3b2a1d) } else { Color::TRANSPARENT }, 8.0, None))).on_press(Msg::PickTrack(i)).interaction(mouse::Interaction::Pointer));
+        c = c.push(mouse_area(container(body).padding(pad(8.0, 12.0, 8.0, 12.0)).width(Length::Fill).style(ui::surface(p, if on { hexc(0x3b2a1d) } else { Color::TRANSPARENT }, 8.0, None))).on_press(Msg::PickTrack(i)).interaction(mouse::Interaction::Pointer));
     }
     container(c).padding(pad(0.0, 6.0, 0.0, 6.0)).into()
 }
@@ -843,7 +843,7 @@ fn export_box(a: &App) -> Option<E<'_>> {
             .on_input(Msg::ExportName)
             .size(12.0)
             .padding(pad(7.0, 10.0, 7.0, 10.0))
-            .style(move |_: &Theme, _st| text_input::Style { background: Background::Color(p.bg), border: Border { color: p.line, width: 1.0, radius: 8.0.into() }, icon: p.muted, placeholder: p.muted, value: p.text, selection: Pal::a(p.accent, 0.35) }),
+            .style(move |_: &Theme, _st| text_input::Style { background: Background::Color(p.glass_surface(p.bg, p.text)), border: Border { color: p.line, width: 1.0, radius: 8.0.into() }, icon: p.muted, placeholder: p.muted, value: p.text, selection: Pal::a(p.accent, 0.35) }),
     )
     .width(Length::Fixed(260.0));
     let files = row![
@@ -866,7 +866,7 @@ fn export_box(a: &App) -> Option<E<'_>> {
         container(column![container(head).padding(pad(0.0, 16.0, 0.0, 16.0)).height(Length::Fixed(44.0)).center_y(Length::Fixed(44.0)), ui::hline(p.line), container(body).padding(pad(14.0, 18.0, 14.0, 18.0))])
             .width(Length::Fixed(470.0))
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(hexc(0x1d1815))),
+                background: Some(Background::Color(p.glass_surface(hexc(0x1d1815), p.text))),
                 border: Border { color: hexc(0x5a3b22), width: 1.0, radius: 14.0.into() },
                 shadow: Shadow { color: Color::from_rgba(0.0, 0.0, 0.0, 0.5), offset: iced::Vector::new(0.0, 20.0), blur_radius: 60.0 },
                 ..container::Style::default()
@@ -941,7 +941,7 @@ fn dialog(a: &App) -> Option<E<'_>> {
                         .padding(0.0)
                         .on_press(m)
                         .style(move |_: &Theme, st: button::Status| button::Style {
-                            background: Some(Background::Color(if matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT })),
+                            background: Some(Background::Color(if matches!(st, button::Status::Hovered) { p.glass_surface(p.hover(), p.text) } else { Color::TRANSPARENT })),
                             text_color: p.text,
                             border: iced::border::rounded(8.0),
                             shadow: Shadow::default(),
@@ -1065,16 +1065,32 @@ pub fn view(a: &App) -> E<'_> {
         },
         Msg::Describe,
     );
-    let mut base: E = container(body).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
+    let mut base: E = container(body).width(Length::Fill).height(Length::Fill).style(ui::surface(p, Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
     if let Some(ex) = export_box(a) {
         base = iced::widget::stack![base, container(ex).width(Length::Fill).height(Length::Fill).align_right(Length::Fill).align_bottom(Length::Fill).padding(pad(0.0, 20.0, 24.0, 0.0))].into();
     }
     if !a.said.is_empty() {
-        base = iced::widget::stack![base, container(container(t1(a.said.clone(), 12.0, p.text)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0))))).width(Length::Fill).height(Length::Fill).align_bottom(Length::Fill).center_x(Length::Fill).padding(pad(0.0, 0.0, 6.0, 0.0))].into();
+        base = iced::widget::stack![base, container(container(t1(a.said.clone(), 12.0, p.text)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0))))).width(Length::Fill).height(Length::Fill).align_bottom(Length::Fill).center_x(Length::Fill).padding(pad(0.0, 0.0, 6.0, 0.0))].into();
     }
     let base = match dialog(a) {
         Some(d) => ui::dialog(base, d, Some(Msg::Close)),
         None => base,
     };
     ui::edges(base, Msg::Resize)
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.panel, 12.0, Some((p.line, 1.0)))
+}
+
+#[test]
+fn beat_maker_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

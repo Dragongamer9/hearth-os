@@ -12,7 +12,7 @@ use hearth_oss::prefs::Prefs;
 use hearth_oss::w::{self, Sz, Tg};
 use hearth_ui::app::{self, win};
 use hearth_ui::run;
-use hearth_ui::ui::{self, t};
+use hearth_ui::ui::{t};
 use hearth_ui::Pal;
 use iced::widget::{container, mouse_area, row};
 use iced::{window, Color, Element, Length, Padding, Point, Size, Subscription, Task};
@@ -320,7 +320,7 @@ fn view(c: &Cap) -> Element<'_, M> {
     .padding(Padding { top: 0.0, right: 24.0, bottom: 0.0, left: 24.0 })
     .width(Length::Fill)
     .height(Length::Fill)
-    .style(ui::boxed(Color { a: 0.88, ..Pal::mix(p.bg, Color::BLACK, 0.3) }, 16.0, Some((p.line, 1.0))));
+    .style(hearth_oss::w::glass_box(&p, p.text, Color { a: 0.88, ..Pal::mix(p.bg, Color::BLACK, 0.3) }, 16.0, Some((p.line, 1.0))));
     mouse_area(container(bar).width(Length::Fill).height(Length::Fill)).on_press(M::Drag).into()
 }
 
