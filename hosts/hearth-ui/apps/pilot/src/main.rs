@@ -45,6 +45,7 @@ const HELP: &str = "Tell your PC what to do, by voice, and watch it do it.\n\
     play GAME          play a game\n\
     numbers on|off     the green numbers over what it can press\n\
     see                what it reads from the window in front\n\
+    click-speed N      clicks N times in the screen's bottom right corner and says how fast (Skydive: about 300 a minute)\n\
     wake-sync          after the wake word was turned on or off: startup follows it\n\
     bar [--show talk|listen|see|ask|game]   the voice bar (--show: a sample, for pictures)";
 
@@ -80,6 +81,20 @@ fn main() {
             if let Err(e) = wake::sync(on) {
                 fail(&e);
             }
+            return;
+        }
+        Some("click-speed") => {
+            // the owner, Dec 15: "Blazing fast". Real clicks through the same virtual pointer jobs use.
+            let n: u32 = rest.trim().parse().unwrap_or(20).clamp(1, 200);
+            let t0 = std::time::Instant::now();
+            for i in 0..n {
+                if let Err(e) = hearth_helper::tools::screen::click_share(0.995, 0.995) {
+                    fail(&format!("click {} of {n} didn't happen: {e}", i + 1));
+                }
+            }
+            let ms = t0.elapsed().as_secs_f64() * 1000.0;
+            println!("{n} clicks in {ms:.0} ms: {:.0} ms a click, {:.0} a minute", ms / n as f64, n as f64 * 60_000.0 / ms);
+            hearth_helper::tools::screen::finish();
             return;
         }
         Some("see") => {

@@ -72,4 +72,6 @@ for j in jobs:
 assert jobs
 PY
 kill $peng 2>/dev/null; wait $peng 2>/dev/null
+# how fast it clicks (Skydive: about 300 clicks a minute), through the same virtual pointer jobs use
+env $PENV "$PB" click-speed 30 >/tmp/pilot-clicks.txt 2>&1 && echo "::notice title=pilot speed::clicking: $(cat /tmp/pilot-clicks.txt)" || psay "clicking couldn't be timed here: $(head -c 300 /tmp/pilot-clicks.txt | tr '\n' ' ')"
 kill $pback 2>/dev/null; wait $pback 2>/dev/null
