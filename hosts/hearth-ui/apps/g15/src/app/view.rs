@@ -189,21 +189,21 @@ fn sz(v: f32) -> f32 {
 }
 
 fn card<'a>(p: &Pal, inner: impl Into<E<'a>>) -> container::Container<'a, Msg> {
-    container(inner).style(ui::boxed(p.panel, p.r(12.0), None))
+    container(inner).style(glass_box(&p, p.text, p.panel, p.r(12.0), None))
 }
 
 /// A bordered card that's picked (orange) or ringed by the controller.
 fn card_on<'a>(p: &Pal, inner: impl Into<E<'a>>, picked: bool, focused: bool) -> E<'a> {
     let pp = *p;
     let line = if picked || focused { Some((ORANGE, if picked { 2.0 } else { 2.0 })) } else { None };
-    container(inner).style(ui::boxed(pp.panel, pp.r(12.0), line)).into()
+    container(inner).style(glass_box(&p, p.text, pp.panel, pp.r(12.0), line)).into()
 }
 
 /// The mockups' orange button (Record again, Done, Keep), whatever the look's accent.
 pub fn obtn<'a>(p: &Pal, label: impl Into<String>, focused: bool, msg: Msg) -> E<'a> {
     let c = container(tb(label.into(), 13.5, Color::from_rgb8(0x1b, 0x10, 0x06)))
         .padding(Padding { top: 8.0, right: 18.0, bottom: 8.0, left: 18.0 })
-        .style(ui::boxed(Color::from_rgb8(0xff, 0x6a, 0x1a), p.r(6.0).max(4.0), if focused { Some((Color::WHITE, 2.0)) } else { None }));
+        .style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), Color::from_rgb8(0xff, 0x6a, 0x1a), p.r(6.0).max(4.0), if focused { Some((Color::WHITE, 2.0)) } else { None }));
     mouse_area(c).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -220,7 +220,7 @@ fn switch<'a>(p: &Pal, on: bool, msg: Msg) -> E<'a> {
         .padding(4.0)
         .width(Length::Fixed(w))
         .height(Length::Fixed(24.0))
-        .style(ui::boxed(if on { ORANGE } else { Pal::mix(p.panel, Color::WHITE, 0.12) }, 12.0, None));
+        .style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), if on { ORANGE } else { Pal::mix(p.panel, Color::WHITE, 0.12) }, 12.0, None));
     mouse_area(track).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -231,10 +231,10 @@ fn seg<'a>(p: &Pal, items: Vec<(String, bool, Msg)>) -> E<'a> {
     for (l, on, m) in items {
         let c = container(if on { tb(l, 13.0, Color::from_rgb8(0x1b, 0x10, 0x06)) } else { t(l, 13.0, p.muted) })
             .padding(Padding { top: 6.0, right: 14.0, bottom: 6.0, left: 14.0 })
-            .style(ui::boxed(if on { ORANGE } else { Color::TRANSPARENT }, 6.0, None));
+            .style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), if on { ORANGE } else { Color::TRANSPARENT }, 6.0, None));
         r = r.push(mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer));
     }
-    container(r).padding(3.0).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.15), 8.0, None)).into()
+    container(r).padding(3.0).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.15), 8.0, None)).into()
 }
 
 fn three<'a>(p: &Pal, k: &'static str, cur: u32) -> E<'a> {
@@ -244,14 +244,14 @@ fn three<'a>(p: &Pal, k: &'static str, cur: u32) -> E<'a> {
 /// A settings row: icon box, title and line, the control on the right.
 fn srow<'a>(p: &Pal, icon: &'a str, title: impl Into<String>, sub: impl Into<String>, right: E<'a>, focused: bool, msg: Option<Msg>) -> E<'a> {
     let p = *p;
-    let ib = container(t(icon, 15.0, p.muted)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.05), 6.0, None));
+    let ib = container(t(icon, 15.0, p.muted)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(glass_box(&p, p.muted, Pal::mix(p.panel, Color::WHITE, 0.05), 6.0, None));
     let sub: String = sub.into();
     let mut txt = Column::new().spacing(3.0).push(t(title.into(), 14.5, p.text));
     if !sub.is_empty() {
         txt = txt.push(t1(sub, 12.0, p.muted));
     }
     let r = row![ib, txt.width(Length::Fill), right].spacing(14.0).align_y(iced::Center);
-    let c = container(r).padding(Padding { top: 10.0, right: 16.0, bottom: 10.0, left: 14.0 }).width(Length::Fill).style(ui::boxed(p.panel, p.r(10.0), if focused { Some((ORANGE, 2.0)) } else { None }));
+    let c = container(r).padding(Padding { top: 10.0, right: 16.0, bottom: 10.0, left: 14.0 }).width(Length::Fill).style(glass_box(&p, p.text, p.panel, p.r(10.0), if focused { Some((ORANGE, 2.0)) } else { None }));
     match msg {
         Some(m) => mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => c.into(),
@@ -282,7 +282,7 @@ fn chip_btn<'a>(p: &Pal, label: impl Into<String>, picked: bool, focused: bool, 
     let p = *p;
     let c = container(t(label.into(), 13.0, if picked { ORANGE } else { p.text }))
         .padding(Padding { top: 6.0, right: 13.0, bottom: 6.0, left: 13.0 })
-        .style(ui::boxed(if picked { Pal::a(ORANGE, 0.08) } else { Color::TRANSPARENT }, 16.0, Some((if picked || focused { ORANGE } else { p.line }, 1.0))));
+        .style(glass_box(&p, p.text, if picked { Pal::a(ORANGE, 0.08) } else { Color::TRANSPARENT }, 16.0, Some((if picked || focused { ORANGE } else { p.line }, 1.0))));
     mouse_area(c).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -409,7 +409,7 @@ fn studio_pane<'a>(a: &'a App, which: &str) -> E<'a> {
             let mut r = Row::new().spacing(8.0);
             for n in 1..=3u8 {
                 let on = a.set == n;
-                r = r.push(mouse_area(container(tm(format!("M{n}"), 14.0, if on { p.ink } else { p.text })).padding(Padding { top: 6.0, right: 14.0, bottom: 6.0, left: 14.0 }).style(ui::boxed(if on { ORANGE } else { Color::TRANSPARENT }, 6.0, Some((p.line, 1.0))))).on_press(Msg::UseSet(n)).interaction(mouse::Interaction::Pointer));
+                r = r.push(mouse_area(container(tm(format!("M{n}"), 14.0, if on { p.ink } else { p.text })).padding(Padding { top: 6.0, right: 14.0, bottom: 6.0, left: 14.0 }).style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), if on { ORANGE } else { Color::TRANSPARENT }, 6.0, Some((p.line, 1.0))))).on_press(Msg::UseSet(n)).interaction(mouse::Interaction::Pointer));
             }
             r.into()
         }
@@ -444,7 +444,7 @@ pub fn view(a: &App) -> E<'_> {
     let free = a.describe.laid(pid).is_some() || a.describe.arr.as_ref().map(|x| x.page == pid).unwrap_or(false);
     let pad = Padding { top: 16.0, right: 30.0, bottom: 16.0, left: 32.0 };
     let inner: E = if free { container(body).padding(pad).width(Length::Fill).height(Length::Fill).into() } else { scrollable(container(body).padding(pad)).height(Length::Fill).into() };
-    let page = container(inner).width(Length::Fill).height(Length::Fill).style(ui::boxed(bg, 0.0, None));
+    let page = container(inner).width(Length::Fill).height(Length::Fill).style(glass_box(&p, p.text, bg, 0.0, None));
     // its blocks (hearth_ui::blocks): the side, the page and the bar at the bottom, moved, sized, hidden or restyled;
     // as it was when nothing is
     let main = hearth_ui::arrange::parts(
@@ -465,7 +465,7 @@ pub fn view(a: &App) -> E<'_> {
         Msg::Describe,
     );
     let all = column![title_bar(a), hline(p.line), main];
-    let base: E = container(all).width(Length::Fill).height(Length::Fill).style(ui::boxed(bg, 0.0, None)).into();
+    let base: E = container(all).width(Length::Fill).height(Length::Fill).style(glass_box(&p, p.text, bg, 0.0, None)).into();
     let base = match &a.dlg {
         Some(d) => ui::dialog(base, dialog(a, d), Some(Msg::CloseDlg)),
         None => base,
@@ -475,7 +475,7 @@ pub fn view(a: &App) -> E<'_> {
 
 fn title_bar(a: &App) -> E<'_> {
     let p = a.p;
-    let badge = container(text("G").size(12.0).color(Color::WHITE).font(ui::weight(iced::font::Weight::Bold))).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(Color::from_rgb8(0xff, 0x6a, 0x1a), 5.0, None));
+    let badge = container(text("G").size(12.0).color(Color::WHITE).font(ui::weight(iced::font::Weight::Bold))).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), Color::from_rgb8(0xff, 0x6a, 0x1a), 5.0, None));
     let mut name = row![gap(14.0, 1.0), badge, gap(10.0, 1.0), tm("Logitech G15", 14.0, p.text), gap(8.0, 1.0), t("· Hearth", 12.0, p.muted)].align_y(iced::Center);
     // the window being edited (drag and drop) or Describe it's box open: EDITING by its name
     if a.describe.open || a.describe.studio_editing() {
@@ -487,7 +487,7 @@ fn title_bar(a: &App) -> E<'_> {
     };
     container(row![drag, wbtn(G::Minimize, Msg::Minimize), wbtn(G::Maximize, Msg::Maximize), wbtn(G::Close, Msg::Close)].align_y(iced::Center))
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None))
+        .style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None))
         .into()
 }
 
@@ -497,7 +497,7 @@ fn sidebar(a: &App) -> E<'_> {
         .padding(Padding { top: 0.0, right: 0.0, bottom: 0.0, left: 12.0 })
         .width(Length::Fixed(36.0))
         .height(Length::Fixed(26.0))
-        .style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.04), 5.0, Some((p.line, 1.0))));
+        .style(glass_box(&p, p.text, Pal::mix(p.panel, Color::WHITE, 0.04), 5.0, Some((p.line, 1.0))));
     let plugged = a.plugged();
     let model = a.status.get("model").and_then(|v| v.as_str()).unwrap_or("G15").to_string();
     let dot = container(Space::new()).width(Length::Fixed(7.0)).height(Length::Fixed(7.0)).style(ui::boxed(if plugged { Color::from_rgb8(0x3f, 0xc4, 0x6a) } else { p.muted }, 4.0, None));
@@ -507,7 +507,7 @@ fn sidebar(a: &App) -> E<'_> {
         let here = a.page == pg || (pg == Page::Screen && a.page == Page::Editor);
         let mark = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(18.0)).style(ui::boxed(if here { ORANGE } else { Color::TRANSPARENT }, 2.0, None));
         let r = row![mark, gap(10.0, 1.0), container(t(icon, 13.0, p.muted)).width(Length::Fixed(22.0)), t(label, 14.5, p.text)].align_y(iced::Center);
-        let c = container(r).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 0.0 }).width(Length::Fill).style(ui::boxed(if here { Pal::mix(p.panel, Color::WHITE, 0.04) } else { Color::TRANSPARENT }, 8.0, None));
+        let c = container(r).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 0.0 }).width(Length::Fill).style(glass_box(&p, p.text, if here { Pal::mix(p.panel, Color::WHITE, 0.04) } else { Color::TRANSPARENT }, 8.0, None));
         nav = nav.push(mouse_area(c).on_press(Msg::Go(pg)).interaction(mouse::Interaction::Pointer));
     }
     // Edit layout, always findable (the owner, Nov 24): the page in front, edited in place
@@ -521,7 +521,7 @@ fn sidebar(a: &App) -> E<'_> {
     container(column![container(who).padding(Padding { top: 16.0, right: 0.0, bottom: 18.0, left: 18.0 }), container(nav).padding(Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 10.0 }), Space::new().height(Length::Fill), container(foot).padding(18.0)])
         .width(Length::Fixed(sz(330.0)))
         .height(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.05), 0.0, None))
+        .style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.05), 0.0, None))
         .into()
 }
 
@@ -551,7 +551,7 @@ fn bottom_bar(a: &App) -> E<'_> {
             l = l.push(hint(&p, "A", "Select")).push(hint(&p, "B", "Back"));
         }
     }
-    container(row![l.width(Length::Fill), right].align_y(iced::Center)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
+    container(row![l.width(Length::Fill), right].align_y(iced::Center)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
 }
 
 fn note<'a>(a: &'a App) -> E<'a> {
@@ -651,7 +651,7 @@ fn gkeys(a: &App) -> E<'_> {
     chips = chips.push(chip_btn(&p, "+ Rename", false, false, Msg::RenameOpen));
     // The keys drawn big.
     let mk = |l: String, lit: bool| -> E<'static> {
-        container(t(l, 14.0, if lit { ORANGE } else { p.muted })).center_x(Length::Fixed(50.0)).center_y(Length::Fixed(26.0)).style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.05), 5.0, Some((if lit { ORANGE } else { p.line }, if lit { 1.5 } else { 1.0 })))).into()
+        container(t(l, 14.0, if lit { ORANGE } else { p.muted })).center_x(Length::Fixed(50.0)).center_y(Length::Fixed(26.0)).style(glass_box(&p, p.text, Pal::mix(p.panel, Color::WHITE, 0.05), 5.0, Some((if lit { ORANGE } else { p.line }, if lit { 1.5 } else { 1.0 })))).into()
     };
     let inuse = config::set_in_use(&a.cfg);
     let mrow = row![mk("M1".into(), set == 1), mk("M2".into(), set == 2), mk("M3".into(), set == 3), mk("MR".into(), a.recording)].spacing(8.0);
@@ -669,7 +669,7 @@ fn gkeys(a: &App) -> E<'_> {
             let k = container(text(format!("G{g}")).size(if picked { 19.0 } else { 14.0 }).color(fg).font(ui::weight(if picked { iced::font::Weight::Bold } else { iced::font::Weight::Semibold })))
                 .center_x(Length::Fixed(sz(110.0)))
                 .center_y(Length::Fixed(sz(110.0)))
-                .style(ui::boxed(bg, 6.0, Some(line)));
+                .style(glass_box(&p, fg, bg, 6.0, Some(line)));
             rw = rw.push(mouse_area(k).on_press(Msg::PickG(g)).interaction(mouse::Interaction::Pointer));
         }
         grid = grid.push(rw);
@@ -680,7 +680,7 @@ fn gkeys(a: &App) -> E<'_> {
 
     // The picked key.
     let g = a.g;
-    let badge = container(tb(format!("G{g}"), 15.0, Color::from_rgb8(0x1b, 0x10, 0x06))).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(Color::from_rgb8(0xff, 0x7a, 0x2f), 4.0, None));
+    let badge = container(tb(format!("G{g}"), 15.0, Color::from_rgb8(0x1b, 0x10, 0x06))).center_x(Length::Fixed(30.0)).center_y(Length::Fixed(24.0)).style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), Color::from_rgb8(0xff, 0x7a, 0x2f), 4.0, None));
     let says = a.says(set, g);
     let headr = row![badge, gap(6.0, 1.0), tb(says.clone(), 18.0, p.text).width(Length::Fill), btn(&p, "Test it", Kind::Normal, on(a, "test"), a.action(set, g).map(|_| Msg::TestIt)), btn(&p, "Clear", Kind::Normal, on(a, "clear"), a.action(set, g).map(|_| Msg::ClearKey))]
         .spacing(8.0)
@@ -691,7 +691,7 @@ fn gkeys(a: &App) -> E<'_> {
     let act = a.action(set, g);
     let what: E = match kind.as_str() {
         "text" => {
-            let field = text_input("What it types", &a.text).on_input(Msg::Text).on_submit(Msg::TextSave).padding(8.0).size(14.0);
+            let field = text_input("What it types", &a.text).style(hearth_ui::ui::field_style(p)).on_input(Msg::Text).on_submit(Msg::TextSave).padding(8.0).size(14.0);
             row![container(t("⌨", 16.0, p.muted)).width(Length::Fixed(30.0)), field, obtn(&p, "Keep", false, Msg::TextSave)].spacing(10.0).align_y(iced::Center).into()
         }
         "none" => row![t1("This key does nothing in this set.", 13.0, p.muted)].into(),
@@ -712,7 +712,7 @@ fn gkeys(a: &App) -> E<'_> {
             row![container(t(icon, 16.0, p.muted)).width(Length::Fixed(30.0)), column![t(title, 15.0, p.text), t1(sub, 12.0, p.muted)].spacing(3.0).width(Length::Fill), btn(&p, "Change…", Kind::Normal, on(a, "change"), Some(Msg::Change))].spacing(10.0).align_y(iced::Center).into()
         }
     };
-    let what = container(what).padding(14.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.03), 8.0, None));
+    let what = container(what).padding(14.0).width(Length::Fill).style(glass_box(&p, p.text, Pal::mix(p.panel, Color::WHITE, 0.03), 8.0, None));
     let key_card = card(&p, column![headr, gap(1.0, 4.0), t("What it does", 14.0, p.muted), kseg, what].spacing(10.0)).padding(18.0).width(Length::Fill);
 
     // A macro of this set: its keys as chips, with the waits between them.
@@ -733,7 +733,7 @@ fn gkeys(a: &App) -> E<'_> {
                 if let Some(w) = wait {
                     chips = chips.push(t(w, 11.5, p.muted));
                 }
-                chips = chips.push(container(text(label).size(13.0).color(p.text).font(iced::Font::MONOSPACE)).padding(Padding { top: 5.0, right: 9.0, bottom: 5.0, left: 9.0 }).style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.04), 4.0, Some((p.line, 1.0)))));
+                chips = chips.push(container(text(label).size(13.0).color(p.text).font(iced::Font::MONOSPACE)).padding(Padding { top: 5.0, right: 9.0, bottom: 5.0, left: 9.0 }).style(glass_box(&p, p.text, Pal::mix(p.panel, Color::WHITE, 0.04), 4.0, Some((p.line, 1.0)))));
             }
             let o = actions::macro_opts(&v);
             let wait = match o.wait {
@@ -765,7 +765,7 @@ fn gkeys(a: &App) -> E<'_> {
             let cell = container(row![container(tb(format!("G{g}"), 14.0, ORANGE)).width(Length::Fixed(44.0)), t(w, 14.0, if unset { p.muted } else { p.text })].align_y(iced::Center))
                 .padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 })
                 .width(Length::FillPortion(1))
-                .style(ui::boxed(p.panel, 6.0, if g == a.g { Some((ORANGE, 1.5)) } else { None }));
+                .style(glass_box(&p, p.text, p.panel, 6.0, if g == a.g { Some((ORANGE, 1.5)) } else { None }));
             rw = rw.push(mouse_area(cell).on_press(Msg::PickG(g)).interaction(mouse::Interaction::Pointer));
         }
         all = all.push(rw);
@@ -968,17 +968,17 @@ fn eseg<'a>(p: &Pal, items: Vec<(String, bool, Msg)>) -> E<'a> {
     for (l, on, m) in items {
         let c = container(if on { tb(l, 11.5, Color::from_rgb8(0x1b, 0x10, 0x06)) } else { t(l, 11.5, p.muted) })
             .padding(Padding { top: 4.0, right: 7.0, bottom: 4.0, left: 7.0 })
-            .style(ui::boxed(if on { ORANGE } else { Color::TRANSPARENT }, 6.0, None));
+            .style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), if on { ORANGE } else { Color::TRANSPARENT }, 6.0, None));
         r = r.push(mouse_area(c).on_press(m).interaction(mouse::Interaction::Pointer));
     }
-    container(r).padding(3.0).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.15), 8.0, None)).into()
+    container(r).padding(3.0).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.15), 8.0, None)).into()
 }
 
 /// The orange button (Done), as the mockup draws it.
-fn orange_btn<'a>(label: &'a str, focused: bool, msg: Msg) -> E<'a> {
+fn orange_btn<'a>(p: &Pal, label: &'a str, focused: bool, msg: Msg) -> E<'a> {
     let c = container(tb(label, 14.0, Color::from_rgb8(0x1b, 0x10, 0x06)))
         .padding(Padding { top: 8.0, right: 18.0, bottom: 8.0, left: 18.0 })
-        .style(ui::boxed(ORANGE, 8.0, if focused { Some((Color::WHITE, 2.0)) } else { None }));
+        .style(glass_box(&p, Color::from_rgb8(0x1b, 0x10, 0x06), ORANGE, 8.0, if focused { Some((Color::WHITE, 2.0)) } else { None }));
     mouse_area(c).on_press(msg).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -1001,7 +1001,7 @@ fn editor(a: &App) -> E<'_> {
         let c = container(row![container(ic).width(Length::Fixed(24.0)), t(*l, 13.5, p.text)].align_y(iced::Center))
             .padding(Padding { top: 10.0, right: 8.0, bottom: 10.0, left: 10.0 })
             .width(Length::Fill)
-            .style(ui::boxed(Pal::mix(p.panel, Color::WHITE, 0.04), 8.0, if focused || picked { Some((ORANGE, 2.0)) } else { None }));
+            .style(glass_box(&p, p.text, Pal::mix(p.panel, Color::WHITE, 0.04), 8.0, if focused || picked { Some((ORANGE, 2.0)) } else { None }));
         add = add.push(mouse_area(c).on_press(Msg::AddGrab(*k)).interaction(if a.adding == Some(*k) { mouse::Interaction::Grabbing } else { mouse::Interaction::Grab }));
     }
     add = add.push(gap(1.0, 4.0)).push(t("Drag onto the screen. Pictures are turned into the screen's dots for you.", 12.0, p.muted));
@@ -1044,7 +1044,7 @@ fn editor(a: &App) -> E<'_> {
             props = props.push(prow("p-value", "Shows", dd("value", value_name(&s(e, "value")))));
         }
         if ty == "text" {
-            props = props.push(column![t("Text (a value goes in { }: {cpu.temp}°)", 12.5, p.muted), text_input("Text", &s(e, "text")).on_input(Msg::ElText).padding(7.0).size(13.0)].spacing(6.0));
+            props = props.push(column![t("Text (a value goes in { }: {cpu.temp}°)", 12.5, p.muted), text_input("Text", &s(e, "text")).style(hearth_ui::ui::field_style(p)).on_input(Msg::ElText).padding(7.0).size(13.0)].spacing(6.0));
         }
         if ty == "graph" {
             let span = e.get("span").and_then(|x| x.as_i64()).unwrap_or(300);
@@ -1089,7 +1089,7 @@ fn editor(a: &App) -> E<'_> {
     props = props.push(gap(1.0, 8.0)).push(tb("This screen", 14.0, p.text));
     // The name reads as plain text, typed into where it stands.
     let name_style = move |_t: &Theme, st: text_input::Status| text_input::Style {
-        background: iced::Background::Color(if matches!(st, text_input::Status::Focused { .. }) { Pal::mix(p.panel, p.bg, 0.5) } else { Color::TRANSPARENT }),
+        background: iced::Background::Color(if matches!(st, text_input::Status::Focused { .. }) { p.glass_surface(Pal::mix(p.panel, p.bg, 0.5), p.text) } else { Color::TRANSPARENT }),
         border: iced::Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.line } else { Color::TRANSPARENT }, width: 1.0, radius: 6.0.into() },
         icon: p.muted,
         placeholder: p.muted,
@@ -1100,7 +1100,7 @@ fn editor(a: &App) -> E<'_> {
     props = props.push(prow("s-name", "Name", name.into()));
     props = props.push(prow("s-show", "Show it", dd("show", show.into())));
     let also: E = if a.while_typing {
-        text_input("A game's name", &whilerun).on_input(Msg::WhileText).on_submit(Msg::WhileDone).padding(5.0).size(13.0).width(Length::Fixed(150.0)).into()
+        text_input("A game's name", &whilerun).style(hearth_ui::ui::field_style(p)).on_input(Msg::WhileText).on_submit(Msg::WhileDone).padding(5.0).size(13.0).width(Length::Fixed(150.0)).into()
     } else {
         dd("while", if whilerun.is_empty() { "Never".to_string() } else { format!("While {whilerun} runs") })
     };
@@ -1112,7 +1112,7 @@ fn editor(a: &App) -> E<'_> {
     let buttons = row![
         btn(&p, "Undo", Kind::Normal, on(a, "undo"), Some(Msg::Undo)),
         btn(&p, "Show on the keyboard", Kind::Normal, on(a, "show"), Some(Msg::Show)),
-        orange_btn("Done", on(a, "done"), Msg::Done),
+        orange_btn(&p, "Done", on(a, "done"), Msg::Done),
     ]
     .spacing(8.0)
     .align_y(iced::Center);
@@ -1249,7 +1249,7 @@ fn dialog<'a>(a: &'a App, d: &'a Dlg) -> E<'a> {
         let mut c = Column::new().spacing(2.0);
         for (i, (l, sub, m)) in rows.into_iter().enumerate() {
             let here = i == a.dlg_focus;
-            let r = container(column![t(l, 14.0, p.text), t1(sub, 12.0, p.muted)].spacing(2.0)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(ui::boxed(if here { p.sel() } else { Color::TRANSPARENT }, 6.0, None));
+            let r = container(column![t(l, 14.0, p.text), t1(sub, 12.0, p.muted)].spacing(2.0)).padding(Padding { top: 8.0, right: 12.0, bottom: 8.0, left: 12.0 }).width(Length::Fill).style(glass_box(&p, p.text, if here { p.sel() } else { Color::TRANSPARENT }, 6.0, None));
             c = c.push(mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer));
         }
         ui::dialog_box(&p, 520.0, column![tb(title.to_string(), 17.0, p.text), container(scrollable(c)).height(Length::Fixed(420.0)), row![Space::new().width(Length::Fill), btn(&p, "Cancel", Kind::Normal, false, Some(Msg::CloseDlg))]].spacing(12.0))
@@ -1269,13 +1269,13 @@ fn dialog<'a>(a: &'a App, d: &'a Dlg) -> E<'a> {
         Dlg::Rename(x) => ui::dialog_box(&p, 460.0, column![
             tb(format!("Name M{}", a.set), 17.0, p.text),
             t("The screen shows it when you switch to this set.", 13.0, p.muted),
-            text_input("Everyday, Trainz…", x).on_input(Msg::RenameText).on_submit(Msg::RenameSave).padding(8.0).size(14.0),
+            text_input("Everyday, Trainz…", x).style(hearth_ui::ui::field_style(p)).on_input(Msg::RenameText).on_submit(Msg::RenameSave).padding(8.0).size(14.0),
             row![Space::new().width(Length::Fill), btn(&p, "Cancel", Kind::Normal, false, Some(Msg::CloseDlg)), obtn(&p, "Keep", false, Msg::RenameSave)].spacing(8.0)
         ].spacing(12.0)),
         Dlg::Games(v) => {
             let mut c = Column::new().spacing(10.0).push(tb("A key set for each game", 17.0, p.text)).push(t("While a game runs, its key set is used; the one you picked comes back when it closes. Type part of the game's name (as its program is called).", 13.0, p.muted));
             for (i, g) in v.iter().enumerate() {
-                c = c.push(row![container(t(format!("M{} · {}", i + 1, a.set_name(i as u8 + 1)), 14.0, p.text)).width(Length::Fixed(150.0)), text_input("No game", g).on_input(move |x| Msg::GameText(i, x)).padding(7.0).size(14.0)].spacing(10.0).align_y(iced::Center));
+                c = c.push(row![container(t(format!("M{} · {}", i + 1, a.set_name(i as u8 + 1)), 14.0, p.text)).width(Length::Fixed(150.0)), text_input("No game", g).style(hearth_ui::ui::field_style(p)).on_input(move |x| Msg::GameText(i, x)).padding(7.0).size(14.0)].spacing(10.0).align_y(iced::Center));
             }
             c = c.push(row![Space::new().width(Length::Fill), btn(&p, "Cancel", Kind::Normal, false, Some(Msg::CloseDlg)), obtn(&p, "Keep", false, Msg::GamesSave)].spacing(8.0));
             ui::dialog_box(&p, 560.0, c)
@@ -1309,4 +1309,28 @@ pub fn choices(a: &App, what: &str) -> Vec<(String, String)> {
         "idle" => [(0, "Never"), (5, "5 minutes idle"), (10, "10 minutes idle"), (30, "30 minutes idle"), (60, "1 hour idle")].iter().map(|(k, l)| (k.to_string(), l.to_string())).collect(),
         _ => Vec::new(),
     }
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn g15_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

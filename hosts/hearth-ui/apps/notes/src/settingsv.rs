@@ -28,7 +28,7 @@ pub fn side(a: &App) -> E<'_, Msg> {
     let mut c = Column::new().spacing(z(4.0)).push(container(look::caps(&p, "Settings")).padding(pad(z(4.0), 0.0, z(8.0), z(8.0))));
     for (i, s) in SECTIONS.iter().enumerate() {
         let on = i == a.settings_sec;
-        c = c.push(click(container(t1(*s, f(17.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.15) })).padding(pad(0.0, z(14.0), 0.0, z(14.0))).center_y(Length::Fixed(z(44.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.side, p.text, 0.07) } else { Color::TRANSPARENT }, 6.0, None)), Some(Msg::SetSec(i))));
+        c = c.push(click(container(t1(*s, f(17.0), if on { tn.text } else { Pal::mix(tn.text, tn.muted, 0.15) })).padding(pad(0.0, z(14.0), 0.0, z(14.0))).center_y(Length::Fixed(z(44.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.side, p.text, 0.07) } else { Color::TRANSPARENT }, 6.0, None)), Some(Msg::SetSec(i))));
     }
     container(c).padding(pad(0.0, z(12.0), 0.0, z(12.0))).into()
 }
@@ -56,7 +56,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         st_row = st_row.push(look::chip(&p, c, look::Chip::Ok));
     }
     let gh = row![look::sym(&p, "⎇"), gap(z(18.0), 1.0), column![st_row, sub(signed_sub)].spacing(z(4.0)).width(Length::Fill), look::btn(&p, "Check sign-in", look::B::Normal, false, false, Some(Msg::CheckSignIn))].align_y(iced::Center);
-    let gh = container(gh).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(bx(tn.card, 9.0, None));
+    let gh = container(gh).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 9.0, None));
     let repo_line = format!("{} · branch {} · {}", if a.sync.repo.remote.is_empty() { "not a Git repository".to_string() } else { a.sync.repo.remote.clone() }, if a.sync.repo.branch.is_empty() { "main" } else { &a.sync.repo.branch }, hearth_notes::paths::tilde(&a.root));
     let repo = look::srow(&p, look::sym(&p, "▤"), "Repository", monosub(repo_line), look::btn(&p, "Change…", look::B::Normal, false, false, Some(Msg::ChangeVault)), false, None);
     let who = crate::syncv::who(a);

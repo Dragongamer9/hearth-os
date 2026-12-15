@@ -22,6 +22,22 @@ use crate::{arr, f, fo, s, App, Msg, Tab};
 
 type E<'a> = Element<'a, Msg>;
 
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
 fn hex(h: &str) -> Color {
     hearth_ui::theme::hex(h).unwrap_or(Color::from_rgb8(0x9f, 0xb2, 0xc3))
 }
@@ -712,7 +728,7 @@ fn details<'a>(a: &'a App, busy: &HashSet<String>) -> E<'a> {
         for pair in stats.chunks(2) {
             let mut r = Row::new().spacing(6.0);
             for (k, v) in pair {
-                r = r.push(container(column![t1(k.clone(), 11.0, p.muted), ts(v.clone(), 16.0, p.text).wrapping(text::Wrapping::None)].spacing(1.0)).padding(Padding { top: 6.0, right: 9.0, bottom: 6.0, left: 9.0 }).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, 7.0, None)));
+                r = r.push(container(column![t1(k.clone(), 11.0, p.muted), ts(v.clone(), 16.0, p.text).wrapping(text::Wrapping::None)].spacing(1.0)).padding(Padding { top: 6.0, right: 9.0, bottom: 6.0, left: 9.0 }).width(Length::FillPortion(1)).style(pane(p, p.panel2, 7.0, None)));
             }
             if pair.len() == 1 {
                 r = r.push(Space::new().width(Length::FillPortion(1)));
@@ -727,7 +743,7 @@ fn details<'a>(a: &'a App, busy: &HashSet<String>) -> E<'a> {
         for (i, sp) in specs.iter().enumerate() {
             let k = sp.get(0).and_then(Value::as_str).unwrap_or("");
             let v = sp.get(1).and_then(Value::as_str).unwrap_or("");
-            sc = sc.push(container(row![container(t(k.to_string(), 12.0, p.muted)).width(Length::Fixed(104.0)), t(v.to_string(), 12.0, p.text).width(Length::Fill)].spacing(8.0)).padding(Padding { top: 5.0, right: 9.0, bottom: 5.0, left: 9.0 }).width(Length::Fill).style(ui::boxed(if i % 2 == 1 { p.panel } else { p.panel2 }, 0.0, None)));
+            sc = sc.push(container(row![container(t(k.to_string(), 12.0, p.muted)).width(Length::Fixed(104.0)), t(v.to_string(), 12.0, p.text).width(Length::Fill)].spacing(8.0)).padding(Padding { top: 5.0, right: 9.0, bottom: 5.0, left: 9.0 }).width(Length::Fill).style(pane(p, if i % 2 == 1 { p.panel } else { p.panel2 }, 0.0, None)));
         }
         c0 = c0.push(container(sc).clip(true).style(ui::boxed(Color::TRANSPARENT, 7.0, Some((p.line, 1.0)))));
     }
@@ -752,7 +768,7 @@ fn details<'a>(a: &'a App, busy: &HashSet<String>) -> E<'a> {
     if !tips.is_empty() {
         let mut tc = Column::new().spacing(6.0).push(caps(&p, "TIPS FOR THIS PC"));
         for tip in tips {
-            tc = tc.push(container(t(s(tip, "text").to_string(), 12.0, hex("#d8f0dd"))).padding(Padding { top: 7.0, right: 9.0, bottom: 7.0, left: 9.0 }).width(Length::Fill).style(ui::boxed(hex("#2a3a2e"), 7.0, Some((hex("#3d5a43"), 1.0)))));
+            tc = tc.push(container(t(s(tip, "text").to_string(), 12.0, hex("#d8f0dd"))).padding(Padding { top: 7.0, right: 9.0, bottom: 7.0, left: 9.0 }).width(Length::Fill).style(ui::boxed(p.glass_surface(hex("#2a3a2e"), hex("#d8f0dd")), 7.0, Some((hex("#3d5a43"), 1.0)))));
         }
         c0 = c0.push(tc);
     }
@@ -818,7 +834,7 @@ pub fn page(a: &App) -> E<'_> {
         None => container(t(if a.pc_err.is_empty() { "Reading what this PC has inside…" } else { a.pc_err.as_str() }, 14.0, p.muted)).center_x(Length::Fill).center_y(Length::Fill).style(ui::boxed(hex("#15181c"), 10.0, Some((hex("#2a2f36"), 2.0)))).into(),
     };
     let heading = row![ts(ui::fit(&name, 44), 15.0, p.text).wrapping(text::Wrapping::None), gap(10.0, 1.0), container(t1(sub, 13.0, p.muted)).width(Length::Fill).clip(true), legend].spacing(6.0).align_y(iced::Center);
-    let right = container(details(a, &busy)).width(Length::Fixed(340.0)).height(Length::Fill).style(ui::boxed(p.panel, 10.0, Some((p.line, 1.0))));
+    let right = container(details(a, &busy)).width(Length::Fixed(340.0)).height(Length::Fill).style(pane(p, p.panel, 10.0, Some((p.line, 1.0))));
     // its blocks (hearth_ui::blocks, view.rs BLOCKS "pc"): as it was when nothing is customised
     hearth_ui::arrange::parts(
         &a.describe,

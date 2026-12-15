@@ -24,7 +24,7 @@ fn marked<'a>(p: &Pal, line: &str, at: &[(usize, usize)], size: f32, c: Color) -
                 continue;
             }
             if hit {
-                items.push(container(t(w.to_string(), size, Pal::mix(c, Color::WHITE, 0.2))).padding(pad(0.0, 2.0, 0.0, 2.0)).style(bx(Pal::a(p.accent, 0.35), 3.0, Some((Pal::a(p.accent, 0.85), 1.0)))).into());
+                items.push(container(t(w.to_string(), size, Pal::mix(c, Color::WHITE, 0.2))).padding(pad(0.0, 2.0, 0.0, 2.0)).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.35), 3.0, Some((Pal::a(p.accent, 0.85), 1.0)))).into());
             } else {
                 items.push(t(w.to_string(), size, c).into());
             }
@@ -78,7 +78,7 @@ pub fn side(a: &App) -> E<'_, Msg> {
             let (l2, at2) = trim_line(line, at, 120);
             c = c.push(marked(&p, &l2, &at2, f(14.0), Pal::mix(tn.text, tn.muted, 0.2)));
         }
-        let card = container(c).padding(pad(z(12.0), z(14.0), z(12.0), z(14.0))).width(Length::Fill).style(bx(tn.card, 8.0, Some((if on { p.accent } else { tn.line }, if on { 1.5 } else { 1.0 }))));
+        let card = container(c).padding(pad(z(12.0), z(14.0), z(12.0), z(14.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((if on { p.accent } else { tn.line }, if on { 1.5 } else { 1.0 }))));
         list = list.push(click(card, Some(Msg::SearchOpen(i))));
     }
     let count = if q.text.trim().is_empty() { "Type to search every note".to_string() } else { format!("{total} match{} in {notes} note{}", if total == 1 { "" } else { "es" }, crate::plural(notes)) };
@@ -142,7 +142,7 @@ fn filter_menu(a: &App) -> E<'_, Msg> {
             }
         }
     }
-    container(scrollable(c)).padding(z(6.0)).max_height(z(360.0)).width(Length::Fill).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).into()
+    container(scrollable(c)).padding(z(6.0)).max_height(z(360.0)).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).into()
 }
 
 /// How many matches the open note has (Match 2 of 5).
@@ -216,7 +216,7 @@ pub fn switcher(a: &App) -> E<'_, Msg> {
         } else if i == 1 {
             right = right.push(t("Ctrl+↩ new tab", f(13.0), tn.muted));
         }
-        let r = container(row![column![name, sub].spacing(z(3.0)).width(Length::Fill), right].align_y(iced::Center)).padding(pad(z(10.0), z(16.0), z(10.0), z(16.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, tn.text, 0.04) } else { Color::TRANSPARENT }, 8.0, if on { Some((p.accent, 2.0)) } else { None }));
+        let r = container(row![column![name, sub].spacing(z(3.0)).width(Length::Fill), right].align_y(iced::Center)).padding(pad(z(10.0), z(16.0), z(10.0), z(16.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, tn.text, 0.04) } else { Color::TRANSPARENT }, 8.0, if on { Some((p.accent, 2.0)) } else { None }));
         rows = rows.push(click(r, Some(Msg::QsPick(i, false))));
     }
     if list.is_empty() && !q.trim().is_empty() {
@@ -224,7 +224,7 @@ pub fn switcher(a: &App) -> E<'_, Msg> {
     }
     let make = if q.trim().is_empty() { "Shift+↩ make a new note".to_string() } else { format!("Shift+↩ make \"{}\" as a new note", q.trim()) };
     let foot = row![t("↑↓ move", f(13.0), tn.muted), gap(z(24.0), 1.0), t("↩ open", f(13.0), tn.muted), gap(z(24.0), 1.0), t("Ctrl+↩ new tab", f(13.0), tn.muted), gap(z(24.0), 1.0), click(t(make, f(13.0), tn.muted), Some(Msg::QsMake)), Space::new().width(Length::Fill), click(t("Esc close", f(13.0), tn.muted), Some(Msg::QsClose))].align_y(iced::Center);
-    let panel = container(column![field, rows, foot].spacing(z(12.0))).padding(z(16.0)).width(Length::Fixed(z(900.0))).style(bx(tn.card, 12.0, Some((tn.line, 1.0))));
+    let panel = container(column![field, rows, foot].spacing(z(12.0))).padding(z(16.0)).width(Length::Fixed(z(900.0))).style(crate::look::glass_box(&p, p.text, tn.card, 12.0, Some((tn.line, 1.0))));
     let catcher = mouse_area(container(Space::new()).width(Length::Fill).height(Length::Fill).style(bx(Color { a: 0.45, ..Color::BLACK }, 0.0, None))).on_press(Msg::QsClose);
     stack![catcher, container(iced::widget::opaque(panel)).center_x(Length::Fill).padding(pad(z(118.0), 0.0, 0.0, z(320.0)))].into()
 }
@@ -241,7 +241,7 @@ fn fuzzy_name<'a>(p: &Pal, s: &str, at: &[usize], size: f32, c: Color) -> E<'a, 
         }
         let part: String = chars[i..j].iter().collect();
         if hit {
-            r = r.push(container(tm(part, size, Color::WHITE)).style(bx(Pal::a(p.accent, 0.45), 3.0, Some((p.accent, 1.0)))));
+            r = r.push(container(tm(part, size, Color::WHITE)).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.45), 3.0, Some((p.accent, 1.0)))));
         } else {
             r = r.push(tm(part, size, c));
         }
@@ -263,7 +263,7 @@ fn fuzzy_mono<'a>(p: &Pal, s: &str, at: &[usize], size: f32, c: Color) -> E<'a, 
         let part: String = chars[i..j].iter().collect();
         let tx = text(part).size(size).font(MONO).color(if hit { Color::WHITE } else { c });
         if hit {
-            r = r.push(container(tx).style(bx(Pal::a(p.accent, 0.45), 3.0, None)));
+            r = r.push(container(tx).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.45), 3.0, None)));
         } else {
             r = r.push(tx);
         }

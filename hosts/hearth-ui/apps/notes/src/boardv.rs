@@ -90,7 +90,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         if let Some(st) = status {
             c = c.push(click(t("+ Add a card", f(15.0), tn.muted), Some(Msg::AddCard(st))));
         }
-        let colbox = container(scrollable(c).height(Length::Fill)).padding(pad(z(16.0), z(14.0), z(16.0), z(14.0))).width(Length::Fill).height(Length::Fill).style(bx(Pal::mix(tn.page, tn.side, 0.5), 10.0, Some((tn.line, 1.0))));
+        let colbox = container(scrollable(c).height(Length::Fill)).padding(pad(z(16.0), z(14.0), z(16.0), z(14.0))).width(Length::Fill).height(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.side, 0.5), 10.0, Some((tn.line, 1.0))));
         let drop: E<Msg> = if status.is_some() { mouse_area(colbox).on_release(Msg::CardDrop(ci)).into() } else { colbox.into() };
         cols = cols.push(drop);
     }
@@ -131,7 +131,7 @@ fn card<'a>(a: &'a App, c: &Card, i: usize) -> E<'a, Msg> {
     let tn = tone(&p);
     let done = c.status == Status::Done;
     let focused = i == a.card_focus && (a.pad || !a.focus.is_empty() || crate::app_flag_focus());
-    let b = container(if done { glyph(G::Check, p.ink, z(14.0), 3.0) } else { gap(1.0, 1.0) }).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(bx(if done { p.accent } else { Color::TRANSPARENT }, 4.0, if done { None } else { Some((tn.muted, 1.2)) }));
+    let b = container(if done { glyph(G::Check, p.ink, z(14.0), 3.0) } else { gap(1.0, 1.0) }).center_x(Length::Fixed(z(22.0))).center_y(Length::Fixed(z(22.0))).style(crate::look::glass_box(&p, p.text, if done { p.accent } else { Color::TRANSPARENT }, 4.0, if done { None } else { Some((tn.muted, 1.2)) }));
     // The card's words without its tags (the tag is on its own line below).
     let words: String = c.text.split_whitespace().filter(|w| !(w.starts_with('#') && w.len() > 1)).collect::<Vec<_>>().join(" ");
     let txt: E<Msg> = if done {
@@ -145,7 +145,7 @@ fn card<'a>(a: &'a App, c: &Card, i: usize) -> E<'a, Msg> {
     let meta = row![text(from).size(f(12.5)).font(MONO).color(tn.muted).wrapping(text::Wrapping::None), gap(z(12.0), 1.0), tag].align_y(iced::Center);
     let inner = column![row![click(b, Some(Msg::CardTick(i))), gap(z(14.0), 1.0), container(txt).width(Length::Fill)].align_y(iced::Top), row![gap(z(36.0), 1.0), container(meta).width(Length::Fill).clip(true)]].spacing(z(6.0));
     let stripe = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fill).style(bx(project_color(&p, if c.project.is_empty() { "?" } else { &c.project }), 2.0, None));
-    let body = container(row![stripe, container(inner).padding(pad(z(14.0), z(16.0), z(14.0), z(14.0))).width(Length::Fill)].height(Length::Shrink)).width(Length::Fill).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).clip(true);
+    let body = container(row![stripe, container(inner).padding(pad(z(14.0), z(16.0), z(14.0), z(14.0))).width(Length::Fill)].height(Length::Shrink)).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).clip(true);
     let ma = mouse_area(body).on_press(Msg::CardDrag(i)).on_double_click(Msg::CardOpen(i)).interaction(iced::mouse::Interaction::Grab);
     look::ring(&p, focused, 8.0, ma)
 }
@@ -173,7 +173,7 @@ fn menu(a: &App) -> E<'_, Msg> {
     }
     let catcher = mouse_area(Space::new().width(Length::Fill).height(Length::Fill)).on_press(Msg::BoardMenu(0));
     let x = if a.board_menu == 1 { z(1140.0) } else { z(1280.0) };
-    stack![catcher, iced::widget::pin(container(scrollable(c)).padding(z(6.0)).width(Length::Fixed(z(300.0))).max_height(z(560.0)).style(bx(tn.card, 8.0, Some((tn.line, 1.0))))).x(x).y(z(110.0))].into()
+    stack![catcher, iced::widget::pin(container(scrollable(c)).padding(z(6.0)).width(Length::Fixed(z(300.0))).max_height(z(560.0)).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0))))).x(x).y(z(110.0))].into()
 }
 
 /// Moves card `i` (of the Board's list) to `to`: its line edited in its note and saved.

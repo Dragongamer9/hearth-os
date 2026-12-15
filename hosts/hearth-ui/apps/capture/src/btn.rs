@@ -113,7 +113,7 @@ impl B {
                 let hov = matches!(st, button::Status::Hovered | button::Status::Pressed);
                 let bg = if hov { hover_bg } else { base };
                 button::Style {
-                    background: Some(Background::Color(dim(bg))),
+                    background: Some(Background::Color(if swatch.is_none() && bg.a > 0.0 { p.glass_surface(dim(bg), fg) } else { dim(bg) })),
                     text_color: fg,
                     border: Border { color: if focused { p.accent } else { dim(border_c) }, width: if focused { 2.0 } else { border_w }, radius: r.into() },
                     // The controller's focus ring (SetBase.qml's soft glow), drawn outside so nothing moves.

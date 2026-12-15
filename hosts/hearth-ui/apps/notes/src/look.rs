@@ -131,7 +131,7 @@ pub fn chip<'a, M: 'a>(p: &Pal, label: impl Into<String>, k: Chip) -> E<'a, M> {
     };
     let lbl: String = label.into();
     let tx = if bold { tb(lbl, f(14.0), fg) } else { t(lbl, f(14.0), fg) };
-    container(tx.wrapping(text::Wrapping::None)).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(bx(bg, z(12.0), Some((line, 1.0)))).into()
+    container(tx.wrapping(text::Wrapping::None)).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(crate::look::glass_box(&p, fg, bg, z(12.0), Some((line, 1.0)))).into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -159,7 +159,7 @@ pub fn btn<'a, M: Clone + 'a>(p: &Pal, label: impl Into<String>, k: B, big: bool
     let tx = if k == B::Normal { t(lbl, size, fg) } else { tb(lbl, size, fg) };
     let (pv, ph) = if big { (z(14.0), z(30.0)) } else { (z(9.0), z(18.0)) };
     let r = if big { 8.0 } else { 6.0 };
-    let c = container(tx.wrapping(text::Wrapping::None)).padding(pad(pv, ph, pv, ph)).style(bx(bg, r, Some((line, 1.0))));
+    let c = container(tx.wrapping(text::Wrapping::None)).padding(pad(pv, ph, pv, ph)).style(crate::look::glass_box(&p, fg, bg, r, Some((line, 1.0))));
     ring(p, focused, r, click(c, on))
 }
 
@@ -178,7 +178,7 @@ pub fn switch<'a, M: Clone + 'a>(p: &Pal, on: bool, focused: bool, m: Option<M>)
         .padding(z(4.0))
         .width(Length::Fixed(z(54.0)))
         .height(Length::Fixed(z(28.0)))
-        .style(bx(if on { tn.accent } else { Pal::mix(tn.card2, tn.text, 0.12) }, z(14.0), None));
+        .style(crate::look::glass_box(&p, p.ink, if on { tn.accent } else { Pal::mix(tn.card2, tn.text, 0.12) }, z(14.0), None));
     ring(p, focused, z(14.0), click(track, m))
 }
 
@@ -189,10 +189,10 @@ pub fn seg<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, M)>, focused: b
     for (l, on, m) in items {
         let c = container(if on { tb(l, f(14.0), tn.ink) } else { t(l, f(14.0), Pal::mix(tn.text, tn.muted, 0.3)) }.wrapping(text::Wrapping::None))
             .padding(pad(z(6.0), z(14.0), z(6.0), z(14.0)))
-            .style(bx(if on { tn.accent } else { Color::TRANSPARENT }, 5.0, None));
+            .style(crate::look::glass_box(&p, p.ink, if on { tn.accent } else { Color::TRANSPARENT }, 5.0, None));
         r = r.push(click(c, Some(m)));
     }
-    ring(p, focused, 7.0, container(r).padding(z(4.0)).style(bx(Pal::mix(tn.page, tn.card, 0.4), 7.0, None)))
+    ring(p, focused, 7.0, container(r).padding(z(4.0)).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.4), 7.0, None)))
 }
 
 /// The small section title (`FILES`, `PROJECTS`, `NODES`): muted capitals.
@@ -208,7 +208,7 @@ pub fn caps_accent<'a, M: 'a>(p: &Pal, s: &str) -> E<'a, M> {
 /// A card.
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, focused: bool) -> E<'a, M> {
     let tn = tone(p);
-    ring(p, focused, 10.0, container(inner).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(bx(tn.card, 10.0, None)))
+    ring(p, focused, 10.0, container(inner).padding(pad(z(18.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 10.0, None)))
 }
 
 /// A settings row (`.row`): its icon, title and line, and what's on its right.
@@ -216,13 +216,13 @@ pub fn srow<'a, M: Clone + 'a>(p: &Pal, icon: E<'a, M>, title: impl Into<String>
     let tn = tone(p);
     let txt = Column::new().spacing(z(4.0)).push(t(title.into(), f(19.0), tn.text)).push(sub);
     let r = row![icon, txt.width(Length::Fill), end].spacing(z(18.0)).align_y(iced::Center);
-    ring(p, focused, 9.0, click(container(r).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(bx(tn.card, 9.0, None)), m))
+    ring(p, focused, 9.0, click(container(r).padding(pad(z(16.0), z(22.0), z(16.0), z(22.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 9.0, None)), m))
 }
 
 /// A row's icon box: a symbol on the second card colour.
 pub fn icon_box<'a, M: 'a>(p: &Pal, inner: E<'a, M>) -> E<'a, M> {
     let tn = tone(p);
-    container(inner).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(bx(tn.card2, 7.0, None)).into()
+    container(inner).center_x(Length::Fixed(z(42.0))).center_y(Length::Fixed(z(42.0))).style(crate::look::glass_box(&p, p.text, tn.card2, 7.0, None)).into()
 }
 
 pub fn sym<'a, M: 'a>(p: &Pal, s: &'a str) -> E<'a, M> {
@@ -264,7 +264,7 @@ pub fn hints<'a, M: 'a>(p: &Pal, left: Vec<E<'a, M>>, right: Vec<E<'a, M>>) -> E
     }
     column![
         ui::hline(tn.line),
-        container(row![l, Space::new().width(Length::Fill), r].align_y(iced::Center)).padding(pad(0.0, z(30.0), 0.0, z(30.0))).center_y(Length::Fixed(z(56.0))).width(Length::Fill).style(bx(tn.page, 0.0, None))
+        container(row![l, Space::new().width(Length::Fill), r].align_y(iced::Center)).padding(pad(0.0, z(30.0), 0.0, z(30.0))).center_y(Length::Fixed(z(56.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.page, 0.0, None))
     ]
     .into()
 }
@@ -294,7 +294,7 @@ pub fn progress<'a, M: 'a>(p: &Pal, frac: f32, h: f32, width: Length) -> E<'a, M
     if fr < 1000 {
         r = r.push(Space::new().width(Length::FillPortion(1000 - fr)).height(Length::Fixed(h)));
     }
-    container(r).width(width).height(Length::Fixed(h)).clip(true).style(bx(Pal::mix(tn.card2, tn.text, 0.08), h / 2.0, None)).into()
+    container(r).width(width).height(Length::Fixed(h)).clip(true).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.card2, tn.text, 0.08), h / 2.0, None)).into()
 }
 
 pub fn mono<'a, M: 'a>(s: impl Into<String>, size: f32, c: Color) -> E<'a, M> {
@@ -307,7 +307,7 @@ pub fn field_style(p: &Pal, focus_ring: bool) -> impl Fn(&Theme, text_input::Sta
     move |_t, st| {
         let focused = matches!(st, text_input::Status::Focused { .. });
         text_input::Style {
-            background: Background::Color(Pal::mix(p.bg, p.panel, 0.35)),
+            background: Background::Color(p.glass_surface(Pal::mix(p.bg, p.panel, 0.35), p.text)),
             border: Border { color: if focus_ring && focused { p.accent } else { p.line }, width: if focus_ring && focused { 2.0 } else { 1.0 }, radius: 7.0.into() },
             icon: p.muted,
             placeholder: p.muted,
@@ -362,4 +362,28 @@ pub fn divider<'a, M: 'a>(p: &Pal) -> E<'a, M> {
 pub fn label_value<'a, M: 'a>(p: &Pal, k: impl Into<String>, v: impl Into<String>) -> E<'a, M> {
     let tn = tone(p);
     row![t(k.into(), f(15.0), tn.muted), Space::new().width(Length::Fill), t(v.into(), f(15.0), tn.text)].align_y(iced::Center).into()
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+pub(crate) fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn notes_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = crate::look::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

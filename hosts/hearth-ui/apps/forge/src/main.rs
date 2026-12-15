@@ -883,7 +883,7 @@ fn togp<'a>(a: &'a App, k: &'static str, l: &str) -> Element<'a, Msg> {
     w::chip(&a.p, l.to_string(), on, Sz::Sm, Some(Msg::Set(k, json!(!on))))
 }
 fn target<'a>(p: &Pal, label: &str, m: Msg) -> Element<'a, Msg> {
-    mouse_area(container(row![t(label.to_string(), 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))))
+    mouse_area(container(row![t(label.to_string(), 14.0, p.text), Space::new().width(Length::Fill), t("›", 14.0, p.muted)].align_y(iced::Center)).padding(Padding { top: 0.0, right: 14.0, bottom: 0.0, left: 14.0 }).center_y(Length::Fixed(36.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))))
         .on_press(m)
         .interaction(mouse::Interaction::Pointer)
         .into()
@@ -900,13 +900,13 @@ fn make_side(a: &App) -> Element<'_, Msg> {
     // PHOTO: the drop area, the photo, its name
     let photo: Element<'_, Msg> = if mode == "words" || mode == "picture" {
         let words = if mode == "words" { "Your words make it: the model takes words itself, or Hearth makes a picture from them first." } else { "Hearth makes a picture from your words first (Hearth Imagine's ComfyUI on the Nvidia PC), then the model from it." };
-        column![cap(&p, "Words"), container(t(words, 12.0, p.muted)).padding(14.0).width(Length::Fill).style(ui::boxed(Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))))].into()
+        column![cap(&p, "Words"), container(t(words, 12.0, p.muted)).padding(14.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.muted, Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))))].into()
     } else {
         let thumb: Element<'_, Msg> = match a.photos.first() {
             Some((_, b)) => image(iced::widget::image::Handle::from_bytes(b.clone())).content_fit(iced::ContentFit::Cover).width(Length::Fixed(110.0)).height(Length::Fixed(110.0)).into(),
             None => container(ui::glyph(G::Camera, p.muted, 28.0, 1.6)).center_x(Length::Fixed(110.0)).center_y(Length::Fixed(110.0)).into(),
         };
-        let thumb = container(thumb).clip(true).style(ui::boxed(Color::from_rgb8(0x2e, 0x24, 0x1a), p.r(10.0), None));
+        let thumb = container(thumb).clip(true).style(hearth_oss_kit_a::glass_box(&p, p.text, Color::from_rgb8(0x2e, 0x24, 0x1a), p.r(10.0), None));
         let name = match a.photos.len() {
             0 => "No photo yet".to_string(),
             1 => a.photos[0].0.clone(),
@@ -922,16 +922,25 @@ fn make_side(a: &App) -> Element<'_, Msg> {
         let drop = container(row![thumb, words].spacing(14.0).align_y(iced::Center))
             .center_x(Length::Fill)
             .center_y(Length::Fixed(150.0))
-            .style(ui::boxed(Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))));
+            .style(hearth_oss_kit_a::glass_box(&p, p.text, Color::from_rgb8(0x1a, 0x16, 0x14), p.r(12.0), Some((Color::from_rgb8(0x6a, 0x5a, 0x4e), 1.5))));
         column![cap(&p, if mode == "photos" { "Photos" } else { "Photo" }), mouse_area(drop).on_press(Msg::PickPhoto).interaction(mouse::Interaction::Pointer)].into()
     };
     let more = column![
         cap(&p, if mode == "words" || mode == "picture" { "What to make" } else { "Tell it more (optional)" }),
-        container(text_editor(&a.words).on_action(Msg::Words).height(Length::Fixed(58.0)).size(12.0).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 })).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))),
+        container(text_editor(&a.words).style(move |theme, status| {
+            let mut style = text_editor::default(theme, status);
+            if p.glass_alpha().is_some() {
+                style.background = p.glass_surface(p.panel, p.text).into();
+                style.value = p.text;
+                style.placeholder = p.muted;
+                style.border.color = p.glass_rim();
+            }
+            style
+        }).on_action(Msg::Words).height(Length::Fixed(58.0)).size(12.0).padding(Padding { top: 8.0, right: 10.0, bottom: 8.0, left: 10.0 })).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))),
     ];
     let m = a.model();
     let pick = if m.pick.is_empty() { format!("{} · {}", m.name, m.makes) } else { m.pick.clone() };
-    let mut model = column![cap(&p, "Model"), mouse_area(container(t(format!("{pick} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0))))).on_press(Msg::Menu("model")).interaction(mouse::Interaction::Pointer)];
+    let mut model = column![cap(&p, "Model"), mouse_area(container(t(format!("{pick} ▾"), 12.0, p.text)).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0))))).on_press(Msg::Menu("model")).interaction(mouse::Interaction::Pointer)];
     if a.menu == Some("model") {
         let items: Vec<(String, bool, Msg)> = a.cat.models.iter().filter(|x| a.installed(&x.id) || x.id == m.id).map(|x| (format!("{} · {}", x.name, if x.runner { x.makes.clone() } else { "kept, can't make yet".into() }), x.id == m.id, Msg::PickModel(x.id.clone()))).collect();
         model = model.push(w::menu(&p, items, 0.0));
@@ -1002,7 +1011,7 @@ fn setup_card(a: &App) -> Element<'_, Msg> {
 }
 
 fn note_box<'a>(p: &Pal, s: &str) -> Element<'a, Msg> {
-    container(t(s.to_string(), 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(ui::boxed(Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
+    container(t(s.to_string(), 13.0, p.text)).padding(Padding { top: 6.0, right: 10.0, bottom: 6.0, left: 10.0 }).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, w::blue(), 0.08), p.r(8.0), Some((Pal::mix(p.line, w::blue(), 0.6), 1.0)))).into()
 }
 
 fn view_middle(a: &App) -> Element<'_, Msg> {
@@ -1019,7 +1028,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     let has = shown.as_ref().map(|s| s.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).unwrap_or(false);
     let mut change_c = Column::new().push(w::chip(&p, "Change it with words…", false, Sz::Sm, has.then_some(Msg::ChangeWords(String::new()))));
     if let Some(c) = &a.change {
-        change_c = change_c.push(container(row![w::input(&p, "rustier, a brass handle", c, 12.0, Msg::ChangeWords).on_submit(Msg::ChangeGo).width(Length::Fixed(220.0)), w::chip(&p, "Make", true, Sz::Sm, Some(Msg::ChangeGo))].spacing(6.0).align_y(iced::Center)).padding(6.0).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))));
+        change_c = change_c.push(container(row![w::input(&p, "rustier, a brass handle", c, 12.0, Msg::ChangeWords).on_submit(Msg::ChangeGo).width(Length::Fixed(220.0)), w::chip(&p, "Make", true, Sz::Sm, Some(Msg::ChangeGo))].spacing(6.0).align_y(iced::Center)).padding(6.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))));
     }
     // a splat model: its own points as a view of their own
     let sid = shown.as_ref().and_then(|s| s.get("id")).and_then(Value::as_str).unwrap_or("");
@@ -1096,7 +1105,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         if let Some(secs) = done.get("secs").and_then(Value::as_u64) {
             lines.push(format!("Made in {} · {}", forge::min_s(secs), done.get("model").and_then(Value::as_str).unwrap_or("")));
         }
-        let card = container(column![tb(s.get("title").and_then(Value::as_str).unwrap_or("").to_string(), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(230.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+        let card = container(column![tb(s.get("title").and_then(Value::as_str).unwrap_or("").to_string(), 12.0, p.text), ui::gap(1.0, 6.0), t(lines.join("\n"), 12.0, p.muted).line_height(1.7)]).padding(16.0).width(Length::Fixed(230.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
         top = top.push(card);
     }
     let mut bottom = Row::new().align_y(iced::Center);
@@ -1143,7 +1152,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
         let lab = container(container(t(l, 10.0, Color::WHITE)).padding(Padding { top: 1.0, right: 5.0, bottom: 1.0, left: 5.0 }).style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.66), 4.0, None))).width(Length::Fill).height(Length::Fixed(64.0)).align_y(iced::alignment::Vertical::Bottom).padding(Padding { top: 0.0, right: 0.0, bottom: 5.0, left: 6.0 });
         maps = maps.push(container(iced::widget::stack![inner, lab]).clip(true).width(Length::FillPortion(1)).style(ui::boxed(Color::TRANSPARENT, p.r(8.0), Some((p.line, 1.0)))));
     }
-    let materials = container(column![container(tb("ITS MATERIALS (PBR)", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 0.0 }), maps]).padding(16.0).width(Length::Fixed(520.0)).style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    let materials = container(column![container(tb("ITS MATERIALS (PBR)", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 8.0, left: 0.0 }), maps]).padding(16.0).width(Length::Fixed(520.0)).style(hearth_oss_kit_a::glass_box(&p, p.muted, p.panel, p.r(12.0), Some((p.line, 1.0))));
     // READY IT FOR
     let ready = container(column![
         container(tb("READY IT FOR", 11.0, p.muted)).padding(Padding { top: 0.0, right: 0.0, bottom: 4.0, left: 0.0 }),
@@ -1153,7 +1162,7 @@ fn view_middle(a: &App) -> Element<'_, Msg> {
     ])
     .padding(16.0)
     .width(Length::Fill)
-    .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0))));
     hearth_ui::arrange::parts(
         &a.describe,
         &p,
@@ -1218,7 +1227,7 @@ fn send_side(a: &App) -> Element<'_, Msg> {
         wait = wait.push(t("Nothing else waiting.", 12.0, p.muted));
     }
     for (i, (title, _)) in ws.iter().enumerate() {
-        wait = wait.push(container(row![t(title.clone(), 12.0, p.text), Space::new().width(Length::Fill), t(ordinal(i), 12.0, p.muted)]).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))));
+        wait = wait.push(container(row![t(title.clone(), 12.0, p.text), Space::new().width(Length::Fill), t(ordinal(i), 12.0, p.muted)]).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(30.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))));
     }
     let mut lately = Column::new().spacing(8.0).push(container(cap(&p, "Made lately")).padding(Padding { top: 8.0, right: 0.0, bottom: 0.0, left: 0.0 }));
     let done: Vec<&Value> = a.made.iter().filter(|m| m.pointer("/done/ok").and_then(Value::as_bool) == Some(true)).take(6).collect();

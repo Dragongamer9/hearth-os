@@ -471,7 +471,7 @@ fn key(a: &mut App, ev: KEvent) -> Task<Msg> {
 // ---------------------------------------------------------------- the dashboard
 
 fn tile<'a>(p: &Pal, inner: Element<'a, Msg>, sel: bool) -> Element<'a, Msg> {
-    let c = container(inner).padding(22.0).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.panel, 20.0, Some((p.line, 1.0))));
+    let c = container(inner).padding(22.0).width(Length::Fill).height(Length::Fill).style(w::glass_box(&p, p.text, p.panel, 20.0, Some((p.line, 1.0))));
     if sel {
         container(container(c).padding(4.0)).padding(0.0).style(ui::boxed(Color::TRANSPARENT, 26.0, Some((p.accent, 4.0)))).into()
     } else {
@@ -495,7 +495,7 @@ fn lights_tile(a: &App) -> Element<'_, Msg> {
         let sw = if lit { w::swatch_g(if ha::attr(l, "hearth_gradient").is_some() { "pk" } else { "or" }, 40.0, 40.0, 12.0) } else { w::swatch(Pal::mix(p.panel, p.line, 0.5), 40.0, 40.0, 12.0) };
         let focus = a.focus == 0 && a.row == i;
         let r = row![sw, column![t(ha::name(l), 18.0, p.text), t(ha::light_words(l, now), 13.0, p.muted)].spacing(2.0).width(Length::Fill), w::sw_k(&p, lit, Some(Msg::Toggle(ha::id(l).to_string())), 1.4)].spacing(14.0).align_y(iced::Center);
-        list = list.push(container(r).padding(Padding { top: 12.0, right: 6.0, bottom: 12.0, left: 6.0 }).style(ui::boxed(if focus { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, 10.0, None)));
+        list = list.push(container(r).padding(Padding { top: 12.0, right: 6.0, bottom: 12.0, left: 6.0 }).style(w::glass_box(&p, p.text, if focus { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, 10.0, None)));
         if i + 1 < lights.len().min(6) {
             list = list.push(ui::hline(Pal::mix(p.line, p.bg, 0.4)));
         }
@@ -519,7 +519,7 @@ fn lights_tile(a: &App) -> Element<'_, Msg> {
             if let Some(note) = r.2.iter().filter_map(|e| a.get(e)).find_map(|s| ha::attr(s, "hearth_room_note").and_then(Value::as_str)) {
                 sub = format!("{sub} · {note}");
             }
-            let cell = container(column![tb(r.1.clone(), 19.0, p.text), t(sub, 13.0, p.muted)].spacing(6.0)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(84.0)).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, 16.0, Some((p.line, 1.0))));
+            let cell = container(column![tb(r.1.clone(), 19.0, p.text), t(sub, 13.0, p.muted)].spacing(6.0)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(84.0)).width(Length::FillPortion(1)).style(w::glass_box(&p, p.text, p.panel2, 16.0, Some((p.line, 1.0))));
             rw = rw.push(mouse_area(cell).on_press(Msg::Room(r.0.clone())).interaction(mouse::Interaction::Pointer));
         }
         grid = grid.push(rw);
@@ -623,7 +623,7 @@ fn plugs_tile(a: &App) -> Element<'_, Msg> {
             (true, None) => "on".into(),
         };
         let focus = a.focus == 3 && a.row == i;
-        list = list.push(container(row![w::dot(if on { w::green() } else { p.muted }, 16.0), t(ha::name(pl), 18.0, p.text).width(Length::Fill), t(right, 14.0, p.muted), w::sw_k(&p, on, Some(Msg::Toggle(ha::id(pl).to_string())), 1.3)].spacing(12.0).align_y(iced::Center)).padding(Padding { top: 11.0, right: 0.0, bottom: 11.0, left: 0.0 }).style(ui::boxed(if focus { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, 8.0, None)));
+        list = list.push(container(row![w::dot(if on { w::green() } else { p.muted }, 16.0), t(ha::name(pl), 18.0, p.text).width(Length::Fill), t(right, 14.0, p.muted), w::sw_k(&p, on, Some(Msg::Toggle(ha::id(pl).to_string())), 1.3)].spacing(12.0).align_y(iced::Center)).padding(Padding { top: 11.0, right: 0.0, bottom: 11.0, left: 0.0 }).style(w::glass_box(&p, p.text, if focus { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, 8.0, None)));
         if i + 1 < plugs.len() {
             list = list.push(ui::hline(Pal::mix(p.line, p.bg, 0.4)));
         }
@@ -646,7 +646,7 @@ fn scenes_tile(a: &App) -> Element<'_, Msg> {
         for s in pair {
             let on = newest.as_deref() == Some(ha::id(s));
             let sub = ha::attr(s, "hearth_note").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| ha::attr(s, "entity_id").and_then(Value::as_array).map(|e| format!("{} things", e.len())).unwrap_or_default());
-            let cell = container(column![tb(ha::name(s), 19.0, p.text), t(sub, 13.0, p.muted)].spacing(6.0)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(96.0)).width(Length::FillPortion(1)).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.15) } else { p.panel2 }, 16.0, Some((if on { p.accent } else { p.line }, 1.0))));
+            let cell = container(column![tb(ha::name(s), 19.0, p.text), t(sub, 13.0, p.muted)].spacing(6.0)).padding(Padding { top: 0.0, right: 20.0, bottom: 0.0, left: 20.0 }).center_y(Length::Fixed(96.0)).width(Length::FillPortion(1)).style(w::glass_box(&p, p.text, if on { Pal::mix(p.panel, p.accent, 0.15) } else { p.panel2 }, 16.0, Some((if on { p.accent } else { p.line }, 1.0))));
             rw = rw.push(mouse_area(cell).on_press(Msg::Scene(ha::id(s).to_string())).interaction(mouse::Interaction::Pointer));
         }
         grid = grid.push(rw);
@@ -769,7 +769,7 @@ fn view(a: &App) -> Element<'_, Msg> {
     )
     .padding(Padding { top: 16.0, right: 40.0, bottom: 16.0, left: 40.0 })
     .width(Length::Fill)
-    .style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.35), 0.0, None));
+    .style(w::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.35), 0.0, None));
     let foot = column![w::credit(&p, "Hearth Home", "Built on Home Assistant (Apache-2.0)"), foot];
     let mut items: Vec<(&'static str, Element<'_, Msg>)> = vec![("top", top.into()), ("board", board), ("foot", foot.into())];
     for (id, which) in [("pane:lights", "lights"), ("pane:energy", "energy"), ("pane:scenes", "scenes")] {
@@ -880,4 +880,14 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-home", (1920.0, 1080.0), (1100.0, 640.0));
     iced::application(App::new, update, shown).title(|_: &App| "Hearth Home".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+#[test]
+fn home_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = w::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

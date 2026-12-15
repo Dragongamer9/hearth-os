@@ -86,7 +86,7 @@ pub fn rail(a: &App) -> E<'_, Msg> {
             _ => 0,
         }
     };
-    let bump = |s: &str| -> E<'_, Msg> { container(t(s.to_string(), 9.0, p.muted)).padding(k::pad(1.0, 5.0, 1.0, 5.0)).style(ui::boxed(p.panel2, 4.0, None)).into() };
+    let bump = |s: &str| -> E<'_, Msg> { container(t(s.to_string(), 9.0, p.muted)).padding(k::pad(1.0, 5.0, 1.0, 5.0)).style(hearth_oss_kit_a::glass_box(&p, p.muted, p.panel2, 4.0, None)).into() };
     let mut c = Column::new().spacing(2.0).align_x(iced::Center).push(k::gap(1.0, 6.0)).push(hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 26.0)).push(k::gap(1.0, 8.0)).push(row![bump("LB"), bump("RB")].spacing(4.0)).push(k::gap(1.0, 6.0));
     for (pg, _) in SECTIONS {
         let on = a.page == *pg || (*pg == Page::Every && a.page == Page::Game);
@@ -94,13 +94,13 @@ pub fn rail(a: &App) -> E<'_, Msg> {
         let col = if on { p.text } else { p.muted };
         let inner = column![ui::glyph(icon(*pg), col, 20.0, 1.8), t(short(*pg), 10.5, col).wrapping(Wrapping::None)].spacing(3.0).align_x(iced::Center);
         let badge: E<'_, Msg> = if n > 0 {
-            container(tb(n.to_string(), 9.0, p.ink)).padding(k::pad(1.0, 4.0, 1.0, 4.0)).style(ui::boxed(if *pg == Page::Crashes { k::RED } else { ember }, 8.0, None)).into()
+            container(tb(n.to_string(), 9.0, p.ink)).padding(k::pad(1.0, 4.0, 1.0, 4.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, if *pg == Page::Crashes { k::RED } else { ember }, 8.0, None)).into()
         } else {
             k::gap(1.0, 1.0)
         };
         let body = stack![container(inner).center_x(Length::Fill).padding(k::pad(7.0, 2.0, 6.0, 2.0)), container(badge).width(Length::Fill).align_x(iced::Right).padding(k::pad(3.0, 8.0, 0.0, 0.0))];
         let bar: E<'_, Msg> = container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(26.0)).style(ui::boxed(if on { ember } else { Color::TRANSPARENT }, 2.0, None)).into();
-        let cell = container(row![bar, container(body).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.bg, ember, 0.14) } else { Color::TRANSPARENT }, p.r(10.0), None))].align_y(iced::Center)).width(Length::Fill);
+        let cell = container(row![bar, container(body).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.bg, ember, 0.14) } else { Color::TRANSPARENT }, p.r(10.0), None))].align_y(iced::Center)).width(Length::Fill);
         c = c.push(nav::click(cell, Some(Msg::Go(*pg))));
     }
     c = c.push(k::gap(1.0, 4.0)).push(nav::click(container(column![ui::glyph(G::Search, p.muted, 16.0, 1.8), t("Search", 10.0, p.muted)].spacing(2.0).align_x(iced::Center)).center_x(Length::Fill).padding(4.0), Some(Msg::FindPop("search"))));
@@ -110,7 +110,7 @@ pub fn rail(a: &App) -> E<'_, Msg> {
         for g in a.games.iter().filter(|g| g.mods > 0 || g.inst.is_some()).take(12) {
             let on = g.key == a.pick;
             let pip: E<'_, Msg> = if g.mods > 0 {
-                container(container(tb(g.mods.to_string(), 8.0, p.ink)).padding(k::pad(1.0, 4.0, 1.0, 4.0)).style(ui::boxed(ember, 7.0, None))).width(Length::Fixed(68.0)).height(Length::Fixed(100.0)).align_x(iced::Right).align_y(iced::Bottom).padding(4.0).into()
+                container(container(tb(g.mods.to_string(), 8.0, p.ink)).padding(k::pad(1.0, 4.0, 1.0, 4.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, ember, 7.0, None))).width(Length::Fixed(68.0)).height(Length::Fixed(100.0)).align_x(iced::Right).align_y(iced::Bottom).padding(4.0).into()
             } else {
                 k::gap(1.0, 1.0)
             };
@@ -120,7 +120,7 @@ pub fn rail(a: &App) -> E<'_, Msg> {
         }
         c = c.push(iced::widget::scrollable(covers).height(Length::Fill));
     }
-    container(c).width(Length::Fixed(94.0)).height(Length::Fill).padding(k::pad(6.0, 6.0, 6.0, 6.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None)).into()
+    container(c).width(Length::Fixed(94.0)).height(Length::Fill).padding(k::pad(6.0, 6.0, 6.0, 6.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.18), 0.0, None)).into()
 }
 
 /// The controller hints along the bottom, as each page has them, and the page's own words on the right.
@@ -137,7 +137,7 @@ pub fn hints<'a>(a: &'a App, right: &'a str) -> E<'a, Msg> {
         r = r.push(row![b, t(what.to_string(), 12.0, p.muted)].spacing(6.0).align_y(iced::Center));
     }
     let r = r.push(k::fill()).push(t(right.to_string(), 11.0, p.muted).wrapping(Wrapping::None));
-    container(r).padding(k::pad(7.0, 22.0, 7.0, 22.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.1), 0.0, None)).into()
+    container(r).padding(k::pad(7.0, 22.0, 7.0, 22.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.1), 0.0, None)).into()
 }
 
 /// A page's heading in Hearth Mods' way: a big title, its line, the page's buttons on the right.
@@ -157,7 +157,7 @@ pub fn gcard<'a>(a: &'a App, g: &'a back::Game, m: Msg) -> E<'a, Msg> {
     let pill: E<'a, Msg> = if g.beacon {
         t("Mods managed in Beacon", 12.0, p.muted).into()
     } else if g.mods > 0 {
-        container(tb(format!("{} of {} on", g.on, g.mods), 10.0, Pal::mix(p.accent, p.text, 0.3))).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.22), 9.0, None)).into()
+        container(tb(format!("{} of {} on", g.on, g.mods), 10.0, Pal::mix(p.accent, p.text, 0.3))).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, p.accent, 0.22), 9.0, None)).into()
     } else {
         t("No mods yet", 12.0, p.muted).into()
     };
@@ -176,7 +176,7 @@ pub fn gcard<'a>(a: &'a App, g: &'a back::Game, m: Msg) -> E<'a, Msg> {
         flag = flag.push(k::fill()).push(k::tag::<Msg>(&p, "Organizer", hearth_oss_kit_a::Tag::Dk));
     }
     let card = stack![tile(&p, g, "hero", Length::Fill, 150.0, p.r(12.0), 44.0), veil, container(column![flag, k::fill(), words]).padding(k::pad(10.0, 14.0, 12.0, 14.0)).height(Length::Fixed(150.0))];
-    let framed = container(card).width(Length::FillPortion(1)).height(Length::Fixed(150.0)).clip(true).style(ui::boxed(p.panel2, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.5 } else { 1.0 }))));
+    let framed = container(card).width(Length::FillPortion(1)).height(Length::Fixed(150.0)).clip(true).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.5 } else { 1.0 }))));
     nav::click(framed, Some(m))
 }
 
@@ -201,7 +201,7 @@ pub fn shelf<'a>(a: &'a App, title: &str, games: Vec<&'a back::Game>) -> E<'a, M
 
 /// A card in Hearth Mods' way: the panel, its rounded corners, its line.
 pub fn card<'a>(p: &Pal, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
-    container(inner).padding(k::pad(12.0, 15.0, 12.0, 15.0)).width(Length::Fill).style(ui::boxed(Pal::a(p.panel, 0.94), p.r(12.0), Some((p.line, 1.0)))).into()
+    container(inner).padding(k::pad(12.0, 15.0, 12.0, 15.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::a(p.panel, 0.94), p.r(12.0), Some((p.line, 1.0)))).into()
 }
 
 /// A game's hero: its art behind, its cover, ‹ Every game, the pills, its title, the readout, the buttons, Starts.
@@ -233,10 +233,20 @@ pub fn ro<'a>(p: &Pal, bold: String, words: &str) -> E<'a, Msg> {
 
 pub fn pill<'a>(p: &Pal, s: String, warm: bool) -> E<'a, Msg> {
     let (bg, fg) = if warm { (Pal::mix(p.panel, p.accent, 0.22), Pal::mix(p.accent, p.text, 0.3)) } else { (p.panel2, p.muted) };
-    container(tb(s, 10.0, fg)).padding(k::pad(2.0, 8.0, 2.0, 8.0)).style(ui::boxed(bg, 9.0, None)).into()
+    container(tb(s, 10.0, fg)).padding(k::pad(2.0, 8.0, 2.0, 8.0)).style(hearth_oss_kit_a::glass_box(&p, fg, bg, 9.0, None)).into()
 }
 
 /// Hearth Mods' big buttons (Play modded in ember, the others plain).
 pub fn big<'a>(p: &Pal, label: &str, acc: bool, m: Msg) -> E<'a, Msg> {
     nav::chip(p, label.to_string(), if acc { Ch::Acc } else { Ch::Plain }, Sz::Lg, Some(m))
+}
+
+#[test]
+fn mods_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

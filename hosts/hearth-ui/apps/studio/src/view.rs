@@ -32,8 +32,8 @@ fn mark<'a>() -> E<'a> {
         .into()
 }
 
-fn tag<'a>(label: impl text::IntoFragment<'a>, bg: Color, fg: Color, line: Color) -> E<'a> {
-    container(tb(label, 11.0, fg).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::boxed(bg, 6.0, Some((line, 1.0)))).into()
+fn tag<'a>(p: Pal, label: impl text::IntoFragment<'a>, bg: Color, fg: Color, line: Color) -> E<'a> {
+    container(tb(label, 11.0, fg).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::boxed(p.glass_surface(bg, fg), 6.0, Some((line, 1.0)))).into()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -52,10 +52,10 @@ fn chip<'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Ck, h: f32, on: O
         .style(move |_: &Theme, st: button::Status| {
             let hover = matches!(st, button::Status::Hovered);
             button::Style {
-                background: Some(Background::Color(match kind {
+                background: Some(Background::Color(p.glass_surface(match kind {
                     Ck::Acc => if hover { Pal::mix(p.accent, Color::WHITE, 0.1) } else { p.accent },
                     Ck::Normal => if hover { Pal::mix(p.panel2, p.text, 0.06) } else { p.panel2 },
-                })),
+                }, fg))),
                 text_color: fg,
                 border: Border { color: if kind == Ck::Acc { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
                 shadow: Shadow::default(),
@@ -68,7 +68,7 @@ fn chip<'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Ck, h: f32, on: O
 fn switch<'a>(p: &Pal, on: bool, m: Msg) -> E<'a> {
     let knob = container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(ui::boxed(Color::WHITE, 7.0, None));
     let inner: E = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(if on { p.accent } else { p.line }, 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
+    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(p.glass_surface(if on { p.accent } else { p.line }, Color::WHITE), 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
 }
 
 /// A segmented choice (.seg): each part, the one in use in the accent.
@@ -82,7 +82,7 @@ fn seg<'a>(p: &Pal, parts: Vec<(String, bool, Option<Msg>)>) -> E<'a> {
                 .padding(0.0)
                 .on_press_maybe(m)
                 .style(move |_: &Theme, st: button::Status| button::Style {
-                    background: Some(Background::Color(if on { p.accent } else if matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT })),
+                    background: Some(Background::Color(if on { p.glass_surface(p.accent, p.ink) } else if matches!(st, button::Status::Hovered) { p.glass_surface(p.hover(), p.text) } else { Color::TRANSPARENT })),
                     text_color: p.text,
                     border: Border::default(),
                     shadow: Shadow::default(),
@@ -99,7 +99,7 @@ fn pane<'a>(p: &Pal, head: E<'a>, body: E<'a>) -> E<'a> {
 }
 
 fn pane_h<'a>(p: &Pal, head: E<'a>, body: E<'a>, h: Length) -> E<'a> {
-    container(column![container(head).padding(pad(0.0, 0.0, 10.0, 0.0)), body]).padding(14.0).width(Length::Fill).height(h).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))).into()
+    container(column![container(head).padding(pad(0.0, 0.0, 10.0, 0.0)), body]).padding(14.0).width(Length::Fill).height(h).style(ui::surface(*p, p.panel, 12.0, Some((p.line, 1.0)))).into()
 }
 
 fn head<'a>(p: &Pal, title: &'a str, right: Option<E<'a>>) -> E<'a> {
@@ -120,7 +120,7 @@ fn row_of<'a>(p: &Pal, label: &'a str, right: E<'a>) -> E<'a> {
 
 fn input_style(p: Pal) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |_, st| text_input::Style {
-        background: Background::Color(p.bg),
+        background: Background::Color(p.glass_surface(p.bg, p.text)),
         border: Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
         icon: p.muted,
         placeholder: p.muted,
@@ -134,11 +134,11 @@ fn title_bar(a: &App) -> E<'_> {
     let p = a.p;
     let mut left = row![mark(), gap(10.0, 1.0), ts("Hearth Studio", 14.0, p.text)].align_y(iced::Center).spacing(0.0);
     if a.stream.active {
-        left = left.push(container(tag(format!("● LIVE {}", a.stream.timecode), hexc(0xff4a4a), Color::WHITE, hexc(0xff4a4a))).padding(pad(0.0, 0.0, 0.0, 12.0)));
+        left = left.push(container(tag(p, format!("● LIVE {}", a.stream.timecode), hexc(0xff4a4a), Color::WHITE, hexc(0xff4a4a))).padding(pad(0.0, 0.0, 0.0, 12.0)));
     }
     if a.record.active {
         let label = if a.record.paused { format!("❚❚ PAUSED {}", a.record.timecode) } else { format!("● REC {}", a.record.timecode) };
-        left = left.push(container(tag(label, hexc(0x3d1717), RED, hexc(0x6a2a2a))).padding(pad(0.0, 0.0, 0.0, 6.0)));
+        left = left.push(container(tag(p, label, hexc(0x3d1717), RED, hexc(0x6a2a2a))).padding(pad(0.0, 0.0, 0.0, 6.0)));
     }
     if a.describe.open || a.describe.studio_editing() {
         left = left.push(container(hearth_ui::describe::editing::<Msg>(&p)).padding(pad(0.0, 0.0, 0.0, 10.0)));
@@ -164,7 +164,7 @@ fn title_bar(a: &App) -> E<'_> {
             .style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(match st {
                     button::Status::Hovered if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
-                    button::Status::Hovered => p.hover(),
+                    button::Status::Hovered => p.glass_surface(p.hover(), p.text),
                     _ => Color::TRANSPARENT,
                 })),
                 text_color: p.text,
@@ -207,7 +207,7 @@ fn setup_card(a: &App) -> E<'_> {
     };
     container(column![ts(title, 18.0, Color::WHITE), t(words, 13.0, hexc(0xd8cfc8)), button_].spacing(12.0).width(Length::Fixed(520.0)))
         .padding(24.0)
-        .style(ui::boxed(Color::from_rgba(0.0, 0.0, 0.0, 0.6), 12.0, Some((Color::from_rgba(1.0, 1.0, 1.0, 0.13), 1.0))))
+        .style(ui::boxed(p.glass_surface(Color::from_rgba(0.0, 0.0, 0.0, 0.6), p.text), 12.0, Some((Color::from_rgba(1.0, 1.0, 1.0, 0.13), 1.0))))
         .into()
 }
 
@@ -217,7 +217,7 @@ fn preview(a: &App) -> E<'_> {
         (Some(h), true) => image(h.clone()).width(Length::Fill).height(Length::Fill).content_fit(iced::ContentFit::Contain).into(),
         _ => Space::new().width(Length::Fill).height(Length::Fill).into(),
     };
-    let label = container(tb(format!("PREVIEW · WHAT VIEWERS SEE · {} × {}", a.base.0, a.base.1), 11.0, p.muted).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::boxed(p.panel2, 6.0, Some((p.line, 1.0))));
+    let label = container(tb(format!("PREVIEW · WHAT VIEWERS SEE · {} × {}", a.base.0, a.base.1), 11.0, p.muted).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::surface(p, p.panel2, 6.0, Some((p.line, 1.0))));
     let mut layers: Vec<E> = vec![pic, container(label).width(Length::Fill).height(Length::Fill).padding(pad(0.0, 0.0, 14.0, 0.0)).align_bottom(Length::Fill).center_x(Length::Fill).into()];
     if !a.up {
         layers.push(container(setup_card(a)).width(Length::Fill).height(Length::Fill).center_x(Length::Fill).center_y(Length::Fill).into());
@@ -233,7 +233,7 @@ fn big<'a>(p: &Pal, label: String, bg: Color, fg: Color, line: Color, m: Option<
         .padding(0.0)
         .on_press_maybe(m)
         .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if matches!(st, button::Status::Hovered) { Pal::mix(bg, p.text, 0.06) } else { bg })),
+            background: Some(Background::Color(p.glass_surface(if matches!(st, button::Status::Hovered) { Pal::mix(bg, p.text, 0.06) } else { bg }, fg))),
             text_color: fg,
             border: Border { color: line, width: 1.0, radius: 10.0.into() },
             shadow: Shadow::default(),
@@ -244,7 +244,7 @@ fn big<'a>(p: &Pal, label: String, bg: Color, fg: Color, line: Color, m: Option<
 
 fn live(a: &App) -> E<'_> {
     let p = a.p;
-    let state = if a.up { tag("CONNECTED", hexc(0x21361b), GREEN, hexc(0x3b5a2e)) } else { tag("NOT CONNECTED", hexc(0x3d1717), RED, hexc(0x6a2a2a)) };
+    let state = if a.up { tag(p, "CONNECTED", hexc(0x21361b), GREEN, hexc(0x3b5a2e)) } else { tag(p, "NOT CONNECTED", hexc(0x3d1717), RED, hexc(0x6a2a2a)) };
     let mut where_ = Row::new().spacing(6.0);
     // two places or more: all of them at once (Hearth's relay, relay.rs); else the one OBS has
     let places = a.places();
@@ -343,7 +343,7 @@ fn hearth_retro_tilde(p: &str) -> String {
 fn it_row<'a>(p: &Pal, on: bool, inner: E<'a>, m: Option<Msg>) -> E<'a> {
     let p = *p;
     let c = container(inner).padding(pad(0.0, 10.0, 0.0, 10.0)).height(Length::Fixed(36.0)).center_y(Length::Fixed(36.0)).width(Length::Fill).style(move |_: &Theme| container::Style {
-        background: Some(Background::Color(if on { hexc(0x3b2a1d) } else { Color::TRANSPARENT })),
+        background: Some(Background::Color(if on { p.glass_surface(hexc(0x3b2a1d), p.text) } else { Color::TRANSPARENT })),
         border: iced::border::rounded(8.0),
         ..container::Style::default()
     });
@@ -709,14 +709,25 @@ pub fn view(a: &App) -> E<'_> {
         },
         Msg::Describe,
     );
-    let mut base: E = container(body).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
+    let mut base: E = container(body).width(Length::Fill).height(Length::Fill).style(ui::surface(p, Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
     if !a.said.is_empty() || !a.busy.is_empty() {
         let line = if a.busy.is_empty() { a.said.clone() } else { a.busy.clone() };
-        base = stack![base, container(container(t1(line, 12.0, p.text)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0))))).width(Length::Fill).height(Length::Fill).align_bottom(Length::Fill).center_x(Length::Fill).padding(pad(0.0, 0.0, 6.0, 0.0))].into();
+        base = stack![base, container(container(t1(line, 12.0, p.text)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0))))).width(Length::Fill).height(Length::Fill).align_bottom(Length::Fill).center_x(Length::Fill).padding(pad(0.0, 0.0, 6.0, 0.0))].into();
     }
     let base = match dialog(a) {
         Some(d) => ui::dialog(base, d, Some(Msg::Close)),
         None => base,
     };
     ui::edges(base, Msg::Resize)
+}
+
+#[test]
+fn studio_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = ui::surface(p, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

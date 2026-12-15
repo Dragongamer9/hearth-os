@@ -109,7 +109,7 @@ pub fn chooser<'a>(p: &Pal, title: impl Into<String>, opts: Vec<(String, bool, M
     }
     for (l, on, m) in opts {
         let mark: E<'a, Msg> = if on { hearth_ui::ui::glyph(hearth_ui::ui::G::Check, p.accent, 12.0, 2.2) } else { k::gap(12.0, 12.0) };
-        let line = container(row![mark, hearth_ui::ui::t(l.clone(), 13.0, p.text)].spacing(10.0).align_y(iced::Center)).padding(k::pad(7.0, 10.0, 7.0, 8.0)).width(iced::Length::Fill).style(hearth_ui::ui::boxed(if on { p.sel() } else { iced::Color::TRANSPARENT }, p.r(6.0), None));
+        let line = container(row![mark, hearth_ui::ui::t(l.clone(), 13.0, p.text)].spacing(10.0).align_y(iced::Center)).padding(k::pad(7.0, 10.0, 7.0, 8.0)).width(iced::Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { p.sel() } else { iced::Color::TRANSPARENT }, p.r(6.0), None));
         let e = k::click(line, Some(m.clone()));
         c = c.push(place(l, &m, e));
     }

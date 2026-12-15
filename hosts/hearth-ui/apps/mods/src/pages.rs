@@ -183,7 +183,7 @@ fn kvl<'a>(p: &Pal, l: impl Into<String>, r: impl Into<String>, c: Color) -> E<'
 }
 
 fn box_note<'a>(p: &Pal, title: impl Into<String>, words: impl Into<String>, c: Color) -> E<'a, Msg> {
-    container(column![tb(title.into(), 12.0, p.text), k::para(p.muted, words.into(), 11.0)].spacing(3.0)).padding(10.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, c, 0.12), p.r(9.0), Some((Pal::mix(p.line, c, 0.5), 1.0)))).into()
+    container(column![tb(title.into(), 12.0, p.text), k::para(p.muted, words.into(), 11.0)].spacing(3.0)).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, c, 0.12), p.r(9.0), Some((Pal::mix(p.line, c, 0.5), 1.0)))).into()
 }
 
 /// The page that's open, made of its blocks.
@@ -433,7 +433,7 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
             let flag: E<'static, Msg> = if mark.is_empty() {
                 k::gap(1.0, 1.0)
             } else {
-                container(t(mark, 10.5, mc).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(Pal::mix(p.panel, mc, 0.16), 6.0, None)).into()
+                container(t(mark, 10.5, mc).font(iced::Font { weight: iced::font::Weight::Bold, ..app_font() })).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, mc, 0.16), 6.0, None)).into()
             };
             row![
                 handle,
@@ -457,7 +457,7 @@ fn ladder(a: &App, big: bool) -> E<'static, Msg> {
             p.panel
         };
         let line = if lifted || is_pick { Some((p.accent, if big { 2.0 } else { 1.5 })) } else { None };
-        let cell = container(r).padding(k::pad(0.0, 8.0, 0.0, 6.0)).height(Length::Fixed(rh)).center_y(Length::Fixed(rh)).width(Length::Fill).style(ui::boxed(bg, p.r(if big { 10.0 } else { 4.0 }), line));
+        let cell = container(r).padding(k::pad(0.0, 8.0, 0.0, 6.0)).height(Length::Fixed(rh)).center_y(Length::Fixed(rh)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, p.r(if big { 10.0 } else { 4.0 }), line));
         let cell: E<'_, Msg> = mouse_area(cell).on_release(Msg::DropOn(prio)).on_press(Msg::Pick(id.clone())).into();
         // the list scrolls to the mod the controller is on (hearth_ui::follow)
         list = list.push(if (is_pick || lifted) && a.nav_on { hearth_ui::follow::focused(cell) } else { cell });
@@ -527,7 +527,7 @@ fn health_card(a: &App) -> E<'static, Msg> {
             _ => none(),
         };
         let inner = column![row![k::dot(col, 8.0), tb(title, 12.0, p.text), k::fill(), btn].spacing(8.0).align_y(iced::Center), k::para(p.muted, words, 11.0)].spacing(4.0);
-        c = c.push(container(inner).padding(10.0).width(Length::Fill).style(ui::boxed(Pal::mix(p.panel, col, 0.08), p.r(9.0), Some((Pal::mix(p.line, col, 0.6), 1.0)))));
+        c = c.push(container(inner).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, col, 0.08), p.r(9.0), Some((Pal::mix(p.line, col, 0.6), 1.0)))));
     }
     k::card(&p, scrollable(c).height(Length::Fill))
 }
@@ -713,7 +713,7 @@ fn app_font() -> iced::Font {
 fn install_page(a: &App) -> E<'_, Msg> {
     let p = a.p;
     let g = a.game().map(|g| g.short()).unwrap_or_default();
-    let drop = container(column![tb("Drop an archive or a folder", 15.0, p.text), k::mu(&p, ".7z · .zip · .rar · .fomod · a mod's folder", 11.0)].spacing(4.0).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.05), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.5), 1.0))));
+    let drop = container(column![tb("Drop an archive or a folder", 15.0, p.text), k::mu(&p, ".7z · .zip · .rar · .fomod · a mod's folder", 11.0)].spacing(4.0).align_x(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(150.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, p.accent, 0.05), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.5), 1.0))));
     let mut add = column![heading(&p, "Add mods", k::mu1(&p, format!("to {g}"), 11.0)), drop, row![crate::nav::chip(&p, "Choose a file…", Ch::Plain, Sz::Md, Some(Msg::PickFile)), container(crate::nav::field(k::input(&p, "Paste a mod's address", &a.addr, Msg::Addr).on_submit(Msg::AddrGo), "mods-addr", "Paste a mod's address")).width(Length::Fill)].spacing(8.0)].spacing(10.0);
     if !a.ll.is_null() {
         add = add.push(loverslab_box(a));
@@ -792,8 +792,8 @@ fn installer(a: &App) -> E<'static, Msg> {
             continue;
         }
         let (mk, bg) = if i < si { ("✓".to_string(), k::GREEN) } else { ((i + 1).to_string(), if i == si { p.accent } else { p.muted }) };
-        let r = row![container(tb(mk, 10.0, if i == si { p.ink } else { bg })).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(if i == si { p.accent } else { Color::TRANSPARENT }, 10.0, Some((bg, 1.0)))), t(s(&st["name"]), 12.0, p.text)].spacing(8.0).align_y(iced::Center);
-        sl = sl.push(crate::nav::click(container(r).padding(6.0).width(Length::Fill).style(ui::boxed(if i == si { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(7.0), None)), Some(Msg::FomodStep(i))));
+        let r = row![container(tb(mk, 10.0, if i == si { p.ink } else { bg })).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if i == si { p.accent } else { Color::TRANSPARENT }, 10.0, Some((bg, 1.0)))), t(s(&st["name"]), 12.0, p.text)].spacing(8.0).align_y(iced::Center);
+        sl = sl.push(crate::nav::click(container(r).padding(6.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if i == si { Pal::mix(p.panel, p.accent, 0.1) } else { Color::TRANSPARENT }, p.r(7.0), None)), Some(Msg::FomodStep(i))));
     }
     sl = sl.push(gap(10.0)).push(k::cap(&p, "From last time")).push(k::para(p.muted, "Choices you make now are kept with the mod.", 11.0)).push(gap(6.0)).push(k::cap(&p, "Also reads")).push(k::para(p.muted, "FOMOD steps and pictures · BAIN packages · plain archives", 11.0));
     let st = steps.get(si).cloned().unwrap_or(Value::Null);
@@ -826,7 +826,7 @@ fn installer(a: &App) -> E<'static, Msg> {
                 }
                 col = col.push(row![tb(if on { "◉" } else { "○" }, 14.0, if on { p.accent } else { p.muted }), tb(s(&pl["name"]), 15.0, p.text)].spacing(6.0)).push(k::para(p.muted, ui::fit(&s(&pl["description"]), 90), 11.0));
                 let usable = tp != "NotUsable";
-                r = r.push(crate::nav::click(container(col).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), usable.then_some(Msg::FomodPick(si, gi, pi))));
+                r = r.push(crate::nav::click(container(col).padding(8.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), usable.then_some(Msg::FomodPick(si, gi, pi))));
             }
             body = body.push(r);
         } else {
@@ -852,7 +852,7 @@ fn installer(a: &App) -> E<'static, Msg> {
     let head = container(column![row![k::tag::<Msg>(&p, "Installer (FOMOD) · done in Hearth", Tag::Dk), src_tag(&p, "nexus")].spacing(6.0), row![tb(format!("{} {}", s(&a.fomod["name"]), s(&info["version"])), 26.0, p.text), k::fill(), crate::nav::chip(&p, "Mod page", Ch::Plain, Sz::Md, (!s(&info["website"]).is_empty()).then(|| Msg::Open(s(&info["website"])))), crate::nav::chip(&p, "Read me", Ch::Plain, Sz::Md, Some(Msg::ReadMe))].align_y(iced::Center).spacing(8.0), k::mu(&p, format!("by {} · {}", if s(&info["author"]).is_empty() { "its author".into() } else { s(&info["author"]) }, ui::fit(&s(&info["description"]), 70)), 11.0)].spacing(6.0))
         .padding(16.0)
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.panel, k::rgb("#c8803a"), 0.18), p.r(10.0), None));
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, k::rgb("#c8803a"), 0.18), p.r(10.0), None));
     k::card(&p, column![head, gap(10.0), row![container(sl).width(Length::Fixed(180.0)), ui::vline(p.line), container(scrollable(body)).width(Length::Fill).height(Length::Fill)].spacing(12.0).height(Length::Fill), gap(8.0), nav])
 }
 
@@ -860,7 +860,7 @@ fn before_card(a: &App) -> E<'static, Msg> {
     let p = a.p;
     let b = a.before.clone().unwrap_or_default();
     let known = a.before.is_some();
-    let tile = |l: &str, v: String, c: Color| -> E<'static, Msg> { container(column![k::cap::<Msg>(&p, l.to_string()), tb(v, 20.0, c)].spacing(2.0)).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into() };
+    let tile = |l: &str, v: String, c: Color| -> E<'static, Msg> { container(column![k::cap::<Msg>(&p, l.to_string()), tb(v, 20.0, c)].spacing(2.0)).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))).into() };
     let num = |x: usize| if known { commas(x as u64) } else { "—".to_string() };
     let mut c = Column::new().spacing(8.0).push(heading(&p, "Before it goes in", k::mu1(&p, "with your choices so far", 11.0))).push(row![tile("Files", num(b.files), p.text), tile("New", num(b.new), k::GREEN), tile("Overwrites", num(b.over), k::YELLOW)].spacing(8.0));
     c = c.push(k::cap(&p, "It will win over"));
@@ -957,7 +957,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
             let stat = if h.endorsed > 0 { format!("{} endorsed · {} downloads", commas(h.endorsed), commas(h.downloads)) } else { format!("{} downloads", commas(h.downloads)) };
             let cc = if h.check.starts_with('!') { k::YELLOW } else { k::GREEN };
             let inner = row![banner(&h.game, 110.0, 80.0, 7.0), column![row![src_tag(&p, h.source), t(h.game.clone(), 11.0, p.muted)].spacing(6.0).align_y(iced::Center), tb(ui::fit(&h.name, 40), 14.0, p.text), k::mu(&p, stat, 11.0), t(format!("{} {}", if cc == k::GREEN { "✓" } else { "" }, ui::fit(&h.check, 60)), 11.0, cc)].spacing(3.0)].spacing(12.0).align_y(iced::Center);
-            r = r.push(crate::nav::click(container(inner).padding(10.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), Some(Msg::FindPick(i))));
+            r = r.push(crate::nav::click(container(inner).padding(10.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(10.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))), Some(Msg::FindPick(i))));
         }
         if pair.1.len() == 1 {
             r = r.push(Space::new().width(Length::FillPortion(1)));
@@ -986,7 +986,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
             crate::nav::chip(&p, s(&c["install"]), Ch::Acc, Sz::Md, Some(Msg::WSetInstall(i)))
         ]
         .spacing(5.0);
-        sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+        sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))));
     }
     if a.sets_pending {
         sets = sets.push(column![k::mu(&p, "A set is going in", 11.0), crate::nav::chip(&p, "Next file ›", Ch::Plain, Sz::Md, Some(Msg::SetNext))].spacing(4.0));
@@ -1000,7 +1000,7 @@ fn find_page(a: &App) -> E<'_, Msg> {
             crate::nav::chip(&p, "Install the list", Ch::Acc, Sz::Md, Some(Msg::SetInstall(i)))
         ]
         .spacing(5.0);
-        sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+        sets = sets.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))));
     }
     let sets = k::card(&p, column![row![tb("Whole sets, installed in one go", 15.0, p.text), k::mu1::<Msg>(&p, "collections, modlists and modpacks · each goes into a new profile, your others stay as they are", 11.0), k::fill(), crate::nav::click(t("All sets ›", 11.0, p.accent), Some(Msg::Go(Page::Modlists)))].spacing(10.0).align_y(iced::Center), gap(8.0), sets]);
     let items: Vec<(&'static str, E<'_, Msg>)> = vec![("search", head.into()), ("results", scrollable(grid).height(Length::Fill).into()), ("sets", sets), ("picked", picked_card(a, &hits))];
@@ -1083,7 +1083,7 @@ fn updates_page(a: &App) -> E<'_, Msg> {
     let banner_ = container(row![k::dot(k::GREEN, 8.0), tb("Nothing updates by itself.", 13.0, p.text), t("Hearth checks every mod's page each night and tells you; you pick what goes in, and a snapshot is made first.", 12.0, p.muted), k::fill(), k::mu1::<Msg>(&p, checked, 11.0), crate::nav::chip(&p, "Check now", Ch::Plain, Sz::Md, Some(Msg::CheckNow))].spacing(10.0).align_y(iced::Center))
         .padding(12.0)
         .width(Length::Fill)
-        .style(ui::boxed(Pal::mix(p.panel, k::GREEN, 0.08), p.r(10.0), Some((Pal::mix(p.line, k::GREEN, 0.4), 1.0))));
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, k::GREEN, 0.08), p.r(10.0), Some((Pal::mix(p.line, k::GREEN, 0.4), 1.0))));
     let items: Vec<(&'static str, E<'_, Msg>)> = vec![("banner", banner_.into()), ("updates", updates_card(a)), ("snapshots", snaps_card(a)), ("saves", saves_card(a)), ("how", how_card(a))];
     hearth_ui::arrange::parts(
         &a.describe,
@@ -1120,7 +1120,7 @@ fn updates_card(a: &App) -> E<'static, Msg> {
         let size = u["size"].as_u64().map(|b| format!(" · {}", k::size_words(b))).unwrap_or_default();
         let r = row![k::check::<Msg>(&p, u["picked"] == true, "", Msg::UpdTick(id.clone())), column![row![tb(s(&u["mod"]), 13.0, p.text), k::mu1::<Msg>(&p, other, 11.0)], row![t(format!("{} → ", s(&u["from"])), 11.0, p.muted), t(s(&u["to"]), 11.0, k::GREEN), k::mu1::<Msg>(&p, format!("{size} · {}", s(&u["date"]).chars().take(10).collect::<String>()), 11.0)]].width(Length::Fill), src_tag(&p, &s(&u["source"])), tag].spacing(8.0).align_y(iced::Center);
         let on = id == pick;
-        c = c.push(crate::nav::click(container(r).padding(7.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), None)), Some(Msg::UpdPick(id.clone()))));
+        c = c.push(crate::nav::click(container(r).padding(7.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), None)), Some(Msg::UpdPick(id.clone()))));
         if on {
             let mut log = Column::new().spacing(3.0);
             for l in u["changelog"].as_array().cloned().unwrap_or_default().iter().take(5) {
@@ -1129,7 +1129,7 @@ fn updates_card(a: &App) -> E<'static, Msg> {
             if u["changelog"].as_array().map(|x| x.is_empty()).unwrap_or(true) {
                 log = log.push(k::mu(&p, "Its author wrote no changelog for this version.", 11.0));
             }
-            c = c.push(k::cap(&p, "What changed (its author's changelog)")).push(container(log).padding(10.0).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))));
+            c = c.push(k::cap(&p, "What changed (its author's changelog)")).push(container(log).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))));
         }
     }
     // A newer Fallout 34 than the one converted (Whole-game conversions; nothing updates by itself)
@@ -1170,7 +1170,7 @@ fn snaps_card(a: &App) -> E<'static, Msg> {
         let title = if sn.name.is_empty() { when } else { format!("{when} · {}", sn.name) };
         let words = format!("{} · {} mods · {}", sn.why, sn.mods, sn.profile);
         let r = row![dot, column![tb(title, 13.0, p.text), k::mu(&p, words, 11.0)].spacing(1.0)].spacing(12.0).align_y(iced::Center);
-        c = c.push(crate::nav::click(container(r).padding(8.0).width(Length::Fill).style(ui::boxed(if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), on.then_some((Pal::mix(p.line, p.accent, 0.5), 1.0)))), Some(Msg::SnapPick(i))));
+        c = c.push(crate::nav::click(container(r).padding(8.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { Pal::mix(p.panel, p.accent, 0.12) } else { Color::TRANSPARENT }, p.r(8.0), on.then_some((Pal::mix(p.line, p.accent, 0.5), 1.0)))), Some(Msg::SnapPick(i))));
     }
     if snaps.is_empty() {
         c = c.push(k::mu(&p, if a.detail.organizer { "No snapshots yet: one is made before every change, or + Take one now." } else { "Snapshots are kept for games with a Hearth Mod Organizer instance." }, 12.0));
@@ -1184,7 +1184,7 @@ fn snaps_card(a: &App) -> E<'static, Msg> {
         }
         let since = a.detail.saves.iter().filter(|x| x.2 as i64 > sn.at).count();
         d = d.push(kvl(&p, "Saves made since", format!("{since}, kept"), p.muted));
-        c = c.push(gap(6.0)).push(container(d).padding(12.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(9.0), Some((p.line, 1.0)))));
+        c = c.push(gap(6.0)).push(container(d).padding(12.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(9.0), Some((p.line, 1.0)))));
         go = Some(name);
     }
     c = c.push(k::fill());
@@ -1288,10 +1288,10 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     .spacing(8.0))
     .padding(16.0)
     .width(Length::Fill)
-    .style(ui::boxed(Pal::mix(p.panel, k::RED, 0.12), p.r(12.0), Some((Pal::mix(p.line, k::RED, 0.4), 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, k::RED, 0.12), p.r(12.0), Some((Pal::mix(p.line, k::RED, 0.4), 1.0))));
     let step = |i: u8, title: String, words: &str, btn: &str| -> E<'static, Msg> {
-        let r = row![container(tb(i.to_string(), 11.0, if i == 1 { p.ink } else { p.text })).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(ui::boxed(if i == 1 { p.accent } else { p.panel2 }, 12.0, None)), column![tb(title, 13.0, p.text), k::mu(&p, words.to_string(), 11.0)].width(Length::Fill), crate::nav::chip(&p, btn.to_string(), if i == 1 { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::FixStep(i)))].spacing(10.0).align_y(iced::Center);
-        container(r).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(9.0), Some((if i == 1 { p.accent } else { p.line }, 1.0)))).into()
+        let r = row![container(tb(i.to_string(), 11.0, if i == 1 { p.ink } else { p.text })).center_x(Length::Fixed(24.0)).center_y(Length::Fixed(24.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if i == 1 { p.accent } else { p.panel2 }, 12.0, None)), column![tb(title, 13.0, p.text), k::mu(&p, words.to_string(), 11.0)].width(Length::Fill), crate::nav::chip(&p, btn.to_string(), if i == 1 { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::FixStep(i)))].spacing(10.0).align_y(iced::Center);
+        container(r).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(9.0), Some((if i == 1 { p.accent } else { p.line }, 1.0)))).into()
     };
     let last_good = a.detail.snaps.iter().find(|x| !x.crashed && x.at < at as i64).map(snap_name).unwrap_or_else(|| "the last setup".into());
     let fixc = k::card_fit(
@@ -1340,7 +1340,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
     for (i, l) in shown {
         let mk = c.marked.contains(&i);
         let col = if l.contains("Unhandled") { k::RED } else if mk { k::YELLOW } else { k::rgb("#cfc5bc") };
-        lines = lines.push(container(t(l, 11.0, col).font(MONO).wrapping(Wrapping::None)).style(ui::boxed(if mk { Pal::mix(p.bg, k::YELLOW, 0.12) } else { Color::TRANSPARENT }, 2.0, None)));
+        lines = lines.push(container(t(l, 11.0, col).font(MONO).wrapping(Wrapping::None)).style(hearth_oss_kit_a::glass_box(&p, p.text, if mk { Pal::mix(p.bg, k::YELLOW, 0.12) } else { Color::TRANSPARENT }, 2.0, None)));
     }
     let what = box_note(&p, "What happened", format!("{} {} inside {}.", a.game().map(|g| g.short()).unwrap_or_default(), logic::exception_words(&c.exception), if suspects.is_empty() { if c.at.is_empty() { first.clone() } else { c.at.clone() } } else { format!("{first}'s code") }), p.muted);
     let nc = more::not_cause(&c);
@@ -1350,7 +1350,7 @@ fn crash_page(a: &App) -> E<'_, Msg> {
         column![
             row![k::h2::<Msg>(&p, "The crash log"), k::gap(8.0, 1.0), k::tabs(&p, vec![("Crash Logger's log".into(), a.crash_tab == 0, Msg::CrashTab(0)), ("Proton's log".into(), a.crash_tab == 1, Msg::CrashTab(1)), ("What ran".into(), a.crash_tab == 2, Msg::CrashTab(2))]), k::fill(), { let on = hearth_gaming::launch::debug_log_wanted(); crate::nav::chip(&p, if on { "Debug log: on for the next start" } else { "Write a debug log next start" }, if on { Ch::Acc } else { Ch::Plain }, Sz::Sm, Some(Msg::DebugLog(!on))) }, crate::nav::chip(&p, "Copy", Ch::Plain, Sz::Sm, Some(Msg::CopyLog))].spacing(6.0).align_y(iced::Center),
             row![container(what).width(Length::FillPortion(1)), container(not_cause).width(Length::FillPortion(1))].spacing(8.0),
-            container(scrollable(lines).height(Length::Fill).direction(scrollable::Direction::Both { vertical: scrollable::Scrollbar::default(), horizontal: scrollable::Scrollbar::default() })).padding(10.0).height(Length::Fill).width(Length::Fill).style(ui::boxed(p.bg, p.r(8.0), Some((p.line, 1.0)))),
+            container(scrollable(lines).height(Length::Fill).direction(scrollable::Direction::Both { vertical: scrollable::Scrollbar::default(), horizontal: scrollable::Scrollbar::default() })).padding(10.0).height(Length::Fill).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(8.0), Some((p.line, 1.0)))),
             k::mu(&p, match a.crash_tab { 1 => format!("Proton's own log · {pname}"), 2 => "What ran in that start: the program, the profile, the script extender's plugins".to_string(), _ => format!("Read from the log {} writes · lines that matter are marked · {}", if c.logger.is_empty() { "the crash logger" } else { "Crash Logger" }, file.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()) }, 11.0)
         ]
         .spacing(8.0),
@@ -1465,9 +1465,9 @@ fn describe_page(a: &App) -> E<'_, Msg> {
     let mut talk = Column::new().spacing(10.0).push(heading(&p, "Say what you want", k::mu1(&p, format!("for {} · {dev}", a.game().map(|g| g.short()).unwrap_or_default()), 11.0)));
     for x in a.talk["talk"].as_array().cloned().unwrap_or_default() {
         if let Some(y) = x["you"].as_str() {
-            talk = talk.push(row![k::fill(), container(t(y.to_string(), 13.0, p.text)).padding(12.0).max_width(420.0).style(ui::boxed(Pal::mix(p.panel2, p.accent, 0.15), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0))))]);
+            talk = talk.push(row![k::fill(), container(t(y.to_string(), 13.0, p.text)).padding(12.0).max_width(420.0).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel2, p.accent, 0.15), p.r(10.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0))))]);
         } else if let Some(r) = x["ai"].as_str() {
-            talk = talk.push(container(column![k::para(p.text, r.to_string(), 13.0), k::mu(&p, "Nothing is installed until you say.", 11.0)].spacing(8.0)).padding(12.0).max_width(440.0).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+            talk = talk.push(container(column![k::para(p.text, r.to_string(), 13.0), k::mu(&p, "Nothing is installed until you say.", 11.0)].spacing(8.0)).padding(12.0).max_width(440.0).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))));
         }
     }
     if a.asking {
@@ -1512,7 +1512,7 @@ fn describe_page(a: &App) -> E<'_, Msg> {
         for w in set["why"].as_array().cloned().unwrap_or_default() {
             why = why.push(t(s(&w), 12.0, p.text));
         }
-        sc = sc.push(gap(6.0)).push(container(why).padding(12.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(9.0), Some((p.line, 1.0)))));
+        sc = sc.push(gap(6.0)).push(container(why).padding(12.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(9.0), Some((p.line, 1.0)))));
         let all: Vec<Value> = groups.iter().flat_map(|g| g["mods"].as_array().cloned().unwrap_or_default()).collect();
         let size: f64 = all.iter().map(|m| size_of(&s(&m["size"]))).sum();
         let home = all.iter().filter(|m| s(&m["source"]).eq_ignore_ascii_case("Home server")).count();
@@ -1649,7 +1649,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
                 container(column![row![tb(format!("{} mods", g.mods), 16.0, p.text), k::fill(), devs].align_y(iced::Center), row![k::dot(health.0, 7.0), t(health.1, 11.0, p.muted)].spacing(6.0).align_y(iced::Center), fw_line(a, g), row![crate::nav::chip(&p, "▶ Play modded", Ch::Acc, Sz::Md, Some(Msg::PickGame(g.key.clone()))), crate::nav::chip(&p, "Mods", Ch::Plain, Sz::Md, Some(Msg::PickGame(g.key.clone())))].spacing(6.0)].spacing(5.0)).padding(12.0)
             ];
             let on = g.key == a.pick;
-            r = r.push(container(card).width(Length::FillPortion(1)).style(ui::boxed(p.panel, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))));
+            r = r.push(container(card).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((if on { p.accent } else { p.line }, if on { 2.0 } else { 1.0 })))));
         }
         for _ in chunk.len()..4 {
             r = r.push(Space::new().width(Length::FillPortion(1)));
@@ -1666,7 +1666,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
         found = found.push(row![thumb(&g.title, 30.0), column![tb(g.title.clone(), 12.0, p.text), k::mu(&p, format!("{} · {kind}", s(&lib["source"])), 10.0)].width(Length::Fill), crate::nav::chip(&p, "Set up mods", Ch::Plain, Sz::Sm, Some(Msg::SetUp(g.key.clone())))].spacing(8.0).align_y(iced::Center));
     }
     found = found.push(row![k::mu1::<Msg>(&p, "Scans Steam, Heroic, Lutris, Hearth's library and Beacon each start ·", 11.0), crate::nav::click(t(" Not a game? Hide it", 11.0, p.accent), games.iter().find(|g| g.mods == 0).map(|g| Msg::HideGame(g.key.clone())))]);
-    found = found.push(container(row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 18.0), tb("Updates in the Hearth Store", 12.0, p.text), k::mu1::<Msg>(&p, "· Mod Manager is its own Store app · up to date", 11.0)].spacing(8.0).align_y(iced::Center)).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))));
+    found = found.push(container(row![hearth_oss_kit_a::mark::<Msg>("MM", k::rgb("#ffb36b"), k::rgb("#ff7a2e"), 18.0), tb("Updates in the Hearth Store", 12.0, p.text), k::mu1::<Msg>(&p, "· Mod Manager is its own Store app · up to date", 11.0)].spacing(8.0).align_y(iced::Center)).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))));
     let found = k::card(&p, found);
     let mut dev = Column::new().spacing(4.0).push(heading(&p, "On your other devices", k::mu1(&p, "same mods, each download once", 11.0)));
     dev = dev.push(row![container(k::cap::<Msg>(&p, "Device")).width(Length::FillPortion(2)), container(k::cap::<Msg>(&p, "Games modded")).width(Length::FillPortion(3)), container(k::cap::<Msg>(&p, "Profile")).width(Length::FillPortion(2)), container(k::cap::<Msg>(&p, "State")).width(Length::FillPortion(1))].spacing(6.0));
@@ -1684,7 +1684,7 @@ fn every_page(a: &App) -> E<'_, Msg> {
     let dev = k::card_fit(&p, dev);
     let srv = sources::home_server();
     let kept = a.server.0;
-    let tile = |l: &str, v: String, sub: &str, c: Color| -> E<'static, Msg> { container(column![k::cap::<Msg>(&p, l.to_string()), tb(v, 22.0, c), k::mu(&p, sub.to_string(), 11.0)].spacing(2.0)).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into() };
+    let tile = |l: &str, v: String, sub: &str, c: Color| -> E<'static, Msg> { container(column![k::cap::<Msg>(&p, l.to_string()), tb(v, 22.0, c), k::mu(&p, sub.to_string(), 11.0)].spacing(2.0)).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))).into() };
     let saved = back::read_own("server.json")["savedThisMonth"].as_u64().unwrap_or(0);
     let server = k::card_fit(&p, column![k::h2::<Msg>(&p, "Kept on your home server"), row![tile("Mod files", if srv.is_some() { k::size_words(kept) } else { "—".into() }, "every version kept", p.text), tile("Saved this month", k::size_words(saved), "not downloaded twice", k::GREEN)].spacing(8.0), k::mu(&p, if srv.is_some() { "Taken-down mods stay here · in Backups each night" } else { "Set up Hearth's home server and each mod file is downloaded once for every device." }, 11.0)].spacing(8.0));
     let has = |id: &str| a.keys.iter().find(|x| x.0 == id).map(|x| x.1).unwrap_or(false);
@@ -1758,7 +1758,7 @@ fn modlists_page(a: &App) -> E<'_, Msg> {
             row![k::mu1::<Msg>(&p, size, 11.0), k::fill(), crate::nav::chip(&p, "Install the list", Ch::Acc, Sz::Sm, Some(Msg::SetInstall(i)))].align_y(iced::Center)
         ]
         .spacing(6.0);
-        line = line.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+        line = line.push(container(card).padding(8.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))));
         in_line += 1;
         if in_line == 3 {
             grid = grid.push(std::mem::replace(&mut line, Row::new().spacing(12.0)));
@@ -1943,7 +1943,7 @@ fn loverslab_box<'a>(a: &'a App) -> E<'a, Msg> {
             c = c.push(k::mu(&p, "This page has no files to download.", 11.0)).push(open_page);
         }
     }
-    container(c).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
+    container(c).padding(10.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))).into()
 }
 
 /// Cards two to a row (Accounts).
@@ -2017,7 +2017,7 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     let (tab_sz, tab_pad, tab_gap) = if compact { (15.0, 10.0, 6.0) } else if wide { (18.0, 16.0, 18.0) } else { (16.0, 12.0, 10.0) };
     let mut tabrow = Row::new().spacing(tab_gap).align_y(iced::Center).push(pill("LB"));
     for (l, on, m) in tabs {
-        tabrow = tabrow.push(crate::nav::click(container(t(l, tab_sz, if on { p.ink } else { p.muted })).padding(k::pad(7.0, tab_pad, 7.0, tab_pad)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
+        tabrow = tabrow.push(crate::nav::click(container(t(l, tab_sz, if on { p.ink } else { p.muted })).padding(k::pad(7.0, tab_pad, 7.0, tab_pad)).style(hearth_oss_kit_a::glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, 10.0, None)), Some(m)));
     }
     tabrow = tabrow.push(pill("RB"));
     let where_ = if compact { format!("{} · {} mods", a.profile(), g.mods) } else { format!("Mods · {} · {} mods · on the TV", a.profile(), g.mods) };
@@ -2034,7 +2034,7 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
         hc = hc.push(row![k::dot(*c, 10.0), t(title.clone(), 16.0, p.text)].spacing(10.0).align_y(iced::Center));
     }
     hc = hc.push(row![pill("Y"), t("Fix both", 14.0, p.text)].spacing(8.0).align_y(iced::Center));
-    let play = container(column![k::cap::<Msg>(&p, "Ready to play"), tb("Play modded", 26.0, p.text), k::para(p.muted, "Starts with the script extender · the mods are a layer over the game while it runs", 13.0), crate::nav::click(container(tb("▶  Play modded", 18.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(52.0)).style(ui::boxed(p.accent, 12.0, None)), Some(Msg::Play))].spacing(8.0)).padding(18.0).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.08), 14.0, Some((p.accent, 1.5))));
+    let play = container(column![k::cap::<Msg>(&p, "Ready to play"), tb("Play modded", 26.0, p.text), k::para(p.muted, "Starts with the script extender · the mods are a layer over the game while it runs", 13.0), crate::nav::click(container(tb("▶  Play modded", 18.0, p.ink)).center_x(Length::Fill).center_y(Length::Fixed(52.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, p.accent, 12.0, None)), Some(Msg::Play))].spacing(8.0)).padding(18.0).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, p.accent, 0.08), 14.0, Some((p.accent, 1.5))));
     let picked = a.mods().iter().find(|m| m["id"].as_str() == Some(a.picked.as_str())).cloned().unwrap_or(Value::Null);
     let moving = container(column![
         k::cap::<Msg>(&p, format!("Moving {}", s(&picked["name"]))),
@@ -2049,8 +2049,8 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     .spacing(8.0))
     .padding(18.0)
     .height(Length::Fill)
-    .style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
-    let health_box = container(hc).padding(18.0).width(Length::Fill).style(ui::boxed(p.panel, 14.0, Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 14.0, Some((p.line, 1.0))));
+    let health_box = container(hc).padding(18.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 14.0, Some((p.line, 1.0))));
     // a handheld: the conflict lens only while a mod is carried (in Health's place), as the board's handheld picture
     let mid = if compact {
         if a.lifted.is_some() { column![play, moving] } else { column![play, health_box] }
@@ -2059,7 +2059,7 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     }
     .spacing(14.0)
     .width(Length::Fixed(mid_w));
-    let hint = |b: &str, w: &str| -> E<'static, Msg> { row![container(tb(b.to_string(), 13.0, p.bg)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(if b == "A" { p.accent } else { p.text }, 14.0, None)), t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into() };
+    let hint = |b: &str, w: &str| -> E<'static, Msg> { row![container(tb(b.to_string(), 13.0, p.bg)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, if b == "A" { p.accent } else { p.text }, 14.0, None)), t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into() };
     let lifted = a.lifted.is_some();
     let hints = row![hint("A", if lifted { "Drop here" } else { "Pick up" }), hint("B", if lifted { "Put it back" } else { "Back" }), hint("X", "On / off"), hint("Y", "More"), hint("≡", "Play modded"), hint("⧉", "Profiles")].spacing(if compact { 14.0 } else { 26.0 });
     let qa = back::read_own("devices.json");
@@ -2068,9 +2068,9 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
         tb("Same lists, sized for the screen", 20.0, p.text),
         k::para(p.muted, format!("Mods, plugins, Find, Updates and Crashes all work with the buttons. Its own profile ({}) and the same mod files from the home server.", qa["devices"][0]["profile"].as_str().unwrap_or("Vanilla+")), 13.0),
         gap(10.0),
-        container(column![k::cap::<Msg>(&p, "Quick Access on the Ally · Mods"), downloads_mini(a)].spacing(8.0)).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))),
-        container(column![k::cap::<Msg>(&p, "Typing, when it's needed"), k::para(p.text, "Find mods and Describe it use Hearth's on-screen keyboard, or your voice. Nothing asks for a file path in Game Mode.", 13.0), kvl(&p, "Adult mods", if a.setting("adult", false) { "shown" } else { "hidden unless shown" }, p.muted), kvl(&p, "Desktop's Mods window", "⋯ › Open on the desktop", p.muted)].spacing(8.0)).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))),
-        container(column![k::cap::<Msg>(&p, "In Steam's Game Mode too"), k::para(p.text, format!("\"{} (Modded)\" sits in the Steam library with its art (Add to Steam, through Hearth Sync). Play starts it with the mods.", g.title), 13.0)].spacing(8.0)).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))),
+        container(column![k::cap::<Msg>(&p, "Quick Access on the Ally · Mods"), downloads_mini(a)].spacing(8.0)).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 12.0, Some((p.line, 1.0)))),
+        container(column![k::cap::<Msg>(&p, "Typing, when it's needed"), k::para(p.text, "Find mods and Describe it use Hearth's on-screen keyboard, or your voice. Nothing asks for a file path in Game Mode.", 13.0), kvl(&p, "Adult mods", if a.setting("adult", false) { "shown" } else { "hidden unless shown" }, p.muted), kvl(&p, "Desktop's Mods window", "⋯ › Open on the desktop", p.muted)].spacing(8.0)).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.muted, p.panel, 12.0, Some((p.line, 1.0)))),
+        container(column![k::cap::<Msg>(&p, "In Steam's Game Mode too"), k::para(p.text, format!("\"{} (Modded)\" sits in the Steam library with its art (Add to Steam, through Hearth Sync). Play starts it with the mods.", g.title), 13.0)].spacing(8.0)).padding(16.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 12.0, Some((p.line, 1.0)))),
     ]
     .spacing(14.0)
     .width(Length::Fixed(460.0));
@@ -2078,7 +2078,7 @@ fn tv_at(a: &App, w: f32, h: f32) -> iced::Element<'_, Msg> {
     let main = column![head, gap(if compact { 10.0 } else { 16.0 }), row![container(body).width(Length::Fill).height(Length::Fill), mid].spacing(if compact { 14.0 } else { 24.0 }).height(Length::Fill), gap(10.0), hints].padding(k::pad(if compact { 16.0 } else { 30.0 }, edge, if compact { 12.0 } else { 20.0 }, edge));
     // the side column ("The same on the ROG Ally", Quick Access, typing, Steam's Game Mode) where there's room for it
     let all: E<'_, Msg> = if wide {
-        row![container(main).width(Length::Fill), container(side).padding(30.0).height(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None))].into()
+        row![container(main).width(Length::Fill), container(side).padding(30.0).height(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.2), 0.0, None))].into()
     } else {
         container(main).width(Length::Fill).into()
     };
@@ -2229,7 +2229,7 @@ pub fn set_files_view(a: &App) -> E<'_, Msg> {
         list = list.push(row![container(t(s(&f["path"]), 11.0, p.text).wrapping(Wrapping::None)).width(Length::FillPortion(5)).clip(true), container(t(s(&f["mod"]), 11.0, p.muted).wrapping(Wrapping::None)).width(Length::FillPortion(2)).clip(true), container(t(ch, 11.0, col).wrapping(Wrapping::None)).width(Length::FillPortion(2)).clip(true)].spacing(8.0));
     }
     c = c.push(k::cap::<Msg>(&p, "Files")).push(scrollable(list).height(Length::Fixed(380.0)));
-    container(c).padding(18.0).width(Length::Fixed(980.0)).style(ui::boxed(p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
+    container(c).padding(18.0).width(Length::Fixed(980.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(14.0), Some((p.line, 1.0)))).into()
 }
 
 /// How a game's mods go in, with its own loader's state (frameworks.rs) and Get … when it isn't in yet.

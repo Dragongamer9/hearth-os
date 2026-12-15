@@ -228,7 +228,7 @@ mod tests {
 use hearth_ui::ui::{self as hui, t, tb};
 use hearth_ui::Pal;
 use iced::widget::{column, container, mouse_area, row, Column, Space};
-use iced::{Element, Length, Subscription, Task};
+use iced::{Color, Element, Length, Subscription, Task};
 
 #[derive(Debug, Clone)]
 pub enum F {
@@ -284,6 +284,19 @@ fn fill_update(c: &mut Chooser, m: F) -> Task<F> {
     Task::none()
 }
 
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+/// Swap the line colour for the shared rim when Glass is on. Width stays the same; no rim is added.
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
 fn fill_view(c: &Chooser) -> Element<'_, F> {
     let p = c.p;
     let mut col = Column::new().spacing(6.0).push(tb(format!("Fill in {}?", if c.site.is_empty() { "this window" } else { c.site.as_str() }), 16.0, p.text)).push(t("Hearth Passwords types the user name and password into the window you were in.", 12.0, p.muted));
@@ -292,7 +305,7 @@ fn fill_view(c: &Chooser) -> Element<'_, F> {
         let r = container(row![column![tb(name.clone(), 13.0, p.text), t(user.clone(), 12.0, p.muted)].spacing(2.0), Space::new().width(Length::Fill), t(if lit { "Enter" } else { "" }, 11.0, p.accent)].align_y(iced::Center))
             .padding(10.0)
             .width(Length::Fill)
-            .style(hui::boxed(if lit { Pal::mix(p.panel2, p.accent, 0.18) } else { p.panel2 }, 8.0, Some((if lit { p.accent } else { p.line }, 1.0))));
+            .style(hui::boxed(glass_tint(&p, if lit { Pal::mix(p.panel2, p.accent, 0.18) } else { p.panel2 }), 8.0, if lit { Some((p.accent, 1.0)) } else { rim(&p, Some((p.line, 1.0))) }));
         col = col.push(mouse_area(r).on_press(F::Pick(id.clone())).interaction(iced::mouse::Interaction::Pointer));
     }
     if !c.said.is_empty() {

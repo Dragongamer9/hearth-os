@@ -2049,7 +2049,7 @@ fn side(a: &App) -> E<'_, Msg> {
     for (pg, label) in SECTIONS {
         let c = counts(*pg);
         let cc = if *pg == Page::Crashes { k::RED } else { k::BLUE };
-        let inner = row![container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(ui::boxed(Pal::mix(p.panel2, p.text, 0.25), 3.0, None)), t(*label, 13.0, p.text), k::fill(), t(c, 11.0, cc)].spacing(10.0).align_y(iced::Center);
+        let inner = row![container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel2, p.text, 0.25), 3.0, None)), t(*label, 13.0, p.text), k::fill(), t(c, 11.0, cc)].spacing(10.0).align_y(iced::Center);
         nav = nav.push(k::side_row(&p, inner, a.page == *pg, 20.0, Msg::Go(*pg)));
     }
     let mut games = Column::new().spacing(1.0);

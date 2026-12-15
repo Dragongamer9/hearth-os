@@ -20,7 +20,7 @@ fn ftag<'a>(p: &Pal, label: &str, k: Tg) -> Element<'a, Msg> {
         Tg::Bad => (Pal::mix(p.panel, w::red(), 0.16), w::red(), Pal::mix(p.panel, w::red(), 0.35)),
         _ => (p.panel2, p.muted, p.line),
     };
-    container(tb(label.to_string(), 10.5, fg).wrapping(Wrapping::None)).padding(Padding { top: 3.0, right: 8.0, bottom: 3.0, left: 8.0 }).style(ui::boxed(bg, 6.0, Some((line, 1.0)))).into()
+    container(tb(label.to_string(), 10.5, fg).wrapping(Wrapping::None)).padding(Padding { top: 3.0, right: 8.0, bottom: 3.0, left: 8.0 }).style(hearth_oss_kit_a::glass_box(&p, fg, bg, 6.0, Some((line, 1.0)))).into()
 }
 
 fn fit_kind(m: &Model) -> Tg {
@@ -104,7 +104,7 @@ pub fn side(a: &App) -> Element<'_, Msg> {
             row![t("Use it", 12.0, p.text), Space::new().width(Length::Fill), w::sw(&p, a.prefs.b("tripoOn", false), Some(Msg::TripoUse))].align_y(iced::Center),
         ])
         .padding(12.0)
-        .style(ui::boxed(p.panel, p.r(12.0), Some((p.line, 1.0)))),
+        .style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel, p.r(12.0), Some((p.line, 1.0)))),
     ];
     let k = a.status.get("kept").cloned().unwrap_or(Value::Null);
     let kept_words = match (k.get("used").and_then(Value::as_u64), k.get("free").and_then(Value::as_f64)) {
@@ -141,7 +141,7 @@ fn state_cell<'a>(a: &'a App, m: &Model) -> Element<'a, Msg> {
         return if is_default { tag } else { mouse_area(tag).on_press(Msg::PickModel(m.id.clone())).interaction(mouse::Interaction::Pointer).into() };
     }
     let err = getting.get("error").and_then(Value::as_str).unwrap_or("");
-    let chip = container(t("Get", 11.5, if a.up == Some(true) && m.no_source.is_empty() { p.text } else { p.muted })).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(22.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0))));
+    let chip = container(t("Get", 11.5, if a.up == Some(true) && m.no_source.is_empty() { p.text } else { p.muted })).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 10.0 }).center_y(Length::Fixed(22.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0))));
     let chip: Element<'_, Msg> = if a.up == Some(true) && m.no_source.is_empty() { mouse_area(chip).on_press(Msg::Get(m.id.clone())).interaction(mouse::Interaction::Pointer).into() } else { chip.into() };
     if err.is_empty() {
         chip
@@ -183,7 +183,7 @@ pub fn table(a: &App) -> Element<'_, Msg> {
             r = r.push(cell(t(m.licence.clone(), 12.5, p.muted).into(), 4));
             r = r.push(container(state_cell(a, m)).width(Length::Fixed(150.0)).align_x(iced::alignment::Horizontal::Right).padding(Padding { top: 0.0, right: 10.0, bottom: 0.0, left: 0.0 }));
             let bg = if on { Pal::mix(p.panel, p.accent, 0.10) } else { Color::TRANSPARENT };
-            c = c.push(container(r).style(ui::boxed(bg, 0.0, None)).width(Length::Fill));
+            c = c.push(container(r).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, 0.0, None)).width(Length::Fill));
         }
     }
     if list.is_empty() {

@@ -1571,8 +1571,8 @@ fn main() -> iced::Result {
     iced::application(App::new, update, view::shown)
         .title("Server mode")
         .subscription(subscription)
-        .theme(|_a: &App| iced::Theme::custom("Hearth server", iced::theme::Palette {
-            background: draw::rgb(0x030201),
+        .theme(|a: &App| iced::Theme::custom("Hearth server", iced::theme::Palette {
+            background: iced::Color { a: a.pal.bg.a, ..draw::rgb(0x030201) },
             text: draw::rgb(0xffe9c7),
             primary: draw::rgb(0xffb347),
             success: draw::rgb(0x6fe39a),
