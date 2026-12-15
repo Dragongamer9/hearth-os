@@ -33,6 +33,8 @@ enum Kind {
     Panel,
     Frame,
     Numbers,
+    /// "What Hearth Pilot gets" beside the numbers (board "See")
+    Gets,
     Ask,
 }
 
@@ -82,6 +84,7 @@ fn settings(kind: Kind, listening: bool) -> NewLayerShellSettings {
         Kind::Panel => NewLayerShellSettings { anchor: Anchor::Top | Anchor::Right | Anchor::Bottom, size: Some((380, 0)), exclusive_zone: Some(-1), margin: Some((48, 16, 112, 0)), namespace: Some("hearth-pilot-steps".into()), ..base },
         Kind::Frame => NewLayerShellSettings { anchor: all, size: Some((0, 0)), exclusive_zone: Some(-1), events_transparent: true, namespace: Some("hearth-pilot-frame".into()), ..base },
         Kind::Numbers => NewLayerShellSettings { anchor: all, size: Some((0, 0)), exclusive_zone: Some(-1), events_transparent: true, namespace: Some("hearth-pilot-numbers".into()), ..base },
+        Kind::Gets => NewLayerShellSettings { anchor: Anchor::Top | Anchor::Right | Anchor::Bottom, size: Some((400, 0)), exclusive_zone: Some(-1), margin: Some((48, 16, 112, 0)), namespace: Some("hearth-pilot-gets".into()), ..base },
         Kind::Ask => NewLayerShellSettings { anchor: Anchor::empty(), size: Some((560, 360)), exclusive_zone: Some(-1), keyboard_interactivity: KeyboardInteractivity::Exclusive, namespace: Some("hearth-pilot-ask".into()), ..base },
     }
 }
@@ -101,6 +104,10 @@ impl App {
         }
         if !v.numbers.is_empty() {
             w.push(Kind::Numbers);
+            // beside the numbers, unless the steps panel already has that side of the screen
+            if !w.contains(&Kind::Panel) && v.ask.is_none() {
+                w.push(Kind::Gets);
+            }
         }
         if v.ask.is_some() {
             w.push(Kind::Ask);
@@ -119,7 +126,7 @@ impl App {
                 tasks.push(Task::done(Msg::RemoveWindow(id)));
             }
         }
-        for k in [Kind::Bar, Kind::Panel, Kind::Frame, Kind::Numbers, Kind::Ask] {
+        for k in [Kind::Bar, Kind::Panel, Kind::Frame, Kind::Numbers, Kind::Gets, Kind::Ask] {
             match (want.contains(&k), self.ids.get(&k).copied()) {
                 (true, None) => {
                     let id = window::Id::unique();
@@ -395,6 +402,53 @@ fn numbers(a: &App) -> Element<'_, Msg> {
     iced::widget::Stack::with_children(layers).width(Length::Fill).height(Length::Fill).into()
 }
 
+/// "What Hearth Pilot gets" (board "See"): the short list of text the AI is sent instead of a picture, with how many
+/// came straight from the app and how many from a picture, and the switch that hides the numbers.
+fn gets(a: &App) -> Element<'_, Msg> {
+    let p = &a.p;
+    let mono = |s: String, size: f32, c: Color| t(s, size, c).font(iced::Font::MONOSPACE);
+    let from_app = a.v.numbers.iter().filter(|n| !n.from_picture).count();
+    let from_pic = a.v.numbers.len() - from_app;
+    let pill = |s: String, c: Color| container(tb(s, 12.0, Color::BLACK)).padding(k::pad(3.0, 10.0, 3.0, 10.0)).style(bx(c, 10.0, None));
+    let line = |n: &engine::Num| {
+        let mut s = format!("[{}] {}", n.n, n.role);
+        if !n.name.is_empty() {
+            s.push_str(&format!(" \u{201c}{}\u{201d}", n.name.chars().take(40).collect::<String>()));
+        }
+        mono(s, 12.0, if n.from_picture { AMBER_BOX } else { p.text })
+    };
+    let mut list = Column::new().spacing(4.0);
+    let (read, pic): (Vec<_>, Vec<_>) = a.v.numbers.iter().partition(|n| !n.from_picture);
+    for n in read.iter().take(9) {
+        list = list.push(line(*n));
+    }
+    if read.len() > 9 {
+        list = list.push(mono(format!("\u{2026} {} more", read.len() - 9), 12.0, p.muted));
+    }
+    for n in pic.iter().take(4) {
+        list = list.push(line(*n));
+    }
+    if !a.v.app.is_empty() {
+        list = list.push(mono(format!("app in front: {}", a.v.app), 12.0, p.muted));
+    }
+    let key = |c: Color, head: &str, rest: &str| row![container(Space::new()).width(Length::Fixed(10.0)).height(Length::Fixed(10.0)).style(bx(c, 5.0, None)), column![tb(head.to_string(), 12.0, p.text), t(rest.to_string(), 12.0, p.muted)].spacing(1.0)].spacing(8.0);
+    let example = read.iter().find(|n| !n.name.is_empty() && n.role == "button").map(|n| format!("Say \u{201c}press {}\u{201d} or \u{201c}press {}\u{201d}: one step, no AI, straight from this list", n.name, n.n)).unwrap_or_else(|| "Say \u{201c}press\u{201d} and a number: one step, no AI".into());
+    let body = column![
+        tb("What Hearth Pilot gets", 20.0, p.text),
+        t("Sent to the AI as a short list of text, not a picture", 12.0, p.muted),
+        row![pill(format!("{from_app} read from the app"), GREEN_BOX), pill(format!("{from_pic} from a picture"), AMBER_BOX)].spacing(8.0),
+        container(list).padding(14.0).width(Length::Fill).style(bx(Pal::a(Color::BLACK, 0.25), 10.0, Some((p.line, 1.0)))),
+        key(GREEN_BOX, "Read from the app", "Mantel, Qt and GTK apps, Firefox, Chrome, Steam's desktop app"),
+        key(AMBER_BOX, "From a picture", "games, drawings, video, a few web pages. Takes longer"),
+        row![tb("\u{26a1}", 12.0, ORANGE), t(example, 12.0, p.muted)].spacing(8.0),
+        k::fill(),
+        row![t("Show these numbers on screen", 13.0, p.muted), k::fill(), k::switch(p, true, Some(Msg::Do("hide-numbers".into())))].align_y(iced::Center),
+    ]
+    .spacing(12.0)
+    .height(Length::Fill);
+    container(body).padding(20.0).width(Length::Fill).height(Length::Fill).style(bx(panel_bg(p), 18.0, Some((p.line, 1.0)))).into()
+}
+
 /// The card that asks before anything risky (board "Ask").
 fn ask(a: &App) -> Element<'_, Msg> {
     let p = &a.p;
@@ -437,6 +491,7 @@ fn view(a: &App, id: window::Id) -> Element<'_, Msg> {
         Some(Kind::Panel) => panel(a),
         Some(Kind::Frame) => frame(a),
         Some(Kind::Numbers) => numbers(a),
+        Some(Kind::Gets) => gets(a),
         Some(Kind::Ask) => ask(a),
         None => Space::new().into(),
     }
@@ -491,8 +546,11 @@ fn has_layer_shell() -> bool {
 /// `show`: one board's sample for CI's pictures (nothing is served, heard or pressed).
 pub fn run(show: Option<&str>) -> i32 {
     if !has_layer_shell() {
-        eprintln!("hearth-pilot: this desktop has no layer-shell (or no Wayland), so the voice bar can't be drawn");
-        return 4;
+        if show.is_some() {
+            eprintln!("hearth-pilot: this desktop has no layer-shell (or no Wayland), so the voice bar can't be drawn");
+            return 4;
+        }
+        return headless();
     }
     if let Some(what) = show {
         engine::get().show(what);
@@ -506,6 +564,8 @@ pub fn run(show: Option<&str>) -> i32 {
             engine::get().numbers(true);
         }
         watch_talk_chord();
+        crate::wake::watch();
+        let _ = crate::wake::sync_autostart(crate::prefs::load().wake_word);
     }
     iced_layershell::disable_clipboard();
     std::env::set_var("HEARTH_SOFTBUFFER_ALPHA", "1");
@@ -523,6 +583,25 @@ pub fn run(show: Option<&str>) -> i32 {
             eprintln!("hearth-pilot: {e}");
             1
         }
+    }
+}
+
+/// Steam Game Mode (gamescope draws no overlays of other apps): the engine works the same without the bar, talked to
+/// by View + Guide, the wake word and Hearth Pilot's Game Mode panel (hosts/decky-hearth-pilot), which shows what's
+/// happening from engine::now_file(). Serves until signed out.
+fn headless() -> i32 {
+    let e = engine::get();
+    e.go_headless();
+    let served = e.clone();
+    if let Err(why) = link::serve(move |c| served.handle(c)) {
+        eprintln!("hearth-pilot: {why}");
+        return 0;
+    }
+    watch_talk_chord();
+    crate::wake::watch();
+    eprintln!("hearth-pilot: no overlay can be drawn here, so it works without the bar ({})", engine::now_file().display());
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3600));
     }
 }
 

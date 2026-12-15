@@ -45,6 +45,37 @@ windows through Mantel), with the orange frame while it has them. Games get a vi
 
 ## Not built yet
 
-What the checklist still has open: Esc twice anywhere and moving your own mouse to stop it, starting on the first
-words, the "What Hearth Pilot gets" panel, an app map for Hearth's own apps, the wake word, the game brain for real
-time play, exact Undo for files, game pictures, and the handheld Game Mode panel.
+What the checklist still has open: Esc twice anywhere and moving your own mouse to stop it, doing steps before you
+let go (the screen read and the Claude sign-in already happen while you talk), an app map for Hearth's own apps,
+boxes exactly over every button, and the game brain for real time play.
+
+## Files, moved straight
+
+Tidying files by dragging them one by one is slow, so the planner has two steps that don't use the mouse at all:
+`list` (what's in a folder, with when each file changed) and `move` (files into a folder, made if needed). Only inside
+your home folder, never a hidden folder or one where passwords, keys or sign-ins are kept, and nothing is ever written
+over (" (2)" is added). Every move is kept in the job (history.json), so Undo, or saying "undo", puts each file back
+exactly and takes away the folders it made while they're empty, with no AI (`files.rs`).
+
+## The wake word
+
+Off unless you turn it on (Settings › Hearth Pilot › Talk with › Wake word, in the app and in both Settings apps).
+Then saying "Pilot" (or "Hey Pilot") makes it listen, and "Pilot, open Steam" does it straight away. While it's on, the
+bar keeps the microphone open and checks how loud it is four times a second; only when someone speaks is that bit
+written down, on this PC, by the quick hearing model, and only to see whether it starts with "Pilot". The bits are
+deleted at once and nothing is sent anywhere. It's quiet while Hearth Pilot is listening, working or asking.
+Turning it on adds `~/.config/autostart/hearth-pilot.desktop`, so it's there after you sign in (Task Manager ›
+Startup lists it); turning it off takes that file away (`wake.rs`, `hearth-pilot wake-sync`).
+
+## On a handheld, in Game Mode
+
+Steam Game Mode can't draw Hearth Pilot's bar over a game, so there Hearth Pilot runs without it (`bar.rs`, headless)
+and keeps a small file in the runtime folder saying what it's doing (`hearth-pilot-now.json`, `engine.rs` now_file).
+The Hearth Pilot Decky plugin (`hosts/decky-hearth-pilot`, board "hh") is its face there: in the Quick Access panel
+(the … button) it shows the speed, "heard on this device", a big button to talk (press A on it; Stop while it works),
+three things to try, what it did last (from history.json, with its time and "no AI"), the ask card's Yes and No, and
+"Take over: touch the sticks". It reads that file only while the panel is open, twice a second, and only while Hearth
+Pilot answers on its socket. When the plugin loads it starts Hearth Pilot, so holding View + Guide works without
+opening the panel first (only when the app is installed and On a controller is on). The plugin never hears, sees or
+sends anything itself; without the Hearth Pilot app it says to get it from the Hearth Store. It reaches devices
+through the plugins release as a new plugin people choose to install (docs/PLUGIN-UPDATES.md), never built in.

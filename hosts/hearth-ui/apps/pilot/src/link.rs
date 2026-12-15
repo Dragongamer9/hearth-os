@@ -23,6 +23,8 @@ pub enum Cmd {
     Numbers(bool),
     /// play this game (from the Games page), turn by turn or real time
     Play(String),
+    /// the wake word was turned on or off (starts the bar if it isn't running)
+    Wake,
 }
 
 pub fn parse(line: &str) -> Option<Cmd> {
@@ -38,6 +40,7 @@ pub fn parse(line: &str) -> Option<Cmd> {
         "words" if !rest.is_empty() => Cmd::Words(rest.chars().take(2000).collect()),
         "numbers" => Cmd::Numbers(rest == "on"),
         "play" if !rest.is_empty() => Cmd::Play(rest.chars().take(200).collect()),
+        "wake" => Cmd::Wake,
         _ => return None,
     })
 }
@@ -53,6 +56,7 @@ pub fn line(c: &Cmd) -> String {
         Cmd::Words(t) => format!("words {}", one(t)),
         Cmd::Numbers(on) => format!("numbers {}", if *on { "on" } else { "off" }),
         Cmd::Play(g) => format!("play {}", one(g)),
+        Cmd::Wake => "wake".into(),
     }
 }
 
@@ -93,7 +97,7 @@ pub fn send(c: &Cmd) -> Result<(), String> {
             return Ok(());
         }
     }
-    Err("Hearth Pilot's bar didn't start in time. Is Desktop Mode running?".into())
+    Err("Hearth Pilot didn't start in time. Try again in a moment.".into())
 }
 
 /// Listens for commands; each one is handed to `on`. A second bar sees the first one answering and stops.
@@ -130,7 +134,7 @@ mod tests {
 
     #[test]
     fn every_command_reads_back_the_same() {
-        for c in [Cmd::Talk, Cmd::TalkEnd, Cmd::Stop, Cmd::Do("install discord".into()), Cmd::Answer(true), Cmd::Answer(false), Cmd::Words("on at 9".into()), Cmd::Numbers(true), Cmd::Play("Balatro".into())] {
+        for c in [Cmd::Talk, Cmd::TalkEnd, Cmd::Stop, Cmd::Do("install discord".into()), Cmd::Answer(true), Cmd::Answer(false), Cmd::Words("on at 9".into()), Cmd::Numbers(true), Cmd::Play("Balatro".into()), Cmd::Wake] {
             assert_eq!(parse(&line(&c)), Some(c.clone()));
         }
         assert_eq!(parse("do"), None);

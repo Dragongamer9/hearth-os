@@ -25,6 +25,10 @@ pub struct Job {
     pub said_yes: bool,
     /// a game it played
     pub game: String,
+    /// files it moved, kept so Undo puts each back exactly (files.rs)
+    pub moved: crate::files::Moved,
+    /// Undo has put the files back
+    pub undone: bool,
 }
 
 pub fn file() -> std::path::PathBuf {
@@ -33,7 +37,9 @@ pub fn file() -> std::path::PathBuf {
 
 pub fn to_json(j: &Job) -> Value {
     json!({"at": j.at, "asked": j.asked, "did": j.did, "actions": j.actions, "plans": j.plans, "pictures": j.pictures, "secs": j.secs,
-        "noAi": j.no_ai, "cost": j.cost, "outcome": j.outcome, "saidYes": j.said_yes, "game": j.game})
+        "noAi": j.no_ai, "cost": j.cost, "outcome": j.outcome, "saidYes": j.said_yes, "game": j.game,
+        "moved": j.moved.moves.iter().map(|(a, b)| json!([a.to_string_lossy(), b.to_string_lossy()])).collect::<Vec<_>>(),
+        "made": j.moved.made.iter().map(|d| d.to_string_lossy()).collect::<Vec<_>>(), "undone": j.undone})
 }
 
 pub fn from_json(v: &Value) -> Job {
@@ -52,7 +58,34 @@ pub fn from_json(v: &Value) -> Job {
         outcome: s("outcome"),
         said_yes: v.get("saidYes").and_then(Value::as_bool).unwrap_or(false),
         game: s("game"),
+        moved: crate::files::Moved {
+            moves: v.get("moved").and_then(Value::as_array).map(|a| a.iter().filter_map(|m| Some((m.get(0)?.as_str()?.into(), m.get(1)?.as_str()?.into()))).collect()).unwrap_or_default(),
+            made: v.get("made").and_then(Value::as_array).map(|a| a.iter().filter_map(|m| m.as_str().map(Into::into)).collect()).unwrap_or_default(),
+        },
+        undone: v.get("undone").and_then(Value::as_bool).unwrap_or(false),
     }
+}
+
+/// Puts back the files a job moved, exactly, and marks it undone (board "The app": Undo). Returns a plain line.
+pub fn undo_files(at: i64) -> Result<String, String> {
+    let jobs = load()?;
+    let j = jobs.iter().find(|j| j.at == at).ok_or("That job isn't in the history any more.")?;
+    if j.undone {
+        return Ok("Already put back.".into());
+    }
+    let (back, not) = crate::files::undo(&j.moved);
+    hearth_ui::settings_file::update_json(&file(), |m| {
+        if let Some(Value::Array(list)) = m.get_mut("jobs") {
+            for x in list.iter_mut().filter(|x| x.get("at").and_then(Value::as_i64) == Some(at)) {
+                x["undone"] = json!(true);
+            }
+        }
+    })
+    .map_err(|e| format!("The history couldn't be saved: {e}"))?;
+    Ok(match (back, not.len()) {
+        (b, 0) => format!("Put {b} file{} back where {} were.", if b == 1 { "" } else { "s" }, if b == 1 { "it" } else { "they" }),
+        (b, n) => format!("Put {b} back. {n} couldn't go back: {}.", not.join("; ")),
+    })
 }
 
 /// Every job, newest first. Err when the file is there but can't be read (it's then left alone).
@@ -156,5 +189,8 @@ mod tests {
         assert_eq!(detail(&job(0, "x", 9, false, 0.0)), "9 actions · 1.0 s");
         assert_eq!(detail(&job(0, "x", 1, true, 0.0)), "1 action · 1.0 s · no AI");
         assert_eq!(from_json(&to_json(&job(5, "x", 2, false, 0.5))), job(5, "x", 2, false, 0.5));
+        let mut j = job(6, "tidy", 2, false, 0.1);
+        j.moved = crate::files::Moved { moves: vec![("/h/Downloads/a.png".into(), "/h/Pictures/a.png".into())], made: vec!["/h/Pictures".into()] };
+        assert_eq!(from_json(&to_json(&j)), j);
     }
 }

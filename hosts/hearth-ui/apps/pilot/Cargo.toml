@@ -19,7 +19,7 @@ path = "src/main.rs"
 hearth-ui = { path = "../.." }
 hearth-helper = { path = "../helper" }
 hearth-oss-kit-a = { path = "../oss-kit-a" }
-iced = { workspace = true }
+iced = { workspace = true, features = ["image"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 futures = { workspace = true }

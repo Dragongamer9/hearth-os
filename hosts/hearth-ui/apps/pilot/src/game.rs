@@ -64,6 +64,8 @@ pub struct Game {
     pub why: String,
     pub mode: Mode,
     pub moves: usize,
+    /// The game's own picture from Steam's library cache (board "Games"), if Steam has one on this PC.
+    pub picture: Option<std::path::PathBuf>,
 }
 
 /// Played against other people online: never (cheating there hurts real people, and it can get an account banned).
@@ -129,9 +131,23 @@ pub fn list() -> Vec<Game> {
             let (level, why) = level_of(&name);
             let mode = modes.get(&id).and_then(|v| v["mode"].as_str()).map(Mode::from).unwrap_or(Mode::TurnByTurn);
             let n = moves.iter().filter(|m| m.game == id).count();
-            Game { id, name, level, why, mode, moves: n }
+            let picture = picture(&roots, &id);
+            Game { id, name, level, why, mode, moves: n, picture }
         })
         .collect()
+}
+
+/// A game's picture in Steam's library cache: the tall cover first, then the wide header, in both of the layouts
+/// Steam has used (`librarycache/<id>/...` and `librarycache/<id>_...`). None for Lichess or when Steam has none.
+pub fn picture(roots: &[std::path::PathBuf], id: &str) -> Option<std::path::PathBuf> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let names = ["library_600x900.jpg", "library_600x900_2x.jpg", "header.jpg", "library_hero.jpg"];
+    roots.iter().find_map(|r| {
+        let cache = r.join("appcache/librarycache");
+        names.iter().flat_map(|n| [cache.join(id).join(n), cache.join(format!("{id}_{n}"))]).find(|p| p.is_file())
+    })
 }
 
 /// The game a spoken name means ("play Balatro", "chess"): the closest name on this PC.
@@ -258,8 +274,23 @@ mod tests {
     }
 
     #[test]
+    fn pictures_come_from_steams_library_cache_in_either_layout() {
+        let d = std::env::temp_dir().join(format!("pilot-pic-{}", std::process::id()));
+        let cache = d.join("appcache/librarycache");
+        std::fs::create_dir_all(cache.join("620")).unwrap();
+        std::fs::write(cache.join("620/header.jpg"), b"x").unwrap();
+        std::fs::write(cache.join("2379780_library_600x900.jpg"), b"x").unwrap();
+        let roots = vec![d.clone()];
+        assert_eq!(picture(&roots, "620"), Some(cache.join("620/header.jpg")));
+        assert_eq!(picture(&roots, "2379780"), Some(cache.join("2379780_library_600x900.jpg")));
+        assert_eq!(picture(&roots, "lichess"), None);
+        assert_eq!(picture(&roots, "999"), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn spoken_names_find_the_game() {
-        let g = |id: &str, name: &str| Game { id: id.into(), name: name.into(), level: Level::Well, why: String::new(), mode: Mode::TurnByTurn, moves: 0 };
+        let g = |id: &str, name: &str| Game { id: id.into(), name: name.into(), level: Level::Well, why: String::new(), mode: Mode::TurnByTurn, moves: 0, picture: None };
         let games = vec![g("lichess", "Chess on Lichess (in the browser)"), g("2379780", "Balatro"), g("646570", "Slay the Spire")];
         assert_eq!(find(&games, "play balatro").map(|g| g.id.as_str()), Some("2379780"));
         assert_eq!(find(&games, "chess").map(|g| g.id.as_str()), Some("lichess"));

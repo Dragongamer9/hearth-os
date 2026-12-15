@@ -1799,7 +1799,7 @@ var ENTRIES = [
 {
 "t": "Wake word",
 "p": "hearth-pilot",
-"d": "Not available yet: it would mean listening all the time",
+"d": "Say “Pilot”, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC",
 "i": "mic"
 },
 {

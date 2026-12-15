@@ -1,0 +1,11 @@
+{
+  "name": "Hearth Pilot",
+  "author": "Dragongamer9",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["hearth", "voice", "games"],
+    "description": "Hearth Pilot in Steam Game Mode's Quick Access: hold View + Guide and say what you want done, while your game keeps running. Needs the Hearth Pilot app from the Hearth Store.",
+    "image": "https://hearthos.fun/img/logo.svg"
+  }
+}

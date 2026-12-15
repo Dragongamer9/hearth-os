@@ -35,6 +35,11 @@ SetPage {
         onExited: (code) => page.have = code === 0
     }
     Process { id: opener; command: ["sh", "-c", page.find + "exec \"$h\" settings"] }
+    Process {
+        id: waker
+        property string want: "off"
+        command: ["sh", "-c", page.find + "exec \"$h\" wake-sync " + want]
+    }
     Process { id: getter; command: ["hearth-store-app", "--app", "part-hearth-pilot"] }
 
     SetRow {
@@ -78,9 +83,11 @@ SetPage {
         }
         SetSwitch {
             Layout.fillWidth: true
-            enabled: false
-            icon: "mic"; title: "Wake word"; sub: "Not available yet: it would mean listening all the time"
-            checked: false
+            icon: "mic"; title: "Wake word"
+            sub: "Say “Pilot”, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC"
+            checked: page.on("wakeWord", false)
+            // startup follows it, and the bar starts listening now (hearth-pilot wake-sync)
+            onToggled: v => { page.set("wakeWord", v); waker.want = v ? "on" : "off"; if (!waker.running) waker.running = true; }
         }
         SetChoice {
             Layout.fillWidth: true

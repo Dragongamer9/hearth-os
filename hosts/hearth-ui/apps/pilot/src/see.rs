@@ -136,15 +136,21 @@ fn act(what: &str, e: &Element) -> Result<(), String> {
 }
 
 /// The controls as the planner is shown them: one short line each ("12 button Install", "4 text box Name = Sam").
+/// A role in the words the AI (and the "What Hearth Pilot gets" panel) uses.
+pub fn role_words(role: &str) -> &str {
+    match role {
+        "push button" | "button" | "toggle button" => "button",
+        "entry" | "text" | "search box" => "text box",
+        "password text" => "password box",
+        "page tab" => "tab",
+        r => r,
+    }
+}
+
 pub fn lines(s: &Screen) -> String {
     let mut out = String::new();
     for e in &s.elements {
-        let role = match e.role.as_str() {
-            "push button" | "button" | "toggle button" => "button",
-            "entry" | "text" | "search box" => "text box",
-            "password text" => "password box",
-            r => r,
-        };
+        let role = role_words(&e.role);
         out.push_str(&format!("{} {}", e.id, role));
         if !e.name.is_empty() {
             out.push_str(&format!(" \u{201c}{}\u{201d}", e.name));

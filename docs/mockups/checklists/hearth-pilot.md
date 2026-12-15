@@ -24,7 +24,7 @@ Release: next
 - [x] Stop by saying "stop", or with the Stop button — hosts/hearth-ui/apps/pilot/src/reflex.rs: "\"stop\" | \"stop it\""
 - [ ] Stop with Esc pressed twice anywhere (Esc works only while the bar listens or asks; anywhere needs Hearth to read the keyboard itself)
 - [ ] Moving your own mouse stops it
-- [ ] It starts working on the first words, before you let go (now it starts when you let go or stop talking)
+- [ ] It starts working on the first words, before you let go (the screen is now read and the Claude sign-in made ready while you talk; doing steps before you let go could act on half a sentence, so that waits for the owner's say)
 
 ## see: how it sees the screen
 - [x] Green numbered boxes over what it can press, read straight from the app — hosts/hearth-ui/apps/pilot/src/bar.rs: "green, read from the app"
@@ -32,7 +32,7 @@ Release: next
 - [x] Say "press 12" to press one — hosts/hearth-ui/apps/pilot/src/reflex.rs: "[\"press\", \"click\", \"tap\", \"choose\", \"pick\", \"select\"]"
 - [x] The short text list the AI gets, not a picture — hosts/hearth-ui/apps/pilot/src/see.rs: "pub fn lines"
 - [x] Show these numbers on screen (a switch) — hosts/hearth-ui/apps/pilot/src/window.rs: "Show what it reads on screen (green numbers)"
-- [ ] The "What Hearth Pilot gets" panel beside the numbers, with the counts (16 read from the app, 1 from a picture)
+- [x] The "What Hearth Pilot gets" panel beside the numbers, with the counts (16 read from the app, 1 from a picture) — hosts/hearth-ui/apps/pilot/src/bar.rs: "What Hearth Pilot gets"
 - [ ] Hearth's own apps read through an app map (they don't describe their buttons to screen readers yet)
 - [ ] Every box exactly over its button on every window (some apps don't say where their window is)
 
@@ -57,7 +57,7 @@ Release: next
 - [x] Change how it plays a game — hosts/hearth-ui/apps/pilot/src/window.rs: "Msg::Mode(g.id.clone(), next)"
 - [x] Teach it a move, and the saved moves — hosts/hearth-ui/apps/pilot/src/window.rs: "Teach it a move"
 - [x] Coach: Claude Haiku; saved moves replay exactly, with no AI — hosts/hearth-ui/apps/pilot/src/window.rs: "Saved moves replay exactly, with no AI"
-- [ ] Each game's own picture beside its name
+- [x] Each game's own picture beside its name, from Steam's library cache — hosts/hearth-ui/apps/pilot/src/window.rs: "fn game_picture"
 - [ ] Game brain: downloaded to this PC (it says not downloaded, not available yet)
 
 ## home: the app
@@ -65,7 +65,7 @@ Release: next
 - [x] Today: each job with its time, what it did and how long, Undo and Replay — hosts/hearth-ui/apps/pilot/src/window.rs: "Undo this: {}"
 - [x] Do it again, with play buttons — hosts/hearth-ui/apps/pilot/src/window.rs: "Do it again"
 - [x] This week: things done, done with no AI, Claude used, and that Claude's API is paid per use — hosts/hearth-ui/apps/pilot/src/window.rs: "Claude's API is paid per use, separate from your Claude plan."
-- [ ] Undo that puts files back exactly (Undo now asks Hearth Pilot to undo the job, so it plans the steps again)
+- [x] Undo that puts files back exactly: files are moved straight (no mouse) and every move is kept, so Undo moves each back and takes away the folders it made — hosts/hearth-ui/apps/pilot/src/files.rs: "pub fn undo(m: &Moved)"
 
 ## settings: Settings › Hearth › Hearth Pilot
 - [x] Its own section under Hearth, in both Settings apps — hosts/linux/desktop/shell/settings-pages.js: "file: \"SetHearthPilot.qml\""
@@ -81,12 +81,12 @@ Release: next
 - [x] Claude account: signed in, paid per use, Change — hosts/hearth-ui/apps/pilot/src/window.rs: "Kept in your keyring. Hearth Pilot uses Claude now."
 - [x] Play games, single-player only — hosts/hearth-ui/apps/pilot/src/window.rs: "Single-player only, whatever this says."
 - [x] Always ask before, always on — hosts/hearth-ui/apps/settings/src/cats/pilot.rs: "Sending, deleting for good, buying, passwords, system settings, installing: always on"
-- [ ] Talk with: Wake word (shown, turned off, with why)
+- [x] Talk with: Wake word (off until you turn it on; "Pilot, open Steam") — hosts/hearth-ui/apps/pilot/src/wake.rs: "pub fn rest(heard: &str) -> Option<String>"
 - [ ] Game brain: the download (shown, turned off, with why)
 
 ## hh: on a handheld, in Game Mode
-- [ ] Hearth Pilot in the Game Mode quick panel (the … button): name, speed, heard on this device
-- [ ] Hold View + Guide to talk, or press A in the panel; the game keeps running
-- [ ] TRY: three things to say
-- [ ] LAST: what it did last
-- [ ] B Back; take over by touching the sticks
+- [x] Hearth Pilot in the Game Mode quick panel (the … button): name, speed, heard on this device — hosts/decky-hearth-pilot/src/index.tsx: "· heard on this device"
+- [x] Hold View + Guide to talk, or press A in the panel; the game keeps running — hosts/decky-hearth-pilot/main.py: "Start Hearth Pilot so View + Guide works in Game Mode"
+- [x] TRY: three things to say — hosts/decky-hearth-pilot/src/index.tsx: "Repeat that combo 20 times"
+- [x] LAST: what it did last — hosts/decky-hearth-pilot/main.py: "def last_line(hist):"
+- [x] B Back; take over by touching the sticks — hosts/decky-hearth-pilot/src/index.tsx: "Take over: touch the sticks"

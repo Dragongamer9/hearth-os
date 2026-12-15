@@ -43,6 +43,8 @@ pub struct Now {
     pub quick_model: String,
     pub plan_model: String,
     pub games: bool,
+    /// off unless turned on (a string isn't a yes)
+    pub wake_word: bool,
 }
 
 pub fn from_json(v: &Value, have: bool) -> Now {
@@ -59,6 +61,7 @@ pub fn from_json(v: &Value, have: bool) -> Now {
         quick_model: s("quickModel", "haiku", &["haiku", "ithil"]),
         plan_model: s("planModel", "opus", &["opus", "ithil"]),
         games: b("games", true),
+        wake_word: b("wakeWord", false),
     }
 }
 
@@ -67,6 +70,8 @@ pub struct State {
     pub now: Option<Now>,
     pub said: String,
     pub busy: bool,
+    /// the wake word was just changed: once it's saved, startup follows it (hearth-pilot wake-sync)
+    pub wake: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -74,6 +79,7 @@ pub enum Msg {
     Read(Now),
     Set(&'static str, Value),
     Done(run::Output),
+    Synced(run::Output),
     Open,
     Get,
 }
@@ -101,11 +107,20 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
         }
         Msg::Set(key, value) => {
             st.busy = true;
+            st.wake = (key == "wakeWord").then(|| value.as_bool().unwrap_or(false));
             return Task::perform(run::spawn(sh.json_cmd(&file(), json!({ key: value }))), Msg::Done);
         }
         Msg::Done(o) => {
             st.said = if o.ok { String::new() } else { format!("That wasn't saved: {}", o.why()) };
+            if let (true, Some(on)) = (o.ok, st.wake.take()) {
+                return Task::batch([reread(), Task::perform(run::spawn(pilot_cmd(&["wake-sync", if on { "on" } else { "off" }])), Msg::Synced)]);
+            }
             return reread();
+        }
+        Msg::Synced(o) => {
+            if !o.ok {
+                st.said = format!("Saved, but startup didn't follow it: {}", o.why());
+            }
         }
         Msg::Open => {
             let c = pilot_cmd(&["settings"]);
@@ -153,7 +168,7 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     ));
     c = c.push(srow(&p, G::Keyboard, "Talk with Super + Space", "Hold it while you talk. Off: Super + Space opens the launcher", sw(now.talk_key, "talkKey")));
     c = c.push(srow(&p, G::Pad, "On a controller", "Hold View + Guide to talk", sw(now.pad_chord, "padChord")));
-    c = c.push(srow(&p, G::User, "Wake word", "Not available yet: it would mean listening all the time", switch(&p, false, None::<Msg>)));
+    c = c.push(srow(&p, G::User, "Wake word", "Say \u{201c}Pilot\u{201d}, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC", sw(now.wake_word, "wakeWord")));
     c = c.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, [("quick", "Quick"), ("accurate", "Most accurate")])));
     c = c.push(srow(&p, G::Sound, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished", sw(now.say_done, "sayDone")));
     c = c.push(srow(&p, G::Grid, "Show what it reads on screen", "Green numbers over what it can press. Say \u{201c}press 12\u{201d}", sw(now.show_numbers, "showNumbers")));
@@ -197,6 +212,9 @@ mod tests {
     fn missing_or_odd_keys_show_the_apps_own_defaults() {
         let d = from_json(&json!({}), true);
         assert_eq!((d.speed.as_str(), d.hearing.as_str(), d.talk_key, d.show_numbers, d.games), ("balanced", "accurate", true, false, true));
+        assert!(!d.wake_word, "the wake word is off unless turned on");
+        assert!(!from_json(&json!({"wakeWord": "yes"}), true).wake_word);
+        assert!(from_json(&json!({"wakeWord": true}), true).wake_word);
         let odd = from_json(&json!({"speed": "warp", "hearing": 3, "talkKey": false}), true);
         assert_eq!((odd.speed.as_str(), odd.hearing.as_str(), odd.talk_key), ("balanced", "accurate", false));
     }

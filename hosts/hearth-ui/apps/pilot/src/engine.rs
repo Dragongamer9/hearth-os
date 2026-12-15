@@ -4,6 +4,7 @@
 
 use crate::act::{self, Risk};
 use crate::brain::{self, Step, Who};
+use crate::files;
 use crate::game;
 use crate::history::{self, Job};
 use crate::link::Cmd;
@@ -51,6 +52,8 @@ pub struct Num {
     pub place: (i32, i32, i32, i32),
     pub from_picture: bool,
     pub name: String,
+    /// "button", "text box", "tab": what the AI is told it is (the "What Hearth Pilot gets" panel)
+    pub role: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -114,8 +117,44 @@ pub struct Engine {
     /// (what was asked, what it did) for "again" and "undo"
     last: Mutex<(String, String)>,
     numbers_on: AtomicBool,
+    /// the screen, read while you were still talking (used if it's under 3 seconds old)
+    warm: Mutex<Option<(Instant, see::Screen)>>,
     /// the talk key is held down (the bar sees it let go); while it's held, quiet doesn't end listening
     pub held: AtomicBool,
+    /// no overlay can be drawn (Steam Game Mode): what's happening is written to now_file() for Hearth Pilot's panel
+    headless: AtomicBool,
+    published: Mutex<String>,
+}
+
+/// What's happening, for the Game Mode panel when there's no bar: $XDG_RUNTIME_DIR/hearth-pilot-now.json.
+pub fn now_file() -> std::path::PathBuf {
+    crate::link::path().with_file_name("hearth-pilot-now.json")
+}
+
+fn phase_word(p: Phase) -> &'static str {
+    match p {
+        Phase::Hidden => "idle",
+        Phase::Listening => "listening",
+        Phase::Thinking => "thinking",
+        Phase::Acting => "working",
+        Phase::Asking => "asking",
+        Phase::Playing => "playing",
+        Phase::Done => "done",
+        Phase::Problem => "problem",
+    }
+}
+
+/// The panel's copy of the view (only what it shows; the wave's level isn't in it, so it's written only when
+/// something it shows changes).
+pub fn now_json(v: &View) -> serde_json::Value {
+    serde_json::json!({
+        "phase": phase_word(v.phase),
+        "heard": v.heard,
+        "said": v.said,
+        "step": v.steps.last().map(|l| l.text.clone()).unwrap_or_default(),
+        "ask": v.ask.as_ref().map(|r| serde_json::json!({"question": r.question, "detail": r.detail, "yes": r.yes, "no": r.no})),
+        "playing": v.game.is_some(),
+    })
 }
 
 /// Below this, nobody's talking (voice::level, 0 to 1).
@@ -138,7 +177,10 @@ pub fn get() -> Arc<Engine> {
                 started: Mutex::new(None),
                 last: Mutex::new((String::new(), String::new())),
                 numbers_on: AtomicBool::new(false),
+                warm: Mutex::new(None),
                 held: AtomicBool::new(false),
+                headless: AtomicBool::new(false),
+                published: Mutex::new(String::new()),
             })
         })
         .clone()
@@ -180,6 +222,29 @@ impl Engine {
             v.clone()
         };
         lock(&self.watchers).retain(|tx| tx.unbounded_send(v.clone()).is_ok());
+        if self.headless.load(Ordering::SeqCst) {
+            self.publish(&v);
+        }
+    }
+
+    /// No overlay here (Steam Game Mode): from now on what's happening is written for the panel.
+    pub fn go_headless(&self) {
+        self.headless.store(true, Ordering::SeqCst);
+        let v = self.view();
+        self.publish(&v);
+    }
+
+    fn publish(&self, v: &View) {
+        let s = now_json(v).to_string();
+        let mut last = lock(&self.published);
+        if *last == s {
+            return;
+        }
+        let f = now_file();
+        let tmp = f.with_extension("json.tmp");
+        if std::fs::write(&tmp, &s).and_then(|_| std::fs::rename(&tmp, &f)).is_ok() {
+            *last = s;
+        }
     }
 
     pub fn view(&self) -> View {
@@ -203,7 +268,7 @@ impl Engine {
                     v.phase = Phase::Acting;
                     v.in_control = true;
                     v.app = "Files".into();
-                    v.numbers = (1..=17).map(|n| Num { n, place: (40 + (n as i32 % 4) * 220, 120 + (n as i32 / 4) * 90, 180, 36), from_picture: n == 17, name: format!("Item {n}") }).collect();
+                    v.numbers = (1..=17).map(|n| Num { n, place: (40 + (n as i32 % 4) * 220, 120 + (n as i32 / 4) * 90, 180, 36), from_picture: n == 17, name: format!("Item {n}"), role: if n == 17 { "text in picture".into() } else { "button".into() } }).collect();
                 }
                 "ask" => {
                     v.phase = Phase::Asking;
@@ -273,6 +338,8 @@ impl Engine {
             Cmd::Answer(b) => self.give(if b { Reply::Yes } else { Reply::No }),
             Cmd::Words(w) => self.give(Reply::Words(w)),
             Cmd::Numbers(on) => self.numbers(on),
+            // the wake word's listener reads the setting itself; this only made sure the bar is running
+            Cmd::Wake => {}
             Cmd::Play(name) => {
                 let goal = "Play for me".to_string();
                 let me = self.clone();
@@ -280,6 +347,22 @@ impl Engine {
                     std::thread::spawn(move || me.play(&name, &goal));
                 }
             }
+        }
+    }
+
+    /// Nothing is being heard, done or asked: the wake word may listen.
+    pub fn idle(&self) -> bool {
+        !self.busy.load(Ordering::SeqCst) && lock(&self.rec).is_none() && matches!(self.view().phase, Phase::Hidden | Phase::Done | Phase::Problem)
+    }
+
+    /// The wake word was heard: with words after it ("Pilot, open Steam") they're done; alone, it listens as a tap of
+    /// the talk key does, until you've finished talking.
+    pub fn woke(self: &Arc<Self>, rest: String) {
+        if rest.trim().is_empty() {
+            self.talk();
+            self.held.store(false, Ordering::SeqCst);
+        } else {
+            self.spawn_run(rest, true);
         }
     }
 
@@ -325,6 +408,18 @@ impl Engine {
             self.change(|v| {
                 *v = View { phase: Phase::Listening, brain: brain_label(&p), heard_here: true, numbers: v.numbers.clone(), app: v.app.clone(), ..Default::default() };
             });
+        }
+        // it starts on the first words: the screen is read and the sign-in made ready while you talk, so the first
+        // step doesn't wait for either
+        if phase != Phase::Asking {
+            let me = self.clone();
+            std::thread::spawn(move || {
+                let s = see::read();
+                *lock(&me.warm) = Some((Instant::now(), s));
+            });
+            if p.quick_model != "ithil" || p.plan_model != "ithil" {
+                std::thread::spawn(brain::warm);
+            }
         }
         // the wave and the live words, while the key is held
         let me = self.clone();
@@ -497,6 +592,7 @@ impl Engine {
                 Some((n, _)) => (n.to_string(), text.to_string()),
                 None => (lower.clone(), "Play for me".to_string()),
             };
+            *lock(&self.warm) = None;
             self.play(&name, &goal);
             return;
         }
@@ -508,6 +604,7 @@ impl Engine {
             }
             None => self.ai_job(text, &p, &mut job),
         };
+        *lock(&self.warm) = None;
         self.finish(job, result, &p);
     }
 
@@ -524,22 +621,22 @@ impl Engine {
             Reflex::SwitchTo(a) => act::switch_to(a),
             Reflex::Scroll(d, n) => act::scroll(*d == "down", *n),
             Reflex::Type(t) => {
-                let s = see::read();
+                let s = self.screen_now();
                 match act::step_risk(&Step::Type { into: None, text: t.clone() }, &s) {
-                    Some(risk) if !self.ask(risk, job)? => return Ok("Didn't type it.".into()),
+                    Some(risk) if !self.ask(risk.clone(), job)? => return Ok("Didn't type it.".into()),
                     _ => act::type_text(t),
                 }
             }
             Reflex::Keys(k) => {
-                let s = see::read();
+                let s = self.screen_now();
                 match act::step_risk(&Step::Keys(k.clone()), &s) {
-                    Some(risk) if !self.ask(risk, job)? => return Ok("Didn't send. Nothing went.".into()),
+                    Some(risk) if !self.ask(risk.clone(), job)? => return Ok("Didn't send. Nothing went.".into()),
                     _ => act::keys(k),
                 }
             }
             Reflex::PressNumber(n) => self.press_checked(*n, job),
             Reflex::PressNamed(name) => {
-                let s = see::read();
+                let s = self.screen_now();
                 let found = see::named(&s, name);
                 match found.as_slice() {
                     [one] => {
@@ -557,6 +654,12 @@ impl Engine {
             Reflex::Volume(w) => act::volume(w),
             Reflex::Stop => Ok(()),
             Reflex::Undo => {
+                // a job that moved files: put them back exactly, with no AI
+                if let Some(j) = history::load().ok().and_then(|js| js.into_iter().find(|j| j.game.is_empty())) {
+                    if !j.moved.moves.is_empty() && !j.undone {
+                        return history::undo_files(j.at);
+                    }
+                }
                 let (_, did) = lock(&self.last).clone();
                 if did.is_empty() {
                     return Err("There's nothing to take back yet.".into());
@@ -598,9 +701,20 @@ impl Engine {
         }
     }
 
+    /// The screen as it is now: the copy read while you talked when it's under 3 seconds old and nothing has been done
+    /// since (each job ends by dropping it), else read now.
+    fn screen_now(&self) -> Screen {
+        if let Some((at, s)) = lock(&self.warm).as_ref() {
+            if at.elapsed() < Duration::from_secs(3) {
+                return s.clone();
+            }
+        }
+        see::read()
+    }
+
     /// Presses a numbered control, asking first when it's risky.
     fn press_checked(&self, n: usize, job: &mut Job) -> Result<(), String> {
-        let s = see::read();
+        let s = self.screen_now();
         if let Some(risk) = act::step_risk(&Step::Press(n), &s) {
             if !self.ask(risk, job)? {
                 return Err("Didn't press it. Nothing changed.".into());
@@ -651,6 +765,9 @@ impl Engine {
         let mut done_lines: Vec<String> = Vec::new();
         let mut want_look = false;
         let mut said = String::new();
+        // folders it was shown (the last two), for the next turns
+        let mut listed: Vec<String> = Vec::new();
+        let home = hearth_ui::paths::home();
         for _ in 0..p.speed.turns() {
             if self.stop.load(Ordering::SeqCst) {
                 return Ok("Stopped.".into());
@@ -659,11 +776,17 @@ impl Engine {
                 v.phase = Phase::Thinking;
                 v.in_control = false;
             });
-            let s = see::read();
+            // the screen read while you talked, if it's fresh and nothing has been done since; else read it now
+            let s = if done_lines.is_empty() { self.screen_now() } else { see::read() };
+            // from here on things change on screen, so the copy read while you talked is no longer good
+            *lock(&self.warm) = None;
             let (wins, front) = act::windows();
             let mut context = String::new();
             if !done_lines.is_empty() {
                 context.push_str(&format!("Done so far:\n{}\n\n", done_lines.join("\n")));
+            }
+            for l in &listed {
+                context.push_str(&format!("{l}\n\n"));
             }
             let titles: Vec<String> = wins.iter().map(|(t, a)| if a.is_empty() { t.clone() } else { format!("{t} ({a})") }).collect();
             context.push_str(&format!("Windows open: {} (front: {front})\n\n", titles.join("; ")));
@@ -728,6 +851,39 @@ impl Engine {
                 if let Step::Ask(q) = step {
                     self.step_done("");
                     return Ok(format!("{q} Say it again with the answer."));
+                }
+                // files: moved or listed straight, with no mouse, and every move kept so Undo puts it back exactly
+                if matches!(step, Step::List(_) | Step::Move { .. }) {
+                    let r = match step {
+                        Step::List(f) => files::list(f, &home).map(|l| {
+                            listed.push(l);
+                            if listed.len() > 2 {
+                                listed.remove(0);
+                            }
+                        }),
+                        Step::Move { files: fs, to } => {
+                            let (m, r) = files::move_files(fs, to, &home);
+                            job.moved.moves.extend(m.moves);
+                            job.moved.made.extend(m.made);
+                            r
+                        }
+                        _ => Ok(()),
+                    };
+                    match r {
+                        Ok(()) => {
+                            job.actions += 1;
+                            self.change(|v| v.actions += 1);
+                            self.step_done("straight, no mouse");
+                            done_lines.push(words);
+                        }
+                        Err(e) => {
+                            self.step_bad(&e);
+                            done_lines.push(format!("Tried: {words} \u{2014} it didn't work ({e})"));
+                            failed = true;
+                            break;
+                        }
+                    }
+                    continue;
                 }
                 if let Some(risk) = act::step_risk(step, &s) {
                     if !self.ask(risk, job)? {
@@ -881,6 +1037,8 @@ pub fn step_words(step: &Step, s: &Screen) -> String {
         Step::Wait(ms) => format!("Wait {:.1} s", *ms as f64 / 1000.0),
         Step::Look => "Look at the screen".into(),
         Step::Ask(q) => q.clone(),
+        Step::List(f) => format!("Look in {f}"),
+        Step::Move { files, to } => format!("Move {} to {to}", if files.len() == 1 { files[0].rsplit('/').next().unwrap_or("a file").to_string() } else { format!("{} files", files.len()) }),
     }
 }
 
@@ -898,13 +1056,13 @@ fn perform(step: &Step, s: &Screen) -> Result<Looked, String> {
             Ok(())
         }
         Step::Look => return Ok(Looked::Yes),
-        Step::Ask(_) => Ok(()),
+        Step::Ask(_) | Step::List(_) | Step::Move { .. } => Ok(()),
     }
     .map(|_| Looked::No)
 }
 
 fn nums(s: &Screen) -> Vec<Num> {
-    s.elements.iter().filter(|e| e.can_press || e.can_type).filter_map(|e| e.place.map(|p| Num { n: e.id, place: p, from_picture: false, name: e.name.clone() })).collect()
+    s.elements.iter().filter(|e| e.can_press || e.can_type).filter_map(|e| e.place.map(|p| Num { n: e.id, place: p, from_picture: false, name: e.name.clone(), role: see::role_words(&e.role).to_string() })).collect()
 }
 
 /// A button that fixes a problem, by what the problem says.

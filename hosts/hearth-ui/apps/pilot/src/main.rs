@@ -9,14 +9,17 @@
 //!   hearth-pilot answer yes|no   answer the card it's showing
 //!   hearth-pilot play GAME       play a game (as "play Balatro" said out loud)
 //!   hearth-pilot numbers on|off  the green numbers over what it can press
+//!   hearth-pilot wake-sync       the wake word was turned on or off: startup follows it (wake.rs)
 //!   hearth-pilot see             what it reads from the window in front, as the brain gets it (no AI)
 //!
-//! Nothing is heard until you hold the key, and what you say is heard on this PC.
+//! Nothing is heard until you hold the key (or say the wake word, if you turned it on), and what you say is heard on
+//! this PC.
 
 mod act;
 mod bar;
 mod brain;
 mod engine;
+mod files;
 mod game;
 mod history;
 mod link;
@@ -25,6 +28,7 @@ mod prefs;
 mod reflex;
 mod see;
 mod voice;
+mod wake;
 mod window;
 
 use hearth_ui::app;
@@ -40,6 +44,7 @@ const HELP: &str = "Tell your PC what to do, by voice, and watch it do it.\n\
     play GAME          play a game\n\
     numbers on|off     the green numbers over what it can press\n\
     see                what it reads from the window in front\n\
+    wake-sync          after the wake word was turned on or off: startup follows it\n\
     bar [--show talk|listen|see|ask|game]   the voice bar (--show: a sample, for pictures)";
 
 fn fail(why: &str) -> ! {
@@ -63,6 +68,18 @@ fn main() {
         Some("bar") => {
             let show = args.iter().position(|a| a == "--show").and_then(|i| args.get(i + 1)).map(String::as_str);
             std::process::exit(bar::run(show));
+        }
+        Some("wake-sync") => {
+            // Hearth Settings says which it saved (its write may not have landed yet); otherwise the file says
+            let on = match rest.trim() {
+                "on" => Some(true),
+                "off" => Some(false),
+                _ => None,
+            };
+            if let Err(e) = wake::sync(on) {
+                fail(&e);
+            }
+            return;
         }
         Some("see") => {
             let s = see::read();

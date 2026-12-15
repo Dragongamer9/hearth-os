@@ -36,6 +36,8 @@ pub enum Msg {
     Typed(String),
     DoTyped,
     Do(String),
+    /// put back the files a job moved, exactly (by the job's time)
+    UndoFiles(i64),
     Set(&'static str, Value),
     KeyOpen,
     KeyText(String),
@@ -164,12 +166,24 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             }
         }
         Msg::Do(t) => send(Cmd::Do(t), a),
+        Msg::UndoFiles(at) => {
+            a.said = history::undo_files(at).unwrap_or_else(|e| e);
+            read(a);
+        }
         Msg::Set(key, v) => {
             a.said = match prefs::set(key, v) {
                 Ok(()) => String::new(),
                 Err(e) => e,
             };
             a.prefs = prefs::load();
+            if key == "wakeWord" && a.said.is_empty() {
+                // startup follows it, and the bar starts listening now
+                a.said = match crate::wake::sync(Some(a.prefs.wake_word)) {
+                    Ok(()) if a.prefs.wake_word => "Listening for \u{201c}Pilot\u{201d}. Say \u{201c}Pilot, open Steam\u{201d}, or \u{201c}Pilot\u{201d} and then what to do.".into(),
+                    Ok(()) => "The wake word is off: the microphone is only open while you talk.".into(),
+                    Err(e) => e,
+                };
+            }
             if key == "showNumbers" {
                 let on = a.prefs.show_numbers;
                 send(Cmd::Numbers(on), a);
@@ -287,7 +301,12 @@ fn home(a: &App) -> E<'_, Msg> {
                 today = today.push(k::mu(p, "Nothing yet today. Hold Super+Space and say what you want done.", 12.0));
             }
             for j in list {
-                let action: E<'_, Msg> = if j.no_ai || j.outcome != "finished" {
+                let action: E<'_, Msg> = if j.undone {
+                    k::tag(p, "Put back \u{2713}", Tag::Ok)
+                } else if !j.moved.moves.is_empty() {
+                    // its files go back exactly, with no AI
+                    k::chip(p, "\u{21a9} Undo", Ch::Plain, Sz::Sm, Some(Msg::UndoFiles(j.at)))
+                } else if j.no_ai || j.outcome != "finished" {
                     k::chip(p, "\u{25b6} Replay", Ch::Plain, Sz::Sm, Some(Msg::Do(j.asked.clone())))
                 } else {
                     k::chip(p, "\u{21a9} Undo", Ch::Plain, Sz::Sm, Some(Msg::Do(format!("Undo this: {}", j.did))))
@@ -340,7 +359,7 @@ fn games(a: &App) -> E<'_, Msg> {
             _ => Mode::TurnByTurn,
         };
         let teaching = a.teaching.as_ref().map(|t| t.game == g.id).unwrap_or(false);
-        let mut r = Row::new().spacing(8.0).align_y(iced::Center).push(column![k::tx(p, g.name.clone(), 14.0), k::mu(p, mode, 11.0)].spacing(2.0).width(Length::Fill)).push(k::tag(p, g.level.words(), tagk));
+        let mut r = Row::new().spacing(8.0).align_y(iced::Center).push(game_picture(g)).push(column![k::tx(p, g.name.clone(), 14.0), k::mu(p, mode, 11.0)].spacing(2.0).width(Length::Fill)).push(k::tag(p, g.level.words(), tagk));
         if g.level != Level::Wont {
             r = r.push(k::chip(p, "Change", Ch::Plain, Sz::Sm, Some(Msg::Mode(g.id.clone(), next))));
             r = r.push(k::chip(p, if teaching { "\u{25a0} Stop teaching" } else { "\u{1f3a5} Teach it a move" }, Ch::Plain, Sz::Sm, (a.teaching.is_none() || teaching).then(|| Msg::Teach(g.id.clone()))));
@@ -356,6 +375,22 @@ fn games(a: &App) -> E<'_, Msg> {
     c.into()
 }
 
+/// The game's own picture (board "Games"): Steam's cover, cut to a 54 px square; a lettered tile when Steam has none.
+fn game_picture<'a>(g: &game::Game) -> E<'a, Msg> {
+    let sz = Length::Fixed(54.0);
+    match &g.picture {
+        Some(path) => container(iced::widget::image(iced::widget::image::Handle::from_path(path)).width(sz).height(sz).content_fit(iced::ContentFit::Cover))
+            .width(sz)
+            .height(sz)
+            .clip(true)
+            .into(),
+        None => {
+            let letters: String = g.name.split_whitespace().filter_map(|w| w.chars().next()).filter(|c| c.is_alphanumeric()).take(2).collect();
+            k::mark(&letters.to_uppercase(), k::rgb("#ffb36b"), k::rgb("#d9541e"), 54.0)
+        }
+    }
+}
+
 fn set_row<'a>(p: &hearth_ui::Pal, title: &str, sub: &str, right: E<'a, Msg>) -> E<'a, Msg> {
     k::card_fit(p, row![column![k::tx(p, title.to_string(), 14.0), k::mu(p, sub.to_string(), 11.0)].spacing(2.0).width(Length::Fill), right].spacing(12.0).align_y(iced::Center))
 }
@@ -367,8 +402,14 @@ fn settings(a: &App) -> E<'_, Msg> {
     let two = |key: &'static str, cur: &str, opts: [(&str, &str); 2]| k::seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, Msg::Set(key, json!(v)))).collect());
     let mut c = Column::new().spacing(10.0).push(k::h1(p, "Settings"));
     c = c.push(set_row(p, "Speed", "Balanced is the default. Careful waits longer between steps.", k::seg(p, vec![speed(Speed::Careful, "Careful"), speed(Speed::Balanced, "Balanced"), speed(Speed::Fastest, "Fastest")])));
-    c = c.push(set_row(p, "Talk with", "Super + Space: hold it while you talk, or tap it and talk.", k::switch(p, s.talk_key, Some(Msg::Set("talkKey", json!(!s.talk_key))))));
-    c = c.push(set_row(p, "Wake word", "Not available yet: it would mean listening all the time.", k::switch(p, false, None)));
+    // each one on or off by itself; both can be on
+    let talk_sub = match (s.talk_key, s.wake_word) {
+        (true, false) => "Super + Space: hold it while you talk, or tap it and talk.",
+        (true, true) => "Super + Space, or say \u{201c}Pilot\u{201d}. The wake word keeps the microphone open; what's heard stays on this PC.",
+        (false, true) => "Say \u{201c}Pilot\u{201d}, then what to do. Super + Space opens the launcher.",
+        (false, false) => "Neither is on: press Talk in the app to talk. Super + Space opens the launcher.",
+    };
+    c = c.push(set_row(p, "Talk with", talk_sub, k::seg(p, vec![("Super + Space".into(), s.talk_key, Msg::Set("talkKey", json!(!s.talk_key))), ("Wake word".into(), s.wake_word, Msg::Set("wakeWord", json!(!s.wake_word)))])));
     c = c.push(set_row(p, "On a controller", "View + Guide, held, to talk.", k::switch(p, s.pad_chord, Some(Msg::Set("padChord", json!(!s.pad_chord))))));
     // hearing: the choice, and what it still needs
     let mut hear = Column::new().spacing(6.0).push(row![column![k::tx(p, "Hearing", 14.0), k::mu(p, "Heard on this PC: nothing you say leaves it.", 11.0)].spacing(2.0).width(Length::Fill), two("hearing", &s.hearing, [("quick", "Quick"), ("accurate", "Most accurate")])].spacing(12.0).align_y(iced::Center));

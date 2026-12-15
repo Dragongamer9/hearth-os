@@ -129,7 +129,12 @@ fn runtime() -> PathBuf {
 
 /// Starts listening (16 kHz mono, as whisper.cpp wants it).
 pub fn start() -> Result<Rec, String> {
-    let file = runtime().join(format!("hearth-pilot-{}.wav", std::process::id()));
+    start_named("talk")
+}
+
+/// A recording of its own (the wake word listens in one file, talking in another).
+pub fn start_named(name: &str) -> Result<Rec, String> {
+    let file = runtime().join(format!("hearth-pilot-{}-{name}.wav", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let child = Command::new("pw-record")
         .args(["--rate", "16000", "--channels", "1", "--format", "s16"])

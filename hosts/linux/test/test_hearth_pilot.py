@@ -142,7 +142,7 @@ class OwnSection(unittest.TestCase):
         prefs = (APP / 'src/prefs.rs').read_text()
         for key, d in (('speed', '"balanced"'), ('talkKey', 'true'), ('padChord', 'true'), ('hearing', '"accurate"'),
                        ('sayDone', 'false'), ('showNumbers', 'false'), ('quickModel', '"haiku"'), ('planModel', '"opus"'),
-                       ('games', 'true')):
+                       ('games', 'true'), ('wakeWord', 'false')):
             self.assertIn(key, prefs, key)
             self.assertIn('"%s"' % key, RUST, key)
             self.assertRegex(QML, r'page\.(pick|on)\("%s", [^)]*%s\)' % (key, re.escape(d)), key)
@@ -152,7 +152,7 @@ class OwnSection(unittest.TestCase):
         for words in ("Talking to it", "Speed", "Talk with Super + Space", "On a controller", "Wake word",
                       "Hearing", "Show what it reads on screen", "Its brain", "Quick steps", "Plans for bigger jobs",
                       "Claude account and hearing downloads", "Play games", "Game brain", "Always ask before",
-                      "Not available yet: it would mean listening all the time",
+                      ", then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC",
                       "NVIDIA's game model for real time play: not available yet"):
             self.assertIn(words, QML, words)
             self.assertIn(words, RUST, words)
@@ -166,8 +166,25 @@ class OwnSection(unittest.TestCase):
 
     def test_what_cant_work_yet_is_disabled(self):
         # red flag 17
-        self.assertEqual(QML.count('enabled: false'), 2)
-        self.assertEqual(RUST.count('None::<Msg>'), 2)
+        self.assertEqual(QML.count('enabled: false'), 1)
+        self.assertEqual(RUST.count('None::<Msg>'), 1)
+
+    def test_the_wake_word_is_opt_in_and_starts_with_desktop_mode(self):
+        wake = (APP / 'src/wake.rs').read_text()
+        # it listens only while the setting is on, and checks it again every few seconds
+        self.assertIn('if !p.wake_word {', wake)
+        self.assertIn('if !crate::prefs::load().wake_word {', wake)
+        # nothing heard is kept: the short bits and the recording are deleted
+        self.assertIn('let _ = std::fs::remove_file(&clip);', wake)
+        # startup follows the setting, in the app and in both Settings apps
+        self.assertIn('.config/autostart/hearth-pilot.desktop', wake)
+        self.assertIn('X-Hearth-Pilot=wake', wake)
+        self.assertIn('crate::wake::sync(Some(a.prefs.wake_word))', (APP / 'src/window.rs').read_text())
+        self.assertIn('wake-sync " + want', QML)
+        self.assertIn('pilot_cmd(&["wake-sync"', RUST)
+        # Desktop Mode starts ~/.config/autostart apps when you sign in
+        autostart = (ROOT / 'hosts/linux/desktop/labwc/autostart').read_text()
+        self.assertIn('hearth-tasks" autostart-run', autostart)
 
 
 if __name__ == '__main__':
