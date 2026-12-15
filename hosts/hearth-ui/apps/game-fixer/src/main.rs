@@ -817,7 +817,7 @@ fn script_card(a: &App, g: &Game) -> E<'static, Msg> {
         } else {
             (Color::TRANSPARENT, p.muted, p.line, "")
         };
-        let circle = container(tb(mark, 10.0, fg)).center_x(Length::Fixed(18.0)).center_y(Length::Fixed(18.0)).style(ui::boxed(bg, 9.0, Some((line, 1.0))));
+        let circle = container(tb(mark, 10.0, fg)).center_x(Length::Fixed(18.0)).center_y(Length::Fixed(18.0)).style(hearth_oss_kit_a::glass_box(&p, fg, bg, 9.0, Some((line, 1.0))));
         c = c.push(row![circle, t(st.get("text").and_then(Value::as_str).unwrap_or("").to_string(), 12.0, p.text)].spacing(10.0).align_y(iced::Center).padding(k::pad(4.0, 0.0, 4.0, 0.0)));
     }
     if steps.is_empty() {
@@ -856,7 +856,7 @@ fn logs_card(a: &App) -> E<'static, Msg> {
         .padding(k::pad(8.0, 10.0, 8.0, 10.0))
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(ui::boxed(p.bg, p.r(9.0), Some((p.line, 1.0))));
+        .style(field_box_style(p));
     k::card(&p, column![head, gap(9.0), box_])
 }
 
@@ -955,7 +955,7 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
                 let name = r.get("name").and_then(Value::as_str).unwrap_or("").to_string();
                 let year = r.get("year").and_then(Value::as_i64).map(|y| y.to_string()).unwrap_or_default();
                 let on = slug == a.picked_result;
-                res = res.push(k::click(container(row![t(name, 13.0, p.text), k::fill(), k::mu1::<Msg>(&p, year, 11.0)]).padding(k::pad(6.0, 8.0, 6.0, 8.0)).width(Length::Fill).style(ui::boxed(if on { p.sel() } else { Color::TRANSPARENT }, p.r(6.0), None)), Some(Msg::PickResult(slug))));
+                res = res.push(k::click(container(row![t(name, 13.0, p.text), k::fill(), k::mu1::<Msg>(&p, year, 11.0)]).padding(k::pad(6.0, 8.0, 6.0, 8.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, if on { p.sel() } else { Color::TRANSPARENT }, p.r(6.0), None)), Some(Msg::PickResult(slug))));
             }
             c = c.push(scrollable(res).height(Length::Fixed(170.0)));
             if !a.scripts.is_empty() {
@@ -1093,4 +1093,20 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-game-fixer", (1280.0, 800.0), (960.0, 600.0));
     iced::application(App::new, update, view).title(|_: &App| "Hearth Game Fixer".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+fn field_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    hearth_oss_kit_a::glass_box(&p, p.text, p.bg, p.r(9.0), Some((p.line, 1.0)))
+}
+
+#[test]
+fn game_fixer_field_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = field_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.bg)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

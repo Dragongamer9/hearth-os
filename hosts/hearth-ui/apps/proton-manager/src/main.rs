@@ -1342,3 +1342,15 @@ mod tests {
         assert_eq!(w[0].name, "Wine-GE 8-26");
     }
 }
+
+#[test]
+fn proton_manager_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = k::card_style(&p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
+}

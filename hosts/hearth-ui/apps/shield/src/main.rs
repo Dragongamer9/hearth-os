@@ -372,7 +372,7 @@ fn side(a: &App) -> E<'_, Msg> {
         let inner = row![kit::square(if on { p.text } else { p.muted }, 16.0, 4.0, None), t(label, 13.0, if on { p.text } else { p.muted }), Space::new().width(Length::Fill), t(n, 11.0, p.muted)].spacing(10.0).align_y(iced::Center);
         let body = container(inner).padding(pad(0.0, 10.0, 0.0, 10.0)).center_y(Length::Fixed(36.0)).width(Length::Fill);
         let el: E<'static, Msg> = if on {
-            container(row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(36.0)).style(ui::boxed(p.accent, 0.0, None)), body]).clip(true).style(ui::boxed(Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None)).into()
+            container(row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(36.0)).style(ui::boxed(p.accent, 0.0, None)), body]).clip(true).style(ui::surface(p, Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None)).into()
         } else {
             body.into()
         };
@@ -400,7 +400,7 @@ fn side(a: &App) -> E<'_, Msg> {
 
 fn kpi<'a>(p: &Pal, label: &str, value: String, sub: String, hot: bool) -> E<'a, Msg> {
     let (fg, bg, line) = if hot { (p.accent, Color::from_rgb8(0x2a, 0x20, 0x17), Color::from_rgb8(0x5a, 0x3b, 0x22)) } else { (p.text, p.panel, p.line) };
-    container(column![tb(label.to_uppercase(), 11.0, if hot { p.accent } else { p.muted }), tb(value, 32.0, fg), t(sub, 12.0, p.muted)].spacing(6.0)).padding(pad(16.0, 18.0, 16.0, 18.0)).width(Length::Fill).style(ui::boxed(bg, 12.0, Some((line, 1.0)))).into()
+    container(column![tb(label.to_uppercase(), 11.0, if hot { p.accent } else { p.muted }), tb(value, 32.0, fg), t(sub, 12.0, p.muted)].spacing(6.0)).padding(pad(16.0, 18.0, 16.0, 18.0)).width(Length::Fill).style(ui::boxed(p.glass_surface(bg, fg), 12.0, Some((line, 1.0)))).into()
 }
 
 /// The day's (or days') bars: each look-up hour's total in grey, its blocked part in the accent over it.
@@ -537,7 +537,7 @@ fn panel(a: &App) -> E<'_, Msg> {
     let tip = container(column![row![kit::dot(p.accent, 16.0), tb("Something broke on a site?", 12.0, p.text)].spacing(10.0).align_y(iced::Center), t("Open What was asked, find it, press Allow. It's back in seconds, and Hearth remembers it.", 12.0, p.muted).line_height(1.6)].spacing(6.0))
         .padding(pad(12.0, 14.0, 12.0, 14.0))
         .width(Length::Fill)
-        .style(ui::boxed(Color::from_rgb8(0x2a, 0x20, 0x17), 12.0, Some((Color::from_rgb8(0x5a, 0x3b, 0x22), 1.0))));
+        .style(ui::boxed(p.glass_surface(Color::from_rgb8(0x2a, 0x20, 0x17), p.text), 12.0, Some((Color::from_rgb8(0x5a, 0x3b, 0x22), 1.0))));
     hearth_ui::arrange::parts(&a.describe, &p, "panel", vec![("top", top.into()), ("lists", lists.into()), ("tip", click(tip, Some(Msg::Go(Page::Log))))], |ps| scrollable(column![ps.take("top"), ps.take("lists"), ps.take("tip")].spacing(14.0)).height(Length::Fill).into(), Msg::Describe)
 }
 
@@ -756,9 +756,9 @@ fn view(a: &App) -> E<'_, Msg> {
         .into(),
     };
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![
-        ("side", hearth_ui::studio::made(&a.describe, "window", "side", || container(side(a)).width(Length::Fixed(240.0)).height(Length::Fill).padding(pad(14.0, 12.0, 14.0, 12.0)).style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None)).into())),
+        ("side", hearth_ui::studio::made(&a.describe, "window", "side", || container(side(a)).width(Length::Fixed(240.0)).height(Length::Fill).padding(pad(14.0, 12.0, 14.0, 12.0)).style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None)).into())),
         ("page", page),
-        ("panel", container(panel(a)).width(Length::Fixed(420.0)).height(Length::Fill).padding(pad(18.0, 20.0, 18.0, 20.0)).style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None)).into()),
+        ("panel", container(panel(a)).width(Length::Fixed(420.0)).height(Length::Fill).padding(pad(18.0, 20.0, 18.0, 20.0)).style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None)).into()),
     ];
     if a.describe.wants_pane("live") {
         items.push(("pane:live", pane(a, "live")));
@@ -788,7 +788,7 @@ fn view(a: &App) -> E<'_, Msg> {
         TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close },
         Msg::Describe(hearth_ui::describe::DMsg::Open),
     );
-    let all = container(column![bar, container(body).height(Length::Fill), kit::credit(&p, "Hearth Shield", "Pi-hole (EUPL-1.2) and AdGuard Home (GPL-3)")]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+    let all = container(column![bar, container(body).height(Length::Fill), kit::credit(&p, "Hearth Shield", "Pi-hole (EUPL-1.2) and AdGuard Home (GPL-3)")]).width(Length::Fill).height(Length::Fill).style(window_style(p));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -834,4 +834,20 @@ fn main() -> iced::Result {
     .window(w)
     .default_font(app::INTER)
     .run()
+}
+
+fn window_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.bg, p.window_corner, Some((p.line, 1.0)))
+}
+
+#[test]
+fn shield_window_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = window_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.bg)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

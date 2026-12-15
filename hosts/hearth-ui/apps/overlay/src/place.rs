@@ -9,7 +9,7 @@
 use crate::conf;
 use hearth_oss_kit_a as k;
 use hearth_ui::app;
-use hearth_ui::ui::{self, t, tb};
+use hearth_ui::ui::{t, tb};
 use hearth_ui::Pal;
 use iced::widget::{canvas, column, container, row, stack, Space};
 use iced::{mouse, Color, Element, Length, Point, Rectangle, Renderer, Size, Subscription, Task, Theme};
@@ -225,7 +225,7 @@ fn view(a: &Place) -> Element<'_, M> {
     )
     .padding(18.0)
     .width(Length::Fixed(520.0))
-    .style(ui::boxed(Pal::a(p.panel, 0.96), 14.0, Some((p.line, 1.0))));
+    .style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::a(p.panel, 0.96), 14.0, Some((p.line, 1.0))));
     let ghost = canvas::Canvas::new(Ghost { a }).width(Length::Fill).height(Length::Fill);
     stack![ghost, container(card).center_x(Length::Fill).center_y(Length::Fill)].into()
 }

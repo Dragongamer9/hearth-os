@@ -810,7 +810,7 @@ fn side_row<'a>(p: &Pal, on: bool, lead: E<'a, Msg>, name: String, sub: String, 
     let r = row![lead, column![t(name, 13.0, p.text), t(sub, 11.0, p.muted)].spacing(2.0).width(Length::Fill)].spacing(10.0).align_y(iced::Center);
     let body = container(r).padding(pad(9.0, 10.0, 9.0, 10.0)).width(Length::Fill);
     let el: E<'a, Msg> = if on {
-        container(row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(48.0)).style(ui::boxed(p.accent, 0.0, None)), body].height(Length::Shrink)).clip(true).style(ui::boxed(Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None)).into()
+        container(row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(48.0)).style(ui::boxed(p.accent, 0.0, None)), body].height(Length::Shrink)).clip(true).style(ui::surface(*p, Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None)).into()
     } else {
         body.into()
     };
@@ -864,7 +864,7 @@ fn new_profile(a: &App) -> E<'_, Msg> {
     c = c.push(click(t("Desktop Mode", 12.0, p.text), Some(Msg::NewProfile("desktop".into()))));
     c = c.push(text_input("Its name", &a.new_name).on_input(Msg::NewName).on_submit(Msg::NewMake).size(12.0).padding(pad(6.0, 8.0, 6.0, 8.0)).style(kit::field_style(&p)));
     c = c.push(row![kit::chip_acc(&p, "Make it", Some(Msg::NewMake)), chip(&p, "Cancel", Some(Msg::Pop(Pop::NewProfile)))].spacing(6.0));
-    container(c).padding(10.0).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0)))).into()
+    container(c).padding(10.0).style(ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0)))).into()
 }
 
 fn missing(a: &App) -> Option<E<'_, Msg>> {
@@ -939,7 +939,7 @@ fn picture_block(a: &App) -> E<'_, Msg> {
     let kind = a.devs.iter().find(|d| d.name == a.dev).map(|d| d.kind.clone()).unwrap_or_default();
     let hint = if kind == "controller" { "Press a button on the controller to pick it · lit ones are changed in this profile" } else { "Click a button in the picture to pick it · lit ones are changed in this profile" };
     let body = column![canvas(pad::Pad { calls, picked: a.picked, lit }).width(Length::Fill).height(Length::Fill), container(t(hint, 12.0, p.muted)).padding(pad(0.0, 20.0, 14.0, 20.0))];
-    container(body).height(Length::Fixed(450.0)).width(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0)))).into()
+    container(body).height(Length::Fixed(450.0)).width(Length::Fill).style(panel_box_style(p)).into()
 }
 
 fn macro_block(a: &App) -> E<'_, Msg> {
@@ -961,13 +961,13 @@ fn macro_block(a: &App) -> E<'_, Msg> {
     let mut steps = Row::new().spacing(8.0).align_y(iced::Center);
     for (i, s) in m.steps.iter().enumerate() {
         let (w, key) = s.words();
-        let n = container(t((i + 1).to_string(), 10.0, p.muted)).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::boxed(p.bg, 10.0, None));
+        let n = container(t((i + 1).to_string(), 10.0, p.muted)).center_x(Length::Fixed(20.0)).center_y(Length::Fixed(20.0)).style(ui::surface(p, p.bg, 10.0, None));
         let mut r = row![n, t(w, 13.0, p.text)].spacing(8.0).align_y(iced::Center);
         if let Some(k) = key {
             r = r.push(keycap(&p, k, false));
         }
         let on = a.step == Some(i);
-        steps = steps.push(click(container(r).padding(pad(9.0, 12.0, 9.0, 12.0)).style(ui::boxed(p.panel2, 10.0, Some((if on { p.accent } else { p.line }, 1.0)))), Some(Msg::StepPick(i))));
+        steps = steps.push(click(container(r).padding(pad(9.0, 12.0, 9.0, 12.0)).style(ui::boxed(p.glass_surface(p.panel2, p.text), 10.0, Some((if on { p.accent } else { p.line }, 1.0)))), Some(Msg::StepPick(i))));
         if i + 1 < m.steps.len() {
             steps = steps.push(t("→", 13.0, p.muted));
         }
@@ -988,7 +988,7 @@ fn macro_block(a: &App) -> E<'_, Msg> {
         let used = a.used.get(&mc.id).cloned().unwrap_or_else(|| "no button yet".into());
         let on = mc.id == a.macro_sel;
         let r = row![kit::square(rc(&mc.colour), 16.0, 4.0, None), t(mc.name.clone(), 13.0, p.text), Space::new().width(Length::Fill), t(used, 12.0, p.muted)].spacing(8.0).align_y(iced::Center);
-        cells.push(click(container(r).padding(pad(9.0, 12.0, 9.0, 12.0)).width(Length::Fill).style(ui::boxed(p.panel2, 10.0, Some((if on { p.accent } else { p.line }, 1.0)))), Some(Msg::MacroPick(mc.id.clone()))));
+        cells.push(click(container(r).padding(pad(9.0, 12.0, 9.0, 12.0)).width(Length::Fill).style(ui::boxed(p.glass_surface(p.panel2, p.text), 10.0, Some((if on { p.accent } else { p.line }, 1.0)))), Some(Msg::MacroPick(mc.id.clone()))));
     }
     cells.push(click(container(t("＋ New macro", 13.0, p.muted)).padding(pad(9.0, 12.0, 9.0, 12.0)).width(Length::Fill).style(ui::boxed(Color::TRANSPARENT, 10.0, Some((p.line, 1.0)))), Some(Msg::NewMacro)));
     let mut it = cells.into_iter();
@@ -1047,7 +1047,7 @@ fn keycap<'a>(p: &Pal, k: String, accent: bool) -> E<'a, Msg> {
     let c = if accent { p.accent } else { p.line };
     container(tb(k, 12.0, if accent { p.accent } else { p.text }).wrapping(iced::widget::text::Wrapping::None))
         .padding(pad(5.0, 9.0, 5.0, 9.0))
-        .style(ui::boxed(p.bg, 7.0, Some((c, 1.0))))
+        .style(ui::boxed(p.glass_surface(p.bg, if accent { p.accent } else { p.text }), 7.0, Some((c, 1.0))))
         .into()
 }
 
@@ -1131,7 +1131,7 @@ fn editor(a: &App, c: Ctl) -> E<'_, Msg> {
         t("More: any key, a macro, a click. Leave it empty and Save to put the button back as it was.", 11.0, p.muted),
     ]
     .spacing(8.0);
-    container(col).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, 8.0, Some((p.accent, 1.0)))).into()
+    container(col).padding(10.0).width(Length::Fill).style(ui::boxed(p.glass_surface(p.panel2, p.text), 8.0, Some((p.accent, 1.0)))).into()
 }
 
 fn profile_block(a: &App) -> E<'_, Msg> {
@@ -1139,7 +1139,7 @@ fn profile_block(a: &App) -> E<'_, Msg> {
     let sl = |v: u8, m: fn(u8) -> Msg| -> E<'static, Msg> { slider(0.0..=100.0, v as f32, move |x| m(x.round() as u8)).on_release(Msg::Released).width(Length::Fixed(120.0)).style(kit::slider_style(&p)).into() };
     let num = |v: u8| -> E<'static, Msg> { container(t(format!("{v} %"), 12.0, p.muted)).width(Length::Fixed(44.0)).align_x(iced::alignment::Horizontal::Right).into() };
     let (dz, sp) = (a.meta_num("deadzone", 8), a.meta_num("speed", 60));
-    let field = click(container(t(format!("{} ▾", a.when_label()), 12.0, p.text)).padding(pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fixed(190.0)).style(ui::boxed(p.bg, 8.0, Some((p.line, 1.0)))), Some(Msg::Pop(Pop::When)));
+    let field = click(container(t(format!("{} ▾", a.when_label()), 12.0, p.text)).padding(pad(7.0, 10.0, 7.0, 10.0)).width(Length::Fixed(190.0)).style(ui::surface(p, p.bg, 8.0, Some((p.line, 1.0)))), Some(Msg::Pop(Pop::When)));
     let mut c = column![
         caps(&p, "This profile"),
         kit::line(&p, "Turns on when", field),
@@ -1156,7 +1156,7 @@ fn profile_block(a: &App) -> E<'_, Msg> {
             l = l.push(click(t(format!("{name} is in front"), 12.0, p.text), Some(Msg::When(format!("app:{id}")))));
         }
         l = l.push(click(t("Only when I test it", 12.0, p.text), Some(Msg::When(String::new()))));
-        c = c.push(container(scrollable(l).height(Length::Fixed(180.0))).padding(10.0).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0)))));
+        c = c.push(container(scrollable(l).height(Length::Fixed(180.0))).padding(10.0).style(ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0)))));
     }
     c = c.push(row![t("Stick dead zone", 13.0, p.text), Space::new().width(Length::Fill), sl(dz, Msg::Dead), num(dz)].spacing(10.0).align_y(iced::Center));
     c = c.push(row![t("Pointer speed", 13.0, p.text), Space::new().width(Length::Fill), sl(sp, Msg::Speed), num(sp)].spacing(10.0).align_y(iced::Center));
@@ -1251,9 +1251,9 @@ fn view(a: &App) -> E<'_, Msg> {
         "main",
         items,
         move |ps| {
-            let side = container(column![ps.take("devices"), container(ps.take("profiles")).height(Length::Fill)]).width(Length::Fixed(270.0)).height(Length::Fill).padding(pad(14.0, 12.0, 14.0, 12.0)).style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
+            let side = container(column![ps.take("devices"), container(ps.take("profiles")).height(Length::Fill)]).width(Length::Fixed(270.0)).height(Length::Fill).padding(pad(14.0, 12.0, 14.0, 12.0)).style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
             let main = column![ps.take("head"), ps.take("picture"), container(ps.take("macro")).height(Length::Fill)].spacing(16.0).padding(pad(20.0, 24.0, 20.0, 24.0)).width(Length::Fill);
-            let right = container(scrollable(column![ps.take("changes"), ps.take("profile")].spacing(22.0)).height(Length::Fill)).width(Length::Fixed(420.0)).height(Length::Fill).padding(pad(18.0, 20.0, 18.0, 20.0)).style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
+            let right = container(scrollable(column![ps.take("changes"), ps.take("profile")].spacing(22.0)).height(Length::Fill)).width(Length::Fixed(420.0)).height(Length::Fill).padding(pad(18.0, 20.0, 18.0, 20.0)).style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
             row![side, ui::vline(p.line), main, ui::vline(p.line), right].height(Length::Fill).into()
         },
         Msg::Describe,
@@ -1270,7 +1270,7 @@ fn view(a: &App) -> E<'_, Msg> {
         TitleMsgs { drag: Msg::Drag, maximize: Msg::Max, minimize: Some(Msg::Min), close: Msg::Close },
         Msg::Describe(hearth_ui::describe::DMsg::Open),
     );
-    let all = container(column![bar, container(body).height(Length::Fill), kit::credit(&p, "Hearth Remap", "Input Remapper (GPL-3)")]).width(Length::Fill).height(Length::Fill).style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+    let all = container(column![bar, container(body).height(Length::Fill), kit::credit(&p, "Hearth Remap", "Input Remapper (GPL-3)")]).width(Length::Fill).height(Length::Fill).style(ui::surface(p, p.bg, p.window_corner, Some((p.line, 1.0))));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -1336,4 +1336,20 @@ fn main() -> iced::Result {
         .window(w)
         .default_font(app::INTER)
         .run()
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.panel, 12.0, Some((p.line, 1.0)))
+}
+
+#[test]
+fn remap_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

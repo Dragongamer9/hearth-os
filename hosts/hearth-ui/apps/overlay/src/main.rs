@@ -513,7 +513,7 @@ fn view_body(a: &App) -> E<'_, Msg> {
         for c in 0..3 {
             let i = r * 3 + c;
             let lit = PLACES[i].0 == pos;
-            let cell = container(Space::new()).width(Length::Fixed(30.0)).height(Length::Fixed(20.0)).style(ui::boxed(if lit { p.accent } else { p.bg }, 5.0, Some((if lit { p.accent } else { p.line }, 1.0))));
+            let cell = container(Space::new()).width(Length::Fixed(30.0)).height(Length::Fixed(20.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, if lit { p.accent } else { p.bg }, 5.0, Some((if lit { p.accent } else { p.line }, 1.0))));
             rr = rr.push(k::click(cell, (!PLACES[i].0.is_empty()).then_some(Msg::Place(i))));
         }
         grid = grid.push(rr);
@@ -767,4 +767,16 @@ fn main() -> iced::Result {
     }
     let w = app::window("hearth-overlay", (700.0, 780.0), (560.0, 560.0));
     iced::application(App::new, update, view).title(|_: &App| "Hearth Overlay".to_string()).subscription(subscription).theme(|a: &App| app::iced_theme(&a.p)).window(w).default_font(app::INTER).run()
+}
+
+#[test]
+fn overlay_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = k::card_style(&p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

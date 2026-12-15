@@ -612,7 +612,7 @@ fn side_row<'a>(p: &Pal, on: bool, lead: E<'a, Msg>, name: String, sub: String, 
     let el: E<'a, Msg> = if on {
         container(row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fill).style(ui::boxed(p.accent, 0.0, None)), body].height(Length::Shrink))
             .clip(true)
-            .style(ui::boxed(Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None))
+            .style(ui::surface(*p, Color::from_rgb8(0x3b, 0x2a, 0x1d), 9.0, None))
             .into()
     } else {
         body.into()
@@ -643,7 +643,7 @@ fn notseen_block(a: &App) -> E<'_, Msg> {
         if h.allow {
             r = r.push(chip(&p, "Give the one-time OK", Some(Msg::AllowI2c)));
         }
-        why = why.push(container(r).padding(10.0).width(Length::Fill).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0)))));
+        why = why.push(container(r).padding(10.0).width(Length::Fill).style(panel_box_style(p)));
     }
     column![
         caps(&p, "Not seen yet?"),
@@ -833,7 +833,7 @@ fn fx_tile<'a>(p: &Pal, id: &'static str, name: &'static str, on: bool) -> E<'a,
     let tile = container(column![bar, t(name, 12.0, p.text)].spacing(6.0).align_x(iced::Center))
         .center_x(Length::Fill)
         .center_y(Length::Fixed(62.0))
-        .style(ui::boxed(if on { Color::from_rgb8(0x3b, 0x2a, 0x1d) } else { p.panel2 }, 10.0, Some((if on { p.accent } else { p.line }, 1.0))));
+        .style(ui::boxed(p.glass_surface(if on { Color::from_rgb8(0x3b, 0x2a, 0x1d) } else { p.panel2 }, p.text), 10.0, Some((if on { p.accent } else { p.line }, 1.0))));
     click(tile, Some(Msg::Effect(id)))
 }
 
@@ -1001,7 +1001,7 @@ fn view(a: &App) -> E<'_, Msg> {
         "main",
         items,
         move |ps| {
-            let side = container(column![container(ps.take("devices")).height(Length::Fill), ps.take("notseen")].spacing(14.0)).width(Length::Fixed(280.0)).height(Length::Fill).padding(pad(16.0, 12.0, 16.0, 12.0)).style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
+            let side = container(column![container(ps.take("devices")).height(Length::Fill), ps.take("notseen")].spacing(14.0)).width(Length::Fixed(280.0)).height(Length::Fill).padding(pad(16.0, 12.0, 16.0, 12.0)).style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
             let stage_inner: E<'_, Msg> = if ok {
                 let right_of_case = column![ps.take("now"), Space::new().height(Length::Fill), ps.take("desk")].spacing(10.0).width(Length::FillPortion(9)).height(Length::Fill);
                 row![container(ps.take("picture")).width(Length::FillPortion(11)).height(Length::Fill), right_of_case].spacing(20.0).padding(pad(40.0, 24.0, 40.0, 24.0)).into()
@@ -1016,7 +1016,7 @@ fn view(a: &App) -> E<'_, Msg> {
                 .width(Length::Fixed(400.0))
                 .height(Length::Fill)
                 .padding(pad(18.0, 20.0, 18.0, 20.0))
-                .style(ui::boxed(Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
+                .style(ui::surface(p, Color::from_rgba8(20, 17, 15, 0.5), 0.0, None));
             row![side, ui::vline(p.line), main, ui::vline(p.line), panel].height(Length::Fill).into()
         },
         Msg::Describe,
@@ -1036,7 +1036,7 @@ fn view(a: &App) -> E<'_, Msg> {
     let all = container(column![bar, container(body).height(Length::Fill), kit::credit(&p, "Hearth Lights", "OpenRGB (GPL-2)")])
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(ui::boxed(p.bg, p.window_corner, Some((p.line, 1.0))));
+        .style(ui::surface(p, p.bg, p.window_corner, Some((p.line, 1.0))));
     ui::edges(all.into(), Msg::Resize)
 }
 
@@ -1092,4 +1092,20 @@ mod tests {
         assert_eq!(g[2].sub, "pump ring, 16 lights");
         assert_eq!(g[3].sub, "logo + wheel");
     }
+}
+
+fn panel_box_style(p: hearth_ui::Pal) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    ui::surface(p, p.panel2, 8.0, Some((p.line, 1.0)))
+}
+
+#[test]
+fn lights_panel_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    p.panel2.a = 1.0;
+    let style = panel_box_style(p)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel2)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }
