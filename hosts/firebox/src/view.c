@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "view.h"
+#include "hearth-windows.h"
 #include "background-effect.h"
 #include <assert.h>
 #include <strings.h>
@@ -482,6 +483,7 @@ view_set_activated(struct view *view, bool activated)
 		}
 	}
 	output_set_has_fullscreen_view(view->output, view->fullscreen);
+	hearth_windows_changed();
 }
 
 void
@@ -568,6 +570,7 @@ view_moved(struct view *view)
 	if (rc.resize_indicator && server.grabbed_view == view) {
 		resize_indicator_update(view);
 	}
+	hearth_windows_changed();
 }
 
 void
@@ -2304,6 +2307,7 @@ view_set_title(struct view *view, const char *title)
 		return;
 	}
 	xstrdup_replace(view->title, title);
+	hearth_windows_changed();
 
 	ssd_update_title(view->ssd);
 	wl_signal_emit_mutable(&view->events.new_title, NULL);

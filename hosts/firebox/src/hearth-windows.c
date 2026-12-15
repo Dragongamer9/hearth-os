@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Firebox: where each window is, for Hearth Pilot (Hearth OS docs/PILOT.md, "Boxes over every button").
+ *
+ * On Wayland an app tells a screen reader where a button is inside its own window, never where that window is on the
+ * screen (only the compositor knows). So Firebox writes $XDG_RUNTIME_DIR/firebox-windows.json: every shown window
+ * with its app id, title, whether it's in front, and where its content is (x, y, width, height in layout points, the
+ * same points the pointer moves in; the title bar Firebox draws is outside it). Hearth Pilot adds a window's place to
+ * its buttons' places, so its boxes and clicks land exactly on them.
+ *
+ * Written a tenth of a second after a change, once however many changes came in between, and never while nothing
+ * changes (no timer runs at rest). Written to a temporary file and renamed, so a reader never sees half of it. The
+ * folder is the person's own runtime folder (0700); nothing leaves this PC.
+ */
+#include "hearth-windows.h"
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <wayland-server-core.h>
+#include <wlr/util/log.h>
+#include "labwc.h"
+#include "view.h"
+
+static struct wl_event_source *timer;
+
+/* A JSON string: quotes, backslashes and control characters escaped; at most 300 bytes of the text. */
+static void
+put_string(FILE *f, const char *s)
+{
+	fputc('"', f);
+	size_t n = 0;
+	for (const unsigned char *p = (const unsigned char *)(s ? s : ""); *p && n < 300; p++, n++) {
+		if (*p == '"' || *p == '\\') {
+			fputc('\\', f);
+			fputc(*p, f);
+		} else if (*p < 0x20) {
+			fprintf(f, "\\u%04x", *p);
+		} else {
+			fputc(*p, f);
+		}
+	}
+	fputc('"', f);
+}
+
+static int
+write_now(void *data)
+{
+	(void)data;
+	const char *run = getenv("XDG_RUNTIME_DIR");
+	if (!run || !*run) {
+		return 0;
+	}
+	char path[4096], tmp[4200];
+	if (snprintf(path, sizeof(path), "%s/firebox-windows.json", run) >= (int)sizeof(path)) {
+		return 0;
+	}
+	snprintf(tmp, sizeof(tmp), "%s.%d.tmp", path, (int)getpid());
+	FILE *f = fopen(tmp, "w");
+	if (!f) {
+		wlr_log(WLR_DEBUG, "firebox-windows: %s can't be written", tmp);
+		return 0;
+	}
+	fprintf(f, "{\"version\":1,\"windows\":[");
+	bool first = true;
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (!view->mapped || view->minimized) {
+			continue;
+		}
+		fprintf(f, "%s{\"app\":", first ? "" : ",");
+		put_string(f, view->app_id);
+		fprintf(f, ",\"title\":");
+		put_string(f, view->title);
+		fprintf(f, ",\"front\":%s,\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"fullscreen\":%s}",
+			view == server.active_view ? "true" : "false",
+			view->current.x, view->current.y, view->current.width, view->current.height,
+			view->fullscreen ? "true" : "false");
+		first = false;
+	}
+	fprintf(f, "]}\n");
+	bool ok = fflush(f) == 0;
+	ok = (fclose(f) == 0) && ok;
+	if (!ok || rename(tmp, path) != 0) {
+		unlink(tmp);
+	}
+	return 0;
+}
+
+void
+hearth_windows_changed(void)
+{
+	if (!timer && server.wl_event_loop) {
+		timer = wl_event_loop_add_timer(server.wl_event_loop, write_now, NULL);
+	}
+	if (timer) {
+		wl_event_source_timer_update(timer, 100);
+	}
+}

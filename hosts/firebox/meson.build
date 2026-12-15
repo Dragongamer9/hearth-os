@@ -209,6 +209,8 @@ labwc_deps = [scenefx] + labwc_deps
 # (SceneFX's) is the one used.
 link_args += ['-Wl,--allow-multiple-definition']
 labwc_sources += files('src/background-effect.c')
+# Firebox: where each window is, for Hearth Pilot ($XDG_RUNTIME_DIR/firebox-windows.json)
+labwc_sources += files('src/hearth-windows.c')
 
 # The program is firebox (Hearth's compositor, based on labwc); it reads labwc's own config folders and files.
 executable(

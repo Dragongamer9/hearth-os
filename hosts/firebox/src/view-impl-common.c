@@ -4,6 +4,7 @@
 #include "foreign-toplevel/foreign.h"
 #include "labwc.h"
 #include "view.h"
+#include "hearth-windows.h"
 #include "window-rules.h"
 
 void
@@ -39,12 +40,14 @@ view_impl_map(struct view *view)
 
 	wlr_log(WLR_DEBUG, "[map] identifier=%s, title=%s",
 		view->app_id, view->title);
+	hearth_windows_changed();
 }
 
 void
 view_impl_unmap(struct view *view)
 {
 	view_update_visibility(view);
+	hearth_windows_changed();
 
 	/*
 	 * When exiting an xwayland application with multiple views
