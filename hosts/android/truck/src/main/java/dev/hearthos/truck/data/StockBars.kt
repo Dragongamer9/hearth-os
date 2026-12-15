@@ -23,7 +23,8 @@ import java.io.File
  * That happens by itself when the switch goes off, Display over other apps is lost, Hearth Truck's bar doesn't come up,
  * or Hearth Truck crashes or stops: a small root watchdog (a shell loop started through Shizuku, outside Hearth
  * Truck's own process) checks every 5 s that Hearth Truck's bar (window "HearthTruckBar") or Hearth Truck itself is
- * on screen, and restores after 20 s without either; at power-on Hearth Truck checks again after 20 s.
+ * there, and restores after 2 minutes without either while the screen is on (Dec 15: 20 s also counted the truck
+ * being turned off and Hearth Truck updating); at power-on Hearth Truck checks again after 20 s.
  *
  * By hand, if it's ever needed (adb or a root shell on the stereo):
  *   setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui
@@ -34,6 +35,10 @@ object StockBars {
     const val STOP_FILE = "/data/local/tmp/hearth-truck-bars.stop"
     const val PID_FILE = "/data/local/tmp/hearth-truck-bars.pid"
     const val APP_PKG = "dev.hearthos.truck"
+    /** How long Hearth Truck must be gone, with the screen on, before the watchdog brings the stock bars back. */
+    const val GONE_SECONDS = 120
+    /** What dumpsys power says while the screen is on (asleep or dozing: the truck is off, nothing counts). */
+    const val AWAKE = "mWakefulness=Awake"
     /** Said under the switch when even a SystemUI restart left the bars (seen on the owner's stereo, test 126). */
     const val STARTS_ONLY = "The stereo only reads this setting when it starts, so Hearth Truck can't hide its bars (it won't restart the stereo). Everything is back as it was."
 
@@ -74,12 +79,16 @@ object StockBars {
      */
     fun watchdogScript(was: String?): String =
         // fine while our bar's window is up or Hearth Truck is running at all (its bar service brings the bar back);
-        // only Hearth Truck gone for 20 s restores (Dec 12: looking only at the focus put the bars back while the screen
-        // was off or a live map had the focus, though nothing was wrong)
+        // only Hearth Truck gone for GONE_SECONDS while the screen is on restores (Dec 12: looking only at the focus put
+        // the bars back while the screen was off or a live map had the focus, though nothing was wrong). Dec 15: the bars
+        // came back on their own; the stereo closes apps when the truck is turned off and a Hearth Truck update closes it
+        // too, and 20 s of that was enough to switch the stereo's bars back on for the next start. Now the time only
+        // counts while the screen is on, and it's 2 minutes.
         "echo \$\$ > $PID_FILE; rm -f $STOP_FILE; n=0; while true; do sleep 5; " +
             "[ -f $STOP_FILE ] && { rm -f $STOP_FILE $PID_FILE; exit 0; }; " +
-            "if pidof $APP_PKG >/dev/null || pidof $APP_PKG.debug >/dev/null || dumpsys window windows | grep -q -e '$WINDOW'; then n=0; else n=\$((n+5)); fi; " +
-            "if [ \$n -ge 20 ]; then ${restoreCommand(was)}; rm -f $PID_FILE; exit 0; fi; done"
+            "if pidof $APP_PKG >/dev/null || pidof $APP_PKG.debug >/dev/null || dumpsys window windows | grep -q -e '$WINDOW'; then n=0; " +
+            "elif dumpsys power | grep -q '$AWAKE'; then n=\$((n+5)); else n=0; fi; " +
+            "if [ \$n -ge $GONE_SECONDS ]; then ${restoreCommand(was)}; rm -f $PID_FILE; exit 0; fi; done"
 
     /** The stereo's bar window is there (dumpsys window windows output). */
     fun barWindowShown(dump: String): Boolean = dump.contains("NavigationBar0")
@@ -249,7 +258,7 @@ object StockBars {
         return "Something turned the stereo's bar setting back on; Hearth Truck turned it off again. If the stereo's bars are showing, restart the stereo once more."
     }
 
-    const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck is gone for 20 s, and Put them back brings them back at the next restart."
+    const val OFF_WORDS = "Off from the next restart: restart the stereo to make the stereo's bars go away (Hearth Truck never restarts it). They come back by themselves if Hearth Truck is gone for 2 minutes while the screen is on (not when you turn the truck off or Hearth Truck updates), and Put them back brings them back at the next restart."
     const val ON_WORDS = "The stereo's bars are switched back on: restart the stereo to see them again."
 
     /** Brings the stock bars back (property as it was, SystemUI restarted). Off the main thread. */

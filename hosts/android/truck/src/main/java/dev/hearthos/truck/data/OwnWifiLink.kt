@@ -164,11 +164,18 @@ object OwnWifiLink {
                         val now = System.currentTimeMillis()
                         if (failedAt == 0L) failedAt = now
                         val shz = dev.hearthos.truck.bridge.ShizukuWatch.ready
-                        if (ownLinkRetryDue(failedAt, now, shz && !shzWas)) { failedAt = 0L; TruckLog.log("own wifi link: trying again (${st.words.take(80)})"); state.value = State.Off }
+                        if (ownLinkRetryDue(failedAt, now, shz && !shzWas)) {
+                            failedAt = 0L
+                            // logged once per reason (Dec 15: every 36 s filled the log and pushed out the stock bars lines)
+                            val why = st.words.take(80)
+                            if (why != retryLogged) { TruckLog.log("own wifi link: trying again every 30 s ($why)"); retryLogged = why }
+                            state.value = State.Off
+                        }
                         shzWas = shz
                     }
                 }
                 if (state.value !is State.Failed) failedAt = 0L
+                if (state.value is State.Up) retryLogged = null
                 // the OBD link dropped while our Wi-Fi link is still up: connect it again after 15 s, 1 min, 5 min, then not
                 // again until Hearth Truck starts again or he taps Connect (the owner's lights, Dec 12; was every 15 s)
                 if (obd.state.value is LinkState.Reading) obdFailures = 0
@@ -192,6 +199,8 @@ object OwnWifiLink {
 
     @Volatile private var failedAt = 0L
     @Volatile private var shzWas = false
+    /** The reason last written to the log for "trying again" (each reason once, until the link comes up). */
+    @Volatile private var retryLogged: String? = null
     @Volatile private var obdFailedSeen = 0L
     @Volatile private var obdFailures = 0
     @Volatile private var gaveUp = false

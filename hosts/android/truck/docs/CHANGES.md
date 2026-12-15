@@ -2,6 +2,13 @@
 
 ## 1.18.2
 
+The stereo's own two bottom bars stay off (the owner, Dec 15: "the factory 2 bottom bars reappeared"). With "Turn off
+the stereo's bars" on, a safety check turned the stereo's bars back on for its next start whenever Hearth Truck was
+closed for 20 s, and that also happened when the truck was turned off (the stereo closes its apps) or Hearth Truck
+updated. Now it only counts while the screen is on, and only after 2 minutes, so the stereo's bars come back only if
+Hearth Truck really stops working. After an update, our bar comes straight back without opening Hearth Truck. The
+"waiting for Shizuku" line in Hearth Truck's log is written once instead of every 30 s, so the log keeps what happened.
+
 Theater's pages open quickly again (the owner, Dec 12, test 183: black, then super slow): a site that couldn't be listed
 was read again in a hidden page every time Theater's home came back, and that page ran beside the one being watched.
 Now no reading runs while a page is open, a site that failed waits an hour before Theater tries it by itself, the

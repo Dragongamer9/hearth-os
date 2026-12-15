@@ -368,13 +368,17 @@ class TruckApp : Application() {
     }
 }
 
+/** Whether Hearth Truck opens itself: only when the stereo starts, never after an update. */
+fun opensOnStart(action: String?, openOnStart: Boolean): Boolean = openOnStart && action != Intent.ACTION_MY_PACKAGE_REPLACED
+
 /** Opens Hearth Truck when the head unit starts (the truck starts), when Settings › Open when the truck starts is on. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? TruckApp ?: return
         // our bar over every app from power-on, without opening Hearth Truck (the owner, Dec 12)
         dev.hearthos.truck.ui.bar.BarService.start(context)
-        if (!app.settings.value.value.openOnStart) return
+        // after an update only our bar comes back; Hearth Truck itself doesn't jump in front (Dec 15)
+        if (!opensOnStart(intent.action, app.settings.value.value.openOnStart)) return
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

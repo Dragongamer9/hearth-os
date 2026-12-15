@@ -214,9 +214,13 @@ class StockBarsTest {
         assertEquals(B.restoreCommand("1"), B.BY_HAND)
     }
 
-    @Test fun theWatchdogRestoresAfter20sWithoutOurBar() {
+    @Test fun theWatchdogRestoresAfter2MinutesWithoutOurBarWhileTheScreenIsOn() {
         val w = B.watchdogScript("1")
-        assertTrue(w.contains("sleep 5")); assertTrue(w.contains("-ge 20"))
+        assertTrue(w.contains("sleep 5")); assertTrue(w.contains("-ge 120")); assertFalse(w.contains("-ge 20;"))
+        // Dec 15: the truck being turned off (screen off) or an update never counts toward bringing the stock bars back
+        assertTrue(w.contains("dumpsys power | grep -q 'mWakefulness=Awake'"))
+        assertTrue(w.indexOf("pidof") < w.indexOf("mWakefulness"))
+        assertTrue(B.OFF_WORDS.contains("2 minutes")); assertFalse(B.OFF_WORDS.contains("20 s"))
         assertTrue(w.contains(B.WINDOW)); assertTrue(w.contains("pidof dev.hearthos.truck"))
         // Dec 12: the focus alone never restores (a dark screen or a live map's focus put the bars back for nothing)
         assertFalse(w.contains("mCurrentFocus"))
@@ -291,5 +295,18 @@ class StockBarsAtRestartTest {
         assertFalse(dev.hearthos.truck.data.TruckSettings().stockBarsOffAtRestart)
         val on = dev.hearthos.truck.data.TruckSettings(stockBarsOffAtRestart = true)
         assertTrue(dev.hearthos.truck.data.TruckSettings.from(on.toJson()).stockBarsOffAtRestart)
+    }
+
+    @Test fun afterAnUpdateOurBarComesBackButHearthTruckDoesntOpen() {
+        val m = File("src/main/AndroidManifest.xml").readText()
+        assertTrue(m.contains("android.intent.action.MY_PACKAGE_REPLACED"))
+        assertTrue(dev.hearthos.truck.opensOnStart(android.content.Intent.ACTION_BOOT_COMPLETED, true))
+        assertFalse(dev.hearthos.truck.opensOnStart(android.content.Intent.ACTION_MY_PACKAGE_REPLACED, true))
+        assertFalse(dev.hearthos.truck.opensOnStart(android.content.Intent.ACTION_BOOT_COMPLETED, false))
+    }
+
+    @Test fun theOwnLinkRetryIsLoggedOncePerReason() {
+        val src = File("src/main/java/dev/hearthos/truck/data/OwnWifiLink.kt").readText()
+        assertTrue(src.contains("if (why != retryLogged)"))
     }
 }
