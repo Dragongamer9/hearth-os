@@ -1,0 +1,75 @@
+# Hearth Pilot (hosts/hearth-ui/apps/pilot; the approved boards docs/mockups/hearth-pilot, every part in
+# docs/mockups/checklists/hearth-pilot.md). A made-up home: today's jobs in the history, three Steam games (one online
+# only, so it won't play it), a saved move. The app's three pages (1 measured at rest), a damaged history (said, never
+# shown as empty or written over), then the voice bar as each board shows it (bar --show: a sample, nothing heard,
+# read or pressed), over the app as it would be over any window. Then: opening the app wrote nothing.
+# Sourced by hearth-apps-rust-test.sh inside its headless screen; run() pictures each one.
+PH=/tmp/pilot-home; rm -rf "$PH"; mkdir -p "$PH/.local/share/hearth/pilot" "$PH/.local/share/Steam/steamapps" "$PH/.config/nimbus"
+PB="$BIN/hearth-pilot"
+PENV="HOME=$PH XDG_CONFIG_HOME=$PH/.config XDG_DATA_HOME=$PH/.local/share XDG_STATE_HOME=$PH/.local/state XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
+psay() { echo "::notice title=pilot::$1"; }
+pbad() { echo "::error title=pilot::$1"; }
+python3 - "$PH" <<'PY'
+import json, sys, time
+h = sys.argv[1]; now = int(time.time())
+jobs = [
+  {"at": now - 300, "asked": "clean up my downloads", "did": "Put 12 pictures in Pictures and deleted 4 installers", "actions": 9, "plans": 1, "pictures": 0, "secs": 3.8, "noAi": False, "cost": 0.004, "outcome": "finished", "saidYes": True, "game": ""},
+  {"at": now - 1800, "asked": "turn the volume down", "did": "Turned the volume down to 30%", "actions": 1, "plans": 0, "pictures": 0, "secs": 0.2, "noAi": True, "cost": 0.0, "outcome": "finished", "saidYes": False, "game": ""},
+  {"at": now - 2400, "asked": "open steam", "did": "Opened Steam", "actions": 1, "plans": 0, "pictures": 0, "secs": 0.3, "noAi": True, "cost": 0.0, "outcome": "finished", "saidYes": False, "game": ""},
+  {"at": now - 3600, "asked": "play balatro and win the first blind", "did": "Played Balatro: won the first blind", "actions": 31, "plans": 0, "pictures": 9, "secs": 140, "noAi": False, "cost": 0.02, "outcome": "finished", "saidYes": False, "game": "Balatro"},
+  {"at": now - 86400, "asked": "open steam", "did": "Opened Steam", "actions": 1, "plans": 0, "pictures": 0, "secs": 0.3, "noAi": True, "cost": 0.0, "outcome": "finished", "saidYes": False, "game": ""},
+]
+json.dump({"jobs": jobs}, open(h + "/.local/share/hearth/pilot/history.json", "w"))
+for app, name in (("2379780", "Balatro"), ("1145360", "Hades"), ("730", "Counter-Strike 2")):
+    open(h + "/.local/share/Steam/steamapps/appmanifest_%s.acf" % app, "w").write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n}\n' % (app, name))
+json.dump({"moves": [{"name": "Move 1", "game": "2379780", "frames": [[120, {"held": ["A"], "l": [0, 0], "r": [0, 0], "t": [0, 0], "d": [0, 0]}], [16, {"held": [], "l": [0, 0], "r": [0, 0], "t": [0, 0], "d": [0, 0]}]]}]}, open(h + "/.local/share/hearth/pilot/moves.json", "w"))
+PY
+"$PB" --help >/tmp/pilot-help.txt 2>&1 && grep -q "play GAME" /tmp/pilot-help.txt && psay "--help lists its commands" || pbad "--help: $(head -c 400 /tmp/pilot-help.txt | tr '\n' '|')"
+"$PB" frobnicate >/tmp/pilot-bad.txt 2>&1 && pbad "an unknown command didn't fail" || psay "an unknown command says so: $(head -c 160 /tmp/pilot-bad.txt)"
+before=$(cd "$PH" && find . -type f ! -name '*.lock' -exec md5sum {} + | sort | md5sum)
+run pilot-1-home hearth-pilot 20 env $PENV "$PB"
+run pilot-2-games hearth-pilot 0 env $PENV "$PB" games
+run pilot-3-settings hearth-pilot 0 env $PENV "$PB" settings
+after=$(cd "$PH" && find . -type f ! -name '*.lock' -exec md5sum {} + | sort | md5sum)
+[ "$before" = "$after" ] && psay "opening the app wrote nothing" || pbad "opening the app changed a file in the home folder"
+# a damaged history: said, left as it is
+PD=/tmp/pilot-damaged; rm -rf "$PD"; mkdir -p "$PD/.local/share/hearth/pilot"; printf '{ not a list' > "$PD/.local/share/hearth/pilot/history.json"
+run pilot-4-damaged-history hearth-pilot 0 env HOME=$PD XDG_CONFIG_HOME=$PD/.config XDG_DATA_HOME=$PD/.local/share "$PB"
+[ "$(cat "$PD/.local/share/hearth/pilot/history.json")" = '{ not a list' ] && psay "the damaged history was left as it is" || pbad "the damaged history was written over"
+# the voice bar, as the boards show it, over the app
+env $PENV "$PB" >/tmp/pilot-backdrop.log 2>&1 &
+pback=$!
+for i in $(seq 1 300); do mapped hearth-pilot && break; sleep 0.02; done
+for b in talk listen see ask game; do
+  env $PENV "$PB" bar --show $b >"/tmp/pilot-bar-$b.log" 2>&1 &
+  pid=$!
+  sleep 2.5
+  grim "$ROOT/shots/pilot-bar-$b.png" 2>/tmp/grim.log || echo "::warning title=pilot-bar-$b::grim: $(cat /tmp/grim.log)"
+  kill -0 $pid 2>/dev/null || pbad "bar --show $b ended by itself: $(tail -c 1200 /tmp/pilot-bar-$b.log | tr '\n' '|')"
+  echo "SHOT pilot-bar-$b firstframe=overlay" >> "$ROOT/results.txt"
+  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  sleep 0.3
+done
+# Speed (the owner, Dec 15: "Blazing fast"): reading the screen, and quick commands through the real engine (no AI:
+# they never reach Claude), timed by the engine itself into the history. Measured here, on CI's slow headless screen.
+t0=$(date +%s%N); env $PENV "$PB" see >/tmp/pilot-see.txt 2>&1; ok=$?; t1=$(date +%s%N)
+psay "reading the screen took $(( (t1 - t0) / 1000000 )) ms ($( [ $ok = 0 ] && echo "$(wc -l </tmp/pilot-see.txt) lines" || echo "it said: $(head -c 200 /tmp/pilot-see.txt | tr '\n' ' ')"))"
+PS=/tmp/pilot-speed; rm -rf "$PS"; mkdir -p "$PS/.config/nimbus"
+SENV="HOME=$PS XDG_CONFIG_HOME=$PS/.config XDG_DATA_HOME=$PS/.local/share XDG_STATE_HOME=$PS/.local/state XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
+env $SENV "$PB" bar >/tmp/pilot-engine.log 2>&1 &
+peng=$!
+sleep 1.5
+for words in "copy" "maximize this" "scroll down" "volume down"; do
+  t0=$(date +%s%N); env $SENV "$PB" do "$words" >/dev/null 2>&1; t1=$(date +%s%N)
+  sleep 1.2
+  psay "\"$words\": the command was taken in $(( (t1 - t0) / 1000000 )) ms"
+done
+python3 - "$PS/.local/share/hearth/pilot/history.json" <<'PY' || pbad "no quick command reached the history: $(tail -c 600 /tmp/pilot-engine.log | tr '\n' '|')"
+import json, sys
+jobs = json.load(open(sys.argv[1]))["jobs"]
+for j in jobs:
+    print("::notice title=pilot speed::\u201c%s\u201d: %s in %.0f ms, %s AI (%s)" % (j["asked"], j["outcome"], j["secs"] * 1000, "no" if j.get("noAi") else "with", j["did"]))
+assert jobs
+PY
+kill $peng 2>/dev/null; wait $peng 2>/dev/null
+kill $pback 2>/dev/null; wait $pback 2>/dev/null

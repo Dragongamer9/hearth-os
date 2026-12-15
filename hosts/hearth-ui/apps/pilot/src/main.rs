@@ -1,0 +1,86 @@
+//! hearth-pilot: tell your PC what to do, by voice, and watch it do it (docs/PILOT.md).
+//!
+//!   hearth-pilot                 the app: Home (today, do it again, this week), Games and Settings (window.rs)
+//!   hearth-pilot settings|games  the app, open on that page
+//!   hearth-pilot bar             the voice bar: the overlay and the engine (bar.rs, engine.rs); started by `talk`
+//!   hearth-pilot talk            start listening (Super+Space runs this); `talk-end` when the key is let go
+//!   hearth-pilot stop            stop whatever it's doing, at once
+//!   hearth-pilot do TEXT         do this, as if you'd said it
+//!   hearth-pilot answer yes|no   answer the card it's showing
+//!   hearth-pilot play GAME       play a game (as "play Balatro" said out loud)
+//!   hearth-pilot numbers on|off  the green numbers over what it can press
+//!   hearth-pilot see             what it reads from the window in front, as the brain gets it (no AI)
+//!
+//! Nothing is heard until you hold the key, and what you say is heard on this PC.
+
+mod act;
+mod bar;
+mod brain;
+mod engine;
+mod game;
+mod history;
+mod link;
+mod pad;
+mod prefs;
+mod reflex;
+mod see;
+mod voice;
+mod window;
+
+use hearth_ui::app;
+use link::Cmd;
+
+const HELP: &str = "Tell your PC what to do, by voice, and watch it do it.\n\
+    (nothing)          open the app\n\
+    settings | games   open the app on that page\n\
+    talk | talk-end    start listening / you let go of the key\n\
+    stop               stop what it's doing\n\
+    do TEXT            do this, as if you'd said it\n\
+    answer yes|no      answer the card it's showing\n\
+    play GAME          play a game\n\
+    numbers on|off     the green numbers over what it can press\n\
+    see                what it reads from the window in front\n\
+    bar [--show talk|listen|see|ask|game]   the voice bar (--show: a sample, for pictures)";
+
+fn fail(why: &str) -> ! {
+    eprintln!("hearth-pilot: {why}");
+    std::process::exit(1)
+}
+
+fn main() {
+    if app::handle_cli("hearth-pilot", HELP) {
+        return;
+    }
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let rest = args.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
+    let cmd = match args.first().map(String::as_str) {
+        None | Some("settings") | Some("games") | Some("window") => {
+            if let Err(e) = window::run() {
+                fail(&format!("the window couldn't open: {e}"));
+            }
+            return;
+        }
+        Some("bar") => {
+            let show = args.iter().position(|a| a == "--show").and_then(|i| args.get(i + 1)).map(String::as_str);
+            std::process::exit(bar::run(show));
+        }
+        Some("see") => {
+            let s = see::read();
+            if !s.found {
+                fail(&s.why);
+            }
+            print!("{}", see::lines(&s));
+            return;
+        }
+        Some(word) => match link::parse(format!("{word} {rest}").trim()) {
+            Some(c) => c,
+            None => fail(&format!("there's no command \"{word}\" (hearth-pilot --help lists them)")),
+        },
+    };
+    if let Err(e) = link::send(&cmd) {
+        fail(&e);
+    }
+    if matches!(cmd, Cmd::Talk) {
+        eprintln!("hearth-pilot: listening");
+    }
+}

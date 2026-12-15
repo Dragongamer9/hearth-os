@@ -8,6 +8,18 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [ ] Hearth Pilot: tell your PC what to do, by voice, and watch it do it; it plays single-player games too (the owner,
+  Dec 15: "could we make somthing like the skydive tool?", "I want it to be faster and be its own dedicated app", "I
+  also want to give it the ability to play games ect", "Build it as Hearth Pilot", "Blazing fast"; approved boards
+  `docs/mockups/hearth-pilot`, checklist `docs/mockups/checklists/hearth-pilot.md`: 48 parts built, 17 open;
+  `docs/PILOT.md`). A Hearth Store app (`hosts/hearth-ui/apps/pilot`, never built in) with its own section under
+  Hearth in both Settings apps. Built: hold Super+Space or View + Guide and talk (heard on this PC with whisper.cpp),
+  quick commands with no AI, the screen read as text so buttons are pressed straight through the app, one Claude
+  Opus 5.5 plan then Claude Haiku 5.5 steps (or Ithil), the voice bar, steps, orange frame, green numbers and the
+  ask-first card, turn by turn games with a virtual Xbox controller and taught moves, the app (Home, Games,
+  Settings). Super+Space comes with Mantel's Store part and still opens the launcher without Hearth Pilot. Still to
+  come: the checklist's open parts (Esc twice anywhere, the game brain for real time play, the handheld panel and
+  more) (needs testing on a device)
 - [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
   every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
   Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"

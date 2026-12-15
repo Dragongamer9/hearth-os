@@ -1762,6 +1762,101 @@ var ENTRIES = [
 "i": "warn"
 },
 {
+"t": "Reading Hearth Pilot's settings…",
+"p": "hearth-pilot",
+"i": "mic"
+},
+{
+"t": "Hearth Pilot isn't on this PC",
+"p": "hearth-pilot",
+"d": "Tell your PC what to do, by voice, and watch it do it. It plays games too. Get it from the Hearth Store.",
+"i": "store"
+},
+{
+"t": "Hold Super+Space anywhere and say what you want done",
+"p": "hearth-pilot",
+"d": "What you say is heard on this PC.",
+"i": "info"
+},
+{
+"t": "Speed",
+"p": "hearth-pilot",
+"d": "Balanced is the default. Careful waits longer between steps",
+"i": "rocket"
+},
+{
+"t": "Talk with Super + Space",
+"p": "hearth-pilot",
+"d": "Hold it while you talk. Off: Super + Space opens the launcher",
+"i": "kbd"
+},
+{
+"t": "On a controller",
+"p": "hearth-pilot",
+"d": "Hold View + Guide to talk",
+"i": "pad"
+},
+{
+"t": "Wake word",
+"p": "hearth-pilot",
+"d": "Not available yet: it would mean listening all the time",
+"i": "mic"
+},
+{
+"t": "Hearing",
+"p": "hearth-pilot",
+"d": "Heard on this PC. Most accurate is the default",
+"i": "vol"
+},
+{
+"t": "Say a short “done” out loud",
+"p": "hearth-pilot",
+"d": "When a job is finished",
+"i": "vol"
+},
+{
+"t": "Show what it reads on screen",
+"p": "hearth-pilot",
+"d": "Green numbers over what it can press. Say “press 12”",
+"i": "grid"
+},
+{
+"t": "Quick steps",
+"p": "hearth-pilot",
+"d": "Ithil runs on this PC and can't look at pictures",
+"i": "ai"
+},
+{
+"t": "Plans for bigger jobs",
+"p": "hearth-pilot",
+"d": "Claude's fast mode costs more per plan and answers sooner",
+"i": "ai"
+},
+{
+"t": "Claude account and hearing downloads",
+"p": "hearth-pilot",
+"d": "In Hearth Pilot's own Settings, where your key stays in your keyring",
+"i": "key"
+},
+{
+"t": "Play games",
+"p": "hearth-pilot",
+"d": "Single-player only, turn by turn with Claude",
+"i": "gaming"
+},
+{
+"t": "Game brain",
+"p": "hearth-pilot",
+"d": "NVIDIA's game model for real time play: not available yet",
+"i": "gaming"
+},
+{
+"t": "Always ask before",
+"p": "hearth-pilot",
+"d": "Sending, deleting for good, buying, passwords, system settings, installing: always on",
+"i": "shield"
+},
+{
 "t": "Share this device's AI · AI devices",
 "p": "hs-ai",
 "d": "Let your other devices and the Command Center use this PC's AI over the Hearth network, and see every device's AI in one list",

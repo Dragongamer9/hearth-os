@@ -774,6 +774,22 @@
       "about": "Tell it what's wrong, like a game that won't start. It looks at this PC, says what it found, and fixes it with the AI you pick; every change is asked first and can be undone. First part: the tools that look, and the connector for the Claude app."
     },
     {
+      "id": "pilot",
+      "name": "Hearth Pilot",
+      "short": "Pilot",
+      "card": "Tell your PC what to do, and watch it do it",
+      "icon": "🎙",
+      "from": "#ffb36b",
+      "to": "#ff6a2b",
+      "partId": "hearth-pilot",
+      "open": "hearth-pilot",
+      "group": "apps",
+      "kind": "app",
+      "inImage": false,
+      "tagline": "Tell your PC what to do, and watch it do it",
+      "about": "Hold Super+Space (or View + Guide on a controller), say what you want, let go. It presses buttons straight through the apps, so most jobs need no pictures, and it always asks before it sends, deletes for good, buys, changes passwords or system settings, or installs. It plays single-player games too, turn by turn with Claude, and replays moves you teach it. What you say is heard on this PC. Claude's API is paid per use, separate from a Claude plan."
+    },
+    {
       "id": "proton-manager",
       "name": "Proton Manager",
       "short": "Proton Manager",

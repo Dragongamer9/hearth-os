@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hearth Pilot
+Comment=Tell your PC what to do, by voice, and watch it do it
+Exec=/usr/bin/hearth-pilot
+TryExec=/usr/bin/hearth-pilot
+Icon=hearth-pilot
+Categories=Utility;Accessibility;
+Keywords=voice;talk;ai;claude;computer use;control;games;play;pilot;
+StartupWMClass=hearth-pilot

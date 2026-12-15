@@ -1,0 +1,31 @@
+# Hearth Pilot (docs/PILOT.md; the approved boards docs/mockups/hearth-pilot, every part in
+# docs/mockups/checklists/hearth-pilot.md): tell your PC what to do and watch it do it, by voice. Reads the screen as
+# words (the accessibility tree) instead of pictures, does what it can with no AI at all (reflexes), and asks Claude
+# only for the rest, so it's quick. Plays games too: turn by turn with Claude. The screen, the pointer and typing are
+# Hearth Helper's own tools (shared by path, never copied). A Hearth Store app people Get, never built in.
+# No version line: the owner picks every version number.
+[package]
+name = "hearth-pilot"
+edition = "2021"
+description = "Hearth Pilot: tell your PC what to do, by voice, and watch it do it"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "hearth-pilot"
+path = "src/main.rs"
+
+[dependencies]
+hearth-ui = { path = "../.." }
+hearth-helper = { path = "../helper" }
+hearth-oss-kit-a = { path = "../oss-kit-a" }
+iced = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures = { workspace = true }
+libc = { workspace = true }
+iced_layershell = { version = "0.19", default-features = false }
+# As in hearth-pad-host: iced_layershell 0.19 builds with this winit-core beta only.
+winit-core = "=0.31.0-beta.2"
+wayland-client = "0.31"
+log = { version = "0.4", features = ["std"] }

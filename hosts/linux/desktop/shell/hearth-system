@@ -539,6 +539,7 @@ def labwc_config(src=None, dest=None):
         rc = rc_with_pointer(rc, pointer_saved())
     rc = rc_with_theme(rc)
     rc = rc_with_search_key(rc, parse_env(env))
+    rc = rc_with_pilot_key(rc)
     rc = rc_with_titlebar(rc, window_buttons_saved())
     rc = rc_with_fullscreen(rc)
     if os.path.exists(WINDOWS_JSON):
@@ -720,6 +721,19 @@ def rc_with_search_key(text, env):
     # "None" takes the key from labwc altogether (its own default Alt+Space window menu too), so xkb gets it.
     return re.sub(r'<keybind key="A-space"><action name="Execute" command="[^"]*call searchbar key\'" /></keybind>',
                   '<keybind key="A-space"><action name="None" /></keybind>', text)
+
+
+def rc_with_pilot_key(text, here=None):
+    """rc.xml text with Super+Space going through hearth-pilot-key (next to this file, so it comes with Mantel's Store
+    copy): Hearth Pilot listens when it's installed and its "Talk with Super + Space" is on; otherwise the launcher
+    opens, as before. Unchanged when the script isn't there or its folder can't go in labwc's command."""
+    here = here or HERE
+    key = os.path.join(here, 'hearth-pilot-key')
+    if not os.path.isfile(key) or not re.fullmatch(r'[A-Za-z0-9_./+-]+', key):
+        return text
+    cmd = "sh -c 'k=%s; [ -f $k ] &amp;&amp; exec sh $k; hearth-mantel-ipc call launcher toggle'" % key
+    return re.sub(r'<keybind key="W-space"><action name="Execute" command="[^"]*call launcher toggle\'" /></keybind>',
+                  lambda m: '<keybind key="W-space"><action name="Execute" command="%s" /></keybind>' % cmd, text, count=1)
 
 
 def rc_with_theme(text):

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Super+Space on labwc and Firebox (rc.xml, made by hearth-system labwc-config): Hearth Pilot listens while the key is
+# held, when it's installed (a Hearth Store app: its Store copy, else ~/.local/bin) and its "Talk with Super + Space"
+# is on (Settings › Hearth › Hearth Pilot). Otherwise, or if it can't start, the launcher opens, as before.
+p=$(/usr/libexec/hearth/hearth-part path hearth-pilot /usr/libexec/hearth/apps/hearth-pilot 2>/dev/null)
+[ -x "$p" ] || p=$(PATH="$HOME/.local/bin:$PATH" command -v hearth-pilot 2>/dev/null)
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/nimbus/pilot.json"
+if [ -x "$p" ] && ! grep -Eq '"talkKey"[[:space:]]*:[[:space:]]*false' "$cfg" 2>/dev/null; then
+  "$p" talk && exit 0
+fi
+exec hearth-mantel-ipc call launcher toggle

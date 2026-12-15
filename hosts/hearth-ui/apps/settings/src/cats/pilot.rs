@@ -1,0 +1,203 @@
+//! Hearth › Hearth Pilot (red flag 24: its own section; the Settings board of docs/mockups/hearth-pilot, checklist
+//! docs/mockups/checklists/hearth-pilot.md). Hearth Pilot is a Hearth Store app (red flag 15): without it the page
+//! says so, with Get it. With it, every row is Hearth Pilot's own settings file (~/.config/nimbus/pilot.json, the
+//! same one the app reads), read when the page opens and changed one key at a time through hearth_settings_io (merged,
+//! atomic, a .bak: red flag 9); a missing key shows the app's own default. Opening the page writes nothing. What only
+//! the app can do (the Claude account, getting the hearing models) opens the app on its Settings page.
+
+use crate::shared::Shared;
+use crate::widgets::*;
+use crate::App;
+use hearth_ui::run;
+use hearth_ui::ui::{t, G};
+use iced::widget::{row, Column, Space};
+use iced::{Element, Subscription, Task};
+use serde_json::{json, Value};
+
+pub const PAGES: &[&str] = &["hearth-pilot"];
+
+/// Hearth Pilot's command: the Store's copy first, then ~/.local/bin (hearth-part path).
+const FIND: &str = "h=\"$(/usr/libexec/hearth/hearth-part path hearth-pilot /usr/libexec/hearth/apps/hearth-pilot 2>/dev/null)\"; [ -x \"$h\" ] || h=\"$(PATH=\"$HOME/.local/bin:$PATH\" command -v hearth-pilot)\"; [ -x \"$h\" ] || exit 127; ";
+
+fn pilot_cmd(args: &[&str]) -> Vec<String> {
+    let mut v = vec!["sh".to_string(), "-c".into(), format!("{FIND}exec \"$h\" \"$@\""), "hearth-pilot".into()];
+    v.extend(args.iter().map(|s| s.to_string()));
+    v
+}
+
+fn file() -> std::path::PathBuf {
+    let base = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| hearth_ui::paths::home().join(".config"));
+    base.join("nimbus/pilot.json")
+}
+
+/// The settings as Hearth Pilot reads them (its defaults where a key is missing or not one it knows).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Now {
+    pub have: bool,
+    pub speed: String,
+    pub talk_key: bool,
+    pub pad_chord: bool,
+    pub hearing: String,
+    pub say_done: bool,
+    pub show_numbers: bool,
+    pub quick_model: String,
+    pub plan_model: String,
+    pub games: bool,
+}
+
+pub fn from_json(v: &Value, have: bool) -> Now {
+    let b = |k: &str, d: bool| v.get(k).and_then(Value::as_bool).unwrap_or(d);
+    let s = |k: &str, d: &str, ok: &[&str]| v.get(k).and_then(Value::as_str).filter(|x| ok.contains(x)).unwrap_or(d).to_string();
+    Now {
+        have,
+        speed: s("speed", "balanced", &["careful", "balanced", "fastest"]),
+        talk_key: b("talkKey", true),
+        pad_chord: b("padChord", true),
+        hearing: s("hearing", "accurate", &["quick", "accurate"]),
+        say_done: b("sayDone", false),
+        show_numbers: b("showNumbers", false),
+        quick_model: s("quickModel", "haiku", &["haiku", "ithil"]),
+        plan_model: s("planModel", "opus", &["opus", "ithil"]),
+        games: b("games", true),
+    }
+}
+
+#[derive(Default)]
+pub struct State {
+    pub now: Option<Now>,
+    pub said: String,
+    pub busy: bool,
+}
+
+#[derive(Debug, Clone)]
+pub enum Msg {
+    Read(Now),
+    Set(&'static str, Value),
+    Done(run::Output),
+    Open,
+    Get,
+}
+
+fn read() -> Now {
+    let have = run::blocking(&["sh".to_string(), "-c".into(), format!("{FIND}exit 0")]).ok;
+    from_json(&run::read_json(&file()), have)
+}
+
+fn reread() -> Task<Msg> {
+    Task::perform(async { read() }, Msg::Read)
+}
+
+pub fn open(_sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
+    st.now = None;
+    st.said.clear();
+    reread()
+}
+
+pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
+    match m {
+        Msg::Read(n) => {
+            st.now = Some(n);
+            st.busy = false;
+        }
+        Msg::Set(key, value) => {
+            st.busy = true;
+            return Task::perform(run::spawn(sh.json_cmd(&file(), json!({ key: value }))), Msg::Done);
+        }
+        Msg::Done(o) => {
+            st.said = if o.ok { String::new() } else { format!("That wasn't saved: {}", o.why()) };
+            return reread();
+        }
+        Msg::Open => {
+            let c = pilot_cmd(&["settings"]);
+            let _ = std::process::Command::new(&c[0]).args(&c[1..]).spawn();
+        }
+        Msg::Get => run::detached(&["hearth-store-app", "--app", "part-hearth-pilot"]),
+    }
+    Task::none()
+}
+
+fn two(p: &hearth_ui::Pal, key: &'static str, cur: &str, free: bool, opts: [(&'static str, &'static str); 2]) -> Element<'static, Msg> {
+    seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, free.then(|| Msg::Set(key, json!(v))))).collect())
+}
+
+pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
+    if page != "hearth-pilot" {
+        return None;
+    }
+    let p = a.sh.p;
+    let st = &a.pilot;
+    let mut c = Column::new().spacing(6.0);
+    let Some(now) = &st.now else {
+        return Some(c.push(note(&p, "Reading Hearth Pilot's settings…", false)).into());
+    };
+    if !now.have {
+        c = c.push(srow(
+            &p,
+            G::Store,
+            "Hearth Pilot isn't on this PC",
+            "Tell your PC what to do, by voice, and watch it do it. It plays games too. Get it from the Hearth Store.",
+            button(&p, "Get it", hearth_ui::ui::Kind::Primary, Some(Msg::Get)),
+        ));
+        return Some(c.into());
+    }
+    let free = !st.busy;
+    let sw = |on: bool, key: &'static str| switch(&p, on, free.then(|| Msg::Set(key, json!(!on))));
+    c = c.push(note(&p, "Hold Super+Space anywhere and say what you want done. What you say is heard on this PC.", false));
+    c = c.push(head(&p, "Talking to it"));
+    c = c.push(srow(
+        &p,
+        G::Rocket,
+        "Speed",
+        "Balanced is the default. Careful waits longer between steps",
+        seg(&p, [("careful", "Careful"), ("balanced", "Balanced"), ("fastest", "Fastest")].iter().map(|(v, l)| (l.to_string(), now.speed == *v, free.then(|| Msg::Set("speed", json!(v))))).collect()),
+    ));
+    c = c.push(srow(&p, G::Keyboard, "Talk with Super + Space", "Hold it while you talk. Off: Super + Space opens the launcher", sw(now.talk_key, "talkKey")));
+    c = c.push(srow(&p, G::Pad, "On a controller", "Hold View + Guide to talk", sw(now.pad_chord, "padChord")));
+    c = c.push(srow(&p, G::User, "Wake word", "Not available yet: it would mean listening all the time", switch(&p, false, None::<Msg>)));
+    c = c.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, [("quick", "Quick"), ("accurate", "Most accurate")])));
+    c = c.push(srow(&p, G::Sound, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished", sw(now.say_done, "sayDone")));
+    c = c.push(srow(&p, G::Grid, "Show what it reads on screen", "Green numbers over what it can press. Say \u{201c}press 12\u{201d}", sw(now.show_numbers, "showNumbers")));
+    c = c.push(head(&p, "Its brain"));
+    c = c.push(srow(&p, G::Cog, "Quick steps", "Ithil runs on this PC and can't look at pictures", two(&p, "quickModel", &now.quick_model, free, [("haiku", "Claude Haiku 5.5"), ("ithil", "Ithil (this PC)")])));
+    c = c.push(srow(&p, G::Cog, "Plans for bigger jobs", "Claude's fast mode costs more per plan and answers sooner", two(&p, "planModel", &now.plan_model, free, [("opus", "Claude Opus 5.5 (fast)"), ("ithil", "Ithil (this PC)")])));
+    c = c.push(link_row(&p, G::User, "Claude account and hearing downloads", "In Hearth Pilot's own Settings, where your key stays in your keyring", Msg::Open));
+    c = c.push(head(&p, "Games"));
+    c = c.push(srow(&p, G::Pad, "Play games", "Single-player only, turn by turn with Claude", sw(now.games, "games")));
+    c = c.push(srow(&p, G::Pad, "Game brain", "NVIDIA's game model for real time play: not available yet", button(&p, "Get", hearth_ui::ui::Kind::Normal, None::<Msg>)));
+    c = c.push(srow(&p, G::Shield, "Always ask before", "Sending, deleting for good, buying, passwords, system settings, installing: always on", Space::new().into()));
+    if !st.said.is_empty() {
+        c = c.push(row![t(st.said.clone(), sz(13.0), p.danger)]);
+    }
+    Some(c.into())
+}
+
+pub fn dialog<'a>(_a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
+    None
+}
+
+pub fn back(_st: &mut State) -> bool {
+    false
+}
+
+pub fn subscription(_st: &State) -> Subscription<Msg> {
+    Subscription::none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pilots_own_command_and_file() {
+        let c = pilot_cmd(&["settings"]);
+        assert!(c[2].contains("hearth-part path hearth-pilot") && c[2].contains(".local/bin"));
+        assert_eq!(c.last().map(String::as_str), Some("settings"));
+        assert!(file().ends_with("nimbus/pilot.json"));
+    }
+    #[test]
+    fn missing_or_odd_keys_show_the_apps_own_defaults() {
+        let d = from_json(&json!({}), true);
+        assert_eq!((d.speed.as_str(), d.hearing.as_str(), d.talk_key, d.show_numbers, d.games), ("balanced", "accurate", true, false, true));
+        let odd = from_json(&json!({"speed": "warp", "hearing": 3, "talkKey": false}), true);
+        assert_eq!((odd.speed.as_str(), odd.hearing.as_str(), odd.talk_key), ("balanced", "accurate", false));
+    }
+}
