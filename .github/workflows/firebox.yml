@@ -311,13 +311,16 @@ jobs:
           [ -f shots/quickshell-glass-blur.log ] && echo "::notice title=Quickshell::$(grep -iE 'warn|error|background|effect' shots/quickshell-glass-blur.log | head -8 | tr '\n' ' ' | cut -c1-900)"
           echo "::notice title=One app over another::$(cat shots/app-over-app.txt 2>/dev/null | tr '\n' ' ' | cut -c1-400) $(ls shots/app-over-app-blur-*.png 2>/dev/null | tr '\n' ' ')"
           echo "::notice title=Graphics check (firebox --check-gpu)::$(grep -E 'firebox-check|GL renderer|code' shots/check-gpu.txt | tr '\n' ' ' | cut -c1-600)"
+          ls shots
+      - name: Where each window is, for Hearth Pilot (its own step, as a step shows only 10 notices)
+        shell: bash
+        run: |
           # Where each window is, for Hearth Pilot (src/hearth-windows.c): the foot window must be listed, in front or not, with its place
           if grep -q '"title":"A window behind the glass"' shots/firebox-windows.json 2>/dev/null; then
             echo "::notice title=Where each window is (Hearth Pilot)::$(cut -c1-900 shots/firebox-windows.json)"
           elif [ -s shots/how.txt ]; then
             echo "::error title=Where each window is (Hearth Pilot)::firebox-windows.json $( [ -f shots/firebox-windows.json ] && echo "doesn't list the foot window: $(cut -c1-600 shots/firebox-windows.json)" || echo "wasn't written")"; exit 1
           fi
-          ls shots
       - name: Firebox against stock labwc (CPU at rest, memory, CPU per frame)
         shell: bash
         run: |

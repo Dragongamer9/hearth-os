@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(parse("press 12"), Some(Reflex::PressNumber(12)));
         assert_eq!(parse("click number seven"), Some(Reflex::PressNumber(7)));
         assert_eq!(parse("tap three"), Some(Reflex::PressNumber(3)));
-        assert_eq!(parse("click the Install button"), Some(Reflex::PressNamed("install".into())));
+        assert_eq!(parse("click the Settings button"), Some(Reflex::PressNamed("settings".into())));
         assert_eq!(parse("close this window"), Some(Reflex::Window("close")));
         assert_eq!(parse("switch to Steam"), Some(Reflex::SwitchTo("steam".into())));
         assert_eq!(parse("go back"), Some(Reflex::Keys("alt+Left".into())));
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn anything_that_sends_deletes_buys_or_signs_in_goes_to_the_planner() {
-        for s in ["click send", "press delete", "click buy now", "press sign in", "open my email and reply to Sam", "open Files and then make a folder", "click pay"] {
+        for s in ["click send", "press delete", "click buy now", "press sign in", "open my email and reply to Sam", "open Files and then make a folder", "click pay", "click the Install button"] {
             assert_eq!(parse(s), None, "{s} must not be a reflex");
         }
     }
