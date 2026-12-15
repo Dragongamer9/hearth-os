@@ -1020,6 +1020,12 @@
    "do": "adb",
    "timeout": 60,
    "cmd": "F=/data/data/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== version\"; dumpsys package dev.hearthos.truck | grep -m4 -E 'versionName|versionCode|lastUpdateTime|firstInstallTime'\necho \"== bar setting\"; getprop persist.sys.show_navigationbar; getprop persist.sys.navigation_bar_height\necho \"== bar windows\"; dumpsys window windows | grep -E 'NavigationBar0|HearthTruckBar' | head -6 | cut -c1-200\necho \"== watchdog\"; ls -l /data/local/tmp/hearth-truck-bars.* 2>&1; P=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); [ -n \"$P\" ] && ps -o PID,ETIME,ARGS -p $P | cut -c1-160\necho \"== truck pids\"; pidof dev.hearthos.truck; pidof dev.hearthos.truck.debug; pidof com.android.systemui\necho \"== settings\"; grep -o -E '\"(overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere|updateChannel|channel)\":[a-z\"A-Za-z]+' $F/settings.json\necho \"== stock bars state\"; cat $F/stock-bars.json; echo\necho \"== truck log\"; grep -h -i -E 'stock bars|shizuku|starting|started|update|install' $F/logs/truck.log.1 $F/logs/truck.log 2>&1 | grep -v -i -E 'token|key=|apikey|secret|password|psk|passphrase|authorization|bearer|cookie' | tail -n 90 | cut -c1-240\necho \"== app starts\"; grep -h -c '' $F/logs/truck.log; head -n 2 $F/logs/truck.log | cut -c1-120\n"
+  },
+  {
+   "id": "bars-why2",
+   "do": "app",
+   "timeout": 60,
+   "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== bar setting\"; getprop persist.sys.show_navigationbar; getprop persist.sys.navigation_bar_height\necho \"== settings\"; grep -o -E '\"(overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere|wirelessDebugAtStart)\":[a-z]+' $F/settings.json\necho \"== stock bars state\"; cat $F/stock-bars.json; echo\necho \"== log files\"; ls -l $F/logs\necho \"== truck log\"; grep -h -i -E 'stock bars|shizuku|watchdog|update|install|version' $F/logs/truck.log.1 $F/logs/truck.log 2>&1 | grep -v -i -E 'token|key=|apikey|secret|password|psk|passphrase|authorization|bearer|cookie' | tail -n 100 | cut -c1-240\necho \"== first lines of each start\"; grep -h -n -i -E 'hearth truck [0-9]|app start|starting' $F/logs/truck.log | tail -n 20 | cut -c1-200\n"
   }
  ]
 }
