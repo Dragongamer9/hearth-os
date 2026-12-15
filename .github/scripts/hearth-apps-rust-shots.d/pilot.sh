@@ -98,16 +98,18 @@ else
   pbad "Hearth Pilot's own window wrote no map while Hearth Pilot ran: $(ls "$XDG_RUNTIME_DIR/hearth-apps" 2>&1 | tr '\n' ' ')"
 fi
 kill $pmap 2>/dev/null; timeout 3 tail --pid=$pmap -f /dev/null 2>/dev/null || kill -9 $pmap 2>/dev/null
+taken=""
 for words in "copy" "maximize this" "scroll down" "volume down"; do
   t0=$(date +%s%N); env $SENV "$PB" do "$words" >/tmp/pilot-do.txt 2>&1; t1=$(date +%s%N)
   for i in $(seq 1 60); do grep -q "\"asked\": *\"$words\"" "$PS/.local/share/hearth/pilot/history.json" 2>/dev/null && break; sleep 0.05; done
-  psay "\"$words\": the command was taken in $(( (t1 - t0) / 1000000 )) ms ($(head -c 120 /tmp/pilot-do.txt | tr '\n' ' '))"
+  taken="$taken “$words” $(( (t1 - t0) / 1000000 )) ms;"
 done
+psay "quick commands taken:$taken"
+# one notice for all of them: a step shows only 10
 python3 - "$PS/.local/share/hearth/pilot/history.json" <<'PY' || pbad "no quick command reached the history"
 import json, sys
 jobs = json.load(open(sys.argv[1]))["jobs"]
-for j in jobs:
-    print("::notice title=pilot speed::“%s”: %s in %.0f ms, %s AI (%s)" % (j["asked"], j["outcome"], j["secs"] * 1000, "no" if j.get("noAi") else "with", j["did"][:160]))
+print("::notice title=pilot speed::quick commands done: " + " | ".join("“%s” %s in %.0f ms, %s AI" % (j["asked"], j["outcome"], j["secs"] * 1000, "no" if j.get("noAi") else "with") for j in jobs)[:900])
 assert jobs
 PY
 grep -iE "error|refus|busy|panick" /tmp/pilot-engine.log | head -5 | while read -r l; do psay "engine: $(echo "$l" | cut -c1-300)"; done

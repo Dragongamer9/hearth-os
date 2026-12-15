@@ -287,12 +287,12 @@ jobs:
           PY
       - name: Keep the pictures (ci/hearth-pilot-shots)
         run: |
-          git config user.name "Hearth CI"; git config user.email "ci@users.noreply.github.com"
-          git checkout -q --orphan ci/hearth-pilot-shots
-          git rm -rfq --cached . >/dev/null
-          rm -rf shots && mkdir shots && cp /tmp/keep/*.png shots/
-          git add -f shots
-          git commit -qm "Hearth Pilot beside its boards ($GITHUB_RUN_ID, ${GITHUB_SHA::7})" && git push -f -q origin HEAD:refs/heads/ci/hearth-pilot-shots || true
+          # a repo of its own (the checkout is sparse, so git rm there stops at paths outside it), as firebox.yml does
+          to="ci/hearth-pilot-shots"
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/shots && cp /tmp/keep/*.png /tmp/pub/shots/
+          cd /tmp/pub && git init -q -b "$to" && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Hearth Pilot beside its boards ($GITHUB_RUN_ID, ${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "$to"
 
   pictures:
     needs: run

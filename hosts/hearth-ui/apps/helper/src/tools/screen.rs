@@ -491,16 +491,24 @@ fn nap(ms: u64) {
     std::thread::sleep(std::time::Duration::from_millis(ms));
 }
 
+/// How a click is paced, in milliseconds. Events from one device reach the compositor in order, so the pauses only
+/// have to be long enough for an app (or a game reading the buttons once a frame at 60 Hz) to see them: a whole
+/// click is about 50 ms, more than 1,000 a minute (Hearth Pilot is to be faster than Skydive's ~300 a minute).
+const NUDGE_MS: u64 = 4;
+const SETTLE_MS: u64 = 12;
+const HOLD_MS: u64 = 20;
+const AFTER_MS: u64 = 16;
+
 fn move_to(d: &pointer::Dev, px: i32, py: i32) {
     // a place the pointer is already at is not sent on by the kernel, so it is nudged first
     d.emit(pointer::EV_ABS, pointer::ABS_X, if px > 0 { px - 1 } else { px + 1 });
     d.emit(pointer::EV_ABS, pointer::ABS_Y, py);
     d.sync();
-    nap(15);
+    nap(NUDGE_MS);
     d.emit(pointer::EV_ABS, pointer::ABS_X, px);
     d.emit(pointer::EV_ABS, pointer::ABS_Y, py);
     d.sync();
-    nap(60);
+    nap(SETTLE_MS);
 }
 
 fn place(args: &Value) -> Result<(f64, f64, i32, i32), String> {
@@ -546,10 +554,10 @@ pub fn click_share(fx: f64, fy: f64) -> Result<(), String> {
         move_to(d, px, py);
         d.emit(pointer::EV_KEY, pointer::BTN_LEFT, 1);
         d.sync();
-        nap(45);
+        nap(HOLD_MS);
         d.emit(pointer::EV_KEY, pointer::BTN_LEFT, 0);
         d.sync();
-        nap(70);
+        nap(AFTER_MS);
     })
 }
 
@@ -562,10 +570,10 @@ pub fn click(args: &Value) -> Result<Value, String> {
         for _ in 0..times {
             d.emit(pointer::EV_KEY, code, 1);
             d.sync();
-            nap(45);
+            nap(HOLD_MS);
             d.emit(pointer::EV_KEY, code, 0);
             d.sync();
-            nap(70);
+            nap(AFTER_MS);
         }
     })?;
     Ok(json!({"clicked": {"x": x, "y": y}, "button": name, "times": times, "next": "take a screenshot to see what it did"}))
@@ -608,6 +616,13 @@ pub fn scroll(args: &Value) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_click_takes_about_50_ms_so_pilot_beats_300_a_minute() {
+        let click = super::NUDGE_MS + super::SETTLE_MS + super::HOLD_MS + super::AFTER_MS;
+        assert!(click <= 60, "a click is paced at {click} ms; Hearth Pilot has to stay well past 300 clicks a minute");
+        assert!(super::HOLD_MS >= 17, "the button is held at least one 60 Hz frame, so a game reading it once a frame sees it");
+    }
 
     #[test]
     fn mantels_answer_is_read_in_every_form_qs_prints_it() {
