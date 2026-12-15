@@ -28,6 +28,7 @@
 #include "input/keyboard.h"
 #include "input/tablet.h"
 #include "input/touch.h"
+#include "hearth-windows.h"
 #include "labwc.h"
 #include "layers.h"
 #include "menu/menu.h"
@@ -983,6 +984,7 @@ handle_motion(struct wl_listener *listener, void *data)
 			pointer_axis_step * scroll_factor * delta, 0,
 			WL_POINTER_AXIS_SOURCE_CONTINUOUS, event->time_msec);
 	} else {
+		hearth_pilot_motion(event->delta_x, event->delta_y);
 		wlr_relative_pointer_manager_v1_send_relative_motion(
 			server.relative_pointer_manager,
 			seat->wlr_seat, (uint64_t)event->time_msec * 1000,

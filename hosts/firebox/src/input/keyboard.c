@@ -15,6 +15,7 @@
 #include "idle.h"
 #include "input/ime.h"
 #include "input/key-state.h"
+#include "hearth-windows.h"
 #include "labwc.h"
 #include "menu/menu.h"
 #include "session-lock.h"
@@ -638,6 +639,8 @@ handle_key(struct wl_listener *listener, void *data)
 	key_state_indicator_update(seat);
 
 	idle_manager_notify_activity(seat->wlr_seat);
+
+	hearth_pilot_key(event->keycode, event->state == WL_KEYBOARD_KEY_STATE_PRESSED, keyboard->is_virtual);
 
 	/* any new press/release cancels current keybind repeat */
 	keyboard_cancel_keybind_repeat(keyboard);

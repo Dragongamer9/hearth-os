@@ -21,6 +21,7 @@ mod brain;
 mod engine;
 mod files;
 mod game;
+mod hands;
 mod history;
 mod link;
 mod pad;

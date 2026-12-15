@@ -13,10 +13,13 @@
  * folder is the person's own runtime folder (0700); nothing leaves this PC.
  */
 #include "hearth-windows.h"
+#include <linux/input-event-codes.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -103,5 +106,95 @@ hearth_windows_changed(void)
 	}
 	if (timer) {
 		wl_event_source_timer_update(timer, 100);
+	}
+}
+
+/* ------------------------------------------------------------------ stopping Hearth Pilot by hand */
+
+static long long
+now_ms(clockid_t clock)
+{
+	struct timespec ts;
+	clock_gettime(clock, &ts);
+	return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* Hearth Pilot is working now: its mark is looked for at most every quarter second, so a mouse that sends a
+ * thousand moves a second costs a handful of checks. */
+static bool
+pilot_working(void)
+{
+	static long long checked = -1000;
+	static bool working;
+	long long now = now_ms(CLOCK_MONOTONIC);
+	if (now - checked >= 250) {
+		checked = now;
+		const char *run = getenv("XDG_RUNTIME_DIR");
+		char path[512];
+		snprintf(path, sizeof(path), "%s/hearth-pilot-working", run && *run ? run : "/tmp");
+		working = access(path, F_OK) == 0;
+	}
+	return working;
+}
+
+static void
+write_stop(const char *why)
+{
+	static long long last;
+	long long now = now_ms(CLOCK_MONOTONIC);
+	if (now - last < 500) {
+		return;
+	}
+	last = now;
+	const char *run = getenv("XDG_RUNTIME_DIR");
+	char path[512], tmp[540];
+	snprintf(path, sizeof(path), "%s/hearth-pilot-stop", run && *run ? run : "/tmp");
+	snprintf(tmp, sizeof(tmp), "%s.%d.tmp", path, (int)getpid());
+	FILE *f = fopen(tmp, "w");
+	if (!f) {
+		return;
+	}
+	fprintf(f, "{\"why\":\"%s\",\"at\":%lld}\n", why, now_ms(CLOCK_REALTIME));
+	bool ok = fclose(f) == 0;
+	if (!ok || rename(tmp, path) != 0) {
+		unlink(tmp);
+	}
+}
+
+void
+hearth_pilot_key(unsigned int keycode, bool pressed, bool is_virtual)
+{
+	static long long last_esc = -10000;
+	if (is_virtual || !pressed || keycode != KEY_ESC || !pilot_working()) {
+		return;
+	}
+	long long now = now_ms(CLOCK_MONOTONIC);
+	if (now - last_esc <= 600) {
+		write_stop("esc");
+		last_esc = -10000;
+	} else {
+		last_esc = now;
+	}
+}
+
+void
+hearth_pilot_motion(double dx, double dy)
+{
+	/* a real hand moves more than a nudge: 24 points within a quarter second */
+	static long long since;
+	static double moved;
+	if (!pilot_working()) {
+		moved = 0;
+		return;
+	}
+	long long now = now_ms(CLOCK_MONOTONIC);
+	if (now - since > 250) {
+		since = now;
+		moved = 0;
+	}
+	moved += fabs(dx) + fabs(dy);
+	if (moved >= 24) {
+		write_stop("mouse");
+		moved = 0;
 	}
 }

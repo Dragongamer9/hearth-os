@@ -581,6 +581,8 @@ impl Engine {
     /// Does what was said, start to end.
     fn run(self: &Arc<Self>, text: &str, heard_here: bool) {
         self.stop.store(false, Ordering::SeqCst);
+        // Esc twice or your own mouse stops it (Firebox, hands.rs)
+        crate::hands::start(self.stop.clone());
         *lock(&self.started) = Some(Instant::now());
         let p = prefs::load();
         self.change(|v| {
@@ -923,6 +925,12 @@ impl Engine {
     }
 
     fn finish(self: &Arc<Self>, mut job: Job, result: Result<String, String>, p: &Prefs) {
+        // a stop by your own hands says so
+        let result = match (result, crate::hands::stopped_by()) {
+            (Ok(s), Some(why)) if s.starts_with("Stopped") => Ok(crate::hands::words(why).to_string()),
+            (r, _) => r,
+        };
+        crate::hands::end();
         act::finish();
         let secs = lock(&self.started).map(|s| s.elapsed().as_secs_f64()).unwrap_or(0.0);
         job.secs = secs;
@@ -974,6 +982,7 @@ impl Engine {
     fn play(self: &Arc<Self>, name: &str, goal: &str) {
         self.busy.store(true, Ordering::SeqCst);
         self.stop.store(false, Ordering::SeqCst);
+        crate::hands::start(self.stop.clone());
         *lock(&self.started) = Some(Instant::now());
         let p = prefs::load();
         let mut job = Job { at: hearth_ui::time::now(), asked: goal.into(), ..Default::default() };

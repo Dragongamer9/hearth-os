@@ -283,6 +283,23 @@ class BoxesOnTheScreen(unittest.TestCase):
         self.assertIn('pilot_running()', app, 'nothing is written while Hearth Pilot isn\'t running')
         self.assertIn('RedrawRequested', app, 'only after the window is drawn, never on a timer')
 
+    def test_esc_twice_or_your_own_mouse_stops_it(self):
+        # lines 25 and 26: Firebox sees real keys and moves and writes the stop while Hearth Pilot's mark is there
+        fb = ROOT / 'hosts/firebox'
+        c = (fb / 'src/hearth-windows.c').read_text()
+        self.assertIn('hearth-pilot-working', c)
+        self.assertIn('hearth-pilot-stop', c)
+        self.assertIn('is_virtual ||', c, 'its own keys (a virtual keyboard) never stop it')
+        self.assertIn('hearth_pilot_key(event->keycode', (fb / 'src/input/keyboard.c').read_text())
+        cur = (fb / 'src/input/cursor.c').read_text()
+        # only in the relative-motion handler: Hearth Pilot's own pointer is absolute
+        rel = cur[cur.index('handle_motion(struct wl_listener'):cur.index('handle_motion_absolute(struct wl_listener')]
+        self.assertIn('hearth_pilot_motion(', rel)
+        self.assertNotIn('hearth_pilot_motion(', cur[cur.index('handle_motion_absolute(struct wl_listener'):])
+        eng = (APP / 'src/engine.rs').read_text()
+        self.assertEqual(eng.count('crate::hands::start(self.stop.clone())'), 2, 'for a job and for a game')
+        self.assertIn('crate::hands::end()', eng)
+
     def test_firebox_writes_the_file_as_windows_change(self):
         fb = ROOT / 'hosts/firebox'
         c = (fb / 'src/hearth-windows.c').read_text()
