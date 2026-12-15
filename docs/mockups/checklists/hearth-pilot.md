@@ -22,8 +22,8 @@ Release: next
 - [x] Heard on this PC — hosts/hearth-ui/apps/pilot/src/bar.rs: "heard on this PC"
 - [x] The orange frame and "Hearth Pilot is working" while it has the mouse and keyboard — hosts/hearth-ui/apps/pilot/src/bar.rs: "Hearth Pilot is working"
 - [x] Stop by saying "stop", or with the Stop button — hosts/hearth-ui/apps/pilot/src/reflex.rs: "\"stop\" | \"stop it\""
-- [ ] Stop with Esc pressed twice anywhere (Esc works only while the bar listens or asks; anywhere needs Hearth to read the keyboard itself)
-- [ ] Moving your own mouse stops it
+- [x] Stop with Esc pressed twice anywhere (Firebox sees real keys: a non-virtual Esc pressed twice within 600 ms writes hearth-pilot-stop; needs testing on a device) — hosts/hearth-ui/apps/pilot/src/hands.rs: "Stopped: you pressed Esc twice."
+- [x] Moving your own mouse stops it (Firebox: 24 points of real mouse movement in 250 ms; Hearth Pilot's own pointer is virtual, so it never stops itself; needs testing on a device) — hosts/hearth-ui/apps/pilot/src/hands.rs: "Stopped: you moved the mouse, so it's yours."
 - [ ] It starts working on the first words, before you let go (the screen is now read and the Claude sign-in made ready while you talk; doing steps before you let go could act on half a sentence, so that waits for the owner's say)
 
 ## see: how it sees the screen
@@ -33,8 +33,8 @@ Release: next
 - [x] The short text list the AI gets, not a picture — hosts/hearth-ui/apps/pilot/src/see.rs: "pub fn lines"
 - [x] Show these numbers on screen (a switch) — hosts/hearth-ui/apps/pilot/src/window.rs: "Show what it reads on screen (green numbers)"
 - [x] The "What Hearth Pilot gets" panel beside the numbers, with the counts (16 read from the app, 1 from a picture) — hosts/hearth-ui/apps/pilot/src/bar.rs: "What Hearth Pilot gets"
-- [ ] Hearth's own apps read through an app map (they don't describe their buttons to screen readers yet)
-- [ ] Every box exactly over its button on every window (some apps don't say where their window is)
+- [x] Hearth's own apps read through an app map (each writes its buttons, text boxes and words to $XDG_RUNTIME_DIR/hearth-apps/<pid>.json while Hearth Pilot runs; see.py reads it) — hosts/hearth-ui/src/appmap.rs: "pub fn mapped<'a, M: 'a>(content: Element<'a, M>) -> Element<'a, M>"
+- [x] Every box exactly over its button on every window (Firebox writes each window's place, the screen and its process; boxes it can't place aren't used; clicks land by share of the screen) — hosts/hearth-ui/apps/pilot/src/see.rs: "fn boxes_in_a_window_that_cant_be_placed_arent_used"
 
 ## ask: it asks first
 - [x] It stops before sending and says nothing has gone yet — hosts/hearth-ui/apps/pilot/src/bar.rs: "Hearth Pilot stopped before doing it. Nothing has gone yet."

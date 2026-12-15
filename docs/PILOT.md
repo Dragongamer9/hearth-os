@@ -45,9 +45,18 @@ windows through Mantel), with the orange frame while it has them. Games get a vi
 
 ## Not built yet
 
-What the checklist still has open: Esc twice anywhere and moving your own mouse to stop it, doing steps before you
-let go (the screen read and the Claude sign-in already happen while you talk), an app map for Hearth's own apps,
-boxes exactly over every button, and the game brain for real time play.
+What the checklist still has open: doing steps before you let go (the screen read and the Claude sign-in already
+happen while you talk) and the game brain for real time play.
+
+## Stopping it with your hands, and where things are
+
+Firebox (Mantel's compositor) sees every real key and mouse move: while a job runs, Esc pressed twice or moving your
+own mouse stops it at once ("Stopped: you moved the mouse, so it's yours."). Hearth Pilot's own pointer and keys are
+virtual, so they never stop it. Firebox also writes where each window is, the screen and each window's process
+(`$XDG_RUNTIME_DIR/firebox-windows.json`), so every box lands over its button; a box it can't place isn't used. Hearth's
+own apps draw themselves, so each writes its own map of buttons and text boxes while Hearth Pilot runs
+(`hosts/hearth-ui/src/appmap.rs`), only when something changes or is touched, never on a timer. Without Firebox (stock
+labwc), Esc stops it while the bar listens or asks, as before.
 
 ## Files, moved straight
 
