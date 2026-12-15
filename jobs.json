@@ -1026,6 +1026,12 @@
    "do": "app",
    "timeout": 60,
    "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== bar setting\"; getprop persist.sys.show_navigationbar; getprop persist.sys.navigation_bar_height\necho \"== settings\"; grep -o -E '\"(overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere|wirelessDebugAtStart)\":[a-z]+' $F/settings.json\necho \"== stock bars state\"; cat $F/stock-bars.json; echo\necho \"== log files\"; ls -l $F/logs\necho \"== truck log\"; grep -h -i -E 'stock bars|shizuku|watchdog|update|install|version' $F/logs/truck.log.1 $F/logs/truck.log 2>&1 | grep -v -i -E 'token|key=|apikey|secret|password|psk|passphrase|authorization|bearer|cookie' | tail -n 100 | cut -c1-240\necho \"== first lines of each start\"; grep -h -n -i -E 'hearth truck [0-9]|app start|starting' $F/logs/truck.log | tail -n 20 | cut -c1-200\n"
+  },
+  {
+   "id": "bars-why3",
+   "do": "app",
+   "timeout": 60,
+   "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere|wirelessDebugAtStart|startShizuku|shizuku' \necho \"== stock bars lines\"; grep -h -i 'stock bars' $F/logs/truck.log.1 $F/logs/truck.log | tail -n 40 | cut -c1-240\necho \"== shizuku lines\"; grep -h -i 'shizuku' $F/logs/truck.log.1 $F/logs/truck.log | grep -v 'own wifi link' | tail -n 30 | cut -c1-240\necho \"== gaps (app starts)\"; awk '{t=$1\" \"substr($2,1,8); if (p!=\"\" && $1!=pd) print \"day \" $1; pd=$1}' $F/logs/truck.log.1 $F/logs/truck.log | tail -n 10\necho \"== first line after each quiet spell\"; awk '{split($2,a,\":\"); m=a[1]*60+a[2]; d=$1; if (pd!=d || m-pm>10) print substr($0,1,200); pd=d; pm=m}' $F/logs/truck.log.1 $F/logs/truck.log | grep -v 'own wifi link' | tail -n 25\necho \"== shizuku app\"; pm list packages | grep -i shizuku\n"
   }
  ]
 }
