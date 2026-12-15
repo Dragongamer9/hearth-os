@@ -245,6 +245,55 @@ jobs:
             results.txt
           retention-days: 14
 
+  # Hearth Pilot's pages beside the approved boards they were built from (docs/mockups/hearth-pilot), kept on the
+  # ci/hearth-pilot-shots branch to look at in the browser (red flag 11: open each page next to its mockup).
+  pilot-shots:
+    needs: run
+    if: always() && needs.run.result == 'success' && (inputs.only == '' || contains(inputs.only, 'pilot'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/mockups/hearth-pilot
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-apps-rust-shots
+          path: art
+      - name: Each page beside its board
+        run: |
+          python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1
+          mkdir -p /tmp/keep
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image, ImageDraw
+          pairs = {"pilot-1-home": "home", "pilot-2-games": "games", "pilot-3-settings": "settings", "pilot-4-damaged-history": "home",
+                   "pilot-bar-talk": "talk", "pilot-bar-listen": "talk", "pilot-bar-see": "see", "pilot-bar-ask": "ask", "pilot-bar-game": "game"}
+          made = []
+          for shot, board in pairs.items():
+              f = "art/shots/%s.png" % shot
+              if not os.path.exists(f):
+                  print("::warning title=pilot pictures::%s wasn't taken" % shot); continue
+              a = Image.open(f).convert("RGB"); b = Image.open("docs/mockups/hearth-pilot/%s.png" % board).convert("RGB")
+              h = 900
+              a = a.resize((round(a.width * h / a.height), h)); b = b.resize((round(b.width * h / b.height), h))
+              out = Image.new("RGB", (a.width + b.width + 30, h + 40), (20, 20, 22))
+              out.paste(a, (0, 40)); out.paste(b, (a.width + 30, 40))
+              d = ImageDraw.Draw(out)
+              d.text((10, 12), "Built (CI): %s" % shot, fill=(240, 240, 240)); d.text((a.width + 40, 12), "Approved board: %s" % board, fill=(240, 240, 240))
+              out.save("/tmp/keep/%s-beside-%s.png" % (shot, board)); Image.open(f).save("/tmp/keep/%s.png" % shot); made.append(shot)
+          print("::notice title=pilot pictures::%d pages beside their boards on ci/hearth-pilot-shots: %s" % (len(made), ", ".join(made)))
+          PY
+      - name: Keep the pictures (ci/hearth-pilot-shots)
+        run: |
+          git config user.name "Hearth CI"; git config user.email "ci@users.noreply.github.com"
+          git checkout -q --orphan ci/hearth-pilot-shots
+          git rm -rfq --cached . >/dev/null
+          rm -rf shots && mkdir shots && cp /tmp/keep/*.png shots/
+          git add -f shots
+          git commit -qm "Hearth Pilot beside its boards ($GITHUB_RUN_ID, ${GITHUB_SHA::7})" && git push -f -q origin HEAD:refs/heads/ci/hearth-pilot-shots || true
+
   pictures:
     needs: run
     if: always() && needs.run.result != 'skipped' && needs.run.outputs.shots != '[]' && needs.run.outputs.shots != ''
