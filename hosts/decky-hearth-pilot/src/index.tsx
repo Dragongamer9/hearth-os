@@ -20,7 +20,7 @@ const stop = callable<[], Done>("stop");
 const answer = callable<[boolean], Done>("answer");
 
 // The board's three things to say (TRY): pressing one does it, the same as saying it.
-export const TRY = ["Turn the brightness down and the fan to quiet", "Grab the coins on this level", "Repeat that combo 20 times"];
+const TRY = ["Turn the brightness down and the fan to quiet", "Grab the coins on this level", "Repeat that combo 20 times"];
 const ORANGE = "linear-gradient(160deg,#ffb36b,#f0782f 60%,#e0602a)";
 const PILL: CSSProperties = { background: "#f4f4f4", color: "#111", borderRadius: 9, padding: "1px 7px", fontSize: 13, fontWeight: 700 };
 const A: CSSProperties = { background: "#4cc76b", color: "#08140b", borderRadius: 11, width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, margin: "0 4px" };
@@ -28,7 +28,7 @@ const B: CSSProperties = { ...A, background: "#f2626b", color: "#2a0507" };
 const CARD: CSSProperties = { border: "1px solid rgba(255,255,255,.22)", borderRadius: 14, background: "rgba(255,255,255,.07)", padding: "16px 12px 14px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 };
 
 // What the card says while Hearth Pilot works (the now-file's phase, engine.rs now_json).
-export function busyLine(n: Now): string {
+function busyLine(n: Now): string {
   switch (n.phase) {
     case "listening": return n.heard ? `“${n.heard}”` : "Listening…";
     case "thinking": return n.heard ? `Working out “${n.heard}”` : "Working it out…";
@@ -40,7 +40,7 @@ export function busyLine(n: Now): string {
     default: return "";
   }
 }
-export const busy = (n: Now) => ["listening", "thinking", "working", "asking", "playing"].includes(n.phase);
+const busy = (n: Now) => ["listening", "thinking", "working", "asking", "playing"].includes(n.phase);
 
 function MicTile({ size }: { size: number }) {
   return (
