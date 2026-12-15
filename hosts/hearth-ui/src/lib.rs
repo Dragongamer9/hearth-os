@@ -11,6 +11,7 @@
 //! * [`settings_file`]: hearth-core's settings_file.rs, the one safe way to write a setting (red flag 9).
 
 pub mod app;
+pub mod appmap;
 pub mod arrange;
 pub mod blocks;
 pub mod focus;

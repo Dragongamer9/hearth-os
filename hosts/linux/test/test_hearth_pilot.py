@@ -187,5 +187,111 @@ class OwnSection(unittest.TestCase):
         self.assertIn('hearth-tasks" autostart-run', autostart)
 
 
+class BoxesOnTheScreen(unittest.TestCase):
+    """Line 37: every box exactly over its button. On Wayland apps say where a button is inside its window, and the
+    window says 0,0, so Firebox says where each window is (src/hearth-windows.c) and the boxes are moved by it."""
+    @classmethod
+    def setUpClass(cls):
+        cls.see = load('pilot_see', APP / 'src/see.py')
+
+    WINS = [{"app": "foot", "title": "Terminal", "front": False, "x": 40, "y": 30, "width": 800, "height": 600},
+            {"app": "org.gnome.Nautilus", "title": "Videos", "front": True, "x": 300, "y": 120, "width": 900, "height": 700}]
+
+    def test_an_app_that_says_its_place_on_the_screen_is_left_alone(self):
+        self.assertEqual(self.see.placing([300, 120, 900, 700], "Videos", self.WINS), (0, 0, "screen"))
+
+    def test_moved_by_where_firebox_says_its_window_is(self):
+        self.assertEqual(self.see.placing([0, 0, 900, 700], "Videos", self.WINS), (300, 120, "firebox"))
+        self.assertEqual(self.see.placing(None, "Terminal", self.WINS), (40, 30, "firebox"))
+
+    def test_the_front_one_when_two_share_a_title(self):
+        two = self.WINS + [{"title": "Videos", "front": False, "x": 5, "y": 5}]
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "Videos", two), (300, 120, "firebox"))
+
+    def test_the_front_one_when_the_title_isnt_listed(self):
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "", self.WINS), (300, 120, "firebox"))
+
+    def test_unsure_without_firebox_or_with_a_different_window(self):
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "Videos", []), (0, 0, "window"))
+        other = [{"title": "Videos", "front": False, "x": 1, "y": 1}, {"title": "Mail", "front": True, "x": 9, "y": 9}]
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "Notes", [{"title": "Notes 2", "front": False}]), (0, 0, "window"))
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "Videos", other), (1, 1, "firebox"))
+        self.assertEqual(self.see.placing([0, 0, 1, 1], "Videos", [{"title": "Videos", "x": "odd"}]), (0, 0, "window"))
+
+    def test_a_missing_or_broken_file_is_no_windows(self):
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get('XDG_RUNTIME_DIR')
+            os.environ['XDG_RUNTIME_DIR'] = d
+            try:
+                self.assertEqual(self.see.firebox_windows(), [])
+                pathlib.Path(d, 'firebox-windows.json').write_text('{not json')
+                self.assertEqual(self.see.firebox_windows(), [])
+                pathlib.Path(d, 'firebox-windows.json').write_text(json.dumps({"version": 1, "windows": self.WINS + [3]}))
+                self.assertEqual(len(self.see.firebox_windows()), 2)
+            finally:
+                if old is None:
+                    os.environ.pop('XDG_RUNTIME_DIR')
+                else:
+                    os.environ['XDG_RUNTIME_DIR'] = old
+
+    def test_a_hearth_apps_own_map_moved_to_where_its_window_is(self):
+        # line 36: Hearth's apps tell Hearth Pilot what they show (hearth_ui::appmap), matched by Firebox's pid
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get('XDG_RUNTIME_DIR')
+            os.environ['XDG_RUNTIME_DIR'] = d
+            try:
+                pid = os.getpid()
+                wins = [{"app": "hearth-files", "title": "Videos", "front": True, "x": 300, "y": 120, "pid": pid}]
+                self.assertIsNone(self.see.hearth_app_map(wins), 'no map written: the screen reader is used')
+                os.makedirs(os.path.join(d, 'hearth-apps'))
+                m = {"version": 1, "pid": pid, "elements": [
+                    {"role": "button", "name": "New folder", "box": [10, 50, 120, 36], "can_press": True},
+                    {"role": "entry", "name": "", "value": "holiday", "box": [400, 8, 300, 32], "focused": True},
+                    {"role": "label", "name": "Videos", "box": [20, 100, 80, 20]}, 7]}
+                pathlib.Path(d, 'hearth-apps', '%d.json' % pid).write_text(json.dumps(m))
+                got = self.see.hearth_app_map(wins)
+                self.assertEqual(got['placed'], 'firebox')
+                self.assertEqual([e['role'] for e in got['elements']], ['push button', 'entry', 'label'])
+                self.assertEqual(got['elements'][0]['box'], [310, 170, 120, 36])
+                self.assertTrue(got['elements'][0]['can_press'] and got['elements'][1]['can_type'])
+                self.assertEqual(got['elements'][1]['value'], 'holiday')
+                # another window in front, or a map from another process: not used
+                self.assertIsNone(self.see.hearth_app_map([dict(wins[0], front=False)]))
+                self.assertIsNone(self.see.hearth_app_map([dict(wins[0], pid=pid + 999999)]))
+                fb = {"screen": {"x": -1920, "y": 0, "width": 3840, "height": 1080}}
+                self.assertEqual(self.see.firebox_screen(fb), [-1920, 0, 3840, 1080])
+                self.assertIsNone(self.see.firebox_screen({"screen": {"x": 0}}))
+            finally:
+                if old is None:
+                    os.environ.pop('XDG_RUNTIME_DIR')
+                else:
+                    os.environ['XDG_RUNTIME_DIR'] = old
+
+    def test_every_hearth_app_tells_pilot_what_it_shows(self):
+        ui = ROOT / 'hosts/hearth-ui'
+        self.assertIn('crate::appmap::mapped(', (ui / 'src/describe.rs').read_text())
+        apps = []
+        for main in sorted(ui.glob('apps/*/src')):
+            name = main.parent.name
+            text = ''.join(f.read_text() for f in main.rglob('*.rs'))
+            if 'iced::application(' not in text or name in ('pilot',):
+                continue
+            if 'with_bar(' not in text and 'appmap::mapped(' not in text:
+                apps.append(name)
+        self.assertEqual(apps, [], 'these apps don\'t tell Hearth Pilot what they show')
+        app = (ui / 'src/appmap.rs').read_text()
+        self.assertIn('pilot_running()', app, 'nothing is written while Hearth Pilot isn\'t running')
+        self.assertIn('RedrawRequested', app, 'only after the window is drawn, never on a timer')
+
+    def test_firebox_writes_the_file_as_windows_change(self):
+        fb = ROOT / 'hosts/firebox'
+        c = (fb / 'src/hearth-windows.c').read_text()
+        self.assertIn('firebox-windows.json', c)
+        self.assertIn('rename(', c, 'written whole, never half a file')
+        for f, call in (('src/view.c', 3), ('src/view-impl-common.c', 2)):
+            self.assertGreaterEqual((fb / f).read_text().count('hearth_windows_changed();'), call, f)
+        self.assertIn("src/hearth-windows.c", (fb / 'meson.build').read_text())
+
+
 if __name__ == '__main__':
     unittest.main()

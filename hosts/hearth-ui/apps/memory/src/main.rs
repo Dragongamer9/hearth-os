@@ -396,6 +396,11 @@ fn subscription(_a: &App) -> Subscription<Msg> {
 }
 
 fn shown(a: &App) -> Element<'_, Msg> {
+    // tells Hearth Pilot what's on the window (hearth_ui::appmap)
+    hearth_ui::appmap::mapped(shown_unmapped(a))
+}
+
+fn shown_unmapped(a: &App) -> Element<'_, Msg> {
     view::view(a)
 }
 

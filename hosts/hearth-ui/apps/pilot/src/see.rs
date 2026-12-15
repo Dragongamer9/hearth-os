@@ -38,6 +38,11 @@ pub struct Screen {
     /// there was more than could be read in time
     pub cut: bool,
     pub ms: u64,
+    /// how sure the boxes are to be on the screen: "screen" (the app said), "firebox" (moved by where Firebox says
+    /// the window is) or "window" (only inside the window, and where the window is isn't known)
+    pub placed: String,
+    /// the whole screen in the boxes' own numbers (Firebox's), so a box can be clicked as a share of it
+    pub screen: Option<(f64, f64, f64, f64)>,
 }
 
 fn text(v: &Value, k: &str) -> String {
@@ -46,10 +51,13 @@ fn text(v: &Value, k: &str) -> String {
 
 pub fn parse(v: &Value) -> Screen {
     let mut elements = Vec::new();
+    // boxes only inside a window that can't be placed would put numbers in the wrong spots: no places then, and the
+    // numbers come from a picture of the screen instead (pressing by name still works, it needs no place)
+    let unsure = v.get("placed").and_then(Value::as_str) == Some("window");
     for e in v.get("elements").and_then(Value::as_array).cloned().unwrap_or_default() {
         let place = e.get("box").and_then(Value::as_array).and_then(|b| {
             let n: Vec<i32> = b.iter().filter_map(Value::as_i64).map(|x| x as i32).collect();
-            (n.len() == 4 && n[2] > 0 && n[3] > 0 && n[0] > -10000 && n[1] > -10000).then(|| (n[0], n[1], n[2], n[3]))
+            (!unsure && n.len() == 4 && n[2] > 0 && n[3] > 0 && n[0] > -10000 && n[1] > -10000).then(|| (n[0], n[1], n[2], n[3]))
         });
         let secret = e.get("secret").and_then(Value::as_bool).unwrap_or(false);
         elements.push(Element {
@@ -76,6 +84,11 @@ pub fn parse(v: &Value) -> Screen {
         elements,
         cut: v.get("cut").and_then(Value::as_bool).unwrap_or(false),
         ms: v.get("ms").and_then(Value::as_u64).unwrap_or(0),
+        placed: text(v, "placed"),
+        screen: v.get("screen").and_then(Value::as_array).and_then(|b| {
+            let n: Vec<f64> = b.iter().filter_map(Value::as_f64).collect();
+            (n.len() == 4 && n[2] > 0.0 && n[3] > 0.0).then(|| (n[0], n[1], n[2], n[3]))
+        }),
     }
 }
 
@@ -222,6 +235,18 @@ mod tests {
         assert_eq!(named(&s, "install").len(), 1);
         assert_eq!(named(&s, "Inst").len(), 2);
         assert!(named(&s, "send").is_empty(), "a control that's off can't be pressed");
+    }
+
+    #[test]
+    fn boxes_in_a_window_that_cant_be_placed_arent_used() {
+        let e = json!([{"role": "push button", "name": "OK", "box": [10, 20, 60, 30], "can_press": true}]);
+        let s = parse(&json!({"found": true, "placed": "window", "elements": e}));
+        assert_eq!(s.elements[0].place, None);
+        assert_eq!(s.placed, "window");
+        let s = parse(&json!({"found": true, "placed": "firebox", "screen": [0, 0, 1920, 1080], "elements": e}));
+        assert_eq!(s.elements[0].place, Some((10, 20, 60, 30)));
+        assert_eq!(s.screen, Some((0.0, 0.0, 1920.0, 1080.0)));
+        assert_eq!(parse(&json!({"screen": [0, 0, 0, 0]})).screen, None);
     }
 
     #[test]

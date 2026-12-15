@@ -143,6 +143,21 @@ pub fn look() -> Result<(String, &'static str, f64, f64), String> {
     Ok((hearth_helper::connector::base64(&bytes), kind, v["width"].as_f64().unwrap_or(0.0), v["height"].as_f64().unwrap_or(0.0)))
 }
 
+/// A click in the middle of a box: as a share of the whole screen when Firebox said how big it is (no screenshot
+/// needed), else as a place in the last screenshot.
+pub fn click_middle(s: &Screen, (x, y, w, h): (i32, i32, i32, i32)) -> Result<(), String> {
+    let (cx, cy) = (x as f64 + w as f64 / 2.0, y as f64 + h as f64 / 2.0);
+    match s.screen {
+        Some(sc) => hs::click_share(share(cx, cy, sc).0, share(cx, cy, sc).1),
+        None => click_at(cx, cy),
+    }
+}
+
+/// A place on the screen as a share of it (0 to 1 across, 0 to 1 down).
+pub fn share(x: f64, y: f64, (sx, sy, sw, sh): (f64, f64, f64, f64)) -> (f64, f64) {
+    ((x - sx) / sw, (y - sy) / sh)
+}
+
 pub fn click_at(x: f64, y: f64) -> Result<(), String> {
     ok_or_why(hs::click(&json!({"x": x, "y": y})))
 }
@@ -179,6 +194,13 @@ pub fn press(s: &Screen, n: usize) -> Result<(), String> {
             return Ok(());
         }
     }
+    // Hearth's own apps (their map, hearth_ui::appmap) and anything the screen reader can't reach: a click in the
+    // middle of where it is
+    if e.bus.is_empty() {
+        if let Some(p) = e.place {
+            return click_middle(s, p);
+        }
+    }
     see::focus(e)?;
     keys("Return")
 }
@@ -194,7 +216,11 @@ pub fn type_into(s: &Screen, into: Option<usize>, text: &str) -> Result<(), Stri
             return Err("Hearth Pilot never types into a password box. That one is yours.".into());
         }
         if into.is_some() {
-            see::focus(e)?;
+            match (e.bus.is_empty(), e.place) {
+                // a Hearth app's text box (its map): a click in it puts the keyboard there
+                (true, Some(p)) => click_middle(s, p)?,
+                _ => see::focus(e)?,
+            }
             std::thread::sleep(std::time::Duration::from_millis(40));
         }
     }
@@ -237,6 +263,8 @@ mod tests {
     #[test]
     fn risky_buttons_ask_and_plain_ones_dont() {
         assert_eq!(step_risk(&Step::Press(2), &screen()).unwrap().yes, "Delete");
+        // a Hearth app's button where Firebox says the screen is (two screens side by side, from x = -1920)
+        assert_eq!(share(0.0, 540.0, (-1920.0, 0.0, 3840.0, 1080.0)), (0.5, 0.5));
         assert!(step_risk(&Step::Press(3), &screen()).is_none());
         assert!(step_risk(&Step::Press(4), &screen()).is_none(), "\u{201c}Sender\u{201d} isn't \u{201c}send\u{201d}");
     }

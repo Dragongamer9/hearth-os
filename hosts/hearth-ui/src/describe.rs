@@ -870,11 +870,12 @@ pub fn title_bar_with<'a, M: Clone + 'a>(p: &Pal, d: &Describe, mark: Element<'a
 }
 
 /// An app's whole window with Describe it's box under it while it's open (every app takes this around its view).
+/// It also tells Hearth Pilot what's on the window (appmap.rs).
 pub fn with_bar<'a, M: Clone + 'a>(base: Element<'a, M>, p: &Pal, d: &'a Describe, map: impl Fn(DMsg) -> M + Clone + 'a) -> Element<'a, M> {
     if !d.open {
-        return base;
+        return crate::appmap::mapped(base);
     }
-    column![container(base).height(Length::Fill), container(bar(p, d, map)).padding(12.0)].into()
+    crate::appmap::mapped(column![container(base).height(Length::Fill), container(bar(p, d, map)).padding(12.0)].into())
 }
 
 /// A piece's id from its label ("Efficiency mode ✓" is efficiency-mode, "Set priority ▸" set-priority).

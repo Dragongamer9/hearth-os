@@ -2133,6 +2133,11 @@ fn credit(a: &App) -> &'static str {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    // tells Hearth Pilot what's on the window (hearth_ui::appmap)
+    hearth_ui::appmap::mapped(view_unmapped(a))
+}
+
+fn view_unmapped(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     nav::begin(a.nav_on && (a.page != Page::Game || a.nav_buttons || a.pop.is_some()), a.focus, &p);
     studio_values(a);

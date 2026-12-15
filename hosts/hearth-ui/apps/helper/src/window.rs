@@ -241,6 +241,11 @@ fn never_card(a: &App) -> E<'_, Msg> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    // tells Hearth Pilot what's on the window (hearth_ui::appmap)
+    hearth_ui::appmap::mapped(view_unmapped(a))
+}
+
+fn view_unmapped(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     let mut c: Column<'_, Msg> = Column::new().spacing(12.0).padding(k::pad(18.0, 24.0, 18.0, 24.0));
     c = c.push(k::h1(&p, "Hearth Helper"));

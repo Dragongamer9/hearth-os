@@ -109,8 +109,107 @@ def front_window(dbus, bus):
     return best if best else (None, None)
 
 
+def firebox_file():
+    """What Firebox says about the screen and its windows (hosts/firebox/src/hearth-windows.c writes it as windows
+    change). {} when it isn't there (stock labwc, Game Mode) or can't be read."""
+    import os
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid()), "firebox-windows.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        return {}
+
+
+def firebox_windows(fb=None):
+    """Where each window is, from Firebox. [] when it can't be told."""
+    wins = (firebox_file() if fb is None else fb).get("windows", [])
+    return [w for w in wins if isinstance(w, dict)] if isinstance(wins, list) else []
+
+
+def firebox_screen(fb):
+    """The whole screen as [x, y, width, height] in the same numbers as the windows, or None."""
+    s = fb.get("screen")
+    try:
+        box = [int(s["x"]), int(s["y"]), int(s["width"]), int(s["height"])]
+        return box if box[2] > 0 and box[3] > 0 else None
+    except Exception:
+        return None
+
+
+def placing(win_box, title, windows):
+    """How far to move the boxes so they sit on the screen, and how sure that is: (dx, dy, "screen" | "firebox" |
+    "window"). On Wayland most toolkits say where a button is inside its window, not on the screen, and the window
+    itself says 0,0, so the window's own place comes from Firebox, matched by its title (the front one first)."""
+    if win_box and (win_box[0] or win_box[1]):
+        return 0, 0, "screen"
+    title = (title or "").strip()
+    pick = None
+    for w in windows:
+        if title and str(w.get("title", "")).strip() == title and (pick is None or w.get("front")):
+            pick = w
+    if pick is None:
+        fronts = [w for w in windows if w.get("front")]
+        if len(fronts) == 1 and (not title or not any(str(w.get("title", "")).strip() == title for w in windows)):
+            pick = fronts[0]
+    if pick is None:
+        return 0, 0, "window"
+    try:
+        return int(pick.get("x", 0)), int(pick.get("y", 0)), "firebox"
+    except (TypeError, ValueError):
+        return 0, 0, "window"
+
+
+def hearth_app_map(windows):
+    """Hearth's own apps draw themselves and publish nothing to the screen reader; instead each writes what's on its
+    window to $XDG_RUNTIME_DIR/hearth-apps/<pid>.json while Hearth Pilot runs (hearth-ui's appmap.rs). The map of
+    the window in front (Firebox says which process that is and where its window is), moved to the screen, or None."""
+    import os
+    front = [w for w in windows if w.get("front")]
+    if len(front) != 1:
+        return None
+    w = front[0]
+    try:
+        pid, x, y = int(w.get("pid", -1)), int(w.get("x", 0)), int(w.get("y", 0))
+    except (TypeError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    run = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    path = os.path.join(run, "hearth-apps", "%d.json" % pid)
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = json.load(f)
+        if int(m.get("pid", -1)) != pid or not os.path.exists("/proc/%d" % pid):
+            return None
+    except Exception:
+        return None
+    elements = []
+    for e in m.get("elements", [])[:LIMIT]:
+        if not isinstance(e, dict):
+            continue
+        b = e.get("box")
+        box = [b[0] + x, b[1] + y, b[2], b[3]] if isinstance(b, list) and len(b) == 4 and all(isinstance(n, int) for n in b) else None
+        role = {"button": "push button", "entry": "entry"}.get(e.get("role"), "label")
+        elements.append({
+            "id": len(elements) + 1, "role": role, "name": str(e.get("name", ""))[:120], "value": str(e.get("value", ""))[:200],
+            "box": box, "enabled": True, "focused": bool(e.get("focused")), "checked": False, "selected": False,
+            "can_press": role == "push button", "can_type": role == "entry", "secret": False, "bus": "", "path": "",
+        })
+    return {"found": True, "app": str(w.get("app", "")), "window": str(w.get("title", "")), "elements": elements,
+            "cut": False, "placed": "firebox", "from": "hearth-app"}
+
+
 def read():
     started = time.monotonic()
+    fb = firebox_file()
+    mapped = hearth_app_map(firebox_windows(fb))
+    if mapped is not None:
+        mapped["screen"] = firebox_screen(fb)
+        mapped["ms"] = int((time.monotonic() - started) * 1000)
+        out(mapped)
+        return
     try:
         dbus, bus = connect()
     except Exception as e:
@@ -168,7 +267,12 @@ def read():
                     stack.append((k, depth + 1))
         except Exception:
             continue
-    out({"found": True, "app": app or "", "window": title, "elements": elements, "cut": cut,
+    dx, dy, placed = placing(win.box(), title, firebox_windows(fb))
+    for e in elements:
+        if e["box"] and (dx or dy):
+            e["box"] = [e["box"][0] + dx, e["box"][1] + dy, e["box"][2], e["box"][3]]
+    out({"found": True, "app": app or "", "window": title, "elements": elements, "cut": cut, "placed": placed,
+         "screen": firebox_screen(fb) if placed == "firebox" else None,
          "ms": int((time.monotonic() - started) * 1000)})
 
 

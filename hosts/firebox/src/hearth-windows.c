@@ -19,6 +19,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
+#include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
 #include "labwc.h"
 #include "view.h"
@@ -62,7 +63,11 @@ write_now(void *data)
 		wlr_log(WLR_DEBUG, "firebox-windows: %s can't be written", tmp);
 		return 0;
 	}
-	fprintf(f, "{\"version\":1,\"windows\":[");
+	/* the whole screen (every output), so a place on it can be told as a share of it (Hearth Pilot's clicks) */
+	struct wlr_box all = {0};
+	wlr_output_layout_get_box(server.output_layout, NULL, &all);
+	fprintf(f, "{\"version\":1,\"screen\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},\"windows\":[",
+		all.x, all.y, all.width, all.height);
 	bool first = true;
 	struct view *view;
 	wl_list_for_each(view, &server.views, link) {
@@ -73,10 +78,12 @@ write_now(void *data)
 		put_string(f, view->app_id);
 		fprintf(f, ",\"title\":");
 		put_string(f, view->title);
-		fprintf(f, ",\"front\":%s,\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"fullscreen\":%s}",
+		/* the app's process, so Hearth's own apps (which tell Hearth Pilot what they show by their pid) are matched */
+		pid_t pid = view->impl && view->impl->get_pid ? view->impl->get_pid(view) : -1;
+		fprintf(f, ",\"front\":%s,\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"fullscreen\":%s,\"pid\":%d}",
 			view == server.active_view ? "true" : "false",
 			view->current.x, view->current.y, view->current.width, view->current.height,
-			view->fullscreen ? "true" : "false");
+			view->fullscreen ? "true" : "false", (int)pid);
 		first = false;
 	}
 	fprintf(f, "]}\n");

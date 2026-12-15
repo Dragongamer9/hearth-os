@@ -1349,6 +1349,11 @@ fn pop_box(a: &App) -> Option<E<'_, Msg>> {
 }
 
 fn view(a: &App) -> Element<'_, Msg> {
+    // tells Hearth Pilot what's on the window (hearth_ui::appmap)
+    hearth_ui::appmap::mapped(view_unmapped(a))
+}
+
+fn view_unmapped(a: &App) -> Element<'_, Msg> {
     let p = a.p;
     studio_values(a);
     let mut items: Vec<(&'static str, E<'_, Msg>)> = vec![("side", hearth_ui::studio::made(&a.describe, "window", "side", || side(a))), ("page", page(a))];

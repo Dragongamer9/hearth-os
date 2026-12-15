@@ -274,6 +274,11 @@ fn second_pane(a: &App) -> El<'_> {
 }
 
 pub fn view(a: &App) -> El<'_> {
+    // tells Hearth Pilot what's on the window (hearth_ui::appmap)
+    hearth_ui::appmap::mapped(view_unmapped(a))
+}
+
+fn view_unmapped(a: &App) -> El<'_> {
     let p = a.p;
     let picking = a.picking();
     let mut col = Column::new();

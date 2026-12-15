@@ -535,6 +535,24 @@ pub fn click_plan(args: &Value) -> Result<Plan, String> {
     })
 }
 
+/// A left click at a place on the whole screen given as a share of its width and height (0 to 1), with no
+/// screenshot first: Hearth Pilot clicking a Hearth app's button where its map and Firebox say it is.
+pub fn click_share(fx: f64, fy: f64) -> Result<(), String> {
+    if !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy) {
+        return Err("that place isn't on the screen".into());
+    }
+    let (px, py) = ((fx * 32767.0).round() as i32, (fy * 32767.0).round() as i32);
+    pointer::with(|d| {
+        move_to(d, px, py);
+        d.emit(pointer::EV_KEY, pointer::BTN_LEFT, 1);
+        d.sync();
+        nap(45);
+        d.emit(pointer::EV_KEY, pointer::BTN_LEFT, 0);
+        d.sync();
+        nap(70);
+    })
+}
+
 pub fn click(args: &Value) -> Result<Value, String> {
     let (x, y, px, py) = place(args)?;
     let (code, name) = button(args)?;
