@@ -50,28 +50,65 @@ for b in talk listen see ask game; do
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   sleep 0.3
 done
-# Speed (the owner, Dec 15: "Blazing fast"): reading the screen, and quick commands through the real engine (no AI:
-# they never reach Claude), timed by the engine itself into the history. Measured here, on CI's slow headless screen.
-t0=$(date +%s%N); env $PENV "$PB" see >/tmp/pilot-see.txt 2>&1; ok=$?; t1=$(date +%s%N)
-psay "reading the screen took $(( (t1 - t0) / 1000000 )) ms ($( [ $ok = 0 ] && echo "$(wc -l </tmp/pilot-see.txt) lines" || echo "it said: $(head -c 200 /tmp/pilot-see.txt | tr '\n' ' ')"))"
+# Speed (the owner, Dec 15: "Blazing fast"): quick commands through the real engine (no AI: they never reach Claude),
+# timed by the engine itself into the history, and reading a Hearth app's window through its map. Measured here, on
+# CI's slow headless screen. Clicks are timed in the pilot-clicks job (it needs /dev/uinput).
+kill $pback 2>/dev/null; timeout 3 tail --pid=$pback -f /dev/null 2>/dev/null || kill -9 $pback 2>/dev/null
 PS=/tmp/pilot-speed; rm -rf "$PS"; mkdir -p "$PS/.config/nimbus"
 SENV="HOME=$PS XDG_CONFIG_HOME=$PS/.config XDG_DATA_HOME=$PS/.local/share XDG_STATE_HOME=$PS/.local/state XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
 env $SENV "$PB" bar >/tmp/pilot-engine.log 2>&1 &
 peng=$!
-sleep 1.5
+for i in $(seq 1 100); do [ -S "$XDG_RUNTIME_DIR/hearth-pilot.sock" ] && break; sleep 0.05; done
+[ -S "$XDG_RUNTIME_DIR/hearth-pilot.sock" ] || pbad "the engine's socket didn't appear: $(tail -c 600 /tmp/pilot-engine.log | tr '\n' '|')"
+# a Hearth app opened while Hearth Pilot runs maps itself (hosts/hearth-ui/src/appmap.rs)
+env $SENV "$PB" >/tmp/pilot-mapped.log 2>&1 &
+pmap=$!
+for i in $(seq 1 300); do mapped hearth-pilot && break; sleep 0.02; done
+sleep 1
+map=$(ls "$XDG_RUNTIME_DIR"/hearth-apps/$pmap.json 2>/dev/null)
+if [ -n "$map" ]; then
+  python3 - "$map" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+els = m["elements"]
+print("::notice title=pilot app map::%d things on Hearth Pilot's own window (%d buttons, %d text boxes): %s" % (len(els), sum(e["role"] == "button" for e in els), sum(e["role"] == "entry" for e in els), ", ".join(e["name"] for e in els if e["role"] == "button")[:600]))
+PY
+  # Firebox lists where each window is (hosts/firebox/src/hearth-windows.c); this CI screen is sway, so the same facts
+  # come from sway's own list, in Firebox's file shape
+  swaymsg -t get_tree 2>/dev/null | python3 -c '
+import json, sys
+t = json.load(sys.stdin); out = []
+def walk(n):
+    if n.get("pid") and n.get("type") in ("con", "floating_con"):
+        r = n["rect"]; out.append({"app": n.get("app_id") or "", "title": n.get("name") or "", "front": bool(n.get("focused")), "x": r["x"], "y": r["y"], "width": r["width"], "height": r["height"], "fullscreen": False, "pid": n["pid"]})
+    for c in n.get("nodes", []) + n.get("floating_nodes", []): walk(c)
+walk(t)
+r = t["rect"]
+json.dump({"version": 1, "screen": {"x": r["x"], "y": r["y"], "width": r["width"], "height": r["height"]}, "windows": out}, open(sys.argv[1], "w"))
+' "$XDG_RUNTIME_DIR/firebox-windows.json"
+  best=999999
+  for n in 1 2 3 4 5; do
+    t0=$(date +%s%N); env $SENV "$PB" see >/tmp/pilot-see.txt 2>&1; ok=$?; t1=$(date +%s%N)
+    ms=$(( (t1 - t0) / 1000000 )); [ $ms -lt $best ] && best=$ms
+  done
+  [ $ok = 0 ] && echo "::notice title=pilot speed::reading a Hearth app's window (its map): best of 5, $best ms, $(wc -l </tmp/pilot-see.txt) lines: $(head -4 /tmp/pilot-see.txt | tr '\n' '|' | cut -c1-300)" \
+    || pbad "reading the mapped window failed: $(head -c 300 /tmp/pilot-see.txt | tr '\n' ' ')"
+  rm -f "$XDG_RUNTIME_DIR/firebox-windows.json"
+else
+  pbad "Hearth Pilot's own window wrote no map while Hearth Pilot ran: $(ls "$XDG_RUNTIME_DIR/hearth-apps" 2>&1 | tr '\n' ' ')"
+fi
+kill $pmap 2>/dev/null; timeout 3 tail --pid=$pmap -f /dev/null 2>/dev/null || kill -9 $pmap 2>/dev/null
 for words in "copy" "maximize this" "scroll down" "volume down"; do
-  t0=$(date +%s%N); env $SENV "$PB" do "$words" >/dev/null 2>&1; t1=$(date +%s%N)
-  sleep 1.2
-  psay "\"$words\": the command was taken in $(( (t1 - t0) / 1000000 )) ms"
+  t0=$(date +%s%N); env $SENV "$PB" do "$words" >/tmp/pilot-do.txt 2>&1; t1=$(date +%s%N)
+  for i in $(seq 1 60); do grep -q "\"asked\": *\"$words\"" "$PS/.local/share/hearth/pilot/history.json" 2>/dev/null && break; sleep 0.05; done
+  psay "\"$words\": the command was taken in $(( (t1 - t0) / 1000000 )) ms ($(head -c 120 /tmp/pilot-do.txt | tr '\n' ' '))"
 done
-python3 - "$PS/.local/share/hearth/pilot/history.json" <<'PY' || pbad "no quick command reached the history: $(tail -c 600 /tmp/pilot-engine.log | tr '\n' '|')"
+python3 - "$PS/.local/share/hearth/pilot/history.json" <<'PY' || pbad "no quick command reached the history"
 import json, sys
 jobs = json.load(open(sys.argv[1]))["jobs"]
 for j in jobs:
-    print("::notice title=pilot speed::\u201c%s\u201d: %s in %.0f ms, %s AI (%s)" % (j["asked"], j["outcome"], j["secs"] * 1000, "no" if j.get("noAi") else "with", j["did"]))
+    print("::notice title=pilot speed::“%s”: %s in %.0f ms, %s AI (%s)" % (j["asked"], j["outcome"], j["secs"] * 1000, "no" if j.get("noAi") else "with", j["did"][:160]))
 assert jobs
 PY
-kill $peng 2>/dev/null; wait $peng 2>/dev/null
-# how fast it clicks (Skydive: about 300 clicks a minute), through the same virtual pointer jobs use
-env $PENV "$PB" click-speed 30 >/tmp/pilot-clicks.txt 2>&1 && echo "::notice title=pilot speed::clicking: $(cat /tmp/pilot-clicks.txt)" || psay "clicking couldn't be timed here: $(head -c 300 /tmp/pilot-clicks.txt | tr '\n' ' ')"
-kill $pback 2>/dev/null; wait $pback 2>/dev/null
+grep -iE "error|refus|busy|panick" /tmp/pilot-engine.log | head -5 | while read -r l; do psay "engine: $(echo "$l" | cut -c1-300)"; done
+kill $peng 2>/dev/null; timeout 3 tail --pid=$peng -f /dev/null 2>/dev/null || kill -9 $peng 2>/dev/null

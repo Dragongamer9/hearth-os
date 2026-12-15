@@ -6,7 +6,7 @@
 //! `$XDG_RUNTIME_DIR/hearth-apps/<pid>.json` (whole, through a temporary file). Hearth Pilot's see.py reads the file of
 //! the window in front (Firebox's firebox-windows.json says which process it is and where its window is).
 //!
-//! At rest it costs nothing: it only looks when the window was laid out again and is drawn, never on a timer, and
+//! At rest it costs nothing: it only looks when the window was laid out again and is drawn or touched, never on a timer, and
 //! writes nothing while Hearth Pilot isn't running (its socket isn't there).
 
 use iced::advanced::layout::{self, Layout};
@@ -17,7 +17,7 @@ use iced::advanced::{overlay, Clipboard, Shell, Widget};
 use iced::{mouse, window, Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector};
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// the window was laid out again since the map was last written
@@ -27,9 +27,20 @@ fn runtime() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
-/// Hearth Pilot is running (it answers on this socket: hearth-pilot's link.rs).
+static CHECKED_AT: AtomicU64 = AtomicU64::new(0);
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Hearth Pilot is running (it answers on this socket: hearth-pilot's link.rs). Looked at no more than twice a
+/// second, so moving the mouse costs nothing.
 pub fn pilot_running() -> bool {
-    runtime().join("hearth-pilot.sock").exists()
+    let now = now_ms();
+    if now.saturating_sub(CHECKED_AT.load(Ordering::Relaxed)) < 500 {
+        return RUNNING.load(Ordering::Relaxed);
+    }
+    let on = runtime().join("hearth-pilot.sock").exists();
+    RUNNING.store(on, Ordering::Relaxed);
+    CHECKED_AT.store(now, Ordering::Relaxed);
+    on
 }
 
 /// Where this app's map goes.
@@ -227,7 +238,10 @@ impl<'a, M: 'a> Widget<M, Theme, Renderer> for Mapped<'a, M> {
         self.content.as_widget_mut().update(&mut tree.children[0], event, layout, cursor, renderer, clipboard, shell, viewport);
         // after a new layout, drawn: write the map (only while Hearth Pilot is running; else it's left to the next
         // time, so a map is there soon after Hearth Pilot starts)
-        if let Event::Window(window::Event::RedrawRequested(_)) = event {
+        // (also on your own mouse, keys or the window being focused: a window at rest, laid out before Hearth Pilot
+        // started, is never drawn again by itself, so it maps as soon as anything happens to it)
+        let moment = matches!(event, Event::Window(window::Event::RedrawRequested(_) | window::Event::Focused) | Event::Mouse(_) | Event::Keyboard(_) | Event::Touch(_));
+        if moment {
             if DIRTY.load(Ordering::Relaxed) && pilot_running() {
                 let b = layout.bounds();
                 let mut c = Collect::new(Rectangle { x: 0.0, y: 0.0, width: b.width, height: b.height });

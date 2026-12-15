@@ -162,6 +162,28 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out "$base" bash /src/.github/scripts/hearth-ui-build.sh 2>&1 | tail -60
           test -s /tmp/out/hearth-ui.tar
 
+  # How fast Hearth Pilot clicks (the owner, Dec 15: "Blazing fast"; Skydive: about 300 clicks a minute): real clicks
+  # through its virtual pointer (/dev/uinput, which a container job can't have), in Fedora on the runner itself.
+  pilot-clicks:
+    needs: build
+    if: inputs.only == '' || contains(inputs.only, 'pilot')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-apps-rust
+          path: bin
+      - name: Time 50 clicks
+        run: |
+          sudo modprobe uinput 2>/dev/null || true
+          [ -e /dev/uinput ] || { echo "::warning title=pilot speed::this runner has no /dev/uinput, so clicks couldn't be timed"; exit 0; }
+          chmod +x bin/hearth-pilot
+          docker run --rm --device /dev/uinput -v "$PWD/bin:/b:ro" registry.fedoraproject.org/fedora:45 bash -c \
+            'dnf -y install libxkbcommon libwayland-client fontconfig freetype >/dev/null 2>&1; /b/hearth-pilot click-speed 50' > clicks.txt 2>&1 \
+            && echo "::notice title=pilot speed::clicking: $(tail -1 clicks.txt)" \
+            || echo "::error title=pilot speed::clicks couldn't be timed: $(tail -c 400 clicks.txt | tr '\n' ' ')"
+
   run:
     needs: build
     runs-on: ubuntu-latest
