@@ -55,7 +55,7 @@ fn tickbox<'a>(p: &Pal, state: u8, m: Msg) -> E<'a, Msg> {
         _ => (Color::TRANSPARENT, p.line, ""),
     };
     let fg = if state == 2 { p.ink } else { p.accent };
-    k::click(container(tb(mark, 12.0, fg)).center_x(Length::Fixed(18.0)).center_y(Length::Fixed(18.0)).style(ui::boxed(bg, 5.0, Some((line, 1.5)))), Some(m))
+    k::click(container(tb(mark, 12.0, fg)).center_x(Length::Fixed(18.0)).center_y(Length::Fixed(18.0)).style(hearth_oss_kit_a::glass_box(&p, fg, bg, 5.0, Some((line, 1.5)))), Some(m))
 }
 
 /// A labelled bar of parts (`.stack`): each part as wide as its size, its words on it when it fits.
@@ -264,7 +264,7 @@ fn group_card<'a>(a: &'a App, g: Group) -> Option<E<'a, Msg>> {
     if g == Group::Bigger {
         c = c.push(container(k::mu(&p, "Never picked by itself: these can't be made again without downloading them.", 12.0)).padding(k::pad(6.0, 0.0, 6.0, 0.0)));
     }
-    Some(container(c).padding(k::pad(2.0, 14.0, 2.0, 14.0)).width(Length::Fill).style(ui::boxed(p.panel2, p.r(12.0), Some((p.line, 1.0)))).into())
+    Some(container(c).padding(k::pad(2.0, 14.0, 2.0, 14.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(12.0), Some((p.line, 1.0)))).into())
 }
 
 fn clean_page(a: &App) -> E<'_, Msg> {
@@ -372,7 +372,7 @@ fn big_page(a: &App) -> E<'_, Msg> {
             row![k::fill(), k::chip(&p, if d.link { "Link them" } else { "Remove the copies" }, Ch::Plain, Sz::Sm, Some(Msg::Dup(i)))],
         ]
         .spacing(6.0);
-        pair = pair.push(container(card).padding(12.0).width(Length::FillPortion(1)).style(ui::boxed(p.panel2, p.r(10.0), Some((p.line, 1.0)))));
+        pair = pair.push(container(card).padding(12.0).width(Length::FillPortion(1)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(10.0), Some((p.line, 1.0)))));
         n += 1;
         if n % 2 == 0 {
             dups = dups.push(std::mem::replace(&mut pair, Row::new().spacing(12.0)));
@@ -547,7 +547,7 @@ fn step_setting(a: &mut App, k: &'static str, by: i32) -> Task<Msg> {
 fn big_row<'a>(p: &Pal, sel: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if sel { Pal::mix(p.panel, p.accent, 0.16) } else { Pal::mix(p.panel, Color::BLACK, 0.12) };
     let line = if sel { Some((p.accent, 2.5)) } else { None };
-    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(ui::boxed(bg, p.r(12.0), line)).into();
+    let r: E<'a, Msg> = container(inner).padding(k::pad(0.0, 20.0, 0.0, 20.0)).center_y(Length::Fixed(58.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, p.r(12.0), line)).into();
     // the page scrolls to the item the controller is on (hearth_ui::follow)
     if sel { hearth_ui::follow::focused(r) } else { r }
 }
@@ -561,7 +561,7 @@ fn sep<'a>(p: &Pal, s: String) -> E<'a, Msg> {
 
 fn tile<'a>(p: &Pal, lit: bool, inner: impl Into<E<'a, Msg>>) -> E<'a, Msg> {
     let bg = if lit { Pal::mix(p.panel, p.accent, 0.14) } else { p.panel };
-    container(inner).padding(22.0).width(Length::Fill).style(ui::boxed(bg, p.r(18.0), Some((if lit { p.accent } else { p.line }, 1.0)))).into()
+    container(inner).padding(22.0).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, p.r(18.0), Some((if lit { p.accent } else { p.line }, 1.0)))).into()
 }
 
 fn lbl<'a>(p: &Pal, s: &str) -> E<'a, Msg> {
@@ -570,7 +570,7 @@ fn lbl<'a>(p: &Pal, s: &str) -> E<'a, Msg> {
 
 fn btn_hint<'a>(p: &Pal, b: &str, w: &str, acc: bool) -> E<'a, Msg> {
     let bg = if acc { p.accent } else { k::rgb("#f1e9e2") };
-    let d = if b.len() > 1 { container(tb(b.to_string(), 12.0, p.ink)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(ui::boxed(bg, 7.0, None)) } else { container(tb(b.to_string(), 13.0, p.ink)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(ui::boxed(bg, 14.0, None)) };
+    let d = if b.len() > 1 { container(tb(b.to_string(), 12.0, p.ink)).padding(k::pad(4.0, 8.0, 4.0, 8.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, 7.0, None)) } else { container(tb(b.to_string(), 13.0, p.ink)).center_x(Length::Fixed(28.0)).center_y(Length::Fixed(28.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, bg, 14.0, None)) };
     row![d, t(w.to_string(), 15.0, p.text)].spacing(8.0).align_y(iced::Center).into()
 }
 
@@ -581,7 +581,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
     let mut tabs = Row::new().spacing(4.0).align_y(iced::Center).push(btn_hint(&p, "LB", "", false));
     for (pg, name) in PAGES {
         let on = pg == a.page;
-        tabs = tabs.push(container(if on { tb(name, 17.0, p.ink) } else { t(name, 17.0, p.muted) }).padding(k::pad(9.0, 18.0, 9.0, 18.0)).style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, p.r(12.0), None)));
+        tabs = tabs.push(container(if on { tb(name, 17.0, p.ink) } else { t(name, 17.0, p.muted) }).padding(k::pad(9.0, 18.0, 9.0, 18.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, p.r(12.0), None)));
     }
     tabs = tabs.push(btn_hint(&p, "RB", "", false));
     let head = row![
@@ -593,7 +593,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
     .spacing(16.0)
     .align_y(iced::Center);
     let toast: E<'_, Msg> = if a.toast {
-        container(row![btn_hint(&p, "A", "", true), t("A controller was found: Hearth Cleanup switched to its controller view · the mouse or touch switches back", 15.0, p.text)].spacing(4.0).align_y(iced::Center)).padding(k::pad(12.0, 18.0, 12.0, 18.0)).style(ui::boxed(Pal::mix(p.panel, p.accent, 0.12), p.r(14.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0)))).into()
+        container(row![btn_hint(&p, "A", "", true), t("A controller was found: Hearth Cleanup switched to its controller view · the mouse or touch switches back", 15.0, p.text)].spacing(4.0).align_y(iced::Center)).padding(k::pad(12.0, 18.0, 12.0, 18.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.panel, p.accent, 0.12), p.r(14.0), Some((Pal::mix(p.line, p.accent, 0.4), 1.0)))).into()
     } else {
         Space::new().height(Length::Fixed(1.0)).into()
     };
@@ -685,7 +685,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
     for (b, w, acc) in hints {
         hint_row = hint_row.push(btn_hint(&p, b, w, acc));
     }
-    let foot = container(hint_row).padding(k::pad(0.0, 40.0, 0.0, 40.0)).center_y(Length::Fixed(64.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.5), 0.0, None));
+    let foot = container(hint_row).padding(k::pad(0.0, 40.0, 0.0, 40.0)).center_y(Length::Fixed(64.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.5), 0.0, None));
     let credit = container(row![k::fill(), t("Hearth Cleanup · ", 10.0, p.muted), tb("the controller view, on a handheld or a TV: switches by itself when a controller is used", 10.0, p.muted), t(" · in Game Mode too", 10.0, p.muted)]).padding(k::pad(0.0, 24.0, 4.0, 24.0));
     let body = column![
         container(head).padding(k::pad(30.0, 48.0, 0.0, 48.0)),
@@ -699,7 +699,7 @@ fn pad_view(a: &App) -> E<'_, Msg> {
 }
 
 fn big_button<'a>(p: &Pal, label: &str) -> E<'a, Msg> {
-    container(row![btn_hint(p, "Y", "", false), tb(label.to_string(), 18.0, p.ink)].spacing(4.0).align_y(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(54.0)).style(ui::boxed(p.accent, p.r(12.0), None)).into()
+    container(row![btn_hint(p, "Y", "", false), tb(label.to_string(), 18.0, p.ink)].spacing(4.0).align_y(iced::Center)).center_x(Length::Fill).center_y(Length::Fixed(54.0)).style(hearth_oss_kit_a::glass_box(&p, p.ink, p.accent, p.r(12.0), None)).into()
 }
 
 fn safe_lines<'a>(p: &Pal, lines: &[&str]) -> E<'a, Msg> {
@@ -823,4 +823,15 @@ pub fn block_action(id: &str) -> Option<Msg> {
 fn studio_values(a: &App) {
     let free = this_drive(a).map(|d| gb(d.free)).unwrap_or_default();
     a.describe.values(vec![("free", free), ("can-go", gb(a.safe_size())), ("picked", gb(a.picked_size()))]);
+}
+
+#[test]
+fn cleanup_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

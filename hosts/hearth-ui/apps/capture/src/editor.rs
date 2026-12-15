@@ -696,7 +696,7 @@ pub fn toolbar<'a>(ed: &'a Ed, p: &Pal) -> Element<'a, Msg> {
     r = r.push(sep(p));
     r = r.push(b("").glyph("undo").dim(!ed.undo.is_empty()).view(p, em(EMsg::Undo)));
     r = r.push(b("").glyph("redo").dim(!ed.redo.is_empty()).view(p, em(EMsg::Redo)));
-    let bar = container(r).padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 }).center_y(Length::Fixed(59.0)).width(Length::Fill).style(boxed(p.bg2, 0.0, None));
+    let bar = container(r).padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 }).center_y(Length::Fixed(59.0)).width(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.bg2, 0.0, None));
     column![bar, ui::hline(p.line)].into()
 }
 
@@ -923,7 +923,7 @@ fn pill<'a>(p: &Pal, inner: Element<'a, Msg>, h: f32) -> Element<'a, Msg> {
     container(inner)
         .padding(Padding { top: 0.0, right: 16.0, bottom: 0.0, left: 16.0 })
         .center_y(Length::Fixed(h))
-        .style(boxed(Pal::a(p.panel, 0.96), h / 2.0, Some((p.line, 1.0))))
+        .style(crate::pages::glass_box(&p, p.text, Pal::a(p.panel, 0.96), h / 2.0, Some((p.line, 1.0))))
         .into()
 }
 
@@ -1054,7 +1054,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
                 .padding(8.0)
                 .font(hearth_ui::app::INTER)
                 .style(move |_: &Theme, st: text_input::Status| text_input::Style {
-                    background: Background::Color(p.bg2),
+                    background: Background::Color(p.glass_surface(p.bg2, p.text)),
                     border: Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.accent } else { p.line }, width: if matches!(st, text_input::Status::Focused { .. }) { 2.0 } else { 1.0 }, radius: 8.0.into() },
                     icon: p.text,
                     placeholder: p.muted,
@@ -1095,7 +1095,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
             )
             .padding(4.0)
             .height(Length::Fill)
-            .style(boxed(p.bg2, 8.0, Some((p.line, 1.0))));
+            .style(crate::pages::glass_box(&p, p.text, p.bg2, 8.0, Some((p.line, 1.0))));
             let mut s = Column::new().spacing(8.0).width(Length::Fill).height(Length::Fill);
             s = s.push(head("Text in the picture"));
             s = s.push(box_);
@@ -1123,7 +1123,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
                     if l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:") || l.starts_with("tel:") {
                         btns = btns.push(b("Open").glyph("open").view(&p, em(EMsg::QrOpen(i))));
                     }
-                    s = s.push(container(column![label(code.clone(), 13.0, p.text, false), btns].spacing(8.0)).padding(10.0).width(Length::Fill).style(boxed(p.bg2, 8.0, Some((p.line, 1.0)))));
+                    s = s.push(container(column![label(code.clone(), 13.0, p.text, false), btns].spacing(8.0)).padding(10.0).width(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.bg2, 8.0, Some((p.line, 1.0)))));
                 }
             }
             col = col.push(column![gap(1.0, 8.0), s]);
@@ -1147,7 +1147,7 @@ pub fn side<'a>(ed: &'a Ed, p: &Pal, tools: &'a Value, note: &'a str, shot: &'a 
         info.push_str(&format!("\n{note}"));
     }
     col = col.push(muted(info));
-    let panel = container(col.height(Length::Fill)).padding(16.0).width(Length::Fixed(299.0)).height(Length::Fill).style(boxed(p.panel, 0.0, None));
+    let panel = container(col.height(Length::Fill)).padding(16.0).width(Length::Fixed(299.0)).height(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.panel, 0.0, None));
     row![ui::vline(p.line), panel].height(Length::Fill).into()
 }
 

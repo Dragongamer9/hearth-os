@@ -68,8 +68,8 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: 
             .on_press(msg)
             .style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(match st {
-                    button::Status::Hovered | button::Status::Pressed if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
-                    button::Status::Hovered | button::Status::Pressed => p.hover(),
+                    button::Status::Hovered | button::Status::Pressed if red => p.glass_surface(Color::from_rgb8(0xc4, 0x2b, 0x1c), p.text),
+                    button::Status::Hovered | button::Status::Pressed => p.glass_surface(p.hover(), p.text),
                     _ => Color::TRANSPARENT,
                 })),
                 text_color: p.text,
@@ -88,7 +88,7 @@ pub fn title_bar<'a, M: Clone + 'a>(p: &Pal, letters: &'a str, from: Color, to: 
         r = r.push(fm);
     }
     column![
-        container(r).width(Length::Fill).height(Length::Fixed(44.0)).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)),
+        container(r).width(Length::Fill).height(Length::Fixed(44.0)).style(glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.12), 0.0, None)),
         ui::hline(p.line)
     ]
     .into()
@@ -140,7 +140,7 @@ pub fn click<'a, M: Clone + 'a>(e: impl Into<E<'a, M>>, m: Option<M>) -> E<'a, M
 pub fn switch<'a, M: Clone + 'a>(p: &Pal, on: bool, m: Option<M>) -> E<'a, M> {
     let knob = container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(ui::boxed(Color::WHITE, 7.0, None));
     let inner: E<'a, M> = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    let track = container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(if on { p.accent } else { p.line }, 10.0, None));
+    let track = container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(glass_box(&p, p.ink, if on { p.accent } else { p.line }, 10.0, None));
     click(track, m)
 }
 
@@ -151,7 +151,7 @@ pub fn seg<'a, M: Clone + 'a>(p: &Pal, items: Vec<(String, bool, Option<M>)>) ->
     for (l, on, m) in items {
         let c = container(if on { ts(l, 12.0, p.ink) } else { t(l, 12.0, p.muted) }.wrapping(text::Wrapping::None))
             .padding(pad(5.0, 9.0, 5.0, 9.0))
-            .style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 0.0, None));
+            .style(glass_box(&p, p.ink, if on { p.accent } else { Color::TRANSPARENT }, 0.0, None));
         r = r.push(click(c, m));
     }
     container(r).clip(true).style(ui::boxed(Color::TRANSPARENT, 8.0, Some((p.line, 1.0)))).into()
@@ -177,19 +177,19 @@ pub fn tag<'a, M: 'a>(p: &Pal, s: impl Into<String>, k: Tag) -> E<'a, M> {
         Tag::Warn => (rgb(0x3d, 0x2a, 0x14), YELLOW, rgb(0x6a, 0x4a, 0x1e)),
         Tag::Bad => (rgb(0x3d, 0x17, 0x17), RED, rgb(0x6a, 0x2a, 0x2a)),
     };
-    container(tb(s.into().to_uppercase(), 11.0, fg).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::boxed(bg, 6.0, Some((line, 1.0)))).into()
+    container(tb(s.into().to_uppercase(), 11.0, fg).wrapping(text::Wrapping::None)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(glass_box(&p, fg, bg, 6.0, Some((line, 1.0)))).into()
 }
 
 /// A small chip button (`.chip.sm`).
 pub fn chip<'a, M: Clone + 'a>(p: &Pal, s: impl Into<String>, m: Option<M>) -> E<'a, M> {
     let p = *p;
     let fg = if m.is_some() { p.text } else { p.muted };
-    let c = container(tm(s.into(), 12.0, fg).wrapping(text::Wrapping::None)).padding(pad(6.0, 10.0, 6.0, 10.0)).style(ui::boxed(p.panel2, 8.0, Some((p.line, 1.0))));
+    let c = container(tm(s.into(), 12.0, fg).wrapping(text::Wrapping::None)).padding(pad(6.0, 10.0, 6.0, 10.0)).style(glass_box(&p, p.text, p.panel2, 8.0, Some((p.line, 1.0))));
     click(c, m)
 }
 /// The accent chip (`.chip.acc`).
 pub fn chip_acc<'a, M: Clone + 'a>(p: &Pal, s: impl Into<String>, m: Option<M>) -> E<'a, M> {
-    let c = container(ts(s.into(), 12.0, p.ink).wrapping(text::Wrapping::None)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(ui::boxed(p.accent, 8.0, None));
+    let c = container(ts(s.into(), 12.0, p.ink).wrapping(text::Wrapping::None)).padding(pad(6.0, 12.0, 6.0, 12.0)).style(glass_box(&p, p.ink, p.accent, 8.0, None));
     click(c, m)
 }
 
@@ -204,7 +204,7 @@ pub fn square<'a, M: 'a>(c: Color, size: f32, r: f32, line: Option<(Color, f32)>
 
 /// The boards' card (`.card`): the panel, a border, 12 px corners, 16 px inside.
 pub fn card<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>) -> container::Container<'a, M> {
-    container(inner).padding(16.0).width(Length::Fill).style(ui::boxed(p.panel, 12.0, Some((p.line, 1.0))))
+    container(inner).padding(16.0).width(Length::Fill).style(glass_box(&p, p.text, p.panel, 12.0, Some((p.line, 1.0))))
 }
 
 /// The slider in the boards' look (`.sl`): the accent rail and a white knob.
@@ -222,7 +222,7 @@ pub fn field_style(p: &Pal) -> impl Fn(&Theme, iced::widget::text_input::Status)
     use iced::widget::text_input;
     let p = *p;
     move |_, st| text_input::Style {
-        background: Background::Color(p.bg),
+        background: Background::Color(p.glass_surface(p.bg, p.text)),
         border: Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
         icon: p.muted,
         placeholder: p.muted,
@@ -251,7 +251,7 @@ pub fn missing<'a, M: Clone + 'a>(p: &Pal, title: impl Into<String>, words: impl
     if let Some((label, m)) = button {
         c = c.push(row![ui::btn(p, label, ui::Kind::Primary, false, if busy { None } else { Some(m) })]);
     }
-    container(c).padding(16.0).width(Length::Fill).style(ui::boxed(Pal::a(p.accent, 0.08), 12.0, Some((Pal::a(p.accent, 0.5), 1.0)))).into()
+    container(c).padding(16.0).width(Length::Fill).style(glass_box(&p, p.text, Pal::a(p.accent, 0.08), 12.0, Some((Pal::a(p.accent, 0.5), 1.0)))).into()
 }
 
 // ------------------------------------------------------------------ settings (red flag 9)
@@ -357,4 +357,18 @@ pub fn commas(n: u64) -> String {
         o.push(c);
     }
     o
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
 }

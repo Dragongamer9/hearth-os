@@ -48,7 +48,7 @@ pub fn tabs(a: &App) -> E<'_, Msg> {
         if on {
             inner = inner.push(gap(z(8.0), 1.0)).push(click(t("✕", f(12.0), tn.muted), Some(Msg::TabClose(i))));
         }
-        let tab = container(inner).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(bx(if on { tn.page } else { Color::TRANSPARENT }, 6.0, if on { Some((Pal::a(p.accent, 0.75), 1.0)) } else { None }));
+        let tab = container(inner).padding(pad(z(9.0), z(18.0), z(9.0), z(18.0))).style(crate::look::glass_box(&p, p.text, if on { tn.page } else { Color::TRANSPARENT }, 6.0, if on { Some((Pal::a(p.accent, 0.75), 1.0)) } else { None }));
         r = r.push(click(tab, Some(Msg::TabPick(i))));
     }
     r = r.push(click(container(t("+", f(17.0), tn.muted)).padding(pad(z(6.0), z(14.0), z(8.0), z(14.0))), Some(Msg::QsOpen)));
@@ -108,7 +108,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
         items,
         move |ps| {
             let left = column![ps.take("tabs"), ps.take("crumb"), ps.take("note"), ps.take("status")];
-            let pane = container(left).width(Length::Fixed(z(640.0))).height(Length::Fill).style(bx(tn.page, 0.0, None));
+            let pane = container(left).width(Length::Fixed(z(640.0))).height(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.page, 0.0, None));
             row![pane, ui::vline(tn.line), ps.take("graph"), ui::vline(tn.line), ps.take("right")].height(Length::Fill).into()
         },
         Msg::Describe,
@@ -197,7 +197,7 @@ pub fn render<'a>(a: &'a App, d: &'a Doc, marks: Option<&[(usize, Vec<(usize, us
                 let bx_: E<Msg> = container(if done { glyph(G::Check, p.ink, z(14.0), 3.0) } else if doing { t("–", f(14.0), p.accent).into() } else { gap(1.0, 1.0) })
                     .center_x(Length::Fixed(z(22.0)))
                     .center_y(Length::Fixed(z(22.0)))
-                    .style(bx(if done { p.accent } else { Color::TRANSPARENT }, 4.0, if done { None } else { Some((tn.muted, 1.2)) }))
+                    .style(crate::look::glass_box(&p, p.ink, if done { p.accent } else { Color::TRANSPARENT }, 4.0, if done { None } else { Some((tn.muted, 1.2)) }))
                     .into();
                 let label = if done { strike(inline(a, s, size, tn.muted, fnt, &mk), tn.muted) } else { inline(a, s, size, Pal::mix(tn.text, tn.muted, 0.08), fnt, &mk) };
                 let li = b.first;
@@ -209,7 +209,7 @@ pub fn render<'a>(a: &'a App, d: &'a Doc, marks: Option<&[(usize, Vec<(usize, us
                     cc = cc.push(code_line(a, l, size * 0.9));
                 }
                 let head = row![Space::new().width(Length::Fill), t(lang.clone(), f(13.0), tn.faint)];
-                container(column![head, cc].spacing(z(2.0))).padding(pad(z(14.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(bx(Pal::mix(tn.page, tn.card, 0.55), 8.0, Some((tn.line, 1.0)))).into()
+                container(column![head, cc].spacing(z(2.0))).padding(pad(z(14.0), z(20.0), z(18.0), z(20.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.55), 8.0, Some((tn.line, 1.0)))).into()
             }
             Block::Image { target, .. } => picture(a, &d.rel, target, size),
             Block::Quote(s) => row![container(Space::new()).width(Length::Fixed(3.0)).height(Length::Fixed(size * 1.6)).style(bx(Pal::a(p.accent, 0.6), 1.0, None)), gap(z(14.0), 1.0), inline(a, s, size, tn.muted, fnt, &mk)].align_y(iced::Center).into(),
@@ -219,7 +219,7 @@ pub fn render<'a>(a: &'a App, d: &'a Doc, marks: Option<&[(usize, Vec<(usize, us
                 for (k, v) in kv {
                     cc = cc.push(row![container(t1(k.clone(), f(14.0), tn.muted)).width(Length::Fixed(z(160.0))), t(v.clone(), f(14.0), tn.text)]);
                 }
-                container(cc).padding(z(12.0)).width(Length::Fill).style(bx(Pal::mix(tn.page, tn.card, 0.5), 8.0, Some((tn.line, 1.0)))).into()
+                container(cc).padding(z(12.0)).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.5), 8.0, Some((tn.line, 1.0)))).into()
             }
         };
         if live && !matches!(b.block, Block::Task { .. }) {
@@ -305,13 +305,13 @@ fn picture<'a>(a: &'a App, from: &str, target: &str, size: f32) -> E<'a, Msg> {
             let dir = path.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let img = image(image::Handle::from_path(&path)).width(Length::Fixed(shown_w)).height(Length::Fixed(shown_h.min(z(700.0)))).content_fit(iced::ContentFit::Contain);
             column![
-                container(img).padding(1.0).style(bx(tn.card, 6.0, Some((tn.line, 1.0)))),
+                container(img).padding(1.0).style(crate::look::glass_box(&p, p.text, tn.card, 6.0, Some((tn.line, 1.0)))),
                 t(format!("{name} · {w} × {h} · from {dir}/"), f(13.0), tn.faint)
             ]
             .spacing(z(8.0))
             .into()
         }
-        None => container(t(format!("![[{target}]] (not in this vault)"), size * 0.9, tn.faint)).padding(z(10.0)).style(bx(tn.card, 6.0, Some((tn.line, 1.0)))).into(),
+        None => container(t(format!("![[{target}]] (not in this vault)"), size * 0.9, tn.faint)).padding(z(10.0)).style(crate::look::glass_box(&p, p.text, tn.card, 6.0, Some((tn.line, 1.0)))).into(),
     }
 }
 
@@ -361,7 +361,7 @@ pub fn inline<'a>(a: &'a App, s: &str, size: f32, color: Color, fnt: Font, marks
         pos = start + find.len();
         let hl = move |e: E<'a, Msg>, hit: bool| -> E<'a, Msg> {
             if hit {
-                container(e).padding(pad(0.0, 2.0, 0.0, 2.0)).style(bx(Pal::a(p.accent, 0.35), 3.0, Some((Pal::a(p.accent, 0.8), 1.0)))).into()
+                container(e).padding(pad(0.0, 2.0, 0.0, 2.0)).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.35), 3.0, Some((Pal::a(p.accent, 0.8), 1.0)))).into()
             } else {
                 e
             }
@@ -371,7 +371,7 @@ pub fn inline<'a>(a: &'a App, s: &str, size: f32, color: Color, fnt: Font, marks
             Span::Bold(x) => push_words(&mut items, &x, start, &|w, hit| hl(text(w).size(size).color(tn.text).font(bold(fnt)).into(), hit)),
             Span::Italic(x) => push_words(&mut items, &x, start, &|w, hit| hl(text(w).size(size).color(color).font(Font { style: font::Style::Italic, ..fnt }).into(), hit)),
             Span::Strike(x) => push_words(&mut items, &x, start, &|w, hit| hl(strike(text(w).size(size).color(tn.muted).font(fnt).into(), tn.muted), hit)),
-            Span::Code(x) => items.push(hl(container(text(x).size(size * 0.88).font(MONO).color(accent2(&p))).padding(pad(0.0, 4.0, 0.0, 4.0)).style(bx(Pal::mix(tn.page, tn.card, 0.7), 3.0, None)).into(), false)),
+            Span::Code(x) => items.push(hl(container(text(x).size(size * 0.88).font(MONO).color(accent2(&p))).padding(pad(0.0, 4.0, 0.0, 4.0)).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.7), 3.0, None)).into(), false)),
             Span::Tag(x) => items.push(look::chip(&p, format!("#{x}"), look::Chip::Tag)),
             Span::Wiki { target, label } => {
                 let rel = a.vault.resolve(&target).map(|i| a.vault.notes[i].rel.clone());
@@ -422,11 +422,11 @@ fn ac_list<'a>(a: &'a App, list: Vec<String>, sel: usize) -> E<'a, Msg> {
     let mut c = Column::new().spacing(2.0);
     for (i, it) in list.into_iter().enumerate() {
         let on = i == sel.min(5);
-        let r = container(row![t("[[", f(13.0), tn.faint), gap(z(6.0), 1.0), t1(it.clone(), f(15.0), if on { tn.text } else { tn.muted })].align_y(iced::Center)).padding(pad(z(6.0), z(12.0), z(6.0), z(12.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, p.accent, 0.16) } else { Color::TRANSPARENT }, 5.0, None));
+        let r = container(row![t("[[", f(13.0), tn.faint), gap(z(6.0), 1.0), t1(it.clone(), f(15.0), if on { tn.text } else { tn.muted })].align_y(iced::Center)).padding(pad(z(6.0), z(12.0), z(6.0), z(12.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, p.accent, 0.16) } else { Color::TRANSPARENT }, 5.0, None));
         c = c.push(click(r, Some(Msg::AcPick(it))));
     }
     let hint = t("↑↓ pick · Enter or Tab links it · Esc", f(12.0), tn.faint);
-    container(column![c, hint].spacing(z(6.0))).padding(z(8.0)).width(Length::Fixed(z(460.0))).style(bx(tn.card, 8.0, Some((tn.line, 1.0)))).into()
+    container(column![c, hint].spacing(z(6.0))).padding(z(8.0)).width(Length::Fixed(z(460.0))).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0)))).into()
 }
 
 fn status_bar(a: &App) -> E<'_, Msg> {
@@ -500,7 +500,7 @@ pub fn right_column(a: &App, today_page: bool) -> E<'_, Msg> {
         c = c.push(tags(a));
         c = c.push(modified_today(a));
     }
-    container(scrollable(container(c).padding(pad(z(16.0), z(20.0), z(16.0), z(20.0))))).width(Length::Fixed(z(424.0))).height(Length::Fill).style(bx(Pal::mix(tn.page, tn.side, 0.6), 0.0, None)).into()
+    container(scrollable(container(c).padding(pad(z(16.0), z(20.0), z(16.0), z(20.0))))).width(Length::Fixed(z(424.0))).height(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.side, 0.6), 0.0, None)).into()
 }
 
 pub fn rh<'a>(p: &Pal, s: impl Into<String>, right: Option<String>) -> E<'a, Msg> {
@@ -545,14 +545,14 @@ pub fn calendar(a: &App) -> E<'_, Msg> {
             let num = container(tm(d.2.to_string(), f(14.0), if is_today { p.ink } else if inm { tn.text } else { tn.faint }))
                 .center_x(Length::Fixed(cell - z(8.0)))
                 .center_y(Length::Fixed(z(34.0)))
-                .style(bx(if is_today { p.accent } else if shown { Pal::a(p.accent, 0.2) } else { Color::TRANSPARENT }, 6.0, None));
+                .style(crate::look::glass_box(&p, if is_today { p.ink } else if inm { tn.text } else { tn.faint }, if is_today { p.accent } else if shown { Pal::a(p.accent, 0.2) } else { Color::TRANSPARENT }, 6.0, None));
             let dot: E<Msg> = if has_log { look::dot(if is_today { p.ink } else { p.accent }, z(6.0)) } else { gap(z(6.0), z(6.0)) };
             let cellc = container(stack![num, container(dot).center_x(Length::Fixed(cell - z(8.0))).align_bottom(Length::Fixed(z(34.0))).padding(pad(0.0, 0.0, z(3.0), 0.0))]).center_x(Length::Fixed(cell));
             r = r.push(click(cellc, if has_log || is_today { Some(Msg::CalDay(d)) } else { None }));
         }
         grid = grid.push(r);
     }
-    container(column![head, grid].spacing(z(10.0))).padding(z(14.0)).style(bx(tn.card, 10.0, Some((tn.line, 1.0)))).into()
+    container(column![head, grid].spacing(z(10.0))).padding(z(14.0)).style(crate::look::glass_box(&p, p.text, tn.card, 10.0, Some((tn.line, 1.0)))).into()
 }
 
 pub(crate) fn outline(a: &App) -> E<'_, Msg> {
@@ -591,7 +591,7 @@ pub(crate) fn backlinks(a: &App) -> E<'_, Msg> {
         let snippet = snippet_around(line, &name, 46);
         let (pre, hit, post) = split_hit(&snippet, &name);
         let lr = row![t1(pre, f(14.0), tn.muted), t1(hit, f(14.0), accent2(&p)), t1(post, f(14.0), tn.muted)];
-        let card = container(column![t1(src.rel.clone(), f(15.0), tn.text), lr].spacing(z(4.0))).padding(pad(z(10.0), z(14.0), z(10.0), z(14.0))).width(Length::Fill).style(bx(tn.card, 8.0, Some((tn.line, 1.0))));
+        let card = container(column![t1(src.rel.clone(), f(15.0), tn.text), lr].spacing(z(4.0))).padding(pad(z(10.0), z(14.0), z(10.0), z(14.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, tn.card, 8.0, Some((tn.line, 1.0))));
         c = c.push(click(card, Some(Msg::OpenNote(*j))));
     }
     let more = bl.len().saturating_sub(3);
@@ -640,7 +640,7 @@ fn tags(a: &App) -> E<'_, Msg> {
     }
     let mut r = Row::new().spacing(z(8.0));
     for (tg, n) in list.into_iter().take(5) {
-        let chip = container(row![t1(format!("#{tg}"), f(14.0), accent2(&p)), gap(z(8.0), 1.0), t1(n.to_string(), f(13.0), tn.muted)].align_y(iced::Center)).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(bx(Pal::a(p.accent, 0.14), z(12.0), None));
+        let chip = container(row![t1(format!("#{tg}"), f(14.0), accent2(&p)), gap(z(8.0), 1.0), t1(n.to_string(), f(13.0), tn.muted)].align_y(iced::Center)).padding(pad(z(4.0), z(12.0), z(4.0), z(12.0))).style(crate::look::glass_box(&p, p.text, Pal::a(p.accent, 0.14), z(12.0), None));
         r = r.push(click(chip, Some(Msg::SearchText(format!("#{tg}")))));
     }
     column![rh(&p, "Tags", None), r.wrap()].spacing(z(8.0)).into()

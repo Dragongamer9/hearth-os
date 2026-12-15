@@ -7,7 +7,7 @@ use crate::btn::{b, label};
 use crate::glyph::glyph;
 use crate::helper;
 use crate::{App, Msg, Page, Phase};
-use hearth_ui::ui::{self, boxed, gap, TitleMsgs, G};
+use hearth_ui::ui::{self, gap, TitleMsgs, G};
 use hearth_ui::Pal;
 use iced::keyboard::{key::Named, Key};
 use iced::widget::{column, container, image, mouse_area, row, scrollable, stack, Column, Row, Space};
@@ -245,14 +245,14 @@ pub fn main_view(a: &App) -> Element<'_, Msg> {
         Msg::Describe,
     );
     let inner = column![title, ui::hline(p.line), page];
-    let framed = container(inner).width(Length::Fill).height(Length::Fill).style(boxed(p.bg, 0.0, Some((p.line, 1.0))));
+    let framed = container(inner).width(Length::Fill).height(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.bg, 0.0, Some((p.line, 1.0))));
     ui::edges(framed.into(), Msg::Resize)
 }
 
 /// The header: Capture, its pages, and what the controller does.
 fn header(a: &App) -> Element<'_, Msg> {
     let p = a.p;
-    let mark = container(glyph("cam", p.accent, 20.0)).center_x(Length::Fixed(36.0)).center_y(Length::Fixed(36.0)).style(boxed(Pal::a(p.accent, 0.18), 10.0, None));
+    let mark = container(glyph("cam", p.accent, 20.0)).center_x(Length::Fixed(36.0)).center_y(Length::Fixed(36.0)).style(crate::pages::glass_box(&p, p.text, Pal::a(p.accent, 0.18), 10.0, None));
     let mut r = row![mark, label("Capture", 22.0, p.text, true), gap(18.0, 1.0)].spacing(12.0).align_y(iced::Center);
     r = r.push(b("Take").selected(a.page == Page::Take).focus(a.focus == Fid::TabTake && a.page != Page::Edit).view(&p, Msg::Page(Page::Take)));
     if !a.shot.is_empty() {
@@ -265,7 +265,7 @@ fn header(a: &App) -> Element<'_, Msg> {
     r = r.push(label(hint, 13.0, p.muted, false));
     // Edit layout, always findable (the owner, Nov 24): the page in front, edited in place
     r = r.push(gap(6.0, 1.0)).push(hearth_ui::arrange::edit_button(&p, Msg::Describe(hearth_ui::arrange::edit_layout())));
-    let bar = container(r).padding(Padding { top: 0.0, right: 22.0, bottom: 0.0, left: 22.0 }).center_y(Length::Fixed(63.0)).width(Length::Fill).style(boxed(p.bg2, 0.0, None));
+    let bar = container(r).padding(Padding { top: 0.0, right: 22.0, bottom: 0.0, left: 22.0 }).center_y(Length::Fixed(63.0)).width(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.bg2, 0.0, None));
     column![bar, ui::hline(p.line)].into()
 }
 
@@ -288,7 +288,7 @@ fn tile<'a>(a: &'a App, i: usize) -> Element<'a, Msg> {
         .center_y(Length::Fixed(78.0))
         .width(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(bg)),
+            background: Some(iced::Background::Color(p.glass_surface(bg, p.text))),
             border: Border { color: if chosen || focused { p.accent } else { p.line }, width: if chosen { 2.0 } else if focused { 3.0 } else { 1.0 }, radius: r.into() },
             shadow: if focused { Shadow { color: Pal::a(p.accent, 0.5), offset: iced::Vector::new(0.0, 0.0), blur_radius: 8.0 } } else { Shadow::default() },
             ..container::Style::default()
@@ -382,7 +382,7 @@ fn take_page(a: &App) -> Element<'_, Msg> {
         |ps| {
             let left = column![ps.take("kinds"), ps.take("wait"), ps.take("pointer"), Space::new().height(Length::Fill), ps.take("take")].spacing(14.0).width(Length::Fixed(560.0)).height(Length::Fill);
             let right = column![ps.take("recent"), Space::new().height(Length::Fill), ps.take("tip")].spacing(12.0).width(Length::Fill).height(Length::Fill);
-            let rpanel = container(right).padding(18.0).width(Length::Fill).height(Length::Fill).style(boxed(p.panel, p.r(16.0).max(8.0), Some((p.line, 1.0))));
+            let rpanel = container(right).padding(18.0).width(Length::Fill).height(Length::Fill).style(crate::pages::glass_box(&p, p.text, p.panel, p.r(16.0).max(8.0), Some((p.line, 1.0))));
             container(row![left, rpanel].spacing(26.0)).padding(26.0).width(Length::Fill).height(Length::Fill).into()
         },
         Msg::Describe,
@@ -445,7 +445,7 @@ fn thumb<'a>(a: &'a App, it: &'a crate::Item, i: usize, big: bool, current: bool
     let r = p.r(12.0).max(6.0);
     let body = column![container(pic).padding(6.0).width(Length::Fill).height(Length::Fill), container(info).padding(Padding { top: 0.0, right: 8.0, bottom: 8.0, left: 8.0 })];
     let card = container(body).width(Length::Fill).height(Length::Fill).clip(true).style(move |_: &Theme| container::Style {
-        background: Some(iced::Background::Color(p.panel2)),
+        background: Some(iced::Background::Color(p.glass_surface(p.panel2, p.text))),
         border: Border { color: if current { p.accent } else { p.line }, width: if current { 3.0 } else { 1.0 }, radius: r.into() },
         ..container::Style::default()
     });
@@ -546,9 +546,33 @@ pub fn pill_view(a: &App) -> Element<'_, Msg> {
         .center_x(Length::Fill)
         .center_y(Length::Fill)
         .style(move |_: &Theme| container::Style {
-            background: Some(iced::Background::Color(Color { a: 1.0, ..bg })),
+            background: Some(iced::Background::Color(p.glass_surface(Color { a: 1.0, ..bg }, p.text))),
             border: Border { color: p.line, width: 1.0, radius: r.into() },
             ..container::Style::default()
         })
         .into()
+}
+
+// The rim is painted within the widget. Keep existing focus and status lines.
+pub(crate) fn glass_box(
+    p: &hearth_ui::Pal, ink: iced::Color, tint: iced::Color, radius: f32,
+    line: Option<(iced::Color, f32)>,
+) -> impl Fn(&iced::Theme) -> iced::widget::container::Style {
+    let glass = p.glass_alpha().is_some() && tint.a > 0.0;
+    let edge = match line {
+        Some((c, w)) if glass && c == p.line => Some((p.glass_rim(), w)),
+        None if glass && radius > 0.0 => Some((p.glass_rim(), 1.0)),
+        _ => line,
+    };
+    hearth_ui::ui::boxed(if glass { p.glass_surface(tint, ink) } else { tint }, radius, edge)
+}
+
+#[test]
+fn capture_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = crate::pages::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

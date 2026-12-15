@@ -30,6 +30,23 @@ fn rgb(c: [u8; 3]) -> Color {
 fn pad(t: f32, r: f32, b: f32, l: f32) -> Padding {
     Padding { top: t, right: r, bottom: b, left: l }
 }
+
+fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
+
 fn grad(angle: f32, a: Color, b: Color) -> Background {
     iced::Gradient::Linear(iced::gradient::Linear::new(angle).add_stop(0.0, a).add_stop(1.0, b)).into()
 }
@@ -59,11 +76,13 @@ fn chip<'a>(p: &Pal, label: impl text::IntoFragment<'a>, kind: Ck, h: f32, size:
         .on_press_maybe(on)
         .style(move |_: &Theme, st: button::Status| {
             let hover = matches!(st, button::Status::Hovered | button::Status::Pressed);
-            let bg = match kind {
+            let tint = match kind {
                 Ck::Acc => if hover { Pal::mix(p.accent, Color::WHITE, 0.1) } else { p.accent },
                 Ck::Normal => if hover { Pal::mix(p.panel2, p.text, 0.06) } else { p.panel2 },
             };
-            button::Style { background: Some(Background::Color(bg)), text_color: fg, border: Border { color: if kind == Ck::Acc { p.accent } else { p.line }, width: 1.0, radius: r.into() }, shadow: Shadow::default(), snap: true }
+            let bg = if kind == Ck::Acc { glass_ink(&p, tint) } else { glass_tint(&p, tint) };
+            let (line, w) = rim(&p, Some((if kind == Ck::Acc { p.accent } else { p.line }, 1.0))).unwrap();
+            button::Style { background: Some(Background::Color(bg)), text_color: fg, border: Border { color: line, width: w, radius: r.into() }, shadow: Shadow::default(), snap: true }
         })
         .into()
 }
@@ -75,7 +94,7 @@ fn tab<'a>(p: &Pal, label: &'a str, on: bool, m: Msg) -> E<'a> {
         .padding(0.0)
         .on_press(m)
         .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if on { p.accent } else if matches!(st, button::Status::Hovered) { p.hover() } else { Color::TRANSPARENT })),
+            background: Some(Background::Color(if on { glass_ink(&p, p.accent) } else if matches!(st, button::Status::Hovered) { glass_tint(&p, p.hover()) } else { Color::TRANSPARENT })),
             text_color: p.text,
             border: Border { color: if on { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
             shadow: Shadow::default(),
@@ -93,12 +112,12 @@ fn switch<'a>(p: &Pal, on: bool, m: Msg) -> E<'a> {
     let p = *p;
     let knob = container(Space::new()).width(Length::Fixed(14.0)).height(Length::Fixed(14.0)).style(ui::boxed(Color::WHITE, 7.0, None));
     let inner: E = if on { row![Space::new().width(Length::Fill), knob].into() } else { row![knob, Space::new().width(Length::Fill)].into() };
-    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(if on { p.accent } else { p.line }, 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
+    mouse_area(container(inner).padding(3.0).width(Length::Fixed(34.0)).height(Length::Fixed(20.0)).style(ui::boxed(if on { glass_ink(&p, p.accent) } else { p.line }, 10.0, None))).on_press(m).interaction(mouse::Interaction::Pointer).into()
 }
 
 /// A field (.field): the page's background, a line, rounded.
 fn field<'a>(p: &Pal, s: impl text::IntoFragment<'a>, m: Option<Msg>) -> E<'a> {
-    let f = container(t1(s, 12.0, p.text)).padding(pad(0.0, 10.0, 0.0, 10.0)).height(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).width(Length::Fill).style(ui::boxed(p.bg, 8.0, Some((p.line, 1.0))));
+    let f = container(t1(s, 12.0, p.text)).padding(pad(0.0, 10.0, 0.0, 10.0)).height(Length::Fixed(34.0)).center_y(Length::Fixed(34.0)).width(Length::Fill).style(pane(*p, p.bg, 8.0, Some((p.line, 1.0))));
     match m {
         Some(m) => mouse_area(f).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => f.into(),
@@ -107,7 +126,7 @@ fn field<'a>(p: &Pal, s: impl text::IntoFragment<'a>, m: Option<Msg>) -> E<'a> {
 
 fn input_style(p: Pal) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     move |_, st| text_input::Style {
-        background: Background::Color(p.bg),
+        background: Background::Color(p.glass_surface(p.bg, p.text)),
         border: Border { color: if matches!(st, text_input::Status::Focused { .. }) { p.accent } else { p.line }, width: 1.0, radius: 8.0.into() },
         icon: p.muted,
         placeholder: p.muted,
@@ -188,7 +207,7 @@ fn step_btn<'a>(p: &Pal, s: &'a str, m: Msg) -> E<'a> {
         .padding(0.0)
         .on_press(m)
         .style(move |_: &Theme, st: button::Status| button::Style {
-            background: Some(Background::Color(if matches!(st, button::Status::Hovered) { p.hover() } else { p.panel2 })),
+            background: Some(Background::Color(glass_tint(&p, if matches!(st, button::Status::Hovered) { p.hover() } else { p.panel2 }))),
             text_color: p.text,
             border: Border { color: p.line, width: 1.0, radius: 6.0.into() },
             shadow: Shadow::default(),
@@ -239,7 +258,7 @@ fn title_bar(a: &App) -> E<'_> {
             .style(move |_: &Theme, st: button::Status| button::Style {
                 background: Some(Background::Color(match st {
                     button::Status::Hovered if red => Color::from_rgb8(0xc4, 0x2b, 0x1c),
-                    button::Status::Hovered => p.hover(),
+                    button::Status::Hovered => glass_tint(&p, p.hover()),
                     _ => Color::TRANSPARENT,
                 })),
                 text_color: p.text,
@@ -285,7 +304,7 @@ fn consoles(a: &App) -> E<'_> {
             .padding(pad(9.0, 10.0, 9.0, 10.0))
             .width(Length::Fill)
             .style(move |_: &Theme| container::Style {
-                background: Some(Background::Color(if on { hexc(0x3b2a1d) } else { Color::TRANSPARENT })),
+                background: Some(Background::Color(if on { glass_tint(&p, hexc(0x3b2a1d)) } else { Color::TRANSPARENT })),
                 border: Border { color: Color::TRANSPARENT, width: 0.0, radius: 9.0.into() },
                 ..container::Style::default()
             })
@@ -394,7 +413,7 @@ fn preview(a: &App) -> E<'_> {
             .align_bottom(Length::Fixed(180.0))
             .into(),
     };
-    let hero_tag = container(tb(if hn > 0 { format!("HERO · {hi} OF {hn}") } else { "HERO · NONE YET".into() }, 11.0, p.muted)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(ui::boxed(p.panel2, 6.0, Some((p.line, 1.0))));
+    let hero_tag = container(tb(if hn > 0 { format!("HERO · {hi} OF {hn}") } else { "HERO · NONE YET".into() }, 11.0, p.muted)).padding(pad(3.0, 8.0, 3.0, 8.0)).style(pane(p, p.panel2, 6.0, Some((p.line, 1.0))));
     let hero = mouse_area(stack![art_box(a, g, Kind::Hero, Length::Fill, 180.0, None, 12.0, false), logo, container(hero_tag).padding(pad(12.0, 0.0, 0.0, 14.0))]).on_press(Msg::Cycle(rom(g), Kind::Hero, 1)).interaction(mouse::Interaction::Pointer);
     let icon_found = a.shown(g, Kind::Icon).is_some() || !a.cands(g, Kind::Icon).is_empty();
     let logo_found = a.shown(g, Kind::Logo).is_some() || !a.cands(g, Kind::Logo).is_empty();
@@ -473,7 +492,7 @@ fn bottom(a: &App) -> E<'_> {
         .width(Length::Fill)
         .height(Length::Fixed(74.0))
         .center_y(Length::Fixed(74.0))
-        .style(move |_: &Theme| container::Style { background: Some(Background::Color(Color { a: 0.98, ..hexc(0x1a1614) })), border: Border { color: p.line, width: 1.0, radius: 0.0.into() }, ..container::Style::default() })
+        .style(pane(p, Color { a: 0.98, ..hexc(0x1a1614) }, 0.0, Some((p.line, 1.0))))
         .into()
 }
 
@@ -594,11 +613,11 @@ pub fn view(a: &App) -> E<'_> {
     let (all, needs, new, in_steam) = a.counts();
     a.describe.values(vec![("found", thousands(all)), ("new", thousands(new)), ("needs", thousands(needs)), ("in-steam", thousands(in_steam))]);
     let side = hearth_ui::arrange::parts(&a.describe, &p, "side", vec![("consoles", consoles(a)), ("where", where_part(a)), ("user", user_part(a))], |ps| scrollable(column![ps.take("consoles"), ps.take("where"), ps.take("user")]).height(Length::Fill).into(), Msg::Describe);
-    let side: E = container(side).padding(pad(14.0, 12.0, 14.0, 12.0)).width(Length::Fixed(270.0)).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(Background::Color(Color { a: 0.5, ..hexc(0x14110f) })), ..container::Style::default() }).into();
+    let side: E = container(side).padding(pad(14.0, 12.0, 14.0, 12.0)).width(Length::Fixed(270.0)).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(Background::Color(glass_tint(&p, Color { a: 0.5, ..hexc(0x14110f) }))), ..container::Style::default() }).into();
     let games = hearth_ui::arrange::parts(&a.describe, &p, "games", vec![("head", head(a)), ("filters", filters(a)), ("grid", grid(a))], |ps| column![ps.take("head"), container(ps.take("filters")).padding(pad(14.0, 0.0, 16.0, 0.0)), ps.take("grid")].into(), Msg::Describe);
     let games: E = container(games).padding(pad(18.0, 24.0, 14.0, 24.0)).width(Length::Fill).height(Length::Fill).into();
     let picked = hearth_ui::arrange::parts(&a.describe, &p, "picked", vec![("preview", preview(a)), ("details", details(a))], |ps| column![ps.take("preview"), ps.take("details")].into(), Msg::Describe);
-    let picked: E = container(scrollable(picked)).padding(pad(18.0, 20.0, 14.0, 20.0)).width(Length::Fixed(430.0)).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(Background::Color(Color { a: 0.5, ..hexc(0x14110f) })), ..container::Style::default() }).into();
+    let picked: E = container(scrollable(picked)).padding(pad(18.0, 20.0, 14.0, 20.0)).width(Length::Fixed(430.0)).height(Length::Fill).style(move |_: &Theme| container::Style { background: Some(Background::Color(glass_tint(&p, Color { a: 0.5, ..hexc(0x14110f) }))), ..container::Style::default() }).into();
     let mut items: Vec<(&'static str, E)> = vec![("title", hearth_ui::studio::made(&a.describe, "window", "title", || title_bar(a))), ("side", side), ("games", games), ("picked", picked), ("bottom", bottom(a)), ("credit", credit(&p, "Retro to Steam", "Built on Steam ROM Manager (GPL-3)"))];
     if a.describe.wants_pane("preview") {
         items.push(("pane:preview", preview(a)));
@@ -617,10 +636,21 @@ pub fn view(a: &App) -> E<'_> {
         },
         Msg::Describe,
     );
-    let base: E = container(body).width(Length::Fill).height(Length::Fill).style(ui::boxed(Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
+    let base: E = container(body).width(Length::Fill).height(Length::Fill).style(pane(p, Color { a: 0.97, ..hexc(0x1a1614) }, p.window_corner, Some((p.line, 1.0)))).into();
     let base = match dialog(a) {
         Some(d) => ui::dialog(base, d, Some(Msg::Close)),
         None => base,
     };
     ui::edges(base, Msg::Resize)
+}
+
+#[test]
+fn retro_to_steam_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = pane(p, p.panel, 12.0, Some((p.line, 1.0)))(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.color, p.line);
+    assert_eq!(style.border.width, 1.0);
 }

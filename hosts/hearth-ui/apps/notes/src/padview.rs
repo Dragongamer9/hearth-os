@@ -64,7 +64,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let tn = tone(&p);
     let tab = |name: &'static str, pg: PadPage| -> E<'static, Msg> {
         let on = a.pad_page == pg;
-        let c = container(if on { tb(name, f(22.0), tn.text) } else { t(name, f(22.0), tn.muted) }).padding(pad(z(8.0), z(22.0), z(8.0), z(22.0))).style(bx(if on { Pal::mix(tn.card, tn.text, 0.06) } else { Color::TRANSPARENT }, z(22.0), if on { Some((Pal::a(p.accent, 0.8), 1.5)) } else { None }));
+        let c = container(if on { tb(name, f(22.0), tn.text) } else { t(name, f(22.0), tn.muted) }).padding(pad(z(8.0), z(22.0), z(8.0), z(22.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, tn.text, 0.06) } else { Color::TRANSPARENT }, z(22.0), if on { Some((Pal::a(p.accent, 0.8), 1.5)) } else { None }));
         click(c, Some(Msg::PadPage(pg)))
     };
     let btn = |s: &'static str| -> E<'static, Msg> { container(tb(s, f(12.0), tn.muted)).center_x(Length::Fixed(z(44.0))).center_y(Length::Fixed(z(28.0))).style(bx(Color::TRANSPARENT, z(14.0), Some((tn.muted, 1.5)))).into() };
@@ -108,7 +108,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
             for (k, i) in rec.iter().enumerate() {
                 let (ti, sub) = title_of(a, *i);
                 let on = k == a.pad_note;
-                let card = container(column![tb(ti, f(24.0), if k == 3 && !on { tn.muted } else { tn.text }), t1(sub, f(16.0), tn.muted)].spacing(z(4.0))).padding(pad(z(18.0), z(26.0), z(18.0), z(26.0))).width(Length::Fill).style(bx(if on { Pal::mix(tn.card, tn.text, 0.05) } else { Pal::a(tn.card, if k == 3 { 0.5 } else { 0.85 }) }, 12.0, None));
+                let card = container(column![tb(ti, f(24.0), if k == 3 && !on { tn.muted } else { tn.text }), t1(sub, f(16.0), tn.muted)].spacing(z(4.0))).padding(pad(z(18.0), z(26.0), z(18.0), z(26.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, tn.text, 0.05) } else { Pal::a(tn.card, if k == 3 { 0.5 } else { 0.85 }) }, 12.0, None));
                 let item = look::ring(&p, on, 12.0, click(card, Some(Msg::PadNote(k))));
                 // the list scrolls to the note the controller is on (hearth_ui::follow)
                 list = list.push(if on { hearth_ui::follow::focused(item) } else { item });
@@ -117,7 +117,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
                 Some(i) => reader(a, *i),
                 None => t("No notes yet", f(20.0), tn.muted).into(),
             };
-            row![container(iced::widget::scrollable(list).height(Length::Fill)).width(Length::FillPortion(9)), container(reader).padding(pad(z(26.0), z(36.0), z(26.0), z(36.0))).width(Length::FillPortion(15)).height(Length::Fill).style(bx(Pal::a(tn.card, 0.7), 14.0, None))].spacing(z(30.0)).height(Length::Fill).into()
+            row![container(iced::widget::scrollable(list).height(Length::Fill)).width(Length::FillPortion(9)), container(reader).padding(pad(z(26.0), z(36.0), z(26.0), z(36.0))).width(Length::FillPortion(15)).height(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::a(tn.card, 0.7), 14.0, None))].spacing(z(30.0)).height(Length::Fill).into()
         }
     };
     let mut page = column![container(top).padding(pad(z(26.0), z(76.0), z(14.0), z(76.0))), container(body).padding(pad(0.0, z(76.0), z(18.0), z(76.0))).height(Length::Fill)];
@@ -165,24 +165,24 @@ fn quick_note(a: &App) -> E<'_, Msg> {
     let mut kinds = Row::new().spacing(z(10.0));
     for (k, nm) in PAD_KINDS.iter().enumerate() {
         let on = k == a.osk.kind;
-        kinds = kinds.push(click(container(t(*nm, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.2) })).padding(pad(z(4.0), z(14.0), z(4.0), z(14.0))).style(bx(if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(14.0), Some((if on { p.accent } else { tn.line }, 1.0)))), Some(Msg::OskKind(k))));
+        kinds = kinds.push(click(container(t(*nm, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.2) })).padding(pad(z(4.0), z(14.0), z(4.0), z(14.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(14.0), Some((if on { p.accent } else { tn.line }, 1.0)))), Some(Msg::OskKind(k))));
     }
     let tiny = |s: &'static str| -> E<'static, Msg> { container(tb(s, f(10.0), tn.muted)).center_x(Length::Fixed(z(40.0))).center_y(Length::Fixed(z(24.0))).style(bx(Color::TRANSPARENT, z(12.0), Some((tn.muted, 1.2)))).into() };
     let head = row![tb("Quick note to today's log", f(19.0), tn.text), gap(z(18.0), 1.0), kinds, Space::new().width(Length::Fill), tiny("LT"), t(" kind · ", f(14.0), tn.muted), tiny("RT"), t(" add", f(14.0), tn.muted)].align_y(iced::Center);
-    let field = container(row![t(a.osk.text.clone(), f(24.0), tn.text), container(Space::new()).width(Length::Fixed(2.0)).height(Length::Fixed(z(34.0))).style(bx(p.accent, 1.0, None))].align_y(iced::Center)).padding(pad(z(14.0), z(22.0), z(14.0), z(22.0))).width(Length::Fill).style(bx(Pal::mix(tn.page, tn.card, 0.4), 10.0, Some((p.accent, 2.0))));
+    let field = container(row![t(a.osk.text.clone(), f(24.0), tn.text), container(Space::new()).width(Length::Fixed(2.0)).height(Length::Fixed(z(34.0))).style(bx(p.accent, 1.0, None))].align_y(iced::Center)).padding(pad(z(14.0), z(22.0), z(14.0), z(22.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.4), 10.0, Some((p.accent, 2.0))));
     let mut grid = Column::new().spacing(z(10.0));
     for (r, keys) in KEYS.iter().enumerate() {
         let mut rw = Row::new().spacing(z(10.0));
         for (c, k) in keys.iter().enumerate() {
             let on = r == a.osk.row && c == a.osk.col;
             let label = if a.osk.shift && k.len() == 1 { k.to_uppercase() } else { k.to_string() };
-            let key = container(t(label, f(20.0), tn.text)).center_x(Length::Fill).center_y(Length::Fixed(z(56.0))).style(bx(if on { Pal::mix(tn.card, p.accent, 0.12) } else { Pal::mix(tn.card, tn.text, 0.03) }, 8.0, None));
+            let key = container(t(label, f(20.0), tn.text)).center_x(Length::Fill).center_y(Length::Fixed(z(56.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::mix(tn.card, p.accent, 0.12) } else { Pal::mix(tn.card, tn.text, 0.03) }, 8.0, None));
             let portion = if r == 4 { if c == 1 { 8 } else { 2 } } else { 1 };
             rw = rw.push(container(look::ring(&p, on, 8.0, click(key, Some(Msg::OskKey(r, c))))).width(Length::FillPortion(portion)));
         }
         grid = grid.push(rw);
     }
-    container(column![head, field, grid].spacing(z(14.0))).padding(pad(z(22.0), z(76.0), z(14.0), z(76.0))).width(Length::Fill).style(bx(Pal::mix(tn.page, Color::BLACK, 0.15), 0.0, None)).into()
+    container(column![head, field, grid].spacing(z(14.0))).padding(pad(z(22.0), z(76.0), z(14.0), z(76.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, Color::BLACK, 0.15), 0.0, None)).into()
 }
 
 fn hints(a: &App) -> E<'_, Msg> {

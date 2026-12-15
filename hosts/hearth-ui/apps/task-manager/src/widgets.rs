@@ -6,11 +6,32 @@
 use hearth_ui::ui::{self, t, t1, tm, ts};
 use hearth_ui::Pal;
 use iced::widget::{column, container, mouse_area, row, text, Column, Row, Space};
-use iced::{mouse, Color, Element, Length, Padding};
+use iced::{mouse, Background, Color, Element, Length, Padding, Theme};
 
 use crate::Msg;
 
 pub type E<'a> = Element<'a, Msg>;
+
+/// See-through fill; transparent stays clear. Glass off returns the same tint.
+pub(crate) fn glass_tint(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.text) }
+}
+
+pub(crate) fn glass_ink(p: &Pal, tint: Color) -> Color {
+    if tint.a == 0.0 { tint } else { p.glass_surface(tint, p.ink) }
+}
+
+/// Swap the line colour for the shared rim when Glass is on. Width stays the same; no rim is added.
+pub(crate) fn rim(p: &Pal, line: Option<(Color, f32)>) -> Option<(Color, f32)> {
+    match line {
+        Some((c, w)) if c == p.line && p.glass_alpha().is_some() => Some((p.glass_rim(), w)),
+        other => other,
+    }
+}
+
+pub(crate) fn pane(p: Pal, tint: Color, radius: f32, line: Option<(Color, f32)>) -> impl Fn(&Theme) -> container::Style {
+    ui::boxed(glass_tint(&p, tint), radius, rim(&p, line))
+}
 
 /// Mantel's green for "good" words (none today, tested · works, ready).
 pub fn green() -> Color {
@@ -76,7 +97,7 @@ pub fn toggle<'a>(p: &Pal, on: bool, msg: Option<Msg>) -> E<'a> {
         .padding(Padding { top: 4.0, right: 4.0, bottom: 4.0, left: 4.0 })
         .width(Length::Fixed(42.0))
         .height(Length::Fixed(22.0))
-        .style(ui::boxed(if on { p.accent } else { Color::TRANSPARENT }, 11.0, if on { None } else { Some((p.muted, 1.0)) }));
+        .style(ui::boxed(if on { glass_ink(&p, p.accent) } else { Color::TRANSPARENT }, 11.0, if on { None } else { rim(&p, Some((p.muted, 1.0))) }));
     match msg {
         Some(m) => mouse_area(track).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => track.into(),
@@ -91,7 +112,7 @@ pub fn chips<'a>(p: &Pal, key: &str, opts: &[(String, String)], cur: &str) -> E<
         let on = v == cur;
         let cell = container(t1(label.clone(), 12.0, if on { p.ink } else { p.text }).font(if on { ui::weight(iced::font::Weight::Semibold) } else { hearth_ui::app::INTER }))
             .padding(Padding { top: 6.0, right: 11.0, bottom: 6.0, left: 11.0 })
-            .style(ui::boxed(if on { p.accent } else { p.panel2 }, p.r(6.0), Some((p.line, 1.0))));
+            .style(ui::boxed(if on { glass_ink(&p, p.accent) } else { glass_tint(&p, p.panel2) }, p.r(6.0), rim(&p, Some((p.line, 1.0)))));
         r = r.push(mouse_area(cell).on_press(Msg::Pick(key.to_string(), v.clone())).interaction(mouse::Interaction::Pointer));
     }
     r.into()
@@ -103,7 +124,7 @@ pub fn dropdown<'a>(p: &Pal, key: &str, opts: Vec<(String, String)>, cur: &str) 
     let label = opts.iter().find(|o| o.0 == cur).or_else(|| opts.first()).map(|o| o.1.clone()).unwrap_or_else(|| "–".into());
     let bx = container(t1(format!("{label}  ▾"), 13.0, p.text))
         .padding(Padding { top: 7.0, right: 12.0, bottom: 7.0, left: 12.0 })
-        .style(ui::boxed(p.panel2, p.r(6.0), Some((p.line, 1.0))));
+        .style(pane(p, p.panel2, p.r(6.0), Some((p.line, 1.0))));
     mouse_area(bx).on_press(Msg::DropOpen(key.to_string(), opts, cur.to_string())).interaction(mouse::Interaction::Pointer).into()
 }
 
@@ -161,7 +182,7 @@ pub fn table<'a>(p: &Pal, cols: &[(&str, f32, bool)], rows: Vec<Vec<Cell>>) -> E
                         rr = rr.push(
                             container(t1(tag, 11.0, p.accent))
                                 .padding(Padding { top: 2.0, right: 6.0, bottom: 2.0, left: 6.0 })
-                                .style(ui::boxed(Pal::a(p.accent, 0.18), p.r(4.0), Some((p.accent, 1.0)))),
+                                .style(ui::boxed(p.glass_surface(Pal::a(p.accent, 0.18), p.accent), p.r(4.0), Some((p.accent, 1.0)))),
                         );
                     }
                     rr.into()
@@ -186,9 +207,10 @@ pub fn pair<'a>(a: E<'a>, b: E<'a>) -> E<'a> {
 pub fn pill<'a>(p: &Pal, s: impl Into<String>, tone: Option<Color>) -> E<'a> {
     let p = *p;
     let c = tone.unwrap_or(p.line);
+    let line = if tone.is_some() { Some((c, 1.0)) } else { rim(&p, Some((c, 1.0))) };
     container(t1(s.into(), 12.0, tone.unwrap_or(p.text)))
         .padding(Padding { top: 5.0, right: 11.0, bottom: 5.0, left: 11.0 })
-        .style(ui::boxed(Color::TRANSPARENT, 14.0, Some((c, 1.0))))
+        .style(ui::boxed(Color::TRANSPARENT, 14.0, line))
         .into()
 }
 
@@ -199,4 +221,21 @@ pub fn link<'a>(p: &Pal, s: impl Into<String>, msg: Msg) -> E<'a> {
 
 pub fn spacer<'a>() -> E<'a> {
     Space::new().width(Length::Fill).into()
+}
+
+#[cfg(test)]
+mod glass_tests {
+    use super::*;
+
+    #[test]
+    fn task_manager_card_stays_solid_when_glass_is_off() {
+        let mut p = hearth_ui::theme::load();
+        p.bg.a = 1.0;
+        p.panel.a = 1.0;
+        let s = pane(p, p.panel, 10.0, Some((p.line, 1.0)))(&Theme::Dark);
+        assert_eq!(s.background, Some(Background::Color(p.panel)));
+        assert_eq!(s.border.color, p.line);
+        assert_eq!(s.border.width, 1.0);
+        assert_ne!(s.border.color, p.glass_rim());
+    }
 }

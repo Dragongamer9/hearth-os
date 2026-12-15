@@ -116,7 +116,7 @@ pub fn view(a: &App, i: usize) -> Element<'_, Msg> {
     )
     .padding(Padding { top: 0.0, right: 18.0, bottom: 0.0, left: 18.0 })
     .center_y(Length::Fixed(46.0))
-    .style(hearth_ui::ui::boxed(Pal::a(p.panel, 0.95), 23.0, Some((p.line, 1.0))));
+    .style(crate::pages::glass_box(&p, p.text, Pal::a(p.panel, 0.95), 23.0, Some((p.line, 1.0))));
     let base: Element<'_, Msg> = match a.screens.get(i).map(|s| &s.still) {
         Some(still) => iced::widget::image(still.handle.clone()).content_fit(iced::ContentFit::Fill).filter_method(FilterMethod::Linear).width(Length::Fill).height(Length::Fill).into(),
         None => container(Space::new()).width(Length::Fill).height(Length::Fill).style(hearth_ui::ui::boxed(Color::BLACK, 0.0, None)).into(),

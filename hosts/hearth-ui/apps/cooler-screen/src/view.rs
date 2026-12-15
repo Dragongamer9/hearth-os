@@ -266,7 +266,7 @@ fn right<'a>(a: &App, row: &R) -> E<'a> {
         Right::None => Space::new().width(Length::Fixed(1.0)).into(),
         Right::Switch(on) => k::switch(&p, *on, row.flip.clone().or(row.act.clone())),
         Right::SwitchChev(on) => row![k::switch(&p, *on, row.flip.clone()), ui::glyph(G::Chevron, p.muted, 16.0, 2.0)].spacing(12.0).align_y(iced::Center).into(),
-        Right::Select(s) => k::click(container(row![t(s.clone(), 13.0, p.text), Space::new().width(Length::Fill), ui::glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center)).padding(k::pad(7.0, 12.0, 7.0, 12.0)).width(Length::Fixed(190.0)).style(ui::boxed(p.panel2, p.r(8.0), Some((p.line, 1.0)))), row.act.clone()),
+        Right::Select(s) => k::click(container(row![t(s.clone(), 13.0, p.text), Space::new().width(Length::Fill), ui::glyph(G::Down, p.muted, 12.0, 2.0)].spacing(10.0).align_y(iced::Center)).padding(k::pad(7.0, 12.0, 7.0, 12.0)).width(Length::Fixed(190.0)).style(hearth_oss_kit_a::glass_box(&p, p.text, p.panel2, p.r(8.0), Some((p.line, 1.0)))), row.act.clone()),
         Right::Check(_) => Space::new().width(Length::Fixed(1.0)).into(),
         Right::Words(w) => row![t(w.clone(), 13.0, p.muted), if row.act.is_some() { ui::glyph(G::Chevron, p.muted, 16.0, 2.0) } else { Space::new().width(Length::Fixed(1.0)).into() }].spacing(10.0).align_y(iced::Center).into(),
         Right::Chev => ui::glyph(G::Chevron, p.muted, 16.0, 2.0),
@@ -306,7 +306,7 @@ fn row_el<'a>(a: &'a App, i: usize, row: &R) -> E<'a> {
     line = line.push(container(words).width(Length::Fill)).push(right(a, row));
     let bg = if row.error { Color::from_rgb8(0x3a, 0x1f, 0x1f) } else if focused { Pal::mix(p.panel, p.accent, 0.06) } else { p.panel };
     let edge = if focused { Some((p.accent, 2.0)) } else { None };
-    let card = container(line).padding(k::pad(if row.big { 16.0 } else { 11.0 }, 16.0, if row.big { 16.0 } else { 11.0 }, 16.0)).width(Length::Fill).style(ui::boxed(bg, p.r(10.0), edge));
+    let card = container(line).padding(k::pad(if row.big { 16.0 } else { 11.0 }, 16.0, if row.big { 16.0 } else { 11.0 }, 16.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, bg, p.r(10.0), edge));
     let enter = match (a.drag, row.grip) {
         (Some(_), Some(j)) => Msg::Over(j),
         _ => Msg::Focus(i),
@@ -370,7 +370,7 @@ fn hints<'a>(a: &App) -> E<'a> {
         r = r.push(key("X", "Show on the cooler now"));
     }
     r = r.push(Space::new().width(Length::Fill)).push(row![key("LB", ""), key("RB", "Previous / next page")].spacing(6.0).align_y(iced::Center));
-    container(r).padding(k::pad(9.0, 20.0, 9.0, 20.0)).width(Length::Fill).style(ui::boxed(Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
+    container(r).padding(k::pad(9.0, 20.0, 9.0, 20.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
 }
 
 pub fn view(a: &App) -> E<'_> {
@@ -412,4 +412,14 @@ pub fn set_msg(key: &'static str, v: Value) -> Msg {
         }
     }
     Msg::Set(key, v)
+}
+
+#[test]
+fn cooler_screen_card_stays_solid_when_glass_is_off() {
+    let mut p = hearth_ui::theme::load();
+    p.bg.a = 1.0;
+    p.panel.a = 1.0;
+    let style = hearth_oss_kit_a::glass_box(&p, p.text, p.panel, 10.0, None)(&iced::Theme::Dark);
+    assert_eq!(style.background, Some(iced::Background::Color(p.panel)));
+    assert_eq!(style.border.width, 0.0);
 }

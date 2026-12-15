@@ -33,7 +33,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let kind = KINDS[n.kind];
     let pchip = |i: usize, name: &'static str| -> E<'static, Msg> {
         let on = i == n.project;
-        let c = container(row![look::dot(project_color(&p, name), z(10.0)), gap(z(8.0), 1.0), t1(name, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.15) })].align_y(iced::Center)).padding(pad(z(5.0), z(14.0), z(5.0), z(14.0))).style(bx(if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(16.0), Some((if on { p.accent } else { tn.line }, 1.0))));
+        let c = container(row![look::dot(project_color(&p, name), z(10.0)), gap(z(8.0), 1.0), t1(name, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.15) })].align_y(iced::Center)).padding(pad(z(5.0), z(14.0), z(5.0), z(14.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(16.0), Some((if on { p.accent } else { tn.line }, 1.0))));
         click(c, Some(Msg::NewProject(i)))
     };
     let mut pr = Row::new().spacing(z(10.0));
@@ -43,7 +43,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let mut kr = Row::new().spacing(z(10.0));
     for (i, k) in KINDS.iter().enumerate() {
         let on = i == n.kind;
-        kr = kr.push(click(container(t1(*k, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.15) })).padding(pad(z(5.0), z(14.0), z(5.0), z(14.0))).style(bx(if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(16.0), Some((if on { p.accent } else { tn.line }, 1.0)))), Some(Msg::NewKind(i))));
+        kr = kr.push(click(container(t1(*k, f(15.0), if on { accent2(&p) } else { Pal::mix(tn.text, tn.muted, 0.15) })).padding(pad(z(5.0), z(14.0), z(5.0), z(14.0))).style(crate::look::glass_box(&p, p.text, if on { Pal::a(p.accent, 0.1) } else { Color::TRANSPARENT }, z(16.0), Some((if on { p.accent } else { tn.line }, 1.0)))), Some(Msg::NewKind(i))));
     }
     let name_in = text_input("its name", &n.name).id(NAME_ID).on_input(Msg::NewName).on_submit(Msg::NewMake).size(f(19.0)).padding(pad(z(12.0), z(16.0), z(12.0), z(16.0))).style(look::field_style(&p, true));
     let ok = newitem::name_ok(&n.name);
@@ -80,7 +80,7 @@ pub fn view(a: &App) -> E<'_, Msg> {
     let hhmm = day::hhmm(a.central_now());
     let readme = newitem::readme(&newitem::title_of(&final_name), status, &n.release);
     let code = |head: String, body: String| -> E<'static, Msg> {
-        container(column![text(head).size(f(14.0)).font(MONO).color(accent2(&p)), text(body).size(f(14.0)).font(MONO).color(Pal::mix(tn.text, tn.muted, 0.1))].spacing(z(8.0))).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill).style(bx(Pal::mix(tn.page, tn.card, 0.4), 8.0, None)).into()
+        container(column![text(head).size(f(14.0)).font(MONO).color(accent2(&p)), text(body).size(f(14.0)).font(MONO).color(Pal::mix(tn.text, tn.muted, 0.1))].spacing(z(8.0))).padding(pad(z(14.0), z(18.0), z(14.0), z(18.0))).width(Length::Fill).style(crate::look::glass_box(&p, p.text, Pal::mix(tn.page, tn.card, 0.4), 8.0, None)).into()
     };
     let readme_short: String = readme.lines().take(8).collect::<Vec<_>>().join("\n");
     let right = column![
@@ -101,5 +101,5 @@ pub fn view(a: &App) -> E<'_, Msg> {
     if !n.error.is_empty() {
         body = body.push(t(n.error.clone(), f(15.0), Color::from_rgb8(0xff, 0x8a, 0x80)));
     }
-    container(body).padding(pad(z(26.0), z(40.0), z(30.0), z(40.0))).width(Length::Fixed(z(1530.0))).style(bx(tn.card, 12.0, Some((tn.line, 1.0)))).into()
+    container(body).padding(pad(z(26.0), z(40.0), z(30.0), z(40.0))).width(Length::Fixed(z(1530.0))).style(crate::look::glass_box(&p, p.text, tn.card, 12.0, Some((tn.line, 1.0)))).into()
 }
