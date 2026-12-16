@@ -17,6 +17,16 @@ PanelWindow {
     readonly property string helper: decodeURIComponent(Qt.resolvedUrl("hearth-server-mode").toString().replace(/^file:\/\//, ""))
     readonly property string run: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     property var d: null
+    // Why the latest status couldn't be used (the helper's answer wasn't the dashboard's); "" when it's fine. The last
+    // good status stays on screen meanwhile (red flag 18: never a made-up one), and the hero card says so.
+    property string dataProblem: ""
+    property string lastBadData: ""
+    // The helper's answer is used only when it really is the dashboard's status (host, status, facts, alerts): on Dec 16,
+    // 2026 a system part's hand-over gave the root helper's usage message instead, every 4 s, and the page broke.
+    function dashOk(v) {
+        return !!v && typeof v === "object" && !Array.isArray(v) && typeof v.host === "string" && !!v.status && typeof v.status === "object"
+            && Array.isArray(v.facts) && v.facts.length >= 3 && Array.isArray(v.alerts);
+    }
     property int sel: 0                         // 0: Play, 1..8: the tiles
     property string overlay: ""                 // "" | "switch" | "detail" | "menu" | "back"
     property int menuSel: 0
@@ -99,7 +109,21 @@ PanelWindow {
         command: ["python3", dash.helper, "dash"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { const v = JSON.parse(text); dash.d = v; if (v.busy) dash.lastBusy = Date.now(); dash.sample(); } catch (e) { console.warn("server mode: dash: " + e); }
+                try {
+                    const v = JSON.parse(text);
+                    if (!dash.dashOk(v)) {
+                        const said = (v && typeof v.error === "string" && v.error) ? v.error : String(text).trim();
+                        dash.dataProblem = "Hearth couldn't read the server's status";
+                        if (said !== dash.lastBadData) { dash.lastBadData = said; console.warn("server mode: dash: not the dashboard's status: " + said.slice(0, 300)); }
+                        return;
+                    }
+                    dash.dataProblem = ""; dash.lastBadData = "";
+                    dash.d = v; if (v.busy) dash.lastBusy = Date.now(); dash.sample();
+                } catch (e) {
+                    dash.dataProblem = "Hearth couldn't read the server's status";
+                    const said = String(text).trim().slice(0, 300);
+                    if (said !== dash.lastBadData) { dash.lastBadData = said; console.warn("server mode: dash: " + e + (said ? ": " + said : "")); }
+                }
             }
         }
     }
@@ -611,8 +635,8 @@ PanelWindow {
                 readonly property color sc: dash.d && dash.d.status && dash.d.status.level !== "ok" ? dash.gWarn : dash.gOk
                 ColumnLayout { anchors.fill: parent; spacing: 10 * dash.k
                     RowLayout { Layout.fillWidth: true; spacing: 12 * dash.k
-                        Text { id: statusTitle; text: dash.backInfo && dash.overlay === "back" ? "Coming back" : (dash.d ? dash.d.status.title : "Starting…"); color: heroCard.sc; font.family: Theme.font; font.pixelSize: 34 * dash.k; font.weight: Font.DemiBold }
-                        Text { Layout.alignment: Qt.AlignBaseline; text: dash.d ? "· " + dash.d.status.sub : ""; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 21 * dash.k }
+                        Text { id: statusTitle; text: dash.backInfo && dash.overlay === "back" ? "Coming back" : (dash.d ? dash.d.status.title : (dash.dataProblem ? "Status unavailable" : "Starting…")); color: heroCard.sc; font.family: Theme.font; font.pixelSize: 34 * dash.k; font.weight: Font.DemiBold }
+                        Text { Layout.alignment: Qt.AlignBaseline; text: dash.dataProblem ? "· " + dash.dataProblem + " (trying again)" : (dash.d ? "· " + dash.d.status.sub : ""); color: dash.dataProblem ? dash.gWarn : dash.gMuted; font.family: Theme.font; font.pixelSize: 21 * dash.k }
                         Item { Layout.fillWidth: true }
                         Text { text: dash.d ? "<b>" + dash.d.devices + (dash.d.devices === 1 ? " device</b> connected" : " devices</b> connected") + (dash.d.uptime >= 86400 ? " · Up <b>" + Math.floor(dash.d.uptime / 86400) + " days</b>" : "") + " · Server mode since <b>" + dash.d.sinceText + "</b>" : ""
                                textFormat: Text.StyledText; color: dash.gMuted; font.family: Theme.font; font.pixelSize: 16 * dash.k }
