@@ -121,6 +121,10 @@ class Brain:
         self.tok.eval()
         self.model.to(device)
         self.horizon = int(getattr(mcfg, "action_horizon", 16) or 16)
+        # as NitroGen's own play keeps them: the last few looks, the newest last (one, for the published model)
+        import collections
+        self.n = max(1, int(getattr(cfg.modality_cfg, "frame_per_sample", 1) or 1))
+        self.looks = collections.deque(maxlen=self.n)
 
     def plan(self, rgb):
         """16 moves from one 256 x 256 picture (RGB bytes, rows top to bottom)."""
@@ -128,8 +132,12 @@ class Brain:
         t, np = self.torch, self.np
         started = time.perf_counter()
         img = Image.frombytes("RGB", (FRAME, FRAME), bytes(rgb))
-        frames = self.img_proc([img], return_tensors="pt")["pixel_values"].to(self.device)
-        dropped = t.zeros((frames.shape[0],), dtype=t.bool, device=self.device)
+        self.looks.append(self.img_proc([img], return_tensors="pt")["pixel_values"])
+        seen = t.cat(list(self.looks), dim=0)
+        frames = t.zeros((self.n, *seen.shape[1:]), dtype=seen.dtype, device=self.device)
+        frames[-len(self.looks):] = seen.to(self.device)
+        dropped = t.zeros((self.n,), dtype=t.bool, device=self.device)
+        dropped[:self.n - len(self.looks)] = True
         data = self.tok.encode({"frames": frames, "dropped_frames": dropped, "game": None})
         for k, v in list(data.items()):
             if isinstance(v, t.Tensor):

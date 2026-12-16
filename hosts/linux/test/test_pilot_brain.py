@@ -101,6 +101,15 @@ class PilotBrain(unittest.TestCase):
         self.assertIn("os.umask(0o177)", TEXT)
         self.assertIn("os.chmod(args.sock, 0o600)", TEXT)
 
+    def test_transformers_held_below_5(self):
+        # transformers 5 dropped the vision encoder's vision_model that NitroGen uses (CI run 49879844537, Dec 16)
+        self.assertIn('"transformers>=4.50,<5"', (SRC / 'nitro.rs').read_text())
+
+    def test_frames_kept_as_nitrogen_plays(self):
+        # the model's own number of looks, the newest last and the missing ones marked dropped (inference_session.py)
+        self.assertIn('frame_per_sample', TEXT)
+        self.assertIn('dropped[:self.n - len(self.looks)] = True', TEXT)
+
     def test_built_into_the_app(self):
         self.assertIn('include_str!("nitro.py")', (SRC / 'nitro.rs').read_text())
 

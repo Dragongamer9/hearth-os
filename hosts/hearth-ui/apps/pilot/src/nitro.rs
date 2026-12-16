@@ -34,8 +34,9 @@ pub const CODE_FILES: [(&str, &str); 5] = [
 pub const LICENSE_PAGE: &str = "https://huggingface.co/nvidia/NitroGen";
 const TORCH_CARD: &str = "https://download.pytorch.org/whl/cu128";
 const TORCH_CPU: &str = "https://download.pytorch.org/whl/cpu";
-/// What NitroGen's own code imports, besides PyTorch (its pyproject lists no versions).
-const NEEDS: [&str; 8] = ["numpy", "pyyaml", "einops", "transformers", "pydantic", "diffusers", "polars", "pillow"];
+/// What NitroGen's own code imports, besides PyTorch (its pyproject lists no versions). Transformers 5 no longer has
+/// the vision encoder's `vision_model` that NitroGen reaches for (CI, Dec 16), so it's held below 5.
+const NEEDS: [&str; 8] = ["numpy", "pyyaml", "einops", "transformers>=4.50,<5", "pydantic", "diffusers", "polars", "pillow"];
 /// Free space it asks for before starting: the model, PyTorch for the card and room to unpack.
 const NEEDS_FREE: u64 = 10 * 1024 * 1024 * 1024;
 const UNIT: &str = "hearth-pilot-brain";
