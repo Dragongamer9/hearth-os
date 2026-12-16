@@ -235,6 +235,12 @@ fn bx<'a>(c: Color, r: f32, line: Option<(Color, f32)>) -> impl Fn(&iced::Theme)
     ui::boxed(c, r, line)
 }
 
+/// A key drawn as a small white cap (the boards' Super, Space and Esc).
+fn keycap<'a>(p: &Pal, key: &'static str) -> Element<'a, Msg> {
+    let _ = p;
+    container(tb(key, 10.0, Color::BLACK)).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(bx(Color::WHITE, 9.0, None)).into()
+}
+
 fn panel_bg(p: &Pal) -> Color {
     Pal::a(Pal::mix(p.bg, Color::BLACK, 0.25), 0.96)
 }
@@ -272,7 +278,7 @@ fn bar(a: &App) -> Element<'_, Msg> {
         Space::new().into()
     };
     let hint: Element<'_, Msg> = match v.phase {
-        Phase::Listening => t("Let go of Super+Space when you're done", 12.0, p.muted).into(),
+        Phase::Listening => row![t("Let go of", 12.0, p.muted), keycap(p, "Super"), keycap(p, "Space"), t("when you're done", 12.0, p.muted)].spacing(5.0).align_y(iced::Center).into(),
         Phase::Thinking | Phase::Acting | Phase::Playing => k::chip(p, "Stop", Ch::Plain, Sz::Md, Some(Msg::Do("stop".into()))),
         Phase::Problem => match &v.fix {
             Some((label, cmd)) => k::chip(p, label.clone(), Ch::Acc, Sz::Md, Some(Msg::Do(cmd.clone()))),
@@ -333,7 +339,7 @@ fn panel(a: &App) -> Element<'_, Msg> {
     if v.heard_here {
         body = body.push(t("\u{1f5e3} heard on this PC", 11.0, p.muted));
     }
-    body = body.push(t("Stop: press Stop, or hold Super+Space and say \u{201c}stop\u{201d}", 11.0, p.muted));
+    body = body.push(row![t("Stop:", 11.0, p.muted), keycap(p, "Esc"), keycap(p, "Esc"), t("or say \u{201c}stop\u{201d}", 11.0, p.muted)].spacing(5.0).align_y(iced::Center));
     container(body).padding(16.0).width(Length::Fill).height(Length::Fill).style(bx(panel_bg(p), 16.0, Some((p.line, 1.0)))).into()
 }
 

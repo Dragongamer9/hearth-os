@@ -13,7 +13,7 @@ Release: next
 ## talk: talking to it
 - [x] Hold Super+Space anywhere: Hearth Pilot listens when it's installed and its switch is on, the launcher opens otherwise — hosts/linux/desktop/shell/hearth-pilot-key: "\"$p\" talk && exit 0"
 - [x] The voice bar: Listening, what it heard so far, the sound level — hosts/hearth-ui/apps/pilot/src/bar.rs: "Listening…"
-- [x] "Let go of Super+Space when you're done"; letting go ends listening — hosts/hearth-ui/apps/pilot/src/bar.rs: "Let go of Super+Space when you're done"
+- [x] "Let go of Super+Space when you're done"; letting go ends listening — hosts/hearth-ui/apps/pilot/src/bar.rs: "Phase::Listening => row![t(\"Let go of\", 12.0, p.muted), keycap(p, \"Super\"), keycap(p, \"Space\")"
 - [x] Hold View + Guide on a controller to talk (Settings: On a controller) — hosts/hearth-ui/apps/pilot/src/bar.rs: "fn watch_talk_chord"
 - [x] The side panel: name, speed and which brain does quick steps, the time so far — hosts/hearth-ui/apps/pilot/src/bar.rs: "{:.1} s"
 - [x] YOU SAID with your words — hosts/hearth-ui/apps/pilot/src/bar.rs: "YOU SAID"

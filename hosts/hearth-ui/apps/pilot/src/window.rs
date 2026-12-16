@@ -326,11 +326,11 @@ fn home(a: &App) -> E<'_, Msg> {
         again = again.push(row![k::tx(p, format!("\u{201c}{asked}\u{201d}"), 13.0), k::fill(), k::chip(p, "\u{25b6}", Ch::Plain, Sz::Sm, Some(Msg::Do(asked.clone())))].spacing(8.0).align_y(iced::Center));
     }
     let (done, no_ai, cost) = history::week(&jobs, hearth_ui::time::now());
+    // board "Home": three big numbers side by side, each with its words under it
+    let big = |n: String, words: &'static str| column![hearth_ui::ui::tb(n, 26.0, p.text), k::mu(p, words, 11.0)].spacing(0.0);
     let week = column![
         k::h2(p, "This week"),
-        k::kv(p, "Things done", k::tx(p, done.to_string(), 13.0)),
-        k::kv(p, "Done with no AI", k::tx(p, format!("{no_ai}%"), 13.0)),
-        k::kv(p, "Claude used", k::tx(p, format!("${cost:.2}"), 13.0)),
+        row![big(done.to_string(), "things done"), big(format!("{no_ai}%"), "with no AI at all"), big(format!("${cost:.2}"), "Claude used")].spacing(18.0),
         k::mu(p, "Claude's API is paid per use, separate from your Claude plan.", 11.0),
     ]
     .spacing(6.0);
@@ -341,6 +341,19 @@ fn home(a: &App) -> E<'_, Msg> {
 fn games(a: &App) -> E<'_, Msg> {
     let p = &a.p;
     let mut c = Column::new().spacing(10.0).push(k::h1(p, "Games")).push(k::mu(p, "Say \u{201c}play Balatro\u{201d}, or press Play. It plays on its own only: never online against other people.", 13.0));
+    // board "Games": what each level means, in one line under the title
+    c = c.push(
+        row![
+            k::tag(p, Level::Well.words(), Tag::Ok),
+            k::mu(p, "cards, chess, puzzles, strategy turns, menus", 11.0),
+            k::tag(p, Level::Roughly.words(), Tag::Warn),
+            k::mu(p, "real-time single-player, like a beginner", 11.0),
+            k::tag(p, Level::Wont.words(), Tag::Bad),
+            k::mu(p, "online with other people", 11.0),
+        ]
+        .spacing(8.0)
+        .align_y(iced::Center),
+    );
     if !a.prefs.games {
         c = c.push(k::card_fit(p, row![k::tx(p, "Playing games is off.", 13.0), k::fill(), k::chip(p, "Turn on", Ch::Acc, Sz::Md, Some(Msg::Set("games", json!(true))))].align_y(iced::Center)));
     }
