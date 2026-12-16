@@ -196,9 +196,10 @@ fn two(p: &hearth_ui::Pal, key: &'static str, cur: &str, free: bool, opts: [(&'s
     seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, free.then(|| Msg::Set(key, json!(v))))).collect())
 }
 
-/// Side by side from this window width (logical pixels: at 150 % a 1920 wide screen is 1280, still two columns).
+/// Side by side from this window width (logical pixels): each column then has room for a row's words beside its
+/// choices. At 1280 (a 1920 screen at 150 %) the CI picture showed the words squeezed to a word a line, so one column.
 pub fn two_columns(width: f32) -> bool {
-    width >= 1100.0
+    width >= 1500.0
 }
 
 pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
@@ -320,7 +321,8 @@ mod tests {
     fn side_by_side_only_when_it_fits() {
         // the board's two columns on a wide window, one above the other on a handheld or at 200 % (red flag 16)
         assert!(two_columns(1600.0));
-        assert!(two_columns(1280.0));
+        assert!(two_columns(1536.0));
+        assert!(!two_columns(1280.0));
         assert!(!two_columns(960.0));
         assert!(!two_columns(0.0));
     }

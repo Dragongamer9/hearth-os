@@ -95,7 +95,7 @@ SetPage {
         // enough, one above the other when it isn't (red flag 16). Same as cats/pilot.rs.
         GridLayout {
             Layout.fillWidth: true
-            columns: page.width >= 1100 ? 2 : 1
+            columns: page.width >= 1250 ? 2 : 1
             columnSpacing: 28
             rowSpacing: 6
             ColumnLayout {

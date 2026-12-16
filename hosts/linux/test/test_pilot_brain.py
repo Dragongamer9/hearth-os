@@ -103,7 +103,12 @@ class PilotBrain(unittest.TestCase):
 
     def test_transformers_held_below_5(self):
         # transformers 5 dropped the vision encoder's vision_model that NitroGen uses (CI run 49879844537, Dec 16)
-        self.assertIn('"transformers>=4.50,<5"', (SRC / 'nitro.rs').read_text())
+        src = (SRC / 'nitro.rs').read_text()
+        self.assertIn('"transformers>=4.50,<4.58"', src)
+        # every package held below the next version after the ones CI proved (Dec 16, run 49911748637)
+        needs = src[src.index('const NEEDS'):src.index('const NEEDS_FREE')]
+        for name in ('numpy', 'pyyaml', 'einops', 'transformers', 'pydantic', 'diffusers', 'polars', 'pillow'):
+            self.assertRegex(needs, '"' + name + '>=[0-9.]+,<[0-9.]+"')
 
     def test_frames_kept_as_nitrogen_plays(self):
         # the model's own number of looks, the newest last and the missing ones marked dropped (inference_session.py)

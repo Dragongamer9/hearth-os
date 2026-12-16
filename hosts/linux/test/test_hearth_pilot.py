@@ -209,7 +209,9 @@ class OwnSection(unittest.TestCase):
         self.assertGreater(RUST.index('r = r.push(srow(&p, G::Shield, "Always ask before"'), brain)
         main = (ROOT / 'hosts/hearth-ui/apps/settings/src/main.rs').read_text()
         self.assertIn('window::Event::Resized(size)) => Some(Msg::Width(size.width))', main)
-        self.assertIn('columns: page.width >= 1100 ? 2 : 1', QML)
+        self.assertIn('columns: page.width >= 1250 ? 2 : 1', QML)
+        # the CI picture at 1280 squeezed each row's words to a word a line: two columns only from 1500
+        self.assertIn('width >= 1500.0', RUST)
         self.assertLess(QML.index('title: "Show what it reads on screen"'), QML.index('SetHeader { text: "Its brain" }'))
 
 

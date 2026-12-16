@@ -36,7 +36,9 @@ const TORCH_CARD: &str = "https://download.pytorch.org/whl/cu128";
 const TORCH_CPU: &str = "https://download.pytorch.org/whl/cpu";
 /// What NitroGen's own code imports, besides PyTorch (its pyproject lists no versions). Transformers 5 no longer has
 /// the vision encoder's `vision_model` that NitroGen reaches for (CI, Dec 16), so it's held below 5.
-const NEEDS: [&str; 8] = ["numpy", "pyyaml", "einops", "transformers>=4.50,<5", "pydantic", "diffusers", "polars", "pillow"];
+/// Held below the next versions after the ones CI proved on Dec 16 (numpy 2.5, transformers 4.57, diffusers 0.39,
+/// polars 2.2, pydantic 2.14, pillow 13, einops 0.8, PyYAML 6.0), so a later release can't stop it loading.
+const NEEDS: [&str; 8] = ["numpy>=1.26,<2.6", "pyyaml>=6,<7", "einops>=0.8,<0.9", "transformers>=4.50,<4.58", "pydantic>=2,<2.15", "diffusers>=0.30,<0.40", "polars>=1,<2.3", "pillow>=10,<14"];
 /// Free space it asks for before starting: the model, PyTorch for the card and room to unpack.
 const NEEDS_FREE: u64 = 10 * 1024 * 1024 * 1024;
 const UNIT: &str = "hearth-pilot-brain";

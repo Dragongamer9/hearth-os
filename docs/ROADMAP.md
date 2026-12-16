@@ -8,7 +8,7 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
-- [ ] Hearth Pilot: tell your PC what to do, by voice, and watch it do it; it plays single-player games too (the owner,
+- [x] Hearth Pilot: tell your PC what to do, by voice, and watch it do it; it plays single-player games too (the owner,
   Dec 15: "could we make somthing like the skydive tool?", "I want it to be faster and be its own dedicated app", "I
   also want to give it the ability to play games ect", "Build it as Hearth Pilot", "Blazing fast"; approved boards
   `docs/mockups/hearth-pilot`, checklist `docs/mockups/checklists/hearth-pilot.md`: all 65 parts built;
@@ -23,7 +23,9 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   window is, and the handheld Game Mode panel
   (the Hearth Pilot Decky plugin, `hosts/decky-hearth-pilot`, through the plugins release). Super+Space comes with
   Mantel's Store part and still opens the launcher without Hearth Pilot. Safe steps start on your first words,
-  before you let go; anything risky waits (the owner, Dec 16). (needs testing on a device)
+  before you let go; anything risky waits (the owner, Dec 16). CI proved the game brain end to end through Pilot on
+  the processor (Dec 16: loaded in 12 s, a plan of 18 moves in 3.7 s; the graphics card is what makes it real time).
+  (needs testing on a device)
 - [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
   every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
   Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
