@@ -62,6 +62,48 @@ pub const UNREADABLE: &str = "The save-sync settings file couldn't be read, so H
 static KICK: AtomicBool = AtomicBool::new(false);
 /// A sweep or a choice is changing saves right now.
 static BUSY: AtomicBool = AtomicBool::new(false);
+// Saves have priority. They never wait for a Theater network request.
+static SAVE_START: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+pub(crate) fn saves_busy() -> bool { BUSY.load(Ordering::SeqCst) }
+
+async fn when_idle<T>(busy: &AtomicBool, start: &tokio::sync::Notify,
+                      work: impl std::future::Future<Output = Result<T,String>>) -> Result<T,String> {
+    let started = start.notified();
+    let later = || "Game saves are syncing. Theater will retry later.".to_string();
+    if busy.load(Ordering::SeqCst) { return Err(later()); }
+    tokio::select! {
+        biased;
+        _ = started => Err(later()),
+        result = work => result,
+    }
+}
+
+pub(crate) async fn theater_when_idle<T>(work: impl std::future::Future<Output = Result<T,String>>) -> Result<T,String> {
+    when_idle(&BUSY, &SAVE_START, work).await
+}
+
+#[tokio::test]
+async fn theater_pass_does_not_block_a_save_sync() {
+    let busy = AtomicBool::new(false);
+    let start = tokio::sync::Notify::new();
+    let mut request = Box::pin(when_idle(&busy, &start, std::future::pending::<Result<(),String>>()));
+    tokio::select! {
+        biased;
+        _ = &mut request => panic!("idle Theater request should be pending"),
+        _ = std::future::ready(()) => {}
+    }
+    assert!(!busy.swap(true, Ordering::SeqCst));
+    start.notify_waiters();
+    tokio::select! {
+        biased;
+        result = request => assert!(result.is_err()),
+        _ = std::future::ready(()) => panic!("save had to wait for Theater"),
+    }
+    assert!(when_idle(&busy, &start, async { Ok(()) }).await.is_err());
+    busy.store(false, Ordering::SeqCst);
+    assert!(when_idle(&busy, &start, async { Ok(()) }).await.is_ok());
+}
 /// The last sweep: {at, online, error, hubName, ...}.
 static LAST: Mutex<Option<Value>> = Mutex::new(None);
 /// Each file's content hash, by (size, time): saves are hashed again only when they change.
@@ -690,7 +732,7 @@ impl Node {
     }
 
     /// Wakes the PC that keeps the saves (when there's a save to send), and waits up to about a minute and a half.
-    pub(crate) async fn hub_wake(self: &Arc<Self>, id: &str) -> Result<(), String> {
+    async fn hub_wake(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let macs: Vec<String> = load_state(&self.dir)["holderMacs"].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_string)).collect();
         if macs.is_empty() { return Err(format!("{} isn't answering, and this device doesn't know how to wake it yet (it learns that the next time both are on)", self.holder_name(id))); }
         crate::storage::wake(&macs);
@@ -926,6 +968,7 @@ impl Node {
     /// Every game, once: the background sync. Returns what happened, for the status page.
     pub async fn saves_sweep(self: &Arc<Self>, why: &str) -> Value {
         if BUSY.swap(true, Ordering::SeqCst) { return json!({"busy": true}); }
+        SAVE_START.notify_waiters();
         let r = self.sweep_inner(why).await;
         BUSY.store(false, Ordering::SeqCst);
         if r["playing"] == true { eprintln!("hearth-link: saves: a game is running: syncing later"); }
@@ -1164,6 +1207,7 @@ impl Node {
         }).await.map_err(|e| e.to_string())??;
         if tokio::task::spawn_blocking(playing_now).await.unwrap_or(true) { return Err("A game is running: pick again once it's closed".into()); }
         self.hold_saves().await?;
+        SAVE_START.notify_waiters();
         let r = self.resolve_held(&hub, gid, keep, &set, &srv).await;
         BUSY.store(false, Ordering::SeqCst);
         r

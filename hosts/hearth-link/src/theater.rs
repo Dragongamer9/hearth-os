@@ -149,6 +149,7 @@ fn save_pull(dir: &Path, reply: &Value) -> Result<(), String> {
 
 impl Node {
     fn theater_holder(&self) -> Result<String,String> {
+        if crate::savesync::saves_busy() { return Err("Game saves are syncing. Theater will retry later.".into()); }
         let cfg = crate::savesync::read_cfg(&self.dir);
         if cfg.unreadable || cfg.holder.is_empty() { return Err("No Theater holder selected".into()); }
         require_sync(&crate::sync::theater_dir(&self.home))?;
@@ -167,22 +168,23 @@ impl Node {
     }
 
     pub(crate) async fn theater_pass(self: &Arc<Self>) -> Result<Value,String> {
+        crate::savesync::theater_when_idle(self.theater_idle_pass()).await
+    }
+
+    async fn theater_idle_pass(self: &Arc<Self>) -> Result<Value,String> {
         static PASS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
         let _pass = PASS.lock().await;
         let dir = crate::sync::theater_dir(&self.home);
         let holder = self.theater_holder()?;
         let mut req = outgoing(&dir)?;
-        let mut retry = false;
-        let mut reply = loop {
-            if self.theater_holder()? != holder { return Err("Holder changed".into()); }
-            req["boot"] = json!(fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default().trim());
-            req["uptime"] = json!(fs::read_to_string("/proc/uptime").ok().and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok()).map(|s| (s*1000.) as u64));
-            if holder == "me" { break self.theater_exchange(&self.me,&req)?; }
-            match tokio::time::timeout(Duration::from_secs(15),self.request(&holder,&req)).await {
-                Ok(Ok(v)) => break v,
-                _ if !retry => { retry = true; self.hub_wake(&holder).await?; }
-                _ => return Err("Theater holder is offline".into()),
-            }
+        if self.theater_holder()? != holder { return Err("Holder changed".into()); }
+        req["boot"] = json!(fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default().trim());
+        req["uptime"] = json!(fs::read_to_string("/proc/uptime").ok().and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok()).map(|s| (s*1000.) as u64));
+        let mut reply = if holder == "me" {
+            self.theater_exchange(&self.me,&req)?
+        } else {
+            tokio::time::timeout(Duration::from_secs(15),self.request(&holder,&req)).await
+                .map_err(|_| "Theater holder is offline")??
         };
         if let Some(e) = reply["error"].as_str() { return Err(e.into()); }
         if reply["stream"] != req["stream"] || reply["ack"] != req["seq"] || !reply["sites"].is_object() || !reply["titles"].is_object() {
