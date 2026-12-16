@@ -1064,6 +1064,12 @@
    "do": "app",
    "timeout": 30,
    "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== bar setting\"; getprop persist.sys.show_navigationbar\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere'\necho \"== state\"; cat $F/stock-bars.json; echo\necho \"== log\"; grep -h -E 'stock bars|Shizuku (is|went|came|start|stop)|shizuku:' $F/logs/truck.log | tail -n 15 | cut -c1-220\n"
+  },
+  {
+   "id": "bars-dog1",
+   "do": "adb",
+   "timeout": 40,
+   "cmd": "echo \"== power\"; dumpsys power | grep -m1 mWakefulness=\necho \"== old\"; P=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); echo \"pid $P\"; [ -n \"$P\" ] && ps -o PID,ETIME,ARGS -p $P | cut -c1-200\nif dumpsys power | grep -q 'mWakefulness=Awake'; then\n  [ -n \"$P\" ] && kill $P 2>/dev/null; rm -f /data/local/tmp/hearth-truck-bars.stop\n  setsid sh -c 'echo $$ > /data/local/tmp/hearth-truck-bars.pid; rm -f /data/local/tmp/hearth-truck-bars.stop; n=0; while true; do sleep 5; [ -f /data/local/tmp/hearth-truck-bars.stop ] && { rm -f /data/local/tmp/hearth-truck-bars.stop /data/local/tmp/hearth-truck-bars.pid; exit 0; }; if pidof dev.hearthos.truck >/dev/null || pidof dev.hearthos.truck.debug >/dev/null || dumpsys window windows | grep -q -e '\\''HearthTruckBar'\\''; then n=0; elif dumpsys power | grep -q '\\''mWakefulness=Awake'\\''; then n=$((n+5)); else n=0; fi; if [ $n -ge 120 ]; then setprop persist.sys.show_navigationbar 1; pkill -f com.android.systemui; rm -f /data/local/tmp/hearth-truck-bars.pid; exit 0; fi; done' </dev/null >/dev/null 2>&1 &\n  sleep 2\n  echo \"== new\"; N=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); echo \"pid $N\"; [ -n \"$N\" ] && ps -o PID,ETIME,ARGS -p $N | cut -c1-260\nelse echo \"screen check didn't read Awake: old check left running\"; fi\necho \"== bar setting\"; getprop persist.sys.show_navigationbar\n"
   }
  ]
 }
