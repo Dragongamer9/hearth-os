@@ -22,6 +22,7 @@
 
 mod pointer;
 mod remote;
+mod changes;
 
 use base64::Engine;
 use hearth_theater as th;
@@ -255,6 +256,13 @@ fn send_to_tv(args: &[String]) -> Result<Value, String> {
 }
 
 fn call(cmd: &str, a: &Value) -> Result<Value, String> {
+    match cmd {
+        "open" | "open_title" | "favorite" | "fav_title" | "hide_row" | "add" | "edit" | "remove" | "jellyfin_wait" => changes::edit(cmd,a),
+        _ => local_call(cmd,a),
+    }
+}
+
+fn local_call(cmd: &str, a: &Value) -> Result<Value, String> {
     let s = st();
     match cmd {
         "init" => {
@@ -378,6 +386,7 @@ fn call(cmd: &str, a: &Value) -> Result<Value, String> {
             let mut sites = lock(&s.sites);
             th::remove(&s.dir, &mut sites, &arg(a, "id"))?;
             th::jf::forget_login(&s.dir, &arg(a, "id"));
+            lock(&s.titles).retain(|t| t.site != arg(a,"id"));
             th::save(&s.dir, &sites).map(|_| Value::Null)
         }
         // A saved picture as a data: address for an <img>.

@@ -7,8 +7,8 @@
 //! added, movies, shows), and its titles open in Jellyfin's own web player, which keeps where you stopped on the
 //! server, so every device carries on there.
 //!
-//! Sync: Hearth Link (hosts/hearth-link sync.rs) carries your sites and titles between your paired devices. It reads
-//! sites.json and titles.json, and puts what changed on another device in link-inbox.json, which Theater applies
+//! Sync: Hearth Link (hosts/hearth-link theater.rs) carries your sites and titles between your paired devices. It reads
+//! theater-queue.json and puts the acknowledged result in theater-pull.json, which Theater applies
 //! (`apply_inbox`); a file "sync-off" means this device doesn't sync Theater.
 
 use crate::{Catalog, Item, Row, Site, Title};
@@ -219,13 +219,13 @@ pub fn short_version(v: &str) -> String { v.split('.').take(2).collect::<Vec<_>>
 // ------------------------------------------------------------------ sync (Hearth Link)
 
 pub fn sync_off_file(dir: &Path) -> PathBuf { dir.join("sync-off") }
-pub fn inbox_file(dir: &Path) -> PathBuf { dir.join("link-inbox.json") }
-pub fn sync_on(dir: &Path) -> bool { !sync_off_file(dir).exists() }
+pub fn inbox_file(dir: &Path) -> PathBuf { dir.join("theater-pull.json") }
+pub fn sync_on(dir: &Path) -> bool { !sync_off_file(dir).try_exists().unwrap_or(true) }
 
-/// What of a site follows you (the same in hearth-link sync.rs): not its pictures (each device gets them itself),
+/// What of a site follows you (for the Theater hub): not its pictures (each device gets them itself),
 /// not how often you opened it here.
 pub fn site_field(s: &Site) -> Value {
-    json!({"id": s.id, "name": s.name, "url": s.url, "category": s.category, "favorite": s.favorite, "hidden": s.hidden, "added": s.added, "kind": s.kind})
+    json!({"id": s.id, "name": s.name, "url": s.url, "category": s.category, "favorite": s.favorite, "hidden": s.hidden, "added": s.added, "opened": s.opened, "kind": s.kind})
 }
 
 /// "3 min ago" (for the devices list).
@@ -248,17 +248,22 @@ pub fn sync_status(on: bool, link: Option<&Value>, now: u64) -> Value {
     json!({"on": on, "server": servers.first(), "last": last, "devices": devices, "link": true})
 }
 
-/// Puts what Hearth Link brought from your other devices in place: {"sites": {id: site | null}, "titles": {key: title
-/// | null}}. A site removed elsewhere goes here too; one added elsewhere with a link you already have here is left
-/// out (your tile stays). Returns the ids of new sites (to read their catalog and picture) and the ids removed.
+/// Resolve by address, never by a foreign device's local file name. Only explicit tombstones delete.
 pub fn apply_inbox(sites: &mut Vec<Site>, titles: &mut Vec<Title>, inbox: &Value) -> (Vec<String>, Vec<String>) {
     let (mut added, mut removed) = (Vec::new(), Vec::new());
-    for (id, v) in inbox["sites"].as_object().into_iter().flatten() {
-        if !crate::safe_id(id) { continue; }
-        if v.is_null() {
-            if sites.iter().any(|s| &s.id == id) { removed.push(id.clone()); }
+    for v in inbox["sites"].as_object().into_iter().flatten().map(|(_,v)| v) {
+        let Some(id) = v["id"].as_str().filter(|id| crate::safe_id(id)) else { continue };
+        let Some(address) = v["url"].as_str() else { continue };
+        let local = sites.iter().find(|x| crate::same_site(&x.url,address));
+        if v["removed"] == true {
+            if let Some(x) = local { removed.push(x.id.clone()); }
             continue;
         }
+        let id = match local {
+            Some(x) => x.id.clone(),
+            None if sites.iter().any(|x| x.id == id) => crate::new_id(sites),
+            None => id.to_owned(),
+        };
         let kind = if v["kind"] == KIND { KIND.to_string() } else { String::new() };
         // A Jellyfin's address may be a bare Tailscale name ("http://chris-hearth:8096/"), which web links never are.
         let url = if kind == KIND { base_url(v["url"].as_str().unwrap_or("")) } else { crate::normalize_url(v["url"].as_str().unwrap_or("")) };
@@ -266,30 +271,49 @@ pub fn apply_inbox(sites: &mut Vec<Site>, titles: &mut Vec<Title>, inbox: &Value
         let name = crate::clean_title(v["name"].as_str().unwrap_or(""));
         let name = if name.is_empty() { crate::host_name(&url) } else { name.chars().take(crate::MAX_NAME).collect() };
         let hidden: Vec<String> = v["hidden"].as_array().into_iter().flatten().filter_map(Value::as_str).take(60).map(|s| s.chars().take(80).collect()).collect();
-        match sites.iter_mut().find(|s| &s.id == id) {
+        match sites.iter_mut().find(|s| s.id == id) {
             Some(s) => {
-                s.name = name; s.url = url; s.category = crate::fix_category(v["category"].as_str().unwrap_or(""));
-                s.favorite = v["favorite"] == true; s.hidden = hidden; s.kind = kind;
+                s.name = name; if s.kind != KIND { s.url = url; } s.category = crate::fix_category(v["category"].as_str().unwrap_or(""));
+                if let Some(star) = v["favorite"].as_bool() { s.favorite = star; }
+                if let Some(t) = v["opened"].as_u64() { s.opened = t; }
+                for row in hidden { if !s.hidden.contains(&row) { s.hidden.push(row); } }
             }
             None => {
                 if sites.iter().any(|s| crate::same_site(&s.url, &url)) { continue; }
                 sites.push(Site { id: id.clone(), name, url, category: crate::fix_category(v["category"].as_str().unwrap_or("")), favorite: v["favorite"] == true,
-                    hidden, kind, added: v["added"].as_u64().unwrap_or_else(crate::now_ms), ..Default::default() });
+                    hidden, kind, opened: v["opened"].as_u64().unwrap_or(0), added: v["added"].as_u64().unwrap_or_else(crate::now_ms), ..Default::default() });
                 added.push(id.clone());
             }
         }
     }
-    for (key, v) in inbox["titles"].as_object().into_iter().flatten() {
-        let pos = titles.iter().position(|t| &title_key(t) == key);
-        if v.is_null() { if let Some(i) = pos { titles.remove(i); } continue; }
-        let Ok(t) = serde_json::from_value::<Title>(v.clone()) else { continue };
+    for v in inbox["titles"].as_object().into_iter().flatten().map(|(_,v)| v) {
+        let Some(parent) = v["parent"].as_str() else { continue };
+        let Some(site) = sites.iter().find(|s| crate::same_site(&s.url,parent)) else { continue };
+        let Some(url) = v["url"].as_str() else { continue };
+        let pos = titles.iter().position(|t| t.site == site.id && t.item.url == url);
+        if v["removed"] == true { if let Some(i) = pos { titles.remove(i); } continue; }
+        let Ok(mut t) = serde_json::from_value::<Title>(v.clone()) else { continue };
+        t.site = site.id.clone();
         if !crate::safe_id(&t.site) || t.item.title.is_empty() || !(t.item.url.starts_with("http://") || t.item.url.starts_with("https://")) { continue; }
-        let mut t = t;
         t.item.art = String::new();   // posters are each device's own
         t.item.title = t.item.title.chars().take(160).collect();
         match pos {
-            Some(i) => { let old = &titles[i]; t.opens = old.opens.max(t.opens); t.item.art = old.item.art.clone(); titles[i] = t; }
-            None => titles.push(t),
+            Some(i) => {
+                let old = &titles[i];
+                t.opens = old.opens;
+                t.item.art = old.item.art.clone();
+                t.item.image = old.item.image.clone();
+                t.item.desc = old.item.desc.clone();
+                if !v["favorite"].is_boolean() { t.favorite = old.favorite; }
+                if !v["opened"].is_u64() {
+                    t.opened = old.opened;
+                    t.item.progress = old.item.progress;
+                    t.item.left = old.item.left.clone();
+                }
+                if t.favorite || t.opened > 0 { titles[i] = t; } else { titles.remove(i); }
+            }
+            None if t.favorite || t.opened > 0 => titles.push(t),
+            None => {}
         }
     }
     (added, removed)
@@ -303,12 +327,12 @@ pub fn title_key(t: &Title) -> String {
     format!("{h:016x}")
 }
 
-/// What of a title follows you (the same in hearth-link sync.rs).
+/// What of a title follows you (for the Theater hub).
 pub fn title_field(t: &Title) -> Value {
     let mut it = t.item.clone();
     it.art = String::new();
     let mut v = serde_json::to_value(Title { item: it, ..t.clone() }).unwrap_or(Value::Null);
-    if let Some(m) = v.as_object_mut() { m.remove("opens"); m.remove("art"); }
+    if let Some(m) = v.as_object_mut() { m.remove("opens"); m.remove("art"); m.remove("image"); m.remove("desc"); }
     v
 }
 
@@ -398,19 +422,22 @@ mod tests {
     }
 
     #[test]
-    fn inbox() {
+    fn explicit_removal_uses_address_and_null_keeps_title() {
         let mut sites = vec![Site { id: "s1".into(), name: "A".into(), url: "https://a.example/".into(), category: "TV".into(), art: "s1-art.png".into(), ..Default::default() },
                              Site { id: "s2".into(), name: "B".into(), url: "https://b.example/".into(), ..Default::default() }];
         let mut titles = vec![];
         let t = Title { site: "s1".into(), item: Item { title: "Show".into(), url: "https://a.example/show".into(), ..Default::default() }, favorite: true, opened: 5, opens: 2 };
         let key = title_key(&t);
-        let inbox = json!({"sites": {
+        let mut inbox = json!({"sites": {
             "s1": {"name": "A2", "url": "https://a.example/", "category": "Anime", "favorite": true, "hidden": ["News"]},
             "s2": null,
             "s3": {"name": "Jelly", "url": "http://chris-hearth:8096/", "category": "Movies", "kind": "jellyfin"},
             "s4": {"name": "Dup", "url": "https://b.example/"},
             "../x": {"name": "bad", "url": "https://c.example/"}},
             "titles": serde_json::Map::from_iter([(key.clone(), title_field(&t))])});
+        for id in ["s1","s3","../x"] { inbox["sites"][id]["id"] = json!(id); }
+        inbox["sites"]["s2"] = json!({"id":"remote","url":"http://b.example","removed":true});
+        inbox["titles"][&key]["parent"] = json!("https://a.example/");
         let (added, removed) = apply_inbox(&mut sites, &mut titles, &inbox);
         assert_eq!(added, ["s3"]);
         assert_eq!(removed, ["s2"]);
@@ -421,6 +448,8 @@ mod tests {
         assert!(titles[0].favorite);
         assert_eq!(title_key(&titles[0]), key);
         let (_, _) = apply_inbox(&mut sites, &mut titles, &json!({"titles": serde_json::Map::from_iter([(key, Value::Null)])}));
+        assert_eq!(titles.len(),1);
+        apply_inbox(&mut sites,&mut titles,&json!({"titles":{"one":{"parent":"http://a.example","url":"https://a.example/show","removed":true}}}));
         assert!(titles.is_empty());
     }
 }

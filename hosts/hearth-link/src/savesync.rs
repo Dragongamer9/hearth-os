@@ -690,7 +690,7 @@ impl Node {
     }
 
     /// Wakes the PC that keeps the saves (when there's a save to send), and waits up to about a minute and a half.
-    async fn hub_wake(self: &Arc<Self>, id: &str) -> Result<(), String> {
+    pub(crate) async fn hub_wake(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let macs: Vec<String> = load_state(&self.dir)["holderMacs"].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_string)).collect();
         if macs.is_empty() { return Err(format!("{} isn't answering, and this device doesn't know how to wake it yet (it learns that the next time both are on)", self.holder_name(id))); }
         crate::storage::wake(&macs);
@@ -1290,6 +1290,7 @@ impl Node {
     /// The background: every 30 s it looks whether a game is running (Steam's or Hearth's); after one closes, at
     /// sign-in, after the PC slept, and every 15 minutes it syncs, never while a game runs.
     pub async fn saves_loop(self: Arc<Self>) {
+        let mut theater_at = None;
         tokio::time::sleep(Duration::from_secs(15)).await;
         let mut last = 0u64;
         let mut wall = crate::now_ms();
@@ -1321,6 +1322,11 @@ impl Node {
                     with_state(&self.dir, |s| if let Some(o) = s["games"].as_object_mut() { for g in o.values_mut() { if g["exited"].as_u64().map(|t| t <= exited).unwrap_or(false) { g["exited"] = Value::Null; } } });
                 }
                 if let Some(e) = r["error"].as_str() { eprintln!("hearth-link: saves: {e}"); }
+            }
+            if woke || theater_at.is_none_or(|t: std::time::Instant| t.elapsed().as_millis() >= EVERY_MS as u128) {
+                theater_at = Some(std::time::Instant::now());
+                let node = self.clone();
+                tokio::spawn(async move { let _ = node.theater_pass().await; });
             }
             tokio::time::sleep(TICK).await;
         }
