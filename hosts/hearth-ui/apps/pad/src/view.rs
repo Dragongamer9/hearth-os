@@ -348,10 +348,14 @@ pub struct Metrics {
 pub fn metrics(vm: &Vm, board_h: f32) -> Metrics {
     let size = vm.size.as_str();
     let rows = vm.rows.len().max(1) as f32;
-    let gap = match size { "s" => 5.0, "l" => 8.0, _ => 7.0 };
+    let gap: f32 = match size { "s" => 5.0, "l" => 8.0, _ => 7.0 };
     let top_h = ((match size { "s" => 46.0, "l" => 72.0, _ => 58.0 }) * 0.66f32).round();
     let max_k = match size { "s" => 54.0, "l" => 86.0, _ => 72.0 };
-    let key_h = ((board_h - 26.0 - top_h - gap * rows) / rows).min(max_k).max(30.0).round();
+    // Layer-shell dimensions already use logical pixels. Keep every row inside the reserved area.
+    let gap = gap.min((board_h / (rows * 6.0)).max(1.0));
+    let top_h = top_h.min(board_h * 0.24);
+    let available = ((board_h - 20.0 - top_h - gap * rows) / rows).max(1.0);
+    let key_h = (available - 6.0 / rows).round().min(max_k).max(30.0).min(available);
     Metrics { gap, top_h, key_h, font: (key_h * 0.36).round() }
 }
 
@@ -640,41 +644,65 @@ pub fn keyboard<'a>(a: &'a App, size: Size) -> Element<'a, Msg> {
 
     // the strip: word suggestions, or what the controller does
     let mut strip = row![].spacing(6.0).align_y(iced::Center).height(Length::Fixed(m.top_h));
-    if vm.sugg.is_empty() {
-        let hint = if !vm.hints {
-            ""
-        } else if vm.fast == "wheel" {
-            "Left stick: Ember Wheel · A B X Y type its letters · right stick moves the pointer, RT clicks"
-        } else if vm.fast == "split" {
-            "Point with both sticks · LT / RT type"
-        } else {
-            "A type · X ⌫ · Y space · LT ⇧ · LB RB move · ☰ Enter · B hide · hold A for accents · RT clicks"
-        };
-        strip = strip.push(container(t(hint, 12.0, th.muted).wrapping(text::Wrapping::None)).width(Length::Fill).clip(true));
-    } else {
-        for (i, s) in vm.sugg.iter().enumerate() {
-            let sel = vm.active && vm.sel == (-1, i as i64);
-            let fg = if sel { th.sel_text } else if i == 0 { th.accent } else { th.text };
-            let h = m.top_h;
-            let (bg, acc) = (if sel { th.sel } else { th.bg2 }, th.accent);
-            let pill = container(text(s.clone()).size((m.font * 0.9).round()).color(fg).font(wt(font::Weight::Semibold)).wrapping(text::Wrapping::None))
-                .center_x(Length::Fill)
-                .center_y(Length::Fixed(h))
-                .clip(true)
-                .style(move |_: &Theme| container::Style {
-                    background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
-                    border: Border { color: acc, width: if sel { 3.0 } else { 0.0 }, radius: (h / 2.0).into() },
-                    ..container::Style::default()
-                });
-            strip = strip.push(mouse_area(pill).on_press(Msg::SuggTap(i)).interaction(mouse::Interaction::Pointer));
-        }
-    }
-    let badge = match vm.panel.as_str() {
-        "emoji" => "Emoji".to_string(),
-        "clip" => "Clipboard".to_string(),
-        _ => vm.layout_short.clone(),
+    use crate::preferences::Choice;
+    let tool = |label: &'static str, selected: bool, msg: Msg| {
+        let fg = if selected { p.ink } else { th.text };
+        let fill = if selected { p.accent } else { th.bg2 };
+        mouse_area(container(tb(label, 12.0, fg).wrapping(text::Wrapping::None))
+            .padding([0, 6]).center_y(Length::Fixed(m.top_h))
+            .style(ui::boxed(p.glass_surface(fill, fg), 6.0, None)))
+            .on_press(msg).interaction(mouse::Interaction::Pointer)
     };
-    strip = strip.push(container(tb(badge, 12.0, th.muted)).padding(Padding { top: 0.0, bottom: 0.0, left: 8.0, right: 8.0 }).center_y(Length::Fixed(22.0)).style(ui::boxed(p.glass_surface(th.bg2, th.text), 6.0, None)));
+    if a.options {
+        let compact = iw < 500.0;
+        for (label, key, choice) in [("Small","s",Choice::Small),("Medium","m",Choice::Medium),("Large","l",Choice::Large)] {
+            strip = strip.push(tool(if compact { &label[..1] } else { label }, vm.size == key, Msg::Preference(choice)));
+        }
+        let label = match (compact,a.manual) {
+            (true,true) => "Manual: On", (true,false) => "Manual: Off",
+            (false,true) => "Open only when I ask: On", (false,false) => "Open only when I ask: Off",
+        };
+        strip = strip.push(tool(label, a.manual, Msg::Preference(Choice::Manual(!a.manual))))
+            .push(tool("Done", false, Msg::KeyboardOptions));
+    } else {
+        if vm.sugg.is_empty() {
+            let hint = if !vm.hints {
+                ""
+            } else if vm.fast == "wheel" {
+                "Left stick: Ember Wheel · A B X Y type its letters · right stick moves the pointer, RT clicks"
+            } else if vm.fast == "split" {
+                "Point with both sticks · LT / RT type"
+            } else {
+                "A type · X ⌫ · Y space · LT ⇧ · LB RB move · ☰ Enter · B hide · hold A for accents · RT clicks"
+            };
+            strip = strip.push(container(t(hint, 12.0, th.muted).wrapping(text::Wrapping::None)).width(Length::Fill).clip(true));
+        } else {
+            for (i, s) in vm.sugg.iter().enumerate() {
+                let sel = vm.active && vm.sel == (-1, i as i64);
+                let fg = if sel { th.sel_text } else if i == 0 { th.accent } else { th.text };
+                let h = m.top_h;
+                let (bg, acc) = (if sel { th.sel } else { th.bg2 }, th.accent);
+                let pill = container(text(s.clone()).size((m.font * 0.9).round()).color(fg).font(wt(font::Weight::Semibold)).wrapping(text::Wrapping::None))
+                    .center_x(Length::Fill)
+                    .center_y(Length::Fixed(h))
+                    .clip(true)
+                    .style(move |_: &Theme| container::Style {
+                        background: Some(Background::Color(if bg.a > 0.0 { p.glass_surface(bg, fg) } else { bg })),
+                        border: Border { color: acc, width: if sel { 3.0 } else { 0.0 }, radius: (h / 2.0).into() },
+                        ..container::Style::default()
+                    });
+                strip = strip.push(mouse_area(pill).on_press(Msg::SuggTap(i)).interaction(mouse::Interaction::Pointer));
+            }
+        }
+        let badge = match vm.panel.as_str() {
+            "emoji" => "Emoji".to_string(),
+            "clip" => "Clipboard".to_string(),
+            _ => vm.layout_short.clone(),
+        };
+        strip = strip.push(container(tb(badge, 12.0, th.muted)).padding(Padding { top: 0.0, bottom: 0.0, left: 8.0, right: 8.0 }).center_y(Length::Fixed(22.0)).style(ui::boxed(p.glass_surface(th.bg2, th.text), 6.0, None)));
+
+        strip = strip.push(tool("Options", false, Msg::KeyboardOptions));
+    }
 
     // the keys
     let mut keys = column![].spacing(m.gap);
