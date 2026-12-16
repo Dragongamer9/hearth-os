@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 233,
+  "serial": 234,
   "apps": [
     {
       "id": "command-center",
@@ -218,14 +218,15 @@
       "partId": "mantel",
       "part": {
         "id": "mantel",
-        "version": "1.18.29",
+        "version": "1.18.30",
         "os": "1.18",
         "path": "shell",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.29/mantel-1.18.29.tar.gz",
-        "sha256": "b583e256af730853ef8d2ef9e94d04732dd7809985fca87a54d21beb22643846",
-        "size": 10959416,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-mantel-1.18.30/mantel-1.18.30.tar.gz",
+        "sha256": "e303baca72fcdc75be49b03b6bcfa97fc790df17ac87bce02e6b33b6c84f8ce1",
+        "size": 10961602,
         "notes": [
-          "Liquid Glass in Task Manager, Resource Monitor, Reliability history, Restore points, Capture, File properties, the package installer and Windows tools: they see through to the windows behind on Firebox, like Files"
+          "Server mode's dashboard and Settings › Home server show the server's status again with the Store's Home server helper installed",
+          "If the status can't be read, the dashboard says so and keeps trying"
         ]
       },
       "group": "desktop"
