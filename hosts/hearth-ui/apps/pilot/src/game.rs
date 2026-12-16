@@ -175,6 +175,8 @@ pub struct Live {
     pub pad: State,
     pub turns: u32,
     pub cost: f64,
+    /// The game brain's line on the panel: where it runs and how fast, or why it isn't used.
+    pub brain: String,
 }
 
 /// Starts the game (Steam's own way) if it isn't the window in front already.
@@ -216,6 +218,9 @@ pub fn play(g: &Game, goal: &str, stop: &AtomicBool, show: &dyn Fn(&Live)) -> Re
     }
     let mut live = Live { game: g.name.clone(), goal: goal.into(), mode: g.mode.words().into(), level: g.level.words().into(), started: hearth_ui::time::now(), ..Default::default() };
     let mut pad = Pad::open().ok();
+    if g.mode == Mode::RealTime {
+        return real_time(g, goal, stop, show, live, pad);
+    }
     if g.mode == Mode::Repeat {
         let moves = pad::load_moves();
         let m = moves.iter().find(|m| m.game == g.id).ok_or_else(|| format!("No moves are saved for {} yet. Teach it one first.", g.name))?;
@@ -229,6 +234,10 @@ pub fn play(g: &Game, goal: &str, stop: &AtomicBool, show: &dyn Fn(&Live)) -> Re
         });
         return Ok((format!("Repeated \u{201c}{}\u{201d}", m.name), live));
     }
+    live.brain = match crate::nitro::have() {
+        crate::nitro::Have::Ready(_) => "Downloaded; this game plays turn by turn".into(),
+        other => other.words(),
+    };
     start(g)?;
     let began = Instant::now();
     let mut recent: Vec<String> = Vec::new();
@@ -260,6 +269,130 @@ pub fn play(g: &Game, goal: &str, stop: &AtomicBool, show: &dyn Fn(&Live)) -> Re
         p.release();
     }
     Ok((if stop.load(Ordering::SeqCst) { "You took over".into() } else { "Stopped after half an hour".into() }, live))
+}
+
+/// What the planner thread hands the controller: the moves planned from the newest look, and when that look was taken.
+type Latest = std::sync::Mutex<Option<(Instant, Vec<State>)>>;
+
+/// Plays in real time with the game brain (nitro.rs) on the graphics card: one thread looks at the game and plans the
+/// next moves as fast as the card allows, the controller presses the newest plan's move for each moment 30 times a
+/// second, and the coach (if Claude is signed in) looks every few seconds to say what's happening and whether the
+/// goal is met. Stops when you say stop, take over, the goal is met or half an hour passes.
+fn real_time(g: &Game, goal: &str, stop: &AtomicBool, show: &dyn Fn(&Live), mut live: Live, pad: Option<Pad>) -> Result<(String, Live), String> {
+    use crate::nitro;
+    let mut pad = pad.ok_or("The virtual controller couldn't be made on this PC, so real-time play can't press anything.")?;
+    match nitro::have() {
+        nitro::Have::Ready(_) => {}
+        nitro::Have::NotDownloaded => return Err("Real-time play needs the game brain. Get it in Settings \u{203a} Game brain.".into()),
+        other => return Err(other.words()),
+    }
+    start(g)?;
+    live.brain = "Loading the game brain onto the graphics card".into();
+    live.say = "Getting ready".into();
+    show(&live);
+    let eyes = nitro::Eyes::new()?;
+    let mut brain = nitro::Brain::start("auto")?;
+    let card = brain.card.clone();
+    let latest: Latest = std::sync::Mutex::new(None);
+    let looks = std::sync::atomic::AtomicU32::new(0);
+    let done = AtomicBool::new(false);
+    let why: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let coach: std::sync::Mutex<(String, bool, f64, u32)> = std::sync::Mutex::new((String::new(), false, 0.0, 0));
+    let quit = || stop.load(Ordering::SeqCst) || done.load(Ordering::SeqCst);
+    let began = Instant::now();
+    std::thread::scope(|sc| {
+        // the eyes and the brain: look, plan, repeat
+        sc.spawn(|| {
+            while !quit() {
+                let at = Instant::now();
+                match eyes.look().and_then(|pic| brain.plan(&pic)) {
+                    Ok(plan) => {
+                        *latest.lock().unwrap() = Some((at, plan.moves));
+                        looks.fetch_add(1, Ordering::SeqCst);
+                    }
+                    Err(e) => {
+                        *why.lock().unwrap() = Some(e);
+                        done.store(true, Ordering::SeqCst);
+                    }
+                }
+            }
+        });
+        // the coach: what's happening, and whether the goal is met (it doesn't press anything)
+        sc.spawn(|| {
+            let mut last = Instant::now() - Duration::from_secs(60);
+            while !quit() {
+                if last.elapsed() < Duration::from_secs(5) {
+                    std::thread::sleep(Duration::from_millis(100));
+                    continue;
+                }
+                last = Instant::now();
+                let Ok((data, kind, _, _)) = crate::act::look() else { continue };
+                match crate::brain::game_turn(goal, &g.name, "real time, the game brain is pressing", (&data, kind)) {
+                    Ok(t) => {
+                        let mut c = coach.lock().unwrap();
+                        c.0 = t.say;
+                        c.2 += t.cost;
+                        c.3 += 1;
+                        if t.done {
+                            c.1 = true;
+                            done.store(true, Ordering::SeqCst);
+                        }
+                    }
+                    // not signed in, or offline: it plays on without a coach
+                    Err(_) => return,
+                }
+            }
+        });
+        // the controller: 30 times a second, the move planned for this moment
+        let tick = Duration::from_millis(1000 / 30);
+        let (mut pressed, mut second, mut looks_then) = (0u32, Instant::now(), 0u32);
+        while !quit() && began.elapsed() < Duration::from_secs(30 * 60) {
+            let now = Instant::now();
+            let m = latest.lock().unwrap().as_ref().and_then(|(at, moves)| nitro::move_at(*at, now, moves));
+            match m {
+                Some(s) => {
+                    pad.put(&s);
+                    live.pad = s;
+                    pressed += 1;
+                }
+                None => {
+                    pad.release();
+                    live.pad = State::default();
+                }
+            }
+            if second.elapsed() >= Duration::from_secs(1) {
+                let secs = second.elapsed().as_secs_f64();
+                let l = looks.load(Ordering::SeqCst);
+                live.brain = nitro::speed_words(&card, pressed as f64 / secs, (l - looks_then) as f64 / secs);
+                live.turns = l;
+                let c = coach.lock().unwrap();
+                live.cost = c.2;
+                live.say = if c.0.is_empty() { "Playing".into() } else { c.0.clone() };
+                drop(c);
+                show(&live);
+                (pressed, second, looks_then) = (0, Instant::now(), l);
+            }
+            std::thread::sleep(tick.saturating_sub(now.elapsed()));
+        }
+        done.store(true, Ordering::SeqCst);
+    });
+    pad.release();
+    live.pad = State::default();
+    if let Some(e) = why.lock().unwrap().take() {
+        return Err(e);
+    }
+    let c = coach.lock().unwrap();
+    live.cost = c.2;
+    Ok((
+        if stop.load(Ordering::SeqCst) {
+            "You took over".into()
+        } else if c.1 {
+            if c.0.is_empty() { "Done".into() } else { c.0.clone() }
+        } else {
+            "Stopped after half an hour".into()
+        },
+        live,
+    ))
 }
 
 #[cfg(test)]

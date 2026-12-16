@@ -11,6 +11,7 @@
 //!   hearth-pilot numbers on|off  the green numbers over what it can press
 //!   hearth-pilot wake-sync       the wake word was turned on or off: startup follows it (wake.rs)
 //!   hearth-pilot see             what it reads from the window in front, as the brain gets it (no AI)
+//!   hearth-pilot brain-get|brain-check|brain-remove|brain-state|brain-start|brain-cancel   the game brain (nitro.rs): download it, try it, remove it
 //!
 //! Nothing is heard until you hold the key (or say the wake word, if you turned it on), and what you say is heard on
 //! this PC.
@@ -24,6 +25,7 @@ mod game;
 mod hands;
 mod history;
 mod link;
+mod nitro;
 mod pad;
 mod prefs;
 mod reflex;
@@ -46,6 +48,12 @@ const HELP: &str = "Tell your PC what to do, by voice, and watch it do it.\n\
     numbers on|off     the green numbers over what it can press\n\
     see                what it reads from the window in front\n\
     click-speed N      clicks N times in the screen's bottom right corner and says how fast (Skydive: about 300 a minute)\n\
+    brain-get [--cpu]  download the game brain (NVIDIA's NitroGen) and check it (--cpu: PyTorch for the processor, for tests)\n\
+    brain-check [N] [--cpu]  load the game brain and plan moves from a test picture N times; prints the timings\n\
+    brain-remove       remove the game brain and everything it downloaded\n\
+    brain-state        the game brain's state as JSON (for the Settings apps)\n\
+    brain-start        start the download in the background, after the license was agreed to (the Settings apps)\n\
+    brain-cancel       stop the download (what's downloaded of the model is kept)\n\
     wake-sync          after the wake word was turned on or off: startup follows it\n\
     bar [--show talk|listen|see|ask|game]   the voice bar (--show: a sample, for pictures)";
 
@@ -95,6 +103,41 @@ fn main() {
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             println!("{n} clicks in {ms:.0} ms: {:.0} ms a click, {:.0} a minute", ms / n as f64, n as f64 * 60_000.0 / ms);
             hearth_helper::tools::screen::finish();
+            return;
+        }
+        Some("brain-get") => {
+            if let Err(e) = nitro::get(args.iter().any(|a| a == "--cpu")) {
+                fail(&e);
+            }
+            println!("The game brain is ready.");
+            return;
+        }
+        Some("brain-check") => {
+            let n = args.iter().skip(1).find_map(|a| a.parse::<usize>().ok()).unwrap_or(3);
+            match nitro::check(if args.iter().any(|a| a == "--cpu") { "cpu" } else { "auto" }, n) {
+                Ok(out) => println!("{out}"),
+                Err(e) => fail(&e),
+            }
+            return;
+        }
+        Some("brain-state") => {
+            println!("{}", nitro::state_json(&nitro::have()));
+            return;
+        }
+        Some("brain-start") => {
+            if let Err(e) = nitro::start_get() {
+                fail(&e);
+            }
+            return;
+        }
+        Some("brain-cancel") => {
+            nitro::cancel();
+            return;
+        }
+        Some("brain-remove") => {
+            if let Err(e) = nitro::remove() {
+                fail(&e);
+            }
             return;
         }
         Some("see") => {

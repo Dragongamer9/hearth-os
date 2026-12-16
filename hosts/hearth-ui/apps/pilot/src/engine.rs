@@ -281,7 +281,7 @@ impl Engine {
                     let mut pad = crate::pad::State::default();
                     pad.set(crate::pad::BTN_A, true);
                     pad.lx = 0.7;
-                    v.game = Some(game::Live { game: "Balatro".into(), goal: "Win the first blind".into(), mode: "Turn by turn".into(), level: "Plays well".into(), started: hearth_ui::time::now() - 120, say: "Playing the pair of kings.".into(), pad, turns: 9, cost: 0.02 });
+                    v.game = Some(game::Live { game: "Balatro".into(), goal: "Win the first blind".into(), mode: "Turn by turn".into(), level: "Plays well".into(), started: hearth_ui::time::now() - 120, say: "Playing the pair of kings.".into(), pad, turns: 9, cost: 0.02, brain: "Downloaded; this game plays turn by turn".into() });
                 }
                 _ => {
                     v.phase = Phase::Acting;

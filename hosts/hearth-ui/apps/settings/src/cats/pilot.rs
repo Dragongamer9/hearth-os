@@ -72,6 +72,10 @@ pub struct State {
     pub busy: bool,
     /// the wake word was just changed: once it's saved, startup follows it (hearth-pilot wake-sync)
     pub wake: Option<bool>,
+    /// the game brain as Hearth Pilot sees it now (hearth-pilot brain-state); None until it answers
+    pub brain: Option<Value>,
+    /// Get was pressed: NVIDIA's license is shown, with Agree and download
+    pub brain_ask: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -82,6 +86,37 @@ pub enum Msg {
     Synced(run::Output),
     Open,
     Get,
+    /// the game brain (NVIDIA's NitroGen): its state, and Get, Agree, Not now, Cancel, Remove, Read the license
+    Brain(run::Output),
+    BrainGet,
+    BrainAgree,
+    BrainNo,
+    BrainCancel,
+    BrainRemove,
+    BrainLicense,
+    BrainDone(run::Output),
+    Tick,
+}
+
+/// NitroGen's own page, where its license is (the same one Hearth Pilot opens)
+const LICENSE_PAGE: &str = "https://huggingface.co/nvidia/NitroGen";
+
+fn brain_state() -> Task<Msg> {
+    Task::perform(run::spawn(pilot_cmd(&["brain-state"])), Msg::Brain)
+}
+
+/// The game brain's row: Downloaded with Remove, the download with Cancel, Get turned off with why, or Get.
+pub fn brain_control(v: Option<&Value>, ask: bool) -> (&'static str, Option<Msg>, String) {
+    let state = v.and_then(|v| v["state"].as_str()).unwrap_or("");
+    let words = v.and_then(|v| v["words"].as_str()).unwrap_or("Looking…").to_string();
+    match state {
+        "ready" => ("Remove", Some(Msg::BrainRemove), words),
+        "getting" => ("Cancel", Some(Msg::BrainCancel), words),
+        "nocard" => ("Get", None, words),
+        "broken" => ("Try again", (!ask).then_some(Msg::BrainGet), words),
+        "not" => ("Get", (!ask).then_some(Msg::BrainGet), words),
+        _ => ("Get", None, words),
+    }
 }
 
 fn read() -> Now {
@@ -96,7 +131,8 @@ fn reread() -> Task<Msg> {
 pub fn open(_sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> {
     st.now = None;
     st.said.clear();
-    reread()
+    st.brain_ask = false;
+    Task::batch([reread(), brain_state()])
 }
 
 pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
@@ -127,6 +163,31 @@ pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
             let _ = std::process::Command::new(&c[0]).args(&c[1..]).spawn();
         }
         Msg::Get => run::detached(&["hearth-store-app", "--app", "part-hearth-pilot"]),
+        Msg::Brain(o) => {
+            st.brain = match o.json() {
+                Some(v) if o.ok => Some(v),
+                // an older Hearth Pilot without the game brain: it says so, and Get stays off
+                _ => Some(json!({"state": "old", "words": "Update Hearth Pilot from the Hearth Store to get the game brain"})),
+            };
+        }
+        Msg::Tick => return brain_state(),
+        Msg::BrainGet => st.brain_ask = true,
+        Msg::BrainNo => st.brain_ask = false,
+        Msg::BrainAgree => {
+            st.brain_ask = false;
+            return Task::perform(run::spawn(pilot_cmd(&["brain-start"])), Msg::BrainDone);
+        }
+        Msg::BrainCancel => return Task::perform(run::spawn(pilot_cmd(&["brain-cancel"])), Msg::BrainDone),
+        Msg::BrainRemove => return Task::perform(run::spawn(pilot_cmd(&["brain-remove"])), Msg::BrainDone),
+        Msg::BrainLicense => {
+            if !run::blocking(&["xdg-open".to_string(), LICENSE_PAGE.to_string()]).ok {
+                st.said = format!("No web browser opened. NVIDIA's license is at {LICENSE_PAGE}");
+            }
+        }
+        Msg::BrainDone(o) => {
+            st.said = if o.ok { String::new() } else { format!("The game brain didn't change: {}", o.why()) };
+            return brain_state();
+        }
     }
     Task::none()
 }
@@ -178,7 +239,26 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     c = c.push(link_row(&p, G::User, "Claude account and hearing downloads", "In Hearth Pilot's own Settings, where your key stays in your keyring", Msg::Open));
     c = c.push(head(&p, "Games"));
     c = c.push(srow(&p, G::Pad, "Play games", "Single-player only, turn by turn with Claude", sw(now.games, "games")));
-    c = c.push(srow(&p, G::Pad, "Game brain", "NVIDIA's game model for real time play: not available yet", button(&p, "Get", hearth_ui::ui::Kind::Normal, None::<Msg>)));
+    let (label, msg, words) = brain_control(st.brain.as_ref(), st.brain_ask);
+    let ready = st.brain.as_ref().is_some_and(|v| v["state"] == "ready");
+    let control: Element<'_, Msg> = if ready {
+        row![sec_chip(&p, "Downloaded \u{2713}", true), button(&p, label, hearth_ui::ui::Kind::Normal, msg)].spacing(8.0).align_y(iced::Center).into()
+    } else {
+        button(&p, label, if label == "Get" { hearth_ui::ui::Kind::Primary } else { hearth_ui::ui::Kind::Normal }, msg)
+    };
+    c = c.push(srow(&p, G::Pad, "Game brain", format!("NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). {words}"), control));
+    if let Some(f) = st.brain.as_ref().and_then(|v| v["frac"].as_f64()) {
+        c = c.push(bar_of(&p, f, 1.0));
+    }
+    if st.brain_ask {
+        c = c.push(note(&p, "NitroGen is NVIDIA's, under the NVIDIA License: you may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder.", false));
+        c = c.push(row![
+            button(&p, "Agree and download", hearth_ui::ui::Kind::Primary, Some(Msg::BrainAgree)),
+            button(&p, "Read the license", hearth_ui::ui::Kind::Normal, Some(Msg::BrainLicense)),
+            button(&p, "Not now", hearth_ui::ui::Kind::Normal, Some(Msg::BrainNo))
+        ]
+        .spacing(8.0));
+    }
     c = c.push(srow(&p, G::Shield, "Always ask before", "Sending, deleting for good, buying, passwords, system settings, installing: always on", Space::new().into()));
     if !st.said.is_empty() {
         c = c.push(row![t(st.said.clone(), sz(13.0), p.danger)]);
@@ -194,7 +274,11 @@ pub fn back(_st: &mut State) -> bool {
     false
 }
 
-pub fn subscription(_st: &State) -> Subscription<Msg> {
+pub fn subscription(st: &State) -> Subscription<Msg> {
+    // only while a download runs, to show how far it is (no timer at rest: red flag 19)
+    if st.brain.as_ref().is_some_and(|v| v["state"] == "getting") {
+        return iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick);
+    }
     Subscription::none()
 }
 
@@ -217,5 +301,20 @@ mod tests {
         assert!(from_json(&json!({"wakeWord": true}), true).wake_word);
         let odd = from_json(&json!({"speed": "warp", "hearing": 3, "talkKey": false}), true);
         assert_eq!((odd.speed.as_str(), odd.hearing.as_str(), odd.talk_key), ("balanced", "accurate", false));
+    }
+
+    #[test]
+    fn game_brain_row_in_every_state() {
+        let st = |s: &str| json!({"state": s, "words": "w"});
+        assert!(matches!(brain_control(Some(&st("ready")), false), ("Remove", Some(Msg::BrainRemove), _)));
+        assert!(matches!(brain_control(Some(&st("getting")), false), ("Cancel", Some(Msg::BrainCancel), _)));
+        assert!(matches!(brain_control(Some(&st("not")), false), ("Get", Some(Msg::BrainGet), _)));
+        // while the license shows, Get waits for Agree
+        assert!(matches!(brain_control(Some(&st("not")), true), ("Get", None, _)));
+        // no card it can run on, an older Hearth Pilot, or still looking: Get is off, and the line says why
+        assert!(matches!(brain_control(Some(&st("nocard")), false), ("Get", None, _)));
+        assert!(matches!(brain_control(Some(&st("old")), false), ("Get", None, _)));
+        assert!(matches!(brain_control(None, false), ("Get", None, _)));
+        assert!(matches!(brain_control(Some(&st("broken")), false), ("Try again", Some(Msg::BrainGet), _)));
     }
 }

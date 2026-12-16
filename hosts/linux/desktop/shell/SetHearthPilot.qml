@@ -42,6 +42,36 @@ SetPage {
     }
     Process { id: getter; command: ["hearth-store-app", "--app", "part-hearth-pilot"] }
 
+    // The game brain (NVIDIA's NitroGen), as Hearth Pilot sees it now (hearth-pilot brain-state): Get shows NVIDIA's
+    // license first, then the download with Cancel, Downloaded with Remove, or Get turned off with why.
+    property var brain: null
+    property bool brainAsk: false
+    property string brainSaid: ""
+    readonly property string brainIs: brain ? (brain.state || "") : ""
+    Process {
+        id: brainState
+        running: page.have === true
+        command: ["sh", "-c", page.find + "exec \"$h\" brain-state"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { page.brain = JSON.parse(text.trim().split("\n").pop()); }
+                // an older Hearth Pilot without the game brain: it says so, and Get stays off
+                catch (e) { page.brain = { state: "old", words: "Update Hearth Pilot from the Hearth Store to get the game brain" }; }
+            }
+        }
+    }
+    Process {
+        id: brainDo
+        property string what: "brain-start"
+        command: ["sh", "-c", page.find + "exec \"$h\" " + what]
+        stderr: StdioCollector { id: brainErr }
+        onExited: (code) => { page.brainSaid = code === 0 ? "" : "The game brain didn't change: " + brainErr.text.trim().split("\n").pop(); brainState.running = true; }
+    }
+    function brainRun(what) { if (brainDo.running) return; brainDo.what = what; brainDo.running = true; }
+    Process { id: brainLicense; command: ["xdg-open", "https://huggingface.co/nvidia/NitroGen"]; onExited: (code) => { if (code !== 0) page.brainSaid = "No web browser opened. NVIDIA's license is at https://huggingface.co/nvidia/NitroGen"; } }
+    // only while a download runs, to show how far it is (no timer at rest: red flag 19)
+    Timer { interval: 1000; repeat: true; running: page.brainIs === "getting"; onTriggered: if (!brainState.running) brainState.running = true }
+
     SetRow {
         visible: page.have === null
         icon: "mic"; title: "Reading Hearth Pilot's settings…"
@@ -138,8 +168,47 @@ SetPage {
         }
         SetRow {
             Layout.fillWidth: true
-            enabled: false
-            icon: "gaming"; title: "Game brain"; sub: "NVIDIA's game model for real time play: not available yet"
+            icon: "gaming"; title: "Game brain"
+            sub: "NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). " + (page.brain ? page.brain.words : "Looking…")
+            chip: page.brainIs === "ready" ? "Downloaded ✓" : ""
+            chipKind: "ok"
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            SetButton {
+                text: page.brainIs === "ready" ? "Remove" : page.brainIs === "getting" ? "Cancel" : page.brainIs === "broken" ? "Try again" : "Get"
+                primary: page.brainIs === "not" || page.brainIs === "broken"
+                ghost: page.brainIs === "ready"
+                // off with why (the line above says it) when there's no card it can run on, an older Hearth Pilot, or still looking
+                enabled: page.brainIs === "ready" || page.brainIs === "getting" || ((page.brainIs === "not" || page.brainIs === "broken") && !page.brainAsk)
+                opacity: enabled ? 1 : 0.45
+                onActivated: page.brainIs === "ready" ? page.brainRun("brain-remove") : page.brainIs === "getting" ? page.brainRun("brain-cancel") : page.brainAsk = true
+            }
+            Rectangle {
+                visible: page.brainIs === "getting" && typeof page.brain.frac === "number"
+                Layout.fillWidth: true
+                height: 4; radius: 2; color: Theme.line
+                Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * Math.max(0, Math.min(1, page.brain && page.brain.frac || 0)) }
+            }
+        }
+        SetRow {
+            visible: page.brainAsk
+            Layout.fillWidth: true
+            icon: "info"; title: "NitroGen is NVIDIA's, under the NVIDIA License"
+            sub: "You may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder."
+        }
+        RowLayout {
+            visible: page.brainAsk
+            spacing: 8
+            SetButton { text: "Agree and download"; primary: true; onActivated: { page.brainAsk = false; page.brainRun("brain-start"); } }
+            SetButton { text: "Read the license"; onActivated: if (!brainLicense.running) brainLicense.running = true }
+            SetButton { text: "Not now"; ghost: true; onActivated: page.brainAsk = false }
+        }
+        SetRow {
+            visible: page.brainSaid !== ""
+            Layout.fillWidth: true
+            icon: "warn"; title: page.brainSaid; danger: true
         }
         SetRow {
             Layout.fillWidth: true

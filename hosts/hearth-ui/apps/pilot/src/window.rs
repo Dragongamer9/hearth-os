@@ -7,6 +7,7 @@ use crate::history::{self, Job};
 use crate::link::{self, Cmd};
 use crate::pad;
 use crate::prefs::{self, Prefs, Speed};
+use crate::nitro::{self, Have};
 use crate::{brain, voice};
 use hearth_oss_kit_a::{self as k, Ch, Sz, Tag, E};
 use hearth_ui::app::{self, win};
@@ -46,6 +47,14 @@ pub enum Msg {
     GetEngine,
     GetModel(String),
     Mode(String, Mode),
+    /// Settings › Game brain: Get (shows what NVIDIA's license allows first), Agree and download, Not now, Cancel,
+    /// Remove, and the license itself
+    BrainGet,
+    BrainAgree,
+    BrainNo,
+    BrainCancel,
+    BrainRemove,
+    BrainLicense,
     Why(String),
     Play(String),
     Teach(String),
@@ -79,12 +88,17 @@ pub struct App {
     got_err: Arc<Mutex<Option<String>>>,
     teaching: Option<Teaching>,
     bar_ok: bool,
+    /// the game brain as it stands, checked live (nitro.rs)
+    brain: Have,
+    /// the license summary is showing, waiting for Agree and download
+    brain_ask: bool,
 }
 
 fn read(a: &mut App) {
     a.prefs = prefs::load();
     a.jobs = history::load().ok();
     a.signed_in = brain::credential().map(|(_, w)| w);
+    a.brain = nitro::have();
     if a.page == Page::Games {
         a.games = game::list();
     }
@@ -112,6 +126,8 @@ impl App {
             got_err: Arc::new(Mutex::new(None)),
             teaching: None,
             bar_ok: true,
+            brain: Have::NotDownloaded,
+            brain_ask: false,
         };
         read(&mut a);
         if page == Page::Games {
@@ -137,6 +153,15 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Theme => a.p = hearth_ui::theme::load(),
         Msg::Refresh => read(a),
         Msg::Tick => {
+            let was_getting = matches!(a.brain, Have::Getting(..));
+            a.brain = nitro::have();
+            if was_getting && !matches!(a.brain, Have::Getting(..)) {
+                a.said = match &a.brain {
+                    Have::Ready(_) => "The game brain is ready. Pick Real time for a game on the Games page.".into(),
+                    other => other.words(),
+                };
+                a.games = game::list();
+            }
             if let Some(e) = a.got_err.lock().ok().and_then(|mut g| g.take()) {
                 a.said = e;
                 a.getting = None;
@@ -231,6 +256,31 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.games = game::list();
         }
         Msg::Why(why) => a.said = why,
+        Msg::BrainGet => a.brain_ask = true,
+        Msg::BrainNo => a.brain_ask = false,
+        Msg::BrainAgree => {
+            a.brain_ask = false;
+            a.said = nitro::start_get().err().unwrap_or_default();
+            a.brain = nitro::have();
+        }
+        Msg::BrainCancel => {
+            nitro::cancel();
+            a.brain = nitro::have();
+            a.said = "The download stopped. What's downloaded of the model is kept, so Get carries on from there.".into();
+        }
+        Msg::BrainRemove => {
+            a.said = match nitro::remove() {
+                Ok(()) => "The game brain was removed from this PC.".into(),
+                Err(e) => e,
+            };
+            a.brain = nitro::have();
+            a.games = game::list();
+        }
+        Msg::BrainLicense => {
+            if std::process::Command::new("xdg-open").arg(nitro::LICENSE_PAGE).spawn().is_err() {
+                a.said = format!("No browser could be opened. NVIDIA's license is at {}", nitro::LICENSE_PAGE);
+            }
+        }
         Msg::Play(name) => send(Cmd::Play(name), a),
         Msg::Teach(id) => match a.teaching.take() {
             Some(t) => {
@@ -278,7 +328,7 @@ fn home(a: &App) -> E<'_, Msg> {
     let p = &a.p;
     let speed = |s: Speed, label: &str| (label.to_string(), a.prefs.speed == s, Msg::Set("speed", json!(s.key())));
     let top = row![
-        column![k::h1(p, "Hearth Pilot"), k::mu(p, "Hold Super+Space anywhere to talk", 13.0)].spacing(4.0).width(Length::Fill),
+        column![k::h1(p, "Hearth Pilot"), row![k::mu(p, "Hold", 13.0), keycap("Super"), k::mu(p, "+", 13.0), keycap("Space"), k::mu(p, "anywhere to talk", 13.0)].spacing(5.0).align_y(iced::Center)].spacing(4.0).width(Length::Fill),
         k::seg(p, vec![speed(Speed::Careful, "Careful"), speed(Speed::Balanced, "Balanced"), speed(Speed::Fastest, "Fastest")]),
         k::chip(p, "\u{2699} Settings", Ch::Plain, Sz::Md, Some(Msg::Go(Page::Settings))),
     ]
@@ -367,10 +417,7 @@ fn games(a: &App) -> E<'_, Msg> {
             Level::Wont => Tag::Bad,
         };
         let mode = if g.level == Level::Wont { "Menus and settings only".to_string() } else { format!("{} · Saved moves: {}", g.mode.words(), g.moves) };
-        let next = match g.mode {
-            Mode::TurnByTurn => Mode::Repeat,
-            _ => Mode::TurnByTurn,
-        };
+        let next = next_mode(g.mode, matches!(a.brain, Have::Ready(_)));
         let teaching = a.teaching.as_ref().map(|t| t.game == g.id).unwrap_or(false);
         let mut r = Row::new().spacing(8.0).align_y(iced::Center).push(game_picture(g)).push(column![k::tx(p, g.name.clone(), 14.0), k::mu(p, mode, 11.0)].spacing(2.0).width(Length::Fill)).push(k::tag(p, g.level.words(), tagk));
         if g.level != Level::Wont {
@@ -382,7 +429,7 @@ fn games(a: &App) -> E<'_, Msg> {
         c = c.push(k::card_fit(p, r));
     }
     c = c.push(k::line(p));
-    c = c.push(k::mu(p, "Game brain: not downloaded. Real time play needs it; it isn't available yet.", 11.0));
+    c = c.push(row![k::mu(p, format!("Game brain: {}", a.brain.words()), 11.0), k::fill(), k::chip(p, "Settings", Ch::Ghost, Sz::Sm, Some(Msg::Go(Page::Settings)))].align_y(iced::Center));
     c = c.push(k::mu(p, "Coach: Claude Haiku, between moves", 11.0));
     c = c.push(k::mu(p, "Saved moves replay exactly, with no AI", 11.0));
     c.into()
@@ -406,6 +453,50 @@ fn game_picture<'a>(g: &game::Game) -> E<'a, Msg> {
 
 fn set_row<'a>(p: &hearth_ui::Pal, title: &str, sub: &str, right: E<'a, Msg>) -> E<'a, Msg> {
     k::card_fit(p, row![column![k::tx(p, title.to_string(), 14.0), k::mu(p, sub.to_string(), 11.0)].spacing(2.0).width(Length::Fill), right].spacing(12.0).align_y(iced::Center))
+}
+
+/// Turn by turn → Real time (once the game brain is downloaded) → Repeat a move → Turn by turn.
+pub fn next_mode(m: Mode, brain_ready: bool) -> Mode {
+    match m {
+        Mode::TurnByTurn if brain_ready => Mode::RealTime,
+        Mode::TurnByTurn | Mode::RealTime => Mode::Repeat,
+        Mode::Repeat => Mode::TurnByTurn,
+    }
+}
+
+/// A key drawn as a small white cap (the board's Super and Space).
+fn keycap<'a>(key: &'static str) -> E<'a, Msg> {
+    container(hearth_ui::ui::tb(key, 11.0, iced::Color::BLACK)).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(hearth_ui::ui::boxed(iced::Color::WHITE, 9.0, None)).into()
+}
+
+/// Settings › Game brain, in every state it can be in (board "Settings"): Get, the license and Agree, the download
+/// with Cancel, Downloaded with Remove, or Get turned off with why.
+fn brain_row(a: &App) -> E<'_, Msg> {
+    let p = &a.p;
+    let what = "NVIDIA's model, downloaded to this PC for your own use (about 2 GB, and about 3 GB more to run it on the graphics card). Not part of the Store app.";
+    let mut c = Column::new().spacing(10.0);
+    let right: E<'_, Msg> = match &a.brain {
+        Have::Ready(_) => row![k::tag(p, "Downloaded \u{2713}", Tag::Ok), k::chip(p, "Remove", Ch::Ghost, Sz::Sm, Some(Msg::BrainRemove))].spacing(6.0).align_y(iced::Center).into(),
+        Have::Getting(..) => k::chip(p, "Cancel", Ch::Plain, Sz::Sm, Some(Msg::BrainCancel)),
+        Have::NoCard(_) => k::chip(p, "Get", Ch::Plain, Sz::Sm, None::<Msg>),
+        Have::Broken(_) => k::chip(p, "Try again", Ch::Acc, Sz::Sm, (!a.brain_ask).then_some(Msg::BrainGet)),
+        Have::NotDownloaded => k::chip(p, "Get", Ch::Acc, Sz::Sm, (!a.brain_ask).then_some(Msg::BrainGet)),
+    };
+    let sub = match &a.brain {
+        Have::Ready(card) => format!("NVIDIA's model, downloaded to this PC for your own use. Runs on the {card}. Not part of the Store app."),
+        Have::NotDownloaded => what.to_string(),
+        other => format!("{what}\n{}", other.words()),
+    };
+    c = c.push(row![column![k::tx(p, "Game brain", 14.0), k::mu(p, sub, 11.0)].spacing(2.0).width(Length::Fill), right].spacing(12.0).align_y(iced::Center));
+    if let Have::Getting(_, Some(f)) = a.brain {
+        c = c.push(k::bar(p, f, 4.0, Length::Fill));
+    }
+    if a.brain_ask {
+        c = c.push(k::line(p));
+        c = c.push(k::para(p.text, "NitroGen is NVIDIA's, under the NVIDIA License: you may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder.", 12.0));
+        c = c.push(row![k::chip(p, "Agree and download", Ch::Acc, Sz::Md, Some(Msg::BrainAgree)), k::chip(p, "Read the license", Ch::Plain, Sz::Md, Some(Msg::BrainLicense)), k::chip(p, "Not now", Ch::Ghost, Sz::Md, Some(Msg::BrainNo))].spacing(8.0));
+    }
+    k::card_fit(p, c)
 }
 
 fn settings(a: &App) -> E<'_, Msg> {
@@ -468,7 +559,7 @@ fn settings(a: &App) -> E<'_, Msg> {
     }
     c = c.push(k::card_fit(p, acct));
     c = c.push(set_row(p, "Play games", "Single-player only, whatever this says.", k::switch(p, s.games, Some(Msg::Set("games", json!(!s.games))))));
-    c = c.push(set_row(p, "Game brain", "NVIDIA's game model, about 2 GB, for real time play. Not available yet.", k::chip(p, "Get", Ch::Plain, Sz::Sm, None::<Msg>)));
+    c = c.push(brain_row(a));
     let mut always = Column::new().spacing(4.0).push(row![k::tx(p, "Always ask before", 14.0), k::fill(), k::tag(p, "Always on", Tag::Dk)]);
     for w in crate::act::ALWAYS {
         always = always.push(k::mu(p, format!("\u{2022}  {w}"), 12.0));
@@ -530,7 +621,7 @@ fn watch() -> futures::channel::mpsc::UnboundedReceiver<()> {
 
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![Subscription::run(hearth_ui::theme::watch).map(|_| Msg::Theme), Subscription::run(watch).map(|_| Msg::Refresh)];
-    if a.getting.is_some() {
+    if a.getting.is_some() || matches!(a.brain, Have::Getting(..)) {
         s.push(iced::time::every(std::time::Duration::from_secs(1)).map(|_| Msg::Tick));
     }
     Subscription::batch(s)

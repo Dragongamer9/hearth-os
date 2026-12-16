@@ -153,7 +153,9 @@ class OwnSection(unittest.TestCase):
                       "Hearing", "Show what it reads on screen", "Its brain", "Quick steps", "Plans for bigger jobs",
                       "Claude account and hearing downloads", "Play games", "Game brain", "Always ask before",
                       ", then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC",
-                      "NVIDIA's game model for real time play: not available yet"):
+                      "NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). ",
+                      "Agree and download", "Read the license", "Not now", "Remove",
+                      "non-commercial purposes only"):
             self.assertIn(words, QML, words)
             self.assertIn(words, RUST, words)
 
@@ -164,10 +166,22 @@ class OwnSection(unittest.TestCase):
         self.assertIn('catch (e) { writer.repair(); }', QML)
         self.assertIn('sh.json_cmd(&file(), json!', RUST)
 
-    def test_what_cant_work_yet_is_disabled(self):
-        # red flag 17
-        self.assertEqual(QML.count('enabled: false'), 1)
-        self.assertEqual(RUST.count('None::<Msg>'), 1)
+    def test_the_game_brain_is_real_in_both_apps(self):
+        # red flag 18: its state is Hearth Pilot's own, read live (hearth-pilot brain-state), never a saved guess;
+        # red flag 17: Get is off only while it can't work (no card it runs on, an older Hearth Pilot), and says why
+        for cmd in ('brain-state', 'brain-start', 'brain-cancel', 'brain-remove'):
+            self.assertIn(cmd, QML, cmd)
+            self.assertIn('"%s"' % cmd, RUST, cmd)
+            self.assertIn('Some("%s")' % cmd, (APP / 'src/main.rs').read_text(), cmd)
+        self.assertIn('Downloaded \u2713', QML)
+        self.assertIn('Downloaded \\u{2713}', RUST)
+        # NVIDIA's license is shown before anything is downloaded
+        self.assertIn('onActivated: { page.brainAsk = false; page.brainRun("brain-start"); }', QML)
+        self.assertIn('Msg::BrainAgree => {', RUST)
+        # a timer only while it downloads (red flag 19)
+        self.assertIn('running: page.brainIs === "getting"', QML)
+        self.assertIn('v["state"] == "getting"', RUST)
+        self.assertNotIn('enabled: false', QML)
 
     def test_the_wake_word_is_opt_in_and_starts_with_desktop_mode(self):
         wake = (APP / 'src/wake.rs').read_text()

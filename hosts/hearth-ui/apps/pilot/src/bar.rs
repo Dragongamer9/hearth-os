@@ -374,7 +374,7 @@ fn game_panel<'a>(a: &'a App, g: &'a game::Live) -> Element<'a, Msg> {
     let head = row![ui::glyph(ui::G::Pad, p.flame, 18.0, 1.8), column![tb("Hearth Pilot is playing", 15.0, p.text), t(format!("{} · {started}", g.mode), 11.0, p.muted)].spacing(1.0), k::fill(), k::tag(p, g.level.clone(), Tag::Ok)].spacing(8.0).align_y(iced::Center);
     let goal = container(column![k::cap(p, "GOAL YOU GAVE IT"), tm(format!("\u{201c}{}\u{201d}", g.goal), 13.0, p.text), t(g.game.clone(), 11.0, p.muted)].spacing(4.0)).padding(10.0).width(Length::Fill).style(bx(p.panel2, 10.0, Some((p.line, 1.0))));
     let rows = column![
-        k::kv(p, "Game brain", t("Not set up: turn by turn only", 12.0, p.muted)),
+        k::kv(p, "Game brain", t(if g.brain.is_empty() { "Not used for this game".to_string() } else { g.brain.clone() }, 12.0, if g.mode == "Real time" { p.text } else { p.muted })),
         k::kv(p, "Coach", t(format!("Claude Haiku · {} looks", g.turns), 12.0, p.text)),
         k::kv(p, "Controller", t("Virtual Xbox controller", 12.0, p.text)),
     ]

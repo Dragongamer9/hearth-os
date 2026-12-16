@@ -184,6 +184,54 @@ jobs:
             && echo "::notice title=pilot speed::clicking: $(tail -1 clicks.txt)" \
             || echo "::error title=pilot speed::clicks couldn't be timed: $(tail -c 400 clicks.txt | tr '\n' ' ')"
 
+  # Hearth Pilot's game brain (NVIDIA's NitroGen, hosts/hearth-ui/apps/pilot/src/nitro.rs): the real download, every
+  # check, the model loaded and moves planned from a picture, as on a PC. This runner has no graphics card, so it uses
+  # PyTorch for the processor (brain-get --cpu); a PC gets the graphics card's.
+  pilot-brain:
+    needs: build
+    if: inputs.only == '' || contains(inputs.only, 'pilot')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: registry.fedoraproject.org/fedora:45
+    env:
+      PIP_NO_CACHE_DIR: "1"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hearth-apps-rust
+          path: bin
+      - name: Download the game brain and check every file
+        run: |
+          dnf -y install python3 curl tar gzip coreutils libxkbcommon libwayland-client fontconfig freetype >/dev/null 2>&1
+          chmod +x bin/hearth-pilot
+          t0=$(date +%s)
+          if bin/hearth-pilot brain-get --cpu > get.txt 2>&1; then
+            echo "::notice title=game brain::downloaded and checked in $(( $(date +%s) - t0 )) s ($(du -sh "$HOME/.local/share/hearth/pilot/brain" | cut -f1) in all)"
+          else
+            echo "::error title=game brain::the download stopped: $(tail -c 700 get.txt | tr '\n' ' ')"
+            exit 1
+          fi
+      - name: Load it and plan moves from a picture
+        run: |
+          if bin/hearth-pilot brain-check 2 --cpu > check.txt 2>&1; then
+            python3 - <<'PY'
+          import json
+          lines = open("check.txt").read().strip().splitlines()
+          v = json.loads(next(l for l in lines if l.startswith("{")))
+          print("::notice title=game brain::loaded in %s s on %s; plans of %d moves x %d buttons took %s ms each" % (v["load_s"], v["device"], v["moves"], v["buttons_each"], v["ms"]))
+          print("::notice title=game brain::" + " | ".join(l for l in lines if not l.startswith("{")))
+          PY
+          else
+            echo "::error title=game brain::it didn't plan moves: $(tail -c 700 check.txt | tr '\n' ' ')"
+            exit 1
+          fi
+      - name: The versions that worked (to pin)
+        if: always()
+        run: |
+          f="$HOME/.local/share/hearth/pilot/brain/ready.json"
+          [ -f "$f" ] || { echo "::warning title=game brain versions::no ready.json"; exit 0; }
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["parts"]; keep=("torch=","transformers=","diffusers=","numpy=","pydantic=","einops=","polars=","pillow=","PyYAML=","huggingface","safetensors=","tokenizers="); print("::notice title=game brain versions::" + " ".join(x for x in p if x.lower().startswith(tuple(k.lower() for k in keep))))' "$f"
+
   run:
     needs: build
     runs-on: ubuntu-latest

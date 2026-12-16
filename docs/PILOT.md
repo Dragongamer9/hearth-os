@@ -43,10 +43,31 @@ windows through Mantel), with the orange frame while it has them. Games get a vi
 - `prefs.rs`: `~/.config/nimbus/pilot.json`, written only by merging (red flag 9). The Claude key is kept in the
   keyring, never in a file; `ant auth login` works too. Claude's API is paid per use, separate from a Claude plan.
 
+## The game brain (real time play)
+
+NVIDIA's NitroGen (huggingface.co/nvidia/NitroGen, its code github.com/MineDojo/NitroGen; the owner, Dec 16: "Use
+NitroGen"). It isn't part of the Store app: the person gets it in Settings › Game brain (Hearth Pilot's, or either
+Settings app), after NVIDIA's license is shown (non-commercial use only) and they press Agree and download. About 2 GB
+of model and about 3 GB of PyTorch, all in `~/.local/share/hearth/pilot/brain`, downloaded as a job of its own
+(`systemd-run --user`, low priority) that Cancel stops and Remove deletes. Every file is pinned: the model and the
+code by commit, each checked by its SHA-256 before it's used; the code is unpacked, never installed with its setup.
+
+- `nitro.rs`: the download and its checks (`hearth-pilot brain-get`, `brain-state`, `brain-start`, `brain-cancel`,
+  `brain-remove`), the state checked live (downloaded, downloading, not downloaded, or why it can't run: NVIDIA's
+  driver off, an AMD card or none), the pictures of the game (grim, 256 x 256, Pilot's own panels cut out), and
+  NitroGen's buttons put on Pilot's controller (menus, Start and Guide are never pressed).
+- `nitro.py` (built into hearth-pilot, run by the brain's own Python): loads the model on the graphics card and
+  answers on a socket only this user can open; nothing listens on the network and nothing is unpickled.
+- `game.rs` › `real_time`: one thread looks and plans (16 moves, 1/60 s each), the controller is pressed 30 times a
+  second from the newest plan, and Claude Haiku looks every 5 s as the coach that says when it's done. Touching your
+  controller takes over, as in turn by turn. Desktop Mode only for now (it needs grim).
+- CI (`hearth-apps-rust.yml` › pilot-brain) downloads the real model, checks every file and plans moves from a
+  picture, on the processor (CI has no graphics card).
+
 ## Not built yet
 
 What the checklist still has open: doing steps before you let go (the screen read and the Claude sign-in already
-happen while you talk) and the game brain for real time play.
+happen while you talk).
 
 ## Stopping it with your hands, and where things are
 

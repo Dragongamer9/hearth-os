@@ -1847,8 +1847,13 @@ var ENTRIES = [
 {
 "t": "Game brain",
 "p": "hearth-pilot",
-"d": "NVIDIA's game model for real time play: not available yet",
 "i": "gaming"
+},
+{
+"t": "NitroGen is NVIDIA's, under the NVIDIA License",
+"p": "hearth-pilot",
+"d": "You may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder.",
+"i": "info"
 },
 {
 "t": "Always ask before",

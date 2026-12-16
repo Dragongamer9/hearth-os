@@ -6,7 +6,7 @@
 # Sourced by hearth-apps-rust-test.sh inside its headless screen; run() pictures each one.
 PH=/tmp/pilot-home; rm -rf "$PH"; mkdir -p "$PH/.local/share/hearth/pilot" "$PH/.local/share/Steam/steamapps" "$PH/.config/nimbus"
 PB="$BIN/hearth-pilot"
-PENV="HOME=$PH XDG_CONFIG_HOME=$PH/.config XDG_DATA_HOME=$PH/.local/share XDG_STATE_HOME=$PH/.local/state XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
+PENV="HEARTH_PILOT_SAMPLE_CARD=NVIDIA_GeForce_RTX_5070 HOME=$PH XDG_CONFIG_HOME=$PH/.config XDG_DATA_HOME=$PH/.local/share XDG_STATE_HOME=$PH/.local/state XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
 psay() { echo "::notice title=pilot::$1"; }
 pbad() { echo "::error title=pilot::$1"; }
 python3 - "$PH" <<'PY'
@@ -23,6 +23,13 @@ json.dump({"jobs": jobs}, open(h + "/.local/share/hearth/pilot/history.json", "w
 for app, name in (("2379780", "Balatro"), ("1145360", "Hades"), ("730", "Counter-Strike 2")):
     open(h + "/.local/share/Steam/steamapps/appmanifest_%s.acf" % app, "w").write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n}\n' % (app, name))
 json.dump({"moves": [{"name": "Move 1", "game": "2379780", "frames": [[120, {"held": ["A"], "l": [0, 0], "r": [0, 0], "t": [0, 0], "d": [0, 0]}], [16, {"held": [], "l": [0, 0], "r": [0, 0], "t": [0, 0], "d": [0, 0]}]]}]}, open(h + "/.local/share/hearth/pilot/moves.json", "w"))
+# the game brain, downloaded (the files it checks for; the card is named for the picture, as the boards show it)
+b = h + "/.local/share/hearth/pilot/brain"
+import os
+os.makedirs(b + "/env/bin", exist_ok=True)
+for f in ("ng.pt", "env/bin/python"):
+    open(b + "/" + f, "w").close()
+json.dump({"at": now, "cpu": False, "parts": []}, open(b + "/ready.json", "w"))
 PY
 "$PB" --help >/tmp/pilot-help.txt 2>&1 && grep -q "play GAME" /tmp/pilot-help.txt && psay "--help lists its commands" || pbad "--help: $(head -c 400 /tmp/pilot-help.txt | tr '\n' '|')"
 "$PB" frobnicate >/tmp/pilot-bad.txt 2>&1 && pbad "an unknown command didn't fail" || psay "an unknown command says so: $(head -c 160 /tmp/pilot-bad.txt)"

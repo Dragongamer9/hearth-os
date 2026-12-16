@@ -49,7 +49,7 @@ Release: next
 - [x] What it's pressing, live — hosts/hearth-ui/apps/pilot/src/bar.rs: "WHAT IT'S PRESSING"
 - [x] Turn by turn, Real time, Repeat a move — hosts/hearth-ui/apps/pilot/src/bar.rs: "Repeat a move"
 - [x] Take over: touch your controller, or Guide + B — hosts/hearth-ui/apps/pilot/src/engine.rs: "is_real_touch(t)"
-- [ ] The game brain on the graphics card, 30 moves a second (real time play waits for it)
+- [x] The game brain on the graphics card, 30 moves a second: NVIDIA's NitroGen plans 16 moves from each look, pressed 30 times a second on Pilot's own controller, with Claude Haiku as the coach deciding when it's done — hosts/hearth-ui/apps/pilot/src/game.rs: "fn real_time("
 
 ## games: games it can play
 - [x] Games: the Steam games on this PC, each with its level (Plays well, Plays roughly, Won't play) and how it plays — hosts/hearth-ui/apps/pilot/src/window.rs: "k::tag(p, g.level.words(), tagk)"
@@ -58,10 +58,10 @@ Release: next
 - [x] Teach it a move, and the saved moves — hosts/hearth-ui/apps/pilot/src/window.rs: "Teach it a move"
 - [x] Coach: Claude Haiku; saved moves replay exactly, with no AI — hosts/hearth-ui/apps/pilot/src/window.rs: "Saved moves replay exactly, with no AI"
 - [x] Each game's own picture beside its name, from Steam's library cache — hosts/hearth-ui/apps/pilot/src/window.rs: "fn game_picture"
-- [ ] Game brain: downloaded to this PC (it says not downloaded, not available yet)
+- [x] Game brain: downloaded to this PC (checked live: downloaded, downloading, not downloaded, or why it can't run here) — hosts/hearth-ui/apps/pilot/src/window.rs: "format!(\"Game brain: {}\", a.brain.words())"
 
 ## home: the app
-- [x] Hearth Pilot, "Hold Super+Space anywhere to talk", the speed and Settings — hosts/hearth-ui/apps/pilot/src/window.rs: "Hold Super+Space anywhere to talk"
+- [x] Hearth Pilot, "Hold Super+Space anywhere to talk", the speed and Settings — hosts/hearth-ui/apps/pilot/src/window.rs: "keycap(\"Super\")"
 - [x] Today: each job with its time, what it did and how long, Undo and Replay — hosts/hearth-ui/apps/pilot/src/window.rs: "Undo this: {}"
 - [x] Do it again, with play buttons — hosts/hearth-ui/apps/pilot/src/window.rs: "Do it again"
 - [x] This week: things done, done with no AI, Claude used, and that Claude's API is paid per use — hosts/hearth-ui/apps/pilot/src/window.rs: "Claude's API is paid per use, separate from your Claude plan."
@@ -82,7 +82,7 @@ Release: next
 - [x] Play games, single-player only — hosts/hearth-ui/apps/pilot/src/window.rs: "Single-player only, whatever this says."
 - [x] Always ask before, always on — hosts/hearth-ui/apps/settings/src/cats/pilot.rs: "Sending, deleting for good, buying, passwords, system settings, installing: always on"
 - [x] Talk with: Wake word (off until you turn it on; "Pilot, open Steam") — hosts/hearth-ui/apps/pilot/src/wake.rs: "pub fn rest(heard: &str) -> Option<String>"
-- [ ] Game brain: the download (shown, turned off, with why)
+- [x] Game brain: Get (NVIDIA's license first: Agree and download), the download with Cancel, Downloaded with Remove, or Get off with why, in Pilot and both Settings apps — hosts/hearth-ui/apps/settings/src/cats/pilot.rs: "Agree and download"
 
 ## hh: on a handheld, in Game Mode
 - [x] Hearth Pilot in the Game Mode quick panel (the … button): name, speed, heard on this device — hosts/decky-hearth-pilot/src/index.tsx: "· heard on this device"
