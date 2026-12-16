@@ -24,7 +24,7 @@ Release: next
 - [x] Stop by saying "stop", or with the Stop button — hosts/hearth-ui/apps/pilot/src/reflex.rs: "\"stop\" | \"stop it\""
 - [x] Stop with Esc pressed twice anywhere (Firebox sees real keys: a non-virtual Esc pressed twice within 600 ms writes hearth-pilot-stop; needs testing on a device) — hosts/hearth-ui/apps/pilot/src/hands.rs: "Stopped: you pressed Esc twice."
 - [x] Moving your own mouse stops it (Firebox: 24 points of real mouse movement in 250 ms; Hearth Pilot's own pointer is virtual, so it never stops itself; needs testing on a device) — hosts/hearth-ui/apps/pilot/src/hands.rs: "Stopped: you moved the mouse, so it's yours."
-- [ ] It starts working on the first words, before you let go (the screen is now read and the Claude sign-in made ready while you talk; doing steps before you let go could act on half a sentence, so that waits for the owner's say)
+- [x] It starts working on the first words, before you let go (the owner, Dec 16: start early, safe steps only: opening, switching, scrolling, the volume a step and moving the window start once the words for them settle; closing, typing, pressing, sending, deleting and buying wait until you let go; the screen is read and the Claude sign-in made ready while you talk; needs testing on a device) — hosts/hearth-ui/apps/pilot/src/engine.rs: "fn early_step("
 
 ## see: how it sees the screen
 - [x] Green numbered boxes over what it can press, read straight from the app — hosts/hearth-ui/apps/pilot/src/bar.rs: "green, read from the app"

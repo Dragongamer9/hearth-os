@@ -119,6 +119,8 @@ pub struct Engine {
     numbers_on: AtomicBool,
     /// the screen, read while you were still talking (used if it's under 3 seconds old)
     warm: Mutex<Option<(Instant, see::Screen)>>,
+    /// a safe step already done on your first words, before you let go: (the request it was, tidied; what it did)
+    early: Mutex<Option<(String, String)>>,
     /// the talk key is held down (the bar sees it let go); while it's held, quiet doesn't end listening
     pub held: AtomicBool,
     /// no overlay can be drawn (Steam Game Mode): what's happening is written to now_file() for Hearth Pilot's panel
@@ -178,6 +180,7 @@ pub fn get() -> Arc<Engine> {
                 last: Mutex::new((String::new(), String::new())),
                 numbers_on: AtomicBool::new(false),
                 warm: Mutex::new(None),
+                early: Mutex::new(None),
                 held: AtomicBool::new(false),
                 headless: AtomicBool::new(false),
                 published: Mutex::new(String::new()),
@@ -404,6 +407,7 @@ impl Engine {
         *lock(&self.rec) = Some(rec);
         self.held.store(true, Ordering::SeqCst);
         if phase != Phase::Asking {
+            *lock(&self.early) = None;
             *lock(&self.started) = None;
             self.change(|v| {
                 *v = View { phase: Phase::Listening, brain: brain_label(&p), heard_here: true, numbers: v.numbers.clone(), app: v.app.clone(), ..Default::default() };
@@ -427,6 +431,8 @@ impl Engine {
         std::thread::spawn(move || {
             let mut last_partial = Instant::now();
             let mut busy_hearing = false;
+            // the last live words, to know they've settled before a step starts on them
+            let mut before = String::new();
             let began = Instant::now();
             let mut spoke = false;
             let mut quiet = Instant::now();
@@ -465,7 +471,15 @@ impl Engine {
                     if std::fs::write(&snap, voice::wav(pcm)).is_ok() {
                         if let Ok(t) = voice::hear(&snap, &hearing, true) {
                             if lock(&me.rec).is_some() && !t.is_empty() {
-                                me.change(|v| v.heard = t);
+                                me.change(|v| v.heard = t.clone());
+                                // it starts on the first words: a safe step, once the words for it have settled (heard
+                                // the same twice, or you paused after them)
+                                let now = reflex::tidy(&t);
+                                let settled = now == before || (spoke && quiet.elapsed() > Duration::from_millis(350));
+                                before = now;
+                                if settled {
+                                    me.early_step(&t);
+                                }
                             }
                         }
                         let _ = std::fs::remove_file(&snap);
@@ -475,6 +489,37 @@ impl Engine {
                 }
             }
         });
+    }
+
+    /// While you're still talking: does a safe step (reflex::early_ok) the moment the words for it have settled, once
+    /// per talk, never while an ask card is up or a job runs. What you say after it decides the rest (run()).
+    fn early_step(self: &Arc<Self>, heard: &str) {
+        if self.answering.load(Ordering::SeqCst) || self.busy.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(r) = reflex::parse(heard).filter(Reflex::early_ok) else { return };
+        // held while the step is done, so the job that starts when you let go waits for it
+        let mut early = lock(&self.early);
+        if early.is_some() {
+            return;
+        }
+        let done = match &r {
+            Reflex::Open(a) => act::open(a),
+            Reflex::SwitchTo(a) => act::switch_to(a),
+            Reflex::Scroll(d, n) => act::scroll(*d == "down", *n),
+            Reflex::Volume(w) => act::volume(w),
+            Reflex::Window(w) => act::window(w, ""),
+            Reflex::ShowNumbers(on) => {
+                self.numbers(*on);
+                Ok(())
+            }
+            _ => return,
+        };
+        if done.is_ok() {
+            // the screen read while you talked is no longer how it is
+            *lock(&self.warm) = None;
+            *early = Some((reflex::tidy(heard), r.words()));
+        }
     }
 
     /// The talk key came up: hear it all, then do it.
@@ -495,26 +540,33 @@ impl Engine {
             let _ = std::fs::remove_file(&file);
             match heard {
                 Ok(t) if answering => {
+                    *lock(&me.early) = None;
                     me.change(|v| v.heard = t.clone());
                     match yes_or_no(&t) {
                         Some(b) => me.give(if b { Reply::Yes } else { Reply::No }),
                         None => me.change(|v| v.said = "Say \u{201c}yes\u{201d} or \u{201c}no\u{201d}, or press a button.".into()),
                     }
                 }
-                Ok(t) if t.trim().is_empty() => me.change(|v| {
-                    v.phase = Phase::Problem;
-                    v.said = "I didn't catch that. Hold Super+Space while you talk.".into();
-                    v.fix = Some(("Try again".into(), "talk".into()));
-                }),
+                Ok(t) if t.trim().is_empty() => {
+                    *lock(&me.early) = None;
+                    me.change(|v| {
+                        v.phase = Phase::Problem;
+                        v.said = "I didn't catch that. Hold Super+Space while you talk.".into();
+                        v.fix = Some(("Try again".into(), "talk".into()));
+                    })
+                }
                 Ok(t) => {
                     me.change(|v| v.heard = t.clone());
                     me.spawn_run(t, true);
                 }
-                Err(e) => me.change(|v| {
-                    v.phase = Phase::Problem;
-                    v.said = e;
-                    v.fix = Some(("Set up hearing".into(), "settings".into()));
-                }),
+                Err(e) => {
+                    *lock(&me.early) = None;
+                    me.change(|v| {
+                        v.phase = Phase::Problem;
+                        v.said = e;
+                        v.fix = Some(("Set up hearing".into(), "settings".into()));
+                    })
+                }
             }
         });
     }
@@ -543,6 +595,7 @@ impl Engine {
 
     pub fn stop_all(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        *lock(&self.early) = None;
         self.give(Reply::No);
         if let Some(r) = lock(&self.rec).take() {
             let f = voice::stop(r);
@@ -588,6 +641,28 @@ impl Engine {
         self.change(|v| {
             *v = View { phase: Phase::Thinking, heard: text.into(), brain: brain_label(&p), heard_here, numbers: v.numbers.clone(), app: v.app.clone(), ..Default::default() };
         });
+        let asked = text;
+        // a safe step already done while you talked: shown as done, and what you said after it is what's left
+        let early = if heard_here { lock(&self.early).take() } else { None };
+        let rest;
+        let text: &str = match &early {
+            Some((done, words)) => {
+                self.change(|v| v.steps.push(Line { mark: Mark::Ok, text: words.clone(), sub: "while you talked · no AI".into() }));
+                match reflex::after_early(done, asked) {
+                    None => {
+                        let job = Job { at: hearth_ui::time::now(), asked: asked.into(), no_ai: true, actions: 1, ..Default::default() };
+                        *lock(&self.warm) = None;
+                        self.finish(job, Ok(words.clone()), &p);
+                        return;
+                    }
+                    Some(r) => {
+                        rest = r;
+                        &rest
+                    }
+                }
+            }
+            None => asked,
+        };
         let lower = text.trim().to_lowercase();
         if lower.starts_with("play ") && p.games {
             let (name, goal) = match lower.split_once(" and ") {
@@ -598,7 +673,7 @@ impl Engine {
             self.play(&name, &goal);
             return;
         }
-        let mut job = Job { at: hearth_ui::time::now(), asked: text.into(), ..Default::default() };
+        let mut job = Job { at: hearth_ui::time::now(), asked: asked.into(), actions: early.is_some() as u32, ..Default::default() };
         let result = match reflex::parse(text) {
             Some(r) => {
                 job.no_ai = true;

@@ -91,129 +91,149 @@ SetPage {
             icon: "info"; title: "Hold Super+Space anywhere and say what you want done"
             sub: "What you say is heard on this PC."
         }
-        SetHeader { text: "Talking to it" }
-        SetChoice {
+        // The board: talking on the left, its brain and games on the right, side by side when the window is wide
+        // enough, one above the other when it isn't (red flag 16). Same as cats/pilot.rs.
+        GridLayout {
             Layout.fillWidth: true
-            icon: "rocket"; title: "Speed"; sub: "Balanced is the default. Careful waits longer between steps"
-            options: [{ value: "careful", label: "Careful" }, { value: "balanced", label: "Balanced" }, { value: "fastest", label: "Fastest" }]
-            current: page.pick("speed", ["careful", "balanced", "fastest"], "balanced")
-            onChosen: x => page.set("speed", x)
-        }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "kbd"; title: "Talk with Super + Space"; sub: "Hold it while you talk. Off: Super + Space opens the launcher"
-            checked: page.on("talkKey", true)
-            onToggled: v => page.set("talkKey", v)
-        }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "pad"; title: "On a controller"; sub: "Hold View + Guide to talk"
-            checked: page.on("padChord", true)
-            onToggled: v => page.set("padChord", v)
-        }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "mic"; title: "Wake word"
-            sub: "Say “Pilot”, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC"
-            checked: page.on("wakeWord", false)
-            // startup follows it, and the bar starts listening now (hearth-pilot wake-sync)
-            onToggled: v => { page.set("wakeWord", v); waker.want = v ? "on" : "off"; if (!waker.running) waker.running = true; }
-        }
-        SetChoice {
-            Layout.fillWidth: true
-            icon: "vol"; title: "Hearing"; sub: "Heard on this PC. Most accurate is the default"
-            options: [{ value: "quick", label: "Quick" }, { value: "accurate", label: "Most accurate" }]
-            current: page.pick("hearing", ["quick", "accurate"], "accurate")
-            onChosen: x => page.set("hearing", x)
-        }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "vol"; title: "Say a short “done” out loud"; sub: "When a job is finished"
-            checked: page.on("sayDone", false)
-            onToggled: v => page.set("sayDone", v)
-        }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "grid"; title: "Show what it reads on screen"; sub: "Green numbers over what it can press. Say “press 12”"
-            checked: page.on("showNumbers", false)
-            onToggled: v => page.set("showNumbers", v)
-        }
-        SetHeader { text: "Its brain" }
-        SetChoice {
-            Layout.fillWidth: true
-            icon: "ai"; title: "Quick steps"; sub: "Ithil runs on this PC and can't look at pictures"
-            options: [{ value: "haiku", label: "Claude Haiku 5.5" }, { value: "ithil", label: "Ithil (this PC)" }]
-            current: page.pick("quickModel", ["haiku", "ithil"], "haiku")
-            onChosen: x => page.set("quickModel", x)
-        }
-        SetChoice {
-            Layout.fillWidth: true
-            icon: "ai"; title: "Plans for bigger jobs"; sub: "Claude's fast mode costs more per plan and answers sooner"
-            options: [{ value: "opus", label: "Claude Opus 5.5 (fast)" }, { value: "ithil", label: "Ithil (this PC)" }]
-            current: page.pick("planModel", ["opus", "ithil"], "opus")
-            onChosen: x => page.set("planModel", x)
-        }
-        SetRow {
-            Layout.fillWidth: true
-            icon: "key"; title: "Claude account and hearing downloads"; chevron: true
-            sub: "In Hearth Pilot's own Settings, where your key stays in your keyring"
-            onActivated: if (!opener.running) opener.running = true
-        }
-        SetHeader { text: "Games" }
-        SetSwitch {
-            Layout.fillWidth: true
-            icon: "gaming"; title: "Play games"; sub: "Single-player only, turn by turn with Claude"
-            checked: page.on("games", true)
-            onToggled: v => page.set("games", v)
-        }
-        SetRow {
-            Layout.fillWidth: true
-            icon: "gaming"; title: "Game brain"
-            sub: "NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). " + (page.brain ? page.brain.words : "Looking…")
-            chip: page.brainIs === "ready" ? "Downloaded ✓" : ""
-            chipKind: "ok"
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            SetButton {
-                text: page.brainIs === "ready" ? "Remove" : page.brainIs === "getting" ? "Cancel" : page.brainIs === "broken" ? "Try again" : "Get"
-                primary: page.brainIs === "not" || page.brainIs === "broken"
-                ghost: page.brainIs === "ready"
-                // off with why (the line above says it) when there's no card it can run on, an older Hearth Pilot, or still looking
-                enabled: page.brainIs === "ready" || page.brainIs === "getting" || ((page.brainIs === "not" || page.brainIs === "broken") && !page.brainAsk)
-                opacity: enabled ? 1 : 0.45
-                onActivated: page.brainIs === "ready" ? page.brainRun("brain-remove") : page.brainIs === "getting" ? page.brainRun("brain-cancel") : page.brainAsk = true
-            }
-            Rectangle {
-                visible: page.brainIs === "getting" && typeof page.brain.frac === "number"
+            columns: page.width >= 1100 ? 2 : 1
+            columnSpacing: 28
+            rowSpacing: 6
+            ColumnLayout {
                 Layout.fillWidth: true
-                height: 4; radius: 2; color: Theme.line
-                Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * Math.max(0, Math.min(1, page.brain && page.brain.frac || 0)) }
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                spacing: 6
+                SetHeader { text: "Talking to it" }
+                SetChoice {
+                    Layout.fillWidth: true
+                    icon: "rocket"; title: "Speed"; sub: "Balanced is the default. Careful waits longer between steps"
+                    options: [{ value: "careful", label: "Careful" }, { value: "balanced", label: "Balanced" }, { value: "fastest", label: "Fastest" }]
+                    current: page.pick("speed", ["careful", "balanced", "fastest"], "balanced")
+                    onChosen: x => page.set("speed", x)
+                }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "kbd"; title: "Talk with Super + Space"; sub: "Hold it while you talk. Off: Super + Space opens the launcher"
+                    checked: page.on("talkKey", true)
+                    onToggled: v => page.set("talkKey", v)
+                }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "pad"; title: "On a controller"; sub: "Hold View + Guide to talk"
+                    checked: page.on("padChord", true)
+                    onToggled: v => page.set("padChord", v)
+                }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "mic"; title: "Wake word"
+                    sub: "Say “Pilot”, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC"
+                    checked: page.on("wakeWord", false)
+                    // startup follows it, and the bar starts listening now (hearth-pilot wake-sync)
+                    onToggled: v => { page.set("wakeWord", v); waker.want = v ? "on" : "off"; if (!waker.running) waker.running = true; }
+                }
+                SetChoice {
+                    Layout.fillWidth: true
+                    icon: "vol"; title: "Hearing"; sub: "Heard on this PC. Most accurate is the default"
+                    options: [{ value: "quick", label: "Quick" }, { value: "accurate", label: "Most accurate" }]
+                    current: page.pick("hearing", ["quick", "accurate"], "accurate")
+                    onChosen: x => page.set("hearing", x)
+                }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "vol"; title: "Say a short “done” out loud"; sub: "When a job is finished"
+                    checked: page.on("sayDone", false)
+                    onToggled: v => page.set("sayDone", v)
+                }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "grid"; title: "Show what it reads on screen"; sub: "Green numbers over what it can press. Say “press 12”"
+                    checked: page.on("showNumbers", false)
+                    onToggled: v => page.set("showNumbers", v)
+                }
             }
-        }
-        SetRow {
-            visible: page.brainAsk
-            Layout.fillWidth: true
-            icon: "info"; title: "NitroGen is NVIDIA's, under the NVIDIA License"
-            sub: "You may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder."
-        }
-        RowLayout {
-            visible: page.brainAsk
-            spacing: 8
-            SetButton { text: "Agree and download"; primary: true; onActivated: { page.brainAsk = false; page.brainRun("brain-start"); } }
-            SetButton { text: "Read the license"; onActivated: if (!brainLicense.running) brainLicense.running = true }
-            SetButton { text: "Not now"; ghost: true; onActivated: page.brainAsk = false }
-        }
-        SetRow {
-            visible: page.brainSaid !== ""
-            Layout.fillWidth: true
-            icon: "warn"; title: page.brainSaid; danger: true
-        }
-        SetRow {
-            Layout.fillWidth: true
-            icon: "shield"; title: "Always ask before"
-            sub: "Sending, deleting for good, buying, passwords, system settings, installing: always on"
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                spacing: 6
+                SetHeader { text: "Its brain" }
+                SetChoice {
+                    Layout.fillWidth: true
+                    icon: "ai"; title: "Quick steps"; sub: "Ithil runs on this PC and can't look at pictures"
+                    options: [{ value: "haiku", label: "Claude Haiku 5.5" }, { value: "ithil", label: "Ithil (this PC)" }]
+                    current: page.pick("quickModel", ["haiku", "ithil"], "haiku")
+                    onChosen: x => page.set("quickModel", x)
+                }
+                SetChoice {
+                    Layout.fillWidth: true
+                    icon: "ai"; title: "Plans for bigger jobs"; sub: "Claude's fast mode costs more per plan and answers sooner"
+                    options: [{ value: "opus", label: "Claude Opus 5.5 (fast)" }, { value: "ithil", label: "Ithil (this PC)" }]
+                    current: page.pick("planModel", ["opus", "ithil"], "opus")
+                    onChosen: x => page.set("planModel", x)
+                }
+                SetRow {
+                    Layout.fillWidth: true
+                    icon: "key"; title: "Claude account and hearing downloads"; chevron: true
+                    sub: "In Hearth Pilot's own Settings, where your key stays in your keyring"
+                    onActivated: if (!opener.running) opener.running = true
+                }
+                SetHeader { text: "Games" }
+                SetSwitch {
+                    Layout.fillWidth: true
+                    icon: "gaming"; title: "Play games"; sub: "Single-player only, turn by turn with Claude"
+                    checked: page.on("games", true)
+                    onToggled: v => page.set("games", v)
+                }
+                SetRow {
+                    Layout.fillWidth: true
+                    icon: "gaming"; title: "Game brain"
+                    sub: "NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). " + (page.brain ? page.brain.words : "Looking…")
+                    chip: page.brainIs === "ready" ? "Downloaded ✓" : ""
+                    chipKind: "ok"
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    SetButton {
+                        text: page.brainIs === "ready" ? "Remove" : page.brainIs === "getting" ? "Cancel" : page.brainIs === "broken" ? "Try again" : "Get"
+                        primary: page.brainIs === "not" || page.brainIs === "broken"
+                        ghost: page.brainIs === "ready"
+                        // off with why (the line above says it) when there's no card it can run on, an older Hearth Pilot, or still looking
+                        enabled: page.brainIs === "ready" || page.brainIs === "getting" || ((page.brainIs === "not" || page.brainIs === "broken") && !page.brainAsk)
+                        opacity: enabled ? 1 : 0.45
+                        onActivated: page.brainIs === "ready" ? page.brainRun("brain-remove") : page.brainIs === "getting" ? page.brainRun("brain-cancel") : page.brainAsk = true
+                    }
+                    Rectangle {
+                        visible: page.brainIs === "getting" && typeof page.brain.frac === "number"
+                        Layout.fillWidth: true
+                        height: 4; radius: 2; color: Theme.line
+                        Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * Math.max(0, Math.min(1, page.brain && page.brain.frac || 0)) }
+                    }
+                }
+                SetRow {
+                    visible: page.brainAsk
+                    Layout.fillWidth: true
+                    icon: "info"; title: "NitroGen is NVIDIA's, under the NVIDIA License"
+                    sub: "You may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder."
+                }
+                RowLayout {
+                    visible: page.brainAsk
+                    spacing: 8
+                    SetButton { text: "Agree and download"; primary: true; onActivated: { page.brainAsk = false; page.brainRun("brain-start"); } }
+                    SetButton { text: "Read the license"; onActivated: if (!brainLicense.running) brainLicense.running = true }
+                    SetButton { text: "Not now"; ghost: true; onActivated: page.brainAsk = false }
+                }
+                SetRow {
+                    visible: page.brainSaid !== ""
+                    Layout.fillWidth: true
+                    icon: "warn"; title: page.brainSaid; danger: true
+                }
+                SetRow {
+                    Layout.fillWidth: true
+                    icon: "shield"; title: "Always ask before"
+                    sub: "Sending, deleting for good, buying, passwords, system settings, installing: always on"
+                }
+            }
         }
     }
 }

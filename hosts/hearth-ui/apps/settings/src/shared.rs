@@ -22,6 +22,8 @@ pub struct Shared {
     pub part: String,
     /// The controller look (layout B) is showing.
     pub big: bool,
+    /// The window's width in logical pixels (0 until the window says), for pages that go side by side when wide.
+    pub width: f32,
     /// Your account picture's file (my_face), "" without one: drawn round in the corner (frame.rs).
     pub face: String,
 }
@@ -57,6 +59,7 @@ impl Shared {
             reread_history: false,
             part: String::new(),
             big: false,
+            width: 0.0,
         }
     }
 

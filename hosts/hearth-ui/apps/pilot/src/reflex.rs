@@ -25,6 +25,17 @@ pub enum Reflex {
 }
 
 impl Reflex {
+    /// Safe to do on your first words, before you let go of the talk key (the owner, Dec 16, 2026: start early, safe
+    /// steps only): it opens, switches, scrolls, turns the volume a step or moves the window in front, all undone in a
+    /// moment. Closing, typing, keys, pressing, stop, undo and again wait until you let go, so half a sentence never
+    /// does them (and sending, deleting and buying are never reflexes at all).
+    pub fn early_ok(&self) -> bool {
+        matches!(
+            self,
+            Reflex::Open(_) | Reflex::SwitchTo(_) | Reflex::Scroll(..) | Reflex::Volume("up" | "down") | Reflex::ShowNumbers(_) | Reflex::Window("minimize" | "maximize" | "restore")
+        )
+    }
+
     /// In words, for the steps list and Today.
     pub fn words(&self) -> String {
         match self {
@@ -89,6 +100,39 @@ pub fn tidy(said: &str) -> String {
         }
     }
     t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What's left to do once `early` (a tidied request, done while you talked) is done, given everything you said:
+/// None when that step was the whole request; the rest, in your own words, when you went on ("open Firefox and look
+/// up the weather"); everything you said when it turned into something else ("open steam settings"), since the early
+/// step can be undone and the rest still needs doing.
+pub fn after_early(early: &str, said: &str) -> Option<String> {
+    let said = said.trim();
+    if tidy(said) == early {
+        return None;
+    }
+    let words: Vec<&str> = said.split_whitespace().collect();
+    for k in 1..words.len() {
+        if tidy(&words[..k].join(" ")) != early {
+            continue;
+        }
+        let mut rest: Vec<&str> = words[k..].to_vec();
+        let lead = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        if rest.first().map(|w| lead(w) == "and").unwrap_or(false) {
+            rest.remove(0);
+            if rest.first().map(|w| lead(w) == "then").unwrap_or(false) {
+                rest.remove(0);
+            }
+        } else if rest.first().map(|w| lead(w) == "then").unwrap_or(false) {
+            rest.remove(0);
+        } else if !words[k - 1].ends_with([',', '.', ';']) {
+            break; // "open steam settings": not the same request
+        }
+        let rest = rest.join(" ");
+        let rest = rest.trim_matches(|c: char| " ,.;".contains(c));
+        return if rest.is_empty() { None } else { Some(rest.to_string()) };
+    }
+    Some(said.to_string())
 }
 
 /// The reflex for what was said, or None (Claude's job).
@@ -193,6 +237,31 @@ pub fn parse(said: &str) -> Option<Reflex> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_safe_steps_start_before_you_let_go() {
+        for ok in ["open firefox", "switch to steam", "scroll down", "volume up", "maximize", "show numbers"] {
+            assert!(parse(ok).unwrap().early_ok(), "{ok}");
+        }
+        for wait in ["close this window", "type hello", "save", "paste", "press 12", "stop", "undo", "do it again", "mute", "close tab"] {
+            assert!(!parse(wait).map(|r| r.early_ok()).unwrap_or(false), "{wait}");
+        }
+        // sending, deleting and buying are never reflexes, so never early either
+        for never in ["delete it", "send it", "buy it"] {
+            assert!(parse(never).is_none(), "{never}");
+        }
+    }
+
+    #[test]
+    fn what_is_left_after_the_early_step() {
+        assert_eq!(after_early("open firefox", "Open Firefox."), None);
+        assert_eq!(after_early("open firefox", "please open Firefox"), None);
+        assert_eq!(after_early("open firefox", "Open Firefox and look up the Weather"), Some("look up the Weather".into()));
+        assert_eq!(after_early("open firefox", "open firefox and then go to YouTube"), Some("go to YouTube".into()));
+        assert_eq!(after_early("open firefox", "open firefox, then search cats"), Some("search cats".into()));
+        assert_eq!(after_early("open steam", "open steam settings"), Some("open steam settings".into()));
+        assert_eq!(after_early("open steam", "no wait, open Files"), Some("no wait, open Files".into()));
+    }
 
     #[test]
     fn plain_requests_are_reflexes() {

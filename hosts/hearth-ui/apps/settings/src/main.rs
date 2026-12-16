@@ -131,6 +131,7 @@ macro_rules! define {
             Key(KEvent),
             Pad(pad::Button),
             Focus(bool),
+            Width(f32),
             /// The mouse was used while the controller look shows.
             Pointer,
             /// Your account picture was read (or read again): drawn in the corner.
@@ -462,6 +463,10 @@ fn update(a: &mut App, m: Msg) -> Task<Msg> {
         Msg::Pad(b) => pad_press(a, b),
         Msg::Focus(on) => {
             a.win_focused = on;
+            Task::none()
+        }
+        Msg::Width(w) => {
+            a.sh.width = w;
             Task::none()
         }
         Msg::Face => Task::none(),
@@ -823,6 +828,7 @@ fn window_focus(e: iced::Event, _s: iced::event::Status, _w: iced::window::Id) -
     match e {
         iced::Event::Window(iced::window::Event::Focused) => Some(Msg::Focus(true)),
         iced::Event::Window(iced::window::Event::Unfocused) => Some(Msg::Focus(false)),
+        iced::Event::Window(iced::window::Event::Opened { size, .. }) | iced::Event::Window(iced::window::Event::Resized(size)) => Some(Msg::Width(size.width)),
         _ => None,
     }
 }

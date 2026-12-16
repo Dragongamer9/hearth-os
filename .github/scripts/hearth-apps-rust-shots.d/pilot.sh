@@ -39,6 +39,10 @@ run pilot-2-games hearth-pilot 0 env $PENV "$PB" games
 run pilot-3-settings hearth-pilot 0 env $PENV "$PB" settings
 after=$(cd "$PH" && find . -type f ! -name '*.lock' -exec md5sum {} + | sort | md5sum)
 [ "$before" = "$after" ] && psay "opening the app wrote nothing" || pbad "opening the app changed a file in the home folder"
+# Settings › Hearth › Hearth Pilot in the Settings app (the settings board: two columns when the window is wide enough),
+# with Hearth Pilot where the page looks for it (~/.local/bin) and the game brain downloaded
+mkdir -p "$PH/.local/bin"; ln -sf "$PB" "$PH/.local/bin/hearth-pilot"
+SHOT_WAIT=6 run pilot-5-settings-app hearth-settings 0 env $PENV "$BIN/hearth-settings-app" --page hearth-pilot
 # a damaged history: said, left as it is
 PD=/tmp/pilot-damaged; rm -rf "$PD"; mkdir -p "$PD/.local/share/hearth/pilot"; printf '{ not a list' > "$PD/.local/share/hearth/pilot/history.json"
 run pilot-4-damaged-history hearth-pilot 0 env HOME=$PD XDG_CONFIG_HOME=$PD/.config XDG_DATA_HOME=$PD/.local/share "$PB"

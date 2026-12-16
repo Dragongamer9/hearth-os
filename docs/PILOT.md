@@ -64,10 +64,16 @@ code by commit, each checked by its SHA-256 before it's used; the code is unpack
 - CI (`hearth-apps-rust.yml` › pilot-brain) downloads the real model, checks every file and plans moves from a
   picture, on the processor (CI has no graphics card).
 
-## Not built yet
+## Starting before you let go
 
-What the checklist still has open: doing steps before you let go (the screen read and the Claude sign-in already
-happen while you talk).
+The owner, Dec 16, 2026: start early, safe steps only. While you talk, the screen is read and the Claude sign-in made
+ready, and the live words are heard every second. Once the words for a safe step have settled (heard the same twice,
+or you paused after them), it's done at once: opening or switching to an app, scrolling, the volume a step, moving the
+window in front, the green numbers (`reflex::early_ok`). Closing, typing, keys, pressing, stop, undo and again wait
+until you let go, and sending, deleting and buying are never quick commands at all. When you let go, what you said
+after the early step is what's left (`reflex::after_early`): nothing ("open Firefox"), the rest ("open Firefox and
+look up the weather"), or all of it when it turned into something else ("open steam settings"; the early step can be
+undone).
 
 ## Stopping it with your hands, and where things are
 

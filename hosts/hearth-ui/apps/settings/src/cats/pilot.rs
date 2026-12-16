@@ -11,7 +11,7 @@ use crate::App;
 use hearth_ui::run;
 use hearth_ui::ui::{t, G};
 use iced::widget::{row, Column, Space};
-use iced::{Element, Subscription, Task};
+use iced::{Element, Length, Subscription, Task};
 use serde_json::{json, Value};
 
 pub const PAGES: &[&str] = &["hearth-pilot"];
@@ -196,6 +196,11 @@ fn two(p: &hearth_ui::Pal, key: &'static str, cur: &str, free: bool, opts: [(&'s
     seg(p, opts.iter().map(|(v, l)| (l.to_string(), cur == *v, free.then(|| Msg::Set(key, json!(v))))).collect())
 }
 
+/// Side by side from this window width (logical pixels: at 150 % a 1920 wide screen is 1280, still two columns).
+pub fn two_columns(width: f32) -> bool {
+    width >= 1100.0
+}
+
 pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if page != "hearth-pilot" {
         return None;
@@ -218,27 +223,31 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     }
     let free = !st.busy;
     let sw = |on: bool, key: &'static str| switch(&p, on, free.then(|| Msg::Set(key, json!(!on))));
-    c = c.push(note(&p, "Hold Super+Space anywhere and say what you want done. What you say is heard on this PC.", false));
-    c = c.push(head(&p, "Talking to it"));
-    c = c.push(srow(
+    // The board: talking on the left, its brain and games on the right, side by side when the window is wide
+    // enough, one above the other when it isn't (red flag 16).
+    let mut l = Column::new().spacing(6.0).width(Length::Fill);
+    let mut r = Column::new().spacing(6.0).width(Length::Fill);
+    l = l.push(note(&p, "Hold Super+Space anywhere and say what you want done. What you say is heard on this PC.", false));
+    l = l.push(head(&p, "Talking to it"));
+    l = l.push(srow(
         &p,
         G::Rocket,
         "Speed",
         "Balanced is the default. Careful waits longer between steps",
         seg(&p, [("careful", "Careful"), ("balanced", "Balanced"), ("fastest", "Fastest")].iter().map(|(v, l)| (l.to_string(), now.speed == *v, free.then(|| Msg::Set("speed", json!(v))))).collect()),
     ));
-    c = c.push(srow(&p, G::Keyboard, "Talk with Super + Space", "Hold it while you talk. Off: Super + Space opens the launcher", sw(now.talk_key, "talkKey")));
-    c = c.push(srow(&p, G::Pad, "On a controller", "Hold View + Guide to talk", sw(now.pad_chord, "padChord")));
-    c = c.push(srow(&p, G::User, "Wake word", "Say \u{201c}Pilot\u{201d}, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC", sw(now.wake_word, "wakeWord")));
-    c = c.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, [("quick", "Quick"), ("accurate", "Most accurate")])));
-    c = c.push(srow(&p, G::Sound, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished", sw(now.say_done, "sayDone")));
-    c = c.push(srow(&p, G::Grid, "Show what it reads on screen", "Green numbers over what it can press. Say \u{201c}press 12\u{201d}", sw(now.show_numbers, "showNumbers")));
-    c = c.push(head(&p, "Its brain"));
-    c = c.push(srow(&p, G::Cog, "Quick steps", "Ithil runs on this PC and can't look at pictures", two(&p, "quickModel", &now.quick_model, free, [("haiku", "Claude Haiku 5.5"), ("ithil", "Ithil (this PC)")])));
-    c = c.push(srow(&p, G::Cog, "Plans for bigger jobs", "Claude's fast mode costs more per plan and answers sooner", two(&p, "planModel", &now.plan_model, free, [("opus", "Claude Opus 5.5 (fast)"), ("ithil", "Ithil (this PC)")])));
-    c = c.push(link_row(&p, G::User, "Claude account and hearing downloads", "In Hearth Pilot's own Settings, where your key stays in your keyring", Msg::Open));
-    c = c.push(head(&p, "Games"));
-    c = c.push(srow(&p, G::Pad, "Play games", "Single-player only, turn by turn with Claude", sw(now.games, "games")));
+    l = l.push(srow(&p, G::Keyboard, "Talk with Super + Space", "Hold it while you talk. Off: Super + Space opens the launcher", sw(now.talk_key, "talkKey")));
+    l = l.push(srow(&p, G::Pad, "On a controller", "Hold View + Guide to talk", sw(now.pad_chord, "padChord")));
+    l = l.push(srow(&p, G::User, "Wake word", "Say \u{201c}Pilot\u{201d}, then what to do. Off by default: while it's on the microphone stays open, and what's heard stays on this PC", sw(now.wake_word, "wakeWord")));
+    l = l.push(srow(&p, G::Sound, "Hearing", "Heard on this PC. Most accurate is the default", two(&p, "hearing", &now.hearing, free, [("quick", "Quick"), ("accurate", "Most accurate")])));
+    l = l.push(srow(&p, G::Sound, "Say a short \u{201c}done\u{201d} out loud", "When a job is finished", sw(now.say_done, "sayDone")));
+    l = l.push(srow(&p, G::Grid, "Show what it reads on screen", "Green numbers over what it can press. Say \u{201c}press 12\u{201d}", sw(now.show_numbers, "showNumbers")));
+    r = r.push(head(&p, "Its brain"));
+    r = r.push(srow(&p, G::Cog, "Quick steps", "Ithil runs on this PC and can't look at pictures", two(&p, "quickModel", &now.quick_model, free, [("haiku", "Claude Haiku 5.5"), ("ithil", "Ithil (this PC)")])));
+    r = r.push(srow(&p, G::Cog, "Plans for bigger jobs", "Claude's fast mode costs more per plan and answers sooner", two(&p, "planModel", &now.plan_model, free, [("opus", "Claude Opus 5.5 (fast)"), ("ithil", "Ithil (this PC)")])));
+    r = r.push(link_row(&p, G::User, "Claude account and hearing downloads", "In Hearth Pilot's own Settings, where your key stays in your keyring", Msg::Open));
+    r = r.push(head(&p, "Games"));
+    r = r.push(srow(&p, G::Pad, "Play games", "Single-player only, turn by turn with Claude", sw(now.games, "games")));
     let (label, msg, words) = brain_control(st.brain.as_ref(), st.brain_ask);
     let ready = st.brain.as_ref().is_some_and(|v| v["state"] == "ready");
     let control: Element<'_, Msg> = if ready {
@@ -246,24 +255,28 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     } else {
         button(&p, label, if label == "Get" { hearth_ui::ui::Kind::Primary } else { hearth_ui::ui::Kind::Normal }, msg)
     };
-    c = c.push(srow(&p, G::Pad, "Game brain", format!("NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). {words}"), control));
+    r = r.push(srow(&p, G::Pad, "Game brain", format!("NVIDIA's model for real time play, downloaded to this PC for your own use (about 5 GB with what runs it). {words}"), control));
     if let Some(f) = st.brain.as_ref().and_then(|v| v["frac"].as_f64()) {
-        c = c.push(bar_of(&p, f, 1.0));
+        r = r.push(bar_of(&p, f, 1.0));
     }
     if st.brain_ask {
-        c = c.push(note(&p, "NitroGen is NVIDIA's, under the NVIDIA License: you may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder.", false));
-        c = c.push(row![
+        r = r.push(note(&p, "NitroGen is NVIDIA's, under the NVIDIA License: you may use it for non-commercial purposes only (playing and trying things on your own PC), and it may not be sold or used in a paid product. Hearth Pilot downloads it from NVIDIA's page on Hugging Face and its code from NVIDIA's GitHub, checks every file, and keeps it all in your own folder.", false));
+        r = r.push(row![
             button(&p, "Agree and download", hearth_ui::ui::Kind::Primary, Some(Msg::BrainAgree)),
             button(&p, "Read the license", hearth_ui::ui::Kind::Normal, Some(Msg::BrainLicense)),
             button(&p, "Not now", hearth_ui::ui::Kind::Normal, Some(Msg::BrainNo))
         ]
         .spacing(8.0));
     }
-    c = c.push(srow(&p, G::Shield, "Always ask before", "Sending, deleting for good, buying, passwords, system settings, installing: always on", Space::new().into()));
+    r = r.push(srow(&p, G::Shield, "Always ask before", "Sending, deleting for good, buying, passwords, system settings, installing: always on", Space::new().into()));
     if !st.said.is_empty() {
-        c = c.push(row![t(st.said.clone(), sz(13.0), p.danger)]);
+        r = r.push(row![t(st.said.clone(), sz(13.0), p.danger)]);
     }
-    Some(c.into())
+    if two_columns(a.sh.width) {
+        Some(c.push(row![l, r].spacing(28.0)).into())
+    } else {
+        Some(c.push(l).push(r).into())
+    }
 }
 
 pub fn dialog<'a>(_a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
@@ -301,6 +314,15 @@ mod tests {
         assert!(from_json(&json!({"wakeWord": true}), true).wake_word);
         let odd = from_json(&json!({"speed": "warp", "hearing": 3, "talkKey": false}), true);
         assert_eq!((odd.speed.as_str(), odd.hearing.as_str(), odd.talk_key), ("balanced", "accurate", false));
+    }
+
+    #[test]
+    fn side_by_side_only_when_it_fits() {
+        // the board's two columns on a wide window, one above the other on a handheld or at 200 % (red flag 16)
+        assert!(two_columns(1600.0));
+        assert!(two_columns(1280.0));
+        assert!(!two_columns(960.0));
+        assert!(!two_columns(0.0));
     }
 
     #[test]

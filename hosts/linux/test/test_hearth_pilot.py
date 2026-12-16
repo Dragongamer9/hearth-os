@@ -200,6 +200,36 @@ class OwnSection(unittest.TestCase):
         autostart = (ROOT / 'hosts/linux/desktop/labwc/autostart').read_text()
         self.assertIn('hearth-tasks" autostart-run', autostart)
 
+    def test_two_columns_like_the_board_when_wide(self):
+        # the settings board: talking on the left; its brain, games and Always ask before on the right
+        self.assertIn('if two_columns(a.sh.width)', RUST)
+        self.assertIn('Some(c.push(row![l, r]', RUST)
+        brain = RUST.index('r = r.push(head(&p, "Its brain"))')
+        self.assertLess(RUST.index('l = l.push(srow(&p, G::Grid, "Show what it reads'), brain)
+        self.assertGreater(RUST.index('r = r.push(srow(&p, G::Shield, "Always ask before"'), brain)
+        main = (ROOT / 'hosts/hearth-ui/apps/settings/src/main.rs').read_text()
+        self.assertIn('window::Event::Resized(size)) => Some(Msg::Width(size.width))', main)
+        self.assertIn('columns: page.width >= 1100 ? 2 : 1', QML)
+        self.assertLess(QML.index('title: "Show what it reads on screen"'), QML.index('SetHeader { text: "Its brain" }'))
+
+
+class StartsBeforeYouLetGo(unittest.TestCase):
+    # the owner, Dec 16: start early, safe steps only
+    def test_only_safe_steps_start_early(self):
+        src = (APP / 'src/reflex.rs').read_text()
+        body = src[src.index('pub fn early_ok'):src.index('/// In words')]
+        for safe in ('Reflex::Open(_)', 'Reflex::SwitchTo(_)', 'Reflex::Scroll(..)'):
+            self.assertIn(safe, body)
+        for risky in ('Type', 'Keys', 'PressNumber', 'PressNamed', 'Stop', 'Undo', 'Again', '"close"', '"mute"'):
+            self.assertNotIn(risky, body[body.index('matches!'):])
+        eng = (APP / 'src/engine.rs').read_text()
+        step = eng[eng.index('fn early_step('):eng.index('/// The talk key came up')]
+        # never while an ask card is up or a job runs, and once per talk
+        self.assertIn('self.answering.load(Ordering::SeqCst) || self.busy.load(Ordering::SeqCst)', step)
+        self.assertIn('if early.is_some()', step)
+        self.assertIn('.filter(Reflex::early_ok)', step)
+        self.assertIn('reflex::after_early(done, asked)', eng)
+
 
 class BoxesOnTheScreen(unittest.TestCase):
     """Line 37: every box exactly over its button. On Wayland apps say where a button is inside its window, and the
