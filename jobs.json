@@ -1046,6 +1046,12 @@
   {
    "id": "shz-screen1",
    "do": "screen"
+  },
+  {
+   "id": "bars-off1",
+   "do": "adb",
+   "timeout": 30,
+   "cmd": "echo \"== shell\"; id | cut -d' ' -f1\necho \"== before\"; getprop persist.sys.show_navigationbar\nsetprop persist.sys.show_navigationbar 0\necho \"== after\"; getprop persist.sys.show_navigationbar\n"
   }
  ]
 }
