@@ -316,7 +316,7 @@ jobs:
           python3 - <<'PY'
           import glob, os
           from PIL import Image, ImageDraw
-          pairs = {"pilot-1-home": "home", "pilot-2-games": "games", "pilot-3-settings": "settings", "pilot-4-damaged-history": "home",
+          pairs = {"pilot-1-home": "home", "pilot-2-games": "games", "pilot-3-settings": "settings", "pilot-4-damaged-history": "home", "pilot-5-settings-app": "settings",
                    "pilot-bar-talk": "talk", "pilot-bar-listen": "talk", "pilot-bar-see": "see", "pilot-bar-ask": "ask", "pilot-bar-game": "game"}
           made = []
           for shot, board in pairs.items():
