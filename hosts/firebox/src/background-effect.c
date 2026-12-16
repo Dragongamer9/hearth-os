@@ -51,6 +51,7 @@ struct effect_surface {
 	struct wl_list link;             /* effects.surfaces */
 
 	bool automatic;                  /* Hearth's own app window, blurred without asking (background_effect_auto) */
+	int own_radius;                  /* the automatic glass's corner; -1: window_radius (a layer panel brings its own) */
 	int auto_w, auto_h, auto_r;      /* the rounded shape it was given last */
 	bool auto_alpha;                 /* its picture was see-through when last told (see_through) */
 };
@@ -599,11 +600,12 @@ auto_refresh(struct effect_surface *es)
 		return;
 	}
 	int w = es->surface->current.width, h = es->surface->current.height;
-	if (w != es->auto_w || h != es->auto_h || effects.window_radius != es->auto_r) {
-		rounded_region(&es->current, w, h, effects.window_radius);
+	int r = es->own_radius >= 0 ? es->own_radius : effects.window_radius;
+	if (w != es->auto_w || h != es->auto_h || r != es->auto_r) {
+		rounded_region(&es->current, w, h, r);
 		es->auto_w = w;
 		es->auto_h = h;
-		es->auto_r = effects.window_radius;
+		es->auto_r = r;
 		es->shapes_dirty = true;
 	}
 }
@@ -614,6 +616,8 @@ background_effect_own_frame(const char *app_id)
 	return own_frames[0] && app_id && !strcmp(app_id, own_frames);
 }
 
+static void auto_attach(struct wlr_surface *surface, const char *name, int radius);
+
 void
 background_effect_auto(struct wlr_surface *surface, const char *app_id)
 {
@@ -621,6 +625,43 @@ background_effect_auto(struct wlr_surface *surface, const char *app_id)
 			|| strncmp(app_id, effects.apps, strlen(effects.apps))) {
 		return;
 	}
+	auto_attach(surface, app_id, -1);
+}
+
+/*
+ * Hearth Pilot's own panels (its steps, what it gets, the ask card and the game panel; boards Talk, See, Ask and
+ * Playing): layer surfaces whose picture is the panel itself, rounded, so the glass goes behind exactly that shape.
+ * Only these names: a full-screen overlay (Pilot's orange frame or its numbers) must never blur the whole screen.
+ */
+int
+background_effect_layer_radius(const char *namespace)
+{
+	static const struct { const char *name; int radius; } panels[] = {
+		{ "hearth-pilot-steps", 16 },
+		{ "hearth-pilot-gets", 18 },
+		{ "hearth-pilot-ask", 18 },
+	};
+	for (size_t i = 0; namespace && i < sizeof(panels) / sizeof(panels[0]); i++) {
+		if (!strcmp(namespace, panels[i].name)) {
+			return panels[i].radius;
+		}
+	}
+	return -1;
+}
+
+void
+background_effect_auto_layer(struct wlr_surface *surface, const char *namespace)
+{
+	int radius = background_effect_layer_radius(namespace);
+	if (!effects.global || !surface || radius < 0) {
+		return;
+	}
+	auto_attach(surface, namespace, radius);
+}
+
+static void
+auto_attach(struct wlr_surface *surface, const char *name, int radius)
+{
 	if (wlr_addon_find(&surface->addons, NULL, &addon_impl)) {
 		return;   /* already has one: the app's own, or this */
 	}
@@ -629,6 +670,7 @@ background_effect_auto(struct wlr_surface *surface, const char *app_id)
 	}
 	struct effect_surface *es = znew(*es);
 	es->automatic = true;
+	es->own_radius = radius;
 	es->auto_alpha = true;
 	es->surface = surface;
 	pixman_region32_init(&es->pending);
@@ -645,7 +687,7 @@ background_effect_auto(struct wlr_surface *surface, const char *app_id)
 	wl_list_insert(&effects.surfaces, &es->link);
 	auto_refresh(es);
 	update(es);
-	wlr_log(WLR_INFO, "firebox: Liquid Glass behind %s", app_id);
+	wlr_log(WLR_INFO, "firebox: Liquid Glass behind %s", name);
 }
 
 /* ---------------------------------------------------------------- the manager */

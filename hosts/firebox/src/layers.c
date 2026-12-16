@@ -7,6 +7,7 @@
  */
 
 #include "layers.h"
+#include "background-effect.h"
 #include <assert.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -260,6 +261,8 @@ handle_surface_commit(struct wl_listener *listener, void *data)
 	if (!wlr_output) {
 		return;
 	}
+	/* Firebox: Liquid Glass behind Hearth Pilot's own panels (background-effect.h) */
+	background_effect_auto_layer(layer_surface->surface, layer_surface->namespace);
 
 	uint32_t committed = layer_surface->current.committed;
 	struct output *output = (struct output *)wlr_output->data;

@@ -241,8 +241,19 @@ fn keycap<'a>(p: &Pal, key: &'static str) -> Element<'a, Msg> {
     container(tb(key, 10.0, Color::BLACK)).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(bx(Color::WHITE, 9.0, None)).into()
 }
 
+/// The panels' own colour: see-through with the Glass look on Firebox (the boards' glass, blurred behind by Firebox),
+/// otherwise wholly solid, so nothing behind shows through without a blur (the CI pictures showed text behind it).
 fn panel_bg(p: &Pal) -> Color {
-    Pal::a(Pal::mix(p.bg, Color::BLACK, 0.25), 0.96)
+    let tint = solid_bg(p);
+    match p.glass_alpha() {
+        Some(a) => Pal::a(tint, (a + 0.05).min(0.95)),
+        None => tint,
+    }
+}
+
+/// The bar along the bottom stays solid: its surface is wider than the bar, so Firebox doesn't put glass behind it.
+fn solid_bg(p: &Pal) -> Color {
+    Pal::mix(Color { a: 1.0, ..p.bg }, Color::BLACK, 0.25)
 }
 
 /// The bar along the bottom (board "Talk").
@@ -287,7 +298,7 @@ fn bar(a: &App) -> Element<'_, Msg> {
         _ => Space::new().into(),
     };
     let inner = row![mic, container(words).width(Length::Fill), wave, hint].spacing(16.0).align_y(iced::Center);
-    container(container(inner).padding(k::pad(10.0, 18.0, 10.0, 12.0)).width(Length::Fixed(a.scr.width.clamp(420.0, 880.0))).style(bx(panel_bg(p), 20.0, Some((if listening { ORANGE } else { p.line }, 1.0)))))
+    container(container(inner).padding(k::pad(10.0, 18.0, 10.0, 12.0)).width(Length::Fixed(a.scr.width.clamp(420.0, 880.0))).style(bx(solid_bg(p), 20.0, Some((if listening { ORANGE } else { p.line }, 1.0)))))
         .center_x(Length::Fill)
         .align_bottom(Length::Fill)
         .padding(k::pad(0.0, 0.0, 14.0, 0.0))
@@ -551,6 +562,9 @@ fn has_layer_shell() -> bool {
 /// `hearth-pilot bar`: the overlays and the engine, serving the link until signed out.
 /// `show`: one board's sample for CI's pictures (nothing is served, heard or pressed).
 pub fn run(show: Option<&str>) -> i32 {
+    // its surfaces always have alpha: with the Glass look on Firebox the panels are see-through, and Firebox puts the
+    // glass behind them (background-effect.c, background_effect_auto_layer)
+    hearth_ui::theme::mark_see_through_window();
     if !has_layer_shell() {
         if show.is_some() {
             eprintln!("hearth-pilot: this desktop has no layer-shell (or no Wayland), so the voice bar can't be drawn");

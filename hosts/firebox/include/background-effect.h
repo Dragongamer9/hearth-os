@@ -22,6 +22,13 @@ void background_effect_finish(void);
 struct wlr_surface;
 void background_effect_auto(struct wlr_surface *surface, const char *app_id);
 /*
+ * Hearth Pilot's own panels (layer-shell namespaces hearth-pilot-steps, -gets and -ask) get the same glass, rounded to
+ * their own corner, without asking; any other layer surface only when it asks (ext-background-effect-v1). Called on
+ * each commit of a layer surface. background_effect_layer_radius gives the corner, or -1 for a name that gets none.
+ */
+void background_effect_auto_layer(struct wlr_surface *surface, const char *namespace);
+int background_effect_layer_radius(const char *namespace);
+/*
  * Windows that bring their own frame (firebox.conf own_frames=<app id>, written by Mantel for its own windows): Firebox
  * draws no title bar or border for them (view_wants_decorations).
  */
