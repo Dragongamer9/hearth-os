@@ -378,6 +378,9 @@ impl Brain {
         std::fs::write(d.join("nitro.py"), SCRIPT).map_err(|e| e.to_string())?;
         let rt = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| d.clone());
         let sock = rt.join(format!("hearth-pilot-brain-{}.sock", std::process::id()));
+        // what the brain says on stderr while it loads, to tell you why if it stops
+        let log = rt.join(format!("hearth-pilot-brain-{}.log", std::process::id()));
+        let err = std::fs::File::create(&log).map(Stdio::from).unwrap_or_else(|_| Stdio::null());
         let mut child = Command::new(python())
             .arg("-I")
             .arg(d.join("nitro.py"))
@@ -392,14 +395,21 @@ impl Brain {
             .current_dir(&d)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(err)
             .spawn()
             .map_err(|_| "The game brain couldn't start. Get it again in Settings \u{203a} Game brain.".to_string())?;
         let out = child.stdout.take().ok_or("The game brain didn't answer.")?;
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
+            // its first line of ours: {"ready": ...} (anything else on stdout is passed over)
+            let mut r = BufReader::new(out);
             let mut l = String::new();
-            let _ = BufReader::new(out).read_line(&mut l);
+            loop {
+                l.clear();
+                if r.read_line(&mut l).unwrap_or(0) == 0 || ready_line(&l).is_some() {
+                    break;
+                }
+            }
             let _ = tx.send(l);
         });
         let line = match rx.recv_timeout(Duration::from_secs(240)) {
@@ -409,12 +419,29 @@ impl Brain {
                 return Err("The game brain took too long to load onto the graphics card. Try again.".into());
             }
         };
-        let v: Value = serde_json::from_str(line.trim()).unwrap_or(Value::Null);
+        let v = ready_line(&line).unwrap_or(Value::Null);
         if v["ready"].as_bool() != Some(true) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(v["why"].as_str().unwrap_or("The game brain stopped while loading. Try again.").to_string());
+            // it may still be closing: wait a moment for how it ended before stopping it
+            let mut status = None;
+            for _ in 0..30 {
+                if let Ok(Some(st)) = child.try_wait() {
+                    status = Some(st);
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            if status.is_none() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            let said = std::fs::read_to_string(&log).unwrap_or_default();
+            let _ = std::fs::remove_file(&log);
+            return Err(match v["why"].as_str() {
+                Some(w) => w.to_string(),
+                None => stopped_why(status, &said),
+            });
         }
+        let _ = std::fs::remove_file(&log);
         let sock = UnixStream::connect(&sock).map_err(|_| "Hearth Pilot couldn't reach the game brain.".to_string())?;
         let names = v["names"].as_array().map(|a| a.iter().filter_map(|n| n.as_str().map(String::from)).collect()).unwrap_or_default();
         Ok(Brain { child, sock, card: v["card"].as_str().unwrap_or("graphics card").to_string(), names })
@@ -596,6 +623,24 @@ fn grab_at(scale: f64) -> Result<(usize, usize, Vec<u8>), String> {
     Ok((w, h, px.to_vec()))
 }
 
+/// The brain's {"ready": ...} line, or None for anything else it printed.
+fn ready_line(l: &str) -> Option<Value> {
+    serde_json::from_str::<Value>(l.trim()).ok().filter(|v| v.get("ready").is_some())
+}
+
+/// Why the brain stopped while loading without saying so, in words: out of memory when the system ended it, else its
+/// own last error line.
+fn stopped_why(status: Option<std::process::ExitStatus>, said: &str) -> String {
+    use std::os::unix::process::ExitStatusExt;
+    if status.and_then(|s| s.signal()) == Some(9) {
+        return "The game brain ran out of memory while loading: close other games or apps, then try again.".into();
+    }
+    match said.lines().rev().map(str::trim).find(|l| !l.is_empty()) {
+        Some(l) => format!("The game brain stopped while loading: {}", l.chars().take(300).collect::<String>()),
+        None => "The game brain stopped while loading. Try again.".into(),
+    }
+}
+
 /// `hearth-pilot brain-check [N]`: loads the model and plans moves from a test picture N times; prints the timings.
 pub fn check(device: &str, n: usize) -> Result<String, String> {
     let o = Command::new(python())
@@ -624,7 +669,8 @@ pub fn check(device: &str, n: usize) -> Result<String, String> {
     let press = to_moves(&first, &names).first().map(|s| s.words()).unwrap_or_default();
     // then the way a game is played: the server on its socket, a picture from Rust, the moves back
     let started = Instant::now();
-    let mut b = Brain::start(device)?;
+    // (what the check above found stays in the answer if this part fails)
+    let mut b = Brain::start(device).map_err(|e| format!("{out}\nthrough the socket: {e}"))?;
     let loaded = started.elapsed().as_secs_f64();
     let pic: Vec<u8> = (0..SIDE * SIDE).flat_map(|i| [(i % SIDE) as u8, (i / SIDE) as u8, 128]).collect();
     let t = Instant::now();
@@ -652,6 +698,19 @@ pub fn move_at(plan_started: Instant, now: Instant, moves: &[State]) -> Option<S
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_the_ready_line_counts_and_a_stop_says_why() {
+        assert!(ready_line("Loading weights...\n").is_none());
+        assert!(ready_line("{\"other\": 1}").is_none());
+        assert_eq!(ready_line("{\"ready\": true, \"card\": \"x\"}\n").unwrap()["ready"], true);
+        use std::os::unix::process::ExitStatusExt;
+        let killed = std::process::ExitStatus::from_raw(9);
+        assert!(stopped_why(Some(killed), "").contains("ran out of memory"));
+        let failed = std::process::ExitStatus::from_raw(1 << 8);
+        assert_eq!(stopped_why(Some(failed), "Traceback\n  File x\nOSError: no room\n\n"), "The game brain stopped while loading: OSError: no room");
+        assert_eq!(stopped_why(None, ""), "The game brain stopped while loading. Try again.");
+    }
+
     use super::*;
 
     fn names() -> Vec<String> {

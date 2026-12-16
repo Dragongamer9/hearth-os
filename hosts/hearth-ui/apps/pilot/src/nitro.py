@@ -25,8 +25,9 @@ MOVES_A_SECOND = 60
 
 
 def say(obj):
-    sys.stdout.write(json.dumps(obj) + "\n")
-    sys.stdout.flush()
+    # the real stdout: anything a library prints goes to stderr (main), so Hearth Pilot only ever reads our lines
+    sys.__stdout__.write(json.dumps(obj) + "\n")
+    sys.__stdout__.flush()
 
 
 def plain_why(e):
@@ -300,6 +301,7 @@ def check(args):
 
 
 def main(argv=None):
+    sys.stdout = sys.stderr
     ap = argparse.ArgumentParser(prog="nitro.py")
     ap.add_argument("what", choices=["ready", "serve", "check"])
     ap.add_argument("--ckpt", required=True)

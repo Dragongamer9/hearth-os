@@ -222,7 +222,7 @@ jobs:
           print("::notice title=game brain::" + " | ".join(l for l in lines if not l.startswith("{")))
           PY
           else
-            echo "::error title=game brain::it didn't plan moves: $(tail -c 700 check.txt | tr '\n' ' ')"
+            echo "::error title=game brain::it didn't plan moves: $(tail -c 1500 check.txt | tr '\n' ' ')"
             exit 1
           fi
       - name: The versions that worked (to pin)
