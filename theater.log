@@ -1,0 +1,57 @@
+1797446828271 [theater core] ===== Hearth Theater 0.1.0 starting (--read-catalogs) =====
+1797446828271 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1797446828271 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1797446830244 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41, reading catalogs; profile /home/runner/work/_temp/theater/chromium
+1797446830256 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1797446830257 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio --read-catalogs
+1797446830267 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1797446830268 [theater window] renderer: GPU vendor 0x0 device 0x0; GL ? ((gl=none,angle=none))
+1797446830269 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+1797446830315 [theater window] reader: reading http://127.0.0.1:8761/ (catalog)
+[18017:1216/184711.536478:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1797446834393 [theater window] reader: read http://127.0.0.1:8761/ (3 rows, 0 results)
+1797446834404 [theater core] f1: 3 rows, 8 titles, search "", sources ["json-ld"], error ""
+1797446834408 [theater window] reader: reading http://127.0.0.1:8762/ (catalog)
+1797446837289 [theater window] reader: read http://127.0.0.1:8762/ (1 rows, 0 results)
+1797446837293 [theater core] f2: 1 rows, 4 titles, search "", sources ["cards", "open-graph"], error ""
+1797446837298 [theater window] reader: reading http://127.0.0.1:8763/ (catalog)
+1797446840176 [theater window] reader: read http://127.0.0.1:8763/ (2 rows, 0 results)
+1797446840181 [theater core] f3: 2 rows, 7 titles, search "", sources ["rss", "sitemap", "open-graph"], error ""
+1797446840186 [theater window] reader: reading http://127.0.0.1:8764/ (catalog)
+1797446843073 [theater window] reader: read http://127.0.0.1:8764/ (3 rows, 0 results)
+1797446843080 [theater core] f4: 3 rows, 12 titles, search "http://127.0.0.1:8764/search?q={searchTerms}", sources ["cards"], error ""
+1797446843081 [theater core] core: the window app closed; leaving
+1797446843229 [theater core] ===== Hearth Theater 0.1.0 starting (windowed) =====
+1797446843229 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1797446843229 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1797446843485 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41; profile /home/runner/work/_temp/theater/chromium
+1797446843501 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1797446843540 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio
+1797446843555 [theater window] renderer: GPU vendor 0x0 device 0x0; GL ? ((gl=none,angle=none))
+1797446843555 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1797446843556 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+[18215:1216/184723.572085:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+[18284:1216/184723.716308:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1797446843795 [theater window] main window: home screen loaded
+1797446843828 [theater window] main window: shown
+1797446857845 [theater window] core: ended (null)
+1797446861865 [theater core] ===== Hearth Theater 0.1.0 starting (--fullscreen --open http://127.0.0.1:8770/) =====
+1797446861865 [theater core] session: DISPLAY=:98 WAYLAND_DISPLAY=- XDG_SESSION_TYPE=- gamescope=false renderer of Hearth=-
+1797446861865 [theater core] renderer: Chromium (/home/runner/work/_temp/el/node_modules/electron/dist/electron --hearth-theater); the window app logs the graphics it got
+1797446862081 [theater window] started: Electron 38.0.0, Chromium 140.0.7339.41, full screen; profile /home/runner/work/_temp/theater/chromium
+1797446862091 [theater window] renderer: Chromium (Hearth's Electron), compositing disabled_software, WebGL disabled_off, video decode disabled_software, rasterization disabled_software
+1797446862122 [theater window] core: starting /home/runner/work/hearth-os/hearth-os/target-apps/release/hearth-theater --core-stdio --fullscreen --open http://127.0.0.1:8770/
+1797446862142 [theater core] core: started (4 sites, data in /home/runner/work/_temp/theater)
+1797446862143 [theater core] pointer: XTest on X display :98 (real input: clicks reach frames, players and popups)
+1797446862143 [theater core] viewer: opening http://127.0.0.1:8770/
+1797446862144 [theater window] renderer: GPU vendor 0x0 device 0x0; GL ? ((gl=none,angle=none))
+1797446862178 [theater window] viewer: going to http://127.0.0.1:8770/
+[18421:1216/184742.187268:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+[18514:1216/184742.364157:ERROR:components/viz/service/main/viz_main_impl.cc:189] Exiting GPU process due to errors during initialization
+1797446862430 [theater window] viewer: page title "Pointer test"
+1797446862462 [theater window] main window: shown
+1797446862506 [theater window] viewer: loaded http://127.0.0.1:8770/
+1797446862531 [theater window] main window: home screen loaded
+1797446865007 [theater window] test: pointer to the page's (400, 340), the screen's (440, 370), then A
+1797446865811 [theater window] viewer: page title "trusted-click-ok"
+1797446865970 [theater window] core: ended (null)
