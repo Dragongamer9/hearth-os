@@ -88,8 +88,8 @@ json.dump({"version": 1, "screen": {"x": r["x"], "y": r["y"], "width": r["width"
 ' "$XDG_RUNTIME_DIR/firebox-windows.json"
   best=999999
   for n in 1 2 3 4 5; do
-    t0=$(date +%s%N); env $SENV "$PB" see >/tmp/pilot-see.txt 2>&1; ok=$?; t1=$(date +%s%N)
-    ms=$(( (t1 - t0) / 1000000 )); [ $ms -lt $best ] && best=$ms
+    pa=$(date +%s%N); env $SENV "$PB" see >/tmp/pilot-see.txt 2>&1; ok=$?; pb=$(date +%s%N)
+    ms=$(( (pb - pa) / 1000000 )); [ $ms -lt $best ] && best=$ms
   done
   [ $ok = 0 ] && echo "::notice title=pilot speed::reading a Hearth app's window (its map): best of 5, $best ms, $(wc -l </tmp/pilot-see.txt) lines: $(head -4 /tmp/pilot-see.txt | tr '\n' '|' | cut -c1-300)" \
     || pbad "reading the mapped window failed: $(head -c 300 /tmp/pilot-see.txt | tr '\n' ' ')"
@@ -100,9 +100,9 @@ fi
 kill $pmap 2>/dev/null; timeout 3 tail --pid=$pmap -f /dev/null 2>/dev/null || kill -9 $pmap 2>/dev/null
 taken=""
 for words in "copy" "maximize this" "scroll down" "volume down"; do
-  t0=$(date +%s%N); env $SENV "$PB" do "$words" >/tmp/pilot-do.txt 2>&1; t1=$(date +%s%N)
+  pa=$(date +%s%N); env $SENV "$PB" do "$words" >/tmp/pilot-do.txt 2>&1; pb=$(date +%s%N)
   for i in $(seq 1 60); do grep -q "\"asked\": *\"$words\"" "$PS/.local/share/hearth/pilot/history.json" 2>/dev/null && break; sleep 0.05; done
-  taken="$taken “$words” $(( (t1 - t0) / 1000000 )) ms;"
+  taken="$taken “$words” $(( (pb - pa) / 1000000 )) ms;"
 done
 psay "quick commands taken:$taken"
 # one notice for all of them: a step shows only 10
