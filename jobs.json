@@ -1058,6 +1058,12 @@
    "do": "adb",
    "timeout": 30,
    "cmd": "F=/data/data/dev.hearthos.truck/files\necho \"== watchdog\"; ls -l /data/local/tmp/hearth-truck-bars.* 2>&1; P=$(cat /data/local/tmp/hearth-truck-bars.pid 2>/dev/null); [ -n \"$P\" ] && ps -o PID,ETIME,ARGS -p $P | cut -c1-200\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere'\necho \"== state\"; cat $F/stock-bars.json; echo\necho \"== log\"; grep -h 'stock bars' $F/logs/truck.log | tail -n 10 | cut -c1-220\n"
+  },
+  {
+   "id": "bars-chk5",
+   "do": "app",
+   "timeout": 30,
+   "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== time\"; date; cat /proc/uptime\necho \"== bar setting\"; getprop persist.sys.show_navigationbar\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere'\necho \"== state\"; cat $F/stock-bars.json; echo\necho \"== log\"; grep -h -E 'stock bars|Shizuku (is|went|came|start|stop)|shizuku:' $F/logs/truck.log | tail -n 15 | cut -c1-220\n"
   }
  ]
 }
