@@ -279,6 +279,40 @@ class Service(unittest.TestCase):
         st = h.status()
         self.assertTrue(any(q['title'].endswith('· a move') for q in st['queue']))
 
+    def test_a_move_waits_for_a_running_animate_pass(self):
+        # A background Animate it pass that began before a move was added wrote moves.json without it afterwards
+        # (CI, Dec 16, 2026: "Crawl up a wall" lost). Adding a move waits for that pass, then its own pass has it.
+        import threading
+        h = self.h
+        d0, sk, pts = made('crawler')
+        d = os.path.join(h.FORGE, 'backrooms-crawler')
+        shutil.copytree(d0, d)
+        rigger = open(os.path.join(d, 'rig-unirig.glb'), 'rb').read()
+        os.unlink(os.path.join(d, 'rig-unirig.glb'))
+        h.installed = lambda m, lk=None: True
+        h.runner_ready = lambda rid, cat=None: True
+        h.comfy_free = lambda: None
+
+        def spawn(dd, rid, args, cat, log='log.txt'):
+            open(os.path.join(dd, 'rig-unirig.glb'), 'wb').write(rigger)
+            return 0
+        h.spawn = spawn
+        h.rig_post(None, d, ['made', 'backrooms-crawler', 'rig'], {'rigger': 'unirig', 'says': ''})
+        h.run_rig(d)
+        done = []
+        with h._anim_lock:   # an Animate it pass running
+            t = threading.Thread(target=lambda: done.append(h.rig_post(None, d, ['made', 'backrooms-crawler', 'move'],
+                                                                         {'from': 'words', 'words': 'Leaps', 'name': 'Leap'})))
+            t.start()
+            time.sleep(0.3)
+            self.assertEqual(done, [], 'the move waited for the running pass')
+            ask = json.load(open(os.path.join(d, 'moves-ask.json')))
+            self.assertNotIn('Leap', [x['name'] for x in ask.get('moves') or []], 'not even written to the list yet')
+        t.join(30)
+        self.assertEqual(done[0]['name'], 'Leap')
+        mv = json.load(open(os.path.join(d, 'moves.json')))
+        self.assertIn(('Leap', 'waiting'), [(x['name'], x['state']) for x in mv['moves']])
+
     def test_both_keeps_the_better(self):
         h = self.h
         d0, sk, pts = made('mech')
