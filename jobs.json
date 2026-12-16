@@ -1032,6 +1032,20 @@
    "do": "app",
    "timeout": 60,
    "cmd": "F=/data/user/0/dev.hearthos.truck/files\necho \"== settings\"; tr ',' '\\n' < $F/settings.json | grep -E 'overlayBar|stockBarsOffAtRestart|hideStockBarsEverywhere|wirelessDebugAtStart|startShizuku|shizuku' \necho \"== stock bars lines\"; grep -h -i 'stock bars' $F/logs/truck.log.1 $F/logs/truck.log | tail -n 40 | cut -c1-240\necho \"== shizuku lines\"; grep -h -i 'shizuku' $F/logs/truck.log.1 $F/logs/truck.log | grep -v 'own wifi link' | tail -n 30 | cut -c1-240\necho \"== gaps (app starts)\"; awk '{t=$1\" \"substr($2,1,8); if (p!=\"\" && $1!=pd) print \"day \" $1; pd=$1}' $F/logs/truck.log.1 $F/logs/truck.log | tail -n 10\necho \"== first line after each quiet spell\"; awk '{split($2,a,\":\"); m=a[1]*60+a[2]; d=$1; if (pd!=d || m-pm>10) print substr($0,1,200); pd=d; pm=m}' $F/logs/truck.log.1 $F/logs/truck.log | grep -v 'own wifi link' | tail -n 25\necho \"== shizuku app\"; pm list packages | grep -i shizuku\n"
+  },
+  {
+   "id": "shz-open1",
+   "do": "open",
+   "package": "moe.shizuku.privileged.api"
+  },
+  {
+   "id": "shz-wait1",
+   "do": "wait",
+   "seconds": 3
+  },
+  {
+   "id": "shz-screen1",
+   "do": "screen"
   }
  ]
 }
