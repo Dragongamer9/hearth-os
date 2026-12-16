@@ -125,16 +125,27 @@ pub fn list() -> Vec<Game> {
     names.insert(0, ("lichess".into(), "Chess on Lichess (in the browser)".into()));
     let modes = hearth_ui::settings_file::read_json(&modes_file());
     let moves = pad::load_moves();
+    let ready = matches!(crate::nitro::have(), crate::nitro::Have::Ready(_));
     names
         .into_iter()
         .map(|(id, name)| {
             let (level, why) = level_of(&name);
-            let mode = modes.get(&id).and_then(|v| v["mode"].as_str()).map(Mode::from).unwrap_or(Mode::TurnByTurn);
+            let mode = modes.get(&id).and_then(|v| v["mode"].as_str()).map(Mode::from).unwrap_or(default_mode(level, ready));
             let n = moves.iter().filter(|m| m.game == id).count();
             let picture = picture(&roots, &id);
             Game { id, name, level, why, mode, moves: n, picture }
         })
         .collect()
+}
+
+/// How a game plays until you pick (board "Games"): a real-time game it plays roughly goes real time, with the coach,
+/// once the game brain is on this PC; everything else goes turn by turn.
+pub fn default_mode(level: Level, brain_ready: bool) -> Mode {
+    if level == Level::Roughly && brain_ready {
+        Mode::RealTime
+    } else {
+        Mode::TurnByTurn
+    }
 }
 
 /// A game's picture in Steam's library cache: the tall cover first, then the wide header, in both of the layouts
@@ -430,6 +441,10 @@ mod tests {
         assert_eq!(find(&games, "the spire").map(|g| g.id.as_str()), Some("646570"));
         assert_eq!(find(&games, "minecraft"), None);
         assert_eq!(Mode::from("nonsense"), Mode::TurnByTurn);
+        // board "Games": rough real-time games go real time once the game brain is here, the rest turn by turn
+        assert_eq!(default_mode(Level::Roughly, true), Mode::RealTime);
+        assert_eq!(default_mode(Level::Roughly, false), Mode::TurnByTurn);
+        assert_eq!(default_mode(Level::Well, true), Mode::TurnByTurn);
     }
 
     #[test]

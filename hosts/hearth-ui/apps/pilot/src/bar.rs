@@ -241,6 +241,19 @@ fn keycap<'a>(p: &Pal, key: &'static str) -> Element<'a, Msg> {
     container(tb(key, 10.0, Color::BLACK)).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(bx(Color::WHITE, 9.0, None)).into()
 }
 
+/// A button with its key drawn as a white cap beside the words (board "Ask": Send [Enter], Don't send [Esc]).
+fn key_chip<'a>(p: &Pal, label: String, key: &'static str, acc: bool, on: Msg) -> Element<'a, Msg> {
+    let (bg, fg, line) = if acc { (p.accent, p.ink, p.accent) } else { (p.panel2, p.text, p.line) };
+    let words = if acc { tb(label, 14.0, fg) } else { t(label, 14.0, fg) };
+    let c = container(row![words, keycap(p, key)].spacing(8.0).align_y(iced::Center)).center_y(Length::Fixed(34.0)).padding(k::pad(0.0, 14.0, 0.0, 16.0)).style(bx(bg, 17.0, Some((line, 1.0))));
+    k::click(c, Some(on))
+}
+
+/// One of the things it always stops before, as a rounded label in its own words (board "Ask"); it is not a button.
+fn pill<'a>(p: &Pal, words: &'static str) -> Element<'a, Msg> {
+    container(t(words, 11.0, p.text)).padding(k::pad(4.0, 10.0, 4.0, 10.0)).style(bx(p.panel2, 12.0, Some((p.line, 1.0)))).into()
+}
+
 /// The panels' own colour: see-through with the Glass look on Firebox (the boards' glass, blurred behind by Firebox),
 /// otherwise wholly solid, so nothing behind shows through without a blur (the CI pictures showed text behind it).
 fn panel_bg(p: &Pal) -> Color {
@@ -475,28 +488,28 @@ fn ask(a: &App) -> Element<'_, Msg> {
     match &a.words {
         Some(w) => {
             c = c.push(text_input("New words", w).on_input(Msg::Words).on_submit(Msg::WordsSend).padding(10.0).size(14.0));
-            c = c.push(row![k::chip(p, "Use these words", Ch::Acc, Sz::Lg, Some(Msg::WordsSend)), k::chip(p, "Don't send  Esc", Ch::Plain, Sz::Lg, Some(Msg::Do("no".into())))].spacing(8.0));
+            c = c.push(row![k::chip(p, "Use these words", Ch::Acc, Sz::Lg, Some(Msg::WordsSend)), key_chip(p, "Don't send".into(), "Esc", false, Msg::Do("no".into()))].spacing(8.0).align_y(iced::Center));
         }
         None => {
             if !r.detail.is_empty() {
                 c = c.push(container(t(format!("\u{201c}{}\u{201d}", r.detail), 14.0, p.text)).padding(12.0).width(Length::Fill).style(bx(p.panel2, 10.0, Some((p.line, 1.0)))));
             }
-            let mut b = Row::new().spacing(8.0).push(k::chip(p, format!("{}  Enter", r.yes), Ch::Acc, Sz::Lg, Some(Msg::Do("yes".into()))));
+            let mut b = Row::new().spacing(8.0).align_y(iced::Center).push(key_chip(p, r.yes.clone(), "Enter", true, Msg::Do("yes".into())));
             if r.words {
                 b = b.push(k::chip(p, "Change the words", Ch::Plain, Sz::Lg, Some(Msg::WordsOn)));
             }
-            b = b.push(k::chip(p, format!("{}  Esc", r.no), Ch::Plain, Sz::Lg, Some(Msg::Do("no".into()))));
+            b = b.push(key_chip(p, r.no.clone(), "Esc", false, Msg::Do("no".into())));
             c = c.push(b).push(t("or just say \u{201c}yes\u{201d}", 12.0, p.muted));
         }
     }
     let mut always = Row::new().spacing(4.0);
     for w in crate::act::ALWAYS.iter().take(3) {
-        always = always.push(k::tag(p, *w, Tag::Dk));
+        always = always.push(pill(p, *w));
     }
     c = c.push(k::cap(p, "IT ALWAYS STOPS LIKE THIS BEFORE IT")).push(always);
     let mut more = Row::new().spacing(4.0);
     for w in crate::act::ALWAYS.iter().skip(3) {
-        more = more.push(k::tag(p, *w, Tag::Dk));
+        more = more.push(pill(p, *w));
     }
     c = c.push(more);
     container(c).padding(20.0).width(Length::Fill).height(Length::Fill).style(bx(panel_bg(p), 18.0, Some((ORANGE, 1.5)))).into()

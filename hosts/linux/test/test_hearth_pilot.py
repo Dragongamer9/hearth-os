@@ -213,6 +213,26 @@ class OwnSection(unittest.TestCase):
         self.assertLess(QML.index('title: "Show what it reads on screen"'), QML.index('SetHeader { text: "Its brain" }'))
 
 
+class GamesPageLikeTheBoard(unittest.TestCase):
+    # board "Games": rough real-time games read "Real time + coach" once the game brain is here, coach every 5 s
+    def test_rough_games_go_real_time_with_the_coach(self):
+        game = (APP / 'src/game.rs').read_text()
+        self.assertIn('unwrap_or(default_mode(level, ready))', game)
+        self.assertIn('level == Level::Roughly && brain_ready', game)
+        win = (APP / 'src/window.rs').read_text()
+        self.assertIn('"Real time + coach"', win)
+        self.assertIn('mode_words(g.mode)', win)
+        self.assertIn('"Coach: Claude Haiku, every 5 s"', win)
+
+    # board "Ask": the keys are white caps beside the words, and what it stops before are rounded labels, not buttons
+    def test_ask_card_keys_and_labels_like_the_board(self):
+        bar = (APP / 'src/bar.rs').read_text()
+        self.assertIn('key_chip(p, r.yes.clone(), "Enter", true', bar)
+        self.assertIn('key_chip(p, r.no.clone(), "Esc", false', bar)
+        self.assertNotIn('"{}  Enter"', bar)
+        self.assertEqual(bar.count('pill(p, *w)'), 2)
+
+
 class StartsBeforeYouLetGo(unittest.TestCase):
     # the owner, Dec 16: start early, safe steps only
     def test_only_safe_steps_start_early(self):

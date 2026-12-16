@@ -416,7 +416,7 @@ fn games(a: &App) -> E<'_, Msg> {
             Level::Roughly => Tag::Warn,
             Level::Wont => Tag::Bad,
         };
-        let mode = if g.level == Level::Wont { "Menus and settings only".to_string() } else { format!("{} · Saved moves: {}", g.mode.words(), g.moves) };
+        let mode = if g.level == Level::Wont { "Menus and settings only".to_string() } else { format!("{} · Saved moves: {}", mode_words(g.mode), g.moves) };
         let next = next_mode(g.mode, matches!(a.brain, Have::Ready(_)));
         let teaching = a.teaching.as_ref().map(|t| t.game == g.id).unwrap_or(false);
         let mut r = Row::new().spacing(8.0).align_y(iced::Center).push(game_picture(g)).push(column![k::tx(p, g.name.clone(), 14.0), k::mu(p, mode, 11.0)].spacing(2.0).width(Length::Fill)).push(k::tag(p, g.level.words(), tagk));
@@ -430,7 +430,7 @@ fn games(a: &App) -> E<'_, Msg> {
     }
     c = c.push(k::line(p));
     c = c.push(row![k::mu(p, format!("Game brain: {}", a.brain.words()), 11.0), k::fill(), k::chip(p, "Settings", Ch::Ghost, Sz::Sm, Some(Msg::Go(Page::Settings)))].align_y(iced::Center));
-    c = c.push(k::mu(p, "Coach: Claude Haiku, between moves", 11.0));
+    c = c.push(k::mu(p, "Coach: Claude Haiku, every 5 s", 11.0));
     c = c.push(k::mu(p, "Saved moves replay exactly, with no AI", 11.0));
     c.into()
 }
@@ -456,6 +456,15 @@ fn set_row<'a>(p: &hearth_ui::Pal, title: &str, sub: &str, right: E<'a, Msg>) ->
 }
 
 /// Turn by turn → Real time (once the game brain is downloaded) → Repeat a move → Turn by turn.
+/// A game's mode on the Games page: real time says the coach watches too (board "Games").
+pub fn mode_words(m: Mode) -> &'static str {
+    if m == Mode::RealTime {
+        "Real time + coach"
+    } else {
+        m.words()
+    }
+}
+
 pub fn next_mode(m: Mode, brain_ready: bool) -> Mode {
     match m {
         Mode::TurnByTurn if brain_ready => Mode::RealTime,
