@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 235,
+  "serial": 236,
   "apps": [
     {
       "id": "command-center",
@@ -2433,6 +2433,37 @@
       ],
       "dataNote": "Your sign-ins to the three sites, your jobs and Trivet's settings",
       "keepNote": "Your sign-ins, jobs and settings stay in your home folder ({size}) and are there again if you install it later"
+    },
+    {
+      "id": "part-hearth-pilot",
+      "name": "Hearth Pilot",
+      "kind": "app",
+      "part": {
+        "id": "hearth-pilot",
+        "version": "1.18.1",
+        "os": "1.18",
+        "path": "hearth-pilot",
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-pilot-1.18.1/hearth-pilot-1.18.1.tar.gz",
+        "sha256": "ae5cf3689576a41b4544caa0b7ff0d8d33a6a8654ab44a37e23fc29b011957d7",
+        "size": 7929174,
+        "notes": [
+          "New: Hearth Pilot. Hold Super+Space (or View + Guide) and say what you want done",
+          "Presses buttons straight through your apps, about 900 clicks a minute",
+          "Always asks before it sends, deletes for good, buys or changes settings",
+          "Plays single-player games turn by turn, and in real time with the game brain on an NVIDIA card"
+        ]
+      },
+      "group": "apps",
+      "open": "hearth-pilot",
+      "inImage": false,
+      "short": "Pilot",
+      "card": "Tell your PC what to do, and watch it do it",
+      "icon": "🎙",
+      "from": "#ffb36b",
+      "to": "#ff6a2b",
+      "partId": "hearth-pilot",
+      "tagline": "Tell your PC what to do, and watch it do it",
+      "about": "Hold Super+Space (or View + Guide on a controller), say what you want, let go. It presses buttons straight through the apps, so most jobs need no pictures, and it always asks before it sends, deletes for good, buys, changes passwords or system settings, or installs. It plays single-player games too, turn by turn with Claude, and replays moves you teach it. What you say is heard on this PC. Claude's API is paid per use, separate from a Claude plan."
     }
   ],
   "tests": [
