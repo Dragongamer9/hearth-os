@@ -412,7 +412,16 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
                     a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == f).map(|x| x.1).unwrap_or("It"));
                     // the service starts its turns again from the first face
                     let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+                    return Task::none();
                 }
+            }
+            // a page with no face of its own (While you play with no game running, Screen, About): the faces start
+            // again on the cooler from the first one (what While you play shows comes back by itself with a game)
+            if let Some(first) = a.conf.order.iter().find(|f| !a.conf.off.contains(f) && f.as_str() != "game") {
+                a.said = format!("{} shows on the cooler now", conf::FACES.iter().find(|x| x.0 == first.as_str()).map(|x| x.1).unwrap_or("Your first face"));
+                let _ = std::process::Command::new("systemctl").args(["--user", "restart", show::UNIT]).spawn();
+            } else {
+                a.said = "Every face is off: turn one on in Faces to show it on the cooler".into();
             }
         }
         Msg::OpenSettings => {
@@ -456,6 +465,8 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
 /// A controller button (or its key): move the focus, press, change, go back, change pages.
 fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
     use pad::Button as B;
+    // letting A go after a hold is A everywhere (it puts a face down, or acts on a row that isn't a face)
+    let b = if b == B::AUp { B::A } else { b };
     if let Some(c) = a.chooser.clone() {
         let i = c.opts.iter().position(|o| o.1 == c.now).unwrap_or(0);
         match b {
@@ -478,7 +489,8 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
         return Task::none();
     }
     let n = view::rows(a).len();
-    // ☰ picks a face up; Up and Down move it; ☰, A or B puts it down (the controller's way to drag)
+    // holding A (or ☰) picks a face up; Up and Down move it; letting A go, ☰, A or B puts it down (the controller's
+    // way to drag). A long press on a row that isn't a face is just A.
     if let Some(i) = a.drag {
         match b {
             B::Up | B::Down => {
@@ -495,7 +507,7 @@ fn press(a: &mut App, b: pad::Button) -> Task<Msg> {
         }
         return Task::none();
     }
-    if b == B::Menu {
+    if b == B::Menu || b == B::AHold {
         if let Some(g) = view::rows(a).get(a.focus).and_then(|r| r.grip) {
             a.drag = Some(g);
         }

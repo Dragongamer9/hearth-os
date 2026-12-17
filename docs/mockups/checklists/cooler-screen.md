@@ -25,8 +25,9 @@ Release: next
 - [x] Taking turns: each face with its handle, small picture, name and what it shows, a switch and › — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "row.mini = Some(id.clone());"
 - [x] While you play: On its own page › — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "On its own page"
 - [x] Each one stays: 10 seconds ▾ — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Each one stays"
-- [x] Drag to change the order (on a controller: ☰, then Up and Down; the controller reader hears presses, not holds) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Drag to change the order"
-- [x] Along the bottom: A Select, B Back, X Show on the cooler now, LB RB Previous / next page — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Show on the cooler now"
+- [x] Drag to change the order (or hold A on a controller: hold picks a face up, Up and Down move it, letting go puts it down) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "or hold A on a controller"
+- [x] Holding A is read as a hold (A counts on letting go) — hosts/hearth-ui/apps/cooler-screen/src/pad.rs: "Button::AHold"
+- [x] Along the bottom on every page: A Select, B Back, X Show on the cooler now, LB RB Previous / next page — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "on every page, as on the boards"
 - [x] The app's round ❄ mark on its colours, beside Cooler Screen and in the title bar; the side's icons (🖼 Faces, 🎮 While you play, 🌡 Warnings, ☀ Screen, ℹ About) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "k::mark(\"❄\", k::rgb(\"#ff9a52\"), k::rgb(\"#d9531e\"), 44.0)"
 
 ## Board 3: Faces › Temperatures

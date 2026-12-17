@@ -24,6 +24,10 @@ pub enum Button {
     Right,
     Menu,
     View,
+    /// A held down for HOLD_MS: picks a face up (board 2: "or hold A on a controller").
+    AHold,
+    /// A let go after a hold: puts the face down.
+    AUp,
 }
 
 /// The controller's presses, for as long as the app runs (Subscription::run).
@@ -117,6 +121,8 @@ pub fn named(s: &str) -> Option<Button> {
         "right" => Button::Right,
         "menu" => Button::Menu,
         "view" => Button::View,
+        "hold-a" => Button::AHold,
+        "a-up" => Button::AUp,
         _ => return None,
     })
 }
@@ -142,6 +148,17 @@ struct Pad {
     desk: bool,
     /// (desk devices) being watched now.
     armed: bool,
+    /// A is down: since when, and whether its hold was already sent. A counts on letting go (a short press is A,
+    /// a long one picks up), so holding it never also opens the row.
+    a_down: Option<(Instant, bool)>,
+}
+
+/// How long A is held before it picks a face up.
+pub const HOLD_MS: u128 = 450;
+
+/// What letting A go is: A after a short press, putting the face down after a hold.
+pub fn let_go(hold_sent: bool, held_ms: u128) -> Button {
+    if hold_sent || held_ms >= HOLD_MS { Button::AUp } else { Button::A }
 }
 
 fn drain(fd: i32) {
@@ -195,7 +212,7 @@ fn open(path: &str) -> Option<Pad> {
                 return shut(fd);
             }
             DESK_READABLE.store(true, Ordering::Relaxed);
-            return Some(Pad { fd, path: path.to_string(), sony: false, range: [(0, 1); 2], rest: [(0, 0, 0); 6], stick: [0, 0], hat: [0, 0], desk: true, armed: false });
+            return Some(Pad { fd, path: path.to_string(), sony: false, range: [(0, 1); 2], rest: [(0, 0, 0); 6], stick: [0, 0], hat: [0, 0], desk: true, armed: false, a_down: None });
         }
         let mut range = [(-32768, 32767); 2];
         let mut rest = [(0, 0, 0); 6];
@@ -208,7 +225,7 @@ fn open(path: &str) -> Option<Pad> {
                 }
             }
         }
-        Some(Pad { fd, path: path.to_string(), sony: id[1] == SONY, range, rest, stick: [0, 0], hat: [0, 0], desk: false, armed: true })
+        Some(Pad { fd, path: path.to_string(), sony: id[1] == SONY, range, rest, stick: [0, 0], hat: [0, 0], desk: false, armed: true, a_down: None })
     }
 }
 
@@ -267,6 +284,13 @@ fn read(p: &mut Pad, out: &mut Vec<Button>) -> bool {
                 CTRL_AT.store(now_ms(), Ordering::Relaxed);
             }
             match ty {
+                // A: down starts the hold; letting go is A (short) or puts the face down (after a hold)
+                EV_KEY if code == BTN_SOUTH && value == 1 => p.a_down = Some((Instant::now(), false)),
+                EV_KEY if code == BTN_SOUTH && value == 0 => {
+                    if let Some((at, held)) = p.a_down.take() {
+                        out.push(let_go(held, at.elapsed().as_millis()));
+                    }
+                }
                 EV_KEY if value == 1 => out.extend(button(code, p.sony)),
                 EV_ABS => match code {
                     0x10 | 0x11 => {
@@ -344,7 +368,11 @@ fn reader(tx: UnboundedSender<Button>) {
         }
         // Right after a press, one look again a second later (the look it switched to is known by then), so a
         // real mouse used next is watched; otherwise it sleeps until something comes.
-        let timeout = if std::mem::take(&mut recheck) && !look && pads.iter().any(|p| p.desk) { 1000 } else { -1 };
+        let mut timeout = if std::mem::take(&mut recheck) && !look && pads.iter().any(|p| p.desk) { 1000 } else { -1 };
+        // A held down: wake when its hold is due (only then; otherwise it still sleeps until something comes)
+        if let Some(left) = pads.iter().filter_map(|p| p.a_down.filter(|d| !d.1).map(|d| HOLD_MS.saturating_sub(d.0.elapsed().as_millis()) as i32)).min() {
+            timeout = if timeout < 0 { left.max(1) } else { timeout.min(left.max(1)) };
+        }
         // SAFETY: fds is a live array of pollfd of the given length.
         let n = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
         if n < 0 {
@@ -364,6 +392,15 @@ fn reader(tx: UnboundedSender<Button>) {
                     gone.push(i);
                 }
                 got.extend(b.into_iter().map(|x| (x, pads[i].fd)));
+            }
+        }
+        // a hold that came due while A is still down picks up now
+        for p in pads.iter_mut() {
+            if let Some((at, false)) = p.a_down {
+                if at.elapsed().as_millis() >= HOLD_MS {
+                    p.a_down = Some((at, true));
+                    got.push((Button::AHold, p.fd));
+                }
             }
         }
         for (b, fd) in got {
@@ -428,5 +465,19 @@ mod tests {
         assert!(!p && s == 0);
         let (s, p) = stick(s, -0.8);
         assert!(p && s == -1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_is_a_short_press_and_a_hold_picks_up() {
+        // board 2: "or hold A on a controller"; a short A still opens the row, never a pick-up
+        assert_eq!(let_go(false, 120), Button::A);
+        assert_eq!(let_go(false, HOLD_MS), Button::AUp);
+        assert_eq!(let_go(true, 50), Button::AUp);
+        assert_eq!(named("hold-a"), Some(Button::AHold));
     }
 }

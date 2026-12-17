@@ -330,7 +330,7 @@ fn list<'a>(a: &'a App) -> E<'a> {
         c = c.push(row_el(a, i, row));
     }
     let note = match (a.page, a.detail.as_deref()) {
-        (Page::Faces, None) => "Drag to change the order (or press ☰ on a controller, then Up and Down). Open one to change what it shows.",
+        (Page::Faces, None) => "Drag to change the order (or hold A on a controller). Open one to change what it shows.",
         (Page::Playing, _) => "Frames a second come from the game's own counter (MangoHud); a game without one shows the rest.",
         _ => "",
     };
@@ -366,9 +366,8 @@ fn hints<'a>(a: &App) -> E<'a> {
     let p = a.p;
     let key = |k_: &str, w: &str| -> E<'a> { row![container(tb(k_.to_string(), 10.5, p.text)).padding(k::pad(2.0, 7.0, 2.0, 7.0)).style(ui::boxed(Color::TRANSPARENT, 10.0, Some((p.muted, 1.2)))), t(w.to_string(), 13.0, p.muted)].spacing(8.0).align_y(iced::Center).into() };
     let mut r = Row::new().spacing(26.0).align_y(iced::Center).push(key("A", "Select")).push(key("B", "Back"));
-    if preview_face(a).is_some_and(|f| f != "game") {
-        r = r.push(key("X", "Show on the cooler now"));
-    }
+    // on every page, as on the boards (a page with no face of its own starts the faces again: main.rs ShowNow)
+    r = r.push(key("X", "Show on the cooler now"));
     r = r.push(Space::new().width(Length::Fill)).push(row![key("LB", ""), key("RB", "Previous / next page")].spacing(6.0).align_y(iced::Center));
     container(r).padding(k::pad(9.0, 20.0, 9.0, 20.0)).width(Length::Fill).style(hearth_oss_kit_a::glass_box(&p, p.text, Pal::mix(p.bg, Color::BLACK, 0.25), 0.0, None)).into()
 }
