@@ -27,12 +27,14 @@ Release: next
 - [x] Each one stays: 10 seconds ▾ — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Each one stays"
 - [x] Drag to change the order (on a controller: ☰, then Up and Down; the controller reader hears presses, not holds) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Drag to change the order"
 - [x] Along the bottom: A Select, B Back, X Show on the cooler now, LB RB Previous / next page — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Show on the cooler now"
+- [x] The app's round ❄ mark on its colours, beside Cooler Screen and in the title bar; the side's icons (🖼 Faces, 🎮 While you play, 🌡 Warnings, ☀ Screen, ℹ About) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "k::mark(\"❄\", k::rgb(\"#ff9a52\"), k::rgb(\"#d9531e\"), 44.0)"
 
 ## Board 3: Faces › Temperatures
 - [x] Faces › Temperatures, with How it looks with these choices under the picture — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "How it looks with these choices"
 - [x] The two big rings: Left ring and Right ring ▾ (CPU, GPU, coolant temperature, CPU or GPU load) — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "The two big rings"
 - [x] Along the bottom: Coolant temperature, Fan speed, Pump speed, CPU load, Drive temperature, ticked — hosts/hearth-ui/apps/cooler-screen/src/conf.rs: "Your fastest drive"
 - [x] Temperatures in °F ▾ — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Temperatures in"
+- [x] The rows' icons: ◔ Left ring, ◕ Right ring, 🌡 Temperatures in — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "sel_row(G::RingLeft, \"Left ring\""
 
 ## Board 4: While you play
 - [x] The game face, with Iron Horizon is running: this face takes over — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "is running: this face takes over"
@@ -46,6 +48,7 @@ Release: next
 - [x] CPU hot at 185°F, GPU hot at 176°F, Coolant hot at 104°F, each a slider — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Coolant hot at"
 - [x] Also tell me on the desktop (what's hot and which app is using the most) — hosts/hearth-ui/apps/cooler-screen/src/warn.rs: "is using the most right now"
 - [x] The pump stopped: Always — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "The pump stopped"
+- [x] The rows' icons: 🔥 Show temperatures, 🖥 CPU, 🎮 GPU, 💧 Coolant, 🔔 desktop, ⚙ pump — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "limit(a, G::Drop, \"Coolant hot at\""
 
 ## Board 6: Screen
 - [x] The cooler's screen isn't connected, why, and Look again — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Right::Button(\"Look again\".into())"
@@ -55,3 +58,4 @@ Release: next
 - [x] Turn off when the PC sleeps or locks — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Turn off when the PC sleeps or locks"
 - [x] Never use it as a desktop screen: Always — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "Never use it as a desktop screen"
 - [x] In Settings: Settings › Hearth › Cooler screen, findable by searching "cooler" — hosts/hearth-ui/apps/settings/src/pages_list.rs: "id: \"cooler-screen\", cat: \"cooler\""
+- [x] The ⚠ beside "The cooler's screen isn't connected"; the rows' icons: ☀ Brightness, ↻ Turn the picture, 🌙 Dim at night, 💤 Turn off when the PC sleeps, 🖥 Never a desktop screen, ⚙ In Settings — hosts/hearth-ui/apps/cooler-screen/src/view.rs: "r(Some(G::Warn), e, \"Its DisplayPort"

@@ -138,8 +138,8 @@ pub fn rows(a: &App) -> Vec<R> {
         }
         (Page::Faces, Some("temps")) => {
             let rings: Vec<(String, Value)> = conf::RINGS.iter().map(|x| (x.1.to_string(), json!(x.0))).collect();
-            v.push(sel_row(G::Pulse, "Left ring", "", "Left ring", "ringLeft", rings.clone(), json!(c.ring_left)).group("The two big rings"));
-            v.push(sel_row(G::Pulse, "Right ring", "", "Right ring", "ringRight", rings, json!(c.ring_right)));
+            v.push(sel_row(G::RingLeft, "Left ring", "", "Left ring", "ringLeft", rings.clone(), json!(c.ring_left)).group("The two big rings"));
+            v.push(sel_row(G::RingRight, "Right ring", "", "Right ring", "ringRight", rings, json!(c.ring_right)));
             for (i, (id, t1, s)) in conf::BOTTOM.iter().enumerate() {
                 let on = c.bottom.iter().any(|b| b == *id);
                 let note = match *id {
@@ -150,7 +150,7 @@ pub fn rows(a: &App) -> Vec<R> {
                 let row = r(None, *t1, note, Right::Check(on), Some(Msg::ListItem("bottom", id.to_string())));
                 v.push(if i == 0 { row.group("Along the bottom") } else { row });
             }
-            v.push(sel_row(G::Pulse, "Temperatures in", "", "Temperatures in", "unit", vec![("°F".into(), json!("F")), ("°C".into(), json!("C"))], json!(if c.unit_f { "F" } else { "C" })));
+            v.push(sel_row(G::Thermo, "Temperatures in", "", "Temperatures in", "unit", vec![("°F".into(), json!("F")), ("°C".into(), json!("C"))], json!(if c.unit_f { "F" } else { "C" })));
         }
         (Page::Faces, Some("picture")) => {
             let sub = if !a.pic_err.is_empty() { a.pic_err.clone() } else if c.picture.is_empty() { "A picture (PNG, JPEG, WebP) or a GIF, which plays on its own".into() } else { c.picture.clone() };
@@ -179,16 +179,16 @@ pub fn rows(a: &App) -> Vec<R> {
             }
         }
         (Page::Warnings, _) => {
-            v.push(r(Some(G::Bell), "Show temperatures when something gets hot", "Whatever face is on, the screen switches to temperatures with an orange line", Right::Switch(c.warn), Some(Msg::Set("warn", json!(!c.warn)))).big());
-            v.push(limit(a, G::Tasks, "CPU hot at", "cpuHot", c.cpu_hot, 60.0, 100.0));
-            v.push(limit(a, G::Display, "GPU hot at", "gpuHot", c.gpu_hot, 60.0, 95.0));
-            v.push(limit(a, G::Sound, "Coolant hot at", "coolantHot", c.coolant_hot, 30.0, 55.0));
+            v.push(r(Some(G::Flame), "Show temperatures when something gets hot", "Whatever face is on, the screen switches to temperatures with an orange line", Right::Switch(c.warn), Some(Msg::Set("warn", json!(!c.warn)))).big());
+            v.push(limit(a, G::Display, "CPU hot at", "cpuHot", c.cpu_hot, 60.0, 100.0));
+            v.push(limit(a, G::Pad, "GPU hot at", "gpuHot", c.gpu_hot, 60.0, 95.0));
+            v.push(limit(a, G::Drop, "Coolant hot at", "coolantHot", c.coolant_hot, 30.0, 55.0));
             v.push(r(Some(G::Bell), "Also tell me on the desktop", "A notification with what's hot and which app is using the most", Right::Switch(c.notify), Some(Msg::Set("notify", json!(!c.notify)))));
             v.push(r(Some(G::Cog), "The pump stopped", if a.data.pump.is_some() { "Always shown, and always on the desktop too: it can't be turned off" } else { "Always shown when the PC reports the pump; this PC doesn't say which fan header is the pump" }, Right::Words("Always".into()), None));
         }
         (Page::Screen, _) => {
             if let Some(e) = status_error(a) {
-                let mut row = r(None, e, "Its DisplayPort cable may be loose, or it's plugged into the motherboard (a PC without built-in graphics). Plug it into the graphics card.", Right::Button("Look again".into()), Some(Msg::LookAgain));
+                let mut row = r(Some(G::Warn), e, "Its DisplayPort cable may be loose, or it's plugged into the motherboard (a PC without built-in graphics). Plug it into the graphics card.", Right::Button("Look again".into()), Some(Msg::LookAgain));
                 if a.status.get("gameMode").and_then(|g| g.as_bool()).unwrap_or(false) {
                     row.sub = "It comes back when you go back to the desktop.".into();
                 }
@@ -198,14 +198,14 @@ pub fn rows(a: &App) -> Vec<R> {
             v.push(r(Some(G::Power), "Show faces on the cooler's screen", if c.on { "On, and from every sign-in" } else { "Off: the cooler's screen stays dark" }, Right::Switch(c.on), (!a.busy).then_some(Msg::Power(!c.on))).big());
             let b = a.slide.filter(|s| s.0 == "brightness").map(|s| s.1).unwrap_or(c.brightness as f32);
             let step = |d: i32| Msg::Set("brightness", json!((c.brightness as i32 + d).clamp(10, 100)));
-            v.push(r(Some(G::Display), "Brightness", "", Right::Slider("brightness", b, 10.0, 100.0, "%"), None).lr(Some(step(-10)), Some(step(10))).big());
-            v.push(sel_row(G::Restore, "Turn the picture", "To match how the pump is mounted", "Turn the picture", "rotate", vec![("Upright".into(), json!("upright")), ("Upside down".into(), json!("upside-down"))], json!(c.rotate)));
+            v.push(r(Some(G::Sun), "Brightness", "", Right::Slider("brightness", b, 10.0, 100.0, "%"), None).lr(Some(step(-10)), Some(step(10))).big());
+            v.push(sel_row(G::Update, "Turn the picture", "To match how the pump is mounted", "Turn the picture", "rotate", vec![("Upright".into(), json!("upright")), ("Upside down".into(), json!("upside-down"))], json!(c.rotate)));
             let windows: Vec<(String, Value)> = [(22, 7, 20), (21, 7, 20), (23, 6, 20), (22, 7, 40), (22, 7, 10)].iter().map(|(f, to, p)| (format!("{} to {}, down to {p}%", hour_words(*f), hour_words(*to)), json!([f, to, p]))).collect();
             let mut night = r(Some(G::Moon), "Dim at night", format!("{} to {}, down to {}%", hour_words(c.night_from), hour_words(c.night_to), c.night_pct), Right::SwitchChev(c.night), Some(Msg::Choose(Chooser { title: "Dim at night".into(), key: "nightWindow", opts: windows, now: json!([c.night_from, c.night_to, c.night_pct]) })));
             night.flip = Some(Msg::Set("night", json!(!c.night)));
             night = night.lr(Some(Msg::Set("night", json!(false))), Some(Msg::Set("night", json!(true))));
             v.push(night);
-            v.push(r(Some(G::Power), "Turn off when the PC sleeps or locks", "", Right::Switch(c.off_locked), Some(Msg::Set("offLocked", json!(!c.off_locked)))));
+            v.push(r(Some(G::Sleep), "Turn off when the PC sleeps or locks", "", Right::Switch(c.off_locked), Some(Msg::Set("offLocked", json!(!c.off_locked)))));
             v.push(r(Some(G::Display), "Never use it as a desktop screen", "Hearth keeps windows, Game Mode and the main screen off it", Right::Words("Always".into()), None));
             v.push(r(Some(G::Gear), "Settings › Hearth › Cooler screen", "The same choices, findable by searching \"cooler\"", Right::Chev, Some(Msg::OpenSettings)).group("In Settings"));
         }
@@ -346,13 +346,13 @@ fn list<'a>(a: &'a App) -> E<'a> {
 fn side<'a>(a: &'a App) -> E<'a> {
     let p = a.p;
     let model = hearth_cooler_screen::screen::cooler(&a.outs).map(|o| o.model).unwrap_or_else(|| if a.outs.is_empty() { "Looking for the cooler's screen…".into() } else { "No cooler screen found".into() });
-    let head = row![k::mark("CS", k::rgb("#ff9a52"), k::rgb("#d9531e"), 40.0), column![tb("Cooler Screen", 15.0, p.text), t(model, 12.0, p.muted)].spacing(2.0)].spacing(12.0).align_y(iced::Center);
+    let head = row![k::mark("❄", k::rgb("#ff9a52"), k::rgb("#d9531e"), 44.0), column![tb("Cooler Screen", 15.0, p.text), t(model, 12.0, p.muted)].spacing(2.0)].spacing(12.0).align_y(iced::Center);
     let mut c = Column::new().spacing(4.0).push(container(head).padding(k::pad(6.0, 6.0, 16.0, 6.0)));
     let icon = |pg: Page| match pg {
-        Page::Faces => G::Grid,
+        Page::Faces => G::Picture,
         Page::Playing => G::Pad,
-        Page::Warnings => G::Bell,
-        Page::Screen => G::Display,
+        Page::Warnings => G::Thermo,
+        Page::Screen => G::Sun,
         Page::About => G::Info,
     };
     for (pg, n) in PAGES {
@@ -391,7 +391,7 @@ pub fn view(a: &App) -> E<'_> {
         base = ui::dialog(base, k::chooser(&p, c.title.clone(), opts, Msg::Close), Some(Msg::Close));
     }
     let bar = k::Bar {
-        letters: "CS",
+        letters: "❄",
         from: k::rgb("#ff9a52"),
         to: k::rgb("#d9531e"),
         title: "Hearth Cooler Screen",
