@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 244,
+  "serial": 245,
   "apps": [
     {
       "id": "command-center",
@@ -1081,15 +1081,16 @@
       "about": "Your drives shared with your devices. It's part of Hearth OS and gets its own updates in the Hearth Store, between Hearth OS updates.",
       "part": {
         "id": "hearth-storage-helper",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-storage-helper",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-storage-helper-1.18.1/hearth-storage-helper-1.18.1.tar.gz",
-        "sha256": "738dac342070ffe4a54e1694366626ff99ce8f6a7571fae1677093368b12941c",
-        "size": 4497,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-storage-helper-1.18.2/hearth-storage-helper-1.18.2.tar.gz",
+        "sha256": "2afb9c7a989af7dd18cbbd6227277a039de38964071cf650d429f3d86032d4e6",
+        "size": 14134,
         "notes": [
-          "First update of its own in the Hearth Store",
-          "The same app as in Hearth OS 1.18, with the fixes made since"
+          "Restore points: real sizes, delete one or all old ones, and old ones removed by themselves under 10% free space (adjustable)",
+          "A warning before space runs low",
+          "The newest restore point and the one your PC started from are never deleted"
         ],
         "system": true
       }
