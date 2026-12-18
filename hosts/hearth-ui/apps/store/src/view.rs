@@ -1102,7 +1102,12 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         None if !crate::signin_available() => "Get the Session update to set up Store Session updates on this PC.",
         None => "Set up this PC to use Session updates when you sign in.",
     };
+    // A refusal during the package install (its scripts never fail, so it's only told here), in the installer's words.
+    let refused = crate::signin_status().filter(|(s, _)| s == "refused" && confirmation.is_none() && !locked && !crate::signin_enabled());
     let mut body = column![ts("Session updates at sign-in", f(21.0), tn.text), t(change, f(16.0), tn.muted)].spacing(z(10.0));
+    if let Some((_, why)) = refused {
+        body = body.push(t(why, f(15.0), Color::from_rgb8(0xf0, 0x8a, 0x7a)));
+    }
     if let Some(enable) = confirmation {
         body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
         body = body.push(row![

@@ -987,6 +987,33 @@ const SIGNIN_SELECTION: &str = "/etc/sddm.conf.d/zzzzz-hearth-signin.conf";
 const SIGNIN_PACKAGE: &str = "hearth-signin-bootstrap";
 const SIGNIN_NATIVE: &str = "/usr/libexec/nimbus/hearth-signin-setup.py";
 
+const SIGNIN_STATUS: &str = "/var/lib/hearth/signin/status.json";
+
+/// What the sign-in installer last said (hearth-signin-setup.py's status.json): its state and words. The package's
+/// scripts never fail (a half-configured package makes hearth-unlock start without your packages), so a refusal during
+/// the package install is only told here.
+pub fn signin_status_from(text: &str) -> Option<(String, String)> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let state = v.get("state")?.as_str()?.to_string();
+    let message = v.get("message").and_then(|m| m.as_str()).unwrap_or("").trim().to_string();
+    if message.is_empty() {
+        return None;
+    }
+    Some((state, message))
+}
+
+pub fn signin_status() -> Option<(String, String)> {
+    signin_status_from(&std::fs::read_to_string(SIGNIN_STATUS).ok()?)
+}
+
+/// The installer's own reason when it refused, else the plain fallback line.
+fn signin_reason(fallback: &str) -> String {
+    match signin_status() {
+        Some((state, message)) if state == "refused" => message,
+        _ => fallback.to_string(),
+    }
+}
+
 pub fn signin_enabled() -> bool {
     std::fs::read_to_string(SIGNIN_SELECTION).is_ok_and(|s| s == "[Autologin]\nSession=hearth-signin.desktop\n")
 }
@@ -1073,7 +1100,7 @@ fn signin_change(enable: bool) -> Result<bool, String> {
         run_signin_command(cmd)?;
     }
     if (enable && !signin_enabled()) || (!enable && signin_installed()) {
-        return Err("The sign-in selection couldn't be verified. Check it here before signing out.".into());
+        return Err(signin_reason("The sign-in selection couldn't be verified. Check it here before signing out."));
     }
     Ok(enable)
 }
@@ -2262,6 +2289,16 @@ mod store_app_tests {
         let cmd = signin_command(false, true, true, None).unwrap();
         let args: Vec<_> = cmd.get_args().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(args, ["/usr/libexec/nimbus/hearth-admin", "deb-remove", "hearth-signin-bootstrap"]);
+    }
+
+    #[test]
+    fn signin_shows_the_installers_reason() {
+        let refused = r#"{"state": "refused", "message": "Sign-in wasn't set up: A later SDDM drop-in takes priority: zzzzzz.conf Your sign-in setup wasn't changed.", "when": "2026-12-17T22:00:00-06:00"}"#;
+        let (state, message) = signin_status_from(refused).unwrap();
+        assert_eq!(state, "refused");
+        assert!(message.contains("A later SDDM drop-in takes priority"));
+        assert!(signin_status_from("not json").is_none(), "a broken file is no reason to show");
+        assert!(signin_status_from(r#"{"state": "refused", "message": ""}"#).is_none());
     }
 
     #[test]

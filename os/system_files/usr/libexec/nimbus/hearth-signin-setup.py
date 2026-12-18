@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 """Install or undo the opt-in SDDM session switch. Run only as administrator."""
+import datetime
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -19,6 +21,10 @@ OWNER_OFF = Path('etc/hearth/signin-owner-off')
 BACKUP = Path('etc/hearth/signin.bak')
 BUILTIN = Path('usr/bin/nimbus-session')
 SELECTION = b'[Autologin]\nSession=hearth-signin.desktop\n'
+# What the last install or undo did, for the Store's Set up sign-in card (never read at sign-in). The package's scripts
+# never fail (hearth-signin-deb.sh: a failed postinst leaves dpkg half-configured, and hearth-unlock then starts
+# without your packages), so a refusal is told here instead.
+STATUS = Path('var/lib/hearth/signin/status.json')
 
 
 def desktop(name, command):
@@ -154,6 +160,36 @@ def install(root, starter, *, explicit=False):
         raise
 
 
+def set_status(root, state, message):
+    data = {'state': state, 'message': message,
+            'when': datetime.datetime.now().astimezone().isoformat(timespec='seconds')}
+    try:
+        atomic_write(Path(root) / STATUS, (json.dumps(data) + '\n').encode(), 0o644)
+    except OSError:
+        pass
+
+
+def act(root, action, starter):
+    """install / enable / undo, with what happened written for the Store; raises (after recording) on a refusal."""
+    root = Path(root)
+    try:
+        if action in ('install', 'enable'):
+            was_on = (root / DROP_IN).is_file() and (root / DROP_IN).read_bytes() == SELECTION
+            install(root, starter, explicit=action == 'enable')
+            if (root / DROP_IN).is_file() and (root / DROP_IN).read_bytes() == SELECTION:
+                if not was_on or action == 'enable':
+                    set_status(root, 'on', 'Sign-in is set up to use Session updates from your next sign-in.')
+        elif action == 'undo':
+            restore(root)
+            set_status(root, 'off', 'Your previous sign-in setup is used the next time you sign in.')
+        else:
+            raise ValueError('Choose install or undo.')
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        what = 'set up' if action != 'undo' else 'undone'
+        set_status(root, 'refused', f"Sign-in wasn't {what}: {error} Your sign-in setup wasn't changed.")
+        raise
+
+
 def main(action):
     if os.geteuid() != 0:
         raise ValueError('Run this command as an administrator.')
@@ -161,12 +197,7 @@ def main(action):
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open('a') as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        if action in ('install', 'enable'):
-            install(Path('/'), Path(__file__).with_name('hearth-signin-start'), explicit=action == 'enable')
-        elif action == 'undo':
-            restore(Path('/'))
-        else:
-            raise ValueError('Choose install or undo.')
+        act(Path('/'), action, Path(__file__).with_name('hearth-signin-start'))
     return {'ok': True, 'message': 'Sign out and back in to apply the sign-in change.'}
 
 
