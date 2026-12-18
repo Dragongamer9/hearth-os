@@ -155,7 +155,24 @@ class ObdLink(private val scope: CoroutineScope) {
         return cm.allNetworks.firstOrNull { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
 
+    /** Pause OBD (Settings): while it's on, nothing at all goes to the adapter, not even a connect. */
+    @Volatile var paused: () -> Boolean = { false }
+
+    /** Where the protocol that worked is remembered (only ever 6, or what one auto search found). */
+    @Volatile var protocolFile: java.io.File? = null
+    private fun protocol(): String = runCatching { protocolFile?.readText()?.trim() }.getOrNull()?.takeIf { it.matches(Regex("[1-9A-C]")) } ?: "6"
+
+    /** When the link was started, for the hard cap (a few a minute, never more). */
+    private val starts = ArrayDeque<Long>()
+
     private fun start(name: String, open: () -> Triple<InputStream, OutputStream, java.io.Closeable>) {
+        if (paused()) { stop(); _state.value = LinkState.Failed(PAUSED_WORDS); return }
+        val now = System.currentTimeMillis()
+        synchronized(starts) {
+            while (starts.isNotEmpty() && now - starts.first() > 60_000) starts.removeFirst()
+            if (!ObdBackoff.mayStart(starts.size)) { _state.value = LinkState.Failed("Waiting a minute before connecting again (it tried ${starts.size} times this minute)."); TruckLog.log("obd: start refused: ${starts.size} this minute"); return }
+            starts.addLast(now)
+        }
         stop()
         wifiAt = ""
         _state.value = LinkState.Connecting(name)
@@ -163,11 +180,21 @@ class ObdLink(private val scope: CoroutineScope) {
             try {
                 val (input, output, c) = open()
                 link = Triple(input, output, c)
-                for (cmd in Obd.INIT) ask(input, output, cmd)
+                promptPending = false
+                for (cmd in Obd.init(protocol())) ask(input, output, cmd)
+                // the truck's own protocol first; only when the truck says nothing at all, one auto search (remembered)
+                if (!Obd.answered(ask(input, output, "0100"))) {
+                    TruckLog.log("obd: no answer on protocol ${protocol()}; one auto search")
+                    ask(input, output, "ATSP0")
+                    if (Obd.answered(ask(input, output, "0100"))) {
+                        val dpn = ask(input, output, "ATDPN").uppercase().lines().map { it.trim().removePrefix("A") }.firstOrNull { it.matches(Regex("[1-9A-C]")) }
+                        if (dpn != null) { runCatching { protocolFile?.writeText(dpn) }; ask(input, output, "ATSP$dpn"); TruckLog.log("obd: the truck answered on protocol $dpn (remembered)") }
+                    } else throw Exception("the truck didn't answer (is the engine or the key on?)")
+                }
                 _state.value = LinkState.Reading(name)
                 identify(input, output)
                 var round = 0
-                while (isActive) {
+                while (isActive && !paused()) {
                     for ((cmd, what) in Obd.POLL) {
                         val v = Obd.bytes(ask(input, output, cmd))?.let { Obd.value(cmd, it) } ?: continue
                         put(what, v)
@@ -248,23 +275,40 @@ class ObdLink(private val scope: CoroutineScope) {
         return ask(i, o, "04", ownerClear = true).contains("44")
     }
 
+    /** The adapter hasn't sent its ">" for the last command yet: nothing more may be sent until it does. */
+    @Volatile private var promptPending = false
+
     private fun ask(input: InputStream, output: OutputStream, command: String, ownerClear: Boolean = false): String {
-        // RED FLAG: only reads ever reach the truck (Elm.refuse lists what may be sent).
+        // RED FLAG: only reads ever reach the truck (Elm.refuse lists what may be sent), and nothing while paused.
+        if (paused()) return ""
         Elm.refuse(command, ownerClear)?.let { why -> TruckLog.log("obd: refused to send $command: $why"); return "" }
         synchronized(this) {
+            // never type over a command the adapter is still working on: a cut-off command can reach the truck as a
+            // different one ("0104" as "10 04", a diagnostic session; the owner's lights, Dec 12)
+            if (promptPending) {
+                if (!waitPrompt(input, StringBuilder(), 10_000)) throw java.io.IOException("the adapter didn't finish its last answer")
+                promptPending = false
+            }
             output.write("$command\r".toByteArray())
             output.flush()
             val sb = StringBuilder()
-            val started = System.currentTimeMillis()
-            while (System.currentTimeMillis() - started < 3000) {
-                if (input.available() > 0) {
-                    val c = input.read()
-                    if (c < 0 || c == '>'.code) break
-                    sb.append(c.toChar())
-                } else Thread.sleep(5)
-            }
+            if (!waitPrompt(input, sb, Elm.answerMs(command))) promptPending = true
             return sb.toString()
         }
+    }
+
+    /** Reads until the adapter's ">" (true) or the time is up (false). */
+    private fun waitPrompt(input: InputStream, sb: StringBuilder, ms: Long): Boolean {
+        val started = System.currentTimeMillis()
+        while (System.currentTimeMillis() - started < ms) {
+            if (input.available() > 0) {
+                val c = input.read()
+                if (c < 0) return false
+                if (c == '>'.code) return true
+                sb.append(c.toChar())
+            } else Thread.sleep(5)
+        }
+        return false
     }
 
     // ---- Reading everything: the truck's own list of readings, GM's, and the CAN bus itself ----
@@ -386,7 +430,15 @@ class ObdLink(private val scope: CoroutineScope) {
      */
     private fun sniffRound(input: InputStream, output: OutputStream, round: Int) {
         synchronized(this) {
-            for (c in listOf("ATH1", "ATS1", "ATCAF0", "ATCSM1")) ask(input, output, c)
+            for (c in listOf("ATH1", "ATS1", "ATCAF0")) ask(input, output, c)
+            // only ever listen silently: an adapter that doesn't know silent mode (ATCSM1 answers "?") would answer the
+            // truck's modules while listening, so listening stops for good on this link (Dec 12)
+            if (!Elm.silentOk(ask(input, output, "ATCSM1"))) {
+                for (c in listOf("ATCAF1", "ATS0", "ATH0")) ask(input, output, c)
+                CanBus.status.value = CanBus.status.value.copy(canListen = false, state = "Not listening: this adapter can't listen silently")
+                TruckLog.log("obd: the adapter doesn't do silent monitoring (ATCSM1); not listening to the CAN bus")
+                return
+            }
             val known = CanBus.frames.value.keys.toList()
             var st = CanBus.status.value
             val census = known.isEmpty() || round % 20 == 0
@@ -422,7 +474,10 @@ class ObdLink(private val scope: CoroutineScope) {
 
     /** Monitor for `ms`, then stop it (any character stops an ELM) and wait for its prompt; all it said. */
     private fun monitor(input: InputStream, output: OutputStream, command: String, ms: Long): String {
+        if (paused()) return ""
         Elm.refuse(command)?.let { return "" }
+        if (promptPending) { if (!waitPrompt(input, StringBuilder(), 10_000)) throw java.io.IOException("the adapter didn't finish its last answer"); promptPending = false }
+        var stopped = false
         val sb = StringBuilder()
         output.write("$command\r".toByteArray()); output.flush()
         val until = System.currentTimeMillis() + ms
@@ -430,14 +485,16 @@ class ObdLink(private val scope: CoroutineScope) {
         while (System.currentTimeMillis() < until && sb.length < 200_000) {
             if (input.available() > 0) { val n = input.read(buf); if (n > 0) sb.append(String(buf, 0, n, Charsets.ISO_8859_1)) } else Thread.sleep(5)
         }
-        output.write("\r".toByteArray()); output.flush()
+        // stop it with one character that isn't a return: a lone return makes an ELM repeat its last command
+        output.write(Elm.STOP_MONITOR.toByteArray()); output.flush()
         val stopBy = System.currentTimeMillis() + 1500
         while (System.currentTimeMillis() < stopBy) {
             if (input.available() > 0) {
                 val n = input.read(buf)
-                if (n > 0) { val t = String(buf, 0, n, Charsets.ISO_8859_1); sb.append(t); if (t.contains('>')) break }
+                if (n > 0) { val t = String(buf, 0, n, Charsets.ISO_8859_1); sb.append(t); if (t.contains('>')) { stopped = true; break } }
             } else Thread.sleep(5)
         }
+        if (!stopped) promptPending = true
         return sb.toString().replace(">", "")
     }
 
@@ -458,4 +515,21 @@ class ObdLink(private val scope: CoroutineScope) {
         gmDead.clear()
         tireMisses = 0
     }
+}
+
+/** "Pause OBD" in words (the link's state while it's on). */
+const val PAUSED_WORDS = "Paused: Hearth Truck sends nothing to the OBD adapter (Settings › Truck data › Pause OBD)."
+
+/**
+ * Connecting the OBD link again after it drops (the owner's lights, Dec 12: no more every 15 s): 15 s, 1 min, 5 min,
+ * then not again until the app starts again or he taps Connect; and never more than [MAX_PER_MINUTE] starts a minute.
+ */
+object ObdBackoff {
+    val WAITS = listOf(15_000L, 60_000L, 300_000L)
+    const val MAX_PER_MINUTE = 3
+
+    /** How long to wait before try number `failures + 1`, or null: stop trying. */
+    fun next(failures: Int): Long? = WAITS.getOrNull(failures)
+
+    fun mayStart(startsThisMinute: Int): Boolean = startsThisMinute < MAX_PER_MINUTE
 }

@@ -14,6 +14,23 @@ up three big wedges to slide onto. Without Shizuku, Stereo and Maps say "opens f
 bar on top, Music still plays in the card, and Settings › Look has the Start Shizuku button. The steering wheel's star
 or Source key doing what Swap does is only an idea for now (nothing on the stereo is changed).
 
+The stereo's own two bottom bars stay off (the owner, Dec 15: "the factory 2 bottom bars reappeared"). With "Turn off
+the stereo's bars" on, a safety check turned the stereo's bars back on for its next start whenever Hearth Truck was
+closed for 20 s, and that also happened when the truck was turned off (the stereo closes its apps) or Hearth Truck
+updated. Now it only counts while the screen is on, and only after 2 minutes, so the stereo's bars come back only if
+Hearth Truck really stops working. After an update, our bar comes straight back without opening Hearth Truck. The
+"waiting for Shizuku" line in Hearth Truck's log is written once instead of every 30 s, so the log keeps what happened.
+
+Theater's pages open quickly again (the owner, Dec 12, test 183: black, then super slow): a site that couldn't be listed
+was read again in a hidden page every time Theater's home came back, and that page ran beside the one being watched.
+Now no reading runs while a page is open, a site that failed waits an hour before Theater tries it by itself, the
+page being watched comes first, and while it opens the viewer says "Opening <site>…" with how far it's got. With no
+speed yet, Pause video while driving says it's checking the CAN box, OBD and GPS before it says the speed isn't read.
+Still slow after that (3:55 pm, test 184): the 3D truck asked for a new picture 60 times a second forever and its page
+was never let go, and a live Maps or Console card that went away kept its window drawing into nothing. Theater's pages
+share that web page process and the screen, so they crawled. Now the 3D truck draws only when something changes and
+is let go with its card, and a card that goes takes its window with it.
+
 Theater (test builds; the owner, Dec 12: "Also need to include a version of our Theater in it as well"): add your
 video sites and their shows and movies come up in rows (Continue with how far you got, Favorites, each site's own
 rows, shelves and Search across your sites); a title's page; the site plays in Theater's viewer with the same ad and
@@ -105,6 +122,22 @@ edge (a display cutout where the bar is, drawn for the way the screen is turned,
 full-screen apps still use the whole screen); tap it again or pick Full screen to take it away. It follows the bar you
 pick and its size, and the Side bar can sit on the left or the right (Settings › Look, with the picture), the cutout
 moving with it. Hearth Truck itself always uses the whole screen. (Needs testing on the truck.)
+
+Dec 12 noon (test builds): Above our bar keeps exactly the bar's strip on the bar's edge (the first try squeezed
+everything into the left half; Android's answer is now read back and anything else is taken off at once, and it never
+leaves apps less than 70 % of the screen). Bottom space and Side space sliders set how much room apps leave for our bar
+(the bar's own size to start with). Hearth Truck itself always uses the whole screen. "Turn off the stereo's bars" has a
+Put them back button instead of a typed command. The Chevy screen fills its card (the Console's own title is above the
+card's edge). Theater takes Laptop & Xbox's place on the main screen (Continue with the last show, or Shows & sites);
+Laptop & Xbox is in Apps. (Needs testing on the truck.)
+
+Dec 12 afternoon, safety (test builds): after the traction-control and StabiliTrak lights came on twice, the OBD link
+is careful with the truck. It uses the truck's own protocol (no search that tries other bus speeds), never restarts the
+adapter on a reconnect, never sends a command while the adapter is still answering the last one (a cut-off command can
+reach the truck as a different one), never sends an empty line (an adapter repeats its last command on one), and only
+listens to the bus if the adapter can do it silently. Only plain reads go to the truck; clearing codes still needs your
+two taps. After a drop it tries again after 15 s, 1 min and 5 min, then waits for you. Settings › Truck data › Pause
+OBD sends nothing at all to the adapter; so does OBD + cloud SIM off. (Needs testing on the truck.)
 ## 1.18.1
 
 The first Hearth Truck: gauges, the 3D truck with doors that open, trouble codes, trips and fuel, towing, upkeep,

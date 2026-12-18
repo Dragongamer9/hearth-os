@@ -44,6 +44,10 @@ object TheaterReads {
     private val queue = ArrayDeque<String>()
     private var reader: CatalogReader? = null
     private var searcher: CatalogReader? = null
+    /** When each site last couldn't be read (it waits CatalogRules.RETRY_MS before Theater tries it by itself). */
+    private val failedAt = HashMap<String, Long>()
+    /** The viewer is open: no hidden reading runs beside the page being watched (it shared its renderer and slowed it). */
+    private var held = false
 
     private fun reader(app: TruckApp) = reader ?: CatalogReader(app, blockAds = { app.settings.value.value.theaterAdBlock }).also { reader = it }
 
@@ -54,32 +58,50 @@ object TheaterReads {
         queue.addLast(id)
         reading.value = reading.value + id
         failed.value = failed.value - id
-        if (queue.size == 1) next(app)
+        if (queue.size == 1 && !held) next(app)
     }
+
+    /**
+     * While Theater's viewer is on the screen ([on]), a reading stops and waits; it starts again from the top when the
+     * viewer goes.
+     */
+    fun hold(app: TruckApp, on: Boolean) {
+        if (held == on) return
+        held = on
+        if (on) { reader?.stop(); running.clear(); if (queue.isNotEmpty()) TruckLog.log("theater: reading ${queue.first()} waits while a page is watched") }
+        // a moment later, so going straight from one page to another never starts a reading in between
+        else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!held && queue.isNotEmpty() && queue.first() !in running) next(app) }, 1_000)
+    }
+
+    /** The site being read now (so a resume never starts the same reading twice). */
+    private val running = HashSet<String>()
 
     /** The catalogs older than six hours, read in the background when Theater opens (as on the PC). */
     fun refreshStale(app: TruckApp) {
         val d = app.theater.data.value
         val c = app.theater.catalogs.value
-        CatalogRules.stale(d.sites.map { it.id }, { c[it]?.updated ?: 0L }, { d.site(it)?.opened ?: 0L }, System.currentTimeMillis()).forEach { refresh(app, it) }
+        CatalogRules.stale(d.sites.map { it.id }, { c[it]?.updated ?: 0L }, { d.site(it)?.opened ?: 0L }, System.currentTimeMillis()) { failedAt[it] ?: 0L }.forEach { refresh(app, it) }
     }
 
     private fun next(app: TruckApp) {
         val id = queue.firstOrNull() ?: return
         val site = app.theater.data.value.site(id)
         if (site == null) { done(app, id); return }
+        running.clear(); running.add(id)
         reader(app).read(site.url) { r ->
+            running.remove(id)
             when (r) {
                 is CatalogReader.Result.Read -> {
                     val c = CatalogRules.sanitize(r.raw, site.url, site.name, System.currentTimeMillis())
                     // a site added without a name takes the page's own title
                     val title = r.raw.optString("title").trim()
                     if (site.name == CatalogRules.hostName(site.url) && title.isNotEmpty() && title.length <= 40) app.theater.change { editSite(id, title, site.url, site.shelf) }
+                    if (c.rows.isEmpty()) failedAt[id] = System.currentTimeMillis() else failedAt.remove(id)
                     if (c.rows.isEmpty()) failed.value = failed.value + (id to if (c.signin) "${site.name} wants you signed in first. Open the site, sign in, then Refresh now." else "${site.name} didn't list any titles Theater could read. Open the site to watch, or Refresh now later.")
                     if (!app.theater.saveCatalog(id, c)) failed.value = failed.value + (id to "${site.name}'s list was read but couldn't be saved on this screen.")
                     TruckLog.log("theater: read ${site.id}: ${c.count} titles in ${c.rows.size} rows")
                 }
-                is CatalogReader.Result.Failed -> { failed.value = failed.value + (id to r.why); TruckLog.log("theater: couldn't read ${site.id}: ${r.why}") }
+                is CatalogReader.Result.Failed -> { failedAt[id] = System.currentTimeMillis(); failed.value = failed.value + (id to r.why); TruckLog.log("theater: couldn't read ${site.id}: ${r.why}") }
             }
             done(app, id)
         }
@@ -88,7 +110,7 @@ object TheaterReads {
     private fun done(app: TruckApp, id: String) {
         queue.remove(id)
         reading.value = reading.value - id
-        if (queue.isNotEmpty()) next(app)
+        if (queue.isNotEmpty() && !held) next(app)
     }
 
     /** A search on each site that has its own search page, one after another: [found] gets each site's results. */

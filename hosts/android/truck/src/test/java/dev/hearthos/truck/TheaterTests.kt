@@ -186,4 +186,57 @@ class TheaterTests {
         assertTrue(st.change { opened("kumo-watch", sky, 2) })
         assertFalse(File(dir, "theater.json").exists())
     }
+
+    // Dec 12 (test 183, OBD paused): with no speed yet the viewer listens to the CAN box, OBD and GPS first and says so,
+    // then says the speed isn't read; a speed that comes in wins at once
+    @Test fun noSpeedYetSaysItsCheckingThenWhy() {
+        val opened = t0 - 2_000
+        val checking = DriveGate.decide(true, inp(), t0 + DriveGate.FRESH_MS + 1, null, openedAt = t0 + DriveGate.FRESH_MS - 1_000).first
+        assertFalse(checking.video); assertEquals(DriveGate.Why.Checking, checking.why)
+        assertTrue(DriveGate.line(checking).contains("GPS"))
+        val late = DriveGate.decide(true, inp(), t0 + DriveGate.FRESH_MS + 1, null, openedAt = opened - DriveGate.CHECK_MS).first
+        assertEquals(DriveGate.Why.NoSpeed, late.why)
+        val gps = DriveGate.decide(true, inp(gps = 0.0, gear = "P"), t0, null, openedAt = opened).first
+        assertTrue(gps.video); assertEquals(DriveGate.Why.Parked, gps.why)
+    }
+
+    // Dec 12: Theater's pages loaded super slowly: a hidden catalog read ran beside the watched page; and nothing of the
+    // OBD link may steer the app's (so Theater's) network
+    @Test fun theaterPagesAreNeverSlowedOrSteered() {
+        val main = File("src/main/java")
+        val shared = File("../../android-shared/hearth-theater/src/main/java")
+        val all = (main.walk() + shared.walk()).filter { it.isFile && it.name.endsWith(".kt") }.toList()
+        assertTrue(all.size > 20)
+        all.forEach { f ->
+            val t = f.readText()
+            assertFalse("${f.name} binds the whole app to one network", t.contains("bindProcessToNetwork") || t.contains("setProcessDefaultNetwork"))
+        }
+        val obd = File(main, "dev/hearthos/truck/data/ObdLink.kt").readText()
+        assertTrue("the adapter's private Wi-Fi is used only for the adapter's own socket", obd.contains("net?.socketFactory?.createSocket()"))
+        val viewer = File(main, "dev/hearthos/truck/ui/theater/TheaterViewer.kt").readText()
+        assertTrue(viewer.contains("TheaterReads.hold(app, true)") && viewer.contains("TheaterReads.hold(it, false)"))
+        assertTrue(viewer.contains("TheaterWeb.foreground(w)") && viewer.contains("Opening "))
+        val reader = File(shared, "dev/hearthos/theater/CatalogReader.kt").readText()
+        assertTrue(reader.contains("TheaterWeb.background(w)"))
+        assertTrue("a stopped read's timeout is called off, and one asked for just before never starts", reader.contains("gen++\n        finished = true\n        ui.removeCallbacksAndMessages(TOKEN)") && reader.contains("if (g != gen) return"))
+        val run = File(main, "dev/hearthos/truck/ui/theater/TheaterRun.kt").readText()
+        assertTrue(run.contains("failedAt[it] ?: 0L") && run.contains("!held"))
+    }
+
+    // Dec 12, 3:55 pm (test 184 still slow): the stereo showed the app's one web page process busy for minutes and a
+    // Maps window drawing 60 times a second into a gone card; Theater's pages share that process and the screen
+    @Test fun nothingElseKeepsDrawingBesideTheater() {
+        val html = File("src/main/assets/truck/truck.html").readText()
+        // the 3D truck asks for frames only while it owes a draw or a signal blinks; no endless frame loop at rest
+        assertFalse(html.contains("if (dirty && paintMat) { dirty = false; draw(); }\n    requestAnimationFrame(tick);"))
+        assertTrue(html.contains("else ticking = false;") && html.contains("kick = () => { if (!ticking)"))
+        val page = File("src/main/java/dev/hearthos/truck/ui/pages/TruckPage.kt").readText()
+        assertTrue("the 3D truck's page is let go when its card goes", page.contains("DisposableEffect(view) { onDispose {") && page.contains("view.destroy()"))
+        val maps = File("src/main/java/dev/hearthos/truck/maps/LiveMaps.kt").readText()
+        assertTrue(maps.contains("if (!gone && System.currentTimeMillis() - lastShow < 1500) return"))
+        for (f in listOf("ui/boards/Parts.kt", "ui/boards/StockStereo.kt")) {
+            val t = File("src/main/java/dev/hearthos/truck/" + f).readText()
+            assertTrue("$f: a gone card surface always takes its window off", t.contains(".hide(gone = true); surface?.release()"))
+        }
+    }
 }

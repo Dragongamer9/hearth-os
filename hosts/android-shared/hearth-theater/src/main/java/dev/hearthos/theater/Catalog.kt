@@ -72,6 +72,12 @@ object CatalogRules {
     const val MAX_NAME = 80
     /** How old a catalog may get before Theater reads the site again by itself (6 hours, as on the PC). */
     const val STALE_MS = 6L * 3600 * 1000
+    /**
+     * After a site couldn't be read, how long before Theater tries it again by itself (Refresh now still reads it at
+     * once). Without it, a site that never lists (a bot check, a slow site) was read again, 90 seconds in a hidden
+     * page, every time Theater's home came back, and that hidden page slowed the page being watched (the owner, Dec 12).
+     */
+    const val RETRY_MS = 60L * 60 * 1000
 
     /** "www.example.com" → "example.com" (a site's name when it has none). */
     fun hostName(url: String): String = try { URI(url.trim()).host?.removePrefix("www.") ?: "" } catch (_: Exception) { "" }
@@ -212,7 +218,8 @@ object CatalogRules {
         return catalogs.filterKeys { it != site }.flatMap { (s, c) -> c.rows.flatMap { r -> r.items.filter { norm(it.title).startsWith(n) && seen.add(it.url) }.map { s to it } } }.take(12)
     }
 
-    /** The catalogs older than STALE_MS (or never read), most recently opened first. */
-    fun stale(ids: List<String>, updated: (String) -> Long, opened: (String) -> Long, now: Long): List<String> =
-        ids.filter { now - updated(it) > STALE_MS }.sortedByDescending { opened(it) }
+    /** The catalogs older than STALE_MS (or never read), most recently opened first; one that failed less than
+     *  RETRY_MS ago ([failedAt], 0 never) waits. */
+    fun stale(ids: List<String>, updated: (String) -> Long, opened: (String) -> Long, now: Long, failedAt: (String) -> Long = { 0L }): List<String> =
+        ids.filter { now - updated(it) > STALE_MS && now - failedAt(it) > RETRY_MS }.sortedByDescending { opened(it) }
 }

@@ -407,7 +407,7 @@ fun MapsCard(app: TruckApp, modifier: Modifier, buttons: Boolean = true, buttons
                                         st.setDefaultBufferSize(w, h)
                                         surface?.let { LiveMaps.show(c, it, w, h, dpi, pkg) }
                                     }
-                                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { LiveMaps.hide(); surface?.release(); surface = null; return true }
+                                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { LiveMaps.hide(gone = true); surface?.release(); surface = null; return true }
                                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                                 }
                                 setOnTouchListener { _, ev -> LiveMaps.touch(ev); true }

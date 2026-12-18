@@ -107,9 +107,22 @@ object Elm {
      * (27), routines (31), sessions or resets (10, 11, 28, 85), clearing (14), programming (34–37), raw frames, or
      * any adapter command that would send on the bus. Returns why it's refused, or null when it may be sent.
      */
+    /** What stops monitoring: one character that isn't a return (a lone return repeats the last command). */
+    const val STOP_MONITOR = "X"
+
+    /** Whether the adapter took silent monitoring (anything but "?"). */
+    fun silentOk(reply: String): Boolean = !reply.contains("?") && reply.uppercase().contains("OK")
+
+    /** How long a command may take before the adapter's ">": a broadcast read can take a few seconds. */
+    fun answerMs(command: String): Long = when {
+        command.startsWith("AT") || command.startsWith("ST") -> 3_000
+        else -> 6_000
+    }
+
     fun refuse(command: String, ownerClear: Boolean = false): String? {
         val c = command.replace(" ", "").uppercase()
-        if (c.isEmpty()) return null // a lone return: repeats nothing on our adapters (AT M0 isn't used), stops monitoring
+        // never a lone return: an ELM repeats its last command on one (Dec 12); monitoring is stopped with one other character
+        if (c.isEmpty()) return "an empty line makes the adapter repeat its last command"
         if (c.any { it == '\r' || it == '\n' }) return "more than one command"
         if (c.startsWith("AT")) {
             val a = c.substring(2)

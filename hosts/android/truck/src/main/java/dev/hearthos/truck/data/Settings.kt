@@ -67,6 +67,11 @@ data class TruckSettings(
     val appsUnderBar: String = "",
     /** The Side bar on the left edge instead of the right (the owner, Dec 12); its cutout follows it. */
     val sideBarLeft: Boolean = false,
+    /** How much room other apps leave for our bar, in pixels ("Above our bar"); -1 is the bar's own size. */
+    val bottomSpacePx: Int = -1,
+    /** Pause OBD (the owner's traction-light scare, Dec 12): nothing at all goes to the OBD adapter while it's on. */
+    val obdPaused: Boolean = false,
+    val sideSpacePx: Int = -1,
     /** Internet (Settings › Internet): keep the cloud SIM's internet while Hearth Truck is on a no-internet Wi-Fi (the
      *  OBD adapter's): that Wi-Fi is joined for Hearth Truck alone, and the SIM is watched (the owner, Dec 11: "we need
      *  to figure out how to get the cloud sim and the wifi working at the same time"). */
@@ -107,7 +112,7 @@ data class TruckSettings(
         put("obdAddress", obdAddress); put("obdWifi", obdWifi); put("obdSsid", obdSsid); put("obdPass", obdPass); put("speedFrom", speedFrom); put("bridge", bridge)
         put("layout", layout); put("bar", bar); put("colors", colors); put("hideStereoBars", hideStereoBars); put("cardOrder", cardOrder)
         put("mapsApp", mapsApp); put("syncTemps", syncTemps); put("overlayBar", overlayBar)
-        put("hideStereoDoorPopup", hideStereoDoorPopup); put("wirelessDebugAtStart", wirelessDebugAtStart); put("appsUnderBar", appsUnderBar); put("sideBarLeft", sideBarLeft); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
+        put("hideStereoDoorPopup", hideStereoDoorPopup); put("wirelessDebugAtStart", wirelessDebugAtStart); put("appsUnderBar", appsUnderBar); put("sideBarLeft", sideBarLeft); put("bottomSpacePx", bottomSpacePx); put("obdPaused", obdPaused); put("sideSpacePx", sideSpacePx); put("hideStockBarsEverywhere", hideStockBarsEverywhere); put("stockBarsOffAtRestart", stockBarsOffAtRestart)
         put("keepSimWithWifi", keepSimWithWifi); put("simBackOnWifiDrop", simBackOnWifiDrop); put("obdOwnLink", obdOwnLink); put("obdLinkSsid", obdLinkSsid)
         put("background", background); put("textSize", textSize); put("tiles", tiles)
         put("theaterPauseWhileDriving", theaterPauseWhileDriving); put("theaterDrivingNoteShown", theaterDrivingNoteShown); put("theaterAdBlock", theaterAdBlock)
@@ -139,6 +144,9 @@ data class TruckSettings(
                 wirelessDebugAtStart = j.optBoolean("wirelessDebugAtStart", d.wirelessDebugAtStart),
                 appsUnderBar = j.optString("appsUnderBar", d.appsUnderBar).takeIf { it in listOf("", "above", "full") } ?: d.appsUnderBar,
                 sideBarLeft = j.optBoolean("sideBarLeft", d.sideBarLeft),
+                bottomSpacePx = j.optInt("bottomSpacePx", d.bottomSpacePx).coerceIn(-1, 1000),
+                obdPaused = j.optBoolean("obdPaused", d.obdPaused),
+                sideSpacePx = j.optInt("sideSpacePx", d.sideSpacePx).coerceIn(-1, 1000),
                 hideStockBarsEverywhere = j.optBoolean("hideStockBarsEverywhere", d.hideStockBarsEverywhere),
                 stockBarsOffAtRestart = j.optBoolean("stockBarsOffAtRestart", d.stockBarsOffAtRestart),
                 keepSimWithWifi = j.optBoolean("keepSimWithWifi", d.keepSimWithWifi), simBackOnWifiDrop = j.optBoolean("simBackOnWifiDrop", d.simBackOnWifiDrop), obdOwnLink = j.optBoolean("obdOwnLink", d.obdOwnLink), obdLinkSsid = j.optString("obdLinkSsid", d.obdLinkSsid),

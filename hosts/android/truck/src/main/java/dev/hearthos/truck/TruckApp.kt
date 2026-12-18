@@ -171,7 +171,7 @@ class TruckApp : Application() {
         // the picked bar or its side changed: our bar over other apps is laid out again, and with "Apps stop above our bar"
         // the cutout moves with it (the owner, Dec 12: "have the cutout move as well")
         scope.launch {
-            settings.value.map { Triple(it.bar + "/" + it.layout, it.sideBarLeft, it.appsUnderBar) }.distinctUntilChanged().drop(1).collect { (_, _, mode) ->
+            settings.value.map { Triple(it.bar + "/" + it.layout + "/" + it.bottomSpacePx + "/" + it.sideSpacePx, it.sideBarLeft, it.appsUnderBar) }.distinctUntilChanged().drop(1).collect { (_, _, mode) ->
                 if (!MainActivity.inFront && dev.hearthos.truck.ui.bar.OverlayBar.showing) { dev.hearthos.truck.ui.bar.OverlayBar.hide(this@TruckApp); dev.hearthos.truck.ui.bar.OverlayBar.show(this@TruckApp) }
                 if (mode == "above") launch(Dispatchers.IO) {
                     kotlinx.coroutines.delay(1500)
@@ -300,10 +300,18 @@ class TruckApp : Application() {
         // the OBD adapter's Wi-Fi on Hearth Truck's own link (root), so the cloud SIM keeps running (Settings › Internet)
         dev.hearthos.truck.data.OwnWifiLink.watch(this, scope, { settings.value.value }, obd)
         startGps()
-        // The OBD-II adapter it was last paired with reconnects by itself.
+        // Pause OBD: nothing to the adapter while it's on (checked before every connect and every command), and the
+        // protocol that worked is remembered (CAN 11-bit 500k unless one auto search found another)
+        obd.paused = { settings.value.value.obdPaused }
+        obd.protocolFile = java.io.File(filesDir, "obd-protocol.txt")
+        scope.launch { settings.value.map { it.obdPaused }.distinctUntilChanged().collect { p -> if (p) { obd.stop(); dev.hearthos.truck.data.TruckLog.log("obd: paused") } } }
+        // The OBD-II adapter it was last paired with reconnects by itself (never while paused; never a Wi-Fi adapter
+        // Hearth Truck joins on its own link when that's switched off: OBD + cloud SIM off means nothing is sent)
         val addr = settings.value.value.obdAddress
-        if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
+        if (settings.value.value.obdPaused) Unit
+        else if (addr.isNotEmpty()) runCatching { obd.paired().firstOrNull { it.address == addr }?.let { obd.connect(it) } }
         else if (settings.value.value.obdOwnLink) Unit // OwnWifiLink joins the adapter and connects the OBD link itself
+        else if (settings.value.value.obdLinkSsid.isNotEmpty()) Unit // its own-link adapter, with that switched off
         else if (settings.value.value.obdWifi.isNotEmpty() || settings.value.value.obdSsid.isNotEmpty()) obd.connectWifi(this, settings.value.value.obdWifi, settings.value.value.obdSsid, settings.value.value.obdPass)
     }
 
@@ -314,7 +322,7 @@ class TruckApp : Application() {
     fun applyBarCutout(): String? {
         val s = settings.value.value
         val style = dev.hearthos.truck.data.BarStyle.of(s.bar, dev.hearthos.truck.data.Layout.of(s.layout))
-        val area = dev.hearthos.truck.data.BarCutout.area(style, s.sideBarLeft, dev.hearthos.truck.ui.bar.OverlayBar.sizePx)
+        val area = dev.hearthos.truck.data.BarCutout.area(style, s.sideBarLeft, dev.hearthos.truck.ui.bar.OverlayBar.sizePx, s.bottomSpacePx, s.sideSpacePx)
         val d = (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY)
             ?: return "the screen couldn't be read"
         val m = d.mode
@@ -362,13 +370,17 @@ class TruckApp : Application() {
     }
 }
 
+/** Whether Hearth Truck opens itself: only when the stereo starts, never after an update. */
+fun opensOnStart(action: String?, openOnStart: Boolean): Boolean = openOnStart && action != Intent.ACTION_MY_PACKAGE_REPLACED
+
 /** Opens Hearth Truck when the head unit starts (the truck starts), when Settings › Open when the truck starts is on. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? TruckApp ?: return
         // our bar over every app from power-on, without opening Hearth Truck (the owner, Dec 12)
         dev.hearthos.truck.ui.bar.BarService.start(context)
-        if (!app.settings.value.value.openOnStart) return
+        // after an update only our bar comes back; Hearth Truck itself doesn't jump in front (Dec 15)
+        if (!opensOnStart(intent.action, app.settings.value.value.openOnStart)) return
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
