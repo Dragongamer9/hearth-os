@@ -446,6 +446,10 @@ fn here_depth(e: &Entry, root: &Path, path: &[std::path::PathBuf], all: &[Entry]
             return here_depth(c, root, path, all, depth + 1);
         }
     }
+    // Boot checks (hearth-boot-checks): the image's own boot check, which the Store's copy is a fix for.
+    if pid == "hearth-boot-checks" {
+        return yes(under(root, "/usr/lib/systemd/system-generators/hearth-etc-guard").is_file());
+    }
     // A service or helper with no window (Hearth Link, the home server helper): its program or its service.
     let pid = if pid.is_empty() && e.id == "recovery" { "hearth-recovery" } else { pid };
     if safe(pid) {

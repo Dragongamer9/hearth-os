@@ -1,0 +1,81 @@
+#!/bin/sh
+# hearth-boot-checks: the Store's boot check (Hearth Store › Boot checks). Do not edit: the Store writes this file.
+# systemd runs it at every start in place of the image's own /usr/lib/systemd/system-generators/hearth-etc-guard (a
+# generator of the same name in /etc/systemd/system-generators comes first). It runs the fixed check kept next to it in
+# /etc/hearth/boot-checks, with a hard time limit, and on ANY problem (that file missing or changed, a tool missing, an
+# error, too slow, its results not copied) it hands over to the image's own check, exactly as if this file weren't here.
+# Once the image's own check is this version or newer it hands over straight away (and the Store's copy is removed the
+# next time Hearth puts your packages back). Plain POSIX sh: nothing from python, /var or the layer of packages you
+# added, none of which may be there this early.
+# Arguments (systemd's): the normal, early and late generator folders.
+PATH=${HEARTH_BOOT_CHECKS_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}   # tests only
+export PATH
+builtin=${HEARTH_BOOT_CHECKS_BUILTIN:-/usr/lib/systemd/system-generators/hearth-etc-guard}
+logic=${HEARTH_BOOT_CHECKS_LOGIC:-/etc/hearth/boot-checks/hearth-etc-guard}
+limit=${HEARTH_BOOT_CHECKS_TIMEOUT:-10}
+kmsg=${HEARTH_BOOT_CHECKS_KMSG:-/dev/kmsg}
+cmdline=${HEARTH_BOOT_CHECKS_CMDLINE:-/proc/cmdline}
+want=@SHA256@
+ours=@VERSION@
+stage=
+
+say() { { echo "hearth-boot-checks: $*" >"$kmsg"; } 2>/dev/null || echo "hearth-boot-checks: $*" >&2; }
+
+# The image's own check, with systemd's arguments; nothing of ours is left behind.
+builtin_check() {
+  why=$1
+  shift
+  [ -n "$stage" ] && rm -rf "$stage" 2>/dev/null
+  say "$why: the built-in boot check runs instead"
+  if [ -f "$builtin" ] && [ -x "$builtin" ]; then
+    exec "$builtin" "$@"
+  elif [ -f "$builtin" ]; then
+    exec /bin/sh "$builtin" "$@"
+  fi
+  say "the built-in boot check isn't there either"
+  exit 0
+}
+
+case "$limit" in ''|*[!0-9]*|0) limit=10 ;; esac
+[ "$#" -ge 2 ] || builtin_check "it was started without its folders" "$@"
+case "$ours" in ''|*[!0-9]*) builtin_check "this copy has no version" "$@" ;; esac
+
+# A way out from the boot menu: hearth.clean (start without your changes) or hearth.builtin-boot-check on the kernel
+# command line runs the image's own check.
+case " $(cat "$cmdline" 2>/dev/null) " in
+  *" hearth.clean "*|*" hearth.builtin-boot-check "*) builtin_check "asked for on the kernel command line" "$@" ;;
+esac
+
+# The image already has this fix (or a newer one): its own check is the one to use.
+have=$(sed -n 's/^# hearth-etc-guard-version: \([0-9][0-9]*\)$/\1/p' "$builtin" 2>/dev/null | head -n 1)
+if [ -n "$have" ] && [ "$have" -ge "$ours" ] 2>/dev/null; then
+  builtin_check "Hearth OS has this boot check built in now" "$@"
+fi
+
+for tool in timeout sha256sum mkdir cp rm sed head ls cat; do
+  command -v "$tool" >/dev/null 2>&1 || builtin_check "$tool isn't there" "$@"
+done
+[ -f "$logic" ] || builtin_check "$logic isn't there" "$@"
+got=$(sha256sum <"$logic" 2>/dev/null) || builtin_check "$logic can't be read" "$@"
+got=${got%% *}
+[ "$got" = "$want" ] || builtin_check "$logic isn't the one the Store checked" "$@"
+
+stage=$1/.hearth-boot-checks
+rm -rf "$stage" 2>/dev/null
+mkdir -p "$stage/normal" "$stage/early" "$stage/late" 2>/dev/null || builtin_check "no room to run it" "$@"
+timeout -k 2 "$limit" /bin/sh "$logic" "$stage/normal" "$stage/early" "$stage/late"
+code=$?
+[ "$code" = 124 ] || [ "$code" = 137 ] && builtin_check "it took longer than $limit seconds" "$@"
+[ "$code" = 0 ] || builtin_check "it stopped with an error ($code)" "$@"
+
+# Its results go where systemd reads them; a failed copy is the built-in check's to redo (it writes over the same names).
+n=$1 e=$2 l=${3:-}
+for pair in "normal:$n" "early:$e" "late:$l"; do
+  from=$stage/${pair%%:*}
+  to=${pair#*:}
+  [ -n "$(ls -A "$from" 2>/dev/null)" ] || continue
+  [ -n "$to" ] || builtin_check "no ${pair%%:*} folder for its results" "$@"
+  mkdir -p "$to" && cp -a "$from/." "$to/" || builtin_check "its results couldn't be copied" "$@"
+done
+rm -rf "$stage" 2>/dev/null
+exit 0

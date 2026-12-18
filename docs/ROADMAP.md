@@ -32,6 +32,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   rules are fixed on disk at the helper's next run, and each service's .hearth address is shown with Copy and Open.
   Ships as Store updates of the Home server helper, Mantel and Hearth Settings; the generator's own fix
   (fix/etc-guard-generator) waits for the owner (needs testing on a device). Tests: test_home_server_failing.py.
+- [x] Boot checks from the Store (the owner chose the Store route on Dec 12 for the fix in fix/etc-guard-generator):
+  Store › Boot checks puts the fixed hearth-etc-guard (only programs in /usr, /bin, /sbin and /lib are judged; a drop-in
+  it leaves out is commented, not emptied) in front of the image's own one, from /etc, with the admin password once
+  (hearth-admin deb-install, as Set up sign-in does). A plain sh wrapper with a 10 s limit runs it and hands over to
+  the image's own check on any problem; the Store dry-runs it first (a made-up system, the fallback, this PC's /etc now
+  and without your packages) and refuses anything unexpected. Put back the built-in boot check undoes it; it takes
+  itself off, saying so, once an image ships the fix; hearth-unlock keeps it across updates. Used from the next
+  restart, nothing restarts by itself. hosts/boot-checks, tests test_boot_checks.py (needs testing on a device).
 - [x] Firebox is the default (the owner, Dec 12: "the goal is to move away from labwc and have the default our version
   Firebox"): Mantel runs on Firebox (`hosts/firebox`) unless "Use Firebox" is turned off; stock labwc stays installed
   only as the safe fallback. Nobody's setting is rewritten (no line means Firebox; only turning it off writes "off").
