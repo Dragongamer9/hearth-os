@@ -179,6 +179,13 @@ static PICKED: OnceLock<&'static str> = OnceLock::new();
 static GPU_SEEN: AtomicBool = AtomicBool::new(false);
 static PANICKED: AtomicBool = AtomicBool::new(false);
 static MARK: OnceLock<String> = OnceLock::new();
+static ADAPTER: OnceLock<(String, String)> = OnceLock::new();
+
+/// The graphics card wgpu picked: its kind ("DiscreteGpu", "IntegratedGpu", "Cpu"…) and backend ("Vulkan", "Gl"), from
+/// iced_wgpu's "Selected" line. Liquid Glass gives weak ones its light path (glass::decide).
+pub fn adapter() -> Option<(String, String)> {
+    ADAPTER.get().cloned()
+}
 
 /// How this app draws: "gpu" (wgpu, falling back to tiny-skia by itself) or "cpu" (tiny-skia). Decided once.
 pub fn renderer(app_id: &str) -> &'static str {
@@ -321,6 +328,7 @@ impl log::Log for GpuLog {
                 let one: String = rest.split_whitespace().collect::<Vec<_>>().join(" ");
                 let field = |k: &str| one.split(&format!("{k}: ")).nth(1).map(|v| v.split(',').next().unwrap_or("").trim().trim_matches('"').to_string()).unwrap_or_default();
                 eprintln!("hearth-ui: renderer: wgpu on {} ({}, {})", field("name"), field("backend"), field("device_type"));
+                let _ = ADAPTER.set((field("device_type"), field("backend")));
             }
             return;
         }

@@ -796,7 +796,20 @@ fn piece<'a>(a: &'a App, id: &str) -> Option<El<'a>> {
             }
             container(sr).width(Length::Fixed(if a.area.get().0 < 700.0 { 170.0 } else { 240.0 })).padding(pad(0.0, 0.0, 0.0, 4.0)).into()
         }
-        "new" => lb(Ic::Plus, "New", true, w, "new"),
+        // Liquid Glass on the graphics card: New is a + that splits into drops, one per kind of thing to make
+        // (hearth_ui::glass::drops); today's New menu otherwise
+        "new" => match hearth_ui::glass::active() {
+            Some(q) => {
+                use hearth_ui::glass::DropItem;
+                let items = vec![
+                    DropItem { label: "Folder".into(), color: p.accent, on: Msg::Cmd("new:newfolder") },
+                    DropItem { label: "Empty file".into(), color: Pal::mix(p.accent, p.good, 0.6), on: Msg::Cmd("new:newfile") },
+                    DropItem { label: "Briefcase".into(), color: Pal::mix(p.accent, p.warn, 0.6), on: Msg::Cmd("new:bc-new") },
+                ];
+                container(hearth_ui::glass::drops(&p, q, items, w)).padding(pad(0.0, 6.0, 0.0, 4.0)).into()
+            }
+            None => lb(Ic::Plus, "New", true, w, "new"),
+        },
         "cut" => ib(Ic::Cut, has && w, "cut"),
         "copy" => ib(Ic::Copy, has, "copy"),
         "paste" => ib(Ic::Paste, w, "paste"),

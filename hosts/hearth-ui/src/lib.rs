@@ -7,6 +7,7 @@
 //! * [`describe`]: Describe it in an app (the box, the chips, Keep this and Undo; hearth-layout does the asking);
 //! * [`blocks`], [`arrange`]: every app's pages made of blocks, moved, sized, hidden, added and restyled (Arrange);
 //! * [`studio`], [`studio_model`]: drag and drop in every app (drag-drop board 3, board 2's side panel for any part);
+//! * [`glass`]: Liquid Glass inside the apps (rust-glass's look, on the graphics card; today's glass otherwise);
 //! * [`motion`]: pages, lists and buttons that move (light at rest, Reduce motion followed);
 //! * [`settings_file`]: hearth-core's settings_file.rs, the one safe way to write a setting (red flag 9).
 
@@ -15,6 +16,7 @@ pub mod arrange;
 pub mod blocks;
 pub mod focus;
 pub mod follow;
+pub mod glass;
 pub mod motion;
 pub mod net;
 pub mod describe;

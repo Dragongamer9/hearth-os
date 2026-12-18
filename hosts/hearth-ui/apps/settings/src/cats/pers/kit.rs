@@ -416,7 +416,8 @@ fn boxed_row<'a, M: 'a>(p: &Pal, inner: impl Into<E<'a, M>>, dim: bool) -> conta
 
 /// A setting's row (as widgets::srow) with one of these pages' icons.
 pub fn irow<'a, M: 'a>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
-    boxed_row(p, row![ibox(p, i), words(p, title.into(), sub.into(), p.text).width(Length::Fill), control].spacing(16.0).align_y(iced::Center), false).into()
+    // Liquid Glass on the graphics card: the row is a glass card (hearth_ui::glass::panel; today's card otherwise)
+    hearth_ui::glass::panel(p, boxed_row(p, row![ibox(p, i), words(p, title.into(), sub.into(), p.text).width(Length::Fill), control].spacing(16.0).align_y(iced::Center), false), p.r(10.0))
 }
 /// A row greyed out: its control can't be used here (with why in its line).
 pub fn irow_off<'a, M: 'a>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, control: E<'a, M>) -> E<'a, M> {
@@ -441,7 +442,9 @@ pub fn ilink<'a, M: Clone + Send + 'static>(p: &Pal, i: Ic, title: impl Into<Str
 pub fn iact<'a, M: Clone + Send + 'static>(p: &Pal, i: Ic, title: impl Into<String>, sub: impl Into<String>, danger: bool, msg: Option<M>) -> E<'a, M> {
     let c = if msg.is_none() { p.muted } else if danger { p.danger } else { p.text };
     let pi = Pal { text: c, ..*p };
-    let r = boxed_row(p, row![ibox(&pi, i), words(p, title.into(), sub.into(), c).width(Length::Fill)].spacing(16.0).align_y(iced::Center), msg.is_none());
+    let dim = msg.is_none();
+    let r = boxed_row(p, row![ibox(&pi, i), words(p, title.into(), sub.into(), c).width(Length::Fill)].spacing(16.0).align_y(iced::Center), dim);
+    let r: E<'a, M> = if dim { r.into() } else { hearth_ui::glass::panel(p, r, p.r(10.0)) };
     match msg {
         Some(m) => mouse_area(r).on_press(m).interaction(mouse::Interaction::Pointer).into(),
         None => r.into(),
@@ -537,6 +540,10 @@ pub fn pick_dialog<'a, M: Clone + Send + 'static>(p: &Pal, title: &str, items: V
 
 /// A slider with its value written next to it; it changes the setting as it moves (the page saves it a moment later).
 pub fn slide<'a, M: Clone + Send + 'static>(p: &Pal, v: f32, range: std::ops::RangeInclusive<f32>, step: f32, value: impl Into<String>, on: impl Fn(f32) -> M + 'a) -> E<'a, M> {
+    // Liquid Glass on the graphics card: the knob lifts into a lens while held (hearth_ui::glass::slider)
+    if let Some(q) = hearth_ui::glass::active() {
+        return row![hearth_ui::glass::slider(p, q, range, v, step, sz(240.0), on), container(t1(value.into(), sz(13.0), p.muted)).width(Length::Fixed(sz(70.0)))].spacing(12.0).align_y(iced::Center).into();
+    }
     row![iced::widget::slider(range, v, on).step(step).width(Length::Fixed(sz(240.0))), container(t1(value.into(), sz(13.0), p.muted)).width(Length::Fixed(sz(70.0)))].spacing(12.0).align_y(iced::Center).into()
 }
 
