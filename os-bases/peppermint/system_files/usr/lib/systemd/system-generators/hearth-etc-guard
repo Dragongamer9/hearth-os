@@ -11,29 +11,44 @@
 #     SDDM's check of /etc/X11/default-display-manager is lifted in that case, so it starts
 #   - another unit in /etc (a link or a whole file) that replaces one of the image's and points at something missing:
 #     the image's unit for this start
-#   - a drop-in in /etc whose Exec… program is missing: masked for this start (an empty drop-in of the same name)
+#   - a drop-in in /etc whose Exec… program is missing: masked for this start (a drop-in of the same name with only a
+#     comment: it sets nothing, and says why)
+# Only programs in the image's own places (/usr, and /bin, /sbin, /lib through it) are judged: that's where the layer's
+# programs are. Anything else (/var, /home, /opt, /srv, /usr/local, which is /var/usrlocal) may not be mounted yet when
+# this runs, so it is never a reason to leave something out: on the owner's PC (Dec 12, 2026) Jellyfin's program in
+# /var/lib/hearth/apps looked missing here, Hearth's own drop-in for it was hidden at every start, and the unit's
+# ExecStart=/bin/false ran.
 # Never fails (a generator's failure is only logged); writes nothing when everything is there.
+# The Store's Boot checks part (hearth-boot-checks) runs this same file from /etc on images whose built-in one is older;
+# it stands aside by itself once the image's own line below is this number or higher. Raise it with every change here.
+# hearth-etc-guard-version: 2
 normal=${1:-/tmp} early=${2:-/tmp}
+ROOT=${HEARTH_GUARD_ROOT:-}   # tests: where the image's /usr is (empty: this system)
 ETC=${HEARTH_ETC_UNITS:-/etc/systemd/system}
 USRU=${HEARTH_USR_UNITS:-/usr/lib/systemd/system}
 X11DM=${HEARTH_X11_DM:-/etc/X11/default-display-manager}
 DM=sddm.service
 DMBIN=/usr/bin/sddm
+KMSG=${HEARTH_GUARD_KMSG:-/dev/kmsg}   # tests and the Store's dry run: where its lines go
 
-missing_exec() {   # a unit file or drop-in: is one of its Exec…= programs (an absolute path) missing?
+missing_exec() {   # a unit file or drop-in: is one of its Exec…= programs in the image's places missing? ($miss: which)
+  miss=
   while IFS= read -r line; do
     case "$line" in
       Exec*=*)
         v=${line#*=}
         while :; do case "$v" in [-@:+!]*) v=${v#?};; *) break;; esac; done
         p=${v%% *}
-        case "$p" in /*) [ -e "$p" ] || return 0;; esac;;
+        case "$p" in
+          /usr/local/*) ;;                                   # /var/usrlocal: not judged this early
+          /usr/*|/bin/*|/sbin/*|/lib/*|/lib64/*) [ -e "$ROOT$p" ] || { miss=$p; return 0; };;
+        esac;;
     esac
   done < "$1"
   return 1
 }
 
-say() { { echo "hearth-etc-guard: $*" >/dev/kmsg; } 2>/dev/null || echo "hearth-etc-guard: $*" >&2; }
+say() { { echo "hearth-etc-guard: $*" >"$KMSG"; } 2>/dev/null || echo "hearth-etc-guard: $*" >&2; }
 
 dm_fallback=0
 # The display manager and the default target.
@@ -75,6 +90,7 @@ for f in "$ETC"/*.d/*.conf; do
   [ -f "$f" ] || continue
   missing_exec "$f" || continue
   d=${f%/*}; d=${d##*/}
-  mkdir -p "$early/$d" && : > "$early/$d/${f##*/}" && say "$d/${f##*/} runs a program that isn't there: left out this start"
+  mkdir -p "$early/$d" && printf '# hearth-etc-guard: %s is left out this start: %s is not there\n' "$f" "$miss" > "$early/$d/${f##*/}" \
+    && say "$d/${f##*/} runs a program that isn't there ($miss): left out this start"
 done
 exit 0

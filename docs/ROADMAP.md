@@ -8,6 +8,31 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
 
 ## Planned next
 
+- [x] Restore points no longer eat the drive unseen (the owner's Legion Go, Dec 12: the hourly snapshots of his files
+  held ~440 GB and deleting files freed nothing). Settings › System › Storage › Restore points in both Settings apps:
+  each point's real size and the total, read again live while the page is open; delete any point (asks first) or all
+  old ones at once; Keep a point; "Free space for restore points automatically" (on by default, 5–25 %, 10 %) drops the
+  oldest when C: falls under the line and a notification names which went and how much came back; a heads-up
+  notification and note when C: is within 5 % of that line, before anything goes; the newest point and one in use are
+  never deleted, by hand or by the rule; System Restore says where they are (Manage in Settings); Task Manager › Disk
+  and Hearth Files show them. Ships as Store updates: Hearth Storage helper, Settings, Mantel, System Restore, Task
+  Manager, Files. Tests: hosts/linux/test/test_restore_points.py (needs testing on a device)
+- [x] Server mode's dashboard and Settings › Home server work again with the Store's Home server helper installed (the
+  owner's NVIDIA PC, Dec 16: the dashboard broke every 4 seconds): a root helper hands its process over to its Store
+  copy only when run as a program, never when loaded for its checks (an older image's helper is loaded with the same
+  mark), and the dashboard uses only its own status, saying "Status unavailable" when it can't read it. Server mode
+  runs the Store's Mantel dashboard when there is one (red flag 13), the built-in one when it's missing or didn't come
+  up this sign-in. Ships as Store updates of Mantel, the Session and the three root helpers (needs testing on a
+  device). Tests: test_hearth_system_part.py, test_hearth_server_mode.py.
+- [x] chris-hearth (Dec 17): AI voices (Kokoro) still stopped after the Dec 13 fix (log 2G2V, Dec 14: exit 127 three
+  times, then stopped; no loop any more). Podman's own last lines are kept, the image's files are looked at read only,
+  and both Settings apps say why in plain words (damaged or missing download, port 8880 taken, Podman not set up, out
+  of memory) with Try again (downloads the pinned image again when it's damaged; "running" only if it stays up) and
+  Show log. The cooler's screen (DP-3) no longer goes dark when Settings › Power or Server mode turns the screens off:
+  hearth-screen-power leaves a cooler's screen on unless "Turn off with the other screens when the PC is idle" is on
+  (Hearth Cooler Screen and Settings › Hearth › Cooler screen, off by default). Ships as Store updates of Mantel,
+  Hearth Settings, Hearth Cooler Screen and Hearth G15 (needs testing on a device). Tests: test_cooler_idle_screen.py,
+  test_hearth_home_ai.py.
 - [x] Home server: a service that's on but failing to start says so (the owner's chris-hearth, Dec 12: Jellyfin failed
   every start since boot while the helper said "started jellyfin again"): hearth-etc-guard's empty drop-in hiding
   Jellyfin's real one is found and lifted by the helper (one daemon-reload once its program is there), "started again"
@@ -16,6 +41,14 @@ number. Work lands on `bughunt` and goes out on `main` when it's tested. What's 
   rules are fixed on disk at the helper's next run, and each service's .hearth address is shown with Copy and Open.
   Ships as Store updates of the Home server helper, Mantel and Hearth Settings; the generator's own fix
   (fix/etc-guard-generator) waits for the owner (needs testing on a device). Tests: test_home_server_failing.py.
+- [x] Boot checks from the Store (the owner chose the Store route on Dec 12 for the fix in fix/etc-guard-generator):
+  Store › Boot checks puts the fixed hearth-etc-guard (only programs in /usr, /bin, /sbin and /lib are judged; a drop-in
+  it leaves out is commented, not emptied) in front of the image's own one, from /etc, with the admin password once
+  (hearth-admin deb-install, as Set up sign-in does). A plain sh wrapper with a 10 s limit runs it and hands over to
+  the image's own check on any problem; the Store dry-runs it first (a made-up system, the fallback, this PC's /etc now
+  and without your packages) and refuses anything unexpected. Put back the built-in boot check undoes it; it takes
+  itself off, saying so, once an image ships the fix; hearth-unlock keeps it across updates. Used from the next
+  restart, nothing restarts by itself. hosts/boot-checks, tests test_boot_checks.py (needs testing on a device).
 - [x] Firebox is the default (the owner, Dec 12: "the goal is to move away from labwc and have the default our version
   Firebox"): Mantel runs on Firebox (`hosts/firebox`) unless "Use Firebox" is turned off; stock labwc stays installed
   only as the safe fallback. Nobody's setting is rewritten (no line means Firebox; only turning it off writes "off").

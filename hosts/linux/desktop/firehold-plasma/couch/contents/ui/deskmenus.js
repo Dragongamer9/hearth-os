@@ -1,5 +1,5 @@
 // The Desk bar's standard menus (mockup firehold-plasma 12): the app's own name menu, Window, Help, for an app with no
-// menus of its own; one list for Firehold on Plasma (app/main.qml) and Firehold on labwc (desktop/shell/FhpDeskBar.qml).
+// menus of its own; one list for Firehold on Plasma (app/main.qml) and Firehold on labwc (desktop/labwc-fedora/FhpDeskBar.qml, copied into the shell with fhcouch).
 // Rows: [label, shortcut or note on the right, action, kind (head | red | sep | sub | pair), what it does, icon].
 .pragma library
 

@@ -69,6 +69,7 @@ LABWC = '''#!/bin/sh
 # Stand-in for labwc in Server mode: what it does comes from $LABWC_DO (one word per start, from a list).
 n=$(cat "$HOME/labwc-n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$HOME/labwc-n"
 echo "start server=${HEARTH_SERVER_MODE:-0}" >> "$HOME/labwc-ran"
+echo "${HEARTH_SERVER_QML:-}" >> "$HOME/labwc-qml"
 do=$(echo "$LABWC_DO" | cut -d, -f$n)
 [ -z "$HEARTH_SERVER_MODE" ] && exit 0
 case "$do" in
@@ -118,7 +119,11 @@ class SessionBase(unittest.TestCase):
              'HEARTH_SERVER_HELPER': self.helper, 'HEARTH_SERVER_QML': self.qml, 'HEARTH_SERVER_LABWC': self.labwc_dir,
              'FAKE_CALLS': self.calls, 'HEARTH_CMDLINE': os.devnull, 'HEARTH_PAD_HELD': os.devnull, 'SERVER_UP_SECS': '3',
              'NIMBUS_APP': '/nonexistent', 'HEARTH_STEAM_FIRSTRUN_LAUNCHERS': '/nonexistent'}
-        e.update(kw)
+        for k, v in kw.items():
+            if v is None:
+                e.pop(k, None)
+            else:
+                e[k] = v
         return e
 
     def read(self, name):
@@ -145,6 +150,53 @@ class RunServer(SessionBase):
         r = subprocess.run(['/bin/sh', script], env=self.env(**env), capture_output=True, text=True, timeout=60)
         self.log = open(log).read() if os.path.exists(log) else ''
         return r
+
+    def store_mantel(self):
+        """The image's Server mode files in SHARE, a Store Mantel copy beside them and a hearth-part that picks it."""
+        built = os.path.join(self.share, 'desktop', 'shell')
+        store = os.path.join(self.tmp, 'parts', 'mantel', '1.18.30', 'shell')
+        for d in (built, store):
+            os.makedirs(d)
+            self.write(os.path.join(d, 'hearth-server-mode'), FAKE_HELPER)
+            self.write(os.path.join(d, 'server-mode.qml'), '// stand-in\n')
+        self.write(os.path.join(store, 'ServerDash.qml'), '// stand-in\n')
+        part = os.path.join(self.tmp, 'hearth-part')
+        self.write(part, '#!/bin/sh\n[ "$1" = path ] && [ "$2" = mantel ] && { echo "%s"; exit 0; }\nexit 2\n' % store)
+        return built, store, dict(HEARTH_SERVER_QML=None, HEARTH_SERVER_HELPER=None, HEARTH_PART_TOOL=part)
+
+    def qml_used(self):
+        p = os.path.join(self.home, 'labwc-qml')
+        return open(p).read().splitlines() if os.path.exists(p) else []
+
+    def test_the_stores_mantel_dashboard_runs_server_mode(self):
+        # Red flag 13: Server mode's dashboard is the Hearth Store's Mantel copy when there is one, so its fixes reach
+        # Server mode (the owner's NVIDIA PC, Dec 16, 2026, kept the image's broken one).
+        built, store, env = self.store_mantel()
+        r = self.run_block(LABWC_DO='up-game', **env)
+        self.assertIn('rc=0', r.stdout, r.stderr)
+        self.assertEqual(self.qml_used(), [os.path.join(store, 'server-mode.qml')])
+        self.assertIn("the Store's Mantel dashboard", self.log)
+
+    def test_the_built_in_dashboard_after_the_stores_one_failed(self):
+        built, store, env = self.store_mantel()
+        self.run_block(LABWC_DO='gaveup,up-game', **env)
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, 'hearth-server-store-failed')))
+        self.assertIn('the built-in one from now on this sign-in', self.log)
+        self.run_block(LABWC_DO='gaveup,up-game', **env)
+        self.assertEqual(self.qml_used(), [os.path.join(store, 'server-mode.qml'), os.path.join(built, 'server-mode.qml')])
+
+    def test_the_built_in_dashboard_without_a_store_copy(self):
+        built, store, env = self.store_mantel()
+        env['HEARTH_PART_TOOL'] = os.path.join(self.tmp, 'no-such-tool')
+        self.run_block(LABWC_DO='up-game', **env)
+        self.assertEqual(self.qml_used(), [os.path.join(built, 'server-mode.qml')])
+
+    def test_the_dashboard_uses_only_its_own_status(self):
+        # Dec 16, 2026: the root helper's {"ok": false, "error": "usage…"} became the dashboard's data every 4 s.
+        src = (SHELL / 'ServerDash.qml').read_text()
+        self.assertIn('if (!dash.dashOk(v)) {', src)
+        self.assertIn('typeof v.host === "string"', src)
+        self.assertIn('"Status unavailable"', src)
 
     def test_server_mode_off_opens_game_mode(self):
         r = self.run_block(FAKE_ON='off', LABWC_DO='up-game')

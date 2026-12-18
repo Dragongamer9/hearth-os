@@ -32,6 +32,7 @@ class SharedCouch(unittest.TestCase):
             d = pathlib.Path(t) / 'desktop'
             shutil.copytree(ROOT / 'hosts/linux/desktop/firehold-plasma', d / 'firehold-plasma', symlinks=True)
             shutil.copytree(ROOT / 'hosts/linux/desktop/plasma-hearth', d / 'plasma-hearth', symlinks=True)
+            shutil.copytree(ROOT / 'hosts/linux/desktop/labwc-fedora', d / 'labwc-fedora', symlinks=True)
             (d / 'shell').mkdir()
             shutil.copy(SHELL / 'firehold.js', d / 'shell')
             subprocess.run(['bash', str(ROOT / 'hosts/linux/desktop/labwc-fedora/install-couch.sh'), str(d)], check=True, capture_output=True)
@@ -44,6 +45,8 @@ class SharedCouch(unittest.TestCase):
                 else:
                     self.assertEqual((out / f.name).read_bytes(), f.read_bytes(), f.name)
             self.assertEqual((out / 'firehold.js').read_bytes(), (SHELL / 'firehold.js').read_bytes())
+            # the Desk bar imports fhcouch/: it goes into the shell only with it
+            self.assertEqual((d / 'shell/FhpDeskBar.qml').read_bytes(), (ROOT / 'hosts/linux/desktop/labwc-fedora/FhpDeskBar.qml').read_bytes())
             # Firehold's Quick Settings, cards and list: next to Mantel's files, with Quickshell's imports
             for f in ('FireholdQuick', 'FireholdCards', 'FireholdHistory', 'FhState', 'FhTile'):
                 t = (d / 'shell' / (f + '.qml')).read_text()
@@ -92,7 +95,7 @@ class SharedCouch(unittest.TestCase):
             self.assertRegex(b, r'property \w+ %s\b' % f, 'MediaCard reads cp.%s: FhMedia.qml lacks it' % f)
 
     def test_nothing_runs_by_itself_in_the_labwc_host(self):
-        for f in ('FhCouchHost.qml', 'FhpCouch.qml', 'FhMedia.qml', 'FhIcon.qml', 'FhModes.qml', 'FhRun.qml', 'FhPanel.qml', 'Hearth.qml', 'LayerPanel.qml', 'FhpDeskBar.qml', 'FhGlobalMenu.qml'):
+        for f in ('FhCouchHost.qml', 'FhpCouch.qml', 'FhMedia.qml', 'FhIcon.qml', 'FhModes.qml', 'FhRun.qml', 'FhPanel.qml', 'Hearth.qml', 'LayerPanel.qml', '../labwc-fedora/FhpDeskBar.qml', 'FhGlobalMenu.qml'):
             t = (SHELL / f).read_text()
             self.assertNotRegex(t, r'\bTimer\s*\{', '%s: no timers (the owner\'s rule on lag)' % f)
             self.assertNotRegex(t, r'\bloops\s*:', '%s: no animations' % f)

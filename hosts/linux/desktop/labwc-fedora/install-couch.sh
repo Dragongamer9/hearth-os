@@ -21,6 +21,9 @@ cp "$D/shell/firehold.js" "$OUT/firehold.js" || echo "install-couch: couldn't co
 # Each page names its neighbours by type (T, Card, Home...): a qmldir saying which file each one is, so the QML engine
 # doesn't have to find them by looking in the folder (under Quickshell some were missed: "T is not a type").
 for f in "$OUT"/*.qml; do n=$(basename "$f" .qml); echo "$n 1.0 $n.qml"; done >"$OUT/qmldir"
+# Firehold on labwc's Desk bar imports fhcouch/, so it's kept here and goes into the shell only with it: in the shell
+# folder without fhcouch (every Debian image), Quickshell warned at each start about the import it couldn't find.
+cp "$D/labwc-fedora/FhpDeskBar.qml" "$D/shell/FhpDeskBar.qml" || echo "install-couch: couldn't copy FhpDeskBar.qml"
 # Firehold's Quick Settings, notification cards and list (mockups 07-10): Firehold on Plasma's own files
 # (desktop/plasma-hearth/package), written in Mantel's own words; next to Mantel's (they use its DeskState, Settings,
 # NotifyRules...), with Quickshell's imports put back (on Plasma they come from its shims instead).

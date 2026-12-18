@@ -1258,6 +1258,11 @@ fn drm_idle_for(root: &Root) -> u64 {
             if !n.contains('-') || read(&e.path().join("status")).as_deref() != Some("connected") {
                 continue;
             }
+            // A cooler's little screen stays on while the others sleep (it shows temperatures; chris-hearth, Dec 17):
+            // it doesn't count, or the light would never go off.
+            if edid_little_screen(&std::fs::read(e.path().join("edid")).unwrap_or_default()) {
+                continue;
+            }
             any = true;
             if read(&e.path().join("dpms")).as_deref() != Some("Off") {
                 all_off = false;
@@ -1271,6 +1276,23 @@ fn drm_idle_for(root: &Root) -> u64 {
         *g = None;
         0
     }
+}
+
+/// A cooler's, fan's or case's little screen, told from its EDID: the monitor name it gives (the Corsair Nautilus
+/// LCD says "Nautilus LCD") or its real size (7 x 5 cm), through hearth_ui::app::little_screen like every app.
+fn edid_little_screen(edid: &[u8]) -> bool {
+    if edid.len() < 128 {
+        return false;
+    }
+    let mut model = String::new();
+    for k in 0..4 {
+        let o = 54 + 18 * k;
+        if edid[o] == 0 && edid[o + 1] == 0 && edid[o + 3] == 0xFC {
+            model = String::from_utf8_lossy(&edid[o + 5..o + 18]).split('\n').next().unwrap_or("").trim().to_string();
+        }
+    }
+    let o = json!({"model": model, "physical_size": {"width": edid[21] as f64 * 10.0, "height": edid[22] as f64 * 10.0}});
+    hearth_ui::app::little_screen(&o)
 }
 
 // ------------------------------------------------------------------ the command line's status and the fixture
@@ -1479,6 +1501,27 @@ pub fn frame_of(root: Root, page: &str) -> Option<Frame> {
 
 #[cfg(test)]
 mod tests {
+    /// The owner's Corsair Nautilus LCD on DP-3 (its EDID from his log K3GY, Dec 16).
+    pub const NAUTILUS_EDID: [u8; 128] = [
+        0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x0e, 0x4d, 0xeb, 0x00, 0x01, 0x00, 0x00, 0x00, 0x15, 0x24, 0x01, 0x04, 0x80, 0x07, 0x05, 0x78,
+        0x0a, 0x0d, 0xc9, 0xa0, 0x57, 0x47, 0x98, 0x27, 0x12, 0x48, 0x4c, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+        0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x81, 0x0c, 0x80, 0x86, 0x21, 0xe0, 0x26, 0x10, 0x96, 0x78, 0x46, 0x04, 0x46, 0x34, 0x00, 0x00, 0x00, 0x1e,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfd, 0x00, 0x16,
+        0x48, 0x0f, 0x5a, 0x1e, 0x00, 0x0a, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x00, 0x00, 0x00, 0xfc, 0x00, 0x4e, 0x61, 0x75, 0x74, 0x69, 0x6c, 0x75,
+        0x73, 0x20, 0x4c, 0x43, 0x44, 0x0a, 0x00, 0x36,
+    ];
+
+    #[test]
+    fn the_coolers_screen_does_not_keep_the_light_on() {
+        assert!(super::edid_little_screen(&NAUTILUS_EDID));
+        let mut tv = NAUTILUS_EDID;
+        tv[21] = 121; // the TV: 121 x 68 cm, named "Beyond TV"
+        tv[22] = 68;
+        tv[113..126].copy_from_slice(b"Beyond TV\n   ");
+        assert!(!super::edid_little_screen(&tv));
+        assert!(!super::edid_little_screen(&[]));
+    }
+
     use super::*;
     #[test]
     fn reads_playerctl_and_alerts() {

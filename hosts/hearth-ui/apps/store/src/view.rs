@@ -231,6 +231,25 @@ pub fn targets(a: &App) -> Vec<Target> {
                             v.push(tg("signin-update", 2, Some(Msg::PartUpdate(id.clone()))));
                         }
                     }
+                    if !e.test && e.part.as_ref().is_some_and(|p| p.id == crate::boot_checks::PART) {
+                        let locked = !a.boot_busy && crate::signin_locked();
+                        if locked && (crate::boot_checks::on() || boot_can_turn_on()) {
+                            v.push(tg("boot-unlock", 2, Some(Msg::OpenSettings("updates".into()))));
+                        } else if a.boot_confirm.is_some() {
+                            v.push(tg("boot-cancel", 2, Some(Msg::BootCancel)));
+                            v.push(tg("boot-confirm", 2, Some(Msg::BootConfirm)));
+                        } else if !a.boot_busy {
+                            if boot_can_turn_on() {
+                                v.push(tg("boot-on", 2, Some(Msg::BootAsk(true))));
+                            }
+                            if crate::boot_checks::on() {
+                                v.push(tg("boot-off", 2, Some(Msg::BootAsk(false))));
+                            }
+                        }
+                        if a.boot_confirm.is_none() && !a.offline() && !a.part_busy.contains(id) && a.part_offer(e).is_some() {
+                            v.push(tg("boot-update", 2, Some(Msg::PartUpdate(id.clone()))));
+                        }
+                    }
                 }
             }
         }
@@ -1062,7 +1081,11 @@ fn test_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     if let Some(pt) = pt.as_ref() {
         facts = facts.push(kv(&p, "Newest", pt.version.clone(), Some(format!("for Hearth OS {}", pt.os)), false));
     }
-    facts = facts.push(kv(&p, "Installs as", "Files in your home folder", Some("no password, no restart".into()), false));
+    if e.part.as_ref().is_some_and(|p| p.id == crate::boot_checks::PART) {
+        facts = facts.push(kv(&p, "Installs as", "A boot check in /etc, turned on on its page", Some("admin password once, used from the next restart".into()), false));
+    } else {
+        facts = facts.push(kv(&p, "Installs as", "Files in your home folder", Some("no password, no restart".into()), false));
+    }
     facts = facts.push(kv(&p, "Checked with", "The signed list from hearthos.fun", None, true));
     let busy = a.part_busy.contains(&e.id);
     let fits = pt.as_ref().map(|pt| parts::test_fits(pt, &a.hearth)).unwrap_or(false);
@@ -1102,7 +1125,12 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
         None if !crate::signin_available() => "Get the Session update to set up Store Session updates on this PC.",
         None => "Set up this PC to use Session updates when you sign in.",
     };
+    // A refusal during the package install (its scripts never fail, so it's only told here), in the installer's words.
+    let refused = crate::signin_status().filter(|(s, _)| s == "refused" && confirmation.is_none() && !locked && !crate::signin_enabled());
     let mut body = column![ts("Session updates at sign-in", f(21.0), tn.text), t(change, f(16.0), tn.muted)].spacing(z(10.0));
+    if let Some((_, why)) = refused {
+        body = body.push(t(why, f(15.0), Color::from_rgb8(0xf0, 0x8a, 0x7a)));
+    }
     if let Some(enable) = confirmation {
         body = body.push(t("Administrator approval is required. You can sign out when you're ready.", f(15.0), tn.muted));
         body = body.push(row![
@@ -1122,6 +1150,72 @@ fn signin_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
             let updating = a.part_busy.contains(&e.id);
             let get = if !a.offline() && !updating { Some(Msg::PartUpdate(e.id.clone())) } else { None };
             actions = actions.push(btn(&p, if updating { "Getting Session update…" } else { "Get Session update" }, B::Normal, false, lit(a, "signin-update"), get));
+        }
+        body = body.push(actions);
+    }
+    card(&p, body, false)
+}
+
+/// Turn on (off now) or Update (on, but the Store has a newer copy): the Store's copy is here, the image doesn't
+/// already have the fix, and nothing else is in its place.
+fn boot_can_turn_on() -> bool {
+    use crate::boot_checks as bc;
+    bc::copy().is_some() && !bc::built_in() && !bc::foreign() && (!bc::on() || bc::outdated())
+}
+
+/// Store › Boot checks: the fixed boot check (hearth-etc-guard) from /etc, its state read live (boot_checks.rs).
+fn boot_card<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
+    use crate::boot_checks as bc;
+    let p = a.p;
+    let tn = tone(&p);
+    let on = bc::on();
+    let locked = !a.boot_busy && crate::signin_locked();
+    let confirmation = a.boot_confirm.filter(|_| !locked);
+    let status = bc::status();
+    let said = |state: &str| status.as_ref().filter(|(s, _)| s == state).map(|(_, m)| m.clone());
+    let line: String = match confirmation {
+        Some(true) if on => "Update the boot check? Hearth tests the new one first, on a made-up system and on this PC's own settings, then asks for the administrator password. It's used from your next restart; nothing restarts by itself.".into(),
+        Some(true) => "Turn on the fixed boot check? Hearth tests it first, on a made-up system and on this PC's own settings, then asks for the administrator password. It's used from your next restart; nothing restarts by itself, and you can put the built-in one back here any time.".into(),
+        Some(false) => "Put back the built-in boot check? It's used from your next restart; nothing restarts by itself.".into(),
+        None if bc::built_in() && !on => said("retired").unwrap_or_else(|| "This Hearth OS has the fixed boot check built in. There's nothing to set up.".into()),
+        None if bc::foreign() => "Something else is already in /etc/systemd/system-generators/hearth-etc-guard, so Hearth leaves it alone and doesn't set this up.".into(),
+        None if locked && (on || boot_can_turn_on()) => crate::SIGNIN_LOCKED.into(),
+        None if on && bc::outdated() => "The fixed boot check is on, and a newer one was downloaded. Update it to use it from your next restart.".into(),
+        None if on && bc::waiting_for_restart() => "The fixed boot check is set up. It's used from your next restart; nothing restarts by itself.".into(),
+        None if on => "The fixed boot check is in use. If anything about it goes wrong while the PC starts, Hearth OS's own check runs instead.".into(),
+        None => match said("refused").or_else(|| said("off")) {
+            Some(m) if bc::copy().is_some() => m,
+            _ if bc::copy().is_none() => "Get Boot checks to fix the check that runs while your PC starts: it hid the home server's settings for Jellyfin. It changes nothing until you turn it on.".into(),
+            _ => "Turn on the fixed boot check: the check that runs while your PC starts stops hiding settings for programs it can't see yet (like Jellyfin's). It's used from your next restart.".into(),
+        },
+    };
+    let mut body = column![ts("Boot checks", f(21.0), tn.text), t(line, f(16.0), tn.muted)].spacing(z(10.0));
+    if let Some(enable) = confirmation {
+        body = body.push(t("Administrator approval is required. Restart when you're ready.", f(15.0), tn.muted));
+        let label = if !enable { "Put back the built-in boot check" } else if on { "Update the boot check" } else { "Turn on the fixed boot check" };
+        body = body.push(row![
+            btn(&p, "Cancel", B::Normal, false, lit(a, "boot-cancel"), Some(Msg::BootCancel)),
+            btn(&p, label, B::Primary, false, lit(a, "boot-confirm"), Some(Msg::BootConfirm)),
+        ].spacing(z(10.0)));
+    } else {
+        let mut actions = Row::new().spacing(z(10.0));
+        if locked && (on || boot_can_turn_on()) {
+            actions = actions.push(btn(&p, "Open Updates & Recovery", B::Primary, false, lit(a, "boot-unlock"), Some(Msg::OpenSettings("updates".into()))));
+        } else if a.boot_busy {
+            actions = actions.push(btn(&p, "Changing the boot check…", B::Normal, false, lit(a, "boot-on"), None));
+        } else {
+            if boot_can_turn_on() {
+                let label = if on { "Update the boot check…" } else { "Turn on the fixed boot check…" };
+                actions = actions.push(btn(&p, label, B::Primary, false, lit(a, "boot-on"), Some(Msg::BootAsk(true))));
+            }
+            if on {
+                actions = actions.push(btn(&p, "Put back the built-in boot check", B::Normal, false, lit(a, "boot-off"), Some(Msg::BootAsk(false))));
+            }
+        }
+        if a.part_offer(e).is_some() {
+            let updating = a.part_busy.contains(&e.id);
+            let get = if !a.offline() && !updating { Some(Msg::PartUpdate(e.id.clone())) } else { None };
+            actions = actions.push(btn(&p, if updating { "Getting Boot checks…" } else { "Get Boot checks" }, B::Normal, false, lit(a, "boot-update"), get));
         }
         body = body.push(actions);
     }
@@ -1156,7 +1250,11 @@ fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let mut facts = Column::new();
     facts = facts.push(kv(&p, "Running", run_line, None, false));
     facts = facts.push(kv(&p, "Built into Hearth OS", if a.hearth.is_empty() { "Hearth OS".to_string() } else { a.hearth.clone() }, None, false));
-    facts = facts.push(kv(&p, "Installs as", "Files in your home folder", Some("no password, no restart".into()), false));
+    if e.part.as_ref().is_some_and(|p| p.id == crate::boot_checks::PART) {
+        facts = facts.push(kv(&p, "Installs as", "A boot check in /etc, turned on on its page", Some("admin password once, used from the next restart".into()), false));
+    } else {
+        facts = facts.push(kv(&p, "Installs as", "Files in your home folder", Some("no password, no restart".into()), false));
+    }
     facts = facts.push(kv(&p, "Checked with", "The signed list from hearthos.fun", None, true));
     let busy = a.part_busy.contains(&e.id);
     let buttons = row![
@@ -1169,6 +1267,9 @@ fn part_page<'a>(a: &'a App, e: &Entry) -> E<'a, Msg> {
     let mut page = Column::new().push(app_head(a, e));
     if e.part.as_ref().is_some_and(|p| p.id == "hearth-session") {
         page = page.push(container(signin_card(a, e)).padding(look::pad(0.0, 0.0, z(18.0), 0.0)));
+    }
+    if e.part.as_ref().is_some_and(|p| p.id == crate::boot_checks::PART) {
+        page = page.push(container(boot_card(a, e)).padding(look::pad(0.0, 0.0, z(18.0), 0.0)));
     }
     page.push(lower).into()
 }

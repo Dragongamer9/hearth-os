@@ -891,8 +891,11 @@ pub fn rp_after(st: &mut State) -> Task<Msg> {
     if state != "unknown" {
         st.flag.remove("rpmeasuring");
     }
-    if state == "unknown" && vb(&v, "available") && !st.on("rpasked") && std::env::var_os("HEARTH_SYSTEM_FIXTURE").is_none() {
-        st.flag.insert("rpasked", true);
+    // Asked once for each set of points: a new hourly one (or one deleted) makes the old sizes not theirs, so they're
+    // worked out again while the page stays open (shown live)
+    let these = format!("{}:{}", vs(&v, "newest"), vf(&v, "count", 0.0));
+    if state == "unknown" && vb(&v, "available") && st.txt("rpaskedfor") != these && std::env::var_os("HEARTH_SYSTEM_FIXTURE").is_none() {
+        st.text.insert("rpaskedfor", these);
         st.flag.insert("rpmeasuring", true);
         return Task::perform(job(vec![adm(RP, sv(&["restore-points", "measure-start"]))], String::new(), 30), |_| Msg::Reread("rp"));
     }
@@ -954,6 +957,22 @@ fn rp_warn<'a>(p: &Pal, v: &Value, here: bool) -> El<'a> {
     c.into()
 }
 
+/// The heads-up before C: gets to the line where old restore points start to go (or, with that off, to low space).
+fn rp_soon(v: &Value) -> Option<String> {
+    if !vb(v, "soon") {
+        return None;
+    }
+    let free = gbs(vf(v, "drive.free", 0.0));
+    let pct = vf(v, "drive.freePct", 0.0).round();
+    let line = vf(v, "linePct", 10.0) as i64;
+    let held = at(v, "held").as_f64().map(|b| format!(" Restore points hold about {}.", gbs(b))).unwrap_or_default();
+    Some(if vb(v, "settings.autoFree") {
+        format!("C: is getting low on space: {free} free ({pct}%).{held} Below {line}% free ({}), Hearth removes the oldest restore points by itself and tells you which. Delete old ones now to stay ahead of it.", gbs(vf(v, "lineFree", 0.0)))
+    } else {
+        format!("C: is getting low on space: {free} free ({pct}%).{held} Free space for restore points automatically is off, so nothing is removed by itself: delete old ones, or turn it on below.")
+    })
+}
+
 fn rp_freeing(v: &Value) -> Option<String> {
     let f = at(v, "freeing");
     if f.is_null() {
@@ -1003,6 +1022,9 @@ fn rp_section<'a>(a: &'a App) -> Vec<El<'a>> {
         return out;
     }
     out.push(link_row(&p, G::Clock, format!("Restore points: {}", rp_total(v)), rp_sub(v), Msg::Go("restore-points")));
+    if let Some(l) = rp_soon(v) {
+        out.push(note(&p, l, true));
+    }
     if vb(v, "warn") {
         out.push(rp_warn(&p, v, false));
     }
@@ -1042,8 +1064,17 @@ fn restore_points(a: &App) -> El<'_> {
     }
     let points: Vec<&Value> = va(v, "points").iter().collect();
     c = c.push(value_row(&p, G::Clock, "What restore points hold", format!("{} · about: sizes before compression", rp_sub(v)), rp_total(v), true));
+    if let Some(l) = rp_soon(v) {
+        c = c.push(note(&p, l, true));
+    }
     if vb(v, "warn") {
         c = c.push(rp_warn(&p, v, true));
+    }
+    // Delete all old ones, any time (not only when it warns): every point but the newest, kept ones stay; asks first
+    let olds = points.iter().filter(|x| !vb(x, "kept") && vs(x, "protected").is_empty()).count();
+    if !vb(v, "warn") && points.len() > 1 {
+        let ask = Msg::Text("rpdel", format!("older:{}", vs(v, "newest")));
+        c = c.push(act_row(&p, G::Close, "Delete all old restore points", if olds == 0 { "Nothing to delete: only the newest and kept ones are left".to_string() } else { format!("{olds} of them: every one but the newest; kept ones stay. You confirm first.") }, "Delete all old ones…", if olds == 0 { None } else { Some(ask) }));
     }
     if let Some(l) = rp_freeing(v) {
         c = c.push(line(&p, l));
@@ -1054,7 +1085,7 @@ fn restore_points(a: &App) -> El<'_> {
     // Free space now: every point but the newest, kept ones stay.
     let asking = st.txt("rpdel").to_string();
     if let Some(newest) = asking.strip_prefix("older:") {
-        let older: Vec<&&Value> = points.iter().filter(|x| vs(x, "name").as_str() < newest && !vb(x, "kept")).collect();
+        let older: Vec<&&Value> = points.iter().filter(|x| vs(x, "name").as_str() < newest && !vb(x, "kept") && vs(x, "protected").is_empty()).collect();
         let before = points.iter().filter(|x| vs(x, "name").as_str() < newest).last().map(|x| at(x, "upto").clone()).unwrap_or(Value::Null);
         let run = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete-older", newest])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete them").secs(900))]);
         c = c.push(srow(&p, G::Close, format!("Delete {} restore point{}?", older.len(), if older.len() == 1 { "" } else { "s" }), format!("Every one but the newest ({}); kept ones stay. {}. Their versions of your files go for good.", rp_date(newest), rp_freed_words(&before)), row![btn(&p, "Cancel", Kind::Normal, false, Some(Msg::Text("rpdel", String::new()))), btn(&p, "Delete them", Kind::Danger, false, if older.is_empty() { None } else { Some(run) })].spacing(8.0).into()));
@@ -1098,11 +1129,19 @@ fn restore_points(a: &App) -> El<'_> {
         }
         let keep = Msg::Exec(Ex::new(rp_cmd(&["keep", name.as_str(), if kept { "off" } else { "on" }])).re("rp").ok(if kept { "It's an ordinary restore point again" } else { "Kept: it stays until you delete it" }).fail("Couldn't change it"));
         let ask = asking == name;
-        c = c.push(srow(&p, G::Clock, rp_date(&name), sub, row![btn(&p, if kept { "Don't keep" } else { "Keep" }, Kind::Normal, false, Some(keep)), btn(&p, if ask { "Cancel" } else { "Delete…" }, Kind::Danger, false, Some(Msg::Text("rpdel", if ask { String::new() } else { name.clone() })))].spacing(8.0).into()));
-        if ask {
+        // The newest (your latest copy) and one in use are never deleted (red flag 2): their Delete is greyed out, and says why
+        let guard = if name == vs(v, "newest") { "newest".to_string() } else { vs(x, "protected") };
+        match guard.as_str() {
+            "newest" => sub.push_str(" · The newest stays: it's your latest copy (Delete all old ones keeps it too)"),
+            "" => {}
+            _ => sub.push_str(" · In use right now, so it can't be deleted"),
+        }
+        let del = if guard.is_empty() { Some(Msg::Text("rpdel", if ask { String::new() } else { name.clone() })) } else { None };
+        c = c.push(srow(&p, G::Clock, rp_date(&name), sub, row![btn(&p, if kept { "Don't keep" } else { "Keep" }, Kind::Normal, false, Some(keep)), btn(&p, if ask { "Cancel" } else { "Delete…" }, Kind::Danger, false, del)].spacing(8.0).into()));
+        if ask && guard.is_empty() {
             let one = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete", name.as_str()])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete it").secs(300))]);
             c = c.push(srow(&p, G::Close, "Delete just this one", format!("{}. Its versions of your files go for good.", rp_freed_words(alone)), btn(&p, "Delete it", Kind::Danger, false, Some(one))));
-            let older = points.iter().filter(|o| vs(o, "name") < name && !vb(o, "kept")).count();
+            let older = points.iter().filter(|o| vs(o, "name") < name && !vb(o, "kept") && vs(o, "protected").is_empty()).count();
             if older > 0 {
                 let all = Msg::Seq(vec![Msg::Text("rpdel", String::new()), Msg::Exec(Ex::new(rp_cmd(&["delete-older", name.as_str()])).and(rp_cmd(&["delete", name.as_str()])).re("rp").ok("Deleted. The space comes back in the background.").fail("Couldn't delete them").secs(900))]);
                 c = c.push(srow(&p, G::Close, format!("Delete this and the {older} older one{}", if older == 1 { "" } else { "s" }), format!("Kept ones stay. {}.", rp_freed_words(at(x, "upto"))), btn(&p, "Delete them", Kind::Danger, false, Some(all))));

@@ -765,6 +765,11 @@ var ENTRIES = [
 "i": "power"
 },
 {
+"t": "Turn off with the other screens when the PC is idle",
+"p": "cooler-screen",
+"i": "power"
+},
+{
 "t": "Turn the picture",
 "p": "cooler-screen",
 "d": "To match how the pump is mounted",
@@ -4859,6 +4864,11 @@ var ENTRIES = [
 "p": "restore-points",
 "d": "Deletes every restore point but the newest (kept ones stay). You confirm first.",
 "i": "drive"
+},
+{
+"t": "Delete all old restore points",
+"p": "restore-points",
+"i": "trash"
 },
 {
 "t": "Free space for restore points automatically",

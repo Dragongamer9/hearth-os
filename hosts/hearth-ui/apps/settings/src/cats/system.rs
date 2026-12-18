@@ -957,6 +957,8 @@ fn live_every(st: &State) -> u64 {
         "memory" if st.busy.is_empty() => 5,
         // Restore points: their sizes being worked out, or space being freed, shown as it goes
         "storage" | "restore-points" if more::rp_busy(st) => 4,
+        // and at rest every half minute while the page is open: free space and new points, as they are now
+        "storage" | "restore-points" => 30,
         _ => 0,
     }
 }

@@ -109,6 +109,14 @@ SetPage {
             checked: page.v("offLocked", true)
             onToggled: on => page.change({ offLocked: on })
         }
+        // Settings › Power's screen-off leaves the cooler's screen on unless you choose (hearth-screen-power, Dec 17)
+        SetSwitch {
+            Layout.fillWidth: true
+            icon: "power"; title: "Turn off with the other screens when the PC is idle"
+            sub: page.v("offIdle", false) ? "On: it goes dark with them" : "Off: it keeps showing while the others are off"
+            checked: page.v("offIdle", false)
+            onToggled: on => page.change({ offIdle: on })
+        }
         SetChoice {
             Layout.fillWidth: true
             icon: "display"; title: "Turn the picture"; sub: "To match how the pump is mounted"

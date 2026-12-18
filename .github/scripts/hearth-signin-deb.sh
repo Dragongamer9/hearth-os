@@ -18,19 +18,21 @@ Maintainer: Dragongamer9
 Depends: python3
 Description: Opt-in SDDM support for Hearth Store Session updates
 CONTROL
+# The package's scripts never fail: a failed postinst leaves dpkg half-configured, and hearth-unlock then starts the PC
+# without your packages (red flag 2). A refusal is written to /var/lib/hearth/signin/status.json for the Store's card.
 cat >"$root/DEBIAN/postinst" <<'SCRIPT'
 #!/bin/sh
-set -eu
 if [ "$1" = configure ]; then
-    /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py install
+    /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py install || true
 fi
+exit 0
 SCRIPT
 cat >"$root/DEBIAN/prerm" <<'SCRIPT'
 #!/bin/sh
-set -eu
 if [ "$1" = remove ]; then
-    /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py undo
+    /usr/bin/python3 -I /usr/libexec/hearth-signin-bootstrap/hearth-signin-setup.py undo || true
 fi
+exit 0
 SCRIPT
 cat >"$root$lib/hearth-signin-enable" <<'SCRIPT'
 #!/bin/sh
