@@ -1,6 +1,6 @@
 {
   "_comment": "The Hearth Store's list of apps, built into Hearth OS (Fedora edition) and updated with each Hearth OS release (docs/HEARTH-STORE.md). Raise 'serial' whenever it changes: a list from hearthos.fun/store is used only when it's signed with the owner's key and its serial is higher. Never put the owner's private apps here (they're in ~/.config/nimbus/store-private.json on his own devices).",
-  "serial": 255,
+  "serial": 256,
   "apps": [
     {
       "id": "command-center",
@@ -2387,15 +2387,14 @@
       "kind": "app",
       "part": {
         "id": "hearth-cloud-app",
-        "version": "1.18.1",
+        "version": "1.18.2",
         "os": "1.18",
         "path": "hearth-cloud-app",
-        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.1/hearth-cloud-app-1.18.1.tar.gz",
-        "sha256": "64cd26f15032a5f44e7e3e6aa8ac606c88e59bd20577b96f6e8b2b5b6dcd8e82",
-        "size": 7421859,
+        "url": "https://github.com/Dragongamer9/hearth-os/releases/download/part-hearth-cloud-app-1.18.2/hearth-cloud-app-1.18.2.tar.gz",
+        "sha256": "59dc9d9c07a21d26904b0ffd28eabc3b2862b924d0d3abaace96d1f0771d3cc7",
+        "size": 7642439,
         "notes": [
-          "Finds your devices and connects over the Hearth network by itself (Tailscale only as a fallback)",
-          "Tailscale only is now Your devices only (your saved choice is kept)"
+          "Liquid Glass inside the app: its buttons, cards and panels are glass with Glass on (Firebox); Glass off looks the same as before"
         ]
       },
       "group": "apps",
