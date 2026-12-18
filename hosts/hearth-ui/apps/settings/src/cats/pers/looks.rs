@@ -895,7 +895,8 @@ pub fn glass(a: &App) -> E<'_> {
             g.backs = backs;
             g.paint_backdrop = true;
             g.paint_background = true;
-            g.margin = 24.0;
+            // no room outside its own box: it paints its background, which must not cover the row above
+            g.margin = 0.0;
             let label = container(ts(if blur <= 0.0 { "Clear" } else if blur >= 100.0 { "Frosted" } else { "Glass" }, sz(26.0), p.text)).width(Length::Fixed(240.0)).center_x(Length::Fixed(240.0)).padding(Padding { top: 58.0, right: 0.0, bottom: 0.0, left: 0.0 });
             let title = container(t1("Files", sz(15.0), p.text).font(ui::weight(iced::font::Weight::Semibold))).padding(Padding { top: 40.0, right: 0.0, bottom: 0.0, left: 54.0 });
             iced::widget::stack![
