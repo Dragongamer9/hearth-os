@@ -46,21 +46,9 @@ pub const RULE_KINDS: &[(&str, &str)] = &[
     ("power", "Plugged in"),
 ];
 
-/// Each room's own look (activities.js LOOK_GROUPS: the group, its name, the desktop.json keys it holds). A group
-/// missing from a room's "look" is Same in every room (the default), so nothing changes until you pick.
-pub const LOOK_GROUPS: &[(&str, &str, &[&str])] = &[
-    ("look", "Look", &["look", "subTheme"]),
-    ("mode", "Mode", &["mode", "sunset", "sunsetLight", "sunsetDark"]),
-    ("accent", "Accent", &["accent", "roomAccent"]),
-    ("wallpaper", "Wallpaper", &["wallpaper"]),
-    ("bar", "Bar", &["barLayout", "barEdge", "barStyle", "barSize"]),
-    ("dock", "Dock", &["dockFloat", "dockMode"]),
-    ("appMenu", "App menu", &["appMenu"]),
-    ("rightClick", "Right-click menu", &["menuStyle"]),
-    ("glass", "Glass", &["glassMaterial", "panelGlass", "glassClear", "glassTint"]),
-    ("text", "Font and text", &["fontFamily", "textScale"]),
-    ("sounds", "Sounds", &["soundSet"]),
-];
+/// Each room's own look (activities.js LOOK_GROUPS): one list, kept in couch_custom.rs (Rooms, fully customizable). A
+/// group missing from a room's "look" is Same in every room (the default), so nothing changes until you pick.
+pub use super::couch_custom::LOOK_GROUPS;
 
 const ICONS: &[(&str, &str)] = &[("display", "Desk"), ("couch", "Couch"), ("car", "Away"), ("pad", "Game"), ("moon", "Moon"), ("tv", "TV"), ("home", "Home"), ("film", "Film")];
 const FONTS: &[(&str, &str)] = &[("", "The look's own"), ("Inter", "Inter"), ("Noto Sans", "Noto Sans"), ("Cantarell", "Cantarell"), ("DejaVu Sans", "DejaVu Sans")];
@@ -193,14 +181,7 @@ pub fn through_words(e: &Value) -> String {
 /// "Just this room" for GROUP: the room's look with that group copied from NOW (the values you have), or taken out
 /// (activities.js setLookGroup()). Other groups are kept as they are.
 pub fn set_look_group(look: &Map<String, Value>, group: &str, own: bool, now: &Map<String, Value>) -> Map<String, Value> {
-    let mut o: Map<String, Value> = look.iter().filter(|(g, _)| g.as_str() != group).map(|(g, v)| (g.clone(), v.clone())).collect();
-    if own {
-        if let Some((_, _, keys)) = LOOK_GROUPS.iter().find(|g| g.0 == group) {
-            let v: Map<String, Value> = keys.iter().filter_map(|k| now.get(*k).map(|x| (k.to_string(), x.clone()))).collect();
-            o.insert(group.to_string(), Value::Object(v));
-        }
-    }
-    o
+    super::couch_custom::set_look_group(look, group, own, now)
 }
 
 /// The rooms list goes above the room's page instead of beside it from this text size up (130 %).
@@ -318,6 +299,9 @@ pub struct Screen {
     pub w: u32,
     pub h: u32,
     pub scale: f64,
+    /// its refresh now (Hz) and every mode it lists (w, h, Hz), largest first (Rooms, fully customizable: Resolution)
+    pub r: f64,
+    pub modes: Vec<(u32, u32, f64)>,
 }
 
 /// wlr-randr --json, then "#@sinks", then pactl's sinks: the screens that are on and the sound outputs.
@@ -337,6 +321,16 @@ pub fn parse_probe(out: &str) -> (Vec<Screen>, Vec<(String, String)>) {
                 w: cur.get("width").and_then(Value::as_u64).unwrap_or(0) as u32,
                 h: cur.get("height").and_then(Value::as_u64).unwrap_or(0) as u32,
                 scale: o.get("scale").and_then(Value::as_f64).unwrap_or(1.0),
+                r: cur.get("refresh").and_then(Value::as_f64).unwrap_or(60.0),
+                modes: {
+                    let mut m: Vec<(u32, u32, f64)> = Vec::new();
+                    for x in o.get("modes").and_then(Value::as_array).cloned().unwrap_or_default() {
+                        let e = (x.get("width").and_then(Value::as_u64).unwrap_or(0) as u32, x.get("height").and_then(Value::as_u64).unwrap_or(0) as u32, (x.get("refresh").and_then(Value::as_f64).unwrap_or(60.0) * 100.0).round() / 100.0);
+                        if e.0 > 0 && !m.iter().any(|y| y.0 == e.0 && y.1 == e.1 && (y.2 - e.2).abs() < 0.5) { m.push(e); }
+                    }
+                    m.sort_by(|a, b| (b.0 * b.1).cmp(&(a.0 * a.1)).then(b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal)));
+                    m
+                },
             }
         })
         .filter(|s| !s.name.is_empty())
@@ -479,6 +473,8 @@ pub struct State {
     pub screens: Vec<Screen>,
     pub sinks: Vec<(String, String)>,
     pub probed: bool,
+    /// Rooms, fully customizable: the four boards' pages (couch_custom.rs)
+    pub cu: super::couch_custom::Cu,
 }
 
 #[derive(Debug, Clone)]
@@ -526,6 +522,8 @@ pub enum Msg {
     RoomsOff(bool),
     Probed(run::Output),
     Personalization,
+    /// Rooms, fully customizable (couch_custom.rs)
+    Cu(super::couch_custom::Msg),
 }
 
 impl From<hearth_ui::describe::DMsg> for Msg {
@@ -536,6 +534,10 @@ impl From<hearth_ui::describe::DMsg> for Msg {
 
 fn path() -> std::path::PathBuf {
     hearth_ui::theme::activities_json()
+}
+
+pub fn read_file() -> Map<String, Value> {
+    read()
 }
 
 fn read() -> Map<String, Value> {
@@ -634,7 +636,13 @@ pub fn open(_sh: &mut Shared, st: &mut State, _page: &'static str) -> Task<Msg> 
     if st.apps.is_empty() {
         st.apps = desktop_apps();
     }
-    probe()
+    // HEARTH_ROOMS_VIEW (CI's pictures of the four boards): overview "", room, editor, rules, details; HEARTH_ROOMS_ROOM
+    if let Ok(v) = std::env::var("HEARTH_ROOMS_VIEW") {
+        st.cu.view = match v.as_str() { "room" => "room", "editor" => "editor", "rules" => "rules", "details" => "details", "every" => { st.cu.every = true; "room" } _ => "" };
+    }
+    if let Ok(r) = std::env::var("HEARTH_ROOMS_ROOM") { if !r.is_empty() { st.sel = r; } }
+    if let Ok(r) = std::env::var("HEARTH_ROOMS_ROW") { if let Some(x) = super::couch_custom::SETTINGS.iter().find(|x| x.0 == r) { st.cu.open_row = x.0; } }
+    Task::batch([probe(), super::couch_custom::probe()])
 }
 
 fn picked(st: &State) -> Option<Room> {
@@ -728,6 +736,7 @@ fn look_words(sh: &Shared, r: &Room, group: &str) -> String {
 pub fn update(sh: &mut Shared, st: &mut State, m: Msg) -> Task<Msg> {
     match m {
         Msg::Arrange(_) => return Task::none(),
+        Msg::Cu(c) => return super::couch_custom::update(sh, st, c),
         Msg::Pick(id) => {
             st.sel = id;
             st.naming = None;
@@ -1060,6 +1069,11 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
     if !PAGES.contains(&page) {
         return None;
     }
+    // Rooms, fully customizable: the overview, a room's settings, the editor and switching by itself (couch_custom.rs);
+    // this page below is the room's details (its bar apps, who comes through, picture and sound, desktop, look)
+    if let Some(e) = super::couch_custom::view(a) {
+        return Some(e);
+    }
     let p = a.sh.p;
     let st = &a.couch;
     let empty = Map::new();
@@ -1306,8 +1320,8 @@ pub fn view<'a>(a: &'a App, page: &'static str) -> Option<Element<'a, Msg>> {
         lk = lk.push(row![swatch(&p, g, &vals), srow(&p, G::Palette, gname, look_words(&a.sh, &r, g), seg_flat(&p, vec![("Every room".to_string(), !own, Some(Msg::LookGroup(g, false))), ("Just this room".to_string(), own, Some(Msg::LookGroup(g, true)))]))].spacing(12.0).align_y(iced::Center));
     }
     let lv = |group: &str, key: &str| look_vals(&a.sh, &r, group).1.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-    let font = lv("text", "fontFamily");
-    lk = lk.push(dropdown(&p, G::Doc, "Font", format!("Mantel's own text in {}", r.name), FONTS.iter().find(|x| x.0 == font).map(|x| x.1).unwrap_or(font.as_str()).to_string(), st.open_dd == "font", Msg::Toggle("font"), FONTS.iter().map(|(v, l)| (l.to_string(), *v == font, Msg::LookValue("text", "fontFamily", v.to_string()))).collect()));
+    let font = lv("font", "fontFamily");
+    lk = lk.push(dropdown(&p, G::Doc, "Font", format!("Mantel's own text in {}", r.name), FONTS.iter().find(|x| x.0 == font).map(|x| x.1).unwrap_or(font.as_str()).to_string(), st.open_dd == "font", Msg::Toggle("font"), FONTS.iter().map(|(v, l)| (l.to_string(), *v == font, Msg::LookValue("font", "fontFamily", v.to_string()))).collect()));
     let tk = look_vals(&a.sh, &r, "text").1.get("textScale").and_then(Value::as_f64).unwrap_or(0.0);
     lk = lk.push(dropdown(&p, G::Doc, "Text size", format!("Apps you open in {} use it; Mantel's own text keeps its size", r.name), TEXT_SIZES.iter().find(|x| (x.0 - tk).abs() < 0.01).map(|x| x.1).unwrap_or("Default").to_string(), st.open_dd == "textsize", Msg::Toggle("textsize"), TEXT_SIZES.iter().map(|(v, l)| (l.to_string(), (v - tk).abs() < 0.01, Msg::TextSize(*v))).collect()));
     let snd = lv("sounds", "soundSet");
@@ -1356,6 +1370,11 @@ pub fn dialog<'a>(_a: &'a App) -> Option<(Element<'a, Msg>, Option<Msg>)> {
 }
 
 pub fn back(st: &mut State) -> bool {
+    if !st.cu.view.is_empty() {
+        st.cu.view = if st.cu.view == "details" { "room" } else { "" };
+        st.cu.dd = "";
+        return true;
+    }
     if st.naming.is_some() || st.lining.is_some() {
         st.naming = None;
         st.lining = None;
@@ -1407,7 +1426,8 @@ mod tests {
     fn just_this_room_copies_what_you_have_now_and_every_room_takes_it_out() {
         let now: Map<String, Value> = serde_json::from_str(r##"{"barLayout": "one", "barEdge": "left", "accent": "#ff0000"}"##).unwrap();
         let look = set_look_group(&Map::new(), "bar", true, &now);
-        assert_eq!(Value::Object(look.clone()), json!({"bar": {"barLayout": "one", "barEdge": "left"}}));
+        // (Rooms, fully customizable: the layout is its own row, so Bar is its edge, style and size)
+        assert_eq!(Value::Object(look.clone()), json!({"bar": {"barEdge": "left"}}));
         let back = set_look_group(&look, "bar", false, &now);
         assert!(back.is_empty(), "Every room: the group is taken out, nothing else changes");
     }
@@ -1442,9 +1462,10 @@ mod tests {
     fn a_rooms_own_text_size_lives_in_the_room_and_comes_back_out() {
         let now: Map<String, Value> = serde_json::from_value(json!({ "fontFamily": "Inter", "look": "glass" })).unwrap();
         let l = set_room_text(&Map::new(), 1.5, &now);
-        assert_eq!(l["text"], json!({ "fontFamily": "Inter", "textScale": 1.5 }), "Just this room, the font as it is now");
+        // (Rooms, fully customizable: Font and Text size are two rows, so the font isn't copied with the size)
+        assert_eq!(l["text"], json!({ "textScale": 1.5 }), "Just this room's text size");
         let back = set_room_text(&l, 0.0, &now);
-        assert_eq!(back["text"], json!({ "fontFamily": "Inter" }), "the size out, the room's font kept");
+        assert_eq!(back["text"], json!({}), "the size out");
         assert!(set_room_text(&Map::new(), 0.0, &now).is_empty(), "Accessibility's on a room without its own: nothing written");
     }
 

@@ -105,6 +105,16 @@
     <keybind key="W-7"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 7'" /></keybind>
     <keybind key="W-8"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 8'" /></keybind>
     <keybind key="W-9"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar activate 9'" /></keybind>
+    <!-- Super+1–9 walk into your rooms when you have more than one (Rooms, fully customizable); Super+Ctrl+Alt+1–9 the bar's apps -->
+    <keybind key="W-C-A-1"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 1'" /></keybind>
+    <keybind key="W-C-A-2"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 2'" /></keybind>
+    <keybind key="W-C-A-3"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 3'" /></keybind>
+    <keybind key="W-C-A-4"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 4'" /></keybind>
+    <keybind key="W-C-A-5"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 5'" /></keybind>
+    <keybind key="W-C-A-6"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 6'" /></keybind>
+    <keybind key="W-C-A-7"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 7'" /></keybind>
+    <keybind key="W-C-A-8"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 8'" /></keybind>
+    <keybind key="W-C-A-9"><action name="Execute" command="sh -c 'hearth-mantel-ipc call taskbar app 9'" /></keybind>
     <!-- Super+Tab: "Where are you?" (Rooms, docs/ROOMS.md); Alt+Tab switches windows (labwc's own). -->
     <keybind key="W-Tab"><action name="Execute" command="sh -c 'hearth-mantel-ipc call activities switcher'" /></keybind>
     <!-- The Mantel overhaul: edit this room's desktop of blocks (Super+E stays Hearth Files, as on Windows, until the

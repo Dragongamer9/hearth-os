@@ -16,7 +16,7 @@ import "activities.js" as A
 PanelWindow {
     id: sw
     property bool shown: false
-    function open() { at = Math.max(0, Activities.list.findIndex(a => a.id === Activities.current)); query = ""; shown = true; }
+    function open() { at = Math.max(0, rooms.findIndex(a => a.id === Activities.current)); query = ""; shown = true; }
     function close() { shown = false; dragging = null; }
     property bool editing: false               // the old Change panel (ipc "change"): now the room's page in Settings
     onEditingChanged: if (editing) { editing = false; change(); }
@@ -31,7 +31,8 @@ PanelWindow {
     color: "transparent"
     Loader { active: DeskState.firebox; source: "FireboxBlur.qml"; onLoaded: { item.window = sw; item.glass = backdrop; item.radius = 0; item.on = Qt.binding(() => Theme.seeThrough && sw.visible); } }
 
-    readonly property var rooms: Activities.list
+    // (a room with "In Where are you?" off isn't listed, unless you're in it: Rooms, fully customizable, board 2)
+    readonly property var rooms: Activities.list.filter(a => a.inSwitcher !== false || a.id === Activities.current)
     readonly property int count: rooms.length + 1          // + New room
     property int at: 0
     readonly property var sel: at < rooms.length ? rooms[at] : null
@@ -102,7 +103,7 @@ PanelWindow {
             id = Activities.create(A.freeName(rooms, p.name), p.icon);
             Activities.put(id, { line: p.line, color: p.color, reach: p.reach || "all" });
         }
-        at = Math.max(0, Activities.list.findIndex(a => a.id === id));
+        at = Math.max(0, rooms.findIndex(a => a.id === id));
     }
     function change() {
         const id = sel ? sel.id : Activities.current;

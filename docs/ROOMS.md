@@ -68,3 +68,25 @@ in the Windows 11 and left-bar layouts, at 100 % and 150 % (hh-* pictures, as on
 48701157592, 48703651834 (100 %), 48704561431, 48707184762 (150 %), and again after bughunt was merged in: 48906659477
 (100 % and hh-* 150 %); the Rust Settings app's Rooms: hearth-apps-rust
 48710594752.
+
+## Fully customizable (Dec 18, 2026)
+
+Mockups `docs/mockups/rooms-fully-custom/`, checklist `docs/mockups/checklists/rooms-fully-custom.md`.
+
+- The model is still `activities.js`: `SETTINGS` (44 rows, ten sections), `LOOK_GROUPS` (22 groups of Mantel's own
+  Settings keys; rooms made before Dec 18 with keys under the older Bar / Dock / Font and text groups read the same),
+  `PC_FIELDS` (a room's own PC settings), `rowOwn` / `setOwn` / `resetRoom`, the one-time ask (`askFor`, `justHere`),
+  the editor's parts (`ROOM_ICONS`, `ROOM_SWATCHES`, `duplicate`, `exportRoom` / `importRoom`, `shareCode`) and the one
+  ordered rule list (`gRule`, `globalRules`, `decide`, `holdReason`, `tryWords`, `timeline`). activities.json keeps
+  `"rules"` (the list) and `"switching"` ({ on, pausedUntil, superKeys, places, never }) next to the rooms.
+- Mantel's pages: `SetRooms.qml` hosts `RoomsOverview.qml`, `RoomSettings.qml` (+ `RoomSettingRow.qml`,
+  `RoomRowEditor.qml`), `RoomEditor.qml`, `RoomRules.qml` (+ `RoomCond.qml`); the older room page stays as its details.
+  The Rust Settings app: `couch_custom.rs` (the same pages; `HEARTH_ROOMS_VIEW` for CI's pictures).
+- Taking effect: Mantel's own settings through `Settings.applyRoom` as before; the PC's through `RoomPc.qml` and
+  `hearth-room-pc` for the session only (`$XDG_RUNTIME_DIR/hearth-room-pc.json`, read by `hearth-system labwc-config`:
+  keyboard layout, shortcuts, window buttons, frame colour, pointer; `hearth-lookset room`; pactl; Hearth's own
+  `~/.config/nimbus-mimeapps.list` while it carries Hearth's mark; nmcli). Display: `hearth-screens apply`, then Keep or
+  go back in 15 s (`RoomQuestion.qml`); not kept, `hearth-screens restore`, and not tried again that session.
+- Switching: `RoomSwitch.qml`, event-driven (screens, UPower, `nmcli monitor`, `udevadm monitor`, the window list, the
+  controller, one check a minute for time rules); never while a game runs, in a call or sharing the screen, or typing.
+- Super+1–9 walk into the rooms in order when there's more than one (Super+Ctrl+Alt+1–9: the bar's apps).

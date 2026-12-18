@@ -69,9 +69,9 @@ class ThePage(unittest.TestCase):
         self.assertIn('Activities.list.filter(a => a.quick !== false || a.id === Activities.current)', read('QuickAccess.qml'))
 
     def test_font_and_sounds_per_room(self):
-        o = node('out.g = A.LOOK_GROUPS.filter(g => g.id === "text" || g.id === "sounds").map(g => g.keys);')
+        o = node('out.g = A.LOOK_GROUPS.filter(g => g.id === "font" || g.id === "text" || g.id === "sounds").map(g => g.keys);')
         # (the room's own text size, textScale, is kept in the room only: Settings.qml has no such key, apps read it)
-        self.assertEqual(o['g'], [['fontFamily', 'textScale'], ['soundSet']])
+        self.assertEqual(o['g'], [['fontFamily'], ['textScale'], ['soundSet']])
         self.assertNotIn('property real textScale', read('Settings.qml'))
         s = read('Settings.qml')
         self.assertIn('.concat(["fontFamily", "soundSet"])', s)

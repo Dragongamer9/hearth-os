@@ -76,7 +76,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('{ id: "rooms", icon: "couch", label: "Rooms", landing: "rooms", group: "hearth" }', pages)
         page = self.read('SetRooms.qml')
         for part in ('Opens when you walk in', 'Picture goes to', 'Sound goes to', 'Who can reach you', 'Night light here',
-                     'Walks you in when', 'A.RULE_WORDS[k]', 'A.ruleWords(modelData)', 'Its own look', 'Its own desktop',
+                     'Walks you in when', 'Switching by itself', 'Its own look', 'Its own desktop',
                      'Walk in now', 'Copy this room', 'Each room\'s colour', 'My own accent', 'New room'):
             self.assertIn(part, page, part)
         # the rules' words (the overhaul's desk-05) live in activities.js, shared with "Where are you?"
@@ -89,8 +89,10 @@ class Wiring(unittest.TestCase):
 
     def test_walking_in_never_changes_your_own_settings(self):
         act = self.read('Activities.qml')
-        walk = act.split('function walkIn() {', 1)[1].split('\n    }\n', 1)[0]
-        self.assertNotIn('Settings.', walk)
+        walk = act.split('function walkIn(fromRoom) {', 1)[1].split('\n    }\n', 1)[0]
+        # it reads Settings (Game Mode off?) but never writes one (rooms, fully customizable: RoomPc puts the PC's on for
+        # the session only)
+        self.assertNotRegex(walk, r'Settings\.\w+\s*=[^=]')
         self.assertIn('Pipewire.preferredDefaultAudioSink = n', walk)
         self.assertIn('SettingsNav.roomScreen', self.read('MainScreen.qml'))
         self.assertIn('SettingsNav.roomNight', self.read('shell.qml'))

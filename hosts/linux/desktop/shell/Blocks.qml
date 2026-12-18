@@ -13,7 +13,7 @@ import "blocks.js" as B
 
 Scope {
     id: root
-    readonly property string room: Activities.current
+    readonly property string room: Activities.blocksRoom   // its own blocks, or Desk's (Rooms, fully customizable: Desktop blocks)
     readonly property var screenNames: Quickshell.screens.map(s => s.name)
     property string editOn: ""                       // the screen the editor is open on
     property string editPick: ""
@@ -34,7 +34,7 @@ Scope {
     property string editRoom: ""                     // a room other than the one you're in (Settings › Rooms › Edit this desktop)
     property string editSurf: ""                     // another surface than the desktop (Today's ✎ Edit: "today")
     // A block on the desktop of the room you're in (something dragged out of an app onto it, desk-10)
-    function addHere(kind, cfg) { return BlockStore.addBlock(Activities.current, "desktop", kind, cfg); }
+    function addHere(kind, cfg) { return BlockStore.addBlock(Activities.blocksRoom, "desktop", kind, cfg); }
     function startEdit(scrName, pick, room, surf) {
         editPick = pick || "";
         editRoom = room || "";

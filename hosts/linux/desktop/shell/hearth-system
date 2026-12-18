@@ -521,8 +521,24 @@ def labwc_config(src=None, dest=None):
         if os.path.islink(link) or os.path.exists(link):
             os.remove(link)
         os.symlink(target, link)
+    room = room_overlay()
+    if room.get('frameColor'):
+        # the room's colour on window frames: a copy of the look's window colours with the frames in it (this session)
+        link = os.path.join(dest, 'themerc-override')
+        src_t = os.path.join(THEME_DIR, 'themerc-override') if os.path.isfile(os.path.join(THEME_DIR, 'themerc-override')) else os.path.join(src, 'themerc-override')
+        c = room['frameColor']
+        text = read(src_t).rstrip('\n') + '\n# the room you\'re in (hearth-room-pc)\nwindow.active.title.bg.color: %s\nwindow.active.border.color: %s\n' % (c, c)
+        if os.path.islink(link):
+            os.remove(link)
+        write_atomic(link, text)
     user = parse_env(read(LABWC_ENV))
     mine = {k: v for k, v in user.items() if k.startswith('XKB_DEFAULT_')}
+    # ---- the room you're in (Rooms, fully customizable; hearth-room-pc's overlay, this session only): its keyboard
+    # layout, pointer, shortcuts and window buttons go into this folder, never into your own files
+    if room.get('kbd'):
+        lays = room['kbd']['layouts']
+        mine['XKB_DEFAULT_LAYOUT'] = ','.join(x['layout'] for x in lays)
+        mine['XKB_DEFAULT_VARIANT'] = ','.join(x.get('variant', '') for x in lays)
     env = read(os.path.join(src, 'environment'))
     if mine:
         env = env.rstrip('\n') + '\n\n# Your keyboard (Hearth Settings › Keyboard, ~/.config/labwc/environment)\n' + \
@@ -532,6 +548,10 @@ def labwc_config(src=None, dest=None):
     if access:
         env = env.rstrip('\n') + '\n' + access.env_lines()
     # ---- end Accessibility
+    cur = room.get('cursor') or {}
+    if cur.get('theme') or cur.get('size'):
+        env = env.rstrip('\n') + '\n\n# The room you\'re in (hearth-room-pc)\n' + \
+            ('XCURSOR_THEME=%s\n' % cur['theme'] if cur.get('theme') else '') + ('XCURSOR_SIZE=%d\n' % cur['size'] if cur.get('size') else '')
     write_atomic(os.path.join(dest, 'environment'), env)
     delay, rate = keyboard_saved()
     rc = rc_with_repeat(read(os.path.join(src, 'rc.xml')), delay, rate)
@@ -539,7 +559,8 @@ def labwc_config(src=None, dest=None):
         rc = rc_with_pointer(rc, pointer_saved())
     rc = rc_with_theme(rc)
     rc = rc_with_search_key(rc, parse_env(env))
-    rc = rc_with_titlebar(rc, window_buttons_saved())
+    rc = rc_with_titlebar(rc, room['windowButtons'] if isinstance(room.get('windowButtons'), str) and room.get('windowButtons') else window_buttons_saved())
+    rc = rc_with_room_keys(rc, room.get('shortcuts') or [])
     rc = rc_with_fullscreen(rc)
     if os.path.exists(WINDOWS_JSON):
         rc = rc_with_windows(rc, windows_saved())
@@ -549,6 +570,55 @@ def labwc_config(src=None, dest=None):
     # ---- end Accessibility
     write_atomic(os.path.join(dest, 'rc.xml'), rc)
     return dest
+
+
+def room_overlay():
+    """The room you're in's own keyboard, pointer, shortcuts and window buttons for this session
+    ($XDG_RUNTIME_DIR/hearth-room-pc.json, written by hearth-room-pc), or {}."""
+    try:
+        with open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', 'hearth-room-pc.json'), encoding='utf-8') as f:
+            v = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(v, dict):
+        return {}
+    k = v.get('kbd')
+    if not (isinstance(k, dict) and isinstance(k.get('layouts'), list) and k['layouts']
+            and all(isinstance(x, dict) and re.fullmatch(r'[a-z]{2,8}', str(x.get('layout', ''))) and re.fullmatch(r'[A-Za-z0-9_-]*', str(x.get('variant', ''))) for x in k['layouts'])):
+        v.pop('kbd', None)
+    c = v.get('cursor')
+    if isinstance(c, dict):
+        c = {key: c[key] for key in ('theme', 'size') if key in c}
+        if 'theme' in c and not (isinstance(c['theme'], str) and re.fullmatch(r'[A-Za-z0-9_. +-]{1,80}', c['theme'])):
+            c.pop('theme')
+        if 'size' in c and not (isinstance(c['size'], int) and 12 <= c['size'] <= 128):
+            c.pop('size')
+        v['cursor'] = c
+    else:
+        v.pop('cursor', None)
+    if not (isinstance(v.get('frameColor'), str) and re.fullmatch(r'#[0-9a-fA-F]{6}', v['frameColor'])):
+        v.pop('frameColor', None)
+    if not (isinstance(v.get('windowButtons'), str) and re.fullmatch(r'[a-z:,]{0,80}', v['windowButtons'])):
+        v.pop('windowButtons', None)
+    sc = v.get('shortcuts')
+    v['shortcuts'] = [x for x in sc if isinstance(x, dict) and re.fullmatch(r'([WCAS]-){1,4}[A-Za-z0-9_]+', str(x.get('keys', '')))
+                      and re.fullmatch(r'[A-Za-z0-9_.+-]{1,200}\.desktop', str(x.get('app', '')))] if isinstance(sc, list) else []
+    return v
+
+
+def rc_with_room_keys(text, shortcuts):
+    """rc.xml text with the room's own shortcuts (each opens an app) before </keyboard>; a key the room uses replaces
+    every room's line for that key while you're in it."""
+    if not shortcuts:
+        return text
+    lines = []
+    for x in shortcuts:
+        text = re.sub(r'\s*<keybind key="%s"(?:\s*/>|>.*?</keybind>)' % re.escape(x['keys']), '', text, flags=re.S)
+        lines.append('    <keybind key="%s"><action name="Execute" command="gtk-launch %s" /></keybind>' % (x['keys'], x['app'][:-len('.desktop')]))
+    block = '    <!-- the room you\'re in (hearth-room-pc) -->\n' + '\n'.join(lines) + '\n  '
+    if '</keyboard>' in text:
+        return text.replace('</keyboard>', block + '</keyboard>', 1)
+    return text
 
 
 # ---- Windows & desktops on labwc (Settings › Personalization › Windows & desktops; the owner, Nov 28: every button in

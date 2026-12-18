@@ -243,7 +243,10 @@ Singleton {
     property string missedReason: ""
     function noteMissed() { if (!DeskState.dnd && autoReason !== "") { missed++; missedReason = autoLabel; } }
     signal quietEnded(int count, string why)
+    property string lastReason: ""
     onAutoReasonChanged: {
-        if (autoReason === "" && missed > 0) { quietEnded(missed, missedReason); missed = 0; }
+        // a room whose What waited is "In the notification centre" doesn't show the summary when you leave it
+        if (autoReason === "" && missed > 0) { if (!(lastReason === "room" && SettingsNav.roomWaitedLeft === "centre")) quietEnded(missed, missedReason); missed = 0; }
+        lastReason = autoReason;
     }
 }

@@ -5,6 +5,7 @@
 // through your rooms; after a rule walked you in by itself, "↶ Undo" sits beside it (walks you back). Down a side of the
 // screen (an upright bar) only its icon shows. Rooms turned off: nothing to show.
 import QtQuick
+import "activities.js" as A
 import QtQuick.Layouts
 import QtQuick.Window
 
@@ -17,7 +18,10 @@ Rectangle {
     implicitWidth: portrait ? pillSize + 12 : row.implicitWidth + pillSize * 0.9
     implicitHeight: pillSize + 8
     radius: Math.min(height / 2, Theme.radius)
-    color: ma.pressed ? Qt.darker(Theme.accent, 1.15) : ma.containsMouse ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
+    // the room's colour on the bar (board 2's "the bar and Where are you?"), else the accent
+    readonly property color fill: Activities.cur && Activities.cur.colorOn.bar && A.color(Activities.cur.color) ? Activities.cur.color : Theme.accent
+    readonly property color ink: 0.299 * fill.r + 0.587 * fill.g + 0.114 * fill.b > 0.6 ? "#1d1406" : "#ffffff"
+    color: ma.pressed ? Qt.darker(fill, 1.15) : ma.containsMouse ? Qt.lighter(fill, 1.08) : fill
     border.width: chip.activeFocus ? 2 : 0
     border.color: Theme.text
     Behavior on color { ColorAnimation { duration: Settings.reduceMotion ? 0 : 220; easing.type: Easing.OutCubic } }
@@ -32,20 +36,20 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 7
-        Icon { name: Activities.cur ? Activities.cur.icon : "display"; size: chip.pillSize * 0.72; color: Theme.accentInk }
+        Icon { name: Activities.cur ? Activities.cur.icon : "display"; size: chip.pillSize * 0.72; color: chip.ink }
         Text {
             visible: !chip.portrait
             text: Activities.name
-            color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.6); font.weight: Font.Bold
+            color: chip.ink; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.6); font.weight: Font.Bold
         }
-        Icon { visible: !chip.portrait; name: "chevd"; size: chip.pillSize * 0.5; color: Theme.accentInk }
+        Icon { visible: !chip.portrait; name: "chevd"; size: chip.pillSize * 0.5; color: chip.ink }
         // a rule walked you in (Walk in and tell me): Undo, right here
         Rectangle {
             id: undoPill
             visible: !chip.portrait && SettingsNav.undoWalk !== null
             implicitWidth: undoT.implicitWidth + 16; implicitHeight: chip.pillSize * 0.85; radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.18)
-            Text { id: undoT; anchors.centerIn: parent; text: "↶ Undo"; color: Theme.accentInk; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.5); font.weight: Font.DemiBold }
+            Text { id: undoT; anchors.centerIn: parent; text: "↶ Undo"; color: chip.ink; font.family: Theme.font; font.pixelSize: Math.round(chip.pillSize * 0.5); font.weight: Font.DemiBold }
         }
     }
     MouseArea {

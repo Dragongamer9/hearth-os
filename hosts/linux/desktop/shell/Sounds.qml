@@ -44,12 +44,14 @@ Singleton {
     }
     // Plays an event (when it's on and the set isn't Off). The freedesktop set falls back to Hearth's own file for
     // the few names it hasn't got.
-    function play(id) { if (set !== "off" && isOn(id)) preview(id, set); }
-    function preview(id, which) {
+    function play(id, soft) { if (set !== "off" && isOn(id)) preview(id, set, soft); }
+    // soft: at 40 % (a room's Notification sounds: Soft, Rooms fully customizable)
+    function preview(id, which, soft) {
         const f = fileFor(id, which), own = fileFor(id, "hearth");
         if (!f) return;
+        const vol = soft ? "0.4" : "1";
         Quickshell.execDetached(["sh", "-c", 'f="$1"; [ -f "$f" ] || f="$2"; [ -f "$f" ] || exit 0; ' +
-            'if command -v pw-play >/dev/null; then exec pw-play --media-role=Notification "$f"; elif command -v paplay >/dev/null; then exec paplay "$f"; elif command -v aplay >/dev/null; then exec aplay -q "$f"; fi', "sh", f, own]);
+            'if command -v pw-play >/dev/null; then exec pw-play --media-role=Notification --volume="$3" "$f"; elif command -v paplay >/dev/null; then exec paplay --volume=$(awk "BEGIN{print int($3*65536)}") "$f"; elif command -v aplay >/dev/null; then exec aplay -q "$f"; fi', "sh", f, own, vol]);
         lastPlayed = id;
     }
     property string lastPlayed: ""        // (checks: ipc call sounds last)

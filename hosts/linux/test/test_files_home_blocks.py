@@ -138,7 +138,7 @@ class InTheApp(unittest.TestCase):
         self.assertIn('const blk = what ? B.blockForDrop(what) : null;', d)
         self.assertIn('{ label: "Make it a live block", icon: "plus", run: asBlock }', d)
         self.assertIn('SettingsNav.blocks.addHere(blk.kind, blk.cfg)', d)
-        self.assertIn('function addHere(kind, cfg) { return BlockStore.addBlock(Activities.current, "desktop", kind, cfg); }', read('Blocks.qml'))
+        self.assertIn('function addHere(kind, cfg) { return BlockStore.addBlock(Activities.blocksRoom, "desktop", kind, cfg); }', read('Blocks.qml'))
 
     def test_no_layer_effect(self):
         for n in ('FilesHome.qml', 'BlockFaceFiles.qml', 'FilesHomeData.qml'):

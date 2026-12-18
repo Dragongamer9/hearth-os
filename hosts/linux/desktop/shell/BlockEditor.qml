@@ -29,7 +29,7 @@ PanelWindow {
     color: "transparent"
 
     // ---- what's being edited
-    property string room: Activities.current
+    property string room: Activities.blocksRoom
     property string surf: "desktop"
     property var draft: []
     property var hist: B.history()

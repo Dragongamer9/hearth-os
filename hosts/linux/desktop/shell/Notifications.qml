@@ -49,7 +49,9 @@ Scope {
         DeskState.popup(item.key);
         if (warn) Sounds.play(/battery/i.test(n.appIcon + " " + n.summary) ? "battery-low" : critical ? "dialog-error" : "dialog-warning");
         else if (critical && !DeskState.dnd) Sounds.play("dialog-error");
-        else if (rule.sound && !NotifyHub.quiet) Sounds.play("message-new-instant");
+        // the room's own Notification sounds (Rooms, fully customizable): off, soft, or quiet while a game is in front
+        else if (rule.sound && !NotifyHub.quiet && SettingsNav.roomNotify !== "off" && !(SettingsNav.roomGamesQuiet && DeskState.gameFront))
+            Sounds.play("message-new-instant", SettingsNav.roomNotify === "soft");
     }
     Binding { target: DeskState; property: "keepHistory"; value: NotifyHub.pref("keepHistory") }
     NotificationServer {

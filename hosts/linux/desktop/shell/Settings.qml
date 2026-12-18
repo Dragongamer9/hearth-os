@@ -275,7 +275,35 @@ Singleton {
         if (roomOver[k] !== undefined && roomLookSave) { const r = Object.assign({}, roomOver); r[k] = root[k]; roomOver = r; roomLookSave(k, root[k]); return; }
         const o = {};
         o[k] = root[k];
+        // Rooms, fully customizable (board 1's card): changed while you're in a room that doesn't have it as its own,
+        // it's saved for every room as always, and Hearth asks once: Just in Couch (it moves into the room and every
+        // room gets the old value back) or In every room. Nothing changes unless you answer.
+        const before = saved[k] !== undefined ? saved[k] : first[k];
+        if (roomAskHook && JSON.stringify(before) !== JSON.stringify(root[k])) {
+            const a = roomAskHook(k);
+            if (a) { roomAsk = Object.assign({ before: before, value: root[k] }, a); if (a.auto && roomAskAuto) { roomAskAuto(); return; } }
+        }
+        const sv = Object.assign({}, saved); sv[k] = root[k]; saved = sv;
         writer.merge(o);
+    }
+    // ---- the one-time ask (RoomQuestion.qml answers through Widgets.qml)
+    property var roomAskHook: null       // (key) => null or { room, key, group, row } (activities.js askFor)
+    property var roomAsk: null           // the question shown now
+    property var roomAskAuto: null       // "Don't ask again" with Just in <room>: answered at once (Widgets.qml)
+    property var saved: ({})             // what desktop.json has (what every room has), as read or saved
+    property var first: ({})             // the built-in values, before the file was read
+    Component.onCompleted: { const f = {}; for (const k of keys) f[k] = root[k]; first = f; }
+    // "Just in <room>": every room gets K's value from before back (the room keeps the new one as its own)
+    function everyRoomBack(k, v) {
+        const g = Object.assign({}, globals); g[k] = v; globals = g;
+        const sv = Object.assign({}, saved); sv[k] = v; saved = sv;
+        const o = {}; o[k] = v; writer.merge(o);
+    }
+    // the values of the keys K's group has, as every room had them before the change
+    function groupBefore(keysOfGroup, k, before) {
+        const o = {};
+        for (const x of keysOfGroup) if (root[x] !== undefined) o[x] = x === k ? before : (globals[x] !== undefined ? globals[x] : root[x]);
+        return o;
     }
     SettingsWriter { id: writer; path: file.path; history: true }
 
@@ -329,6 +357,9 @@ Singleton {
                 if (root.roomOver[k] !== undefined) g[k] = o[k]; else root[k] = o[k];
             }
             root.globals = g;
+            const sv = {};
+            for (const k of root.keys) if (o[k] !== undefined) sv[k] = o[k];
+            root.saved = sv;
             root.applying = false;
             root.loaded = true;
             root.splitGlass(o);

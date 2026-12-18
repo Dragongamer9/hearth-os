@@ -68,10 +68,12 @@ Scope {
         // each room's own look: a change made while you're in it is kept in the room (activities.js LOOK_GROUPS)
         Settings.roomLookSave = (k, v) => {
             const r = Activities.cur; if (!r) return;
-            const g = A.LOOK_GROUPS.find(x => x.keys.indexOf(k) >= 0); if (!g) return;
-            const look = Object.assign({}, r.look || {}); look[g.id] = Object.assign({}, look[g.id] || {}); look[g.id][k] = v;
-            Activities.put(r.id, { look: look });
+            if (!A.groupOfKey(k)) return;
+            Activities.put(r.id, { look: A.putLookKey(r.look, k, v) });
         };
+        // Rooms, fully customizable: a change made in a room that doesn't have it as its own asks once (RoomQuestion.qml)
+        Settings.roomAskHook = k => Activities.many ? A.askFor(Activities.cur, k, Settings.roomsOff) : null;
+        Settings.roomAskAuto = () => root.answerScope(true, false);
         WidgetStore.ui = root;
         SettingsNav.widgets = root;
         SettingsNav.activityShows = t => Activities.barShows(t);   // (the bar and dock; desk-09's Open windows from ▾)
@@ -82,6 +84,7 @@ Scope {
         SettingsNav.activityShows = null;
         SettingsNav.activityMoveItems = null;
         Settings.roomLookSave = null;
+        Settings.roomAskHook = null;
         Settings.applyRoom({});    // the room-wide look back, if this ever unloads
     }
     Binding { target: Theme; property: "activityWall"; value: Activities.wallpaper }
@@ -101,7 +104,8 @@ Scope {
     Binding { target: SettingsNav; property: "activityIcon"; value: Activities.cur ? Activities.cur.icon : "home" }
     Binding { target: SettingsNav; property: "activitiesMany"; value: Activities.many }
     // Rooms (docs/ROOMS.md)
-    Binding { target: Theme; property: "roomColorSet"; value: Activities.cur ? Activities.cur.color : "" }
+    // the room's colour as the accent only while its "the accent while you're in it" is ticked (board 2)
+    Binding { target: Theme; property: "roomColorSet"; value: Activities.cur && Activities.cur.colorOn.accent ? Activities.cur.color : "" }
     Binding { target: SettingsNav; property: "roomScreen"; value: Activities.roomScreen }
     Binding { target: SettingsNav; property: "roomNight"; value: Activities.roomNight }
     Binding { target: SettingsNav; property: "roomReach"; value: Activities.roomReach }
@@ -143,6 +147,25 @@ Scope {
     ActivitySwitcher { id: actSwitcher }
     RoomPeek {}  // the room chip's peek (desk-02)
     RoomAsk {}   // the walk-in question (a rule you turned on matched; the room asks first)
+    RoomQuestion {}   // Keep this room's display?, Just in Couch or every room?, Open Game Mode? (Rooms, fully customizable)
+    Binding { target: SettingsNav; property: "roomNotify"; value: Activities.cur && Activities.cur.pc.notify ? Activities.cur.pc.notify.sound : "on" }
+    Binding { target: SettingsNav; property: "roomGamesQuiet"; value: !!(Activities.cur && Activities.cur.pc.notify && Activities.cur.pc.notify.gamesQuiet) }
+    Binding { target: SettingsNav; property: "roomWaited"; value: Activities.cur && Activities.cur.pc.waited ? Activities.cur.pc.waited : "leave" }
+    // the one-time ask's answers
+    function answerScope(justHere, dontAsk) {
+        const q = Settings.roomAsk;
+        Settings.roomAsk = null;
+        if (!q) return;
+        const r = A.find(Activities.list, q.room);
+        if (!r) return;
+        if (dontAsk) Activities.put(r.id, { dontAsk: true });
+        if (!justHere) return;
+        const grp = A.lookGroup(q.group);
+        const before = Settings.groupBefore(grp ? grp.keys : [q.key], q.key, q.before);
+        Activities.put(r.id, { look: A.justHere(r, q.key, q.value, before) });
+        Settings.everyRoomBack(q.key, q.before);
+        SettingsNav.toast(A.setting(q.row).name + " is " + r.name + "'s own now; every other room keeps what it had");
+    }
 
     IpcHandler {
         target: "widgets"
@@ -169,6 +192,23 @@ Scope {
         function switchTo(id: string): void { const r = Activities.list.find(a => a.id === id || a.name === id); Activities.switchTo(r ? r.id : id); }
         function create(name: string): string { return Activities.create(name, ""); }
         function current(): string { return Activities.current; }
+        // Rooms, fully customizable (board 2): a room from another of your devices (hearth-link on PEER), and one sent to it
+        function exportRoom(id: string): string { const r = Activities.list.find(a => a.id === id || a.name === id); return r ? JSON.stringify(Activities.exportOf(r.id, {})) : ""; }
+        function importRoom(json: string): string { let o = null; try { o = JSON.parse(json); } catch (e) { o = null; } const r = Activities.importRoom(o); if (!r.error) SettingsNav.toast(r.name + " came in from another of your devices · its rules are off until you turn them on"); return JSON.stringify(r); }
+        function rules(): string { return JSON.stringify(Activities.rules); }
+        // (the Rust Settings app's rooms pages ask these: couch_custom.rs)
+        function exportRoomWith(id: string, ticks: string): string { const r = Activities.list.find(a => a.id === id || a.name === id); let t = null; try { t = JSON.parse(ticks); } catch (e) { t = null; } return r ? JSON.stringify(Activities.exportOf(r.id, t)) : ""; }
+        function exportAll(): string { return JSON.stringify({ hearthrooms: 1, rooms: Activities.list.map(r => Activities.exportOf(r.id, {})) }); }
+        function duplicate(id: string, mode: string): string { return A.find(Activities.list, id) ? Activities.duplicate(id, ["all", "settings", "empty"].indexOf(mode) >= 0 ? mode : "all") : ""; }
+        function tryRule(id: string): string {
+            const r = Activities.rules.find(x => x.id === id);
+            if (!r) return "That rule isn't there any more";
+            const s = RoomSwitch.state({});
+            const w = A.tryWords(r, s, Activities.list, Activities.current);
+            if (A.ruleTrue(r, s) && r.room !== Activities.current) Activities.ruleMatched({ rule: r, room: r.room, then: r.then }, r.when);
+            return w;
+        }
+        function remove(id: string): string { if (id === "default" || !A.find(Activities.list, id)) return "no"; Activities.remove(id); return "ok"; }
         function wallpaper(id: string, w: string): void { Activities.setWallpaper(id, w); }
         // Rooms: change a room ({"color": "#f2b01e", "line": "TV · controller", "reach": "family", …}; activities.js)
         // (key value: "set Couch color #f2b01e", "set Couch night true"; a value that reads as JSON is taken as it)
